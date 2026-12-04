@@ -11,7 +11,18 @@
  * clients, and they share the default and the range.
  */
 
-/** A rollout runs over a working week, so a week is the floor an MSP can rely on. */
+/**
+ * A rollout runs over a working week, so a week is the floor an MSP can rely on.
+ *
+ * The cost of the move from the previous fixed 24 hours, named here because it
+ * is the one thing a longer window buys: an unaccepted invitation reserves a
+ * licensed internal-user seat until it is accepted or expires
+ * (`countPendingInvitationSeats`), so the default holds a seat for seven days
+ * rather than one, and a tenant near its seat limit may see a send refused that
+ * a day's window would have let through. A tenant that would rather keep its
+ * seats free sets the validity back to 1 in Settings -> Users; the admin-facing
+ * copy for the setting says so.
+ */
 export const DEFAULT_USER_INVITATION_VALIDITY_DAYS = 7;
 export const MIN_USER_INVITATION_VALIDITY_DAYS = 1;
 export const MAX_USER_INVITATION_VALIDITY_DAYS = 30;

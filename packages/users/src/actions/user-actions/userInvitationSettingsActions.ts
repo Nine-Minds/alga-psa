@@ -38,10 +38,18 @@ function normalizeTenantSettings(value: unknown): Record<string, unknown> {
 }
 
 export const getUserInvitationSettings = withAuth(async (
-  _user,
+  user,
   { tenant },
-): Promise<UserInvitationSettings> => {
+): Promise<UserInvitationSettings | ActionPermissionError> => {
   const { knex } = await createTenantKnex();
+
+  // Reading the tenant's settings blob is a settings read, held to the same
+  // permission as every other settings screen; the screen hides the control
+  // rather than offering one its viewer may not use.
+  if (!(await hasPermission(user, 'settings', 'read', knex))) {
+    return permissionError('Permission denied: settings:read required', 'msp/settings:errors.users.settingsReadPermission');
+  }
+
   const existing = await tenantDb(knex, tenant)
     .table('tenant_settings')
     .first('settings') as { settings?: unknown } | undefined;

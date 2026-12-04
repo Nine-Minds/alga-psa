@@ -312,7 +312,7 @@
       "revoke": "Revoca",
       "revoking": "Revoca in corso...",
       "validityLabel": "Validità dell’invito",
-      "validityHelp": "Per quanto tempo un link di invito per i membri del team rimane utilizzabile. Si applica agli inviti inviati da ora in poi; gli inviti già inviati mantengono il periodo con cui sono stati inviati. Il reinvio restituisce all’invito il periodo completo.",
+      "validityHelp": "Per quanto tempo un link di invito per i membri del team rimane utilizzabile. Si applica agli inviti inviati da ora in poi; gli inviti già inviati mantengono il periodo con cui sono stati inviati. Il reinvio restituisce all’invito il periodo completo. Un invito in attesa occupa una licenza utente finché non viene accettato o scade, quindi un periodo più lungo mantiene occupata quella licenza più a lungo.",
       "validityOption_one": "{{count}} giorno",
       "validityOption_other": "{{count}} giorni",
       "validityUpdated_one": "I nuovi inviti rimarranno validi per {{count}} giorno",
@@ -4393,6 +4393,7 @@
       "invalidValue": "Uno degli utenti selezionati non è valido. Aggiornare la pagina e riprovare.",
       "referenceMissing": "Uno degli utenti selezionati non esiste più. Aggiornare la pagina e riprovare.",
       "readClientInfoPermission": "Autorizzazione negata: impossibile leggere le informazioni cliente dell’utente",
+      "settingsReadPermission": "Autorizzazione negata: impossibile leggere le impostazioni",
       "settingsUpdatePermission": "Autorizzazione negata: impossibile aggiornare le impostazioni"
     },
     "roles": {

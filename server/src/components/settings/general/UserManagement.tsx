@@ -174,6 +174,7 @@ const UserManagement = (): React.JSX.Element => {
   );
   const [invitationSettingsLoading, setInvitationSettingsLoading] = useState(true);
   const [invitationSettingsSaving, setInvitationSettingsSaving] = useState(false);
+  const [invitationSettingsReadable, setInvitationSettingsReadable] = useState(true);
   const { isSolo } = useTier();
   const soloMspUserLimitReached = portalType === 'msp' && isSolo && (licenseUsage?.used ?? 0) >= 1;
   const soloMspLimitMessage = 'Solo plan is limited to 1 user. Upgrade to Pro to add more users.';
@@ -355,6 +356,12 @@ const UserManagement = (): React.JSX.Element => {
   const fetchInvitationSettings = async (): Promise<void> => {
     try {
       const settings = await getUserInvitationSettings();
+      if (isActionPermissionError(settings)) {
+        // No settings read: hide the control instead of showing a validity this
+        // viewer cannot see or change.
+        setInvitationSettingsReadable(false);
+        return;
+      }
       setInvitationValidityDays(settings.invitationValidityDays);
     } catch (err) {
       console.error('Error fetching team invitation settings:', err);
@@ -1171,29 +1178,31 @@ const UserManagement = (): React.JSX.Element => {
               {renderCreateUserActions()}
             </div>
             {showNewUserForm && renderNewUserForm()}
-            <div className="mb-4 flex items-start justify-between gap-6 border rounded-lg p-4">
-              <div>
-                <h4 className="text-sm font-medium">
-                  {t('users.invitations.validityLabel', { defaultValue: 'Invitation validity' })}
-                </h4>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {t('users.invitations.validityHelp', {
-                    defaultValue:
-                      'How long a team invitation link stays usable. Applies to invitations sent from now on; invitations already sent keep the period they were sent with. Resending an invitation gives it the full period again.'
-                  })}
-                </p>
+            {invitationSettingsReadable && (
+              <div className="mb-4 flex items-start justify-between gap-6 border rounded-lg p-4">
+                <div>
+                  <h4 className="text-sm font-medium">
+                    {t('users.invitations.validityLabel', { defaultValue: 'Invitation validity' })}
+                  </h4>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {t('users.invitations.validityHelp', {
+                      defaultValue:
+                        'How long a team invitation link stays usable. Applies to invitations sent from now on; invitations already sent keep the period they were sent with. Resending an invitation gives it the full period again. A pending invitation holds a licensed user seat until it is accepted or expires, so a longer period holds that seat longer.'
+                    })}
+                  </p>
+                </div>
+                <div className="w-48 shrink-0">
+                  <CustomSelect
+                    id="user-invitation-validity-days"
+                    value={String(invitationValidityDays)}
+                    options={invitationValidityOptions}
+                    onValueChange={handleInvitationValidityDaysChange}
+                    disabled={invitationSettingsLoading || invitationSettingsSaving}
+                    data-automation-id="user-invitation-validity-days-select"
+                  />
+                </div>
               </div>
-              <div className="w-48 shrink-0">
-                <CustomSelect
-                  id="user-invitation-validity-days"
-                  value={String(invitationValidityDays)}
-                  options={invitationValidityOptions}
-                  onValueChange={handleInvitationValidityDaysChange}
-                  disabled={invitationSettingsLoading || invitationSettingsSaving}
-                  data-automation-id="user-invitation-validity-days-select"
-                />
-              </div>
-            </div>
+            )}
             {pendingInvitations.length > 0 && (
               <div className="mb-4 border rounded-lg p-4 space-y-3">
                 <div>

@@ -312,7 +312,7 @@
       "revoke": "Révoquer",
       "revoking": "Révocation...",
       "validityLabel": "Validité de l’invitation",
-      "validityHelp": "Durée pendant laquelle un lien d’invitation destiné aux membres de l’équipe reste utilisable. S’applique aux invitations envoyées à partir de maintenant ; les invitations déjà envoyées conservent la durée avec laquelle elles ont été envoyées. Un renvoi redonne à l’invitation la durée complète.",
+      "validityHelp": "Durée pendant laquelle un lien d’invitation destiné aux membres de l’équipe reste utilisable. S’applique aux invitations envoyées à partir de maintenant ; les invitations déjà envoyées conservent la durée avec laquelle elles ont été envoyées. Un renvoi redonne à l’invitation la durée complète. Une invitation en attente occupe une licence utilisateur jusqu’à son acceptation ou son expiration ; une durée plus longue immobilise donc cette licence plus longtemps.",
       "validityOption_one": "{{count}} jour",
       "validityOption_other": "{{count}} jours",
       "validityUpdated_one": "Les nouvelles invitations resteront valides pendant {{count}} jour",
@@ -4393,6 +4393,7 @@
       "invalidValue": "L’un des utilisateurs sélectionnés n’est pas valide. Veuillez actualiser la page et réessayer.",
       "referenceMissing": "L’un des utilisateurs sélectionnés n’existe plus. Veuillez actualiser la page et réessayer.",
       "readClientInfoPermission": "Autorisation refusée : impossible de lire les informations client de l’utilisateur",
+      "settingsReadPermission": "Autorisation refusée : impossible de lire les paramètres",
       "settingsUpdatePermission": "Autorisation refusée : impossible de mettre à jour les paramètres"
     },
     "roles": {

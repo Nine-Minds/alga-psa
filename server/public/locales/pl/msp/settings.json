@@ -312,7 +312,7 @@
       "revoke": "Odwołaj",
       "revoking": "Odwoływanie...",
       "validityLabel": "Okres ważności zaproszenia",
-      "validityHelp": "Jak długo link z zaproszeniem dla członków zespołu pozostaje użyteczny. Dotyczy zaproszeń wysyłanych od teraz; już wysłane zaproszenia zachowują okres, z którym zostały wysłane. Ponowne wysłanie zaproszenia przywraca mu pełny okres.",
+      "validityHelp": "Jak długo link z zaproszeniem dla członków zespołu pozostaje użyteczny. Dotyczy zaproszeń wysyłanych od teraz; już wysłane zaproszenia zachowują okres, z którym zostały wysłane. Ponowne wysłanie zaproszenia przywraca mu pełny okres. Oczekujące zaproszenie zajmuje licencję użytkownika, dopóki nie zostanie przyjęte lub nie wygaśnie, więc dłuższy okres blokuje tę licencję na dłużej.",
       "validityOption_one": "{{count}} dzień",
       "validityOption_few": "{{count}} dni",
       "validityOption_many": "{{count}} dni",
@@ -4409,6 +4409,7 @@
       "invalidValue": "Jeden z wybranych użytkowników jest nieprawidłowy. Odśwież stronę i spróbuj ponownie.",
       "referenceMissing": "Jeden z wybranych użytkowników już nie istnieje. Odśwież stronę i spróbuj ponownie.",
       "readClientInfoPermission": "Odmowa uprawnień: nie można odczytać informacji o kliencie użytkownika",
+      "settingsReadPermission": "Odmowa uprawnień: nie można odczytać ustawień",
       "settingsUpdatePermission": "Odmowa uprawnień: nie można zaktualizować ustawień"
     },
     "roles": {

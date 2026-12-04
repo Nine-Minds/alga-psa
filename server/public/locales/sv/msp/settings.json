@@ -312,7 +312,7 @@
       "revoke": "Återkalla",
       "revoking": "Återkallar…",
       "validityLabel": "Inbjudans giltighet",
-      "validityHelp": "Hur länge en inbjudningslänk för teammedlemmar går att använda. Gäller inbjudningar som skickas från och med nu; redan skickade inbjudningar behåller den period de skickades med. När en inbjudan skickas igen får den hela perioden på nytt.",
+      "validityHelp": "Hur länge en inbjudningslänk för teammedlemmar går att använda. Gäller inbjudningar som skickas från och med nu; redan skickade inbjudningar behåller den period de skickades med. När en inbjudan skickas igen får den hela perioden på nytt. En väntande inbjudan upptar en användarlicens tills den accepteras eller upphör att gälla, så en längre period håller licensen upptagen längre.",
       "validityOption_one": "{{count}} dag",
       "validityOption_other": "{{count}} dagar",
       "validityUpdated_one": "Nya inbjudningar är giltiga i {{count}} dag",
@@ -4393,6 +4393,7 @@
       "invalidValue": "En av de valda användarna är ogiltig. Ladda om sidan och försök igen.",
       "referenceMissing": "En av de valda användarna finns inte längre. Ladda om sidan och försök igen.",
       "readClientInfoPermission": "Åtkomst nekad: kan inte läsa användarens kundinformation",
+      "settingsReadPermission": "Åtkomst nekad: inställningarna kan inte läsas",
       "settingsUpdatePermission": "Åtkomst nekad: inställningarna kan inte uppdateras"
     },
     "roles": {

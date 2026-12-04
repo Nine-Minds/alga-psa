@@ -312,7 +312,7 @@
       "revoke": "Intrekken",
       "revoking": "Bezig met intrekken...",
       "validityLabel": "Geldigheid van de uitnodiging",
-      "validityHelp": "Hoe lang een uitnodigingslink voor teamleden bruikbaar blijft. Geldt voor uitnodigingen die vanaf nu worden verzonden; al verzonden uitnodigingen houden de periode waarmee ze zijn verzonden. Bij opnieuw verzenden krijgt een uitnodiging weer de volledige periode.",
+      "validityHelp": "Hoe lang een uitnodigingslink voor teamleden bruikbaar blijft. Geldt voor uitnodigingen die vanaf nu worden verzonden; al verzonden uitnodigingen houden de periode waarmee ze zijn verzonden. Bij opnieuw verzenden krijgt een uitnodiging weer de volledige periode. Een openstaande uitnodiging houdt een gebruikerslicentie bezet totdat deze wordt geaccepteerd of verloopt; een langere periode houdt die licentie dus langer bezet.",
       "validityOption_one": "{{count}} dag",
       "validityOption_other": "{{count}} dagen",
       "validityUpdated_one": "Nieuwe uitnodigingen blijven {{count}} dag geldig",
@@ -4393,6 +4393,7 @@
       "invalidValue": "Een van de geselecteerde gebruikers is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
       "referenceMissing": "Een van de geselecteerde gebruikers bestaat niet meer. Vernieuw de pagina en probeer het opnieuw.",
       "readClientInfoPermission": "Toestemming geweigerd: klantgegevens van de gebruiker kunnen niet worden gelezen",
+      "settingsReadPermission": "Toestemming geweigerd: instellingen kunnen niet worden gelezen",
       "settingsUpdatePermission": "Toestemming geweigerd: instellingen kunnen niet worden bijgewerkt"
     },
     "roles": {
