@@ -99,7 +99,7 @@ const ProjectTaskModel = {
       ];
       
       const finalTaskData: Partial<IProjectTask> = {
-        updated_at: new Date()
+        updated_at: taskData.updated_at ?? new Date()
       };
       
       for (const key of Object.keys(taskData)) {

@@ -1094,7 +1094,7 @@ const ProjectModel = {
           .where({ project_id: projectId, phase_id: phase.phase_id })
           .update({
             ...phaseUpdate,
-            updated_at: trx.fn.now(),
+            updated_at: phaseUpdate.updated_at ?? trx.fn.now(),
           });
       }
       for (const task of updates.tasks) {
@@ -1107,7 +1107,7 @@ const ProjectModel = {
           .where({ task_id: task.task_id })
           .update({
             ...taskUpdate,
-            updated_at: trx.fn.now(),
+            updated_at: taskUpdate.updated_at ?? trx.fn.now(),
           });
       }
 

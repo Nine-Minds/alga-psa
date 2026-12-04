@@ -48,7 +48,7 @@ describe('project authorization kernel contracts', () => {
     expect(projectActionsSource).toContain('export const addProjectPhase = withAuth(async (user, { tenant }, phaseData: Omit<IProjectPhase');
     expect(projectActionsSource).toContain('export const reorderPhase = withAuth(async (user, { tenant }, phaseId: string');
     expect(projectActionsSource).toContain('export const updateProjectStatus = withAuth(async (');
-    expect(projectActionsSource).toContain('export const deleteProjectStatus = withAuth(async (user, { tenant }, statusId: string)');
+    expect(projectActionsSource).toContain('export const deleteProjectStatus = withAuth(async (user, { tenant }, projectId: string, statusId: string)');
     expect(projectActionsSource).toContain('await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, phase.project_id);');
     expect(projectActionsSource).toContain('const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);');
     expect(projectActionsSource).toContain('await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, project.project_id);');

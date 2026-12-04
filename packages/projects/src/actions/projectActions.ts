@@ -364,6 +364,59 @@ async function assertProjectMutationAllowed(
   return decision;
 }
 
+type ProjectDeletionWrite = { resource: string; fields: readonly string[] };
+
+async function assertProjectDeletionAllowed(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  projectId: string,
+  writes: readonly ProjectDeletionWrite[],
+  includeProjectFields = false,
+): Promise<void> {
+  const project = await assertProjectReadAllowed(trx, tenant, user, projectId);
+  const projectFields = includeProjectFields ? Object.keys(project) : [];
+
+  const authorizeUpdate = await createProjectReadAuthorizer(trx, tenant, user, 'update');
+  const updateDecision = await authorizeUpdate(project);
+  if (!updateDecision.allowed) throw new Error('Permission denied: Cannot update project');
+  if (isWholeProjectRedacted(updateDecision.redactedFields ?? [])) {
+    throw new Error('Permission denied: Cannot update redacted project field');
+  }
+  if (projectFields.length > 0) {
+    assertProjectFieldsWritable(updateDecision.redactedFields ?? [], projectFields);
+  }
+  for (const { resource, fields } of writes) {
+    assertProjectChildFieldsWritable(updateDecision.redactedFields ?? [], resource, fields);
+  }
+}
+
+const PROJECT_TASK_DEPENDENCY_DELETION_WRITE: ProjectDeletionWrite = {
+  resource: 'project_task_dependencies',
+  fields: ['dependency_id', 'tenant', 'predecessor_task_id', 'successor_task_id', 'dependency_type', 'lag_days', 'created_at', 'updated_at'],
+};
+
+const PROJECT_DELETION_WRITES: readonly ProjectDeletionWrite[] = [
+  { resource: 'project_phases', fields: ['phase_id', 'tenant', 'project_id', 'phase_name', 'description', 'start_date', 'end_date', 'status', 'order_number', 'wbs_code', 'service_id', 'order_key', 'completed_at', 'created_at', 'updated_at'] },
+  { resource: 'project_tasks', fields: ['task_id', 'tenant', 'phase_id', 'task_name', 'description', 'description_rich_text', 'assigned_to', 'estimated_hours', 'actual_hours', 'start_date', 'due_date', 'wbs_code', 'project_status_mapping_id', 'order_key', 'priority_id', 'task_type_key', 'service_id', 'created_at', 'updated_at'] },
+  { resource: 'task_checklist_items', fields: ['checklist_item_id', 'tenant', 'task_id', 'item_name', 'description', 'assigned_to', 'completed', 'due_date', 'order_number', 'created_at', 'updated_at'] },
+  { resource: 'task_resources', fields: ['task_id', 'additional_user_id', 'tenant', 'created_at', 'updated_at'] },
+  { resource: 'project_task_comments', fields: ['task_comment_id', 'task_id', 'tenant', 'user_id', 'body', 'created_at', 'updated_at'] },
+  { resource: 'project_task_comment_reactions', fields: ['task_comment_id', 'tenant', 'user_id', 'reaction', 'created_at', 'updated_at'] },
+  PROJECT_TASK_DEPENDENCY_DELETION_WRITE,
+  { resource: 'project_ticket_links', fields: ['link_id', 'tenant', 'project_id', 'phase_id', 'task_id', 'ticket_id', 'bill_under_project', 'created_at'] },
+  { resource: 'project_status_mappings', fields: ['project_status_mapping_id', 'tenant', 'project_id', 'phase_id', 'status_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible', 'created_at', 'updated_at'] },
+  { resource: 'project_staging_lines', fields: ['staging_line_id', 'tenant', 'project_id', 'task_id', 'kind', 'status', 'service_id', 'unit_id', 'reserved_location_id', 'asset_id', 'description', 'quantity', 'rate', 'currency_code', 'billing_destination', 'billing_schedule_entry_id', 'project_material_id', 'reserved_at', 'reserved_by', 'staged_at', 'staged_by', 'installed_at', 'installed_by', 'released_at', 'released_by', 'created_by', 'created_at', 'updated_at'] },
+  { resource: 'staging_containers', fields: ['container_id', 'tenant', 'project_id', 'task_id', 'sequence', 'name', 'status', 'stock_location_id', 'location_note', 'notes', 'sealed_at', 'sealed_by', 'created_by', 'deleted_at', 'deleted_by', 'created_at', 'updated_at'] },
+  { resource: 'staging_container_members', fields: ['member_id', 'tenant', 'container_id', 'staging_line_id', 'quantity', 'added_by', 'created_at', 'updated_at'] },
+  { resource: 'stock_units', fields: ['unit_id', 'tenant', 'service_id', 'location_id', 'status', 'allocated_staging_line_id', 'updated_at'] },
+  { resource: 'stock_levels', fields: ['service_id', 'location_id', 'quantity_on_hand', 'reserved_quantity', 'held_quantity', 'updated_at'] },
+  { resource: 'tag_mappings', fields: ['tenant', 'mapping_id', 'tag_id', 'tagged_id', 'tagged_type', 'created_at', 'created_by'] },
+  { resource: 'tag_definitions', fields: ['tenant', 'tag_id', 'tag_text', 'tagged_type', 'board_id', 'background_color', 'text_color', 'created_at'] },
+  { resource: 'email_reply_tokens', fields: ['token_id', 'tenant', 'project_id', 'created_at', 'updated_at'] },
+  { resource: 'user_preferences', fields: ['user_id', 'tenant', 'setting_name', 'setting_value', 'created_at', 'updated_at'] },
+];
+
 async function resolveProjectIdForPhase(
   trx: Knex.Transaction,
   tenant: string,
@@ -385,6 +438,35 @@ async function resolveProjectIdsForStatus(
     .where({ status_id: statusId })
     .select<{ project_id: string }[]>('project_id');
 
+  return Array.from(new Set(rows.map((row) => row.project_id)));
+}
+
+async function resolveExternalDependencyProjectIds(
+  trx: Knex.Transaction,
+  tenant: string,
+  taskIds: readonly string[],
+): Promise<string[]> {
+  if (taskIds.length === 0) return [];
+  const dependencies = await tenantScopedTable(trx, 'project_task_dependencies', tenant)
+    .where(function () {
+      this.whereIn('predecessor_task_id', taskIds).orWhereIn('successor_task_id', taskIds);
+    })
+    .select<{ predecessor_task_id: string; successor_task_id: string }[]>(
+      'predecessor_task_id', 'successor_task_id',
+    );
+  const deletingTaskIds = new Set(taskIds);
+  const externalTaskIds = Array.from(new Set(dependencies.flatMap((dependency) => [
+    dependency.predecessor_task_id,
+    dependency.successor_task_id,
+  ]).filter((taskId) => !deletingTaskIds.has(taskId))));
+  if (externalTaskIds.length === 0) return [];
+
+  const rows = await tenantScopedTable(trx, 'project_tasks as pt', tenant)
+    .join('project_phases as ph', function () {
+      this.on('ph.phase_id', '=', 'pt.phase_id').andOn('ph.tenant', '=', 'pt.tenant');
+    })
+    .whereIn('pt.task_id', externalTaskIds)
+    .select<{ project_id: string }[]>('ph.project_id');
   return Array.from(new Set(rows.map((row) => row.project_id)));
 }
 
@@ -1363,7 +1445,20 @@ export const deletePhase = withAuth(async (user, { tenant }, phaseId: string): P
             if (!projectId) {
                 throw new Error('Project phase not found');
             }
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+            const taskIds = await tenantScopedTable(trx, 'project_tasks', tenant)
+                .where({ phase_id: phaseId })
+                .pluck('task_id') as string[];
+            const externalDependencyProjectIds = await resolveExternalDependencyProjectIds(trx, tenant, taskIds);
+            await assertProjectDeletionAllowed(trx, tenant, user as IUserWithRoles, projectId, PROJECT_DELETION_WRITES.filter(({ resource }) => [
+                'project_phases', 'project_tasks', 'task_checklist_items', 'task_resources',
+                'project_task_comments', 'project_task_comment_reactions', 'project_task_dependencies',
+                'project_staging_lines', 'staging_containers', 'staging_container_members', 'stock_units', 'stock_levels',
+            ].includes(resource)));
+            for (const relatedProjectId of externalDependencyProjectIds) {
+                await assertProjectDeletionAllowed(trx, tenant, user as IUserWithRoles, relatedProjectId, [
+                    PROJECT_TASK_DEPENDENCY_DELETION_WRITE,
+                ]);
+            }
             projectIdForEvent = projectId;
             await ProjectModel.deletePhase(trx, tenant, phaseId);
         });
@@ -2065,22 +2160,41 @@ export const deleteProject = withAuth(async (
         if (denied) return denied;
 
         const result = await deleteEntityWithValidation('project', projectId, knex, tenant, async (trx, tenantId) => {
-            await assertProjectReadAllowed(trx as Knex.Transaction, tenantId, user as IUserWithRoles, projectId);
+            const phaseIds = await tenantScopedTable(trx as Knex.Transaction, 'project_phases', tenantId)
+                .where({ project_id: projectId })
+                .pluck('phase_id') as string[];
+            const taskIds = phaseIds.length > 0
+                ? await tenantScopedTable(trx as Knex.Transaction, 'project_tasks', tenantId)
+                    .whereIn('phase_id', phaseIds)
+                    .pluck('task_id') as string[]
+                : [];
+            const externalDependencyProjectIds = await resolveExternalDependencyProjectIds(
+                trx as Knex.Transaction,
+                tenantId,
+                taskIds,
+            );
+            await assertProjectDeletionAllowed(
+                trx as Knex.Transaction,
+                tenantId,
+                user as IUserWithRoles,
+                projectId,
+                PROJECT_DELETION_WRITES,
+                true,
+            );
+            for (const relatedProjectId of externalDependencyProjectIds) {
+                await assertProjectDeletionAllowed(
+                    trx as Knex.Transaction,
+                    tenantId,
+                    user as IUserWithRoles,
+                    relatedProjectId,
+                    [PROJECT_TASK_DEPENDENCY_DELETION_WRITE],
+                );
+            }
 
             await deleteEntityTags(trx, projectId, 'project');
 
-            const phaseIds = await tenantScopedTable(trx as Knex.Transaction, 'project_phases', tenantId)
-                .where({ project_id: projectId })
-                .pluck('phase_id');
-
-            if (phaseIds.length > 0) {
-                const taskIds = await tenantScopedTable(trx as Knex.Transaction, 'project_tasks', tenantId)
-                    .whereIn('phase_id', phaseIds)
-                    .pluck('task_id');
-
-                if (taskIds.length > 0) {
-                    await deleteEntitiesTags(trx, taskIds, 'project_task');
-                }
+            if (taskIds.length > 0) {
+                await deleteEntitiesTags(trx, taskIds, 'project_task');
             }
 
             // Clean up child records owned by the project
@@ -2455,7 +2569,12 @@ export const updateProjectStructure = withAuth(async (user, { tenant }, projectI
 
         await withTransaction(knex, async (trx: Knex.Transaction) => {
             const updateDecision = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId);
-            for (const phase of updates.phases) {
+            const updatedAt = new Date();
+            const persistenceUpdates = {
+                phases: updates.phases.map((phase) => ({ ...phase, updated_at: updatedAt })),
+                tasks: updates.tasks.map((task) => ({ ...task, updated_at: updatedAt })),
+            };
+            for (const phase of persistenceUpdates.phases) {
                 if (!phase.phase_id) throw new Error('Phase ID is required for update');
                 if ('tenant' in phase || 'project_id' in phase) {
                     throw new Error('Permission denied: Cannot change project phase ownership');
@@ -2466,7 +2585,7 @@ export const updateProjectStructure = withAuth(async (user, { tenant }, projectI
                 if (!existing) throw new Error('Project phase not found');
                 assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_phases', Object.keys(phase).filter((field) => field !== 'wbs_code'));
             }
-            for (const task of updates.tasks) {
+            for (const task of persistenceUpdates.tasks) {
                 if (!task.task_id) throw new Error('Task ID is required for update');
                 if ('tenant' in task) {
                     throw new Error('Permission denied: Cannot change project task identity');
@@ -2489,7 +2608,7 @@ export const updateProjectStructure = withAuth(async (user, { tenant }, projectI
                 }
                 assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_tasks', Object.keys(task).filter((field) => field !== 'wbs_code'));
             }
-            await ProjectModel.updateStructure(trx, tenant, projectId, updates);
+            await ProjectModel.updateStructure(trx, tenant, projectId, persistenceUpdates);
         });
     } catch (error) {
         console.error('Error updating project structure:', error);
@@ -2703,7 +2822,7 @@ export const updateProjectStatus = withAuth(async (
     }
 });
 
-export const deleteProjectStatus = withAuth(async (user, { tenant }, statusId: string): Promise<void | ProjectActionError> => {
+export const deleteProjectStatus = withAuth(async (user, { tenant }, projectId: string, statusId: string): Promise<void | ProjectActionError> => {
     try {
         const { knex } = await createTenantKnex();
         const denied = await checkPermission(user, 'project', 'delete', knex);
@@ -2711,11 +2830,20 @@ export const deleteProjectStatus = withAuth(async (user, { tenant }, statusId: s
 
         await withTransaction(knex, async (trx: Knex.Transaction) => {
             const projectIds = await resolveProjectIdsForStatus(trx, tenant, statusId);
-            if (projectIds.length > 0) {
-                await Promise.all(
-                    projectIds.map((projectId) =>
-                        assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId)
-                    )
+            if (!projectIds.includes(projectId)) {
+                throw new Error('Project status is not associated with the supplied project');
+            }
+            const statusDeletionWrites: ProjectDeletionWrite[] = [
+                { resource: 'statuses', fields: ['status_id', 'tenant', 'name', 'status_type', 'is_closed', 'created_at', 'updated_at'] },
+                { resource: 'project_status_mappings', fields: ['project_status_mapping_id', 'tenant', 'project_id', 'phase_id', 'status_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible', 'created_at', 'updated_at'] },
+            ];
+            for (const affectedProjectId of projectIds) {
+                await assertProjectDeletionAllowed(
+                    trx,
+                    tenant,
+                    user as IUserWithRoles,
+                    affectedProjectId,
+                    statusDeletionWrites,
                 );
             }
             await ProjectModel.deleteProjectStatus(trx, tenant, statusId);

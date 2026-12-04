@@ -6,6 +6,11 @@ const state = vi.hoisted(() => ({
   statusProjects: ['p1', 'p2'],
   writes: [] as string[],
   foreignTask: false,
+  readDecisions: new Map<string, { allowed: boolean; redactedFields: string[] }>(),
+  deleted: { phase: false, project: false, status: false },
+  deletingTaskIds: [] as string[],
+  dependencyRows: [] as { predecessor_task_id: string; successor_task_id: string }[],
+  dependencyProjectIds: [] as string[],
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -34,9 +39,15 @@ vi.mock('@alga-psa/db', () => ({
         first: async () => state.foreignTask ? undefined : name.includes('project_phases') ? { project_id: 'p1' } : { phase_id: 'ph1' },
         select: () => builder,
         then: (resolve: (rows: unknown[]) => unknown, reject: (error: unknown) => unknown) => Promise.resolve(
-          name.includes('project_status_mappings') ? state.statusProjects.map((project_id) => ({ project_id })) : []
+          name.includes('project_status_mappings') ? state.statusProjects.map((project_id) => ({ project_id }))
+            : name.includes('project_task_dependencies') ? state.dependencyRows
+              : name.includes('project_tasks as pt') ? state.dependencyProjectIds.map((project_id) => ({ project_id }))
+                : []
         ).then(resolve, reject),
         update: () => { state.writes.push(name.includes('project_billing_schedule_entries') ? 'billing' : 'phase-lifecycle'); return builder; },
+        delete: () => { state.writes.push(`delete:${name}`); return Promise.resolve(1); },
+        del: () => { state.writes.push(`delete:${name}`); return Promise.resolve(1); },
+        pluck: async (column: string) => name === 'project_tasks' && column === 'task_id' ? state.deletingTaskIds : [],
         returning: async () => [{ phase_id: 'ph1', project_id: 'p1', completed_at: '2026-12-04T00:00:00.000Z' }],
       };
       return builder;
@@ -64,15 +75,25 @@ vi.mock('../models/project', () => ({ default: {
     state.persisted.mapping = mapping.custom_name ?? state.persisted.mapping;
     return status;
   },
+  deletePhase: async () => { state.writes.push('delete-phase-model'); state.deleted.phase = true; },
+  delete: async () => { state.writes.push('delete-project-model'); state.deleted.project = true; },
+  deleteProjectStatus: async () => { state.writes.push('delete-status-model'); state.deleted.status = true; },
 } }));
 vi.mock('../lib/projectReadAuthorization', () => ({
   createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string }) =>
-    action === 'read' ? { allowed: true, redactedFields: [] } : state.decisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] },
+    action === 'read' ? state.readDecisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] } : state.decisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] },
 }));
+vi.mock('@alga-psa/core/server', () => ({
+  deleteEntityWithValidation: async (_type: string, _id: string, _knex: unknown, tenant: string, onDelete: (trx: unknown, tenant: string) => Promise<void>) => {
+    await onDelete({}, tenant);
+    return { deleted: true, canDelete: true };
+  },
+}));
+vi.mock('@alga-psa/tags/lib/tagCleanup', () => ({ deleteEntityTags: vi.fn(), deleteEntitiesTags: vi.fn() }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
-import { markPhaseComplete, reopenPhase, updatePhase, updateProjectStatus, updateProjectStructure } from './projectActions';
+import { deletePhase, deleteProject, deleteProjectStatus, markPhaseComplete, reopenPhase, updatePhase, updateProjectStatus, updateProjectStructure } from './projectActions';
 
 const denied = { allowed: false, redactedFields: [] };
 const wildcard = { allowed: true, redactedFields: ['*'] };
@@ -92,6 +113,11 @@ describe('project child mutation authorization', () => {
     state.statusProjects = ['p1', 'p2'];
     state.writes = [];
     state.foreignTask = false;
+    state.readDecisions.clear();
+    state.deleted = { phase: false, project: false, status: false };
+    state.deletingTaskIds = [];
+    state.dependencyRows = [];
+    state.dependencyProjectIds = [];
   });
 
   it.each(['phase', 'structure', 'status'] as const)('%s rejects a denied effective update decision after an allowed clean read', async (action) => {
@@ -152,6 +178,26 @@ describe('project child mutation authorization', () => {
     expect(state.persisted).toEqual({ phase: 'initial phase', phaseStart: '2026-01-01', phaseEnd: '2026-01-31', task: 'initial task', status: 'initial status', mapping: 'initial mapping' });
   });
 
+  it.each(['project_phases.updated_at', 'project_tasks.updated_at'])(
+    'updateProjectStructure blocks persisted %s writes before updating any resource',
+    async (field) => {
+      state.decisions.set('p1', { allowed: true, redactedFields: [field] });
+      await call.structure();
+      expect(state.writes).toEqual([]);
+      expect(state.persisted).toMatchObject({ phase: 'initial phase', task: 'initial task' });
+    },
+  );
+
+  it.each(['project_phases.updated_at', 'project_tasks.updated_at'])(
+    'updateProjectStructure blocks read-restricted persisted %s writes before updating any resource',
+    async (field) => {
+      state.readDecisions.set('p1', { allowed: true, redactedFields: [field] });
+      await call.structure();
+      expect(state.writes).toEqual([]);
+      expect(state.persisted).toMatchObject({ phase: 'initial phase', task: 'initial task' });
+    },
+  );
+
   it('preserves omitted dates when the update decision redacts those dates', async () => {
     state.decisions.set('p1', { allowed: true, redactedFields: ['project_phase.start_date', 'project_phase.end_date'] });
     await updatePhase('ph1', { phase_name: 'changed phase' });
@@ -209,5 +255,80 @@ describe('project child mutation authorization', () => {
 
     await reopenPhase('ph1');
     expect(state.writes).toContain('phase-lifecycle');
+  });
+
+  const deletions = [
+    ['project', () => deleteProject('p1'), 'project', 'project_tasks.task_name'],
+    ['phase', () => deletePhase('ph1'), 'phase', 'project_tasks.task_name'],
+    ['status', () => deleteProjectStatus('p1', 's1'), 'status', 'project_status_mappings.custom_name'],
+  ] as const;
+
+  it.each(deletions)('%s deletion rejects denied update access before all cleanup writes', async (_name, remove, key) => {
+    state.decisions.set('p1', denied);
+    await remove();
+    expect(state.writes).toEqual([]);
+    expect(state.deleted[key]).toBe(false);
+  });
+
+  it.each(deletions)('%s deletion rejects wildcard update redaction before all cleanup writes', async (_name, remove, key) => {
+    state.decisions.set('p1', wildcard);
+    await remove();
+    expect(state.writes).toEqual([]);
+    expect(state.deleted[key]).toBe(false);
+  });
+
+  it.each(deletions)('%s deletion rejects an applicable child-field redaction before cleanup writes', async (_name, remove, key, field) => {
+    state.decisions.set('p1', { allowed: true, redactedFields: [field] });
+    await remove();
+    expect(state.writes).toEqual([]);
+    expect(state.deleted[key]).toBe(false);
+  });
+
+  it.each([
+    ['project', deletions[0][1], 'project' as const, 'project_phases.phase_name'],
+    ['phase', deletions[1][1], 'phase' as const, 'project_phases.phase_name'],
+    ['status', deletions[2][1], 'status' as const, 'project_status_mappings.custom_name'],
+  ] as const)('%s deletion rejects read-side field restrictions before cleanup writes', async (_name, remove, key, field) => {
+    state.readDecisions.set('p1', { allowed: true, redactedFields: [field] });
+    await remove();
+    expect(state.writes).toEqual([]);
+    expect(state.deleted[key]).toBe(false);
+  });
+
+  it.each(deletions)('%s deletion succeeds and persists with unrestricted access', async (_name, remove, key) => {
+    await remove();
+    expect(state.deleted[key]).toBe(true);
+    expect(state.writes.length).toBeGreaterThan(0);
+  });
+
+  it('deleteProjectStatus rejects an unmapped or differently mapped project before deleting shared rows', async () => {
+    state.statusProjects = ['p2'];
+    await expect(deleteProjectStatus('p1', 's1')).rejects.toThrow(/not associated/);
+    expect(state.writes).toEqual([]);
+    expect(state.deleted.status).toBe(false);
+  });
+
+  it('deleteProjectStatus checks every shared parent before deleting status or mappings', async () => {
+    state.decisions.set('p2', denied);
+    await deleteProjectStatus('p1', 's1');
+    expect(state.writes).toEqual([]);
+    expect(state.deleted.status).toBe(false);
+  });
+
+  it('deleteProjectStatus rejects a status with no project mappings', async () => {
+    state.statusProjects = [];
+    await expect(deleteProjectStatus('p1', 's1')).rejects.toThrow(/not associated/);
+    expect(state.writes).toEqual([]);
+    expect(state.deleted.status).toBe(false);
+  });
+
+  it('phase deletion checks the surviving project parent of a cascading task dependency before any delete', async () => {
+    state.deletingTaskIds = ['task-in-phase'];
+    state.dependencyRows = [{ predecessor_task_id: 'task-in-phase', successor_task_id: 'surviving-task' }];
+    state.dependencyProjectIds = ['p2'];
+    state.decisions.set('p2', denied);
+    await deletePhase('ph1');
+    expect(state.writes).toEqual([]);
+    expect(state.deleted.phase).toBe(false);
   });
 });

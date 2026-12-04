@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   decision: { allowed: true, redactedFields: [] as string[] },
+  readDecision: { allowed: true, redactedFields: [] as string[] },
   task: { task_id: 'task1', phase_id: 'phase1', task_name: 'before', description: 'before', assigned_to: null },
   checklist: [{ item_name: 'before item', description: 'before description', assigned_to: null, completed: false, due_date: null, order_number: 1 }],
   persistedNewTaskPhase: null as string | null,
@@ -55,7 +56,7 @@ vi.mock('@alga-psa/projects/models/project', () => ({ default: {
 } }));
 vi.mock('../lib/projectReadAuthorization', () => ({
   createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async () =>
-    action === 'read' ? { allowed: true, redactedFields: [] } : state.decision,
+    action === 'read' ? state.readDecision : state.decision,
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
 vi.mock('@alga-psa/tags/actions/tagActions', () => ({ bulkApplyTagsToEntities: vi.fn(), findTagsByEntityIds: vi.fn() }));
@@ -68,6 +69,7 @@ const item = (name: string) => ({ item_name: name, description: 'item descriptio
 describe('task mutations enforce effective project update authorization before persistence', () => {
   beforeEach(() => {
     state.decision = { allowed: true, redactedFields: [] };
+    state.readDecision = { allowed: true, redactedFields: [] };
     state.task = { task_id: 'task1', phase_id: 'phase1', task_name: 'before', description: 'before', assigned_to: null };
     state.checklist = [item('before item')];
     state.persistedNewTaskPhase = null;
@@ -150,6 +152,35 @@ describe('task mutations enforce effective project update authorization before p
     await mutations[1][1]();
     expect(state.writes).toEqual([]);
     expect(state.persistedNewTaskPhase).toBeNull();
+    expect(state.task.task_name).toBe('before');
+    expect(state.checklist).toEqual([item('before item')]);
+  });
+
+  it.each(['task_id', 'wbs_code', 'actual_hours'] as const)('addTaskToPhase blocks generated %s writes when that field is redacted', async (field) => {
+    state.decision = { allowed: true, redactedFields: [`project_tasks.${field}`] };
+    await mutations[1][1]();
+    expect(state.writes).toEqual([]);
+    expect(state.persistedNewTaskPhase).toBeNull();
+  });
+
+  it.each(['task_id', 'wbs_code', 'actual_hours'] as const)('addTaskToPhase blocks a read-restricted generated %s field before persistence', async (field) => {
+    state.readDecision = { allowed: true, redactedFields: [`project_tasks.${field}`] };
+    await mutations[1][1]();
+    expect(state.writes).toEqual([]);
+    expect(state.persistedNewTaskPhase).toBeNull();
+  });
+
+  it('updateTaskWithChecklist blocks its persisted updated_at write when that field is redacted', async () => {
+    state.decision = { allowed: true, redactedFields: ['project_tasks.updated_at'] };
+    await mutations[0][1]();
+    expect(state.writes).toEqual([]);
+    expect(state.task.task_name).toBe('before');
+  });
+
+  it('updateTaskWithChecklist blocks a read-restricted persisted updated_at field before task or checklist writes', async () => {
+    state.readDecision = { allowed: true, redactedFields: ['project_tasks.updated_at'] };
+    await mutations[0][1]();
+    expect(state.writes).toEqual([]);
     expect(state.task.task_name).toBe('before');
     expect(state.checklist).toEqual([item('before item')]);
   });

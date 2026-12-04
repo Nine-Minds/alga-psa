@@ -630,7 +630,7 @@ function checklistMutationFields(
         ...existingItems.flatMap((item) => Object.keys(item)),
         ...insertedItems.flatMap((item) => Object.keys(item)),
     ];
-    if (insertedItems.length > 0) fields.push('task_id');
+    if (insertedItems.length > 0) fields.push('checklist_item_id', 'task_id', 'tenant', 'created_at', 'updated_at');
     return fields;
 }
 
@@ -755,16 +755,17 @@ export const updateTaskWithChecklist = withAuth(async (
                 ? await resolveProjectIdForPhase(trx, tenant, validatedTaskData.phase_id)
                 : projectId;
             if (!targetProjectId) throw new Error('Project phase not found');
+            const persistenceTaskData = { ...validatedTaskData, updated_at: new Date() };
             await assertTaskMutationAllowed(
                 trx,
                 tenant,
                 user as IUserWithRoles,
                 [projectId, targetProjectId],
-                Object.keys(validatedTaskData),
+                Object.keys(persistenceTaskData),
                 checklistMutationFields(existingChecklistItems, validatedChecklistItems ?? []),
             );
 
-            const updatedTask = await ProjectTaskModel.updateTask(trx, tenant, taskId, validatedTaskData as Partial<IProjectTask>);
+            const updatedTask = await ProjectTaskModel.updateTask(trx, tenant, taskId, persistenceTaskData as Partial<IProjectTask>);
             const webhookChanges = buildProjectTaskWebhookChanges(
                 existingTask,
                 updatedTask,
@@ -899,7 +900,10 @@ export const addTaskToPhase = withAuth(async (
                 tenant,
                 user as IUserWithRoles,
                 [projectId],
-                ['phase_id', ...Object.keys(validatedTaskData)],
+                [
+                    'task_id', 'tenant', 'phase_id', 'wbs_code', 'order_key', 'task_type_key',
+                    'actual_hours', 'created_at', 'updated_at', ...Object.keys(validatedTaskData),
+                ],
                 checklistMutationFields([], validatedChecklistItems),
             );
 
