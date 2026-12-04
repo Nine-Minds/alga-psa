@@ -796,7 +796,9 @@
         "preview": "Åtkomst nekad: du kan inte förhandsgranska dokumentmallar",
         "readSalesOrders": "Åtkomst nekad: du kan inte läsa försäljningsorder"
       },
-      "existingNotFound": "Dokumentet hittades inte."
+      "existingNotFound": "Dokumentet hittades inte.",
+      "labelQrContent": "En QR-kod på en etikett får bara innehålla postlänken; ”{{node}}” innehåller något annat.",
+      "labelQrContentProduct": "En QR-kod på en produktetikett får bara innehålla postlänken eller produktens SKU; ”{{node}}” innehåller något annat."
     },
     "billingProfile": {
       "periodOrder": "Välj en period vars startdatum är samma som eller tidigare än slutdatumet.",

@@ -208,5 +208,12 @@
     "featureIds": ["F014"],
     "implemented": true,
     "description": "The small product labels are protected on label stock instead of being assumed refused: composeLabelSheets places a 54x25.4mm design in a 4x2in cell at the cell's own size rather than throwing (layout.test.ts), and the dialog warns for exactly that case - a remembered 'Letter sheet, 2 x 5' preset naming '54 x 25 mm' against '102 x 51 mm' and pointing at 'Match template size', while a full-sheet paper preset and a 4x2in product template in the same cell stay quiet (LabelPrintDialog.test.tsx)"
+  },
+  {
+    "id": "T031",
+    "commitGroup": "renderer",
+    "featureIds": ["F009", "F021"],
+    "implemented": true,
+    "description": "The designer refuses what the printer refuses, against the real evaluator and the real shipped templates: a recordUrl QR saves; a clientName QR on an asset tag is refused with messageKey labelQrContent, names the offending node and never reaches saveCustomDocumentTemplate; a productSku QR on a product label saves; a literal on a product label is refused with messageKey labelQrContentProduct; a productBarcode QR is refused when shown and saves when that field is hidden (parity with the print model); and the preview returns the refusal rather than rendering a label that looks fine (documentTemplateActions.labelQrContent.test.ts)"
   }
 ]

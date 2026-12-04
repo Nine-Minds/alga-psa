@@ -796,7 +796,9 @@
         "preview": "Odmowa uprawnień: nie można wyświetlać podglądu szablonów dokumentów",
         "readSalesOrders": "Brak uprawnień: nie można odczytać zamówień sprzedaży"
       },
-      "existingNotFound": "Nie znaleziono dokumentu."
+      "existingNotFound": "Nie znaleziono dokumentu.",
+      "labelQrContent": "Kod QR na etykiecie może zawierać wyłącznie link do rekordu; „{{node}}” zawiera coś innego.",
+      "labelQrContentProduct": "Kod QR na etykiecie produktu może zawierać wyłącznie link do rekordu lub SKU produktu; „{{node}}” zawiera coś innego."
     },
     "billingProfile": {
       "periodOrder": "Wybierz okres, którego początek nie jest późniejszy niż koniec.",

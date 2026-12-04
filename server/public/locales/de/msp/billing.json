@@ -796,7 +796,9 @@
         "preview": "Berechtigung verweigert: Dokumentvorlagen können nicht in der Vorschau angezeigt werden",
         "readSalesOrders": "Zugriff verweigert: Kundenaufträge können nicht gelesen werden"
       },
-      "existingNotFound": "Dokument nicht gefunden."
+      "existingNotFound": "Dokument nicht gefunden.",
+      "labelQrContent": "Ein QR-Code auf einem Etikett darf nur den Datensatzlink enthalten; „{{node}}“ enthält etwas anderes.",
+      "labelQrContentProduct": "Ein QR-Code auf einem Produktetikett darf nur den Datensatzlink oder die SKU des Produkts enthalten; „{{node}}“ enthält etwas anderes."
     },
     "billingProfile": {
       "periodOrder": "Wählen Sie einen Zeitraum, dessen Beginn nicht nach dem Ende liegt.",

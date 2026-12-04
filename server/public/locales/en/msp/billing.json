@@ -796,7 +796,9 @@
         "preview": "Permission denied: cannot preview document templates",
         "readSalesOrders": "Permission denied: cannot read sales orders"
       },
-      "existingNotFound": "Document not found."
+      "existingNotFound": "Document not found.",
+      "labelQrContent": "A label QR code may only encode the record link; “{{node}}” encodes something else.",
+      "labelQrContentProduct": "A product label QR code may only encode the record link or the product's SKU; “{{node}}” encodes something else."
     },
     "billingProfile": {
       "periodOrder": "Choose a period whose start is on or before its end.",

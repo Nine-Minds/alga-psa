@@ -796,7 +796,9 @@
         "preview": "Permiso denegado: no se pueden previsualizar las plantillas de documento",
         "readSalesOrders": "Permiso denegado: no se pueden leer los pedidos de venta"
       },
-      "existingNotFound": "Documento no encontrado."
+      "existingNotFound": "Documento no encontrado.",
+      "labelQrContent": "Un código QR de etiqueta solo puede contener el enlace del registro; «{{node}}» contiene otra cosa.",
+      "labelQrContentProduct": "Un código QR de etiqueta de producto solo puede contener el enlace del registro o el SKU del producto; «{{node}}» contiene otra cosa."
     },
     "billingProfile": {
       "periodOrder": "Elija un período cuyo inicio sea anterior o igual a su fin.",

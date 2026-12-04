@@ -184,6 +184,17 @@ touched in the designer would stop printing. An empty code is left to the barcod
 it. `assertCanonicalLabelUrl` still runs for every label of every class, so the URL itself can never acquire a
 token or a fragment, and a literal (a hand-typed string, a token) is refused on every class.
 
+The rule is enforced where templates are **written**, not only where they are printed. Saving a work-tag
+template whose QR resolves to anything else is refused, and the authoritative designer preview returns that
+refusal instead of a label that looks fine — the author learns about it at the keyboard, not the warehouse
+worker at the printer. Both surfaces call the same `findDisallowedLabelQrContent` the print path wraps, against
+the template's own class sample run through `buildLabelModel` with the template's hidden fields, so a QR bound
+to a hidden field reads empty in the designer exactly as it does on paper and the two can never drift apart. A
+template with no QR node is never evaluated. The refusal names the offending node and is localized
+(`msp/billing:errors.documentTemplate.labelQrContent`, `.labelQrContentProduct`). Templates already stored are
+re-checked only when they are saved again: nothing is rewritten behind a tenant's back, and one that still
+carries a disallowed QR fails that record at print time as before, with the node named.
+
 ## Authorization
 
 - The provider gates on `service:read` **OR** `inventory:read` (the two screens a product label prints from),

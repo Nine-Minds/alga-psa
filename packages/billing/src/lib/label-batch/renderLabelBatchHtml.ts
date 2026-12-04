@@ -59,6 +59,19 @@ function batchFailureMessage(failures: readonly LabelPrintFailure[], total: numb
   return `${head}${lines.join(' ')}${tail}`;
 }
 
+/** The QR node that breaks the label QR rule, and whether its class also allows the product SKU. */
+export interface LabelQrContentViolation {
+  nodeId: string;
+  skuAllowed: boolean;
+}
+
+/** One wording for both the print failure and the designer's English fallback. */
+export function labelQrContentMessage(violation: LabelQrContentViolation): string {
+  return `A label QR code may only encode the record link${
+    violation.skuAllowed ? " or the product's SKU" : ''
+  }; "${violation.nodeId}" encodes something else.`;
+}
+
 /**
  * Invariant: a label QR carries only the canonical record URL — or, on a `product-identity` label, the
  * product's own SKU, which is the point of a warehouse code. A QR is scanned by whoever holds the paper,
@@ -67,25 +80,38 @@ function batchFailureMessage(failures: readonly LabelPrintFailure[], total: numb
  * Checked on the RESOLVED content, not on the template's expression: the designer authors a barcode value
  * as a path (`{{label.recordUrl}}`), a binding or interpolated text, and every one of those is fine as long
  * as what comes out is the record URL. An empty code is left to the barcode prepass, which names it.
+ *
+ * The designer runs the same check against the class's sample record, so a template that would be refused
+ * at print time is refused where it is written instead of where it is printed.
  */
-export function assertAllowedLabelQrContent(
+export function findDisallowedLabelQrContent(
   ast: TemplateAst,
   evaluation: TemplateEvaluationResult,
   viewModel: LabelViewModel,
   options: { locale?: string } = {}
-): void {
+): LabelQrContentViolation | null {
   const qrNodes = findBarcodeNodes(ast).filter((node) => node.symbology === 'qr');
-  if (qrNodes.length === 0) return;
+  if (qrNodes.length === 0) return null;
   const sku = viewModel.labelClass === 'product-identity' ? viewModel.product?.sku ?? null : null;
   const allowed = [viewModel.url, ...(sku ? [sku] : [])];
   for (const node of qrNodes) {
     const resolved = resolveTemplateExpressionValue(node.value, ast, evaluation, options);
     const value = resolved == null ? '' : String(resolved).trim();
     if (value.length === 0 || allowed.includes(value)) continue;
-    throw new LabelRenderError(
-      `A label QR code may only encode the record link${sku ? " or the product's SKU" : ''}; "${node.id}" encodes something else.`
-    );
+    return { nodeId: node.id, skuAllowed: viewModel.labelClass === 'product-identity' };
   }
+  return null;
+}
+
+/** Print-path form of the rule above: the batch fails, naming the offending QR node. */
+export function assertAllowedLabelQrContent(
+  ast: TemplateAst,
+  evaluation: TemplateEvaluationResult,
+  viewModel: LabelViewModel,
+  options: { locale?: string } = {}
+): void {
+  const violation = findDisallowedLabelQrContent(ast, evaluation, viewModel, options);
+  if (violation) throw new LabelRenderError(labelQrContentMessage(violation));
 }
 
 /**
