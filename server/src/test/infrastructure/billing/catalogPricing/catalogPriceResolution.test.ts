@@ -2940,6 +2940,31 @@ describe('Catalog price resolution – fixed path', () => {
     expect(parseInt(charges[0].net_amount)).toBe(10000);
   });
 
+  it('previews and bills the next price book period when it starts at the prior invoice period end', async () => {
+    const item = await seedInheritedLine('Price book after a billed period', 10000, JAN_START);
+    await materializeRecurringServicePeriods(context, item.contractLineId);
+    const january = await invoiceCycle(JAN_START, FEB_START);
+    expect(january.subtotal).toBe(10000);
+
+    const preview = await previewCatalogPriceChanges(
+      context.db, context.tenantId,
+      [{ serviceId: item.serviceId, currency: 'USD', newRateCents: 12000 }],
+      FEB_PERIOD,
+    );
+    expect(preview.excluded).toHaveLength(0);
+    expect(preview.willChange).toEqual([expect.objectContaining({
+      contractLineId: item.contractLineId,
+      servicePeriodStart: FEB_PERIOD,
+      currentRateCents: 10000,
+      newRateCents: 12000,
+    })]);
+
+    const book = await makeBook('After January invoice', FEB_START);
+    await stampPriceBook(item.serviceId, 12000, FEB_START, book);
+    const february = await invoiceCycle(FEB_START, MAR_START);
+    expect(february.subtotal).toBe(12000);
+  });
+
   it('T11: previewCatalogPriceChanges with one change equals previewServicePriceChange', async () => {
     const a = await seedInheritedLine('T11 a', 10000, JAN_START);
     const b = await seedInheritedLine('T11 b', 10000, JAN_START);

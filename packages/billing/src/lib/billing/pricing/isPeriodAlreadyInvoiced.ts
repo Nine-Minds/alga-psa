@@ -47,7 +47,7 @@ export async function isPeriodAlreadyInvoiced(
     // nothing about the line's hourly time, which a price change still reprices.
     .whereNot("charge_family", "prepaid_block")
     .where("service_period_start", "<", period.end)
-    .where("service_period_end", ">=", period.start)
+    .where("service_period_end", ">", period.start)
     .where("obligation_id", contractLineId)
     .first();
 
