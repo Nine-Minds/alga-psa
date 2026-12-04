@@ -158,6 +158,33 @@ ORDER BY mismatched_lines DESC;
   belong to the separate card. This card changes effective-frequency selection
   and normalization only.
 
+## Automated review response
+
+Three items from the automated review of this PR were addressed; one was
+declined as incorrect.
+
+- Declined. The review reported the `'use server'` directive in
+  `packages/billing/src/actions/contractActions.ts` as invalid because a comment
+  precedes it. A directive prologue may follow comments — only a *statement*
+  before it would demote it — and these two lines are byte-identical to `main`.
+  No change was made.
+- `contractActions.ts` imported `clientCadenceFrequencyRule` twice, under both
+  the `@alga-psa/shared/...` and `@shared/...` spellings. Merged into the single
+  spelling the file already uses for its other eight shared imports. The
+  duplicate was benign only because `isClientCadenceFrequencyNotAllowedError`
+  falls back to a duck-typed `code` check behind its `instanceof`; one specifier
+  removes that latent two-class-identity hazard.
+- The frequency audit panel hides itself at a zero count, so a failed initial
+  load rendered exactly like a clean tenant. A message error or a thrown error
+  now renders a short translated line; a permission error still hides the panel,
+  since a subject who may not read the audit is not shown an error about it.
+- The custom contract line dialog keeps Save disabled until the client's billing
+  cycle is known, but `ContractLines` defaults `clientId` to null. On a contract
+  with no client, the only sentence on screen blamed billing read access and
+  sent the reader to an administrator — a fix that cannot work, because there is
+  no client to be permitted to. That case now names the real reason and the
+  choice that does save. The refusal itself is unchanged.
+
 ## Validation
 
 The committed reproduction covers six monthly windows: the quarterly fixed line
