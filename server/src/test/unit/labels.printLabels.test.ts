@@ -15,20 +15,41 @@ const vm = (id: string): LabelViewModel => ({
 
 const L = (ids: string[]) => ids.map((recordId) => ({ recordId }));
 
+const productVm = (id: string): LabelViewModel => ({
+  labelClass: 'product-identity', entityType: 'product', recordId: id,
+  url: `https://x.test/msp/inventory/stock?productId=${id}`, identifier: 'FTS-00064', code128Value: 'FTS-00064',
+  title: 'UniFi 6 Pro', clientName: null, detail: 'Ubiquiti', secondaryIdentifier: null, serialSuffix: null,
+  product: {
+    sku: 'FTS-00064', manufacturerBarcode: null, manufacturer: 'Ubiquiti', vendor: null, categoryLabel: null,
+    unitOfMeasure: null, priceLine: null, storageLocation: null, forLine: null,
+  },
+});
+
 const setup = (readable: string[], userType = 'internal') => {
   const provider: LabelViewModelProvider = {
     entityType: 'ticket', labelClass: 'ticket-work-tag',
     getLabelViewModels: vi.fn(async (_c, ids) => ids.map((i) => (readable.includes(i) ? vm(i) : null))),
   };
+  const productProvider: LabelViewModelProvider = {
+    entityType: 'product', labelClass: 'product-identity',
+    getLabelViewModels: vi.fn(async (_c, ids) => ids.map((i) => (readable.includes(i) ? productVm(i) : null))),
+  };
   const renderPdf = vi.fn(async (..._args: unknown[]): Promise<{ pdf: Buffer; labels: number; sheets: number; missingImages?: number; unavailableImages?: number }> => ({ pdf: Buffer.from('%PDF'), labels: 1, sheets: 1 }));
+  const getProductLabelParts = vi.fn(async (_c: unknown, subjects: ReadonlyArray<{ recordId: string; locationId?: string }>) =>
+    subjects.map((subject) => ({
+      storageLocation: subject.locationId ? `Location ${subject.locationId.slice(0, 4)}` : 'Default warehouse',
+      forLine: 'Emerald City Dental',
+    })),
+  );
   const deps: PrintLabelsDeps = {
-    providers: { 'ticket-work-tag': provider, 'asset-identity': undefined, 'stock-unit-identity': undefined, 'staging-container': undefined, 'rma-work-tag': undefined },
+    providers: { 'ticket-work-tag': provider, 'asset-identity': undefined, 'stock-unit-identity': undefined, 'staging-container': undefined, 'rma-work-tag': undefined, 'product-identity': productProvider },
     renderPdf, describeClientError: () => null,
     resolveTemplate: vi.fn(async () => ({ ok: true as const, templateCode: 'standard-ticket-work-tag', templateAst: null })) as never,
     getLinkedAssetParts: vi.fn(async (_c, subjects: unknown[]) => subjects.map(() => null)) as never,
+    getProductLabelParts: getProductLabelParts as never,
   };
   const caller = { user: { user_type: userType } as never, tenant: 't', baseUrl: 'https://x.test' };
-  return { deps, provider, renderPdf, caller };
+  return { deps, provider, productProvider, renderPdf, getProductLabelParts, caller };
 };
 
 describe('printLabels', () => {
@@ -527,5 +548,87 @@ describe('printLabels', () => {
         labels: [{ labelClass: 'staging-container', recordId: A }, { labelClass: 'ticket-work-tag', recordId: C }],
       })).toEqual({ ok: false, status: 422, message: '1 of 2 labels cannot be printed' });
     });
+  });
+});
+
+describe('printLabels: product labels', () => {
+  const LOC = '55555555-5555-4555-8555-555555555555';
+  const SO = '66666666-6666-4666-8666-666666666666';
+  const TR = '77777777-7777-4777-8777-777777777777';
+  const items = (s: ReturnType<typeof setup>) =>
+    ((s.renderPdf.mock.calls[0] as unknown[])[1] as Array<{ viewModel: LabelViewModel }>).map((i) => i.viewModel);
+
+  it('merges the resolved storage location and For line into each product label, in request order', async () => {
+    const s = setup([A, B]);
+    const result = await printLabels(s.deps, s.caller, {
+      labelClass: 'product-identity',
+      labels: [{ recordId: B, locationId: LOC }, { recordId: A }, { recordId: B, locationId: LOC }],
+      productContext: { salesOrderId: SO },
+    });
+    expect(result.ok).toBe(true);
+    expect(items(s).map((vm) => [vm.recordId, vm.product?.storageLocation])).toEqual([
+      [B, 'Location 5555'],
+      [A, 'Default warehouse'],
+      [B, 'Location 5555'],
+    ]);
+    expect(items(s).every((vm) => vm.product?.forLine === 'Emerald City Dental')).toBe(true);
+    // The context dep sees exactly the product subjects, in order, with their own locations.
+    expect(s.getProductLabelParts.mock.calls[0][1]).toEqual([
+      { recordId: B, locationId: LOC }, { recordId: A }, { recordId: B, locationId: LOC },
+    ]);
+    expect(s.getProductLabelParts.mock.calls[0][2]).toEqual({ salesOrderId: SO });
+  });
+
+  it('a quantity is repeated subjects: each one is its own label, order preserved', async () => {
+    const s = setup([A, B]);
+    await printLabels(s.deps, s.caller, {
+      labelClass: 'product-identity',
+      labels: [{ recordId: A }, { recordId: A }, { recordId: A }, { recordId: B }],
+    });
+    expect(items(s).map((vm) => vm.recordId)).toEqual([A, A, A, B]);
+    // One provider read per distinct record, however many labels it prints.
+    expect((s.productProvider.getLabelViewModels as ReturnType<typeof vi.fn>).mock.calls[0][1]).toEqual([A, B]);
+  });
+
+  it('drops locationId on any other class instead of refusing it', async () => {
+    const s = setup([A]);
+    const result = await printLabels(s.deps, s.caller, {
+      labelClass: 'ticket-work-tag',
+      labels: [{ recordId: A, locationId: LOC }],
+    });
+    expect(result.ok).toBe(true);
+    expect(s.getProductLabelParts).not.toHaveBeenCalled();
+  });
+
+  it('refuses a productContext that is not a product-only batch, names both origins, or is malformed', async () => {
+    const s = setup([A]);
+    const refusals = await Promise.all([
+      printLabels(s.deps, s.caller, { labelClass: 'ticket-work-tag', labels: L([A]), productContext: { salesOrderId: SO } }),
+      printLabels(s.deps, s.caller, {
+        labels: [{ labelClass: 'product-identity', recordId: A }, { labelClass: 'ticket-work-tag', recordId: A }],
+        productContext: { salesOrderId: SO },
+      }),
+      printLabels(s.deps, s.caller, { labelClass: 'product-identity', labels: L([A]), productContext: { salesOrderId: SO, transferId: TR } }),
+      printLabels(s.deps, s.caller, { labelClass: 'product-identity', labels: L([A]), productContext: { salesOrderId: 'not-a-uuid' } }),
+      printLabels(s.deps, s.caller, { labelClass: 'product-identity', labels: L([A]), productContext: [] }),
+    ]);
+    expect(refusals.map((r) => (r.ok ? null : r.status))).toEqual([400, 400, 400, 400, 400]);
+    expect(s.renderPdf).not.toHaveBeenCalled();
+  });
+
+  it('refuses a malformed locationId on a product label', async () => {
+    const s = setup([A]);
+    const result = await printLabels(s.deps, s.caller, {
+      labelClass: 'product-identity',
+      labels: [{ recordId: A, locationId: 'shelf-b3' }],
+    });
+    expect(result).toMatchObject({ ok: false, status: 400 });
+  });
+
+  it('accepts a product batch with no context at all', async () => {
+    const s = setup([A]);
+    const result = await printLabels(s.deps, s.caller, { labelClass: 'product-identity', labels: L([A]) });
+    expect(result.ok).toBe(true);
+    expect(s.getProductLabelParts.mock.calls[0][2]).toEqual({});
   });
 });

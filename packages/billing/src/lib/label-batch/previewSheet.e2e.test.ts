@@ -6,7 +6,7 @@
  * skips, without one.
  */
 import { afterAll, describe, expect, it } from 'vitest';
-import { LABEL_CLASS_ENTITY_TYPE, recordUrl, type LabelViewModel, type TemplateAst } from '@alga-psa/types';
+import { LABEL_CLASS_ENTITY_TYPE, customPageSizeToMm, recordUrl, type LabelViewModel, type TemplateAst } from '@alga-psa/types';
 
 import { browserPoolService } from '../../services/browserPoolService';
 import { evaluateTemplateAst } from '../invoice-template-ast/evaluator';
@@ -20,7 +20,8 @@ import {
   STANDARD_LABEL_TEMPLATE_ASTS,
   getStandardLabelTemplateAstByCode,
 } from '../label-template-ast/standardTemplates';
-import { renderLabelBatchHtml } from './renderLabelBatchHtml';
+import { isWorksheetLabelTemplate } from './layout';
+import { buildLabelModel, renderLabelBatchHtml } from './renderLabelBatchHtml';
 
 const BASE = 'https://psa.example.com';
 const ENTITY_BY_CLASS = LABEL_CLASS_ENTITY_TYPE;
@@ -82,31 +83,17 @@ async function measure(
 }
 
 /**
- * Per-code print page and printable-area guide: thermal tags print on the 4 x 2 in roll with the
- * 3 mm margin (round(3 mm to px) = 11 px); the customer worksheets print on their own paper
- * (Letter or A4) with their 15 mm margin (round(15 mm to px) = 57 px). Page sizes are the exact
- * 96 CSS px/in conversions (A4 in mm is not integral at 96 dpi). A worksheet cell is a flow
- * section, so it is width-bound and lets content spill past the page edge instead of clipping.
+ * Page and printable-area geometry come from each template's OWN declared page size and margin — the
+ * 4 x 2 in roll with its 3 mm margin for most tags, 2.125 x 1 in for the two small product labels,
+ * Letter / A4 with a 15 mm margin for the customer worksheets — so a new label size needs nothing here.
+ * Only the clipping differs by kind, and the declared page decides that too (`isWorksheetLabelTemplate`):
+ * a worksheet cell is a flow section, width-bound, letting content spill onto the next page instead of
+ * clipping, while every thermal tag cell clips at the label edge.
  */
-const GEOMETRY_BY_CODE: Record<string, {
-  width: number;
-  height: number;
-  unit: 'in' | 'mm';
-  frame: number;
-  pageH: number;
-  marginPx: number;
-  cellOverflow: string;
-}> = {
-  'standard-ticket-customer-worksheet': { width: 8.5, height: 11, unit: 'in', frame: 816, pageH: 1056, marginPx: 57, cellOverflow: 'visible' },
-  'standard-ticket-customer-worksheet-a4': { width: 210, height: 297, unit: 'mm', frame: 793.6875, pageH: 1122.5197, marginPx: 57, cellOverflow: 'visible' },
-};
-const TAG_GEOMETRY = { width: 4, height: 2, unit: 'in' as const, frame: 384, pageH: 192, marginPx: 11, cellOverflow: 'hidden' };
-const geometryFor = (code: string) => GEOMETRY_BY_CODE[code] ?? TAG_GEOMETRY;
-
 const viewModelFor = (code: string): LabelViewModel => {
   const labelClass = LABEL_CLASS_BY_STANDARD_CODE[code];
   const entityType = ENTITY_BY_CLASS[labelClass];
-  const sample = buildSampleLabelViewModel();
+  const sample = buildSampleLabelViewModel(labelClass);
   const options = entityType === 'staging_container' ? { projectId: SAMPLE_PROJECT_ID } : {};
   const sequence = labelClass === 'staging-container' ? { n: 3, total: 5 } : null;
   return { ...sample, labelClass, entityType, sequence, url: recordUrl(entityType, sample.recordId, BASE, options) } as LabelViewModel;
@@ -123,42 +110,60 @@ describe('designer preview sheet matches the printed label cell', () => {
   });
 
   for (const code of Object.keys(STANDARD_LABEL_TEMPLATE_ASTS)) {
-    it(`${code}: same sheet, same clipping, every node in the same place`, async () => {
-      const geometry = geometryFor(code);
-      const { frame: framePx, pageH: pagePx, marginPx, cellOverflow } = geometry;
+    it(`${code}: same sheet as its own page size, same clipping, every node in the same place`, async () => {
       const ast = getStandardLabelTemplateAstByCode(code) as TemplateAst;
       const viewModel = viewModelFor(code);
+      // Each template declares the page it is designed for; the preview sheet is that page, whatever
+      // size it is (4 x 2 in for most tags, 2.125 x 1 in for the two small product labels, Letter / A4
+      // for the customer worksheets).
+      const printSettings = ast.metadata!.printSettings!;
+      const pageSize = printSettings.customPageSize!;
+      const { widthMm, heightMm } = customPageSizeToMm(pageSize);
+      const cssPx = (mm: number) => (mm / 25.4) * 96;
+      const sheetW = cssPx(widthMm);
+      const sheetH = cssPx(heightMm);
+      const marginPx = cssPx(printSettings.marginMm ?? 0);
+      const isFlow = isWorksheetLabelTemplate(viewModel.labelClass, ast.metadata);
+      const cellOverflow = isFlow ? 'visible' : 'hidden';
 
-      const evaluation = evaluateTemplateAst(ast, viewModel as unknown as Record<string, unknown>);
+      // The designer preview shows what the label prints, so it evaluates the same model the print path
+      // builds: hidden fields nulled (the opt-in product lines), display lines derived, the same
+      // worksheet line budget keyed on the declared page.
+      const previewModel = buildLabelModel(viewModel, viewModel.tenantClient, ast.metadata?.labelSettings?.hiddenFields, {
+        worksheet: isFlow,
+      });
+      const evaluation = evaluateTemplateAst(ast, previewModel as unknown as Record<string, unknown>);
       const previewHtml = await renderTemplateAstHtmlDocument(ast, evaluation, {
         title: 'Preview',
         previewSheet: resolveTemplatePreviewSheetFromAst(ast, getDocumentTypeRegistryEntry('work-tag').printGeometry)!,
       });
       const printed = await renderLabelBatchHtml([{ templateCode: code, viewModel }], {
         kind: 'one-per-page',
-        pageSize: { width: geometry.width, height: geometry.height, unit: geometry.unit },
+        pageSize,
       });
 
-      const isFlow = cellOverflow === 'visible';
       // A worksheet prints on a named page whose margin is the template margin, so its cell starts at
       // the margin and is as wide as the page's content box; a tag cell is the whole label.
       const inset = isFlow ? marginPx : 0;
       const preview = await measure(previewHtml, 'screen', `.${PREVIEW_SHEET_CLASS}`);
-      const paper = await measure(printed.html, 'print', '.label-cell', isFlow ? framePx - marginPx * 2 : undefined);
+      const paper = await measure(printed.html, 'print', '.label-cell', isFlow ? sheetW - marginPx * 2 : undefined);
+
+      // Within a pixel: an inch size travels through mm and the browser rounds to device pixels.
+      const nearly = (actual: number, expected: number) => expect(Math.abs(actual - expected)).toBeLessThan(1.5);
 
       // The sheet IS the label (or the worksheet page) at 96 CSS px/in, clipped like the cell.
-      expect(preview.frame.w).toBeCloseTo(framePx, 1);
-      expect(preview.frame.h).toBeCloseTo(pagePx, 1);
-      expect(paper.frame.w).toBeCloseTo(framePx - inset * 2, 1);
+      nearly(preview.frame.w, sheetW);
+      nearly(preview.frame.h, sheetH);
+      nearly(paper.frame.w, sheetW - inset * 2);
       if (isFlow) {
         const pageRule = /@page (label-flow-\d+) \{ size: ([\d.]+)mm ([\d.]+)mm; margin: ([\d.]+)mm; \}/.exec(printed.html);
         expect(pageRule).not.toBeNull();
         const toPx = (mm: string) => (Number(mm) * 96) / 25.4;
-        expect(toPx(pageRule![2])).toBeCloseTo(framePx, 1);
-        expect(toPx(pageRule![3])).toBeCloseTo(pagePx, 1);
-        expect(toPx(pageRule![4])).toBeCloseTo(marginPx, 1);
+        nearly(toPx(pageRule![2]), sheetW);
+        nearly(toPx(pageRule![3]), sheetH);
+        nearly(toPx(pageRule![4]), marginPx);
       } else {
-        expect(paper.frame.h).toBeCloseTo(pagePx, 1);
+        nearly(paper.frame.h, sheetH);
       }
       expect(preview.frame.overflow).toBe('hidden');
       expect(paper.frame.overflow).toBe(cellOverflow);
@@ -167,10 +172,10 @@ describe('designer preview sheet matches the printed label cell', () => {
       const root = paper.nodes.root;
       expect(root).toBeDefined();
       expect(preview.guide).not.toBeNull();
-      expect(preview.guide!.x).toBeCloseTo(marginPx, 0);
-      expect(preview.guide!.y).toBeCloseTo(marginPx, 0);
-      expect(preview.guide!.w).toBeCloseTo(framePx - marginPx * 2, 0);
-      expect(preview.guide!.h).toBeCloseTo(pagePx - marginPx * 2, 0);
+      nearly(preview.guide!.x, marginPx);
+      nearly(preview.guide!.y, marginPx);
+      nearly(preview.guide!.w, sheetW - 2 * marginPx);
+      nearly(preview.guide!.h, sheetH - 2 * marginPx);
 
       // Every node the template renders is in the same place, at the same size, in both. On a worksheet
       // the page-sized root is the page itself (its padding moved to the @page margin), so it is the

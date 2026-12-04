@@ -57,6 +57,7 @@ export default defineConfig({
       // CI job — listing them here keeps both invocations covering the seam
       // instead of silently reporting "No test files found".
       'src/actions/documentTemplateActions.worksheetPreview.test.ts',
+      'src/actions/documentTemplateActions.labelQrContent.test.ts',
       'src/actions/documentTemplateActions.tenantBranding.test.ts',
       'src/actions/finalizeInvoice.authorization.test.ts',
       'src/actions/materialActions.readAuthorization.test.ts',
@@ -95,6 +96,7 @@ export default defineConfig({
       // same reason as the suites above.
       'src/components/settings/billing/ServiceCatalogManager.search.contract.test.tsx',
       'src/components/settings/billing/ProductsManager.bulkActions.contract.test.tsx',
+      'src/components/settings/billing/ProductsManager.printLabels.test.tsx',
       // Server-side sorting on both catalog lists — listed for the same reason as
       // the suites above.
       'src/components/settings/billing/catalogSorting.contract.test.tsx',
@@ -196,6 +198,9 @@ export default defineConfig({
       'src/components/invoice-designer/utils/documentKind.test.ts',
       // Designer FIELDS-panel locale copy must match the field catalog in every locale.
       'src/components/invoice-designer/fields/fieldLocaleParity.test.ts',
+      // A label class or field added to the contracts needs its name in every locale,
+      // or a translated designer shows English beside its translated siblings.
+      'src/components/billing-dashboard/documents/labelClassLocaleParity.test.ts',
       // Country-driven date shape: a document is dated the way its recipient
       // writes dates, whatever language it is written in.
       'src/lib/invoice-template-ast/fieldFormatting.country.test.ts',

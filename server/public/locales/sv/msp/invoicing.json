@@ -3018,7 +3018,8 @@
       "asset-identity": "Tillgångsetikett",
       "stock-unit-identity": "Lagerenhetsetikett",
       "staging-container": "Etikett för plocklåda",
-      "rma-work-tag": "RMA-etikett"
+      "rma-work-tag": "RMA-etikett",
+      "product-identity": "Produktetikett"
     },
     "labelFields": {
       "clientName": "Kundnamn",
@@ -3031,7 +3032,14 @@
       "custodyLocation": "Förvaringsplats",
       "nextAction": "Nästa åtgärd",
       "tenantLogo": "Företagslogotyp",
-      "tenantName": "Företagsnamn"
+      "tenantName": "Företagsnamn",
+      "productPrice": "Pris",
+      "productStorageLocation": "Lagerplats",
+      "productForLine": "För (kund / order)",
+      "productManufacturerBarcode": "Tillverkarens streckkod",
+      "productVendor": "Leverantör",
+      "productCategory": "Produktkategori",
+      "productUnitOfMeasure": "Måttenhet"
     }
   },
   "errors": {

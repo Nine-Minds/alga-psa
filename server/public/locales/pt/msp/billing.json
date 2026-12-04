@@ -797,7 +797,9 @@
         "preview": "Permissão negada: não é possível pré-visualizar os modelos de documento",
         "readSalesOrders": "Permissão negada: não é possível ler os pedidos de venda"
       },
-      "existingNotFound": "Documento não encontrado."
+      "existingNotFound": "Documento não encontrado.",
+      "labelQrContent": "Um código QR de etiqueta só pode conter o link do registro; «{{node}}» contém outra coisa.",
+      "labelQrContentProduct": "Um código QR de etiqueta de produto só pode conter o link do registro ou o SKU do produto; «{{node}}» contém outra coisa."
     },
     "billingProfile": {
       "periodOrder": "Escolha um período cujo início seja anterior ou igual ao fim.",

@@ -1277,7 +1277,12 @@
     "title": "Bestellungen",
     "unnamedProduct": "Unbenanntes Produkt",
     "vendorRequired": "Lieferant ist erforderlich",
-    "vendorsLoadError": "Lieferanten konnten nicht geladen werden."
+    "vendorsLoadError": "Lieferanten konnten nicht geladen werden.",
+    "labels": {
+      "offer": "{{quantity}} × {{product}} erhalten. Dafür Etiketten drucken?",
+      "printProduct": "Produktetiketten drucken",
+      "printUnits": "Einheitenetiketten drucken ({{count}})"
+    }
   },
   "rma": {
     "caseOpened": "RMA-Fall eröffnet.",
@@ -1498,7 +1503,8 @@
       "reopening": "Wird wieder geöffnet…",
       "cancelSalesOrder": "Kundenauftrag stornieren",
       "moreActions": "Weitere Aktionen",
-      "orderPdfs": "Auftrags-PDFs"
+      "orderPdfs": "Auftrags-PDFs",
+      "printLabel": "Etikett drucken"
     },
     "addSalesOrder": "Kundenauftrag hinzufügen",
     "allocationMode": {
@@ -1696,10 +1702,16 @@
   },
   "stock": {
     "actions": {
+      "printLabel": "Etikett drucken",
       "receive": "Erfassen"
     },
     "badge": {
       "serial": "Seriennummer"
+    },
+    "bulk": {
+      "printLabels": "Etiketten drucken",
+      "selectAll": "Alle Produkte auswählen",
+      "selectedCount": "{{count}} ausgewählt"
     },
     "clearFilters": "Filter zurücksetzen",
     "columns": {
@@ -1728,6 +1740,7 @@
     },
     "loadLocationsFailed": "Standorte konnten nicht geladen werden.",
     "loadProductsFailed": "Produkte konnten nicht geladen werden.",
+    "linkedProductNotTracked": "Für dieses Produkt wird kein Bestand verfolgt, daher ist hier nichts zu sehen. Aktivieren Sie die Bestandsverfolgung dafür unter Abrechnung → Produkte.",
     "needsAttention": "Erfordert Aufmerksamkeit",
     "rebuild": {
       "button": "Bestands-Caches neu aufbauen",
@@ -1947,6 +1960,10 @@
       "dispatched": "Versendet",
       "received": "Empfangen",
       "cancelled": "Storniert"
+    },
+    "printLabels": "Etiketten drucken",
+    "labels": {
+      "noLines": "Dieser Transfer hat keine Positionen zum Etikettieren."
     }
   },
   "vendorBills": {

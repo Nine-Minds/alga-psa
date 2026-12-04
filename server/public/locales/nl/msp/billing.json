@@ -797,7 +797,9 @@
         "preview": "Toestemming geweigerd: documentsjablonen kunnen niet worden voorvertoond",
         "readSalesOrders": "Toegang geweigerd: verkooporders kunnen niet worden gelezen"
       },
-      "existingNotFound": "Document niet gevonden."
+      "existingNotFound": "Document niet gevonden.",
+      "labelQrContent": "Een QR-code op een label mag alleen de recordlink bevatten; “{{node}}” bevat iets anders.",
+      "labelQrContentProduct": "Een QR-code op een productlabel mag alleen de recordlink of de SKU van het product bevatten; “{{node}}” bevat iets anders."
     },
     "billingProfile": {
       "periodOrder": "Kies een periode waarvan de start op of vóór het einde ligt.",
