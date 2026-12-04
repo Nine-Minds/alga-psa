@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import '../../../../../test-utils/nextApiMock';
 import { setupCommonMocks } from '../../../../../test-utils/testMocks';
 import { v4 as uuidv4 } from 'uuid';
+import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 
 import { TextEncoder as NodeTextEncoder } from 'util';
 import { TestContext } from '../../../../../test-utils/testContext';
@@ -567,8 +568,9 @@ describe('Catalog price resolution – fixed path', () => {
   async function seedCadOverrideMemberLine(
     mixed: boolean,
     memberKind: 'unit-service' | 'product',
-    options: { includeCadCatalogPrice?: boolean } = {},
+    options: { includeCadCatalogPrice?: boolean; currency?: string } = {},
   ) {
+    const currency = options.currency ?? 'CAD';
     await context.db('default_billing_settings')
       .where({ tenant: context.tenantId })
       .del();
@@ -582,8 +584,8 @@ describe('Catalog price resolution – fixed path', () => {
 
     const memberServiceId = await createTestService(context, {
       service_name: mixed
-        ? (memberKind === 'product' ? 'Mixed CAD product' : 'Mixed CAD seat')
-        : (memberKind === 'product' ? 'Product-only CAD line item' : 'Unit-only CAD seat'),
+        ? (memberKind === 'product' ? `Mixed ${currency} product` : `Mixed ${currency} seat`)
+        : (memberKind === 'product' ? `Product-only ${currency} line item` : `Unit-only ${currency} seat`),
       billing_method: 'fixed',
       default_rate: 800,
       seedServicePrice: false,
@@ -596,21 +598,21 @@ describe('Catalog price resolution – fixed path', () => {
     if (options.includeCadCatalogPrice !== false) {
       await updateCatalogPrice(context, memberServiceId, {
         rateCents: 800,
-        currency: 'CAD',
+        currency,
         effectiveDate: '1970-01-01',
       });
     }
 
     const lineServiceId = mixed
       ? await createTestService(context, {
-          service_name: 'Mixed CAD bundle member',
+          service_name: `Mixed ${currency} bundle member`,
           billing_method: 'fixed',
           default_rate: 800,
           seedServicePrice: false,
         })
       : memberServiceId;
     const { contractLineId, contractId } = await createFixedPlanAssignment(context, lineServiceId, {
-      planName: mixed ? 'CAD bundle and unit override' : 'CAD unit-only override',
+      planName: mixed ? `${currency} bundle and unit override` : `${currency} unit-only override`,
       baseRateCents: 800,
       quantity: 1,
       startDate: '2023-01-01',
@@ -618,10 +620,10 @@ describe('Catalog price resolution – fixed path', () => {
     });
     await context.db('contracts')
       .where({ tenant: context.tenantId, contract_id: contractId })
-      .update({ currency_code: 'CAD' });
+      .update({ currency_code: currency });
     await context.db('clients')
       .where({ tenant: context.tenantId, client_id: context.clientId })
-      .update({ default_currency_code: 'CAD' });
+      .update({ default_currency_code: currency });
 
     if (mixed) {
       const bundleConfig = await context.db('contract_line_service_configuration')
@@ -1244,14 +1246,16 @@ describe('Catalog price resolution – fixed path', () => {
   });
 
   it.each([
-    { caseName: 'negative CAD rate', unitRateCents: -100, quantity: 2, rejected: true },
-    { caseName: 'valid zero CAD rate', unitRateCents: 0, quantity: 2, rejected: false },
-    { caseName: 'zero quantity with negative CAD rate', unitRateCents: -100, quantity: 0, rejected: false },
+    { caseName: 'negative CAD rate', currency: 'CAD', unitRateCents: -100, quantity: 2, rejected: true },
+    { caseName: 'negative JPY rate', currency: 'JPY', unitRateCents: -100, quantity: 2, rejected: true },
+    { caseName: 'valid zero CAD rate', currency: 'CAD', unitRateCents: 0, quantity: 2, rejected: false },
+    { caseName: 'zero quantity with negative CAD rate', currency: 'CAD', unitRateCents: -100, quantity: 0, rejected: false },
   ])(
     'uses the invoice scheduled-unit-rate validity rule for $caseName',
-    async ({ unitRateCents, quantity, rejected }) => {
+    async ({ currency, unitRateCents, quantity, rejected }) => {
       const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(true, 'unit-service', {
         includeCadCatalogPrice: false,
+        currency,
       });
       await setLineProvenance(context, contractLineId, 'inherited');
       const bundleMember = await context.db('contract_line_services')
@@ -1259,10 +1263,10 @@ describe('Catalog price resolution – fixed path', () => {
         .whereNot('service_id', memberServiceId)
         .first('service_id');
       await updateCatalogPrice(context, bundleMember.service_id, {
-        rateCents: 500, currency: 'CAD', effectiveDate: '1970-01-01',
+        rateCents: 500, currency, effectiveDate: '1970-01-01',
       });
       await updateCatalogPrice(context, memberServiceId, {
-        rateCents: unitRateCents, currency: 'CAD', effectiveDate: '1970-01-01',
+        rateCents: unitRateCents, currency, effectiveDate: '1970-01-01',
       });
       const config = await context.db('contract_line_service_configuration')
         .where({ tenant: context.tenantId, contract_line_id: contractLineId, service_id: memberServiceId })
@@ -1280,28 +1284,30 @@ describe('Catalog price resolution – fixed path', () => {
       });
 
       const preview = await previewCatalogPriceChanges(context.db, context.tenantId,
-        [{ serviceId: bundleMember.service_id, currency: 'CAD', newRateCents: 900 }], '2023-02-01');
+        [{ serviceId: bundleMember.service_id, currency, newRateCents: 900 }], '2023-02-01');
       const invoiceBeforeChange = await invoiceCycle('2023-01-01', '2023-02-01').catch((error) => String(error));
       await updateCatalogPrice(context, bundleMember.service_id, {
-        rateCents: 900, currency: 'CAD', effectiveDate: '2023-02-01',
+        rateCents: 900, currency, effectiveDate: '2023-02-01',
       });
       const invoiceAfterChange = await invoiceCycle('2023-02-01', '2023-03-01').catch((error) => String(error));
 
       if (rejected) {
-        expect(invoiceBeforeChange).toMatch(/has no CAD unit price/);
-        expect(invoiceAfterChange).toMatch(/has no CAD unit price/);
+        expect(invoiceBeforeChange).toMatch(new RegExp(`has no ${currency} unit price`));
+        expect(invoiceAfterChange).toMatch(new RegExp(`has no ${currency} unit price`));
         const excluded = preview.excluded.find((row) => row.contractLineId === contractLineId);
         expect(excluded).toMatchObject({ currentRateCents: null, newRateCents: null, deltaCents: 0 });
-        expect(excluded?.reason).toMatch(/Mixed CAD seat has an invalid CAD unit price \(-100 cents\)/);
+        expect(excluded?.reason).toBe(
+          `Cannot estimate this line because Mixed ${currency} seat has an invalid ${currency} unit price (${formatCurrencyFromMinorUnits(-100, 'en-US', currency)}).`,
+        );
         expect(preview.willChange.some((row) => row.contractLineId === contractLineId)).toBe(false);
-        expect(preview.totalMonthlyDeltaByCurrency.CAD ?? 0).toBe(0);
+        expect(preview.totalMonthlyDeltaByCurrency[currency] ?? 0).toBe(0);
       } else {
-        expect(invoiceBeforeChange).toMatchObject({ subtotal: 500, currencyCode: 'CAD' });
-        expect(invoiceAfterChange).toMatchObject({ subtotal: 900, currencyCode: 'CAD' });
+        expect(invoiceBeforeChange).toMatchObject({ subtotal: 500, currencyCode: currency });
+        expect(invoiceAfterChange).toMatchObject({ subtotal: 900, currencyCode: currency });
         const row = preview.willChange.find((candidate) => candidate.contractLineId === contractLineId);
         expect(row).toMatchObject({ currentRateCents: 500, newRateCents: 900, deltaCents: 400 });
         expect(preview.excluded.some((candidate) => candidate.contractLineId === contractLineId)).toBe(false);
-        expect(preview.totalMonthlyDeltaByCurrency.CAD).toBe(400);
+        expect(preview.totalMonthlyDeltaByCurrency[currency]).toBe(400);
       }
     },
   );

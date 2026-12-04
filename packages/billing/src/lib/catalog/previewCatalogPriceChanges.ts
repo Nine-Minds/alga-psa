@@ -14,6 +14,7 @@
 
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import {
   loadFixedLineRateInputs,
   toResolverInput,
@@ -567,10 +568,10 @@ export async function previewCatalogPriceChanges(
         const rates = [currentResolution, newResolution].map(
           (resolution) => resolution.catalogMemberRates.get(service.config_id)?.rateCents ?? null,
         );
-        const invalidRate = rates.find((rate) => rate !== null && rate < 0);
+        const invalidRate = rates.find((rate): rate is number => rate !== null && rate < 0);
         return invalidRate === undefined
           ? []
-          : [`${serviceNameById?.get(serviceId) ?? serviceId} has an invalid ${bundle.currency} unit price (${invalidRate} cents)`];
+          : [`${serviceNameById?.get(serviceId) ?? serviceId} has an invalid ${bundle.currency} unit price (${formatCurrencyFromMinorUnits(invalidRate, undefined, bundle.currency)})`];
       });
       const hasUnresolvedUnitService = unitServiceNames.length > 0;
       const unresolvedPricing = hasUnresolvedUnitService
