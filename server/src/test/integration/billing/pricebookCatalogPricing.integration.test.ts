@@ -519,6 +519,60 @@ describe('pricebook catalog pricing: the single writer', () => {
     expect(Number((await context.db('service_catalog').where({ service_id: serviceId }).first()).default_rate)).toBe(1000);
   });
 
+  it('keeps each currency display order from its effective published row when primary currency changes', async () => {
+    await context.db('default_billing_settings')
+      .insert({ tenant: context.tenantId, default_currency_code: 'CAD', zero_dollar_invoice_handling: 'normal', suppress_zero_dollar_invoices: false })
+      .onConflict('tenant').merge({ default_currency_code: 'CAD' });
+    const serviceId = await createTestService(context, {
+      service_name: 'Switched primary currency', billing_method: 'fixed', default_rate: 900,
+      currency_code: 'CAD', seedServicePrice: false,
+    });
+    const initialDate = addDays(TODAY, -60);
+    const switchDate = addDays(TODAY, -30);
+    const initialBook = await makeBook('CAD primary history', initialDate);
+    const switchBook = await makeBook('EUR primary history', switchDate);
+    await context.db('service_prices').insert([
+      { price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD', rate: 1000, effective_date: initialDate, display_order: 0, price_book_id: initialBook },
+      { price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD', rate: 1100, effective_date: switchDate, display_order: 1, price_book_id: switchBook },
+      { price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'EUR', rate: 900, effective_date: switchDate, display_order: 0, price_book_id: switchBook },
+    ]);
+
+    const firstDate = TODAY;
+    const nextDate = addDays(firstDate, 1);
+    const publishOne = async (date: string, currency: string, rate: number, name: string) => {
+      const bookId = await makeBook(name, date, 'draft');
+      const migrationJobId = uuidv4();
+      await context.db('migration_jobs').insert({
+        tenant: context.tenantId, migration_job_id: migrationJobId, owner_user_id: context.userId,
+        source_file_name: `${name}.amp`, package_sha256: migrationJobId, state: 'applying',
+        price_book_id: bookId, price_book_currency_code: currency,
+      });
+      await context.db('catalog_price_book_staged_prices').insert({
+        tenant: context.tenantId, staged_price_id: uuidv4(), migration_job_id: migrationJobId,
+        price_book_id: bookId, price_id: uuidv4(), service_id: serviceId,
+        currency_code: currency, rate, effective_date: date, primary_currency_code: 'CAD', created_by: context.userId,
+      });
+      await context.db.transaction(async (trx) => {
+        await markPriceBookApplied(trx, context.tenantId, bookId, context.userId, date);
+        await publishStagedPriceBookRates(trx, context.tenantId, migrationJobId, bookId, date);
+      });
+    };
+
+    await publishOne(firstDate, 'CAD', 1250, 'CAD price after currency switch');
+    const cadAsOfFirstDate = await context.db('service_prices')
+      .where({ tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD' })
+      .where('effective_date', '<=', firstDate).orderBy('effective_date', 'desc').first();
+    expect([Number(cadAsOfFirstDate.rate), Number(cadAsOfFirstDate.display_order)]).toEqual([1250, 1]);
+    expect(Number((await context.db('service_catalog').where({ service_id: serviceId }).first()).default_rate)).toBe(900);
+
+    await publishOne(nextDate, 'EUR', 950, 'EUR price after currency switch');
+    const eurAsOfNextDate = await context.db('service_prices')
+      .where({ tenant: context.tenantId, service_id: serviceId, currency_code: 'EUR' })
+      .where('effective_date', '<=', nextDate).orderBy('effective_date', 'desc').first();
+    expect([Number(eurAsOfNextDate.rate), Number(eurAsOfNextDate.display_order)]).toEqual([950, 0]);
+    expect(Number((await context.db('service_catalog').where({ service_id: serviceId }).first()).default_rate)).toBe(950);
+  });
+
   it('preserves legacy CAD period history when EUR publishes first and CAD publishes the next day', async () => {
     await context.db('default_billing_settings')
       .insert({ tenant: context.tenantId, default_currency_code: 'CAD', zero_dollar_invoice_handling: 'normal', suppress_zero_dollar_invoices: false })

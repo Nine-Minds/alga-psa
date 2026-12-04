@@ -347,11 +347,16 @@ export async function publishStagedPriceBookRates(
         price_book_id: null, created_by: rows[0].created_by,
       });
     }
-    const existing = await db.table('service_prices').where({ service_id: serviceId }).orderBy('display_order').select('*');
+    const existing = await onlyPublishedPriceBookRows(
+      db.table('service_prices').where({ service_id: serviceId }),
+      'service_prices',
+    ).orderBy('effective_date', 'desc').orderBy('display_order').select('*');
     const existingByCurrencyDate = new Map(existing.map((row: any) => [`${row.currency_code}|${dateOf(row.effective_date)}`, row]));
     const orderByCurrency = new Map<string, number>();
     for (const row of existing as any[]) {
-      if (!orderByCurrency.has(String(row.currency_code))) orderByCurrency.set(String(row.currency_code), Number(row.display_order ?? 0));
+      if (dateOf(row.effective_date) <= effectiveDate && !orderByCurrency.has(String(row.currency_code))) {
+        orderByCurrency.set(String(row.currency_code), Number(row.display_order ?? 0));
+      }
     }
     let nextOrder = Math.max(-1, ...[...orderByCurrency.values()]) + 1;
     const inserts: any[] = [];

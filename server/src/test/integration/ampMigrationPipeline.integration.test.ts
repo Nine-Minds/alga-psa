@@ -2182,7 +2182,10 @@ describe('AMP migration pipeline integration', () => {
       await tenantTable(fixture.tenantId, 'migration_staged_records').where({ migration_job_id: second.migrationJobId }).update({ validation_state: 'valid', validation_errors: '[]' });
       const applied = await apply(fixture, second.migrationJobId);
       expect(applied.failed).toBe(1);
-      const outcome = await tenantTable(fixture.tenantId, 'migration_record_outcomes').where({ migration_job_id: second.migrationJobId }).first();
+      const priceRecord = await tenantTable(fixture.tenantId, 'migration_staged_records')
+        .where({ migration_job_id: second.migrationJobId, entity_type: 'catalog_prices' }).first();
+      const outcome = await tenantTable(fixture.tenantId, 'migration_record_outcomes')
+        .where({ migration_job_id: second.migrationJobId, migration_staged_record_id: priceRecord.migration_staged_record_id }).first();
       expect(JSON.stringify(outcome.errors)).toContain('CATALOG_PRICE_ALREADY_EFFECTIVE');
       const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(second.migrationJobId);
       expect(report[0].result).toBe('blocked:CATALOG_PRICE_ALREADY_EFFECTIVE');
