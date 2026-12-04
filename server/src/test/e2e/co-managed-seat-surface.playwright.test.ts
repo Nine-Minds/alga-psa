@@ -225,8 +225,9 @@ test.describe('Co-managed seat: the operational surface resolves per principal (
 /**
  * T009 (S7, F010 / F011), seat-technician steps: a seat technician adds a contact from Add Ticket.
  *
- * STATUS: written, NOT RUN. It needs the app server and the e2e database. Its selectors were checked against the
- * dev app while preparing the human review, where the same steps, driven by hand, passed. The server-side halves
+ * STATUS: written, NOT RUN. It needs the app server and the e2e database; Prepare Human Review must run it against
+ * the e2e stack. The add-client absence check is scoped to the quick-add contact dialog (the ticket's own client
+ * picker shows 'Add new client'). Ids were checked against component source. The server-side halves
  * ran as database tests:
  *   server/src/test/integration/coManagedSeatContactCreate.db.test.ts           create, other client, no client,
  *                                                                               revoked, generic duplicate
@@ -262,6 +263,8 @@ test.describe('Co-managed seat: a technician adds a contact from Add Ticket (T00
       // The contact picker appears once a client is chosen; the technician is offered only the arrangement's.
       await page.locator('#ticket-quick-add-client-trigger').click();
       await page.locator(`#ticket-quick-add-client-option-${ownClient.client_id}`).click();
+      // The ticket's own client dropdown (which offers '+ Add new client') must be closed before the contact dialog opens.
+      await expect(page.locator(`#ticket-quick-add-client-option-${ownClient.client_id}`)).toHaveCount(0);
 
       const openQuickAddContact = async () => {
         await page.locator('#ticket-quick-add-contact').click();
@@ -270,7 +273,8 @@ test.describe('Co-managed seat: a technician adds a contact from Add Ticket (T00
         // The client is the arrangement's, read-only, with no picker and so no add-client option.
         await expect(page.locator('#quick-add-contact-client-fixed')).toHaveValue(ownClient.client_name);
         await expect(page.locator('#quick-add-contact-client')).toHaveCount(0);
-        await expect(page.getByText('Add new client', { exact: false })).toHaveCount(0);
+        // Scoped to the contact dialog: the ticket's own client picker legitimately offers 'Add new client'.
+        await expect(page.locator('#quick-add-contact-dialog-dialog').getByText('Add new client', { exact: false })).toHaveCount(0);
       };
 
       // A duplicate of an email held at another client: the generic message, naming neither contact nor client.

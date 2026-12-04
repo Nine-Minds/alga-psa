@@ -21,6 +21,12 @@ let tenant: string;
 const seatRoles = () => db('roles').where({ tenant, role_name: 'Seat Technician', msp: true, client: false });
 const grantRows = async () => (await db('role_permissions').orderBy(['tenant', 'role_id', 'permission_id']).select('tenant', 'role_id', 'permission_id'))
   .map((row: any) => `${row.tenant}|${row.role_id}|${row.permission_id}`);
+const otherRoleGrantRows = async () => (await db('role_permissions as rp')
+  .join('roles as r', function () { this.on('r.tenant', 'rp.tenant').andOn('r.role_id', 'rp.role_id'); })
+  .whereNot('r.role_name', 'Seat Technician')
+  .orderBy(['rp.tenant', 'rp.role_id', 'rp.permission_id'])
+  .select('rp.tenant', 'rp.role_id', 'rp.permission_id'))
+  .map((row: any) => `${row.tenant}|${row.role_id}|${row.permission_id}`);
 const rolesCount = async () => Number((await db('roles').count('* as n').first())!.n);
 const holdsContactCreate = async (roleId: string) => Boolean(await db('role_permissions as rp')
   .join('permissions as p', function () { this.on('p.tenant', 'rp.tenant').andOn('p.permission_id', 'rp.permission_id'); })
@@ -57,14 +63,18 @@ describe('grant_seat_technician_contact_create', () => {
     await db('roles').insert({ tenant, role_id: roleId, role_name: 'Seat Technician', msp: true, client: false,
       description: 'Client technician working this workspace on a co-managed seat' });
     expect(await holdsContactCreate(roleId)).toBe(false);
+    const othersBefore = await otherRoleGrantRows();
+    expect(othersBefore.length).toBeGreaterThan(0);
 
     await migration.up(db);
+    expect(await otherRoleGrantRows()).toEqual(othersBefore);
     expect(await holdsContactCreate(roleId)).toBe(true);
-    // Additive: the role's other seat grants arrive too, and no other role is touched.
+    // Additive: the role's other seat grants arrive too; every non-Seat-Technician role_permissions row is unchanged (asserted above and after the second up).
     expect((await seatRoles()).length).toBe(1);
 
     const [rolesAfter, grantsAfter] = [await rolesCount(), await grantRows()];
     await migration.up(db);
+    expect(await otherRoleGrantRows()).toEqual(othersBefore);
     expect(await rolesCount()).toBe(rolesAfter);
     expect(await grantRows()).toEqual(grantsAfter);
   }, HOOK_TIMEOUT);

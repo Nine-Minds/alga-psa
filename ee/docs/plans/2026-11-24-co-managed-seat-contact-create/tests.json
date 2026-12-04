@@ -51,7 +51,7 @@
     "id": "T009",
     "featureIds": ["F012", "F013", "F014"],
     "description": "Browser, as a seat technician: Add Ticket, Add new contact shows the client fixed to the arrangement's client with no add-client option; saving creates the contact and selects it on the ticket; an email held at another client shows the generic message. As an MSP user without contact:create the Add new affordance is absent; as an ordinary MSP user the client field stays optional and selectable.",
-    "implemented": true
+    "implemented": false
   },
   {
     "id": "T010",
