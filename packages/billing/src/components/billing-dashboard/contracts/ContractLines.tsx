@@ -47,7 +47,7 @@ import {
   ContractLineFrequencyResolution,
   contractLineFrequencyNeedsSupportedChoice,
 } from './ContractLineFrequencyResolution';
-import { useFormatClientBillingCycle } from './ClientCadenceFrequencyNotice';
+import { ClientCadenceClientUnassignedNotice, useFormatClientBillingCycle } from './ClientCadenceFrequencyNotice';
 import { CreateCustomContractLineDialog } from './CreateCustomContractLineDialog';
 import { BucketPoolEditor } from './BucketPoolEditor';
 import { PrepaidBlockPanel } from './PrepaidBlockPanel';
@@ -1566,7 +1566,12 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                         <span>•</span>
                         <span data-testid={`contract-line-frequency-${line.contract_line_id}`}>
                           {t('contractLines.columns.frequency', { defaultValue: 'Frequency' })}:{' '}
-                          {(line.cadence_owner ?? 'client') === 'client'
+                          {/* A client-cadence line bills once per client period,
+                              so the cycle is the honest answer here. With no
+                              client assigned there is no schedule to read and
+                              none to be unavailable: the stored frequency is
+                              shown, as it was before this card. */}
+                          {(line.cadence_owner ?? 'client') === 'client' && clientId
                             ? clientBillingCycle
                               ? formatClientBillingCycle(clientBillingCycle)
                               : t('clientCadenceFrequency.scheduleUnavailable', { defaultValue: 'Client schedule unavailable' })
@@ -1925,17 +1930,26 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                   <CustomSelect
                                     id={`cadence-owner-${line.contract_line_id}`}
                                     value={editLineData.cadence_owner || line.cadence_owner || 'client'}
-                                    disabled={!clientBillingCycle}
+                                    // Only an unreadable cycle blocks the change: with
+                                    // no client assigned there is no schedule to read,
+                                    // the server stores the authored frequency as it
+                                    // always did, and switching to the contract's own
+                                    // schedule needs no cycle at all.
+                                    disabled={Boolean(clientId) && !clientBillingCycle}
                                     onValueChange={(value) => {
-                                      if (!clientBillingCycle) return;
+                                      if (clientId && !clientBillingCycle) return;
                                       setEditLineData({
                                         ...editLineData,
                                         cadence_owner: value as 'client' | 'contract',
                                         // Moving onto the client schedule means the rate is per
                                         // client period: store that cycle rather than leaving a
-                                        // frequency the engine would ignore (and refuse).
+                                        // frequency the engine would ignore (and refuse). With no
+                                        // client there is no cycle to store, so the line keeps the
+                                        // frequency it already carries.
                                         billing_frequency: value === 'client'
-                                          ? clientBillingCycle
+                                          ? (clientBillingCycle
+                                            ?? line.billing_frequency
+                                            ?? editLineData.billing_frequency)
                                           : (line.billing_frequency ?? editLineData.billing_frequency),
                                       });
                                     }}
@@ -1949,12 +1963,28 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                       : t('billing.cadenceOwner.client', { defaultValue: 'Client schedule' })}
                                   </p>
                                 )}
-                                {editingLineId === line.contract_line_id && !clientBillingCycle ? (
+                                {/* An unreadable cycle is a permission or lookup
+                                    problem an administrator resolves; an
+                                    unassigned contract has no schedule at all,
+                                    which blaming billing read access would send
+                                    the reader after the wrong fix. */}
+                                {editingLineId === line.contract_line_id && clientId && !clientBillingCycle ? (
                                   <p className="mt-2 text-sm text-muted-foreground" role="status">
                                     {t('clientCadenceFrequency.scheduleUnavailableEditing', {
                                       defaultValue: "The client's billing schedule is unavailable. Cadence changes and frequency mismatch checks need that schedule; you can still edit other fields.",
                                     })}
                                   </p>
+                                ) : null}
+                                {editingLineId === line.contract_line_id
+                                  && !clientId
+                                  && ((pricingOnly
+                                    ? (line.cadence_owner || 'client')
+                                    : (editLineData.cadence_owner || line.cadence_owner || 'client')) === 'client') ? (
+                                  <div className="mt-2">
+                                    <ClientCadenceClientUnassignedNotice
+                                      automationId={`contract-line-client-unassigned-${line.contract_line_id}`}
+                                    />
+                                  </div>
                                 ) : null}
                                 {/* A billed line keeps its locked terms, but a
                                     flagged frequency mismatch must still be

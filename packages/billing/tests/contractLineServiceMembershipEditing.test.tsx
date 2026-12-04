@@ -372,6 +372,47 @@ describe('contract line service membership editing', () => {
     expect(actionMocks.saveContractLineEdit.mock.calls[0][1].line.billing_frequency).toBeUndefined();
   });
 
+  // A contract with no owner and no assignment makes `clientId` null, so the
+  // cycle can never arrive. Treating that as "unavailable" disabled the cadence
+  // select in BOTH directions behind a sentence naming a client that does not
+  // exist, and relabelled the stored frequency as missing. The server refuses
+  // nothing here — with no cycle, `resolveAuthoringBillingFrequency` returns the
+  // authored frequency untouched — and the contract's own schedule needs no
+  // cycle at all.
+  it.each(['client', 'contract'])('keeps a %s line cadence editable on a contract with no client', async (cadenceOwner) => {
+    actionMocks.getDetailedContractLines.mockResolvedValue([{
+      contract_id: 'contract-1', contract_line_id: 'line-1', contract_line_name: 'Legacy quarterly line',
+      contract_line_type: 'Fixed', billing_frequency: 'quarterly', cadence_owner: cadenceOwner,
+      display_order: 1, custom_rate: 90000, invoice_line_description: 'Original invoice text',
+    }]);
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([]);
+    renderContractLines(null);
+
+    // The stored frequency, as before this card — not "schedule unavailable".
+    expect((await screen.findByTestId('contract-line-frequency-line-1')).textContent).toBe('Frequency: quarterly');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const invoiceText = await screen.findByDisplayValue('Original invoice text');
+    expect(document.body.textContent).not.toContain('you can still edit other fields');
+    expect(document.body.textContent).not.toMatch(/ask an administrator/i);
+    // Only a line that follows the client's schedule has one to miss, and the
+    // sentence names the real reason plus the choice that bills today.
+    expect(/no client is assigned to this contract yet/i.test(document.body.textContent ?? ''))
+      .toBe(cadenceOwner === 'client');
+
+    const cadence = document.getElementById('cadence-owner-line-1') as HTMLSelectElement;
+    expect(cadence.disabled).toBe(false);
+    const target = cadenceOwner === 'client' ? 'contract' : 'client';
+    fireEvent.change(cadence, { target: { value: target } });
+    fireEvent.change(invoiceText, { target: { value: 'Updated invoice text' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalled());
+    expect(actionMocks.saveContractLineEdit.mock.calls[0][1].line).toMatchObject({
+      cadence_owner: target, invoice_line_description: 'Updated invoice text',
+    });
+    // No client cycle to store, so the authored frequency is kept as it stands.
+    expect(actionMocks.saveContractLineEdit.mock.calls[0][1].line.billing_frequency).toBe('quarterly');
+  });
+
   it.each(['weekly', 'bi-weekly', 'semi-annually'])('opens and saves an unrelated edit on a dormant %s line without periods', async (cycle) => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-06T12:00:00Z'));
