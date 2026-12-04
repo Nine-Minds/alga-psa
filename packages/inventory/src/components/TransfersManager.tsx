@@ -454,20 +454,18 @@ export function TransfersManager({
 
       {/* The "For" line is off in every shipped template; a tenant template that shows it gets
           "For {destination}" from the transfer. */}
-      <LabelPrintDialog
-        isOpen={labelTransfer !== null}
-        onClose={() => setLabelTransfer(null)}
-        labelClass="product-identity"
-        ids={labelTransfer ? Object.keys(labelTransfer.quantities) : []}
-        {...(labelTransfer
-          ? {
-              defaultQuantities: labelTransfer.quantities,
-              recordLabels: labelTransfer.names,
-              productContext: { transferId: labelTransfer.transferId },
-            }
-          : {})}
-        idPrefix="transfer-label-print"
-      />
+      {labelTransfer !== null && (
+        <LabelPrintDialog
+          isOpen
+          onClose={() => setLabelTransfer(null)}
+          labelClass="product-identity"
+          ids={Object.keys(labelTransfer.quantities)}
+          defaultQuantities={labelTransfer.quantities}
+          recordLabels={labelTransfer.names}
+          productContext={{ transferId: labelTransfer.transferId }}
+          idPrefix="transfer-label-print"
+        />
+      )}
 
       <Dialog
         isOpen={dialogOpen}

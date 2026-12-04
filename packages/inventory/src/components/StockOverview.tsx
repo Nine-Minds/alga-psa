@@ -612,15 +612,17 @@ export function StockOverview({
 
       {/* Quantities prefill from what is on the shelf; the location filter is not a concept here yet, so
           the label falls back to each product's default location. */}
-      <LabelPrintDialog
-        isOpen={labelProductIds.length > 0}
-        onClose={() => setLabelProductIds([])}
-        labelClass="product-identity"
-        ids={labelProductIds}
-        recordLabels={productLabelNames}
-        defaultQuantities={onHandQuantities}
-        idPrefix="stock-label-print"
-      />
+      {labelProductIds.length > 0 && (
+        <LabelPrintDialog
+          isOpen
+          onClose={() => setLabelProductIds([])}
+          labelClass="product-identity"
+          ids={labelProductIds}
+          recordLabels={productLabelNames}
+          defaultQuantities={onHandQuantities}
+          idPrefix="stock-label-print"
+        />
+      )}
 
       <Dialog
         isOpen={receiveOpen}

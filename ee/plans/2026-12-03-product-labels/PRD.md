@@ -112,6 +112,11 @@ runs over the filtered rows rather than the whole list, and the bulk action take
 on screen, in the order they are read. Every quantity row is named by its product (the transfer loads the
 product name with its lines, so a line never shows a raw `service_id`).
 
+Each of the five screens mounts the dialog only while its trigger state is set — `{labelLine !== null && …}`,
+the convention the ticket, asset and staging entry points already follow. The dialog then starts fresh on every
+open, and a screen that never prints a label does not pay for it: nothing of the print path, down to the number
+formatter the quantity rows use, is loaded by rendering the screen.
+
 ### Designer (`DocumentTemplateEditor`)
 
 Class name "Product label"; the new hideable fields appear as tick boxes (Price, Storage location, For

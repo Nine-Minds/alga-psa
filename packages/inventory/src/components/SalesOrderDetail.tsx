@@ -770,20 +770,18 @@ export function SalesOrderDetail({
 
       {/* Product labels for an outgoing line. The "For" line is off in every shipped template; a tenant
           template that shows it gets "For {client} \u00b7 {SO number}" from the order. */}
-      <LabelPrintDialog
-        isOpen={labelLine !== null}
-        onClose={() => setLabelLine(null)}
-        labelClass="product-identity"
-        ids={labelLine ? [labelLine.service_id] : []}
-        {...(labelLine && so
-          ? {
-              recordLabels: { [labelLine.service_id]: labelLine.service_name || labelLine.service_id },
-              defaultQuantities: { [labelLine.service_id]: Math.max(1, Number(labelLine.quantity_ordered) || 1) },
-              productContext: { salesOrderId: so.so_id },
-            }
-          : {})}
-        idPrefix="so-label-print"
-      />
+      {labelLine !== null && (
+        <LabelPrintDialog
+          isOpen
+          onClose={() => setLabelLine(null)}
+          labelClass="product-identity"
+          ids={[labelLine.service_id]}
+          recordLabels={{ [labelLine.service_id]: labelLine.service_name || labelLine.service_id }}
+          defaultQuantities={{ [labelLine.service_id]: Math.max(1, Number(labelLine.quantity_ordered) || 1) }}
+          {...(so ? { productContext: { salesOrderId: so.so_id } } : {})}
+          idPrefix="so-label-print"
+        />
+      )}
 
       {/* ---- Fulfill sub-dialog ---- */}
       <Dialog

@@ -91,16 +91,22 @@ vi.mock('@alga-psa/ui/components/BulkActionBar', () => ({
 }));
 vi.mock('./QuickAddProduct', () => ({ QuickAddProduct: () => null }));
 
+// Counts renders of the dialog itself: the screen guards it on its trigger state, so a product catalog
+// nobody prints from never mounts the print path.
+const printDialog = vi.hoisted(() => ({ renders: 0 }));
+
 vi.mock('@alga-psa/ui/components/labels/LabelPrintDialog', () => ({
-  LabelPrintDialog: (props: any) =>
-    props.isOpen ? (
+  LabelPrintDialog: (props: any) => {
+    printDialog.renders += 1;
+    return props.isOpen ? (
       <div
         data-testid="label-dialog"
         data-label-class={props.labelClass}
         data-ids={JSON.stringify(props.ids)}
         data-record-labels={JSON.stringify(props.recordLabels ?? null)}
       />
-    ) : null,
+    ) : null;
+  },
 }));
 
 import ProductsManager from './ProductsManager';
@@ -112,6 +118,7 @@ const products = [
 
 beforeEach(() => {
   vi.clearAllMocks();
+  printDialog.renders = 0;
   getServicesMock.mockResolvedValue({ services: products, totalCount: products.length, page: 1, pageSize: 10 });
 });
 afterEach(cleanup);
@@ -125,6 +132,8 @@ describe('ProductsManager print label', () => {
   it('prints one product from the row menu, named with its SKU', async () => {
     await renderProducts();
     expect(screen.queryByTestId('label-dialog')).toBeNull();
+    // Not merely closed: until a print is asked for the dialog is not mounted at all.
+    expect(printDialog.renders).toBe(0);
     fireEvent.click(document.getElementById('products-print-label-prod-1')!);
     const dialog = screen.getByTestId('label-dialog');
     expect(dialog.getAttribute('data-label-class')).toBe('product-identity');

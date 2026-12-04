@@ -967,26 +967,22 @@ export function PurchaseOrdersManager({
       </Dialog>
 
       {/* Quantity and location come from the receipt, so nothing is retyped at the bench. */}
-      <LabelPrintDialog
-        isOpen={labelClass !== null && received !== null}
-        onClose={() => setLabelClass(null)}
-        labelClass={labelClass ?? 'product-identity'}
-        ids={
-          received === null
-            ? []
-            : labelClass === 'stock-unit-identity'
-              ? received.unitIds
-              : [received.serviceId]
-        }
-        {...(received !== null && labelClass === 'product-identity'
-          ? {
-              recordLabels: { [received.serviceId]: received.productName },
-              defaultQuantities: { [received.serviceId]: received.quantity },
-              locationId: received.locationId,
-            }
-          : {})}
-        idPrefix="receive-label-print"
-      />
+      {labelClass !== null && received !== null && (
+        <LabelPrintDialog
+          isOpen
+          onClose={() => setLabelClass(null)}
+          labelClass={labelClass}
+          ids={labelClass === 'stock-unit-identity' ? received.unitIds : [received.serviceId]}
+          {...(labelClass === 'product-identity'
+            ? {
+                recordLabels: { [received.serviceId]: received.productName },
+                defaultQuantities: { [received.serviceId]: received.quantity },
+                locationId: received.locationId,
+              }
+            : {})}
+          idPrefix="receive-label-print"
+        />
+      )}
 
       <PoLandedCostDialog
         po={landedCostPo}

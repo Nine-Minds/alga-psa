@@ -904,14 +904,16 @@ const ProductsManager: React.FC = () => {
         isConfirming={isBulkProcessing}
       />
 
-      <LabelPrintDialog
-        isOpen={labelProductIds.length > 0}
-        onClose={() => setLabelProductIds([])}
-        labelClass="product-identity"
-        ids={labelProductIds}
-        recordLabels={productLabelNames}
-        idPrefix="products-label-print"
-      />
+      {labelProductIds.length > 0 && (
+        <LabelPrintDialog
+          isOpen
+          onClose={() => setLabelProductIds([])}
+          labelClass="product-identity"
+          ids={labelProductIds}
+          recordLabels={productLabelNames}
+          idPrefix="products-label-print"
+        />
+      )}
 
       <QuickAddProduct
         isOpen={isCreateOpen}

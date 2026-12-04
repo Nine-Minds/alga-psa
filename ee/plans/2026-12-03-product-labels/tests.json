@@ -187,5 +187,12 @@
     "featureIds": ["F003"],
     "implemented": true,
     "description": "productPriceLine scales a rate by its own currency's exponent, like the catalog screen and the invoice: two-decimal currencies by hundredths, a zero-decimal JPY 5000 printed whole rather than as 50.00, a three-decimal KWD/BHD to its own precision, the tenant default currency used when the row has none, nothing printed without a rate or a currency, a rate that arrives as driver text still read, and a currency code Intl cannot resolve falling back to hundredths instead of failing the print (productLabelPrice.test.ts)"
+  },
+  {
+    "id": "T028",
+    "commitGroup": "entry-points",
+    "featureIds": ["F015", "F016", "F017", "F018"],
+    "implemented": true,
+    "description": "No screen mounts the print dialog before a print is asked for: the product catalog, Stock Overview, PO receiving, a sales order line and a transfer row each render the dialog component zero times until their action is used, so a screen nobody prints from loads none of the print path (ProductsManager.printLabels.test.tsx, inventoryProductLabels.printLabels.test.tsx)"
   }
 ]

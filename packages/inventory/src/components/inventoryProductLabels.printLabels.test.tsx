@@ -166,10 +166,15 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
 vi.mock('./ImportOpeningBalances', () => ({ ImportOpeningBalances: () => null }));
 vi.mock('./PoLandedCostDialog', () => ({ PoLandedCostDialog: () => null }));
 
+// Counts renders of the dialog itself, not of its markup: a screen guards it on its trigger state, so
+// until a print is asked for the component is never called at all.
+const printDialog = vi.hoisted(() => ({ renders: 0 }));
+
 // The hand-off under test: everything the dialog was handed is reflected onto one element.
 vi.mock('@alga-psa/ui/components/labels/LabelPrintDialog', () => ({
-  LabelPrintDialog: (props: any) =>
-    props.isOpen ? (
+  LabelPrintDialog: (props: any) => {
+    printDialog.renders += 1;
+    return props.isOpen ? (
       <div
         data-testid={`label-dialog-${props.idPrefix}`}
         data-label-class={props.labelClass}
@@ -179,7 +184,8 @@ vi.mock('@alga-psa/ui/components/labels/LabelPrintDialog', () => ({
         data-location={props.locationId ?? ''}
         data-context={JSON.stringify(props.productContext ?? null)}
       />
-    ) : null,
+    ) : null;
+  },
 }));
 
 import { StockOverview } from './StockOverview';
@@ -210,6 +216,7 @@ const dialog = (prefix: string) => screen.getByTestId(`label-dialog-${prefix}`);
 
 beforeEach(() => {
   nav.params = new URLSearchParams();
+  printDialog.renders = 0;
   for (const fn of Object.values(actions)) fn.mockReset();
   actions.listInventoryProducts.mockResolvedValue([
     product(PRODUCT_A, 'UniFi 6 Pro', 'FTS-00064', 7),
@@ -227,6 +234,8 @@ describe('StockOverview product labels', () => {
   it('prints one product from its row, with the on-hand quantity prefilled', async () => {
     renderStock();
     expect(screen.queryByTestId('label-dialog-stock-label-print')).toBeNull();
+    // Not merely closed: a screen nobody prints from never mounts the dialog at all.
+    expect(printDialog.renders).toBe(0);
     fireEvent.click(document.getElementById(`print-product-label-${PRODUCT_A}`)!);
     const el = dialog('stock-label-print');
     expect(el.getAttribute('data-label-class')).toBe('product-identity');
@@ -332,6 +341,7 @@ describe('PO receiving product labels', () => {
     await openReceive();
     actions.receivePoLine.mockResolvedValue({ po_line: {}, po_status: 'partially_received', units: [], over_receipt: false });
     expect(document.getElementById('receive-print-labels-offer')).toBeNull();
+    expect(printDialog.renders).toBe(0);
     fireEvent.click(document.getElementById(`receive-line-submit-${PO_LINE}`)!);
     await waitFor(() => expect(document.getElementById('receive-print-labels-offer')).toBeTruthy());
     // Nothing is offered for the units of a non-serialized receipt.
@@ -389,6 +399,7 @@ describe('Sales order product labels', () => {
       />,
     );
     await waitFor(() => expect(document.getElementById('so-line-print-label-l1')).toBeTruthy());
+    expect(printDialog.renders).toBe(0);
     fireEvent.click(document.getElementById('so-line-print-label-l1')!);
     const el = dialog('so-label-print');
     expect(JSON.parse(el.getAttribute('data-ids')!)).toEqual([PRODUCT_A]);
@@ -413,6 +424,7 @@ describe('Transfer product labels', () => {
         initialLocations={[{ location_id: LOCATION, name: 'Main Warehouse' } as never]}
       />,
     );
+    expect(printDialog.renders).toBe(0);
     fireEvent.click(document.getElementById(`print-transfer-labels-${TRANSFER}`)!);
     await waitFor(() => expect(screen.queryByTestId('label-dialog-transfer-label-print')).toBeTruthy());
     const el = dialog('transfer-label-print');
