@@ -859,7 +859,8 @@ const ProductsManager: React.FC = () => {
             label: t('products.bulk.actions.printLabels', { defaultValue: 'Print labels' }),
             icon: <Tag className="h-4 w-4" />,
             disabled: isBulkProcessing,
-            onClick: () => setLabelProductIds(Array.from(selectedProductIds)),
+            // Labels print in the order the rows are read, not the order they were ticked.
+            onClick: () => setLabelProductIds(visibleProductIds.filter((id) => selectedProductIds.has(id))),
           },
           {
             id: 'archive',

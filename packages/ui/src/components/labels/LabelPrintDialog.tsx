@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   INVOICE_PAPER_PRESET_IDS,
   INVOICE_PAPER_PRESET_REGISTRY,
@@ -167,6 +167,9 @@ export function LabelPrintDialog({
   // calls of one gesture), so every batch is also offered as a link here.
   const [batchUrls, setBatchUrls] = useState<string[]>([]);
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
+  // A batched job leaves `isPrinting` false between its requests, so the button is briefly live again:
+  // this keeps a second click from starting the same job a second time and printing it twice.
+  const runningRef = useRef(false);
   // One quantity mechanism for every physical label: a count for everything, optionally overridden per
   // record. Asset labels expose only the same-for-all count ("copies per asset").
   const isProduct = labelClass === 'product-identity';
@@ -298,6 +301,8 @@ export function LabelPrintDialog({
         ? expandLabelCopies(selectedLabels, (subject) => quantityOf(subject.recordId)).map((subject) => ({ ...subject }))
         : selectedLabels;
       if (labels.length === 0) return;
+      if (runningRef.current) return;
+      runningRef.current = true;
       const layout = LABEL_LAYOUT_PRESETS[layoutPreset].layout;
       // A request is never split server-side, so a job over the cap prints as consecutive batches in order.
       const batches = isProduct ? chunkLabelBatches(labels, MAX_LABELS_PER_REQUEST) : [labels];
@@ -305,35 +310,39 @@ export function LabelPrintDialog({
       let skipped = 0;
       let last: LabelPrintOutcome | null = null;
       const urls: string[] = [];
-      for (const slice of batches) {
-        last = await print(
-          {
-            labelClass,
-            labels: slice,
-            templateId: overrideTemplateCode ?? (templateId || undefined),
-            // No layout = print at the template's own size.
-            ...(layout ? { layout } : {}),
-            ...(isProduct && productContext && (productContext.salesOrderId || productContext.transferId)
-              ? { productContext }
-              : {}),
-            ...(isSingleTicket
-              ? {
-                  overrides: {
-                    ...(title !== defaultTitle ? { title } : {}),
-                    ...(detail !== defaultDetail ? { detail } : {}),
-                  },
-                }
-              : {}),
-          },
-          // Only the first batch is opened: a browser ignores the later `window.open` calls of one
-          // gesture, which would lose those PDFs while the job still reported success.
-          { openPdf: urls.length === 0 }
-        );
-        // All-or-nothing per request: stop at the first refusal and report what did print.
-        if (last.status !== 'printed') break;
-        printed += last.printed;
-        skipped += last.skipped;
-        urls.push(last.blobUrl);
+      try {
+        for (const slice of batches) {
+          last = await print(
+            {
+              labelClass,
+              labels: slice,
+              templateId: overrideTemplateCode ?? (templateId || undefined),
+              // No layout = print at the template's own size.
+              ...(layout ? { layout } : {}),
+              ...(isProduct && productContext && (productContext.salesOrderId || productContext.transferId)
+                ? { productContext }
+                : {}),
+              ...(isSingleTicket
+                ? {
+                    overrides: {
+                      ...(title !== defaultTitle ? { title } : {}),
+                      ...(detail !== defaultDetail ? { detail } : {}),
+                    },
+                  }
+                : {}),
+            },
+            // Only the first batch is opened: a browser ignores the later `window.open` calls of one
+            // gesture, which would lose those PDFs while the job still reported success.
+            { openPdf: urls.length === 0 }
+          );
+          // All-or-nothing per request: stop at the first refusal and report what did print.
+          if (last.status !== 'printed') break;
+          printed += last.printed;
+          skipped += last.skipped;
+          urls.push(last.blobUrl);
+        }
+      } finally {
+        runningRef.current = false;
       }
       setBatchUrls(urls);
       setOutcome(last && last.status === 'printed' ? { ...last, printed, skipped } : last);

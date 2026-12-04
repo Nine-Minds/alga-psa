@@ -502,6 +502,24 @@ describe('LabelPrintDialog - product label quantities', () => {
     await waitFor(() => expect(screen.getByText(/Printed 400 labels\./)).toBeTruthy());
   });
 
+  it('a second click between the batches of one job does not print that job twice', async () => {
+    const pending: Array<() => void> = [];
+    hook.print.mockImplementation(
+      () => new Promise((resolve) => pending.push(() => resolve({ ...printedOk, printed: 150 }))),
+    );
+    open({ defaultQuantities: { [P1]: 150, [P2]: 150 } });
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(hook.print).toHaveBeenCalledTimes(1));
+    // The first batch is answered, so the button is live again for an instant: clicking now must not
+    // restart the job and reprint the labels the first batch already produced.
+    pending[0]();
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(hook.print).toHaveBeenCalledTimes(2));
+    pending[1]();
+    await waitFor(() => expect(screen.getByText(/Printed 300 labels\./)).toBeTruthy());
+    expect(hook.print).toHaveBeenCalledTimes(2);
+  });
+
   it('opens only the first batch itself and offers every other batch as a link', async () => {
     hook.print
       .mockResolvedValueOnce({ ...printedOk, printed: 200, blobUrl: 'blob:one' })

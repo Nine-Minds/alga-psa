@@ -145,12 +145,13 @@ describe('ProductsManager print label', () => {
     });
   });
 
-  it('prints the selected products in bulk', async () => {
+  it('prints the selected products in bulk, in the order the rows are read', async () => {
     await renderProducts();
-    fireEvent.click(document.getElementById('products-select-prod-1')!);
+    // Ticked bottom-up: the labels still come out in list order.
     fireEvent.click(document.getElementById('products-select-prod-2')!);
+    fireEvent.click(document.getElementById('products-select-prod-1')!);
     await waitFor(() => expect(document.getElementById('products-bulk-action-bar-print-labels')).toBeTruthy());
     fireEvent.click(document.getElementById('products-bulk-action-bar-print-labels')!);
-    expect(JSON.parse(screen.getByTestId('label-dialog').getAttribute('data-ids')!).sort()).toEqual(['prod-1', 'prod-2']);
+    expect(JSON.parse(screen.getByTestId('label-dialog').getAttribute('data-ids')!)).toEqual(['prod-1', 'prod-2']);
   });
 });
