@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
     searchServiceCatalogForPicker: vi.fn(), getServicePrices: vi.fn(),
     listTicketMaterials: vi.fn(), addTicketMaterial: vi.fn(), deleteTicketMaterial: vi.fn(),
     updateTicketMaterial: vi.fn(), listAvailableStockUnitsForMaterial: vi.fn(), getProductAvailability: vi.fn(),
+    listClientActiveContractsForMaterial: vi.fn(),
   },
 }));
 vi.mock('@alga-psa/tickets/components/ticket/TicketDataSourceContext', () => ({
@@ -66,6 +67,12 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   }) => <select id={id} value={value} disabled={disabled} onChange={(event) => onValueChange(event.target.value)}>
     <option value="" />{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
   </select>,
+}));
+vi.mock('@alga-psa/ui/components/CurrencyInput', () => ({
+  CurrencyInput: ({ id, value, onChange, disabled, currencyCode }: {
+    id: string; value?: number; onChange: (value: number | undefined) => void; disabled?: boolean; currencyCode: string;
+  }) => <input id={id} data-currency={currencyCode} disabled={disabled} value={value ?? ''}
+    onChange={(event) => onChange(event.target.value === '' ? undefined : Number(event.target.value))} />,
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({ children, footer, title, isOpen = true }: { children: React.ReactNode; footer: React.ReactNode; title: string; isOpen?: boolean }) =>
@@ -114,6 +121,12 @@ beforeEach(() => {
     { category_id: 'category-2', category_name: 'Support' },
   ]);
   state.materials.updateTicketMaterial.mockResolvedValue(undefined);
+  state.materials.addTicketMaterial.mockResolvedValue({ ticket_material_id: 'material-new' });
+  state.materials.listClientActiveContractsForMaterial.mockResolvedValue([
+    { contract_id: 'contract-1', contract_name: 'Managed Services 2026' },
+  ]);
+  state.materials.listAvailableStockUnitsForMaterial.mockResolvedValue([]);
+  state.materials.getProductAvailability.mockResolvedValue([]);
   // cmdk scrolls the active option into view; jsdom does not implement it.
   Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
@@ -312,9 +325,211 @@ describe('ticket material editing controls', () => {
     fireEvent.change(screen.getByLabelText('fixedFeeServices.description'), { target: { value: 'Revised widget' } });
     fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
     await waitFor(() => expect(state.materials.updateTicketMaterial).toHaveBeenCalledWith(
-      'material-1', { quantity: 3, description: 'Revised widget' },
+      'material-1', {
+        quantity: 3, description: 'Revised widget', rate: 2500, billing_mode: 'billable', contract_id: null,
+      },
     ));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});
+
+async function openAddForm(item: Record<string, unknown> = {}) {
+  state.materials.searchServiceCatalogForPicker.mockResolvedValue({
+    items: [{ service_id: 'service-1', service_name: 'Onsite setup', ...item }], totalCount: 1,
+  });
+  render(<TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'materials.addMaterial' }));
+  fireEvent.click(screen.getByRole('combobox'));
+  fireEvent.click(await screen.findByText('Onsite setup'));
+  await waitFor(() => expect(document.getElementById('ticket-materials-card-price-input')).toHaveValue('25'));
+}
+const submitAdd = () => {
+  const buttons = screen.getAllByRole('button', { name: 'materials.addMaterial' });
+  fireEvent.click(buttons[buttons.length - 1]);
+};
+const price = () => document.getElementById('ticket-materials-card-price-input') as HTMLInputElement;
+const modeSelect = () => document.getElementById('ticket-materials-card-billing-mode-select') as HTMLSelectElement;
+
+describe('ticket material add form: billing mode, price and ownership', () => {
+  it('seeds the price from the catalog and sends an override, including zero, for billable materials', async () => {
+    await openAddForm();
+    expect(modeSelect()).toHaveValue('billable');
+    expect(price()).not.toBeDisabled();
+    expect(price()).toHaveAttribute('data-currency', 'USD');
+    fireEvent.change(price(), { target: { value: '19.5' } });
+    expect(await screen.findByText('materials.listPrice')).toBeInTheDocument();
+    submitAdd();
+    await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledWith(expect.objectContaining({
+      service_id: 'service-1', rate: 1950, currency_code: 'USD', billing_mode: 'billable',
+    })));
+    expect(state.materials.addTicketMaterial.mock.calls[0][0]).not.toHaveProperty('contract_id');
+    expect(state.materials.addTicketMaterial.mock.calls[0][0]).not.toHaveProperty('asset_ownership');
+  });
+
+  it('accepts a zero price override for billable materials', async () => {
+    await openAddForm();
+    fireEvent.change(price(), { target: { value: '0' } });
+    submitAdd();
+    await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledWith(expect.objectContaining({
+      rate: 0, billing_mode: 'billable',
+    })));
+  });
+
+  it('shows the contract picker only for Covered by contract, lists names, and sends the chosen contract with a locked zero price', async () => {
+    await openAddForm();
+    expect(document.getElementById('ticket-materials-card-contract-select')).toBeNull();
+    fireEvent.change(modeSelect(), { target: { value: 'contract_covered' } });
+    const contract = await screen.findByRole('option', { name: 'Managed Services 2026' });
+    expect(contract).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'materials.noSpecificContract' })).toBeInTheDocument();
+    expect(state.materials.listClientActiveContractsForMaterial).toHaveBeenCalledWith('client-1');
+    expect(price()).toBeDisabled();
+    expect(price()).toHaveValue('0');
+    fireEvent.change(document.getElementById('ticket-materials-card-contract-select')!, { target: { value: 'contract-1' } });
+    submitAdd();
+    await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledWith(expect.objectContaining({
+      rate: 0, billing_mode: 'contract_covered', contract_id: 'contract-1',
+    })));
+  });
+
+  it('hides the contract picker again when switching back to billable', async () => {
+    await openAddForm();
+    fireEvent.change(modeSelect(), { target: { value: 'contract_covered' } });
+    await screen.findByRole('option', { name: 'Managed Services 2026' });
+    fireEvent.change(modeSelect(), { target: { value: 'billable' } });
+    expect(document.getElementById('ticket-materials-card-contract-select')).toBeNull();
+  });
+
+  it('shows the empty hint when the client has no active contracts', async () => {
+    state.materials.listClientActiveContractsForMaterial.mockResolvedValue([]);
+    await openAddForm();
+    fireEvent.change(modeSelect(), { target: { value: 'contract_covered' } });
+    expect(await screen.findByText('materials.noActiveContracts')).toBeInTheDocument();
+  });
+
+  it('locks the price at zero for non-billable materials and restores the catalog price on return to billable', async () => {
+    await openAddForm();
+    fireEvent.change(price(), { target: { value: '19' } });
+    fireEvent.change(modeSelect(), { target: { value: 'non_billable' } });
+    expect(price()).toBeDisabled();
+    expect(price()).toHaveValue('0');
+    submitAdd();
+    await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledWith(expect.objectContaining({
+      rate: 0, billing_mode: 'non_billable',
+    })));
+  });
+
+  it('records zero-rate modes for a product with no prices using the default currency, but blocks billable', async () => {
+    state.materials.getServicePrices.mockResolvedValue([]);
+    state.materials.searchServiceCatalogForPicker.mockResolvedValue({
+      items: [{ service_id: 'service-1', service_name: 'Onsite setup' }], totalCount: 1,
+    });
+    render(<TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'materials.addMaterial' }));
+    fireEvent.click(screen.getByRole('combobox'));
+    fireEvent.click(await screen.findByText('Onsite setup'));
+    expect(await screen.findByText('materials.noPricesConfigured')).toBeInTheDocument();
+    const save = () => screen.getAllByRole('button', { name: 'materials.addMaterial' }).at(-1)!;
+    expect(save()).toBeDisabled();
+    fireEvent.change(modeSelect(), { target: { value: 'non_billable' } });
+    expect(screen.queryByText('materials.noPricesConfigured')).toBeNull();
+    expect(save()).not.toBeDisabled();
+    fireEvent.click(save());
+    await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledWith(expect.objectContaining({
+      rate: 0, currency_code: 'USD', billing_mode: 'non_billable',
+    })));
+  });
+
+  it('offers asset ownership only for serialized products that create assets, prefilled from the product default', async () => {
+    state.materials.getProductAvailability.mockResolvedValue([{ is_serialized: true, track_stock: false, locations: [] }]);
+    state.materials.listAvailableStockUnitsForMaterial.mockResolvedValue([{ unit_id: 'unit-1', serial_number: 'SN1' }]);
+    await openAddForm({ creates_asset_on_delivery: true, default_asset_ownership: 'msp' });
+    const ownership = await waitFor(() => {
+      const element = document.getElementById('ticket-materials-card-asset-ownership-select') as HTMLSelectElement | null;
+      expect(element).not.toBeNull();
+      return element!;
+    });
+    expect(ownership).toHaveValue('msp');
+    fireEvent.change(document.getElementById('ticket-materials-card-unit-select')!, { target: { value: 'unit-1' } });
+    fireEvent.change(ownership, { target: { value: 'client' } });
+    submitAdd();
+    await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledWith(expect.objectContaining({
+      unit_id: 'unit-1', asset_ownership: 'client',
+    })));
+  });
+
+  it('hides asset ownership for serialized products that do not create assets', async () => {
+    state.materials.getProductAvailability.mockResolvedValue([{ is_serialized: true, track_stock: false, locations: [] }]);
+    state.materials.listAvailableStockUnitsForMaterial.mockResolvedValue([{ unit_id: 'unit-1', serial_number: 'SN1' }]);
+    await openAddForm({ creates_asset_on_delivery: false });
+    await screen.findByRole('option', { name: 'SN1' });
+    expect(document.getElementById('ticket-materials-card-asset-ownership-select')).toBeNull();
+  });
+});
+
+describe('ticket material rows: status badges and unbilled total', () => {
+  const base = { service_name: 'Widget', quantity: 2, currency_code: 'USD' };
+  it('maps billing state to badge and contract-name subtitle and totals only billable unbilled rows', async () => {
+    state.materials.listTicketMaterials.mockResolvedValue([
+      { ...base, ticket_material_id: 'm1', service_name: 'Pending item', rate: 1000, billing_mode: 'billable', is_billed: false },
+      { ...base, ticket_material_id: 'm2', service_name: 'Billed item', rate: 5000, billing_mode: 'billable', is_billed: true },
+      { ...base, ticket_material_id: 'm3', service_name: 'Free item', rate: 0, billing_mode: 'non_billable', is_billed: false },
+      { ...base, ticket_material_id: 'm4', service_name: 'Covered item', rate: 0, billing_mode: 'contract_covered', contract_name: 'Managed Services 2026', contract_id: 'contract-1', is_billed: false },
+      { ...base, ticket_material_id: 'm5', service_name: 'Covered no contract', rate: 0, billing_mode: 'contract_covered', is_billed: false },
+    ]);
+    render(<TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />);
+    const row = (name: RegExp) => screen.findByRole('row', { name });
+    expect(within(await row(/Pending item/)).getByText('materials.pending')).toBeInTheDocument();
+    expect(within(await row(/Billed item/)).getByText('materials.billed')).toBeInTheDocument();
+    expect(within(await row(/Free item/)).getByText('materials.nonBillable')).toBeInTheDocument();
+    const covered = await row(/Covered item/);
+    expect(within(covered).getByText('materials.contractCovered')).toBeInTheDocument();
+    expect(within(covered).getByText('Managed Services 2026')).toBeInTheDocument();
+    expect(within(await row(/Covered no contract/)).getByText('materials.contractCovered')).toBeInTheDocument();
+    // Only the pending billable row (2 x 10.00) counts toward the unbilled total.
+    expect(screen.getByText('USD 20', { selector: 'span.font-semibold' })).toBeInTheDocument();
+  });
+
+  it('shows no unbilled total when only non-billable and covered rows are pending', async () => {
+    state.materials.listTicketMaterials.mockResolvedValue([
+      { ...base, ticket_material_id: 'm3', rate: 0, billing_mode: 'non_billable', is_billed: false },
+    ]);
+    render(<TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />);
+    await screen.findByRole('row', { name: /Widget/ });
+    expect(screen.queryByText('materials.unbilled')).toBeNull();
+  });
+
+  it('opens the edit dialog with the stored contract shown by name and saves a mode change', async () => {
+    state.materials.listTicketMaterials.mockResolvedValue([
+      { ...base, ticket_material_id: 'm1', rate: 2500, billing_mode: 'billable', is_billed: false },
+    ]);
+    render(<TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'chargeEdit.edit' }));
+    const rate = document.getElementById('ticket-materials-card-edit-dialog-rate-input') as HTMLInputElement;
+    expect(rate).toHaveValue('25');
+    fireEvent.change(document.getElementById('ticket-materials-card-edit-dialog-billing-mode-select')!, { target: { value: 'contract_covered' } });
+    expect(rate).toBeDisabled();
+    expect(rate).toHaveValue('0');
+    fireEvent.change(await screen.findByRole('combobox', { name: 'materials.contract' }), { target: { value: 'contract-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
+    await waitFor(() => expect(state.materials.updateTicketMaterial).toHaveBeenCalledWith('m1', {
+      quantity: 2, description: '', rate: 0, billing_mode: 'contract_covered', contract_id: 'contract-1',
+    }));
+  });
+});
+
+describe('fixed-fee services card is unchanged by the charge table extensions', () => {
+  it('keeps the Billed/Pending badges and totals only unbilled entries', async () => {
+    state.fixedFees.listTicketFixedFeeServices.mockResolvedValue([
+      { entry_id: 'fee-1', service_name: 'Software', quantity: 2, rate: 2500, currency_code: 'USD', is_billed: false },
+      { entry_id: 'fee-3', service_name: 'Billed setup', quantity: 1, rate: 9000, currency_code: 'USD', is_billed: true },
+    ]);
+    render(<TicketFixedFeeServicesCard ticketId="ticket-1" />);
+    const pending = await screen.findByRole('row', { name: /Software/ });
+    expect(within(pending).getByText('materials.pending')).toBeInTheDocument();
+    expect(within(screen.getByRole('row', { name: /Billed setup/ })).getByText('materials.billed')).toBeInTheDocument();
+    expect(screen.getByText('USD 50', { selector: 'span.font-semibold' })).toBeInTheDocument();
+    expect(screen.queryByText('materials.nonBillable')).toBeNull();
   });
 });
 

@@ -1663,7 +1663,22 @@
     "stockInsufficient": "Apenas {{onHand}} em estoque, {{requested}} solicitados.",
     "reservedStockTitle": "O estoque está reservado para um pedido de venda ou projeto",
     "reservedStockMessage": "Apenas {{free}} deste produto estão livres. {{reserved}} em estoque estão reservados para pedidos de venda ou projetos e você solicitou {{requested}}. Adicionar mesmo assim retira estoque com que um pedido de venda ou projeto conta e pode deixá-lo incompleto.",
-    "reservedStockConfirm": "Adicionar mesmo assim"
+    "reservedStockConfirm": "Adicionar mesmo assim",
+    "billingMode": "Modo de faturação",
+    "billingModeBillable": "Faturável",
+    "billingModeNonBillable": "Não faturável",
+    "billingModeContractCovered": "Coberto por contrato",
+    "contract": "Contrato",
+    "noSpecificContract": "Nenhum contrato específico",
+    "noActiveContracts": "Este cliente não tem contratos ativos. O material é registado sem contrato.",
+    "contractsLoadError": "Não foi possível carregar os contratos.",
+    "listPrice": "Preço de tabela: {{price}}",
+    "zeroRateNote": "Este item não é faturado, por isso o preço fica fixado em zero.",
+    "assetOwnership": "Propriedade do ativo",
+    "assetOwnershipClient": "Propriedade do cliente",
+    "assetOwnershipMsp": "Propriedade do MSP",
+    "nonBillable": "Não faturável",
+    "contractCovered": "Coberto por contrato"
   },
   "watchList": {
     "title": "Lista de observação",
@@ -1790,7 +1805,8 @@
       "productRequired": "Selecione um produto",
       "currencyRequired": "Selecione uma moeda",
       "quantityMin": "A quantidade deve ser pelo menos 1",
-      "unitRequired": "Selecione uma série/unidade para entregar"
+      "unitRequired": "Selecione uma série/unidade para entregar",
+      "priceInvalid": "Introduza um preço de zero ou mais"
     },
     "watchList": {
       "invalidEmail": "Insira um endereço de e-mail válido.",

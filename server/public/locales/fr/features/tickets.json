@@ -1663,7 +1663,22 @@
     "stockInsufficient": "Seulement {{onHand}} en stock, {{requested}} demandés.",
     "reservedStockTitle": "Le stock est réservé pour une commande client ou un projet",
     "reservedStockMessage": "Seulement {{free}} de ce produit sont libres. {{reserved}} en stock sont réservés pour des commandes clients ou des projets et vous en avez demandé {{requested}}. L'ajouter quand même prélève du stock sur lequel une commande client ou un projet compte et peut le laisser incomplet.",
-    "reservedStockConfirm": "Ajouter quand même"
+    "reservedStockConfirm": "Ajouter quand même",
+    "billingMode": "Mode de facturation",
+    "billingModeBillable": "Facturable",
+    "billingModeNonBillable": "Non facturable",
+    "billingModeContractCovered": "Couvert par un contrat",
+    "contract": "Contrat",
+    "noSpecificContract": "Aucun contrat précis",
+    "noActiveContracts": "Ce client n’a aucun contrat actif. Le matériel est enregistré sans contrat.",
+    "contractsLoadError": "Impossible de charger les contrats.",
+    "listPrice": "Prix catalogue : {{price}}",
+    "zeroRateNote": "Cet article n’est pas facturé, le prix est donc fixé à zéro.",
+    "assetOwnership": "Propriété de l’actif",
+    "assetOwnershipClient": "Propriété du client",
+    "assetOwnershipMsp": "Propriété du MSP",
+    "nonBillable": "Non facturable",
+    "contractCovered": "Couvert par contrat"
   },
   "watchList": {
     "title": "Liste de surveillance",
@@ -1790,7 +1805,8 @@
       "productRequired": "Veuillez sélectionner un produit",
       "currencyRequired": "Veuillez sélectionner une devise",
       "quantityMin": "La quantité doit être d'au moins 1",
-      "unitRequired": "Veuillez sélectionner une série/unité à livrer"
+      "unitRequired": "Veuillez sélectionner une série/unité à livrer",
+      "priceInvalid": "Saisissez un prix supérieur ou égal à zéro"
     },
     "watchList": {
       "invalidEmail": "Entrez une adresse e-mail valide.",

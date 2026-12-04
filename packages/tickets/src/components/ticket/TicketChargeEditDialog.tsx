@@ -6,32 +6,66 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { fromMinorUnits, toMinorUnits } from '@alga-psa/core';
+import type { TicketMaterialBillingMode } from '@alga-psa/types';
+import TicketMaterialBillingFields, { isZeroRateMaterialMode, type LoadMaterialContracts } from './TicketMaterialBillingFields';
 import { getErrorMessage, handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
+/** Pricing state of an unbilled ticket material; its presence turns on the billing controls. */
+export interface TicketChargeEditPricing {
+  billingMode: TicketMaterialBillingMode;
+  contractId?: string | null;
+  contractName?: string | null;
+  /** Minor units. */
+  rate: number;
+  currency: string;
+  loadContracts?: LoadMaterialContracts;
+}
+
 export default function TicketChargeEditDialog({
-  id, quantity, description, quantityLocked = false, onClose, onSave,
+  id, quantity, description, quantityLocked = false, pricing, onClose, onSave,
 }: {
   id: string;
   quantity: number;
   description: string | null | undefined;
   quantityLocked?: boolean;
+  /** Materials only. Fixed-fee services omit it and save `{ quantity, description }` exactly as before. */
+  pricing?: TicketChargeEditPricing;
   onClose: () => void;
-  onSave: (input: { quantity: number; description: string }) => Promise<unknown>;
+  onSave: (input: {
+    quantity: number; description: string;
+    rate?: number; billing_mode?: TicketMaterialBillingMode; contract_id?: string | null;
+  }) => Promise<unknown>;
 }) {
   const { t } = useTranslation('features/tickets');
   const [value, setValue] = useState(String(quantity));
   const [text, setText] = useState(description ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const valid = Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 2147483647;
+  const [billingMode, setBillingMode] = useState<TicketMaterialBillingMode>(pricing?.billingMode ?? 'billable');
+  const [contractId, setContractId] = useState(pricing?.contractId ?? '');
+  const [billableRate, setBillableRate] = useState<number | undefined>(
+    pricing ? fromMinorUnits(pricing.billingMode === 'billable' ? pricing.rate : 0, undefined, pricing.currency) : undefined);
+  const zeroRate = isZeroRateMaterialMode(billingMode);
+  const rateValid = !pricing || zeroRate || (billableRate !== undefined && Number.isFinite(billableRate) && billableRate >= 0);
+  const valid = rateValid && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 2147483647;
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!valid || saving) return;
     setSaving(true);
     setError(null);
     try {
-      const result = await onSave({ quantity: Number(value), description: text });
+      const result = await onSave({
+        quantity: Number(value),
+        description: text,
+        ...(pricing ? {
+          rate: zeroRate ? 0 : toMinorUnits(billableRate ?? 0, undefined, pricing.currency),
+          billing_mode: billingMode,
+          contract_id: billingMode === 'contract_covered' && contractId ? contractId : null,
+        } : {}),
+      });
       if (isActionMessageError(result) || isActionPermissionError(result)) {
         setError(getErrorMessage(result));
         return;
@@ -68,6 +102,15 @@ export default function TicketChargeEditDialog({
           {quantityLocked && <p className="text-sm text-[rgb(var(--color-text-500))]">{t('chargeEdit.errors.serialized')}</p>}
           <Label htmlFor={`${id}-description-input`}>{t('fixedFeeServices.description')}</Label>
           <Input id={`${id}-description-input`} value={text} maxLength={2000} disabled={saving} onChange={(event) => setText(event.target.value)} />
+          {pricing && <>
+            <TicketMaterialBillingFields id={id} billingMode={billingMode} onBillingModeChange={setBillingMode}
+              contractId={contractId} onContractIdChange={setContractId} loadContracts={pricing.loadContracts}
+              storedContract={pricing.contractId ? { contract_id: pricing.contractId, contract_name: pricing.contractName } : null}
+              disabled={saving} />
+            <Label htmlFor={`${id}-rate-input`}>{t('materials.rate', 'Rate')}</Label>
+            <CurrencyInput id={`${id}-rate-input`} currencyCode={pricing.currency} disabled={saving || zeroRate}
+              value={zeroRate ? 0 : billableRate} onChange={setBillableRate} />
+          </>}
           {error && <p role="alert" className="text-sm text-[rgb(var(--badge-error-text))]">{error}</p>}
         </form>
       </DialogContent>

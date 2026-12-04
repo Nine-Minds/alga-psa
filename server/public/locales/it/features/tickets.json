@@ -1663,7 +1663,22 @@
     "stockInsufficient": "Solo {{onHand}} in giacenza, {{requested}} richiesti.",
     "reservedStockTitle": "Le scorte sono riservate a un ordine di vendita o a un progetto",
     "reservedStockMessage": "Solo {{free}} di questo prodotto sono libere. {{reserved}} in giacenza sono riservate a ordini di vendita o progetti e ne hai richiesti {{requested}}. Aggiungerlo comunque sottrae scorte su cui conta un ordine di vendita o un progetto e può lasciarlo incompleto.",
-    "reservedStockConfirm": "Aggiungi comunque"
+    "reservedStockConfirm": "Aggiungi comunque",
+    "billingMode": "Modalità di fatturazione",
+    "billingModeBillable": "Fatturabile",
+    "billingModeNonBillable": "Non fatturabile",
+    "billingModeContractCovered": "Coperto da contratto",
+    "contract": "Contratto",
+    "noSpecificContract": "Nessun contratto specifico",
+    "noActiveContracts": "Questo cliente non ha contratti attivi. Il materiale viene registrato senza contratto.",
+    "contractsLoadError": "Impossibile caricare i contratti.",
+    "listPrice": "Prezzo di listino: {{price}}",
+    "zeroRateNote": "Questo articolo non viene fatturato, quindi il prezzo è fissato a zero.",
+    "assetOwnership": "Proprietà dell’asset",
+    "assetOwnershipClient": "Di proprietà del cliente",
+    "assetOwnershipMsp": "Di proprietà dell’MSP",
+    "nonBillable": "Non fatturabile",
+    "contractCovered": "Coperto da contratto"
   },
   "watchList": {
     "title": "Elenco osservati",
@@ -1790,7 +1805,8 @@
       "productRequired": "Seleziona un prodotto",
       "currencyRequired": "Seleziona una valuta",
       "quantityMin": "La quantità deve essere almeno 1",
-      "unitRequired": "Seleziona una serie/unità da consegnare"
+      "unitRequired": "Seleziona una serie/unità da consegnare",
+      "priceInvalid": "Inserisci un prezzo pari o superiore a zero"
     },
     "watchList": {
       "invalidEmail": "Inserisci un indirizzo email valido.",

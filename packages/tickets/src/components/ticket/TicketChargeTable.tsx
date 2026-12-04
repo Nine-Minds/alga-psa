@@ -14,6 +14,14 @@ interface ChargeRow {
   rate: number;
   currency: string;
   billed: boolean;
+  /** Overrides the Billed/Pending badge text. */
+  statusLabel?: string;
+  /** Overrides the Billed/Pending badge variant. */
+  statusVariant?: React.ComponentProps<typeof Badge>['variant'];
+  /** Muted line under the item name (for example the covering contract). */
+  subtitle?: string | null;
+  /** Counts toward the unbilled total. Defaults to `!billed`. */
+  includeInUnbilledTotal?: boolean;
   actions?: React.ReactNode;
 }
 
@@ -25,7 +33,7 @@ export default function TicketChargeTable({
   money: (amount: number, currency: string) => string;
 }) {
   const { t } = useTranslation('features/tickets');
-  const totals = rows.filter((row) => !row.billed).reduce<Record<string, number>>((result, row) => {
+  const totals = rows.filter((row) => row.includeInUnbilledTotal ?? !row.billed).reduce<Record<string, number>>((result, row) => {
     result[row.currency] = (result[row.currency] ?? 0) + row.quantity * row.rate;
     return result;
   }, {});
@@ -49,14 +57,15 @@ export default function TicketChargeTable({
             <tr key={row.id}>
               <td className={styles.item}>
                 <div className="truncate font-medium" title={row.name}>{row.name}</div>
+                {row.subtitle && <div className="truncate text-xs text-[rgb(var(--color-text-500))]" title={row.subtitle}>{row.subtitle}</div>}
                 {row.description && <div className="truncate text-xs text-[rgb(var(--color-text-500))]" title={row.description}>{row.description}</div>}
               </td>
               <td data-label={labels[0]}>{row.quantity}</td>
               <td data-label={labels[1]}>{money(row.rate, row.currency)}</td>
               <td data-label={labels[2]} className="font-medium">{money(row.quantity * row.rate, row.currency)}</td>
               <td data-label={labels[3]}>
-                <Badge variant={row.billed ? 'default' : 'outline'}>
-                  {row.billed ? t('materials.billed', 'Billed') : t('materials.pending', 'Pending')}
+                <Badge variant={row.statusVariant ?? (row.billed ? 'default' : 'outline')}>
+                  {row.statusLabel ?? (row.billed ? t('materials.billed', 'Billed') : t('materials.pending', 'Pending'))}
                 </Badge>
               </td>
               <td className={styles.actions}><div className="flex items-center justify-end gap-1">{row.actions}</div></td>

@@ -1673,7 +1673,22 @@
     "stockInsufficient": "Na stanie tylko {{onHand}}, żądano {{requested}}.",
     "reservedStockTitle": "Zapas jest zarezerwowany dla zamówienia sprzedaży lub projektu",
     "reservedStockMessage": "Tylko {{free}} sztuk tego produktu jest wolnych. {{reserved}} sztuk na stanie jest zarezerwowanych dla zamówień sprzedaży lub projektów, a żądano {{requested}}. Dodanie ich mimo to zabiera zapas, na który liczy zamówienie sprzedaży lub projekt, i może spowodować braki.",
-    "reservedStockConfirm": "Dodaj mimo to"
+    "reservedStockConfirm": "Dodaj mimo to",
+    "billingMode": "Tryb rozliczenia",
+    "billingModeBillable": "Rozliczalne",
+    "billingModeNonBillable": "Nierozliczalne",
+    "billingModeContractCovered": "Objęte umową",
+    "contract": "Umowa",
+    "noSpecificContract": "Brak konkretnej umowy",
+    "noActiveContracts": "Ten klient nie ma aktywnych umów. Materiał zostanie zapisany bez umowy.",
+    "contractsLoadError": "Nie udało się wczytać umów.",
+    "listPrice": "Cena katalogowa: {{price}}",
+    "zeroRateNote": "Ta pozycja nie jest fakturowana, dlatego cena jest ustalona na zero.",
+    "assetOwnership": "Własność zasobu",
+    "assetOwnershipClient": "Własność klienta",
+    "assetOwnershipMsp": "Własność MSP",
+    "nonBillable": "Nierozliczalne",
+    "contractCovered": "Objęte umową"
   },
   "watchList": {
     "title": "Lista obserwujących",
@@ -1800,7 +1815,8 @@
       "productRequired": "Wybierz produkt",
       "currencyRequired": "Wybierz walutę",
       "quantityMin": "Ilość musi wynosić co najmniej 1",
-      "unitRequired": "Wybierz numer seryjny/jednostkę do dostarczenia"
+      "unitRequired": "Wybierz numer seryjny/jednostkę do dostarczenia",
+      "priceInvalid": "Wpisz cenę równą zero lub wyższą"
     },
     "watchList": {
       "invalidEmail": "Wprowadź poprawny adres e-mail.",

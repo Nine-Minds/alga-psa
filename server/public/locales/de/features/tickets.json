@@ -1533,7 +1533,22 @@
     "stockInsufficient": "Nur {{onHand}} auf Lager, {{requested}} angefordert.",
     "reservedStockTitle": "Bestand ist für einen Kundenauftrag oder ein Projekt reserviert",
     "reservedStockMessage": "Nur {{free}} dieses Produkts sind frei. {{reserved}} vorrätige Stück sind für Kundenaufträge oder Projekte reserviert, angefordert wurden {{requested}}. Wenn Sie sie trotzdem hinzufügen, entnehmen Sie Bestand, auf den ein Kundenauftrag oder Projekt zählt, und es kann unterversorgt bleiben.",
-    "reservedStockConfirm": "Trotzdem hinzufügen"
+    "reservedStockConfirm": "Trotzdem hinzufügen",
+    "billingMode": "Abrechnungsart",
+    "billingModeBillable": "Abrechenbar",
+    "billingModeNonBillable": "Nicht abrechenbar",
+    "billingModeContractCovered": "Durch Vertrag abgedeckt",
+    "contract": "Vertrag",
+    "noSpecificContract": "Kein bestimmter Vertrag",
+    "noActiveContracts": "Dieser Kunde hat keine aktiven Verträge. Das Material wird ohne Vertrag erfasst.",
+    "contractsLoadError": "Verträge konnten nicht geladen werden.",
+    "listPrice": "Listenpreis: {{price}}",
+    "zeroRateNote": "Diese Position wird nicht abgerechnet, daher ist der Preis auf null festgelegt.",
+    "assetOwnership": "Eigentümer des Assets",
+    "assetOwnershipClient": "Im Besitz des Kunden",
+    "assetOwnershipMsp": "Im Besitz des MSP",
+    "nonBillable": "Nicht abrechenbar",
+    "contractCovered": "Vertraglich abgedeckt"
   },
   "watchList": {
     "title": "Beobachtungsliste",
@@ -1652,7 +1667,8 @@
       "productRequired": "Bitte wählen Sie ein Produkt aus",
       "currencyRequired": "Bitte wählen Sie eine Währung aus",
       "quantityMin": "Die Menge muss mindestens 1 betragen",
-      "unitRequired": "Bitte wählen Sie eine Serie/Einheit zum Liefern aus"
+      "unitRequired": "Bitte wählen Sie eine Serie/Einheit zum Liefern aus",
+      "priceInvalid": "Geben Sie einen Preis von null oder mehr ein"
     },
     "watchList": {
       "invalidEmail": "Bitte gib eine gültige E-Mail-Adresse ein.",

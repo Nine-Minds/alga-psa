@@ -1663,7 +1663,22 @@
     "stockInsufficient": "Slechts {{onHand}} op voorraad, {{requested}} gevraagd.",
     "reservedStockTitle": "Voorraad is gereserveerd voor een verkooporder of project",
     "reservedStockMessage": "Slechts {{free}} van dit product is vrij. {{reserved}} op voorraad is gereserveerd voor verkooporders of projecten en u vroeg er {{requested}}. Als u het toch toevoegt, neemt u voorraad af waar een verkooporder of project op rekent en kan die tekortkomen.",
-    "reservedStockConfirm": "Toch toevoegen"
+    "reservedStockConfirm": "Toch toevoegen",
+    "billingMode": "Factureringswijze",
+    "billingModeBillable": "Factureerbaar",
+    "billingModeNonBillable": "Niet factureerbaar",
+    "billingModeContractCovered": "Gedekt door contract",
+    "contract": "Contract",
+    "noSpecificContract": "Geen specifiek contract",
+    "noActiveContracts": "Deze klant heeft geen actieve contracten. Het materiaal wordt zonder contract vastgelegd.",
+    "contractsLoadError": "Contracten kunnen niet worden geladen.",
+    "listPrice": "Catalogusprijs: {{price}}",
+    "zeroRateNote": "Dit item wordt niet gefactureerd, dus de prijs staat vast op nul.",
+    "assetOwnership": "Eigendom van asset",
+    "assetOwnershipClient": "Eigendom van klant",
+    "assetOwnershipMsp": "Eigendom van MSP",
+    "nonBillable": "Niet factureerbaar",
+    "contractCovered": "Gedekt door contract"
   },
   "watchList": {
     "title": "Volglijst",
@@ -1790,7 +1805,8 @@
       "productRequired": "Selecteer een product",
       "currencyRequired": "Selecteer een valuta",
       "quantityMin": "Hoeveelheid moet minimaal 1 zijn",
-      "unitRequired": "Selecteer een serie/eenheid om te leveren"
+      "unitRequired": "Selecteer een serie/eenheid om te leveren",
+      "priceInvalid": "Voer een prijs van nul of hoger in"
     },
     "watchList": {
       "invalidEmail": "Voer een geldig e-mailadres in.",

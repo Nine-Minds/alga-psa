@@ -7,6 +7,8 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { fromMinorUnits, toMinorUnits } from '@alga-psa/core';
 import { Trash2, Package, Loader2, Pencil } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import {
@@ -22,13 +24,14 @@ import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContai
 import { ContentCard } from '@alga-psa/ui/components';
 import AsyncSearchableSelect, { type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
-import type { ITicketMaterial, IServicePrice, IStockUnit } from '@alga-psa/types';
+import type { ITicketMaterial, IServicePrice, IStockUnit, TicketMaterialBillingMode } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { isStockConflictResult, type StockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
 import { useTicketDataSource, useTicketScreenReadOnly } from './TicketDataSourceContext';
 import type { ProductAvailability } from '@alga-psa/inventory/actions/availabilityActions';
 import TicketChargeEditDialog from './TicketChargeEditDialog';
+import TicketMaterialBillingFields, { isZeroRateMaterialMode } from './TicketMaterialBillingFields';
 import TicketChargeTable from './TicketChargeTable';
 import TicketCatalogCategoryFilter from './TicketCatalogCategoryFilter';
 
@@ -78,12 +81,14 @@ export default function TicketMaterialsCard({
     addTicketMaterial,
     deleteTicketMaterial,
     updateTicketMaterial,
+    listClientActiveContractsForMaterial,
     searchServiceCatalogForPicker,
     getTicketCatalogCategories,
     getServicePrices,
     listAvailableStockUnitsForMaterial,
     getProductAvailability,
   } = useTicketDataSource().materials;
+  // currencyCode is the tenant default currency (the MSP layout provides it from default_billing_settings).
   const { money, currencyCode } = useCurrencyFormat();
   const [materials, setMaterials] = useState<ITicketMaterial[]>([]);
   const [isLoading, setIsLoading] = useState(!initialMaterials);
@@ -116,6 +121,16 @@ export default function TicketMaterialsCard({
   const [addError, setAddError] = useState<string | null>(null);
   // Soft-reservation refusal awaiting the user's override confirmation (B1).
   const [reservedConflict, setReservedConflict] = useState<StockConflictResult['stockConflict'] | null>(null);
+  // Billing mode, covering contract, price override (major units) and delivered-asset ownership.
+  const [billingMode, setBillingMode] = useState<TicketMaterialBillingMode>('billable');
+  const [contractId, setContractId] = useState('');
+  const [priceMajor, setPriceMajor] = useState<number | undefined>(undefined);
+  const [createsAsset, setCreatesAsset] = useState(false);
+  const [assetOwnership, setAssetOwnership] = useState<'client' | 'msp'>('client');
+  const productAssetByProductId = useRef(new Map<string, { creates: boolean; ownership: 'client' | 'msp' }>());
+  const loadContracts = useMemo(() => clientId && listClientActiveContractsForMaterial
+    ? () => listClientActiveContractsForMaterial(clientId)
+    : undefined, [clientId, listClientActiveContractsForMaterial]);
 
   // Load materials
   const loadMaterials = useCallback(async () => {
@@ -180,6 +195,10 @@ export default function TicketMaterialsCard({
         catalogCostByProductId.current.set(item.service_id, item.cost == null || !item.cost_currency
           ? null
           : { cost: item.cost, currency: item.cost_currency });
+        productAssetByProductId.current.set(item.service_id, {
+          creates: item.creates_asset_on_delivery === true,
+          ownership: item.default_asset_ownership ?? 'client',
+        });
         return {
           value: item.service_id,
           label: item.sku ? `${item.service_name} (${item.sku})` : item.service_name,
@@ -275,6 +294,40 @@ export default function TicketMaterialsCard({
 
   // Get selected price details
   const selectedPrice = productPrices.find(p => p.currency_code === selectedCurrency);
+  const zeroRate = isZeroRateMaterialMode(billingMode);
+  // A product with no catalog price can still be recorded at zero; it takes the default currency.
+  const pricelessProduct = Boolean(selectedProductId) && !isLoadingPrices && productPrices.length === 0;
+  const priceCurrency = selectedPrice?.currency_code ?? (pricelessProduct ? currencyCode : '');
+  // Seed the editable price from the catalog price whenever the product or currency changes.
+  useEffect(() => {
+    setPriceMajor(selectedPrice ? fromMinorUnits(selectedPrice.rate, undefined, selectedPrice.currency_code) : undefined);
+  }, [selectedPrice?.currency_code, selectedPrice?.rate]);
+  const priceValid = zeroRate
+    ? priceCurrency !== ''
+    : Boolean(selectedPrice) && priceMajor !== undefined && Number.isFinite(priceMajor) && priceMajor >= 0;
+  const rateMinor = !priceCurrency ? 0 : zeroRate ? 0 : toMinorUnits(priceMajor ?? 0, undefined, priceCurrency);
+  const priceOverridden = !zeroRate && selectedPrice !== undefined && priceValid && rateMinor !== selectedPrice.rate;
+  const showAssetOwnership = createsAsset && serializedProduct;
+
+  // LEVERAGE: friction material-price-minor-major — CurrencyInput takes major units while material rates are minor units, so every caller converts with fromMinorUnits/toMinorUnits by hand.
+  const resetAddForm = () => {
+    setShowAddForm(false);
+    setSelectedProductId('');
+    setSelectedCatalogCost(null);
+    setSelectedProductLabel('');
+    setProductPrices([]);
+    setSelectedCurrency('');
+    setQuantity(1);
+    setDescription('');
+    setAvailableUnits([]);
+    setSelectedUnitId('');
+    setBillingMode('billable');
+    setContractId('');
+    setPriceMajor(undefined);
+    setCreatesAsset(false);
+    setAssetOwnership('client');
+    setAddError(null);
+  };
 
   // Handle add material
   const handleAddMaterial = async (allowReservedOverride = false) => {
@@ -283,8 +336,10 @@ export default function TicketMaterialsCard({
       return;
     }
 
-    if (!selectedPrice) {
-      toast.error(t('validation.materials.currencyRequired', 'Please select a currency'));
+    if (!priceValid) {
+      toast.error(zeroRate || !selectedPrice
+        ? t('validation.materials.currencyRequired', 'Please select a currency')
+        : t('validation.materials.priceInvalid', 'Enter a price of zero or more'));
       return;
     }
 
@@ -306,8 +361,11 @@ export default function TicketMaterialsCard({
         client_id: clientId,
         service_id: selectedProductId,
         quantity: serializedProduct ? 1 : quantity,
-        rate: selectedPrice.rate,
-        currency_code: selectedPrice.currency_code,
+        rate: rateMinor,
+        currency_code: priceCurrency,
+        billing_mode: billingMode,
+        ...(billingMode === 'contract_covered' && contractId ? { contract_id: contractId } : {}),
+        ...(showAssetOwnership ? { asset_ownership: assetOwnership } : {}),
         description: description.trim() || null,
         unit_id: selectedUnitId || null,
         ...(allowReservedOverride ? { allow_reserved_override: true } : {}),
@@ -337,16 +395,7 @@ export default function TicketMaterialsCard({
       }
 
       toast.success(t('materials.addSuccess', 'Material added'));
-      setShowAddForm(false);
-      setSelectedProductId('');
-      setSelectedCatalogCost(null);
-      setSelectedProductLabel('');
-      setProductPrices([]);
-      setSelectedCurrency('');
-      setQuantity(1);
-      setDescription('');
-      setAvailableUnits([]);
-      setSelectedUnitId('');
+      resetAddForm();
       await loadMaterials();
       await refreshAssets();
     } catch (error) {
@@ -380,6 +429,26 @@ export default function TicketMaterialsCard({
     } finally {
       setDeletingId(null);
     }
+  };
+
+  // Badge, subtitle and unbilled-total membership for a material row.
+  const materialStatus = (material: ITicketMaterial) => {
+    const includeInUnbilledTotal = material.billing_mode === 'billable' && !material.is_billed;
+    if (material.is_billed) {
+      return { statusLabel: t('materials.billed', 'Billed'), statusVariant: 'default' as const, includeInUnbilledTotal };
+    }
+    if (material.billing_mode === 'non_billable') {
+      return { statusLabel: t('materials.nonBillable', 'Non-billable'), statusVariant: 'secondary' as const, includeInUnbilledTotal };
+    }
+    if (material.billing_mode === 'contract_covered') {
+      return {
+        statusLabel: t('materials.contractCovered', 'Contract covered'),
+        statusVariant: 'secondary' as const,
+        subtitle: material.contract_name || undefined,
+        includeInUnbilledTotal,
+      };
+    }
+    return { statusLabel: t('materials.pending', 'Pending'), statusVariant: 'outline' as const, includeInUnbilledTotal };
   };
 
   // Calculate total for a material
@@ -420,6 +489,9 @@ export default function TicketMaterialsCard({
                   setSelectedProductLabel(option?.label ?? '');
                   setSelectedCatalogCost(catalogCostByProductId.current.get(value) ?? null);
                   setSelectedCurrency('');
+                  const asset = productAssetByProductId.current.get(value);
+                  setCreatesAsset(asset?.creates ?? false);
+                  setAssetOwnership(asset?.ownership ?? 'client');
                   setAddError(null);
                 }}
                 loadOptions={loadProductOptions}
@@ -434,31 +506,61 @@ export default function TicketMaterialsCard({
               />
             </div>
 
+            {selectedProductId && (
+              <TicketMaterialBillingFields
+                id={id}
+                billingMode={billingMode}
+                onBillingModeChange={setBillingMode}
+                contractId={contractId}
+                onContractIdChange={setContractId}
+                loadContracts={loadContracts}
+              />
+            )}
+
             {/* Price/Currency selection */}
             {selectedProductId && (
               <div className="space-y-2">
-                <Label htmlFor={`${id}-currency-select`}>{t('materials.price', 'Price')}</Label>
+                <Label htmlFor={`${id}-price-input`}>{t('materials.price', 'Price')}</Label>
                 {isLoadingPrices ? (
                   <div className="flex items-center text-sm text-[rgb(var(--color-text-500))]">
                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                     {t('materials.loadingPrices', 'Loading prices...')}
                   </div>
-                ) : productPrices.length === 0 ? (
-                  <div className="text-sm text-[rgb(var(--badge-warning-text))]">
-                    {t('materials.noPricesConfigured', 'No prices configured for this product')}
-                  </div>
-                ) : productPrices.length === 1 ? (
-                  <div className="flex h-10 items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
-                    {money(productPrices[0].rate, productPrices[0].currency_code)}
-                  </div>
                 ) : (
-                  <CustomSelect
-                    id={`${id}-currency-select`}
-                    options={currencyOptions}
-                    value={selectedCurrency}
-                    onValueChange={setSelectedCurrency}
-                    placeholder={t('materials.selectCurrency', 'Select currency...')}
-                  />
+                  <>
+                    {productPrices.length > 1 && (
+                      <CustomSelect
+                        id={`${id}-currency-select`}
+                        options={currencyOptions}
+                        value={selectedCurrency}
+                        onValueChange={setSelectedCurrency}
+                        placeholder={t('materials.selectCurrency', 'Select currency...')}
+                      />
+                    )}
+                    {pricelessProduct && !zeroRate && (
+                      <div className="text-sm text-[rgb(var(--badge-warning-text))]">
+                        {t('materials.noPricesConfigured', 'No prices configured for this product')}
+                      </div>
+                    )}
+                    {priceCurrency && (
+                      <CurrencyInput
+                        id={`${id}-price-input`}
+                        currencyCode={priceCurrency}
+                        value={zeroRate ? 0 : priceMajor}
+                        onChange={setPriceMajor}
+                        disabled={zeroRate || !selectedPrice}
+                      />
+                    )}
+                    {zeroRate ? (
+                      <p className="text-xs text-[rgb(var(--color-text-500))]">
+                        {t('materials.zeroRateNote', 'This item is not invoiced, so the price is fixed at zero.')}
+                      </p>
+                    ) : priceOverridden && selectedPrice && (
+                      <p id={`${id}-list-price`} className="text-xs text-[rgb(var(--color-text-500))]">
+                        {t('materials.listPrice', 'List price: {{price}}', { price: money(selectedPrice.rate, selectedPrice.currency_code) })}
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -491,8 +593,8 @@ export default function TicketMaterialsCard({
               <div className="space-y-2">
                 <Label>{t('materials.total', 'Total')}</Label>
                 <div className="flex h-10 items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
-                  {selectedPrice
-                    ? money(selectedPrice.rate * quantity, selectedPrice.currency_code)
+                  {priceValid && priceCurrency
+                    ? money(rateMinor * (serializedProduct ? 1 : quantity), priceCurrency)
                     : '-'}
                 </div>
               </div>
@@ -510,6 +612,21 @@ export default function TicketMaterialsCard({
                   value={selectedUnitId}
                   onValueChange={setSelectedUnitId}
                   placeholder={t('materials.selectUnit', 'Select a unit to deliver...')}
+                />
+              </div>
+            )}
+
+            {showAssetOwnership && (
+              <div className="space-y-2">
+                <Label htmlFor={`${id}-asset-ownership-select`}>{t('materials.assetOwnership', 'Asset ownership')}</Label>
+                <CustomSelect
+                  id={`${id}-asset-ownership-select`}
+                  options={[
+                    { value: 'client', label: t('materials.assetOwnershipClient', 'Client-owned') },
+                    { value: 'msp', label: t('materials.assetOwnershipMsp', 'MSP-owned') },
+                  ]}
+                  value={assetOwnership}
+                  onValueChange={(value) => setAssetOwnership(value === 'msp' ? 'msp' : 'client')}
                 />
               </div>
             )}
@@ -552,17 +669,7 @@ export default function TicketMaterialsCard({
                 {...withDataAutomationId({ id: `${id}-cancel-add-btn` })}
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  setShowAddForm(false);
-                  setSelectedProductId('');
-                  setSelectedCatalogCost(null);
-                  setSelectedProductLabel('');
-                  setProductPrices([]);
-                  setSelectedCurrency('');
-                  setQuantity(1);
-                  setDescription('');
-                  setAddError(null);
-                }}
+                onClick={resetAddForm}
               >
                 {t('actions.cancel', 'Cancel')}
               </Button>
@@ -570,7 +677,7 @@ export default function TicketMaterialsCard({
                 {...withDataAutomationId({ id: `${id}-save-add-btn` })}
                 size="sm"
                 onClick={() => handleAddMaterial()}
-                disabled={isAdding || !selectedProductId || !selectedPrice}
+                disabled={isAdding || !selectedProductId || !priceValid}
               >
                 {isAdding ? (
                   <>
@@ -602,6 +709,7 @@ export default function TicketMaterialsCard({
               name: `${material.service_name || t('materials.unknownProduct', 'Unknown Product')}${material.sku ? ` (${material.sku})` : ''}`,
               description: material.description, quantity: material.quantity, rate: material.rate,
               currency: material.currency_code || currencyCode, billed: material.is_billed,
+              ...materialStatus(material),
               actions: !material.is_billed && !readOnly ? <>
                         {updateTicketMaterial && (
                           <Button {...withDataAutomationId({ id: `ticket-material-${material.ticket_material_id}-edit-button` })}
@@ -643,6 +751,14 @@ export default function TicketMaterialsCard({
         <TicketChargeEditDialog key={editingMaterial.ticket_material_id} id={`${id}-edit-dialog`}
           quantity={editingMaterial.quantity} description={editingMaterial.description}
           quantityLocked={editingMaterial.quantity_locked || editingMaterial.is_serialized === true}
+          pricing={{
+            billingMode: editingMaterial.billing_mode ?? 'billable',
+            contractId: editingMaterial.contract_id,
+            contractName: editingMaterial.contract_name,
+            rate: editingMaterial.rate,
+            currency: editingMaterial.currency_code || currencyCode,
+            loadContracts,
+          }}
           onClose={() => setEditingMaterial(null)}
           onSave={async (input) => {
             const result = await updateTicketMaterial(editingMaterial.ticket_material_id, input);
