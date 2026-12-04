@@ -1756,6 +1756,49 @@ describe('AMP migration pipeline integration', () => {
       expect(ticket.status_id).toBe(fixture.statusClosedId);
     }, HOOK_TIMEOUT);
 
+    /**
+     * MSP Manager is a SQL Server product: its DateTimeOffset values carry
+     * seven fractional digits, and the connector keeps them. A PostgreSQL
+     * timestamptz holds six, so the stamp written has to be the stamp stored —
+     * otherwise a comment at its ticket's own instant reads as "before the
+     * ticket" and the retention report calls every carried date lost.
+     */
+    it('keeps a source stamp finer than the column, and reports it as retained', async () => {
+      const fixture = await createFixture();
+      const { migrationJobId, result } = await applyHistory(
+        fixture,
+        'sub-microsecond',
+        historyRows(
+          {
+            title: 'Backup job aborted mid-window',
+            status_name: 'Closed',
+            created_at: '2024-07-01T00:45:20.1234567Z',
+            closed_at: '2024-07-02T06:15:20.9999996Z',
+          },
+          [{ body: 'Opened with the ticket', created_at: '2024-07-01T00:45:20.1234567Z', author_name: 'Alex Burke' }]
+        )
+      );
+      expect(result).toMatchObject({ failed: 0 });
+
+      const stamps = await tenantTable(fixture.tenantId, 'tickets')
+        .where({ title: 'Backup job aborted mid-window' })
+        .select(db.raw(`to_char(entered_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS entered`),
+          db.raw(`to_char(closed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS closed`))
+        .first();
+      // Rounded to the microsecond PostgreSQL keeps, including the carry.
+      expect(stamps.entered).toBe('2024-07-01T00:45:20.123457Z');
+      expect(stamps.closed).toBe('2024-07-02T06:15:21.000000Z');
+
+      const comment = await tenantTable(fixture.tenantId, 'comments')
+        .select(db.raw(`to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created`))
+        .first();
+      // The comment shares the ticket's instant: it keeps its date, no fallback.
+      expect(comment.created).toBe('2024-07-01T00:45:20.123457Z');
+      expect(await outcomeWarnings(fixture.tenantId, migrationJobId, 'ticket_comments')).toEqual([]);
+      expect(await new MigrationReportService(db, fixture.tenantId).getRetainedHistory(migrationJobId))
+        .toMatchObject({ ticketsWithCreatedAt: 1, ticketsWithClosedAt: 1, commentsWithCreatedAt: 1 });
+    }, HOOK_TIMEOUT);
+
     it('imports a ticket whose source dates break the rules, with a warning instead of a failure', async () => {
       const fixture = await createFixture();
       const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');

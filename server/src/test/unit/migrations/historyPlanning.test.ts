@@ -79,6 +79,30 @@ describe('retained history counts and translated warnings', () => {
     expect(summarizeRetainedHistory([{ ...row, comment_created_at: '2024-01-01 00:00:00.1239+00' }]).commentsWithCreatedAt).toBe(0);
   });
 
+  /**
+   * A source finer than a PostgreSQL timestamptz (MSP Manager returns SQL
+   * Server datetime2(7)) is stored as the microsecond the column keeps. The
+   * report counts that as the date it is, not as a date the import lost.
+   */
+  it('counts a sub-microsecond source stamp against the microsecond stored', () => {
+    const payload = {
+      created_at: '2026-03-02T11:02:30.1234567Z', closed_at: '2026-03-03T11:02:30.9999996Z',
+    };
+    expect(summarizeRetainedHistory([{
+      action: 'created', entity_type: 'tickets', payload,
+      entered_at: '2026-03-02 11:02:30.123457+00', closed_at: '2026-03-03 11:02:31+00',
+    }])).toMatchObject({ ticketsWithCreatedAt: 1, ticketsWithClosedAt: 1 });
+    expect(summarizeRetainedHistory([{
+      action: 'created', entity_type: 'ticket_comments', payload: { created_at: payload.created_at },
+      comment_created_at: '2026-03-02 11:02:30.123457+00',
+    }]).commentsWithCreatedAt).toBe(1);
+    // Still a real difference, not a rounding one: the stored microsecond differs.
+    expect(summarizeRetainedHistory([{
+      action: 'created', entity_type: 'ticket_comments', payload: { created_at: payload.created_at },
+      comment_created_at: '2026-03-02 11:02:30.123458+00',
+    }]).commentsWithCreatedAt).toBe(0);
+  });
+
   it('translates machine codes at the UI boundary, including multiple board errors', () => {
     const t = (key: string) => `translated:${key}`;
     expect(translateMigrationMessage('BOARD_STATUS_INVALID BOARD_PRIORITY_INVALID', t)).toBe(

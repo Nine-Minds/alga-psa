@@ -97,3 +97,15 @@ it('compares PostgreSQL text bounds without discarding their fractional precisio
     ticketEnteredAt: '2024-01-01 00:00:00.1239+00',
   })?.message).toContain('before the ticket');
 });
+
+
+/**
+ * A source finer than the column (SQL Server datetime2(7)) is stored rounded
+ * to the microsecond, so a comment written at its ticket's own instant must
+ * not read as "before the ticket" — that would drop its date for no reason.
+ */
+it('accepts a stamp sharing the instant its bounds were stored at', () => {
+  const bounds = { ticketEnteredAt: '2026-03-02 11:02:30.123457+00', parentCreatedAt: '2026-03-02 11:02:30.123457+00' };
+  expect(historicalCommentViolation('2026-03-02T11:02:30.1234567Z', bounds)).toBeNull();
+  expect(historicalCommentViolation('2026-03-02T11:02:30.1234564Z', bounds)?.message).toContain('before the ticket');
+});
