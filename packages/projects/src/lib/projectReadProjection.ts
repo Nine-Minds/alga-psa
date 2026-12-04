@@ -45,17 +45,26 @@ export function isWholeProjectRedacted(redactedFields: readonly string[]): boole
   return redactedFields.some((field) => field === '*' || field === 'projects.*' || field === 'project.*');
 }
 
+/** Canonical singular aliases shared by child reads and child writes. */
+export function canonicalProjectChildResource(resource: string): string {
+  const aliases: Record<string, string> = {
+    statuses: 'status',
+    standard_statuses: 'standard_status',
+  };
+  return aliases[resource] ?? (resource.endsWith('ies')
+    ? `${resource.slice(0, -3)}y`
+    : resource.endsWith('s')
+      ? resource.slice(0, -1)
+      : resource);
+}
+
 /** Applies the same field and wildcard aliases used by child-write checks to a read projection. */
 export function isProjectChildFieldRedacted(
   redactedFields: readonly string[],
   resource: string,
   field: string,
 ): boolean {
-  const childResource = resource.endsWith('ies')
-    ? `${resource.slice(0, -3)}y`
-    : resource.endsWith('s')
-      ? resource.slice(0, -1)
-      : resource;
+  const childResource = canonicalProjectChildResource(resource);
   const candidates = [field, `${resource}.${field}`, `${childResource}.${field}`];
   return redactedFields.some((redacted) =>
     redacted === '*' || redacted === `${resource}.*` || redacted === `${childResource}.*` ||
@@ -83,13 +92,7 @@ export function assertProjectChildFieldsWritable(
   resource: string,
   fields: readonly string[],
 ): void {
-  const childResource = resource === 'statuses'
-    ? 'status'
-    : resource.endsWith('ies')
-      ? `${resource.slice(0, -3)}y`
-      : resource.endsWith('s')
-        ? resource.slice(0, -1)
-        : resource;
+  const childResource = canonicalProjectChildResource(resource);
   const hidden = fields.filter((field) => {
     if (resource === 'project_phases' || resource === 'project_tasks' || resource === 'task_checklist_items' || resource === 'project_ticket_links') {
       return isProjectChildFieldRedacted(redactedFields, resource, field);

@@ -68,6 +68,9 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 vi.mock('../models/projectTask', () => ({ default: {
+  getTaskById: async () => ({ ...state.task, assigned_to: 'u1' }),
+  getTaskResources: async () => [],
+  addTaskResource: async () => { state.writes.push('task_resources:insert'); },
   addChecklistItem: async (_trx: unknown, _tenant: string, taskId: string, input: Record<string, unknown>) => {
     state.writes.push('task_checklist_items:insert');
     state.checklist = { ...input, task_id: taskId, checklist_item_id: 'item2' };
@@ -87,6 +90,7 @@ vi.mock('../models/projectTask', () => ({ default: {
     state.writes.push('project_ticket_links:update');
     state.link.bill_under_project = billUnderProject;
   },
+  deleteTaskTicketLink: async () => { state.writes.push('project_ticket_links:delete'); state.link = {}; },
 } }));
 vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: async (_trx: unknown, _tenant: string, project_id: string) => ({ project_id, client_id: 'c1', assigned_to: 'u1' }),
@@ -106,6 +110,8 @@ import {
   addChecklistItemToTask,
   addTicketLinkAction,
   setTicketLinkBillingAction,
+  addTaskResourceAction,
+  deleteTaskTicketLinkAction,
   updateChecklistItem,
   updateTaskStatus,
 } from './projectTaskActions';
@@ -117,6 +123,8 @@ const calls = {
   checklistUpdate: () => updateChecklistItem('item1', { item_name: 'after' }),
   linkAdd: () => addTicketLinkAction('p1', 'task1', 'ticket1', 'phase1'),
   billing: () => setTicketLinkBillingAction('link1', false),
+  resourceAdd: () => addTaskResourceAction('task1', 'u2'),
+  linkDelete: () => deleteTaskTicketLinkAction('link1'),
 } as const;
 const persistedState = () => structuredClone({ task: state.task, checklist: state.checklist, link: state.link });
 
@@ -154,7 +162,7 @@ describe('remaining task mutation routes enforce effective project update author
   it.each([
     ['status', 'project_tasks.*'], ['checklistAdd', 'task_checklist_items.*'],
     ['checklistUpdate', 'task_checklist_items.*'], ['linkAdd', 'project_ticket_link.*'],
-    ['billing', 'project_ticket_link.*'],
+    ['billing', 'project_ticket_link.*'], ['resourceAdd', 'task_resources.*'], ['linkDelete', 'project_ticket_links.*'],
   ] as const)('%s rejects child-resource wildcard redaction %s', async (route, wildcard) => {
     state.decision = { allowed: true, redactedFields: [wildcard] };
     const before = persistedState();
@@ -169,6 +177,9 @@ describe('remaining task mutation routes enforce effective project update author
     ['checklistUpdate', 'task_checklist_items.item_name'],
     ['linkAdd', 'project_ticket_links.project_id'], ['linkAdd', 'project_ticket_links.phase_id'], ['linkAdd', 'project_ticket_links.task_id'], ['linkAdd', 'project_ticket_links.ticket_id'], ['linkAdd', 'project_ticket_links.bill_under_project'],
     ['billing', 'project_ticket_link.bill_under_project'],
+    ['resourceAdd', 'task_resources.additional_user_id'],
+    ['resourceAdd', 'task_resources.assigned_to'],
+    ['linkDelete', 'project_ticket_links.ticket_id'],
   ] as const)('%s rejects persisted field redaction %s', async (route, field) => {
     state.decision = { allowed: true, redactedFields: [field] };
     if (route === 'checklistAdd') state.checklist = {};

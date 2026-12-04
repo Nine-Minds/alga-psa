@@ -42,6 +42,17 @@ export const projectStatusMappingSchema = tenantSchema.extend({
   is_visible: z.boolean()
 });
 
+export const updateProjectStatusMappingSchema = z.object({
+  custom_name: z.string().nullable().optional(),
+  display_order: z.number().int().optional(),
+  is_visible: z.boolean().optional(),
+}).strict();
+
+export const updateTaskDependencySchema = z.object({
+  lead_lag_days: z.number().int().optional(),
+  notes: z.string().optional(),
+}).strict();
+
 const budgetedHoursSchema = z.preprocess((value) => {
   if (typeof value !== 'string') {
     return value;

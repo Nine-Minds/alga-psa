@@ -5,7 +5,10 @@ const state = vi.hoisted(() => ({
   phases: [{ phase_id: 'phase1', project_id: 'p1', phase_name: 'Private phase', wbs_code: '1.1' }],
   mappings: [{ project_status_mapping_id: 'map1', mapping_id: 'map1', project_id: 'p1', phase_id: null, status_id: null, standard_status_id: 'ss1', is_standard: true, custom_name: null, display_order: 1, is_visible: true, name: 'Ready', is_closed: false }],
   projects: [{ project_id: 'p1', project_name: 'Visible project', is_inactive: false, client_id: 'c1', assigned_to: 'u1' }],
-  addMapping: vi.fn(),
+  addMapping: vi.fn((_trx: unknown, _tenant: string, _projectId: string, mapping: Record<string, unknown>) => {
+    state.mappings.push({ project_status_mapping_id: 'map-created', project_id: 'p1', ...mapping } as any);
+  }),
+  authorizationInputs: [] as Array<{ action: string; client_id?: string | null; assigned_to?: string | null }>,
 }));
 
 function queryRows(table: string): unknown[] {
@@ -46,11 +49,16 @@ vi.mock('../models/project', () => ({ default: {
   getProjectStatusMappings: async () => state.mappings,
   getEffectiveStatusMappings: async () => state.mappings,
   getStandardStatusesByType: async () => [{ standard_status_id: 'ss1', name: 'Ready', is_closed: false, display_order: 1 }],
-  addProjectStatusMapping: async (...args: unknown[]) => { state.addMapping(...args); return {} as any; },
+  addProjectStatusMapping: async (...args: unknown[]) => {
+    state.addMapping(args[0], args[1] as string, args[2] as string, args[3] as Record<string, unknown>);
+    return {} as any;
+  },
 } }));
 vi.mock('../lib/projectReadAuthorization', () => ({
-  createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string }) =>
-    state.decisions.get(`${action}:${project.project_id}`) ?? state.decisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] },
+  createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string; client_id?: string | null; assigned_to?: string | null }) => {
+    state.authorizationInputs.push({ action, client_id: project.client_id, assigned_to: project.assigned_to });
+    return state.decisions.get(`${action}:${project.project_id}`) ?? state.decisions.get(project.project_id ?? '') ?? { allowed: true, redactedFields: [] };
+  },
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
 vi.mock('@alga-psa/tags/models/tagMapping', () => ({ default: { getByEntities: async () => [] } }));
@@ -60,6 +68,7 @@ import { getProjectTreeData, getProjectsWithPhases } from './projectActions';
 describe('project phase and status tree projection', () => {
   beforeEach(() => {
     state.decisions.clear();
+    state.authorizationInputs = [];
     state.mappings = [{ project_status_mapping_id: 'map1', mapping_id: 'map1', project_id: 'p1', phase_id: null, status_id: null, standard_status_id: 'ss1', is_standard: true, custom_name: null, display_order: 1, is_visible: true, name: 'Ready', is_closed: false }];
     state.addMapping.mockClear();
   });
@@ -71,6 +80,14 @@ describe('project phase and status tree projection', () => {
 
     expect(result).toMatchObject([{ project_name: 'Visible project', phases: [] }]);
   });
+
+  it.each(['status.name', 'status.*', 'standard_status.name', 'standard_status.*'])(
+    'honors the canonical %s status alias in phase lists', async (field) => {
+      state.decisions.set('p1', { allowed: true, redactedFields: [field] });
+      const result = await getProjectsWithPhases();
+      expect(result[0].phases[0].statuses).toEqual([]);
+    },
+  );
 
   it('retains unrestricted phase and status labels in getProjectsWithPhases', async () => {
     const result = await getProjectsWithPhases();
@@ -114,5 +131,36 @@ describe('project phase and status tree projection', () => {
     await getProjectTreeData('p1');
 
     expect(state.addMapping).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['wildcard', ['project_status_mappings.*']],
+    ['mapping custom name', ['project_status_mappings.custom_name']],
+    ['status label', ['status.name']],
+    ['status wildcard', ['status.*']],
+    ['standard status label', ['standard_status.name']],
+    ['standard status wildcard', ['standard_status.*']],
+  ])('does not bootstrap defaults under %s update redaction', async (_name, redactedFields) => {
+    state.mappings = [];
+    state.decisions.set('update:p1', { allowed: true, redactedFields });
+
+    await getProjectTreeData('p1');
+
+    expect(state.addMapping).not.toHaveBeenCalled();
+  });
+
+  it.each(['client_id', 'assigned_to'])('retains the original project decision when %s is also redacted', async (parentField) => {
+    state.projects[0].client_id = 'client-original';
+    state.decisions.set('p1', { allowed: true, redactedFields: [parentField, 'project_phases.phase_name', 'standard_status.name'] });
+    state.decisions.set('update:p1', { allowed: true, redactedFields: [] });
+    state.mappings = [];
+
+    await getProjectTreeData('p1');
+
+    expect(state.addMapping).toHaveBeenCalledTimes(1);
+    expect(state.authorizationInputs).toEqual([
+      { action: 'read', client_id: 'client-original', assigned_to: 'u1' },
+      { action: 'update', client_id: 'client-original', assigned_to: 'u1' },
+    ]);
   });
 });

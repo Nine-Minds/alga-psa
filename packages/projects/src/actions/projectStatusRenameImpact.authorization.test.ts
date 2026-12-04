@@ -79,4 +79,13 @@ describe('project status rename impact authorization', () => {
 
     expect(result).toMatchObject({ following: { columns: 2, projects: ['Denied', 'Visible'] } });
   });
+
+  it.each(['status.name', 'status.*', 'standard_status.name', 'standard_status.*'])(
+    'does not expose rename impact for a project with %s redaction', async (field) => {
+      state.decisions.set('p3', { allowed: true, redactedFields: [field] });
+      const result = await getProjectStatusRenameImpact('s1');
+      expect(result.following.projects).not.toContain('Private name');
+      expect(result.following.columns).toBe(2);
+    },
+  );
 });

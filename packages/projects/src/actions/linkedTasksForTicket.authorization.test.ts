@@ -79,4 +79,38 @@ describe('linked tasks returned for tickets', () => {
 
     expect(result[1]).toMatchObject({ task_name: 'Protected task', project_name: 'Project two', phase_name: null, status_name: null, is_closed: null, restricted: true });
   });
+
+  it.each([
+    ['status.name', null],
+    ['status.*', null],
+    ['standard_status.name', null],
+    ['standard_status.*', null],
+    ['project.*', 'restricted'],
+  ])('projects linked-task labels for administrator decisions with %s redaction', async (field, expected) => {
+    state.decisions.set('p2', { allowed: true, redactedFields: [field] });
+    const result = await getLinkedTasksForTicketAction('ticket1');
+    if (expected === 'restricted') {
+      expect(result[1]).toMatchObject({ task_name: '', project_name: null, restricted: true });
+    } else {
+      expect(result[1].status_name).toBeNull();
+    }
+  });
+
+  it.each([
+    ['denied', { allowed: false, redactedFields: [] }, true],
+    ['specific', { allowed: true, redactedFields: ['project_phases.phase_name', 'status.name'] }, false],
+    ['wildcard', { allowed: true, redactedFields: ['*'] }, true],
+    ['unrestricted', { allowed: true, redactedFields: [] }, false],
+  ])('uses the assigned-user parent decision for %s access', async (_case, decision, restricted) => {
+    hasPermission.mockResolvedValueOnce(true).mockResolvedValueOnce(false).mockResolvedValueOnce(false);
+    state.decisions.set('p2', decision);
+    const result = await getLinkedTasksForTicketAction('ticket1');
+    if (restricted) {
+      expect(result[1]).toMatchObject({ task_name: '', project_name: null, restricted: true });
+    } else if (_case === 'specific') {
+      expect(result[1]).toMatchObject({ task_name: 'Protected task', project_name: 'Project two', phase_name: null, status_name: null });
+    } else {
+      expect(result[1]).toMatchObject({ task_name: 'Protected task', project_name: 'Project two', phase_name: 'Phase two', status_name: 'Blocked', restricted: false });
+    }
+  });
 });

@@ -992,21 +992,25 @@ export const getProjectTreeData = withAuth(async (user, { tenant }, projectId?: 
         await ProjectModel.getAll(trx, tenant, true);
 
       const validProjects = projects.filter((p): p is NonNullable<typeof p> => p !== null);
-      const authorizedProjects = await filterAuthorizedProjects(
-        trx,
-        tenant,
-        user as IUserWithRoles,
-        validProjects
-      );
+      const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles);
+      const projectDecisions = await Promise.all(validProjects.map((project) => authorizeProjectRead(project)));
+      const authorizedProjects = validProjects.flatMap((originalProject, index) => {
+        const readDecision = projectDecisions[index];
+        if (!readDecision?.allowed || isWholeProjectRedacted(readDecision.redactedFields ?? [])) return [];
+        return [{
+          originalProject,
+          projectedProject: projectRecord(originalProject as Partial<IProject> & Record<string, unknown>, readDecision.redactedFields ?? []),
+          readDecision,
+        }];
+      });
 
       if (authorizedProjects.length === 0) {
         return [];
       }
 
-      const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles);
       const authorizeProjectUpdate = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles, 'update');
 
-      const treeData = await Promise.all(authorizedProjects.map(async (project): Promise<{
+      const treeData = await Promise.all(authorizedProjects.map(async ({ originalProject, projectedProject, readDecision }): Promise<{
         label: string;
         value: string;
         type: 'project';
@@ -1022,24 +1026,25 @@ export const getProjectTreeData = withAuth(async (user, { tenant }, projectId?: 
         }[];
       } | null> => {
         try {
-          const readDecision = await authorizeProjectRead(project);
-          if (!readDecision.allowed || isWholeProjectRedacted(readDecision.redactedFields ?? [])) return null;
+          const projectId = originalProject.project_id;
           const [phases, statusMappings] = await Promise.all([
-            ProjectModel.getPhases(trx, tenant, project.project_id),
-            ProjectModel.getProjectStatusMappings(trx, tenant, project.project_id)
+            ProjectModel.getPhases(trx, tenant, projectId),
+            ProjectModel.getProjectStatusMappings(trx, tenant, projectId)
           ]);
 
           if (!statusMappings || statusMappings.length === 0) {
-            const updateDecision = await authorizeProjectUpdate(project);
+            const updateDecision = await authorizeProjectUpdate(originalProject);
             const canBootstrap = updateDecision.allowed && !isWholeProjectRedacted(updateDecision.redactedFields ?? []);
             if (canBootstrap) {
               try {
                 assertProjectChildFieldsWritable(updateDecision.redactedFields ?? [], 'project_status_mappings', [
                   'project_id', 'phase_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible',
                 ]);
+                assertProjectChildFieldsWritable(updateDecision.redactedFields ?? [], 'statuses', ['name', 'is_closed']);
+                assertProjectChildFieldsWritable(updateDecision.redactedFields ?? [], 'standard_statuses', ['name', 'is_closed']);
                 const standardStatuses = await ProjectModel.getStandardStatusesByType(trx, tenant, 'project_task');
                 await Promise.all(standardStatuses.map((status): Promise<IProjectStatusMapping> =>
-                  ProjectModel.addProjectStatusMapping(trx, tenant, project.project_id, {
+                  ProjectModel.addProjectStatusMapping(trx, tenant, projectId, {
                     standard_status_id: status.standard_status_id,
                     is_standard: true,
                     custom_name: null,
@@ -1058,7 +1063,7 @@ export const getProjectTreeData = withAuth(async (user, { tenant }, projectId?: 
           // IDs the kanban will render for each phase.
           const phaseStatuses = await Promise.all(
             phases.map((phase) =>
-              resolvePhaseStatusesInternal(trx, tenant, project.project_id, phase.phase_id)
+              resolvePhaseStatusesInternal(trx, tenant, projectId, phase.phase_id)
             )
           );
 
@@ -1067,8 +1072,8 @@ export const getProjectTreeData = withAuth(async (user, { tenant }, projectId?: 
             || isProjectChildFieldRedacted(readDecision.redactedFields, 'statuses', 'name')
             || isProjectChildFieldRedacted(readDecision.redactedFields, 'standard_statuses', 'name');
           return {
-            label: project.project_name ?? '',
-            value: project.project_id,
+            label: projectedProject.project_name ?? '',
+            value: projectId,
             type: 'project' as const,
             children: phases.flatMap((phase, phaseIndex) => phaseNameRestricted ? [] : [{
               label: phase.phase_name,
@@ -1086,7 +1091,7 @@ export const getProjectTreeData = withAuth(async (user, { tenant }, projectId?: 
             }])
           };
       } catch (error) {
-        console.error(`Error processing project ${project.project_id}:`, error);
+        console.error(`Error processing project ${originalProject.project_id}:`, error);
         return null;
       }
     }));
@@ -1399,7 +1404,7 @@ export const addProjectPhase = withAuth(async (user, { tenant }, phaseData: Omit
             }
             const updateDecision = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, project.project_id);
             assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_phases', [
-                'project_id', 'phase_name', 'description', 'start_date', 'end_date', 'order_number', 'wbs_code', 'order_key',
+                'phase_id', 'tenant', 'project_id', 'phase_name', 'description', 'start_date', 'end_date', 'status', 'order_number', 'wbs_code', 'service_id', 'order_key', 'created_at', 'updated_at',
             ]);
 
             const phases = await ProjectModel.getPhases(trx, tenant, phaseData.project_id);

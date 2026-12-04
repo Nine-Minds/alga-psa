@@ -239,6 +239,7 @@ describe('duplicateTaskToPhase ticket-link billing', () => {
     ['denied update', { allowed: false, redactedFields: [] }],
     ['wildcard update', { allowed: true, redactedFields: ['*'] }],
     ['task field update', { allowed: true, redactedFields: ['project_tasks.task_name'] }],
+    ['model initialized service field update', { allowed: true, redactedFields: ['project_task.service_id'] }],
   ] as const)('does not duplicate task data with %s access', async (_label, decision) => {
     updateDecision.allowed = decision.allowed;
     updateDecision.redactedFields = [...decision.redactedFields];

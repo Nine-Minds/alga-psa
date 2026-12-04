@@ -26,6 +26,8 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 
 import { getScopedProjectStatusMappings, ProjectStatusMappingDetails } from '../lib/projectStatusMappingUtils';
+import { validateData } from '@alga-psa/validation';
+import { updateProjectStatusMappingSchema } from '../schemas/project.schemas';
 import {
   bucketProjectStatusRenameImpact,
   type ProjectStatusRenameImpact,
@@ -419,7 +421,7 @@ export const addStatusToProject = withAuth(async (
 
     return await withTransaction(knex, async (trx) => {
       const writes = [
-        { resource: 'project_status_mappings', fields: ['project_id', 'phase_id', 'status_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible'] },
+        { resource: 'project_status_mappings', fields: ['project_status_mapping_id', 'tenant', 'project_id', 'phase_id', 'status_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible', 'created_at', 'updated_at'] },
         ...(phaseId ? [{ resource: 'project_tasks', fields: ['project_status_mapping_id'] }] : []),
       ];
       await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, writes);
@@ -641,7 +643,7 @@ export const copyProjectStatusesToPhase = withAuth(async (
 
     return await withTransaction(knex, async (trx) => {
       await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, [
-        { resource: 'project_status_mappings', fields: ['project_id', 'phase_id', 'status_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible'] },
+        { resource: 'project_status_mappings', fields: ['project_status_mapping_id', 'tenant', 'project_id', 'phase_id', 'status_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible', 'created_at', 'updated_at'] },
         { resource: 'project_tasks', fields: ['project_status_mapping_id'] },
       ]);
       const phase = await tenantScopedTable(trx, 'project_phases', tenant).where({ phase_id: phaseId }).first();
@@ -685,7 +687,7 @@ export const removePhaseStatuses = withAuth(async (
       throw new Error('Project phase not found');
     }
     await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, phase.project_id, [
-      { resource: 'project_status_mappings', fields: ['project_id', 'phase_id', 'status_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible'] },
+      { resource: 'project_status_mappings', fields: ['project_status_mapping_id', 'tenant', 'project_id', 'phase_id', 'status_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible', 'created_at', 'updated_at'] },
       { resource: 'project_tasks', fields: ['project_status_mapping_id'] },
     ]);
 
@@ -748,6 +750,7 @@ export const updateProjectStatusMapping = withAuth(async (
   }
 ): Promise<void | ProjectTaskStatusActionError> => {
   try {
+    const validatedUpdates = validateData(updateProjectStatusMappingSchema, updates);
     // RBAC check
     if (!await hasPermission(user, 'project', 'update')) {
       throw new Error('Permission denied: Cannot update project');
@@ -765,12 +768,12 @@ export const updateProjectStatusMapping = withAuth(async (
     }
 
     await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, existingMapping.project_id, [
-      { resource: 'project_status_mappings', fields: Object.keys(updates) },
+      { resource: 'project_status_mappings', fields: Object.keys(validatedUpdates) },
     ]);
 
       await tenantScopedTable(trx, 'project_status_mappings', tenant)
         .where({ project_status_mapping_id: mappingId })
-        .update(updates);
+        .update(validatedUpdates);
     });
   } catch (error) {
     const expected = projectTaskStatusActionErrorFrom(error);
@@ -845,7 +848,7 @@ export const deleteProjectStatusMapping = withAuth(async (
       throw new Error('Status mapping not found');
     }
     await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, mapping.project_id, [
-      { resource: 'project_status_mappings', fields: ['project_id', 'phase_id', 'status_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible'] },
+      { resource: 'project_status_mappings', fields: ['project_status_mapping_id', 'tenant', 'project_id', 'phase_id', 'status_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible', 'created_at', 'updated_at'] },
       ...(moveTasksToMappingId ? [{ resource: 'project_tasks', fields: ['project_status_mapping_id'] }] : []),
     ]);
 
