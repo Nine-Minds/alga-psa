@@ -143,13 +143,31 @@ function resolveInvoiceAlignedLineRate(
   const bundleServices = bundle.planServices.filter((service) => !isSeparatelyPricedMember(service));
   const separateServices = bundle.planServices.filter(isSeparatelyPricedMember);
 
+  const memberRateResolution = bundleServices.length > 0
+    ? resolveFixedLineRate(toResolverInput({
+        ...bundle,
+        planServices: bundleServices,
+        schedules: [],
+        catalogPrices,
+      }, period))
+    : null;
+
   const bundleResolution = bundleServices.length > 0
     ? resolveFixedLineRate(toResolverInput({ ...bundle, planServices: bundleServices, catalogPrices }, period))
     : null;
-  const bundleRate = bundleServices.length > 0
+  // Billing validates that bundle members have a usable base fee before it
+  // applies a pricing schedule. A schedule therefore cannot rescue an
+  // inherited bundle whose member prices are all missing (or whose catalog
+  // contributions sum to zero). Explicit zero overrides remain valid.
+  const unresolvedMemberBundleFee = bundleServices.length > 0 && (
+    !memberRateResolution ||
+    memberRateResolution.line.rateCents === null ||
+    (memberRateResolution.line.source === 'derived' && memberRateResolution.line.rateCents === 0)
+  );
+  const bundleRate = bundleServices.length > 0 && !unresolvedMemberBundleFee
     ? bundleResolution?.line.rateCents ?? null
-    : 0;
-  const unresolvedBundleTotal = bundleServices.length > 0 && bundleRate === null;
+    : bundleServices.length > 0 ? null : 0;
+  const unresolvedBundleTotal = unresolvedMemberBundleFee || (bundleServices.length > 0 && bundleRate === null);
   const bundleOverrideApplies = bundleServices.length > 0 &&
     (bundleResolution?.line.source === 'line_override' || bundleResolution?.line.source === 'pricing_schedule');
 
