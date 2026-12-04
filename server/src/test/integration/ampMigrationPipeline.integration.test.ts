@@ -14,6 +14,7 @@ import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogC
 import { convertPriceBookSpreadsheet, convertSpreadsheets, inferPriceBookMapping, inferSpreadsheetMapping } from '@alga-psa/migration-connectors/csv';
 import { createServiceCore } from '@alga-psa/billing/lib/catalog/serviceCatalogCore';
 import { discardDraftPriceBook, findOrCreateDraftPriceBook, loadCatalogAsOf, withdrawScheduledPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
+import { downloadPriceBookCsvAction, makePriceBookActiveAgainAction, previewMakePriceBookActiveAgainAction } from '@alga-psa/billing/actions/priceBookActions';
 import { buildSamplePackage, sampleEntityRows } from '@alga-psa/migration-sdk';
 import { AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY, type AmpPackageRows } from '@alga-psa/migration-spec';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
@@ -41,11 +42,19 @@ vi.mock('@alga-psa/user-composition/actions', async (importOriginal) => ({
 }));
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/auth')>()),
+  withAuth: vi.fn((handler: any) => async (...args: any[]) => {
+    if (!sessionUser.value) throw new Error('Test session user is not configured');
+    return handler(sessionUser.value, { tenant: sessionUser.value.tenant }, ...args);
+  }),
   hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) => permissionGrants.allowed.has(`${resource}:${action}`)),
 }));
 vi.mock('@alga-psa/core/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/core/server')>()),
   featureFlags: { isEnabled: vi.fn(async () => true) },
+}));
+vi.mock('next/cache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/cache')>()),
+  revalidatePath: vi.fn(),
 }));
 vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/auth/rbac')>()),
@@ -1430,6 +1439,75 @@ describe('AMP migration pipeline integration', () => {
       for (const row of rerunAttemptSkips) expect(row.claimedBy?.matchReason).toBeNull();
       expect(await tenantTable(fixture.tenantId, 'vendor_products')).toHaveLength(3);
       expect(await tenantTable(fixture.tenantId, 'vendors')).toHaveLength(2);
+    }, HOOK_TIMEOUT);
+
+    it('ordinary AMP creations stay out of older downloads and restorations, then appear on their creation date', async () => {
+      const fixture = await createFixture();
+      const serviceTypeId = await productFixture(fixture);
+      const existingId = await seedExistingProduct(fixture, serviceTypeId);
+      const migrationJobId = await stageProducts(fixture, {
+        products: [{ package_record_id: 'p-new', source_record_id: 'src-p-new', external_identifier_namespace: NS, name: 'New Switch', sku: 'NEW-1', price_minor: 1500 }],
+        vendor_products: [],
+      }, serviceTypeId);
+      const preview = await new MigrationPlanner(db, fixture.tenantId).preflight(migrationJobId);
+      expect(preview.state).toBe('ready');
+      const applied = await new MigrationDomainApplier(db, fixture.tenantId).applyJob(migrationJobId, fixture.ownerUserId);
+      expect(applied).toEqual({ cancelled: false, created: 1, skipped: 0, failed: 0 });
+
+      const created = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'NEW-1' }).first();
+      expect(created).toBeTruthy();
+      const creationDate = '2025-03-15';
+      const previousDate = '2025-03-14';
+      // Fix the recorded event and effective row to a known date so this test
+      // proves the exact before/on-date boundary regardless of execution day.
+      await tenantTable(fixture.tenantId, 'migration_record_outcomes')
+        .where({ migration_job_id: migrationJobId, target_entity_id: created.service_id, action: 'created' })
+        .update({ created_at: `${creationDate}T12:00:00.000Z` });
+      await tenantTable(fixture.tenantId, 'service_prices').where({ service_id: created.service_id })
+        .update({ effective_date: creationDate });
+
+      const before = await loadCatalogAsOf(db, fixture.tenantId, previousDate, null);
+      const onDate = await loadCatalogAsOf(db, fixture.tenantId, creationDate, null);
+      expect(before.some((row) => row.serviceId === created.service_id)).toBe(false);
+      expect(onDate.find((row) => row.serviceId === created.service_id)).toMatchObject({ currency: 'JPY', rateMinor: 1500 });
+
+      const oldBookId = uuidv4();
+      await tenantTable(fixture.tenantId, 'catalog_price_books').insert({
+        tenant: fixture.tenantId, price_book_id: oldBookId, name: 'Before AMP creation',
+        effective_date: previousDate, status: 'superseded',
+      });
+      await tenantTable(fixture.tenantId, 'service_prices').insert({
+        price_id: uuidv4(), tenant: fixture.tenantId, service_id: existingId, currency_code: 'JPY', rate: 0,
+        effective_date: previousDate, display_order: 0, price_book_id: oldBookId,
+      });
+
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      permissionGrants.allowed = new Set(['billing:read', 'service:update']);
+      try {
+        const downloaded = await downloadPriceBookCsvAction(oldBookId);
+        expect('csv' in downloaded).toBe(true);
+        if (!('csv' in downloaded)) throw new Error('Expected a pricebook CSV download');
+        expect(downloaded.csv).not.toContain('NEW-1');
+        expect(downloaded.csv).toContain(existingId);
+
+        const restorationDate = new Date();
+        restorationDate.setUTCDate(restorationDate.getUTCDate() + 30);
+        const restorationEffectiveDate = restorationDate.toISOString().slice(0, 10);
+        const restorePreview = await previewMakePriceBookActiveAgainAction(oldBookId, restorationEffectiveDate);
+        expect('previewToken' in restorePreview).toBe(true);
+        if (!('previewToken' in restorePreview)) throw new Error('Expected a restoration preview');
+        const restored = await makePriceBookActiveAgainAction(oldBookId, {
+          effectiveDate: restorationEffectiveDate,
+          previewToken: restorePreview.previewToken,
+        });
+        expect('priceBookId' in restored).toBe(true);
+        if (!('priceBookId' in restored)) throw new Error('Expected a restored price book');
+        expect(await tenantTable(fixture.tenantId, 'service_prices').where({
+          service_id: created.service_id, price_book_id: restored.priceBookId,
+        })).toHaveLength(0);
+      } finally {
+        sessionUser.value = null;
+      }
     }, HOOK_TIMEOUT);
 
     it('blocks preflight without a product service type, and for vendor SKUs that match nothing', async () => {
