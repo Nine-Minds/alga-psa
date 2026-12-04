@@ -13,7 +13,8 @@ import {
  * A product is a `service_catalog` row with `item_kind = 'product'`: a service row is NOT a product and
  * yields `null`, exactly like a missing row or a caller without permission. The gate is `service:read` OR
  * `inventory:read` (the two screens a product label prints from are Billing -> Products and Stock), the
- * same dual grant the RMA tag uses.
+ * same dual grant the RMA tag uses. The opt-in PRICE line needs `service:read` on its own: that grant is
+ * what keeps catalog pricing from a commercial-blind role.
  *
  * The INTERNAL SKU is the identity on the label: it is the identifier, the Code 128 value and the QR's
  * alternative content. The manufacturer barcode (GTIN/UPC) is carried alongside for templates that want the
@@ -55,11 +56,12 @@ export function productPriceLine(
   return `${currency} ${(minorUnits / 100).toFixed(2)}`;
 }
 
-/** The label fields for one readable product row. */
+/** The label fields for one readable product row. `priceLine` is null for a caller without `service:read`. */
 export function buildProductLabelViewModel(
   row: ProductLabelRow,
   baseUrl: string,
-  defaultCurrency: string | null
+  defaultCurrency: string | null,
+  canReadPricing = true
 ): LabelViewModel {
   const sku = trimmed(row.sku);
   const manufacturerBarcode = trimmed(row.barcode);
@@ -84,7 +86,7 @@ export function buildProductLabelViewModel(
       vendor: trimmed(row.vendor),
       categoryLabel: trimmed(row.product_category),
       unitOfMeasure: trimmed(row.unit_of_measure),
-      priceLine: productPriceLine(row, defaultCurrency),
+      priceLine: canReadPricing ? productPriceLine(row, defaultCurrency) : null,
       storageLocation: null,
       forLine: null,
     },
@@ -98,9 +100,10 @@ export const productLabelViewModelProvider: LabelViewModelProvider = {
   async getLabelViewModels(context: LabelRequestContext, ids: readonly string[]) {
     if (ids.length === 0) return [];
     // Authorization first: nothing is read until the caller is allowed to read products.
-    const allowed =
-      (await hasPermission(context.user, 'service', 'read')) ||
-      (await hasPermission(context.user, 'inventory', 'read'));
+    // `service:read` is the commercial grant (a commercial-blind role, e.g. Seat Technician, is denied it
+    // deliberately), so it alone opens the opt-in price line; `inventory:read` prints the rest.
+    const canReadPricing = await hasPermission(context.user, 'service', 'read');
+    const allowed = canReadPricing || (await hasPermission(context.user, 'inventory', 'read'));
     if (!allowed) return ids.map(() => null);
 
     const { knex } = await createTenantKnex(context.tenant);
@@ -124,8 +127,10 @@ export const productLabelViewModelProvider: LabelViewModelProvider = {
         'sp.currency_code as price_currency'
       );
     // `service_prices` is effective-dated and multi-currency, so a plain equality join would fan a
-    // product out across every historical price: take the primary row (display_order 0, then the first
-    // currency) that is already in effect.
+    // product out across every historical price. Take the one row every other catalog reader calls the
+    // price: the primary currency (display_order 0, then the first currency), and inside it the NEWEST row
+    // already in effect — a superseded row shares its currency's display_order, so only the date separates
+    // them (see splitServicePricesByEffectiveDate).
     facade.tenantJoinFirstMatching(query, 'service_prices', 'sp', 'sc.service_id', 'service_id', {
       type: 'left',
       rootTenantColumn: 'sc.tenant',
@@ -137,13 +142,14 @@ export const productLabelViewModelProvider: LabelViewModelProvider = {
       orderBy: [
         { column: 'display_order', order: 'asc' },
         { column: 'currency_code', order: 'asc' },
+        { column: 'effective_date', order: 'desc' },
       ],
     });
     const rows = (await query) as ProductLabelRow[];
 
     // Only needed for a product with no price row of its own; a bare amount is not printed.
     let defaultCurrency: string | null = null;
-    if (rows.some((row) => !row.price_currency)) {
+    if (canReadPricing && rows.some((row) => !row.price_currency)) {
       const settings = await facade.table('default_billing_settings').first('default_currency_code');
       defaultCurrency = (settings as { default_currency_code?: string | null } | undefined)?.default_currency_code ?? null;
     }
@@ -155,7 +161,7 @@ export const productLabelViewModelProvider: LabelViewModelProvider = {
     // One entry per requested id, in order; a missing, non-product or unreadable row is the same null.
     return ids.map((id) => {
       const row = byId.get(id);
-      return row ? buildProductLabelViewModel(row, context.baseUrl, defaultCurrency) : null;
+      return row ? buildProductLabelViewModel(row, context.baseUrl, defaultCurrency, canReadPricing) : null;
     });
   },
 };

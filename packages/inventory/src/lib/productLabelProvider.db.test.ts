@@ -128,13 +128,16 @@ describe('productLabelViewModelProvider', () => {
 
   it('shows the primary price only, however many currencies and historical rates a product has', async () => {
     const serviceId = await newProduct({ name: 'Multi-priced', sku: 'M-1', price: { rate: 10000, currency: 'USD', display_order: 0 } });
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     await knex('service_prices').insert([
       { tenant: holder.tenant, price_id: randomUUID(), service_id: serviceId, currency_code: 'EUR', rate: 9500, effective_date: '2020-01-01', display_order: 1 },
       // Not in effect yet: a label is a snapshot of today, never of a scheduled increase.
       { tenant: holder.tenant, price_id: randomUUID(), service_id: serviceId, currency_code: 'AUD', rate: 99900, effective_date: '2099-01-01', display_order: 0 },
+      // A price rise that already took effect supersedes the 2020 row, exactly as the catalog reads it.
+      { tenant: holder.tenant, price_id: randomUUID(), service_id: serviceId, currency_code: 'USD', rate: 12500, effective_date: yesterday, display_order: 0 },
     ]);
     const [vm] = await productLabelViewModelProvider.getLabelViewModels(ctx(), [serviceId]);
-    expect(vm!.product!.priceLine).toBe('USD 100.00');
+    expect(vm!.product!.priceLine).toBe('USD 125.00');
   });
 
   it('a product with no SKU still prints: no Code 128 value, the barcode or name as the identifier', async () => {
@@ -148,7 +151,7 @@ describe('productLabelViewModelProvider', () => {
   });
 
   it('a non-product catalog row, a missing id, another tenant and a denied caller are the same null', async () => {
-    const product = await newProduct({ name: 'UniFi switch', sku: 'FTS-00070' });
+    const product = await newProduct({ name: 'UniFi switch', sku: 'FTS-00070', price: { rate: 18900, currency: 'USD' } });
     const service = await newProduct({ name: 'Managed firewall', sku: 'SVC-01', item_kind: 'service' });
     const missing = randomUUID();
     const otherTenant = await createInventoryTestTenant(knex);
@@ -158,11 +161,15 @@ describe('productLabelViewModelProvider', () => {
     expect(await productLabelViewModelProvider.getLabelViewModels(ctx(), [missing])).toEqual([null]);
     expect(await productLabelViewModelProvider.getLabelViewModels(ctx(), [foreign])).toEqual([null]);
 
-    // Either grant opens it; neither hides it exactly as a missing row does.
+    // Either grant opens it; neither hides it exactly as a missing row does. Only the commercial grant
+    // (`service:read`) carries the price: a warehouse role with `inventory:read` prints the label without it.
     holder.grants = new Set(['service:read']);
-    expect((await productLabelViewModelProvider.getLabelViewModels(ctx(), [product]))[0]).not.toBeNull();
+    const commercial = (await productLabelViewModelProvider.getLabelViewModels(ctx(), [product]))[0];
+    expect(commercial!.product!.priceLine).toBe('USD 189.00');
     holder.grants = new Set(['inventory:read']);
-    expect((await productLabelViewModelProvider.getLabelViewModels(ctx(), [product]))[0]).not.toBeNull();
+    const warehouse = (await productLabelViewModelProvider.getLabelViewModels(ctx(), [product]))[0];
+    expect(warehouse).toMatchObject({ identifier: 'FTS-00070' });
+    expect(warehouse!.product!.priceLine).toBeNull();
     holder.grants = new Set(['asset:read']);
     expect(await productLabelViewModelProvider.getLabelViewModels(ctx(), [product])).toEqual([null]);
     expect(await productLabelViewModelProvider.getLabelViewModels(ctx(), [product])).toEqual(
@@ -214,8 +221,9 @@ describe('getProductLabelPrintParts', () => {
     await knex('stock_transfers').insert({
       tenant: holder.tenant, transfer_id: transferId, from_location_id: LOCATION, to_location_id: LOCATION, status: 'dispatched',
     });
+    // The bare destination: the printed line reads "For Test warehouse", never "For To Test warehouse".
     expect(await getProductLabelPrintParts(ctx(), [{ recordId: product, locationId: LOCATION }], { transferId })).toEqual([
-      { storageLocation: 'Test warehouse', forLine: 'To Test warehouse' },
+      { storageLocation: 'Test warehouse', forLine: 'Test warehouse' },
     ]);
 
     // A billing caller with only service:read prints the label without these inventory lines.

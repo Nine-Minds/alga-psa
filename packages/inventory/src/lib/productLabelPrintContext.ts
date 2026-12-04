@@ -13,8 +13,9 @@ import type { LabelRequestContext } from '@alga-psa/types';
  * - storage location: the subject's own `locationId` (the Stock Overview filter, the PO receive
  *   location), falling back to the product's `default_location_id`. Named "storage location" so a bin
  *   can be appended to it later.
- * - For line: "{client} · {SO number}" when printing from a sales order, or "To {location}" when
- *   printing from a transfer.
+ * - For line: who the labels are for — "{client} · {SO number}" when printing from a sales order, the
+ *   destination location when printing from a transfer. The renderer prefixes it ("For ..."), so this is
+ *   the bare phrase, never a sentence of its own.
  */
 
 export interface ProductLabelPrintSubject {
@@ -120,8 +121,8 @@ async function resolveForLine(
       .select('l.name as destination');
     facade.tenantJoin(query, 'stock_locations as l', 'st.to_location_id', 'l.location_id', { type: 'left' });
     const row = (await query.first()) as { destination: string | null } | undefined;
-    const destination = trimmed(row?.destination);
-    return destination ? `To ${destination}` : null;
+    // The destination alone: the label already reads "For ...", so "To Van 3" would print "For To Van 3".
+    return trimmed(row?.destination);
   }
   return null;
 }
