@@ -14,6 +14,7 @@
     "./billingClients/recurringMemberRate": "./dist/billingClients/recurringMemberRate.js",
     "./billingClients/contractMonthlyValue": "./dist/billingClients/contractMonthlyValue.js",
     "./billingClients/contractCadenceServicePeriods": "./dist/billingClients/contractCadenceServicePeriods.js",
+    "./billingClients/billingMutationLock": "./dist/billingClients/billingMutationLock.js",
     "./billingClients/quoteDiscountAllocation": "./dist/billingClients/quoteDiscountAllocation.js",
     "./billingClients/quoteConversionDiscounts": "./dist/billingClients/quoteConversionDiscounts.js",
     "./billingClients/serviceTaxTreatment": "./dist/billingClients/serviceTaxTreatment.js",

@@ -57,6 +57,10 @@
       "types": "./src/lib/catalog/publishedPriceBookRows.ts",
       "import": "./dist/lib/catalog/publishedPriceBookRows.mjs"
     },
+    "./lib/catalog/catalogPricePlannerRuntime": {
+      "types": "./src/lib/catalog/catalogPricePlannerRuntime.ts",
+      "import": "./dist/lib/catalog/catalogPricePlannerRuntime.mjs"
+    },
     "./lib/catalog/tenantDefaultCurrency": {
       "types": "./src/lib/catalog/tenantDefaultCurrency.ts",
       "import": "./dist/lib/catalog/tenantDefaultCurrency.mjs"
@@ -87,7 +91,7 @@
     }
   },
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && tsup --config tsup.catalogPlannerRuntime.config.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "generate:pdf-fonts": "node scripts/generate-pdf-fonts.mjs"

@@ -17,15 +17,14 @@ import {
   type CatalogIndex,
   type CatalogItemKeyRow,
   type CatalogItemResolution,
-} from '@alga-psa/billing/lib/catalog/catalogItemKey';
-import { loadCatalogIndex } from '@alga-psa/billing/lib/catalog/catalogItemIndex';
-import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
-import {
+  loadCatalogIndex,
+  getPriceBook,
   latestEffectivePriceRowsByCurrency,
   onlyPublishedPriceBookRows,
-} from '@alga-psa/billing/lib/catalog/publishedPriceBookRows';
-import { EPOCH_EFFECTIVE_DATE, todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
-import { getTenantDefaultCurrency } from '@alga-psa/billing/lib/catalog/tenantDefaultCurrency';
+  EPOCH_EFFECTIVE_DATE,
+  todayCalendarDate,
+  getTenantDefaultCurrency,
+} from '@alga-psa/billing/lib/catalog/catalogPricePlannerRuntime';
 import {
   CATALOG_PRICE_ALREADY_EFFECTIVE,
   CATALOG_PRICE_OUTCOMES,
