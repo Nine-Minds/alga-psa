@@ -18,6 +18,7 @@ import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { CLIENT_SINCE_FORMAT_MESSAGE, toClientSinceDate } from '../../lib/clientSince';
+import { buildClientImportRow } from '../../lib/clientCsvFields';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -207,14 +208,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
       isValid: errors.length === 0,
       errors,
       warnings,
-      data: {
-        ...mappedData,
-        client_name: mappedData.client_name,
-        is_inactive: mappedData.is_inactive ? mappedData.is_inactive.toLowerCase() === 'true' : false,
-        is_tax_exempt: mappedData.is_tax_exempt ? mappedData.is_tax_exempt.toLowerCase() === 'true' : false,
-        auto_invoice: mappedData.auto_invoice ? mappedData.auto_invoice.toLowerCase() === 'true' : false,
-        credit_limit: mappedData.credit_limit ? Number(mappedData.credit_limit) : undefined
-      }
+      data: buildClientImportRow(mappedData)
     };
   }, []);
 

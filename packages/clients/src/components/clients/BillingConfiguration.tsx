@@ -134,8 +134,11 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                 default_currency_code
             });
 
-            if (invoice_template_id !== client.invoice_template_id) {
-                await setClientTemplateAsync(client.client_id, invoice_template_id?.trim() ? invoice_template_id : null);
+            // Unset is '' in the form and null on the client: compare normalized, so an unchanged save does not
+            // write the template (that write needs billing:update).
+            const nextTemplateId = invoice_template_id?.trim() ? invoice_template_id : null;
+            if (nextTemplateId !== (client.invoice_template_id || null)) {
+                await setClientTemplateAsync(client.client_id, nextTemplateId);
             }
 
             toast.success(t('billingConfiguration.saveSuccess', { defaultValue: 'Billing configuration saved successfully' }));

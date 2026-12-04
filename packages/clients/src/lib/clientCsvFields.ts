@@ -22,3 +22,30 @@ export function parseClientCsvBoolean(value: unknown): boolean {
 
   return TRUTHY_CSV_VALUES.has(value.trim().toLowerCase());
 }
+
+/**
+ * Shape one mapped CSV row into the payload the client import dialog sends to
+ * `importClientsFromCSV`.
+ *
+ * `auto_invoice` is a billing column. It is included only when the CSV maps it:
+ * defaulting an unmapped column to `false` made every "update existing" row
+ * switch auto-invoicing off, and for a user without `billing:update` it made an
+ * ordinary update (notes, website) of an auto-invoiced client fail as a billing
+ * change. The import action already treats an absent field as "leave alone" and
+ * defaults it to false only when creating a client.
+ */
+export function buildClientImportRow(mappedData: Record<string, any>): Record<string, any> {
+  const row: Record<string, any> = {
+    ...mappedData,
+    client_name: mappedData.client_name,
+    is_inactive: mappedData.is_inactive ? mappedData.is_inactive.toLowerCase() === 'true' : false,
+    is_tax_exempt: mappedData.is_tax_exempt ? mappedData.is_tax_exempt.toLowerCase() === 'true' : false,
+    credit_limit: mappedData.credit_limit ? Number(mappedData.credit_limit) : undefined,
+  };
+  if (mappedData.auto_invoice !== undefined && mappedData.auto_invoice !== null && mappedData.auto_invoice !== '') {
+    row.auto_invoice = String(mappedData.auto_invoice).toLowerCase() === 'true';
+  } else {
+    delete row.auto_invoice;
+  }
+  return row;
+}
