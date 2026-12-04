@@ -1713,6 +1713,7 @@
       "openBatch": "Open batch {{index}} of {{total}}",
       "templatePaperWarning": "This template prints on a full sheet. Choose \"Match template size\" (or a full-sheet layout), or the content will not fit the label.",
       "paperMismatchWarning": "This template is designed for {{template}} paper, but the selected layout prints on {{layout}}. Choose \"Match template size\" or the matching full-sheet layout, or the content will not fit.",
+      "smallerThanLayoutWarning": "This template is designed for {{template}} labels, but the selected layout prints {{layout}} labels. Each label would print in the corner of its slot and line up with no label stock. Choose \"Match template size\" to print at the template’s own size.",
       "worksheetPageSizeError": "The worksheet does not fit the selected print layout. Use \"Match template size\" or a layout on the same paper as the template.",
       "worksheetTextOverflowError": "This worksheet contains text that will not fit. Adjust the layout or shorten the content before printing.",
       "worksheetMixedBatchError": "Customer worksheets cannot be printed together with other labels. Print them separately."

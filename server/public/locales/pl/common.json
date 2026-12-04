@@ -1729,6 +1729,7 @@
       "openBatch": "Otwórz partię {{index}} z {{total}}",
       "templatePaperWarning": "Ten szablon drukuje się na całym arkuszu. Wybierz „Użyj rozmiaru szablonu” (lub układ pełnoarkuszowy), w przeciwnym razie zawartość nie zmieści się na etykiecie.",
       "paperMismatchWarning": "Ten szablon jest zaprojektowany dla papieru {{template}}, ale wybrany układ drukuje na {{layout}}. Wybierz „Użyj rozmiaru szablonu” lub pasujący układ pełnoarkuszowy, inaczej treść się nie zmieści.",
+      "smallerThanLayoutWarning": "Ten szablon jest zaprojektowany dla etykiet {{template}}, ale wybrany układ drukuje etykiety {{layout}}. Każda etykieta zostałaby wydrukowana w narożniku swojego pola i nie trafiłaby w żadną etykietę na materiale. Wybierz „Użyj rozmiaru szablonu”, aby wydrukować w rozmiarze szablonu.",
       "worksheetPageSizeError": "Karta pracy nie pasuje do wybranego układu wydruku. Wybierz „Użyj rozmiaru szablonu” lub układ z tym samym papierem co szablon.",
       "worksheetTextOverflowError": "Ta karta zawiera tekst, który się nie mieści. Przed drukowaniem zmień układ lub skróć treść.",
       "worksheetMixedBatchError": "Kart pracy klienta nie można drukować razem z innymi etykietami. Wydrukuj je osobno."

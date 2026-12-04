@@ -1713,6 +1713,7 @@
       "openBatch": "Ouvrir le lot {{index}} sur {{total}}",
       "templatePaperWarning": "Ce modèle s'imprime sur une feuille entière. Choisissez « Utiliser la taille du modèle » (ou une mise en page pleine feuille), sinon le contenu ne tiendra pas sur l'étiquette.",
       "paperMismatchWarning": "Ce modèle est conçu pour du papier {{template}}, mais la mise en page sélectionnée imprime sur {{layout}}. Choisissez « Utiliser la taille du modèle » ou la mise en page plein format correspondante, sinon le contenu ne tiendra pas.",
+      "smallerThanLayoutWarning": "Ce modèle est conçu pour des étiquettes de {{template}}, mais la mise en page sélectionnée imprime des étiquettes de {{layout}}. Chaque étiquette s’imprimerait dans le coin de son emplacement, sans correspondre à aucune étiquette du support. Choisissez « Utiliser la taille du modèle » pour imprimer à la taille propre du modèle.",
       "worksheetPageSizeError": "La feuille de travail ne correspond pas à la mise en page d’impression sélectionnée. Utilisez « Utiliser la taille du modèle » ou une mise en page utilisant le même papier que le modèle.",
       "worksheetTextOverflowError": "Cette feuille de travail contient du texte qui ne tient pas. Ajustez la mise en page ou raccourcissez le contenu avant impression.",
       "worksheetMixedBatchError": "Les feuilles de travail client ne peuvent pas être imprimées avec d'autres étiquettes. Imprimez-les séparément."

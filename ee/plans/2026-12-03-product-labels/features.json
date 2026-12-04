@@ -95,7 +95,7 @@
     "commitGroup": "dialog",
     "prdRefs": ["Sheet presets"],
     "implemented": true,
-    "description": "labelLayoutPresets audited against the new small size: the Letter/A4 grids hold 4x2in cells only, the template-size-mismatch flow already points at 'Match template size', and no common stock matches 2.125x1in (a DYMO roll), so no sheet preset was added (recorded in the file)"
+    "description": "labelLayoutPresets audited against the new small size: the Letter/A4 grids hold 4x2in cells only and no common stock matches 2.125x1in (a DYMO roll), so no sheet preset was added (recorded in the file). The audit found that composeLabelSheets refuses only a design BIGGER than its cell, so a 2.125x1in label sent through a 4x2in grid prints at the cell's origin aligned to no stock; the dialog therefore warns whenever the chosen layout's slot is not the template's declared size - the existing paperMismatchWarning when the design does not fit, a new smallerThanLayoutWarning naming both sizes and 'Match template size' when it is smaller, that one only on die-cut stock (the labelStock presets) so the full-sheet 'print it on paper' presets stay quiet as on main"
   },
   {
     "id": "F015",

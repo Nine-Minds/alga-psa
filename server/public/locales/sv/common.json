@@ -1713,6 +1713,7 @@
       "openBatch": "Öppna omgång {{index}} av {{total}}",
       "templatePaperWarning": "Den här mallen skrivs ut på ett helt ark. Välj ”Använd mallens storlek” (eller en helsideslayout), annars får innehållet inte plats på etiketten.",
       "paperMismatchWarning": "Den här mallen är utformad för {{template}}, men den valda layouten skriver ut på {{layout}}. Välj ”Använd mallens storlek” eller matchande layout för hela ark, annars får innehållet inte plats.",
+      "smallerThanLayoutWarning": "Den här mallen är utformad för etiketter på {{template}}, men den valda layouten skriver ut etiketter på {{layout}}. Varje etikett skulle skrivas ut i hörnet av sin plats och inte passa någon etikett på materialet. Välj ”Använd mallens storlek” för att skriva ut i mallens egen storlek.",
       "worksheetPageSizeError": "Arbetsbladet matchar inte den valda utskriftslayouten. Använd ”Använd mallens storlek” eller en layout med samma papper som mallen.",
       "worksheetTextOverflowError": "Det här bladet innehåller text som inte får plats. Justera layouten eller förkorta innehållet före utskrift.",
       "worksheetMixedBatchError": "Kundarbetsblad kan inte skrivas ut tillsammans med andra etiketter. Skriv ut dem separat."

@@ -201,5 +201,12 @@
     "featureIds": ["F020"],
     "implemented": true,
     "description": "Every label class, and every product label field, is named in all eleven locale packs: the designer's class dropdown, the template list's Class column and the label-field checkboxes cannot show English beside their translated siblings (labelClassLocaleParity.test.ts)"
+  },
+  {
+    "id": "T030",
+    "commitGroup": "dialog",
+    "featureIds": ["F014"],
+    "implemented": true,
+    "description": "The small product labels are protected on label stock instead of being assumed refused: composeLabelSheets places a 54x25.4mm design in a 4x2in cell at the cell's own size rather than throwing (layout.test.ts), and the dialog warns for exactly that case - a remembered 'Letter sheet, 2 x 5' preset naming '54 x 25 mm' against '102 x 51 mm' and pointing at 'Match template size', while a full-sheet paper preset and a 4x2in product template in the same cell stay quiet (LabelPrintDialog.test.tsx)"
   }
 ]

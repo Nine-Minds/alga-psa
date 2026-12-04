@@ -1713,6 +1713,7 @@
       "openBatch": "Stapel {{index}} von {{total}} öffnen",
       "templatePaperWarning": "Diese Vorlage wird auf ein ganzes Blatt gedruckt. Wählen Sie „Vorlagengröße verwenden“ (oder ein Ganzseiten-Layout), sonst passt der Inhalt nicht auf das Etikett.",
       "paperMismatchWarning": "Dieses Vorlagenformat ist für {{template}} ausgelegt, aber das gewählte Layout druckt auf {{layout}}. Wählen Sie „Vorlagengröße verwenden“ oder das passende Layout für volle Bögen, sonst passt der Inhalt nicht.",
+      "smallerThanLayoutWarning": "Diese Vorlage ist für Etiketten im Format {{template}} ausgelegt, aber das gewählte Layout druckt Etiketten im Format {{layout}}. Jedes Etikett würde in der Ecke seines Felds gedruckt und würde zu keinem Etikett auf dem Material passen. Wählen Sie „Vorlagengröße verwenden“, um in der Originalgröße der Vorlage zu drucken.",
       "worksheetPageSizeError": "Das Arbeitsblatt passt nicht zum gewählten Drucklayout. Verwenden Sie „Vorlagengröße verwenden“ oder ein Layout mit demselben Papier wie die Vorlage.",
       "worksheetTextOverflowError": "Dieses Arbeitsblatt enthält Text, der nicht hineinpasst. Passen Sie das Layout an oder kürzen Sie den Inhalt vor dem Drucken.",
       "worksheetMixedBatchError": "Kundenarbeitsblätter können nicht zusammen mit anderen Etiketten gedruckt werden. Drucken Sie sie separat."

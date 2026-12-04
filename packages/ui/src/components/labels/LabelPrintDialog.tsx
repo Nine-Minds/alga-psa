@@ -275,19 +275,25 @@ export function LabelPrintDialog({
     const { widthMm, heightMm } = customPageSizeToMm({ width: source.width, height: source.height, unit: source.unit });
     return { width: widthMm, height: heightMm };
   };
-  // True when the chosen layout prints on a different paper than the template declares (e.g. an A4
-  // template sent through the Letter layout), which the server rejects with a paper-size error.
+  // The chosen layout gives the template a slot that is not the size it was designed for. Two shapes,
+  // both worth a word before the print:
+  //  - `tooBig`: the design does not fit the slot (an A4 worksheet sent through the Letter layout). The
+  //    server refuses this outright with a paper-size error.
+  //  - otherwise the design is SMALLER than the slot (a 2.125 x 1 in product label through the 4 x 2 in
+  //    grid). Nothing refuses it — it prints at the slot's origin, lining up with no label on the stock —
+  //    so on die-cut stock the dialog is the only thing that can say so.
   const paperMismatch = (() => {
     if (preset === 'template-preferred') return null;
     const resolvedTemplateId = templateId || templates?.defaultTemplateId || templates?.templates[0]?.id;
     const tpl = (templates?.templates ?? []).find((candidate) => candidate.id === resolvedTemplateId);
-    if (!tpl?.isWorksheet) return null;
-    const templatePaper = tpl.paperSizeMm ?? null;
+    const templatePaper = tpl?.paperSizeMm ?? null;
     const layoutPaper = mmFromLayout(LABEL_LAYOUT_PRESETS[preset].layout);
     if (!templatePaper || !layoutPaper) return null;
     const same = Math.abs(templatePaper.width - layoutPaper.width) < 1 && Math.abs(templatePaper.height - layoutPaper.height) < 1;
     if (same) return null;
-    return { template: formatPaper(templatePaper), layout: formatPaper(layoutPaper) };
+    const tooBig = templatePaper.width > layoutPaper.width + 1 || templatePaper.height > layoutPaper.height + 1;
+    if (!tooBig && !LABEL_LAYOUT_PRESETS[preset].labelStock) return null;
+    return { template: formatPaper(templatePaper), layout: formatPaper(layoutPaper), tooBig };
   })();
 
   const run = useCallback(
@@ -576,16 +582,26 @@ export function LabelPrintDialog({
           </div>
 
           {/* A worksheet template declares a full-sheet page; a different paper cannot hold it, so say
-              so before the print fails with "does not fit on the label". */}
+              so before the print fails with "does not fit on the label". A template designed for a
+              smaller label than the stock's own prints without complaint, so it is said here instead. */}
           {paperMismatch && (
             <Alert variant="warning">
               <AlertDescription>
-                {t('labels.dialog.paperMismatchWarning', {
-                  defaultValue:
-                    'This template is designed for {{template}} paper, but the selected layout prints on {{layout}}. Choose "Match template size" or the matching full-sheet layout, or the content will not fit.',
-                  template: paperMismatch.template,
-                  layout: paperMismatch.layout,
-                })}
+                <span id={`${idPrefix}-paper-mismatch`}>
+                  {paperMismatch.tooBig
+                    ? t('labels.dialog.paperMismatchWarning', {
+                        defaultValue:
+                          'This template is designed for {{template}} paper, but the selected layout prints on {{layout}}. Choose "Match template size" or the matching full-sheet layout, or the content will not fit.',
+                        template: paperMismatch.template,
+                        layout: paperMismatch.layout,
+                      })
+                    : t('labels.dialog.smallerThanLayoutWarning', {
+                        defaultValue:
+                          'This template is designed for {{template}} labels, but the selected layout prints {{layout}} labels. Each label would print in the corner of its slot and line up with no label stock. Choose "Match template size" to print at the template’s own size.',
+                        template: paperMismatch.template,
+                        layout: paperMismatch.layout,
+                      })}
+                </span>
               </AlertDescription>
             </Alert>
           )}

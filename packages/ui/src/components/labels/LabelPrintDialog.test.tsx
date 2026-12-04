@@ -153,6 +153,51 @@ describe('LabelPrintDialog', () => {
     ));
   });
 
+  it('warns when a template is smaller than the label stock it prints on, and only then', async () => {
+    const productTemplates = (paperSizeMm: { width: number; height: number }) => ({
+      defaultTemplateId: 'standard-product-label-code128',
+      templates: [{
+        id: 'standard-product-label-code128',
+        name: 'Standard Product Label (Code 128)',
+        source: 'standard' as const,
+        isWorksheet: false,
+        paperSizeMm,
+      }],
+    });
+    const small = { width: 53.975, height: 25.4 };
+    const warning = () => document.getElementById('label-print-paper-mismatch');
+    const open = async () => {
+      const view = render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="product-identity" ids={[A]} />);
+      await waitFor(() => expect(document.getElementById('label-print-template-select')).toBeTruthy());
+      return view;
+    };
+
+    // A 2.125 x 1 in product label in the 4 x 2 in die-cut grid prints at the cell's origin and lines up
+    // with no label on the sheet. Nothing refuses it, so this warning is the only thing that says so —
+    // and the preset is remembered across label classes, so it arrives without being chosen here.
+    window.localStorage.setItem('alga.labels.layout', 'letter-2x5');
+    hook.loadTemplates.mockResolvedValue(productTemplates(small));
+    const stock = await open();
+    expect(warning()!.textContent).toContain(
+      'This template is designed for 54 × 25 mm labels, but the selected layout prints 102 × 51 mm labels.',
+    );
+    expect(warning()!.textContent).toContain('Match template size');
+    stock.unmount();
+
+    // Plain paper is a deliberate "print it and cut it out", not a misprint.
+    window.localStorage.setItem('alga.labels.layout', 'letter-full');
+    const paper = await open();
+    expect(warning()).toBeNull();
+    paper.unmount();
+
+    // The 4 x 2 in product label fills the same cell exactly.
+    window.localStorage.setItem('alga.labels.layout', 'letter-2x5');
+    hook.loadTemplates.mockResolvedValue(productTemplates({ width: 101.6, height: 50.8 }));
+    const fits = await open();
+    expect(warning()).toBeNull();
+    fits.unmount();
+  });
+
   it('lists 422 failures, and "Skip these" reprints without the failing records', async () => {
     hook.print
       .mockResolvedValueOnce({

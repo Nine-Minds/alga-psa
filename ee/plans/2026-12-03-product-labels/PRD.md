@@ -147,10 +147,28 @@ the corrected size is measured, not assumed — see Risks, and the tests that pa
 
 ### Sheet presets
 
-The Letter 2 × 5 and A4 2 × 7 grids hold 4 × 2 in cells, so they fit the default product label and refuse the
-two small ones with `template-size-mismatch`, which the dialog already answers by pointing at "Match template
-size". No common Avery or A4 stock matches 2.125 × 1 in closely enough to be worth a preset — it is a DYMO
-roll — so it prints one per label. No new presets were added.
+The Letter 2 × 5 and A4 2 × 7 grids hold 4 × 2 in cells, so they fit the default product label exactly. No
+common Avery or A4 stock matches 2.125 × 1 in closely enough to be worth a preset — it is a DYMO roll — so no
+new presets were added and that size prints one per label.
+
+That audit turned up one real gap. `composeLabelSheets` refuses only a design BIGGER than its cell
+(`template-size-mismatch`); a smaller one is not refused at all — it is laid out at the cell's own origin at
+its designed size, so the two small product labels sent through a 4 × 2 in grid print aligned to neither the
+Avery sheet nor the DYMO roll. Nothing on the server can tell that apart from a tenant deliberately printing a
+small custom tag on bigger stock, and the layout preset is remembered under one key for every label class, so
+the wrong preset can arrive in the product dialog without anyone choosing it there. The print dialog therefore
+warns before printing whenever the chosen layout's slot is not the size the template declares:
+
+- the design does not fit the slot (a full-sheet worksheet through the Letter layout) keeps the existing
+  `paperMismatchWarning`, the case the server then refuses outright;
+- the design is smaller than the slot gets `smallerThanLayoutWarning`, which names both sizes and points at
+  "Match template size" — but only on die-cut label stock (the roll and the two sheet grids, flagged
+  `labelStock` in the preset registry). The full-sheet presets are a deliberate "print it on paper and cut it
+  out", so they stay quiet, exactly as on main.
+
+The composer's behaviour is pinned by a test (a 54 × 25.4 mm design is placed, not refused) so the refusal this
+warning stands in for cannot be assumed back, and the dialog test covers all three outcomes: warned on stock,
+quiet on paper, quiet when the 4 × 2 in template fills the cell.
 
 ## Code content and the QR rule
 
