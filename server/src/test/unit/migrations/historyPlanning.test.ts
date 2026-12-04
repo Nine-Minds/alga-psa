@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { predictHistoryIssues } from '@/lib/migrations/historyPlanning';
-import { summarizeRetainedHistory } from '@/lib/migrations/MigrationReportService';
+import {
+  MigrationReportService,
+  RETAINED_HISTORY_BATCH,
+  summarizeRetainedHistory,
+} from '@/lib/migrations/MigrationReportService';
 import { translateMigrationMessage } from '@/components/settings/migrations/migrationMessages';
 
 const now = new Date('2026-01-01T00:00:00Z');
@@ -101,6 +105,30 @@ describe('retained history counts and translated warnings', () => {
       action: 'created', entity_type: 'ticket_comments', payload: { created_at: payload.created_at },
       comment_created_at: '2026-03-02 11:02:30.123458+00',
     }]).commentsWithCreatedAt).toBe(0);
+  });
+
+  /**
+   * A migration is as large as the history it carries, so the Results tab must
+   * not pull every staged record into the app server to count it.
+   */
+  it('sums the counts over keyset batches instead of one unbounded read', async () => {
+    const service = new MigrationReportService({} as never, 'tenant-a');
+    const row = (index: number) => ({
+      migration_staged_record_id: `staged-${String(index).padStart(6, '0')}`,
+      entity_type: 'tickets', action: 'created',
+      payload: { created_at: '2024-01-01T00:00:00Z' }, entered_at: '2024-01-01T00:00:00Z',
+    });
+    const batch = vi.spyOn(service as never as { retainedHistoryBatch: () => unknown }, 'retainedHistoryBatch')
+      .mockResolvedValueOnce(Array.from({ length: RETAINED_HISTORY_BATCH }, (_, index) => row(index)))
+      .mockResolvedValueOnce([row(RETAINED_HISTORY_BATCH)]);
+
+    expect(await service.getRetainedHistory('job-a')).toMatchObject({ ticketsWithCreatedAt: RETAINED_HISTORY_BATCH + 1 });
+    // The second read resumes after the last row of the first, and a short
+    // batch ends the scan.
+    expect(batch.mock.calls).toEqual([
+      ['job-a', null],
+      ['job-a', `staged-${String(RETAINED_HISTORY_BATCH - 1).padStart(6, '0')}`],
+    ]);
   });
 
   it('translates machine codes at the UI boundary, including multiple board errors', () => {

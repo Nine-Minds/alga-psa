@@ -9,7 +9,10 @@ import type {
   PreflightResult,
   PreflightCarriedSummary,
 } from './types';
-import { SKU_MATCH_WARNING_PREFIX } from './types';
+import { isSkuMatchWarning } from './types';
+
+/** Ledger rows per round trip while counting retained history. */
+export const RETAINED_HISTORY_BATCH = 2000;
 
 /**
  * Builds operator-facing reports from the plan and the outcome ledger. All
@@ -34,10 +37,34 @@ export class MigrationReportService {
     return (typeof row.summary === 'string' ? JSON.parse(row.summary) : row.summary) as PreflightResult;
   }
 
-  /** Count persisted history, never the plan's promises. Failed rows contribute nothing. */
+  /**
+   * Count persisted history, never the plan's promises. Failed rows contribute
+   * nothing.
+   *
+   * An import is as large as the history it carries, so this never reads a
+   * staged record's body: the projection keeps only the five values the count
+   * compares, and the scan walks the ledger in keyset batches so a
+   * million-comment job costs the same memory as a three-comment one.
+   */
   async getRetainedHistory(migrationJobId: string): Promise<PreflightCarriedSummary> {
+    const total: PreflightCarriedSummary = { ticketsWithCreatedAt: 0, ticketsWithClosedAt: 0,
+      ticketsWithSourceNumber: 0, commentsWithCreatedAt: 0, commentsWithResolvableAuthor: 0 };
+    let cursor: string | null = null;
+    for (;;) {
+      const rows = await this.retainedHistoryBatch(migrationJobId, cursor);
+      const batch = summarizeRetainedHistory(rows);
+      for (const key of Object.keys(total) as Array<keyof PreflightCarriedSummary>) total[key] += batch[key];
+      if (rows.length < RETAINED_HISTORY_BATCH) return total;
+      cursor = rows[rows.length - 1].migration_staged_record_id as string;
+    }
+  }
+
+  private async retainedHistoryBatch(
+    migrationJobId: string,
+    cursor: string | null
+  ): Promise<Array<Record<string, unknown>>> {
     const db = tenantDb(this.knex, this.tenant);
-    const outcomes = await db.table('migration_record_outcomes as o')
+    const query = db.table('migration_record_outcomes as o')
       .join('migration_staged_records as s', function () {
         this.on('s.tenant', 'o.tenant').andOn('s.migration_staged_record_id', 'o.migration_staged_record_id');
       })
@@ -55,10 +82,18 @@ export class MigrationReportService {
       .whereIn('s.entity_type', ['tickets', 'ticket_comments'])
       .distinctOn('o.migration_staged_record_id')
       .orderBy('o.migration_staged_record_id').orderBy('o.attempt', 'desc').orderBy('o.created_at', 'desc')
-      .select('s.entity_type', 's.payload', 'o.action',
+      .limit(RETAINED_HISTORY_BATCH)
+      .select('o.migration_staged_record_id', 's.entity_type', 'o.action',
+        // Only the carried values, never the ticket description or comment body.
+        this.knex.raw(`jsonb_build_object(
+          'created_at', s.payload ->> 'created_at',
+          'closed_at', s.payload ->> 'closed_at',
+          'source_ticket_number', s.payload ->> 'source_ticket_number',
+          'author_package_record_id', s.payload ->> 'author_package_record_id',
+          'author_name', s.payload ->> 'author_name') as payload`),
         this.knex.raw('t.entered_at::text as entered_at'), this.knex.raw('t.closed_at::text as closed_at'),
         'l.external_id', this.knex.raw('c.created_at::text as comment_created_at'), 'c.contact_id', 'c.actor_display_name');
-    return summarizeRetainedHistory(outcomes);
+    return cursor ? query.where('o.migration_staged_record_id', '>', cursor) : query;
   }
 
   async getOutcomeSummary(migrationJobId: string): Promise<MigrationOutcomeSummary[]> {
@@ -246,7 +281,7 @@ export class MigrationReportService {
       migrationJobId: String(row.claimed_by_job_id as string),
       sourceFileName: (row.claimed_by_source_file_name as string | null) ?? null,
       samePackage: this.samePackage(row, currentJobId, currentPackageSha256),
-      matchReason: this.parseWarnings(row.warnings).some((w) => w.startsWith(SKU_MATCH_WARNING_PREFIX))
+      matchReason: this.parseWarnings(row.warnings).some(isSkuMatchWarning)
         ? ('sku_match' as const)
         : null,
     };
