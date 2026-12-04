@@ -474,7 +474,8 @@
         "arrangementGone": "Diese Platzvereinbarung ist nicht mehr aktiv. Aktualisieren Sie die Ansicht, um den Status zu sehen.",
         "generic": "Das hat nicht funktioniert. Aktualisieren Sie die Ansicht und versuchen Sie es erneut.",
         "load": "Die Auswahlmöglichkeiten konnten nicht geladen werden. Aktualisieren Sie die Ansicht und versuchen Sie es erneut.",
-        "submit": "Die Anfrage ist möglicherweise nicht abgeschlossen. Versuchen Sie es erneut; sie wird nicht doppelt angewendet."
+        "submit": "Die Anfrage ist möglicherweise nicht abgeschlossen. Versuchen Sie es erneut; sie wird nicht doppelt angewendet.",
+        "assignmentGone": "Dieser Techniker hat keinen Platz mehr. Aktualisieren Sie die Seite, um die aktuelle Liste zu sehen."
       },
       "purchase": {
         "checking": "Pool wird geprüft…",
@@ -525,7 +526,11 @@
         "invite": "Techniker einladen",
         "withdrawTitle": "Einladung zurückziehen",
         "withdrawMessage": "Einladung für {{email}} zurückziehen? Der Platz geht an diese Vereinbarung zurück.",
-        "withdrawn": "Einladung zurückgezogen."
+        "withdrawn": "Einladung zurückgezogen.",
+        "revoke": "Platz entziehen",
+        "revokeTitle": "Platz entziehen",
+        "revokeMessage": "Den Platz von {{email}} entziehen? Die Person wird abgemeldet, ihr Konto wird deaktiviert und der Platz geht an diese Vereinbarung zurück.",
+        "revoked": "Platz entzogen."
       },
       "panel": {
         "title": "Platzvereinbarung",

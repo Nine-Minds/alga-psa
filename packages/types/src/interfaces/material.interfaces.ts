@@ -1,5 +1,6 @@
 import type { ISO8601String } from '../lib/temporal';
 import { TenantEntity } from './index';
+import type { AssetOwnership } from './assetCustody.interfaces';
 
 export type ProjectMaterialBillingDestination =
   | 'next_project_invoice'
@@ -7,6 +8,12 @@ export type ProjectMaterialBillingDestination =
   | 'separate'
   | 'project_completion'
   | 'on_hold';
+
+/**
+ * How a ticket material relates to invoicing. Only 'billable' rows are ever picked up by
+ * invoicing; 'non_billable' and 'contract_covered' keep stock/COGS/history but never bill.
+ */
+export type TicketMaterialBillingMode = 'billable' | 'non_billable' | 'contract_covered';
 
 export interface ITicketMaterial extends TenantEntity {
   ticket_material_id: string;
@@ -22,6 +29,13 @@ export interface ITicketMaterial extends TenantEntity {
   currency_code: string;
   description?: string | null;
   is_billed: boolean;
+  billing_mode: TicketMaterialBillingMode;
+  /** Covering contract when billing_mode is 'contract_covered' (optional). */
+  contract_id?: string | null;
+  /** Read-only: display name of contract_id. */
+  contract_name?: string | null;
+  /** Read-only: ownership of the asset created by this material's delivery; null when none was created. */
+  asset_ownership?: AssetOwnership | null;
   /** Read-only: true when this material is tied to a serialized stock unit. */
   quantity_locked?: boolean;
   billed_invoice_id?: string | null;

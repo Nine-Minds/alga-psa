@@ -1887,7 +1887,8 @@
   "tickets": {
     "conversation": {
       "closeStatus": "Stängningsstatus",
-      "noStatusChange": "Ändra inte status"
+      "noStatusChange": "Ändra inte status",
+      "statusAfterPosting": "Status efter publicering"
     }
   },
   "common": {
@@ -2377,6 +2378,7 @@
       "loadError": "Det gick inte att läsa in tidslinjen",
       "closeStatus": "Stängningsstatus",
       "noStatusChange": "Ändra inte status",
+      "statusAfterPosting": "Status efter publicering",
       "showAllActivity": "Visa all aktivitet",
       "collapseActivity": "Fäll ihop äldre aktivitet",
       "replyingToComment": "Svarar {{name}}",
@@ -3237,7 +3239,8 @@
     "externalSystemFallback": "ett externt system",
     "annotation": {
       "silentAll": "tyst – inga aviseringar",
-      "silentContact": "tyst – kontakten aviseras inte"
+      "silentContact": "tyst – kontakten aviseras inte",
+      "contactNotifiedInComment": "kontakten aviseras i kommentaren"
     },
     "events": {
       "created": "{{actor}} skapade ärendet",

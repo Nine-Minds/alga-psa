@@ -267,7 +267,11 @@ export async function maybeReopenBundleMasterFromChildReply(
   trx: Knex.Transaction,
   tenant: string,
   childTicketId: string,
-  updatedByUserId: string | null
+  updatedByUserId: string | null,
+  notificationSuppression?: {
+    suppressContactNotifications?: boolean;
+    suppressInternalNotifications?: boolean;
+  }
 ): Promise<{ reopened: boolean; masterTicketId: string | null }> {
   const child = await tenantScopedTable(trx, 'tickets', tenant)
     .select('ticket_id', 'master_ticket_id')
@@ -322,6 +326,7 @@ export async function maybeReopenBundleMasterFromChildReply(
       tenant,
       before: masterBefore,
       actorUserId: updatedByUserId ?? undefined,
+      statusChangedPayloadExtras: notificationSuppression,
     });
   }
 
@@ -1554,6 +1559,10 @@ export async function propagateBundleMasterStatus(
         tenant: ctx.tenant,
         before,
         actorUserId: ctx.user.user_id,
+        statusChangedPayloadExtras: {
+          suppressContactNotifications: options.suppressContactNotifications,
+          suppressInternalNotifications: options.suppressInternalNotifications,
+        },
       });
     }
 
@@ -1658,6 +1667,10 @@ export async function propagateBundleMasterStatus(
       tenant: ctx.tenant,
       before,
       actorUserId: ctx.user.user_id,
+      statusChangedPayloadExtras: {
+        suppressContactNotifications: options.suppressContactNotifications,
+        suppressInternalNotifications: options.suppressInternalNotifications,
+      },
     });
   }
 

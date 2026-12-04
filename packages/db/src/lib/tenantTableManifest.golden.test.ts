@@ -31,10 +31,11 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder()).toEqual(computed.order);
   });
 
-  it('has 640 unique ordered names', () => {
+  it('has 641 unique ordered names, including comment attachment drafts', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(640);
-    expect(new Set(order).size).toBe(640);
+    expect(order).toHaveLength(641);
+    expect(new Set(order).size).toBe(641);
+    expect(order).toContain('comment_attachment_drafts');
   });
 
   it('deletes client-keyed fixed-fee entries before their ordered foreign-key parents', () => {

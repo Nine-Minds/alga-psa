@@ -37476,6 +37476,140 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     ]
   },
   {
+    "id": "get-_api_v1_servicerequests_catalog",
+    "method": "get",
+    "path": "/api/v1/service-requests/catalog",
+    "displayName": "List the service requests a client contact can see",
+    "summary": "List the service requests a client contact can see",
+    "description": "Returns the published service-request catalog exactly as the contact would see it in the client portal (visibility provider and audience applied). Use it to discover definitionId values for the submissions endpoint. Requires client:read and contact:read.",
+    "tags": [
+      "Service Requests"
+    ],
+    "rbacResource": "client",
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "clientId",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "contactId",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ServiceRequestCatalogItem"
+          }
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_servicerequests_definitionid_submissions",
+    "method": "post",
+    "path": "/api/v1/service-requests/{definitionId}/submissions",
+    "displayName": "Submit a service request on behalf of a client contact",
+    "summary": "Submit a service request on behalf of a client contact",
+    "description": "Files a published service request for a client contact. The contact is the requester (their active portal user, when one exists) and the API-key user is recorded as the submitter; the ticket is entered by the API-key user with origin internal/source msp. Send clientSubmissionKey to make retries idempotent: a repeated key returns the original submission with 200. Requires ticket:create, client:read and contact:read (not service:*, which controls catalog authoring).",
+    "tags": [
+      "Service Requests"
+    ],
+    "rbacResource": "ticket",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "definitionId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "clientId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contactId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "clientSubmissionKey": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "clientId",
+        "contactId",
+        "payload"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "submissionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "executionStatus": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "succeeded",
+                "failed"
+              ]
+            },
+            "ticketId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "submissionId",
+            "executionStatus",
+            "ticketId"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
     "id": "get-_api_v1_statuses",
     "method": "get",
     "path": "/api/v1/statuses",
@@ -40672,8 +40806,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           }
         },
         "event_filter": {
-          "type": "object",
-          "additionalProperties": {}
+          "$ref": "#/components/schemas/WebhookEventFilterV1"
         },
         "payload_fields": {
           "type": [
@@ -41527,8 +41660,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           }
         },
         "event_filter": {
-          "type": "object",
-          "additionalProperties": {}
+          "$ref": "#/components/schemas/WebhookEventFilterV1"
         },
         "payload_fields": {
           "type": [
@@ -61277,23 +61409,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": {}
-              }
-            }
-          ]
-        },
-        "meta": {
-          "type": "object",
-          "additionalProperties": {}
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/WorkV1TicketMaterialResource"
+          }
         }
       },
       "required": [
@@ -61307,7 +61426,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets/{id}/materials",
     "displayName": "Add a ticket material",
     "summary": "Add a ticket material",
-    "description": "Associates a service item (material/supply) with a ticket, specifying quantity, rate, and currency. Returns the created material.",
+    "description": "Associates a service item (material/supply) with a ticket, specifying quantity, rate, and currency. Optional billing_mode (billable, non_billable, contract_covered), contract_id and asset_ownership are validated by the materials core: non-billable and contract-covered rows require rate 0, contract_id requires contract_covered and an active contract of the ticket client. The delivered asset for a serialized product is created after the transaction commits, so the returned material can show asset_ownership null; a later GET returns the resolved value. Returns the created material.",
     "tags": [
       "Work Management v1"
     ],
@@ -61351,6 +61470,43 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "null"
           ],
           "maxLength": 1000
+        },
+        "unit_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Stock unit to deliver; required for serial-numbered products."
+        },
+        "billing_mode": {
+          "type": "string",
+          "enum": [
+            "billable",
+            "non_billable",
+            "contract_covered"
+          ],
+          "description": "Defaults to 'billable'. non_billable and contract_covered rows keep stock/COGS/history but are never invoiced and require rate 0."
+        },
+        "contract_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Covering contract; only for billing_mode 'contract_covered'. Must be an active contract assigned to the ticket's client."
+        },
+        "asset_ownership": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "client",
+            "msp",
+            null
+          ],
+          "description": "Ownership ('client' or 'msp') of the asset created on delivery; omit to use the product default."
         }
       },
       "required": [
@@ -61358,29 +61514,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "quantity",
         "rate",
         "currency_code"
-      ]
+      ],
+      "description": "Material to add to a ticket. rate is integer minor units. billing_mode defaults to billable; asset_ownership applies only to serialized products that create an asset on delivery."
     },
     "responseBodySchema": {
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": {}
-              }
-            }
-          ]
-        },
-        "meta": {
-          "type": "object",
-          "additionalProperties": {}
+          "$ref": "#/components/schemas/WorkV1TicketMaterialResource"
         }
       },
       "required": [

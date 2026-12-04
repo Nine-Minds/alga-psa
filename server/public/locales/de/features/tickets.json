@@ -1887,7 +1887,8 @@
   "tickets": {
     "conversation": {
       "closeStatus": "Status schließen",
-      "noStatusChange": "Status nicht ändern"
+      "noStatusChange": "Status nicht ändern",
+      "statusAfterPosting": "Status nach dem Veröffentlichen"
     }
   },
   "common": {
@@ -2377,6 +2378,7 @@
       "loadError": "Die Zeitleiste konnte nicht geladen werden",
       "closeStatus": "Abschlussstatus",
       "noStatusChange": "Status nicht ändern",
+      "statusAfterPosting": "Status nach dem Veröffentlichen",
       "showAllActivity": "Alle Aktivitäten anzeigen",
       "collapseActivity": "Ältere Aktivitäten einklappen",
       "replyingToComment": "Antwort an {{name}}",
@@ -3237,7 +3239,8 @@
     "externalSystemFallback": "ein externes System",
     "annotation": {
       "silentAll": "still — keine Benachrichtigungen",
-      "silentContact": "still — Kontakt nicht benachrichtigt"
+      "silentContact": "still — Kontakt nicht benachrichtigt",
+      "contactNotifiedInComment": "Kontakt im Kommentar benachrichtigt"
     },
     "events": {
       "created": "{{actor}} hat das Ticket erstellt",

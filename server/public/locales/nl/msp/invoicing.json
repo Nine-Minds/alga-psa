@@ -938,6 +938,23 @@
       "refusedCancelled": "Ongeldig gemaakte of geannuleerde facturen worden niet met {{provider}} gesynchroniseerd.",
       "cycleFailed": "Synchronisatie met {{provider}} mislukt: {{reason}} De factuur is niet verzonden; deze blijft in de wachtrij en wordt bij de volgende synchronisatie opnieuw geprobeerd.",
       "cycleFailedNoReason": "Synchronisatie met {{provider}} mislukt. De factuur is niet verzonden; deze blijft in de wachtrij en wordt bij de volgende synchronisatie opnieuw geprobeerd."
+    },
+    "paymentLink": {
+      "copy": "Betaallink kopiëren",
+      "copied": "Betaallink gekopieerd",
+      "manualCopy": "Uw browser heeft het kopiëren geblokkeerd. Kopieer de betaallink hier:",
+      "reasons": {
+        "invoice-not-found": "Deze factuur is niet gevonden.",
+        "invoice-voided": "Deze factuur is geannuleerd en heeft daarom geen betaallink.",
+        "invoice-paid": "Deze factuur is al betaald en heeft daarom geen betaallink.",
+        "invoice-not-finalized": "Deze factuur is nog niet definitief gemaakt en heeft daarom geen betaallink.",
+        "credit-note": "Bij een creditnota is niets te betalen, dus er is geen betaallink.",
+        "nothing-due": "Deze factuur heeft geen openstaand bedrag en heeft daarom geen betaallink.",
+        "offline-payment-method": "Deze factuur wordt gefactureerd met een methode die niet online wordt betaald en heeft daarom geen betaallink.",
+        "online-payments-off": "Online betalingen zijn niet ingeschakeld voor dit account, dus er is geen betaallink.",
+        "no-public-origin": "Er is geen openbaar webadres ingesteld voor het klantenportaal, dus er kan geen betaallink worden gemaakt.",
+        "link-unavailable": "De betaallink kon nu niet worden gemaakt. Probeer het opnieuw."
+      }
     }
   },
   "templateEditor": {
@@ -1194,7 +1211,9 @@
       "loadRecipients": "Kan de gegevens van de ontvanger niet laden",
       "sendFailed": "Het verzenden van e-mails is niet gelukt",
       "scheduleFailed": "Factuure-mail inplannen mislukt"
-    }
+    },
+    "invoiceCancelledRefusal": "Deze factuur is geannuleerd en kan daarom niet per e-mail worden verzonden.",
+    "paidReceiptNotice": "Deze factuur is betaald: de e-mail wordt verzonden als betalingsbewijs."
   },
   "generateTab": {
     "fields": {
@@ -1412,7 +1431,9 @@
           "quote-totals": "Offertetotalen",
           "invoice": "Factuur",
           "customer": "Klant",
-          "tenant": "Tenant"
+          "tenant": "Tenant",
+          "work-tag": "Werklabel",
+          "asset": "Asset"
         }
       },
       "noFieldsMatch": "Geen velden gevonden.",
@@ -1471,6 +1492,11 @@
       "insertDataField": "+ Gegevensveld invoegen…",
       "searchDataFields": "Gegevensvelden zoeken…",
       "dataFields": "Gegevensvelden",
+      "bindingPathHint": "Voer een bindingspad in als het gewenste veld niet in de lijst staat.",
+      "useFieldPicker": "Veldkiezer gebruiken",
+      "currentField": "Huidig",
+      "unbound": "Niet gekoppeld",
+      "useCustomPath": "Aangepast pad gebruiken",
       "box": {
         "top": "Boven",
         "right": "Rechts",
@@ -2338,6 +2364,98 @@
       "tenantClient_address": {
         "label": "Tenant-adres",
         "description": "Het adres van uw bedrijf."
+      },
+      "label_recordUrl": {
+        "label": "Link naar record",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_identifier": {
+        "label": "Identificatie",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_code128Value": {
+        "label": "Barcodewaarde",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_title": {
+        "label": "Titel",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_clientName": {
+        "label": "Klantnaam",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_detail": {
+        "label": "Detail / reden",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_secondaryIdentifier": {
+        "label": "Secundaire identificatie",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_serialSuffix": {
+        "label": "Einde serienummer",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_assetSerialNumber": {
+        "label": "Volledig serienummer van asset",
+        "description": "Volledig serienummer van het geselecteerde asset, alleen beschikbaar op klantenwerkbladen met een staande pagina van minstens 210 mm breed."
+      },
+      "label_ticketDescription": {
+        "label": "Ticketbeschrijving",
+        "description": "Ticketbeschrijving als platte tekst, alleen beschikbaar op klantenwerkbladen met een staande pagina van minstens 210 mm breed."
+      },
+      "label_contactName": {
+        "label": "Naam van contactpersoon",
+        "description": "Naam van de contactpersoon die aan het ticket is toegewezen."
+      },
+      "label_contactPhone": {
+        "label": "Telefoon van contactpersoon",
+        "description": "Primair telefoonnummer van de contactpersoon die aan het ticket is toegewezen."
+      },
+      "label_contactEmail": {
+        "label": "E-mail van contactpersoon",
+        "description": "E-mailadres van de contactpersoon die aan het ticket is toegewezen."
+      },
+      "label_custodyLocation": {
+        "label": "Bewaarlocatie",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_nextAction": {
+        "label": "Volgende actie",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_name": {
+        "label": "Assetnaam",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_manufacturer": {
+        "label": "Fabrikant van asset",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_model": {
+        "label": "Assetmodel",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_osLine": {
+        "label": "Besturingssysteem van asset",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_cpuLine": {
+        "label": "CPU van asset",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_ramLine": {
+        "label": "RAM van asset",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_storageLine": {
+        "label": "Opslag van asset",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "tenant_brandText": {
+        "label": "Bedrijfsnaam zonder logo",
+        "description": "Gegevenspad: {{path}}"
       }
     },
     "canvas": {
@@ -2852,6 +2970,8 @@
         "labelClass": "Labelklasse",
         "labelFields": "Velden die op het label worden getoond",
         "labelFieldsHint": "De recordlink (QR-code) en de identificatie worden altijd getoond.",
+        "worksheetPageHint": "Een ticketlabel met een staande pagina van minstens 210 mm breed (A4, Letter, Legal of geschikt aangepast papier) wordt als klantenwerkblad op een volledig vel afgedrukt, met velden voor het volledige serienummer van het asset en de ticketbeschrijving. Kleinere pagina’s worden als labels afgedrukt.",
+        "worksheetFieldsHint": "Als u het einde van het serienummer verbergt, wordt ook het volledige serienummer verborgen; als u het detail verbergt, ook de ticketbeschrijving.",
         "notSaved": "Nog niet opgeslagen",
         "savedAt": "Opgeslagen {{time}}",
         "version": "Versie"
@@ -2892,6 +3012,30 @@
       "workTag": "Werklabel / Label",
       "stagingManifest": "Paklijst",
       "rmaReturnSlip": "RMA-retourbon"
+    },
+    "labelClasses": {
+      "ticket-work-tag": "Ticketwerklabel",
+      "asset-identity": "Assetlabel",
+      "stock-unit-identity": "Voorraadlabel",
+      "staging-container": "Label voor verzamelcontainer",
+      "rma-work-tag": "RMA-label"
+    },
+    "labelFields": {
+      "clientName": "Klantnaam",
+      "title": "Titel",
+      "detail": "Detail / reden",
+      "secondaryIdentifier": "Secundaire identificatie",
+      "serialSuffix": "Einde serienummer",
+      "assetSerialNumber": "Volledig serienummer van asset",
+      "ticketDescription": "Ticketbeschrijving",
+      "custodyLocation": "Bewaarlocatie",
+      "nextAction": "Volgende actie",
+      "tenantLogo": "Bedrijfslogo",
+      "tenantName": "Bedrijfsnaam"
+    },
+    "standardNames": {
+      "standard-ticket-customer-worksheet-a4": "Standaard klantenwerkblad (A4)",
+      "standard-ticket-customer-worksheet": "Standaard klantenwerkblad"
     }
   },
   "errors": {

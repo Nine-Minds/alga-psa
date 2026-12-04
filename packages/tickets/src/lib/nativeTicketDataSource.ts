@@ -178,6 +178,7 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
   }),
 
   bundles: Object.freeze({
+    fetchBundleChildrenForMaster: lazy(optimizedTicketActionsModule, 'fetchBundleChildrenForMaster'),
     previewBundleStatusPropagationAction: lazy(ticketBundleActionsModule, 'previewBundleStatusPropagationAction'),
     addChildrenToBundleAction: lazy(ticketBundleActionsModule, 'addChildrenToBundleAction'),
     findTicketByNumberAction: lazy(ticketBundleActionsModule, 'findTicketByNumberAction'),
@@ -222,6 +223,7 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
     addTicketMaterial: lazy(materialCatalogActionsModule, 'addTicketMaterial'),
     deleteTicketMaterial: lazy(materialCatalogActionsModule, 'deleteTicketMaterial'),
     updateTicketMaterial: lazy(materialCatalogActionsModule, 'updateTicketMaterial'),
+    listClientActiveContractsForMaterial: lazy(materialCatalogActionsModule, 'listClientActiveContractsForMaterial'),
     searchServiceCatalogForPicker: lazy(materialCatalogActionsModule, 'searchServiceCatalogForPicker'),
     getTicketCatalogCategories: lazy(materialCatalogActionsModule, 'getTicketCatalogCategories'),
     getServicePrices: lazy(materialCatalogActionsModule, 'getServicePrices'),

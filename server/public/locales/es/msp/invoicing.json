@@ -975,6 +975,23 @@
       },
       "change": "{{from}} → {{to}}",
       "none": "ninguno"
+    },
+    "paymentLink": {
+      "copy": "Copiar enlace de pago",
+      "copied": "Enlace de pago copiado",
+      "manualCopy": "Su navegador bloqueó la copia. Copie el enlace de pago desde aquí:",
+      "reasons": {
+        "invoice-not-found": "No se encontró esta factura.",
+        "invoice-voided": "Esta factura ha sido anulada, por lo que no tiene enlace de pago.",
+        "invoice-paid": "Esta factura ya está pagada, por lo que no tiene enlace de pago.",
+        "invoice-not-finalized": "Esta factura aún no se ha finalizado, por lo que no tiene enlace de pago.",
+        "credit-note": "Una nota de crédito no tiene nada que pagar, por lo que no tiene enlace de pago.",
+        "nothing-due": "Esta factura no tiene saldo pendiente, por lo que no tiene enlace de pago.",
+        "offline-payment-method": "Esta factura se cobra con un método que no se paga en línea, por lo que no tiene enlace de pago.",
+        "online-payments-off": "Los pagos en línea no están habilitados para esta cuenta, por lo que no hay enlace de pago.",
+        "no-public-origin": "No hay una dirección web pública configurada para el portal del cliente, por lo que no se puede crear un enlace de pago.",
+        "link-unavailable": "No se pudo crear el enlace de pago en este momento. Inténtelo de nuevo."
+      }
     }
   },
   "templateEditor": {
@@ -1231,7 +1248,9 @@
       "loadRecipients": "No se pudo cargar la información del destinatario",
       "sendFailed": "No se pudieron enviar correos electrónicos",
       "scheduleFailed": "No se pudo programar el correo de la factura"
-    }
+    },
+    "invoiceCancelledRefusal": "Esta factura ha sido anulada, por lo que no se puede enviar por correo electrónico.",
+    "paidReceiptNotice": "Esta factura está pagada: el correo se enviará como recibo de pago."
   },
   "generateTab": {
     "fields": {
@@ -1449,7 +1468,9 @@
           "quote-totals": "Totales de cotización",
           "invoice": "Factura",
           "customer": "Cliente",
-          "tenant": "Inquilino"
+          "tenant": "Inquilino",
+          "work-tag": "Etiqueta de trabajo",
+          "asset": "Activo"
         }
       },
       "noFieldsMatch": "Ningún campo coincide.",
@@ -1508,6 +1529,11 @@
       "insertDataField": "+ Insertar campo de datos…",
       "searchDataFields": "Buscar campos de datos…",
       "dataFields": "Campos de datos",
+      "bindingPathHint": "Escriba una ruta de vinculación si el campo que necesita no aparece en la lista.",
+      "useFieldPicker": "Usar selector de campos",
+      "currentField": "Actual",
+      "unbound": "Sin vincular",
+      "useCustomPath": "Usar ruta personalizada",
       "box": {
         "top": "Arriba",
         "right": "Derecha",
@@ -2375,6 +2401,98 @@
       "tenantClient_address": {
         "label": "Dirección del tenant",
         "description": "La dirección de su empresa."
+      },
+      "label_recordUrl": {
+        "label": "Enlace al registro",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_identifier": {
+        "label": "Identificador",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_code128Value": {
+        "label": "Valor del código de barras",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_title": {
+        "label": "Título",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_clientName": {
+        "label": "Nombre del cliente",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_detail": {
+        "label": "Detalle / motivo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_secondaryIdentifier": {
+        "label": "Identificador secundario",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_serialSuffix": {
+        "label": "Terminación del número de serie",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_assetSerialNumber": {
+        "label": "Número de serie completo del activo",
+        "description": "Número de serie completo del activo seleccionado, disponible solo en hojas de trabajo de cliente a página completa."
+      },
+      "label_ticketDescription": {
+        "label": "Descripción del ticket",
+        "description": "Descripción del ticket como texto sin formato, disponible solo en hojas de trabajo de cliente a página completa."
+      },
+      "label_contactName": {
+        "label": "Nombre del contacto",
+        "description": "Nombre del contacto asignado al ticket."
+      },
+      "label_contactPhone": {
+        "label": "Teléfono del contacto",
+        "description": "Número de teléfono principal del contacto asignado al ticket."
+      },
+      "label_contactEmail": {
+        "label": "Correo electrónico del contacto",
+        "description": "Dirección de correo electrónico del contacto asignado al ticket."
+      },
+      "label_custodyLocation": {
+        "label": "Ubicación de custodia",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "label_nextAction": {
+        "label": "Próxima acción",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_name": {
+        "label": "Nombre del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_manufacturer": {
+        "label": "Fabricante del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_model": {
+        "label": "Modelo del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_osLine": {
+        "label": "Sistema operativo del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_cpuLine": {
+        "label": "CPU del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_ramLine": {
+        "label": "RAM del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "linkedAsset_storageLine": {
+        "label": "Almacenamiento del activo",
+        "description": "Ruta de datos: {{path}}"
+      },
+      "tenant_brandText": {
+        "label": "Nombre de la empresa sin logotipo",
+        "description": "Ruta de datos: {{path}}"
       }
     },
     "canvas": {
@@ -2889,6 +3007,8 @@
         "labelClass": "Clase de etiqueta",
         "labelFields": "Campos que se muestran en la etiqueta",
         "labelFieldsHint": "El enlace del registro (código QR) y el identificador siempre se muestran.",
+        "worksheetPageHint": "Una etiqueta de trabajo de ticket con una página vertical de al menos 210 mm de ancho (A4, Carta, Oficio o papel personalizado que cumpla el requisito) se imprime como una hoja de trabajo del cliente a página completa, con los campos de número de serie completo del activo y descripción del ticket. Las páginas más pequeñas se imprimen como etiquetas.",
+        "worksheetFieldsHint": "Ocultar la terminación de serie también oculta el número completo; ocultar el detalle también oculta la descripción del ticket.",
         "notSaved": "Aún no guardado",
         "savedAt": "Guardado {{time}}",
         "version": "Versión"
@@ -2929,6 +3049,30 @@
       "workTag": "Etiqueta de trabajo / Etiqueta",
       "stagingManifest": "Manifiesto de embalaje",
       "rmaReturnSlip": "Albarán de devolución RMA"
+    },
+    "labelClasses": {
+      "ticket-work-tag": "Etiqueta de ticket",
+      "asset-identity": "Etiqueta de activo",
+      "stock-unit-identity": "Etiqueta de unidad de inventario",
+      "staging-container": "Etiqueta de contenedor de preparación",
+      "rma-work-tag": "Etiqueta RMA"
+    },
+    "labelFields": {
+      "clientName": "Nombre del cliente",
+      "title": "Título",
+      "detail": "Detalle / motivo",
+      "secondaryIdentifier": "Identificador secundario",
+      "serialSuffix": "Terminación del número de serie",
+      "assetSerialNumber": "Número de serie completo del activo",
+      "ticketDescription": "Descripción del ticket",
+      "custodyLocation": "Ubicación de custodia",
+      "nextAction": "Próxima acción",
+      "tenantLogo": "Logotipo de la empresa",
+      "tenantName": "Nombre de la empresa"
+    },
+    "standardNames": {
+      "standard-ticket-customer-worksheet-a4": "Hoja de trabajo estándar para cliente (A4)",
+      "standard-ticket-customer-worksheet": "Hoja de trabajo estándar para cliente"
     }
   },
   "errors": {

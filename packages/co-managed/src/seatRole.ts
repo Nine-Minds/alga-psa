@@ -28,6 +28,7 @@ export const CO_MANAGED_SEAT_ROLE_GRANTS = [
   'client:read',
   'contact:read',
   'document:create',
+  'document:delete',
   'document:read',
   'document:update',
   'project:read',

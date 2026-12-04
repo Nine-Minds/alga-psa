@@ -116,7 +116,9 @@
     "coManagedSla": "Mapowanie priorytetów SLA",
     "coManagedExport": "Eksport przestrzeni roboczej",
     "coManagedAdministration": "Dostęp i administracja",
-    "assetsAudits": "Audyty lokalizacji"
+    "assetsAudits": "Audyty lokalizacji",
+    "serviceRequestsManage": "Zarządzaj zgłoszeniami",
+    "serviceRequestsSubmit": "Prześlij w imieniu…"
   },
   "sidebar": {
     "backToMain": "Powrót do głównego",
@@ -214,6 +216,10 @@
         "product": {
           "label": "Produkt",
           "description": "Dodaj nowy produkt do katalogu"
+        },
+        "serviceRequest": {
+          "label": "Zgłoszenie usługi",
+          "description": "Prześlij zgłoszenie usługi dla kontaktu klienta"
         }
       }
     },
