@@ -235,6 +235,38 @@ describe('getProductLabelPrintParts', () => {
     expect(await getProductLabelPrintParts(ctx(), [], { transferId })).toEqual([]);
   });
 
+  it('keeps the For line off a role that may not read the order or transfer it names', async () => {
+    const product = await newProduct({ name: 'Warehoused', sku: 'W-1' });
+    const soId = randomUUID();
+    await knex('sales_orders').insert({
+      tenant: holder.tenant, so_id: soId, so_number: 'SO-00043', client_id: CLIENT, status: 'confirmed',
+      currency_code: 'USD', invoice_mode: 'manual', allocation_mode: 'soft',
+    });
+    const transferId = randomUUID();
+    await knex('stock_transfers').insert({
+      tenant: holder.tenant, transfer_id: transferId, from_location_id: LOCATION, to_location_id: LOCATION, status: 'dispatched',
+    });
+
+    // A warehouse role: stock is theirs to see, the order behind it is not.
+    holder.grants = new Set(['inventory:read']);
+    expect(await getProductLabelPrintParts(ctx(), [{ recordId: product, locationId: LOCATION }], { salesOrderId: soId })).toEqual([
+      { storageLocation: 'Test warehouse', forLine: null },
+    ]);
+    expect(await getProductLabelPrintParts(ctx(), [{ recordId: product, locationId: LOCATION }], { transferId })).toEqual([
+      { storageLocation: 'Test warehouse', forLine: null },
+    ]);
+
+    // The grant for that record alone brings its line back.
+    holder.grants = new Set(['inventory:read', 'sales_order:read']);
+    expect(await getProductLabelPrintParts(ctx(), [{ recordId: product }], { salesOrderId: soId })).toEqual([
+      { storageLocation: null, forLine: 'Inventory customer · SO-00043' },
+    ]);
+    holder.grants = new Set(['inventory:read', 'stock_transfer:read']);
+    expect(await getProductLabelPrintParts(ctx(), [{ recordId: product }], { transferId })).toEqual([
+      { storageLocation: null, forLine: 'Test warehouse' },
+    ]);
+  });
+
   it('resolves no origin into no For line', async () => {
     const product = await newProduct({ name: 'Plain', sku: 'P-1' });
     expect(await getProductLabelPrintParts(ctx(), [{ recordId: product }])).toEqual([

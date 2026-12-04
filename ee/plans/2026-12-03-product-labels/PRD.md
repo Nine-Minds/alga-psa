@@ -166,8 +166,13 @@ token or a fragment, and a literal (a hand-typed string, a token) is refused on 
 - The opt-in PRICE line needs `service:read` on its own. That grant is the commercial one — migration
   20261113140000 withholds it from commercial-blind roles — so a warehouse role holding only `inventory:read`
   prints the label with no price on it.
-- The print context (storage location, "For" line) gates on `inventory:read` alone: a billing caller with only
+- The print context (storage location, "For" line) gates on `inventory:read`: a billing caller with only
   `service:read` prints the label without those lines rather than being refused.
+- The "For" line names a record of its own, so it needs that record's own grant on top — `sales_order:read` for
+  the order's client and number, `stock_transfer:read` for the transfer's destination, the same resources
+  `salesOrderActions` and `transferActions` require. `inventory` and `sales_order` are separate permission rows,
+  so a warehouse role can hold stock access and be denied the order behind it; such a caller prints the label
+  with no "For" line rather than learning a client name the app otherwise refuses them.
 - `GET /api/labels/templates?labelClass=product-identity` uses `service` with `inventory` as the alternate.
 - Printing is read-only throughout: no row is written, no event published, nothing recorded.
 

@@ -32,7 +32,7 @@
     "commitGroup": "provider",
     "featureIds": ["F004"],
     "implemented": true,
-    "description": "Real DB: the print context uses the subject's location, falls back to the product default, resolves nothing for a product with neither, names the sales order's client and number, or a transfer's destination as the bare phrase the renderer prefixes with 'For ', and returns all nulls for a caller without inventory:read (productLabelProvider.db.test.ts)"
+    "description": "Real DB: the print context uses the subject's location, falls back to the product default, resolves nothing for a product with neither, names the sales order's client and number, or a transfer's destination as the bare phrase the renderer prefixes with 'For ', returns all nulls for a caller without inventory:read, and withholds the For line (keeping the storage location) from an inventory:read caller lacking sales_order:read / stock_transfer:read (productLabelProvider.db.test.ts)"
   },
   {
     "id": "T006",

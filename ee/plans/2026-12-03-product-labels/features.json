@@ -25,7 +25,7 @@
     "commitGroup": "provider",
     "prdRefs": ["Authorization", "Data"],
     "implemented": true,
-    "description": "packages/inventory/src/lib/productLabelPrintContext.ts: per-subject storage-location name (subject locationId, else the product's default_location_id) and the request's For line as a bare phrase the renderer prefixes with 'For ' (sales order client + number, or a transfer's destination name) behind `inventory:read`; all null without that grant; called only by the composition root"
+    "description": "packages/inventory/src/lib/productLabelPrintContext.ts: per-subject storage-location name (subject locationId, else the product's default_location_id) and the request's For line as a bare phrase the renderer prefixes with 'For ' (sales order client + number, or a transfer's destination name) behind `inventory:read`; all null without that grant; the For line additionally needs the named record's own grant (`sales_order:read`, `stock_transfer:read`, as salesOrderActions and transferActions require), so a warehouse role holding only `inventory:read` prints the storage location but no For line; called only by the composition root"
   },
   {
     "id": "F005",

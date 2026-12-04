@@ -7,8 +7,10 @@ import type { LabelRequestContext } from '@alga-psa/types';
  * labelled sits, and who the print is for.
  *
  * Both are inventory data, so the gate is `inventory:read` — a billing caller with only `service:read`
- * prints a product label without them rather than being refused. Read-only; called by the composition
- * root only (the provider never sees a print context).
+ * prints a product label without them rather than being refused. The For line reads a record of its own,
+ * so it additionally needs that record's grant (`sales_order:read`, `stock_transfer:read`): a warehouse
+ * role with `inventory:read` alone must not learn a client name off an order the app refuses it.
+ * Read-only; called by the composition root only (the provider never sees a print context).
  *
  * - storage location: the subject's own `locationId` (the Stock Overview filter, the PO receive
  *   location), falling back to the product's `default_location_id`. Named "storage location" so a bin
@@ -88,7 +90,7 @@ export async function getProductLabelPrintParts(
     }
   }
 
-  const forLine = await resolveForLine(facade, origin);
+  const forLine = await resolveForLine(context, facade, origin);
 
   return subjects.map((subject) => {
     const locationId = subject.locationId ?? defaultByProduct.get(subject.recordId) ?? null;
@@ -100,10 +102,12 @@ export async function getProductLabelPrintParts(
 }
 
 async function resolveForLine(
+  context: LabelRequestContext,
   facade: ReturnType<typeof tenantDb>,
   origin: ProductLabelPrintOrigin
 ): Promise<string | null> {
   if (origin.salesOrderId) {
+    if (!(await hasPermission(context.user, 'sales_order', 'read'))) return null;
     const query = facade
       .table('sales_orders as so')
       .where('so.so_id', origin.salesOrderId)
@@ -115,6 +119,7 @@ async function resolveForLine(
     return parts.length > 0 ? parts.join(' · ') : null;
   }
   if (origin.transferId) {
+    if (!(await hasPermission(context.user, 'stock_transfer', 'read'))) return null;
     const query = facade
       .table('stock_transfers as st')
       .where('st.transfer_id', origin.transferId)
