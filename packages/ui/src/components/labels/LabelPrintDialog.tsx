@@ -390,8 +390,8 @@ export function LabelPrintDialog({
                 <span id={`${idPrefix}-batches`}>
                   {t('labels.dialog.batches', {
                     defaultValue:
-                      '{{count}} labels print as {{batches}} batches of at most {{max}}, one PDF each, in order.',
-                    count: labelCount,
+                      '{{total}} labels print as {{batches}} batches of at most {{max}}, one PDF each, in order.',
+                    total: labelCount,
                     batches: batchCount,
                     max: MAX_LABELS_PER_REQUEST,
                   })}

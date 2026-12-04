@@ -1698,7 +1698,12 @@
       "unnamedAsset": "Unnamed asset",
       "useTemplate": "Use {{template}}",
       "copiesPerAsset": "Copies per asset",
-      "adjacentCopies": "Copies print together for each asset."
+      "adjacentCopies": "Copies print together for each asset.",
+      "productTitle": "Print product labels",
+      "quantityPerProduct": "Labels per product",
+      "quantityPerRow": "Or set a quantity per product",
+      "adjacentQuantities": "Labels print together for each product.",
+      "batches": "{{total}} labels print as {{batches}} batches of at most {{max}}, one PDF each, in order."
     },
     "layout": {
       "template-preferred": "Match template size"

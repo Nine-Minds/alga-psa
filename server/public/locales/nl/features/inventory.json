@@ -1276,7 +1276,12 @@
     "title": "Inkooporders",
     "unnamedProduct": "Naamloos product",
     "vendorRequired": "Leverancier is verplicht",
-    "vendorsLoadError": "Kon leveranciers niet laden."
+    "vendorsLoadError": "Kon leveranciers niet laden.",
+    "labels": {
+      "offer": "{{quantity}} × {{product}} ontvangen. Labels hiervoor afdrukken?",
+      "printProduct": "Productlabels afdrukken",
+      "printUnits": "Eenheidslabels afdrukken ({{count}})"
+    }
   },
   "rma": {
     "caseOpened": "RMA-zaak geopend.",
@@ -1497,7 +1502,8 @@
       "reopening": "Heropenen…",
       "cancelSalesOrder": "Verkooporder annuleren",
       "moreActions": "Meer acties",
-      "orderPdfs": "Order-pdf's"
+      "orderPdfs": "Order-pdf's",
+      "printLabel": "Label afdrukken"
     },
     "addSalesOrder": "Verkooporder toevoegen",
     "allocationMode": {
@@ -1692,10 +1698,16 @@
   },
   "stock": {
     "actions": {
+      "printLabel": "Label afdrukken",
       "receive": "Ontvangen"
     },
     "badge": {
       "serial": "Serienummer"
+    },
+    "bulk": {
+      "printLabels": "Labels afdrukken",
+      "selectAll": "Alle producten selecteren",
+      "selectedCount": "{{count}} geselecteerd"
     },
     "clearFilters": "Filters wissen",
     "columns": {
@@ -1943,6 +1955,10 @@
       "dispatched": "Verzonden",
       "received": "Ontvangen",
       "cancelled": "Geannuleerd"
+    },
+    "printLabels": "Labels afdrukken",
+    "labels": {
+      "noLines": "Deze overboeking heeft geen regels om te labelen."
     }
   },
   "vendorBills": {

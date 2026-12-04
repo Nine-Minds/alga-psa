@@ -1698,7 +1698,12 @@
       "unnamedAsset": "Namnlös tillgång",
       "useTemplate": "Använd {{template}}",
       "copiesPerAsset": "Exemplar per tillgång",
-      "adjacentCopies": "Exemplaren för varje tillgång skrivs ut tillsammans."
+      "adjacentCopies": "Exemplaren för varje tillgång skrivs ut tillsammans.",
+      "productTitle": "Skriv ut produktetiketter",
+      "quantityPerProduct": "Etiketter per produkt",
+      "quantityPerRow": "Eller ange ett antal per produkt",
+      "adjacentQuantities": "Etiketterna för varje produkt skrivs ut tillsammans.",
+      "batches": "{{total}} etiketter skrivs ut i {{batches}} omgångar med högst {{max}} styck, en PDF per omgång, i ordning."
     },
     "layout": {
       "template-preferred": "Använd mallens storlek"

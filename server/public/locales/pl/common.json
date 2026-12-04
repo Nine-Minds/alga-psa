@@ -1710,7 +1710,12 @@
       "unnamedAsset": "Zasób bez nazwy",
       "useTemplate": "Użyj szablonu {{template}}",
       "copiesPerAsset": "Kopie na zasób",
-      "adjacentCopies": "Kopie każdego zasobu są drukowane razem."
+      "adjacentCopies": "Kopie każdego zasobu są drukowane razem.",
+      "productTitle": "Drukuj etykiety produktów",
+      "quantityPerProduct": "Etykiety na produkt",
+      "quantityPerRow": "Albo ustaw liczbę dla każdego produktu",
+      "adjacentQuantities": "Etykiety każdego produktu są drukowane razem.",
+      "batches": "{{total}} etykiet zostanie wydrukowanych w {{batches}} partiach po maksymalnie {{max}}, każda jako osobny PDF, w kolejności."
     },
     "layout": {
       "template-preferred": "Użyj rozmiaru szablonu"

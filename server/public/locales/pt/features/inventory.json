@@ -1276,7 +1276,12 @@
     "title": "Pedidos de Compra",
     "unnamedProduct": "Produto sem nome",
     "vendorRequired": "O fornecedor é obrigatório",
-    "vendorsLoadError": "Não foi possível carregar os fornecedores."
+    "vendorsLoadError": "Não foi possível carregar os fornecedores.",
+    "labels": {
+      "offer": "Recebidos {{quantity}} × {{product}}. Deseja imprimir etiquetas?",
+      "printProduct": "Imprimir etiquetas de produtos",
+      "printUnits": "Imprimir etiquetas de unidades ({{count}})"
+    }
   },
   "rma": {
     "caseOpened": "Caso de RMA aberto.",
@@ -1497,7 +1502,8 @@
       "reopening": "Reabrindo…",
       "cancelSalesOrder": "Cancelar pedido de venda",
       "moreActions": "Mais ações",
-      "orderPdfs": "PDFs do pedido"
+      "orderPdfs": "PDFs do pedido",
+      "printLabel": "Imprimir etiqueta"
     },
     "addSalesOrder": "Adicionar Pedido de Venda",
     "allocationMode": {
@@ -1692,10 +1698,16 @@
   },
   "stock": {
     "actions": {
+      "printLabel": "Imprimir etiqueta",
       "receive": "Receber"
     },
     "badge": {
       "serial": "Série"
+    },
+    "bulk": {
+      "printLabels": "Imprimir etiquetas",
+      "selectAll": "Selecionar todos os produtos",
+      "selectedCount": "{{count}} selecionados"
     },
     "clearFilters": "Limpar filtros",
     "columns": {
@@ -1943,6 +1955,10 @@
       "dispatched": "Despachado",
       "received": "Recebido",
       "cancelled": "Cancelado"
+    },
+    "printLabels": "Imprimir etiquetas",
+    "labels": {
+      "noLines": "Esta transferência não tem linhas para etiquetar."
     }
   },
   "vendorBills": {

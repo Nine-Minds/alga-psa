@@ -949,7 +949,8 @@
       "edit": "Bewerking",
       "restore": "Herstellen",
       "archive": "Archief",
-      "delete": "Verwijderen"
+      "delete": "Verwijderen",
+      "printLabel": "Label afdrukken"
     },
     "bulk": {
       "selectedCount": "{{count}} geselecteerd",
@@ -958,7 +959,8 @@
       "actions": {
         "archive": "Archiveren",
         "restore": "Herstellen",
-        "delete": "Verwijderen"
+        "delete": "Verwijderen",
+        "printLabels": "Labels afdrukken"
       },
       "deleteDialog": {
         "title": "Producten definitief verwijderen",

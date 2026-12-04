@@ -1698,7 +1698,12 @@
       "unnamedAsset": "Naamloze asset",
       "useTemplate": "{{template}} gebruiken",
       "copiesPerAsset": "Exemplaren per asset",
-      "adjacentCopies": "De exemplaren van elke asset worden samen afgedrukt."
+      "adjacentCopies": "De exemplaren van elke asset worden samen afgedrukt.",
+      "productTitle": "Productlabels afdrukken",
+      "quantityPerProduct": "Aantal labels per product",
+      "quantityPerRow": "Of stel een aantal per product in",
+      "adjacentQuantities": "De labels van elk product worden samen afgedrukt.",
+      "batches": "{{total}} labels worden afgedrukt in {{batches}} batches van maximaal {{max}}, elk een eigen PDF, op volgorde."
     },
     "layout": {
       "template-preferred": "Sjabloonformaat gebruiken"

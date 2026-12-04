@@ -1276,7 +1276,12 @@
     "title": "Zamówienia zakupu",
     "unnamedProduct": "Produkt bez nazwy",
     "vendorRequired": "Dostawca jest wymagany",
-    "vendorsLoadError": "Nie udało się wczytać dostawców."
+    "vendorsLoadError": "Nie udało się wczytać dostawców.",
+    "labels": {
+      "offer": "Przyjęto {{quantity}} × {{product}}. Wydrukować etykiety?",
+      "printProduct": "Drukuj etykiety produktów",
+      "printUnits": "Drukuj etykiety egzemplarzy ({{count}})"
+    }
   },
   "rma": {
     "caseOpened": "Sprawa RMA otwarta.",
@@ -1497,7 +1502,8 @@
       "reopening": "Otwieranie ponowne…",
       "cancelSalesOrder": "Anuluj zamówienie sprzedaży",
       "moreActions": "Więcej działań",
-      "orderPdfs": "Pliki PDF zamówienia"
+      "orderPdfs": "Pliki PDF zamówienia",
+      "printLabel": "Drukuj etykietę"
     },
     "addSalesOrder": "Dodaj zamówienie sprzedaży",
     "allocationMode": {
@@ -1692,10 +1698,16 @@
   },
   "stock": {
     "actions": {
+      "printLabel": "Drukuj etykietę",
       "receive": "Przyjmij"
     },
     "badge": {
       "serial": "Nr seryjny"
+    },
+    "bulk": {
+      "printLabels": "Drukuj etykiety",
+      "selectAll": "Zaznacz wszystkie produkty",
+      "selectedCount": "Zaznaczono: {{count}}"
     },
     "clearFilters": "Wyczyść filtry",
     "columns": {
@@ -1943,6 +1955,10 @@
       "dispatched": "Wysłano",
       "received": "Odebrano",
       "cancelled": "Anulowano"
+    },
+    "printLabels": "Drukuj etykiety",
+    "labels": {
+      "noLines": "To przesunięcie nie ma pozycji do oznakowania."
     }
   },
   "vendorBills": {

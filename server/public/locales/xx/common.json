@@ -1698,7 +1698,12 @@
       "unnamedAsset": "⟦Ŭƞƞȧḿḗḓ ȧşşḗŧ⟧",
       "useTemplate": "⟦Ŭşḗ {{template}}⟧",
       "copiesPerAsset": "⟦Ƈȯƥīḗş ƥḗř ȧşşḗŧ⟧",
-      "adjacentCopies": "⟦Ƈȯƥīḗş ƥřīƞŧ ŧȯɠḗŧħḗř ƒȯř ḗȧƈħ ȧşşḗŧ.⟧"
+      "adjacentCopies": "⟦Ƈȯƥīḗş ƥřīƞŧ ŧȯɠḗŧħḗř ƒȯř ḗȧƈħ ȧşşḗŧ.⟧",
+      "productTitle": "⟦Ƥřīƞŧ ƥřȯḓŭƈŧ ŀȧƀḗŀş⟧",
+      "quantityPerProduct": "⟦Ŀȧƀḗŀş ƥḗř ƥřȯḓŭƈŧ⟧",
+      "quantityPerRow": "⟦Ȯř şḗŧ ȧ ʠŭȧƞŧīŧẏ ƥḗř ƥřȯḓŭƈŧ⟧",
+      "adjacentQuantities": "⟦Ŀȧƀḗŀş ƥřīƞŧ ŧȯɠḗŧħḗř ƒȯř ḗȧƈħ ƥřȯḓŭƈŧ.⟧",
+      "batches": "⟦{{total}} ŀȧƀḗŀş ƥřīƞŧ ȧş {{batches}} ƀȧŧƈħḗş ȯƒ ȧŧ ḿȯşŧ {{max}}, ȯƞḗ ƤḒƑ ḗȧƈħ, īƞ ȯřḓḗř.⟧"
     },
     "layout": {
       "template-preferred": "⟦Ḿȧŧƈħ ŧḗḿƥŀȧŧḗ şīẑḗ⟧"

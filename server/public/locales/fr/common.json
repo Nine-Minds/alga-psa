@@ -1698,7 +1698,12 @@
       "unnamedAsset": "Actif sans nom",
       "useTemplate": "Utiliser {{template}}",
       "copiesPerAsset": "Exemplaires par actif",
-      "adjacentCopies": "Les exemplaires de chaque actif sont imprimés ensemble."
+      "adjacentCopies": "Les exemplaires de chaque actif sont imprimés ensemble.",
+      "productTitle": "Imprimer les étiquettes de produits",
+      "quantityPerProduct": "Étiquettes par produit",
+      "quantityPerRow": "Ou définir une quantité par produit",
+      "adjacentQuantities": "Les étiquettes de chaque produit sont imprimées ensemble.",
+      "batches": "{{total}} étiquettes sont imprimées en {{batches}} lots de {{max}} au maximum, un PDF par lot, dans l’ordre."
     },
     "layout": {
       "template-preferred": "Utiliser la taille du modèle"

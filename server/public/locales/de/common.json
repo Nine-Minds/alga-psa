@@ -1698,7 +1698,12 @@
       "unnamedAsset": "Unbenanntes Asset",
       "useTemplate": "{{template}} verwenden",
       "copiesPerAsset": "Exemplare pro Asset",
-      "adjacentCopies": "Die Exemplare jedes Assets werden zusammen gedruckt."
+      "adjacentCopies": "Die Exemplare jedes Assets werden zusammen gedruckt.",
+      "productTitle": "Produktetiketten drucken",
+      "quantityPerProduct": "Etiketten pro Produkt",
+      "quantityPerRow": "Oder eine Menge pro Produkt festlegen",
+      "adjacentQuantities": "Die Etiketten jedes Produkts werden zusammen gedruckt.",
+      "batches": "{{total}} Etiketten werden als {{batches}} Stapel mit höchstens {{max}} Stück gedruckt, je ein PDF, in dieser Reihenfolge."
     },
     "layout": {
       "template-preferred": "Vorlagengröße verwenden"
