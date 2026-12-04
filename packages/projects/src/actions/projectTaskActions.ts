@@ -653,6 +653,11 @@ export const updateTaskWithChecklist = withAuth(async (
             const validatedChecklistItems = checklist_items === undefined
                 ? undefined
                 : validateArray(createChecklistItemSchema, checklist_items);
+            if (validatedChecklistItems !== undefined) {
+                // Reading the old collection to authorize replacement/deletion
+                // still requires clean parent read access.
+                await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            }
             const existingChecklistItems = validatedChecklistItems === undefined
                 ? []
                 : await ProjectTaskModel.getChecklistItems(trx, tenant, taskId);
