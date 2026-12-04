@@ -271,6 +271,30 @@ describe('catalog picker Label search', () => {
       expect(found?.product_category).toBe(`Grandstream ${label}`);
     });
   });
+
+  it('ranks an exact SKU match ahead of earlier-named products that only contain the term', async () => {
+    await inTx(async (trx) => {
+      const sku = `SCAN-${randomUUID().slice(0, 8)}`;
+      const typeRow = await trx('service_catalog').where({ tenant: TENANT }).whereNotNull('custom_service_type_id').first('custom_service_type_id');
+      const base = {
+        tenant: TENANT,
+        item_kind: 'product',
+        billing_method: 'per_unit',
+        default_rate: 1000,
+        is_active: true,
+        custom_service_type_id: typeRow.custom_service_type_id,
+      };
+      await trx('service_catalog').insert({ ...base, service_name: `00 Mentions ${sku}`, sku: `${sku}-KIT` });
+      const [exact] = await trx('service_catalog')
+        .insert({ ...base, service_name: `ZZ Scanned product`, sku })
+        .returning('service_id');
+
+      const result = await queryCatalogPickerItems(trx, TENANT, { search: sku.toLowerCase(), item_kinds: ['product'] });
+
+      expect(result.items).toHaveLength(2);
+      expect(result.items[0].service_id).toBe(exact.service_id);
+    });
+  });
 });
 
 describe('F005 availability (T002)', () => {
