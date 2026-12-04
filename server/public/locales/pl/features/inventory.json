@@ -1736,6 +1736,7 @@
     },
     "loadLocationsFailed": "Nie udało się wczytać lokalizacji.",
     "loadProductsFailed": "Nie udało się wczytać produktów.",
+    "linkedProductNotTracked": "Ten produkt nie ma śledzenia zapasu, więc nie ma tu czego pokazać. Włącz dla niego śledzenie zapasu w Rozliczenia → Produkty.",
     "needsAttention": "Wymaga uwagi",
     "rebuild": {
       "button": "Przebuduj pamięci podręczne zapasu",

@@ -1736,6 +1736,7 @@
     },
     "loadLocationsFailed": "Impossible de charger les emplacements.",
     "loadProductsFailed": "Impossible de charger les produits.",
+    "linkedProductNotTracked": "Ce produit ne suit pas de stock, il n'y a donc rien à afficher ici. Activez le suivi d'inventaire pour ce produit dans Facturation → Produits.",
     "needsAttention": "Nécessite une attention",
     "rebuild": {
       "button": "Reconstruire les caches de stock",

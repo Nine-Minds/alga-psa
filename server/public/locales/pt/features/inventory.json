@@ -1736,6 +1736,7 @@
     },
     "loadLocationsFailed": "Não foi possível carregar as localizações.",
     "loadProductsFailed": "Não foi possível carregar os produtos.",
+    "linkedProductNotTracked": "Esse produto não rastreia estoque, portanto não há nada a mostrar aqui. Ative o rastreamento de inventário para ele em Faturamento → Produtos.",
     "needsAttention": "Precisa de atenção",
     "rebuild": {
       "button": "Reconstruir caches de estoque",

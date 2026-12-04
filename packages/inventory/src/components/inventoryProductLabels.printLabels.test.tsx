@@ -252,10 +252,13 @@ describe('StockOverview product labels', () => {
     expect(JSON.parse(dialog('stock-label-print').getAttribute('data-ids')!)).toEqual([PRODUCT_B]);
   });
 
-  it('ignores a ?productId= that is not in the list', async () => {
+  it('says so for a ?productId= that does not track stock instead of landing on nothing', async () => {
+    // A product printed from the catalog has a label and a canonical link even with no stock settings.
+    const { toast } = await import('react-hot-toast');
     nav.params = new URLSearchParams('productId=00000000-0000-4000-8000-00000000dead');
     renderStock();
-    await waitFor(() => expect(actions.listStockLocations).toHaveBeenCalled());
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(String((toast as any).mock.calls[0][0])).toMatch(/does not track stock/);
     expect(actions.getStockLevelsForProduct).not.toHaveBeenCalled();
     expect(document.getElementById('stock-levels-dialog')).toBeNull();
   });

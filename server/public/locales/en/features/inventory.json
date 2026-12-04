@@ -1736,6 +1736,7 @@
     },
     "loadLocationsFailed": "Couldn't load locations.",
     "loadProductsFailed": "Couldn't load products.",
+    "linkedProductNotTracked": "That product does not track stock, so there is nothing to show here. Turn on inventory tracking for it in Billing → Products.",
     "needsAttention": "Needs attention",
     "rebuild": {
       "button": "Rebuild stock caches",

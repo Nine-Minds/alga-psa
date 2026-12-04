@@ -295,12 +295,23 @@ export function StockOverview({
   };
 
   // A scanned product label (or the canonical link) opens the drill-in once, for the named product only.
+  // A product that does not track stock is not on this screen at all, so say so instead of landing on a
+  // grid that silently does nothing: its label still scans, there is simply no stock behind it yet.
   const openedLinkedProduct = useRef<string | null>(null);
   useEffect(() => {
     if (!linkedProductId || openedLinkedProduct.current === linkedProductId) return;
-    const product = products.find((p) => p.service_id === linkedProductId);
-    if (!product) return;
     openedLinkedProduct.current = linkedProductId;
+    const product = products.find((p) => p.service_id === linkedProductId);
+    if (!product) {
+      toast(
+        t(
+          'stock.linkedProductNotTracked',
+          'That product does not track stock, so there is nothing to show here. Turn on inventory tracking for it in Billing → Products.',
+        ),
+        { icon: 'ℹ️' },
+      );
+      return;
+    }
     void openLevels(product);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkedProductId, products]);

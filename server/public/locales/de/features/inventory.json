@@ -1736,6 +1736,7 @@
     },
     "loadLocationsFailed": "Standorte konnten nicht geladen werden.",
     "loadProductsFailed": "Produkte konnten nicht geladen werden.",
+    "linkedProductNotTracked": "Für dieses Produkt wird kein Bestand verfolgt, daher ist hier nichts zu sehen. Aktivieren Sie die Bestandsverfolgung dafür unter Abrechnung → Produkte.",
     "needsAttention": "Erfordert Aufmerksamkeit",
     "rebuild": {
       "button": "Bestands-Caches neu aufbauen",

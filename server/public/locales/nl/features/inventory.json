@@ -1736,6 +1736,7 @@
     },
     "loadLocationsFailed": "Kon locaties niet laden.",
     "loadProductsFailed": "Kon producten niet laden.",
+    "linkedProductNotTracked": "Voor dit product wordt geen voorraad bijgehouden, dus er is hier niets te zien. Schakel voorraadregistratie ervoor in bij Facturatie → Producten.",
     "needsAttention": "Vereist aandacht",
     "rebuild": {
       "button": "Voorraadcaches opnieuw opbouwen",

@@ -1736,6 +1736,7 @@
     },
     "loadLocationsFailed": "Impossibile caricare le ubicazioni.",
     "loadProductsFailed": "Impossibile caricare i prodotti.",
+    "linkedProductNotTracked": "Questo prodotto non traccia la giacenza, quindi non c'è nulla da mostrare qui. Attiva il tracciamento dell'inventario per il prodotto in Fatturazione → Prodotti.",
     "needsAttention": "Richiede attenzione",
     "rebuild": {
       "button": "Ricostruisci le cache della giacenza",

@@ -1736,6 +1736,7 @@
     },
     "loadLocationsFailed": "Det gick inte att läsa in platser.",
     "loadProductsFailed": "Det gick inte att läsa in produkter.",
+    "linkedProductNotTracked": "Produkten har inte lagerspårning, så det finns inget att visa här. Aktivera lagerspårning för den under Fakturering → Produkter.",
     "needsAttention": "Kräver åtgärd",
     "rebuild": {
       "button": "Bygg om lagercache",
