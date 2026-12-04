@@ -119,6 +119,8 @@ export interface ServicePriceRateRow {
   effective_date?: string | Date | null;
   /** `service_prices.created_at`; used only to break same-date ties. */
   created_at?: string | Date | null;
+  /** Display order recorded by the published row; zero identifies that row's currency as primary. */
+  display_order?: number | string | null;
 }
 
 export interface ResolveFixedLineRateInput {
@@ -353,7 +355,20 @@ export function resolveMemberRate(
   const isDefaultCurrency =
     !input.tenantDefaultCurrency ||
     input.tenantDefaultCurrency === input.currency;
-  if (isDefaultCurrency && !hasAnyServicePrice(input.catalogPrices, service.service_id, input.currency)) {
+  const hasEffectiveCurrencyPrice =
+    selectEffectiveServicePrice(
+      input.catalogPrices,
+      service.service_id,
+      input.currency,
+      periodStart,
+    ) !== null;
+  const hasForeignPrimaryPrice = hasForeignPrimaryCurrencyPrice(
+    input.catalogPrices,
+    service.service_id,
+    input.currency,
+    periodStart,
+  );
+  if (isDefaultCurrency && !hasEffectiveCurrencyPrice && !hasForeignPrimaryPrice) {
     const legacyRateCents = toCents(service.default_rate);
     if (legacyRateCents !== null) {
       // Transitional fallback made measurable: every hit is residue the
@@ -391,6 +406,7 @@ export interface EffectiveServicePrice {
   price_id: string | null;
   rateCents: number | null;
   effectiveDate: string | null;
+  displayOrder: number | null;
 }
 
 /**
@@ -458,18 +474,32 @@ export function selectEffectiveServicePrice(
     price_id: winner.price_id ?? null,
     rateCents: toCents(winner.rate),
     effectiveDate: toCalendarDate(winner.effective_date ?? "1970-01-01"),
+    displayOrder:
+      winner.display_order == null ? null : Number(winner.display_order),
   };
 }
 
-function hasAnyServicePrice(
+function hasForeignPrimaryCurrencyPrice(
   prices: ServicePriceRateRow[],
   serviceId: string,
   currency: string,
+  asOf: string,
 ): boolean {
-  return prices.some(
-    (price) =>
-      price.service_id === serviceId && price.currency_code === currency,
+  const currencies = new Set(
+    prices
+      .filter((price) => price.service_id === serviceId && price.currency_code !== currency)
+      .map((price) => price.currency_code),
   );
+  for (const candidateCurrency of currencies) {
+    const effective = selectEffectiveServicePrice(
+      prices,
+      serviceId,
+      candidateCurrency,
+      asOf,
+    );
+    if (effective?.displayOrder === 0) return true;
+  }
+  return false;
 }
 
 export function isActivePricingSchedule(

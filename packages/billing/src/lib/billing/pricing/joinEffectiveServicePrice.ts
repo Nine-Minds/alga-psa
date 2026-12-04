@@ -56,3 +56,48 @@ export function joinEffectiveServicePrice(
     },
   );
 }
+
+/**
+ * Join the effective primary price in any currency other than the contract
+ * currency. A catalog `default_rate` mirror is untagged, so billing must know
+ * whether the latest published row for another currency owns the primary
+ * display position as of this service period.
+ */
+export function joinEffectiveForeignPrimaryServicePrice(
+  options: JoinEffectiveServicePriceOptions,
+): Knex.QueryBuilder {
+  const alias = `${options.alias ?? "esp"}_foreign_primary`;
+  const catalogAlias = aliasOf(options.catalogExpression);
+  return options.db.tenantJoinFirstMatching(
+    options.query,
+    "service_prices",
+    alias,
+    options.catalogServiceColumn,
+    "service_id",
+    {
+      type: "left",
+      rootTenantColumn: `${catalogAlias}.tenant`,
+      where: (query, sourceAlias) => {
+        onlyPublishedPriceBookRows(query, sourceAlias);
+        query
+          .where(`${sourceAlias}.currency_code`, "<>", options.currency)
+          .where(`${sourceAlias}.display_order`, 0)
+          .where(`${sourceAlias}.effective_date`, "<=", options.asOf);
+
+        const newerRows = options.db
+          .table("service_prices as newer_price")
+          .whereRaw("?? = ??", ["newer_price.tenant", `${sourceAlias}.tenant`])
+          .whereRaw("?? = ??", ["newer_price.service_id", `${sourceAlias}.service_id`])
+          .whereRaw("?? = ??", ["newer_price.currency_code", `${sourceAlias}.currency_code`])
+          .where("newer_price.effective_date", "<=", options.asOf)
+          .whereRaw("?? > ??", ["newer_price.effective_date", `${sourceAlias}.effective_date`]);
+        onlyPublishedPriceBookRows(newerRows, "newer_price");
+        query.whereNotExists(newerRows.select("newer_price.price_id"));
+      },
+      orderBy: [
+        { column: "effective_date", order: "desc" },
+        { column: "created_at", order: "desc" },
+      ],
+    },
+  );
+}

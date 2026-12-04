@@ -359,6 +359,51 @@ describe("resolveFixedLineRate (T15 equivalence matrix)", () => {
     expect(eur.line.rateCents).toBeNull();
   });
 
+  it("does not use a foreign primary mirror as a legacy rate, and keeps legacy pricing until an explicit row is effective", () => {
+    const eurPrimary = resolveFixedLineRate({
+      ...base,
+      currency: "CAD",
+      tenantDefaultCurrency: "CAD",
+      planServices: [service({ default_rate: 1250 })],
+      catalogPrices: [
+        price({ currency_code: "EUR", rate: 1250, effective_date: "2026-10-01", display_order: 0 }),
+      ],
+    });
+    expect(eurPrimary.perService.get("cfg-a")).toMatchObject({ rateCents: null, source: null });
+
+    const legacyCad = resolveFixedLineRate({
+      ...base,
+      currency: "CAD",
+      tenantDefaultCurrency: "CAD",
+      planServices: [service({ default_rate: 1000 })],
+      catalogPrices: [
+        price({ currency_code: "EUR", rate: 800, effective_date: "2026-10-01", display_order: 1 }),
+        price({ currency_code: "CAD", rate: 1250, effective_date: "2026-12-01", display_order: 0 }),
+      ],
+      period: { start: "2026-11-01", end: "2026-12-01" },
+    });
+    expect(legacyCad.perService.get("cfg-a")).toMatchObject({
+      rateCents: 1000,
+      source: "catalog_legacy",
+    });
+
+    const explicitCad = resolveFixedLineRate({
+      ...base,
+      currency: "CAD",
+      tenantDefaultCurrency: "CAD",
+      planServices: [service({ default_rate: 1250 })],
+      catalogPrices: [
+        price({ currency_code: "CAD", rate: 1000, effective_date: "2026-10-01", display_order: 0 }),
+        price({ currency_code: "CAD", rate: 1250, effective_date: "2026-12-01", display_order: 0 }),
+      ],
+      period: { start: "2026-12-01", end: "2027-01-01" },
+    });
+    expect(explicitCad.perService.get("cfg-a")).toMatchObject({
+      rateCents: 1250,
+      source: "catalog",
+    });
+  });
+
   it("no-members: an inherited line derives nothing", () => {
     const result = resolveFixedLineRate({ ...base, planServices: [], catalogPrices: [] });
     expect(result.line).toMatchObject({

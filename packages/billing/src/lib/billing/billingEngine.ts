@@ -164,7 +164,10 @@ import {
   normalizeProjectPhaseRateOverride,
 } from "../../models/projectBillingModelUtils";
 import { isProjectMaterialEligible } from "@alga-psa/inventory/lib";
-import { joinEffectiveServicePrice } from "./pricing/joinEffectiveServicePrice";
+import {
+  joinEffectiveForeignPrimaryServicePrice,
+  joinEffectiveServicePrice,
+} from "./pricing/joinEffectiveServicePrice";
 import { resolveContractLineBillingWindow } from "./contractLineWindow";
 import { findWindow, loadCarriedForwardWindows } from "./lateHourlyTime";
 import {
@@ -4167,6 +4170,14 @@ export class BillingEngine {
       asOf,
       currency: currency,
     });
+    joinEffectiveForeignPrimaryServicePrice({
+      db,
+      query: planServicesQuery,
+      catalogExpression: "service_catalog as sc",
+      catalogServiceColumn: "sc.service_id",
+      asOf,
+      currency,
+    });
 
     const planServiceRows = await planServicesQuery
       .whereIn("cls.contract_line_id", serviceLineIds)
@@ -4179,7 +4190,7 @@ export class BillingEngine {
         "cls.contract_line_id as batched_contract_line_id",
         "sc.service_id",
         "sc.service_name",
-        "sc.default_rate",
+        this.knex.raw("case when esp_foreign_primary.currency_code is null then sc.default_rate else null end as default_rate"),
         "esp.rate as currency_rate",
         "sc.tax_rate_id",
         "cls.quantity as service_quantity",
@@ -4363,6 +4374,14 @@ export class BillingEngine {
       asOf,
       currency: clientContractLine.currency_code || "USD",
     });
+    joinEffectiveForeignPrimaryServicePrice({
+      db,
+      query: planServicesQuery,
+      catalogExpression: "service_catalog as sc",
+      catalogServiceColumn: "sc.service_id",
+      asOf,
+      currency: clientContractLine.currency_code || "USD",
+    });
 
     const planServices = await planServicesQuery
       .where({
@@ -4374,7 +4393,7 @@ export class BillingEngine {
       .select(
         "sc.service_id",
         "sc.service_name",
-        "sc.default_rate",
+        this.knex.raw("case when esp_foreign_primary.currency_code is null then sc.default_rate else null end as default_rate"),
         "esp.rate as currency_rate",
         "esp.price_id as currency_price_id",
         "esp.effective_date as currency_price_effective_date",
@@ -7122,6 +7141,15 @@ export class BillingEngine {
       currency: clientContractLine.currency_code || "USD",
       alias: "sp",
     });
+    joinEffectiveForeignPrimaryServicePrice({
+      db,
+      query: planServicesQuery,
+      catalogExpression: "service_catalog as sc",
+      catalogServiceColumn: "sc.service_id",
+      asOf: timingResolution.servicePeriodStart,
+      currency: clientContractLine.currency_code || "USD",
+      alias: "sp",
+    });
 
     planServicesQuery
       .where({
@@ -7141,7 +7169,7 @@ export class BillingEngine {
     const planServices = await planServicesQuery.select(
       "sc.service_id",
       "sc.service_name",
-      "sc.default_rate",
+      this.knex.raw("case when sp_foreign_primary.currency_code is null then sc.default_rate else null end as default_rate"),
       "sc.tax_rate_id",
       "clsc.config_id",
       "cls.quantity as service_quantity",

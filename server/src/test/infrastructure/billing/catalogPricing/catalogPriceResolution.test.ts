@@ -259,6 +259,51 @@ describe('Catalog price resolution – fixed path', () => {
     expect(parseInt(invoiceItems[0].net_amount)).toBe(12000);
   });
 
+  it('does not invoice a foreign-primary mirror in CAD when no CAD catalog price exists', async () => {
+    const serviceId = await createTestService(context, {
+      service_name: 'EUR-primary mirrored service',
+      billing_method: 'fixed',
+      default_rate: 800,
+      seedServicePrice: false,
+    });
+    const { contractLineId, contractId } = await createFixedPlanAssignment(context, serviceId, {
+      planName: 'CAD follows EUR-primary catalog',
+      billingFrequency: 'monthly',
+      baseRateCents: 800,
+      quantity: 1,
+      startDate: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+      billingTiming: 'advance',
+    });
+    await context.db('contracts').where({ tenant: context.tenantId, contract_id: contractId })
+      .update({ currency_code: 'CAD' });
+    await context.db('clients').where({ tenant: context.tenantId, client_id: context.clientId })
+      .update({ default_currency_code: 'CAD' });
+    await context.db('service_prices').insert({
+      tenant: context.tenantId,
+      service_id: serviceId,
+      currency_code: 'EUR',
+      rate: 800,
+      effective_date: '1970-01-01',
+      display_order: 0,
+    });
+    await linkMemberToCatalog(contractLineId);
+    await setLineProvenance(context, contractLineId, 'inherited');
+    await materializeRecurringServicePeriods(context, contractLineId);
+
+    const billingCycleId = await context.createEntity('client_billing_cycles', {
+      client_id: context.clientId,
+      billing_cycle: 'monthly',
+      effective_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+      period_start_date: createTestDateISO({ year: 2023, month: 1, day: 1 }),
+      period_end_date: createTestDateISO({ year: 2023, month: 2, day: 1 }),
+    }, 'billing_cycle_id');
+
+    const result = await generateInvoiceForCycle(billingCycleId);
+    expect(result).toMatchObject({
+      messageKey: 'msp/invoicing:manualInvoices.errors.FIXED_LINE_RATE_UNRESOLVED',
+    });
+  });
+
   it('T16: the real provenance migration is money-neutral for the same period, per line', async () => {
     const serviceId = await createTestService(context, {
       service_name: 'Backfill Service',

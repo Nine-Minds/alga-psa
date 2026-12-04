@@ -25,6 +25,9 @@ import { ENTITY_APPLIERS } from '../../lib/migrations/appliers/entityAppliers';
 import { MigrationReportService } from '../../lib/migrations/MigrationReportService';
 import { spreadsheetImportNamespace } from '../../lib/migrations/spreadsheetNamespace';
 import type { MigrationJobConfiguration } from '../../lib/migrations/types';
+import { createFixedPlanAssignment, setLineProvenance } from '../../../test-utils/billingTestHelpers';
+import { loadFixedLineRateInputs, toResolverInput } from '@alga-psa/billing/lib/billing/pricing/loadFixedLineRateInputs';
+import { resolveFixedLineRate } from '@alga-psa/billing/lib/billing/pricing/resolveFixedLineRate';
 
 const HOOK_TIMEOUT = 180_000;
 
@@ -134,6 +137,15 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tenantTable(tenantId, 'client_tax_rates').del();
   await tenantTable(tenantId, 'tax_rates').del();
   await tenantTable(tenantId, 'tax_regions').del();
+  await tenantTable(tenantId, 'contract_line_unit_pricing_revisions').del();
+  await tenantTable(tenantId, 'contract_pricing_schedules').del();
+  await tenantTable(tenantId, 'contract_line_services').del();
+  await tenantTable(tenantId, 'contract_line_service_fixed_config').del();
+  await tenantTable(tenantId, 'contract_line_service_configuration').del();
+  if (await db.schema.hasTable('client_contract_lines')) {
+    await tenantTable(tenantId, 'client_contract_lines').del();
+  }
+  await tenantTable(tenantId, 'contract_lines').del();
   await tenantTable(tenantId, 'client_contracts').del();
   await tenantTable(tenantId, 'contracts').del();
   await tenantTable(tenantId, 'client_billing_profiles').del();
@@ -2007,6 +2019,40 @@ describe('AMP migration pipeline integration', () => {
         expect(Number(price?.rate)).toBe(rate);
         expect(Number(price?.display_order)).toBe(0);
         expect(Number(item.default_rate)).toBe(rate);
+      }
+
+      // Exercise the rows written by the real AMP publication through the same
+      // resolver used by preview and invoice billing. The untagged mirror must
+      // not make an EUR-only item billable in the tenant's CAD currency.
+      const billingFixture = { ...fixture, db };
+      for (const item of [product, service]) {
+        const ratesByCurrency = new Map<string, { rateCents: number | null; source: string | null }>();
+        for (const currency of ['CAD', 'EUR']) {
+          const assignment = await createFixedPlanAssignment(billingFixture as never, item.service_id, {
+            planName: `${item.service_name ?? item.sku} ${currency} inherited contract`,
+          });
+          await tenantTable(fixture.tenantId, 'contracts')
+            .where({ contract_id: assignment.contractId }).update({ currency_code: currency });
+          await setLineProvenance(billingFixture as never, assignment.contractLineId, 'inherited');
+          await tenantTable(fixture.tenantId, 'contract_line_service_fixed_config')
+            .whereIn('config_id', tenantTable(fixture.tenantId, 'contract_line_service_configuration')
+              .select('config_id').where({ contract_line_id: assignment.contractLineId }))
+            .update({ rate_provenance: 'inherited', base_rate: null, base_rate_basis: null });
+
+          const bundle = (await loadFixedLineRateInputs(db, fixture.tenantId, [assignment.contractLineId]))
+            .get(assignment.contractLineId);
+          if (!bundle) throw new Error('Expected a loaded inherited contract line');
+          const result = resolveFixedLineRate(toResolverInput(bundle, { start: today, end: today }));
+          const member = result.perService.values().next().value;
+          ratesByCurrency.set(currency, {
+            rateCents: member?.rateCents ?? null,
+            source: member?.source ?? null,
+          });
+        }
+
+        const expectedRate = item.item_kind === 'product' ? 1250 : 800;
+        expect(ratesByCurrency.get('EUR')).toEqual({ rateCents: expectedRate, source: 'catalog' });
+        expect(ratesByCurrency.get('CAD')).toEqual({ rateCents: null, source: null });
       }
     }, HOOK_TIMEOUT);
 

@@ -239,7 +239,7 @@ export async function loadFixedLineRateInputs(
     allServiceIds.length > 0
       ? await onlyPublishedPriceBookRows(db.table("service_prices"), "service_prices")
           .whereIn("service_id", allServiceIds)
-          .select("price_id", "service_id", "currency_code", "rate", "effective_date", "created_at")
+          .select("price_id", "service_id", "currency_code", "rate", "effective_date", "created_at", "display_order")
       : [];
 
   const tenantSettings = await db
