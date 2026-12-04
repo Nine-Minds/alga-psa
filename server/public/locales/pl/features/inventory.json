@@ -1605,6 +1605,9 @@
     "fromQuote": "Z oferty",
     "fulfillDialog": {
       "allocatedToThis": "Zaalokowane do tego zamówienia",
+      "assetOwnership": "Właściciel zasobu",
+      "assetOwnershipClient": "Własność klienta",
+      "assetOwnershipMsp": "Własność MSP",
       "hardHeldMany": "{{count}} jednostek jest twardo zarezerwowanych przez inne zamówienia i nie jest wyświetlanych.",
       "hardHeldOne": "{{count}} jednostka jest twardo zarezerwowana przez inne zamówienia i nie jest wyświetlana.",
       "loadingUnits": "Ładowanie jednostek…",

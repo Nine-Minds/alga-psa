@@ -1605,6 +1605,9 @@
     "fromQuote": "Aus Angebot",
     "fulfillDialog": {
       "allocatedToThis": "Diesem Auftrag zugeordnet",
+      "assetOwnership": "Asset-Eigentümer",
+      "assetOwnershipClient": "Im Besitz des Kunden",
+      "assetOwnershipMsp": "Im Besitz des MSP",
       "hardHeldMany": "{{count}} Einheiten sind durch andere Aufträge fest reserviert und werden nicht angezeigt.",
       "hardHeldOne": "{{count}} Einheit ist durch andere Aufträge fest reserviert und wird nicht angezeigt.",
       "loadingUnits": "Einheiten werden geladen…",

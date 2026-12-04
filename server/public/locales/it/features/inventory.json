@@ -1605,6 +1605,9 @@
     "fromQuote": "Da preventivo",
     "fulfillDialog": {
       "allocatedToThis": "Allocato a questo ordine",
+      "assetOwnership": "Proprietà dell'asset",
+      "assetOwnershipClient": "Di proprietà del cliente",
+      "assetOwnershipMsp": "Di proprietà dell'MSP",
       "hardHeldMany": "{{count}} unità sono riservate in modo rigido da altri ordini e non vengono mostrate.",
       "hardHeldOne": "{{count}} unità è riservata in modo rigido da altri ordini e non viene mostrata.",
       "loadingUnits": "Caricamento delle unità…",

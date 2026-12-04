@@ -81,13 +81,13 @@
     "id": "F014",
     "description": "Update QuickAddProduct inventory settings UI (alongside PR #4290's default_asset_type and BuiltinAssetSpecFields) to configure Default asset ownership (Client-owned / MSP-owned) when Creates asset on delivery is enabled",
     "prdRefs": ["UX / UI Notes > 2. Product Inventory Settings"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F015",
     "description": "Update SalesOrderDetail serialized fulfillment dialog to allow choosing Asset ownership (Client-owned / MSP-owned), prefilled from the product's default_asset_ownership, when the product creates assets on delivery",
     "prdRefs": ["UX / UI Notes > 3. Sales Order Fulfillment Dialog"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F016",

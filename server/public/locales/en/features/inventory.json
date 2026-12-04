@@ -1605,6 +1605,9 @@
     "fromQuote": "From quote",
     "fulfillDialog": {
       "allocatedToThis": "Allocated to this order",
+      "assetOwnership": "Asset ownership",
+      "assetOwnershipClient": "Client-owned",
+      "assetOwnershipMsp": "MSP-owned",
       "hardHeldMany": "{{count}} units are hard-held by other orders and not shown.",
       "hardHeldOne": "{{count}} unit is hard-held by other orders and not shown.",
       "loadingUnits": "Loading units…",
