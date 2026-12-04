@@ -719,6 +719,7 @@
     "usage": {
       "notFoundRefresh": "Verbruiksrecord niet gevonden. Mogelijk is het verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "bucketUpdateFailed": "Het verbruik van de urenbundel kan voor dit verbruiksrecord niet worden bijgewerkt. Vernieuw de pagina en probeer het opnieuw.",
+      "bucketPeriodConflict": "De periode van de urenbundel overlapt met reeds geregistreerd verbruik. Controleer de eerdere verbruiksperioden van deze urenbundel voordat u meer verbruik registreert.",
       "invalidValue": "Het geselecteerde verbruiksrecord, de klant, de service of de contractregel is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
       "referenceMissing": "De geselecteerde klant, service of contractregel is niet meer geldig. Vernieuw de pagina en probeer het opnieuw.",
       "duplicate": "Er bestaat al een conflicterend verbruiksrecord. Vernieuw de pagina en probeer het opnieuw.",
@@ -796,7 +797,9 @@
         "preview": "Toestemming geweigerd: documentsjablonen kunnen niet worden voorvertoond",
         "readSalesOrders": "Toegang geweigerd: verkooporders kunnen niet worden gelezen"
       },
-      "existingNotFound": "Document niet gevonden."
+      "existingNotFound": "Document niet gevonden.",
+      "labelQrContent": "Een QR-code op een label mag alleen de recordlink bevatten; “{{node}}” bevat iets anders.",
+      "labelQrContentProduct": "Een QR-code op een productlabel mag alleen de recordlink of de SKU van het product bevatten; “{{node}}” bevat iets anders."
     },
     "billingProfile": {
       "periodOrder": "Kies een periode waarvan de start op of vóór het einde ligt.",
@@ -808,5 +811,17 @@
       "alreadyInvoiced": "Dat item is al gefactureerd.",
       "contractLineNotFound": "Die contractregel bestaat niet meer."
     }
+  },
+  "cadenceFrequencyAudit": {
+    "amount": "{{amount}} per {{cycle}} periode; maandwaarde {{billedMonthly}} (vastgelegde frequentie: {{authoredMonthly}}/maand).",
+    "amountDormant": "Factureert vandaag niet: de contractregel, het contract of de klanttoewijzing is inactief, of de datums omvatten vandaag niet. Zodra deze actief is, wordt het tarief eenmaal per facturatieperiode van de klant in rekening gebracht.",
+    "amountUnavailable": "Bedrag per periode niet beschikbaar; open de contractregel voor tariefdetails.",
+    "loadError": "Meer contractregels konden niet worden geladen. Probeer het opnieuw.",
+    "initialLoadError": "De controle van de factuurfrequentie van contractregels kon niet worden geladen. Probeer het opnieuw.",
+    "title": "Contractregels die op een andere frequentie factureren dan is ingevoerd",
+    "description": "{{count}} contractregel(s) worden op het facturatieschema van de klant gefactureerd maar vermelden een andere facturatiefrequentie. Elke regel brengt het volledige tarief eenmaal per facturatieperiode van de klant in rekening zolang de regel actief is. Open de contractregel en factureer deze op het eigen schema van het contract of bevestig het tarief per klantperiode.",
+    "row": "{{client}} — {{contract}} / {{line}}: ingevoerd als {{frequency}}, factureert per {{cycle}} periode",
+    "rowDormant": "{{client}} — {{contract}} / {{line}}: ingevoerd als {{frequency}}, zou per {{cycle}} periode factureren",
+    "more": "en nog {{count}}"
   }
 }

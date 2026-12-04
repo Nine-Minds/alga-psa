@@ -34,6 +34,8 @@ import {
 import { allocateIncludedQuoteDiscounts } from '../../../../billingClients/quoteDiscountAllocation';
 import { deriveServiceTaxTreatment } from '../../../../billingClients/serviceTaxTreatment';
 import { getEffectiveTaxSourceForClient } from '../../../../billingClients/taxSettings';
+import { resolveConvertedRecurringLineCadence } from '../../../../billingClients/convertedRecurringLineCadence';
+import { getClientBillingCycle } from '../../../../billingClients/clientCadenceLineFrequency';
 import { prepareQuoteTermsForDb } from '../../../../lib/quoteTerms';
 import { SharedNumberingService } from '../../../../services/numberingService';
 
@@ -1248,10 +1250,21 @@ async function convertQuoteToDraftContractRecords(
     throw new Error('Quotes must be linked to a client before they can be converted to a contract');
   }
 
+  // Resolve every item before the first write, including hourly and usage items.
+  // A divergent item must not move matching siblings off the client's schedule.
+  const clientBillingCycle = await getClientBillingCycle(knexOrTrx, tenant, quote.client_id);
+  const convertedCadences = recurringItems.map((item) => resolveConvertedRecurringLineCadence({
+    clientBillingCycle,
+    quotedBillingFrequency: item.billing_frequency || billingFrequency,
+    quoteItemName: item.description || item.quote_item_id,
+  }));
+
   const contract = await Contract.create(knexOrTrx, tenant, {
     contract_name: quote.title,
     contract_description: quote.description ?? null,
-    billing_frequency: billingFrequency,
+    // The header records the cadence that actually bills, which under the
+    // client's schedule is that client's cycle, not the quoted frequency.
+    billing_frequency: convertedCadences[0].billing_frequency,
     currency_code: quote.currency_code,
     is_active: false,
     status: 'draft',
@@ -1271,6 +1284,7 @@ async function convertQuoteToDraftContractRecords(
     recurringItems,
     contractId: contract.contract_id,
     billingFrequency,
+    clientBillingCycle,
     nowIso,
   });
 

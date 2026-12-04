@@ -464,7 +464,7 @@
         "contactHasSeat": "This contact already holds a seat or a pending invitation.",
         "emailInUse": "This email already belongs to a user account. Use a different address.",
         "emailInvited": "This email already has a pending invitation.",
-        "seatLimit": "Every seat is in use. Add seats, or withdraw an invitation, first.",
+        "seatLimit": "Every seat is in use and your pool has none free. Buy more co-managed seats, or withdraw an invitation, first.",
         "poolLimit": "The pool does not have that many seats available.",
         "allocationConflict": "The seats changed while you were editing. Refresh and try again.",
         "board": "A selected board is no longer available. Refresh and choose again.",
@@ -530,7 +530,10 @@
         "revoke": "Revoke seat",
         "revokeTitle": "Revoke seat",
         "revokeMessage": "Revoke the seat held by {{email}}? They are signed out, their account is deactivated, and the seat goes back to this arrangement.",
-        "revoked": "Seat revoked."
+        "revoked": "Seat revoked.",
+        "drawsFromPool": "All {{count}} of this client's seats are in use. Inviting adds one of the {{available}} free seats in your pool to this client.",
+        "trialFull": "The seat trial covers one technician. Convert to a paid seat to invite more.",
+        "poolFull": "Every seat is in use and your pool has none free. Buy more co-managed seats to invite another technician."
       },
       "panel": {
         "title": "Seat arrangement",

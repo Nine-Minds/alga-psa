@@ -75,12 +75,6 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
   const [view, setView] = useState<ViewState>({ mode: 'list' });
   const [templateToDelete, setTemplateToDelete] = useState<DocumentTemplateListItem | null>(null);
 
-  const templateDisplayName = useCallback((record: DocumentTemplateListItem) =>
-    record.source === 'standard'
-      ? t(`documentTemplates.standardNames.${record.code}`, { defaultValue: record.name })
-      : record.name,
-  [t]);
-
   const fetchTemplates = useCallback(async () => {
     try {
       const result = await getDocumentTemplates(documentType);
@@ -123,7 +117,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
       setView({
         mode: 'editor',
         draft: {
-          name: t('templates.values.copyOfName', { defaultValue: 'Copy of {{name}}', name: templateDisplayName(record) }),
+          name: t('templates.values.copyOfName', { defaultValue: 'Copy of {{name}}', name: record.name }),
           version: 1,
           templateAst: withRecordLabelClass(record),
           source: 'standard',
@@ -142,12 +136,12 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
         source: 'custom',
       },
     });
-  }, [t, templateDisplayName]);
+  }, [t]);
 
   const handleCloneTemplate = useCallback(async (record: DocumentTemplateListItem) => {
     try {
       const result = await saveDocumentTemplate(documentType, {
-        name: t('documentTemplates.values.copyName', { defaultValue: '{{name}} (Copy)', name: templateDisplayName(record) }),
+        name: t('documentTemplates.values.copyName', { defaultValue: '{{name}} (Copy)', name: record.name }),
         version: 1,
         templateAst: withRecordLabelClass(record),
         isClone: true,
@@ -166,7 +160,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
       console.error('Error cloning template:', err);
       toast.error(t('documentTemplates.errors.cloneFailed', { defaultValue: 'Failed to clone template' }));
     }
-  }, [documentType, fetchTemplates, t, templateDisplayName]);
+  }, [documentType, fetchTemplates, t]);
 
   const handleSetDefaultTemplate = useCallback(async (record: DocumentTemplateListItem) => {
     try {
@@ -241,7 +235,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
             <>
               <FileTextIcon className="w-4 h-4 shrink-0" /> {t('documentTemplates.values.nameWithStandardSuffix', {
                 defaultValue: '{{name}} (Standard)',
-                name: templateDisplayName(record),
+                name: record.name,
               })}
             </>
           ) : (
@@ -355,7 +349,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
         </DropdownMenu>
       ),
     },
-  ], [documentType, handleCloneTemplate, handleSetDefaultTemplate, openEditTemplate, t, templateDisplayName]);
+  ], [documentType, handleCloneTemplate, handleSetDefaultTemplate, openEditTemplate, t]);
 
   if (view.mode === 'editor') {
     return (

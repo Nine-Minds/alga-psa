@@ -949,7 +949,8 @@
       "edit": "Editar",
       "restore": "Restaurar",
       "archive": "Arquivo",
-      "delete": "Excluir"
+      "delete": "Excluir",
+      "printLabel": "Imprimir etiqueta"
     },
     "bulk": {
       "selectedCount": "{{count}} selecionado",
@@ -958,7 +959,8 @@
       "actions": {
         "archive": "Arquivar",
         "restore": "Restaurar",
-        "delete": "Excluir"
+        "delete": "Excluir",
+        "printLabels": "Imprimir etiquetas"
       },
       "deleteDialog": {
         "title": "Excluir produtos permanentemente",

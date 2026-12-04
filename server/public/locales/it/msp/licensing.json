@@ -464,7 +464,7 @@
         "contactHasSeat": "Questo contatto ha già un posto o un invito in sospeso.",
         "emailInUse": "Questa email appartiene già a un account utente. Usa un altro indirizzo.",
         "emailInvited": "Questa email ha già un invito in sospeso.",
-        "seatLimit": "Tutte le postazioni sono in uso. Aggiungi postazioni o ritira prima un invito.",
+        "seatLimit": "Tutti i posti sono in uso e il tuo pool non ne ha di liberi. Acquista prima altri posti co-managed o ritira un invito.",
         "poolLimit": "Il pool non ha così tante postazioni disponibili.",
         "allocationConflict": "Le postazioni sono cambiate durante la modifica. Aggiorna e riprova.",
         "board": "Una bacheca selezionata non è più disponibile. Aggiorna e scegli di nuovo.",
@@ -530,7 +530,10 @@
         "revoke": "Revoca posto",
         "revokeTitle": "Revoca posto",
         "revokeMessage": "Revocare il posto di {{email}}? La sessione viene chiusa, l’account viene disattivato e il posto torna a questo accordo.",
-        "revoked": "Posto revocato."
+        "revoked": "Posto revocato.",
+        "drawsFromPool": "Tutti i {{count}} posti di questo cliente sono in uso. Con l'invito, a questo cliente viene assegnato uno dei {{available}} posti liberi del tuo pool.",
+        "trialFull": "La prova copre un tecnico. Convertila in un posto a pagamento per invitarne altri.",
+        "poolFull": "Tutti i posti sono in uso e il tuo pool non ne ha di liberi. Acquista altri posti co-managed per invitare un altro tecnico."
       },
       "panel": {
         "title": "Accordo di postazioni",

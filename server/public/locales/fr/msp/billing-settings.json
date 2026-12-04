@@ -949,7 +949,8 @@
       "edit": "Modifier",
       "restore": "Restaurer",
       "archive": "Archiver",
-      "delete": "Supprimer"
+      "delete": "Supprimer",
+      "printLabel": "Imprimer l’étiquette"
     },
     "bulk": {
       "selectedCount": "{{count}} sélectionnés",
@@ -958,7 +959,8 @@
       "actions": {
         "archive": "Archiver",
         "restore": "Restaurer",
-        "delete": "Supprimer"
+        "delete": "Supprimer",
+        "printLabels": "Imprimer les étiquettes"
       },
       "deleteDialog": {
         "title": "Supprimer définitivement les produits",

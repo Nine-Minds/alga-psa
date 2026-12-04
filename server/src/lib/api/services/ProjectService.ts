@@ -698,6 +698,7 @@ export class ProjectService extends BaseService<IProject> {
   async getProjectMaterials(projectId: string, context: ServiceContext): Promise<IProjectMaterial[]> {
     const knex = await this.getDbForContext(context);
     const rows = await listMaterials(knex, context.tenant, 'project', projectId);
+    // LEVERAGE: pattern rest-material-cost-strip — same strip as TicketService.getTicketMaterials.
     return rows.map(({ catalog_unit_cost: _cost, catalog_cost_currency: _costCurrency, ...material }: any) =>
       normalizeProjectMaterial(material)) as IProjectMaterial[];
   }

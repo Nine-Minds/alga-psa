@@ -3018,7 +3018,8 @@
       "asset-identity": "Assetlabel",
       "stock-unit-identity": "Voorraadlabel",
       "staging-container": "Label voor verzamelcontainer",
-      "rma-work-tag": "RMA-label"
+      "rma-work-tag": "RMA-label",
+      "product-identity": "Productlabel"
     },
     "labelFields": {
       "clientName": "Klantnaam",
@@ -3031,11 +3032,14 @@
       "custodyLocation": "Bewaarlocatie",
       "nextAction": "Volgende actie",
       "tenantLogo": "Bedrijfslogo",
-      "tenantName": "Bedrijfsnaam"
-    },
-    "standardNames": {
-      "standard-ticket-customer-worksheet-a4": "Standaard klantenwerkblad (A4)",
-      "standard-ticket-customer-worksheet": "Standaard klantenwerkblad"
+      "tenantName": "Bedrijfsnaam",
+      "productPrice": "Prijs",
+      "productStorageLocation": "Opslaglocatie",
+      "productForLine": "Voor (klant / order)",
+      "productManufacturerBarcode": "Streepjescode van de fabrikant",
+      "productVendor": "Leverancier",
+      "productCategory": "Productcategorie",
+      "productUnitOfMeasure": "Maateenheid"
     }
   },
   "errors": {

@@ -1253,5 +1253,25 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/components/schemas/WebhookRecordV1/properties/event_filter/additionalProperties",
     "reason": "alga-2026-0003500: event_filter replaces the generic inline record with WebhookEventFilterV1 (via $ref or allOf), so the generic type and additionalProperties keys are no longer emitted inline. The named object schema documents entity_types, entity_ids, conditions and tags; rejecting unsupported fields and operator/value combinations is intentional because previously accepted filters were silently ignored and could disclose unwanted events."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1tickets~1{id}~1materials/get/responses/200/content/application~1json/schema/$ref",
+    "reason": "Ticket materials REST (S6, plan pl-ceb990d9): GET /api/v1/tickets/{id}/materials now documents its real body, a {data: TicketMaterial[]} envelope with billing_mode, contract_id, contract_name and asset_ownership, instead of the generic WorkV1ApiSuccess. The wire response is unchanged apart from the added fields; only the schema went from untyped to typed."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1tickets~1{id}~1materials/post/responses/201/content/application~1json/schema/$ref",
+    "reason": "Ticket materials REST (S6, plan pl-ceb990d9): POST /api/v1/tickets/{id}/materials now documents its real 201 body, a {data: TicketMaterial} envelope with billing_mode, contract_id, contract_name and asset_ownership, instead of the generic WorkV1ApiSuccess. The wire response is unchanged apart from the added fields; only the schema went from untyped to typed."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1tickets~1{id}~1materials/get/responses/200/content/application~1json/schema/$ref",
+    "reason": "Ticket materials REST (S6, plan pl-ceb990d9): GET /api/v1/tickets/{id}/materials now documents its real body, a {data: TicketMaterial[]} envelope with billing_mode, contract_id, contract_name and asset_ownership, instead of the generic WorkV1ApiSuccess. The wire response is unchanged apart from the added fields; only the schema went from untyped to typed."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1tickets~1{id}~1materials/post/responses/201/content/application~1json/schema/$ref",
+    "reason": "Ticket materials REST (S6, plan pl-ceb990d9): POST /api/v1/tickets/{id}/materials now documents its real 201 body, a {data: TicketMaterial} envelope with billing_mode, contract_id, contract_name and asset_ownership, instead of the generic WorkV1ApiSuccess. The wire response is unchanged apart from the added fields; only the schema went from untyped to typed."
   }
 ]

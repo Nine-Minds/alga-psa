@@ -21,6 +21,7 @@ import { WizardNavigation } from "@alga-psa/ui/components/onboarding/WizardNavig
 import { ConfirmationDialog } from "@alga-psa/ui/components/ConfirmationDialog";
 import { Button } from "@alga-psa/ui/components/Button";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
+import { useBillingClient } from "../../../hooks/useBillingClient";
 import { ContractBasicsStep } from "./wizard-steps/ContractBasicsStep";
 import { FixedFeeServicesStep } from "./wizard-steps/FixedFeeServicesStep";
 import { ProductsStep } from "./wizard-steps/ProductsStep";
@@ -46,6 +47,20 @@ import {
   hasMissingPriceSetSlots,
   missingTemplateAmountsMessage,
 } from "./wizard-steps/templateLineAmounts";
+import {
+  divergentTemplateLineBlocker,
+  templateFrequencyApprovalsStillApply,
+  templateLineEditsWithoutFrequencyApprovals,
+  type TemplateFrequencyApprovalDestination,
+  type TemplateLineFrequencyBlocker,
+} from "./wizard-steps/templateLineFrequency";
+import { draftClientCadenceFrequencyDivergence } from "./wizard-steps/draftLineFrequency";
+import {
+  ClientCadenceCycleUnavailableNotice,
+  useClientCadenceFrequencyIntentMessage,
+  useFormatClientBillingCycle,
+  useUnsupportedContractCadenceFrequencyMessage,
+} from "./ClientCadenceFrequencyNotice";
 import {
   createClientContractFromWizard,
   listContractTemplatesForWizard,
@@ -197,6 +212,12 @@ export interface ContractWizardData {
   cadence_owner?: "client" | "contract";
   billing_timing?: "arrears" | "advance";
   billing_frequency: string;
+  /**
+   * `clients.billing_cycle` of the selected client, mirrored into wizard state
+   * by the basics step. UI only — never submitted; the server reads the client's
+   * cycle itself. Under client cadence it IS the frequency every line bills on.
+   */
+  client_billing_cycle?: string | null;
   currency_code: string;
   po_number?: string;
   po_amount?: number;
@@ -208,6 +229,9 @@ export interface ContractWizardData {
   /** The products line's own billing timing; undefined inherits `billing_timing`. */
   product_billing_timing?: "arrears" | "advance";
   product_services: Array<{
+    cadence_owner?: "client" | "contract";
+    billing_frequency?: string;
+    source_contract_line_id?: string;
     service_id: string;
     service_name?: string;
     quantity: number;
@@ -218,6 +242,9 @@ export interface ContractWizardData {
   }>;
   enable_proration: boolean;
   hourly_services: Array<{
+    cadence_owner?: "client" | "contract";
+    billing_frequency?: string;
+    source_contract_line_id?: string;
     service_id: string;
     service_name?: string;
     hourly_rate?: number;
@@ -227,6 +254,9 @@ export interface ContractWizardData {
   minimum_billable_time?: number;
   round_up_to_nearest?: number;
   usage_services?: Array<{
+    cadence_owner?: "client" | "contract";
+    billing_frequency?: string;
+    source_contract_line_id?: string;
     service_id: string;
     service_name?: string;
     unit_rate?: number;
@@ -390,6 +420,18 @@ export function ContractWizard({
   initialClientId,
 }: ContractWizardProps) {
   const { t } = useTranslation("msp/contracts");
+  const intentMessage = useClientCadenceFrequencyIntentMessage();
+  const unsupportedContractCadenceMessage =
+    useUnsupportedContractCadenceFrequencyMessage();
+  const templateFrequencyBlockerMessage = (
+    blocker: TemplateLineFrequencyBlocker,
+  ) =>
+    `${blocker.lineName}: ${
+      blocker.kind === "client-cadence"
+        ? intentMessage(blocker.intent)
+        : unsupportedContractCadenceMessage(blocker.billingFrequency)
+    }`;
+  const formatCadenceName = useFormatClientBillingCycle();
   const { formatCurrency } = useFormatters();
   const money = (minorUnits: number, currencyCode: string) =>
     formatCurrency(minorUnits / 100, currencyCode || "USD", {
@@ -440,6 +482,63 @@ export function ContractWizard({
   const [wizardData, setWizardData] = useState<ContractWizardData>(() => ({
     ...buildInitialContractWizardData(editingContract),
   }));
+
+  // Keep the lookup mounted across steps, and never let a resumed draft or a
+  // previous client's cycle stand in for the selected client's live schedule.
+  const billingClient = useBillingClient(open ? wizardData.client_id : null);
+  const clientBillingCycle = billingClient.client?.billing_cycle ?? null;
+  const followsClientSchedule = (wizardData.cadence_owner ?? "client") === "client";
+  const isClientCycleUnknown = followsClientSchedule && Boolean(wizardData.client_id) &&
+    (billingClient.isLoading || !clientBillingCycle ||
+      wizardData.client_billing_cycle !== clientBillingCycle ||
+      (followsClientSchedule && wizardData.billing_frequency !== clientBillingCycle));
+  useEffect(() => {
+    setWizardData((prev) => {
+      const frequency = (prev.cadence_owner ?? "client") === "client" && clientBillingCycle
+        ? clientBillingCycle : prev.billing_frequency;
+      if ((prev.client_billing_cycle ?? null) === clientBillingCycle && prev.billing_frequency === frequency) return prev;
+      return { ...prev, client_billing_cycle: clientBillingCycle, billing_frequency: frequency };
+    });
+  }, [clientBillingCycle, wizardData.client_billing_cycle, wizardData.billing_frequency, wizardData.cadence_owner]);
+
+  // A frequency approval ("bill 900.00 every month") answers ONE destination.
+  // Changing the client — or that client's cycle — would otherwise carry the
+  // answer onto a weekly client and store weekly billing nobody agreed to, so
+  // the recorded answers are dropped here, the way the preset dialogs do.
+  // Dropped during RENDER, before a submit can read a previous client's answer;
+  // an effect would leave one render holding stale financial consent.
+  const [approvedFrequencyDestination, setApprovedFrequencyDestination] =
+    useState<TemplateFrequencyApprovalDestination>(() => ({
+      clientId: wizardData.client_id || null,
+      clientBillingCycle: wizardData.client_billing_cycle ?? null,
+    }));
+  const frequencyDestination: TemplateFrequencyApprovalDestination = {
+    clientId: wizardData.client_id || null,
+    clientBillingCycle: wizardData.client_billing_cycle ?? null,
+  };
+  if (
+    approvedFrequencyDestination.clientId !== frequencyDestination.clientId ||
+    approvedFrequencyDestination.clientBillingCycle !==
+      frequencyDestination.clientBillingCycle
+  ) {
+    const stillApply = templateFrequencyApprovalsStillApply(
+      approvedFrequencyDestination,
+      frequencyDestination,
+    );
+    setApprovedFrequencyDestination(frequencyDestination);
+    if (!stillApply) {
+      setWizardData((prev) => {
+        if (!prev.template_lines?.length) return prev;
+        const cleared = templateLineEditsWithoutFrequencyApprovals(
+          prev.template_lines,
+        );
+        return cleared === prev.template_lines
+          ? prev
+          : { ...prev, template_lines: cleared };
+      });
+    }
+  }
+
   const formatList = useMemo(
     () =>
       new Intl.ListFormat(undefined, { style: "long", type: "conjunction" }),
@@ -676,12 +775,21 @@ export function ContractWizard({
         }
         if (applyTemplateDefaultsFor.current === templateId) {
           applyTemplateDefaultsFor.current = null;
-          setWizardData((prev) => ({
-            ...prev,
-            contract_name: view.contract_name ?? prev.contract_name,
-            description: view.description ?? prev.description,
-            billing_frequency: view.billing_frequency ?? prev.billing_frequency,
-          }));
+          setWizardData((prev) => {
+            // A contract on the client's schedule has no frequency of its own —
+            // it bills per client period — so the template's default never
+            // overwrites the cycle the basics step states.
+            const followsClientSchedule =
+              (prev.cadence_owner ?? "client") === "client" && Boolean(prev.client_billing_cycle);
+            return {
+              ...prev,
+              contract_name: view.contract_name ?? prev.contract_name,
+              description: view.description ?? prev.description,
+              billing_frequency: followsClientSchedule
+                ? (prev.client_billing_cycle as string)
+                : view.billing_frequency ?? prev.billing_frequency,
+            };
+          });
         }
       })
       .catch((error) => {
@@ -769,7 +877,15 @@ export function ContractWizard({
         usage_billing_frequency: wizardData.usage_billing_frequency,
         minimum_billable_time: wizardData.minimum_billable_time,
         round_up_to_nearest: wizardData.round_up_to_nearest,
-        billing_frequency: wizardData.billing_frequency,
+        // A contract that follows the client's schedule bills once per CLIENT
+        // period, so that cycle is what it is created with. The basics step says
+        // so instead of offering a frequency, but a template's default lands on
+        // the header asynchronously when it is picked, so the value is pinned
+        // here too rather than being left to effect ordering.
+        billing_frequency:
+          (wizardData.cadence_owner ?? "client") === "client" && wizardData.client_billing_cycle
+            ? wizardData.client_billing_cycle
+            : wizardData.billing_frequency,
         currency_code: wizardData.currency_code,
         template_id: wizardData.template_id,
         template_lines: wizardData.template_id
@@ -809,7 +925,7 @@ export function ContractWizard({
       ...meaningfulFixedLines(wizardData.fixed_lines).map((line) =>
         getUnsupportedRecurringAuthoringCombination({
           lineType: "Fixed",
-          cadenceOwner: wizardData.cadence_owner,
+          cadenceOwner: line.cadence_owner ?? wizardData.cadence_owner,
           billingTiming: line.billing_timing ?? wizardData.billing_timing,
           billingFrequency: line.billing_frequency ?? wizardData.billing_frequency,
         }),
@@ -885,9 +1001,26 @@ export function ContractWizard({
     });
   };
 
+  /**
+   * A resumed draft holding line frequencies the client's schedule will not
+   * bill. The basics step offers the two answers; until one is given the save
+   * would be refused by the server with no control on screen to fix it.
+   */
+  const draftFrequencyUnansweredMessage = (): string | null => {
+    const divergence = draftClientCadenceFrequencyDivergence(wizardData);
+    if (!divergence) return null;
+    return t("clientCadenceFrequency.draftFrequencyUnanswered", {
+      defaultValue:
+        "Choose what the {{frequency}} lines bill on the {{cycle}} client billing schedule.",
+      frequency: divergence.authoredFrequencies.map(formatCadenceName).join(", "),
+      cycle: formatCadenceName(divergence.clientCycle),
+    });
+  };
+
   // `stepIndex` selects the validation logic (logical step); `errorKey` is the
   // visible step index the dialog renders errors from (they differ in template mode).
   const validateStep = (stepIndex: number, errorKey: number = currentStep): boolean => {
+    if (isClientCycleUnknown) return false;
     setErrors((prev) => ({ ...prev, [errorKey]: "" }));
 
     switch (stepIndex) {
@@ -918,6 +1051,13 @@ export function ContractWizard({
             }),
           }));
           return false;
+        }
+        {
+          const draftFrequency = draftFrequencyUnansweredMessage();
+          if (draftFrequency) {
+            setErrors((prev) => ({ ...prev, [errorKey]: draftFrequency }));
+            return false;
+          }
         }
         if (!wizardData.start_date) {
           setErrors((prev) => ({
@@ -995,6 +1135,19 @@ export function ContractWizard({
             setErrors((prev) => ({
               ...prev,
               [errorKey]: missingTemplateAmountsMessage(t, templateView, missing),
+            }));
+            return false;
+          }
+          // Asked before the first write: the server clone refuses a divergent
+          // client-cadence copy and would roll the whole contract back.
+          const divergent = divergentTemplateLineBlocker(
+            templateView,
+            wizardData.template_lines ?? [],
+          );
+          if (divergent) {
+            setErrors((prev) => ({
+              ...prev,
+              [errorKey]: templateFrequencyBlockerMessage(divergent),
             }));
             return false;
           }
@@ -1091,8 +1244,28 @@ export function ContractWizard({
               }));
               return false;
             }
+            const divergent = divergentTemplateLineBlocker(
+              templateView,
+              wizardData.template_lines ?? [],
+            );
+            if (divergent) {
+              setErrors((prev) => ({
+                ...prev,
+                [errorKey]: templateFrequencyBlockerMessage(divergent),
+              }));
+              return false;
+            }
           }
           return true;
+        }
+        {
+          // The same question the basics step asks, re-checked at Finish: the
+          // server refuses a divergent frequency under client cadence.
+          const draftFrequency = draftFrequencyUnansweredMessage();
+          if (draftFrequency) {
+            setErrors((prev) => ({ ...prev, [errorKey]: draftFrequency }));
+            return false;
+          }
         }
         const hasServices =
           meaningfulFixedLines(wizardData.fixed_lines).length > 0 ||
@@ -1188,8 +1361,9 @@ export function ContractWizard({
     isTemplateMode &&
     activeStep === 1 &&
     Boolean(wizardData.template_id && templateView) &&
-    findMissingTemplateAmounts(templateView!, wizardData.template_lines ?? [])
-      .length > 0;
+    (findMissingTemplateAmounts(templateView!, wizardData.template_lines ?? [])
+      .length > 0 ||
+      divergentTemplateLineBlocker(templateView, wizardData.template_lines ?? []) !== null);
 
   // Review-step "save to template" option: null hides it.
   const saveTemplateRatesLabel = (() => {
@@ -1233,6 +1407,7 @@ export function ContractWizard({
   };
 
   const handleStepClick = (stepIndex: number) => {
+    if (stepIndex !== 0 && isClientCycleUnknown) return;
     if (
       stepIndex === 0 ||
       stepIndex === currentStep ||
@@ -1420,6 +1595,7 @@ export function ContractWizard({
         return (
           <ContractBasicsStep
             data={wizardData}
+            billingClient={billingClient}
             updateData={updateData}
             templates={templates}
             isLoadingTemplates={isLoadingTemplates}
@@ -1547,7 +1723,7 @@ export function ContractWizard({
       onSkip={handleSkip}
       onFinish={() => handleFinish()}
       onSaveDraft={() => requestSaveDraft()}
-      isNextDisabled={isLoading}
+      isNextDisabled={isLoading || isClientCycleUnknown}
       isSkipDisabled={REQUIRED_STEPS.includes(activeStep) || templateSkipBlocked}
       isLoading={isLoading}
       showSaveDraft
@@ -1606,6 +1782,9 @@ export function ContractWizard({
               )}
             </div>
 
+            {wizardData.client_id && !billingClient.isLoading && !clientBillingCycle && (
+              <ClientCadenceCycleUnavailableNotice automationId="contract-wizard-client-cycle-unavailable" />
+            )}
             {errors[currentStep] && (
               <div className="mb-4 p-3 bg-[rgb(var(--color-destructive)/0.1)] border border-[rgb(var(--color-destructive)/0.3)] rounded-md">
                 <p className="text-[rgb(var(--color-destructive))] text-sm">

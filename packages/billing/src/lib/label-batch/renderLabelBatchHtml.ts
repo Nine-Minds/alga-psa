@@ -11,10 +11,12 @@ import {
   type TemplateAst,
 } from '@alga-psa/types';
 
-import { evaluateTemplateAst } from '../invoice-template-ast/evaluator';
+import { evaluateTemplateAst, type TemplateEvaluationResult } from '../invoice-template-ast/evaluator';
 import { resolveTemplatePrintSettingsFromAst } from '../invoice-template-ast/printSettings';
 import { renderTemplateAstFragment } from '../invoice-template-ast/server-render';
+import { resolveTemplateExpressionValue } from '../invoice-template-ast/react-renderer';
 import { BarcodeError } from '../invoice-template-ast/barcode/constraints';
+import { findBarcodeNodes } from '../invoice-template-ast/barcode/prepass.server';
 import {
   LABEL_CLASS_BY_STANDARD_CODE,
   LABEL_FALLBACK_TEMPLATE_BY_CODE,
@@ -57,6 +59,61 @@ function batchFailureMessage(failures: readonly LabelPrintFailure[], total: numb
   return `${head}${lines.join(' ')}${tail}`;
 }
 
+/** The QR node that breaks the label QR rule, and whether its class also allows the product SKU. */
+export interface LabelQrContentViolation {
+  nodeId: string;
+  skuAllowed: boolean;
+}
+
+/** One wording for both the print failure and the designer's English fallback. */
+export function labelQrContentMessage(violation: LabelQrContentViolation): string {
+  return `A label QR code may only encode the record link${
+    violation.skuAllowed ? " or the product's SKU" : ''
+  }; "${violation.nodeId}" encodes something else.`;
+}
+
+/**
+ * Invariant: a label QR carries only the canonical record URL — or, on a `product-identity` label, the
+ * product's own SKU, which is the point of a warehouse code. A QR is scanned by whoever holds the paper,
+ * so its content is bounded to what the label already says in print; a token or a secret cannot ride in it.
+ *
+ * Checked on the RESOLVED content, not on the template's expression: the designer authors a barcode value
+ * as a path (`{{label.recordUrl}}`), a binding or interpolated text, and every one of those is fine as long
+ * as what comes out is the record URL. An empty code is left to the barcode prepass, which names it.
+ *
+ * The designer runs the same check against the class's sample record, so a template that would be refused
+ * at print time is refused where it is written instead of where it is printed.
+ */
+export function findDisallowedLabelQrContent(
+  ast: TemplateAst,
+  evaluation: TemplateEvaluationResult,
+  viewModel: LabelViewModel,
+  options: { locale?: string } = {}
+): LabelQrContentViolation | null {
+  const qrNodes = findBarcodeNodes(ast).filter((node) => node.symbology === 'qr');
+  if (qrNodes.length === 0) return null;
+  const sku = viewModel.labelClass === 'product-identity' ? viewModel.product?.sku ?? null : null;
+  const allowed = [viewModel.url, ...(sku ? [sku] : [])];
+  for (const node of qrNodes) {
+    const resolved = resolveTemplateExpressionValue(node.value, ast, evaluation, options);
+    const value = resolved == null ? '' : String(resolved).trim();
+    if (value.length === 0 || allowed.includes(value)) continue;
+    return { nodeId: node.id, skuAllowed: viewModel.labelClass === 'product-identity' };
+  }
+  return null;
+}
+
+/** Print-path form of the rule above: the batch fails, naming the offending QR node. */
+export function assertAllowedLabelQrContent(
+  ast: TemplateAst,
+  evaluation: TemplateEvaluationResult,
+  viewModel: LabelViewModel,
+  options: { locale?: string } = {}
+): void {
+  const violation = findDisallowedLabelQrContent(ast, evaluation, viewModel, options);
+  if (violation) throw new LabelRenderError(labelQrContentMessage(violation));
+}
+
 /**
  * The print-time text-fit check names labels by their position in the batch; this turns them into
  * per-record failures (record, ticket number, template, error code) so the caller can name each
@@ -88,7 +145,7 @@ export function labelTextOverflowError(
 }
 
 /**
- * Invariant: the QR content is only the canonical `recordUrl` (no tokens, no secrets). Providers
+ * Invariant: the label's `url` is the canonical `recordUrl` (no tokens, no secrets). Providers
  * build `url` with `recordUrl`; this re-derives it from the record type, id and the URL's own origin
  * and refuses anything else, so a provider bug cannot put a query token or fragment into a code.
  */
@@ -168,6 +225,19 @@ export function buildLabelModel(
     viewModel.labelClass === 'ticket-work-tag' &&
     Boolean(custodyLocation || nextAction);
   const worksheet = options.worksheet === true && viewModel.labelClass === 'ticket-work-tag';
+  // Product opt-ins: price, storage location and the "For" line are off unless the template shows them.
+  const product = viewModel.product
+    ? {
+        ...viewModel.product,
+        manufacturerBarcode: hidden.has('productManufacturerBarcode') ? null : viewModel.product.manufacturerBarcode,
+        vendor: hidden.has('productVendor') ? null : viewModel.product.vendor,
+        categoryLabel: hidden.has('productCategory') ? null : viewModel.product.categoryLabel,
+        unitOfMeasure: hidden.has('productUnitOfMeasure') ? null : viewModel.product.unitOfMeasure,
+        priceLine: hidden.has('productPrice') ? null : viewModel.product.priceLine,
+        storageLocation: hidden.has('productStorageLocation') ? null : viewModel.product.storageLocation,
+        forLine: hidden.has('productForLine') ? null : viewModel.product.forLine,
+      }
+    : null;
   return {
     ...viewModel,
     title: hidden.has('title') ? null : viewModel.title,
@@ -190,6 +260,7 @@ export function buildLabelModel(
     linkedAsset: worksheet ? applySpecVisibility(viewModel.linkedAsset ?? null, hidden) : null,
     custodyLocation,
     nextAction,
+    ...(viewModel.product !== undefined ? { product } : {}),
     tenantClient: base || name || logoUrl ? { name, logoUrl, brandText: logoUrl ? null : name } : null,
     display: {
       assetLine: secondaryIdentifier ? `Asset ${secondaryIdentifier}` : null,
@@ -201,6 +272,7 @@ export function buildLabelModel(
             rmaTicketLine: viewModel.rma.ticketNumber ? `Ticket ${viewModel.rma.ticketNumber}` : null,
           }
         : {}),
+      ...(product ? { productForLine: product.forLine ? `For ${product.forLine}` : null } : {}),
     },
   };
 }
@@ -262,6 +334,7 @@ export async function renderLabelBatchHtml(
         worksheet: Boolean(worksheetSize),
       });
       const evaluation = evaluateTemplateAst(ast, model as unknown as Record<string, unknown>);
+      assertAllowedLabelQrContent(ast, evaluation, item.viewModel, { locale: options.locale });
       // A worksheet's margin becomes its flow sheet's `@page` margin so it repeats on every continuation
       // page; the root must not pad it a second time, so the fragment renders with a zero margin. The
       // margin is the whole-pixel value the designer preview pads with, so preview and paper line up.

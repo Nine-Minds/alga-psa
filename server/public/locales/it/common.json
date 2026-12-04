@@ -1703,8 +1703,17 @@
       "useTemplate": "Usa {{template}}",
       "copiesPerAsset": "Copie per asset",
       "adjacentCopies": "Le copie di ciascun asset vengono stampate insieme.",
+      "productTitle": "Stampa etichette dei prodotti",
+      "quantityPerProduct": "Etichette per prodotto",
+      "quantityPerRow": "Oppure imposta una quantità per prodotto",
+      "adjacentQuantities": "Le etichette di ciascun prodotto vengono stampate insieme.",
+      "batches": "{{total}} etichette vengono stampate in {{batches}} lotti da massimo {{max}}, un PDF per lotto, in ordine.",
+      "confirmLargeJob": "Sì, stampa tutte le {{total}} etichette",
+      "openEachBatch": "Ogni lotto è un PDF a sé e solo il primo si è aperto da solo. Apri gli altri per stamparli.",
+      "openBatch": "Apri il lotto {{index}} di {{total}}",
       "templatePaperWarning": "Questo modello viene stampato su un foglio intero. Scegli «Usa la dimensione del modello» (o un layout a foglio intero), altrimenti il contenuto non entrerà nell'etichetta.",
       "paperMismatchWarning": "Questo modello è progettato per carta {{template}}, ma il layout selezionato stampa su {{layout}}. Scegli «Usa la dimensione del modello» o il layout a foglio intero corrispondente, altrimenti il contenuto non starà.",
+      "smallerThanLayoutWarning": "Questo modello è progettato per etichette da {{template}}, ma il layout selezionato stampa etichette da {{layout}}. Ogni etichetta verrebbe stampata nell’angolo del suo spazio, senza allinearsi a nessuna etichetta del supporto. Scegli «Usa la dimensione del modello» per stampare nella dimensione propria del modello.",
       "worksheetPageSizeError": "Il foglio di lavoro non corrisponde al layout di stampa selezionato. Usa «Usa la dimensione del modello» o un layout con la stessa carta del modello.",
       "worksheetTextOverflowError": "Questo foglio di lavoro contiene testo che non entra. Modifica il layout o riduci il contenuto prima di stampare.",
       "worksheetMixedBatchError": "I fogli di lavoro cliente non possono essere stampati insieme ad altre etichette. Stampali separatamente."
@@ -1722,16 +1731,6 @@
       "letter": "Lettera US",
       "legal": "Legale US",
       "custom": "{{width}} × {{height}} mm"
-    },
-    "standardTemplates": {
-      "standard-ticket-work-tag": "Etichetta standard attività ticket",
-      "standard-asset-label": "Etichetta standard asset",
-      "standard-asset-label-code128": "Etichetta standard asset con Code 128",
-      "standard-stock-unit-label": "Etichetta standard unità di magazzino",
-      "standard-staging-container-label": "Etichetta standard contenitore di preparazione",
-      "standard-rma-label": "Etichetta standard reso RMA",
-      "standard-ticket-customer-worksheet-a4": "Foglio di lavoro cliente standard (A4)",
-      "standard-ticket-customer-worksheet": "Foglio di lavoro cliente standard"
     }
   },
   "deleteEntity": {

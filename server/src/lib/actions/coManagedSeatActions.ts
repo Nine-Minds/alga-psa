@@ -58,8 +58,16 @@ export const getCoManagedSeatClientState = withAuth(async (user, { tenant }, cli
   // Starting an arrangement needs `admits`; a served-only sponsor is shown existing state and no chooser.
   const admitted = (await admits(SEAT, tenant)).admitted;
   const enable = !panel && admitted && canManage ? await readCoManagedSeatEnableState(knex, { sponsorTenant: tenant, clientId }) : null;
-  return { panel, enable, canManage: canManage && admitted };
+  // Free pool seats an invitation may draw on once the arrangement's own seats are used (see inviteCoManagedSeatTechnician).
+  const poolAvailable = panel && admitted && canManage ? await readInvitablePoolSeats(knex, tenant) : 0;
+  return { panel, enable, canManage: canManage && admitted, poolAvailable };
 });
+
+/** Seats the pool can still hand out: none while it is lapsed, read-only or full. */
+async function readInvitablePoolSeats(knex: Knex, tenant: string): Promise<number> {
+  const pool = await getCoManagedEntitlementState(knex, tenant);
+  return pool.isReadOnly || pool.graceEndsAt ? 0 : pool.available;
+}
 
 /** The choices behind the panel's and chooser's pickers. */
 export const getCoManagedSeatAdminOptions = withAuth(async (user, { tenant }, clientId: string) => {
@@ -403,7 +411,8 @@ async function deliverSeatInvitation(user: SeatUser, tenant: string, invitation:
       email: invitation.email, teamMemberName: `${invitation.firstName} ${invitation.lastName}`.trim(),
       tenantName: owner?.client_name || 'your team', roleName: 'Seat Technician',
       invitedByName: `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username || '',
-      inviteLink: link.toString(), expirationTime: '24 hours', tenant,
+      // The seat invitation row still expires in 24 hours, so one day is what the email may promise.
+      inviteLink: link.toString(), validityDays: 1, tenant,
     });
     return { delivered: sent !== false };
   } catch (error) {

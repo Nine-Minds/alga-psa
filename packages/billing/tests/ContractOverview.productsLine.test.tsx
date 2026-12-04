@@ -211,3 +211,15 @@ describe('contract overview products lines', () => {
     expect(screen.queryByTestId('fixed-recurring-seats-svc-bundle')).toBeNull();
   });
 });
+
+describe('Overview cadence labels', () => {
+  it.each(['client', 'contract'])('uses the correct frequency for a %s line on a monthly client', async (owner) => {
+    actionMocks.getContractOverview.mockResolvedValue({
+      ...overviewOf([line({ cadence_owner: owner, billing_frequency: 'quarterly' })]),
+      clientBillingCycle: 'monthly',
+    });
+    render(<ContractOverview contractId="contract-1" />);
+    expect(await screen.findByText(owner === 'contract' ? 'quarterly' : 'monthly')).toBeTruthy();
+    expect(screen.queryByText(owner === 'contract' ? 'monthly' : 'quarterly')).toBeNull();
+  });
+});

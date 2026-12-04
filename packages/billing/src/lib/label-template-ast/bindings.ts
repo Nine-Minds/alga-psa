@@ -46,6 +46,17 @@ export const LABEL_TEMPLATE_VALUE_BINDINGS: LabelTemplateValueBindings = {
   rmaReturnBy: { id: 'rmaReturnBy', kind: 'value', path: 'display.rmaReturnByLine', fallback: '' },
   rmaShipping: { id: 'rmaShipping', kind: 'value', path: 'rma.shipping', fallback: '' },
   rmaTicket: { id: 'rmaTicket', kind: 'value', path: 'display.rmaTicketLine', fallback: '' },
+  // Catalog product label: the internal SKU is the identity, everything else is optional detail.
+  productSku: { id: 'productSku', kind: 'value', path: 'product.sku', fallback: '' },
+  productBarcode: { id: 'productBarcode', kind: 'value', path: 'product.manufacturerBarcode', fallback: '' },
+  productManufacturer: { id: 'productManufacturer', kind: 'value', path: 'product.manufacturer', fallback: '' },
+  productVendor: { id: 'productVendor', kind: 'value', path: 'product.vendor', fallback: '' },
+  productCategory: { id: 'productCategory', kind: 'value', path: 'product.categoryLabel', fallback: '' },
+  productUom: { id: 'productUom', kind: 'value', path: 'product.unitOfMeasure', fallback: '' },
+  productPrice: { id: 'productPrice', kind: 'value', path: 'product.priceLine', fallback: '' },
+  productLocation: { id: 'productLocation', kind: 'value', path: 'product.storageLocation', fallback: '' },
+  // Derived by the renderer after hidden fields are nulled ("For {client} · {order}").
+  productForLine: { id: 'productForLine', kind: 'value', path: 'display.productForLine', fallback: '' },
   tenantName: { id: 'tenantName', kind: 'value', path: 'tenantClient.name', fallback: '' },
   // The standard templates' text brand line: the issuer name, but only when there is no logo to show.
   tenantBrandText: { id: 'tenantBrandText', kind: 'value', path: 'tenantClient.brandText', fallback: '' },

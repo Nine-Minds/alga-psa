@@ -464,7 +464,7 @@
         "contactHasSeat": "Ten kontakt ma już miejsce lub oczekujące zaproszenie.",
         "emailInUse": "Ten adres e-mail należy już do konta użytkownika. Użyj innego adresu.",
         "emailInvited": "Dla tego adresu e-mail istnieje już oczekujące zaproszenie.",
-        "seatLimit": "Wszystkie stanowiska są zajęte. Najpierw dodaj stanowiska lub wycofaj zaproszenie.",
+        "seatLimit": "Wszystkie miejsca są zajęte, a w Twojej puli nie ma wolnych. Najpierw kup więcej miejsc co-managed lub wycofaj zaproszenie.",
         "poolLimit": "W puli nie ma tylu dostępnych stanowisk.",
         "allocationConflict": "Stanowiska zmieniły się w trakcie edycji. Odśwież i spróbuj ponownie.",
         "board": "Wybrana tablica nie jest już dostępna. Odśwież i wybierz ponownie.",
@@ -530,7 +530,10 @@
         "revoke": "Odbierz miejsce",
         "revokeTitle": "Odbierz miejsce",
         "revokeMessage": "Odebrać miejsce użytkownikowi {{email}}? Zostanie wylogowany, jego konto zostanie dezaktywowane, a miejsce wróci do tego porozumienia.",
-        "revoked": "Miejsce odebrane."
+        "revoked": "Miejsce odebrane.",
+        "drawsFromPool": "Wszystkie miejsca tego klienta ({{count}}) są zajęte. Zaproszenie przydzieli temu klientowi jedno z {{available}} wolnych miejsc z Twojej puli.",
+        "trialFull": "Okres próbny obejmuje jednego technika. Przekształć go w płatne miejsce, aby zaprosić kolejnych.",
+        "poolFull": "Wszystkie miejsca są zajęte, a w Twojej puli nie ma wolnych. Kup więcej miejsc co-managed, aby zaprosić kolejnego technika."
       },
       "panel": {
         "title": "Uzgodnienie stanowisk",

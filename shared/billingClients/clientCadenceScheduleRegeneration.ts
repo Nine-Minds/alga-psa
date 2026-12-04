@@ -25,6 +25,7 @@ import {
   type IRecurringServicePeriodBackfillPlan,
 } from './backfillRecurringServicePeriods';
 import { contractLineRecurringStreams, streamForChargeFamily } from './contractLineTimingRule';
+import { getClientCadenceRateImpact } from './clientCadenceLineFrequency';
 
 type ClientCadenceRecurringObligationRow = {
   client_contract_line_id: string;
@@ -646,12 +647,26 @@ export type ClientCadenceChangePreview = {
   regenerationStart: ISO8601String | null;
   billedPeriodsInRange: boolean;
   affectedScheduleKeys: string[];
+  /**
+   * Contract lines that invoice on this client's billing schedule AND carry a
+   * per-period rate. Their rate does NOT scale with the cycle, so this is how
+   * many lines change what they bill per month.
+   *
+   * Includes cadence-issued prepaid blocks on Hourly lines. Consumption-only
+   * hourly/usage rates are not per-period fees and do not enter this count, and
+   * neither does dormant configuration: only lines the engine considers live
+   * (assignment, contract and line active) will charge anything per period.
+   */
+  clientCadenceLineCount: number;
+  /** An example of the non-scaling per-period rate, for the confirmation copy. */
+  exampleLinePeriodCents: number | null;
 };
 
 /**
  * Dry-run impact of changing a client's cadence: how many unbilled service
- * periods would be regenerated, across how many lines, from what date, and
- * whether billed periods sit in the affected range. Writes nothing.
+ * periods would be regenerated, across how many lines, from what date, whether
+ * billed periods sit in the affected range, and how many contract lines bill per
+ * client period (their rate does not scale with the cycle). Writes nothing.
  */
 export async function previewClientCadenceScheduleChange(
   trx: Knex.Transaction,
@@ -683,6 +698,11 @@ export async function previewClientCadenceScheduleChange(
     }
   }
 
+  const rateImpact = await getClientCadenceRateImpact(trx, {
+    tenant: params.tenant,
+    clientId: params.clientId,
+  });
+
   return {
     billingCycle: params.billingCycle,
     unbilledPeriodsToRegenerate,
@@ -690,6 +710,7 @@ export async function previewClientCadenceScheduleChange(
     regenerationStart,
     billedPeriodsInRange: billedBoundaryEnd != null,
     affectedScheduleKeys: [...affectedScheduleKeys],
+    ...rateImpact,
   };
 }
 

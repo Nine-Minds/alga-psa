@@ -1,6 +1,7 @@
 'use client';
 
 
+import { SUPPORTED_CONTRACT_CADENCE_FREQUENCIES } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -12,7 +13,6 @@ import { Switch } from '@alga-psa/ui/components/Switch';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { createCustomContractLine, CreateCustomContractLineInput, CustomContractLineServiceConfig } from '@alga-psa/billing/actions/contractLinePresetActions';
 import { Package, Clock, Activity, Plus, X, Coins, Layers } from 'lucide-react';
-import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { BucketOverlayFields } from './BucketOverlayFields';
 import { BucketOverlayInput } from './ContractWizard';
@@ -31,6 +31,7 @@ import { UsageServiceConfigPanel } from '../service-configurations/UsageServiceC
 import { FixedServiceConfigPanel } from '../service-configurations/FixedServiceConfigPanel';
 import type { IContractLineServiceRateTier } from '@alga-psa/types';
 import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedule';
+import { ClientCadenceClientUnassignedNotice, ClientCadenceCycleUnavailableNotice, ClientCadenceFrequencyNotice, useClientCadencePeriodRateLabel, useFormatClientBillingCycleLabel } from './ClientCadenceFrequencyNotice';
 import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
 import { wholeMinutes } from '../../../lib/billing/compute/hourlyTerms';
 import { ArrearsFirstInvoiceHint } from './ArrearsFirstInvoiceHint';
@@ -72,12 +73,29 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
   const { money: formatMoney, symbol: currencySymbol } = useCurrencyFormat();
   const money = (cents: number) => formatMoney(cents, currencyCode);
   const symbol = () => currencySymbol(currencyCode);
-  const billingFrequencyOptions = useBillingFrequencyOptions();
+  const formatFrequency = useFormatClientBillingCycleLabel();
   const [planName, setPlanName] = useState('');
   const [planType, setPlanType] = useState<PlanType | null>(null);
   const [billingFrequency, setBillingFrequency] = useState<string>('monthly');
   const [billingTiming, setBillingTiming] = useState<'arrears' | 'advance'>('arrears');
-  const { schedule: clientSchedule } = useClientBillingSchedule(clientId, isOpen && !!contractStartDate);
+  // Loaded whenever the dialog is open: a client-cadence line bills once per
+  // CLIENT billing period, so the cycle is both the first-invoice input and the
+  // frequency this dialog persists.
+  const { schedule: clientSchedule, isLoading: isClientScheduleLoading } = useClientBillingSchedule(clientId, isOpen);
+  const clientBillingCycle = clientSchedule?.billingCycle ?? null;
+  // The dialog has always created lines that invoice on the client's schedule.
+  // Choosing the contract's own schedule is what unlocks a frequency choice.
+  const [cadenceOwner, setCadenceOwner] = useState<'client' | 'contract'>('client');
+  const followsClientSchedule = cadenceOwner === 'client';
+  const isClientCycleUnknown = followsClientSchedule && (isClientScheduleLoading || !clientBillingCycle);
+  const clientPeriodRateLabel = useClientCadencePeriodRateLabel(clientBillingCycle);
+  useEffect(() => {
+    if (followsClientSchedule && clientBillingCycle && billingFrequency !== clientBillingCycle) {
+      setBillingFrequency(clientBillingCycle);
+    } else if (!followsClientSchedule && !(SUPPORTED_CONTRACT_CADENCE_FREQUENCIES as readonly string[]).includes(billingFrequency)) {
+      setBillingFrequency('monthly');
+    }
+  }, [followsClientSchedule, clientBillingCycle, billingFrequency]);
   const [invoiceLineDescription, setInvoiceLineDescription] = useState('');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
@@ -260,6 +278,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isClientCycleUnknown) return;
     setHasAttemptedSubmit(true);
     const errors = validateForm();
     if (errors.length > 0) {
@@ -338,7 +357,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
       const input: CreateCustomContractLineInput = {
         contract_line_name: planName,
         contract_line_type: planType === 'PrepaidBlock' ? 'Hourly' : planType!,
-        billing_frequency: billingFrequency,
+        billing_frequency: followsClientSchedule ? clientBillingCycle! : billingFrequency,
+        cadence_owner: cadenceOwner,
         billing_timing: planType === 'Fixed' ? billingTiming : 'arrears',
         invoice_line_description: invoiceLineDescription.trim() || null,
         start_date: startDate || null,
@@ -379,6 +399,11 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
   const resetForm = () => {
     setPlanName('');
     setPlanType(null);
+    // The dialog stays mounted between openings, so the cadence has to come
+    // back to the client's schedule with everything else: a retained
+    // 'contract' owner would put the next line on contract anniversary with
+    // the reset 'monthly' frequency, which nobody asked for.
+    setCadenceOwner('client');
     setBillingFrequency('monthly');
     setBillingTiming('arrears');
     setInvoiceLineDescription('');
@@ -1060,7 +1085,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             id="custom-contract-line-submit"
             type="button"
             onClick={() => (document.getElementById('custom-contract-line-form') as HTMLFormElement | null)?.requestSubmit()}
-            disabled={isSaving}
+            disabled={isSaving || isClientCycleUnknown}
             className={!planName.trim() || !planType || !billingFrequency ? 'opacity-50' : ''}
           >
             {isSaving
@@ -1072,6 +1097,17 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     >
       <DialogContent>
         <form id="custom-contract-line-form" onSubmit={handleSubmit} className="space-y-6" noValidate>
+          {/* Save is disabled while the cycle is unknown, so the reason is said
+              here. An unassigned contract has no schedule to read at all, which
+              no administrator can grant: it gets its own sentence instead of the
+              billing-read-access one. */}
+          {isClientCycleUnknown && !isClientScheduleLoading && (
+            clientId ? (
+              <ClientCadenceCycleUnavailableNotice automationId="custom-contract-line-client-cycle-unavailable" />
+            ) : (
+              <ClientCadenceClientUnassignedNotice automationId="custom-contract-line-client-unassigned" />
+            )
+          )}
           {hasAttemptedSubmit && validationErrors.length > 0 && (
             <Alert variant="destructive">
               <AlertDescription>
@@ -1120,23 +1156,61 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 />
               </div>
               <div>
-                <Label htmlFor="frequency">
-                  {t('createCustomLine.billingFrequencyLabel', { defaultValue: 'Billing Frequency *' })}
+                <Label htmlFor="custom-line-cadence-owner">
+                  {t('billing.labels.cadenceOwner', { defaultValue: 'Cadence Owner' })}
                 </Label>
                 <CustomSelect
-                  id="frequency"
-                  value={billingFrequency}
+                  id="custom-line-cadence-owner"
+                  value={cadenceOwner}
                   onValueChange={(value) => {
-                    setBillingFrequency(value);
+                    setCadenceOwner(value as 'client' | 'contract');
+                    if (value === 'contract' && !(SUPPORTED_CONTRACT_CADENCE_FREQUENCIES as readonly string[]).includes(billingFrequency)) {
+                      setBillingFrequency('monthly');
+                    }
                     clearErrorIfSubmitted();
                   }}
-                  options={billingFrequencyOptions}
-                  placeholder={t('createCustomLine.billingFrequencyPlaceholder', {
-                    defaultValue: 'Select billing frequency',
-                  })}
-                  className={hasAttemptedSubmit && !billingFrequency ? 'ring-1 ring-red-500' : ''}
+                  options={[
+                    {
+                      value: 'client',
+                      label: t('billing.cadenceOwner.client', { defaultValue: 'Client schedule' }),
+                    },
+                    {
+                      value: 'contract',
+                      label: t('billing.cadenceOwner.contract', { defaultValue: 'Contract anniversary' }),
+                    },
+                  ]}
                 />
               </div>
+              {/* Under the client's schedule the engine bills one client period
+                  at a time and never reads the line frequency, so it is read-only
+                  text naming the cycle instead of a choice that gets ignored. */}
+              {followsClientSchedule ? (
+                <ClientCadenceFrequencyNotice
+                  clientBillingCycle={clientBillingCycle}
+                  // The Cadence Owner select sits directly above this notice.
+                  pointerTarget="cadence-above"
+                  automationId="create-custom-line-client-cadence-frequency"
+                />
+              ) : (
+                <div>
+                  <Label htmlFor="frequency">
+                    {t('createCustomLine.billingFrequencyLabel', { defaultValue: 'Billing Frequency *' })}
+                  </Label>
+                  <CustomSelect
+                    id="frequency"
+                    value={billingFrequency}
+                    onValueChange={(value) => {
+                      setBillingFrequency(value);
+                      clearErrorIfSubmitted();
+                    }}
+                    options={SUPPORTED_CONTRACT_CADENCE_FREQUENCIES.map((value) => ({ value, label: formatFrequency(value) }))}
+                    placeholder={t('createCustomLine.billingFrequencyPlaceholder', {
+                      defaultValue: 'Select billing frequency',
+                    })}
+                    className={hasAttemptedSubmit && !billingFrequency ? 'ring-1 ring-red-500' : ''}
+                  />
+                </div>
+              )}
               <div>
                 <Label htmlFor="billing-timing">
                   {t('billing.labels.timing', { defaultValue: 'Billing Timing' })}
@@ -1299,8 +1373,13 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
               {fixedServices.some(service => service.pricing_basis === 'bundle') && (
                 <>
                   <div className="space-y-2 pt-4 border-t">
-                    <Label htmlFor="base-rate">
+                    <Label htmlFor="base-rate" className="flex items-center gap-2">
                       {t('createCustomLine.recurringBaseRateLabel', { defaultValue: 'Recurring Base Rate' })}
+                      {followsClientSchedule ? (
+                        <span className="font-normal text-xs text-[rgb(var(--color-text-400))]">
+                          {clientPeriodRateLabel}
+                        </span>
+                      ) : null}
                     </Label>
                     <Input
                       leadingAdornment={symbol()}

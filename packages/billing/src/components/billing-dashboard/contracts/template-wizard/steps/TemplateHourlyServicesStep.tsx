@@ -118,6 +118,15 @@ export function TemplateHourlyServicesStep({
   return (
     <ReflectionContainer id="template-hourly-services-step">
       <div className="space-y-6">
+        <p className="text-xs text-[rgb(var(--color-text-400))]" data-automation-id="template-frequency-guidance">
+          {t('templateBasics.help.billingFrequencyContractCadence', {
+            defaultValue: "Applies when lines bill on the contract's own cadence.",
+          })}
+          {(data.cadence_owner ?? 'client') === 'client' ? ' ' + t('templateBasics.help.billingFrequencyFollowsClient', {
+            defaultValue: "Lines that invoice on the client's billing schedule follow that client's billing cycle instead; their rate is charged once per client billing period.",
+          }) : null}
+        </p>
+
         <div className="mb-6">
           <h3 className="text-lg font-semibold mb-2">
             {t('templateHourly.heading', { defaultValue: 'Hourly Services' })}
