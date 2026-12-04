@@ -2,7 +2,7 @@
   {
     "id": "T001",
     "description": "RmmProvider typecheck test accepts 'action1' in all three union declarations",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F003"
     ]
@@ -10,7 +10,7 @@
   {
     "id": "T002",
     "description": "getAvailableRmmProviderRegistry omits Action1 for a non-enterprise context and includes it for enterprise",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F004"
     ]
@@ -18,7 +18,7 @@
   {
     "id": "T003",
     "description": "RmmIntegrationsSetup renders an Action1 tile with an icon and resolves its settings component",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F005"
     ]
@@ -26,7 +26,7 @@
   {
     "id": "T004",
     "description": "getRmmProviderDisplayName('action1') returns 'Action1'",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F006"
     ]
@@ -34,7 +34,7 @@
   {
     "id": "T005",
     "description": "The EE import-counterpart guard passes for every Action1 @enterprise import",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F007"
     ]
@@ -42,7 +42,7 @@
   {
     "id": "T006",
     "description": "The client rejects a base URL outside the five regional origins",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F008"
     ]
@@ -50,7 +50,7 @@
   {
     "id": "T007",
     "description": "The client rejects a non-HTTPS URL and does not follow a redirect",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F009"
     ]
@@ -58,7 +58,7 @@
   {
     "id": "T008",
     "description": "An error thrown for a failed request contains neither the client secret nor the bearer token",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F009"
     ]
@@ -66,7 +66,7 @@
   {
     "id": "T009",
     "description": "Two sequential requests fetch one token; a request after expiry fetches a second",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F010"
     ]
@@ -74,7 +74,7 @@
   {
     "id": "T010",
     "description": "A 401 on a data call triggers exactly one token refresh and one retry",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F011"
     ]
@@ -82,7 +82,7 @@
   {
     "id": "T011",
     "description": "Two consecutive 401s surface an authentication error without looping",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F011"
     ]
@@ -90,7 +90,7 @@
   {
     "id": "T012",
     "description": "With the throttle at 20 per minute, 25 queued requests do not all dispatch within the first minute (fake timers)",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F012"
     ]
@@ -98,7 +98,7 @@
   {
     "id": "T013",
     "description": "requestsPerMinute of 100 is clamped to 30 and of 1 to 5",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F012"
     ]
@@ -106,7 +106,7 @@
   {
     "id": "T014",
     "description": "A 429 with retry_after 30 delays the retry by 30 seconds and then succeeds",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F013"
     ]
@@ -114,7 +114,7 @@
   {
     "id": "T015",
     "description": "Repeated 429s stop after the retry bound and surface a rate-limit error",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F013"
     ]
@@ -122,7 +122,7 @@
   {
     "id": "T016",
     "description": "An interactive request enqueued behind ten background requests dispatches before them",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F014"
     ]
@@ -130,7 +130,7 @@
   {
     "id": "T017",
     "description": "The paging helper returns all items across three pages and stops when next_page is empty",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F015"
     ]
@@ -138,7 +138,7 @@
   {
     "id": "T018",
     "description": "The paging helper rejects a walk whose total_items changes between pages",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F015"
     ]
@@ -146,7 +146,7 @@
   {
     "id": "T019",
     "description": "The paging helper rejects a walk containing a repeated endpoint id",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F015"
     ]
@@ -154,7 +154,7 @@
   {
     "id": "T020",
     "description": "The endpoint schema parses reboot_required 'Yes', 'yes' and 'No' and drops unknown fields",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F016"
     ]
@@ -162,7 +162,7 @@
   {
     "id": "T021",
     "description": "getAction1Settings reports hasClientSecret true and returns no secret value",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F017"
     ]
@@ -170,7 +170,7 @@
   {
     "id": "T022",
     "description": "saveAction1Configuration performs no HTTP request and leaves is_active false",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F018"
     ]
@@ -178,7 +178,7 @@
   {
     "id": "T023",
     "description": "saveAction1Configuration rejects a region change when a mapping exists",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F019"
     ]
@@ -186,7 +186,7 @@
   {
     "id": "T024",
     "description": "testAction1Connection sets is_active true on success and leaves it false on an auth failure",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F020"
     ]
@@ -194,7 +194,7 @@
   {
     "id": "T025",
     "description": "disconnectAction1Integration clears both secrets and deactivates the integration",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F021"
     ]
@@ -202,7 +202,7 @@
   {
     "id": "T026",
     "description": "Each Action1 settings action returns Forbidden without system_settings permission and throws without the ADVANCED_ASSETS tier",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F022"
     ]
@@ -210,7 +210,7 @@
   {
     "id": "T027",
     "description": "Action1IntegrationSettings renders the region select and disables Test connection until credentials are saved",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F023"
     ]
@@ -218,7 +218,7 @@
   {
     "id": "T028",
     "description": "Discovery inserts new organizations unmapped with auto sync off",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F024"
     ]
@@ -226,7 +226,7 @@
   {
     "id": "T029",
     "description": "Rediscovery updates a renamed organization and keeps its client mapping",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F024"
     ]
@@ -234,7 +234,7 @@
   {
     "id": "T030",
     "description": "Add new client opens QuickAddClient with the organization name and maps the created client back",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F025"
     ]
@@ -242,7 +242,7 @@
   {
     "id": "T031",
     "description": "Changing a mapping's client invokes moveRmmOrganizationAssets",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F026"
     ]
@@ -250,7 +250,7 @@
   {
     "id": "T032",
     "description": "mapAction1Endpoint maps name, serial, manufacturer, OS, address, user, last_seen, last_boot_time and agent_version to the documented snapshot fields",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F027"
     ]
@@ -258,7 +258,7 @@
   {
     "id": "T033",
     "description": "mapAction1Endpoint puts only MAC, architecture, disk, reboot_required, vulnerabilities and custom in systemInfo",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F027"
     ]
@@ -266,7 +266,7 @@
   {
     "id": "T034",
     "description": "'Windows Server 2022' maps to server, 'Windows 11' and macOS to workstation, Ubuntu to unknown",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F028"
     ]
@@ -274,7 +274,7 @@
   {
     "id": "T035",
     "description": "A Linux endpoint keeps an existing asset's type on re-sync",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F028"
     ]
@@ -282,7 +282,7 @@
   {
     "id": "T036",
     "description": "Connected maps to online/active and Disconnected to offline/offline",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F029"
     ]
@@ -290,7 +290,7 @@
   {
     "id": "T037",
     "description": "'16Gb' parses to ramGb 16 and an unparseable RAM string leaves ramGb unset",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F030"
     ]
@@ -298,7 +298,7 @@
   {
     "id": "T038",
     "description": "A sync of two mapped organizations issues one listing walk against orgId all",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F031"
     ]
@@ -306,7 +306,7 @@
   {
     "id": "T039",
     "description": "Endpoints from an unmapped organization produce no asset writes",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F032"
     ]
@@ -314,7 +314,7 @@
   {
     "id": "T040",
     "description": "A listing walk that fails validation produces no asset writes and the sync rejects",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F033"
     ]
@@ -322,7 +322,7 @@
   {
     "id": "T041",
     "description": "A mapping whose client changes between listing and ingest aborts that organization's transaction",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F034"
     ]
@@ -330,7 +330,7 @@
   {
     "id": "T042",
     "description": "An endpoint with no serial does not clear an existing asset serial number",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F035"
     ]
@@ -338,7 +338,7 @@
   {
     "id": "T043",
     "description": "An asset missing from the listing is not marked deleted",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F036"
     ]
@@ -346,7 +346,7 @@
   {
     "id": "T044",
     "description": "Incremental sync skips an unchanged endpoint last seen before the cursor and ingests a new one",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F037"
     ]
@@ -354,7 +354,7 @@
   {
     "id": "T045",
     "description": "With includePatchCounts off the listing omits the count fields and pendingPatches is not written",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F038"
     ]
@@ -362,7 +362,7 @@
   {
     "id": "T046",
     "description": "With assignment mode auto, a matching logged-on user assigns the contact; a manual assignment is not overridden",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F039"
     ]
@@ -370,7 +370,7 @@
   {
     "id": "T047",
     "description": "syncAction1Devices returns created, updated and failed counts",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F040"
     ]
@@ -378,7 +378,7 @@
   {
     "id": "T048",
     "description": "action1DeviceSyncStrategy throws when the underlying sync reports failure",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F041"
     ]
@@ -386,7 +386,7 @@
   {
     "id": "T049",
     "description": "rmmDeviceSyncEligibility treats 'action1' as schedulable and RmmDeviceSyncSettings shows the schedule control for it",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F042"
     ]
@@ -394,7 +394,7 @@
   {
     "id": "T050",
     "description": "Tenant-scoping contract test finds no Action1 query without a tenant predicate",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F043"
     ]
@@ -402,7 +402,7 @@
   {
     "id": "T051",
     "description": "Refreshing an asset calls the installed-software endpoint once and syncs the software list",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F044"
     ]
@@ -410,7 +410,7 @@
   {
     "id": "T052",
     "description": "A scheduled run with 120 assets and softwarePerRun 50 makes 50 software calls, never-synced assets first",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F045"
     ]
@@ -418,7 +418,7 @@
   {
     "id": "T053",
     "description": "softwareSyncedAt is written after a successful software ingest and not after a failed one",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F046"
     ]
@@ -426,7 +426,7 @@
   {
     "id": "T054",
     "description": "A failing software call increments softwareFailed and the device sync still completes",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F047"
     ]
@@ -434,7 +434,7 @@
   {
     "id": "T055",
     "description": "refresh rejects an asset whose organization mapping no longer matches the asset's client",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F048"
     ]
@@ -442,7 +442,7 @@
   {
     "id": "T056",
     "description": "assetRmmActions dispatch resolves the Action1 adapter in an EE build and null in CE",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F049"
     ]
@@ -450,7 +450,7 @@
   {
     "id": "T057",
     "description": "reboot rejects with a not-supported message",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F050"
     ]
@@ -458,7 +458,7 @@
   {
     "id": "T058",
     "description": "remoteControlTypes returns ['splashtop'] for a Windows asset and [] for Mac and Linux assets",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F051"
     ]
@@ -466,7 +466,7 @@
   {
     "id": "T059",
     "description": "remoteControlTypes makes no Action1 API call",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F051"
     ]
@@ -474,7 +474,7 @@
   {
     "id": "T060",
     "description": "remoteControlUrl posts connection_type 'assistance', polls until connected is yes and returns remote_session",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F052"
     ]
@@ -482,7 +482,7 @@
   {
     "id": "T061",
     "description": "remoteControlUrl gives up after 30 seconds with a user-readable error (fake timers)",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F052"
     ]
@@ -490,7 +490,7 @@
   {
     "id": "T062",
     "description": "An http URL, a non-action1.com host and a javascript: URL are each rejected",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F053"
     ]
@@ -498,7 +498,7 @@
   {
     "id": "T063",
     "description": "A user without rmm:execute_command gets no remote types and a denied error on URL request",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F054"
     ]
@@ -506,7 +506,7 @@
   {
     "id": "T064",
     "description": "RemoteAccessButton offers Remote Desktop for an Action1 asset",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F055"
     ]
@@ -514,7 +514,7 @@
   {
     "id": "T065",
     "description": "With the fallback enabled, remoteControlUrl returns the console URL with org and URL-encoded endpoint name",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F056"
     ]
@@ -522,7 +522,7 @@
   {
     "id": "T066",
     "description": "Launching a remote session writes an audit record naming the user and asset",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F057"
     ]
@@ -596,7 +596,7 @@
   {
     "id": "T075",
     "description": "Locale resource test finds every Action1 key in all locales",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F068"
     ]

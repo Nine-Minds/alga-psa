@@ -1,0 +1,246 @@
+# Action1 integration (Enterprise)
+
+Action1 connects with an API credential (client ID and client secret) and a
+fixed region. Its organizations are mapped to Alga clients by hand, and the
+endpoints of a mapped organization become assets on the shared RMM device-sync
+schedule, together with their installed software. A technician can open an
+Action1 remote desktop session for a Windows endpoint from the asset header,
+the asset drawer or the ticket sidebar.
+
+**Nothing in this integration has been exercised against a live Action1
+tenant.** Everything below is implemented from Action1's public OpenAPI
+specification (v3) and its API documentation. The section "Verified versus
+assumed" lists what a first live tenant still has to confirm. No customer
+credential, token, hostname or endpoint data belongs in this repository or its
+fixtures.
+
+## Implemented
+
+- An Enterprise-only Action1 settings tile with a Community Edition stub.
+- Region, client ID and client secret. The region is one of five fixed values,
+  so credentials can only be sent to an Action1 origin; there is no free-form
+  host. Both credentials are tenant secrets stored through the shared secret
+  provider, and settings return only whether each is present.
+- Organization discovery with explicit client mapping. Discovery never creates
+  a client and never enables sync, and rediscovery refreshes names while
+  keeping existing mappings. The shared client picker offers **Add new client**
+  for an unmapped organization, pre-filled with the organization's name.
+  Re-pointing a mapped organization goes through the shared confirmation
+  dialog that moves its assets.
+- Device sync for every endpoint of every mapped organization, manually and on
+  the shared device-sync schedule. One listing walk per run, grouped by
+  organization; endpoints of unmapped organizations are discarded before any
+  write; each organization ingests in its own transaction that re-checks its
+  client under an advisory lock.
+- Installed software: always for a single asset refresh, and by bounded
+  rotation on a scheduled run (oldest first, never-synced endpoints first).
+- Remote desktop for Windows endpoints, gated on asset update plus the shared
+  `rmm:execute_command` permission. The session URL is validated as `https` on
+  an `action1.com` host and is never stored or logged.
+- Reboot, run script, deploy software and deploy update are **not**
+  implemented. The v3 automation call exists, but Endpoint Takeover Prevention
+  requires those commands to be signed with a human administrator's key, which
+  Alga does not hold.
+- No alert tickets. Action1 exposes no alerts API and no webhooks, so the
+  provider registry advertises `events: false` and no alert fetcher is
+  registered. Condition-derived tickets (offline, reboot required, missing
+  critical updates, critical vulnerabilities) are a later phase.
+
+## Setup
+
+1. In Action1, open **Users & API Credentials** and create an API credential.
+   The secret is shown once.
+2. Give the credential a role with the least privilege this integration needs
+   (below). Do **not** use Enterprise Admin.
+3. In Alga: **Settings → Integrations → RMM → Action1**. Pick the region that
+   matches your Action1 console URL, paste the client ID and secret, and save.
+   Saving sends no request and leaves the integration inactive.
+4. **Test connection.** A successful test (`GET /organizations?limit=1`) marks
+   the integration active.
+5. **Sync Organizations**, then map each organization to an Alga client.
+6. **Sync endpoints now** for a first pass, then enable the device-sync
+   schedule in the shared Device Sync panel.
+
+### Recommended Action1 role
+
+| Permission | Why |
+|---|---|
+| `view_endpoints` | Organization and endpoint listings, single-endpoint refresh |
+| `view_installed_software` | Software inventory |
+| `remote_connect` | Starting a remote desktop session |
+| `view_vulnerabilities` | Only needed for the missing-update and vulnerability counts, and for the later alert phase |
+
+Nothing is written back to Action1: no endpoint is renamed, no organization is
+created, no update is approved. The integration makes no call that requires an
+ETP signature.
+
+Action1 logs every API call and remote connect in its own audit trail under the
+API credential, not under the technician. Alga therefore records who requested
+a remote session (tenant, user, asset and endpoint) in its server log; the
+session URL itself is deliberately not recorded.
+
+### Region to origin
+
+| Region | Origin |
+|---|---|
+| North America | `https://app.action1.com` |
+| North America 2 | `https://app.na-2.action1.com` |
+| Europe | `https://app.eu.action1.com` |
+| United Kingdom | `https://app.uk.action1.com` |
+| Australia | `https://app.au.action1.com` |
+
+All requests go to `/api/3.0` on that origin. The region cannot change once any
+organization has been discovered and mapped — use a separate environment
+instead.
+
+## Runtime boundary
+
+Opening the settings page only reads Alga's local configuration. Saving
+credentials makes no request and leaves the integration inactive. A successful
+connection test activates it but enables no schedule. The shared scheduler runs
+only when the integration is active and `rmm_integrations.settings.deviceSync`
+is enabled. A failed run throws, so the delta cursor does not advance over the
+window it missed.
+
+A device missing from a listing is left alone: absence is never treated as
+deletion. A listing walk that cannot be proved complete (a moving
+`total_items`, a repeated id, a page that fails to parse) writes nothing.
+
+Tunables live in `rmm_integrations.settings.action1`:
+
+| Setting | Default | Effect |
+|---|---|---|
+| `requestsPerMinute` | 20, clamped to 5–30 | Client-side request ceiling |
+| `softwarePerRun` | 50 | Endpoints whose software a scheduled run pulls |
+| `includePatchCounts` | `true` | Whether listings request missing-update and vulnerability counts |
+| `consoleDeepLinkFallback` | `false` | Return the console deep link instead of starting a session |
+
+## Rate limiting
+
+Action1 recommends staying under **30 requests per minute per enterprise**,
+counted across all API endpoints and shared with everything else the customer
+runs against the API (Action1's own Jira or HaloPSA connector, scripts). The
+client therefore:
+
+- throttles itself to `requestsPerMinute` (default 20), dispatching one request
+  per slot. The throttle is per process, and the web server and the job worker
+  each hold their own — which is why the default sits below the ceiling rather
+  than on it;
+- schedules interactive work (a connection test, a remote session, a single
+  asset refresh) ahead of queued background sync requests, while still counting
+  it against the ceiling;
+- on HTTP 429 waits for `details.retry_after` or the `Retry-After` header,
+  capped at 60 s, falling back to Action1's documented 2/4/8 s backoff, and
+  retries a bounded number of times. A rate-limited sync is retried, not
+  failed;
+- prefers one `/endpoints/managed/all` walk per run over one walk per
+  organization, so 1,000 endpoints across 50 organizations cost about ten
+  listing calls rather than fifty;
+- never pulls software for every endpoint on every run. One call per endpoint
+  would spend more than half an hour of the whole budget for 1,000 endpoints.
+
+Hardening, as for the other RMM clients: HTTPS only, a fixed host allowlist
+from the region enum, redirects disabled, bounded response size and request
+time, and sanitized errors. No credential, token, response body or redirect
+target reaches a thrown error, a log line or an asset's metadata.
+
+## Endpoint field mapping
+
+| Alga field | Action1 source |
+|---|---|
+| `externalDeviceId` | `id` |
+| `externalScopeId` | `organization_id` |
+| `displayName` | `name`, falling back to `device_name` |
+| `serialNumber` | `serial` (an existing value is preserved when absent) |
+| `assetType` | `server` when the OS or platform mentions "Server"; `workstation` for other Windows and Mac endpoints; otherwise unknown, preserving any existing type |
+| `agentStatus` / `lifecycleState` | `Connected` → online/active; `Disconnected` and `Pending Uninstall` → offline |
+| `lastSeenAt` | `last_seen` |
+| `extension.manufacturer` | `manufacturer` |
+| `extension.osType` / `osVersion` | `OS`, `platform` |
+| `extension.lanIp` | `address` |
+| `extension.currentUser` | `user` (drives contact assignment when the mapping's mode is auto) |
+| `extension.lastRebootAt` | `last_boot_time` |
+| `extension.agentVersion` | `agent_version` |
+| `extension.cpuModel` | `CPU_name` |
+| `extension.ramGb` | parsed from the `RAM` summary string; unset when unparseable |
+| `extension.pendingPatches` | `missing_updates.critical + other`, only when counts were requested |
+| `extension.systemInfo` | selected fields only: `MAC`, `architecture`, `disk`, `reboot_required`, `vulnerabilities`, `custom` |
+
+Action1 has no model field, and reports RAM and disk as human summary strings
+("16Gb", "954Gb SSD"), so Action1 assets are thinner than NinjaOne or Datto
+assets. The disk summary is kept verbatim in `systemInfo` rather than guessed
+into typed storage rows.
+
+"Incremental" is the same listing walk with ingest skipped for endpoints last
+seen before the cursor whose stored sync hash is unchanged. Action1 has no
+server-side delta and no "changed since" filter.
+
+## Remote desktop
+
+`POST /endpoints/managed/{orgId}/{endpointId}/remote-sessions` with
+`connection_type: "assistance"`, then the session is polled until
+`connected = yes` or a 30-second timeout, and its `remote_session` URL is
+returned. The URL is passed to the browser only when it is `https` on an
+`action1.com` host, and it is never persisted.
+
+Remote desktop is offered only for Windows endpoints — Action1 states Mac and
+Linux endpoints are not supported — and the decision is made from what the last
+sync stored, so opening the Remote Access menu costs no API call.
+
+If Action1 refuses to start the session (HTTP 401/403, which is what both a
+missing `remote_connect` permission and an ETP signature requirement look
+like), Alga returns a console deep link instead:
+`{regionOrigin}/console/endpoints?limit=20&from=0&org={orgId}&filter={endpointName}`.
+That is the link format Action1's own connectors generate; the technician lands
+on the endpoint and starts the session from the console. Setting
+`settings.action1.consoleDeepLinkFallback` to `true` makes the deep link the
+only behaviour, for a tenant where the session URL turns out to be unusable.
+
+## Verified versus assumed
+
+Verified against primary sources (Action1's OpenAPI v3 specification, API
+documentation, product documentation and its own open-source connectors):
+
+- the five regional origins and the `/api/3.0` prefix;
+- `POST /oauth2/token` with `client_id` and `client_secret`, a bearer token and
+  `expires_in` of 3600;
+- `GET /organizations` returning `id`, `name` and `description` only;
+- `GET /endpoints/managed/{orgId}` with `from`/`limit` paging, the
+  `items`/`total_items`/`next_page` envelope, and the endpoint fields in the
+  table above;
+- `GET /installed-software/{orgId}/data/{endpointId}` returning rows keyed by
+  display name (`Name`, `Vendor`, `Version`, …);
+- the remote-session create/poll pair and the `remote_session` URL field;
+- the absence of any alert resource and of webhooks anywhere in the
+  specification, the API documentation or the 2023–2026 release notes;
+- the 30-requests-per-minute recommendation and the 429 `retry_after` shape;
+- that many booleans are the strings `Yes`/`No`, in either casing.
+
+Assumed, and to be confirmed on the first live tenant:
+
+- **Token body encoding.** The authentication page shows form encoding and the
+  specification declares JSON. The client posts a form body and retries once as
+  JSON if the token endpoint rejects it with 400, 415 or 422.
+- **`last_seen` timezone.** The format is `YYYY-MM-DD_HH-mm-ss` with no stated
+  timezone; it is parsed as UTC.
+- **`GET /endpoints/managed/all`.** Assumed to return every organization's
+  endpoints with `organization_id` populated. When the response carries no
+  organization ids, the sync falls back to one walk per mapped organization.
+- **Maximum `limit`.** Set to 100, the value Action1's own Halo connector uses;
+  PSAction1 caps at 200. The real maximum is undocumented.
+- **Cost of the count fields.** The specification warns that
+  `missing_updates` and `vulnerabilities` "take a lot more time to calculate
+  (sometimes 10-20x longer)", hence the `includePatchCounts` switch. The real
+  cost is unmeasured. The documentation and the specification also disagree on
+  the field names.
+- **The remote session URL.** Whether it opens for a technician who is not
+  logged in to the Action1 console, and whether a session created by an API
+  credential can be driven from a person's browser, is unknown — hence the
+  console deep-link fallback.
+- **ETP and remote sessions.** The documentation lists remote-session
+  initiation as ETP-protected, but the v4 notes show no signed form for that
+  call.
+- **`current_ip`** in the remote-session request. The field is documented but
+  its meaning is not; Alga does not send it.
+- **API access on the free tier.** Nothing says the first 200 free endpoints
+  exclude API access, and nothing says they include it.
