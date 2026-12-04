@@ -285,3 +285,114 @@ describe('LabelPrintDialog - picked custody (ticket work tag)', () => {
     expect(document.getElementById('label-print-preview')).toBeNull();
   });
 });
+
+describe('LabelPrintDialog - product label quantities', () => {
+  const P1 = '33333333-3333-4333-8333-333333333333';
+  const P2 = '44444444-4444-4444-8444-444444444444';
+  const printedOk = { status: 'printed', printed: 1, skipped: 0, blobUrl: 'blob:x', popupBlocked: false };
+  const open = (props: Record<string, unknown> = {}) =>
+    render(
+      <LabelPrintDialog isOpen onClose={vi.fn()} labelClass="product-identity" ids={[P1, P2]} {...props} />,
+    );
+
+  beforeEach(() => {
+    hook.loadTemplates.mockResolvedValue({
+      defaultTemplateId: 'standard-product-label',
+      templates: [{ id: 'standard-product-label', name: 'Product', source: 'standard' }],
+    });
+  });
+
+  it('starts every product at one label and prints one per product', async () => {
+    hook.print.mockResolvedValue(printedOk);
+    open();
+    expect(screen.getByText('Labels per product')).toBeTruthy();
+    expect((document.getElementById('label-print-copies-per-asset') as HTMLInputElement).value).toBe('1');
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(hook.print).toHaveBeenCalled());
+    expect(hook.print.mock.calls[0][0].labels).toEqual([{ recordId: P1 }, { recordId: P2 }]);
+  });
+
+  it('prefills a quantity per product and keeps each product\u2019s labels adjacent and in order', async () => {
+    hook.print.mockResolvedValue(printedOk);
+    open({ defaultQuantities: { [P1]: 3, [P2]: 2 }, recordLabels: { [P1]: 'UniFi 6 Pro', [P2]: 'PoE injector' } });
+    expect((document.getElementById(`label-print-quantity-${P1}`) as HTMLInputElement).value).toBe('3');
+    expect((document.getElementById(`label-print-quantity-${P2}`) as HTMLInputElement).value).toBe('2');
+    expect(screen.getByText('UniFi 6 Pro')).toBeTruthy();
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(hook.print).toHaveBeenCalled());
+    expect(hook.print.mock.calls[0][0].labels).toEqual([
+      { recordId: P1 }, { recordId: P1 }, { recordId: P1 }, { recordId: P2 }, { recordId: P2 },
+    ]);
+  });
+
+  it('an edited row wins, and the same-for-all count then replaces every row again', async () => {
+    hook.print.mockResolvedValue(printedOk);
+    open({ defaultQuantities: { [P1]: 1, [P2]: 1 } });
+    fireEvent.change(document.getElementById(`label-print-quantity-${P1}`)!, { target: { value: '4' } });
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(hook.print).toHaveBeenCalled());
+    expect(hook.print.mock.calls[0][0].labels).toHaveLength(5);
+
+    fireEvent.change(document.getElementById('label-print-copies-per-asset')!, { target: { value: '2' } });
+    expect((document.getElementById(`label-print-quantity-${P1}`) as HTMLInputElement).value).toBe('2');
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(hook.print).toHaveBeenCalledTimes(2));
+    expect(hook.print.mock.calls[1][0].labels).toHaveLength(4);
+  });
+
+  it('prints a job over the cap as consecutive batches of 200 and says so, instead of refusing', async () => {
+    hook.print.mockResolvedValue({ ...printedOk, printed: 200 });
+    open({ defaultQuantities: { [P1]: 150, [P2]: 150 } });
+    expect(screen.getByText(/300 labels print as 2 batches of at most 200/)).toBeTruthy();
+    const submit = document.getElementById('label-print-submit-button') as HTMLButtonElement;
+    expect(submit.disabled).toBe(false);
+    fireEvent.click(submit);
+    await waitFor(() => expect(hook.print).toHaveBeenCalledTimes(2));
+    const [first, second] = hook.print.mock.calls.map((call) => call[0].labels);
+    // Whole-record boundaries, in order, nothing printed twice.
+    expect(first).toHaveLength(150);
+    expect(second).toHaveLength(150);
+    expect(new Set(first.map((l: { recordId: string }) => l.recordId))).toEqual(new Set([P1]));
+    expect(new Set(second.map((l: { recordId: string }) => l.recordId))).toEqual(new Set([P2]));
+    await waitFor(() => expect(screen.getByText(/Printed 400 labels\./)).toBeTruthy());
+  });
+
+  it('stops at the first refused batch and reports it', async () => {
+    hook.print
+      .mockResolvedValueOnce({ ...printedOk, printed: 200 })
+      .mockResolvedValueOnce({ status: 'failed', httpStatus: 422, message: 'cannot print', failures: [] });
+    open({ defaultQuantities: { [P1]: 200, [P2]: 200 } });
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(screen.getByText('cannot print')).toBeTruthy());
+    expect(hook.print).toHaveBeenCalledTimes(2);
+  });
+
+  it('carries the print location and the sales order the For line names', async () => {
+    hook.print.mockResolvedValue(printedOk);
+    const LOC = '55555555-5555-4555-8555-555555555555';
+    const SO = '66666666-6666-4666-8666-666666666666';
+    open({ locationId: LOC, productContext: { salesOrderId: SO } });
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(hook.print).toHaveBeenCalled());
+    expect(hook.print.mock.calls[0][0].labels[0]).toEqual({ recordId: P1, locationId: LOC });
+    expect(hook.print.mock.calls[0][0].productContext).toEqual({ salesOrderId: SO });
+  });
+
+  it('sends no product context on other classes', async () => {
+    hook.print.mockResolvedValue(printedOk);
+    render(
+      <LabelPrintDialog
+        isOpen
+        onClose={vi.fn()}
+        labelClass="stock-unit-identity"
+        ids={[P1]}
+        locationId="55555555-5555-4555-8555-555555555555"
+        productContext={{ transferId: '66666666-6666-4666-8666-666666666666' }}
+      />,
+    );
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(hook.print).toHaveBeenCalled());
+    expect(hook.print.mock.calls[0][0].labels).toEqual([{ recordId: P1 }]);
+    expect('productContext' in hook.print.mock.calls[0][0]).toBe(false);
+  });
+});

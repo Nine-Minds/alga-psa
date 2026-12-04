@@ -28,11 +28,50 @@ import {
 const MAX_OVERRIDE_LENGTH = 120;
 const NO_LINKED_ASSET = '__none__';
 const TEMPLATE_PREFERRED_PRESET: LabelLayoutPresetId = 'template-preferred';
+/** Most labels anyone prints for one record in one go; the job is then batched to the request cap. */
+const MAX_LABEL_QUANTITY = 999;
+/** Asset labels are stuck on a device and its box, so two is the useful default. */
+const DEFAULT_ASSET_COPIES = 2;
 
-/** Expand physical asset labels in stable adjacent groups: A,A,B,B. */
-export function expandAssetLabelCopies<T>(subjects: readonly T[], copiesPerAsset: number): T[] {
-  const copies = Math.max(1, Math.min(10, Math.trunc(copiesPerAsset) || 1));
-  return subjects.flatMap((subject) => Array.from({ length: copies }, () => subject));
+/**
+ * Expand physical labels into stable adjacent groups: A,A,B,B,B. `countFor` is asked once per subject, so
+ * one count for everything (asset copies) and a count per record (product quantities) are the same
+ * mechanism. Request order is preserved and a record's copies always stay together.
+ */
+export function expandLabelCopies<T>(subjects: readonly T[], countFor: (subject: T, index: number) => number): T[] {
+  return subjects.flatMap((subject, index) => {
+    const count = Math.max(1, Math.min(MAX_LABEL_QUANTITY, Math.trunc(countFor(subject, index)) || 1));
+    return Array.from({ length: count }, () => subject);
+  });
+}
+
+/**
+ * Split an expanded job into consecutive requests of at most `max` labels. Requests are never split
+ * server-side, so a job larger than the cap prints as several PDFs in order. A record's copies stay in one
+ * request unless that record alone exceeds the cap, which only a split can print.
+ */
+export function chunkLabelBatches<T extends { recordId: string }>(labels: readonly T[], max: number): T[][] {
+  const batches: T[][] = [];
+  let current: T[] = [];
+  let at = 0;
+  while (at < labels.length) {
+    let end = at;
+    while (end < labels.length && labels[end].recordId === labels[at].recordId) end += 1;
+    const run = labels.slice(at, end);
+    if (run.length > max) {
+      if (current.length > 0) batches.push(current);
+      current = [];
+      for (let from = 0; from < run.length; from += max) batches.push(run.slice(from, from + max));
+    } else if (current.length + run.length > max) {
+      batches.push(current);
+      current = [...run];
+    } else {
+      current.push(...run);
+    }
+    at = end;
+  }
+  if (current.length > 0) batches.push(current);
+  return batches;
 }
 
 export interface LabelPrintDialogProps {
@@ -44,6 +83,17 @@ export interface LabelPrintDialogProps {
   defaultTitle?: string;
   defaultDetail?: string;
   idPrefix?: string;
+  /**
+   * Product labels: how many labels each record starts at — stock on hand on the Stock screen, the
+   * received quantity at receiving. Missing records start at the same-for-all count.
+   */
+  defaultQuantities?: Record<string, number>;
+  /** Product labels: what to call each record in the quantity list. Falls back to the record id. */
+  recordLabels?: Record<string, string>;
+  /** Product labels: the stock location the printed pieces sit at (the receive / filter location). */
+  locationId?: string;
+  /** Product labels: where the print comes from, so the optional "For" line can name it. */
+  productContext?: { salesOrderId?: string; transferId?: string };
 }
 
 /**
@@ -80,6 +130,10 @@ export function LabelPrintDialog({
   defaultTitle = '',
   defaultDetail = '',
   idPrefix = 'label-print',
+  defaultQuantities,
+  recordLabels,
+  locationId,
+  productContext,
 }: LabelPrintDialogProps) {
   const { t } = useTranslation('common');
   const { print, loadTemplates, loadLinkedAssets, isPrinting } = useLabelPrint();
@@ -96,9 +150,22 @@ export function LabelPrintDialog({
   const [batch, setBatch] = useState(false);
   const [outcome, setOutcome] = useState<LabelPrintOutcome | null>(null);
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
-  const [copiesPerAsset, setCopiesPerAsset] = useState(2);
-  const labelCount = labelClass === 'asset-identity' ? ids.length * copiesPerAsset : ids.length;
-  const tooMany = labelCount > MAX_LABELS_PER_REQUEST;
+  // One quantity mechanism for every physical label: a count for everything, optionally overridden per
+  // record. Asset labels expose only the same-for-all count ("copies per asset").
+  const isProduct = labelClass === 'product-identity';
+  const hasQuantity = isProduct || labelClass === 'asset-identity';
+  const [quantityForAll, setQuantityForAll] = useState(DEFAULT_ASSET_COPIES);
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const clampQuantity = (value: number) => Math.max(1, Math.min(MAX_LABEL_QUANTITY, Math.trunc(value) || 1));
+  const quantityOf = useCallback(
+    (recordId: string) => clampQuantity(quantities[recordId] ?? quantityForAll),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [quantities, quantityForAll]
+  );
+  const labelCount = hasQuantity ? ids.reduce((total, id) => total + quantityOf(id), 0) : ids.length;
+  // Only product jobs are batched; every other class keeps the hard cap it had.
+  const batchCount = Math.ceil(labelCount / MAX_LABELS_PER_REQUEST);
+  const tooMany = !isProduct && labelCount > MAX_LABELS_PER_REQUEST;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -108,7 +175,8 @@ export function LabelPrintDialog({
     setDetail(defaultDetail);
     setLinkedAssetId(NO_LINKED_ASSET);
     setBatch(false);
-    setCopiesPerAsset(2);
+    setQuantityForAll(isProduct ? 1 : DEFAULT_ASSET_COPIES);
+    setQuantities(isProduct ? { ...(defaultQuantities ?? {}) } : {});
     setPreset(readStoredPreset());
     let cancelled = false;
     void loadTemplates(labelClass).then((list) => {
@@ -127,7 +195,7 @@ export function LabelPrintDialog({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, labelClass, isSingleTicket, ids.join(','), defaultTitle, defaultDetail]);
+  }, [isOpen, labelClass, isSingleTicket, ids.join(','), defaultTitle, defaultDetail, JSON.stringify(defaultQuantities ?? null)]);
 
   const onPresetChange = (value: string) => {
     if (!isLabelLayoutPresetId(value)) return;
@@ -154,30 +222,47 @@ export function LabelPrintDialog({
     async (skipRecordIds: Set<string>, overrideTemplateCode?: string, layoutPreset: LabelLayoutPresetId = preset) => {
       const selectedLabels: LabelSubject[] = isSingleTicket
         ? buildLabelSubjects(ids[0], linkedAssets, linkedAssetId, batch)
-        : ids.filter((id) => !skipRecordIds.has(id)).map((recordId) => ({ recordId }));
-      const labels: LabelSubject[] = labelClass === 'asset-identity'
-        ? expandAssetLabelCopies(selectedLabels, copiesPerAsset).map((subject) => ({ ...subject }))
+        : ids
+            .filter((id) => !skipRecordIds.has(id))
+            .map((recordId) => ({ recordId, ...(isProduct && locationId ? { locationId } : {}) }));
+      const labels: LabelSubject[] = hasQuantity
+        ? expandLabelCopies(selectedLabels, (subject) => quantityOf(subject.recordId)).map((subject) => ({ ...subject }))
         : selectedLabels;
       if (labels.length === 0) return;
       const layout = LABEL_LAYOUT_PRESETS[layoutPreset].layout;
-      const result = await print({
-        labelClass,
-        labels,
-        templateId: overrideTemplateCode ?? (templateId || undefined),
-        // No layout = print at the template's own size.
-        ...(layout ? { layout } : {}),
-        ...(isSingleTicket
-          ? {
-              overrides: {
-                ...(title !== defaultTitle ? { title } : {}),
-                ...(detail !== defaultDetail ? { detail } : {}),
-              },
-            }
-          : {}),
-      });
-      setOutcome(result);
+      // A request is never split server-side, so a job over the cap prints as consecutive batches in order.
+      const batches = isProduct ? chunkLabelBatches(labels, MAX_LABELS_PER_REQUEST) : [labels];
+      let printed = 0;
+      let skipped = 0;
+      let last: LabelPrintOutcome | null = null;
+      for (const slice of batches) {
+        last = await print({
+          labelClass,
+          labels: slice,
+          templateId: overrideTemplateCode ?? (templateId || undefined),
+          // No layout = print at the template's own size.
+          ...(layout ? { layout } : {}),
+          ...(isProduct && productContext && (productContext.salesOrderId || productContext.transferId)
+            ? { productContext }
+            : {}),
+          ...(isSingleTicket
+            ? {
+                overrides: {
+                  ...(title !== defaultTitle ? { title } : {}),
+                  ...(detail !== defaultDetail ? { detail } : {}),
+                },
+              }
+            : {}),
+        });
+        // All-or-nothing per request: stop at the first refusal and report what did print.
+        if (last.status !== 'printed') break;
+        printed += last.printed;
+        skipped += last.skipped;
+      }
+      setOutcome(last && last.status === 'printed' ? { ...last, printed, skipped } : last);
     },
-    [ids, print, labelClass, templateId, preset, isSingleTicket, title, detail, defaultTitle, defaultDetail, linkedAssetId, linkedAssets, batch, copiesPerAsset]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ids, print, labelClass, templateId, preset, isSingleTicket, title, detail, defaultTitle, defaultDetail, linkedAssetId, linkedAssets, batch, quantityOf, hasQuantity, isProduct, locationId, productContext]
   );
 
   const heldAssets = linkedAssets.filter((a) => a.custody);
@@ -229,9 +314,11 @@ export function LabelPrintDialog({
       onClose={onClose}
       id={`${idPrefix}-dialog`}
       title={
-        labelClass === 'asset-identity'
-          ? t('labels.dialog.assetTitle', { defaultValue: 'Print asset labels' })
-          : t('labels.dialog.ticketTitle', { defaultValue: 'Print work tags' })
+        isProduct
+          ? t('labels.dialog.productTitle', { defaultValue: 'Print product labels' })
+          : labelClass === 'asset-identity'
+            ? t('labels.dialog.assetTitle', { defaultValue: 'Print asset labels' })
+            : t('labels.dialog.ticketTitle', { defaultValue: 'Print work tags' })
       }
     >
       <DialogContent>
@@ -240,21 +327,77 @@ export function LabelPrintDialog({
             {t('labels.dialog.count', { defaultValue: '{{count}} selected', count: ids.length })}
           </p>
 
-          {labelClass === 'asset-identity' && (
+          {hasQuantity && (
             <div>
               <label htmlFor={`${idPrefix}-copies-per-asset`} className="mb-1 block text-sm font-medium">
-                {t('labels.dialog.copiesPerAsset', { defaultValue: 'Copies per asset' })}
+                {isProduct
+                  ? t('labels.dialog.quantityPerProduct', { defaultValue: 'Labels per product' })
+                  : t('labels.dialog.copiesPerAsset', { defaultValue: 'Copies per asset' })}
               </label>
               <Input
                 id={`${idPrefix}-copies-per-asset`}
                 type="number"
                 min={1}
-                max={10}
-                value={copiesPerAsset}
-                onChange={(event) => setCopiesPerAsset(Math.max(1, Math.min(10, Number(event.target.value) || 1)))}
+                max={isProduct ? MAX_LABEL_QUANTITY : 10}
+                value={quantityForAll}
+                onChange={(event) => {
+                  const next = isProduct
+                    ? clampQuantity(Number(event.target.value))
+                    : Math.max(1, Math.min(10, Number(event.target.value) || 1));
+                  setQuantityForAll(next);
+                  // The same-for-all count replaces every per-row override, so it always means what it says.
+                  if (isProduct) setQuantities({});
+                }}
               />
-              <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{t('labels.dialog.adjacentCopies', { defaultValue: 'Copies print together for each asset.' })}</p>
+              <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+                {isProduct
+                  ? t('labels.dialog.adjacentQuantities', { defaultValue: 'Labels print together for each product.' })
+                  : t('labels.dialog.adjacentCopies', { defaultValue: 'Copies print together for each asset.' })}
+              </p>
             </div>
+          )}
+
+          {isProduct && ids.length > 0 && (
+            <div>
+              <p className="mb-1 text-sm font-medium">
+                {t('labels.dialog.quantityPerRow', { defaultValue: 'Or set a quantity per product' })}
+              </p>
+              <div id={`${idPrefix}-quantities`} className="max-h-48 space-y-2 overflow-y-auto pr-1">
+                {ids.map((recordId) => (
+                  <div key={recordId} className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate text-sm">{recordLabels?.[recordId] ?? recordId}</span>
+                    <div className="w-24">
+                      <Input
+                        id={`${idPrefix}-quantity-${recordId}`}
+                        type="number"
+                        min={1}
+                        max={MAX_LABEL_QUANTITY}
+                        value={quantityOf(recordId)}
+                        onChange={(event) =>
+                          setQuantities((current) => ({ ...current, [recordId]: clampQuantity(Number(event.target.value)) }))
+                        }
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {isProduct && batchCount > 1 && (
+            <Alert variant="warning">
+              <AlertDescription>
+                <span id={`${idPrefix}-batches`}>
+                  {t('labels.dialog.batches', {
+                    defaultValue:
+                      '{{count}} labels print as {{batches}} batches of at most {{max}}, one PDF each, in order.',
+                    count: labelCount,
+                    batches: batchCount,
+                    max: MAX_LABELS_PER_REQUEST,
+                  })}
+                </span>
+              </AlertDescription>
+            </Alert>
           )}
 
           {tooMany && (

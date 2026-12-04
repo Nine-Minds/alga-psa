@@ -28,6 +28,8 @@ export interface LabelSubject {
   labelClass?: LabelClass;
   recordId: string;
   linkedAssetId?: string;
+  /** `product-identity` only: the stock location these pieces sit at. */
+  locationId?: string;
 }
 
 export interface LabelPrintRequest {
@@ -37,6 +39,8 @@ export interface LabelPrintRequest {
   templateId?: string;
   layout?: unknown;
   overrides?: { title?: string; detail?: string };
+  /** `product-identity` only: where the print comes from, for the optional "For" line. */
+  productContext?: { salesOrderId?: string; transferId?: string };
 }
 
 /** Machine-readable refusal reasons the dialogs act on (never the message text). */

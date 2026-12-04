@@ -2,6 +2,11 @@
  * Layout presets for the label print dialog, in the shape POST /api/labels/pdf accepts as `layout`.
  * A `null` layout means "send no layout": the server then prints one label per page at the size the
  * template itself declares, whatever thermal label that is.
+ *
+ * The two sheet grids below hold 4 x 2 in cells only, so they fit the 4 x 2 in templates (including the
+ * default product label) and refuse the two smaller product sizes with `template-size-mismatch`, which the
+ * dialog answers by pointing at "Match template size". No Avery / A4 stock matches 3.5 x 1.125 in or
+ * 2.25 x 1.25 in closely enough to be worth a preset, so those sizes print one per label off a roll.
  */
 export type LabelLayoutPresetId = 'template-preferred' | 'roll-4x2' | 'letter-2x5' | 'a4-2x7';
 
