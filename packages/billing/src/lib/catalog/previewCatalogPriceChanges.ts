@@ -120,6 +120,38 @@ function withNewPrice(
   ];
 }
 
+/**
+ * Resolve a fixed line the way invoicing prices its members: the line override
+ * and schedule apply to bundle members, while unit-priced members contribute
+ * their own quantity × unit rate outside that bundle amount.
+ */
+function resolveInvoiceAlignedLineRate(
+  bundle: FixedLineRateInputBundle,
+  period: InvoicedPeriod,
+  catalogPrices: FixedLineRateInputBundle['catalogPrices'],
+): number | null {
+  const bundleServices = bundle.planServices.filter((service) => service.pricing_basis !== 'unit');
+  const unitServices = bundle.planServices.filter((service) => service.pricing_basis === 'unit');
+
+  const bundleRate = bundleServices.length > 0
+    ? resolveFixedLineRate(toResolverInput({ ...bundle, planServices: bundleServices, catalogPrices }, period)).line.rateCents
+    : 0;
+  if (bundleServices.length > 0 && bundleRate === null) return null;
+
+  const unitRate = unitServices.length > 0
+    ? resolveFixedLineRate(toResolverInput({
+        ...bundle,
+        line: { ...bundle.line, custom_rate: null, rate_provenance: 'inherited' },
+        planServices: unitServices,
+        schedules: [],
+        catalogPrices,
+      }, period)).line.rateCents
+    : 0;
+  if (unitServices.length > 0 && unitRate === null) return null;
+
+  return (bundleRate ?? 0) + (unitRate ?? 0);
+}
+
 /** Contract lines that use any of the services. */
 export async function loadLineIdsForServices(
   trx: Knex | Knex.Transaction,
@@ -250,16 +282,19 @@ export async function previewCatalogPriceChanges(
     }
 
     const current = resolveFixedLineRate(toResolverInput(bundle, periodForLine));
-    // A line override or active schedule has already won the same precedence
-    // chain billing uses; unresolved member fallbacks cannot affect that line
-    // total. Only inspect member rates when the resolved line decision depends
-    // on them (or no line rate resolved at all). Keep the check per member so
-    // an inherited bundle still reports an untagged legacy rate it needs.
+    const bundleServices = bundle.planServices.filter((member) => member.pricing_basis !== 'unit');
+    const unitServices = bundle.planServices.filter((member) => member.pricing_basis === 'unit');
+    // A line override or active schedule supplies the bundle amount, but unit
+    // members remain independently priced by billing and can still depend on
+    // the tenant currency setting. For an inherited bundle, inspect every
+    // member that remains part of the resolved line total.
+    const bundleOverrideApplies = bundleServices.length > 0 &&
+      (current.line.source === 'line_override' || current.line.source === 'pricing_schedule');
+    const legacyDependentMembers = bundleOverrideApplies ? unitServices : bundle.planServices;
     const unresolvedLegacyDefault =
       !bundle.tenantDefaultCurrency &&
-      (current.line.source === 'derived' || current.line.source === null) &&
       applicable.some((change) =>
-        bundle.planServices.some((member) =>
+        legacyDependentMembers.some((member) =>
           member.service_id === change.serviceId &&
           toCents(member.default_rate) !== null &&
           current.perService.get(member.config_id)?.rateCents === null,
@@ -276,12 +311,14 @@ export async function previewCatalogPriceChanges(
       bundle.catalogPrices,
     );
     const next = resolveFixedLineRate(toResolverInput({ ...bundle, catalogPrices }, periodForLine));
+    const currentRateCents = resolveInvoiceAlignedLineRate(bundle, periodForLine, bundle.catalogPrices);
+    const newRateCents = resolveInvoiceAlignedLineRate(bundle, periodForLine, catalogPrices);
 
     const row: CatalogPriceChangePreviewRow = {
       ...baseRow,
-      currentRateCents: current.line.rateCents,
-      newRateCents: next.line.rateCents,
-      deltaCents: (next.line.rateCents ?? 0) - (current.line.rateCents ?? 0),
+      currentRateCents,
+      newRateCents,
+      deltaCents: (newRateCents ?? 0) - (currentRateCents ?? 0),
       reason: null,
     };
 

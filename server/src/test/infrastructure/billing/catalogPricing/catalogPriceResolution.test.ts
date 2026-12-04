@@ -564,6 +564,130 @@ describe('Catalog price resolution – fixed path', () => {
     });
   });
 
+  async function seedCadOverrideUnitLine(mixed: boolean) {
+    await context.db('default_billing_settings')
+      .where({ tenant: context.tenantId })
+      .del();
+    await context.db('client_billing_settings').insert({
+      tenant: context.tenantId,
+      client_id: context.clientId,
+      zero_dollar_invoice_handling: 'normal',
+      suppress_zero_dollar_invoices: false,
+      enable_credit_expiration: false,
+    });
+
+    const unitServiceId = await createTestService(context, {
+      service_name: mixed ? 'Mixed CAD seat' : 'Unit-only CAD seat',
+      billing_method: 'fixed',
+      default_rate: 800,
+      seedServicePrice: false,
+    });
+    await updateCatalogPrice(context, unitServiceId, {
+      rateCents: 800,
+      currency: 'CAD',
+      effectiveDate: '1970-01-01',
+    });
+
+    const lineServiceId = mixed
+      ? await createTestService(context, {
+          service_name: 'Mixed CAD bundle member',
+          billing_method: 'fixed',
+          default_rate: 800,
+          seedServicePrice: false,
+        })
+      : unitServiceId;
+    const { contractLineId, contractId } = await createFixedPlanAssignment(context, lineServiceId, {
+      planName: mixed ? 'CAD bundle and unit override' : 'CAD unit-only override',
+      baseRateCents: 800,
+      quantity: 1,
+      startDate: '2023-01-01',
+      billingTiming: 'advance',
+    });
+    await context.db('contracts')
+      .where({ tenant: context.tenantId, contract_id: contractId })
+      .update({ currency_code: 'CAD' });
+    await context.db('clients')
+      .where({ tenant: context.tenantId, client_id: context.clientId })
+      .update({ default_currency_code: 'CAD' });
+
+    if (mixed) {
+      const bundleConfig = await context.db('contract_line_service_configuration')
+        .where({ tenant: context.tenantId, contract_line_id: contractLineId, service_id: lineServiceId })
+        .first('config_id');
+      await context.db('contract_line_service_fixed_config')
+        .where({ tenant: context.tenantId, config_id: bundleConfig.config_id })
+        .update({ base_rate: null, base_rate_basis: null, pricing_basis: 'bundle', rate_provenance: 'inherited' });
+      const unitConfigId = await addServiceToFixedPlan(context, contractLineId, unitServiceId, {
+        quantity: 1,
+        detailBaseRateCents: 0,
+      });
+      await context.db('contract_line_service_fixed_config')
+        .where({ tenant: context.tenantId, config_id: unitConfigId })
+        .update({ base_rate: null, base_rate_basis: null, pricing_basis: 'unit', rate_provenance: 'inherited' });
+    } else {
+      const unitConfig = await context.db('contract_line_service_configuration')
+        .where({ tenant: context.tenantId, contract_line_id: contractLineId, service_id: unitServiceId })
+        .first('config_id');
+      await context.db('contract_line_service_fixed_config')
+        .where({ tenant: context.tenantId, config_id: unitConfig.config_id })
+        .update({ base_rate: null, base_rate_basis: null, pricing_basis: 'unit', rate_provenance: 'inherited' });
+    }
+
+    await setLineProvenance(context, contractLineId, 'custom', 3000);
+    await materializeRecurringServicePeriods(context, contractLineId);
+    return { contractLineId, unitServiceId };
+  }
+
+  it('previews and bills a unit-only CAD line at the catalog unit price despite a line override', async () => {
+    const { contractLineId, unitServiceId } = await seedCadOverrideUnitLine(false);
+    const preview = await previewCatalogPriceChanges(
+      context.db,
+      context.tenantId,
+      [{ serviceId: unitServiceId, currency: 'CAD', newRateCents: 1200 }],
+      '2023-01-01',
+    );
+    expect(preview.willChange.find((row) => row.contractLineId === contractLineId)).toMatchObject({
+      currency: 'CAD',
+      currentRateCents: 800,
+      newRateCents: 1200,
+      deltaCents: 400,
+    });
+    expect(preview.totalMonthlyDeltaByCurrency.CAD).toBe(400);
+
+    await updateCatalogPrice(context, unitServiceId, {
+      rateCents: 1200,
+      currency: 'CAD',
+      effectiveDate: '2023-01-01',
+    });
+    const invoice = await invoiceCycle('2023-01-01', '2023-02-01');
+    expect(invoice).toMatchObject({ subtotal: 1200, currencyCode: 'CAD' });
+  });
+
+  it('previews and bills only the bundle portion at the line override on a mixed CAD line', async () => {
+    const { contractLineId, unitServiceId } = await seedCadOverrideUnitLine(true);
+    const preview = await previewCatalogPriceChanges(
+      context.db,
+      context.tenantId,
+      [{ serviceId: unitServiceId, currency: 'CAD', newRateCents: 1200 }],
+      '2023-01-01',
+    );
+    expect(preview.willChange.find((row) => row.contractLineId === contractLineId)).toMatchObject({
+      currency: 'CAD',
+      currentRateCents: 3800,
+      newRateCents: 4200,
+      deltaCents: 400,
+    });
+    expect(preview.totalMonthlyDeltaByCurrency.CAD).toBe(400);
+
+    await updateCatalogPrice(context, unitServiceId, {
+      rateCents: 1200,
+      currency: 'CAD',
+      effectiveDate: '2023-01-01',
+    });
+    const invoice = await invoiceCycle('2023-01-01', '2023-02-01');
+    expect(invoice).toMatchObject({ subtotal: 4200, currencyCode: 'CAD' });
+  });
+
   it('does not invoice a foreign-primary mirror in CAD when no CAD catalog price exists', async () => {
     const serviceId = await createTestService(context, {
       service_name: 'EUR-primary mirrored service',
