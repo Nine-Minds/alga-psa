@@ -794,6 +794,11 @@ export async function queryCatalogPickerItems(
             )) as free_total`
       ),
     )
+    // An exact SKU hit (a scanned barcode) outranks the name order.
+    .modify((qb) => {
+      const exactSku = options.search?.trim();
+      if (exactSku) qb.orderByRaw('CASE WHEN LOWER(sc.sku) = LOWER(?) THEN 0 ELSE 1 END', [exactSku]);
+    })
     .orderBy('sc.service_name', 'asc')
     .limit(limit)
     .offset(offset);
