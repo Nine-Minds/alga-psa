@@ -42,6 +42,25 @@ vi.mock('../models/projectTask', () => ({ default: {
     Object.assign(state.task, input);
     return { ...state.task };
   },
+  prepareTaskInsert: async (_trx: unknown, _tenant: string, phaseId: string, input: Record<string, unknown>) => ({
+    ...input,
+    task_id: 'generated-task-id',
+    tenant: 't1',
+    phase_id: phaseId,
+    wbs_code: '1.1.1',
+    order_key: 'a0',
+    task_type_key: input.task_type_key || 'task',
+    actual_hours: 0,
+    service_id: input.service_id || null,
+    created_at: new Date('2026-12-04T00:00:00.000Z'),
+    updated_at: new Date('2026-12-04T00:00:00.000Z'),
+  }),
+  insertPreparedTask: async (_trx: unknown, _tenant: string, input: Record<string, unknown>) => {
+    state.writes.push('task');
+    state.persistedNewTaskPhase = input.phase_id as string;
+    Object.assign(state.task, input);
+    return { ...state.task };
+  },
   getChecklistItems: async () => state.checklist.map((item) => ({ ...item })),
   deleteChecklistItems: async () => { state.writes.push('checklist-delete'); state.checklist = []; },
   addChecklistItem: async (_trx: unknown, _tenant: string, taskId: string, input: Record<string, unknown>) => {
@@ -119,7 +138,7 @@ describe('task mutations enforce effective project update authorization before p
     expect(state.writes).toContain('task');
     expect(state.task.task_name).toBe('after');
     expect(state.checklist).toContainEqual(expect.objectContaining({ item_name: 'after item' }));
-    expect(state.persistedChecklistTaskIds).toContain('task1');
+    expect(state.persistedChecklistTaskIds).toContain(state.task.task_id);
   });
 
   it.each([
@@ -189,6 +208,19 @@ describe('task mutations enforce effective project update authorization before p
     await mutations[1][1]();
     expect(state.persistedNewTaskPhase).toBe('phase1');
     expect(state.writes).toContain('task');
+  });
+
+  it('addTaskToPhase blocks omitted service_id normalized to null before task or checklist writes', async () => {
+    state.decision = { allowed: true, redactedFields: ['project_tasks.service_id'] };
+    const { service_id: _omitted, ...taskData } = {
+      task_name: 'after', description: 'after', assigned_to: null, estimated_hours: null,
+      project_status_mapping_id: 'mapping1', due_date: null, service_id: null,
+    };
+    await addTaskToPhase('phase1', taskData as any, [item('after item')] as any);
+    expect(state.writes).toEqual([]);
+    expect(state.persistedNewTaskPhase).toBeNull();
+    expect(state.task.task_name).toBe('before');
+    expect(state.checklist).toEqual([item('before item')]);
   });
 
   it.each(mutations)('%s blocks task and checklist persistence when checklist task_id is redacted and no old rows exist', async (_name, mutate) => {

@@ -22,7 +22,12 @@ function tenantScopedTable<Row extends object = Record<string, any>>(
 }
 
 const ProjectTaskModel = {
-  addTask: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, phaseId: string, taskData: Omit<IProjectTask, 'task_id' | 'phase_id' | 'created_at' | 'updated_at' | 'tenant' | 'wbs_code' | 'actual_hours'> & { order_key?: string }): Promise<IProjectTask> => {
+  prepareTaskInsert: async (
+    knexOrTrx: Knex | Knex.Transaction,
+    tenant: string,
+    phaseId: string,
+    taskData: Omit<IProjectTask, 'task_id' | 'phase_id' | 'created_at' | 'updated_at' | 'tenant' | 'wbs_code' | 'actual_hours'> & { order_key?: string },
+  ): Promise<Record<string, unknown>> => {
     try {
       if (!tenant) {
         throw new Error('Tenant context is required');
@@ -52,27 +57,41 @@ const ProjectTaskModel = {
       // Human-work guard: a task's assignee must be an active internal user.
       await assertHumanWorkAssignee(knexOrTrx, tenant, [taskData.assigned_to]);
 
-      const [newTask] = await tenantScopedTable<IProjectTask>(knexOrTrx, 'project_tasks', tenant)
-        .insert({
-          ...taskData,
-          task_id: uuidv4(),
-          assigned_to: taskData.assigned_to === '' || taskData.assigned_to === null ? undefined : taskData.assigned_to,
-          service_id: taskData.service_id === '' ? null : (taskData.service_id || null),
-          phase_id: phaseId,
-          project_status_mapping_id: taskData.project_status_mapping_id,
-          wbs_code: newWbsCode,
-          order_key: orderKey,
-          task_type_key: taskData.task_type_key || 'task',
-          actual_hours: 0,
-          tenant,
-        })
-        .returning('*');
-  
-      return newTask;
+      return {
+        ...taskData,
+        task_id: uuidv4(),
+        assigned_to: taskData.assigned_to === '' || taskData.assigned_to === null ? undefined : taskData.assigned_to,
+        service_id: taskData.service_id === '' ? null : (taskData.service_id || null),
+        phase_id: phaseId,
+        project_status_mapping_id: taskData.project_status_mapping_id,
+        wbs_code: newWbsCode,
+        order_key: orderKey,
+        task_type_key: taskData.task_type_key || 'task',
+        actual_hours: 0,
+        tenant,
+        created_at: knexOrTrx.fn.now(),
+        updated_at: knexOrTrx.fn.now(),
+      };
     } catch (error) {
-      console.error('Error adding task to phase:', error);
+      console.error('Error preparing task insert:', error);
       throw error;
     }
+  },
+
+  insertPreparedTask: async (
+    knexOrTrx: Knex | Knex.Transaction,
+    tenant: string,
+    taskInsert: Record<string, unknown>,
+  ): Promise<IProjectTask> => {
+    const [newTask] = await tenantScopedTable<IProjectTask>(knexOrTrx, 'project_tasks', tenant)
+      .insert(taskInsert)
+      .returning('*');
+    return newTask;
+  },
+
+  addTask: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, phaseId: string, taskData: Omit<IProjectTask, 'task_id' | 'phase_id' | 'created_at' | 'updated_at' | 'tenant' | 'wbs_code' | 'actual_hours'> & { order_key?: string }): Promise<IProjectTask> => {
+    const taskInsert = await ProjectTaskModel.prepareTaskInsert(knexOrTrx, tenant, phaseId, taskData);
+    return ProjectTaskModel.insertPreparedTask(knexOrTrx, tenant, taskInsert);
   },
 
   updateTask: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, taskId: string, taskData: Partial<IProjectTask>): Promise<IProjectTask> => {

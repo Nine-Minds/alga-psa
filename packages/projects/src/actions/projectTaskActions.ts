@@ -895,24 +895,22 @@ export const addTaskToPhase = withAuth(async (
             }
             const validatedTaskData = validateData(createTaskSchema.omit({ phase_id: true, checklist_items: true }), taskData);
             const validatedChecklistItems = validateArray(createChecklistItemSchema, checklistItems);
+            const taskInsert = await ProjectTaskModel.prepareTaskInsert(
+                trx,
+                tenant,
+                phaseId,
+                validatedTaskData as Parameters<typeof ProjectTaskModel.prepareTaskInsert>[3],
+            );
             await assertTaskMutationAllowed(
                 trx,
                 tenant,
                 user as IUserWithRoles,
                 [projectId],
-                [
-                    'task_id', 'tenant', 'phase_id', 'wbs_code', 'order_key', 'task_type_key',
-                    'actual_hours', 'created_at', 'updated_at', ...Object.keys(validatedTaskData),
-                ],
+                Object.keys(taskInsert),
                 checklistMutationFields([], validatedChecklistItems),
             );
 
-            const newTask = await ProjectTaskModel.addTask(
-                trx,
-                tenant,
-                phaseId,
-                validatedTaskData as Parameters<typeof ProjectTaskModel.addTask>[3],
-            );
+            const newTask = await ProjectTaskModel.insertPreparedTask(trx, tenant, taskInsert);
 
             const phase = await ProjectModel.getPhaseById(trx, tenant, phaseId);
             if (phase) {

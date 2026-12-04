@@ -11,13 +11,37 @@ const state = vi.hoisted(() => ({
   deletingTaskIds: [] as string[],
   dependencyRows: [] as { predecessor_task_id: string; successor_task_id: string }[],
   dependencyProjectIds: [] as string[],
+  coarseUpdateDenied: false,
+  deletingPhaseIds: [] as string[],
+  schemaColumns: {
+    projects: ['project_id', 'tenant', 'project_name', 'description', 'client_id', 'assigned_to'],
+    project_phases: ['phase_id', 'tenant', 'project_id', 'phase_name', 'description', 'start_date', 'end_date', 'status', 'order_number', 'wbs_code', 'service_id', 'order_key', 'completed_at', 'created_at', 'updated_at'],
+    project_tasks: ['task_id', 'tenant', 'phase_id', 'task_name', 'description', 'description_rich_text', 'assigned_to', 'estimated_hours', 'actual_hours', 'start_date', 'due_date', 'wbs_code', 'project_status_mapping_id', 'order_key', 'priority_id', 'task_type_key', 'service_id', 'created_at', 'updated_at'],
+    project_task_dependencies: ['tenant', 'dependency_id', 'predecessor_task_id', 'successor_task_id', 'dependency_type', 'lead_lag_days', 'notes', 'created_at', 'updated_at'],
+    task_checklist_items: ['tenant', 'checklist_item_id', 'task_id', 'item_name', 'description', 'assigned_to', 'completed', 'due_date', 'order_number', 'created_at', 'updated_at'],
+    task_resources: ['tenant', 'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'assigned_at'],
+    project_task_comments: ['tenant', 'task_comment_id', 'task_id', 'user_id', 'thread_id', 'parent_comment_id', 'body', 'created_at', 'updated_at'],
+    project_task_comment_reactions: ['tenant', 'reaction_id', 'task_comment_id', 'user_id', 'emoji', 'created_at'],
+    project_ticket_links: ['tenant', 'link_id', 'project_id', 'phase_id', 'task_id', 'ticket_id', 'bill_under_project', 'created_at'],
+    project_status_mappings: ['tenant', 'project_status_mapping_id', 'project_id', 'phase_id', 'status_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible', 'created_at', 'updated_at'],
+    project_staging_lines: ['tenant', 'staging_line_id', 'project_id', 'task_id', 'status', 'released_at', 'released_by', 'updated_at'],
+    staging_containers: ['tenant', 'container_id', 'project_id', 'task_id', 'status', 'sealed_at', 'sealed_by', 'updated_at'],
+    staging_container_members: ['tenant', 'member_id', 'container_id', 'staging_line_id', 'quantity', 'added_by', 'created_at', 'updated_at'],
+    stock_units: ['tenant', 'unit_id', 'service_id', 'location_id', 'status', 'allocated_staging_line_id', 'updated_at'],
+    stock_levels: ['tenant', 'service_id', 'location_id', 'quantity_on_hand', 'reserved_quantity', 'held_quantity', 'updated_at'],
+    tag_mappings: ['tenant', 'mapping_id', 'tag_id', 'tagged_id', 'tagged_type', 'created_at', 'created_by'],
+    tag_definitions: ['tenant', 'tag_id', 'tag_text', 'tagged_type', 'created_at'],
+    email_reply_tokens: ['tenant', 'token_id', 'project_id', 'created_at', 'updated_at'],
+    user_preferences: ['tenant', 'user_id', 'setting_name', 'setting_value', 'created_at', 'updated_at'],
+    statuses: ['tenant', 'status_id', 'name', 'status_type', 'is_closed', 'created_at', 'updated_at'],
+  } as Record<string, string[]>,
 }));
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: (...args: any[]) => unknown) => (...args: unknown[]) => fn({ user_id: 'u1', user_type: 'internal', roles: [] }, { tenant: 't1' }, ...args),
   withOptionalAuth: (fn: (...args: any[]) => unknown) => (...args: unknown[]) => fn({ user_id: 'u1', user_type: 'internal', roles: [] }, { tenant: 't1' }, ...args),
 }));
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_user: unknown, _resource: string, action: string) => !(state.coarseUpdateDenied && action === 'update') }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {} }),
   withTransaction: async (_db: unknown, fn: (trx: unknown) => unknown) => fn({}),
@@ -38,6 +62,7 @@ vi.mock('@alga-psa/db', () => ({
         },
         first: async () => state.foreignTask ? undefined : name.includes('project_phases') ? { project_id: 'p1' } : { phase_id: 'ph1' },
         select: () => builder,
+        columnInfo: async () => Object.fromEntries((state.schemaColumns[name] ?? ['id']).map((column) => [column, { type: 'text' }])),
         then: (resolve: (rows: unknown[]) => unknown, reject: (error: unknown) => unknown) => Promise.resolve(
           name.includes('project_status_mappings') ? state.statusProjects.map((project_id) => ({ project_id }))
             : name.includes('project_task_dependencies') ? state.dependencyRows
@@ -47,7 +72,9 @@ vi.mock('@alga-psa/db', () => ({
         update: () => { state.writes.push(name.includes('project_billing_schedule_entries') ? 'billing' : 'phase-lifecycle'); return builder; },
         delete: () => { state.writes.push(`delete:${name}`); return Promise.resolve(1); },
         del: () => { state.writes.push(`delete:${name}`); return Promise.resolve(1); },
-        pluck: async (column: string) => name === 'project_tasks' && column === 'task_id' ? state.deletingTaskIds : [],
+        pluck: async (column: string) => name === 'project_tasks' && column === 'task_id'
+          ? state.deletingTaskIds
+          : name === 'project_phases' && column === 'phase_id' ? state.deletingPhaseIds : [],
         returning: async () => [{ phase_id: 'ph1', project_id: 'p1', completed_at: '2026-12-04T00:00:00.000Z' }],
       };
       return builder;
@@ -118,6 +145,8 @@ describe('project child mutation authorization', () => {
     state.deletingTaskIds = [];
     state.dependencyRows = [];
     state.dependencyProjectIds = [];
+    state.coarseUpdateDenied = false;
+    state.deletingPhaseIds = [];
   });
 
   it.each(['phase', 'structure', 'status'] as const)('%s rejects a denied effective update decision after an allowed clean read', async (action) => {
@@ -300,6 +329,52 @@ describe('project child mutation authorization', () => {
     expect(state.deleted[key]).toBe(true);
     expect(state.writes.length).toBeGreaterThan(0);
   });
+
+  it.each(deletions)('%s deletion requires coarse project:update permission', async (_name, remove, key) => {
+    state.coarseUpdateDenied = true;
+    await remove();
+    expect(state.writes).toEqual([]);
+    expect(state.deleted[key]).toBe(false);
+  });
+
+  const completeDeletedFields = [
+    'project_task_dependencies.lead_lag_days',
+    'project_task_dependencies.notes',
+    'task_resources.assigned_to',
+    'task_resources.role',
+    'project_task_comments.thread_id',
+    'project_task_comments.parent_comment_id',
+    'project_task_comment_reactions.emoji',
+    'project_task_comment_reactions.reaction_id',
+  ] as const;
+
+  it.each([deletions[0], deletions[1]] as const)(
+    '%s deletion blocks every schema field removed by task cascades',
+    async (_name, remove) => {
+      for (const field of completeDeletedFields) {
+        state.writes = [];
+        state.deleted = { phase: false, project: false, status: false };
+        state.decisions.set('p1', { allowed: true, redactedFields: [field] });
+        await remove();
+        expect(state.writes, field).toEqual([]);
+        expect(state.deleted.project || state.deleted.phase, field).toBe(false);
+      }
+    },
+  );
+
+  it.each([deletions[0], deletions[1]] as const)(
+    '%s deletion checks redacted dependency fields on surviving project parents',
+    async (_name, remove) => {
+      state.deletingPhaseIds = ['phase-in-project'];
+      state.deletingTaskIds = ['task-being-deleted'];
+      state.dependencyRows = [{ predecessor_task_id: 'task-being-deleted', successor_task_id: 'surviving-task' }];
+      state.dependencyProjectIds = ['p2'];
+      state.decisions.set('p2', { allowed: true, redactedFields: ['project_task_dependencies.notes'] });
+      await remove();
+      expect(state.writes).toEqual([]);
+      expect(state.deleted.project || state.deleted.phase).toBe(false);
+    },
+  );
 
   it('deleteProjectStatus rejects an unmapped or differently mapped project before deleting shared rows', async () => {
     state.statusProjects = ['p2'];
