@@ -17,6 +17,7 @@ import logger from "@alga-psa/core/logger";
 import {
   fixedMemberContributionCents,
   fixedRateBasisOf,
+  legacyRecurringQuantity,
   type FixedRateBasis,
 } from "./fixedMemberRate";
 
@@ -620,10 +621,16 @@ export function resolveFixedLineRate(
   for (const service of input.planServices) {
     const member = perService.get(service.config_id);
     const revision = effectiveUnitPricingRevision(input, service);
-    const effectiveService =
-      revision?.quantity === null || revision?.quantity === undefined
-        ? service
-        : { ...service, configuration_quantity: revision.quantity };
+    const effectiveService = revision?.quantity !== null && revision?.quantity !== undefined
+      ? { ...service, configuration_quantity: revision.quantity }
+      : service.item_kind === "product"
+        ? {
+            ...service,
+            configuration_quantity: legacyRecurringQuantity(
+              service.configuration_quantity ?? service.service_quantity ?? service.quantity,
+            ),
+          }
+        : service;
     const contribution = member
       ? memberContributionCents(member, effectiveService)
       : null;
