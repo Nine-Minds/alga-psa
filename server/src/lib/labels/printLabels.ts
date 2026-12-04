@@ -199,7 +199,7 @@ function normalizeSubjects(request: PrintLabelsRequest): { subjects: ResolvedLab
   }
   const subjects: ResolvedLabelSubject[] = [];
   for (const raw of rawLabels as unknown[]) {
-    const item = raw as { labelClass?: unknown; recordId?: unknown; linkedAssetId?: unknown } | null;
+    const item = raw as { labelClass?: unknown; recordId?: unknown; linkedAssetId?: unknown; locationId?: unknown } | null;
     if (!item || typeof item !== 'object' || typeof item.recordId !== 'string' || !UUID.test(item.recordId)) {
       return badLabels;
     }
