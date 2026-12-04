@@ -238,6 +238,12 @@ export default defineConfig({
       'src/components/billing-dashboard/contracts/wizard-steps/templateLineAmounts.test.ts',
       'src/components/billing-dashboard/contracts/wizard-steps/templatePickerOption.test.ts',
       'src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.fallback.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.clientCadence.test.tsx',
+      // A client-cadence line cannot be authored with no client to follow.
+      'src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.unassignedClient.test.tsx',
+      // A failed frequency audit must not read as "no mismatches".
+      'src/components/billing-dashboard/contracts/ContractCadenceFrequencyAuditPanel.loadFailure.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/ContractCreatedConfirmation.test.tsx',
       'src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/service-configurations/HourlyServiceConfigPanel.hourlyTerms.test.tsx',

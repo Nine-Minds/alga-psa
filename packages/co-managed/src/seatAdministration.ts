@@ -90,6 +90,8 @@ export interface CoManagedSeatArrangementPanel {
   seats: number;
   /** Active technicians plus pending invitations: the seats the arrangement has committed. */
   usedSeats: number;
+  /** How the allocation is paid for. Only a paid allocation can take more seats from the pool. */
+  fundingSource: 'paid' | 'seat_trial';
   technicians: CoManagedSeatTechnicianRow[];
   boardScope: CoManagedSeatBoardScopeEntry[];
   sharedProjectIds: string[];
@@ -107,7 +109,7 @@ export async function readCoManagedSeatArrangementPanel(
     .where('client_id', input.clientId).where('state', 'active').first();
   if (!arrangement) return null;
   const [allocation, client, assignments, scope, grants] = await Promise.all([
-    sponsor.table('co_managed_allocations').where('allocation_id', arrangement.allocation_id).first('seats'),
+    sponsor.table('co_managed_allocations').where('allocation_id', arrangement.allocation_id).first('seats', 'funding_source'),
     sponsor.table('clients').where('client_id', input.clientId).first('client_name'),
     sponsor.table('co_managed_seat_assignments').where('arrangement_id', arrangement.arrangement_id)
       .whereNot('state', 'revoked').orderBy('created_at').select('assignment_id', 'state', 'invitation_id', 'user_id', 'contact_id'),
@@ -142,7 +144,8 @@ export async function readCoManagedSeatArrangementPanel(
   return {
     arrangementId: arrangement.arrangement_id, clientId: arrangement.client_id, clientName: client?.client_name ?? null,
     allocationId: arrangement.allocation_id, state: 'active', revision: arrangement.revision,
-    seats: Number(allocation?.seats ?? 0), usedSeats: assignments.length, technicians,
+    seats: Number(allocation?.seats ?? 0), usedSeats: assignments.length,
+    fundingSource: allocation?.funding_source === 'seat_trial' ? 'seat_trial' : 'paid', technicians,
     boardScope: scope.map((row) => ({ boardId: row.board_id, canCreate: row.can_create })),
     sharedProjectIds: grants.map((row) => row.project_id),
     handoffDefaults: coManagedSeatHandoffDefaults(arrangement.handoff_defaults),

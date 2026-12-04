@@ -22,7 +22,7 @@ const makeBuilder = (table: string) => {
     }
     return builder;
   });
-  builder.select = vi.fn(() => builder);
+  builder.select = vi.fn(() => table === 'client_contracts' ? Promise.resolve([]) : builder);
   builder.forUpdate = vi.fn(() => builder);
   builder.first = vi.fn(async () => {
     if (table === 'contract_template_lines') return undefined;

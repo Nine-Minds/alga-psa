@@ -55,6 +55,7 @@ import {
 } from '../workflow-designer/useWorkflowRunTriggerPresentation';
 import {
   buildRunDisplayError,
+  localizeWorkflowCadenceError,
   getWorkflowRunLaunchFailure,
   buildStepDisplayError,
   getWorkflowErrorCode,
@@ -326,6 +327,8 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
   onClose
 }) => {
   const { t } = useTranslation('msp/workflows');
+  useTranslation('msp/contract-lines');
+  useTranslation('features/billing');
   const formatWorkflowRunStatus = useFormatWorkflowRunStatus();
   const formatWorkflowStepStatus = useFormatWorkflowStepStatus();
   const formatWorkflowLogLevel = useFormatWorkflowLogLevel();
@@ -580,25 +583,26 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     [invocations, selectedStepPath]
   );
   const selectedStepDisplayError = useMemo(
-    () => buildStepDisplayError(selectedStep, stepInvocations),
-    [selectedStep, stepInvocations]
+    () => buildStepDisplayError(selectedStep, stepInvocations, t),
+    [selectedStep, stepInvocations, t]
   );
   const stepDisplayErrorsByPath = useMemo(() => {
     const map = new Map<string, WorkflowDisplayError>();
     steps.forEach((step) => {
       const displayError = buildStepDisplayError(
         step,
-        invocations.filter((invocation) => invocation.step_path === step.step_path)
+        invocations.filter((invocation) => invocation.step_path === step.step_path),
+        t,
       );
       if (displayError) {
         map.set(step.step_path, displayError);
       }
     });
     return map;
-  }, [steps, invocations]);
+  }, [steps, invocations, t]);
   const runDisplayError = useMemo(
-    () => buildRunDisplayError(run, steps, invocations),
-    [run, steps, invocations]
+    () => buildRunDisplayError(run, steps, invocations, t),
+    [run, steps, invocations, t]
   );
   // A run that never reached the workflow engine gets the Run dialog's plain-language explanation.
   const runLaunchFailure = useMemo(() => {
@@ -1574,7 +1578,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                           {getWorkflowErrorCode(invocation.error_json)}
                         </Badge>
                       )}
-                      <div className="text-xs text-destructive mt-1">{invocation.error_message}</div>
+                      <div className="text-xs text-destructive mt-1">{localizeWorkflowCadenceError(invocation.error_json, invocation.error_message, t)}</div>
                     </div>
                   )}
                   <div className="text-xs text-gray-500 mt-1">

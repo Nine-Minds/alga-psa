@@ -686,6 +686,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
               discounts={working.discounts ?? []}
               adjustments={working.adjustments ?? []}
               currencyCode={working.currency_code}
+              clientBillingCycle={working.invoice_schedule?.billing_cycle ?? null}
               modifiedLineKeys={modifiedLineKeys}
               hasModifications={hasModifications}
               focusedLineKey={focusedLineKey}

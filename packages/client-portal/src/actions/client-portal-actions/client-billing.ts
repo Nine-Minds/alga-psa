@@ -234,7 +234,11 @@ export const getClientContractLine = withAuth(async (user, { tenant }): Promise<
           'cc.client_id',
           'cc.start_date',
           'cc.end_date',
-          'sc.category_name as service_category_name'
+          'sc.category_name as service_category_name',
+          // Under client cadence the line is billed once per THIS cycle,
+          // whatever its own frequency column says, so the screens that state a
+          // frequency can state the one the customer is charged on.
+          'cli.billing_cycle as client_billing_cycle'
         )
         .orderBy([
           { column: 'cl.is_active', order: 'desc' },
@@ -244,6 +248,7 @@ export const getClientContractLine = withAuth(async (user, { tenant }): Promise<
       scopedDb.tenantJoin(planQuery, 'contracts as c', 'cc.contract_id', 'c.contract_id');
       scopedDb.tenantJoin(planQuery, 'contract_lines as cl', 'c.contract_id', 'cl.contract_id');
       scopedDb.tenantJoin(planQuery, 'service_categories as sc', 'cl.service_category', 'sc.category_id', { type: 'left' });
+      scopedDb.tenantJoin(planQuery, 'clients as cli', 'cc.client_id', 'cli.client_id');
       return await planQuery as any;
     });
 

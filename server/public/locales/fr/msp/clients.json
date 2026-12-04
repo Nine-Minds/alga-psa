@@ -687,7 +687,7 @@
     "weekday": "Jour de la semaine",
     "selectWeekday": "Sélectionnez le jour de la semaine...",
     "firstCycleStartDate": "Date de début du premier cycle (UTC)",
-    "firstCycleStartHelp": "Utilisé pour établir une parité stable ; laissez vide pour les cycles bihebdomadaires.",
+    "firstCycleStartHelp": "Utilisé pour établir une parité stable ; laissez vide pour les cycles récurrents toutes les deux semaines.",
     "startMonth": "Mois de début",
     "selectMonth": "Sélectionnez le mois...",
     "historyStartDate": "Date de début de l'historique de facturation (facultatif)",
@@ -695,7 +695,7 @@
     "billingPeriodsSemantics": "Les périodes de facturation utilisent la sémantique [début, fin). La date de fin est le début de la période suivante.",
     "rollingNoAnchor": "Roulant (pas d'ancre)",
     "weeklyRolling": "Hebdomadaire (roulant)",
-    "biWeeklyRolling": "Bihebdomadaire (continu)",
+    "biWeeklyRolling": "Toutes les deux semaines (continu)",
     "createInProgress": "Création...",
     "previewLoading": "Chargement de l'aperçu de la cadence client...",
     "currentScheduleLoading": "Chargement du planning actuel...",
@@ -706,7 +706,7 @@
     "uninvoicedCyclesToRegenerate": "Cycles non facturés à régénérer : {{count}}",
     "cycleOptions": {
       "weekly": "Hebdomadaire",
-      "bi-weekly": "Bihebdomadaire",
+      "bi-weekly": "Toutes les deux semaines",
       "monthly": "Mensuel",
       "quarterly": "Trimestriel",
       "semi-annually": "Semestriellement",
@@ -752,7 +752,9 @@
       "periods": "{{count}} période(s) de facturation à venir sur {{lines}} ligne(s) de contrat seront reconstruites selon le nouveau calendrier.",
       "from": "Reconstruit à partir du {{date}}.",
       "billedPreserved": "Les charges déjà facturées sont conservées et ne changeront pas.",
-      "confirmHint": "Choisissez « Confirmer et enregistrer » pour appliquer."
+      "confirmHint": "Choisissez « Confirmer et enregistrer » pour appliquer.",
+      "perPeriodRates": "{{count}} ligne(s) de contrat sont facturées par période de facturation client. Leur tarif n'est pas proportionné : chacune facturera désormais son montant complet à chaque période {{cycle}}.",
+      "perPeriodExample": "Par exemple, une ligne de {{amount}} facturera {{amount}} à chaque période {{cycle}}."
     }
   },
   "clientContractAssignment": {

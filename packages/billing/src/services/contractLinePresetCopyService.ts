@@ -15,7 +15,10 @@ import {
     IContractLineFixedConfig,
     IContractLineServiceConfiguration,
     IUser,
+    IUserWithRoles,
 } from '@alga-psa/types';
+import { resolveCopiedClientCadenceFrequency, type DivergentFrequencyResolution } from '@shared/billingClients/clientCadenceFrequencyRule';
+import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
 import { resolveRecurringAuthoringPolicy } from '@shared/billingClients/recurringAuthoringPolicy';
 
 import ContractLine from '../models/contractLine';
@@ -32,6 +35,7 @@ import { getAnalyticsAsync } from '../lib/authHelpers';
 import { hasBundleFixedService, isUnitFixedService } from '../lib/fixedServiceBasis';
 import { normalizeContractLineDate, validateContractLineWindow } from '../lib/billing/contractLineWindow';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
+import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
 
 export class ContractLinePresetDomainError extends Error {
     constructor(message: string) {
@@ -86,7 +90,7 @@ export async function captureCopiedLineAnalytics(
  */
 export async function copyPresetLinesInTransaction(
     trx: Knex.Transaction,
-    user: IUser,
+    user: IUserWithRoles,
     tenantId: string,
     contractId: string,
     entries: Array<{ preset_id: string; overrides?: ContractLinePresetCopyOverrides }>,
@@ -125,6 +129,7 @@ export function assertNonNegativeRate(value: number | string | null | undefined,
 
 /** Per-contract overrides applied while copying a preset into a contract line. */
 export type ContractLinePresetCopyOverrides = {
+    divergent_frequency_resolution?: DivergentFrequencyResolution;
     base_rate?: number | null;
     services?: Record<string, { custom_rate?: number }>;
     minimum_billable_time?: number;
@@ -139,13 +144,13 @@ export type ContractLinePresetCopyOverrides = {
  * The preset copy itself, on a caller-owned transaction, so a flow that must
  * also write the contract header and its client assignment atomically (the
  * quick-add contract save) commits the lines with them instead of leaving a
- * half-built contract behind. Authorization and error mapping belong to the
- * caller; `copyPresetToContractLine` (contractLinePresetActions) is the
- * standalone action wrapper.
+ * half-built contract behind. Billing permission and error mapping belong to
+ * the caller; client scope is checked here before reading the destination's
+ * schedule. `copyPresetToContractLine` is the standalone action wrapper.
  */
 export async function copyPresetToContractLineInTransaction(
     trx: Knex.Transaction,
-    user: IUser,
+    user: IUserWithRoles,
     tenantId: string,
     contractId: string,
     presetId: string,
@@ -158,6 +163,7 @@ export async function copyPresetToContractLineInTransaction(
      */
     analyticsSink?: ContractLineCopiedAnalytics[],
 ): Promise<string> {
+    await assertContractClientScope(trx, tenantId, user, contractId);
     // Recurring rates come from overrides, preset services and the preset
     // fixed config; reject a negative value at any of those sources.
     assertNonNegativeRate(overrides?.base_rate, 'Base rate');
@@ -191,9 +197,16 @@ export async function copyPresetToContractLineInTransaction(
         preset.contract_line_type === 'Fixed'
             ? await ContractLinePresetFixedConfig.getByPresetId(trx, presetId)
             : null;
+    const copiedCadence = resolveCopiedClientCadenceFrequency({
+        sourceCadenceOwner: overrides?.cadence_owner ?? preset.cadence_owner,
+        sourceBillingFrequency: preset.billing_frequency,
+        authoredRate: overrides?.base_rate !== undefined ? overrides.base_rate : presetFixedConfig?.base_rate,
+        clientBillingCycle: await getOwnerClientBillingCycleForContract(trx, tenantId, contractId),
+        resolution: overrides?.divergent_frequency_resolution,
+    });
     const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
         lineType: preset.contract_line_type ?? null,
-        cadenceOwner: overrides?.cadence_owner ?? preset.cadence_owner,
+        cadenceOwner: copiedCadence.cadence_owner,
         // The preset's timing is a stored value being copied, not a user choice:
         // a stale advance on an Hourly/Usage preset normalizes to arrears.
         fallbackBillingTiming: preset.billing_timing,
@@ -218,7 +231,7 @@ export async function copyPresetToContractLineInTransaction(
     const contractLineData: Omit<IContractLine, 'contract_line_id' | 'tenant' | 'created_at' | 'updated_at'> = {
         contract_line_name: preset.preset_name,
         contract_line_type: preset.contract_line_type,
-        billing_frequency: preset.billing_frequency,
+        billing_frequency: copiedCadence.billing_frequency ?? preset.billing_frequency,
         billing_timing: recurringAuthoringPolicy.billingTiming,
         cadence_owner: recurringAuthoringPolicy.cadenceOwner,
         service_category: undefined, // Presets don't have service_category

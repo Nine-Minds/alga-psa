@@ -719,6 +719,7 @@
     "usage": {
       "notFoundRefresh": "Förbrukningsposten hittades inte. Den kan ha raderats. Ladda om sidan och försök igen.",
       "bucketUpdateFailed": "Det gick inte att uppdatera timpottens förbrukning för denna förbrukningspost. Ladda om sidan och försök igen.",
+      "bucketPeriodConflict": "Timpottens period överlappar redan registrerad förbrukning. Granska timpottens tidigare förbrukningsperioder innan du registrerar mer förbrukning.",
       "invalidValue": "Den valda förbrukningsposten, kunden, tjänsten eller avtalsraden är ogiltig. Ladda om sidan och försök igen.",
       "referenceMissing": "Den valda kunden, tjänsten eller avtalsraden är inte längre giltig. Ladda om sidan och försök igen.",
       "duplicate": "Det finns redan en förbrukningspost som står i konflikt med denna. Ladda om sidan och försök igen.",
@@ -810,5 +811,17 @@
       "alreadyInvoiced": "Den posten har redan fakturerats.",
       "contractLineNotFound": "Den avtalsraden finns inte längre."
     }
+  },
+  "cadenceFrequencyAudit": {
+    "amount": "{{amount}} per {{cycle}} period; månadsvärde {{billedMonthly}} (angiven frekvens: {{authoredMonthly}}/månad).",
+    "amountDormant": "Faktureras inte i dag: avtalsraden, dess avtal eller dess kundkoppling är inaktiv, eller så omfattar dess datum inte i dag. När den är aktiv debiteras priset en gång per kundens faktureringsperiod.",
+    "amountUnavailable": "Belopp per period saknas; öppna avtalsraden för prisuppgifter.",
+    "loadError": "Det gick inte att läsa in fler avtalsrader. Försök igen.",
+    "initialLoadError": "Det gick inte att läsa in kontrollen av avtalsradernas faktureringsintervall. Försök igen.",
+    "title": "Avtalsrader som faktureras med ett annat intervall än det angivna",
+    "description": "{{count}} avtalsrad(er) faktureras enligt kundens faktureringsschema men anger ett annat faktureringsintervall. Varje rad debiterar hela priset en gång per kundens faktureringsperiod så länge raden är aktiv. Öppna avtalsraden och fakturera den enligt avtalets eget schema eller bekräfta priset per kundperiod.",
+    "row": "{{client}} – {{contract}} / {{line}}: angiven som {{frequency}}, faktureras varje {{cycle}} period",
+    "rowDormant": "{{client}} – {{contract}} / {{line}}: angiven som {{frequency}}, skulle faktureras varje {{cycle}} period",
+    "more": "och {{count}} till"
   }
 }
