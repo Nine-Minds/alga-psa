@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { submitPortalServiceRequest } from '../../lib/service-requests/submissionService';
+import { getServiceRequestSubmissionDetailForDefinition } from '../../lib/service-requests/submissionHistory';
 import {
   resolveLookupLabels,
   resolveLookupOptions,
@@ -298,6 +299,12 @@ describe('service request lookup fields', () => {
     expect(description).toContain('Manager is Jane Manager');
     expect(description).toContain('"text":"Jane Manager"'); // the answers table row
     expect(description).not.toContain(fx.managerId);
+
+    // The MSP submission detail carries the version's questions and the manager's name for it.
+    const adminDetail = await getServiceRequestSubmissionDetailForDefinition(db, fx.tenant, definitionId, result.submissionId);
+    expect(adminDetail?.lookup_labels).toEqual({ manager: 'Jane Manager' });
+    expect((adminDetail?.form_schema_snapshot as any)?.fields?.map((field: any) => field.key)).toContain('manager');
+    expect(adminDetail?.attachments).toEqual([]);
   });
 
   describe('security: a posted id must resolve inside the field\'s own options', () => {
