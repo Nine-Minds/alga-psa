@@ -99,6 +99,11 @@ describe('TicketService materials', () => {
     expect(listed[0]).not.toHaveProperty('catalog_cost_currency');
     expect(listed[0]).toMatchObject({ billing_mode: 'billable', service_name: 'SSD Drive' });
 
+    // bigint rate can arrive from the driver as a string; the REST shape documents a number.
+    core.listMaterials.mockResolvedValueOnce([materialRow({ rate: '140000' })]);
+    const [stringRate] = await service.getTicketMaterials(ticketId, context);
+    expect(stringRate.rate).toBe(140000);
+
     core.addMaterial.mockResolvedValueOnce({ ticket_material_id: materialId });
     core.listMaterials.mockResolvedValueOnce([withCost(materialRow())]);
     const created = await service.addTicketMaterial(ticketId, { service_id: 'service-1', quantity: 1, rate: 7500, currency_code: 'USD' }, context);

@@ -32,4 +32,11 @@ describe('Ticket materials controller contract', () => {
     expect(addMaterial).not.toMatch(/billing_mode|contract_id|asset_ownership/);
     expect(addMaterial).toContain('addTicketMaterial(ticketId, validatedData');
   });
+
+  it('S6: POST runs under the API-key user so the post-commit delivered-asset creation (createAsset server action) has a caller', () => {
+    const source = readControllerSource();
+    const addMaterial = source.slice(source.indexOf('  addMaterial() {'), source.indexOf('  addComment() {'));
+    expect(addMaterial).toContain('return await this.runWithApiKeyContext(apiRequest, async () => {');
+    expect(addMaterial).not.toContain('runWithTenant(');
+  });
 });

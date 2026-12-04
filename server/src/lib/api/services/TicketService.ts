@@ -1786,8 +1786,10 @@ export class TicketService extends BaseService<ITicket> {
     // asset's ownership, and adds is_serialized / quantity_locked.
     const rows = await listMaterials(knex, context.tenant, 'ticket', ticketId);
     // Catalog unit cost is not part of the REST shape (also covers the POST response, which reloads through here).
-    // LEVERAGE: pattern rest-material-cost-strip — same strip as ProjectService.getProjectMaterials; a shared REST projection of listMaterials rows would own it.
-    return rows.map(({ catalog_unit_cost: _cost, catalog_cost_currency: _costCurrency, ...material }: any) => material) as ITicketMaterial[];
+    // rate is bigint; the pg driver can hand it back as a string, and the documented REST shape is a number.
+    // LEVERAGE: pattern rest-material-cost-strip — same strip + rate coercion as ProjectService.getProjectMaterials; a shared REST projection of listMaterials rows would own it.
+    return rows.map(({ catalog_unit_cost: _cost, catalog_cost_currency: _costCurrency, ...material }: any) =>
+      ({ ...material, rate: Number(material.rate) })) as ITicketMaterial[];
   }
 
   async addTicketMaterial(
