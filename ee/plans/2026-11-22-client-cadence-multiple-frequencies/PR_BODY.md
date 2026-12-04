@@ -195,6 +195,26 @@ own frequency is stored, exactly as before this card. `AddContractLinesDialog`
 now takes `clientId` and gates both the refusal and that sentence on a client
 being assigned; the contract header's cycle notice carries the same guard.
 
+The line editor on that screen was the last copy of the same mistake, and the
+worst of them: with no client it disabled the Cadence Owner select in BOTH
+directions — including the move to the contract's own schedule, which needs no
+client cycle at all — behind the sentence "the client's billing schedule is
+unavailable", and the Frequency cell read "Client schedule unavailable" instead
+of the line's stored frequency. The server refuses none of it
+(`resolveAuthoringBillingFrequency` returns the authored frequency when there is
+no client cycle), so the screen was stricter than the rule it enforced, on
+exactly the 19 non-template contracts with a null owner and no `client_contracts`
+row. The disable, the handler guard and the notice now test
+`clientId && !clientBillingCycle`; a client-less contract instead gets the
+"no client is assigned" notice on a client-cadence line, and the Frequency cell
+shows the stored frequency as it did before this card. The three other readers
+of a missing cycle on this path were checked against the same rule and left
+alone: `CreateCustomContractLineDialog` (the client-less case already has its own
+notice and its Cadence Owner select is enabled, so the save refusal is an
+answerable one, not a dead end), `useContractLinePresetSelection`
+(no cycle → no divergence to answer, which is what the server concludes too) and
+`wizard-steps/templateLineFrequency.ts` (templates have no client by design).
+
 ## Validation
 
 The committed reproduction covers six monthly windows: the quarterly fixed line
