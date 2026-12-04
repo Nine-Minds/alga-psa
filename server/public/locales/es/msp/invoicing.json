@@ -3055,7 +3055,8 @@
       "asset-identity": "Etiqueta de activo",
       "stock-unit-identity": "Etiqueta de unidad de inventario",
       "staging-container": "Etiqueta de contenedor de preparación",
-      "rma-work-tag": "Etiqueta RMA"
+      "rma-work-tag": "Etiqueta RMA",
+      "product-identity": "Etiqueta de producto"
     },
     "labelFields": {
       "clientName": "Nombre del cliente",
@@ -3068,7 +3069,14 @@
       "custodyLocation": "Ubicación de custodia",
       "nextAction": "Próxima acción",
       "tenantLogo": "Logotipo de la empresa",
-      "tenantName": "Nombre de la empresa"
+      "tenantName": "Nombre de la empresa",
+      "productPrice": "Precio",
+      "productStorageLocation": "Ubicación de almacenamiento",
+      "productForLine": "Para (cliente / orden)",
+      "productManufacturerBarcode": "Código de barras del fabricante",
+      "productVendor": "Proveedor",
+      "productCategory": "Categoría de producto",
+      "productUnitOfMeasure": "Unidad de medida"
     }
   },
   "errors": {

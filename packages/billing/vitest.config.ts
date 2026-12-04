@@ -197,6 +197,9 @@ export default defineConfig({
       'src/components/invoice-designer/utils/documentKind.test.ts',
       // Designer FIELDS-panel locale copy must match the field catalog in every locale.
       'src/components/invoice-designer/fields/fieldLocaleParity.test.ts',
+      // A label class or field added to the contracts needs its name in every locale,
+      // or a translated designer shows English beside its translated siblings.
+      'src/components/billing-dashboard/documents/labelClassLocaleParity.test.ts',
       // Country-driven date shape: a document is dated the way its recipient
       // writes dates, whatever language it is written in.
       'src/lib/invoice-template-ast/fieldFormatting.country.test.ts',

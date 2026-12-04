@@ -3018,7 +3018,8 @@
       "asset-identity": "Asset label",
       "stock-unit-identity": "Stock unit label",
       "staging-container": "Staging box label",
-      "rma-work-tag": "RMA tag"
+      "rma-work-tag": "RMA tag",
+      "product-identity": "Product label"
     },
     "labelFields": {
       "clientName": "Client name",
@@ -3031,7 +3032,14 @@
       "custodyLocation": "Custody location",
       "nextAction": "Next action",
       "tenantLogo": "Company logo",
-      "tenantName": "Company name"
+      "tenantName": "Company name",
+      "productPrice": "Price",
+      "productStorageLocation": "Storage location",
+      "productForLine": "For (client / order)",
+      "productManufacturerBarcode": "Manufacturer barcode",
+      "productVendor": "Vendor",
+      "productCategory": "Product category",
+      "productUnitOfMeasure": "Unit of measure"
     }
   },
   "errors": {

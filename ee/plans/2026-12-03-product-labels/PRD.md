@@ -252,7 +252,11 @@ written to remove. `LabelPrintDialog.test.tsx` keeps main's regression case: wit
 template's id, the option still shows the name the API returned.
 
 Every string the feature itself adds to a screen — the print dialog, the five entry-point actions, the Stock
-notices — is in all eleven locale packs. The designer's new class name and seven field labels go through
-`t('documentTemplates.labelClasses.*' / '.labelFields.*')` with an English default, exactly like the five
-classes and nine fields already there; those two key spaces are absent from every locale pack today, which is
-pre-existing and class-wide, not something this card introduced.
+notices — is in all eleven locale packs. So are the designer's new class name and its seven field labels:
+`documentTemplates.labelClasses.product-identity` and `documentTemplates.labelFields.product*` are translated
+in `de`, `es`, `fr`, `it`, `nl`, `pl`, `pt` and `sv` beside the five classes and eleven fields that were already
+there, with `xx`/`yy` regenerated — a translated template list must not show four German class names and one
+English one. The terms reuse the packs' own wording (`Vendor` → `Lieferant`/`Proveedor`, `Unit of measure` →
+`Maßeinheit`/`Unidad de medida`), and `labelClassLocaleParity.test.ts` now fails if a label class or product
+field reaches the contracts without its name in all eleven packs. The seven worksheet `asset*` field labels main
+added are still English-only; that is prior debt this card did not touch.

@@ -3018,7 +3018,8 @@
       "asset-identity": "Asset-Etikett",
       "stock-unit-identity": "Lagereinheiten-Etikett",
       "staging-container": "Bereitstellungskarton-Etikett",
-      "rma-work-tag": "RMA-Etikett"
+      "rma-work-tag": "RMA-Etikett",
+      "product-identity": "Produktetikett"
     },
     "labelFields": {
       "clientName": "Kundenname",
@@ -3031,7 +3032,14 @@
       "custodyLocation": "Aufbewahrungsort",
       "nextAction": "Nächste Aktion",
       "tenantLogo": "Firmenlogo",
-      "tenantName": "Firmenname"
+      "tenantName": "Firmenname",
+      "productPrice": "Preis",
+      "productStorageLocation": "Lagerort",
+      "productForLine": "Für (Kunde / Auftrag)",
+      "productManufacturerBarcode": "Hersteller-Barcode",
+      "productVendor": "Lieferant",
+      "productCategory": "Produktkategorie",
+      "productUnitOfMeasure": "Maßeinheit"
     }
   },
   "errors": {

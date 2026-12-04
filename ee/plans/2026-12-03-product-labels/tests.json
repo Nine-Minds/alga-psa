@@ -194,5 +194,12 @@
     "featureIds": ["F015", "F016", "F017", "F018"],
     "implemented": true,
     "description": "No screen mounts the print dialog before a print is asked for: the product catalog, Stock Overview, PO receiving, a sales order line and a transfer row each render the dialog component zero times until their action is used, so a screen nobody prints from loads none of the print path (ProductsManager.printLabels.test.tsx, inventoryProductLabels.printLabels.test.tsx)"
+  },
+  {
+    "id": "T029",
+    "commitGroup": "i18n",
+    "featureIds": ["F020"],
+    "implemented": true,
+    "description": "Every label class, and every product label field, is named in all eleven locale packs: the designer's class dropdown, the template list's Class column and the label-field checkboxes cannot show English beside their translated siblings (labelClassLocaleParity.test.ts)"
   }
 ]
