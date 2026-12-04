@@ -237,6 +237,32 @@ function effectiveUnitPricingRevision(
   return applicable[0] ?? null;
 }
 
+function eligibleLegacyDefaultRate(
+  input: Pick<ResolveFixedLineRateInput, "period" | "currency" | "catalogPrices" | "tenantDefaultCurrency">,
+  service: PlanServiceRateRow,
+): number | null {
+  if (!input.tenantDefaultCurrency || input.tenantDefaultCurrency !== input.currency) {
+    return null;
+  }
+  const hasEffectiveCurrencyPrice =
+    selectEffectiveServicePrice(
+      input.catalogPrices,
+      service.service_id,
+      input.currency,
+      input.period.start,
+    ) !== null;
+  const hasForeignPrimaryPrice = hasForeignPrimaryCurrencyPrice(
+    input.catalogPrices,
+    service.service_id,
+    input.currency,
+    input.period.start,
+  );
+  if (hasEffectiveCurrencyPrice || hasForeignPrimaryPrice) {
+    return null;
+  }
+  return toCents(service.default_rate);
+}
+
 /** Member-level chain: first non-null wins. */
 export function resolveMemberRate(
   input: Pick<
@@ -266,8 +292,11 @@ export function resolveMemberRate(
         input.currency,
         periodStart,
       );
+      const rateCents = catalogRate
+        ? catalogRate.rateCents
+        : eligibleLegacyDefaultRate(input, service);
       return {
-        rateCents: catalogRate?.rateCents ?? null,
+        rateCents,
         source: "unit_revision",
         sourceId: revision.revision_id ?? null,
         provenance: "inherited",
@@ -361,38 +390,20 @@ export function resolveMemberRate(
 
   // 5. Legacy `service_catalog.default_rate`, only for the tenant default
   //    currency and only when no `service_prices` row exists at all.
-  const isDefaultCurrency =
-    !input.tenantDefaultCurrency ||
-    input.tenantDefaultCurrency === input.currency;
-  const hasEffectiveCurrencyPrice =
-    selectEffectiveServicePrice(
-      input.catalogPrices,
-      service.service_id,
-      input.currency,
-      periodStart,
-    ) !== null;
-  const hasForeignPrimaryPrice = hasForeignPrimaryCurrencyPrice(
-    input.catalogPrices,
-    service.service_id,
-    input.currency,
-    periodStart,
-  );
-  if (isDefaultCurrency && !hasEffectiveCurrencyPrice && !hasForeignPrimaryPrice) {
-    const legacyRateCents = toCents(service.default_rate);
-    if (legacyRateCents !== null) {
-      // Transitional fallback made measurable: every hit is residue the
-      // "retire service_catalog.default_rate" follow-up can shrink to zero.
-      logger.warn(
-        `[resolveFixedLineRate] catalog_legacy fallback used for service ${service.service_id} in ${input.currency}; migrate it to service_prices.`,
-      );
-      return {
-        rateCents: legacyRateCents,
-        source: "catalog_legacy",
-        sourceId: service.service_id,
-        provenance: "inherited",
-        basis: "per_unit",
-      };
-    }
+  const legacyRateCents = eligibleLegacyDefaultRate(input, service);
+  if (legacyRateCents !== null) {
+    // Transitional fallback made measurable: every hit is residue the
+    // "retire service_catalog.default_rate" follow-up can shrink to zero.
+    logger.warn(
+      `[resolveFixedLineRate] catalog_legacy fallback used for service ${service.service_id} in ${input.currency}; migrate it to service_prices.`,
+    );
+    return {
+      rateCents: legacyRateCents,
+      source: "catalog_legacy",
+      sourceId: service.service_id,
+      provenance: "inherited",
+      basis: "per_unit",
+    };
   }
 
   return { rateCents: null, source: null, sourceId: null, provenance: "inherited", basis: "per_unit" };

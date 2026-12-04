@@ -1506,6 +1506,10 @@ describe('Contract quantity & usage semantics — period totals and recurring se
     });
 
     it('T9: a price book rate moves a catalog-policy unit revision (preview and billing) and leaves an override revision alone', async () => {
+      await context.db('default_billing_settings')
+        .insert({ tenant: context.tenantId, default_currency_code: 'USD' })
+        .onConflict('tenant')
+        .merge({ default_currency_code: 'USD' });
       const seatLine = async (name: string, policy: 'catalog' | 'override', overrideRate: number | null) => {
         const contractLineId = await context.createEntity('contract_lines', {
           contract_line_name: name, billing_frequency: 'monthly', is_custom: false, contract_line_type: 'Fixed',
@@ -1513,7 +1517,18 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         }, 'contract_line_id');
         const seat = await addSeatService(contractLineId, { serviceName: name, quantity: 10, unitRateCents: 10000, taxRegion: 'US-NY' });
         await assignContractLineToClient(context, contractLineId, { startDate: createTestDateISO({ year: 2023, month: 1, day: 1 }) });
-        await updateCatalogPrice(context, seat.serviceId, { rateCents: 12000, effectiveDate: '2023-02-01' });
+        if (policy === 'catalog') {
+          // First catalog price is published in March. February follows the
+          // configured-currency legacy default at 12000 cents.
+          await context.db('service_prices')
+            .where({ tenant: context.tenantId, service_id: seat.serviceId })
+            .del();
+          await context.db('service_catalog')
+            .where({ tenant: context.tenantId, service_id: seat.serviceId })
+            .update({ default_rate: 12000 });
+        } else {
+          await updateCatalogPrice(context, seat.serviceId, { rateCents: 12000, effectiveDate: '2023-02-01' });
+        }
         const scheduled = await scheduleUnitPricingRevision({
           // Deliberately differs from the stored member quantity (10): preview
           // and billing must both use the effective revision quantity.
@@ -1565,6 +1580,27 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       expect(february.subtotal).toBe(144000 + 90000);
       const march = unwrapInvoiceResult(await generateInvoiceForCycle(await setupInvoiceCycle(2023, 4, 1)));
       expect(march.subtotal).toBe(156000 + 90000);
+      const catalogLineInvoiceTotal = async (invoiceId: string) => {
+        const charge = await context.db('invoice_charges as ic')
+          .join('invoice_charge_details as iid', function joinDetail() {
+            this.on('iid.item_id', '=', 'ic.item_id').andOn('iid.tenant', '=', 'ic.tenant');
+          })
+          .join('contract_line_service_configuration as clsc', function joinConfiguration() {
+            this.on('clsc.config_id', '=', 'iid.config_id').andOn('clsc.tenant', '=', 'iid.tenant');
+          })
+          .where('ic.tenant', context.tenantId)
+          .where('ic.invoice_id', invoiceId)
+          .where('clsc.contract_line_id', catalogLine.contractLineId)
+          .first('ic.net_amount');
+        return Number(charge?.net_amount ?? NaN);
+      };
+      const februaryCatalogTotal = await catalogLineInvoiceTotal(february.invoice_id);
+      const marchCatalogTotal = await catalogLineInvoiceTotal(march.invoice_id);
+      expect(februaryCatalogTotal).toBe(144000);
+      expect(marchCatalogTotal).toBe(156000);
+      expect(preview.willChange[0].currentRateCents).toBe(februaryCatalogTotal);
+      expect(preview.willChange[0].newRateCents).toBe(marchCatalogTotal);
+      expect(preview.willChange[0].deltaCents).toBe(marchCatalogTotal - februaryCatalogTotal);
     });
 
     it('refuses to delete a configuration that carries scheduled revisions (stop via zero instead)', async () => {

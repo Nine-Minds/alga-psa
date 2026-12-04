@@ -250,6 +250,19 @@ export async function previewCatalogPriceChanges(
     }
 
     const current = resolveFixedLineRate(toResolverInput(bundle, periodForLine));
+    const unresolvedLegacyDefault = !bundle.tenantDefaultCurrency && applicable.some((change) =>
+      bundle.planServices.some((member) =>
+        member.service_id === change.serviceId &&
+        toCents(member.default_rate) !== null &&
+        current.perService.get(member.config_id)?.rateCents === null,
+      ),
+    );
+    if (unresolvedLegacyDefault) {
+      exclude(
+        `Tenant default currency is not configured, so the untagged legacy catalog rate cannot be resolved for ${bundle.currency}. Configure the tenant default currency before previewing this change.`,
+      );
+      continue;
+    }
     const catalogPrices = applicable.reduce(
       (prices, change) => withNewPrice(prices, change.serviceId, change.currency, change.newRateCents, effectiveDate),
       bundle.catalogPrices,
