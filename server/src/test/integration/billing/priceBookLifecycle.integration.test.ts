@@ -428,7 +428,7 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     const migrationJobId = uuidv4();
     await context.db('migration_jobs').insert({
       tenant: context.tenantId, migration_job_id: migrationJobId, owner_user_id: context.userId,
-      source_file_name: 'later-import.amp', package_sha256: uuidv4().replaceAll('-', ''),
+      source_file_name: 'later-import.amp', package_sha256: uuidv4().replaceAll('-', ''), price_book_id: importBook,
     });
     for (const [id, entityType, targetType] of [
       [serviceId, 'services', 'service'], [productId, 'products', 'product'],
@@ -468,6 +468,109 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     });
     expect(copiedRows.map((entry: any) => entry.service_id)).not.toContain(serviceId);
     expect(copiedRows.map((entry: any) => entry.service_id)).not.toContain(productId);
+  });
+
+  it('does not treat imported defaults as legacy rates before same-day or future EUR prices take effect', async () => {
+    await context.db('default_billing_settings').where({ tenant: context.tenantId }).update({ default_currency_code: 'CAD' });
+    const legacyZeroId = await createTestService(context, {
+      service_name: 'Genuine legacy CAD zero', billing_method: 'fixed', currency_code: 'CAD', default_rate: 0,
+      seedServicePrice: false,
+    });
+    const interruptedServiceId = await createTestService(context, {
+      service_name: 'Interrupted EUR service', billing_method: 'fixed', currency_code: 'EUR', default_rate: 0,
+      seedServicePrice: false,
+    });
+    const serviceTypeId = (await context.db('service_catalog').where({ service_id: interruptedServiceId }).first('custom_service_type_id')).custom_service_type_id;
+    const interruptedProductId = (await context.db.transaction((trx) => createProductCore(trx, context.tenantId, {
+      service_name: 'Interrupted EUR product', sku: 'INTERRUPTED-EUR', cost_currency: 'CAD',
+      custom_service_type_id: serviceTypeId, default_rate: 0, prices: [],
+    }))).serviceId;
+    const futureServiceId = await createTestService(context, {
+      service_name: 'Future EUR service', billing_method: 'fixed', currency_code: 'EUR', default_rate: 0,
+      seedServicePrice: false,
+    });
+    const futureProductId = (await context.db.transaction((trx) => createProductCore(trx, context.tenantId, {
+      service_name: 'Future EUR product', sku: 'FUTURE-EUR', cost_currency: 'CAD',
+      custom_service_type_id: serviceTypeId, default_rate: 0, prices: [],
+    }))).serviceId;
+    const sourceBook = await book('CAD history before EUR pricing', TODAY);
+    const effectiveDate = addDays(TODAY, 10);
+    const futureBook = await book('Future EUR prices', effectiveDate);
+    await row(futureServiceId, 800, effectiveDate, futureBook, 'EUR');
+    await row(futureProductId, 1250, effectiveDate, futureBook, 'EUR');
+    const recordCreatedItems = async (
+      priceBookId: string,
+      sourceName: string,
+      items: ReadonlyArray<readonly [string, string, 'product' | 'service']>,
+    ) => {
+      const migrationJobId = uuidv4();
+      await context.db('migration_jobs').insert({
+        tenant: context.tenantId, migration_job_id: migrationJobId, owner_user_id: context.userId,
+        source_file_name: sourceName, package_sha256: uuidv4().replaceAll('-', ''), price_book_id: priceBookId,
+      });
+      for (const [id, entityType, targetType] of items) {
+        const stagedId = uuidv4();
+        await context.db('migration_staged_records').insert({
+          tenant: context.tenantId, migration_staged_record_id: stagedId, migration_job_id: migrationJobId,
+          entity_type: entityType, package_record_id: id, source_record_id: id, namespace: `pricebook:${migrationJobId}`,
+          payload: JSON.stringify({ id }),
+        });
+        await context.db('migration_record_outcomes').insert({
+          tenant: context.tenantId, migration_record_outcome_id: uuidv4(), migration_job_id: migrationJobId,
+          migration_staged_record_id: stagedId, attempt: 1, action: 'created', target_entity_type: targetType,
+          target_entity_id: id, created_at: new Date(),
+        });
+      }
+    };
+    await recordCreatedItems(sourceBook, 'interrupted-eur.amp', [
+      [interruptedServiceId, 'services', 'service'], [interruptedProductId, 'products', 'product'],
+    ]);
+    await recordCreatedItems(futureBook, 'future-eur.amp', [
+      [futureServiceId, 'services', 'service'], [futureProductId, 'products', 'product'],
+    ]);
+    const importedIds = [interruptedProductId, interruptedServiceId, futureProductId, futureServiceId];
+    const beforePublication = await loadCatalogAsOf(context.db, context.tenantId, TODAY, sourceBook);
+    expect(beforePublication.filter((entry) => importedIds.includes(entry.serviceId))).toEqual([]);
+    expect(beforePublication.find((entry) => entry.serviceId === legacyZeroId)).toMatchObject({
+      currency: 'CAD', rateMinor: 0, provenance: 'legacy default',
+    });
+    const download = await downloadPriceBookCsvAction(sourceBook);
+    if (!('csv' in download)) throw new Error('pre-publication price book download failed');
+    expect(download.csv).toContain(legacyZeroId);
+    for (const id of importedIds) expect(download.csv).not.toContain(id);
+
+    const restoreDate = addDays(TODAY, 5);
+    const restorePreview = await previewMakePriceBookActiveAgainAction(sourceBook, restoreDate);
+    if (!('previewToken' in restorePreview)) throw new Error('pre-publication restoration preview failed');
+    const restored = await makePriceBookActiveAgainAction(sourceBook, { effectiveDate: restoreDate, previewToken: restorePreview.previewToken });
+    if (!('priceBookId' in restored)) throw new Error('pre-publication restoration failed');
+    const restorationRows = await context.db('service_prices').where({ tenant: context.tenantId, price_book_id: restored.priceBookId });
+    expect(restorationRows.some((row: any) => importedIds.includes(row.service_id))).toBe(false);
+    expect(restorationRows.some((row: any) => row.service_id === legacyZeroId && row.currency_code === 'CAD' && Number(row.rate) === 0)).toBe(true);
+
+    const beforeEffectiveDate = await loadCatalogAsOf(context.db, context.tenantId, addDays(effectiveDate, -1), null);
+    expect(beforeEffectiveDate.filter((entry) => importedIds.includes(entry.serviceId))).toEqual([]);
+    expect(await context.db('service_prices').where({ tenant: context.tenantId, price_book_id: futureBook })).toHaveLength(2);
+    const onEffectiveDate = await loadCatalogAsOf(context.db, context.tenantId, effectiveDate, futureBook);
+    expect(onEffectiveDate.filter((entry) => entry.serviceId === futureServiceId).map((entry) => [entry.currency, entry.rateMinor]))
+      .toEqual([['EUR', 800]]);
+    expect(onEffectiveDate.filter((entry) => entry.serviceId === futureProductId).map((entry) => [entry.currency, entry.rateMinor]))
+      .toEqual([['EUR', 1250]]);
+    expect(onEffectiveDate.filter((entry) => [interruptedServiceId, interruptedProductId].includes(entry.serviceId))).toEqual([]);
+    expect(onEffectiveDate.find((entry) => entry.serviceId === legacyZeroId)).toMatchObject({
+      currency: 'CAD', rateMinor: 0,
+    });
+
+    const futureDownload = await downloadPriceBookCsvAction(futureBook);
+    if (!('csv' in futureDownload)) throw new Error('future price book download failed');
+    const serviceLine = futureDownload.csv.split('\n').find((line) => line.startsWith(`${futureServiceId},`));
+    const productLine = futureDownload.csv.split('\n').find((line) => line.startsWith(`${futureProductId},`));
+    expect(serviceLine).toContain('8.00,this price book');
+    expect(serviceLine).not.toContain('CAD');
+    expect(productLine).toContain('12.50,this price book');
+    expect(productLine).not.toContain('CAD');
+    expect(futureDownload.csv).not.toContain(interruptedProductId);
+    expect(futureDownload.csv).not.toContain(interruptedServiceId);
   });
 
   it('selects the newest effective rate before display order and neutralizes formula-like export text', async () => {

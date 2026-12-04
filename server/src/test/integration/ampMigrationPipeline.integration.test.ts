@@ -1777,6 +1777,9 @@ describe('AMP migration pipeline integration', () => {
       expect(products).toHaveLength(1);
       expect(services).toHaveLength(1);
       expect([...products, ...services].every((row: any) => !row.is_active)).toBe(true);
+      const interruptedIds = [...products, ...services].map((item: any) => String(item.service_id));
+      const interruptedSnapshot = await loadCatalogAsOf(db, fixture.tenantId, today, null);
+      expect(interruptedSnapshot.filter((row) => interruptedIds.includes(row.serviceId))).toEqual([]);
       await db.transaction((trx) => discardDraftPriceBook(trx, fixture.tenantId, priceBookId, fixture.ownerUserId));
       expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'INTERRUPT-P' })).toHaveLength(0);
       expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ service_name: 'Interrupted service' })).toHaveLength(0);

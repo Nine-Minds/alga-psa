@@ -533,17 +533,30 @@ export async function loadCatalogAsOf(
   const tenantDefault = await db.table('default_billing_settings').first('default_currency_code');
   const legacyCurrency = String(tenantDefault?.default_currency_code ?? '').trim().toUpperCase();
   // service_catalog has no creation timestamp. AMP's durable outcome ledger is
-  // the source of truth for items first created by an import. A later
-  // price-book row plus its creation outcome means the item did not exist in
-  // earlier snapshots; its current default_rate is only a mirror of its later
-  // creation, not historical legacy pricing. This also excludes newly created
-  // draft items before any service_prices row has been published.
-  const createdAfterAsOf = new Set((await db.table('migration_record_outcomes')
-    .whereIn('target_entity_type', ['product', 'service'])
-    .where('action', 'created')
-    .whereRaw('created_at >= (?::date + INTERVAL \'1 day\')', [asOf])
-    .whereNotNull('target_entity_id')
-    .distinct('target_entity_id'))
+  // the source of truth for items first created by an import. Their current
+  // default_rate is a provisional mirror, never a historical legacy rate;
+  // only dated service_prices rows can establish imported-item pricing. This
+  // also keeps interrupted creations and future-dated prices out of snapshots
+  // until an explicit price row takes effect.
+  const importCreationOutcomes = await db.tenantJoin(
+    db.table('migration_record_outcomes as outcome'), 'migration_jobs as job',
+    'outcome.migration_job_id', 'job.migration_job_id',
+  )
+    .whereNotNull('job.price_book_id')
+    .whereIn('outcome.target_entity_type', ['product', 'service'])
+    .where('outcome.action', 'created')
+    .whereNotNull('outcome.target_entity_id')
+    .select('outcome.target_entity_id')
+    .select(trx.raw('outcome.created_at::date AS created_date'));
+  const importedCreatedIds = new Set(importCreationOutcomes.map((row: any) => String(row.target_entity_id)));
+  // An item created after the requested calendar date did not yet exist.
+  const createdAfterAsOf = new Set(importCreationOutcomes
+    .filter((row: any) => {
+      const createdDate = row.created_date instanceof Date
+        ? row.created_date.toISOString().slice(0, 10)
+        : String(row.created_date).slice(0, 10);
+      return createdDate > asOf;
+    })
     .map((row: any) => String(row.target_entity_id)));
   const rows = await db
     .tenantJoin(db.table('service_prices as sp'), 'service_catalog as sc', 'sp.service_id', 'sc.service_id')
@@ -595,6 +608,10 @@ export async function loadCatalogAsOf(
     for (const item of legacyItems as Array<Record<string, any>>) {
       const key = `${item.service_id}|${legacyCurrency}`;
       if (createdAfterAsOf.has(String(item.service_id))) continue;
+      // Imported item defaults may be EUR mirrors (or provisional zeroes).
+      // They do not acquire legacy-currency meaning while an explicit price is
+      // still future-dated or publication has not completed.
+      if (importedCreatedIds.has(String(item.service_id))) continue;
       // A row in another currency (or one effective in the future) does not
       // replace the legacy default. `seen` includes the latest eligible row
       // even when it is a retirement marker, which correctly suppresses it.
