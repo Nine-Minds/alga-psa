@@ -63,7 +63,7 @@ const RMM_ALERT_POLLING_PROVIDERS = ['ninjaone', 'tacticalrmm', 'unifi', 'datto'
  * action wrapper a scheduled run never passes through.
  */
 // LEVERAGE: pattern rmm-provider-registration — provider lists are hand-maintained per capability
-const RMM_DEVICE_SYNC_PROVIDERS = ['ninjaone', 'levelio', 'tacticalrmm', 'datto', 'tanium', 'unifi', 'xcitium'];
+const RMM_DEVICE_SYNC_PROVIDERS = ['ninjaone', 'levelio', 'tacticalrmm', 'datto', 'tanium', 'unifi', 'xcitium', 'action1'];
 
 const RMM_POLLING_RECONCILE_TENANT = '__rmm_polling_reconcile__';
 const RMM_POLLING_RECONCILE_REASON = 'RMM polling reconciler scans integration schedules across tenants';
@@ -353,6 +353,14 @@ async function ensureDeviceSyncStrategiesRegistered(): Promise<void> {
     }
   } catch {
     // No Xcitium strategy in Community Edition.
+  }
+  try {
+    const mod = await import('@enterprise/lib/integrations/action1/deviceSyncStrategy');
+    if (mod.action1DeviceSyncStrategy) {
+      registerRmmDeviceSyncStrategy('action1', mod.action1DeviceSyncStrategy);
+    }
+  } catch {
+    // No Action1 strategy in Community Edition.
   }
   try {
     const mod = await import('@enterprise/lib/integrations/datto/deviceSyncStrategy');
