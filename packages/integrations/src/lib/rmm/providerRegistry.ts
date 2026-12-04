@@ -17,7 +17,7 @@ export interface RmmProviderMetadata {
   id: RmmProvider;
   title: string;
   description: string;
-  icon: 'tacticalrmm' | 'xcitium' | 'datto' | 'ninjaone' | 'tanium' | 'levelio' | 'unifi' | 'huntress';
+  icon: 'tacticalrmm' | 'xcitium' | 'datto' | 'ninjaone' | 'tanium' | 'levelio' | 'unifi' | 'huntress' | 'action1';
   badge?: RmmProviderBadge;
   capabilities: RmmProviderCapabilityFlags;
   requiresEnterprise: boolean;
@@ -28,6 +28,15 @@ export interface RmmProviderAvailabilityContext {
 }
 
 const RMM_PROVIDER_REGISTRY: RmmProviderMetadata[] = [
+  {
+    id: 'action1',
+    title: 'Action1',
+    description: 'Map Action1 organizations to clients, sync their endpoints and software, and launch Action1 remote desktop. Action1 exposes no alerts API, so alert tickets are not offered.',
+    icon: 'action1',
+    badge: { label: 'Enterprise', variant: 'secondary' },
+    capabilities: { connection: true, scopeSync: true, deviceSync: true, events: false, remoteActions: true },
+    requiresEnterprise: true,
+  },
   {
     id: 'xcitium',
     title: 'Xcitium',
