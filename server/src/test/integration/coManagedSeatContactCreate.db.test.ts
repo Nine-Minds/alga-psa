@@ -53,6 +53,7 @@ import '@alga-psa/co-managed/capability';
 import { registerCapabilityParticipation } from '@alga-psa/core/capability';
 import { coManagedSeatParticipants } from '@alga-psa/co-managed/seatCapability';
 import { createCoManagedSeatArrangement, revokeCoManagedSeatAssignment } from '@alga-psa/co-managed';
+import { admitCoManagedSeatRole } from '@alga-psa/co-managed/seatRole';
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
 import { tenantDb } from '@alga-psa/db';
@@ -130,20 +131,18 @@ beforeAll(async () => {
     operationId: randomUUID(), seats: 2 });
   arrangementId = arrangement.arrangement_id;
 
-  // A role holding contact create and read and nothing else: the seeded permission rows.
-  const roleId = randomUUID();
-  await db('roles').insert({ tenant: tenant(), role_id: roleId, role_name: `S7 seat contact writer ${roleId.slice(0, 8)}`, msp: true, client: false });
-  for (const action of ['create', 'read']) {
-    const permission = await db('permissions').where({ tenant: tenant(), resource: 'contact', action, msp: true }).first();
-    expect(permission, `contact:${action}`).toBeTruthy();
-    await db('role_permissions').insert({ tenant: tenant(), role_id: roleId, permission_id: permission.permission_id });
-  }
   const userId = randomUUID();
   assignmentId = randomUUID();
   await db('users').insert({ tenant: tenant(), user_id: userId, username: `s7-${userId.slice(0, 8)}`, first_name: 'Seat', last_name: 'Contact',
     hashed_password: 'not-used', user_type: 'internal', email: `s7-${userId.slice(0, 8)}@example.com` });
-  await db('user_roles').insert({ tenant: tenant(), user_id: userId, role_id: roleId });
   await db.transaction(async (trx) => {
+    // The real Seat Technician role, as seat admission writes it: the grant under test is the role's own.
+    const roleId = await admitCoManagedSeatRole(trx, tenant());
+    await trx('user_roles').insert({ tenant: tenant(), user_id: userId, role_id: roleId });
+    const held = await trx('role_permissions as rp')
+      .join('permissions as p', function () { this.on('p.tenant', 'rp.tenant').andOn('p.permission_id', 'rp.permission_id'); })
+      .where({ 'rp.tenant': tenant(), 'rp.role_id': roleId, 'p.resource': 'contact', 'p.action': 'create', 'p.msp': true }).first();
+    expect(held, 'the Seat Technician role holds contact:create').toBeTruthy();
     await retainBuiltinResolverSubject(trx, { tenant: tenant(), userId }, CO_MANAGED_SEAT_RESOLVER_ID);
     await trx('co_managed_seat_assignments').insert({ tenant: tenant(), assignment_id: assignmentId, arrangement_id: arrangementId,
       user_id: userId, state: 'active' });
