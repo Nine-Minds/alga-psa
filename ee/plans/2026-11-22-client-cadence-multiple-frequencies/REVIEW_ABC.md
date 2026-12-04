@@ -1,0 +1,96 @@
+# Review closure: A, B and C
+
+The approved Option 1 implementation is retained. This review changes no engine
+invoice amounts and does not reopen the excluded REST client-cycle writer.
+The table records implementation commits; documentation-only entries are part
+of the documentation commit containing this report.
+
+| Item | Status | Commit | Change and coverage |
+| --- | --- | --- | --- |
+| A1 | Done | `817069b2ec` | Missing default profiles return a null profile ID and use the pre-profile calendar, without writes. Both callers have no-profile regressions in `seatRevisions.clientCadenceBoundary` and `bucketUsageService.periods`. All twelve requested integration suites pass below. |
+| A2 | Done | `817069b2ec` | The auth test imports the exported core i18n path. `localizeActionError`: 25 passing tests, also verified with the auth package runner. No package export added. |
+| A3 | Done | `817069b2ec` | The test was wrong: the picker emits only changed hourly overrides; the copy service merges unchanged stored rounding. The regression now expects the changed minimum only and verifies the displayed rounding remains 10. `ContractLinePresetPicker.hourlyTerms`: 5 passing tests, also verified with the billing package runner. |
+| A4 | Done | `e1be56c6cc` | User-reachable calendar reads check owner/assignment client scope; wizard saves use the existing scoped cycle lookup. No new pins; eight stale pins removed. `readAuthorizationCoverage.contract`: 5 passing tests; `contractLineClientScope`: 2, plus action/REST compatibility coverage. |
+| A5 | Done | `817069b2ec` | Added both missing persisted-period readers to the inventory. `servicePeriodFirstBillingPlan.contract`: 66 passing tests, including T003. |
+| A6 | Done | Implementation commits above | Every named A suite was run successfully. Exact result lines are recorded below; none is classified as pre-existing or unrelated. |
+| B1 | Done | `236d75af2b` | Header editability depends on line cadence, independently of schedule fetch success. The real rendering regression rejects the fetch, checks the unavailable notice and absent selector, then saves a name edit without `billing_frequency`. `ContractDetail.unsavedChanges`: 9 passing tests. |
+| C1 | Done | `e1be56c6cc` | REST copy retains prepaid configuration and synchronizes issuances in the same transaction after configuration copying. A real database regression asserts the copied prepaid line has issuances. `contractLineService.recurringPeriods.db`: 21 passing tests. |
+| C2 | Done | `817069b2ec`; documentation commit | Contiguous recorded history retains its window until a gap, now stated accurately in the comment and PR limitations. Unknown cadence after partial history opens a clipped continuation only if containment/non-overlap guards pass. Tests cover continuation and reuse inside the partial row. `bucketUsageService.periods`: 58 passing tests. |
+| C3 | Done | `c65977b77e`; documentation commit | Accepted divergent supported quotes retain contract-anniversary cadence. Missing client cycle uses the verified engine default, monthly. Both converter entry points refuse unsupported items before any writes and preserve item-specific localized messages. `quoteConversionCadenceRefusal`: 2 tests covering weekly and bi-weekly in both paths; cadence domain: 73 tests including both null-cycle cases; workflow display tests pass. F46 required no change. |
+| C4 | Done | `c65977b77e`; documentation commit | Existing activity behavior retained and documented: annual airgap and monthly connected licenses both use contract cadence. `appliance-license-cadence`: 2 passing activity tests. |
+| C5 | Done | Documentation commit | PR body records the operator-supplied 469 contracts, 19 null owners, no assignments for those 19, and no owner/assignment disagreement. Documentation reviewed; no production query executed. |
+| C6 | Done | Documentation commit | UTC audit-date limitation documented. Audit date code unchanged as requested; documentation review applies. |
+| C7 | Done | Documentation commit | REST release notes state conditions, statuses, codes and remedies for changed line frequencies, protected cadence changes, copy/assignment and quote refusal. They distinguish unchanged legacy edits and clarify that the current route exposes PUT, not a new PATCH endpoint. Checked against service policies and route exports. |
+| C8 | Done | `e1be56c6cc`, `c65977b77e` | Canonicalize frequency summaries; scope wizard cycle reads; allow contract cadence with an unknown client cycle; filter/reset unsupported contract frequencies in basics, custom dialog and simulator; correct every bi-weekly label in French/Italian. Domain, wiring, wizard resume, basics/review, custom dialog and simulator tests pass; translation validation reports zero errors/warnings. |
+| C9 | Done | Documentation commit | Replaced stale integration/session notes with current behavior and verification; removed the push/merge prohibition and local environment details. Operator query folds all canonical cadence aliases. Read-authorization failure is recorded as resolved. Documentation review and whitespace checks pass. |
+
+## Required A suite results
+
+Integration output (all requested suites, isolated disposable PostgreSQL):
+
+```text
+✓ |node| src/test/integration/stopwatch/stopwatchSeatLog.integration.test.ts (6 tests)
+✓ |node| src/test/integration/timeEntryWorkItemDeletionBilling.integration.test.ts (7 tests)
+✓ |node| src/test/integration/stopwatch/stopwatchApiService.integration.test.ts (15 tests)
+✓ |node| src/test/integration/stopwatch/stopwatchLog.integration.test.ts (14 tests)
+✓ |node| src/test/integration/timeEntryPeriodPickerLock.integration.test.ts (8 tests)
+✓ |node| ../shared/workflow/runtime/actions/__tests__/businessOperations.time.db.test.ts (15 tests)
+✓ |node| src/test/integration/timeEntryBucketDrawAdjustment.integration.test.ts (4 tests)
+✓ |node| src/test/integration/contractLineFixedRateBasisPair.integration.test.ts (13 tests)
+✓ |node| src/test/integration/bucketUsageIntegration.test.ts (12 tests)
+✓ |node| src/test/integration/bucketUsageReport.integration.test.ts (4 tests)
+✓ |node| src/test/integration/bucketUsageOverlayIntegration.test.ts (3 tests)
+✓ |node| src/test/integration/api/timeEntryService.contractLineLinkage.integration.test.ts (10 tests)
+Test Files  12 passed (12)
+     Tests  111 passed (111)
+```
+
+The workflow database suite includes T002 and T004. Durations and heap-size
+suffixes are omitted from result lines for readability.
+
+Final required unit run:
+
+```text
+✓ |jsdom| ../packages/billing/src/components/billing-dashboard/contracts/ContractLinePresetPicker.hourlyTerms.test.tsx (5 tests)
+✓ |node| src/test/unit/product/readAuthorizationCoverage.contract.test.ts (5 tests)
+✓ |node| src/test/unit/docs/servicePeriodFirstBillingPlan.contract.test.ts (66 tests)
+✓ |node| ../packages/billing/tests/seatRevisions.clientCadenceBoundary.test.ts (45 tests)
+✓ |node| src/test/unit/billing/bucketUsageService.periods.test.ts (58 tests)
+✓ |node| ../packages/auth/src/lib/localizeActionError.test.ts (25 tests)
+Test Files  6 passed (6)
+     Tests  204 passed (204)
+```
+
+## Additional focused verification
+
+- Copied prepaid periods/issuances: 21 tests passed against the same disposable
+  PostgreSQL instance. The instance and its database were removed afterward.
+- Combined bucket, authoring, cadence domain, inventory, quote refusal, scope and
+  header regression run: 249 tests passed across eight suites.
+- Wizard resume, quote refusal and repository authorization rerun: 29 tests
+  passed across three suites.
+- Simulator and workflow-error display: 35 tests passed across two suites.
+  License activity: two tests passed.
+- Custom line semantics: 13; basics/review: eight; wiring: 36; REST client-owned
+  mutations: ten; membership editor: 16; template/service action compatibility
+  and scope: 21. These are per-suite results, not a deduplicated total.
+- Billing application, billing test-tooling, shared and server TypeScript checks
+  passed. The server check required an increased Node heap after exhausting its
+  default heap; the completed check exited successfully.
+- Translation validation: ten locales checked, zero errors, zero warnings.
+  Pseudo-locales were regenerated. `git diff --check` passed.
+- No schema changed in this review, so existing OpenAPI/MCP generated artifacts
+  remain valid. No full suite, CI wait or browser walkthrough was performed.
+
+## Approved plan accounting
+
+The earlier implementation already supplies the six-window engine reproduction,
+shared authoring policy, all requested writers, authoring UI, effective-frequency
+reporting, mismatch audit, tests, Option 2 PRD, historical two-parent integrations
+and generated API artifacts. This review closes the named A/B/C gaps in those
+areas without changing the approved design. The reproduction evidence was
+retained; it was not rerun as a new invoice reproduction in this review.
+
+Production exposure queries and customer remediation remain operator actions.
+Only the supplied exposure figures were documented. The unrelated untracked
+evidence directory is excluded from these commits.
