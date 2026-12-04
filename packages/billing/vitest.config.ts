@@ -59,6 +59,7 @@ export default defineConfig({
       'src/actions/documentTemplateActions.worksheetPreview.test.ts',
       'src/actions/documentTemplateActions.tenantBranding.test.ts',
       'src/actions/finalizeInvoice.authorization.test.ts',
+      'src/actions/materialActions.readAuthorization.test.ts',
       'src/actions/voidInvoiceActions.test.ts',
       'src/actions/documentTemplateActions.existingDocument.test.ts',
       'src/components/billing-dashboard/documents/DocumentTemplateEditor.existingDocument.test.tsx',
