@@ -9,6 +9,7 @@ import type { IContractLine, IContractLineServiceRateTier } from '@alga-psa/type
 import { resolveFixedMemberRatePair } from '@shared/billingClients/fixedMemberRate';
 import { normalizeContractLineDate } from '../lib/billing/contractLineWindow';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 import { computeContractLineVersion } from '../lib/billing/contractLineVersion';
 import {
   assertContractLineIsAuthorable,
@@ -168,6 +169,7 @@ export const saveContractLineEdit = withAuth(async (
         return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
       }
 
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
       await lockTenantBilling(trx, tenant);
       const lineRow = await db.table('contract_lines')
         .where({ contract_line_id: contractLineId }).forUpdate().first();

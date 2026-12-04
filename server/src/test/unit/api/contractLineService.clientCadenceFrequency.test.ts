@@ -14,6 +14,7 @@ const withTransaction = vi.fn();
 const syncLinePeriods = vi.fn(async (..._args: any[]) => undefined);
 const syncLineIssuances = vi.fn(async (..._args: any[]) => undefined);
 const clientScope = vi.hoisted(() => ({ permits: vi.fn(async () => true) }));
+const cycleRead = vi.fn();
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: vi.fn(async () => clientScope),
 }));
@@ -153,6 +154,13 @@ function makeTrx(
   history: { claims?: Array<Record<string, unknown>>; invoiceDetails?: Array<Record<string, unknown>> } = {},
 ) {
   return (table: string): any => {
+    if (table === 'contracts' || table === 'client_contracts') {
+      const builder: any = {};
+      builder.where = vi.fn(() => builder);
+      builder.first = vi.fn(async () => ({ owner_client_id: 'owner-client' }));
+      builder.select = vi.fn(async () => [{ client_id: 'assigned-client' }]);
+      return builder;
+    }
     if (table === 'recurring_service_periods') {
       return makeHistoryBuilder(history.claims ?? []);
     }
@@ -171,6 +179,7 @@ function makeTrx(
       return builder;
     }
     if (table === 'contracts as ct') {
+      cycleRead();
       const builder: any = {};
       builder.where = vi.fn(() => builder);
       builder.first = vi.fn(async () => ({ billing_cycle: 'monthly' }));
@@ -205,6 +214,27 @@ async function updateLine(
 describe('ContractLineService: client-cadence billing frequency', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clientScope.permits.mockResolvedValue(true);
+  });
+
+  it.each([
+    ['update', 'owner-client'], ['update', 'assigned-client'],
+    ['updatePlan', 'owner-client'], ['updatePlan', 'assigned-client'],
+  ] as const)('%s refuses a hidden %s before reading its cycle', async (method, deniedClient) => {
+    clientScope.permits.mockImplementation(async (_kind, id) => id !== deniedClient);
+    const updates: Array<Record<string, unknown>> = [];
+    const trx = makeTrx(updates);
+    withTransaction.mockImplementation(async (_knex: unknown, fn: any) => fn(trx));
+    const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
+    const service = new ContractLineService();
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {} });
+    await expect(service[method]('line-1', { billing_frequency: 'annually' }, {
+      tenant: 'tenant-1', userId: 'user-1',
+    } as any)).rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
+    expect(cycleRead).not.toHaveBeenCalled();
+    expect(updates).toEqual([]);
+    expect(syncLinePeriods).not.toHaveBeenCalled();
+    expect(syncLineIssuances).not.toHaveBeenCalled();
   });
 
   it('saves an unrelated PATCH of a legacy mismatched line without touching its frequency', async () => {
@@ -248,6 +278,8 @@ describe('ContractLineService: client-cadence billing frequency', () => {
     const { updates } = await updateLine({ billing_frequency: 'monthly' });
 
     expect(updates[0].billing_frequency).toBe('monthly');
+    expect(clientScope.permits).toHaveBeenCalledWith('client', 'owner-client');
+    expect(clientScope.permits).toHaveBeenCalledWith('client', 'assigned-client');
   });
 
   // A line with invoiced history keeps the schedule it was billed on. Confirming
@@ -305,6 +337,15 @@ describe('ContractLineService: client-cadence billing frequency', () => {
         const builder: any = {};
         builder.where = vi.fn(() => builder);
         builder.first = vi.fn(async () => ({ billing_cycle: 'monthly' }));
+        return builder;
+      }
+      // The scope guard authorizes the owning/assigned clients before the
+      // cycle read, so the refusal cannot disclose a hidden client's schedule.
+      if (table === 'contracts' || table === 'client_contracts') {
+        const builder: any = {};
+        builder.where = vi.fn(() => builder);
+        builder.first = vi.fn(async () => ({ owner_client_id: 'owner-client' }));
+        builder.select = vi.fn(async () => [{ client_id: 'assigned-client' }]);
         return builder;
       }
       // No billed history here: the cadence switch is refused by the frequency

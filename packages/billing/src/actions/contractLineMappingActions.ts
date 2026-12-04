@@ -23,10 +23,11 @@ import { isProtectedContractLineCadenceError } from '../lib/billing/contractLine
 import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
 import { toDateOnly } from '../lib/billing/dateOnly';
 import { assertContractLineMutationAuthorized, ContractScopeError } from '../lib/billing/contractAuthorization';
+import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
 
 import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
-import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { actionError, permissionError, getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
 type TenantScopedKnex = Knex | Knex.Transaction;
@@ -52,13 +53,13 @@ function contractLineMappingActionErrorFrom(error: unknown): ContractLineMapping
 
   if (error instanceof ContractLineMappingDomainError || error instanceof ContractScopeError) {
     if (error.message.startsWith('Permission denied:')) {
-      return permissionError(error.message);
+      return permissionError(error.message, getActionErrorMessageKey(error));
     }
     return actionError(error.message);
   }
 
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-    return permissionError(error.message);
+    return permissionError(error.message, getActionErrorMessageKey(error));
   }
 
   if (error instanceof Error) {
@@ -700,6 +701,9 @@ export const addContractLine = withAuth(async (
       }
 
       await assertContractIsAuthorable(trx, tenant, contractId);
+      // Attaching resolves the copied frequency against the destination
+      // client's cycle, so authorize that client before the cycle is read.
+      await assertContractClientScope(trx, tenant, user, contractId);
 
       return normalizeContractLineMapping(
         await ContractLineMapping.addContractLine(trx, tenant, contractId, contractLineId, customRate, divergentFrequencyResolution),
@@ -841,6 +845,9 @@ export const updateContractLineAssociation = withAuth(async (
       }
 
       await assertContractIsAuthorable(trx, tenant, contractId);
+      // Same calendar read as the attachment above: the authoring policy here
+      // compares the requested frequency with the owning client's cycle.
+      await assertContractClientScope(trx, tenant, user, contractId);
 
       return normalizeContractLineMapping(
         await ContractLineMapping.updateContractLineAssociation(trx, tenant, contractId, contractLineId, dbUpdateData),

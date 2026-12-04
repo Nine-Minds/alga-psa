@@ -7,9 +7,14 @@ const mocks = vi.hoisted(() => ({
   syncPeriods: vi.fn(),
   syncBlocks: vi.fn(),
   permission: vi.fn(),
+  permits: vi.fn(),
+}));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ permits: mocks.permits }),
 }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: { transaction: mocks.transaction } }),
+  tenantDb: (conn: any) => ({ table: (table: string) => conn(table) }),
 }));
 vi.mock('@alga-psa/auth/withAuth', () => ({
   withAuth: (action: (...args: any[]) => unknown) => (...args: unknown[]) =>
@@ -27,10 +32,18 @@ vi.mock('../src/services/prepaidBlockIssuanceSync', () => ({
 import { addContractLine } from '../src/actions/contractActions';
 
 describe('exported template-copy action cadence choices', () => {
-  const trx = { transaction: 'copy' };
+  const trx = (table: string) => {
+    const builder: any = {};
+    builder.where = () => builder;
+    if (table === 'contracts') builder.first = async () => ({ owner_client_id: 'owner-client' });
+    else if (table === 'client_contracts') builder.select = async () => [{ client_id: 'assigned-client' }];
+    else throw new Error(`Unexpected table: ${table}`);
+    return builder;
+  };
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.permission.mockResolvedValue(true);
+    mocks.permits.mockResolvedValue(true);
     mocks.transaction.mockImplementation(async (run) => run(trx));
   });
 
@@ -39,6 +52,8 @@ describe('exported template-copy action cadence choices', () => {
     mocks.addLine.mockResolvedValue(mapping);
     expect(await addContractLine('contract-1', 'template-line', 90000, resolution)).toEqual(mapping);
     expect(mocks.addLine).toHaveBeenCalledWith(trx, 'tenant-1', 'contract-1', 'template-line', 90000, resolution);
+    expect(mocks.permits).toHaveBeenCalledWith('client', 'owner-client');
+    expect(mocks.permits).toHaveBeenCalledWith('client', 'assigned-client');
     expect(mocks.syncPeriods).toHaveBeenCalledWith(trx, expect.objectContaining({ contractLineId: 'new-line' }));
     expect(mocks.syncBlocks).toHaveBeenCalledWith(trx, 'tenant-1', 'new-line');
   });
@@ -72,5 +87,18 @@ describe('exported template-copy action cadence choices', () => {
     expect(await addContractLine('contract-1', 'template-line', 90000, 'client-period')).toHaveProperty('permissionError');
     expect(mocks.transaction).not.toHaveBeenCalled();
     expect(mocks.addLine).not.toHaveBeenCalled();
+  });
+
+  it.each(['owner-client', 'assigned-client'])('refuses hidden %s before the repository reads the cycle or copies', async (deniedClient) => {
+    mocks.permits.mockImplementation(async (_kind, id) => id !== deniedClient);
+    const result = await addContractLine('contract-1', 'template-line');
+    expect(result).toMatchObject({
+      permissionError: expect.stringContaining('client scope'),
+      messageKey: 'msp/contracts:errors.contract.lineClientScopeDenied',
+    });
+    expect(result).not.toHaveProperty('clientBillingCycle');
+    expect(mocks.addLine).not.toHaveBeenCalled();
+    expect(mocks.syncPeriods).not.toHaveBeenCalled();
+    expect(mocks.syncBlocks).not.toHaveBeenCalled();
   });
 });

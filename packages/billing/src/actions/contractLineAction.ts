@@ -26,7 +26,7 @@ import {
     isAdvanceTimingAllowedForLineType,
 } from '@shared/billingClients/contractLineTimingRule';
 import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
-import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
+import { assertContractClientScope, assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 import { syncRecurringServicePeriodsForContractLine } from './recurringServicePeriodSync';
 import { normalizeContractLineDate } from '../lib/billing/contractLineWindow';
 import {
@@ -244,6 +244,7 @@ export const updateContractLine = withAuth(async (
                 throw new Error('Permission denied: Cannot update contract lines');
             }
 
+            await assertContractLineClientScope(trx, tenant, user, planId);
             const { line: enrichedPlan, updatedFields, isTemplate, presentationOnly } = await updateContractLineInTransaction(
                 trx,
                 tenant,

@@ -2796,10 +2796,14 @@ export class ContractLineService extends BaseService<IContractLine> {
     existingPlan: IContractLine,
   ): Promise<string | null> {
     if (!('cadence_owner' in data) && !('billing_frequency' in data)) return null;
+    const contractId = (data.contract_id as string | undefined) ?? (existingPlan as { contract_id?: string }).contract_id;
+    if (contractId) {
+      await assertContractClientScope(trx, context.tenant, subjectFromServiceContext(context), contractId);
+    }
     return getOwnerClientBillingCycleForContract(
       trx,
       context.tenant,
-      (data.contract_id as string | undefined) ?? (existingPlan as { contract_id?: string }).contract_id,
+      contractId,
     );
   }
 

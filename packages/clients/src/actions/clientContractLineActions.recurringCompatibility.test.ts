@@ -11,6 +11,17 @@ vi.mock('@alga-psa/auth', () => ({
     action(currentUser, { tenant: currentUser.tenant }, ...args),
 }));
 
+// The copy authorizes the destination's owning/assigned clients before it reads
+// their billing cycle, because the frequency refusal names that cycle. The gate
+// itself is covered by packages/billing/tests/contractLineClientScope.test.ts;
+// here it is stubbed so this suite can pin that it runs before the write.
+const scopeGuard = vi.hoisted(() => ({
+  assert: vi.fn(async (..._args: unknown[]): Promise<void> => undefined),
+}));
+vi.mock('@alga-psa/shared/billingClients/contractClientScope', () => ({
+  assertContractClientScope: (...args: unknown[]) => scopeGuard.assert(...args),
+}));
+
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnexMock(...args),
   withTransaction: (...args: any[]) => withTransactionMock(...args),
@@ -154,6 +165,7 @@ describe('clientContractLineActions recurring compatibility', () => {
     };
     createTenantKnexMock.mockResolvedValue({ knex: {} });
     cloneTemplateContractLineAsyncMock.mockResolvedValue(undefined);
+    scopeGuard.assert.mockImplementation(async () => undefined);
   });
 
   it('normalizes partially migrated recurring fields when reading and cloning client contract lines', async () => {
@@ -242,5 +254,56 @@ describe('clientContractLineActions recurring compatibility', () => {
         contractLineId: 'new-line-1',
       }),
     );
+    // The destination contract is authorized before the cycle behind the
+    // frequency refusal is read.
+    expect(scopeGuard.assert).toHaveBeenCalledWith(
+      expect.anything(),
+      'tenant-1',
+      currentUser,
+      'live-contract-1',
+    );
+  }, 15_000);
+
+  it('refuses a copy onto a contract outside the caller client scope before any write', async () => {
+    const insertMock = vi.fn();
+    scopeGuard.assert.mockRejectedValue(
+      Object.assign(new Error('Permission denied: Contract line is outside your client scope.'), {
+        messageKey: 'msp/contracts:errors.contract.lineClientScopeDenied',
+      }),
+    );
+    withTransactionMock.mockImplementationOnce(async (_db: any, callback: (trx: any) => Promise<any>) =>
+      callback(
+        buildWriteTrx({
+          templateLine: {
+            contract_line_id: 'template-line-1',
+            contract_line_name: 'Managed Firewall',
+            billing_frequency: 'quarterly',
+            contract_line_type: 'Fixed',
+            custom_rate: 90000,
+            billing_timing: null,
+            cadence_owner: null,
+          },
+          insertMock,
+        }),
+      ),
+    );
+
+    const { addClientContractLine } = await import('./clientContractLineActions');
+    const result = await addClientContractLine({
+      client_id: 'client-1',
+      client_contract_id: 'client-contract-1',
+      contract_line_id: 'template-line-1',
+      start_date: '2026-01-08',
+      is_active: true,
+    } as any);
+
+    // The refusal carries the scope key, never the hidden client's cycle.
+    expect(result).toMatchObject({
+      permissionError: expect.stringContaining('client scope'),
+      messageKey: 'msp/contracts:errors.contract.lineClientScopeDenied',
+    });
+    expect(JSON.stringify(result)).not.toContain('monthly');
+    expect(insertMock).not.toHaveBeenCalled();
+    expect(cloneTemplateContractLineAsyncMock).not.toHaveBeenCalled();
   }, 15_000);
 });

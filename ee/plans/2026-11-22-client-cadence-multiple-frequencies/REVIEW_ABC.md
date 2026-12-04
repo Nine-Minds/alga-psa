@@ -213,3 +213,76 @@ generated artifacts were retained; database reproduction, artifact regeneration
 and browser checks were not repeated. No CI monitoring, production operations,
 pushes or external infrastructure were used. The pre-existing untracked evidence
 directory remains excluded.
+
+## Follow-up: remaining refusal paths and a shuffled audit suite
+
+The two new findings were present at `4f5df4cbb1`.
+
+Finding 1 — the frequency refusal still named an out-of-scope client's cycle on
+three paths the earlier pass did not reach. All three now authorize the owning
+and assigned clients before the calendar read:
+
+- REST `ContractLineService.resolveClientCycleForUpdate` (both `update` and
+  `updatePlan`), before `getOwnerClientBillingCycleForContract`.
+- `saveContractLineEdit` and `contractLineAction.updateContractLine`, which reach
+  the policy read in `contractLineUpdate.ts`.
+- `contractActions.addContractLine`, which reaches the template-attachment read
+  in `contractLineRepository.ts`.
+
+The sweep then closed every remaining writer of the same kind rather than
+waiting for another pass to name them:
+
+- `contractActions.updateContractLineAssociation` → the mapping writer's policy
+  read in `contractLineRepository.ts` (`updateContractLineRate` reads no cycle,
+  so it is untouched).
+- `contractLineMappingActions.addContractLine` and
+  `updateContractLineAssociation` → the model reads in `contractLineMapping.ts`.
+  These are the actions `ContractLines.tsx` calls directly.
+- `clientContractLineActions.updateClientContractLine` and
+  `addClientContractLine` → both cycle reads now go through one
+  `readOwnerCycleInScope` wrapper that authorizes before reading.
+
+The gate moved to `shared/billingClients/contractClientScope.ts`, beside the
+cycle read it guards, so the billing package, the clients package and the REST
+services share one definition; `packages/billing/src/lib/billing/
+contractLineClientScope.ts` re-exports it and every existing import is
+unchanged. Both mapping and client-contract-line error readers now preserve the
+gate's translation key on the returned permission error.
+
+Removing those gaps resolved seven pinned read-coverage exemptions, which the
+scanner then reported as stale. Deleted exactly those seven:
+`contractActions#addContractLine`, `contractActions#updateContractLineAssociation`,
+`contractLineAction#updateContractLine`, `contractLineSaveAction#saveContractLineEdit`,
+and `ApiContractLineController#update`, `#bulkUpdatePlans`, `#bulkUpdateContractLines`.
+The remaining historical entries (`getContractsWithClients`, `getDraftContracts`,
+`updateContractLineRate`, `upsertContractLineTerms`) stay: they are pre-existing
+gaps this card does not close.
+
+Finding 2 — the audit amount cases initialized their fixtures without the client
+scope mock, which only the sibling authorization block set up, so all nine threw
+on `clientNarrowing.narrowed` under shuffled execution. That block now
+initializes the scope mock itself. Verified with `--sequence.shuffle` both in the
+billing runner and in the server runner alongside the REST suite. One REST
+fixture (`rejects moving a divergent contract-cadence line onto the client
+schedule`) built its own transaction stub and needed the owner/assignment tables
+the real guard reads.
+
+Validation in this follow-up:
+
+- Billing: 126 tests passed across eight scope/cadence/authorization suites, and
+  175 across ten further cadence domain, audit, preset and authoring-UI suites.
+- Mapping-action suites: 23 tests passed across five suites.
+- Server: 58 tests passed across three REST cadence suites; all five product
+  coverage contracts pass (read authorization, permission, write admission, route
+  entry points, fixtures) — 22 tests.
+- Clients: the recurring-compatibility suite passes with a new denial case
+  proving the copy stops before the insert and the clone, and that the refusal
+  carries the scope key and no cycle.
+- `tsc --noEmit` passed for `packages/billing` (app and tooling tests),
+  `packages/clients`, `shared` and `server`.
+
+No engine amount, schema, rate normalization, client-cycle writer or authoring
+UI behavior changed here, so no artifact regeneration was needed. Earlier
+invoice and browser evidence is retained, not rerun. No CI was monitored, no
+production operation performed and no external resource created. The pre-existing
+untracked evidence directory remains excluded.

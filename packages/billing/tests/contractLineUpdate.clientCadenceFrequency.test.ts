@@ -30,6 +30,10 @@ const contractLineUpdate = vi.fn();
 
 const actionMocks = vi.hoisted(() => ({
   transaction: vi.fn(), lock: vi.fn(), periods: vi.fn(), blocks: vi.fn(), memberUpdate: vi.fn(),
+  permits: vi.fn(), cycleRead: vi.fn(),
+}));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ permits: actionMocks.permits }),
 }));
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
@@ -78,6 +82,13 @@ vi.mock('../src/lib/billing/contractLineWindow', async (importOriginal) => ({
 }));
 
 const trx: any = (table: string) => {
+  if (table === 'contracts' || table === 'client_contracts') {
+    const builder: any = {};
+    builder.where = vi.fn(() => builder);
+    builder.first = vi.fn(async () => ({ owner_client_id: 'owner-client' }));
+    builder.select = vi.fn(async () => [{ client_id: 'assigned-client' }]);
+    return builder;
+  }
   if (table === 'contract_template_lines') {
     const builder: any = {};
     builder.where = vi.fn(() => builder);
@@ -109,6 +120,7 @@ const trx: any = (table: string) => {
     return builder;
   }
   if (table === 'contracts as ct') {
+    actionMocks.cycleRead();
     const builder: any = {};
     builder.where = vi.fn(() => builder);
     builder.first = vi.fn(async () => (clientBillingCycle ? { billing_cycle: clientBillingCycle } : undefined));
@@ -283,6 +295,7 @@ import { getContractLineEditVersion, saveContractLineEdit, type ContractLineEdit
 describe('saveContractLineEdit: legacy mismatched frequency', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    actionMocks.permits.mockResolvedValue(true);
     actionConfigs = [];
     storedLine = { ...STORED_LINE, updated_at: '2026-11-01T00:00:00.000Z' };
     clientBillingCycle = 'monthly';
@@ -301,12 +314,30 @@ describe('saveContractLineEdit: legacy mismatched frequency', () => {
     };
   }
 
+  it.each(['owner-client', 'assigned-client'])('refuses hidden %s before reading its cycle or writing', async (deniedClient) => {
+    actionMocks.permits.mockImplementation(async (_kind, id) => id !== deniedClient);
+    const input = await draft({ billing_frequency: 'annually' });
+    const result = await saveContractLineEdit('line-1', input);
+    expect(result).toMatchObject({
+      permissionError: expect.stringContaining('client scope'),
+      messageKey: 'msp/contracts:errors.contract.lineClientScopeDenied',
+    });
+    expect(result).not.toHaveProperty('clientBillingCycle');
+    expect(actionMocks.cycleRead).not.toHaveBeenCalled();
+    expect(contractLineUpdate).not.toHaveBeenCalled();
+    expect(actionMocks.memberUpdate).not.toHaveBeenCalled();
+    expect(actionMocks.periods).not.toHaveBeenCalled();
+    expect(actionMocks.blocks).not.toHaveBeenCalled();
+  });
+
   it.each(['quarterly', 'semi_annually'])('saves the editor payload without rewriting stored %s', async (frequency) => {
     storedLine.billing_frequency = frequency;
     const input = await draft({ invoice_line_description: 'Renamed invoice line' });
     const result = await saveContractLineEdit('line-1', input);
     expect(result).toMatchObject({ status: 'saved', rematerialized: false, line: { billing_frequency: frequency, invoice_line_description: 'Renamed invoice line' } });
     expect(storedLine.billing_frequency).toBe(frequency);
+    expect(actionMocks.permits).toHaveBeenCalledWith('client', 'owner-client');
+    expect(actionMocks.permits).toHaveBeenCalledWith('client', 'assigned-client');
     expect(contractLineUpdate.mock.calls[0][2]).not.toHaveProperty('billing_frequency');
     expect(actionMocks.transaction).toHaveBeenCalledTimes(1);
     expect(actionMocks.lock).toHaveBeenCalledWith(trx, 'tenant-1');

@@ -2,6 +2,7 @@
 'use server'
 
 import { canonicalCadenceName } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
 import { resolveEffectiveBillingTiming } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 import { randomUUID } from 'node:crypto';
 
@@ -49,7 +50,7 @@ import {
   assertContractLineMutationAuthorized,
   ContractScopeError,
 } from '../lib/billing/contractAuthorization';
-import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { actionError, permissionError, getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
   addContractLine as repoAddContractLine,
@@ -103,7 +104,7 @@ function contractActionErrorFrom(error: unknown, permissionMessageKey?: string):
   }
 
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-    return permissionError(error.message, permissionMessageKey);
+    return permissionError(error.message, getActionErrorMessageKey(error) ?? permissionMessageKey);
   }
 
   if (error instanceof Error) {
@@ -437,8 +438,9 @@ export const addContractLine = withAuth(async (
 
     await assertBillingPermission(user, tenant, 'create', 'modify contract lines');
 
-    return await knex.transaction((trx: Knex.Transaction) =>
-      repoAddContractLine(trx, tenant, contractId, contractLineId, customRate, divergentFrequencyResolution).then(async (mapping) => {
+    return await knex.transaction(async (trx: Knex.Transaction) => {
+      await assertContractClientScope(trx, tenant, user, contractId);
+      return repoAddContractLine(trx, tenant, contractId, contractLineId, customRate, divergentFrequencyResolution).then(async (mapping) => {
         // LEVERAGE: pattern line-obligation-sync — prepaid block issuances follow the same line-obligation changes as recurring service periods
         await syncRecurringServicePeriodsForContractLine(trx, {
           tenant,
@@ -448,7 +450,7 @@ export const addContractLine = withAuth(async (
         await syncPrepaidBlockIssuancesForContractLine(trx, tenant, mapping.contract_line_id);
         return mapping;
       })
-    );
+    });
   } catch (error) {
     console.error(`Error adding contract line ${contractLineId} to contract ${contractId}:`, error);
     const expected = contractActionErrorFrom(error, 'msp/contracts:errors.permissions.modifyLines');
@@ -488,6 +490,9 @@ export const updateContractLineAssociation = withAuth(async (
 
     return await knex.transaction(async (trx) => {
       await assertContractLineMutationAuthorized(trx, user, tenant, contractId, contractLineId);
+      // The mapping writer resolves the authoring policy, so it reads the owning
+      // client's cycle and can name it in a refusal.
+      await assertContractClientScope(trx, tenant, user, contractId);
       const updated = await repoUpdateContractLine(trx, tenant, contractId, contractLineId, updateData);
       // LEVERAGE: pattern line-obligation-sync — prepaid block issuances follow the same line-obligation changes as recurring service periods
       await syncRecurringServicePeriodsForContractLine(trx, {

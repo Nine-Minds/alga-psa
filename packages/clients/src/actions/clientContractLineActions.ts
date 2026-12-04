@@ -18,6 +18,7 @@ import {
   type DivergentFrequencyResolution,
 } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { getOwnerClientBillingCycleForContract } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
+import { assertContractClientScope } from '@alga-psa/shared/billingClients/contractClientScope';
 import {
   legacyCloneAmountReader,
   resolveTemplateAmountsForContract,
@@ -28,6 +29,7 @@ import { withAuth } from '@alga-psa/auth';
 import { assertMspPermission } from '../lib/authHelpers';
 import {
   actionError,
+  getActionErrorMessageKey,
   permissionError,
   type ActionMessageError,
   type ActionPermissionError,
@@ -49,7 +51,7 @@ function clientContractLineActionErrorFrom(error: unknown): ActionMessageError |
   if (error instanceof Error) {
     const message = error.message;
     if (message.includes('Permission denied:')) {
-      return permissionError(message);
+      return permissionError(message, getActionErrorMessageKey(error));
     }
     if (/unauthorized|not authenticated|must sign in/i.test(message)) {
       return permissionError('You must be signed in to manage client contract lines.', 'msp/clients:errors.contractLine.signInRequired');
@@ -311,6 +313,22 @@ function assertContractLineMutationAllowed(
 }
 
 /**
+ * The owning client's cycle, authorized first. A caller narrowed to a portfolio
+ * must not learn a hidden client's schedule from the frequency refusal that
+ * quotes it.
+ */
+async function readOwnerCycleInScope(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: Parameters<typeof assertContractClientScope>[2],
+  contractId: string | null | undefined,
+): Promise<string | null> {
+  if (!contractId) return null;
+  await assertContractClientScope(trx, tenant, user, contractId);
+  return getOwnerClientBillingCycleForContract(trx, tenant, contractId);
+}
+
+/**
  * The cadence columns a stored line is updated with.
  *
  * Under client cadence the engine derives service periods from the client's
@@ -322,6 +340,7 @@ function assertContractLineMutationAllowed(
 async function resolveStoredLineCadenceColumns(
   trx: Knex.Transaction,
   tenant: string,
+  user: Parameters<typeof assertContractClientScope>[2],
   contractLineId: string,
   updates: Partial<IClientContractLine>,
 ): Promise<{ cadence_owner: IClientContractLine['cadence_owner']; billing_frequency?: string }> {
@@ -340,8 +359,10 @@ async function resolveStoredLineCadenceColumns(
     fallbackBillingFrequency: existingLine?.billing_frequency ?? null,
     // Only read the owning client's cycle when the request touches cadence:
     // otherwise there is no rule to apply and no reason to pay for the join.
+    // The refusal names that cycle, so the owning/assigned clients are
+    // authorized before the calendar is read.
     clientBillingCycle: touchesCadence
-      ? await getOwnerClientBillingCycleForContract(trx, tenant, existingLine?.contract_id)
+      ? await readOwnerCycleInScope(trx, tenant, user, existingLine?.contract_id)
       : null,
   });
   return {
@@ -432,6 +453,7 @@ export const updateClientContractLine = withAuth(async (
       const cadenceColumns = await resolveStoredLineCadenceColumns(
         trx,
         tenant,
+        _user,
         identity.contractLineId,
         updates,
       );
@@ -524,9 +546,10 @@ export const addClientContractLine = withAuth(async (
       const copiedCadence = resolveCopiedClientCadenceFrequency({
         sourceCadenceOwner: newBilling.cadence_owner ?? templateRecurringStorage.cadence_owner,
         sourceBillingFrequency: templateLine.billing_frequency,
-        clientBillingCycle: await getOwnerClientBillingCycleForContract(
+        clientBillingCycle: await readOwnerCycleInScope(
           trx,
           tenant,
+          _user,
           clientContract.contract_id,
         ),
         resolution: (newBilling as { divergent_frequency_resolution?: DivergentFrequencyResolution })
@@ -695,6 +718,7 @@ export const editClientContractLine = withAuth(async (
       const cadenceColumns = await resolveStoredLineCadenceColumns(
         trx,
         tenant,
+        _user,
         identity.contractLineId,
         updates,
       );
