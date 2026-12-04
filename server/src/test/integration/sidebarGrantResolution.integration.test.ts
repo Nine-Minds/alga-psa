@@ -71,7 +71,7 @@ function visibleEntries(grants: readonly string[]): Set<string> {
 }
 
 type Product = 'psa' | 'co_managed' | 'algadesk';
-interface RoleDiff { gained: string[]; lost: string[]; holdsUserRead: boolean }
+interface RoleDiff { gained: string[]; lost: string[]; holdsUserRead: boolean; visible: string[] }
 
 let db: Knex;
 const tenants: string[] = [];
@@ -122,6 +122,7 @@ async function resolveForProduct(product: Product) {
       gained: [...va].filter((name) => !vb.has(name)).sort(),
       lost: [...vb].filter((name) => !va.has(name)).sort(),
       holdsUserRead: userRead.length === 1,
+      visible: [...va].sort(),
     };
   }
 }
@@ -154,12 +155,20 @@ describe('sidebar grant resolution: main (getCurrentUserPermissions) vs PR #4393
     'Tickets > Ticket Templates',
   ];
 
-  it('PSA Technician (the only default PSA role without user:read) gains the ticket entries it holds; nothing is lost', () => {
-    expect(results['psa:Technician']).toEqual({ gained: TECHNICIAN_GAINS, lost: [], holdsUserRead: false });
+  // alga-2026-0003313 merge: main's getCurrentUserPermissions no longer returns [] for a role without
+  // user:read, so the two resolvers agree on every default role (gained/lost are empty). What this suite
+  // now pins is that resolveCurrentUserGrants, which the sidebar uses, shows a Technician those entries.
+  it('PSA Technician (no user:read) sees the ticket entries and Submit on behalf; nothing is lost', () => {
+    const { visible, ...diff } = results['psa:Technician'];
+    expect(diff).toEqual({ gained: [], lost: [], holdsUserRead: false });
+    expect(visible).toEqual(expect.arrayContaining(TECHNICIAN_GAINS));
   });
 
-  it('co-managed Technician (no user:read) gains the same entries; nothing is lost', () => {
-    expect(results['co_managed:Technician']).toEqual({ gained: TECHNICIAN_GAINS, lost: [], holdsUserRead: false });
+  it('co-managed Technician (no user:read) sees the same ticket entries; nothing is lost', () => {
+    const { visible, ...diff } = results['co_managed:Technician'];
+    expect(diff).toEqual({ gained: [], lost: [], holdsUserRead: false });
+    // Permission-level view; the co_managed product boundary removes /msp/service-requests separately.
+    expect(visible).toEqual(expect.arrayContaining(TECHNICIAN_GAINS));
   });
 
   it('every other default MSP role holds user:read and sees no visibility change', () => {
@@ -170,14 +179,14 @@ describe('sidebar grant resolution: main (getCurrentUserPermissions) vs PR #4393
       'psa:Admin', 'psa:Dispatcher', 'psa:Finance', 'psa:Manager', 'psa:Project Manager',
     ]);
     for (const [key, diff] of others) {
-      expect(diff, key).toEqual({ gained: [], lost: [], holdsUserRead: true });
+      expect({ ...diff, visible: undefined }, key).toEqual({ gained: [], lost: [], holdsUserRead: true, visible: undefined });
     }
   });
 
-  it('a custom role holding accounting_integrations:exports_execute without user:read now sees Accounting Exports', () => {
-    expect(results['psa:Custom: exports_execute only']).toEqual({
-      gained: ['Tracking & Reports > Accounting Exports'], lost: [], holdsUserRead: false,
-    });
+  it('a custom role holding accounting_integrations:exports_execute without user:read sees Accounting Exports', () => {
+    const { visible, ...diff } = results['psa:Custom: exports_execute only'];
+    expect(diff).toEqual({ gained: [], lost: [], holdsUserRead: false });
+    expect(visible).toContain('Tracking & Reports > Accounting Exports');
   });
 
   it('Accounting Exports, Dead Letter and the co-managed group change for no default role', () => {
