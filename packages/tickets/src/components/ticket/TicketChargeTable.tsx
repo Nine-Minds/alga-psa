@@ -54,10 +54,14 @@ export default function TicketChargeTable({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.id}>
+            <tr key={row.id} className={row.statusLabel ? styles.customStatusRow : undefined}>
               <td className={styles.item}>
                 <div className="truncate font-medium" title={row.name}>{row.name}</div>
-                {row.subtitle && <div className="truncate text-xs text-[rgb(var(--color-text-500))]" title={row.subtitle}>{row.subtitle}</div>}
+                {row.subtitle && (
+                  <div className={`${styles.subtitle} text-xs text-[rgb(var(--color-text-500))]`} title={row.subtitle}>
+                    {row.subtitle}
+                  </div>
+                )}
                 {row.description && <div className="truncate text-xs text-[rgb(var(--color-text-500))]" title={row.description}>{row.description}</div>}
               </td>
               <td data-label={labels[0]}>{row.quantity}</td>

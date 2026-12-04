@@ -113,6 +113,11 @@ export default function TicketMaterialBillingFields({
             label={t('materials.contract', 'Contract')}
             options={contractOptions}
             value={contractId || NO_CONTRACT}
+            customStyles={{
+              trigger: 'min-h-9 h-auto py-1.5 [&>span]:whitespace-normal [&>span]:[overflow-wrap:anywhere]',
+              content: 'max-w-[var(--radix-select-content-available-width)]',
+              item: 'whitespace-normal [overflow-wrap:anywhere]',
+            }}
             disabled={disabled || status === 'loading'}
             onValueChange={(value) => select(value === NO_CONTRACT ? '' : value)}
           />
