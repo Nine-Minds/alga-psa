@@ -564,7 +564,11 @@ describe('Catalog price resolution – fixed path', () => {
     });
   });
 
-  async function seedCadOverrideMemberLine(mixed: boolean, memberKind: 'unit-service' | 'product') {
+  async function seedCadOverrideMemberLine(
+    mixed: boolean,
+    memberKind: 'unit-service' | 'product',
+    options: { includeCadCatalogPrice?: boolean } = {},
+  ) {
     await context.db('default_billing_settings')
       .where({ tenant: context.tenantId })
       .del();
@@ -589,11 +593,13 @@ describe('Catalog price resolution – fixed path', () => {
         .where({ tenant: context.tenantId, service_id: memberServiceId })
         .update({ item_kind: 'product' });
     }
-    await updateCatalogPrice(context, memberServiceId, {
-      rateCents: 800,
-      currency: 'CAD',
-      effectiveDate: '1970-01-01',
-    });
+    if (options.includeCadCatalogPrice !== false) {
+      await updateCatalogPrice(context, memberServiceId, {
+        rateCents: 800,
+        currency: 'CAD',
+        effectiveDate: '1970-01-01',
+      });
+    }
 
     const lineServiceId = mixed
       ? await createTestService(context, {
@@ -817,6 +823,60 @@ describe('Catalog price resolution – fixed path', () => {
     await updateCatalogPrice(context, memberServiceId, { rateCents: 1200, currency: 'CAD', effectiveDate: '2023-01-01' });
     const invoice = await invoiceCycle('2023-01-01', '2023-02-01');
     expect(invoice).toMatchObject({ subtotal: 0, currencyCode: 'CAD' });
+  });
+
+  it('previews a zero catalog-policy product quantity without requiring a missing CAD price', async () => {
+    const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(false, 'product', {
+      includeCadCatalogPrice: false,
+    });
+    const { config_id: configId } = await context.db('contract_line_service_configuration')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId, service_id: memberServiceId })
+      .first('config_id');
+    await context.db('contract_line_unit_pricing_revisions').insert({
+      tenant: context.tenantId,
+      revision_id: uuidv4(),
+      contract_line_id: contractLineId,
+      service_id: memberServiceId,
+      config_id: configId,
+      quantity: 0,
+      unit_rate_cents: null,
+      effective_period_start: '2023-01-01',
+      price_policy: 'catalog',
+    });
+
+    const preview = await previewCatalogPriceChanges(context.db, context.tenantId,
+      [{ serviceId: memberServiceId, currency: 'CAD', newRateCents: 1200 }], '2023-01-01');
+    const row = preview.custom.find((candidate) => candidate.contractLineId === contractLineId);
+    expect(row).toMatchObject({ currency: 'CAD', currentRateCents: 0, newRateCents: 0, deltaCents: 0 });
+    expect(preview.excluded.some((candidate) => candidate.contractLineId === contractLineId)).toBe(false);
+    expect(preview.totalMonthlyDeltaByCurrency.CAD ?? 0).toBe(0);
+  });
+
+  it('keeps the custom bundle visible when a missing-price catalog product revision has zero quantity', async () => {
+    const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(true, 'product', {
+      includeCadCatalogPrice: false,
+    });
+    const { config_id: configId } = await context.db('contract_line_service_configuration')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId, service_id: memberServiceId })
+      .first('config_id');
+    await context.db('contract_line_unit_pricing_revisions').insert({
+      tenant: context.tenantId,
+      revision_id: uuidv4(),
+      contract_line_id: contractLineId,
+      service_id: memberServiceId,
+      config_id: configId,
+      quantity: 0,
+      unit_rate_cents: null,
+      effective_period_start: '2023-01-01',
+      price_policy: 'catalog',
+    });
+
+    const preview = await previewCatalogPriceChanges(context.db, context.tenantId,
+      [{ serviceId: memberServiceId, currency: 'CAD', newRateCents: 1200 }], '2023-01-01');
+    const row = preview.custom.find((candidate) => candidate.contractLineId === contractLineId);
+    expect(row).toMatchObject({ currency: 'CAD', currentRateCents: 3000, newRateCents: 3000, deltaCents: 0 });
+    expect(preview.excluded.some((candidate) => candidate.contractLineId === contractLineId)).toBe(false);
+    expect(preview.totalMonthlyDeltaByCurrency.CAD ?? 0).toBe(0);
   });
 
   it('finding 21: preserves a custom CAD bundle total with only client billing settings', async () => {

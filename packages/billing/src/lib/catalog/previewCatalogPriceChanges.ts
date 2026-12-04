@@ -21,6 +21,7 @@ import {
 } from '../billing/pricing/loadFixedLineRateInputs';
 import {
   normalizeProvenance,
+  resolveEffectiveMemberQuantity,
   resolveFixedLineRate,
   toCalendarDate,
   type RateProvenance,
@@ -289,7 +290,8 @@ export async function previewCatalogPriceChanges(
       continue;
     }
 
-    const current = resolveFixedLineRate(toResolverInput(bundle, periodForLine));
+    const resolverInput = toResolverInput(bundle, periodForLine);
+    const current = resolveFixedLineRate(resolverInput);
     const bundleServices = bundle.planServices.filter((member) => !isSeparatelyPricedMember(member));
     const separateServices = bundle.planServices.filter(isSeparatelyPricedMember);
     // A line override or active schedule supplies the bundle amount, but unit
@@ -304,6 +306,7 @@ export async function previewCatalogPriceChanges(
       applicable.some((change) =>
         legacyDependentMembers.some((member) =>
           member.service_id === change.serviceId &&
+          !(member.item_kind === 'product' && resolveEffectiveMemberQuantity(resolverInput, member) === 0) &&
           toCents(member.default_rate) !== null &&
           current.perService.get(member.config_id)?.rateCents === null,
         ),

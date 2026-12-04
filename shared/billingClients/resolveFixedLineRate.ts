@@ -238,6 +238,27 @@ function effectiveUnitPricingRevision(
   return applicable[0] ?? null;
 }
 
+/**
+ * Resolve the member quantity for a service period, including scheduled unit
+ * revisions and the invoice legacy minimum for products without a revision.
+ */
+export function resolveEffectiveMemberQuantity(
+  input: Pick<ResolveFixedLineRateInput, "period" | "revisions">,
+  service: PlanServiceRateRow,
+): number {
+  const revision = effectiveUnitPricingRevision(input, service);
+  if (revision?.quantity !== null && revision?.quantity !== undefined) {
+    const quantity = Number(revision.quantity);
+    return Number.isFinite(quantity) ? quantity : 1;
+  }
+
+  const rawQuantity =
+    service.configuration_quantity ?? service.service_quantity ?? service.quantity;
+  return service.item_kind === "product"
+    ? legacyRecurringQuantity(rawQuantity)
+    : quantityOf(service);
+}
+
 function eligibleLegacyDefaultRate(
   input: Pick<ResolveFixedLineRateInput, "period" | "currency" | "catalogPrices" | "tenantDefaultCurrency">,
   service: PlanServiceRateRow,
@@ -419,8 +440,10 @@ export function memberContributionCents(
   resolved: Pick<ResolvedRate, "rateCents" | "basis">,
   service: PlanServiceRateRow,
 ): number | null {
+  const quantity = quantityOf(service);
+  if (resolved.basis === "per_unit" && quantity === 0) return 0;
   if (resolved.rateCents === null) return null;
-  return fixedMemberContributionCents(resolved.rateCents, resolved.basis, quantityOf(service));
+  return fixedMemberContributionCents(resolved.rateCents, resolved.basis, quantity);
 }
 
 export interface EffectiveServicePrice {
@@ -620,17 +643,10 @@ export function resolveFixedLineRate(
   let hasMemberRate = false;
   for (const service of input.planServices) {
     const member = perService.get(service.config_id);
-    const revision = effectiveUnitPricingRevision(input, service);
-    const effectiveService = revision?.quantity !== null && revision?.quantity !== undefined
-      ? { ...service, configuration_quantity: revision.quantity }
-      : service.item_kind === "product"
-        ? {
-            ...service,
-            configuration_quantity: legacyRecurringQuantity(
-              service.configuration_quantity ?? service.service_quantity ?? service.quantity,
-            ),
-          }
-        : service;
+    const effectiveService = {
+      ...service,
+      configuration_quantity: resolveEffectiveMemberQuantity(input, service),
+    };
     const contribution = member
       ? memberContributionCents(member, effectiveService)
       : null;
