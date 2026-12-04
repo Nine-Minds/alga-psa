@@ -180,5 +180,12 @@
     "featureIds": ["F003"],
     "implemented": true,
     "description": "primaryCurrentPrice agrees with the catalog reader on every shape that matters: the only row in effect, a scheduled rise that is not today's price, a rise that took effect superseding its own currency even with a HIGHER display_order (the shape a single SQL ORDER BY gets wrong), the primary currency being the lowest display_order among the rows that are current, an equal display_order broken on the currency code, nothing current at all, and a timestamp or Date effective_date read as its calendar day (productLabelPrice.test.ts)"
+  },
+  {
+    "id": "T027",
+    "commitGroup": "provider",
+    "featureIds": ["F003"],
+    "implemented": true,
+    "description": "productPriceLine scales a rate by its own currency's exponent, like the catalog screen and the invoice: two-decimal currencies by hundredths, a zero-decimal JPY 5000 printed whole rather than as 50.00, a three-decimal KWD/BHD to its own precision, the tenant default currency used when the row has none, nothing printed without a rate or a currency, a rate that arrives as driver text still read, and a currency code Intl cannot resolve falling back to hundredths instead of failing the print (productLabelPrice.test.ts)"
   }
 ]

@@ -185,7 +185,14 @@ Read-only, from existing columns. No migration.
   first lets a superseded row of a currency outrank its own successor, which would print last year's rate. The
   rule is mirrored rather than imported because `@alga-psa/inventory` does not depend on `@alga-psa/billing`.
   A caller without `service:read` never reads pricing at all. A price with no currency is not printed: a bare
-  number on a label says nothing.
+  number on a label says nothing. The rate is stored in the ROW CURRENCY's own minor units, so the label
+  scales it by that currency's exponent through `@alga-psa/core` (`fromMinorUnits` +
+  `currencyFractionDigits`) — the same scaling the catalog screen (`minorUnitsToRateText`) and the document
+  renderer (`formatCurrencyFromMinorUnits`) use. A fixed `/100` would print a ¥5,000 product as "JPY 50.00"
+  and KWD 1.500 as "KWD 15.00" while every other surface shows the real price. The currency CODE is spelled
+  out rather than a symbol: "$" on a shelf label does not say which dollar, and a provider has no reader
+  locale to localize one. A code `Intl` cannot resolve (`currency_code` is a bare `varchar(3)`) falls back to
+  hundredths rather than failing the print job.
 - `default_billing_settings.default_currency_code`, read only when a product has no price row of its own.
 - `product_inventory_settings.default_location_id` and `stock_locations.name` for the storage location.
 - `sales_orders` + `clients`, or `stock_transfers` + `stock_locations`, for the "For" line.
