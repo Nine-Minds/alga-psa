@@ -316,12 +316,40 @@ export function StockOverview({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkedProductId, products]);
 
+  const q = search.trim().toLowerCase();
+  const filtered = useMemo(
+    () =>
+      products.filter((p) => {
+        if (lowOnly && stockStatus(p) === 'ok') return false;
+        if (!q) return true;
+        return (
+          (p.service_name || '').toLowerCase().includes(q) ||
+          (p.sku || '').toLowerCase().includes(q)
+        );
+      }),
+    [products, lowOnly, q]
+  );
+
+  const visibleIds = useMemo(() => filtered.map((p) => p.service_id), [filtered]);
+  const selectedVisibleCount = visibleIds.filter((id) => selectedProductIds.has(id)).length;
+  const allVisibleSelected = visibleIds.length > 0 && selectedVisibleCount === visibleIds.length;
+  // What a bulk action acts on: the rows on screen, in the order they are read. A hidden row is never
+  // printed, whatever a stale selection still holds.
+  const selectedVisibleIds = visibleIds.filter((id) => selectedProductIds.has(id));
+
+  // Shift-range runs over the FILTERED rows, so a range never reaches a product the filter hides.
   const rangeSelect = useRangeSelection<InventoryProduct>({
-    items: products,
+    items: filtered,
     getId: (product) => product.service_id,
     selectedIds: selectedProductIds,
     onSelectedIdsChange: setSelectedProductIds,
   });
+
+  // The rows behind the selection just changed, so the selection is no longer something the operator
+  // can see or verify (the ProductsManager rule).
+  useEffect(() => {
+    setSelectedProductIds(new Set());
+  }, [products, lowOnly, q]);
 
   const productLabelNames = useMemo(
     () =>
@@ -341,20 +369,6 @@ export function StockOverview({
       }, {}),
     [products]
   );
-
-  const q = search.trim().toLowerCase();
-  const filtered = products.filter((p) => {
-    if (lowOnly && stockStatus(p) === 'ok') return false;
-    if (!q) return true;
-    return (
-      (p.service_name || '').toLowerCase().includes(q) ||
-      (p.sku || '').toLowerCase().includes(q)
-    );
-  });
-
-  const visibleIds = filtered.map((p) => p.service_id);
-  const selectedVisibleCount = visibleIds.filter((id) => selectedProductIds.has(id)).length;
-  const allVisibleSelected = visibleIds.length > 0 && selectedVisibleCount === visibleIds.length;
 
   const columns: ColumnDefinition<InventoryProduct>[] = [
     // The selection cell swallows its own clicks: the row click opens the stock-levels drill-in.
@@ -582,14 +596,14 @@ export function StockOverview({
 
       <BulkActionBar
         idPrefix="stock-bulk-action-bar"
-        count={selectedProductIds.size}
-        selectedLabel={t('stock.bulk.selectedCount', '{{count}} selected', { count: selectedProductIds.size })}
+        count={selectedVisibleIds.length}
+        selectedLabel={t('stock.bulk.selectedCount', '{{count}} selected', { count: selectedVisibleIds.length })}
         actions={[
           {
             id: 'print-labels',
             label: t('stock.bulk.printLabels', 'Print labels'),
             icon: <Tag className="h-4 w-4" />,
-            onClick: () => setLabelProductIds(Array.from(selectedProductIds)),
+            onClick: () => setLabelProductIds(selectedVisibleIds),
           },
         ]}
         onClear={() => setSelectedProductIds(new Set())}
