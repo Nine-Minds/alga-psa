@@ -71,7 +71,12 @@ export async function resolveProjectDeletionEffects(
   const foreignKeys = catalogResult.rows ?? [];
 
   const outgoing = new Map<string, DatabaseForeignKey[]>();
+  const owningForeignKeys = new Map<string, DatabaseForeignKey[]>();
   for (const foreignKey of foreignKeys) {
+    const owners = owningForeignKeys.get(foreignKey.child_table) ?? [];
+    owners.push(foreignKey);
+    owningForeignKeys.set(foreignKey.child_table, owners);
+
     if (foreignKey.delete_rule !== 'CASCADE' && foreignKey.delete_rule !== 'SET NULL') continue;
     const edges = outgoing.get(foreignKey.parent_table) ?? [];
     edges.push(foreignKey);
@@ -127,7 +132,25 @@ export async function resolveProjectDeletionEffects(
           );
           if (matchingParents.length === 0) continue;
 
-          const projectIds = new Set(matchingParents.map((parent) => String(childRow.project_id ?? parent.projectId)));
+          const owningProjectIds = await resolveOwningProjectIds(
+            trx,
+            tenant,
+            foreignKey.child_table,
+            childRow,
+            columnsByTable,
+            owningForeignKeys,
+          );
+          if (owningProjectIds.length === 0) {
+            throw new Error(
+              `Unable to resolve the owning project for ${foreignKey.child_table} row affected by project deletion`,
+            );
+          }
+          // Fail closed: union the owning project(s) with the projects that
+          // triggered the write so neither dimension can be skipped.
+          const projectIds = new Set([
+            ...matchingParents.map((parent) => String(parent.projectId)),
+            ...owningProjectIds,
+          ]);
           const kind = foreignKey.delete_rule === 'CASCADE' ? 'delete' : 'update';
           const fields = kind === 'delete'
             ? childColumns
@@ -174,7 +197,69 @@ async function getTableColumns(
 }
 
 function resolveTenantColumn(columns: readonly string[]): string {
+  const tenantColumn = findTenantColumn(columns);
+  if (tenantColumn) return tenantColumn;
+  throw new Error('Project deletion FK footprint contains a row without tenant scope');
+}
+
+function findTenantColumn(columns: readonly string[]): string | null {
   if (columns.includes('tenant')) return 'tenant';
   if (columns.includes('tenant_id')) return 'tenant_id';
-  throw new Error('Project deletion FK footprint contains a row without tenant scope');
+  return null;
+}
+
+/**
+ * Resolves a row's owning project(s) by walking its foreign-key lineage until
+ * it reaches a project-scoped row. Rows without a direct project_id (for
+ * example billing schedule entries reached through config_id) must not be
+ * attributed to whichever project happened to trigger the deletion.
+ */
+async function resolveOwningProjectIds(
+  trx: Knex.Transaction,
+  tenant: string,
+  sourceTable: string,
+  sourceRow: Record<string, unknown>,
+  columnsByTable: Map<string, string[]>,
+  owningForeignKeys: Map<string, DatabaseForeignKey[]>,
+): Promise<string[]> {
+  const owners = new Set<string>();
+  const visited = new Set<string>();
+  const pending: Array<{ table: string; row: Record<string, unknown> }> = [
+    { table: sourceTable, row: sourceRow },
+  ];
+
+  while (pending.length > 0) {
+    const current = pending.shift()!;
+    const columns = await getTableColumns(trx, current.table, columnsByTable);
+    const directProjectId = current.row.project_id;
+    if (typeof directProjectId === 'string' && directProjectId.length > 0) {
+      owners.add(directProjectId);
+      continue;
+    }
+
+    const visitKey = `${current.table}:${JSON.stringify(columns.map((column) => [column, current.row[column]]))}`;
+    if (visited.has(visitKey)) continue;
+    visited.add(visitKey);
+
+    for (const foreignKey of owningForeignKeys.get(current.table) ?? []) {
+      if (!foreignKey.child_columns.every((column) => current.row[column] != null)) continue;
+      const parentMatch: Record<string, Knex.Value> = {};
+      foreignKey.child_columns.forEach((childColumn, index) => {
+        parentMatch[foreignKey.parent_columns[index]] = current.row[childColumn] as Knex.Value;
+      });
+      const parentColumns = await getTableColumns(trx, foreignKey.parent_table, columnsByTable);
+      const tenantColumn = findTenantColumn(parentColumns);
+      let query = trx(foreignKey.parent_table).where(parentMatch);
+      if (tenantColumn) query = query.where(tenantColumn, tenant);
+      const parentRows = await query.select('*') as Record<string, unknown>[];
+      for (const parentRow of parentRows) {
+        const matches = foreignKey.parent_columns.every((parentColumn, index) =>
+          String(parentRow[parentColumn]) === String(current.row[foreignKey.child_columns[index]]),
+        );
+        if (matches) pending.push({ table: foreignKey.parent_table, row: parentRow });
+      }
+    }
+  }
+
+  return [...owners];
 }

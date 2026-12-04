@@ -84,6 +84,35 @@ async function createDeletionFixture() {
   return { projectId, phaseId, taskId, configId, mappingId, overrideId, entryId, threadId, usageId };
 }
 
+async function createCrossProjectScheduleFixture() {
+  const ownerProjectId = randomUUID();
+  const triggerProjectId = randomUUID();
+  const triggerPhaseId = randomUUID();
+  const configId = randomUUID();
+  const entryId = randomUUID();
+  const trx = actionState.trx as Knex.Transaction;
+
+  await trx('projects').insert([
+    { tenant, project_id: ownerProjectId, project_name: `Schedule owner ${ownerProjectId}`, client_id: clientId, status: statusId, wbs_code: ownerProjectId.slice(0, 8), project_number: `OWN-${ownerProjectId.slice(0, 8)}` },
+    { tenant, project_id: triggerProjectId, project_name: `Schedule trigger ${triggerProjectId}`, client_id: clientId, status: statusId, wbs_code: triggerProjectId.slice(0, 8), project_number: `TRG-${triggerProjectId.slice(0, 8)}` },
+  ]);
+  await trx('project_billing_configs').insert({ tenant, config_id: configId, project_id: ownerProjectId, billing_model: 'fixed_price' });
+  await trx('project_phases').insert({ tenant, phase_id: triggerPhaseId, project_id: triggerProjectId, phase_name: 'Trigger phase', status: 'open', order_number: 1, wbs_code: `${triggerProjectId.slice(0, 8)}.1` });
+  await trx('project_billing_schedule_entries').insert({
+    tenant,
+    schedule_entry_id: entryId,
+    config_id: configId,
+    entry_type: 'milestone',
+    description: 'Cross-project schedule entry',
+    amount: 10000,
+    trigger_type: 'phase',
+    phase_id: triggerPhaseId,
+    display_order: 1,
+  });
+
+  return { ownerProjectId, triggerProjectId, triggerPhaseId, configId, entryId };
+}
+
 const countBy = async (table: string, where: Record<string, string>) =>
   Number((await (actionState.trx as Knex.Transaction)(table).where({ tenant, ...where }).count<{ count: string }>('* as count').first())?.count ?? 0);
 
@@ -126,6 +155,34 @@ describe('project deletion authorization covers active foreign-key effects', () 
     expect(await countBy('project_phase_rate_overrides', { rate_override_id: fixture.overrideId })).toBe(0);
     expect(await countBy('comment_threads', { thread_id: fixture.threadId })).toBe(0);
     const scheduleEntry = await (actionState.trx as Knex.Transaction)('project_billing_schedule_entries').where({ tenant, schedule_entry_id: fixture.entryId }).first();
+    expect(scheduleEntry).toBeDefined();
+    expect(scheduleEntry.phase_id).toBeNull();
+  });
+
+  it('denies a phase deletion that nulls a schedule entry owned by another project', async () => {
+    const fixture = await createCrossProjectScheduleFixture();
+    actionState.redactions.set(fixture.ownerProjectId, ['project_billing_schedule_entries.phase_id']);
+
+    const result = await deletePhase(fixture.triggerPhaseId);
+
+    expect(result).toMatchObject({ permissionError: expect.stringContaining('Permission denied') });
+    expect(await countBy('project_phases', { phase_id: fixture.triggerPhaseId })).toBe(1);
+    const scheduleEntry = await (actionState.trx as Knex.Transaction)('project_billing_schedule_entries')
+      .where({ tenant, schedule_entry_id: fixture.entryId })
+      .first();
+    expect(scheduleEntry).toBeDefined();
+    expect(scheduleEntry.phase_id).toBe(fixture.triggerPhaseId);
+  });
+
+  it('unrestricted phase deletion still nulls a schedule entry owned by another project', async () => {
+    const fixture = await createCrossProjectScheduleFixture();
+
+    await deletePhase(fixture.triggerPhaseId);
+
+    expect(await countBy('project_phases', { phase_id: fixture.triggerPhaseId })).toBe(0);
+    const scheduleEntry = await (actionState.trx as Knex.Transaction)('project_billing_schedule_entries')
+      .where({ tenant, schedule_entry_id: fixture.entryId })
+      .first();
     expect(scheduleEntry).toBeDefined();
     expect(scheduleEntry.phase_id).toBeNull();
   });

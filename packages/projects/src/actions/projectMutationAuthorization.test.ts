@@ -386,6 +386,7 @@ describe('project child mutation authorization', () => {
       { child_table: 'project_phase_rate_overrides', parent_table: 'project_phases', child_columns: ['tenant', 'phase_id'], parent_columns: ['tenant', 'phase_id'], delete_rule: 'CASCADE' },
       { child_table: 'project_billing_schedule_entries', parent_table: 'project_phases', child_columns: ['tenant', 'phase_id'], parent_columns: ['tenant', 'phase_id'], delete_rule: 'SET NULL' },
       { child_table: 'comment_threads', parent_table: 'project_tasks', child_columns: ['tenant', 'project_task_id'], parent_columns: ['tenant', 'task_id'], delete_rule: 'CASCADE' },
+      { child_table: 'project_tasks', parent_table: 'project_phases', child_columns: ['tenant', 'phase_id'], parent_columns: ['tenant', 'phase_id'], delete_rule: 'NO ACTION' },
       { child_table: 'project_billing_configs', parent_table: 'projects', child_columns: ['tenant', 'project_id'], parent_columns: ['tenant', 'project_id'], delete_rule: 'CASCADE' },
       { child_table: 'project_billing_schedule_entries', parent_table: 'project_billing_configs', child_columns: ['tenant', 'config_id'], parent_columns: ['tenant', 'config_id'], delete_rule: 'CASCADE' },
       { child_table: 'project_billing_cap_usage', parent_table: 'project_billing_configs', child_columns: ['tenant', 'config_id'], parent_columns: ['tenant', 'config_id'], delete_rule: 'CASCADE' },
