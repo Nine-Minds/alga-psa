@@ -351,6 +351,8 @@
     "checkEmail": {
       "resendSuccess": "E-postmeddelandet har skickats. Kontrollera din inkorg.",
       "resendFailed": "Det gick inte att skicka e-postmeddelandet igen. Försök igen.",
+      "rateLimited_one": "För många återställningsförfrågningar för den här adressen. Inget skickades den här gången. Vänta {{count}} minut och försök igen.",
+      "rateLimited_other": "För många återställningsförfrågningar för den här adressen. Inget skickades den här gången. Vänta {{count}} minuter och försök igen.",
       "whatsNext": "Vad händer nu?",
       "didntReceive": "Har du inte fått e-postmeddelandet?"
     },

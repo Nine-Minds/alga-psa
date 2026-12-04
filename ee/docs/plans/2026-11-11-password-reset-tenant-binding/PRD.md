@@ -63,7 +63,9 @@ Each subject passes the existing gates on its own (`isPasswordResetPermitted`, t
 
 When emails fan out, the client-portal link for each subject carries that tenant's active portal domain as `portalDomain` (if it has one), so the set-password page is branded for the organization that sent it. The email already goes through the tenant's template and provider, so the organization is identifiable.
 
-Apply `checkPasswordResetLimit(email)` once per request, before resolution, as tenant discovery already does. Over the limit returns the same generic success result.
+Apply `checkPasswordResetLimit(email)` once per request, before resolution, as tenant discovery already does. Over the limit, `recoverPassword` returns `{ status: 'rate_limited', retryAfterMinutes }` (minutes from `msBeforeNext`, rounded up, minimum 1, 15 when the limiter gives no value) and sends nothing, and `requestTenantSignInLinks` returns the same signal (`status: 'rate_limited'`, `retryAfterMinutes`). The UIs say plainly that nothing was sent this time and when to retry, and never show the "link sent" text or navigate to the check-email page.
+
+Why this is not an enumeration oracle: the budget is charged before any lookup and is independent of whether an account exists, so the limited outcome depends only on how many requests that address has already made. It never depends on account existence, tenant count, hint, SSO policy or delivery. Every other outcome (unknown or invalid email, hint with no user, SSO-gated, send failure, thrown error) still returns the single generic result (`{ status: 'accepted' }` / the generic discovery response). The budget is not refunded when no user is found, and an invalid email never reports "limited". The feedback carries a coarse retry-after only: no remaining points, request counts, or whether earlier requests were resets or discovery. An observer learns only that this address's budget is spent. Reset and discovery still share one budget (a PRD decision); splitting it is a possible follow-up.
 
 ### Token
 

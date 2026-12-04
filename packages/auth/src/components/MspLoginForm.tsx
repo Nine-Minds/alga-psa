@@ -21,7 +21,7 @@ import PolicyTwoFactorFlow, { type PolicyTwoFactorStep } from './PolicyTwoFactor
 export type RequestSignInLinks = (
   email: string,
   callbackUrl?: string,
-) => Promise<{ success: boolean; message?: string; error?: string }>;
+) => Promise<{ success: boolean; message?: string; error?: string; status?: 'rate_limited'; retryAfterMinutes?: number }>;
 
 interface MspLoginFormProps {
   requestSignInLinks: RequestSignInLinks;
@@ -54,6 +54,7 @@ export default function MspLoginForm({
   const [tenantRequired, setTenantRequired] = useState(initialTenantRequired);
   const [linksRequested, setLinksRequested] = useState(false);
   const [isSendingLinks, setIsSendingLinks] = useState(false);
+  const [linksRetryAfterMinutes, setLinksRetryAfterMinutes] = useState<number | null>(null);
   const captcha = useLoginCaptcha();
   const { t } = useTranslation('msp/auth', { useSuspense: false });
 
@@ -86,8 +87,13 @@ export default function MspLoginForm({
 
   const handleSendOrgLinks = async () => {
     setIsSendingLinks(true);
+    setLinksRetryAfterMinutes(null);
     try {
-      await requestSignInLinks(email, callbackUrl);
+      const result = await requestSignInLinks(email, callbackUrl);
+      if (result?.status === 'rate_limited' && typeof result.retryAfterMinutes === 'number') {
+        // Only a spent per-address budget is reported; it does not depend on whether an account exists.
+        setLinksRetryAfterMinutes(result.retryAfterMinutes);
+      }
     } catch {
       // The confirmation is deliberately identical whatever happened.
     } finally {
@@ -254,10 +260,16 @@ export default function MspLoginForm({
             </p>
             {linksRequested ? (
               <p className="mt-2" id="msp-send-org-links-confirmation" role="status">
-                {t(
-                  'signIn.tenantRequired.sent',
-                  'If an account exists with that email, sign-in links have been sent.'
-                )}
+                {linksRetryAfterMinutes !== null
+                  ? t('signIn.tenantRequired.rateLimited', {
+                      count: linksRetryAfterMinutes,
+                      defaultValue_one: 'Too many requests for this address. Nothing was sent this time. Please wait {{count}} minute and try again.',
+                      defaultValue_other: 'Too many requests for this address. Nothing was sent this time. Please wait {{count}} minutes and try again.',
+                    })
+                  : t(
+                      'signIn.tenantRequired.sent',
+                      'If an account exists with that email, sign-in links have been sent.'
+                    )}
               </p>
             ) : null}
             <Button

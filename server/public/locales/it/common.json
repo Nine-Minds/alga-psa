@@ -297,6 +297,8 @@
     "checkEmail": {
       "resendSuccess": "E-mail inviata! Controlla la tua casella di posta.",
       "resendFailed": "Impossibile inviare nuovamente l'e-mail. Riprova.",
+      "rateLimited_one": "Troppe richieste di reimpostazione per questo indirizzo. Questa volta non è stato inviato nulla. Attendi {{count}} minuto e riprova.",
+      "rateLimited_other": "Troppe richieste di reimpostazione per questo indirizzo. Questa volta non è stato inviato nulla. Attendi {{count}} minuti e riprova.",
       "whatsNext": "Cosa fare ora?",
       "didntReceive": "Non hai ricevuto l'e-mail?"
     },

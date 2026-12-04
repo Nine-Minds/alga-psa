@@ -228,6 +228,8 @@
     "checkEmail": {
       "resendSuccess": "¡Correo enviado! Revise su bandeja de entrada.",
       "resendFailed": "No se pudo reenviar el correo. Inténtelo de nuevo.",
+      "rateLimited_one": "Demasiadas solicitudes de restablecimiento para esta dirección. Esta vez no se envió nada. Espere {{count}} minuto e inténtelo de nuevo.",
+      "rateLimited_other": "Demasiadas solicitudes de restablecimiento para esta dirección. Esta vez no se envió nada. Espere {{count}} minutos e inténtelo de nuevo.",
       "whatsNext": "¿Qué sigue?",
       "didntReceive": "¿No recibió el correo?"
     },

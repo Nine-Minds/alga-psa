@@ -63,7 +63,9 @@ describe('recoverPassword (thin caller of the subject module)', () => {
     resolveSubjectsMock.mockResolvedValue([]);
   });
 
-  it('returns true for no match, hint mismatch, single match, fan-out, over-limit and failures alike', async () => {
+  const ACCEPTED = { status: 'accepted' };
+
+  it('returns the one accepted result for no match, hint mismatch, single match, fan-out, SSO-gated, failures and invalid email alike', async () => {
     const outcomes: unknown[] = [];
     resolveSubjectsMock.mockResolvedValueOnce([]);
     outcomes.push(await recoverPassword('x@example.com', 'client'));
@@ -71,7 +73,8 @@ describe('recoverPassword (thin caller of the subject module)', () => {
     outcomes.push(await recoverPassword('x@example.com', 'client'));
     resolveSubjectsMock.mockResolvedValueOnce([resolved(TENANT_A, 'u-a'), resolved(TENANT_B, 'u-b')]);
     outcomes.push(await recoverPassword('x@example.com', 'client'));
-    limitMock.mockResolvedValueOnce({ success: false });
+    permittedMock.mockResolvedValueOnce(false);
+    resolveSubjectsMock.mockResolvedValueOnce([resolved(TENANT_A, 'u-a')]);
     outcomes.push(await recoverPassword('x@example.com', 'client'));
     resolveSubjectsMock.mockRejectedValueOnce(new Error('db down'));
     outcomes.push(await recoverPassword('x@example.com', 'client'));
@@ -79,14 +82,45 @@ describe('recoverPassword (thin caller of the subject module)', () => {
     resolveSubjectsMock.mockResolvedValueOnce([resolved(TENANT_A, 'u-a')]);
     outcomes.push(await recoverPassword('x@example.com', 'client'));
     outcomes.push(await recoverPassword('not-an-email', 'client'));
-    expect(outcomes).toEqual(Array(7).fill(true));
+    expect(outcomes).toEqual(Array(7).fill(ACCEPTED));
+    // Byte-identical, not merely equal.
+    expect(new Set(outcomes.map((o) => JSON.stringify(o))).size).toBe(1);
+  });
+
+  it('a spent budget returns rate_limited with whole minutes rounded up, and does no lookup and no send', async () => {
+    limitMock.mockResolvedValue({ success: false, msBeforeNext: 61_000 });
+    expect(await recoverPassword('x@example.com', 'client')).toEqual({ status: 'rate_limited', retryAfterMinutes: 2 });
+    limitMock.mockResolvedValue({ success: false, msBeforeNext: 500 });
+    expect(await recoverPassword('x@example.com', 'client')).toEqual({ status: 'rate_limited', retryAfterMinutes: 1 });
+    limitMock.mockResolvedValue({ success: false });
+    expect(await recoverPassword('x@example.com', 'client')).toEqual({ status: 'rate_limited', retryAfterMinutes: 15 });
+    expect(resolveSubjectsMock).not.toHaveBeenCalled();
+    expect(sendMock).not.toHaveBeenCalled();
+    expect(createTokenMock).not.toHaveBeenCalled();
+  });
+
+  it('enumeration check: with the budget spent, a known and an unknown address get an identical limited result', async () => {
+    limitMock.mockResolvedValue({ success: false, msBeforeNext: 600_000, remainingPoints: 0 });
+    resolveSubjectsMock.mockResolvedValue([resolved(TENANT_A, 'u-a'), resolved(TENANT_B, 'u-b')]);
+    const known = await recoverPassword('known@example.com', 'client', { portalDomain: 'a.example.test' });
+    resolveSubjectsMock.mockResolvedValue([]);
+    const unknown = await recoverPassword('nobody@example.com', 'msp', { tenantSlug: 'aaaaaaaaaaaa' });
+    expect(JSON.stringify(known)).toBe(JSON.stringify(unknown));
+    expect(known).toEqual({ status: 'rate_limited', retryAfterMinutes: 10 });
+    expect(Object.keys(known)).toEqual(['status', 'retryAfterMinutes']);
+  });
+
+  it('an invalid email never returns rate_limited and does not touch the budget', async () => {
+    limitMock.mockResolvedValue({ success: false, msBeforeNext: 60_000 });
+    expect(await recoverPassword('not-an-email', 'client')).toEqual(ACCEPTED);
+    expect(limitMock).not.toHaveBeenCalled();
   });
 
   it('spends the rate limit once per request, before resolution, and sends nothing over the limit', async () => {
     const order: string[] = [];
-    limitMock.mockImplementation(async () => { order.push('limit'); return { success: false }; });
+    limitMock.mockImplementation(async () => { order.push('limit'); return { success: false, msBeforeNext: 60_000 }; });
     resolveSubjectsMock.mockImplementation(async () => { order.push('resolve'); return [resolved(TENANT_A, 'u-a')]; });
-    expect(await recoverPassword('Dual@Example.com', 'client')).toBe(true);
+    expect(await recoverPassword('Dual@Example.com', 'client')).toEqual({ status: 'rate_limited', retryAfterMinutes: 1 });
     expect(limitMock).toHaveBeenCalledTimes(1);
     expect(limitMock).toHaveBeenCalledWith('dual@example.com');
     expect(order).toEqual(['limit']);
@@ -124,7 +158,7 @@ describe('recoverPassword (thin caller of the subject module)', () => {
     sendMock.mockClear();
     permittedMock.mockResolvedValue(true);
     sendMock.mockRejectedValueOnce(new Error('tenant A provider down'));
-    expect(await recoverPassword('dual@example.com', 'client')).toBe(true);
+    expect(await recoverPassword('dual@example.com', 'client')).toEqual(ACCEPTED);
     expect(sendMock).toHaveBeenCalledTimes(2);
   });
 
@@ -133,7 +167,7 @@ describe('recoverPassword (thin caller of the subject module)', () => {
     delete process.env.NEXTAUTH_URL;
     delete process.env.HOST;
     resolveSubjectsMock.mockResolvedValue([resolved(TENANT_A, 'u-a'), resolved(TENANT_B, 'u-b')]);
-    expect(await recoverPassword('dual@example.com', 'client')).toBe(true);
+    expect(await recoverPassword('dual@example.com', 'client')).toEqual(ACCEPTED);
     expect(sendMock).not.toHaveBeenCalled();
   });
 

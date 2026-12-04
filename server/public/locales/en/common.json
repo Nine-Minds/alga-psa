@@ -351,6 +351,8 @@
     "checkEmail": {
       "resendSuccess": "Email sent! Please check your inbox.",
       "resendFailed": "Failed to resend email. Please try again.",
+      "rateLimited_one": "Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minute and try again.",
+      "rateLimited_other": "Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minutes and try again.",
       "whatsNext": "What's next?",
       "didntReceive": "Didn't receive the email?"
     },

@@ -16,7 +16,7 @@ import { isValidEmail } from '@alga-psa/validation';
 import { getAuthEmailRegistry } from '../lib/emailRegistry';
 import { buildPasswordResetLink } from '../lib/portalDomain';
 import { resolvePasswordResetOrigin } from '../lib/resetLinkOrigin';
-import { checkPasswordResetLimit } from '../lib/security/rateLimiting';
+import { consumeMailboxBudget, type MailboxBudgetLimited } from '../lib/security/resetBudget';
 import { getActiveClientPortalDomainForTenant } from '../lib/portalDomainTenant';
 import {
   resolveResetSubjects,
@@ -132,11 +132,22 @@ export interface RecoverPasswordOptions {
   tenantSlug?: string;
 }
 
+/**
+ * Public result of a password-reset request. `accepted` is the single generic
+ * outcome for every case except a spent per-mailbox budget (unknown address,
+ * invalid format, no matching user, SSO-gated, send failure, error).
+ * `rate_limited` depends only on the budget for that address, which is charged
+ * before any lookup.
+ */
+export type RecoverPasswordResult = { status: 'accepted' } | MailboxBudgetLimited;
+
+const ACCEPTED: RecoverPasswordResult = { status: 'accepted' };
+
 export async function recoverPassword(
   email: string,
   portal: 'msp' | 'client' = 'msp',
   options: RecoverPasswordOptions | string = {}
-): Promise<boolean> {
+): Promise<RecoverPasswordResult> {
   // A bare string is the portal domain (the form existing callers use).
   const { portalDomain, tenantSlug }: RecoverPasswordOptions =
     typeof options === 'string' ? { portalDomain: options } : options ?? {};
@@ -146,7 +157,7 @@ export async function recoverPassword(
   // For MSP portal, look for 'internal' users; for client portal, look for 'client' users
   const userType = portal === 'msp' ? 'internal' : 'client';
 
-  // Every outcome below resolves to the same generic success value: an
+  // Every outcome below except a spent budget resolves to the same generic accepted value: an
   // unauthenticated requester must never learn whether an account exists, how
   // many organizations it spans, or whether delivery succeeded.
 
@@ -154,24 +165,24 @@ export async function recoverPassword(
   // the generic success result without a lookup or send attempt.
   if (!isValidEmail(normalizedEmail)) {
     logger.debug('Password recovery skipped: invalid email format', { portal, userType });
-    return true;
+    return { ...ACCEPTED };
   }
 
   try {
     // One budget per mailbox per request, shared with tenant discovery, spent
     // before any lookup and independent of whether an account exists. A request
     // that fans out to several tenants still costs one.
-    const limit = await checkPasswordResetLimit(normalizedEmail);
-    if (!limit.success) {
+    const limited = await consumeMailboxBudget(normalizedEmail);
+    if (limited) {
       logger.info('Password recovery skipped: rate limited', { portal, userType });
-      return true;
+      return limited;
     }
 
     logger.debug('Resolving password reset subjects', { portal, userType });
     const subjects = await resolveResetSubjects(normalizedEmail, userType, { portalDomain, tenantSlug });
     if (subjects.length === 0) {
       logger.debug('Password recovery skipped: no active matching user', { portal, userType });
-      return true;
+      return { ...ACCEPTED };
     }
 
     // Each subject is answered for by its own tenant, independently: a refusal or
@@ -179,7 +190,7 @@ export async function recoverPassword(
     for (const resolved of subjects) {
       await sendResetForSubject(resolved, { portal, portalDomain, onlySubject: subjects.length === 1 });
     }
-    return true;
+    return { ...ACCEPTED };
   } catch (error) {
     // Resolution failures resolve to the same public success value. Operators
     // observe failures through structured application logs.
@@ -188,7 +199,7 @@ export async function recoverPassword(
       userType,
       error: error instanceof Error ? error.message : String(error)
     });
-    return true;
+    return { ...ACCEPTED };
   }
 }
 

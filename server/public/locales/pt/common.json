@@ -351,6 +351,8 @@
     "checkEmail": {
       "resendSuccess": "E-mail enviado! Por favor, verifique sua caixa de entrada.",
       "resendFailed": "Falha ao reenviar e-mail. Por favor, tente novamente.",
+      "rateLimited_one": "Muitas solicitações de redefinição para este endereço. Nada foi enviado desta vez. Aguarde {{count}} minuto e tente novamente.",
+      "rateLimited_other": "Muitas solicitações de redefinição para este endereço. Nada foi enviado desta vez. Aguarde {{count}} minutos e tente novamente.",
       "whatsNext": "O que vem a seguir?",
       "didntReceive": "Não recebeu o e-mail?"
     },

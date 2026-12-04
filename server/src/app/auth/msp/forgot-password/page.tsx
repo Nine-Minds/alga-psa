@@ -8,6 +8,7 @@ import * as Form from '@radix-ui/react-form';
 import { recoverPassword } from '@alga-psa/auth/actions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import toast from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { I18nWrapper } from '@alga-psa/tenancy/components';
@@ -22,6 +23,8 @@ const MspForgotPassword: React.FC = () => {
     email: '',
   });
 
+  const [retryAfterMinutes, setRetryAfterMinutes] = useState<number | null>(null);
+
   const router = useRouter();
   // `?tenant=<slug>` comes from a scoped MSP sign-in. It only narrows the reset
   // to that organization; the server decides whether it names a real tenant.
@@ -31,8 +34,14 @@ const MspForgotPassword: React.FC = () => {
     e.preventDefault();
     console.log('Password reset requested for MSP user:', formData.email);
     
-    // Always show success message for security - don't reveal if email exists
-    await recoverPassword(formData.email, 'msp', { tenantSlug });
+    // Every outcome is the generic "link sent" message except a spent per-address
+    // budget, which does not depend on whether an account exists.
+    const result = await recoverPassword(formData.email, 'msp', { tenantSlug });
+    if (result.status === 'rate_limited') {
+      setRetryAfterMinutes(result.retryAfterMinutes);
+      return;
+    }
+    setRetryAfterMinutes(null);
     toast.success(t('forgotPassword.resetLinkSent', 'If an account exists with this email, a password reset link has been sent.'));
     const tenantQuery = tenantSlug ? `&tenant=${encodeURIComponent(tenantSlug)}` : '';
     router.push(`/auth/check-email?email=${formData.email}&type=forgot_password&portal=msp${tenantQuery}`);
@@ -82,6 +91,17 @@ const MspForgotPassword: React.FC = () => {
               </Form.Control>
             </div>
           </Form.Field>
+          {retryAfterMinutes !== null && (
+            <Alert variant="destructive" id="msp-forgot-password-rate-limited">
+              <AlertDescription>
+                {t('forgotPassword.rateLimited', {
+                  count: retryAfterMinutes,
+                  defaultValue_one: 'Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minute and try again.',
+                  defaultValue_other: 'Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minutes and try again.',
+                })}
+              </AlertDescription>
+            </Alert>
+          )}
           <div className="flex justify-center">
             <Form.Submit asChild>
               <Button

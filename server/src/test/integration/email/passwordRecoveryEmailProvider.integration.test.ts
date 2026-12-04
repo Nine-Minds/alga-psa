@@ -84,6 +84,7 @@ vi.mock('../../../../../packages/auth/src/lib/security/rateLimiting', async (imp
   return { ...actual, checkPasswordResetLimit: (email: string) => limitMock(email) };
 });
 
+const ACCEPTED = { status: 'accepted' };
 const SMTP_PROVIDER_ID = 'tenant-smtp-emulator';
 const HOOK_TIMEOUT = 240_000;
 
@@ -291,7 +292,7 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
     process.env.EMAIL_ENABLE = 'false';
 
     const result = await recoverPassword(internalEmail, 'msp');
-    expect(result).toBe(true);
+    expect(result).toEqual(ACCEPTED);
 
     const emails = await capturedEmails();
     expect(emails).toHaveLength(1);
@@ -314,7 +315,7 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
     delete process.env.EMAIL_ENABLE;
 
     const result = await recoverPassword(clientEmail, 'client', 'portal.example.test');
-    expect(result).toBe(true);
+    expect(result).toEqual(ACCEPTED);
 
     const emails = await capturedEmails();
     expect(emails).toHaveLength(1);
@@ -366,7 +367,7 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
     delete process.env.HOST;
 
     const result = await recoverPassword(internalEmail, 'msp');
-    expect(result).toBe(true);
+    expect(result).toEqual(ACCEPTED);
 
     // Nothing was handed to the provider: no message, no send-log row, and no
     // token minted for delivery.
@@ -394,7 +395,7 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
     process.env.NEXTAUTH_URL = 'https://trusted.example.test';
 
     const result = await recoverPassword(internalEmail, 'msp');
-    expect(result).toBe(true);
+    expect(result).toEqual(ACCEPTED);
 
     const emails = await capturedEmails();
     expect(emails).toHaveLength(1);
@@ -425,7 +426,7 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
 
     for (const { email, portal } of cases) {
       const result = await recoverPassword(email, portal);
-      expect(result, `${email} via ${portal} must return true`).toBe(true);
+      expect(result, `${email} via ${portal} must be accepted`).toEqual(ACCEPTED);
     }
 
     expect(await capturedEmails()).toHaveLength(0);
@@ -439,7 +440,7 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
     await controlPost('faults/reject-mail/arm', { code: 552 });
 
     const result = await recoverPassword(internalEmail, 'msp');
-    expect(result).toBe(true);
+    expect(result).toEqual(ACCEPTED);
 
     // Nothing was delivered to the sink while the fault was armed.
     expect(await capturedEmails()).toHaveLength(0);
@@ -613,17 +614,17 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
 
       // T001
       it("A's portal domain sends exactly one email through A, naming A's user", async () => {
-        expect(await recoverPassword(sharedEmail, 'client', { portalDomain: orgA.portalDomain })).toBe(true);
+        expect(await recoverPassword(sharedEmail, 'client', { portalDomain: orgA.portalDomain })).toEqual(ACCEPTED);
         await expectSingleEmailFrom(orgA, orgB);
       });
 
       it("B's portal domain sends exactly one email through B, naming B's user", async () => {
-        expect(await recoverPassword(sharedEmail, 'client', { portalDomain: orgB.portalDomain })).toBe(true);
+        expect(await recoverPassword(sharedEmail, 'client', { portalDomain: orgB.portalDomain })).toEqual(ACCEPTED);
         await expectSingleEmailFrom(orgB, orgA);
       });
 
       it('the legacy string form of the third argument still hints the portal domain', async () => {
-        expect(await recoverPassword(sharedEmail, 'client', orgA.portalDomain)).toBe(true);
+        expect(await recoverPassword(sharedEmail, 'client', orgA.portalDomain)).toEqual(ACCEPTED);
         await expectSingleEmailFrom(orgA, orgB);
       });
 
@@ -648,7 +649,7 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
 
       // T003
       it('with no hint, sends one email per tenant, each bound to its own user and portal domain', async () => {
-        expect(await recoverPassword(sharedEmail, 'client')).toBe(true);
+        expect(await recoverPassword(sharedEmail, 'client')).toEqual(ACCEPTED);
         const emails = await capturedEmails();
         expect(emails).toHaveLength(2);
         expect((await sentTenants()).sort()).toEqual([orgA.tenant, orgB.tenant].sort());
@@ -664,7 +665,7 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
       it('an inactive subject is skipped without suppressing the other tenant', async () => {
         await tenantDb(db, orgA.tenant).table('users').where({ user_id: orgA.userId }).update({ is_inactive: true });
         try {
-          expect(await recoverPassword(sharedEmail, 'client')).toBe(true);
+          expect(await recoverPassword(sharedEmail, 'client')).toEqual(ACCEPTED);
           const emails = await capturedEmails();
           expect(emails).toHaveLength(1);
           expect(await sentTenants()).toEqual([orgB.tenant]);
@@ -673,7 +674,7 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
           // A hint at the inactive tenant sends nothing: it never falls through to B.
           await host.reset('smtp-sink');
           await db('email_sending_logs').whereIn('tenant', [orgA.tenant, orgB.tenant]).del();
-          expect(await recoverPassword(sharedEmail, 'client', { portalDomain: orgA.portalDomain })).toBe(true);
+          expect(await recoverPassword(sharedEmail, 'client', { portalDomain: orgA.portalDomain })).toEqual(ACCEPTED);
           expect(await capturedEmails()).toHaveLength(0);
         } finally {
           await tenantDb(db, orgA.tenant).table('users').where({ user_id: orgA.userId }).update({ is_inactive: false });
@@ -691,7 +692,7 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
         }
         invalidateTenantAuthPolicyCache(orgA.tenant);
         try {
-          expect(await recoverPassword(sharedInternalEmail, 'msp')).toBe(true);
+          expect(await recoverPassword(sharedInternalEmail, 'msp')).toEqual(ACCEPTED);
           const emails = await capturedEmails();
           expect(emails).toHaveLength(1);
           expect(await sentTenants()).toEqual([orgB.tenant]);
@@ -708,22 +709,22 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
       });
 
       // T006
-      it('returns the same value for match, hint mismatch, fan-out and over-limit; over the limit sends nothing', async () => {
+      it('returns the accepted result for match, hint mismatch and fan-out, and rate_limited over the limit; over the limit sends nothing', async () => {
         const results: unknown[] = [];
         results.push(await recoverPassword(sharedEmail, 'client', { portalDomain: orgA.portalDomain }));
         results.push(await recoverPassword(sharedEmail, 'client'));
         results.push(await recoverPassword(`nobody-${uuidv4().slice(0, 6)}@example.com`, 'client', { portalDomain: orgA.portalDomain }));
         await host.reset('smtp-sink');
-        limitMock.mockResolvedValueOnce({ success: false });
+        limitMock.mockResolvedValueOnce({ success: false, msBeforeNext: 120_000 });
         results.push(await recoverPassword(sharedEmail, 'client'));
-        expect(results).toEqual([true, true, true, true]);
+        expect(results).toEqual([ACCEPTED, ACCEPTED, ACCEPTED, { status: 'rate_limited', retryAfterMinutes: 2 }]);
         expect(await capturedEmails()).toHaveLength(0);
         expect(limitMock).toHaveBeenCalledWith(sharedEmail);
       });
 
       // T008
       it("an MSP slug hint sends only that tenant's email; no hint sends both", async () => {
-        expect(await recoverPassword(sharedInternalEmail, 'msp', { tenantSlug: orgB.slug })).toBe(true);
+        expect(await recoverPassword(sharedInternalEmail, 'msp', { tenantSlug: orgB.slug })).toEqual(ACCEPTED);
         let emails = await capturedEmails();
         expect(emails).toHaveLength(1);
         expect(await sentTenants()).toEqual([orgB.tenant]);
@@ -733,7 +734,7 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
 
         await host.reset('smtp-sink');
         await db('email_sending_logs').whereIn('tenant', [orgA.tenant, orgB.tenant]).del();
-        expect(await recoverPassword(sharedInternalEmail, 'msp', { tenantSlug: 'not-a-slug' })).toBe(true);
+        expect(await recoverPassword(sharedInternalEmail, 'msp', { tenantSlug: 'not-a-slug' })).toEqual(ACCEPTED);
         emails = await capturedEmails();
         expect(emails).toHaveLength(2);
       });

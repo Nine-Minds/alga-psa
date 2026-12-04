@@ -30,11 +30,19 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
 
     setIsResending(true);
     try {
-      await recoverPassword(
+      const result = await recoverPassword(
         email,
         portal as 'msp' | 'client',
         portal === 'client' ? { portalDomain } : { tenantSlug }
       );
+      if (result.status === 'rate_limited') {
+        toast.error(t('auth.checkEmail.rateLimited', {
+          count: result.retryAfterMinutes,
+          defaultValue_one: 'Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minute and try again.',
+          defaultValue_other: 'Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minutes and try again.',
+        }));
+        return;
+      }
       toast.success(t('auth.checkEmail.resendSuccess', 'Email sent! Please check your inbox.'));
     } catch {
       toast.error(t('auth.checkEmail.resendFailed', 'Failed to resend email. Please try again.'));
