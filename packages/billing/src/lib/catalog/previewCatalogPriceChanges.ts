@@ -306,7 +306,7 @@ export async function previewCatalogPriceChanges(
       applicable.some((change) =>
         legacyDependentMembers.some((member) =>
           member.service_id === change.serviceId &&
-          !(member.item_kind === 'product' && resolveEffectiveMemberQuantity(resolverInput, member) === 0) &&
+          !(isSeparatelyPricedMember(member) && resolveEffectiveMemberQuantity(resolverInput, member) === 0) &&
           toCents(member.default_rate) !== null &&
           current.perService.get(member.config_id)?.rateCents === null,
         ),
