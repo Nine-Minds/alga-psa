@@ -40,10 +40,11 @@ import { XeroCompanyAdapter } from '../../services/companySync/adapters/xeroComp
 import { resolveClientExportEmail } from './exportRecipientEmails';
 import { KnexInvoiceMappingRepository } from '../../repositories/invoiceMappingRepository';
 import { resolveXeroRealmAliases } from '../../services/accountingSync/xeroRealmIdentity';
-import { AppError, fromMinorUnits, toMinorUnits } from '@alga-psa/core';
+import { AppError, currencyFractionDigits, fromMinorUnits, toMinorUnits } from '@alga-psa/core';
 import { reconcileExportLineQuantity } from './exportLineQuantity';
 
 const XERO_MAX_QUANTITY_DECIMALS = 4;
+const XERO_MAX_UNIT_PRICE_DECIMALS = 4;
 
 export function buildXeroInvoiceReference(baseReference: string, poNumber?: string | null): string {
   const reference = poNumber ? `${baseReference} | PO ${poNumber}` : baseReference;
@@ -89,6 +90,7 @@ type DbCharge = {
   description?: string | null;
   quantity?: number | null;
   unit_price?: number | null;
+  seat_quantity_authoritative?: boolean;
   total_price: number;
   net_amount?: number | null;
   tax_amount?: number | null;
@@ -588,7 +590,10 @@ export class XeroAdapter implements AccountingExportAdapter {
           quantity: charge.quantity,
           unitPriceCents: unitAmountCents,
           amountCents: netAmountCents,
-          maxQuantityDecimals: XERO_MAX_QUANTITY_DECIMALS
+          maxQuantityDecimals: XERO_MAX_QUANTITY_DECIMALS,
+          authoritativeQuantity: charge.seat_quantity_authoritative,
+          maxUnitPriceFractionDigits: XERO_MAX_UNIT_PRICE_DECIMALS - currencyFractionDigits(invoice.currency_code ?? exportLines[0]?.currency_code ?? 'USD'),
+          lineAmountFractionDigits: 2 - currencyFractionDigits(invoice.currency_code ?? exportLines[0]?.currency_code ?? 'USD')
         });
 
         const servicePeriod = resolveXeroLineServicePeriod(line);

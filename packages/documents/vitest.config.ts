@@ -138,6 +138,7 @@ export default defineConfig({
           include: [
             'tests/**/*.test.ts',
             'src/lib/renderHtmlToPng.test.ts',
+            'src/lib/secureHtmlPage.test.ts',
             'src/lib/uploadSessionClient.test.ts',
             'src/lib/documentPreviewProvenance.test.ts',
             'src/lib/documentPreviewPending.test.ts',
@@ -163,6 +164,7 @@ export default defineConfig({
             'src/components/Documents.uploadBatch.test.tsx',
             'src/components/Documents.drawer.test.tsx',
             'src/components/Documents.refreshAfterSave.test.tsx',
+            'src/components/DocumentsPage.initialization.test.tsx',
             'src/components/DocumentStorageCard.preview.test.tsx',
           ],
           setupFiles: [path.resolve(__dirname, './vitest.setup.ts')],

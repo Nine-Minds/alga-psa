@@ -82,4 +82,76 @@ describe('service catalog management search', () => {
     expect(result).toMatchObject({ totalCount: 1, page: 1, pageSize: 10 });
     expect('services' in result ? result.services.map((service) => service.service_id) : []).toEqual([matchingService]);
   });
+
+  describe('sorting products by SKU', () => {
+    // SKU order deliberately disagrees with name order, and two of the SKUs are
+    // the kind a client-side sort mis-reads as dates (new Date('FTS-00049') is
+    // 2049 while new Date('FTS-00050') is 1950), so only a server-side ORDER BY
+    // can get these rows into SKU order.
+    const skuTypeId = uuidv4();
+    const seeds = [
+      { name: 'Zebra mount', sku: 'AAA-00001' },
+      { name: 'Alpha widget', sku: 'FTS-00050' },
+      { name: 'Beta widget', sku: 'FTS-00049' },
+      { name: 'Mid clamp', sku: 'MNO-00007' },
+      { name: 'Unlabelled bracket', sku: null },
+    ];
+    const skuAsc = ['AAA-00001', 'FTS-00049', 'FTS-00050', 'MNO-00007', null];
+    const skuDesc = ['MNO-00007', 'FTS-00050', 'FTS-00049', 'AAA-00001', null];
+
+    const listSkus = async (page: number, pageSize: number, order: 'asc' | 'desc') => {
+      const result = await getServices(page, pageSize, {
+        item_kind: 'product',
+        custom_service_type_id: skuTypeId,
+        sort: 'sku',
+        order,
+      });
+      if (!('services' in result)) throw new Error('getServices returned an error');
+      return result.services.map((service) => service.sku ?? null);
+    };
+
+    beforeAll(async () => {
+      await db('service_types').insert({ id: skuTypeId, tenant: tenantId, name: 'SKU sort product type' });
+      await db('service_catalog').insert(seeds.map((seed) => ({
+        tenant: tenantId,
+        service_id: uuidv4(),
+        service_name: seed.name,
+        sku: seed.sku,
+        item_kind: 'product',
+        custom_service_type_id: skuTypeId,
+        billing_method: 'fixed',
+        default_rate: 10000,
+        unit_of_measure: 'each',
+        is_active: true,
+      })));
+    });
+
+    it('orders by SKU ascending with the globally lowest SKU first', async () => {
+      expect(await listSkus(1, seeds.length, 'asc')).toEqual(skuAsc);
+    });
+
+    it('orders by SKU descending with the globally highest SKU first', async () => {
+      expect(await listSkus(1, seeds.length, 'desc')).toEqual(skuDesc);
+    });
+
+    it('keeps the SKU order across page boundaries', async () => {
+      const pageSize = 2;
+      for (const order of ['asc', 'desc'] as const) {
+        const paged = [
+          ...(await listSkus(1, pageSize, order)),
+          ...(await listSkus(2, pageSize, order)),
+          ...(await listSkus(3, pageSize, order)),
+        ];
+        expect(paged).toEqual(order === 'asc' ? skuAsc : skuDesc);
+      }
+    });
+
+    it('sorts products without a SKU last in both directions', async () => {
+      for (const order of ['asc', 'desc'] as const) {
+        const skus = await listSkus(1, seeds.length, order);
+        expect(skus[skus.length - 1]).toBeNull();
+        expect(skus.slice(0, -1)).not.toContain(null);
+      }
+    });
+  });
 });

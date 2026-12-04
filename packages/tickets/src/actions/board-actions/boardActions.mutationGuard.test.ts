@@ -3,6 +3,8 @@
  * check, then an unconditional ticket_settings:<action> check, then a strict
  * input projection — all before any read or write.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let currentUser: any;
@@ -12,6 +14,7 @@ const reads: string[] = [];
 
 const createTenantKnexMock = vi.fn();
 const withTransactionMock = vi.fn();
+let afterCommit: Array<() => unknown> = [];
 const publishEventMock = vi.fn();
 
 vi.mock('@alga-psa/auth', () => ({
@@ -21,9 +24,28 @@ vi.mock('@alga-psa/auth', () => ({
     granted.has(`${resource}:${action}`),
 }));
 
+vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
+  getServerTranslation: async () => {
+    // Read, never import: a module import from this package to the server app's public tree
+    // is an Nx dependency edge, and a package must not depend on the application it is built into.
+    const pack = JSON.parse(readFileSync(
+      resolve(__dirname, '../../../../../server/public/locales/es/msp/settings.json'), 'utf8',
+    ));
+    return { t: (key: string) => key.split('.').reduce((value: any, part) => value?.[part], pack) };
+  },
+}));
+
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnexMock(...args),
-  withTransaction: (...args: any[]) => withTransactionMock(...args),
+  registerAfterCommit: (_trx: unknown, hook: () => unknown) => afterCommit.push(hook),
+  withTransaction: async (...args: any[]) => {
+    afterCommit = [];
+    try {
+      const result = await withTransactionMock(...args);
+      for (const hook of afterCommit) await hook();
+      return result;
+    } finally { afterCommit = []; }
+  },
   tenantDb: (conn: any, _tenant: string) => ({ table: (table: string) => conn(table) }),
 }));
 
@@ -57,6 +79,12 @@ function createTrx() {
   return ((table: string) => {
     reads.push(table);
     const builder: any = {
+      // The create now asks the shared board field rules for its default priority (R7), which
+      // awaits the builder itself: an empty result means "no priority fits", which is what this
+      // harness wants — it is about the guard, not about priorities.
+      then: (resolve: (rows: unknown[]) => unknown) => resolve([]),
+      orWhereNull: vi.fn(() => builder),
+      pluck: vi.fn(async () => []),
       where: vi.fn(() => builder),
       whereNot: vi.fn(() => builder),
       whereNull: vi.fn(() => builder),
@@ -107,6 +135,17 @@ describe('board mutation guard', () => {
       cb(createTrx())
     );
     publishEventMock.mockResolvedValue(undefined);
+  });
+
+  it('T205: the switch refusal carries a key through the action localization boundary', async () => {
+    granted.add('ticket_settings:update');
+    const { switchBoardType } = await import('./boardActions');
+    const { localizeActionError } = await import('@alga-psa/auth/localizeActionError');
+    const result = await switchBoardType('board-a', 'custom');
+    expect(result).toMatchObject({ messageKey: 'msp/settings:ticketing.boards.errors.noCustomPriorities' });
+    const localized = await localizeActionError(result);
+    expect(localized).toMatchObject({ actionError: expect.stringContaining('Cree primero una prioridad.') });
+    expect(writes).toHaveLength(0);
   });
 
   it.each(['create', 'update'] as const)(

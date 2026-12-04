@@ -39,7 +39,12 @@ describe('api middleware product access error mapping', () => {
 });
 
 describe('api middleware undefined-column (42703) mapping', () => {
-  it('maps a PostgreSQL 42703 to a sanitized public error, not INTERNAL_ERROR', async () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('maps a PostgreSQL 42703 to INTERNAL_CONFIGURATION and logs table/column details', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const response = handleApiError({
       name: 'error',
       message: 'column "created_by" of relation "contracts" does not exist',
@@ -56,6 +61,12 @@ describe('api middleware undefined-column (42703) mapping', () => {
       message: 'The server is misconfigured for this operation. Please contact support.',
     });
     expect(payload.error.details).toMatchObject({ table: 'contracts', column: 'created_by' });
+    expect(log).toHaveBeenCalledWith('Undefined database column (42703):', expect.objectContaining({
+      table: 'contracts',
+      column: 'created_by',
+      message: 'column "created_by" of relation "contracts" does not exist',
+    }));
+    log.mockRestore();
   });
 
   it('keeps schema diagnostics out of production responses while logging column context', async () => {
@@ -75,7 +86,6 @@ describe('api middleware undefined-column (42703) mapping', () => {
       }));
     } finally {
       errorLog.mockRestore();
-      vi.unstubAllEnvs();
     }
   });
 });

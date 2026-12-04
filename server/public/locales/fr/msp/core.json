@@ -113,6 +113,8 @@
     "signOut": "Se déconnecter",
     "coManaged": "IT cogérée",
     "coManagedArchive": "Archive IT cogérée",
+    "coManagedSla": "Correspondances de priorité SLA",
+    "coManagedExport": "Exporter l'espace de travail",
     "coManagedAdministration": "Accès et administration",
     "assetsAudits": "Audits de sites",
     "serviceRequestsManage": "Gérer les demandes",

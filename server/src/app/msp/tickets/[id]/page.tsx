@@ -2,6 +2,7 @@ import React from 'react';
 import { cache } from 'react';
 import { getConsolidatedTicketData } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { getCurrentUser, getCurrentUserPermissions } from '@alga-psa/user-composition/actions';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import { Suspense } from 'react';
 import { TicketDetailsSkeleton } from '@alga-psa/tickets/components/ticket/TicketDetailsSkeleton';
 import { getSurveyTicketSummary } from '@alga-psa/surveys/actions/survey-actions/surveyDashboardActions';
@@ -25,7 +26,7 @@ import { getTicketAutoCloseState } from '@alga-psa/tickets/actions/close-rules/c
 import { getTicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';
 import { listTicketMaterials } from '@alga-psa/tickets/actions/materialCatalogActions';
 import { hasAdminSettingsViewAccess } from '@alga-psa/tickets/components/ticket/commentMetadataDebug';
-import { hasWorkflowManageAccess, type TicketScreenBootstrap } from '@alga-psa/tickets/lib/ticketScreenBootstrap';
+import { hasChecklistTemplateApplyAccess, hasWorkflowManageAccess, type TicketScreenBootstrap } from '@alga-psa/tickets/lib/ticketScreenBootstrap';
 import { getAdjacentTicketIds } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { parseReturnFilters, DEFAULT_TICKET_LIST_FILTERS } from '@alga-psa/tickets/lib/ticketFilterUtils';
 import { listEntityAssets } from '@alga-psa/assets/actions/assetActions';
@@ -33,6 +34,7 @@ import { unwrapAssetActionResult } from '@alga-psa/assets/actions/assetActionErr
 import { getLinkedTasksForTicketAction } from '@alga-psa/projects/actions/projectTaskActions';
 import { findTagsByEntityId, isTagActionError } from '@alga-psa/tags/actions';
 import { getTeams, isTeamActionError } from '@alga-psa/teams/actions';
+import { isActivityOnMyList } from '@alga-psa/user-activities/actions';
 import { fetchTimeEntriesForTicket } from '@alga-psa/scheduling/actions/timeEntryTicketActions';
 import { AIChatContextBoundary } from '@product/chat/context';
 import { getCurrentTenantProduct } from '@/lib/productAccess';
@@ -156,6 +158,8 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
       teams,
       displaySettings,
       tags,
+      onMyActivityList,
+      canCreateContact,
     ] = await Promise.all([
       getConsolidatedTicketData(id, capabilities),
       firstPaintPreloads.surveySummary,
@@ -167,6 +171,12 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
       getTeams().catch(() => null),
       getTicketingDisplaySettings().catch(() => null),
       findTagsByEntityId(id, 'ticket').catch(() => null),
+      // The hero's personal "My group" chip (MSP only): answered here so it is on the first paint
+      // rather than popping in above the hero form once a client check returns.
+      isAlgaDesk ? Promise.resolve(null) : isActivityOnMyList('ticket', id).catch(() => null),
+      // `contact:create` for the contact picker's "Add new": the same rbac check the contact create action
+      // enforces, resolved in this batch so the button is on the first paint. null on error -> client fallback.
+      hasPermission(user, 'contact', 'create').catch(() => null),
     ]);
 
     const ticketDataError = getActionErrorMessage(ticketData);
@@ -197,6 +207,9 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
         .catch(() => null), null as Awaited<StreamOf['billingRollup']>),
       materials: gatedPreload('materials', () => listTicketMaterials(id).catch(() => []),
         [] as Awaited<StreamOf['materials']>),
+      interactions: gatedPreload('interactions', () => getTicketInteractions(id, { limit: 5 })
+        .then((interactions) => isReturnedActionError(interactions) ? [] : interactions)
+        .catch(() => []), [] as Awaited<StreamOf['interactions']>),
     });
     const bootstrap: TicketScreenBootstrap = {
       layoutPreference: safeLayoutPreference,
@@ -205,9 +218,12 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
       autoCloseState,
       canViewCommentMetadataDebug: permissions ? hasAdminSettingsViewAccess(permissions) : null,
       canManageWorkflows: permissions ? hasWorkflowManageAccess(permissions) : null,
+      canCreateContact,
+      canApplyChecklistTemplates: permissions ? hasChecklistTemplateApplyAccess(permissions) : null,
       teams: safeTeams,
       displaySettings,
       tags: safeTags,
+      onMyActivityList: typeof onMyActivityList === 'boolean' ? onMyActivityList : null,
       streams: {
         timelineEntries: getTicketTimelineEntries(id, {
           order: 'asc',
@@ -221,9 +237,6 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
           : Promise.resolve({ reactions: {}, userNames: {} })
         ).catch(() => ({ reactions: {}, userNames: {} })),
         ...streamPreloads,
-        interactions: getTicketInteractions(id, { limit: 5 })
-          .then((interactions) => isReturnedActionError(interactions) ? [] : interactions)
-          .catch(() => []),
         slaPolicyName: (ticketData.ticket?.sla_policy_id
           ? getTicketSlaPolicyName(id).then((result) => isReturnedActionError(result) ? null : result.policyName ?? null)
           : Promise.resolve(null)

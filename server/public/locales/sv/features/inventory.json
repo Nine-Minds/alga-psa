@@ -532,6 +532,7 @@
     },
     "productSettings": {
       "alreadyExists": "Lagerinställningar finns redan för den här produkten. Ladda om sidan och försök igen.",
+      "invalidDefaultAssetOwnership": "Välj ett giltigt standardägande för tillgången.",
       "invalidKitPricingMode": "Välj en giltig prissättningsmodell för paketet.",
       "productNotFound": "Produkten hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
       "productsOnly": "Lagerhantering kan endast aktiveras för produkter.",

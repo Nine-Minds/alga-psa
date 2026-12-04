@@ -4778,6 +4778,7 @@
       "contentRequired": "Le contenu CSV est obligatoire"
     },
     "clientLookup": {
+      "permissionDenied": "Vous n'avez pas l'autorisation de créer des contacts pour ce client",
       "contactWithoutClient": "Un contact avec cette adresse e-mail existe déjà dans le système sans affectation à un client",
       "emailOnAnotherClient": "Cet e-mail est déjà associé à un autre client",
       "emailOnAnotherClientNamed": "Cet e-mail est déjà associé à {{clientName}}"

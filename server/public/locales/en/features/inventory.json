@@ -532,6 +532,7 @@
     },
     "productSettings": {
       "alreadyExists": "Inventory settings already exist for this product. Please refresh and try again.",
+      "invalidDefaultAssetOwnership": "Choose a valid default asset ownership.",
       "invalidKitPricingMode": "Choose a valid kit pricing mode.",
       "productNotFound": "Product not found. It may have been updated or deleted. Please refresh and try again.",
       "productsOnly": "Inventory can only be enabled on products.",

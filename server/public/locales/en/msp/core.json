@@ -115,6 +115,8 @@
     "signOut": "Sign out",
     "coManaged": "Co-managed IT",
     "coManagedArchive": "Co-managed archive",
+    "coManagedSla": "SLA priority mappings",
+    "coManagedExport": "Export workspace",
     "coManagedAdministration": "Access & administration",
     "assetsAudits": "Site audits"
   },

@@ -544,6 +544,19 @@ async function dispatchSearchIndexEvent(
         continue;
       }
 
+      if (indexer.objectType === 'category') {
+        // A standard category is indexed once. Keep its link on a surviving board's copy.
+        const documents = await tenantDb(knex, tenant).table('app_search_index')
+          .where({ object_type: 'category' })
+          .whereRaw("metadata->>'category_id' = ?", [objectId])
+          .select('object_id');
+        for (const document of documents) {
+          const surviving = await indexer.loadOne(knex, tenant, document.object_id);
+          if (surviving) await upsertSearchDoc(knex, surviving);
+          else await deleteSearchDoc(knex, tenant, 'category', document.object_id);
+        }
+      }
+
       await deleteSearchDoc(knex, tenant, indexer.objectType, objectId);
       logger.debug('[SearchIndexSubscriber] Deleted search index row', {
         eventType: event.eventType,

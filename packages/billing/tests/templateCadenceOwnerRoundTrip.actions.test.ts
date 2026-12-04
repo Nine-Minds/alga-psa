@@ -4,6 +4,15 @@ const createTenantKnex = vi.fn();
 const getContractLineServicesWithConfigurations = vi.fn();
 const getTemplateLineServicesWithConfigurations = vi.fn();
 
+// Resume checks the draft client against the actor's client scope; these drafts
+// are in scope, so the fake knex never has to answer bundle-rule queries.
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({
+    narrowing: async () => ({ narrowed: false, apply: (query: unknown) => query }),
+    permits: async () => true,
+  }),
+}));
+
 type Row = Record<string, any>;
 type RowSet = Record<string, Row[]>;
 
@@ -12,6 +21,7 @@ const normalizeKey = (key: string) => key.split('.').pop() ?? key;
 class FakeQuery {
   private filters: Record<string, unknown> = {};
   private inFilters: Record<string, readonly unknown[]> = {};
+  private nullColumns: string[] = [];
 
   constructor(
     private readonly table: string,
@@ -35,18 +45,30 @@ class FakeQuery {
     return this;
   }
 
+  // Unscoped legacy discount definitions are selected with `scope IS NULL`.
+  whereNull(column: string) {
+    this.nullColumns.push(normalizeKey(column));
+    return this;
+  }
+
   andWhere(arg: unknown) {
     if (typeof arg === 'function') {
       const builder = {
         whereNull: vi.fn(() => builder),
         orWhere: vi.fn(() => builder),
       };
-      arg(builder);
+      // Knex binds the grouped builder to `this` as well as passing it.
+      (arg as (this: unknown, nested: unknown) => void).call(builder, builder);
     }
     return this;
   }
 
+  // The fake models no joins; both join types resolve to the base table's rows.
   leftJoin() {
+    return this;
+  }
+
+  join() {
     return this;
   }
 
@@ -71,7 +93,8 @@ class FakeQuery {
     return rows.filter(
       (row) =>
         Object.entries(this.filters).every(([key, value]) => row[normalizeKey(key)] === value) &&
-        Object.entries(this.inFilters).every(([key, values]) => values.includes(row[normalizeKey(key)])),
+        Object.entries(this.inFilters).every(([key, values]) => values.includes(row[normalizeKey(key)])) &&
+        this.nullColumns.every((key) => row[key] == null),
     );
   }
 }

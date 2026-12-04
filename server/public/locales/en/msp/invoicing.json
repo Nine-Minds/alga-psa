@@ -263,7 +263,8 @@
       "titleDelete": "Errors occurred while deleting invoices:",
       "titleReverse": "Errors occurred while reversing invoices:",
       "loadReady": "Failed to load billing periods. Please try again.",
-      "loadHistory": "Failed to load recurring invoice history. Please try again."
+      "loadHistory": "Failed to load recurring invoice history. Please try again.",
+      "noInvoicesCreated": "No invoice was created. Refresh the list and check whether this period was already invoiced or has nothing to bill."
     },
     "loading": {
       "billingData": "Loading billing data",
@@ -339,6 +340,10 @@
       },
       "nextInvoice": "Bills on next invoice",
       "outsideLookback": "Outside lookback — not billed"
+    },
+    "billingProfile": {
+      "label": "Billing profile — {{client}}, invoice {{index}}",
+      "automatic": "Use the profile assigned to the selected work"
     }
   },
   "manualInvoices": {
@@ -430,9 +435,11 @@
       "FIXED_LINE_RATE_UNRESOLVED": "Fixed fee line {{lines}} has no rate. Set a rate on the contract line (or a price for its services in the contract currency), then try again.",
       "FIXED_LINE_NO_SERVICES": "Fixed fee line {{lines}} has a rate but no service to bill it on. Add a service to the contract line, then try again.",
       "SOURCE_ALREADY_BILLED": "Some selected items are no longer billable (already invoiced, not approved, or removed). Refresh and try again.",
+      "SOURCE_CHANGED": "A product or fixed-fee service changed or was already billed. Refresh the charges and try again.",
       "SOURCE_NOT_ELIGIBLE": "A selected item is not one of this ticket's billable items, or it is no longer eligible. Refresh and try again.",
       "SOURCE_CURRENCY_MISMATCH": "Some selected products are priced in a different currency than this client invoices in, so they cannot be added. Invoice them separately in their own currency.",
       "SERVICE_REQUIRED": "Assign a service to this charge before saving.",
+      "BILLING_PROFILE_MISMATCH": "The selected billing profile would exclude {{count}} charge(s). Choose the billing profile assigned to this work, or select each profile’s lines separately.",
       "BILLING_PROFILE_NOT_FOUND": "The selected billing profile is not available for this client. Refresh and try again.",
       "sessionExpired": "Your session expired before this save completed. Your edits remain in this editor and were not saved. Sign in again in a new tab, then retry the save here.",
       "saveRefreshFailed": "Your changes were saved, but the invoice page could not finish refreshing. Reload to view the saved invoice."
@@ -494,6 +501,9 @@
     }
   },
   "quickInvoice": {
+    "fixedFeeServices": "Services",
+    "excludedFixedFees_one": "{{count}} fixed-fee service entry was excluded because its currency differs from the invoice currency.",
+    "excludedFixedFees_other": "{{count}} fixed-fee service entries were excluded because their currency differs from the invoice currency.",
     "currencyExcluded": "{{count}} product(s) excluded because their currency differs from {{currency}}.",
     "action": "Quick invoice",
     "title": "Quick invoice this ticket",
@@ -2700,6 +2710,15 @@
         "clearLines": "Single line",
         "stackedLinesHint": "Each non-empty line renders on its own row. When all lines are empty the column’s binding key above is shown.",
         "removeLine": "Remove line {{index}}",
+        "valueLabels": "Value wording",
+        "addKnownValues": "+ Known values",
+        "addValueLabel": "+ Value",
+        "valueLabelsHint": "Choose the words printed for a value, such as true → Included. An empty label prints nothing.",
+        "valueLabelKey": "Value",
+        "valueLabelKeyPlaceholder": "true",
+        "valueLabelText": "Printed wording",
+        "valueLabelTextPlaceholder": "Blank",
+        "removeValueLabel": "Remove wording",
         "align": "Align",
         "widthPlaceholder": "auto | 50% | 120px"
       },
@@ -3056,5 +3075,9 @@
     "toasts": {
       "reversed": "Payment reversed"
     }
+  },
+  "draftInvoicePayments": {
+    "amountPaid": "Payments of {{amount}} are recorded against this invoice.",
+    "overpaidWarning": "The draft total is below the amount already paid ({{paid}}). Finalizing will leave this invoice overpaid."
   }
 }

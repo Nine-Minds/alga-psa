@@ -2207,6 +2207,8 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "(record: {{recordId}})",
+      "true",
       "Layout",
       "1 asset",
       "Offline",

@@ -263,7 +263,8 @@
       "titleDelete": "Des erreurs se sont produites lors de la suppression des factures :",
       "titleReverse": "Des erreurs se sont produites lors de l'annulation des factures :",
       "loadReady": "Échec du chargement des périodes de facturation. Veuillez réessayer.",
-      "loadHistory": "Échec du chargement de l'historique des factures récurrentes. Veuillez réessayer."
+      "loadHistory": "Échec du chargement de l'historique des factures récurrentes. Veuillez réessayer.",
+      "noInvoicesCreated": "Aucune facture n’a été créée. Actualisez la liste et vérifiez si cette période a déjà été facturée ou ne contient aucun élément à facturer."
     },
     "loading": {
       "billingData": "Chargement des données de facturation",
@@ -339,6 +340,10 @@
       },
       "nextInvoice": "Facturé sur la prochaine facture",
       "outsideLookback": "Hors de la période de rétroaction — non facturé"
+    },
+    "billingProfile": {
+      "label": "Profil de facturation — {{client}}, facture {{index}}",
+      "automatic": "Utiliser le profil attribué aux prestations sélectionnées"
     }
   },
   "manualInvoices": {
@@ -430,12 +435,14 @@
       "FIXED_LINE_RATE_UNRESOLVED": "La ligne à tarif forfaitaire {{lines}} n'a pas de tarif. Définissez un tarif sur la ligne de contrat (ou un prix pour ses services dans la devise du contrat), puis réessayez.",
       "FIXED_LINE_NO_SERVICES": "La ligne à tarif fixe {{lines}} a un tarif mais aucun service sur lequel le facturer. Ajoutez un service à la ligne de contrat, puis réessayez.",
       "SOURCE_ALREADY_BILLED": "Certains éléments sélectionnés ne sont plus facturables (déjà facturés, non approuvés ou supprimés). Actualisez et réessayez.",
+      "SOURCE_CHANGED": "Un produit ou un service à tarif fixe a été modifié ou déjà facturé. Actualisez les éléments facturables et réessayez.",
       "SOURCE_NOT_ELIGIBLE": "Un élément sélectionné n'appartient pas à ce ticket ou n'est plus éligible. Actualisez et réessayez.",
       "SOURCE_CURRENCY_MISMATCH": "Certains produits sélectionnés sont facturés dans une autre devise que celle de ce client et ne peuvent pas être ajoutés. Facturez-les séparément dans leur devise.",
       "SERVICE_REQUIRED": "Attribuez un service à cette ligne avant d’enregistrer.",
       "BILLING_PROFILE_NOT_FOUND": "Le profil de facturation sélectionné n'est pas disponible pour ce client. Actualisez la page et réessayez.",
       "sessionExpired": "Votre session a expiré. Vos modifications sont toujours ici, mais elles n’ont pas été enregistrées. Reconnectez-vous dans un nouvel onglet, puis réessayez l’enregistrement.",
-      "saveRefreshFailed": "Vos modifications ont été enregistrées, mais la page de la facture n’a pas pu s’actualiser complètement. Rechargez la page pour afficher la facture enregistrée."
+      "saveRefreshFailed": "Vos modifications ont été enregistrées, mais la page de la facture n’a pas pu s’actualiser complètement. Rechargez la page pour afficher la facture enregistrée.",
+      "BILLING_PROFILE_MISMATCH": "Le profil de facturation sélectionné exclurait des frais. Nombre de frais concernés : {{count}}. Choisissez le profil de facturation attribué à ces prestations ou sélectionnez les lignes de chaque profil séparément."
     },
     "warnings": {
       "noBillingEmail": "Ce client n'a pas d'e-mail de facturation. La facture peut être générée, mais elle ne pourra pas être envoyée par e-mail ni payée en ligne tant que vous n'aurez pas défini un contact de facturation, un e-mail de facturation du client ou un e-mail sur le site de facturation ou par défaut."
@@ -494,6 +501,9 @@
     }
   },
   "quickInvoice": {
+    "fixedFeeServices": "Services",
+    "excludedFixedFees_one": "{{count}} entrée de service à tarif fixe a été exclue car sa devise diffère de celle de la facture.",
+    "excludedFixedFees_other": "{{count}} entrées de services à tarif fixe ont été exclues car leur devise diffère de celle de la facture.",
     "currencyExcluded": "{{count}} produit(s) exclus car leur devise diffère de {{currency}}.",
     "action": "Facture rapide",
     "title": "Facturer rapidement ce ticket",
@@ -2700,6 +2710,15 @@
         "clearLines": "Ligne unique",
         "stackedLinesHint": "Chaque ligne non vide s’affiche sur sa propre ligne. Lorsque toutes les lignes sont vides, la clé de liaison de la colonne ci-dessus est affichée.",
         "removeLine": "Retirer la ligne {{index}}",
+        "valueLabels": "Libellé des valeurs",
+        "addKnownValues": "+ Valeurs connues",
+        "addValueLabel": "+ Valeur",
+        "valueLabelsHint": "Choisissez les mots imprimés pour une valeur, par exemple true → Inclus. Un libellé vide n’imprime rien.",
+        "valueLabelKey": "Valeur",
+        "valueLabelKeyPlaceholder": "true",
+        "valueLabelText": "Texte imprimé",
+        "valueLabelTextPlaceholder": "Vide",
+        "removeValueLabel": "Supprimer le libellé",
         "align": "Alignement",
         "widthPlaceholder": "auto | 50% | 120px"
       },
@@ -3056,5 +3075,9 @@
     "toasts": {
       "reversed": "Paiement annulé"
     }
+  },
+  "draftInvoicePayments": {
+    "amountPaid": "Des paiements de {{amount}} sont enregistrés pour cette facture.",
+    "overpaidWarning": "Le total du brouillon est inférieur au montant déjà payé ({{paid}}). La finalisation laissera cette facture en trop-perçu."
   }
 }

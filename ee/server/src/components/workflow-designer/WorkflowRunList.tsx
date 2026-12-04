@@ -15,6 +15,7 @@ import { ShareActionsMenu, type ShareAction } from '@alga-psa/ui/components/Shar
 import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -753,15 +754,21 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
             </div>
           )}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Input
-              id="workflow-runs-search"
-              label={t('runList.filters.searchLabel', { defaultValue: 'Run ID or correlation key' })}
-              value={filters.search}
-              onChange={(event) => setFilters((prev) => ({ ...prev, search: event.target.value }))}
-              placeholder={t('runList.filters.searchPlaceholder', {
-                defaultValue: 'Search by run id or correlation key',
-              })}
-            />
+            <div>
+              <label htmlFor="workflow-runs-search" className="mb-1 block text-sm font-medium text-[rgb(var(--color-text-700))]">
+                {t('runList.filters.searchLabel', { defaultValue: 'Run ID or correlation key' })}
+              </label>
+              <SearchInput
+                id="workflow-runs-search"
+                value={filters.search}
+                onChange={(event) => setFilters((prev) => ({ ...prev, search: event.target.value }))}
+                onClear={() => setFilters((prev) => ({ ...prev, search: '' }))}
+                placeholder={t('runList.filters.searchPlaceholder', {
+                  defaultValue: 'Search by run id or correlation key',
+                })}
+                className="w-full h-9 text-sm"
+              />
+            </div>
             <CustomSelect
               id="workflow-runs-status"
               label={t('runList.filters.statusLabel', { defaultValue: 'Status' })}

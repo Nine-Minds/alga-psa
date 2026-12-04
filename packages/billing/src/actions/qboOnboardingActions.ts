@@ -83,12 +83,9 @@ async function auditBroadAccountingRead(
   counts: Record<string, number>
 ): Promise<void> {
   try {
-    // auditLog (and the audit_logs RLS/tenant trigger) read the
-    // app.current_tenant GUC, which server-action request handling does not
-    // establish — so set it transaction-locally around the insert.
     await withTransaction(knex, async (trx) => {
-      await trx.raw('select set_config(?, ?, true)', ['app.current_tenant', tenant]);
       await auditLog(trx, {
+        tenant: tenant,
         userId,
         operation: 'ACCOUNTING_CATALOG_READ',
         tableName: 'tenant_external_entity_mappings',

@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
-import type * as Y from 'yjs';
 import { createYjsProvider } from '@alga-psa/ui/editor';
 import { parseTicketLiveUpdateActor, type TicketLiveUpdateActor } from '../lib/ticketLiveUpdateActor';
 
@@ -139,13 +138,16 @@ export function useTicketLive({
   const [connectionStatus, setConnectionStatus] = useState<TicketLiveConnectionStatus>('connecting');
 
   const providerRef = useRef<HocuspocusProvider | null>(null);
-  const ydocRef = useRef<Y.Doc | null>(null);
+  const teardownRef = useRef<(() => void) | null>(null);
   const tokenRef = useRef<LiveTokenData | null>(null);
   const editingFieldRef = useRef<string | null>(null);
   const refreshTimerRef = useRef<number | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
   const reconnectFailuresRef = useRef(0);
   const disposedRef = useRef(false);
+  // Bumped by every connect() and every effect cleanup. Async work compares its
+  // own value after each await: disposedRef alone is reset by the next effect run.
+  const connectGenerationRef = useRef(0);
   const hasConnectedRef = useRef(false);
   const shouldRefetchOnConnectRef = useRef(false);
 
@@ -201,17 +203,13 @@ export function useTicketLive({
 
   const destroyProvider = useCallback(() => {
     const provider = providerRef.current;
-    const ydoc = ydocRef.current;
+    const teardown = teardownRef.current;
 
     providerRef.current = null;
-    ydocRef.current = null;
+    teardownRef.current = null;
 
-    if (provider) {
-      provider.removeAllListeners();
-      provider.destroy();
-    }
-
-    ydoc?.destroy();
+    provider?.removeAllListeners();
+    teardown?.();
   }, []);
 
   const scheduleTokenRefresh = useCallback(() => {
@@ -227,12 +225,15 @@ export function useTicketLive({
     const delayMs = Math.max(refreshAtMs - Date.now(), 0);
 
     refreshTimerRef.current = window.setTimeout(async () => {
+      const generation = connectGenerationRef.current;
       try {
         const nextToken = await fetchLiveToken(ticketId);
+        if (generation !== connectGenerationRef.current) return;
         tokenRef.current = nextToken;
         providerRef.current?.setConfiguration({ token: nextToken.token });
         scheduleTokenRefresh();
       } catch (error) {
+        if (generation !== connectGenerationRef.current) return;
         console.warn('Ticket live token refresh failed:', error);
         clearReconnectTimer();
         clearRefreshTimer();
@@ -254,14 +255,20 @@ export function useTicketLive({
       return;
     }
 
+    const generation = ++connectGenerationRef.current;
+    const superseded = () => generation !== connectGenerationRef.current;
+
     setConnectionStatus(mode === 'initial' ? 'connecting' : 'reconnecting');
 
     try {
       const nextToken = await fetchLiveToken(ticketId);
+      // Unmounted, switched ticket, or reconnected while the token was in
+      // flight: opening a provider now would leave a socket nothing destroys.
+      if (superseded()) return;
       tokenRef.current = nextToken;
       scheduleTokenRefresh();
 
-      const { provider, ydoc } = createYjsProvider(roomName, {
+      const { provider, destroy } = createYjsProvider(roomName, {
         token: nextToken.token,
         parameters: { token: nextToken.token },
         connect: false,
@@ -338,10 +345,11 @@ export function useTicketLive({
       provider.on('authenticationFailed', handleDisconnect);
 
       providerRef.current = provider;
-      ydocRef.current = ydoc;
+      teardownRef.current = destroy;
 
       provider.connect();
     } catch (error) {
+      if (superseded()) return;
       console.warn('Ticket live connection setup failed:', error);
       reconnectFailuresRef.current += 1;
 
@@ -404,6 +412,7 @@ export function useTicketLive({
 
     return () => {
       disposedRef.current = true;
+      connectGenerationRef.current += 1;
       if (idleHandle !== null) {
         (window as typeof window & { cancelIdleCallback?: (h: number) => void })
           .cancelIdleCallback?.(idleHandle);

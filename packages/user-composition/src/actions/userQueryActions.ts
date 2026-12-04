@@ -291,7 +291,7 @@ export const getUserRolesWithPermissions = withAuth(async (
     if (knexConnection) {
       knex = knexConnection;
       // If we have a connection passed in, check permissions directly
-      if (!await hasPermission(currentUser, 'user', 'read', knex)) {
+      if (currentUser.user_id !== userId && !await hasPermission(currentUser, 'user', 'read', knex)) {
         throw new Error('Permission denied: Cannot read user roles with permissions');
       }
       const rolesWithPermissions = await User.getUserRolesWithPermissions(knex, userId);
@@ -301,7 +301,7 @@ export const getUserRolesWithPermissions = withAuth(async (
       knex = result.knex;
 
       return await withTransaction(knex, async (trx: Knex.Transaction) => {
-        if (!await hasPermission(currentUser, 'user', 'read', trx)) {
+        if (currentUser.user_id !== userId && !await hasPermission(currentUser, 'user', 'read', trx)) {
           throw new Error('Permission denied: Cannot read user roles with permissions');
         }
 

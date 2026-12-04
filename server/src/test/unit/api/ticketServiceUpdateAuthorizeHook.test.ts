@@ -11,7 +11,10 @@ const state = vi.hoisted(() => ({
   ops: [] as string[],
   row: { ticket_id: 't1', tenant: 'tenant-1', assigned_to: 'old-user', status_id: 's1' } as Record<string, any>,
   committed: true,
+  bundleSettings: null as { mode: string } | null,
 }));
+
+vi.mock('@alga-psa/tickets/lib/ticketCreateAuthorization', () => ({ assertTicketUpdateAllowed: vi.fn() }));
 
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
@@ -20,7 +23,10 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
       where: () => b,
       whereIn: () => b,
       forUpdate: () => { state.ops.push(`lock:${table}`); return b; },
-      first: async () => { state.ops.push(`read:${table}`); return table === 'tickets' ? { ...state.row } : null; },
+      first: async () => {
+        state.ops.push(`read:${table}`);
+        return table === 'tickets' ? { ...state.row } : table === 'ticket_bundle_settings' ? state.bundleSettings : null;
+      },
       update: (patch: any) => { state.ops.push(`write:${table}`); Object.assign(state.row, patch); return b; },
       delete: async () => { state.ops.push(`delete:${table}`); },
       del: async () => { state.ops.push(`delete:${table}`); },
@@ -49,7 +55,20 @@ import { TicketService } from '../../../lib/api/services/TicketService';
 describe('TicketService.update authorize hook', () => {
   beforeEach(() => {
     state.ops = [];
+    state.bundleSettings = null;
     state.row = { ticket_id: 't1', tenant: 'tenant-1', assigned_to: 'old-user', status_id: 's1' };
+  });
+
+  it.each([undefined, null, 'new-user'])('rejects implicit team-lead assignment on an unassigned sync child (principal: %s)', async assignedTo => {
+    state.row.assigned_to = null;
+    state.row.master_ticket_id = 'master';
+    state.bundleSettings = { mode: 'sync_updates' };
+    const service = new TicketService() as any;
+    service.getKnex = async () => ({ knex: {} });
+    await expect(service.update('t1', { assigned_team_id: 'team', assigned_to: assignedTo }, { tenant: 'tenant-1', userId: 'u1' }))
+      .rejects.toMatchObject({ statusCode: 400, details: [expect.objectContaining({ path: ['assigned_to'], message: expect.stringContaining('workflow fields are locked') })] });
+    expect(state.row.assigned_to).toBeNull();
+    expect(state.ops.filter(o => /^(write|delete|insert):/.test(o))).toEqual([]);
   });
 
   it('runs on the locked row before any write, and a throw leaves assigned_to unchanged with no writes', async () => {

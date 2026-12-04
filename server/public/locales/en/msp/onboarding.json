@@ -334,7 +334,8 @@
     },
     "address": {
       "title": "Company Address",
-      "description": "Prefilled from your billing details — review and correct if needed. This address appears on your invoices and quotes.",
+      "description": "This address appears on your invoices and quotes.",
+      "prefilledFromBilling": "Some of these values were filled in from your billing details. Please review them.",
       "fields": {
         "addressLine1": {
           "label": "Address Line 1",
@@ -589,6 +590,7 @@
         "empty": "This board already has all the standard categories."
       },
       "errors": {
+        "import": "Failed to import categories. Please try again.",
         "missingParents": "Cannot import subcategories without their parent categories. Please also select: {{parents}}",
         "duplicate": "Category already exists in this board",
         "create": "Failed to create category. Please try again.",

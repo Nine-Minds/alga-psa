@@ -4778,6 +4778,7 @@
       "contentRequired": "CSV-innehåll krävs"
     },
     "clientLookup": {
+      "permissionDenied": "Du har inte behörighet att skapa kontakter för den här kunden",
       "contactWithoutClient": "En kontakt med den här e-postadressen finns redan i systemet utan kundtilldelning",
       "emailOnAnotherClient": "Den här e-postadressen är redan kopplad till en annan kund",
       "emailOnAnotherClientNamed": "Den här e-postadressen är redan kopplad till {{clientName}}"

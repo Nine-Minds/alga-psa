@@ -113,6 +113,8 @@
     "signOut": "Abmelden",
     "coManaged": "Gemeinsam verwaltete IT",
     "coManagedArchive": "Archiv der gemeinsamen Verwaltung",
+    "coManagedSla": "SLA-Prioritätszuordnungen",
+    "coManagedExport": "Arbeitsbereich exportieren",
     "coManagedAdministration": "Zugriff & Administration",
     "assetsAudits": "Standort-Audits",
     "serviceRequestsManage": "Anfragen verwalten",

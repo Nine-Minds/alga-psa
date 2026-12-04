@@ -532,6 +532,7 @@
     },
     "productSettings": {
       "alreadyExists": "Ya existe una configuración de inventario para este producto. Actualice la página e inténtelo de nuevo.",
+      "invalidDefaultAssetOwnership": "Elija una propiedad de activo predeterminada válida.",
       "invalidKitPricingMode": "Elija un modo de precios de kit válido.",
       "productNotFound": "Producto no encontrado. Puede haberse actualizado o eliminado. Actualice la página e inténtelo de nuevo.",
       "productsOnly": "El inventario solo se puede habilitar en productos.",

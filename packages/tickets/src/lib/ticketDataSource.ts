@@ -61,6 +61,7 @@ import type {
 import type {
   addTicketCommentWithCache,
   addTicketCommentWithCacheForCurrentUser,
+  fetchBundleChildrenForMaster,
   updateTicketWithCache,
   updateTicketWithCacheForCurrentUser,
   getAdjacentTicketIds,
@@ -121,7 +122,9 @@ import type {
   listTicketMaterials,
   addTicketMaterial,
   deleteTicketMaterial,
+  updateTicketMaterial,
   searchServiceCatalogForPicker,
+  getTicketCatalogCategories,
   getServicePrices,
   listAvailableStockUnitsForMaterial,
 } from '../actions/materialCatalogActions';
@@ -132,8 +135,18 @@ import type {
   getTicketBillingRollup,
   getTicketAppointmentRequests as getTicketAppointmentRequestsFromBentoActions,
   getTicketSlaPolicyName,
+  getTicketSlaDeadlineExplanation,
 } from '../actions/ticketBentoActions';
 import type { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
+import type {
+  listTicketFixedFeeServices,
+  addTicketFixedFeeService,
+  deleteTicketFixedFeeService,
+  updateTicketFixedFeeService,
+  searchTicketFixedFeeServiceCatalog,
+  getTicketFixedFeeCatalogCategories,
+  getTicketFixedFeeServicePrices,
+} from '../actions/ticketFixedFeeActions';
 
 // ---------------------------------------------------------------------------
 // Identity
@@ -175,6 +188,8 @@ export interface TicketCapabilities {
   assets: boolean;
   /** Materials card. */
   materials: boolean;
+  /** Fixed-fee service entries. Alternate sources must explicitly implement this group. */
+  fixedFeeServices?: boolean;
   /** Billing rollup tile and billing profile lookups. */
   billing: boolean;
   /** Quick invoice (the injected `renderQuickInvoice` node). */
@@ -219,8 +234,20 @@ export interface TicketCapabilities {
   assetAdd: boolean;
   /** Edit and delete on the viewer's own comments. Reading and replying are unaffected. */
   commentOwnEdit: boolean;
+  /**
+   * The composer's "status after posting" picker: a status change that rides with the comment
+   * in one submit. Only a comment writer that carries `statusAfterPosting` can honour it; a
+   * source whose writer drops it (the co-managed shared conversation, which posts the message
+   * to the owning tenant and nothing else) leaves this off, so the picker never offers an
+   * intent the submit cannot keep.
+   */
+  commentStatusChange: boolean;
   /** Adding or removing a reaction. Existing reactions stay under `reactions`. */
   reactionToggle: boolean;
+  /** The Calls and emails tile (the client's logged interactions) and logging a call or email from it. */
+  interactions: boolean;
+  /** The watch list's "All contacts" scope: picking a watcher from contacts outside the ticket's client. */
+  watchListAllContacts: boolean;
 }
 
 export type TicketCapabilityKey = keyof TicketCapabilities;
@@ -236,6 +263,7 @@ export const NATIVE_TICKET_CAPABILITIES: Readonly<TicketCapabilities> = Object.f
   documents: true,
   assets: true,
   materials: true,
+  fixedFeeServices: true,
   billing: true,
   quickInvoice: true,
   emailLogs: true,
@@ -258,7 +286,10 @@ export const NATIVE_TICKET_CAPABILITIES: Readonly<TicketCapabilities> = Object.f
   locationEdit: true,
   assetAdd: true,
   commentOwnEdit: true,
+  commentStatusChange: true,
   reactionToggle: true,
+  interactions: true,
+  watchListAllContacts: true,
 });
 
 /**
@@ -275,7 +306,9 @@ export const TICKET_WRITE_ACTION_CAPABILITIES: readonly TicketCapabilityKey[] = 
 /**
  * What a co-managed seat technician has on the native ticket screen. The conversation (already filtered by
  * the audience predicate), status, assignment and time stay; everything that is billing, catalogue, MSP
- * configuration or a destructive/administrative act is off. The server resolves the viewer's set once
+ * configuration or a destructive/administrative act is off. So are the MSP's interaction log (the seat policy
+ * denies `interaction`), creating or linking project tasks (the seat works shared tasks, it does not manage
+ * projects) and watchers from other clients' contacts (the technician reads only their own client's). The server resolves the viewer's set once
  * (`resolveTicketViewerCapabilities`), gates its preloads on it and hands the same object to the client.
  */
 export const SEAT_TECHNICIAN_TICKET_CAPABILITIES: Readonly<TicketCapabilities> = Object.freeze({
@@ -293,6 +326,9 @@ export const SEAT_TECHNICIAN_TICKET_CAPABILITIES: Readonly<TicketCapabilities> =
   createTemplate: false,
   createWorkflow: false,
   categoryCreate: false,
+  createProjectTask: false,
+  interactions: false,
+  watchListAllContacts: false,
 });
 
 /** Every capability off: a convenient starting point for a reduced data source. */
@@ -539,6 +575,7 @@ export interface TicketCloseRuleMethods {
 }
 
 export interface TicketBundleMethods {
+  fetchBundleChildrenForMaster: typeof fetchBundleChildrenForMaster;
   previewBundleStatusPropagationAction: typeof previewBundleStatusPropagationAction;
   addChildrenToBundleAction: typeof addChildrenToBundleAction;
   findTicketByNumberAction: typeof findTicketByNumberAction;
@@ -582,10 +619,23 @@ export interface TicketMaterialMethods {
   listTicketMaterials: typeof listTicketMaterials;
   addTicketMaterial: typeof addTicketMaterial;
   deleteTicketMaterial: typeof deleteTicketMaterial;
+  updateTicketMaterial?: typeof updateTicketMaterial;
   searchServiceCatalogForPicker: typeof searchServiceCatalogForPicker;
+  /** Alternate sources opt in with their own catalog category loader. */
+  getTicketCatalogCategories?: typeof getTicketCatalogCategories;
   getServicePrices: typeof getServicePrices;
   listAvailableStockUnitsForMaterial: typeof listAvailableStockUnitsForMaterial;
   getProductAvailability: typeof getProductAvailability;
+}
+
+export interface TicketFixedFeeMethods {
+  listTicketFixedFeeServices: typeof listTicketFixedFeeServices;
+  addTicketFixedFeeService: typeof addTicketFixedFeeService;
+  deleteTicketFixedFeeService: typeof deleteTicketFixedFeeService;
+  updateTicketFixedFeeService: typeof updateTicketFixedFeeService;
+  searchTicketFixedFeeServiceCatalog: typeof searchTicketFixedFeeServiceCatalog;
+  getTicketFixedFeeCatalogCategories: typeof getTicketFixedFeeCatalogCategories;
+  getTicketFixedFeeServicePrices: typeof getTicketFixedFeeServicePrices;
 }
 
 /** Bento (Grid layout) tile reads. */
@@ -595,6 +645,12 @@ export interface TicketTileMethods {
   getTicketBillingRollup: typeof getTicketBillingRollup;
   getTicketAppointmentRequests: typeof getTicketAppointmentRequestsFromBentoActions;
   getTicketSlaPolicyName: typeof getTicketSlaPolicyName;
+  /**
+   * Evidence behind the SLA deadlines. A source that must not expose the owning
+   * tenant's policy and business hours resolves null; the detail view then says
+   * the account is unavailable.
+   */
+  getTicketSlaDeadlineExplanation: typeof getTicketSlaDeadlineExplanation;
 }
 
 export interface TicketTagMethods {
@@ -668,6 +724,7 @@ export interface TicketDataSource {
   readonly activity: TicketActivityMethods;
   readonly email: TicketEmailMethods;
   readonly materials: TicketMaterialMethods;
+  readonly fixedFees: TicketFixedFeeMethods;
   readonly tiles: TicketTileMethods;
   readonly tags: TicketTagMethods;
   readonly avatars: TicketAvatarMethods;
@@ -702,6 +759,36 @@ export function composeTicketDataSource(
       typeof value === 'object' && value !== null && !Array.isArray(value) &&
       typeof baseValue === 'object' && baseValue !== null;
     merged[key] = isGroup ? { ...(baseValue as object), ...(value as object) } : value;
+  }
+  if (overrides.kind && overrides.kind !== base.kind &&
+      !(overrides.fixedFees?.listTicketFixedFeeServices &&
+        overrides.fixedFees?.addTicketFixedFeeService &&
+        overrides.fixedFees?.deleteTicketFixedFeeService &&
+        overrides.fixedFees?.updateTicketFixedFeeService &&
+        overrides.fixedFees?.searchTicketFixedFeeServiceCatalog &&
+        overrides.fixedFees?.getTicketFixedFeeCatalogCategories &&
+        overrides.fixedFees?.getTicketFixedFeeServicePrices)) {
+    merged.capabilities = { ...(merged.capabilities as TicketCapabilities), fixedFeeServices: false };
+    // Never let a foreign source fall through to the native fixed-fee actions.
+    const unsupported = () => {
+      throw new Error(`The "${overrides.kind}" ticket source does not support fixed-fee services.`);
+    };
+    const fixedFeeOverrides = overrides.fixedFees ?? {};
+    merged.fixedFees = {
+      listTicketFixedFeeServices: fixedFeeOverrides.listTicketFixedFeeServices ?? unsupported,
+      addTicketFixedFeeService: fixedFeeOverrides.addTicketFixedFeeService ?? unsupported,
+      deleteTicketFixedFeeService: fixedFeeOverrides.deleteTicketFixedFeeService ?? unsupported,
+      updateTicketFixedFeeService: fixedFeeOverrides.updateTicketFixedFeeService ?? unsupported,
+      searchTicketFixedFeeServiceCatalog: fixedFeeOverrides.searchTicketFixedFeeServiceCatalog ?? unsupported,
+      getTicketFixedFeeCatalogCategories: fixedFeeOverrides.getTicketFixedFeeCatalogCategories ?? unsupported,
+      getTicketFixedFeeServicePrices: fixedFeeOverrides.getTicketFixedFeeServicePrices ?? unsupported,
+    } as unknown as TicketFixedFeeMethods;
+  }
+  if (overrides.kind && overrides.kind !== base.kind && !overrides.materials?.updateTicketMaterial) {
+    merged.materials = { ...(merged.materials as TicketMaterialMethods), updateTicketMaterial: undefined };
+  }
+  if (overrides.kind && overrides.kind !== base.kind && !overrides.materials?.getTicketCatalogCategories) {
+    merged.materials = { ...(merged.materials as TicketMaterialMethods), getTicketCatalogCategories: undefined };
   }
   // A read-only screen offers no pure-write action, whatever the base allowed.
   if ((merged.screen as TicketScreenBehavior | undefined)?.readOnly) {
