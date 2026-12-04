@@ -3,6 +3,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { LOCALE_CONFIG } from '../lib/i18n/config';
 import {
   CurrencyInput,
   formatCurrencyValue,
@@ -61,6 +62,12 @@ describe('parseCurrencyValue', () => {
     expect(parseCurrencyValue('123,456.78', 'en-IN')).toBeNaN();
   });
 
+  it.each(['--22,50', '−−22,50', '-−22,50', '−-22,50', '22−,50', '22,50−', '−22,50oops', '−1 23,50'])(
+    'rejects malformed Swedish signed input: %s', (raw) => {
+      expect(parseCurrencyValue(raw, 'sv')).toBeNaN();
+    },
+  );
+
   it('returns NaN for non-numeric input', () => {
     expect(parseCurrencyValue('abc', 'en')).toBeNaN();
     expect(parseCurrencyValue('', 'de')).toBeNaN();
@@ -68,12 +75,12 @@ describe('parseCurrencyValue', () => {
 });
 
 describe('format/parse round-trip', () => {
-  const locales = ['en', 'de', 'fr', 'pl'];
-  const values = [0, 0.5, 999, 1234.56, 1000000.01];
+  const locales = LOCALE_CONFIG.supportedLocales;
+  const values = [-1000000.01, -1234.56, -999, -22.5, -0.5, -0, 0, 0.5, 999, 1234.56, 1000000.01];
 
   for (const locale of locales) {
     for (const value of values) {
-      it(`is lossless for ${value} under ${locale}`, () => {
+      it(`is lossless for ${Object.is(value, -0) ? '-0' : value} under ${locale}`, () => {
         const formatted = formatCurrencyValue(value, locale);
         expect(parseCurrencyValue(formatted, locale)).toBe(value);
         expect(formatCurrencyValue(parseCurrencyValue(formatted, locale), locale)).toBe(formatted);
@@ -271,6 +278,30 @@ describe('CurrencyInput with a controlled parent', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'set externally' }));
     expect(input.value).toBe('');
+  });
+
+  it.each(['-', '−'])('preserves Swedish negative input with %s before and after blur', (minus) => {
+    mockLocale = 'sv';
+    const onValueChange = vi.fn();
+    render(<ControlledHarness currencyCode="EUR" initialValue={25} onValueChange={onValueChange} />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: minus } });
+    expect(input.value).toBe(minus);
+    expect(onValueChange).toHaveBeenLastCalledWith(undefined);
+    for (const digits of ['2', '22', '22,', '22,5', '22,50']) {
+      fireEvent.change(input, { target: { value: `${minus}${digits}` } });
+      expect(input.value).toBe(`${minus}${digits}`);
+    }
+    expect(onValueChange).toHaveBeenLastCalledWith(-22.5);
+    fireEvent.blur(input);
+    expect(input.value).toBe('−22,50');
+    expect(parseCurrencyValue(input.value, 'sv')).toBe(-22.5);
+    expect(onValueChange).toHaveBeenLastCalledWith(-22.5);
+    // Continue editing the locale-formatted text after blur.
+    fireEvent.change(input, { target: { value: '−22,75' } });
+    expect(onValueChange).toHaveBeenLastCalledWith(-22.75);
+    fireEvent.blur(input);
+    expect(input.value).toBe('−22,75');
   });
 
   it.each(['22,50', '22.50'])('emits 22.5 for French %s before blur, preserving editable text', (raw) => {

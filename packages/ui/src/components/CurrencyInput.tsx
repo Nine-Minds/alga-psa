@@ -45,8 +45,11 @@ export function parseCurrencyValue(raw: string, locale: string): number {
   const parts = text.split(separator);
   if (parts.length > 2 || (parts[1] !== undefined && !/^\d*$/.test(parts[1]))) return NaN;
   let integer = parts[0];
-  const negative = integer.startsWith('-');
-  if (negative) integer = integer.slice(1);
+  const localeMinus = new Intl.NumberFormat(locale).formatToParts(-1)
+    .find((part) => part.type === 'minusSign')?.value ?? '-';
+  const minus = integer.startsWith('-') ? '-' : integer.startsWith(localeMinus) ? localeMinus : '';
+  const negative = minus !== '';
+  if (negative) integer = integer.slice(minus.length);
   const whitespaceGroup = /^[\s\u00a0\u202f]$/.test(group);
   if (whitespaceGroup) integer = integer.replace(/[ \u00a0\u202f]/g, group);
   const groups = integer.split(group);
