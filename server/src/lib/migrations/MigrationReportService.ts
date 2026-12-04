@@ -97,13 +97,19 @@ export class MigrationReportService {
         }
         if (detail) {
           const already = outcome.action === 'skipped' && detail.message === 'Already applied.';
+          // The applier creates a first explicit currency row for a legacy
+          // default_rate, while the preview correctly classifies that change
+          // as an update. Preserve the operator-facing classification and old
+          // price from the persisted plan when publication details have no
+          // explicit prior row to report.
+          const legacyDefaultUpdate = detail.outcome === 'created' && planned?.outcome === 'update';
           return {
             ...base,
-            result: already ? 'unchanged (already applied)' : detail.outcome,
+            result: already ? 'unchanged (already applied)' : legacyDefaultUpdate ? 'updated' : detail.outcome,
             currency: detail.currency ?? base.currency,
             itemName: detail.itemName ?? base.itemName,
             itemKind: detail.itemKind ?? base.itemKind,
-            oldRateMinor: detail.oldRateMinor ?? null,
+            oldRateMinor: detail.oldRateMinor ?? planned?.currentRateMinor ?? null,
             newRateMinor: detail.newRateMinor ?? base.newRateMinor,
             message: detail.message ?? null,
           };

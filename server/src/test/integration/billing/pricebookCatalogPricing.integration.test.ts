@@ -39,6 +39,8 @@ import { markPriceBookApplied, publishStagedPriceBookRates } from '@alga-psa/bil
 import { previewServicePriceRemoval } from '@alga-psa/billing/actions/serviceActions';
 import { applyServicePriceChange, previewServicePriceChange } from '@alga-psa/billing/actions/servicePriceRolloutActions';
 import { previewCatalogPriceChanges } from '@alga-psa/billing/lib/catalog/previewCatalogPriceChanges';
+import { loadFixedLineRateInputs, toResolverInput } from '@alga-psa/billing/lib/billing/pricing/loadFixedLineRateInputs';
+import { resolveFixedLineRate } from '@alga-psa/billing/lib/billing/pricing/resolveFixedLineRate';
 
 const TODAY = new Date().toISOString().slice(0, 10);
 const addDays = (date: string, days: number) => {
@@ -515,6 +517,71 @@ describe('pricebook catalog pricing: the single writer', () => {
     expect(Number(primary.rate)).toBe(1000);
     expect(Number(imported.rate)).toBe(1250);
     expect(Number((await context.db('service_catalog').where({ service_id: serviceId }).first()).default_rate)).toBe(1000);
+  });
+
+  it('preserves legacy CAD period history when EUR publishes first and CAD publishes the next day', async () => {
+    await context.db('default_billing_settings')
+      .insert({ tenant: context.tenantId, default_currency_code: 'CAD', zero_dollar_invoice_handling: 'normal', suppress_zero_dollar_invoices: false })
+      .onConflict('tenant').merge({ default_currency_code: 'CAD' });
+    const serviceId = await createTestService(context, {
+      service_name: 'Legacy CAD service', billing_method: 'fixed', default_rate: 1000,
+      currency_code: 'CAD', seedServicePrice: false,
+    });
+    const assignment = await createFixedPlanAssignment(context, serviceId, {
+      planName: 'Legacy CAD period member', baseRateCents: 1000,
+    });
+    await context.db('contracts').where({ contract_id: assignment.contractId }).update({ currency_code: 'CAD' });
+    await context.db('contract_lines').where({ contract_line_id: assignment.contractLineId })
+      .update({ rate_provenance: 'inherited', custom_rate: null });
+    await context.db('contract_line_service_fixed_config')
+      .whereIn('config_id', context.db('contract_line_service_configuration').select('config_id').where({ contract_line_id: assignment.contractLineId }))
+      .update({ rate_provenance: 'inherited', base_rate: null, base_rate_basis: null });
+
+    const nextDay = addDays(TODAY, 1);
+    const readPeriodRate = async (start: string, end: string) => {
+      const inputs = await loadFixedLineRateInputs(context.db, context.tenantId, [assignment.contractLineId]);
+      const bundle = inputs.get(assignment.contractLineId);
+      if (!bundle) throw new Error('Expected a loaded fixed-line resolver bundle');
+      return resolveFixedLineRate(toResolverInput(bundle, { start, end })).line.rateCents;
+    };
+    expect(await readPeriodRate(TODAY, nextDay)).toBe(1000);
+
+    const makeStage = async (effectiveDate: string, currency: string, rate: number, name: string) => {
+      const bookId = await makeBook(name, effectiveDate, 'draft');
+      const jobId = uuidv4();
+      await context.db('migration_jobs').insert({
+        tenant: context.tenantId, migration_job_id: jobId, owner_user_id: context.userId,
+        source_file_name: `${name}.csv`, package_sha256: jobId, state: 'applying',
+        price_book_id: bookId, price_book_currency_code: currency,
+      });
+      await context.db('catalog_price_book_staged_prices').insert({
+        tenant: context.tenantId, staged_price_id: uuidv4(), migration_job_id: jobId, price_book_id: bookId,
+        price_id: uuidv4(), service_id: serviceId, currency_code: currency, rate,
+        effective_date: effectiveDate, primary_currency_code: currency, created_by: context.userId,
+      });
+      return { bookId, jobId };
+    };
+
+    const eur = await makeStage(TODAY, 'EUR', 800, 'Legacy EUR first');
+    await context.db.transaction(async (trx) => {
+      await markPriceBookApplied(trx, context.tenantId, eur.bookId, context.userId, TODAY);
+      await publishStagedPriceBookRates(trx, context.tenantId, eur.jobId, eur.bookId, TODAY);
+    });
+    expect(await readPeriodRate(TODAY, nextDay)).toBe(1000);
+    expect(Number((await context.db('service_catalog').where({ service_id: serviceId }).first()).default_rate)).toBe(1000);
+    expect(Number((await context.db('service_prices').where({ service_id: serviceId, currency_code: 'EUR' }).first()).display_order)).toBeGreaterThan(0);
+
+    const cad = await makeStage(nextDay, 'CAD', 1250, 'Legacy CAD next day');
+    await context.db.transaction(async (trx) => {
+      await markPriceBookApplied(trx, context.tenantId, cad.bookId, context.userId, nextDay);
+      await publishStagedPriceBookRates(trx, context.tenantId, cad.jobId, cad.bookId, nextDay);
+    });
+    expect(await readPeriodRate(TODAY, nextDay)).toBe(1000);
+    expect(await readPeriodRate(nextDay, addDays(nextDay, 30))).toBe(1250);
+    expect(Number((await context.db('service_catalog').where({ service_id: serviceId }).first()).default_rate)).toBe(1250);
+    const cadHistory = await context.db('service_prices').where({ service_id: serviceId, currency_code: 'CAD' }).orderBy('effective_date');
+    expect(cadHistory.map((row: any) => [Number(row.rate), String(new Date(row.effective_date).toISOString().slice(0, 10)), row.display_order]))
+      .toEqual([[1000, '1970-01-01', 0], [1250, nextDay, 0]]);
   });
 
   describe('removing a currency (spec 3.3)', () => {

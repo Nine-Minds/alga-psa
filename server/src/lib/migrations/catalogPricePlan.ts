@@ -20,7 +20,7 @@ import {
 } from '@alga-psa/billing/lib/catalog/catalogItemKey';
 import { loadCatalogIndex } from '@alga-psa/billing/lib/catalog/catalogItemIndex';
 import { getPriceBook, onlyPublishedPriceBookRows } from '@alga-psa/billing/lib/catalog/priceBooks';
-import { todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
+import { EPOCH_EFFECTIVE_DATE, todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { getTenantDefaultCurrency } from '@alga-psa/billing/lib/catalog/tenantDefaultCurrency';
 import {
   CATALOG_PRICE_ALREADY_EFFECTIVE,
@@ -213,10 +213,16 @@ export async function planCatalogPrices(
     return code && isSupportedCurrency(code) ? code : null;
   };
   const ratesByKey = new Map<string, RateRow[]>();
+  const currenciesWithExplicitPrices = new Set<string>();
   if (effectiveDate && matchedIds.size > 0) {
     const ids = [...matchedIds];
     for (let offset = 0; offset < ids.length; offset += 1000) {
       const chunk = ids.slice(offset, offset + 1000);
+      const existingPrices = await db.table('service_prices').whereIn('service_id', chunk)
+        .select('service_id', 'currency_code');
+      for (const row of existingPrices as any[]) {
+        currenciesWithExplicitPrices.add(`${row.service_id}|${row.currency_code}`);
+      }
       const rows = await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices').whereIn('service_id', chunk).where('effective_date', '<=', effectiveDate)
         .orderBy('effective_date', 'desc')
         .select('service_id', 'currency_code', 'rate', 'effective_date', 'price_book_id');
@@ -231,6 +237,25 @@ export async function planCatalogPrices(
           price_book_id: row.price_book_id ?? null,
         });
         ratesByKey.set(key, list);
+      }
+    }
+    // The fixed-line resolver treats a legacy default_rate as the tenant's
+    // default-currency price only while that currency has no explicit history.
+    // Preview must use the same opening value so old-price and delta columns
+    // match billing until the publisher persists that history row.
+    if (tenantDefault) {
+      const legacyItems = await db.table('service_catalog').whereIn('service_id', [...matchedIds])
+        .whereNotNull('default_rate').select('service_id', 'default_rate');
+      for (const item of legacyItems as any[]) {
+        const key = `${item.service_id}|${tenantDefault}`;
+        if (currenciesWithExplicitPrices.has(key) || ratesByKey.has(key)) continue;
+        ratesByKey.set(key, [{
+          service_id: item.service_id,
+          currency_code: tenantDefault,
+          rate: Number(item.default_rate),
+          effective_date: EPOCH_EFFECTIVE_DATE,
+          price_book_id: null,
+        }]);
       }
     }
   }

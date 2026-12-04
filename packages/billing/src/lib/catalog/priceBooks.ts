@@ -8,9 +8,10 @@
  * The stored `superseded` status is a lazy refresh and never relied on.
  */
 import type { Knex } from 'knex';
+import { randomUUID } from 'node:crypto';
 import { tenantDb } from '@alga-psa/db';
 import { lockTenantBilling } from '../billing/billingMutationLock';
-import { ServiceCatalogPricingError, todayCalendarDate } from './serviceCatalogPricing';
+import { EPOCH_EFFECTIVE_DATE, ServiceCatalogPricingError, todayCalendarDate } from './serviceCatalogPricing';
 
 export type PriceBookStatus = 'draft' | 'scheduled' | 'superseded' | 'discarded';
 export type PriceBookDisplayStatus = 'active' | 'scheduled' | 'superseded' | 'draft';
@@ -322,8 +323,25 @@ export async function publishStagedPriceBookRates(
   }
 
   for (const [serviceId, rows] of byService) {
-    const existing = await db.table('service_prices').where({ service_id: serviceId }).orderBy('display_order').select('*');
     const effectiveDate = dateOf(rows[0].effective_date);
+    const service = await db.table('service_catalog').where({ service_id: serviceId }).first('default_rate');
+    const legacyPrimaryCurrency = createdItemIds.has(serviceId) ? null : tenantPrimary?.default_currency_code;
+    // A legacy default_rate is already a real catalog price in the tenant's
+    // primary currency. Preserve it as the opening history row before adding
+    // the first explicit price for that currency. This keeps previously
+    // started service periods resolvable after a later-dated price is added.
+    if (
+      legacyPrimaryCurrency && service?.default_rate !== null && service?.default_rate !== undefined &&
+      rows.some((row: any) => row.currency_code === legacyPrimaryCurrency) &&
+      !(await db.table('service_prices').where({ service_id: serviceId, currency_code: legacyPrimaryCurrency }).first('price_id'))
+    ) {
+      await db.table('service_prices').insert({
+        price_id: randomUUID(), tenant, service_id: serviceId, currency_code: legacyPrimaryCurrency,
+        rate: service.default_rate, effective_date: EPOCH_EFFECTIVE_DATE, display_order: 0,
+        price_book_id: null, created_by: rows[0].created_by,
+      });
+    }
+    const existing = await db.table('service_prices').where({ service_id: serviceId }).orderBy('display_order').select('*');
     const existingByCurrencyDate = new Map(existing.map((row: any) => [`${row.currency_code}|${dateOf(row.effective_date)}`, row]));
     const orderByCurrency = new Map<string, number>();
     for (const row of existing as any[]) {
@@ -348,7 +366,14 @@ export async function publishStagedPriceBookRates(
       }
       let displayOrder = orderByCurrency.get(String(row.currency_code));
       if (displayOrder === undefined) {
-        displayOrder = nextOrder++;
+        // Keep zero reserved for the tenant's legacy primary currency even
+        // when a secondary-currency book is the first import for this item.
+        if (legacyPrimaryCurrency && row.currency_code !== legacyPrimaryCurrency) {
+          displayOrder = Math.max(1, nextOrder);
+          nextOrder = displayOrder + 1;
+        } else {
+          displayOrder = nextOrder++;
+        }
         orderByCurrency.set(String(row.currency_code), displayOrder);
       }
       inserts.push({
@@ -375,9 +400,11 @@ export async function publishStagedPriceBookRates(
     const primaryCurrency = createdItemIds.has(serviceId)
       ? importPrimary
       : effectivePrimary?.currency_code ?? tenantPrimary?.default_currency_code;
-    const hasEarlierPrice = existing.some((row: any) => dateOf(row.effective_date) < effectiveDate);
+    const hasEarlierPrimaryPrice = existing.some((row: any) =>
+      row.currency_code === primaryCurrency && dateOf(row.effective_date) < effectiveDate,
+    );
     const primaryInsert = primaryCurrency ? inserts.find((row) => row.currency_code === primaryCurrency) : undefined;
-    if (primaryInsert && !hasEarlierPrice && Number(primaryInsert.display_order) !== 0) {
+    if (primaryInsert && !hasEarlierPrimaryPrice && Number(primaryInsert.display_order) !== 0) {
       const earlierSameDate = existing.filter((row: any) => dateOf(row.effective_date) === effectiveDate && Number(row.display_order ?? 0) < Number(primaryInsert.display_order));
       if (earlierSameDate.length > 0) {
         await db.table('service_prices').whereIn('price_id', earlierSameDate.map((row: any) => row.price_id)).update({ display_order: trx.raw('display_order + 1'), updated_at: trx.fn.now() });
