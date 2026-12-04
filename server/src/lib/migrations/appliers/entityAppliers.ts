@@ -1,6 +1,5 @@
 import { ticketIndexer } from '@alga-psa/search/indexers/ticket';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
-import { validateTicketBoardConfiguration } from '../ticketBoardConfiguration';
 import { WORKSPACE_APPLIERS } from './workspaceAppliers';
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
@@ -405,8 +404,10 @@ export class TicketMigrationApplier implements EntityApplier {
 
     const category = (record.category_name && ticketConfig.categoryMapping?.[record.category_name]) || { categoryId: ticketConfig.defaultCategoryId, subcategoryId: ticketConfig.defaultSubcategoryId };
     // Recheck the selected values after preflight, without traversing every
-    // source mapping again for every ticket in a large migration.
-    const boardErrors = await validateTicketBoardConfiguration(trx, context.tenant, {
+    // source mapping again for every ticket in a large migration. The run
+    // caches each distinct combination, so this is four queries per
+    // combination rather than per record.
+    const boardErrors = await context.boardSelectionErrors(trx, {
       boardId: ticketConfig.boardId, defaultRequesterClientId: clientId,
       statusMapping: {}, priorityMapping: {}, defaultStatusId: statusId,
       defaultPriorityId: priorityId, defaultCategoryId: category.categoryId,
