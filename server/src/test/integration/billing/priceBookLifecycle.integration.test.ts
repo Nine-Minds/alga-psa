@@ -401,6 +401,75 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     expect(await books().where({ copied_from_price_book_id: emptyBook })).toHaveLength(0);
   });
 
+  it('omits items created after an older book date from download and restoration', async () => {
+    await context.db('default_billing_settings').where({ tenant: context.tenantId }).update({ default_currency_code: 'CAD' });
+    const legacyId = await createTestService(context, {
+      service_name: 'Legacy CAD before import', billing_method: 'fixed', currency_code: 'CAD', default_rate: 700,
+    });
+    const sourceDate = addDays(TODAY, -2);
+    const oldBook = await book('Older CAD book', sourceDate);
+    await row(legacyId, 700, sourceDate, oldBook, 'CAD');
+
+    // These items and their EUR publication are created after the source book's
+    // effective date, but the older book is downloaded/restored only afterward.
+    const serviceId = await createTestService(context, {
+      service_name: 'Created after old book', billing_method: 'fixed', currency_code: 'EUR', default_rate: 800,
+      seedServicePrice: false,
+    });
+    const serviceTypeId = (await context.db('service_catalog').where({ service_id: serviceId }).first('custom_service_type_id')).custom_service_type_id;
+    const productId = (await context.db.transaction((trx) => createProductCore(trx, context.tenantId, {
+      service_name: 'Product created after old book', sku: 'AFTER-OLD-BOOK', cost_currency: 'CAD',
+      custom_service_type_id: serviceTypeId,
+      default_rate: 1250, prices: [{ currency_code: 'EUR', rate: 1250 }],
+    }))).serviceId;
+    const importBook = await book('Later EUR import', TODAY);
+    await row(serviceId, 800, TODAY, importBook, 'EUR');
+    await row(productId, 1250, TODAY, importBook, 'EUR');
+    const migrationJobId = uuidv4();
+    await context.db('migration_jobs').insert({
+      tenant: context.tenantId, migration_job_id: migrationJobId, owner_user_id: context.userId,
+      source_file_name: 'later-import.amp', package_sha256: uuidv4().replaceAll('-', ''),
+    });
+    for (const [id, entityType, targetType] of [
+      [serviceId, 'services', 'service'], [productId, 'products', 'product'],
+    ] as const) {
+      const stagedId = uuidv4();
+      await context.db('migration_staged_records').insert({
+        tenant: context.tenantId, migration_staged_record_id: stagedId, migration_job_id: migrationJobId,
+        entity_type: entityType, package_record_id: id, source_record_id: id, namespace: `later-import:${migrationJobId}`,
+        payload: JSON.stringify({ id }),
+      });
+      await context.db('migration_record_outcomes').insert({
+        tenant: context.tenantId, migration_record_outcome_id: uuidv4(), migration_job_id: migrationJobId,
+        migration_staged_record_id: stagedId, attempt: 1, action: 'created', target_entity_type: targetType,
+        target_entity_id: id, created_at: new Date(),
+      });
+    }
+
+    const download = await downloadPriceBookCsvAction(oldBook);
+    if (!('csv' in download)) throw new Error('older book snapshot download failed');
+    expect(download.csv).toContain(`${legacyId},service,`);
+    expect(download.csv).not.toContain(serviceId);
+    expect(download.csv).not.toContain(productId);
+    const oldSnapshot = await loadCatalogAsOf(context.db, context.tenantId, sourceDate, oldBook);
+    expect(oldSnapshot.map((entry) => [entry.serviceId, entry.currency, entry.rateMinor])).toEqual([[legacyId, 'CAD', 700]]);
+
+    const effectiveDate = addDays(TODAY, 10);
+    const preview = await previewMakePriceBookActiveAgainAction(oldBook, effectiveDate);
+    if (!('previewToken' in preview)) throw new Error('older book restoration preview failed');
+    const restored = await makePriceBookActiveAgainAction(oldBook, { effectiveDate, previewToken: preview.previewToken });
+    if (!('priceBookId' in restored)) throw new Error('older book restoration failed');
+    const restoredRows = await loadCatalogAsOf(context.db, context.tenantId, effectiveDate, restored.priceBookId);
+    expect(restoredRows.find((entry) => entry.serviceId === legacyId)).toMatchObject({
+      currency: 'CAD', rateMinor: 700, provenance: 'this price book',
+    });
+    const copiedRows = await context.db('service_prices').where({
+      tenant: context.tenantId, price_book_id: restored.priceBookId,
+    });
+    expect(copiedRows.map((entry: any) => entry.service_id)).not.toContain(serviceId);
+    expect(copiedRows.map((entry: any) => entry.service_id)).not.toContain(productId);
+  });
+
   it('selects the newest effective rate before display order and neutralizes formula-like export text', async () => {
     const serviceId = await createTestService(context, { service_name: 'Safe export', billing_method: 'fixed', default_rate: 100 });
     const sourceDate = addDays(TODAY, -30);

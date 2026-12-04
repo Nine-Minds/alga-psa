@@ -532,6 +532,19 @@ export async function loadCatalogAsOf(
   const db = tenantDb(trx, tenant);
   const tenantDefault = await db.table('default_billing_settings').first('default_currency_code');
   const legacyCurrency = String(tenantDefault?.default_currency_code ?? '').trim().toUpperCase();
+  // service_catalog has no creation timestamp. AMP's durable outcome ledger is
+  // the source of truth for items first created by an import. A later
+  // price-book row plus its creation outcome means the item did not exist in
+  // earlier snapshots; its current default_rate is only a mirror of its later
+  // creation, not historical legacy pricing. This also excludes newly created
+  // draft items before any service_prices row has been published.
+  const createdAfterAsOf = new Set((await db.table('migration_record_outcomes')
+    .whereIn('target_entity_type', ['product', 'service'])
+    .where('action', 'created')
+    .whereRaw('created_at >= (?::date + INTERVAL \'1 day\')', [asOf])
+    .whereNotNull('target_entity_id')
+    .distinct('target_entity_id'))
+    .map((row: any) => String(row.target_entity_id)));
   const rows = await db
     .tenantJoin(db.table('service_prices as sp'), 'service_catalog as sc', 'sp.service_id', 'sc.service_id')
     .modify((query) => onlyPublishedPriceBookRows(query, 'sp'))
@@ -553,6 +566,7 @@ export async function loadCatalogAsOf(
   const hasForeignPrimaryCurrency = new Set<string>();
   const result: CatalogAsOfRow[] = [];
   for (const row of rows as any[]) {
+    if (createdAfterAsOf.has(String(row.service_id))) continue;
     const key = `${row.service_id}|${row.currency_code}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -580,6 +594,7 @@ export async function loadCatalogAsOf(
       .select('service_id', 'service_name', 'sku', 'item_kind', 'default_rate');
     for (const item of legacyItems as Array<Record<string, any>>) {
       const key = `${item.service_id}|${legacyCurrency}`;
+      if (createdAfterAsOf.has(String(item.service_id))) continue;
       // A row in another currency (or one effective in the future) does not
       // replace the legacy default. `seen` includes the latest eligible row
       // even when it is a retirement marker, which correctly suppresses it.

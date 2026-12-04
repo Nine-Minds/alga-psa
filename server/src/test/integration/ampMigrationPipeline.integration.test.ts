@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 
 import { tenantDb } from '@alga-psa/db';
@@ -217,8 +217,11 @@ async function applyMigrationThroughIsolatedTemporalAndEventBus(
     // Load the separately deployed worker as a runtime test fixture, just like
     // workflowsPath below. A package import here makes Nx build the EE worker
     // as a CE server dependency (and creates a worker -> server -> worker cycle).
+    const usePackagedWorker = process.env.AMP_PACKAGED_TEMPORAL_WORKER === '1';
     const workerActivitiesPath = fileURLToPath(new URL(
-      '../../../../ee/temporal-workflows/src/activities/job-activities.ts',
+      usePackagedWorker
+        ? '../../../../ee/temporal-workflows/dist/ee/temporal-workflows/src/activities/job-activities.js'
+        : '../../../../ee/temporal-workflows/src/activities/job-activities.ts',
       import.meta.url,
     ));
     const [
@@ -288,7 +291,9 @@ async function applyMigrationThroughIsolatedTemporalAndEventBus(
     if (!scheduled.externalId) throw new Error('Temporal schedule did not return its workflow ID');
 
     const workflowsPath = fileURLToPath(new URL(
-      '../../../../ee/temporal-workflows/src/workflows/generic-job-workflow.ts',
+      usePackagedWorker
+        ? '../../../../ee/temporal-workflows/dist/ee/temporal-workflows/src/workflows/generic-job-workflow.js'
+        : '../../../../ee/temporal-workflows/src/workflows/generic-job-workflow.ts',
       import.meta.url,
     ));
     temporalWorker = await TemporalWorker.create({
@@ -2127,6 +2132,20 @@ describe('AMP migration pipeline integration', () => {
         currency: 'CAD', rateMinor: 1600, provenance: 'carried forward',
       });
 
+      const yesterdayDate = new Date(`${today}T00:00:00.000Z`);
+      yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
+      const yesterday = yesterdayDate.toISOString().slice(0, 10);
+      const priorSnapshot = await loadCatalogAsOf(db, fixture.tenantId, yesterday, null);
+      for (const item of [product, service]) {
+        expect(priorSnapshot.some((row) => row.serviceId === item.service_id)).toBe(false);
+      }
+      expect(priorSnapshot.find((row) => row.serviceId === legacyId)).toMatchObject({
+        currency: 'CAD', rateMinor: 700, provenance: 'legacy default',
+      });
+      expect(priorSnapshot.find((row) => row.serviceId === carriedForwardId)).toMatchObject({
+        currency: 'CAD', rateMinor: 1600, provenance: 'carried forward',
+      });
+
       // Exercise the rows written by the real AMP publication through the same
       // resolver used by preview and invoice billing. The untagged mirror must
       // not make an EUR-only item billable in the tenant's CAD currency.
@@ -2161,6 +2180,53 @@ describe('AMP migration pipeline integration', () => {
         expect(ratesByCurrency.get('CAD')).toEqual({ rateCents: null, source: null });
       }
     }, HOOK_TIMEOUT);
+
+    it.runIf(process.env.AMP_PACKAGED_TEMPORAL_WORKER === '1')(
+      'preflights and publishes a price-book job through the built Temporal worker',
+      async () => {
+        const fixture = await createFixture();
+        const typeId = await tenantWith(fixture, 'CAD');
+        const today = new Date().toISOString().slice(0, 10);
+        const imported = await stageImport(
+          fixture,
+          'Type,SKU,Name,Price,Currency\nproduct,PACKAGED-WORKER-1,Packaged worker product,21.25,CAD\n',
+          { name: 'Packaged worker publication', date: today, serviceTypeId: typeId },
+        );
+
+        const preview = await preflight(fixture, imported.migrationJobId);
+        expect(preview.state).toBe('ready');
+        const job = await tenantTable(fixture.tenantId, 'migration_jobs')
+          .where({ migration_job_id: imported.migrationJobId }).first('configuration');
+        const configuration = typeof job.configuration === 'string' ? JSON.parse(job.configuration) : job.configuration;
+        const packagedPlannerPath = path.join(process.cwd(), 'node_modules/.cache/pricebooks/catalogPricePlan.packaged.mjs');
+        const packagedPlanner = await import(pathToFileURL(packagedPlannerPath).href);
+        const packagedPlan = await packagedPlanner.planCatalogPrices(db, fixture.tenantId, imported.migrationJobId, configuration);
+        expect(packagedPlan.plan.rows).toMatchObject([
+          { outcome: 'create', newRateMinor: 2125, currency: 'CAD' },
+        ]);
+        expect((await planOf(fixture, imported.migrationJobId)).rows).toMatchObject([
+          { outcome: 'create', newRateMinor: 2125, currency: 'CAD' },
+        ]);
+
+        await tenantTable(fixture.tenantId, 'migration_jobs')
+          .where({ migration_job_id: imported.migrationJobId }).update({ state: 'queued' });
+        await applyMigrationThroughIsolatedTemporalAndEventBus(fixture, imported.migrationJobId);
+
+        const item = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'PACKAGED-WORKER-1' }).first();
+        expect(item).toBeDefined();
+        expect(item.is_active).toBe(true);
+        expect(Number(item.default_rate)).toBe(2125);
+        expect(await tenantTable(fixture.tenantId, 'service_prices').where({
+          service_id: item.service_id, currency_code: 'CAD', rate: 2125,
+          effective_date: today, price_book_id: imported.priceBookId,
+        })).toHaveLength(1);
+        expect((await tenantTable(fixture.tenantId, 'catalog_price_books')
+          .where({ price_book_id: imported.priceBookId }).first()).status).toBe('scheduled');
+        expect((await tenantTable(fixture.tenantId, 'migration_jobs')
+          .where({ migration_job_id: imported.migrationJobId }).first()).state).toBe('completed');
+      },
+      HOOK_TIMEOUT,
+    );
 
     it('publishes an explicitly inactive new catalog item with its reviewed price', async () => {
       const fixture = await createFixture();
