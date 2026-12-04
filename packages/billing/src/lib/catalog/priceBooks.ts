@@ -43,8 +43,15 @@ export interface PriceBookSummary extends PriceBookRow {
   appliedByName: string | null;
 }
 
-const dateOf = (value: unknown): string =>
-  value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
+// PostgreSQL DATE values are parsed by pg as local-midnight Dates. Keep their
+// calendar fields; converting them to ISO would move the date back a day in
+// time zones east of UTC. Timestamp fields use the UTC billing convention at
+// their call sites instead.
+const dateOf = (value: unknown): string => {
+  if (!(value instanceof Date)) return String(value).slice(0, 10);
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+};
 
 function normalize(row: Record<string, any>): PriceBookRow {
   return { ...(row as PriceBookRow), effective_date: dateOf(row.effective_date) };
@@ -545,13 +552,13 @@ export async function loadCatalogAsOf(
     .where('outcome.action', 'created')
     .whereNotNull('outcome.target_entity_id')
     .select('outcome.target_entity_id')
-    .select(trx.raw('outcome.created_at::date AS created_date'));
+    .select('outcome.created_at');
   const createdDatesByItem = new Map<string, string>();
   for (const row of catalogCreationOutcomes as any[]) {
     const serviceId = String(row.target_entity_id);
-    const createdDate = row.created_date instanceof Date
-      ? row.created_date.toISOString().slice(0, 10)
-      : String(row.created_date).slice(0, 10);
+    // Creation is a timestamp, so derive its calendar day in UTC, matching
+    // billing's convention for effective-date timestamps.
+    const createdDate = new Date(row.created_at).toISOString().slice(0, 10);
     const priorDate = createdDatesByItem.get(serviceId);
     if (!priorDate || createdDate < priorDate) createdDatesByItem.set(serviceId, createdDate);
   }
