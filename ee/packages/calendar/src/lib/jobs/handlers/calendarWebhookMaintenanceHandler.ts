@@ -27,6 +27,7 @@ export async function renewMicrosoftCalendarWebhooks(
 
     const successful = results.filter(r => r.success);
     const failed = results.filter(r => !r.success);
+    const recreated = successful.filter(r => r.action === 'recreated');
 
     logger.info('[CalendarWebhookMaintenance] Microsoft webhook renewal completed', {
       tenantId,
@@ -35,8 +36,12 @@ export async function renewMicrosoftCalendarWebhooks(
       failed: failed.length,
       actions: {
         renewed: successful.filter(r => r.action === 'renewed').length,
-        recreated: successful.filter(r => r.action === 'recreated').length,
+        recreated: recreated.length,
         failed: failed.length
+      },
+      backlogDiscarded: {
+        providersBaselined: recreated.length,
+        itemsSkipped: recreated.reduce((sum, r) => sum + (r.backlogDiscarded?.itemsSkipped ?? 0), 0)
       }
     });
 
