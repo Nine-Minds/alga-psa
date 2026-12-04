@@ -32,6 +32,10 @@ import {
   removeContractLine as repositoryRemoveContractLine,
 } from 'server/src/lib/repositories/contractLineRepository';
 import {
+  ContractLineSourceNotFoundError,
+  ContractTemplateLineNotFoundError,
+} from '@alga-psa/billing/repositories/contractLineRepository';
+import {
   DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
   resolveRecurringAuthoringPolicy,
 } from '@shared/billingClients/recurringAuthoringPolicy';
@@ -78,7 +82,7 @@ import {
 
 import { ListOptions } from '../controllers/types';
 import { generateResourceLinks, addHateoasLinks } from '../utils/responseHelpers';
-import { ConflictError, NotFoundError, UnprocessableEntityError, ValidationError } from '../middleware/apiMiddleware';
+import { ConflictError, ForbiddenError, NotFoundError, UnprocessableEntityError, ValidationError } from '../middleware/apiMiddleware';
 import {
   activateClientContractAssignment,
   checkAndReactivateExpiredContract,
@@ -90,8 +94,12 @@ import {
   updateClientContractAssignment,
 } from '@alga-psa/shared/billingClients';
 import { syncRecurringServicePeriodsForContract } from '@alga-psa/billing/actions/recurringServicePeriodSync';
+import { syncPrepaidBlockIssuancesForContract } from '@alga-psa/billing/services/prepaidBlockIssuanceSync';
 import { ContractDeletionError, deleteContractWithEvents } from '@alga-psa/billing/lib/contractDeletion';
 import { ContractUpdateError, updateContractHeaderWithEvents } from '@alga-psa/billing/lib/contractUpdate';
+import { completeRenewalActivation, RenewalActivationError } from '@alga-psa/billing/services/renewalActivationService';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { subjectFromServiceContext } from './serviceContextSubject';
 import ContractModel from '@alga-psa/billing/models/contract';
 import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContractCreatedPayload } from '@alga-psa/workflow-streams';
@@ -551,10 +559,11 @@ export class ContractLineService extends BaseService<IContractLine> {
         
         // Handle plan type specific logic
         if (existingPlan.contract_line_type === 'Hourly') {
-          // Remove per-service fields for hourly plans
+          // hourly_rate stays per-service on Hourly lines, so it is not a contract_lines
+          // column to write here. minimum_billable_time and round_up_to_nearest moved onto
+          // the line (migration 20251104112815) and are read first by the charge
+          // computation, so the update must carry them through.
           delete updateData.hourly_rate;
-          delete updateData.minimum_billable_time;
-          delete updateData.round_up_to_nearest;
         }
         
         // prepaid_block is an overlay table, never a contract_lines column.
@@ -619,10 +628,11 @@ export class ContractLineService extends BaseService<IContractLine> {
         
         // Handle plan type specific logic
         if (existingPlan.contract_line_type === 'Hourly') {
-          // Remove per-service fields for hourly plans
+          // hourly_rate stays per-service on Hourly lines, so it is not a contract_lines
+          // column to write here. minimum_billable_time and round_up_to_nearest moved onto
+          // the line (migration 20251104112815) and are read first by the charge
+          // computation, so the update must carry them through.
           delete updateData.hourly_rate;
-          delete updateData.minimum_billable_time;
-          delete updateData.round_up_to_nearest;
         }
         
         // prepaid_block is an overlay table, never a contract_lines column.
@@ -1347,9 +1357,26 @@ export class ContractLineService extends BaseService<IContractLine> {
       throw new NotFoundError('Contract not found');
     }
 
+    // Client-scope gate, as on the UI action: this update can take a renewal draft live, which
+    // re-owns the expiring term's prepaid blocks and re-materializes its service periods for the
+    // owning client. The subject comes from the verified `userId` (and API key) rather than from
+    // an attached user object, so a context that carries only ids is gated too instead of
+    // skipping the check.
+    if (current.owner_client_id) {
+      const clientScope = await createClientScopeContext(knex, context.tenant, subjectFromServiceContext(context));
+      if (!await clientScope.permits('client', current.owner_client_id)) {
+        throw new ForbiddenError('Cannot update contracts for this client');
+      }
+    }
+
     try {
       await updateContractHeaderWithEvents(knex, context.tenant, current, data as any, context.userId);
     } catch (error) {
+      // Taking a renewal draft live here completes the renewal; a refusal is about the
+      // draft's dates and the operator can fix it, so 422 rather than 500.
+      if (error instanceof RenewalActivationError) {
+        throw new UnprocessableEntityError(error.message);
+      }
       if (error instanceof ContractUpdateError) {
         // System-managed contracts are not editable at all (422); the remaining rules are
         // conflicts with the contract's current state (409).
@@ -1505,9 +1532,31 @@ export class ContractLineService extends BaseService<IContractLine> {
         );
       }
       if (is_active === true) {
+        // Client-scope gate, as on the UI "Set to Active": the completion below re-owns the
+        // expiring term's prepaid blocks and truncates its term for the owning client.
+        if (existing.client_id) {
+          const clientScope = await createClientScopeContext(trx, context.tenant, subjectFromServiceContext(context));
+          if (!await clientScope.permits('client', existing.client_id)) {
+            throw new ForbiddenError('Cannot change contract assignments for this client');
+          }
+        }
         result = await this.runAssignmentOperation(() =>
           activateClientContractAssignment(trx, context.tenant, clientContractId)
         );
+        // Same shared completion as the UI "Set to Active": a renewal draft going live
+        // re-owns its blocks, truncates the expiring term and closes the work item. A
+        // refusal is about the draft's dates, so it answers 422, not 500.
+        try {
+          await completeRenewalActivation(trx, context.tenant, {
+            activatedContractId: contractId,
+            actorUserId: context.userId ?? null,
+          });
+        } catch (error) {
+          if (error instanceof RenewalActivationError) {
+            throw new UnprocessableEntityError(error.message);
+          }
+          throw error;
+        }
       }
 
       await syncRecurringServicePeriodsForContract(trx, {
@@ -1515,6 +1564,9 @@ export class ContractLineService extends BaseService<IContractLine> {
         contractId,
         sourceRunPrefix: 'api_client_contract_assignment_update',
       });
+      // Completion cancels the source's superseded renewal. Schedule the successor's
+      // opening block in this transaction, just as UI assignment activation does.
+      await syncPrepaidBlockIssuancesForContract(trx, context.tenant, contractId);
       return result;
     });
 
@@ -1711,9 +1763,23 @@ export class ContractLineService extends BaseService<IContractLine> {
     trx: Knex.Transaction
   ): Promise<IContractLineMapping> {
     await this.validateContractExists(contractId, context, trx);
-    await this.getExistingPlan(contractLineId, context, trx);
 
-    return repositoryAddContractLine(trx, context.tenant, contractId, contractLineId, customRate);
+    try {
+      return await repositoryAddContractLine(trx, context.tenant, contractId, contractLineId, customRate);
+    } catch (error) {
+      if (error instanceof ContractLineSourceNotFoundError) {
+        throw new NotFoundError('Contract Line not found');
+      }
+      if (error instanceof ContractTemplateLineNotFoundError) {
+        // A template line can exist independently of any live line. Check the
+        // live table only when cloning found no template source.
+        await this.getExistingPlan(contractLineId, context, trx);
+        throw new ValidationError(
+          `Only contract-template lines can be cloned onto a contract through this endpoint. Contract line ${contractLineId} is not a contract-template line.`
+        );
+      }
+      throw error;
+    }
   }
 
   /**
@@ -1893,6 +1959,10 @@ export class ContractLineService extends BaseService<IContractLine> {
         overtime_threshold: templateLine.overtime_threshold,
         enable_after_hours_rate: templateLine.enable_after_hours_rate,
         after_hours_multiplier: templateLine.after_hours_multiplier,
+        // Carried explicitly: the column defaults to 15, so omitting these
+        // would override a source line that says "no minimum" / "no rounding".
+        minimum_billable_time: templateLine.minimum_billable_time ?? null,
+        round_up_to_nearest: templateLine.round_up_to_nearest ?? null,
       }, context);
 
       const [newContractLine] = await tenantDb(trx, context.tenant).table('contract_lines')

@@ -152,10 +152,12 @@
     "toDate": "A data",
     "noResults": "Nenhum resultado encontrado",
     "searchPlaceholder": "Procurar...",
-    "showingOfTotal": "Mostrando {{shown}} de {{total}} — digite para refinar"
+    "showingOfTotal": "Mostrando {{shown}} de {{total}} — digite para refinar",
+    "selected": "Selecionado"
   },
   "pickers": {
     "addNewClient": "Adicionar novo cliente",
+    "clientsSelectedCount": "{{count}} clientes",
     "addNewContact": "Adicionar novo contato",
     "loadingUsers": "Carregando usuários...",
     "errorLoadingUsers": "Erro ao carregar usuários",
@@ -180,7 +182,9 @@
     "filterByStatus": "Filtrar por status",
     "statusFilter": "Filtro de status",
     "boards": "Quadros",
-    "inactiveSuffix": "(Inativo)"
+    "inactiveSuffix": "(Inativo)",
+    "searchClients": "Procurar clientes...",
+    "noClientsFound": "Nenhum cliente encontrado."
   },
   "serviceTypeSelect": {
     "placeholder": "Selecione um tipo de serviço...",
@@ -1684,6 +1688,7 @@
       "printing": "Preparando…",
       "print": "Imprimir",
       "reason": "Motivo",
+      "sizeMismatch": "Esta disposição é menor do que a etiqueta para a qual este modelo foi projetado. Imprima no tamanho próprio do modelo.",
       "skipFailures": "Ignorar estes e imprimir o restante",
       "skipped_one": "{{count}} registro foi ignorado porque não pôde ser aberto.",
       "skipped_other": "{{count}} registros foram ignorados porque não puderam ser abertos.",
@@ -1694,6 +1699,9 @@
       "useTemplate": "Usar {{template}}",
       "copiesPerAsset": "Cópias por ativo",
       "adjacentCopies": "As cópias de cada ativo são impressas juntas."
+    },
+    "layout": {
+      "template-preferred": "Usar o tamanho do modelo"
     }
   },
   "deleteEntity": {
@@ -2299,5 +2307,11 @@
   },
   "entityChip": {
     "moreTags": "mais {{count}} tags: {{names}}"
+  },
+  "designer": {
+    "focusMode": {
+      "enter": "Modo de foco",
+      "exit": "Sair do modo de foco"
+    }
   }
 }

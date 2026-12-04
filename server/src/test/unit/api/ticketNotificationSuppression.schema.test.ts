@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { chatApiRegistry as ceMcpRegistry } from '../../../lib/mcp/registry.generated';
+import { chatApiRegistry as eeMcpRegistry } from '../../../../../ee/server/src/chat/registry/apiRegistry.generated';
 
 import {
   addTicketAgentSchema,
@@ -62,4 +64,24 @@ describe('ticket REST notification suppression schemas', () => {
       ]));
     }
   });
+});
+
+// The composer uses the same two suppression choices exposed to integrations.
+// Neither the REST schema nor MCP discovery may restrict them to closed statuses.
+describe('comment and status notification choices through MCP', () => {
+  it.each([['ce', ceMcpRegistry], ['ee', eeMcpRegistry]] as const)(
+    'exposes both flags for comment and status writes in %s', (_edition, registry) => {
+      for (const [method, path] of [
+        ['post', '/api/v1/tickets/{id}/comments'],
+        ['put', '/api/v1/tickets/{id}/status'],
+      ]) {
+        const entry = registry.find((entry) => entry.method === method && entry.path === path);
+        expect(entry, `${method} ${path}`).toBeDefined();
+        expect(entry!.requestBodySchema?.properties).toMatchObject({
+          suppressContactNotifications: { type: 'boolean' },
+          suppressInternalNotifications: { type: 'boolean' },
+        });
+      }
+    },
+  );
 });

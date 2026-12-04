@@ -7,7 +7,7 @@ import dynamic from 'next/dynamic';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
-import { CommentAudienceSelect, audienceIsInternal, nativeComposerAudiences, useComposerAudiences, useDefaultComposerAudience, type ComposerAudience } from './CommentAudienceControl';
+import { CommentAudienceSelect, audienceIsInternal, defaultAudienceAmong, nativeComposerAudiences, useComposerAudiences, useDefaultComposerAudience, usePreferredComposerAudience, type ComposerAudience } from './CommentAudienceControl';
 import { ArrowUpDown } from 'lucide-react';
 import { IComment, ITicket } from '@alga-psa/types';
 import { IDocument } from '@alga-psa/types';
@@ -81,7 +81,7 @@ import {
 
 interface TicketConversationProps {
   id?: string;
-  ticket: ITicket;
+  ticket: Pick<ITicket, 'client_id' | 'tenant' | 'ticket_id'>;
   conversations: IComment[];
   documents: IDocument[];
   userMap: Record<string, CommentUserAuthor>;
@@ -95,7 +95,8 @@ interface TicketConversationProps {
   onAddNewComment: (
     isInternal: boolean,
     isResolution: boolean,
-    closeStatusId?: string | null,
+    /** Any status the picker selected — open or closed, never the current one. */
+    statusAfterPostingId?: string | null,
     options?: TicketNotificationSuppressionValue,
     schedule?: { publishAt: string; timeZone: string } | null,
     emailRecipients?: CommentEmailRecipientsPayload,
@@ -124,7 +125,12 @@ interface TicketConversationProps {
   isSubmitting?: boolean; // Flag to indicate if a submission is in progress
   overrides?: Record<string, { note?: string; updated_at?: string }>; // Optional local overrides by comment_id
   externalComments?: Array<IComment & { child_ticket_id?: string; child_ticket_number?: string; child_ticket_title?: string; child_client_name?: string }>;
-  closedStatusOptions?: { value: string; label: string }[];
+  /**
+   * Every status of the ticket's board (open and closed), minus the current
+   * one. Backs the "status after posting" picker shown to MSP agents on every
+   * comment — not in the client portal (hideInternalTab).
+   */
+  statusAfterPostingOptions?: { value: string; label: string; is_closed?: boolean }[];
   onClipboardImageUploaded?: () => Promise<void> | void;
   uploadTicketAttachmentAction?: (
     formData: FormData,
@@ -180,7 +186,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   isSubmitting: isSubmittingFromParent = false,
   overrides = {},
   externalComments = [],
-  closedStatusOptions = [],
+  statusAfterPostingOptions = [],
   onClipboardImageUploaded,
   uploadTicketAttachmentAction,
   deleteDraftTicketAttachmentImagesAction,
@@ -211,19 +217,47 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   const [editorPlacement, setEditorPlacement] = useState<'top' | 'bottom'>('top');
   const [reverseOrder, setReverseOrder] = useState(defaultNewestFirst);
   const [isInternalToggle, setIsInternalToggle] = useState(false);
-  // Shared tickets and co_managed workspaces replace the Internal toggle with a required audience
+  // Shared tickets, co_managed workspaces and seat tickets replace the Internal toggle with an audience
   // choice, driven by the data source's conversation config (never by a tenant-wide capability).
-  // Unless the data source names a default, there is none: submit stays blocked until the author picks one.
   const configuredAudiences = useComposerAudiences();
   const useAudienceComposer = configuredAudiences != null && !hideInternalTab;
-  // A data source may name the audience a fresh composer starts on (the seat shape does); otherwise none.
+  // The audience a fresh composer starts on: the data source's default, else the narrowest it offers.
   const defaultAudience = useDefaultComposerAudience();
+  const preferredAudience = usePreferredComposerAudience();
   const [composerAudience, setComposerAudience] = useState<ComposerAudience | null>(defaultAudience);
   const [isResolutionToggle, setIsResolutionToggle] = useState(false);
-  // A resolution closes the ticket through the native path, so it never offers `shared_it`.
-  const offeredAudiences = configuredAudiences == null ? [] : isResolutionToggle ? nativeComposerAudiences(configuredAudiences) : configuredAudiences;
-  const chosenAudience = composerAudience != null && offeredAudiences.includes(composerAudience) ? composerAudience : null;
+  // "Status after posting": any status of the board, open or closed. Picking a
+  // closed one takes over the resolution-close path (auto-enables the
+  // resolution toggle); picking an open one is independent of resolution.
+  const [statusAfterPostingId, setStatusAfterPostingId] = useState<string>(NO_STATUS_CHANGE);
+  // A pick can outlive the options it was made from: the ticket's board can move
+  // mid-draft (from this screen or a remote update), and a live-edit conflict or
+  // a bundle lock empties the list outright. Every reader below goes through the
+  // current options, so a status the screen no longer offers counts as "no
+  // status change" instead of being submitted — the server would refuse it
+  // inside the comment's own transaction and take the comment down with it.
+  const selectedStatusAfterPostingOption = useMemo(
+    () => statusAfterPostingOptions.find((option) => option.value === statusAfterPostingId),
+    [statusAfterPostingOptions, statusAfterPostingId]
+  );
+  const statusAfterPostingSelection = selectedStatusAfterPostingOption ? statusAfterPostingId : NO_STATUS_CHANGE;
+  // A resolution closes the ticket through the native path, so it never offers
+  // `shared_it` — and neither does a comment that carries a status change: a
+  // `shared_it` message is written to the shared thread rather than this
+  // ticket's own comment seam, which is the only path the paired status write
+  // travels on.
+  const composerNeedsNativeAudience = isResolutionToggle || statusAfterPostingSelection !== NO_STATUS_CHANGE;
+  const offeredAudiences = configuredAudiences == null ? [] : composerNeedsNativeAudience ? nativeComposerAudiences(configuredAudiences) : configuredAudiences;
+  // The author's choice while it is offered; otherwise (none yet, audiences still loading, or a resolution that
+  // narrowed the list) the default among what is offered. The author's choice is kept for when it is offered again.
+  const chosenAudience = composerAudience != null && offeredAudiences.includes(composerAudience)
+    ? composerAudience : defaultAudienceAmong(offeredAudiences, preferredAudience);
+  // Fail closed: only when nothing at all is offered.
   const audienceMissing = useAudienceComposer && chosenAudience == null;
+  // The Internal flag follows the audience actually shown, including a fallen-back default.
+  useEffect(() => {
+    if (useAudienceComposer && chosenAudience != null) setIsInternalToggle(audienceIsInternal(chosenAudience));
+  }, [useAudienceComposer, chosenAudience]);
   const handleAudienceChange = (next: ComposerAudience) => {
     setComposerAudience(next);
     setIsInternalToggle(audienceIsInternal(next));
@@ -243,16 +277,53 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     showEmailRecipients && Boolean(parent) && !parent!.is_internal;
   const [isScheduleToggle, setIsScheduleToggle] = useState(false);
   const [scheduledPublishAt, setScheduledPublishAt] = useState<Date | undefined>(undefined);
+  useEffect(() => {
+    if (isInternalToggle) {
+      setIsScheduleToggle(false);
+      setScheduledPublishAt(undefined);
+    }
+  }, [isInternalToggle]);
   const scheduledInstant = useMemo(() => {
     if (!isScheduleToggle || !scheduledPublishAt) return null;
     try { return zonedWallTimeToUtc(dateToWallTimeString(scheduledPublishAt), getUserTimeZone()); } catch { return null; }
   }, [isScheduleToggle, scheduledPublishAt]);
   const scheduleIsValid = !isScheduleToggle || Boolean(scheduledInstant && scheduledInstant.getTime() > Date.now());
-  const [resolutionCloseStatusId, setResolutionCloseStatusId] = useState<string>(NO_STATUS_CHANGE);
   const defaultNotificationSuppression = useDefaultNotificationSuppression();
   const [notificationSuppression, setNotificationSuppression] = useState<TicketNotificationSuppressionValue>(
     defaultNotificationSuppression
   );
+  const isClosedStatusValue = useCallback(
+    (value: string) => statusAfterPostingOptions.some((option) => option.value === value && option.is_closed),
+    [statusAfterPostingOptions]
+  );
+  // Every selected status offers the same notification choices. Public replies
+  // still suppress the paired status notification to avoid duplicate delivery.
+  const showStatusAfterPostingSuppression = statusAfterPostingSelection !== NO_STATUS_CHANGE;
+  const handleStatusAfterPostingChange = (value: string) => {
+    setStatusAfterPostingId(value);
+    if (isClosedStatusValue(value)) {
+      setIsResolutionToggle(true);
+    }
+  };
+  // Turning resolution off while a closed status is selected leaves that
+  // selection meaningless (closed statuses only ever reach the server through
+  // the resolution-close path), so it resets with the toggle — wherever the
+  // toggle is flipped from, including a composer tab change.
+  const applyResolutionToggle = useCallback((checked: boolean) => {
+    setIsResolutionToggle(checked);
+    if (!checked) {
+      setStatusAfterPostingId((current) => (isClosedStatusValue(current) ? NO_STATUS_CHANGE : current));
+    }
+  }, [isClosedStatusValue]);
+  const handleScheduleToggleChange = (checked: boolean) => {
+    setIsScheduleToggle(checked);
+    // A scheduled comment publishes later, so the status cannot ride with it;
+    // the picker is disabled while scheduling and any pick is dropped here
+    // rather than silently ignored at submit time.
+    if (checked) {
+      setStatusAfterPostingId(NO_STATUS_CHANGE);
+    }
+  };
   const [contactAvatarUrls, setContactAvatarUrls] = useState<Record<string, string | null>>({});
   const [reactionsMap, setReactionsMap] = useState<Record<string, IAggregatedReaction[]>>({});
   const [reactionUserNames, setReactionUserNames] = useState<Record<string, string>>({});
@@ -358,7 +429,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     } else if (!hideInternalTab) {
       setIsInternalToggle(activeTab === INTERNAL_TAB_ID || (activeTab === ALL_COMMENTS_TAB_ID && defaultReplyInternal));
     }
-    setIsResolutionToggle(activeTab === RESOLUTION_TAB_ID);
+    applyResolutionToggle(activeTab === RESOLUTION_TAB_ID);
     setEditorPlacement(placement);
     setShowEditor(true);
   };
@@ -377,19 +448,16 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
           setIsResolutionToggle(false);
         }
       } else {
-        // Main App: Use toggle states for isInternal and isResolution
-        const closeStatusId =
-          isResolutionToggle && resolutionCloseStatusId !== NO_STATUS_CHANGE
-            ? resolutionCloseStatusId
-            : null;
-        const suppressionOptions =
-          closeStatusId && notificationSuppression.suppressContactNotifications
-            ? notificationSuppression
-            : undefined;
+        // Main App: Use toggle states for isInternal and isResolution. The
+        // picker carries any status (open or closed); the server tells them
+        // apart by looking the status up, same as closeStatusId used to mean
+        // "a closed one was chosen".
+        const selectedStatusId = statusAfterPostingSelection !== NO_STATUS_CHANGE ? statusAfterPostingSelection : null;
+        const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;
         success = await onAddNewComment(
           isInternalToggle,
           isResolutionToggle,
-          closeStatusId,
+          selectedStatusId,
           suppressionOptions,
           isScheduleToggle && !isInternalToggle && scheduledInstant
             ? { publishAt: scheduledInstant.toISOString(), timeZone: getUserTimeZone() }
@@ -403,7 +471,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
           setIsInternalToggle(audienceIsInternal(defaultAudience));
           setComposerAudience(defaultAudience);
           setIsResolutionToggle(false);
-          setResolutionCloseStatusId(NO_STATUS_CHANGE);
+          setStatusAfterPostingId(NO_STATUS_CHANGE);
           setNotificationSuppression(defaultNotificationSuppression());
           setIsScheduleToggle(false);
           setScheduledPublishAt(undefined);
@@ -448,17 +516,12 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     if (hideInternalTab) {
       await onAddNewComment(false, isResolutionToggle);
     } else {
-      const closeStatusId =
-        isResolutionToggle && resolutionCloseStatusId !== NO_STATUS_CHANGE
-          ? resolutionCloseStatusId
-          : null;
+      const selectedStatusId = statusAfterPostingSelection !== NO_STATUS_CHANGE ? statusAfterPostingSelection : null;
       await onAddNewComment(
         isInternalToggle,
         isResolutionToggle,
-        closeStatusId,
-        closeStatusId && notificationSuppression.suppressContactNotifications
-          ? notificationSuppression
-          : undefined,
+        selectedStatusId,
+        showStatusAfterPostingSuppression ? notificationSuppression : undefined,
         undefined,
         undefined,
         useAudienceComposer ? composerAudience : undefined,
@@ -473,18 +536,32 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
       if (!hideInternalTab && !useAudienceComposer) {
         setIsInternalToggle(activeTab === INTERNAL_TAB_ID || (activeTab === ALL_COMMENTS_TAB_ID && defaultReplyInternal));
       }
-      setIsResolutionToggle(activeTab === RESOLUTION_TAB_ID);
+      applyResolutionToggle(activeTab === RESOLUTION_TAB_ID);
     }
     previousComposerTab.current = activeTab;
-  }, [activeTab, showEditor, hideInternalTab, defaultReplyInternal, useAudienceComposer]);
+  }, [activeTab, showEditor, hideInternalTab, defaultReplyInternal, useAudienceComposer, applyResolutionToggle]);
 
-  // Reset close-status selection when leaving resolution mode or closing the editor.
+  // Reset the status-after-posting selection when the editor closes. Unlike
+  // the old close-status select, this is no longer tied to the resolution
+  // toggle: an open-status pick is independent of "Mark as Resolution" and
+  // must survive that toggle flipping on or off mid-draft.
   useEffect(() => {
-    if (!showEditor || !isResolutionToggle) {
-      setResolutionCloseStatusId(NO_STATUS_CHANGE);
+    if (!showEditor) {
+      setStatusAfterPostingId(NO_STATUS_CHANGE);
       setNotificationSuppression(defaultNotificationSuppression());
     }
-  }, [showEditor, isResolutionToggle]);
+  }, [showEditor]);
+
+  // ...and drop a pick the screen has stopped offering (the board moved, or a
+  // live-edit conflict / bundle lock closed the picker), so the control shows
+  // what will actually be submitted instead of an id resolved against a
+  // different board.
+  useEffect(() => {
+    if (statusAfterPostingId !== NO_STATUS_CHANGE && !selectedStatusAfterPostingOption) {
+      setStatusAfterPostingId(NO_STATUS_CHANGE);
+      setNotificationSuppression(defaultNotificationSuppression());
+    }
+  }, [statusAfterPostingId, selectedStatusAfterPostingOption]);
 
   useEffect(() => {
     setReverseOrder(getStoredTicketConversationNewestFirst(defaultNewestFirst));
@@ -898,7 +975,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
               <Switch
                 id={`${compId}-schedule-toggle`}
                 checked={isScheduleToggle}
-                onCheckedChange={setIsScheduleToggle}
+                onCheckedChange={handleScheduleToggleChange}
               />
               <Label htmlFor={`${compId}-schedule-toggle`}>
                 {t('conversation.schedule', 'Schedule')}
@@ -909,40 +986,43 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             <Switch
               id={`${compId}-resolution-toggle`}
               checked={isResolutionToggle}
-              onCheckedChange={setIsResolutionToggle}
+              onCheckedChange={applyResolutionToggle}
             />
             <Label htmlFor={`${id}-resolution-toggle`}>
               {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as Resolution') : t('conversation.markAsResolution', 'Mark as Resolution')}
             </Label>
           </div>
 
-          {!hideInternalTab && isResolutionToggle && (
+          {/* Absent where the comment writer cannot carry a status (co-managed shared conversation). */}
+          {!hideInternalTab && !readOnly && dataSource.capabilities.commentStatusChange && (
             <div className="flex flex-wrap items-start gap-3">
               <div className="flex items-center gap-2">
-                <Label htmlFor={`${compId}-resolution-close-status-select`}>
-                  {t('tickets.conversation.closeStatus', 'Close status')}
+                <Label htmlFor={`${compId}-status-after-posting-select`}>
+                  {t('tickets.conversation.statusAfterPosting', 'Status after posting')}
                 </Label>
                 <CustomSelect
-                  id={`${compId}-resolution-close-status-select`}
-                  value={resolutionCloseStatusId}
+                  id={`${compId}-status-after-posting-select`}
+                  value={statusAfterPostingSelection}
                   options={[
                     {
                       value: NO_STATUS_CHANGE,
                       label: t('tickets.conversation.noStatusChange', 'Do not change status'),
                     },
-                    ...closedStatusOptions,
+                    ...statusAfterPostingOptions,
                   ]}
-                  onValueChange={setResolutionCloseStatusId}
+                  onValueChange={handleStatusAfterPostingChange}
                   className="!w-64"
-                  disabled={closedStatusOptions.length === 0}
+                  disabled={statusAfterPostingOptions.length === 0 || isScheduleToggle}
                 />
               </div>
-              <TicketNotificationSuppressionControl
-                idPrefix={`${compId}-resolution-notification-suppression`}
-                value={notificationSuppression}
-                onChange={setNotificationSuppression}
-                disabled={resolutionCloseStatusId === NO_STATUS_CHANGE}
-              />
+              {showStatusAfterPostingSuppression && (
+                <TicketNotificationSuppressionControl
+                  idPrefix={`${compId}-status-after-posting-suppression`}
+                  value={notificationSuppression}
+                  onChange={setNotificationSuppression}
+                  disabled={statusAfterPostingSelection === NO_STATUS_CHANGE}
+                />
+              )}
             </div>
           )}
         </div>

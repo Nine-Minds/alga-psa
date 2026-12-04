@@ -147,7 +147,8 @@
       "viewDetails": "Details anzeigen",
       "editAsset": "Asset bearbeiten",
       "createTicket": "Ticket erstellen",
-      "refreshData": "Daten aktualisieren"
+      "refreshData": "Daten aktualisieren",
+      "fullAdd": "Vollständig hinzufügen"
     },
     "table": {
       "name": "Name",
@@ -1995,6 +1996,10 @@
       "tagAlreadyExists": "Dieses Asset-Tag wird bereits verwendet oder ist reserviert. Scannen Sie es, um das vorhandene Asset zu finden, oder geben Sie ein anderes Tag ein.",
       "notFoundRefresh": "Asset nicht gefunden. Es wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "ticketNotFound": "Ticket nicht gefunden. Es wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "teamLeadNotFound": "Das ausgewählte Team hat keine Teamleitung. Wählen Sie ein anderes Team oder legen Sie zuerst eine Teamleitung fest.",
+      "teamNotFound": "Team nicht gefunden. Es wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "assigneeInvalid": "Mindestens ein ausgewählter Agent kann nicht zugewiesen werden. Wählen Sie aktive interne Agenten und versuchen Sie es erneut.",
+      "assigneeOutOfScope": "Dadurch würde einem Kunden-IT-Techniker Arbeit außerhalb seines Zuständigkeitsbereichs zugewiesen. Kunden-IT-Techniker bearbeiten nur Tickets ihres eigenen Kunden auf mit ihnen geteilten Boards.",
       "alreadyLinkedToTicket": "Dieses Asset ist bereits mit dem Ticket verknüpft.",
       "clientNotFound": "Kunde nicht gefunden. Er wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "maintenanceNotFound": "Wartungsplan nicht gefunden. Er wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -2470,6 +2475,7 @@
   },
   "scanLookup": {
     "title": "Asset-Tag scannen",
+    "help": "Scannen Sie ein gedrucktes Etikett mit einem Barcodescanner oder geben Sie den Tag genau wie gedruckt ein. Der zugehörige Erfassungsdatensatz wird geöffnet.",
     "input": "Tag scannen oder eingeben",
     "loading": "Suche läuft…",
     "find": "Asset suchen",
@@ -2484,13 +2490,14 @@
   },
   "labelFirstIntake": {
     "start": "Erfassung per Etikett",
-    "title": "Erfassung per Etikett starten",
     "help": "Erstellen Sie einen dauerhaften Asset-Datensatz mit Mindestangaben und drucken Sie zwei Exemplare seines Etiketts. Scannen Sie später eines davon, um denselben Datensatz zu vervollständigen.",
     "client": "Kunde",
     "clientRequired": "Wählen Sie einen Kunden, um fortzufahren.",
     "createFailed": "Der Erfassungsdatensatz konnte nicht erstellt werden.",
     "name": "Kurzbeschreibung (optional)",
     "creating": "Wird erstellt…",
-    "createPrint": "Erstellen und Etikettenpaar drucken"
+    "createPrint": "Erstellen und Etikettenpaar drucken",
+    "modePrint": "Neue Etiketten drucken",
+    "modeResume": "Über Etikett fortsetzen"
   }
 }

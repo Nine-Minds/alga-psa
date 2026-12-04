@@ -70,6 +70,13 @@ describe('library visibility (management)', () => {
   it('shows every shared response plus only the viewer\'s own personal ones', () => {
     expect(filterVisibleCannedResponses(all, libraryVisibility(ME))).toEqual([mine, teamA, teamB, board1, board2, portal]);
   });
+
+  it('shows a seat technician only their personal responses, member teams, and readable boards', () => {
+    const viewer = libraryVisibility(ME, { teamIds: [TEAM_A], boardIds: [BOARD_1] });
+    expect(filterVisibleCannedResponses(all, viewer)).toEqual([mine, teamA, board1]);
+    expect(filterVisibleCannedResponses(all, libraryVisibility(ME, { teamIds: [], boardIds: [] })))
+      .toEqual([mine]);
+  });
 });
 
 describe('applyVisibilityToQuery produces SQL matching the in-memory rule', () => {
@@ -94,5 +101,10 @@ describe('applyVisibilityToQuery produces SQL matching the in-memory rule', () =
     expect(sql(pickerVisibility({ userId: ME, teamIds: [], boardId: null, surface: 'client_portal' })).bindings)
       .toEqual(['personal', ME, 'client_portal']);
     expect(sql(libraryVisibility(ME)).bindings).toEqual(['personal', ME, 'team', 'board', 'client_portal']);
+  });
+
+  it('uses the seat library scope in SQL without including the portal scope', () => {
+    expect(sql(libraryVisibility(ME, { teamIds: [TEAM_A], boardIds: [BOARD_1] })).bindings)
+      .toEqual(['personal', ME, 'team', TEAM_A, 'board', BOARD_1]);
   });
 });

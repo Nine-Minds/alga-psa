@@ -20,8 +20,10 @@ import {
   scopeChargesToProfile,
 } from '../lib/billing/billingProfileInvoiceScope';
 import { resolveEffectiveBillingIdentity } from '@alga-psa/shared/billingClients/billingProfileSettings';
+import { findRecurringInvoiceBillingCycle } from '../lib/billing/recurringInvoiceBillingCycle';
 import { paymentMethodDisplayLabel } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { prepaidBlockFeeDescription } from '../lib/billing/compute/prepaidBlockDescriptions';
+import { claimTicketChargeSources } from '../lib/billing/ticketChargeClaims';
 import { dueDateForPaymentTerms } from '../lib/billing/invoiceDueDate';
 import ProjectBillingCapUsage from '../models/projectBillingCapUsage';
 import ProjectBillingConfig from '../models/projectBillingConfig';
@@ -64,7 +66,6 @@ import { auditLog } from '@alga-psa/db';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { calculateAndDistributeTax, claimRecurringServicePeriodsForSelectionInputs, describeTimeCharge, getClientDetails, persistInvoiceCharges, updateInvoiceTotalsAndRecordTransaction, validateClientBillingEmail } from '../services/invoiceService';
 import { previewAutomaticInvoiceDiscounts, reconcileAutomaticInvoiceAdjustments } from '../services/invoiceAutomaticAdjustments';
-import { getClientDefaultBillingProfileId } from '../lib/billing/billingProfileLookup';
 import {
   reconcileContractChangeAdjustmentsForInvoice,
   releaseOrphanedContractAdjustments,
@@ -150,7 +151,6 @@ import {
   buildProjectBudgetThresholdReachedPayload,
 } from '@alga-psa/workflow-streams';
 // TODO: Move these type guards to billingAndTax.ts or a shared utility file
-const POSTGRES_UNDEFINED_TABLE = '42P01';
 
 function isReturnedActionError(value: unknown): value is InvoiceGenerationActionError {
   return Boolean(
@@ -169,15 +169,6 @@ function unwrapBillingHelperResult<T>(value: T | InvoiceGenerationActionError): 
   }
 
   return value;
-}
-
-function isMissingRelationError(error: unknown): boolean {
-  return Boolean(
-    error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      (error as { code?: string }).code === POSTGRES_UNDEFINED_TABLE
-  );
 }
 
 function isFixedPriceCharge(charge: IBillingCharge): charge is IFixedPriceCharge {
@@ -878,6 +869,8 @@ export type { IExpectedRecurringPricingSource } from '../lib/billing/recurringPr
  * existing recompute-from-database behavior.
  */
 export interface IInvoiceGenerationRequestOptions {
+  /** Explicit invoice destination, validated against the client and every selected charge. */
+  billingProfileId?: string;
   allowPoOverage?: boolean;
   /**
    * Tenant-local invoice date to stamp instead of "today". Passed by the
@@ -1055,7 +1048,9 @@ function previewInvoiceErrorInfo(error: unknown): {
   // diagnostics (serviceIds/details) instead of collapsing to a flat string.
   if (
     error instanceof ManualInvoiceError &&
-    (error.code === 'NO_BILLING_EMAIL' ||
+    (error.code === 'BILLING_PROFILE_MISMATCH' ||
+      error.code === 'BILLING_PROFILE_NOT_FOUND' ||
+      error.code === 'NO_BILLING_EMAIL' ||
       error.code === 'USAGE_RECORDS_MISSING' ||
       error.code === 'USAGE_CALCULATION_ERROR' ||
       error.code === 'FIXED_LINE_RATE_UNRESOLVED' ||
@@ -2351,6 +2346,7 @@ export const previewRecurringRevisionInvoiceImpact = withAuth(async (
 });
 
 interface BuiltPreviewInvoice {
+  billingProfileId: string;
   viewModel: WasmInvoiceViewModel;
   /**
    * Usage-billed services in the previewed window whose due service period has
@@ -2383,8 +2379,8 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
   tenant: string;
   selectorInputs: IRecurringDueSelectionInput[];
   /**
-   * The profile the previewed invoice would bill. Omitted for selection-based
-   * previews, which bill the client's default profile.
+   * Explicit invoice destination. When omitted, resolve it from the selected
+   * work, using the client's default only when the work has no separate destination.
    */
   billingProfileId?: string | null;
   /**
@@ -2402,7 +2398,7 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
     knex,
     tenant,
     selectorInputs,
-    { fallbackBillingProfileId: params.billingProfileId },
+    { billingProfileId: params.billingProfileId },
   );
   const cycleEnd = canonicalSelection.windowEnd;
   const previewInvoiceKey = selectorInputs
@@ -2770,6 +2766,7 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
   const expectedRecurringPricingSources = bindRecurringPricingSources(billingResult.charges);
   return {
     viewModel,
+    billingProfileId: previewProfileScope.billingProfileId,
     ...(usageServicePeriodStatuses && usageServicePeriodStatuses.length > 0
       ? { usageServicePeriodStatuses }
       : {}),
@@ -2788,10 +2785,11 @@ async function resolveRecurringSelectionBillingProfileId(
   knex: Knex | Knex.Transaction,
   tenant: string,
   selectorInputs: IRecurringDueSelectionInput[],
-  options: { fallbackBillingProfileId?: string | null } = {},
+  options: { billingProfileId?: string | null } = {},
 ): Promise<string | null> {
   const clientId = assertSameRecurringSelectionWindow(selectorInputs).clientId;
-  const defaultProfileId = await getClientDefaultBillingProfileId(knex, tenant, clientId);
+  const defaultScope = await resolveInvoiceProfileScope(knex, tenant, clientId, null);
+  const defaultProfileId = defaultScope.billingProfileId;
   const resolvedProfileIds = new Set<string>();
 
   for (const selector of selectorInputs) {
@@ -2871,6 +2869,8 @@ async function resolveRecurringSelectionBillingProfileId(
   }
 
   for (const billingProfileId of resolvedProfileIds) {
+    // The default was already loaded for this client and tenant above.
+    if (billingProfileId === defaultProfileId) continue;
     const ownedProfile = await tenantDb(knex, tenant)
       .table('client_billing_profiles')
       .where({ billing_profile_id: billingProfileId, client_id: clientId })
@@ -2880,14 +2880,18 @@ async function resolveRecurringSelectionBillingProfileId(
     }
   }
 
-  const defaultScope = await resolveInvoiceProfileScope(
-    knex,
-    tenant,
-    clientId,
-    null,
-  );
+  if (options.billingProfileId) {
+    const profile = await tenantDb(knex, tenant).table('client_billing_profiles')
+      .where({ client_id: clientId, billing_profile_id: options.billingProfileId, is_active: true })
+      .first('billing_profile_id');
+    if (!profile) {
+      throw new ManualInvoiceError('BILLING_PROFILE_NOT_FOUND', 'The selected billing profile is not available for this client. Refresh and try again.');
+    }
+    return profile.billing_profile_id;
+  }
+
   if (!defaultScope.isScoped) {
-    return options.fallbackBillingProfileId ?? defaultScope.billingProfileId;
+    return defaultScope.billingProfileId;
   }
 
   // The shared landing rule (also read by the contract billing trace): an
@@ -2911,12 +2915,6 @@ async function resolveRecurringSelectionBillingProfileId(
   if (landingProfileId && landingProfileId !== defaultScope.billingProfileId) {
     return landingProfileId;
   }
-  if (
-    options.fallbackBillingProfileId
-    && defaultScope.separatelyBillingProfileIds.has(options.fallbackBillingProfileId)
-  ) {
-    return options.fallbackBillingProfileId;
-  }
 
   // Attributed profiles without separate invoicing remain reporting dimensions.
   return defaultScope.billingProfileId;
@@ -2936,11 +2934,10 @@ function assertSelectionChargesFitProfileScope(
 ): void {
   const dropped = charges.filter((charge) => !chargeBelongsToScope(charge, scope));
   if (dropped.length === 0) return;
-  const droppedProfiles = Array.from(new Set(dropped.map((charge) => charge.billing_profile_id ?? 'unattributed')));
-  throw new Error(
-    `The selection contains ${dropped.length} charge(s) attributed to invoice profile(s) ${droppedProfiles.join(', ')} `
-    + `that do not belong on the ${scope.billingProfileId} invoice and would be left out. `
-    + 'Select each invoice profile\'s lines separately.',
+  throw new ManualInvoiceError(
+    'BILLING_PROFILE_MISMATCH',
+    `The selected billing profile would exclude ${dropped.length} charge(s). Choose the billing profile assigned to this work, or select each profile's lines separately.`,
+    { count: String(dropped.length) },
   );
 }
 
@@ -2963,6 +2960,7 @@ async function buildPreviewInvoiceForSelectionInput(params: {
 export type RecurringGroupedPreviewSelectionInput = {
   previewGroupKey: string;
   selectorInputs: IRecurringDueSelectionInput[];
+  billingProfileId?: string;
 };
 
 export type RecurringGroupedPreviewResponse = {
@@ -2971,6 +2969,7 @@ export type RecurringGroupedPreviewResponse = {
   previews: Array<{
     previewGroupKey: string;
     data: WasmInvoiceViewModel;
+    billingProfileId: string;
     selectorInputs: IRecurringDueSelectionInput[];
     /**
      * Usage-billed services in this preview's window whose due service period
@@ -3030,6 +3029,7 @@ export const previewGroupedInvoicesForSelectionInputs = withAuth(async (
     normalizedGroupedSelections = await Promise.all(
       groupedSelections.map(async (group) => ({
         previewGroupKey: group.previewGroupKey,
+        billingProfileId: group.billingProfileId,
         selectorInputs: await Promise.all(
           (group.selectorInputs ?? []).map((selectorInput) =>
             normalizeRecurringSelectorInput({
@@ -3048,12 +3048,14 @@ export const previewGroupedInvoicesForSelectionInputs = withAuth(async (
           knex,
           tenant,
           selectorInputs: group.selectorInputs,
+          billingProfileId: group.billingProfileId,
           consolidateFixedBundles: options.consolidateFixedBundles !== false,
         });
         return {
           previewGroupKey: group.previewGroupKey,
           selectorInputs: group.selectorInputs,
           data: preview.viewModel,
+          billingProfileId: preview.billingProfileId,
           ...(preview.usageServicePeriodStatuses
             ? { usageServicePeriodStatuses: preview.usageServicePeriodStatuses }
             : {}),
@@ -3529,7 +3531,7 @@ export async function generateInvoiceForNormalizedSelectionInputs(params: {
 async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof generateInvoiceForNormalizedSelectionInputs>[0]): Promise<InvoiceViewModel | null> {
   const { user, tenant, knex } = params;
   const normalizedSelectorInput = assertSameRecurringSelectionWindow(params.normalizedSelectorInputs);
-  const billing_cycle_id = resolveRecurringInvoiceBridgeId(params.bridgeMetadata);
+  let billing_cycle_id = resolveRecurringInvoiceBridgeId(params.bridgeMetadata);
   const client_id = normalizedSelectorInput.clientId;
   const cycleStart = normalizedSelectorInput.windowStart;
   const cycleEnd = normalizedSelectorInput.windowEnd;
@@ -3582,14 +3584,15 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
     throw withRecurringWindowErrorContext(new Error(billingResult.error), normalizedSelectorInput);
   }
 
-  const cycleBillingProfileId = billing_cycle_id
-    ? await getCycleBillingProfileId(knex, tenant, billing_cycle_id, client_id)
-    : null;
+  // Validate legacy caller metadata, but never let it override the selection's profile.
+  if (billing_cycle_id) {
+    await getCycleBillingProfileId(knex, tenant, billing_cycle_id, client_id);
+  }
   const intendedBillingProfileId = await resolveRecurringSelectionBillingProfileId(
     knex,
     tenant,
     params.normalizedSelectorInputs,
-    { fallbackBillingProfileId: cycleBillingProfileId },
+    { billingProfileId: params.options?.billingProfileId },
   );
   if (intendedBillingProfileId) {
     const intendedScope = await resolveInvoiceProfileScope(
@@ -3599,6 +3602,15 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
       intendedBillingProfileId,
     );
     assertSelectionChargesFitProfileScope(billingResult.charges, intendedScope);
+    if (billing_cycle_id) {
+      billing_cycle_id = await findRecurringInvoiceBillingCycle(knex, tenant, {
+        clientId: client_id,
+        windowStart: cycleStart,
+        windowEnd: cycleEnd,
+        billingProfileId: intendedScope.billingProfileId,
+        isDefaultProfile: intendedScope.isDefaultProfile,
+      });
+    }
     const scopedCharges = scopeChargesToProfile(billingResult.charges, intendedScope);
     if (billingResult.charges.length > 0 && scopedCharges.length === 0) {
       throw withRecurringWindowErrorContext(
@@ -4086,48 +4098,14 @@ export async function createInvoiceFromBillingResultImpl(
     tax_source: taxSource
   };
 
-  let newInvoice: IInvoice | null = null;
-  const maxRetries = 3;
-  let retryCount = 0;
-
-  while (retryCount < maxRetries) {
-    try {
-      const invoiceNumber = await generateInvoiceNumber(); // Uses local function
-      invoiceData.invoice_number = invoiceNumber;
-      const [insertedInvoice] = await withTransaction(knex, async (trx: Knex.Transaction) => {
-        // Check permissions within transaction
-        if (!await hasPermission(user, 'invoice', 'create', trx) && !await hasPermission(user, 'invoice', 'generate', trx)) {
-          throw new Error('Permission denied: Cannot create invoices');
-        }
-
-        return await tenantDb(trx, tenant).table('invoices').insert(invoiceData).returning('*');
-      });
-      newInvoice = insertedInvoice;
-      break;
-    } catch (error: unknown) {
-      if (error instanceof Error &&
-        'code' in error &&
-        error.code === '23505' &&
-        'constraint' in error &&
-        error.constraint === 'unique_invoice_number_per_tenant') {
-        retryCount++;
-        if (retryCount >= maxRetries) {
-          throw new Error('Unable to generate a unique invoice number after multiple attempts.');
-        }
-      } else {
-        throw error;
-      }
+  const persistInvoice = async (trx: Knex.Transaction) => {
+    if (!await hasPermission(user, 'invoice', 'create', trx) && !await hasPermission(user, 'invoice', 'generate', trx)) {
+      throw new Error('Permission denied: Cannot create invoices');
     }
-  }
-
-  if (!newInvoice) {
-    throw new Error('Invoice creation completed without returning an invoice.');
-  }
-
-  let persistedCapDeltas: ProjectCapPersistenceDelta[] = [];
-  await withTransaction(knex, async (trx: Knex.Transaction) => {
-    // Permission already checked in previous transaction, no need to recheck
-    // Just use currentUser that we already validated
+    const [invoice] = await tenantDb(trx, tenant).table('invoices').insert(invoiceData).returning('*');
+    if (!invoice) {
+      throw new Error('Invoice creation completed without returning an invoice.');
+    }
 
     // Persist all items (including fixed details) using the dedicated service function
     const sessionObject: Session = {
@@ -4159,7 +4137,6 @@ export async function createInvoiceFromBillingResultImpl(
       scopedCharges,
       billingResult.currency_code ?? null,
     );
-    persistedCapDeltas = capDeltas;
     const projectScheduleCharges = scopedCharges.filter(isProjectScheduleCharge);
     // One-time mid-period true-ups are owned by the reconcile ledger, not by the
     // engine's supplemental charge, so they keep their revision provenance and
@@ -4170,7 +4147,7 @@ export async function createInvoiceFromBillingResultImpl(
     );
     const standardSubtotal = await persistInvoiceCharges(
       trx,
-      newInvoice!.invoice_id,
+      invoice.invoice_id,
       standardCharges,
       client,
       sessionObject,
@@ -4184,7 +4161,7 @@ export async function createInvoiceFromBillingResultImpl(
     );
     const projectScheduleSubtotal = await persistProjectScheduleCharges(
       trx,
-      newInvoice!.invoice_id,
+      invoice.invoice_id,
       projectScheduleCharges,
       client,
       tenant,
@@ -4196,7 +4173,7 @@ export async function createInvoiceFromBillingResultImpl(
     const reconciledAdjustments = await reconcileContractChangeAdjustmentsForInvoice({
       trx,
       tenant,
-      invoiceId: newInvoice!.invoice_id,
+      invoiceId: invoice.invoice_id,
     });
     const calculatedSubtotal =
       standardSubtotal + projectScheduleSubtotal + reconciledAdjustments.amountCents;
@@ -4209,7 +4186,7 @@ export async function createInvoiceFromBillingResultImpl(
       await claimRecurringServicePeriodsForSelectionInputs({
         tx: trx,
         tenant,
-        invoiceId: newInvoice!.invoice_id,
+        invoiceId: invoice.invoice_id,
         // Unresolved time/usage selections identify source records, not
         // recurring obligations. Their invoice linkage is handled by charges.
         selectorInputs: options.recurringSelectorInputs.filter((selector) => !isNonPeriodSelectorInput(selector)),
@@ -4221,9 +4198,9 @@ export async function createInvoiceFromBillingResultImpl(
 
     // Mark ticket/project materials in this billing window as billed by this invoice.
     // These materials were included by BillingEngine as non-contract charges (like usage/time).
-    try {
+    {
       const billedAt = Temporal.Now.instant().toString();
-      const materialCharges = billingResult.charges.filter((charge): charge is IProductCharge => (
+      const materialCharges = scopedCharges.filter((charge): charge is IProductCharge => (
         charge.type === 'product'
         && Boolean((charge as IProductCharge).material_source_id)
         && Boolean((charge as IProductCharge).material_source_type)
@@ -4242,33 +4219,37 @@ export async function createInvoiceFromBillingResultImpl(
           .whereIn('project_material_id', uniqueProjectMaterialIds)
           .update({
             is_billed: true,
-            billed_invoice_id: newInvoice!.invoice_id,
+            billed_invoice_id: invoice.invoice_id,
             billed_at: billedAt,
             updated_at: billedAt
           });
         if (updatedCount !== uniqueProjectMaterialIds.length) {
-          throw new Error('A project product changed before the invoice could be committed. Refresh and try again.');
+          throw new ManualInvoiceError('SOURCE_CHANGED', 'A project product changed before the invoice could be committed. Refresh and try again.');
         }
       }
       if (ticketMaterialIds.length > 0) {
-        const uniqueTicketMaterialIds = [...new Set(ticketMaterialIds)];
-        const updatedCount = await tenantDb(trx, tenant).table('ticket_materials')
-          .where({ is_billed: false })
-          .whereIn('ticket_material_id', uniqueTicketMaterialIds)
-          .update({
-            is_billed: true,
-            billed_invoice_id: newInvoice!.invoice_id,
-            billed_at: billedAt,
-            updated_at: billedAt
+        const claims = materialCharges
+          .filter((charge) => charge.material_source_type === 'ticket')
+          .map((charge) => {
+            if (!charge.material_source_updated_at) {
+              throw new Error('Ticket material source version is required.');
+            }
+            return {
+              sourceId: charge.material_source_id!,
+              sourceUpdatedAt: charge.material_source_updated_at,
+              expected: {
+                serviceId: charge.service_id,
+                quantity: charge.quantity,
+                rate: charge.rate,
+              },
+            };
           });
-        if (updatedCount !== uniqueTicketMaterialIds.length) {
-          throw new Error('A ticket product changed before the invoice could be committed. Refresh and try again.');
+        const claimedIds = await claimTicketChargeSources(
+          trx, tenant, 'ticket_material', claims, invoice.invoice_id, billedAt,
+        );
+        if (claimedIds.size !== claims.length) {
+          throw new ManualInvoiceError('SOURCE_CHANGED', 'A ticket product changed before the invoice could be committed. Refresh and try again.');
         }
-
-      }
-    } catch (err) {
-      if (!isMissingRelationError(err)) {
-        throw err;
       }
     }
 
@@ -4277,7 +4258,7 @@ export async function createInvoiceFromBillingResultImpl(
     // same scopes, invoice-period eligibility and rounding. Discounts return a
     // positive magnitude.
     const { automaticDiscountAmount } =
-      await reconcileAutomaticInvoiceAdjustments(trx, tenant, newInvoice!.invoice_id);
+      await reconcileAutomaticInvoiceAdjustments(trx, tenant, invoice.invoice_id);
 
     // Use the subtotal returned by persistInvoiceCharges minus the shared
     // automatic discount settlement.
@@ -4286,7 +4267,7 @@ export async function createInvoiceFromBillingResultImpl(
     // Leverage the shared tax helper so automated invoices mirror manual invoices
     const calculatedTax = await calculateAndDistributeTax(
       trx,
-      newInvoice!.invoice_id,
+      invoice.invoice_id,
       client,
       taxService,
       tenant
@@ -4300,7 +4281,7 @@ export async function createInvoiceFromBillingResultImpl(
 
     // Update the invoice with subtotal, tax, and total amount
     await tenantDb(trx, tenant).table('invoices')
-      .where({ invoice_id: newInvoice!.invoice_id })
+      .where({ invoice_id: invoice.invoice_id })
       .update({
         subtotal: finalSubtotal,
         tax: finalTax,
@@ -4311,7 +4292,7 @@ export async function createInvoiceFromBillingResultImpl(
     // Corrected call signature: removed finalSubtotal and finalTax as they are recalculated internally
     await updateInvoiceTotalsAndRecordTransaction(
       trx,
-      newInvoice!.invoice_id,
+      invoice.invoice_id,
       client,
       tenant,
       invoiceData.invoice_number
@@ -4321,8 +4302,8 @@ export async function createInvoiceFromBillingResultImpl(
     // Keep the action result aligned with the totals committed above. This is
     // especially important when persistence re-applies a project cap and
     // changes the previewed charge totals.
-    newInvoice = {
-      ...newInvoice!,
+    const persistedInvoice: IInvoice = {
+      ...invoice,
       subtotal: finalSubtotal,
       tax: finalTax,
       total_amount: Math.ceil(totalAmount),
@@ -4332,13 +4313,13 @@ export async function createInvoiceFromBillingResultImpl(
     if (capDeltas.length > 0) {
       const invoiceTransaction = await tenantDb(trx, tenant).table('transactions')
         .where({
-          invoice_id: newInvoice!.invoice_id,
+          invoice_id: invoice.invoice_id,
           type: 'invoice_generated',
         })
         .orderBy('created_at', 'desc')
         .first('transaction_id', 'metadata');
       if (!invoiceTransaction) {
-        throw new Error(`Invoice transaction for ${newInvoice!.invoice_id} was not found`);
+        throw new Error(`Invoice transaction for ${invoice.invoice_id} was not found`);
       }
       const existingMetadata = invoiceTransaction.metadata
         && typeof invoiceTransaction.metadata === 'object'
@@ -4355,24 +4336,39 @@ export async function createInvoiceFromBillingResultImpl(
         });
     }
 
-  }).catch(async (error) => {
-    // The invoice header is allocated separately so unique invoice-number
-    // retries stay small. Compensate a failed content transaction immediately;
-    // callers must never be left with an empty orphan draft.
+    return { invoice: persistedInvoice, capDeltas };
+  };
+
+  let newInvoice: IInvoice | null = null;
+  let persistedCapDeltas: ProjectCapPersistenceDelta[] = [];
+  const maxRetries = 3;
+  let retryCount = 0;
+  while (retryCount < maxRetries) {
     try {
-      await withTransaction(knex, async (trx: Knex.Transaction) => {
-        await tenantDb(trx, tenant).table('invoices')
-          .where({ invoice_id: newInvoice!.invoice_id, status: 'draft' })
-          .delete();
-      });
-    } catch (cleanupError) {
-      console.error(
-        `[createInvoiceFromBillingResult] Failed to remove orphan invoice ${newInvoice.invoice_id}`,
-        cleanupError,
-      );
+      invoiceData.invoice_number = await generateInvoiceNumber();
+      const persisted = await withTransaction(knex, persistInvoice);
+      newInvoice = persisted.invoice;
+      persistedCapDeltas = persisted.capDeltas;
+      break;
+    } catch (error: unknown) {
+      if (error instanceof Error &&
+        'code' in error &&
+        error.code === '23505' &&
+        'constraint' in error &&
+        error.constraint === 'unique_invoice_number_per_tenant') {
+        retryCount++;
+        if (retryCount >= maxRetries) {
+          throw new Error('Unable to generate a unique invoice number after multiple attempts.');
+        }
+      } else {
+        throw error;
+      }
     }
-    throw error;
-  });
+  }
+
+  if (!newInvoice) {
+    throw new Error('Invoice creation completed without returning an invoice.');
+  }
 
   const invoicedScheduleRows = await knex('project_billing_schedule_entries as entry')
     .join('project_billing_configs as config', function joinProjectBillingConfig() {

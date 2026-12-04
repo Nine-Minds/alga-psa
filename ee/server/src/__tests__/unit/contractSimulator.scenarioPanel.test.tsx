@@ -6,14 +6,18 @@ import type {
   ScenarioLine,
   ScenarioLineService,
   ScenarioPricingSchedule,
+  ScenarioDiscount,
+  IBillingCharge,
 } from "@alga-psa/types";
 import ScenarioPanel from "@ee/components/billing/simulator/ScenarioPanel";
+import { calculateContractBilling } from '@alga-psa/billing/lib/billing/domain';
+import { applyScenarioDiscounts } from '../../lib/billing/simulator/applyScenarioDiscounts';
 
 vi.mock("@alga-psa/ui/lib/i18n/client", () => ({
   useOptionalI18n: () => ({ locale: "en" }),
   useTranslation: () => ({
-    t: (_key: string, options?: { defaultValue?: string }) =>
-      options?.defaultValue ?? _key,
+    t: (_key: string, options?: { defaultValue?: string; [key: string]: unknown }) =>
+      (options?.defaultValue ?? _key).replace(/\{\{(\w+)\}\}/g, (_, key) => String(options?.[key] ?? "")),
   }),
   useFormatters: () => ({
     formatCurrency: (value: number, currency: string) =>
@@ -77,10 +81,30 @@ const initialLine: ScenarioLine = {
   services: [usageService],
 };
 
-function Harness() {
-  const pristine = useMemo(() => [structuredClone(initialLine)], []);
+function Harness({
+  initialSchedules = [],
+  onSchedules,
+  initialLines = [initialLine],
+  initialDiscounts = [],
+  onDiscounts,
+  currencyCode = 'USD',
+}: {
+  initialSchedules?: ScenarioPricingSchedule[];
+  onSchedules?: (schedules: ScenarioPricingSchedule[]) => void;
+  initialLines?: ScenarioLine[];
+  initialDiscounts?: ScenarioDiscount[];
+  onDiscounts?: (discounts: ScenarioDiscount[]) => void;
+  currencyCode?: string;
+} = {}) {
+  const pristine = useMemo(() => structuredClone(initialLines), []);
   const [lines, setLines] = useState(() => structuredClone(pristine));
-  const [schedules, setSchedules] = useState<ScenarioPricingSchedule[]>([]);
+  const [discounts, setDiscounts] = useState(initialDiscounts);
+  const [schedules, setSchedulesState] =
+    useState<ScenarioPricingSchedule[]>(initialSchedules);
+  const setSchedules = (next: ScenarioPricingSchedule[]) => {
+    setSchedulesState(next);
+    onSchedules?.(next);
+  };
   const modified = new Set(
     lines
       .filter(
@@ -115,6 +139,8 @@ function Harness() {
     setLines(next);
   };
   return (
+    <>
+    <div data-testid="schedule-state">{JSON.stringify(schedules)}</div>
     <ScenarioPanel
       lines={lines}
       pristineLines={pristine}
@@ -130,9 +156,9 @@ function Harness() {
         },
       ]}
       pricingSchedules={schedules}
-      discounts={[]}
+      discounts={discounts}
       adjustments={[]}
-      currencyCode="USD"
+      currencyCode={currencyCode}
       modifiedLineKeys={modified}
       hasModifications={
         JSON.stringify(lines) !== JSON.stringify(pristine) ||
@@ -146,13 +172,90 @@ function Harness() {
       }}
       onLinesChange={setLines}
       onPricingSchedulesChange={setSchedules}
-      onDiscountsChange={vi.fn()}
+      onDiscountsChange={(next) => { setDiscounts(next); onDiscounts?.(next); }}
       onAdjustmentsChange={vi.fn()}
     />
+    </>
   );
 }
 
 describe("contract simulator ScenarioPanel", () => {
+  it.each([
+    { minimum: null, rounding: null },
+    { minimum: 0, rounding: null },
+    { minimum: null, rounding: 0 },
+    { minimum: 0, rounding: 0 },
+    { minimum: 30, rounding: 10 },
+  ])("identifies only overridden hourly terms ($minimum/$rounding)", ({ minimum, rounding }) => {
+    render(<Harness initialLines={[{
+      ...initialLine,
+      contract_line_type: "Hourly",
+      minimum_billable_time: minimum,
+      round_up_to_nearest: rounding,
+      services: [{
+        ...usageService,
+        configuration: {
+          configuration_type: "Hourly",
+          hourly_rate: 12000,
+          minimum_billable_time: 15,
+          round_up_to_nearest: 10,
+          user_type_rates: [],
+        },
+      }],
+    }]} />);
+    fireEvent.click(screen.getByText("Edit rules"));
+
+    const minimumHint = screen.queryByText("The line's minimum replaces this service's minimum.");
+    const roundingHint = screen.queryByText("The line's rounding replaces this service's rounding.");
+    if (minimum !== null) expect(minimumHint).toBeVisible();
+    else expect(minimumHint).not.toBeInTheDocument();
+    if (rounding !== null) expect(roundingHint).toBeVisible();
+    else expect(roundingHint).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['percentage', 0.1, 90000, 95000],
+    ['fixed', 10000, 90000, 90000],
+  ] as const)("settles a saved %s line discount after selecting all lines and back", (discountType, value, allLinesNet, oneLineNet) => {
+    const lines = ['a', 'b'].map((key) => ({ ...initialLine, key, contract_line_type: 'Fixed' as const,
+      contract_line_name: key, custom_rate: 50000, services: [] }));
+    let discounts: ScenarioDiscount[] = [{ discount_id: 'saved', source_identity: 'quote-converted',
+      discount_name: 'Converted discount', discount_type: discountType, value, scope: 'line',
+      contract_line_keys: ['a'], start_date: '2026-01-01T00:00:00Z', end_date: null }];
+    const gross = calculateContractBilling({
+      schemaVersion: 1, execution: { mode: 'simulate', tenantId: 'tenant', calculationId: 'test', asOf: '2026-01-15' },
+      document: { clientId: 'client', currencyCode: 'USD', invoiceWindow: { start: '2026-01-01', endExclusive: '2026-02-01' } },
+      obligations: [], taxContexts: {}, supplementalCharges: lines.map((line) => ({
+        type: 'fixed', serviceId: 'service', serviceName: 'Fee', client_contract_line_id: line.key,
+        client_contract_id: 'cc', quantity: 1, rate: 50000, total: 50000, tax_amount: 0, is_taxable: false,
+        servicePeriodStart: '2026-01-01', servicePeriodEnd: '2026-01-31',
+      } as IBillingCharge)),
+    });
+    render(<Harness initialLines={lines} initialDiscounts={discounts} onDiscounts={(next) => { discounts = next; }} />);
+    fireEvent.click(screen.getByText('Advanced contract changes'));
+    fireEvent.change(screen.getByLabelText('Discount line'), { target: { value: '' } });
+    expect(discounts[0]).toMatchObject({ scope: 'contract', contract_line_keys: ['a', 'b'], source_identity: 'quote-converted' });
+    expect(applyScenarioDiscounts(gross, discounts, 'tenant').subtotal).toBe(allLinesNet);
+    fireEvent.change(screen.getByLabelText('Discount line'), { target: { value: 'b' } });
+    expect(discounts[0]).toMatchObject({ scope: 'line', contract_line_keys: ['b'] });
+    expect(applyScenarioDiscounts(gross, discounts, 'tenant').subtotal).toBe(oneLineNet);
+  });
+
+  it("heads every column of the discount table, scope included", () => {
+    // The scope picker is the 4th of five grid columns: drop its label and the
+    // trailing spacer slides under it, leaving the remove button unheaded.
+    render(<Harness initialDiscounts={[{
+      discount_id: 'd1', discount_name: 'Scenario discount', discount_type: 'percentage',
+      value: 0.1, scope: 'contract', contract_line_keys: ['line-1'],
+      start_date: '2026-01-01T00:00:00Z', end_date: null,
+    }]} />);
+    fireEvent.click(screen.getByText('Advanced contract changes'));
+    const header = screen.getByText('Name').parentElement!;
+    const row = header.nextElementSibling!;
+    expect(header.children).toHaveLength(row.children.length);
+    expect(header.children[3]).toHaveTextContent('Applies to');
+  });
+
   it("T016 edits and resets the complete in-memory scenario surface", () => {
     render(<Harness />);
 
@@ -205,10 +308,7 @@ describe("contract simulator ScenarioPanel", () => {
     ).toHaveTextContent("$12.34");
 
     fireEvent.click(screen.getByText("Advanced contract changes"));
-    fireEvent.click(screen.getByText("+ add schedule"));
-    expect(
-      screen.getByLabelText("Schedule effective date"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("+ add schedule")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Reset" })).toBeEnabled();
 
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
@@ -233,5 +333,210 @@ describe("contract simulator ScenarioPanel", () => {
     expect(
       screen.queryByDisplayValue("Scenario line 1"),
     ).not.toBeInTheDocument();
+  });
+
+  it("preserves a pricing schedule's line scope through a rate edit", () => {
+    // A scoped schedule prices its own line and outranks contract-wide rows, so
+    // the scenario must never quietly widen one to the whole contract.
+    const saved: ScenarioPricingSchedule[][] = [];
+    render(
+      <Harness
+        initialSchedules={[
+          {
+            effective_date: "2026-11-01T00:00:00Z",
+            end_date: null,
+            custom_rate: 90000,
+            contract_line_key: "line-1",
+          },
+        ]}
+        onSchedules={(next) => saved.push(next)}
+      />,
+    );
+
+    fireEvent.click(screen.getByText("Advanced contract changes"));
+    expect(screen.queryByLabelText("Schedule line")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Schedule rate"), {
+      target: { value: "950" },
+    });
+    expect(saved.at(-1)).toEqual([
+      expect.objectContaining({
+        custom_rate: 95000,
+        contract_line_key: "line-1",
+      }),
+    ]);
+
+
+  });
+});
+
+function fixedLine(key: string, itemKind = 'service', basis: 'unit' | 'bundle' = 'bundle'): ScenarioLine {
+  return {
+    ...initialLine, key, contract_line_name: key, contract_line_type: 'Fixed',
+    services: [{ ...usageService, item_kind: itemKind, configuration: {
+      configuration_type: 'Fixed', pricing_basis: basis, base_rate: 50000,
+    } as any }],
+  };
+}
+
+function scheduleState() {
+  return JSON.parse(screen.getByTestId('schedule-state').textContent!);
+}
+
+describe('simulator schedule line selection', () => {
+  it.each([
+    ['JPY', 900, '950', 950, '1'],
+    ['KWD', 0.9, '0.951', 951, '0.001'],
+    ['USD', 9, '9.51', 951, '0.01'],
+  ])('round-trips schedule edits in %s minor units', (currencyCode, displayed, edited, stored, step) => {
+    render(<Harness currencyCode={currencyCode} initialLines={[fixedLine('line-a'), fixedLine('line-b')]} initialSchedules={[
+      { effective_date: '2026-06-01', end_date: null, custom_rate: 900 },
+    ]} />);
+    const input = screen.getByLabelText('Schedule rate');
+    expect(input).toHaveValue(displayed);
+    expect(input).toHaveAttribute('step', step);
+    fireEvent.change(input, { target: { value: edited } });
+    expect(scheduleState()[0]).toEqual({ effective_date: '2026-06-01', end_date: null, custom_rate: stored });
+    expect(input).toHaveValue(Number(edited));
+    fireEvent.change(input, { target: { value: '' } });
+    expect(scheduleState()[0].custom_rate).toBeNull();
+    expect(input).toHaveValue(null);
+    fireEvent.change(input, { target: { value: '0' } });
+    expect(scheduleState()[0].custom_rate).toBe(0);
+    expect(input).toHaveValue(0);
+    fireEvent.change(screen.getByLabelText('Applies To'), { target: { value: 'line-a' } });
+    fireEvent.change(input, { target: { value: edited } });
+    expect(scheduleState()[0]).toEqual({ effective_date: '2026-06-01', end_date: null, custom_rate: stored, contract_line_key: 'line-a' });
+    expect(input).toHaveValue(Number(edited));
+  });
+
+  it('preselects a non-product fallback service and excludes ineligible lines', () => {
+    const fallback: ScenarioLine = {
+      ...fixedLine('fallback'), custom_rate: 50000,
+      services: [{ ...usageService, item_kind: 'service' }],
+    };
+    const unitOnly = fixedLine('units', 'service', 'unit');
+    unitOnly.services.push({ ...usageService, item_kind: 'service' });
+    render(<Harness initialLines={[
+      fallback, unitOnly, initialLine,
+      { ...fallback, key: 'product', contract_line_name: 'product', services: [{ ...usageService, item_kind: 'product' }] },
+      { ...fallback, key: 'unknown', contract_line_name: 'unknown', services: [{ ...usageService, item_kind: null }] },
+      { ...fixedLine('empty'), services: [] },
+    ]} />);
+    const picker = screen.getByLabelText('Applies to');
+    expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual(['Select a fixed-fee line', 'fallback']);
+    expect(picker).toHaveValue('fallback');
+    fireEvent.click(screen.getByText('+ add schedule'));
+    expect(scheduleState()[0].contract_line_key).toBe('fallback');
+  });
+
+  it('counts fallback lines in legacy warnings and offers them for explicit re-scoping', () => {
+    const fallback: ScenarioLine = {
+      ...fixedLine('fallback'), custom_rate: 50000,
+      services: [{ ...usageService, item_kind: 'service' }],
+    };
+    render(<Harness initialLines={[fixedLine('line-a'), fixedLine('line-b'), fallback]} initialSchedules={[
+      { effective_date: '2026-06-01', end_date: null, custom_rate: 90000 },
+    ]} />);
+    expect(screen.getByRole('status')).toHaveTextContent('fallback fee of $900.00 per active fixed-fee line per billing period (3 lines)');
+    expect(screen.getByText('+ add schedule')).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Applies to'), { target: { value: 'fallback' } });
+    fireEvent.click(screen.getByText('+ add schedule'));
+    expect(scheduleState()[1].contract_line_key).toBe('fallback');
+    expect(scheduleState()[0].contract_line_key).toBeUndefined();
+    fireEvent.change(screen.getAllByLabelText('Applies To')[0], { target: { value: 'fallback' } });
+    expect(scheduleState()[0].contract_line_key).toBe('fallback');
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('option', { name: 'Whole contract' })).toBeNull();
+  });
+
+  it.each([
+    ['JPY', '¥900'], ['KWD', 'KWD\u00a00.900'],
+  ])('formats legacy schedule minor units in %s', (currencyCode, amount) => {
+    render(<Harness currencyCode={currencyCode} initialLines={[fixedLine('line-a'), fixedLine('line-b')]} initialSchedules={[
+      { effective_date: '2026-06-01', end_date: null, custom_rate: 900 },
+    ]} />);
+    expect(screen.getByRole('status').textContent).toContain(`fallback fee of ${amount} per active fixed-fee line per billing period (2 lines)`);
+  });
+
+  it('counts only active fixed-fee lines while retaining inactive schedule bindings', () => {
+    render(<Harness initialLines={[
+      { ...fixedLine('line-a'), is_active: true },
+      { ...fixedLine('line-b'), is_active: true },
+      { ...fixedLine('inactive'), is_active: false },
+    ]} initialSchedules={[
+      { effective_date: '2026-06-01', end_date: null, custom_rate: 90000 },
+      { effective_date: '2026-06-01', end_date: null, custom_rate: 70000, contract_line_key: 'inactive' },
+    ]} />);
+    expect(screen.getByRole('status')).toHaveTextContent('fallback fee of $900.00 per active fixed-fee line per billing period (2 lines)');
+    expect(screen.getAllByLabelText('Applies To')[1]).toHaveValue('inactive');
+    fireEvent.change(screen.getAllByLabelText('Schedule rate')[1], { target: { value: '750' } });
+    expect(scheduleState()[1]).toMatchObject({ contract_line_key: 'inactive', custom_rate: 75000 });
+    expect(scheduleState()[0].contract_line_key).toBeUndefined();
+  });
+
+  it('omits the multi-line effect when only one eligible line is active', () => {
+    render(<Harness initialLines={[
+      { ...fixedLine('active'), is_active: true },
+      { ...fixedLine('inactive-fallback'), is_active: false, services: [{ ...usageService, item_kind: 'service' }] },
+    ]} initialSchedules={[
+      { effective_date: '2026-06-01', end_date: null, custom_rate: 90000 },
+    ]} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Whole contract: fallback schedule for active fixed-fee lines.');
+    expect(screen.getByRole('status')).not.toHaveTextContent('(2 lines)');
+  });
+
+  it('preselects the only eligible line and never authors whole-contract scope', () => {
+    render(<Harness initialLines={[fixedLine('bundle'), fixedLine('product', 'product'), fixedLine('units', 'service', 'unit')]} />);
+    const picker = screen.getByLabelText('Applies to');
+    expect(picker).toHaveValue('bundle');
+    expect(within(picker).queryByRole('option', { name: 'product' })).toBeNull();
+    expect(within(picker).queryByRole('option', { name: 'units' })).toBeNull();
+    expect(within(picker).queryByRole('option', { name: 'Whole contract' })).toBeNull();
+    fireEvent.click(screen.getByText('+ add schedule'));
+    expect(scheduleState()[0].contract_line_key).toBe('bundle');
+  });
+
+  it('requires a choice for multiple lines and identifies imported scope', () => {
+    render(<Harness initialLines={[fixedLine('line-a'), fixedLine('line-b')]} initialSchedules={[
+      { effective_date: '2026-06-01', end_date: null, custom_rate: 90000, contract_line_key: 'line-a' },
+    ]} />);
+    expect(screen.getByLabelText('Applies To')).toHaveValue('line-a');
+    expect(screen.getByText('+ add schedule')).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Applies to'), { target: { value: 'line-b' } });
+    fireEvent.click(screen.getByText('+ add schedule'));
+    expect(scheduleState().map((row: ScenarioPricingSchedule) => row.contract_line_key)).toEqual(['line-a', 'line-b']);
+    fireEvent.change(screen.getAllByLabelText('Applies To')[0], { target: { value: 'line-b' } });
+    expect(scheduleState()[0].contract_line_key).toBe('line-b');
+  });
+
+  it('qualifies the legacy fee when an overlapping line-specific schedule wins', () => {
+    render(<Harness initialLines={[fixedLine('line-a'), fixedLine('line-b')]} initialSchedules={[
+      { effective_date: '2026-06-01', end_date: null, custom_rate: 90000 },
+      { effective_date: '2026-06-01', end_date: null, custom_rate: 70000, contract_line_key: 'line-a' },
+    ]} />);
+    expect(screen.getByRole('status')).toHaveTextContent('fallback fee of $900.00');
+    expect(screen.getByRole('status')).toHaveTextContent('Line-specific schedules take precedence.');
+    expect(screen.getByRole('status')).not.toHaveTextContent('each of the 2 fixed-fee lines bills');
+    expect(screen.getAllByLabelText('Schedule rate')[1]).toHaveValue(700);
+    expect(scheduleState()[0].contract_line_key).toBeUndefined();
+  });
+
+  it('flags legacy scope with eligible counts and preserves it until explicitly re-scoped', () => {
+    render(<Harness initialLines={[fixedLine('line-a'), fixedLine('line-b'), fixedLine('product', 'product')]} initialSchedules={[
+      { effective_date: '2026-06-01', end_date: null, custom_rate: 90000 },
+    ]} />);
+    expect(screen.getByRole('status')).toHaveTextContent('fallback fee of $900.00 per active fixed-fee line per billing period (2 lines)');
+    fireEvent.change(screen.getByLabelText('Schedule rate'), { target: { value: '950' } });
+    expect(scheduleState()[0].contract_line_key).toBeUndefined();
+    fireEvent.change(screen.getByLabelText('Applies To'), { target: { value: 'line-a' } });
+    expect(scheduleState()[0].contract_line_key).toBe('line-a');
+    expect(screen.queryByRole('option', { name: 'Whole contract' })).toBeNull();
+  });
+
+  it('disables authoring when no bundle fee exists', () => {
+    render(<Harness initialLines={[fixedLine('product', 'product'), { ...fixedLine('empty'), services: [] }]} />);
+    expect(screen.getByText('+ add schedule')).toBeDisabled();
+    expect(screen.getByText('This contract has no fixed-fee line, so a pricing schedule has nothing to reprice.')).toBeInTheDocument();
   });
 });

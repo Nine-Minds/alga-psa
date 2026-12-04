@@ -1225,11 +1225,23 @@
           "viewDetails": "View details"
         },
         "details": {
+          "contactsFailed_one": "{{count}} contact failed",
+          "contactsFailed_other": "{{count}} contacts failed",
+          "failureEntry": "{{user}} ({{stage}}): {{message}}",
+          "moreFailures": "and {{count}} more",
           "noResults": "No tenant results recorded.",
+          "noticeHeading": "Notes",
+          "stages": {
+            "create": "creating",
+            "link": "linking",
+            "match": "matching"
+          },
           "stats": "created {{created}}, linked {{linked}}, updated {{updated}}, ambiguous {{ambiguous}}, inactivated {{inactivated}}",
+          "summaryFailed": "Contacts that failed: {{count}}",
           "summarySkipped": "Skipped provisioning outcomes: {{count}}",
           "tenantHeader": "Tenant {{tenant}} · {{status}}",
-          "unknownTenant": "unknown"
+          "unknownTenant": "unknown",
+          "userUnknown": "unknown user"
         },
         "empty": "No sync runs found yet.",
         "errors": {
@@ -4766,6 +4778,7 @@
       "contentRequired": "CSV content is required"
     },
     "clientLookup": {
+      "permissionDenied": "You do not have permission to create contacts for this client",
       "contactWithoutClient": "A contact with this email address already exists in the system without a client assignment",
       "emailOnAnotherClient": "This email is already associated with another client",
       "emailOnAnotherClientNamed": "This email is already associated with {{clientName}}"

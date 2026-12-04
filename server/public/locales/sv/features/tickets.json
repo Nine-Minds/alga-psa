@@ -110,6 +110,7 @@
       },
       "required": "Obligatoriskt",
       "itilCreateDisabled": "ITIL-tavla – det går inte att skapa nya värden",
+      "itilCategoryCreateDisabled": "ITIL-tavla – det går inte att skapa nya värden",
       "needsInterpretation": "Behöver tolkas",
       "createNew": "Skapa ny",
       "mapToExisting": "Mappa till befintlig",
@@ -182,12 +183,15 @@
   "resetFilters": "Återställ",
   "filters": {
     "allStatuses": "Alla statusar",
+    "allClients": "Alla kunder",
+    "unknownClient": "Okänd kund",
     "allOpen": "Alla öppna ärenden",
     "allClosed": "Alla stängda ärenden",
     "allPriorities": "Alla prioriteter",
     "search": "Sök i ärenden och kommentarer…",
     "button": "Filter",
     "unassigned": "Ej tilldelat",
+    "me": "Jag",
     "category": "Filtrera efter kategori",
     "removeFilterChip": "Ta bort filter: {{label}}",
     "assignee": "Ansvarig",
@@ -221,6 +225,8 @@
     "clientTags": "Kundtaggar",
     "tagModeAny": "Någon av",
     "tagModeNone": "Ingen av",
+    "matchMode": "Matcha",
+    "excludingLabel": "Utom {{label}}",
     "droppedFromLink": "Vissa filter i den här länken är ogiltiga och ignorerades.",
     "clearFilters": "Rensa filter",
     "location": "Plats",
@@ -422,6 +428,8 @@
     "watchListUpdateFailed": "Det gick inte att uppdatera bevakningslistan",
     "loadAllContactsFailed": "Det gick inte att läsa in alla kontakter",
     "contactUpdated": "Kontakten har uppdaterats",
+    "itilAssessmentUpdateFailed": "ITIL-påverkan och brådskan kunde inte uppdateras",
+    "itilAssessmentUpdated": "ITIL-påverkan och brådskan har uppdaterats",
     "itilImpactUpdated": "ITIL-påverkan har uppdaterats",
     "itilUrgencyUpdated": "ITIL-brådskan har uppdaterats",
     "itilImpactUpdateFailed": "Det gick inte att uppdatera ITIL-påverkan",
@@ -531,6 +539,7 @@
     "deleteCommentOnly": "Radera endast kommentar",
     "cancelScheduledComment": "Avbryt schemalagd kommentar",
     "cancelScheduledCommentConfirm": "Avbryta den här schemalagda kommentaren?",
+    "scheduledCommentChangeFailed": "Det gick inte att ändra den schemalagda kommentaren. Uppdatera sidan och försök igen.",
     "invalidScheduleTime": "Välj en entydig framtida tid i den här tidszonen.",
     "publishAt": "Publiceringstid",
     "publishes": "Publiceras",
@@ -569,6 +578,13 @@
       },
       "unavailable": "Det här ärendet är inte tillgängligt.",
       "back": "Tillbaka till kundärenden"
+    },
+    "opener": {
+      "openedBy": "Öppnad via e-post från {{sender}}",
+      "attachments_one": "{{count}} bilaga",
+      "attachments_other": "{{count}} bilagor",
+      "show": "Visa originalmeddelandet",
+      "hide": "Dölj originalmeddelandet"
     }
   },
   "responseState": {
@@ -1169,7 +1185,9 @@
       "3": "Medel-\nbrådska (3)",
       "4": "Medellåg\nbrådska (4)",
       "5": "Låg\nbrådska (5)"
-    }
+    },
+    "notAssessed": "Inte bedömd",
+    "priorityLabel": "Prioritet:"
   },
   "info": {
     "saveTitle": "Spara titel",
@@ -1379,6 +1397,8 @@
       "copyEmpty": "Det finns inga kategorier på den här tavlan.",
       "copying": "Kopierar…",
       "copyBoardTypeMismatch": "Ärendekategorier kan bara kopieras mellan tavlor med samma kategorityp.",
+      "standardBadge": "Standard",
+      "itilBoardNotice": "Den här tavlan använder standardkategorierna för ITIL. De kan inte byta namn, flyttas eller tas bort, och ingen annan kategori kan läggas till på tavlan.",
       "copyConflicts_one": "{{count}} överhoppad kategori har en annan överordnad kategori på måltavlan.",
       "copyConflicts_other": "{{count}} överhoppade kategorier har en annan överordnad kategori på måltavlan."
     },
@@ -1682,6 +1702,9 @@
     "validateDeletionFailed": "Det gick inte att validera raderingen. Försök igen.",
     "deleteTicketUnexpected": "Ett oväntat fel uppstod när ärendet skulle raderas.",
     "action": {
+      "bundledAssignmentLocked": "Det här ärendet är grupperat; tilldelningen är låst. Uppdatera huvudärendet i stället.",
+      "assigneeOutOfScope": "Detta skulle ge en kunds IT-tekniker arbete utanför sitt ansvarsområde. Dessa tekniker arbetar endast med sin egen kunds ärenden, på tavlor som delas med dem.",
+      "assigneeInvalid": "En eller flera valda agenter kan inte tilldelas. Välj aktiva interna agenter och försök igen.",
       "ticketNotFound": "Ärendet hittades inte. Det kan ha raderats eller flyttats. Ladda om sidan och försök igen.",
       "ticketResourceNotFound": "Ärenderesursen hittades inte. Ladda om sidan och försök igen.",
       "agentAlreadyAssigned": "Den här användaren är redan tilldelad som ytterligare handläggare.",
@@ -1718,7 +1741,9 @@
       "conflict": "Den här ärendeändringen står i konflikt med en befintlig post. Ladda om sidan och försök igen.",
       "valueNotAllowed": "Ett av ärendevärdena är inte tillåtet. Granska formuläret och försök igen.",
       "priorityItilBoardCustom": "Prioriteten ‘{{priority}}’ är en ITIL-prioritet, men tavlan ‘{{board}}’ använder anpassade prioriteter.",
-      "priorityCustomBoardItil": "Prioriteten ‘{{priority}}’ är en anpassad prioritet, men tavlan ‘{{board}}’ använder ITIL-prioriteter."
+      "priorityCustomBoardItil": "Prioriteten ‘{{priority}}’ är en anpassad prioritet, men tavlan ‘{{board}}’ använder ITIL-prioriteter.",
+      "impactUrgencyTogether": "Påverkan och brådska måste anges tillsammans på en tavla som använder ITIL-prioriteter.",
+      "itilPriorityMissingForAssessment": "Tavlan ‘{{board}}’ använder ITIL-prioriteter, men ingen matchar denna påverkan och brådska."
     },
     "board": {
       "invalidReference": "Den valda tavlan, statusen eller regeln är ogiltig. Ladda om sidan och försök igen.",
@@ -1734,7 +1759,12 @@
       "notificationEmailIsUser": "Aviseringsregel {{rule}}: {{address}} är en Alga-användares e-postadress. Välj användaren i stället.",
       "notificationEmailIsContact": "Aviseringsregel {{rule}}: {{address}} tillhör en kundkontakt eller plats och kan inte vara mottagare.",
       "notificationEmailClientDomain": "Aviseringsregel {{rule}}: {{address}} finns på en kunds e-postdomän och kan inte vara mottagare.",
-      "notificationEmailInboundMailbox": "Aviseringsregel {{rule}}: {{address}} är en ansluten inkommande brevlåda och kan inte vara mottagare."
+      "notificationEmailInboundMailbox": "Aviseringsregel {{rule}}: {{address}} är en ansluten inkommande brevlåda och kan inte vara mottagare.",
+      "defaultPriorityMissing": "Den valda standardprioriteten finns inte längre.",
+      "defaultPriorityNotTicket": "Prioriteten ”{{priority}}” är inte en ärendeprioritet.",
+      "defaultPriorityRequiresItil": "Prioriteten ”{{priority}}” är inte en ITIL-prioritet och kan inte vara standard för den här tavlan.",
+      "defaultPriorityRequiresCustom": "Prioriteten ”{{priority}}” är en ITIL-prioritet och kan inte vara standard för en tavla med egna prioriteringar.",
+      "itilPriorityNameCollision": "Det går inte att lägga till ITIL-prioriteten ”{{priority}}” eftersom en prioritet redan har det namnet. Byt namn på den befintliga prioriteten och försök igen."
     },
     "material": {
       "invalidValue": "Ett av de valda materialvärdena är ogiltigt. Ladda om sidan och försök igen.",
@@ -1769,15 +1799,23 @@
       "missingFieldNamed": "Ett obligatoriskt kategorifält saknas: {{field}}.",
       "referenceInvalid": "Den valda tavlan eller överordnade kategorin är inte längre giltig. Ladda om sidan och försök igen.",
       "duplicate": "En kategori med de här inställningarna finns redan.",
-      "invalidValue": "Ett av kategorivärdena är ogiltigt. Ladda om sidan och försök igen."
+      "invalidValue": "Ett av kategorivärdena är ogiltigt. Ladda om sidan och försök igen.",
+      "standardLocked": "En standardkategori för ITIL kan inte ändras så länge tavlan använder standardkategorierna för ITIL.",
+      "itilBoardOwnsItsSet": "Den här tavlan använder standardkategorierna för ITIL; lägg till kategorin på en tavla med egna kategorier.",
+      "deleteDenied": "Åtkomst nekad: det går inte att ta bort ärendekategorier"
     },
     "import": {
+      "saveRowFailed": "Det gick inte att spara denna importrad. Kontrollera obligatoriska fält och mappade referenser.",
+      "teamLeadMissingRow": "Rad {{row}}: teamet ”{{team}}” har ingen teamledare",
+      "rowCreateFailed": "Rad {{row}}: det gick inte att skapa ärendet ”{{title}}”: {{reason}}",
       "invalidValue": "Ett av de importerade ärendevärdena är ogiltigt. Uppdatera referensdata och försök igen.",
       "conflict": "En post i ärendeimporten står i konflikt med en befintlig post. Granska dubbletter av kunder, kontakter, statusar, prioriteter, kategorier eller taggar.",
       "referenceMissing": "En refererad kund, kontakt, tavla, status, prioritet, kategori, team eller användare hittades inte. Uppdatera referensdata och försök igen.",
       "missingValue": "Ett obligatoriskt importvärde saknas.",
       "missingValueNamed": "Ett obligatoriskt importvärde saknas: {{field}}.",
-      "invalidForField": "Ett av de importerade värdena är ogiltigt för det här fältet."
+      "invalidForField": "Ett av de importerade värdena är ogiltigt för det här fältet.",
+      "boardFieldRow": "Rad {{row}}: det går inte att importera ”{{title}}” — {{reason}}",
+      "noBoardPriorityRow": "Rad {{row}}: det går inte att importera ”{{title}}” — ingen prioritet passar måltavlan"
     },
     "checklist": {
       "invalidReference": "Den valda checklistpunkten, mallen eller regeln är ogiltig. Ladda om sidan och försök igen.",
@@ -1818,6 +1856,18 @@
       "actorNotAllowedMsp": "Du kan inte överlämna det här ärendet till MSP.",
       "unavailableMsp": "Det går inte att överlämna ärenden till MSP.",
       "unexpected": "Ärendet kunde inte överlämnas. Uppdatera listan för att se hur det står till och försök igen."
+    },
+    "boardFields": {
+      "priorityMissing": "Den valda prioriteten finns inte längre",
+      "notTicketPriority": "Prioriteten ”{{priority}}” är inte en ärendeprioritet",
+      "subcategoryNeedsCategory": "En underkategori kräver en kategori",
+      "categoryMissing": "Den valda kategorin finns inte längre",
+      "categoryIsChild": "Kategorin ”{{category}}” är en underkategori",
+      "subcategoryMissing": "Den valda underkategorin finns inte längre",
+      "subcategoryWrongParent": "Underkategorin ”{{subcategory}}” tillhör inte den valda kategorin",
+      "categoryBoardless": "Kategorin ”{{category}}” tillhör ingen tavla",
+      "categoryWrongBoard": "Kategorin ”{{category}}” tillhör inte tavlan ”{{board}}”",
+      "categoryWrongSelectedBoard": "Kategorin ”{{category}}” tillhör inte den valda tavlan"
     }
   },
   "ticketSection": {
@@ -1837,7 +1887,8 @@
   "tickets": {
     "conversation": {
       "closeStatus": "Stängningsstatus",
-      "noStatusChange": "Ändra inte status"
+      "noStatusChange": "Ändra inte status",
+      "statusAfterPosting": "Status efter publicering"
     }
   },
   "common": {
@@ -2054,7 +2105,107 @@
       "overdueBy": "Försenat med {{duration}}",
       "left": "{{duration}} kvar",
       "noPolicy": "Ingen SLA-policy gäller",
-      "pausedHint": "Klockan är pausad medan ärendet väntar i en pausad status."
+      "pausedHint": "Klockan är pausad medan ärendet väntar i en pausad status.",
+      "detail": {
+        "open": "Förklara den här tidsfristen",
+        "none": "ingen",
+        "notRated": "inte bedömd",
+        "notRecorded": "Inte registrerat",
+        "notYet": "Inte ännu",
+        "currentPolicy": "Policy på ärendet i dag: {{name}}. Dess nuvarande inställningar kan skilja sig från det som den här klockan gick på.",
+        "timesShownRecorded": "Tider visas i {{timezone}}, tidszonen som den här klockan gick i.",
+        "timesShownLocal": "Tider visas i din tidszon ({{timezone}}). Tidszonen som den här klockan gick i registrerades inte.",
+        "discrepanciesTitle": "Ärendet och dess registrerade händelser stämmer inte överens",
+        "gapsTitle": "Historiska underlag saknas",
+        "noEvents": "Inga händelser registrerades.",
+        "loading": "Läser in registrerade underlag…",
+        "unavailable": "Förklaringen av tidsfristen är inte tillgänglig för det här ärendet.",
+        "loadFailed": "Förklaringen av tidsfristen kunde inte läsas in. Du kanske inte har åtkomst till det här ärendet.",
+        "close": "Stäng",
+        "title": {
+          "response": "Tidsfrist för första svar",
+          "resolution": "Tidsfrist för lösning"
+        },
+        "section": {
+          "inputs": "Vad klockan gick på",
+          "clock": "Klocka",
+          "pauses": "Pauser",
+          "events": "Källhändelser, äldst först"
+        },
+        "field": {
+          "policy": "SLA-policy",
+          "target": "Mål",
+          "businessHours": "Kontorstider",
+          "timezone": "Tidszon",
+          "inputsSource": "Registrerat av",
+          "started": "Startad",
+          "calculatedDue": "Tidsfrist enligt beräkning",
+          "recordedDue": "Tidsfrist på ärendet",
+          "responded": "Första svar",
+          "resolved": "Löst",
+          "outcome": "Utfall"
+        },
+        "schedule": {
+          "always": "{{name}} — dygnet runt",
+          "closed": "stängt",
+          "holidays": "Undantagna helgdagar: {{dates}}"
+        },
+        "outcome": {
+          "met": "Uppfyllt",
+          "missed": "Missat",
+          "completed": "Slutfört, inget mål att bedöma mot",
+          "running": "Pågår",
+          "overdue": "Försenad",
+          "paused": "Pausat",
+          "no_target": "Inget mål"
+        },
+        "pause": {
+          "none": "Inga pauser registrerades medan den här klockan gick.",
+          "closed": "Pausad {{from}}, återupptagen {{to}}",
+          "open": "Pausad {{from}}, inte återupptagen",
+          "movedDeadline": "tidsfristen flyttades fram lika länge"
+        },
+        "eventDetail": {
+          "reason": "orsak: {{reason}}",
+          "threshold": "{{percent}}% av målet",
+          "due": "tidsfrist {{time}}",
+          "paused": "pausad i {{duration}}",
+          "by": "av {{name}}"
+        },
+        "gap": {
+          "no_audit_events": "Inga SLA-händelser registrerades för det här ärendet. Endast värdena som lagras på ärendet visas.",
+          "start_event_missing": "Ingen registrerad händelse visar hur den här tidsfristen beräknades. Gällande policy, mål och kontorstider är inte kända.",
+          "policy_name_not_recorded": "Namnet på gällande policy registrerades inte.",
+          "target_not_recorded": "Gällande mål registrerades inte.",
+          "schedule_not_recorded": "Gällande kontorstider och tidszon registrerades inte. Den här klockan startade innan de började sparas.",
+          "pause_history_missing": "Ärendet har paustid, men inga paus- eller återupptagningshändelser registrerades som förklarar den."
+        },
+        "discrepancy": {
+          "due_mismatch": "Tidsfristen på ärendet ({{onTicket}}) skiljer sig från den som de registrerade händelserna leder fram till ({{fromEvents}}).",
+          "outcome_mismatch": "Utfallet på ärendet ({{onTicket}}) skiljer sig från den registrerade händelsen ({{fromEvents}}).",
+          "worker_outcome_mismatch": "Utfallet på ärendet ({{onTicket}}) skiljer sig från vad timerprocessen registrerade ({{fromWorker}}).",
+          "policy_mismatch": "Policyn på ärendet är inte policyn från den senast registrerade beräkningen av tidsfristen.",
+          "pause_open_in_events_only": "Händelserna visar en paus från {{pausedAt}} utan återupptagning, men ärendet är inte pausat.",
+          "pause_on_ticket_only": "Ärendet har varit pausat sedan {{pausedAt}}, men ingen motsvarande paushändelse registrerades.",
+          "pause_total_mismatch": "Registrerade pauser summerar till {{fromEvents}}, men ärendet lagrar {{onTicket}} paustid."
+        },
+        "event": {
+          "sla_started": "Klockan startade",
+          "sla_paused": "Klockan pausades",
+          "sla_resumed": "Klockan återupptogs",
+          "response_recorded": "Första svar registrerat",
+          "resolution_recorded": "Lösning registrerad",
+          "resolution_failed": "Det gick inte att registrera lösningen",
+          "priority_changed": "Prioritet ändrad, tidsfrister omräknade",
+          "sla_policy_changed": "Policy ändrad, tidsfrister omräknade",
+          "sla_policy_cleared": "Policy borttagen",
+          "notification_sent": "Avisering skickad",
+          "ticket_escalated": "Ärendet eskalerat",
+          "sla_response_completed": "Timerprocessen stängde svarsklockan",
+          "sla_resolution_completed": "Timerprocessen stängde lösningsklockan",
+          "self_healed_on_closed": "Timerprocessen kompletterade ett stängt ärende"
+        }
+      }
     },
     "tiles": {
       "openedBy": "Öppnat av {{name}}",
@@ -2227,6 +2378,7 @@
       "loadError": "Det gick inte att läsa in tidslinjen",
       "closeStatus": "Stängningsstatus",
       "noStatusChange": "Ändra inte status",
+      "statusAfterPosting": "Status efter publicering",
       "showAllActivity": "Visa all aktivitet",
       "collapseActivity": "Fäll ihop äldre aktivitet",
       "replyingToComment": "Svarar {{name}}",
@@ -2367,6 +2519,7 @@
       "addHelp": "Välj en kund för att lägga till den. Dialogrutan förblir öppen så att du kan lägga till fler.",
       "alreadyAdded": "Redan tillagd",
       "pickerPlaceholder": "Välj en kund att lägga till",
+      "unnamedClient": "Kund",
       "addedHeading": "Tillagda i den här dialogrutan",
       "columns": {
         "client": "Kund",
@@ -3086,10 +3239,12 @@
     "externalSystemFallback": "ett externt system",
     "annotation": {
       "silentAll": "tyst – inga aviseringar",
-      "silentContact": "tyst – kontakten aviseras inte"
+      "silentContact": "tyst – kontakten aviseras inte",
+      "contactNotifiedInComment": "kontakten aviseras i kommentaren"
     },
     "events": {
       "created": "{{actor}} skapade ärendet",
+      "boardFieldAdjusted": "{{actor}} sparade det här ärendet med tavlans egna värden",
       "createdFromTemplateNamed": "{{actor}} skapade det här ärendet från mallen ”{{templateName}}”",
       "createdFromTemplate": "{{actor}} skapade det här ärendet från en mall",
       "duplicatedFromNumber": "{{actor}} skapade det här ärendet som en kopia av #{{ticketNumber}}",
@@ -3159,6 +3314,7 @@
         "documentRemoved": "Dokument borttaget",
         "inboundEmail": "Inkommande e-post",
         "createdFromTemplate": "Skapat från mall",
+        "boardFieldAdjusted": "Tavlans värden tillämpade",
         "duplicatedFrom": "Duplicerat från",
         "duplicatedTo": "Duplicerat till",
         "bundleReopened": "Ärendegrupp öppnad igen",
@@ -3208,6 +3364,10 @@
     "empty": {
       "noActivity": "Ingen aktivitet ännu. Nya händelser visas här när ärendet ändras.",
       "noMatches": "Inga poster matchar de aktuella filtren."
+    },
+    "boardFieldAdjusted": {
+      "none": "ingen",
+      "unknownValue": "ett värde som inte längre finns"
     }
   },
   "bundle": {
@@ -3235,5 +3395,57 @@
     "technicianNone": "Lämna tilldelad person oförändrad",
     "handToMsp": "Överlämna till MSP",
     "noteLabelMsp": "Delad anteckning till MSP"
+  },
+  "fixedFeeServices": {
+    "title": "Tjänster",
+    "add": "Lägg till tjänst",
+    "service": "Tjänst",
+    "selectService": "Sök tjänster",
+    "currency": "Valuta",
+    "quantity": "Antal",
+    "decreaseQuantity": "Minska antal",
+    "increaseQuantity": "Öka antal",
+    "rate": "Styckpris",
+    "total": "Totalt",
+    "description": "Beskrivning",
+    "loading": "Laddar tjänster…",
+    "empty": "Inga tjänster har lagts till.",
+    "billed": "Fakturerad",
+    "unbilled": "Ofakturerad",
+    "remove": "Ta bort tjänst",
+    "confirmRemove": "Ta bort denna ofakturerade tjänst från ärendet?",
+    "errors": {
+      "load": "Det gick inte att ladda tjänster. Försök igen.",
+      "prices": "Det gick inte att ladda katalogpriser. Försök igen.",
+      "add": "Det gick inte att lägga till denna tjänst. Försök igen.",
+      "remove": "Det gick inte att ta bort denna tjänst. Försök igen.",
+      "invalidInput": "Välj en tjänst, en valuta och ett positivt heltal som antal.",
+      "ticketMissing": "Ärendet finns inte längre. Uppdatera sidan och försök igen.",
+      "serviceInvalid": "Välj en aktiv tjänst med fast avgift.",
+      "priceInvalid": "Ett giltigt katalogpris krävs för denna valuta och detta antal.",
+      "cannotDelete": "Denna tjänstepost har redan fakturerats eller tagits bort. Uppdatera sidan och försök igen."
+    }
+  },
+  "chargeEdit": {
+    "title": "Redigera ärendeavgift",
+    "save": "Spara ändringar",
+    "edit": "Redigera avgift",
+    "errors": {
+      "save": "Det gick inte att spara denna avgift. Försök igen.",
+      "invalidInput": "Ange ett positivt heltal som antal och en beskrivning på högst 2 000 tecken.",
+      "notEditable": "Fakturerade eller borttagna poster kan inte redigeras. Uppdatera sidan och försök igen.",
+      "amountTooLarge": "Detta antal skulle överskrida det högsta tillåtna totalbeloppet.",
+      "serialized": "Material med serienummer måste behålla antal 1. Lägg till eller ta bort enskilda enheter i stället.",
+      "trackingChanged": "Lagerspårningen har ändrats sedan detta material lades till. Stäm av lagret innan du ändrar antalet.",
+      "locationInvalid": "Den ursprungliga lagerplatsen saknas eller är inkonsekvent. Stäm av detta material innan du ändrar antalet.",
+      "costCurrency": "Lagerkostnaderna använder olika valutor. Stäm av detta material innan du minskar antalet."
+    }
+  },
+  "catalogFilter": {
+    "category": "Kategori",
+    "allCategories": "Alla kategorier",
+    "loading": "Laddar kategorier...",
+    "loadError": "Det gick inte att ladda kategorier. Försök igen.",
+    "retry": "Försök igen"
   }
 }

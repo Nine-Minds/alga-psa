@@ -6,6 +6,7 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
@@ -573,13 +574,15 @@ export function AccountingMappingBulkGrid({
     <div className="space-y-3" data-testid={`${idPrefix}-grid`}>
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-64">
-          <Input
+          <SearchInput
             id={`${idPrefix}-search`}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
+            onClear={() => setSearch('')}
             placeholder={t('integrations.accounting.bulk.searchPlaceholder', {
               defaultValue: 'Search services and targets...'
             })}
+            className="w-full h-9 text-sm"
           />
         </div>
         <div className="w-40">

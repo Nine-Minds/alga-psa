@@ -25,12 +25,14 @@ import {
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { deriveClientContractStatus, getTenantLocalToday } from '@alga-psa/shared/billingClients';
 import { isContractLineTimingNotAllowedError } from '@alga-psa/shared/billingClients/contractLineTimingRule';
+import { describeRenewalActivationRefusal } from '../services/renewalActivationRefusal';
 import { validateDiscountInput, type DiscountAuthoringInput } from '../lib/billing/discountAuthoring';
 import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
 import { resolveMemberRate, type ServicePriceRateRow } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContractRecordCreatedPayload } from '@alga-psa/workflow-streams';
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth/withAuth';
@@ -70,6 +72,13 @@ class ContractActionDomainError extends Error {
 function contractActionErrorFrom(error: unknown, permissionMessageKey?: string): ContractActionError | null {
   if (isContractLineTimingNotAllowedError(error)) {
     return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
+  }
+
+  // A header edit that takes a renewal draft live completes the renewal; its refusals are
+  // the operator's to act on (adjust the draft's dates).
+  const activationRefusal = describeRenewalActivationRefusal(error);
+  if (activationRefusal) {
+    return actionError(activationRefusal.message, activationRefusal.translationKey, activationRefusal.params);
   }
 
   if (error instanceof ContractActionDomainError || error instanceof ContractScopeError) {
@@ -638,6 +647,19 @@ export const updateContract = withAuth(async (
 
       const updatedTemplate = await ContractTemplateModel.update(contractId, templateUpdates, tenant);
       return mapTemplateToContract(updatedTemplate);
+    }
+
+    // Client-scope gate: this update can take a renewal draft live, which re-owns the expiring
+    // term's prepaid blocks and re-materializes its service periods for the owning client. A
+    // subject that may not see that client may not do that to it.
+    if (currentContract.owner_client_id) {
+      const clientScope = await createClientScopeContext(knex, tenant, user);
+      if (!await clientScope.permits('client', currentContract.owner_client_id)) {
+        return permissionError(
+          'Permission denied: Cannot update contracts for this client',
+          'msp/contracts:errors.contract.clientScopeDenied',
+        );
+      }
     }
 
     try {
@@ -1414,13 +1436,14 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
       // lines are quantity × unit rate (revision-aware), bundles keep their
       // line rate, and every line is cadence-normalized.
       totalEstimatedMonthlyValue = contractValues.get(contractId)?.monthlyValueCents ?? 0;
-      // A Fixed line holding product members is billed quantity x rate, so
-      // its header amount comes from the same valuation as the total (a line
-      // `custom_rate` of 0 is a legacy placeholder and must not be printed).
+      // Every Fixed line's header amount comes from the same valuation as the
+      // total, so the two cannot disagree: a line under an active pricing
+      // schedule bills the scheduled rate, and a line holding product members
+      // bills quantity x rate (a line `custom_rate` of 0 is a legacy
+      // placeholder and must not be printed).
       const linePeriodCents = contractValues.get(contractId)?.linePeriodCentsByLine;
       for (const line of contractLines) {
         if (line.contract_line_type !== 'Fixed') continue;
-        if (!line.services.some((service) => service.item_kind === 'product')) continue;
         line.recurring_amount = linePeriodCents?.get(line.contract_line_id) ?? null;
       }
     } else if (hasFixedServices) {

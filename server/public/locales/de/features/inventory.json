@@ -532,6 +532,7 @@
     },
     "productSettings": {
       "alreadyExists": "Für dieses Produkt existieren bereits Bestandseinstellungen. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "invalidDefaultAssetOwnership": "Wählen Sie einen gültigen Standardwert für den Asset-Besitz.",
       "invalidKitPricingMode": "Wählen Sie einen gültigen Preismodus für das Kit.",
       "productNotFound": "Produkt nicht gefunden. Es wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "productsOnly": "Die Bestandsführung kann nur für Produkte aktiviert werden.",
@@ -1604,6 +1605,9 @@
     "fromQuote": "Aus Angebot",
     "fulfillDialog": {
       "allocatedToThis": "Diesem Auftrag zugeordnet",
+      "assetOwnership": "Asset-Eigentümer",
+      "assetOwnershipClient": "Im Besitz des Kunden",
+      "assetOwnershipMsp": "Im Besitz des MSP",
       "hardHeldMany": "{{count}} Einheiten sind durch andere Aufträge fest reserviert und werden nicht angezeigt.",
       "hardHeldOne": "{{count}} Einheit ist durch andere Aufträge fest reserviert und wird nicht angezeigt.",
       "loadingUnits": "Einheiten werden geladen…",

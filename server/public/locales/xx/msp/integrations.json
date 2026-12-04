@@ -1225,11 +1225,23 @@
           "viewDetails": "⟦Ṽīḗẇ ḓḗŧȧīŀş⟧"
         },
         "details": {
+          "contactsFailed_one": "⟦{{count}} ƈȯƞŧȧƈŧ ƒȧīŀḗḓ⟧",
+          "contactsFailed_other": "⟦{{count}} ƈȯƞŧȧƈŧş ƒȧīŀḗḓ⟧",
+          "failureEntry": "⟦{{user}} ({{stage}}): {{message}}⟧",
+          "moreFailures": "⟦ȧƞḓ {{count}} ḿȯřḗ⟧",
           "noResults": "⟦Ƞȯ ŧḗƞȧƞŧ řḗşŭŀŧş řḗƈȯřḓḗḓ.⟧",
+          "noticeHeading": "⟦Ƞȯŧḗş⟧",
+          "stages": {
+            "create": "⟦ƈřḗȧŧīƞɠ⟧",
+            "link": "⟦ŀīƞķīƞɠ⟧",
+            "match": "⟦ḿȧŧƈħīƞɠ⟧"
+          },
           "stats": "⟦ƈřḗȧŧḗḓ {{created}}, ŀīƞķḗḓ {{linked}}, ŭƥḓȧŧḗḓ {{updated}}, ȧḿƀīɠŭȯŭş {{ambiguous}}, īƞȧƈŧīṽȧŧḗḓ {{inactivated}}⟧",
+          "summaryFailed": "⟦Ƈȯƞŧȧƈŧş ŧħȧŧ ƒȧīŀḗḓ: {{count}}⟧",
           "summarySkipped": "⟦Şķīƥƥḗḓ ƥřȯṽīşīȯƞīƞɠ ȯŭŧƈȯḿḗş: {{count}}⟧",
           "tenantHeader": "⟦Ŧḗƞȧƞŧ {{tenant}} · {{status}}⟧",
-          "unknownTenant": "⟦ŭƞķƞȯẇƞ⟧"
+          "unknownTenant": "⟦ŭƞķƞȯẇƞ⟧",
+          "userUnknown": "⟦ŭƞķƞȯẇƞ ŭşḗř⟧"
         },
         "empty": "⟦Ƞȯ şẏƞƈ řŭƞş ƒȯŭƞḓ ẏḗŧ.⟧",
         "errors": {
@@ -4766,6 +4778,7 @@
       "contentRequired": "⟦ƇŞṼ ƈȯƞŧḗƞŧ īş řḗʠŭīřḗḓ⟧"
     },
     "clientLookup": {
+      "permissionDenied": "⟦Ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ ƈřḗȧŧḗ ƈȯƞŧȧƈŧş ƒȯř ŧħīş ƈŀīḗƞŧ⟧",
       "contactWithoutClient": "⟦Ȧ ƈȯƞŧȧƈŧ ẇīŧħ ŧħīş ḗḿȧīŀ ȧḓḓřḗşş ȧŀřḗȧḓẏ ḗẋīşŧş īƞ ŧħḗ şẏşŧḗḿ ẇīŧħȯŭŧ ȧ ƈŀīḗƞŧ ȧşşīɠƞḿḗƞŧ⟧",
       "emailOnAnotherClient": "⟦Ŧħīş ḗḿȧīŀ īş ȧŀřḗȧḓẏ ȧşşȯƈīȧŧḗḓ ẇīŧħ ȧƞȯŧħḗř ƈŀīḗƞŧ⟧",
       "emailOnAnotherClientNamed": "⟦Ŧħīş ḗḿȧīŀ īş ȧŀřḗȧḓẏ ȧşşȯƈīȧŧḗḓ ẇīŧħ {{clientName}}⟧"

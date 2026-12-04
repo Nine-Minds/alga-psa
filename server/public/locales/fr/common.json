@@ -1455,10 +1455,12 @@
     "toDate": "Au",
     "noResults": "Aucun résultat trouvé",
     "searchPlaceholder": "Rechercher...",
-    "showingOfTotal": "Affichage de {{shown}} sur {{total}} — saisissez pour affiner"
+    "showingOfTotal": "Affichage de {{shown}} sur {{total}} — saisissez pour affiner",
+    "selected": "Sélectionné"
   },
   "pickers": {
     "addNewClient": "Ajouter un nouveau client",
+    "clientsSelectedCount": "{{count}} clients",
     "addNewContact": "Ajouter un nouveau contact",
     "loadingUsers": "Chargement des utilisateurs...",
     "errorLoadingUsers": "Erreur lors du chargement des utilisateurs",
@@ -1483,7 +1485,9 @@
     "filterByStatus": "Filtrer par statut",
     "statusFilter": "Filtre de statut",
     "boards": "Tableaux",
-    "inactiveSuffix": "(Inactif)"
+    "inactiveSuffix": "(Inactif)",
+    "searchClients": "Rechercher des clients...",
+    "noClientsFound": "Aucun client trouvé."
   },
   "serviceTypeSelect": {
     "placeholder": "Sélectionner un type de service...",
@@ -1684,6 +1688,7 @@
       "printing": "Préparation…",
       "print": "Imprimer",
       "reason": "Motif",
+      "sizeMismatch": "Cette mise en page est plus petite que l'étiquette pour laquelle ce modèle est conçu. Imprimez plutôt à la taille propre du modèle.",
       "skipFailures": "Ignorer ceux-ci et imprimer le reste",
       "skipped_one": "{{count}} enregistrement a été ignoré car il n'a pas pu être ouvert.",
       "skipped_other": "{{count}} enregistrements ont été ignorés car ils n'ont pas pu être ouverts.",
@@ -1694,6 +1699,9 @@
       "useTemplate": "Utiliser {{template}}",
       "copiesPerAsset": "Exemplaires par actif",
       "adjacentCopies": "Les exemplaires de chaque actif sont imprimés ensemble."
+    },
+    "layout": {
+      "template-preferred": "Utiliser la taille du modèle"
     }
   },
   "deleteEntity": {
@@ -2299,5 +2307,11 @@
   },
   "entityChip": {
     "moreTags": "{{count}} autres étiquettes : {{names}}"
+  },
+  "designer": {
+    "focusMode": {
+      "enter": "Mode focus",
+      "exit": "Quitter le mode focus"
+    }
   }
 }

@@ -42,6 +42,8 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
   getSession: async () => null,
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+// The documents screens' association-type list checks RBAC through the authorization package's entry point.
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   publishEvent: vi.fn(async () => undefined),

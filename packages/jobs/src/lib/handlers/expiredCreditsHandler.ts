@@ -147,6 +147,7 @@ async function processExpiredCredit(
     await auditLog(
       trx,
       {
+        tenant: tenant,
         userId: 'system',
         operation: 'credit_expiration',
         tableName: 'credit_tracking',

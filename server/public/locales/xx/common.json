@@ -152,10 +152,12 @@
     "toDate": "⟦Ŧȯ ḓȧŧḗ⟧",
     "noResults": "⟦Ƞȯ řḗşŭŀŧş ƒȯŭƞḓ⟧",
     "searchPlaceholder": "⟦Şḗȧřƈħ...⟧",
-    "showingOfTotal": "⟦Şħȯẇīƞɠ {{shown}} ȯƒ {{total}} — ŧẏƥḗ ŧȯ ƞȧřřȯẇ⟧"
+    "showingOfTotal": "⟦Şħȯẇīƞɠ {{shown}} ȯƒ {{total}} — ŧẏƥḗ ŧȯ ƞȧřřȯẇ⟧",
+    "selected": "⟦Şḗŀḗƈŧḗḓ⟧"
   },
   "pickers": {
     "addNewClient": "⟦Ȧḓḓ ƞḗẇ ƈŀīḗƞŧ⟧",
+    "clientsSelectedCount": "⟦{{count}} ƈŀīḗƞŧş⟧",
     "addNewContact": "⟦Ȧḓḓ ƞḗẇ ƈȯƞŧȧƈŧ⟧",
     "loadingUsers": "⟦Ŀȯȧḓīƞɠ ŭşḗřş...⟧",
     "errorLoadingUsers": "⟦Ḗřřȯř ŀȯȧḓīƞɠ ŭşḗřş⟧",
@@ -180,7 +182,9 @@
     "filterByStatus": "⟦Ƒīŀŧḗř ƀẏ şŧȧŧŭş⟧",
     "statusFilter": "⟦Şŧȧŧŭş Ƒīŀŧḗř⟧",
     "boards": "⟦Ɓȯȧřḓş⟧",
-    "inactiveSuffix": "⟦(Īƞȧƈŧīṽḗ)⟧"
+    "inactiveSuffix": "⟦(Īƞȧƈŧīṽḗ)⟧",
+    "searchClients": "⟦Şḗȧřƈħ ƈŀīḗƞŧş...⟧",
+    "noClientsFound": "⟦Ƞȯ ƈŀīḗƞŧş ƒȯŭƞḓ.⟧"
   },
   "serviceTypeSelect": {
     "placeholder": "⟦Şḗŀḗƈŧ şḗřṽīƈḗ ŧẏƥḗ...⟧",
@@ -1684,6 +1688,7 @@
       "printing": "⟦Ƥřḗƥȧřīƞɠ…⟧",
       "print": "⟦Ƥřīƞŧ⟧",
       "reason": "⟦Řḗȧşȯƞ⟧",
+      "sizeMismatch": "⟦Ŧħīş ŀȧẏȯŭŧ īş şḿȧŀŀḗř ŧħȧƞ ŧħḗ ŀȧƀḗŀ ŧħīş ŧḗḿƥŀȧŧḗ īş ḓḗşīɠƞḗḓ ƒȯř. Ƥřīƞŧ ȧŧ ŧħḗ ŧḗḿƥŀȧŧḗ’ş ȯẇƞ şīẑḗ īƞşŧḗȧḓ.⟧",
       "skipFailures": "⟦Şķīƥ ŧħḗşḗ ȧƞḓ ƥřīƞŧ ŧħḗ řḗşŧ⟧",
       "skipped_one": "⟦{{count}} řḗƈȯřḓ ẇȧş şķīƥƥḗḓ ƀḗƈȧŭşḗ īŧ ƈȯŭŀḓ ƞȯŧ ƀḗ ȯƥḗƞḗḓ.⟧",
       "skipped_other": "⟦{{count}} řḗƈȯřḓş ẇḗřḗ şķīƥƥḗḓ ƀḗƈȧŭşḗ ŧħḗẏ ƈȯŭŀḓ ƞȯŧ ƀḗ ȯƥḗƞḗḓ.⟧",
@@ -1694,6 +1699,9 @@
       "useTemplate": "⟦Ŭşḗ {{template}}⟧",
       "copiesPerAsset": "⟦Ƈȯƥīḗş ƥḗř ȧşşḗŧ⟧",
       "adjacentCopies": "⟦Ƈȯƥīḗş ƥřīƞŧ ŧȯɠḗŧħḗř ƒȯř ḗȧƈħ ȧşşḗŧ.⟧"
+    },
+    "layout": {
+      "template-preferred": "⟦Ḿȧŧƈħ ŧḗḿƥŀȧŧḗ şīẑḗ⟧"
     }
   },
   "deleteEntity": {
@@ -2299,5 +2307,11 @@
   },
   "entityChip": {
     "moreTags": "⟦{{count}} ḿȯřḗ ŧȧɠş: {{names}}⟧"
+  },
+  "designer": {
+    "focusMode": {
+      "enter": "⟦Ƒȯƈŭş ḿȯḓḗ⟧",
+      "exit": "⟦Ḗẋīŧ ƒȯƈŭş ḿȯḓḗ⟧"
+    }
   }
 }

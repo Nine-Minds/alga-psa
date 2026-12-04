@@ -6,12 +6,12 @@ import { useDefaultNotificationSuppression } from '../lib/notificationSuppressio
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import BulkBundleDialog from './BulkBundleDialog';
-import { ITicket, ITicketListItem, ITicketCategory, ITicketListFilters, ITicketListViewSummary } from '@alga-psa/types';
+import { ITicket, ITicketListItem, ITicketCategory, ITicketListFilters, ITicketListViewSummary, TICKET_ASSIGNEE_ME } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import { buildCreateTicketHref } from '../lib/createTicketRoute';
 import { createTicketActionsColumn } from './ticketActionsColumn';
 import BatchDuplicateTicketDialog from './ticket/BatchDuplicateTicketDialog';
-import { useTicketTemplatePermissions } from './templates/useTicketTemplatePermissions';
+import { useTicketTemplatePermissions, type TicketTemplatePermissions } from './templates/useTicketTemplatePermissions';
 import { CategoryPicker } from './CategoryPicker';
 import { BoardFilterPicker, NO_BOARD_VALUE } from './BoardFilterPicker';
 import BoardTabStrip from './BoardTabStrip';
@@ -44,18 +44,23 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
 import { getTeamAvatarUrlsBatchAction } from '@alga-psa/teams/actions';
-import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
+import type { PredicateGroup } from '@alga-psa/predicates';
+import { useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import { searchClientsForPicker } from '../actions/clientLookupActions';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { TagFilter } from '@alga-psa/ui/components/tags/TagFilter';
 import { WhereTagFilter } from './WhereTagFilter';
 import {
   WHERE_FILTERS,
-  WHERE_TAG_FILTERS,
+  getSingleClientScope,
   getWhereTagSelection,
   setWhereTagSelection,
   whereFilterChips,
+  whereFiltersFor,
+  type WhereFilterDescriptor,
+  type WhereSelection,
 } from '../lib/ticketWhereFilters';
+import { WhereClientFilter } from './WhereClientFilter';
 import { WhereLocationFilter, locationFilterLabel, type WhereLocationOption } from './WhereLocationFilter';
 import { listTicketFilterLocations } from '../actions/clientLookupActions';
 import type { TagSize } from '@alga-psa/ui/components/tags';
@@ -82,7 +87,8 @@ import {
   ListToolbarSurface,
   useDebouncedValue,
 } from '@alga-psa/ui/components/ListToolbar';
-import { useTagPermissions } from '@alga-psa/tags/hooks';
+import { useSeedTags, useTagPermissions } from '@alga-psa/tags/hooks';
+import type { TagPermissions } from '@alga-psa/tags/context';
 import { LabelPrintDialog } from '@alga-psa/ui/components';
 import { IBoard, IClient, IContact, IUser, ITeam } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -96,7 +102,7 @@ import {
 import { getBoardTicketStatuses } from '../actions/board-actions/boardTicketStatusActions';
 import { getBoardListStats, type BoardListStats } from '../actions/board-actions/boardActions';
 import { fetchBundleChildrenForMaster, fetchTicketsWithPagination, getAllMatchingTicketIds, getTicketBoardIds, getTicketChangeCounts, loadTicketListItemsByIds } from '../actions/optimizedTicketActions';
-import { XCircle, Clock, Download, Upload, ChevronDown, Printer, Settings2, Filter, Sparkles } from 'lucide-react';
+import { XCircle, Clock, Download, Upload, ChevronDown, Printer, Settings2, Filter, Sparkles, UserCheck } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@alga-psa/ui/components/DropdownMenu';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
@@ -143,7 +149,7 @@ import {
   getContactByContactNameId,
   getContactsByClient,
 } from '../actions/clientLookupActions';
-import { contactFilterUpdateForClientChange } from '../lib/ticketFilterUtils';
+import { clientRowAllows, contactFilterUpdateForClientChange } from '../lib/ticketFilterUtils';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import {
   buildTicketStatusFilterOptions,
@@ -191,6 +197,12 @@ interface TicketingDashboardProps {
   initialStatuses: TicketStatusFilterOption[];
   initialPriorities: SelectOption[];
   initialCategories: ITicketCategory[];
+  /**
+   * R9 alias map alongside `initialCategories` when that list is the de-duplicated
+   * one (another board's copy of a standard category → the kept representative).
+   * Lets the category subtitle resolve a ticket's own board-specific category id.
+   */
+  categoryAliases?: Readonly<Record<string, string>>;
   initialTags?: ITag[];
   /** Contact / client tag definitions for the Requester tags / Client tags filters. */
   contactTagDefinitions?: ITag[];
@@ -257,6 +269,22 @@ interface TicketingDashboardProps {
   onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
   /** App-owned slot rendered between the board tabs and the list. */
   listCallout?: React.ReactNode;
+  /**
+   * Toolbar and header lookups the page's server component already made. Each
+   * one that arrives skips its mount-time server action; each one that does not
+   * is fetched here exactly as before. Refreshes (a filter change, a tag edit)
+   * are unaffected.
+   */
+  initialFilterLocations?: WhereLocationOption[];
+  /** The client the server loaded the locations for (null = tenant-wide). */
+  initialFilterLocationsClientId?: string | null;
+  initialBoardStats?: Record<string, BoardListStats> | null;
+  initialBoardIdentities?: BoardIdentity[] | null;
+  /** Presentation gate on the save/reset view items; the actions enforce it too. */
+  initialCanManageViewDefaults?: boolean;
+  initialTemplatePermissions?: TicketTemplatePermissions | null;
+  initialAllTags?: ITag[] | null;
+  initialTagPermissions?: TagPermissions | null;
 }
 
 
@@ -357,6 +385,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   initialStatuses,
   initialPriorities,
   initialCategories,
+  categoryAliases,
   initialTags = [],
   initialUsers = [],
   totalCount,
@@ -398,6 +427,14 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   columnSizing,
   onColumnSizingChange,
   listCallout,
+  initialFilterLocations,
+  initialFilterLocationsClientId = null,
+  initialBoardStats,
+  initialBoardIdentities,
+  initialCanManageViewDefaults,
+  initialTemplatePermissions,
+  initialAllTags,
+  initialTagPermissions,
 }) => {
   const BUNDLE_VIEW_STORAGE_KEY = 'tickets_bundle_view';
   const router = useRouter();
@@ -469,6 +506,10 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const seatHandoffDirection = seatServed ? seatHandoffDirectionByServer : undefined;
   // These followed the browser locale, so a German UI printed American dates.
   const { locale, dateFormat, formatDate } = useFormatters();
+  // Offer the provider what the page loaded on the server, before anything in
+  // this subtree can ask for it — then pre-fetch tag permissions as before, so
+  // a screen that was given nothing behaves exactly as it did.
+  useSeedTags(initialAllTags, initialTagPermissions ? { ticket: initialTagPermissions } : undefined);
   // Pre-fetch tag permissions to prevent individual API calls
   useTagPermissions(['ticket']);
 
@@ -544,21 +585,6 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     changeStateRef.current.acknowledgeBoard(selectedBoard, Date.now());
     setChangeRevision(value => value + 1);
   }, [selectedBoard]);
-  const selectedClient = filterValues.clientId ?? null;
-  // The client filter is a server-searched picker, so the chip label is resolved by id on demand.
-  // LEVERAGE: pattern fetch-selected-client-by-id — single-client lookup for a picker's selected value
-  const [selectedClientLabel, setSelectedClientLabel] = useState<{ id: string; name: string } | null>(null);
-  useEffect(() => {
-    if (!selectedClient) return;
-    let cancelled = false;
-    searchClientsForPicker({ ids: [selectedClient] })
-      .then((result) => {
-        const match = result.clients.find((c) => c.client_id === selectedClient);
-        if (!cancelled && match) setSelectedClientLabel({ id: selectedClient, name: match.client_name });
-      })
-      .catch((error) => console.error('Error resolving selected client filter label:', error));
-    return () => { cancelled = true; };
-  }, [selectedClient]);
   const selectedContact = filterValues.contactId ?? null;
   const selectedStatus = filterValues.statusId ?? TICKET_STATUS_FILTER_OPEN;
   const selectedPriority = filterValues.priorityId ?? 'all';
@@ -615,6 +641,11 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   // Assignee filter values from props
   const selectedAssignees = filterValues.assignedToIds ?? EMPTY_STRING_ARRAY;
   const selectedTeams = filterValues.assignedTeamIds ?? EMPTY_STRING_ARRAY;
+  // "Me" is stored as the TICKET_ASSIGNEE_ME sentinel and resolved to the viewer only when the filter compiles to SQL.
+  const assigneePinnedOptions = useMemo(
+    () => [{ value: TICKET_ASSIGNEE_ME, label: t('filters.me', 'Me'), icon: <UserCheck className="w-4 h-4" /> }],
+    [t],
+  );
   const includeUnassigned = filterValues.includeUnassigned ?? false;
   const [teams] = useState<ITeam[]>(initialTeams);
 
@@ -632,7 +663,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
 
   // Gates the row menu's "Create template from ticket" item; the server action is authoritative.
-  const templatePermissions = useTicketTemplatePermissions();
+  const templatePermissions = useTicketTemplatePermissions(initialTemplatePermissions);
 
   // The only way out of this route. Announcing the departure *before* the push
   // is the point: the container mirrors filter state into the URL, and a write
@@ -665,15 +696,31 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   );
   const hasWhereTagFilters = WHERE_FILTERS.some((d) => getWhereTagSelection(selectedWhere, d.path) !== null);
   const whereTagFilterCount = WHERE_FILTERS.filter((d) => getWhereTagSelection(selectedWhere, d.path) !== null).length;
+  // The client row: names for its chips come from one batched id lookup, and "Any of" exactly one
+  // client scopes the contact and location options (anything else leaves them tenant-wide).
+  const clientRow = getWhereTagSelection(selectedWhere, 'client.id');
+  const clientRowIds = clientRow?.ids ?? EMPTY_STRING_ARRAY;
+  const clientNames = useClientNames(clientRowIds, searchClientsForPicker);
+  const scopedClientId = getSingleClientScope(selectedWhere);
 
   // The filtered client's locations, or every active tenant location grouped by client when no
   // client narrows the list. Both Location filters share the one list.
-  const [whereLocationOptions, setWhereLocationOptions] = useState<WhereLocationOption[]>([]);
+  const [whereLocationOptions, setWhereLocationOptions] = useState<WhereLocationOption[]>(initialFilterLocations ?? []);
+  // The scope the server's options are for, while they are still what state
+  // holds. Cleared on the first fetch of our own, so coming back to that scope
+  // loads it again rather than showing another client's locations.
+  const serverLocationScopeRef = useRef<string | null | undefined>(
+    initialFilterLocations ? initialFilterLocationsClientId : undefined
+  );
   useEffect(() => {
+    if (serverLocationScopeRef.current !== undefined && serverLocationScopeRef.current === scopedClientId) {
+      return;
+    }
+    serverLocationScopeRef.current = undefined;
     let cancelled = false;
     (async () => {
       try {
-        const rows = await listTicketFilterLocations(selectedClient ?? null);
+        const rows = await listTicketFilterLocations(scopedClientId);
         // The options are informational: anything other than a list leaves the control empty
         // rather than failing the toolbar.
         if (!cancelled) setWhereLocationOptions(Array.isArray(rows) ? rows : []);
@@ -683,7 +730,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       }
     })();
     return () => { cancelled = true; };
-  }, [selectedClient]);
+  }, [scopedClientId]);
   const whereLocationLabelById = useMemo(
     () => new Map(whereLocationOptions.map((option) => [option.location_id, locationFilterLabel(option)])),
     [whereLocationOptions],
@@ -693,7 +740,6 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const isFiltered = useMemo(() => {
     return selectedBoards.length > 0 ||
       excludedBoards.length > 0 ||
-      selectedClient !== null ||
       selectedContact !== null ||
       selectedStatus !== TICKET_STATUS_FILTER_OPEN ||
       selectedPriority !== 'all' ||
@@ -708,14 +754,13 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       selectedDueDateFilter !== 'all' ||
       selectedResponseState !== 'all' ||
       (allowSlaStatusFilter && selectedSlaStatus !== 'all');
-  }, [selectedBoards, excludedBoards, selectedClient, selectedContact, selectedStatus, selectedPriority, selectedCategories, excludedCategories, searchQuery, selectedTags, selectedAssignees, selectedTeams, includeUnassigned, selectedDueDateFilter, selectedResponseState, allowSlaStatusFilter, selectedSlaStatus, hasWhereTagFilters]);
+  }, [selectedBoards, excludedBoards, selectedContact, selectedStatus, selectedPriority, selectedCategories, excludedCategories, searchQuery, selectedTags, selectedAssignees, selectedTeams, includeUnassigned, selectedDueDateFilter, selectedResponseState, allowSlaStatusFilter, selectedSlaStatus, hasWhereTagFilters]);
 
   // Count of active filter groups (excludes the always-visible search box) — drives
   // the "Filters" button badge in the candidate #1 collapsed toolbar.
   const activeFilterCount = useMemo(() => {
     let n = 0;
     if (selectedBoards.length > 0 || excludedBoards.length > 0) n++;
-    if (selectedClient !== null) n++;
     if (selectedContact !== null) n++;
     if (selectedAssignees.length > 0 || selectedTeams.length > 0 || includeUnassigned) n++;
     if (selectedStatus !== TICKET_STATUS_FILTER_OPEN) n++;
@@ -727,7 +772,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     if (selectedTags.length > 0) n++;
     n += whereTagFilterCount;
     return n;
-  }, [selectedBoards, excludedBoards, selectedClient, selectedContact, selectedAssignees, selectedTeams, includeUnassigned, selectedStatus, selectedResponseState, selectedPriority, selectedDueDateFilter, allowSlaStatusFilter, selectedSlaStatus, selectedCategories, excludedCategories, selectedTags, whereTagFilterCount]);
+  }, [selectedBoards, excludedBoards, selectedContact, selectedAssignees, selectedTeams, includeUnassigned, selectedStatus, selectedResponseState, selectedPriority, selectedDueDateFilter, allowSlaStatusFilter, selectedSlaStatus, selectedCategories, excludedCategories, selectedTags, whereTagFilterCount]);
 
   // Candidate #1 toolbar: the picker controls collapse behind a "Filters" button.
   const [showFilters, setShowFilters] = useState(false);
@@ -748,8 +793,8 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       try {
         // 'all' rather than 'active': a ticket can name a contact who has since
         // been deactivated, and that ticket still has to be findable.
-        const contacts = selectedClient
-          ? await getContactsByClient(selectedClient, 'all')
+        const contacts = scopedClientId
+          ? await getContactsByClient(scopedClientId, 'all')
           : await getAllActiveContacts();
         if (!cancelled) setContactOptions(contacts);
       } catch {
@@ -758,7 +803,15 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       }
     })();
     return () => { cancelled = true; };
-  }, [needsContactOptions, selectedClient]);
+  }, [needsContactOptions, scopedClientId]);
+  // Outside the one-client scope the list is tenant-wide, so the row narrows it here. The applied
+  // contact always stays listed so the control can show (and clear) it.
+  const visibleContactOptions = useMemo(
+    () => scopedClientId
+      ? contactOptions
+      : contactOptions.filter((c) => c.contact_name_id === selectedContact || clientRowAllows(clientRow, c.client_id)),
+    [contactOptions, scopedClientId, clientRow, selectedContact],
+  );
 
   const handleTableSortChange = useCallback((columnId: string, direction: 'asc' | 'desc') => {
     if (columnId === sortBy && direction === sortDirection) {
@@ -869,8 +922,9 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
   // Board tab strip: open-ticket counts are decoration, so they load out of band
   // and the tabs render without pills until (or unless) the stats arrive.
-  const [boardStats, setBoardStats] = useState<Record<string, BoardListStats> | null>(null);
+  const [boardStats, setBoardStats] = useState<Record<string, BoardListStats> | null>(initialBoardStats ?? null);
   useEffect(() => {
+    if (initialBoardStats) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -886,14 +940,19 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialBoardStats]);
 
   // Board identity (manager, SLA policy) for the header. Loaded out of band
   // alongside the stats, for the same reason: the header's identity is the part
   // that must be instant, and its ownership line is decoration that can arrive a
   // beat later without the header ever looking broken.
-  const [boardIdentities, setBoardIdentities] = useState<Record<string, BoardIdentity> | null>(null);
+  const [boardIdentities, setBoardIdentities] = useState<Record<string, BoardIdentity> | null>(
+    () => (initialBoardIdentities
+      ? Object.fromEntries(initialBoardIdentities.map(row => [row.boardId, row]))
+      : null)
+  );
   useEffect(() => {
+    if (initialBoardIdentities) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -906,11 +965,12 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [initialBoardIdentities]);
 
   // Presentation-only gate on the save/reset items; the actions enforce it too.
-  const [canManageViewDefaults, setCanManageViewDefaults] = useState(false);
+  const [canManageViewDefaults, setCanManageViewDefaults] = useState(initialCanManageViewDefaults === true);
   useEffect(() => {
+    if (initialCanManageViewDefaults !== undefined) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -921,7 +981,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [initialCanManageViewDefaults]);
 
   const [isSavingView, setIsSavingView] = useState(false);
 
@@ -1047,7 +1107,6 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     if (f.excludeBoardIds && f.excludeBoardIds.length > 0) {
       params.set('excludeBoardIds', f.excludeBoardIds.join(','));
     }
-    if (f.clientId) params.set('clientId', f.clientId);
     if (f.contactId) params.set('contactId', f.contactId);
     if (f.statusId && f.statusId !== TICKET_STATUS_FILTER_OPEN) params.set('statusId', f.statusId);
     if (f.priorityId && f.priorityId !== 'all') params.set('priorityId', f.priorityId);
@@ -1413,7 +1472,6 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     priorityId: selectedPriority,
     categoryIds: selectedCategories.length > 0 ? selectedCategories : undefined,
     excludeCategoryIds: excludedCategories.length > 0 ? excludedCategories : undefined,
-    clientId: selectedClient ?? undefined,
     contactId: selectedContact ?? undefined,
     searchQuery: debouncedSearchQuery,
     boardFilterState: boardFilterState,
@@ -1433,7 +1491,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     where: selectedWhere,
   }), [
     selectedBoards, excludedBoards, selectedStatus, selectedPriority, selectedCategories, excludedCategories,
-    selectedClient, selectedContact, debouncedSearchQuery, boardFilterState, selectedTags,
+    selectedContact, debouncedSearchQuery, boardFilterState, selectedTags,
     selectedAssignees, selectedTeams, includeUnassigned, selectedDueDateFilter,
     filterValues.dueDateFrom, filterValues.dueDateTo, selectedResponseState,
     allowSlaStatusFilter, selectedSlaStatus, sortBy, sortDirection, bundleView, selectedWhere,
@@ -1762,6 +1820,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const columns = useMemo(() => {
     const baseColumns = createTicketColumns({
       categories,
+      categoryAliases,
       boards,
       // The live view outranks the tenant document here: the View menu is
       // interaction state layered over the resolved board->tenant->catalog
@@ -1918,6 +1977,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     return workspaceReadOnly ? [selectionColumn, ...listColumns] : [selectionColumn, ...listColumns, actionsColumn];
   }, [
     categories,
+    categoryAliases,
     boards,
     displaySettings,
     viewPresentation,
@@ -2335,16 +2395,23 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     });
   }, [onFilterChange]);
 
-  // Client and contact move together: a contact that does not belong to the
-  // newly selected client is cleared in the *same* update, so one click is one
-  // debounced fetch and no intermediate state applies both at once.
-  const handleClientSelect = useCallback((clientId: string | null) => {
+  // Every `where` control and chip changes the row through here. Client and contact move together:
+  // a contact the client row forbids is cleared in the *same* update, so one click is one debounced
+  // fetch and no intermediate state applies both at once.
+  const handleWhereChange = useCallback((nextWhere: PredicateGroup | undefined) => {
+    const nextClientRow = getWhereTagSelection(nextWhere, 'client.id');
+    const sameRow = JSON.stringify(nextClientRow) === JSON.stringify(clientRow);
+    if (sameRow || !selectedContact) {
+      onFilterChange({ where: nextWhere });
+      return;
+    }
     onFilterChange(contactFilterUpdateForClientChange({
-      nextClientId: clientId,
+      currentWhere: nextWhere,
+      nextSelection: nextClientRow,
       currentContactId: selectedContact,
       contactClientId: contactOptions.find((c) => c.contact_name_id === selectedContact)?.client_id,
     }));
-  }, [onFilterChange, selectedContact, contactOptions]);
+  }, [onFilterChange, clientRow, selectedContact, contactOptions]);
 
   const handleContactSelect = useCallback((contactId: string) => {
     onFilterChange({ contactId: contactId || undefined });
@@ -2369,7 +2436,6 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       boardId: undefined,
       boardIds: undefined,
       excludeBoardIds: undefined,
-      clientId: undefined,
       contactId: undefined,
       statusId: TICKET_STATUS_FILTER_OPEN,
       priorityId: 'all',
@@ -2424,11 +2490,6 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       });
     });
 
-    if (selectedClient) {
-      const name = (selectedClientLabel?.id === selectedClient ? selectedClientLabel.name : null) ?? t('fields.client', 'Client');
-      chips.push({ key: `client:${selectedClient}`, label: `${t('fields.client', 'Client')}: ${name}`, onRemove: () => handleClientSelect(null) });
-    }
-
     if (selectedContact) {
       const contactLabel = t('fields.contact', 'Contact');
       const name = contactOptions.find((c) => c.contact_name_id === selectedContact)?.full_name ?? contactLabel;
@@ -2440,8 +2501,8 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     }
 
     selectedAssignees.forEach((userId) => {
-      const u = initialUsers.find((x) => x.user_id === userId);
-      const name = u ? `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim() || t('fields.assignedTo', 'Assignee') : t('fields.assignedTo', 'Assignee');
+      const u = userId === TICKET_ASSIGNEE_ME ? undefined : initialUsers.find((x) => x.user_id === userId);
+      const name = userId === TICKET_ASSIGNEE_ME ? t('filters.me', 'Me') : u ? `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim() || t('fields.assignedTo', 'Assignee') : t('fields.assignedTo', 'Assignee');
       chips.push({
         key: `assignee:${userId}`,
         label: name,
@@ -2538,15 +2599,25 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
     whereFilterChips(
       selectedWhere,
-      (descriptor, valueId) => ('tags' in descriptor.options
-        ? whereTagDefinitions[descriptor.path as 'contact.tags' | 'client.tags'].find((d) => d.tag_id === valueId)?.tag_text
-        : whereLocationLabelById.get(valueId)),
+      (descriptor, valueId) => {
+        if ('tags' in descriptor.options) {
+          return whereTagDefinitions[descriptor.path as 'contact.tags' | 'client.tags'].find((d) => d.tag_id === valueId)?.tag_text;
+        }
+        if ('clients' in descriptor.options) {
+          // Still resolving: a neutral ellipsis, never the id. Resolved-but-missing falls through
+          // to the descriptor's "Unknown client" label.
+          return clientNames.clients[valueId]?.client_name ?? (clientNames.unresolved.has(valueId) ? undefined : '…');
+        }
+        return whereLocationLabelById.get(valueId);
+      },
       (descriptor) => t(descriptor.labelKey, descriptor.defaultLabel),
+      WHERE_FILTERS,
+      (descriptor) => descriptor.unknownValue ? t(descriptor.unknownValue.labelKey, descriptor.unknownValue.defaultLabel) : undefined,
     ).forEach((chip) => {
       chips.push({
         key: chip.key,
         label: chip.label,
-        onRemove: () => onFilterChange({ where: chip.clear() }),
+        onRemove: () => handleWhereChange(chip.clear()),
       });
     });
 
@@ -2554,7 +2625,52 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       ...chip,
       removeLabel: t('filters.removeFilterChip', 'Remove filter: {{label}}', { label: chip.label }),
     }));
-  }, [selectedBoards, excludedBoards, boards, selectedClient, selectedClientLabel, selectedContact, contactOptions, selectedAssignees, initialUsers, selectedTeams, teams, includeUnassigned, selectedStatus, statusOptions, selectedResponseState, selectedPriority, priorityOptions, selectedDueDateFilter, dueDateFilterValue, allowSlaStatusFilter, selectedSlaStatus, selectedCategories, excludedCategories, categories, selectedTags, selectedWhere, whereTagDefinitions, whereLocationLabelById, handleBoardSelect, handleClientSelect, handleContactSelect, handleCategorySelect, onFilterChange, t]);
+  }, [selectedBoards, excludedBoards, boards, selectedContact, contactOptions, selectedAssignees, initialUsers, selectedTeams, teams, includeUnassigned, selectedStatus, statusOptions, selectedResponseState, selectedPriority, priorityOptions, selectedDueDateFilter, dueDateFilterValue, allowSlaStatusFilter, selectedSlaStatus, selectedCategories, excludedCategories, categories, selectedTags, selectedWhere, whereTagDefinitions, whereLocationLabelById, clientNames, handleWhereChange, handleBoardSelect, handleContactSelect, handleCategorySelect, onFilterChange, t]);
+
+  // One control per `where` descriptor row; the row's options source picks the control, and its
+  // placement picks the toolbar row. Every change goes through handleWhereChange.
+  const renderWhereFilter = (descriptor: WhereFilterDescriptor) => {
+    const selection = getWhereTagSelection(selectedWhere, descriptor.path);
+    const onChange = (next: WhereSelection | null) =>
+      handleWhereChange(setWhereTagSelection(selectedWhere, descriptor.path, next));
+    if ('tags' in descriptor.options) {
+      return (
+        <WhereTagFilter
+          key={descriptor.path}
+          id={`${id}-where-${descriptor.options.tags}-tags`}
+          label={t(descriptor.labelKey, descriptor.defaultLabel)}
+          definitions={whereTagDefinitions[descriptor.path as 'contact.tags' | 'client.tags']}
+          selection={selection}
+          onChange={onChange}
+        />
+      );
+    }
+    if ('clients' in descriptor.options) {
+      return (
+        <WhereClientFilter
+          key={descriptor.path}
+          id={`${id}-where-client`}
+          searchClients={searchClientsForPicker}
+          selection={selection}
+          onChange={onChange}
+          filterState={clientFilterState}
+          onFilterStateChange={handleClientFilterStateChange}
+          clientTypeFilter={clientTypeFilter}
+          onClientTypeFilterChange={handleClientTypeFilterChange}
+        />
+      );
+    }
+    return (
+      <WhereLocationFilter
+        key={descriptor.path}
+        id={`${id}-where-${descriptor.options.locations}-location`}
+        label={t(descriptor.labelKey, descriptor.defaultLabel)}
+        options={whereLocationOptions}
+        selection={selection}
+        onChange={onChange}
+      />
+    );
+  };
 
   return (
     <>
@@ -2641,11 +2757,11 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
           )}
         </>
       )}
-      {listCallout}
+      {listCallout ? <React.Fragment key="list-callout">{listCallout}</React.Fragment> : null}
       <ListCard>
         {(changeCounts.newCount > 0 || changeCounts.updatedCount > 0) && (
           <button id="refresh-ticket-list-changes" type="button" onClick={() => void refreshChangedTickets()} disabled={isLoadingMore}
-            className="mb-3 w-full rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-left text-sm font-medium text-sky-900 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100 dark:hover:bg-sky-900 disabled:opacity-60"
+            className="chip-primary mb-3 w-full rounded-md px-3 py-2 text-left text-sm font-medium hover:underline disabled:opacity-60"
             aria-live="polite">
             {changeCounts.newCount > 0 && changeCounts.updatedCount > 0
               ? t(`live.both.${changeCounts.newCount === 1 ? 'oneNew' : 'manyNew'}.${changeCounts.updatedCount === 1 ? 'oneUpdated' : 'manyUpdated'}`,
@@ -2773,27 +2889,16 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                   allowEmpty={true}
                   className="text-sm min-w-[200px]"
                 />
-                <ClientPicker
-                  id='client-picker'
-                  data-automation-id={`${id}-client-picker`}
-                  searchClients={searchClientsForPicker}
-                  onSelect={handleClientSelect}
-                  selectedClientId={selectedClient}
-                  filterState={clientFilterState}
-                  onFilterStateChange={handleClientFilterStateChange}
-                  clientTypeFilter={clientTypeFilter}
-                  onClientTypeFilterChange={handleClientTypeFilterChange}
-                  fitContent={true}
-                />
+                {whereFiltersFor('primary').map(renderWhereFilter)}
                 <ContactPicker
                   id="contact-picker"
                   data-automation-id={`${id}-contact-picker`}
-                  contacts={contactOptions}
+                  contacts={visibleContactOptions}
                   value={selectedContact ?? ''}
                   onValueChange={handleContactSelect}
                   // Belt to the braces of the scoped fetch: even a mid-flight
                   // option list cannot offer another client's contact.
-                  clientId={selectedClient ?? undefined}
+                  clientId={scopedClientId ?? undefined}
                   placeholder={t('dashboard.filters.allContacts', 'All Contacts')}
                   buttonWidth="fit"
                   className="text-sm min-w-[180px]"
@@ -2811,6 +2916,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                     filterMode={true}
                     includeUnassigned={includeUnassigned}
                     onUnassignedChange={(value) => onFilterChange({ includeUnassigned: value })}
+                    pinnedOptions={assigneePinnedOptions}
                     placeholder={t('dashboard.filters.allAssignees', 'All Assignees')}
                     showSearch={true}
                     compactDisplay={true}
@@ -2972,31 +3078,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                   }}
                   onClearTags={() => onFilterChange({ tags: undefined })}
                 />
-                {WHERE_FILTERS.map((descriptor) => (
-                  'tags' in descriptor.options ? (
-                    <WhereTagFilter
-                      key={descriptor.path}
-                      id={`${id}-where-${descriptor.options.tags}-tags`}
-                      label={t(descriptor.labelKey, descriptor.defaultLabel)}
-                      definitions={whereTagDefinitions[descriptor.path as 'contact.tags' | 'client.tags']}
-                      selection={getWhereTagSelection(selectedWhere, descriptor.path)}
-                      onChange={(selection) =>
-                        onFilterChange({ where: setWhereTagSelection(selectedWhere, descriptor.path, selection) })
-                      }
-                    />
-                  ) : (
-                    <WhereLocationFilter
-                      key={descriptor.path}
-                      id={`${id}-where-${descriptor.options.locations}-location`}
-                      label={t(descriptor.labelKey, descriptor.defaultLabel)}
-                      options={whereLocationOptions}
-                      selection={getWhereTagSelection(selectedWhere, descriptor.path)}
-                      onChange={(selection) =>
-                        onFilterChange({ where: setWhereTagSelection(selectedWhere, descriptor.path, selection) })
-                      }
-                    />
-                  )
-                ))}
+                {whereFiltersFor('secondary').map(renderWhereFilter)}
                 </div>
               </div>
               </ListFilterPanel>

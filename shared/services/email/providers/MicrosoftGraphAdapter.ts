@@ -27,10 +27,12 @@ import {
   toSafeMicrosoftOAuthFailure,
 } from '../microsoftOAuthErrors';
 import { mapInboundRecommendations } from '../microsoftGraphDiagnostics';
+import { repairUtf8Mojibake } from '../inboundEmailMimeHelpers';
 import { getSecretProviderInstance } from '../../../core/secretProvider';
 import { resolveDeploymentCapabilities } from '../../../core/deploymentProfile';
 import { getAdminConnection } from '../../../db/admin';
 import { tenantDb } from '@alga-psa/db';
+import { getEmailWebhookBaseUrl } from '../webhookBaseUrl';
 import {
   getMicrosoftGraphBaseUrl,
   getMicrosoftTokenUrl,
@@ -116,6 +118,7 @@ export interface MicrosoftGraphSendMailResult {
 
 // Graph caps Outlook message subscriptions at 4,230 minutes; keep a safe 60-hour window.
 const MICROSOFT_MESSAGE_SUBSCRIPTION_EXPIRATION_MS = 60 * 60 * 60 * 1000;
+const ORPHAN_EXPIRATION_GRACE_MS = 5 * 60 * 1000;
 
 export interface MicrosoftGraphAdapterOptions {
   /** Keep refreshed credentials in memory without writing them to provider storage. */
@@ -757,18 +760,50 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
     return messages;
   }
 
-  /** Delete app-owned subscriptions for this webhook URL that are not the DB cursor. */
+  /** Remove untracked subscriptions for this mailbox and folder. */
   async cleanupOrphanedSubscriptions(): Promise<number> {
     const webhookUrl = this.config.webhook_notification_url;
     if (!webhookUrl) return 0;
+    const { resource } = await this.buildFolderResourcePath(this.config.folder_to_monitor || 'Inbox');
     const response = await this.httpClient.get('/subscriptions');
     const currentId = this.config.webhook_subscription_id;
-    const orphans = (response.data?.value || []).filter(
-      (subscription: any) => subscription?.notificationUrl === webhookUrl && subscription?.id !== currentId
+    const candidates = (response.data?.value || []).filter(
+      (subscription: any) =>
+        typeof subscription?.id === 'string' &&
+        subscription.id !== currentId &&
+        subscription.notificationUrl === webhookUrl &&
+        subscription.changeType === 'created' &&
+        typeof subscription.resource === 'string' &&
+        subscription.resource.replace(/^\//, '') === resource.replace(/^\//, '')
     );
+    if (candidates.length === 0) return 0;
+
+    // Untracked does not mean obsolete: a live subscription can be untracked after
+    // local ID loss or while a registration has not yet saved its ID. Only rows
+    // with a parseable expirationDateTime already past (plus a grace margin) are
+    // provably stale; everything else is kept.
+    const staleBefore = Date.now() - ORPHAN_EXPIRATION_GRACE_MS;
+    const staleCandidates = candidates.filter((subscription: any) => {
+      const expiresAt =
+        typeof subscription.expirationDateTime === 'string' ? Date.parse(subscription.expirationDateTime) : NaN;
+      if (Number.isFinite(expiresAt) && expiresAt < staleBefore) return true;
+      this.log('info', 'Keeping Microsoft subscription because staleness is unproven', {
+        subscriptionId: subscription.id,
+      });
+      return false;
+    });
+    if (staleCandidates.length === 0) return 0;
+
+    // An OAuth application and callback can be shared across mailbox providers.
+    const knex = await getAdminConnection();
+    const trackedIds = await tenantDb(knex, this.config.tenant)
+      .unscoped('microsoft_email_provider_config', 'protect subscription IDs tracked by any mailbox provider')
+      .whereIn('webhook_subscription_id', staleCandidates.map((subscription: { id: string }) => subscription.id))
+      .pluck('webhook_subscription_id');
 
     let deleted = 0;
-    for (const orphan of orphans) {
+    for (const orphan of staleCandidates) {
+      if (trackedIds.includes(orphan.id)) continue;
       try {
         await this.httpClient.delete(`/subscriptions/${encodeURIComponent(String(orphan.id))}`);
         deleted += 1;
@@ -932,11 +967,19 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
       const newExpiry = new Date(
         Date.now() + MICROSOFT_MESSAGE_SUBSCRIPTION_EXPIRATION_MS
       ).toISOString();
-      
+      const hasPublicWebhookOverride = Boolean(process.env.PUBLIC_WEBHOOK_BASE_URL?.trim());
+      const webhookUrl = hasPublicWebhookOverride
+        ? `${getEmailWebhookBaseUrl()}/api/email/webhooks/microsoft`
+        : undefined;
+
       await this.httpClient.patch(`/subscriptions/${this.config.webhook_subscription_id}`, {
         expirationDateTime: newExpiry,
+        ...(webhookUrl ? { notificationUrl: webhookUrl } : {}),
       });
 
+      if (webhookUrl) {
+        this.config.webhook_notification_url = webhookUrl;
+      }
       this.config.webhook_expires_at = newExpiry;
       this.config.last_subscription_renewal = new Date().toISOString();
 
@@ -1021,7 +1064,7 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
           email: recipient.emailAddress?.address || '',
           name: recipient.emailAddress?.name,
         })),
-        subject: message.subject || '',
+        subject: repairUtf8Mojibake(message.subject || ''),
         body: {
           text: textBody,
           html: htmlBody,

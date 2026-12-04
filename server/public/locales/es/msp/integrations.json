@@ -1225,11 +1225,23 @@
           "viewDetails": "Ver detalles"
         },
         "details": {
+          "contactsFailed_one": "{{count}} contacto con error",
+          "contactsFailed_other": "{{count}} contactos con error",
+          "failureEntry": "{{user}} ({{stage}}): {{message}}",
+          "moreFailures": "y {{count}} más",
           "noResults": "No se registraron resultados de inquilino.",
+          "noticeHeading": "Notas",
+          "stages": {
+            "create": "creación",
+            "link": "vinculación",
+            "match": "coincidencia"
+          },
           "stats": "creados {{created}}, vinculados {{linked}}, actualizados {{updated}}, ambiguos {{ambiguous}}, inactivados {{inactivated}}",
+          "summaryFailed": "Contactos con errores: {{count}}",
           "summarySkipped": "Resultados de aprovisionamiento omitidos: {{count}}",
           "tenantHeader": "Inquilino {{tenant}} · {{status}}",
-          "unknownTenant": "desconocido"
+          "unknownTenant": "desconocido",
+          "userUnknown": "usuario desconocido"
         },
         "empty": "Aún no se encontraron ejecuciones de sincronización.",
         "errors": {
@@ -4766,6 +4778,7 @@
       "contentRequired": "El contenido CSV es obligatorio"
     },
     "clientLookup": {
+      "permissionDenied": "No tiene permiso para crear contactos para este cliente",
       "contactWithoutClient": "Ya existe en el sistema un contacto con esta dirección de correo electrónico sin asignación de cliente",
       "emailOnAnotherClient": "Este correo electrónico ya está asociado a otro cliente",
       "emailOnAnotherClientNamed": "Este correo electrónico ya está asociado a {{clientName}}"

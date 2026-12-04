@@ -269,6 +269,7 @@
         "sendInvitation": "Impossibile inviare l'invito",
         "sendInvitationManual": "Impossibile inviare l'invito. Puo inviarlo manualmente dall'elenco utenti.",
         "createClientPortalUser": "Impossibile creare l'utente del portale clienti",
+        "portalRoleNotConfigured": "Nessun ruolo del portale clienti è configurato per questa organizzazione. Configuri un ruolo del portale clienti e riprovi.",
         "clipboardUnavailable": "L'API degli appunti non e disponibile in questo browser.",
         "copyPortalLink": "Impossibile copiare il link di accesso al portale",
         "fillRequiredFields": "Compila tutti i campi obbligatori",
@@ -286,6 +287,8 @@
         "contactNotFound": "Contatto non trovato.",
         "contactMissingEmailGeneric": "Il contatto non ha un indirizzo e-mail. Aggiungi un indirizzo e-mail al contatto prima di inviare un invito.",
         "contactInvalidEmail": "Il contatto ha un indirizzo e-mail non valido. Aggiorna il contatto con un indirizzo e-mail valido prima di inviare un invito.",
+        "contactInactive": "Questo contatto è inattivo. Riattiva il contatto prima di invitarlo al portale clienti.",
+        "invitationRateLimited": "Troppi tentativi di invito per questo contatto. Riprova più tardi.",
         "invalidEmail": "Inserisci un indirizzo e-mail valido",
         "noDefaultClient": "Nessun client predefinito configurato per questo tenant. Imposta un client predefinito nelle Impostazioni generali.",
         "noDefaultLocation": "Il client predefinito deve avere una sede predefinita configurata per inviare inviti al portale.",
@@ -637,7 +640,8 @@
         "down": "Giù",
         "remove": "Rimuovi",
         "addStatus": "Aggiungi stato",
-        "back": "Torna alle Bacheche"
+        "back": "Torna alle Bacheche",
+        "changeBoardType": "Cambia tipo di bacheca"
       },
       "fields": {
         "boardName": {
@@ -670,6 +674,7 @@
           "label": "Priorità predefinita",
           "placeholder": "Selezionare la priorità predefinita",
           "help": "I nuovi ticket su questa bacheca utilizzeranno questa priorità per impostazione predefinita",
+          "mismatch": "La priorità predefinita salvata non è tra quelle offerte da questa bacheca, quindi viene ignorata. Scelga una priorità per questa bacheca.",
           "none": "Nessuna"
         },
         "slaPolicy": {
@@ -726,6 +731,12 @@
         "defaultBoard": {
           "label": "Bacheca predefinita per i ticket del portale clienti",
           "help": "I nuovi ticket inviati dal portale clienti vengono assegnati a questa bacheca. Solo una bacheca può essere quella predefinita."
+        },
+        "boardType": {
+          "label": "Tipo di bacheca",
+          "itil": "Categorie e priorità ITIL standard",
+          "custom": "Categorie e priorità proprie di questo spazio di lavoro",
+          "mixed": "Categorie: {{categories}}. Priorità: {{priorities}}."
         }
       },
       "dialog": {
@@ -749,7 +760,20 @@
         "importNewName": "Importa con un nome diverso:",
         "importWithOrder": "Importa con ordine {{order}}",
         "importWithResolutions": "Importa con risoluzioni",
-        "removesIntro": "L’eliminazione di questa bacheca rimuoverà anche:"
+        "removesIntro": "L’eliminazione di questa bacheca rimuoverà anche:",
+        "changeBoardTypeTitle": "Cambia tipo di bacheca",
+        "changeBoardTypeConfirm": "Cambia tipo di bacheca",
+        "changeBoardTypeLoading": "Verifica del contenuto di questa bacheca…",
+        "changeBoardTypeToItil": "La bacheca «{{board}}» userà le categorie e le priorità ITIL standard.",
+        "changeBoardTypeToCustom": "La bacheca «{{board}}» userà le categorie e le priorità proprie di questo spazio di lavoro.",
+        "changeBoardTypeKeeps": "Nulla sulla bacheca viene riscritto. Questi elementi mantengono una priorità che la bacheca non offrirà più e richiedono attenzione:",
+        "changeBoardTypeTickets": "{{count}} ticket aperti",
+        "changeBoardTypeInboundDefaults": "{{count}} impostazioni predefinite per le e-mail in arrivo",
+        "changeBoardTypeTemplates": "{{count}} modelli di ticket",
+        "changeBoardTypeSchedules": "{{count}} pianificazioni ricorrenti",
+        "changeBoardTypeSlaNone": "Questa bacheca non ha una policy SLA, quindi i nuovi ticket non ricevono scadenze.",
+        "changeBoardTypeSlaNoTargets": "La policy «{{policy}}» non ha obiettivi per le priorità che questa bacheca userà, quindi i nuovi ticket non ricevono scadenze.",
+        "changeBoardTypeSlaOk": "La policy «{{policy}}» resta assegnata a questa bacheca."
       },
       "importTable": {
         "active": "Attivo"
@@ -801,7 +825,10 @@
           "created": "Bacheca creata con successo",
           "updated": "Bacheca aggiornata con successo",
           "deleted": "Bacheca eliminata con successo",
-          "imported": "Bacheche importate con successo"
+          "imported": "Bacheche importate con successo",
+          "deletedWithCategories": "Bacheca eliminata. Categorie eliminate: {{deletedCount}}. Categorie mantenute per i ticket su altre bacheche: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Priorità ITIL eliminate: {{count}}.",
+          "itilPrioritiesRetained": "Alcune priorità ITIL sono state mantenute perché sono ancora in uso."
         },
         "error": {
           "fetchFailed": "Impossibile caricare le bacheche",
@@ -868,7 +895,7 @@
           "assignment": "Assegnazione e SLA",
           "assignmentHelp": "Instradamento predefinito, SLA e responsabile della bacheca",
           "notifications": "Notifiche",
-          "notificationsHelp": "Avvisa i tecnici dei nuovi ticket e dei cambi di stato e imposta gli osservatori predefiniti",
+          "notificationsHelp": "Avvisa i tecnici dei nuovi ticket, dei cambi di stato e delle risposte dei clienti sui ticket non assegnati e imposta gli osservatori predefiniti",
           "notificationsRulesLabel": "Regole di notifica",
           "notificationsRulesHelp": "I destinatari ricevono una notifica per evento. Non vengono aggiunti come osservatori.",
           "notificationsAddRule": "Aggiungi regola",
@@ -876,6 +903,7 @@
           "notificationsRuleEnabled": "Attivata",
           "notificationsRemoveRule": "Rimuovi regola",
           "notificationsOnCreate": "Quando viene creato un ticket su questa bacheca",
+          "notificationsOnClientReplyUnassigned": "Quando un cliente risponde su un ticket non assegnato",
           "notificationsOnStatus": "Quando un ticket passa allo stato",
           "notificationsNoStatuses": "Gli stati possono essere selezionati dopo aver salvato la bacheca.",
           "notificationsRecipients": "Notifica a",
@@ -888,7 +916,7 @@
           "notificationsDefaultWatchers": "Osservatori predefiniti",
           "notificationsDefaultWatchersPlaceholder": "Seleziona utenti...",
           "notificationsDefaultWatchersHelp": "Aggiunti all'elenco degli osservatori di ogni nuovo ticket di questa bacheca e avvisati di ogni aggiornamento successivo.",
-          "notificationsTriggerRequired": "Ogni regola di notifica richiede almeno un attivatore: la creazione di un ticket o uno stato.",
+          "notificationsTriggerRequired": "Ogni regola di notifica richiede almeno un attivatore: la creazione di un ticket, la risposta di un cliente su un ticket non assegnato o uno stato.",
           "notificationsRecipientRequired": "Ogni regola di notifica richiede almeno un utente, un team o un indirizzo e-mail da notificare.",
           "notificationsFetchFailed": "Impossibile caricare le impostazioni di notifica",
           "notificationsStatusRemapFailed": "La bacheca è stata creata, ma lo stato di una regola di notifica non ha potuto essere associato alla nuova bacheca. Aggiungi di nuovo le regole di notifica.",
@@ -980,6 +1008,9 @@
         "cannedResponses_other": "risposte predefinite della bacheca",
         "cannedResponses_few": "risposte predefinite della bacheca",
         "cannedResponses_many": "risposte predefinite della bacheca"
+      },
+      "errors": {
+        "noCustomPriorities": "Questa organizzazione non ha priorità proprie per i ticket, quindi non è possibile disattivare le priorità ITIL per una bacheca. Crei prima una priorità."
       }
     },
     "priorities": {
@@ -1432,7 +1463,13 @@
       "appointmentsHelp": "Consenta ai clienti di visualizzare e richiedere appuntamenti dal portale clienti.",
       "appointmentsEnabled": "Gli appuntamenti sono ora disponibili nel portale clienti",
       "appointmentsDisabled": "Gli appuntamenti sono ora nascosti nel portale clienti",
-      "updateFailed": "Impossibile aggiornare le funzionalità del portale clienti"
+      "updateFailed": "Impossibile aggiornare le funzionalità del portale clienti",
+      "invitationValidityLabel": "Validità dell’invito",
+      "invitationValidityHelp": "Per quanto tempo un link di invito al portale clienti rimane utilizzabile. Si applica agli inviti inviati da ora in poi; gli inviti già inviati mantengono il periodo con cui sono stati inviati. Il reinvio restituisce all’invito il periodo completo.",
+      "invitationValidityOption_one": "{{count}} giorno",
+      "invitationValidityOption_other": "{{count}} giorni",
+      "invitationValidityUpdated_one": "I nuovi inviti rimarranno validi per {{count}} giorno",
+      "invitationValidityUpdated_other": "I nuovi inviti rimarranno validi per {{count}} giorni"
     },
     "branding": {
       "title": "Branding e aspetto",
@@ -2540,7 +2577,15 @@
         "missingRequired": "Campi obbligatori non associati: {{fields}}",
         "duplicate": "Un campo personalizzato è associato più volte. Scegli una destinazione univoca per ogni origine.",
         "samples_few": "{{sample}} · {{count}} voci",
-        "samples_many": "{{sample}} · {{count}} voci"
+        "samples_many": "{{sample}} · {{count}} voci",
+        "kinds": {
+          "text": "Testo",
+          "number": "Numero",
+          "boolean": "Booleano",
+          "date": "Data",
+          "select": "Selezione",
+          "url": "URL"
+        }
       },
       "actions": {
         "back": "Torna alle migrazioni",
@@ -2552,7 +2597,8 @@
         "noImportableRecords": "Questo pacchetto non conteneva record importabili.",
         "permissionDenied": "Non hai l'autorizzazione per importare o esportare dati.",
         "invalidSpreadsheet": "Impossibile leggere questo foglio di calcolo. Verifica che sia un file CSV o XLSX valido e riprova.",
-        "notAmpPackage": "Questo file non è un pacchetto AMP. Carica un file .amp o .sqlite.",
+        "notAmpPackage": "Questo file non è un pacchetto AMP. Carica un file .amp.",
+        "unsupportedAmpFormat": "Questo pacchetto usa un formato AMP precedente (un semplice file SQLite, AMP 1.x) che non è più supportato. Esportalo di nuovo come pacchetto AMP 2.",
         "tooLarge": "Questo caricamento supera la dimensione massima consentita.",
         "sizeMismatch": "Il caricamento non è stato completato. Riprova.",
         "noRecognizedHeaders": "Nessuna delle colonne di questo foglio di calcolo è stata riconosciuta. Controlla la riga di intestazione e riprova.",
@@ -2562,7 +2608,14 @@
         "unknown": "Caricamento non riuscito. Riprova.",
         "loadJobs": "Impossibile caricare i job di migrazione.",
         "loadJob": "Impossibile caricare il job di migrazione.",
-        "jobNotFound": "Job di migrazione non trovato."
+        "jobNotFound": "Job di migrazione non trovato.",
+        "notAuthenticated": "Nessun utente autenticato trovato.",
+        "noTenant": "Nessun tenant trovato.",
+        "configurationState": "La configurazione non può essere modificata quando il job è nello stato «{{state}}».",
+        "preflightState": "Non è possibile eseguire la verifica preliminare di un job nello stato «{{state}}».",
+        "cancelState": "Non è possibile annullare un job nello stato «{{state}}».",
+        "cleanPreflightRequired": "È possibile eseguire solo un job che ha superato la verifica preliminare. Esegui prima la verifica.",
+        "schedulingFailed": "La pianificazione del job di migrazione è terminata senza restituire un ID del job."
       },
       "preflight": {
         "title": "Verifica preliminare",
@@ -2604,7 +2657,23 @@
       },
       "run": {
         "queued": "Migrazione in coda",
-        "applying": "Migrazione in corso"
+        "applying": "Migrazione in corso",
+        "description": "Le entità vengono applicate nell’ordine delle dipendenze, una fase alla volta. Questa vista si aggiorna automaticamente ogni pochi secondi.",
+        "cancel": "Annulla migrazione",
+        "cancelError": "Impossibile richiedere l’annullamento.",
+        "waiting": "In attesa che il processo in background segnali l’avanzamento per entità…",
+        "cancelTitle": "Annullare questa migrazione?",
+        "cancelMessage": "Il processo in background si arresta al prossimo punto di controllo. I record già applicati vengono mantenuti e riportati nei risultati; nessuna modifica viene annullata.",
+        "keepRunning": "Continua l’esecuzione",
+        "columns": {
+          "phase": "Fase",
+          "entity": "Entità",
+          "state": "Stato",
+          "applied": "Applicati",
+          "skipped": "Ignorati",
+          "failed": "Non riusciti",
+          "planned": "Pianificati"
+        }
       },
       "badges": {
         "nothingImported": "Niente importato"
@@ -2717,7 +2786,8 @@
         "general": {
           "title": "Generale",
           "defaultClient": "Cliente predefinito per i record orfani",
-          "defaultClientHelp": "I contatti e gli asset la cui organizzazione non può essere identificata vengono associati a questo cliente."
+          "defaultClientHelp": "I contatti e gli asset la cui organizzazione non può essere identificata vengono associati a questo cliente.",
+          "clearDefaultClient": "Cancella"
         },
         "saved": "Configurazione salvata. Esegui la verifica preliminare per convalidarla rispetto ai record preparati.",
         "saving": "Salvataggio…",
@@ -2738,7 +2808,11 @@
           "descriptionPrefix": "Un Alga Migration Package (",
           "descriptionSuffix": ") è un archivio portabile e convalidato di organizzazioni, sedi, contatti, ticket, commenti e asset esportati da un altro sistema. Caricane uno per esaminarne il contenuto, associarne i dati di riferimento a questo tenant ed eseguire un'importazione verificata in via preliminare e ripetibile senza duplicazioni.",
           "docsLink": "Leggi la guida al pacchetto AMP"
-        }
+        },
+        "failedCount_one": "{{count}} non riuscito",
+        "failedCount_other": "{{count}} non riusciti",
+        "failedCount_few": "{{count}} non riusciti",
+        "failedCount_many": "{{count}} non riusciti"
       },
       "upload": {
         "title": "Carica pacchetto di migrazione",
@@ -2750,7 +2824,9 @@
         "stagedWithDiagnostics": "Il pacchetto è stato preparato, ma alcuni dati di origine richiedono la tua attenzione prima di eseguire l'importazione:",
         "continueToConfigure": "Continua con la configurazione",
         "uploading": "Caricamento…",
-        "submit": "Carica"
+        "submit": "Carica",
+        "tableCaption": "(tabella: {{table}})",
+        "recordCaption": "(record: {{recordId}})"
       },
       "detail": {
         "source": "Origine: {{system}}",
@@ -2763,6 +2839,172 @@
         "inspectingRefresh": ". Questa vista si aggiorna automaticamente.",
         "rejectedBody": "Questo pacchetto è stato rifiutato durante l'ispezione; non è stato preparato alcun record e non verrà importato nulla dal pacchetto. Correggi il pacchetto nel sistema di origine e caricane uno nuovo.",
         "rejectionDetails": "Dettagli del rifiuto"
+      },
+      "entities": {
+        "organizations": "Organizzazioni",
+        "locations": "Sedi",
+        "contacts": "Contatti",
+        "tickets": "Ticket",
+        "ticket_comments": "Commenti dei ticket",
+        "assets": "Asset",
+        "products": "Prodotti",
+        "vendor_products": "Listino del fornitore",
+        "people": "Persone",
+        "work_boards": "Bacheche",
+        "work_statuses": "Stati",
+        "work_priorities": "Priorità",
+        "projects": "Progetti",
+        "project_phases": "Fasi del progetto",
+        "project_states": "Stati del progetto",
+        "work_items": "Attività",
+        "work_dependencies": "Dipendenze delle attività",
+        "work_checklists": "Liste di controllo delle attività",
+        "work_messages": "Commenti delle attività",
+        "work_reactions": "Reazioni alle attività",
+        "time_periods": "Periodi di tempo",
+        "time_sheets": "Fogli ore",
+        "time_records": "Inserimenti ore",
+        "time_comments": "Commenti dei fogli ore",
+        "calendar_entries": "Voci del calendario",
+        "interactions": "Interazioni",
+        "appointments": "Appuntamenti",
+        "meetings": "Riunioni",
+        "document_types": "Tipi di documento",
+        "documents": "Documenti",
+        "document_revisions": "Revisioni dei documenti",
+        "document_text": "Testo dei documenti",
+        "document_blocks": "Blocchi dei documenti",
+        "knowledge_articles": "Articoli della base di conoscenza",
+        "knowledge_relations": "Relazioni tra articoli della base di conoscenza",
+        "workflow_definitions": "Definizioni dei workflow",
+        "workflow_versions": "Versioni dei workflow",
+        "workflow_forms": "Moduli dei workflow",
+        "workflow_form_schemas": "Schemi dei moduli dei workflow",
+        "workflow_task_types": "Tipi di attività dei workflow",
+        "workflow_tasks": "Attività dei workflow",
+        "workflow_history": "Cronologia dei workflow",
+        "teams": "Team",
+        "roles": "Ruoli",
+        "permissions": "Autorizzazioni",
+        "ticket_checklists": "Liste di controllo dei ticket",
+        "ticket_reactions": "Reazioni ai ticket",
+        "business_calendars": "Calendari lavorativi",
+        "business_hours": "Orari lavorativi",
+        "holidays": "Festività",
+        "service_policies": "Criteri di servizio",
+        "service_targets": "Obiettivi di servizio",
+        "time_change_requests": "Richieste di modifica degli inserimenti ore",
+        "availability": "Disponibilità",
+        "availability_exceptions": "Eccezioni di disponibilità",
+        "document_folders": "Cartelle dei documenti",
+        "knowledge_reviewers": "Revisori degli articoli della base di conoscenza",
+        "knowledge_templates": "Modelli di articoli della base di conoscenza",
+        "files": "File",
+        "meeting_artifacts": "Materiali delle riunioni",
+        "document_links": "Collegamenti ai documenti",
+        "interaction_kinds": "Tipi di interazione",
+        "service_types": "Tipi di servizio",
+        "services": "Servizi",
+        "team_memberships": "Appartenenze ai team",
+        "person_roles": "Ruoli utente",
+        "role_grants": "Autorizzazioni dei ruoli",
+        "calendar_assignees": "Assegnatari del calendario",
+        "working_hours": "Orari di lavoro",
+        "project_ticket_links": "Collegamenti tra progetti e ticket",
+        "conversation_threads": "Discussioni",
+        "conversation_files": "File delle conversazioni",
+        "workspaces": "Spazi di lavoro",
+        "work_categories": "Categorie",
+        "ticket_assignments": "Assegnazioni dei ticket",
+        "work_assignments": "Assegnazioni delle attività",
+        "checklist_templates": "Modelli di liste di controllo",
+        "checklist_template_items": "Elementi dei modelli di liste di controllo",
+        "checklist_rules": "Regole delle liste di controllo",
+        "time_rules": "Regole dei periodi di tempo",
+        "asset_kinds": "Tipi di asset",
+        "asset_workstations": "Asset delle stazioni di lavoro",
+        "asset_servers": "Asset server",
+        "asset_network_devices": "Asset dei dispositivi di rete",
+        "asset_printers": "Asset delle stampanti",
+        "asset_mobile_devices": "Asset dei dispositivi mobili",
+        "software": "Software",
+        "software_installations": "Installazioni software",
+        "asset_facts": "Dati degli asset",
+        "asset_changes": "Modifiche agli asset",
+        "asset_relationships": "Relazioni tra asset",
+        "asset_service_records": "Registrazioni degli interventi sugli asset",
+        "asset_maintenance_rules": "Regole di manutenzione degli asset",
+        "asset_maintenance_records": "Registrazioni di manutenzione degli asset",
+        "asset_maintenance_occurrences": "Occorrenze di manutenzione degli asset",
+        "asset_documents": "Documenti degli asset",
+        "asset_tickets": "Ticket degli asset",
+        "contact_phone_labels": "Tipi di telefono dei contatti",
+        "contact_email_labels": "Tipi di email dei contatti",
+        "contact_phones": "Numeri di telefono dei contatti",
+        "contact_emails": "Indirizzi email dei contatti",
+        "historical_people": "Persone presenti nello storico",
+        "work_severities": "Gravità",
+        "work_urgencies": "Urgenze",
+        "work_impacts": "Impatti",
+        "work_activity": "Attività dei ticket",
+        "handoff_activity": "Attività di passaggio di consegne",
+        "asset_links": "Collegamenti degli asset",
+        "time_period_kinds": "Tipi di periodi di tempo",
+        "service_policy_settings": "Impostazioni dei criteri di servizio",
+        "service_policy_alerts": "Avvisi dei criteri di servizio",
+        "service_categories": "Categorie di servizio",
+        "document_folder_rules": "Regole delle cartelle dei documenti"
+      },
+      "states": {
+        "uploaded": "Caricato",
+        "inspecting": "Ispezione in corso",
+        "needs_configuration": "Configurazione necessaria",
+        "rejected": "Rifiutato",
+        "preflighting": "Verifica preliminare in corso",
+        "ready": "Pronto per l’esecuzione",
+        "blocked": "Bloccato",
+        "queued": "In coda",
+        "applying": "Applicazione in corso",
+        "completed": "Completato",
+        "completed_with_errors": "Completato con errori",
+        "failed": "Non riuscito",
+        "cancelled": "Annullato",
+        "pending": "In attesa"
+      },
+      "steps": {
+        "inspect": "Ispeziona",
+        "configure": "Configura",
+        "preflight": "Verifica preliminare",
+        "run": "Esegui",
+        "results": "Risultati"
+      },
+      "targetEntities": {
+        "client": "Cliente",
+        "client_location": "Sede del cliente",
+        "contact": "Contatto",
+        "ticket": "Ticket",
+        "comment": "Commento",
+        "asset": "Asset",
+        "product": "Prodotto",
+        "vendor": "Fornitore",
+        "audit_logs": "Registri di controllo"
+      },
+      "diagnostics": {
+        "CONFIG_TICKETS_MISSING": "Sono presenti ticket predisposti per l’importazione, ma manca la configurazione (bacheca, mappature di stati e priorità, cliente richiedente predefinito).",
+        "CONFIG_BOARD_NOT_FOUND": "La bacheca di destinazione configurata non esiste in questo tenant.",
+        "CONFIG_DEFAULT_REQUESTER_NOT_FOUND": "Il cliente richiedente predefinito configurato non esiste in questo tenant.",
+        "CONFIG_DEFAULT_ASSIGNEE_NOT_FOUND": "L’assegnatario predefinito configurato non esiste in questo tenant.",
+        "CONFIG_ASSETS_MISSING": "Sono presenti asset predisposti per l’importazione, ma manca la mappatura dei tipi di asset.",
+        "CONFIG_ASSET_FIELD_MAPPING_INVALID": "Le mappature dei campi personalizzati devono puntare a campi di un tipo personalizzato mappato da almeno un tipo di origine, senza chiavi di destinazione duplicate.",
+        "CONFIG_PRODUCT_SERVICE_TYPE_NOT_FOUND": "Il tipo di servizio configurato per i prodotti non esiste o è inattivo in questo tenant.",
+        "CONFIG_TENANT_CURRENCY_MISSING": "Alcuni importi dei prodotti non hanno una valuta e questo tenant non ha una valuta di fatturazione predefinita; impostane una nelle impostazioni di fatturazione o aggiungi una colonna valuta.",
+        "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "Il cliente predefinito configurato non esiste in questo tenant.",
+        "PRODUCT_SKU_MATCHES_EXISTING": "Prodotti corrispondenti a uno SKU esistente: {{count}}. Verranno associati e lasciati invariati, senza crearli nuovamente.",
+        "VENDOR_PRODUCT_UNRESOLVED": "Righe del listino del fornitore senza un prodotto esistente o predisposto per l’importazione corrispondente allo SKU: {{count}}.",
+        "ORPHAN_NO_DEFAULT_CLIENT": "Record senza organizzazione ({{entity}}): {{count}}. Configura un cliente predefinito per questi record.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Record delle sedi privi dei campi indirizzo obbligatori: {{count}}.",
+        "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Record degli asset privi dei campi personalizzati obbligatori: {{count}}. Completa questi campi durante la modifica degli asset.",
+        "AMP_UNKNOWN_TABLE": "La tabella «{{table}}» non fa parte di AMP 2.0."
       }
     },
     "jobDetails": {
@@ -2887,6 +3129,7 @@
       "entityFallback": "questo ruolo"
     },
     "adminDeleteDisabled": "I ruoli di amministratore non possono essere eliminati perché sono ruoli di sistema",
+    "seatRoleLocked": "Il ruolo Seat Technician è gestito dalle postazioni in co-gestione e non può essere modificato.",
     "errors": {
       "createFailed": "Impossibile creare il ruolo",
       "updateFailed": "Impossibile aggiornare il ruolo",
@@ -3338,6 +3581,7 @@
   "permissions": {
     "messages": {
       "adminLocked": "I permessi del ruolo amministratore non possono essere modificati",
+      "seatRoleLocked": "Il ruolo Seat Technician è gestito dalle postazioni in co-gestione e non può essere modificato.",
       "permissionsUpdated": "Permessi aggiornati con successo"
     },
     "title": "Gestisci permessi",
@@ -4156,6 +4400,7 @@
       "missingFieldNamed": "Manca un campo obbligatorio del ruolo utente: {{field}}.",
       "nameRequired": "Il nome del ruolo è obbligatorio.",
       "builtInRename": "I ruoli predefiniti non possono essere rinominati.",
+      "seatRoleLocked": "Il ruolo Seat Technician è gestito dalle postazioni in co-gestione e non può essere modificato.",
       "duplicateName": "Esiste già un ruolo denominato \"{{name}}\" per questo portale.",
       "lastMspAdmin": "Un tenant deve mantenere almeno un utente MSP Admin attivo.",
       "lastRole": "Un utente deve mantenere almeno un ruolo. Assegnare prima un altro ruolo, quindi rimuovere questo."
@@ -4244,7 +4489,7 @@
   },
   "loginPolicy": {
     "title": "Criteri di accesso",
-    "description": "Controlla come il personale e gli utenti del portale clienti possono accedere con una password. Queste regole vengono applicate sul server.",
+    "description": "Controlla come il personale e gli utenti del portale clienti possono accedere, con una password o con il single sign-on. Queste regole vengono applicate sul server.",
     "requireSso": {
       "title": "Richiedi il Single Sign-On per il personale MSP",
       "body": "Gli utenti interni devono accedere con Google, Microsoft o il tuo provider Keycloak. L’accesso con password e il ripristino della password sono bloccati, tranne per gli amministratori di emergenza indicati sotto.",
@@ -4276,10 +4521,21 @@
         "not_found": "L'utente non esiste più."
       }
     },
+    "clientPortalSso": {
+      "title": "Opzioni di accesso del portale clienti",
+      "body": "Scegli quali provider di single sign-on compaiono nella pagina di accesso del portale clienti. Sono elencati solo i provider con cui la tua organizzazione può accedere. L’accesso con password non cambia.",
+      "providers": {
+        "google": "Google",
+        "azure-ad": "Microsoft",
+        "keycloak": "Keycloak"
+      },
+      "noneAvailable": "Nessun provider di single sign-on è configurato per la tua organizzazione. Configurane uno nelle impostazioni del single sign-on per offrirlo nel portale clienti."
+    },
     "guard": {
       "sso_provider_required": "Configura almeno un provider Single Sign-On prima di richiederlo.",
       "break_glass_required": "Seleziona almeno un amministratore di emergenza prima di richiedere il Single Sign-On.",
-      "break_glass_invalid_user": "Gli utenti di emergenza devono essere amministratori attivi con l’autenticazione a due fattori abilitata."
+      "break_glass_invalid_user": "Gli utenti di emergenza devono essere amministratori attivi con l’autenticazione a due fattori abilitata.",
+      "client_portal_sso_provider_invalid": "Scegli solo provider di single sign-on supportati."
     },
     "errors": {
       "load": "Impossibile caricare i criteri di accesso.",
@@ -4613,7 +4869,6 @@
       "title": "Numerazione degli asset",
       "description": "Un’unica sequenza per il tenant viene formattata con il prefisso di ciascun cliente. L’anteprima e la stampa non assegnano numeri. I numeri emessi e abbandonati lasciano intervalli e non vengono mai riutilizzati.",
       "clientPrefixes": "Prefissi dei clienti",
-      "noPrefix": "Nessun prefisso",
       "prefixSaved": "Prefisso del cliente salvato",
       "uniquenessEnabled": "L’unicità dei tag asset è attiva",
       "legacyAudit": "Verifica dei tag esistenti",
@@ -4627,7 +4882,25 @@
       "continuationReview": "La verifica dei dati esistenti ha esaminato {{scanned}} tag salvati; {{numeric}} hanno suffissi numerici. Il suffisso più alto è {{maximum}}; verifica un valore iniziale di {{next}}. È solo un suggerimento. Inserisci e salva sopra il valore di continuazione approvato; questa verifica non consuma alcun valore della sequenza.",
       "continuationExamples": "Esempi: {{examples}}",
       "blankTag": "(tag vuoto)",
-      "normalizedTag": "Normalizzato: {{tag}}"
+      "normalizedTag": "Normalizzato: {{tag}}",
+      "loadFailed": "Impossibile caricare le impostazioni di numerazione degli asset",
+      "readOnly": "Puoi visualizzare la numerazione degli asset. Per modificarla è necessaria l'autorizzazione ad aggiornare le impostazioni di sistema.",
+      "columns": {
+        "client": "Cliente",
+        "prefix": "Prefisso"
+      },
+      "addPrefix": "Aggiungi prefisso",
+      "addPrefixTitle": "Aggiungi prefisso cliente",
+      "editPrefixTitle": "Modifica prefisso cliente",
+      "prefixHelp": "Fino a 10 lettere, cifre o trattini.",
+      "edit": "Modifica",
+      "remove": "Rimuovi",
+      "removeTitle": "Rimuovere il prefisso?",
+      "removeMessage": "Rimuovere il prefisso per {{client}}? I nuovi numeri asset di questo cliente non avranno prefisso. I tag esistenti non vengono modificati.",
+      "prefixRemoved": "Prefisso cliente rimosso",
+      "noPrefixes": "Nessun prefisso cliente.",
+      "openMenu": "Apri menu",
+      "inactive": "Inattivo"
     }
   }
 }

@@ -1527,6 +1527,36 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "type": "string",
             "description": "Pre-rendered HTML fragment listing the field changes applied when closing (rendered raw via triple-stache in HTML, and as plain text in the text body)",
             "example": "<ul style=\"margin:0;padding:0;list-style:none;\">...</ul>",
+            "availability": "available-unused",
+            "notes": "Superseded in stock templates by {{#each project.changeItems}}; still assembled for templates customized before that, with fixed neutral colors."
+          },
+          {
+            "path": "project.changeItems",
+            "type": "array",
+            "description": "The field changes in this email, one item per field, laid out by the template's 'Changes Made' box. The template owns all colors, so email branding restyles it.",
+            "example": "[{ label: 'Status', oldValue: 'In Progress', newValue: 'Completed' }]",
+            "availability": "used",
+            "notes": "Iterated with {{#each project.changeItems}} in both HTML and text; refer to fields as {{this.label}} etc."
+          },
+          {
+            "path": "project.changeItems.label",
+            "type": "string",
+            "description": "Display name of the changed field.",
+            "example": "Status",
+            "availability": "used"
+          },
+          {
+            "path": "project.changeItems.oldValue",
+            "type": "string",
+            "description": "The field's previous value, resolved to a display name. Empty when the change has no previous value; wrap it in {{#if this.oldValue}}.",
+            "example": "In Progress",
+            "availability": "used"
+          },
+          {
+            "path": "project.changeItems.newValue",
+            "type": "string",
+            "description": "The field's new value, resolved to a display name.",
+            "example": "Completed",
             "availability": "used"
           },
           {
@@ -1841,6 +1871,36 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "type": "string",
             "description": "Pre-rendered HTML fragment listing the field changes (old vs new values); rendered raw via triple-stache in HTML and as plain text in the text body",
             "example": "<ul style=\"margin:0;padding:0;list-style:none;\">...</ul>",
+            "availability": "available-unused",
+            "notes": "Superseded in stock templates by {{#each project.changeItems}}; still assembled for templates customized before that, with fixed neutral colors."
+          },
+          {
+            "path": "project.changeItems",
+            "type": "array",
+            "description": "The field changes in this email, one item per field, laid out by the template's 'Changes Made' box. The template owns all colors, so email branding restyles it.",
+            "example": "[{ label: 'Status', oldValue: 'Planning', newValue: 'In Progress' }]",
+            "availability": "used",
+            "notes": "Iterated with {{#each project.changeItems}} in both HTML and text; refer to fields as {{this.label}} etc."
+          },
+          {
+            "path": "project.changeItems.label",
+            "type": "string",
+            "description": "Display name of the changed field.",
+            "example": "Status",
+            "availability": "used"
+          },
+          {
+            "path": "project.changeItems.oldValue",
+            "type": "string",
+            "description": "The field's previous value, resolved to a display name. Empty when the change has no previous value; wrap it in {{#if this.oldValue}}.",
+            "example": "Planning",
+            "availability": "used"
+          },
+          {
+            "path": "project.changeItems.newValue",
+            "type": "string",
+            "description": "The field's new value, resolved to a display name.",
+            "example": "In Progress",
             "availability": "used"
           },
           {
@@ -2670,8 +2730,15 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.description",
             "type": "string",
-            "description": "Ticket description body (HTML-rendered via {{{ }}} in en/pt; plain {{ }} in fr/es/de/nl/it); falls back to 'No description provided.'.",
+            "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
             "example": "Toner is jammed and red error light is on.",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.descriptionHtml",
+            "type": "string",
+            "description": "Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments.",
+            "example": "<p>Toner is jammed…</p>",
             "availability": "used"
           },
           {
@@ -2911,6 +2978,13 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "availability": "available-unused"
           },
           {
+            "path": "ticket.descriptionHtml",
+            "type": "string",
+            "description": "Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the closed context but not referenced by this template, so its inline ticket images are not attached either.",
+            "example": "<p>Toner is jammed…</p>",
+            "availability": "available-unused"
+          },
+          {
             "path": "ticket.changes",
             "type": "string",
             "description": "Rendered HTML change list; assembled (from payload.changes) but not referenced by ticket-closed.",
@@ -2943,6 +3017,195 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "type": "string",
             "description": "Subcategory; template uses categoryDetails instead.",
             "example": "Printer",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets",
+            "type": "array",
+            "description": "Linked assets. Iterate to choose columns; values are plain data, not HTML.",
+            "example": "[{ assetTag: 'AST-0042', name: 'Office Printer', assetType: 'Printer', manufacturer: 'Brother', model: 'HL-L6200DW', serialNumber: 'SN-0042', status: 'active', location: 'Front office', relationship: 'affected' }]",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets[].assetTag",
+            "type": "string",
+            "description": "Linked asset assetTag.",
+            "example": "AST-0042",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets[].name",
+            "type": "string",
+            "description": "Linked asset name.",
+            "example": "Office Printer",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets[].assetType",
+            "type": "string",
+            "description": "Linked asset assetType.",
+            "example": "Printer",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets[].manufacturer",
+            "type": "string",
+            "description": "Linked asset manufacturer.",
+            "example": "Brother",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets[].model",
+            "type": "string",
+            "description": "Linked asset model.",
+            "example": "HL-L6200DW",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets[].serialNumber",
+            "type": "string",
+            "description": "Linked asset serialNumber.",
+            "example": "SN-0042",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets[].status",
+            "type": "string",
+            "description": "Linked asset status.",
+            "example": "active",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets[].location",
+            "type": "string",
+            "description": "Linked asset location.",
+            "example": "Front office",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets[].relationship",
+            "type": "string",
+            "description": "Linked asset relationship.",
+            "example": "affected",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.materials",
+            "type": "array",
+            "description": "Material rows with quantity, currency-formatted rate and amount, and billed state.",
+            "example": "[{ name: 'Toner cartridge', description: 'Replacement toner', quantity: 2, rate: '45.00', amount: '90.00', currencyCode: 'XXX', billed: true }]",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.materials[].name",
+            "type": "string",
+            "description": "Material name.",
+            "example": "Toner cartridge",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.materials[].description",
+            "type": "string",
+            "description": "Material description.",
+            "example": "Replacement toner",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.materials[].quantity",
+            "type": "number",
+            "description": "Material quantity.",
+            "example": "2",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.materials[].rate",
+            "type": "string",
+            "description": "Material rate.",
+            "example": "45.00",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.materials[].amount",
+            "type": "string",
+            "description": "Material amount.",
+            "example": "90.00",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.materials[].currencyCode",
+            "type": "string",
+            "description": "Material currencyCode.",
+            "example": "XXX",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.materials[].billed",
+            "type": "boolean",
+            "description": "Material billed.",
+            "example": "true",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.materialsTotal",
+            "type": "string",
+            "description": "Material totals, kept separate by currency when necessary.",
+            "example": "90.00",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.timeEntries",
+            "type": "array",
+            "description": "Individual time entries, oldest first. Date, technician, worked and billable can be laid out as an editable table.",
+            "example": "[{ date: '06/10/2025', technician: 'Jane Smith', worked: '1 hr, 30 min', billable: '1 hr' }]",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.timeEntries[].date",
+            "type": "string",
+            "description": "Time entry date.",
+            "example": "06/10/2025",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.timeEntries[].technician",
+            "type": "string",
+            "description": "Time entry technician.",
+            "example": "Jane Smith",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.timeEntries[].worked",
+            "type": "string",
+            "description": "Time entry worked.",
+            "example": "1 hr, 30 min",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.timeEntries[].billable",
+            "type": "string",
+            "description": "Time entry billable.",
+            "example": "1 hr",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.totalTimeWorked",
+            "type": "string",
+            "description": "Total recorded worked duration, including non-billable time.",
+            "example": "3 hr, 30 min",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.totalTimeBillable",
+            "type": "string",
+            "description": "Total recorded billable duration, whether invoiced or not.",
+            "example": "2 hr, 15 min",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.remainingBlockHours",
+            "type": "string",
+            "description": "Live available prepaid hour-block balance for the client at send time.",
+            "example": "12 hr, 45 min",
             "availability": "available-unused"
           }
         ]
@@ -3104,6 +3367,13 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "type": "string",
             "description": "Ticket description body; assembled into the comment context but not referenced by this template.",
             "example": "Toner is jammed and red error light is on.",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.descriptionHtml",
+            "type": "string",
+            "description": "Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the comment context but not referenced by this template, so its inline ticket images are not attached either.",
+            "example": "<p>Toner is jammed…</p>",
             "availability": "available-unused"
           },
           {
@@ -3310,7 +3580,7 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.description",
             "type": "string",
-            "description": "Ticket description body (HTML-rendered via {{{ }}}); falls back to 'No description provided.'.",
+            "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
             "example": "Toner is jammed and red error light is on.",
             "availability": "used"
           },
@@ -3346,9 +3616,9 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.descriptionHtml",
             "type": "string",
-            "description": "HTML version of the description; assembled separately but the template uses ticket.description.",
+            "description": "Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments.",
             "example": "<p>Toner is jammed…</p>",
-            "availability": "available-unused"
+            "availability": "used"
           },
           {
             "path": "ticket.requesterEmail",
@@ -3512,7 +3782,7 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.description",
             "type": "string",
-            "description": "Ticket description body (HTML-rendered via {{{ }}}); falls back to 'No description provided.'.",
+            "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
             "example": "Toner is jammed and red error light is on.",
             "availability": "used"
           },
@@ -3540,9 +3810,9 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.descriptionHtml",
             "type": "string",
-            "description": "HTML version of the description; assembled separately but the template uses ticket.description.",
+            "description": "Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments.",
             "example": "<p>Toner is jammed…</p>",
-            "availability": "available-unused"
+            "availability": "used"
           },
           {
             "path": "ticket.requesterEmail",
@@ -3720,7 +3990,7 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.description",
             "type": "string",
-            "description": "Ticket description body (HTML-rendered via {{{ }}}); falls back to 'No description provided.'.",
+            "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
             "example": "Toner is jammed and red error light is on.",
             "availability": "used"
           },
@@ -3748,7 +4018,187 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.descriptionHtml",
             "type": "string",
-            "description": "HTML version of the description; assembled separately but the template uses ticket.description.",
+            "description": "Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments.",
+            "example": "<p>Toner is jammed…</p>",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.requesterEmail",
+            "type": "string",
+            "description": "Requester email in isolation; assembled but unused.",
+            "example": "john.doe@acme.com",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.requesterPhone",
+            "type": "string",
+            "description": "Requester phone in isolation; assembled but unused.",
+            "example": "+1 (555) 010-1234",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.category",
+            "type": "string",
+            "description": "Top-level category; template uses categoryDetails instead.",
+            "example": "Hardware",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.subcategory",
+            "type": "string",
+            "description": "Subcategory; template uses categoryDetails instead.",
+            "example": "Printer",
+            "availability": "available-unused"
+          }
+        ]
+      },
+      {
+        "templateName": "ticket-board-client-reply-unassigned",
+        "variables": [
+          {
+            "path": "ticket.title",
+            "type": "string",
+            "description": "The ticket's subject/title line.",
+            "example": "Printer not working on 3rd floor",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.metaLine",
+            "type": "string",
+            "description": "One-line ticket#/priority/status summary.",
+            "example": "Ticket #TCK-1234 · High Priority · In Progress",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.id",
+            "type": "string",
+            "description": "Human-readable ticket number on the 'Ticket #' badge.",
+            "example": "TCK-1234",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.clientName",
+            "type": "string",
+            "description": "Client/company the ticket belongs to; shown in the intro.",
+            "example": "Acme Corporation",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.priority",
+            "type": "string",
+            "description": "Priority level name, shown in the priority badge.",
+            "example": "High",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.priorityColor",
+            "type": "string",
+            "description": "Hex color for the priority badge (defaults to #8A4DEA).",
+            "example": "#dc2626",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.status",
+            "type": "string",
+            "description": "Current workflow status name.",
+            "example": "In Progress",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.assignedToName",
+            "type": "string",
+            "description": "Full name of the assigned agent.",
+            "example": "Jane Smith",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.assignedToEmail",
+            "type": "string",
+            "description": "Email of the assigned agent (or 'Not assigned').",
+            "example": "jane.smith@example.com",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.assignedDetails",
+            "type": "string",
+            "description": "Assigned agent name with email, for plain text.",
+            "example": "Jane Smith (jane.smith@example.com)",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.requesterName",
+            "type": "string",
+            "description": "Name of the requesting contact (also used in the pl layout).",
+            "example": "John Doe",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.requesterContact",
+            "type": "string",
+            "description": "Requester email and phone joined for the HTML contact block.",
+            "example": "john.doe@acme.com · +1 (555) 010-1234",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.requesterDetails",
+            "type": "string",
+            "description": "Requester name/email/phone joined for plain text.",
+            "example": "John Doe · john.doe@acme.com · +1 (555) 010-1234",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.board",
+            "type": "string",
+            "description": "Board/queue the ticket lives on.",
+            "example": "Help Desk",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.categoryDetails",
+            "type": "string",
+            "description": "Category / subcategory combined.",
+            "example": "Hardware / Printer",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.locationSummary",
+            "type": "string",
+            "description": "Client site name and address.",
+            "example": "Acme HQ • 100 Main St, Springfield, IL 62701 US",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.url",
+            "type": "string",
+            "description": "MSP deep link to the ticket (the View Ticket button); this message only goes to internal recipients.",
+            "example": "https://app.example.com/msp/tickets/sample-ticket-id",
+            "availability": "used"
+          },
+          {
+            "path": "comment.author",
+            "type": "string",
+            "description": "Display of who wrote the comment (from payload.comment.author; often an email).",
+            "example": "jane.smith@example.com",
+            "availability": "used"
+          },
+          {
+            "path": "comment.content",
+            "type": "string",
+            "description": "Rendered HTML of the comment body with inline images rewritten to CID references (rendered via {{{ }}}).",
+            "example": "<p>Toner cartridge has been ordered, ETA tomorrow.</p>",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.description",
+            "type": "string",
+            "description": "Ticket description body; assembled into the comment context but not referenced by this template.",
+            "example": "Toner is jammed and red error light is on.",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.descriptionHtml",
+            "type": "string",
+            "description": "Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the comment context but not referenced by this template, so its inline ticket images are not attached either.",
             "example": "<p>Toner is jammed…</p>",
             "availability": "available-unused"
           },
@@ -3778,6 +4228,48 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "type": "string",
             "description": "Subcategory; template uses categoryDetails instead.",
             "example": "Printer",
+            "availability": "available-unused"
+          },
+          {
+            "path": "comment.html",
+            "type": "string",
+            "description": "Same as comment.content (rewritten HTML); duplicate field on the comment context, unused.",
+            "example": "<p>Toner cartridge has been ordered.</p>",
+            "availability": "available-unused"
+          },
+          {
+            "path": "comment.text",
+            "type": "string",
+            "description": "Plain-text extraction of the comment body; assembled but not referenced.",
+            "example": "Toner cartridge has been ordered, ETA tomorrow.",
+            "availability": "available-unused"
+          },
+          {
+            "path": "comment.plainText",
+            "type": "string",
+            "description": "Duplicate plain-text of the comment body; assembled but unused.",
+            "example": "Toner cartridge has been ordered, ETA tomorrow.",
+            "availability": "available-unused"
+          },
+          {
+            "path": "comment.rawContent",
+            "type": "string",
+            "description": "Original unprocessed comment content (BlockNote/raw) from the payload; assembled but unused.",
+            "example": "[{\"type\":\"paragraph\"}]",
+            "availability": "available-unused"
+          },
+          {
+            "path": "comment.id",
+            "type": "string",
+            "description": "Comment identifier from the payload; assembled onto the context via spread but unused in the template.",
+            "example": "cmt-98765",
+            "availability": "available-unused"
+          },
+          {
+            "path": "comment.isInternal",
+            "type": "boolean",
+            "description": "Whether the comment is internal-only; from the payload, used in JS gating (not the template).",
+            "example": "false",
             "availability": "available-unused"
           }
         ]
@@ -3844,7 +4336,7 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.description",
             "type": "string",
-            "description": "Ticket description body shown in the description box (rendered via {{ }}).",
+            "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
             "example": "Toner is jammed and red error light is on.",
             "availability": "used"
           },
@@ -3963,16 +4455,16 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.descriptionText",
             "type": "string",
-            "description": "Plain-text description; assembled but unused.",
+            "description": "Plain-text version of the description; assembled but not referenced.",
             "example": "Toner is jammed and red error light is on.",
             "availability": "available-unused"
           },
           {
             "path": "ticket.descriptionHtml",
             "type": "string",
-            "description": "HTML description; assembled but the template uses ticket.description.",
+            "description": "Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments.",
             "example": "<p>Toner is jammed…</p>",
-            "availability": "available-unused"
+            "availability": "used"
           }
         ]
       },
@@ -4087,8 +4579,15 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
           {
             "path": "ticket.description",
             "type": "string",
-            "description": "Ticket description body (HTML-rendered via {{{ }}}).",
+            "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
             "example": "Toner is jammed and red error light is on.",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.descriptionHtml",
+            "type": "string",
+            "description": "Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments.",
+            "example": "<p>Toner is jammed…</p>",
             "availability": "used"
           },
           {
@@ -4292,6 +4791,50 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "type": "string",
             "description": "Rendered HTML list of field changes (old→new, grouped by updater/timestamp) shown in the 'Changes Made' box (rendered via {{{ }}}).",
             "example": "<ul><li>Priority: Medium → High</li></ul>",
+            "availability": "available-unused",
+            "notes": "Superseded in stock templates by {{#each ticket.changeItems}}; still assembled for templates customized before that, with fixed neutral colors."
+          },
+          {
+            "path": "ticket.changeItems",
+            "type": "array",
+            "description": "The field changes in this email, one item per field, laid out by the template's 'Changes Made' box. The template owns all colors, so email branding restyles it.",
+            "example": "[{ label: 'Priority', oldValue: 'Medium', newValue: 'High', updatedBy: '', updatedAt: '' }]",
+            "availability": "used",
+            "notes": "Iterated with {{#each ticket.changeItems}} in both HTML and text; refer to fields as {{this.label}} etc. Bundled updates are flattened into one list: the first item of each update carries updatedBy/updatedAt."
+          },
+          {
+            "path": "ticket.changeItems.label",
+            "type": "string",
+            "description": "Display name of the changed field.",
+            "example": "Priority",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.changeItems.oldValue",
+            "type": "string",
+            "description": "The field's previous value, resolved to a display name. Empty when the change has no previous value; wrap it in {{#if this.oldValue}}.",
+            "example": "Medium",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.changeItems.newValue",
+            "type": "string",
+            "description": "The field's new value, resolved to a display name.",
+            "example": "High",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.changeItems.updatedBy",
+            "type": "string",
+            "description": "Bundled updates only: who made this update, set on the first item of each update and empty on the rest. Wrap a heading in {{#if this.updatedBy}}.",
+            "example": "Dana Whitfield",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.changeItems.updatedAt",
+            "type": "string",
+            "description": "Bundled updates only: when that update was made, in the tenant's time zone and locale; set on the same item as updatedBy.",
+            "example": "Nov 17, 2026, 03:04 PM EST",
             "availability": "used"
           },
           {
@@ -4321,6 +4864,13 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "type": "string",
             "description": "Ticket description body; assembled into the updated context but not referenced.",
             "example": "Toner is jammed and red error light is on.",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.descriptionHtml",
+            "type": "string",
+            "description": "Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the updated context but not referenced by this template, so its inline ticket images are not attached either.",
+            "example": "<p>Toner is jammed…</p>",
             "availability": "available-unused"
           },
           {
@@ -4417,6 +4967,50 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "type": "string",
             "description": "Rendered HTML list of field changes shown in the 'What Changed' box (rendered via {{{ }}}).",
             "example": "<ul><li>Status: New → In Progress</li></ul>",
+            "availability": "available-unused",
+            "notes": "Superseded in stock templates by {{#each ticket.changeItems}}; still assembled for templates customized before that, with fixed neutral colors."
+          },
+          {
+            "path": "ticket.changeItems",
+            "type": "array",
+            "description": "The field changes in this email, one item per field, laid out by the template's 'Changes Made' box. The template owns all colors, so email branding restyles it.",
+            "example": "[{ label: 'Status', oldValue: 'New', newValue: 'In Progress', updatedBy: '', updatedAt: '' }]",
+            "availability": "used",
+            "notes": "Iterated with {{#each ticket.changeItems}} in both HTML and text; refer to fields as {{this.label}} etc. Bundled updates are flattened into one list: the first item of each update carries updatedBy/updatedAt."
+          },
+          {
+            "path": "ticket.changeItems.label",
+            "type": "string",
+            "description": "Display name of the changed field.",
+            "example": "Status",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.changeItems.oldValue",
+            "type": "string",
+            "description": "The field's previous value, resolved to a display name. Empty when the change has no previous value; wrap it in {{#if this.oldValue}}.",
+            "example": "New",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.changeItems.newValue",
+            "type": "string",
+            "description": "The field's new value, resolved to a display name.",
+            "example": "In Progress",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.changeItems.updatedBy",
+            "type": "string",
+            "description": "Bundled updates only: who made this update, set on the first item of each update and empty on the rest. Wrap a heading in {{#if this.updatedBy}}.",
+            "example": "Dana Whitfield",
+            "availability": "used"
+          },
+          {
+            "path": "ticket.changeItems.updatedAt",
+            "type": "string",
+            "description": "Bundled updates only: when that update was made, in the tenant's time zone and locale; set on the same item as updatedBy.",
+            "example": "Nov 17, 2026, 03:04 PM EST",
             "availability": "used"
           },
           {
@@ -4445,6 +5039,13 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "type": "string",
             "description": "Ticket description body; assembled but not referenced.",
             "example": "Toner is jammed and red error light is on.",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.descriptionHtml",
+            "type": "string",
+            "description": "Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the updated context but not referenced by this template, so its inline ticket images are not attached either.",
+            "example": "<p>Toner is jammed…</p>",
             "availability": "available-unused"
           },
           {
@@ -4677,6 +5278,13 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "availability": "available-unused"
           },
           {
+            "path": "ticket.descriptionHtml",
+            "type": "string",
+            "description": "Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the comment context but not referenced by this template, so its inline ticket images are not attached either.",
+            "example": "<p>Toner is jammed…</p>",
+            "availability": "available-unused"
+          },
+          {
             "path": "ticket.requesterEmail",
             "type": "string",
             "description": "Requester email in isolation; assembled but unused.",
@@ -4892,6 +5500,13 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "availability": "available-unused"
           },
           {
+            "path": "ticket.descriptionHtml",
+            "type": "string",
+            "description": "Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the closed context but not referenced by this template, so its inline ticket images are not attached either.",
+            "example": "<p>Toner is jammed…</p>",
+            "availability": "available-unused"
+          },
+          {
             "path": "ticket.changes",
             "type": "string",
             "description": "Rendered HTML change list; assembled (from payload.changes) but not referenced by ticket-closed.",
@@ -4924,6 +5539,132 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "type": "string",
             "description": "Subcategory; template uses categoryDetails instead.",
             "example": "Printer",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets",
+            "type": "array",
+            "description": "Linked assets. Iterate to choose columns; values are plain data, not HTML.",
+            "example": "[{ assetTag: 'AST-0042', name: 'Office Printer', assetType: 'Printer', manufacturer: 'Brother', model: 'HL-L6200DW', serialNumber: 'SN-0042', status: 'active', location: 'Front office', relationship: 'affected' }]",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets[].assetTag",
+            "type": "string",
+            "description": "Linked asset assetTag.",
+            "example": "AST-0042",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets[].name",
+            "type": "string",
+            "description": "Linked asset name.",
+            "example": "Office Printer",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets[].assetType",
+            "type": "string",
+            "description": "Linked asset assetType.",
+            "example": "Printer",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets[].manufacturer",
+            "type": "string",
+            "description": "Linked asset manufacturer.",
+            "example": "Brother",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets[].model",
+            "type": "string",
+            "description": "Linked asset model.",
+            "example": "HL-L6200DW",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets[].serialNumber",
+            "type": "string",
+            "description": "Linked asset serialNumber.",
+            "example": "SN-0042",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets[].status",
+            "type": "string",
+            "description": "Linked asset status.",
+            "example": "active",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets[].location",
+            "type": "string",
+            "description": "Linked asset location.",
+            "example": "Front office",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.assets[].relationship",
+            "type": "string",
+            "description": "Linked asset relationship.",
+            "example": "affected",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.timeEntries",
+            "type": "array",
+            "description": "Individual time entries, oldest first. Date, technician, worked and billable can be laid out as an editable table.",
+            "example": "[{ date: '06/10/2025', technician: 'Jane Smith', worked: '1 hr, 30 min', billable: '1 hr' }]",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.timeEntries[].date",
+            "type": "string",
+            "description": "Time entry date.",
+            "example": "06/10/2025",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.timeEntries[].technician",
+            "type": "string",
+            "description": "Time entry technician.",
+            "example": "Jane Smith",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.timeEntries[].worked",
+            "type": "string",
+            "description": "Time entry worked.",
+            "example": "1 hr, 30 min",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.timeEntries[].billable",
+            "type": "string",
+            "description": "Time entry billable.",
+            "example": "1 hr",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.totalTimeWorked",
+            "type": "string",
+            "description": "Total recorded worked duration, including non-billable time.",
+            "example": "3 hr, 30 min",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.totalTimeBillable",
+            "type": "string",
+            "description": "Total recorded billable duration, whether invoiced or not.",
+            "example": "2 hr, 15 min",
+            "availability": "available-unused"
+          },
+          {
+            "path": "ticket.remainingBlockHours",
+            "type": "string",
+            "description": "Live available prepaid hour-block balance for the client at send time.",
+            "example": "12 hr, 45 min",
             "availability": "available-unused"
           }
         ]

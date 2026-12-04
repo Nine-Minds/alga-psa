@@ -46,7 +46,7 @@ describe('time-source seam coverage (A1)', () => {
     for (const f of files) expect(importsOf(read(f)), f).not.toMatch(/@alga-psa\/co-managed/);
   });
 
-  // @alga-psa/co-managed already reaches scheduling (portableOperationalExport imports the time source), so any
+  // @alga-psa/co-managed already reaches scheduling (its operational export imports the time source), so any
   // scheduling -> co-managed import, type-only included, is a package cycle. The seat (operational) mode primitives
   // live in @alga-psa/types; `lib/timeEntryMode.ts` bridges to them and is the one place call sites import
   // `operationalTimeEntryFields` from. No non-test file under this package may import @alga-psa/co-managed.

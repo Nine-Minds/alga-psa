@@ -99,7 +99,9 @@ const ELIGIBLE_LINES_CTE = `
            case when lower(cl.contract_line_type) in ('hourly', 'usage', 'time')
                 then 'arrears' else cl.billing_timing end as billing_timing,
            cc.start_date as assignment_start,
-           cc.end_date as assignment_end
+           cc.end_date as assignment_end,
+           -- Assignment ends are inclusive; service-period ends are exclusive.
+           cc.end_date + 1 as assignment_end_exclusive
     from contract_lines cl
     join contracts ct
       on ct.tenant = cl.tenant and ct.contract_id = cl.contract_id
@@ -117,7 +119,7 @@ const ELIGIBLE_LINES_CTE = `
       )
       and cc.start_date is not null
       and cc.start_date <= p.as_of
-      and (cc.end_date is null or cc.end_date > p.as_of)
+      and (cc.end_date is null or cc.end_date >= p.as_of)
       and (p.tenant_filter is null or cl.tenant = p.tenant_filter)
   )
 `;
@@ -163,14 +165,14 @@ select
   a.active_periods,
   b.billed_floor_end,
   greatest(e.assignment_start, coalesce(b.billed_floor_end, e.assignment_start)) as coverage_floor_start,
-  least(p.target_end, coalesce(e.assignment_end, p.target_end)) as effective_target_end,
-  least(p.threshold_end, coalesce(e.assignment_end, p.threshold_end)) as effective_threshold_end,
+  least(p.target_end, coalesce(e.assignment_end_exclusive, p.target_end)) as effective_target_end,
+  least(p.threshold_end, coalesce(e.assignment_end_exclusive, p.threshold_end)) as effective_threshold_end,
   (a.furthest_end is null
-     or a.furthest_end < least(p.as_of, coalesce(e.assignment_end, p.as_of))) as exhausted,
+     or a.furthest_end <= least(p.as_of, coalesce(e.assignment_end_exclusive, p.as_of))) as exhausted,
   (a.furthest_end is null
-     or a.furthest_end < least(p.threshold_end, coalesce(e.assignment_end, p.threshold_end))) as below_threshold,
+     or a.furthest_end < least(p.threshold_end, coalesce(e.assignment_end_exclusive, p.threshold_end))) as below_threshold,
   (a.furthest_end is not null
-     and a.furthest_end >= least(p.target_end, coalesce(e.assignment_end, p.target_end))) as meets_target,
+     and a.furthest_end >= least(p.target_end, coalesce(e.assignment_end_exclusive, p.target_end))) as meets_target,
   (a.first_start is null
      or a.first_start > greatest(e.assignment_start, coalesce(b.billed_floor_end, e.assignment_start))) as leading_gap
 from eligible e
