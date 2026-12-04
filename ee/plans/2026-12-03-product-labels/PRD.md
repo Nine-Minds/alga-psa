@@ -99,6 +99,7 @@ dialog. Product labels are a sixth class, not a second pipeline.
 | --- | --- |
 | `ProductsManager` (Billing → Products) | row menu **Print label**, bulk bar **Print labels** |
 | `StockOverview` | row **Print label**, selection column + bulk bar, drill-in **Print label**; quantities prefilled from on hand; reads `?productId=` |
+| | Note: the screen has no location filter, so it names no location and the storage-location line falls back to the product's default |
 | `PurchaseOrdersManager` receive dialog | offered after a successful receipt, quantity + location prefilled; serialized lines also offer `stock-unit-identity` |
 | `SalesOrderDetail` | per-line **Print label**, passes `salesOrderId` |
 | `TransfersManager` | row **Print labels**, loads the transfer's lines, passes `transferId` |
