@@ -3032,10 +3032,6 @@
       "nextAction": "Nästa åtgärd",
       "tenantLogo": "Företagslogotyp",
       "tenantName": "Företagsnamn"
-    },
-    "standardNames": {
-      "standard-ticket-customer-worksheet-a4": "Standardkundarbetsblad (A4)",
-      "standard-ticket-customer-worksheet": "Standardkundarbetsblad"
     }
   },
   "errors": {

@@ -1722,16 +1722,6 @@
       "letter": "Letter",
       "legal": "Legal",
       "custom": "{{width}} × {{height}} mm"
-    },
-    "standardTemplates": {
-      "standard-ticket-work-tag": "Standard Ticket Work Tag",
-      "standard-asset-label": "Standard Asset Label",
-      "standard-asset-label-code128": "Standard Asset Label with Code 128",
-      "standard-stock-unit-label": "Standard Stock Unit Label",
-      "standard-staging-container-label": "Standard Staging Container Label",
-      "standard-rma-label": "Standard RMA Return Label",
-      "standard-ticket-customer-worksheet": "Standard Customer Worksheet",
-      "standard-ticket-customer-worksheet-a4": "Standard Customer Worksheet (A4)"
     }
   },
   "deleteEntity": {

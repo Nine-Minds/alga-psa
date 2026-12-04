@@ -1722,16 +1722,6 @@
       "letter": "Letter-vel",
       "legal": "Legal-vel",
       "custom": "{{width}} × {{height}} mm"
-    },
-    "standardTemplates": {
-      "standard-ticket-work-tag": "Standaard ticketwerklabel",
-      "standard-asset-label": "Standaard assetlabel",
-      "standard-asset-label-code128": "Standaard assetlabel met Code 128",
-      "standard-stock-unit-label": "Standaard voorraadunitlabel",
-      "standard-staging-container-label": "Standaard verzamelcontainerlabel",
-      "standard-rma-label": "Standaard RMA-retourlabel",
-      "standard-ticket-customer-worksheet-a4": "Standaard klantenwerkblad (A4)",
-      "standard-ticket-customer-worksheet": "Standaard klantenwerkblad"
     }
   },
   "deleteEntity": {

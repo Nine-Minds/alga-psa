@@ -1722,16 +1722,6 @@
       "letter": "Folha Letter",
       "legal": "Folha Legal",
       "custom": "{{width}} × {{height}} mm"
-    },
-    "standardTemplates": {
-      "standard-ticket-work-tag": "Etiqueta padrão de trabalho do ticket",
-      "standard-asset-label": "Etiqueta padrão de ativo",
-      "standard-asset-label-code128": "Etiqueta padrão de ativo com código 128",
-      "standard-stock-unit-label": "Etiqueta padrão de unidade de estoque",
-      "standard-staging-container-label": "Etiqueta padrão de contêiner de preparação",
-      "standard-rma-label": "Etiqueta padrão de devolução RMA",
-      "standard-ticket-customer-worksheet-a4": "Folha de trabalho padrão do cliente (A4)",
-      "standard-ticket-customer-worksheet": "Folha de trabalho padrão do cliente"
     }
   },
   "deleteEntity": {

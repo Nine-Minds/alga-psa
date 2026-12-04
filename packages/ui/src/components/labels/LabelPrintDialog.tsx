@@ -157,11 +157,11 @@ export function LabelPrintDialog({
     [t]
   );
 
+  // Template names are names, not interface text: standard templates show the name they carry,
+  // the same as every other document type.
   const templateOptions = (templates?.templates ?? []).map((tpl) => ({
     value: tpl.id,
-    label: tpl.source === 'standard'
-      ? t(`labels.standardTemplates.${tpl.id}`, { defaultValue: tpl.name })
-      : tpl.name,
+    label: tpl.name,
   }));
 
   // Human-readable page size for a template or layout preset, used by the paper-mismatch warning.

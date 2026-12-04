@@ -1722,16 +1722,6 @@
       "letter": "Lettera US",
       "legal": "Legale US",
       "custom": "{{width}} × {{height}} mm"
-    },
-    "standardTemplates": {
-      "standard-ticket-work-tag": "Etichetta standard attività ticket",
-      "standard-asset-label": "Etichetta standard asset",
-      "standard-asset-label-code128": "Etichetta standard asset con Code 128",
-      "standard-stock-unit-label": "Etichetta standard unità di magazzino",
-      "standard-staging-container-label": "Etichetta standard contenitore di preparazione",
-      "standard-rma-label": "Etichetta standard reso RMA",
-      "standard-ticket-customer-worksheet-a4": "Foglio di lavoro cliente standard (A4)",
-      "standard-ticket-customer-worksheet": "Foglio di lavoro cliente standard"
     }
   },
   "deleteEntity": {

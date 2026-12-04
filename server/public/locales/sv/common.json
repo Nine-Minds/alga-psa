@@ -1722,16 +1722,6 @@
       "letter": "Letter-ark",
       "legal": "Legal-ark",
       "custom": "{{width}} × {{height}} mm"
-    },
-    "standardTemplates": {
-      "standard-ticket-work-tag": "Standardetikett för ärendearbete",
-      "standard-asset-label": "Standardetikett för tillgång",
-      "standard-asset-label-code128": "Standardetikett för tillgång med kod 128",
-      "standard-stock-unit-label": "Standardetikett för lagerenhet",
-      "standard-staging-container-label": "Standardetikett för plocklåda",
-      "standard-rma-label": "Standardetikett för RMA-retur",
-      "standard-ticket-customer-worksheet-a4": "Standardkundarbetsblad (A4)",
-      "standard-ticket-customer-worksheet": "Standardkundarbetsblad"
     }
   },
   "deleteEntity": {

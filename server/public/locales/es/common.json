@@ -1722,16 +1722,6 @@
       "letter": "Carta",
       "legal": "Oficio",
       "custom": "{{width}} × {{height}} mm"
-    },
-    "standardTemplates": {
-      "standard-ticket-work-tag": "Etiqueta estándar de trabajo del ticket",
-      "standard-asset-label": "Etiqueta estándar de activo",
-      "standard-asset-label-code128": "Etiqueta estándar de activo con código 128",
-      "standard-stock-unit-label": "Etiqueta estándar de unidad de inventario",
-      "standard-staging-container-label": "Etiqueta estándar de contenedor de preparación",
-      "standard-rma-label": "Etiqueta estándar de devolución RMA",
-      "standard-ticket-customer-worksheet-a4": "Hoja de trabajo estándar para cliente (A4)",
-      "standard-ticket-customer-worksheet": "Hoja de trabajo estándar para cliente"
     }
   },
   "deleteEntity": {

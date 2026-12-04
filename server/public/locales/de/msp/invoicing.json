@@ -3032,10 +3032,6 @@
       "nextAction": "Nächste Aktion",
       "tenantLogo": "Firmenlogo",
       "tenantName": "Firmenname"
-    },
-    "standardNames": {
-      "standard-ticket-customer-worksheet-a4": "Standard-Kundenarbeitsblatt (A4)",
-      "standard-ticket-customer-worksheet": "Standard-Kundenarbeitsblatt"
     }
   },
   "errors": {

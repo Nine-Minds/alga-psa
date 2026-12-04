@@ -191,6 +191,36 @@ describe('LabelPrintDialog', () => {
     )).toEqual([]);
   });
 
+  it('offers a standard template under the name the API returned, whatever the locale', async () => {
+    const i18n = createInstance();
+    // A standard template's name is a name, not interface text: even with a translation sitting
+    // under its id, the option shows what the API returned.
+    await i18n.init({
+      lng: 'fr',
+      fallbackLng: false,
+      resources: {
+        fr: {
+          common: {
+            ...frCommon,
+            labels: {
+              ...frCommon.labels,
+              standardTemplates: { 'standard-ticket-work-tag': 'Étiquette traduite' },
+            },
+          },
+        },
+      },
+    });
+    translation.t = i18n.getFixedT('fr', 'common');
+    hook.loadTemplates.mockResolvedValue({
+      defaultTemplateId: 'standard-ticket-work-tag',
+      templates: [{ id: 'standard-ticket-work-tag', name: 'Standard Ticket Work Tag', source: 'standard' }],
+    });
+    render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="ticket-work-tag" ids={[A]} />);
+    await waitFor(() => expect(document.getElementById('label-print-template-select')).toBeTruthy());
+    const options = JSON.parse(document.getElementById('label-print-template-select')!.getAttribute('data-options')!);
+    expect(options).toEqual(['Standard Ticket Work Tag']);
+  });
+
   it('names the ticket whose worksheet overflows, and "Skip these" reprints the rest', async () => {
     hook.print
       .mockResolvedValueOnce({
