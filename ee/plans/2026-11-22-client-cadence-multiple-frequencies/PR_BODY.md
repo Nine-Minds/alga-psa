@@ -185,6 +185,16 @@ declined as incorrect.
   no client to be permitted to. That case now names the real reason and the
   choice that does save. The refusal itself is unchanged.
 
+A later review found the sibling dialog on the same screen still carrying that
+dead end, and there the refusal itself was wrong: "Add from Presets" disabled
+Add whenever the client's cycle was missing, so on a client-less contract it
+could never add a preset, behind the same billing-read-access sentence. The copy
+never needed the cycle — with none to compare against,
+`resolveClientCadenceFrequencyIntent` returns `ok-client-cycle` and the preset's
+own frequency is stored, exactly as before this card. `AddContractLinesDialog`
+now takes `clientId` and gates both the refusal and that sentence on a client
+being assigned; the contract header's cycle notice carries the same guard.
+
 ## Validation
 
 The committed reproduction covers six monthly windows: the quarterly fixed line
