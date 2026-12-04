@@ -1980,6 +1980,36 @@ describe('AMP migration pipeline integration', () => {
       }
     }, HOOK_TIMEOUT);
 
+    it('publishes EUR-only new items with EUR catalog defaults when the CAD job currency is absent', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const today = new Date().toISOString().slice(0, 10);
+      const { migrationJobId, priceBookId } = await stageImport(
+        fixture,
+        'Type,SKU,Name,Price,Currency\nproduct,EUR-ONLY-P,EUR Only Product,12.50,EUR\nservice,,EUR Only Service,8.00,EUR\n',
+        { name: 'EUR-only new items', date: today, serviceTypeId: typeId, jobCurrency: 'CAD' },
+      );
+
+      const preview = await preflight(fixture, migrationJobId);
+      expect(preview.state).toBe('ready');
+      expect((await planOf(fixture, migrationJobId)).counts.create).toBe(2);
+      const applied = await apply(fixture, migrationJobId);
+      expect(applied.failed).toBe(0);
+
+      const product = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'EUR-ONLY-P' }).first();
+      const service = await tenantTable(fixture.tenantId, 'service_catalog').where({ service_name: 'EUR Only Service' }).first();
+      expect(product.item_kind).toBe('product');
+      expect(service.item_kind).toBe('service');
+      for (const [item, rate] of [[product, 1250], [service, 800]] as const) {
+        const price = await tenantTable(fixture.tenantId, 'service_prices')
+          .where({ service_id: item.service_id, currency_code: 'EUR', effective_date: today, price_book_id: priceBookId })
+          .first();
+        expect(Number(price?.rate)).toBe(rate);
+        expect(Number(price?.display_order)).toBe(0);
+        expect(Number(item.default_rate)).toBe(rate);
+      }
+    }, HOOK_TIMEOUT);
+
     it('T7: Price USD + Price CAD columns make two prices, a blank currency takes a non-USD tenant default, and no currency at all blocks the job', async () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');

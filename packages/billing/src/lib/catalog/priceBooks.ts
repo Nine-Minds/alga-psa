@@ -389,8 +389,13 @@ export async function publishStagedPriceBookRates(
     // Legacy catalog rows may have a default_rate without a service_prices row.
     // That mirror represents the tenant's default currency; a secondary import
     // must not claim it as the primary currency.
-    const primaryCurrency = createdItemIds.has(serviceId)
+    const createdItemPrimary = importPrimary && rows.some((row: any) => row.currency_code === importPrimary)
       ? importPrimary
+      : inserts.find((row: any) => Number(row.display_order) === 0)?.currency_code
+        ?? primaryCurrencyFromEffectiveRows(latestExistingByCurrency.values(), serviceId)
+        ?? undefined;
+    const primaryCurrency = createdItemIds.has(serviceId)
+      ? createdItemPrimary
       : primaryCurrencyFromEffectiveRows(latestExistingByCurrency.values(), serviceId) ?? tenantPrimary?.default_currency_code;
     const hasEarlierPrimaryPrice = existing.some((row: any) =>
       row.currency_code === primaryCurrency && dateOf(row.effective_date) < effectiveDate,
