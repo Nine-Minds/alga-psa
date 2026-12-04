@@ -17,6 +17,14 @@ describe('invoice-receipt-email system template', () => {
     expect(migrationFiles).toHaveLength(1);
   });
 
+  it('is not stamped in the future (migration-filename lint parses the prefix as local time)', () => {
+    const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?_/.exec(migrationFiles[0] ?? '');
+    expect(m).not.toBeNull();
+    const [, y, mo, d, h, mi, s] = m!;
+    const stamped = new Date(+y, +mo - 1, +d, +h, +mi, +(s ?? 0));
+    expect(stamped.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
   it('covers every locale invoice-email has, with no payment call to action', () => {
     const langs = (t: any) => t.getTemplate().translations.map((x: any) => x.language).sort();
     expect(langs(receipt)).toEqual(langs(invoiceEmail));
