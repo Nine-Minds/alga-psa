@@ -50,8 +50,7 @@ const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {
       })
     ]);
     const documents = Array.isArray(documentsResult) ? documentsResult : [];
-    const canSubmitServiceRequest =
-      !isAlgaDesk && await currentUserCanSubmitOnBehalf();
+    const canSubmitServiceRequest = await currentUserCanSubmitOnBehalf();
 
     return (
       <AIChatContextBoundary

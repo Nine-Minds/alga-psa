@@ -106,8 +106,7 @@ const ContactDetailPage = async ({ params }: ContactDetailPageProps) => {
       console.error('[contact-bento] Optional tag fetch failed:', tags);
     }
 
-    const canSubmitServiceRequest =
-      !isAlgaDesk && await currentUserCanSubmitOnBehalf();
+    const canSubmitServiceRequest = await currentUserCanSubmitOnBehalf();
 
     return (
       <AIChatContextBoundary
