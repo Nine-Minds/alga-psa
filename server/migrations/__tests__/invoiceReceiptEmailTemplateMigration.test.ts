@@ -1,12 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createRequire } from 'node:module';
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const invoiceEmail = require('../utils/templates/email/invoices/invoiceEmail.cjs');
 const receipt = require('../utils/templates/email/invoices/invoiceReceiptEmail.cjs');
-const migration = require('../20261116120000_add_invoice_receipt_email_template.cjs');
+// Located by suffix: migration-lint R6 forces re-timestamping when a branch
+// lags main, and the test must follow the file rather than pin its timestamp.
+const migrationsDir = path.resolve(__dirname, '..');
+const migrationFiles = readdirSync(migrationsDir).filter((f) => f.endsWith('_add_invoice_receipt_email_template.cjs'));
+const migration = require(path.join(migrationsDir, migrationFiles[0] ?? 'missing_add_invoice_receipt_email_template.cjs'));
 
 describe('invoice-receipt-email system template', () => {
+  it('ships exactly one migration for the template', () => {
+    expect(migrationFiles).toHaveLength(1);
+  });
+
   it('covers every locale invoice-email has, with no payment call to action', () => {
     const langs = (t: any) => t.getTemplate().translations.map((x: any) => x.language).sort();
     expect(langs(receipt)).toEqual(langs(invoiceEmail));
