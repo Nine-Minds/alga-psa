@@ -28,7 +28,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
       : callback(state.db),
   };
 });
-vi.mock('@alga-psa/projects/lib/projectReadAuthorization', () => ({
+vi.mock('@alga-psa/authorization/projectReadAuthorization', () => ({
   createProjectReadAuthorizer: async () => async () => state.projectRecordAllowed,
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
@@ -167,7 +167,11 @@ describe('block document association authorization (real database)', () => {
     grant('document:create');
     const entityId = await seedTarget(entityType);
     const result = await createBlockDocument({ block_data: {}, document_name: 'denied', type_id: documentTypeId, entityType, entityId });
-    expect(result).toMatchObject({ messageKey: 'documents:errors.permissions.associate' });
+    if (entityType === 'asset') {
+      expect(result).toMatchObject({ permissionError: 'Permission denied: Cannot update assets' });
+    } else {
+      expect(result).toMatchObject({ messageKey: 'documents:errors.permissions.associate' });
+    }
     await assertNoWrites();
   });
 
@@ -217,7 +221,7 @@ describe('block document association authorization (real database)', () => {
   it('requires document:create on the block-content note entry point even without an association', async () => {
     grant();
     await expect(createNoteBlockDocument({ block_data: {}, document_name: 'no create permission' }))
-      .rejects.toThrow('Permission denied: Cannot create documents');
+      .resolves.toMatchObject({ permissionError: 'Permission denied: Cannot create documents' });
     await assertNoWrites();
   });
 
