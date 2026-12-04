@@ -302,7 +302,7 @@ describe('Xcitium inventory browser and selected import', () => {
     expect(h.listDevices).toHaveBeenCalledTimes(1); expect(h.transaction).toHaveBeenCalledTimes(1);
     expect(h.ingest.mock.calls.map(call => call[0].snapshot.externalDeviceId)).toEqual(['10', '11']);
   });
-  it.each([[], [selection, selection], Array.from({ length: 201 }, (_, i) => ({ ...selection, id: i + 1 }))])('rejects invalid batch bounds before upstream access', async selections => {
+  it.each([[[]], [[selection, selection]], [Array.from({ length: 201 }, (_, i) => ({ ...selection, id: i + 1 }))]])('rejects invalid batch bounds before upstream access', async selections => {
     await expect(syncXcitiumDeviceBatch('tenant-a', 'mapping', 'actor', selections)).rejects.toThrow('200');
     expect(h.listDevices).not.toHaveBeenCalled(); expect(h.ingest).not.toHaveBeenCalled();
   });
