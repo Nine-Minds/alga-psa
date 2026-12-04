@@ -646,6 +646,35 @@ describe('ticket material add form: billing mode, price and ownership', () => {
       return view;
     };
 
+    it('blocks a denied price lookup and allows fallback after a successful empty retry', async () => {
+      state.materials.getServicePrices
+        .mockResolvedValueOnce({ permissionError: 'Permission denied: service catalog and inventory read required' })
+        .mockResolvedValue([]);
+      state.materials.getClientDefaultCurrencyForMaterial.mockResolvedValue(null);
+      await openAddPicker();
+      await selectProduct('Onsite setup');
+      fireEvent.change(modeSelect(), { target: { value: mode } });
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('materials.pricesLoadError');
+      expect(price()).toBeNull();
+      expect(addButton()).toBeDisabled();
+      submitAdd();
+      attemptAdd();
+      expect(state.materials.addTicketMaterial).not.toHaveBeenCalled();
+      expect(state.materials.getClientDefaultCurrencyForMaterial).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'actions.retry' }));
+      await waitFor(() => expect(price()).toHaveValue('0.00'));
+      await waitFor(() => expect(addButton()).toBeEnabled());
+      expect(priceSymbol('$')).toBeVisible();
+      expect(screen.getByText('USD 0')).toBeVisible();
+      expect(screen.queryByRole('alert')).toBeNull();
+      submitAdd();
+      await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        service_id: 'service-1', rate: 0, currency_code: 'USD', billing_mode: mode,
+      })));
+    });
+
     it("shows and sends the client's default currency when it differs from the tenant's", async () => {
       state.materials.getClientDefaultCurrencyForMaterial.mockResolvedValue('EUR');
       await openPriceless();

@@ -163,13 +163,15 @@ export const getServicePrices = withAuth(async (
   user,
   { tenant },
   serviceId: string
-): Promise<IServicePrice[]> => {
-  if (!isMspPrincipalUserType(user.user_type)) return [];
+): Promise<IServicePrice[] | ActionPermissionError> => {
+  if (!isMspPrincipalUserType(user.user_type)) {
+    return permissionError('Permission denied: MSP ticket access required');
+  }
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
     if (!await hasPermission(user, 'service', 'read', trx)
       || !await hasPermission(user, 'inventory', 'read', trx)) {
-      return [];
+      return permissionError('Permission denied: service catalog and inventory read required');
     }
     return queryServicePrices(trx, tenant, serviceId);
   });
