@@ -193,7 +193,7 @@ describe('getProductLabelPrintParts', () => {
     const soId = randomUUID();
     await knex('sales_orders').insert({
       tenant: holder.tenant, so_id: soId, so_number: 'SO-00042', client_id: CLIENT, status: 'confirmed',
-      currency_code: 'USD', invoice_mode: 'manual', allocation_mode: 'auto',
+      currency_code: 'USD', invoice_mode: 'manual', allocation_mode: 'soft',
     });
 
     const parts = await getProductLabelPrintParts(

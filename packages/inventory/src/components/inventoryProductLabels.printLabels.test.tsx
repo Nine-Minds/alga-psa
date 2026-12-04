@@ -336,7 +336,7 @@ describe('Sales order product labels', () => {
   it('passes the sales order so the optional For line can name the client and order', async () => {
     actions.getSalesOrder.mockResolvedValue({
       so_id: SO_ID, so_number: 'SO-00042', client_id: 'c1', client_name: 'Emerald City Dental',
-      status: 'confirmed', currency_code: 'USD', invoice_mode: 'manual', allocation_mode: 'auto',
+      status: 'confirmed', currency_code: 'USD', invoice_mode: 'manual', allocation_mode: 'soft',
       lines: [
         {
           so_line_id: 'l1', so_id: SO_ID, service_id: PRODUCT_A, service_name: 'UniFi 6 Pro', sku: 'FTS-00064',
