@@ -72,6 +72,10 @@ const deps: PrintLabelsDeps = {
       baseUrl,
     });
   },
+  phoneExtensionLabel: async () => {
+    const { t } = await getServerTranslation(await getServerLocale(), 'common');
+    return String(t('common:phone.extension', { defaultValue: 'ext.' }));
+  },
   resolveTemplate: (tenant, labelClass, templateId) => resolveLabelTemplateForTenant(tenant, labelClass, templateId),
   getLinkedAssetParts: async (context, subjects) => {
     const locale = await getServerLocale();
@@ -106,11 +110,8 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
 const printLabelsAuthenticated = withAuth(
-  async (user, { tenant }, body: Record<string, unknown>, baseUrl: string) => {
-    const { t } = await getServerTranslation(await getServerLocale(), 'common');
-    const phoneExtensionLabel = String(t('common:phone.extension', { defaultValue: 'ext.' }));
-    return printLabels(deps, { user, tenant, baseUrl, phoneExtensionLabel }, body as never);
-  }
+  async (user, { tenant }, body: Record<string, unknown>, baseUrl: string) =>
+    printLabels(deps, { user, tenant, baseUrl }, body as never)
 );
 
 export async function POST(request: Request) {

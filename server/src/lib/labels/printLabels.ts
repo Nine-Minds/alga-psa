@@ -148,6 +148,8 @@ export interface PrintLabelsDeps {
    * Describes a layout / render error that is the caller's fault (422) rather than ours (500), with the
    * records that could not print when the renderer names them; null for anything else (rethrown).
    */
+  /** The localized word printed between a phone number and its extension ("ext."). */
+  phoneExtensionLabel?: () => Promise<string>;
   /** Resolves explicit templateId -> tenant class default -> class standard. Read-only. */
   resolveTemplate: (tenant: string, labelClass: LabelClass, templateId: string | null) => Promise<ResolvedLabelTemplate>;
   /**
@@ -221,7 +223,7 @@ function normalizeSubjects(request: PrintLabelsRequest): { subjects: ResolvedLab
 
 export async function printLabels(
   deps: PrintLabelsDeps,
-  caller: { user: IUserWithRoles; tenant: string; baseUrl: string; phoneExtensionLabel?: string },
+  caller: { user: IUserWithRoles; tenant: string; baseUrl: string },
   request: PrintLabelsRequest
 ): Promise<PrintLabelsResult> {
   const normalized = normalizeSubjects(request);
@@ -301,7 +303,6 @@ export async function printLabels(
     user: caller.user,
     baseUrl: caller.baseUrl,
     includeWorksheetDetails: isWorksheetLabelTemplate('ticket-work-tag', ticketAst?.metadata),
-    ...(caller.phoneExtensionLabel ? { phoneExtensionLabel: caller.phoneExtensionLabel } : {}),
   };
   // A worksheet prints on its own paper; with no layout a mixed batch falls back to the 4 x 2 in roll,
   // which no worksheet fits. Refuse up front with a reason the caller can act on.
@@ -313,6 +314,7 @@ export async function printLabels(
       errorCode: 'worksheetMixedBatch',
     };
   }
+  if (deps.phoneExtensionLabel) context.phoneExtensionLabel = await deps.phoneExtensionLabel();
   // One provider call per class (unique ids), then the results are put back in request order per subject.
   const byRecord = new Map<string, LabelViewModel>();
   for (const cls of classes) {

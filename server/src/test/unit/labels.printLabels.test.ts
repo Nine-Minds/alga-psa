@@ -42,7 +42,8 @@ describe('printLabels', () => {
 
   it('hands the localized phone-extension label to the providers', async () => {
     const s = setup([A]);
-    await printLabels(s.deps, { ...s.caller, phoneExtensionLabel: 'poste' }, { labelClass: 'ticket-work-tag', labels: L([A]) });
+    s.deps.phoneExtensionLabel = async () => 'poste';
+    await printLabels(s.deps, s.caller, { labelClass: 'ticket-work-tag', labels: L([A]) });
     expect((s.provider.getLabelViewModels as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatchObject({ phoneExtensionLabel: 'poste' });
   });
 
