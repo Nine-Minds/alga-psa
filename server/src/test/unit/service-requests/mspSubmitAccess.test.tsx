@@ -16,8 +16,13 @@ let principal: { productCode: 'psa' | 'algadesk' | 'co_managed'; surfaceKind?: s
 let grantedKeys: string[] = [];
 const TECHNICIAN_GRANTS = ['ticket:create', 'client:read', 'contact:read'];
 
+let principalReads = 0;
+
 vi.mock('@/lib/productAccess', () => ({
-  getCurrentProductPrincipal: async () => principal,
+  getCurrentProductPrincipal: async () => {
+    principalReads += 1;
+    return principal;
+  },
   getCurrentTenantProduct: async () => principal.productCode,
 }));
 
@@ -86,6 +91,7 @@ describe('currentUserCanSubmitOnBehalf (alga-2026-0003313)', () => {
   beforeEach(() => {
     principal = { productCode: 'psa' };
     grantedKeys = [...TECHNICIAN_GRANTS];
+    principalReads = 0;
   });
   afterEach(() => cleanup());
 
@@ -130,5 +136,15 @@ describe('currentUserCanSubmitOnBehalf (alga-2026-0003313)', () => {
     expect(await currentUserCanSubmitOnBehalf()).toBe(false);
     await renderClientPage();
     expect(screen.queryByText(BUTTON)).not.toBeInTheDocument();
+  });
+
+  it('checks permissions before reading tenant product data: a caller without the submit set never resolves the principal', async () => {
+    grantedKeys = ['client:read'];
+    expect(await currentUserCanSubmitOnBehalf()).toBe(false);
+    expect(principalReads).toBe(0);
+
+    grantedKeys = [...TECHNICIAN_GRANTS];
+    expect(await currentUserCanSubmitOnBehalf()).toBe(true);
+    expect(principalReads).toBe(1);
   });
 });

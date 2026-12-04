@@ -13,7 +13,12 @@ import { grantsAllPermissions, MSP_SUBMIT_PERMISSION_KEYS } from './mspSubmitPer
  * Server action ('use server') because the management page calls it from the client and the route check is server-only.
  */
 export async function currentUserCanSubmitOnBehalf(): Promise<boolean> {
+  // Permission gate first: no tenant product data is read for a caller without the submit set.
+  if (!(await hasSubmitOnBehalfPermissions())) return false;
   const principal = await getCurrentProductPrincipal();
-  if (resolveProductRouteBehavior(principal, MSP_SUBMIT_SERVICE_REQUEST_PATH) !== 'allowed') return false;
+  return resolveProductRouteBehavior(principal, MSP_SUBMIT_SERVICE_REQUEST_PATH) === 'allowed';
+}
+
+async function hasSubmitOnBehalfPermissions(): Promise<boolean> {
   return grantsAllPermissions(await resolveCurrentUserGrants(MSP_SUBMIT_PERMISSION_KEYS));
 }
