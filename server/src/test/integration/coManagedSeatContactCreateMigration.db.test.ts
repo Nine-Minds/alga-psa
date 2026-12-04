@@ -41,6 +41,9 @@ afterAll(async () => {
 
 describe('grant_seat_technician_contact_create', () => {
   it('creates no role and no grant in a tenant that has no Seat Technician role', async () => {
+    // Vitest shuffles test order: the other case may already have given the role grants, so clear them first.
+    const roleIds = (await seatRoles().select('role_id')).map((row: { role_id: string }) => row.role_id);
+    await db('role_permissions').where({ tenant }).whereIn('role_id', roleIds).delete();
     await seatRoles().delete();
     const [rolesBefore, grantsBefore] = [await rolesCount(), await grantRows()];
     await migration.up(db);
