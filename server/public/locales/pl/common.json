@@ -297,6 +297,10 @@
     "checkEmail": {
       "resendSuccess": "E-mail wysłany! Sprawdź swoją skrzynkę odbiorczą.",
       "resendFailed": "Nie udało się ponownie wysłać e-maila. Spróbuj ponownie.",
+      "rateLimited_one": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minutę i spróbuj ponownie.",
+      "rateLimited_few": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie.",
+      "rateLimited_many": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minut i spróbuj ponownie.",
+      "rateLimited_other": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie.",
       "whatsNext": "Co dalej?",
       "didntReceive": "Nie otrzymałeś e-maila?"
     },

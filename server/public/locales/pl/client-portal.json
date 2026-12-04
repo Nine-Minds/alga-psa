@@ -225,7 +225,11 @@
       "emailPlaceholder": "Wpisz swój e-mail",
       "sendResetButton": "Wyślij link do resetu",
       "backToLogin": "← Wróć do logowania",
-      "resetLinkSent": "Jeśli konto istnieje, wysłano link do resetu hasła."
+      "resetLinkSent": "Jeśli konto istnieje, wysłano link do resetu hasła.",
+      "rateLimited_one": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minutę i spróbuj ponownie.",
+      "rateLimited_few": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie.",
+      "rateLimited_many": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minut i spróbuj ponownie.",
+      "rateLimited_other": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie."
     },
     "resetPassword": "Zresetuj hasło",
     "backToSignIn": "Wróć do logowania",
@@ -349,6 +353,10 @@
       "submitting": "Wysyłanie...",
       "invalidEmail": "Wpisz prawidłowy adres e-mail",
       "linksSent": "Sprawdź swoją skrzynkę, aby znaleźć linki logowania",
+      "rateLimited_one": "Zbyt wiele żądań dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minutę i spróbuj ponownie.",
+      "rateLimited_few": "Zbyt wiele żądań dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie.",
+      "rateLimited_many": "Zbyt wiele żądań dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minut i spróbuj ponownie.",
+      "rateLimited_other": "Zbyt wiele żądań dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie.",
       "sent": {
         "title": "Sprawdź swoją skrzynkę",
         "description": "Jeśli konto z tym adresem e-mail istnieje, wysłaliśmy Ci linki logowania do każdej organizacji, do której masz dostęp.",
