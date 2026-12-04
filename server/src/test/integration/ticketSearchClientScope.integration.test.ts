@@ -4,7 +4,7 @@
  *  2. the SQL ACL predicate is strict for ticket types, so counts match results for a scoped principal;
  *  3. the origin-number migration makes an already-recorded source number searchable.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Knex } from 'knex';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -187,6 +187,7 @@ describe('ticket search client scope (integration)', () => {
     const PRIVATE_ORIGIN_NUMBER = 'JIRA-55019';
     let publicOriginTicketId: string;
     let privateOriginTicketId: string;
+    const legacyDocs: Array<{ ticketId: string; title: string; subtitle: string }> = [];
 
     const docRow = (objectId: string, title: string, subtitle: string) => ({
       tenant,
@@ -225,13 +226,22 @@ describe('ticket search client scope (integration)', () => {
           portal_visible: portalVisible, created_by: createdBy,
         });
         const number = (await knex('tickets').where({ tenant, ticket_id: ticketId }).first('ticket_number')).ticket_number;
-        // The row an older indexer wrote: no origin number anywhere in it.
-        await knex('app_search_index').insert(docRow(ticketId, title, `Scope Own Co | ${number}`));
+        legacyDocs.push({ ticketId, title, subtitle: `Scope Own Co | ${number}` });
         return ticketId;
       };
       publicOriginTicketId = await mk('Migrated from the old helpdesk', ORIGIN_NUMBER, true);
       privateOriginTicketId = await mk('Mirrored from a private tracker', PRIVATE_ORIGIN_NUMBER, false);
     }, 300_000);
+
+    // Both cases run the migration and this suite's order is shuffled, so each
+    // one starts from the row an older indexer wrote — no origin number
+    // anywhere in it — rather than from whatever the other case left behind.
+    beforeEach(async () => {
+      for (const { ticketId, title, subtitle } of legacyDocs) {
+        await knex('app_search_index').where({ tenant, object_type: 'ticket', object_id: ticketId }).delete();
+        await knex('app_search_index').insert(docRow(ticketId, title, subtitle));
+      }
+    });
 
     it('makes a recorded origin number searchable without waiting for a ticket event', async () => {
       expect(await originSearch(ORIGIN_NUMBER)).not.toContain(publicOriginTicketId);
