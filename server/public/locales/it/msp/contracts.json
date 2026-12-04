@@ -84,7 +84,7 @@
     },
     "frequency": {
       "annually": "Annualmente",
-      "biweekly": "Bisettimanale",
+      "biweekly": "Ogni due settimane",
       "monthly": "Mensile",
       "quarterly": "Trimestrale",
       "weekly": "Settimanale"
@@ -335,7 +335,7 @@
     },
     "frequency": {
       "annually": "Annualmente",
-      "biweekly": "Bisettimanale",
+      "biweekly": "Ogni due settimane",
       "semi_annually": "Semestrale",
       "weekly": "Settimanale"
     },
@@ -1682,7 +1682,7 @@
       "recurring": {
         "frequency": {
           "annually": "annualmente",
-          "biweekly": "bisettimanale",
+          "biweekly": "ogni due settimane",
           "monthly": "mensilmente",
           "quarterly": "trimestralmente",
           "semi-annually": "semestralmente",
@@ -2288,7 +2288,7 @@
           "semi-annually": "semestralmente",
           "annually": "annualmente",
           "weekly": "settimanalmente",
-          "biweekly": "bisettimanale"
+          "biweekly": "ogni due settimane"
         },
         "lineType": {
           "fixed": "Fisso",

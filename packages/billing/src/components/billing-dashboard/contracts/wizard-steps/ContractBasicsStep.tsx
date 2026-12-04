@@ -1,5 +1,7 @@
 'use client';
 
+import { isSupportedContractCadenceFrequency } from '@shared/billingClients/clientCadenceFrequencyRule';
+
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -365,7 +367,7 @@ export function ContractBasicsStep({
           </Label>
           <CustomSelect
             id="billing-frequency"
-            options={billingFrequencyOptions}
+            options={billingFrequencyOptions.filter((option) => isSupportedContractCadenceFrequency(option.value))}
             onValueChange={(value: string) => updateData({ billing_frequency: value })}
             value={data.billing_frequency}
             placeholder={t('wizardBasics.billingFrequency.placeholder', { defaultValue: 'Select billing frequency' })}
@@ -419,7 +421,9 @@ export function ContractBasicsStep({
             // hidden; an already-authored value would still submit and trip the
             // server refusal from a control the user can no longer see.
             if (cadenceOwner !== 'client') {
-              updateData({ cadence_owner: cadenceOwner });
+              updateData({ cadence_owner: cadenceOwner,
+                billing_frequency: isSupportedContractCadenceFrequency(data.billing_frequency) ? data.billing_frequency : 'monthly',
+              });
               return;
             }
             updateData({

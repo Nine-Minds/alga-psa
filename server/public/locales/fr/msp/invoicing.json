@@ -825,7 +825,7 @@
     },
     "cycles": {
       "weekly": "Hebdomadaire",
-      "bi-weekly": "Bihebdomadaire",
+      "bi-weekly": "Toutes les deux semaines",
       "monthly": "Mensuel",
       "quarterly": "Trimestriel",
       "semi-annually": "Semestriellement",

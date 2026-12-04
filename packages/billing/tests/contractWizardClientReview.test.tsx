@@ -43,7 +43,7 @@ vi.mock('@alga-psa/billing/actions/billingProfileActions', () => ({
 
 vi.mock('@alga-psa/billing/hooks/useBillingEnumOptions', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/billing/hooks/useBillingEnumOptions')>()),
-  useBillingFrequencyOptions: () => [{ value: 'monthly', label: 'Monthly' }],
+  useBillingFrequencyOptions: () => ['weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually'].map(value => ({ value, label: value })),
   useFormatBillingFrequency: () => (value: string) => value,
 }));
 
@@ -95,6 +95,18 @@ describe('contract wizard client projection', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it.each(['weekly', 'bi-weekly'])('switches a %s draft to a supported contract frequency', (cycle) => {
+    const updateData = vi.fn();
+    render(<ContractBasicsStep
+      data={buildData({ cadence_owner: 'client', billing_frequency: cycle })}
+      billingClient={{ client: null, isLoading: false, error: null, prime: vi.fn() }}
+      updateData={updateData} templates={[]} isLoadingTemplates={false} selectedTemplateId={null}
+      onTemplateSelect={vi.fn()} isTemplateLoading={false} templateError={null}
+    />);
+    fireEvent.click(screen.getByRole('radio', { name: /contract anniversary/i }));
+    expect(updateData).toHaveBeenCalledWith(expect.objectContaining({ cadence_owner: 'contract', billing_frequency: 'monthly' }));
   });
 
   it('commits the canonical client id when the picker selects a client', async () => {

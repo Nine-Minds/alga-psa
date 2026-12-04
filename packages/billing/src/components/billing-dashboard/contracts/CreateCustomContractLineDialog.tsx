@@ -92,6 +92,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
   useEffect(() => {
     if (followsClientSchedule && clientBillingCycle && billingFrequency !== clientBillingCycle) {
       setBillingFrequency(clientBillingCycle);
+    } else if (!followsClientSchedule && !(SUPPORTED_CONTRACT_CADENCE_FREQUENCIES as readonly string[]).includes(billingFrequency)) {
+      setBillingFrequency('monthly');
     }
   }, [followsClientSchedule, clientBillingCycle, billingFrequency]);
   const [invoiceLineDescription, setInvoiceLineDescription] = useState('');
@@ -1154,6 +1156,9 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   value={cadenceOwner}
                   onValueChange={(value) => {
                     setCadenceOwner(value as 'client' | 'contract');
+                    if (value === 'contract' && !(SUPPORTED_CONTRACT_CADENCE_FREQUENCIES as readonly string[]).includes(billingFrequency)) {
+                      setBillingFrequency('monthly');
+                    }
                     clearErrorIfSubmitted();
                   }}
                   options={[

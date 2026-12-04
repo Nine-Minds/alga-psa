@@ -581,6 +581,13 @@ describe('client-cadence billing frequency', () => {
     });
   });
 
+  it.each([
+    ['quarterly', 'contract'], ['monthly', 'client'],
+  ])('uses the engine default for a null client cycle with %s quoted intent', (frequency, owner) => {
+    expect(resolveConvertedRecurringLineCadence({ quotedBillingFrequency: frequency, clientBillingCycle: null }))
+      .toEqual({ cadence_owner: owner, billing_frequency: frequency });
+  });
+
   describe('normalizeToMonthlyCents', () => {
     it('reads a bi-weekly client cycle as 26 periods a year', () => {
       expect(normalizeToMonthlyCents(10000, 'bi-weekly')).toBe(21667);

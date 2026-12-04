@@ -161,6 +161,17 @@ describe('custom contract line semantic authoring in the active dialog', () => {
     await waitFor(() => expect(actionMocks.createCustomContractLine).toHaveBeenCalledWith('contract-1', expect.objectContaining({ billing_frequency: 'quarterly', cadence_owner: 'contract' })));
   });
 
+  it.each(['weekly', 'bi-weekly'])('resets %s when moving to contract cadence', async (cycle) => {
+    actionMocks.getSchedule.mockResolvedValue({ billingCycle: cycle, anchor: {} });
+    open('Fixed');
+    await screen.findByText(`Lines follow the client's billing schedule (${cycle}).`);
+    fireEvent.click(screen.getByText('Contract anniversary'));
+    expect(screen.getByTestId('custom-select-frequency').querySelector('span')!.textContent).toBe('monthly');
+    await save();
+    await waitFor(() => expect(actionMocks.createCustomContractLine).toHaveBeenCalledWith('contract-1',
+      expect.objectContaining({ cadence_owner: 'contract', billing_frequency: 'monthly' })));
+  });
+
   it('offers only the supported frequencies on the contract schedule', () => {
     open('Fixed');
     expect(document.getElementById('billing-frequency')).toBeNull();

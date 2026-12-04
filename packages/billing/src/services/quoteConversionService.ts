@@ -521,6 +521,7 @@ async function convertQuoteToDraftContractRecords(
   const convertedCadences = recurringItems.map((item) => resolveConvertedRecurringLineCadence({
     clientBillingCycle,
     quotedBillingFrequency: item.billing_frequency || billingFrequency,
+    quoteItemName: item.description || item.quote_item_id,
   }));
 
   const contract = await Contract.create(knexOrTrx, tenant, {

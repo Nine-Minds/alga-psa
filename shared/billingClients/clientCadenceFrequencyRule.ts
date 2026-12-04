@@ -244,6 +244,7 @@ export class ClientCadenceFrequencyNotAllowedError extends Error {
    */
   readonly choiceRequired: boolean;
   readonly authoredRate: number | null;
+  readonly quoteItemName?: string;
 
   constructor(input: {
     authoredFrequency: string;
@@ -251,6 +252,7 @@ export class ClientCadenceFrequencyNotAllowedError extends Error {
     message?: string;
     choiceRequired?: boolean;
     authoredRate?: number | null;
+    quoteItemName?: string;
   }) {
     const contractCadenceSupported = isSupportedContractCadenceFrequency(input.authoredFrequency);
     super(
@@ -259,6 +261,8 @@ export class ClientCadenceFrequencyNotAllowedError extends Error {
         ? clientCadenceFrequencyNotAllowedMessage(input.authoredFrequency, input.clientBillingCycle)
         : unsupportedContractCadenceFrequencyMessage(input.authoredFrequency, input.clientBillingCycle)),
     );
+    this.quoteItemName = input.quoteItemName;
+    if (input.quoteItemName) this.message = `${input.quoteItemName}: ${this.message}`;
     this.authoredRate = input.authoredRate ?? null;
     this.name = 'ClientCadenceFrequencyNotAllowedError';
     this.authoredFrequency = input.authoredFrequency;
@@ -271,12 +275,14 @@ export class ClientCadenceFrequencyNotAllowedError extends Error {
   get details(): {
     authoredFrequency: string;
     authoredRate: number | null;
+    quoteItemName?: string;
     clientBillingCycle: string;
     contractCadenceSupported: boolean;
     choiceRequired: boolean;
     resolutions: readonly DivergentFrequencyResolution[];
   } {
     return {
+      ...(this.quoteItemName ? { quoteItemName: this.quoteItemName } : {}),
       authoredFrequency: this.authoredFrequency,
       authoredRate: this.authoredRate,
       clientBillingCycle: this.clientBillingCycle,
@@ -319,18 +325,20 @@ export function isClientCadenceFrequencyNotAllowedError(
 export function clientCadenceFrequencyErrorTranslation(
   error: Pick<
     ClientCadenceFrequencyNotAllowedError,
-    'authoredFrequency' | 'clientBillingCycle' | 'contractCadenceSupported'
+    'authoredFrequency' | 'clientBillingCycle' | 'contractCadenceSupported' | 'quoteItemName'
   >,
-): { key: string; params: Record<'frequency' | 'cycle', { messageKey: string; defaultValue: string }> } {
+): { key: string; params: Record<string, string | { messageKey: string; defaultValue: string }> } {
   const label = (value: string) => ({
     messageKey: `features/billing:enums.billingFrequency.${canonicalCadenceName(value)}`,
     defaultValue: value,
   });
   return {
-    key: error.contractCadenceSupported
+    key: error.quoteItemName ? 'msp/contract-lines:errors.line.quoteCadenceFrequencyUnsupported' : error.contractCadenceSupported
       ? 'msp/contract-lines:errors.line.clientCadenceFrequencyNotAllowed'
       : 'msp/contract-lines:errors.line.clientCadenceFrequencyUnsupported',
-    params: { frequency: label(error.authoredFrequency), cycle: label(error.clientBillingCycle) },
+    params: { frequency: label(error.authoredFrequency), cycle: label(error.clientBillingCycle),
+      ...(error.quoteItemName ? { item: error.quoteItemName } : {}),
+    },
   };
 }
 

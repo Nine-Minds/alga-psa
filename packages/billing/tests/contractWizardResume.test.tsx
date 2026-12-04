@@ -971,6 +971,21 @@ describe('ContractWizard resume behavior', () => {
     expect(payload.hourly_services[0]).toMatchObject({ cadence_owner: 'contract', billing_frequency: 'quarterly', hourly_rate: 15000 });
   });
 
+  it('allows contract cadence to proceed when the client cycle cannot be read', async () => {
+    const { getClientByIdForBilling } = await import('@alga-psa/billing/actions/billingClientsActions');
+    vi.mocked(getClientByIdForBilling).mockResolvedValueOnce({ client_id: 'client-1', billing_cycle: null } as any);
+    render(<ContractWizard open onOpenChange={vi.fn()} editingContract={{
+      contract_id: 'contract-1', is_draft: true, client_id: 'client-1',
+      contract_name: 'Quarterly agreement', start_date: '2026-01-01',
+      billing_frequency: 'quarterly', cadence_owner: 'contract', currency_code: 'USD',
+      enable_proration: false, fixed_lines: [], hourly_services: [], usage_services: [], product_services: [],
+    }} />);
+    await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
+    await userEvent.setup().click(screen.getByText('Next'));
+    await waitFor(() => expect(screen.queryByTestId('step-contract-basics')).not.toBeInTheDocument());
+  });
+
   it('asks what a resumed draft bills when its line frequency is not the client cycle', async () => {
     // Resume puts the stored frequency back on wizard state and the submission
     // sends it; under client cadence the server refuses it. The selects for it

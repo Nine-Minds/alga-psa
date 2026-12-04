@@ -87,7 +87,7 @@
     "quarterly": "Trimestrale",
     "annual": "Annuale",
     "weekly": "Settimanale",
-    "biweekly": "Quindicinale"
+    "biweekly": "Ogni due settimane"
   },
   "contractLine": {
     "detailsTitle": "Dettagli della linea di contratto",
@@ -309,7 +309,7 @@
   "enums": {
     "billingFrequency": {
       "weekly": "Settimanale",
-      "bi-weekly": "Bisettimanale",
+      "bi-weekly": "Ogni due settimane",
       "monthly": "Mensile",
       "quarterly": "Trimestrale",
       "semi-annually": "Semestrale",

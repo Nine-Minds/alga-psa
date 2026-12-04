@@ -87,7 +87,7 @@
     "quarterly": "Trimestriel",
     "annual": "Annuel",
     "weekly": "Hebdomadaire",
-    "biweekly": "Bihebdomadaire"
+    "biweekly": "Toutes les deux semaines"
   },
   "contractLine": {
     "detailsTitle": "Détails du forfait",
@@ -309,7 +309,7 @@
   "enums": {
     "billingFrequency": {
       "weekly": "Hebdomadaire",
-      "bi-weekly": "Bimensuel",
+      "bi-weekly": "Toutes les deux semaines",
       "monthly": "Mensuel",
       "quarterly": "Trimestriel",
       "semi-annually": "Semestriel",
@@ -369,7 +369,7 @@
     },
     "billingPeriod": {
       "weekly": "par semaine",
-      "bi-weekly": "par deux semaines",
+      "bi-weekly": "toutes les deux semaines",
       "monthly": "par mois",
       "quarterly": "par trimestre",
       "semi-annually": "par semestre",

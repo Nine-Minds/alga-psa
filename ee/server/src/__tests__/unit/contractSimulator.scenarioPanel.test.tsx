@@ -348,6 +348,17 @@ describe("contract simulator ScenarioPanel", () => {
     ).not.toBeInTheDocument();
   });
 
+  it.each(["weekly", "bi-weekly"])("resets %s when switching to contract cadence", (cycle) => {
+    const seen: ScenarioLine[][] = [];
+    render(<Harness clientBillingCycle={cycle} initialLines={[{ ...initialLine, billing_frequency: cycle }]}
+      onLines={lines => seen.push(structuredClone(lines))} />);
+    fireEvent.click(screen.getByText("Edit rules"));
+    fireEvent.change(screen.getByLabelText("Cadence owner"), { target: { value: "contract" } });
+    expect(seen.at(-1)![0]).toMatchObject({ cadence_owner: "contract", billing_frequency: "monthly" });
+    const select = screen.getByLabelText("Billing frequency") as HTMLSelectElement;
+    expect(Array.from(select.options).map(option => option.value)).toEqual(["monthly", "quarterly", "semi-annually", "annually"]);
+  });
+
   it("states the client cycle instead of offering a frequency the simulation ignores", () => {
     const seen: ScenarioLine[][] = [];
     render(

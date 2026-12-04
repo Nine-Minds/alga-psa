@@ -267,6 +267,7 @@ export async function insertQuoteContractLines(
   // windows; divergent supported frequencies keep their quoted contract schedule.
   const convertedCadences = recurringItems.map((item) => resolveConvertedRecurringLineCadence({
     quotedBillingFrequency: item.billing_frequency || billingFrequency,
+    quoteItemName: item.description || item.quote_item_id,
     clientBillingCycle,
   }));
   const productServiceIds = await resolveProductServiceIds(knexOrTrx, tenant, recurringItems);

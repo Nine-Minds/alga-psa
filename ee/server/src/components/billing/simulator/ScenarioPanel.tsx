@@ -1,5 +1,7 @@
 "use client";
 
+import { isSupportedContractCadenceFrequency } from "@alga-psa/shared/billingClients/clientCadenceFrequencyRule";
+
 import React, { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Button } from "@alga-psa/ui/components/Button";
@@ -851,6 +853,9 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                               | "client"
                               | "contract";
                             draft.cadence_owner = owner;
+                            if (owner === "contract" && !isSupportedContractCadenceFrequency(draft.billing_frequency)) {
+                              draft.billing_frequency = "monthly";
+                            }
                             // Moving onto the client's schedule stores that
                             // cycle, like the contract line editor does, so the
                             // line never carries a frequency the simulation

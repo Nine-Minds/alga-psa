@@ -488,7 +488,7 @@ export function ContractWizard({
   const billingClient = useBillingClient(open ? wizardData.client_id : null);
   const clientBillingCycle = billingClient.client?.billing_cycle ?? null;
   const followsClientSchedule = (wizardData.cadence_owner ?? "client") === "client";
-  const isClientCycleUnknown = Boolean(wizardData.client_id) &&
+  const isClientCycleUnknown = followsClientSchedule && Boolean(wizardData.client_id) &&
     (billingClient.isLoading || !clientBillingCycle ||
       wizardData.client_billing_cycle !== clientBillingCycle ||
       (followsClientSchedule && wizardData.billing_frequency !== clientBillingCycle));

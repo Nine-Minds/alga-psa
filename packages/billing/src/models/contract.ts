@@ -1,3 +1,4 @@
+import { canonicalCadenceName } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 /**
  * @alga-psa/billing - Contract Model
  *
@@ -381,9 +382,10 @@ const Contract = {
         const total = Number(row.total ?? 0);
         if ((row.cadence_owner ?? 'client') === 'contract') {
           contractCadenceLineCounts.set(row.contract_id, (contractCadenceLineCounts.get(row.contract_id) ?? 0) + total);
-          if (row.billing_frequency) {
+          const frequency = canonicalCadenceName(row.billing_frequency);
+          if (frequency) {
             const frequencies = contractCadenceFrequencies.get(row.contract_id) ?? [];
-            if (!frequencies.includes(row.billing_frequency)) frequencies.push(row.billing_frequency);
+            if (!frequencies.includes(frequency)) frequencies.push(frequency);
             contractCadenceFrequencies.set(row.contract_id, frequencies);
           }
         } else {
