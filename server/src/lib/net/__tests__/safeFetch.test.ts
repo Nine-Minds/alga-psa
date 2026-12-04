@@ -182,6 +182,40 @@ describe('safeFetch pinning', () => {
 describe('safeFetch redirects', () => {
   const redirect = (location: string, status = 302) => new Response(null, { status, headers: { location } });
 
+  it('keeps the total deadline authoritative while redirect body cancellation is pending', async () => {
+    vi.useFakeTimers();
+    let cancelStarted!: () => void;
+    let finishCancel!: () => void;
+    const cancellationStarted = new Promise<void>((resolve) => { cancelStarted = resolve; });
+    const cancellation = new Promise<void>((resolve) => { finishCancel = resolve; });
+    const fetch = vi.fn()
+      .mockImplementationOnce(async () => new Response(new ReadableStream<Uint8Array>({
+        cancel() {
+          cancelStarted();
+          return cancellation;
+        },
+      }), { status: 302, headers: { location: 'https://cdn.example.com/file' } }))
+      .mockResolvedValue(new Response('followed'));
+
+    try {
+      const operation = safeFetch('https://example.com/redirect', {
+        ...opts,
+        connectTimeoutMs: 1000,
+        totalTimeoutMs: 50,
+      }, { lookup: lookupPublic, fetch });
+      const result = expect(operation).rejects.toMatchObject({ name: 'UrlFetchError', reason: 'timeout' });
+      await cancellationStarted;
+      await vi.advanceTimersByTimeAsync(51);
+      finishCancel();
+
+      await result;
+      expect(fetch).toHaveBeenCalledOnce();
+    } finally {
+      finishCancel();
+      vi.useRealTimers();
+    }
+  });
+
   it('follows a redirect and re-validates the next hop', async () => {
     const lookup = vi.fn(lookupPublic);
     const fetch = vi
@@ -339,6 +373,33 @@ describe('safeFetch limits and status', () => {
     await expect(
       safeFetch('https://example.com/a', { ...opts, connectTimeoutMs: 1000, totalTimeoutMs: 30 }, { lookup: lookupPublic, fetch }),
     ).rejects.toMatchObject({ reason: 'timeout' });
+  });
+
+  it('times out a body read even when the response stream ignores abort', async () => {
+    vi.useFakeTimers();
+    let readStarted!: () => void;
+    const bodyStarted = new Promise<void>((resolve) => { readStarted = resolve; });
+    const fetch = vi.fn(async () => new Response(new ReadableStream<Uint8Array>({
+      pull() {
+        readStarted();
+        return new Promise<void>(() => undefined);
+      },
+    })));
+
+    try {
+      const operation = safeFetch('https://example.com/stalled-body', {
+        ...opts,
+        connectTimeoutMs: 1000,
+        totalTimeoutMs: 50,
+      }, { lookup: lookupPublic, fetch });
+      const result = expect(operation).rejects.toMatchObject({ name: 'UrlFetchError', reason: 'timeout' });
+      await bodyStarted;
+      await vi.advanceTimersByTimeAsync(51);
+      await result;
+      expect(fetch).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

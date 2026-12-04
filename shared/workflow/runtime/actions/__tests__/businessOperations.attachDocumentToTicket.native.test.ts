@@ -657,4 +657,50 @@ describe('attachDocumentToTicket — real shared upload policy (unmocked storage
     expect(state.documents).toHaveLength(0);
     expect(state.associations).toHaveLength(0);
   });
+
+  it('does not persist an attachment when redirect cancellation crosses the total deadline', async () => {
+    vi.stubEnv('STORAGE_LOCAL_ALLOWED_MIME_TYPES', '*/*');
+    await resetStoragePolicy();
+    state.fetchHosts['tenant-1'].push({ kind: 'custom', host_pattern: 'cdn.example.test' });
+    vi.useFakeTimers();
+    let cancelStarted!: () => void;
+    let finishCancel!: () => void;
+    const cancellationStarted = new Promise<void>((resolve) => { cancelStarted = resolve; });
+    const cancellation = new Promise<void>((resolve) => { finishCancel = resolve; });
+    const transport = vi.fn(async (_url: string) => {
+      if (transport.mock.calls.length > 1) return new Response(wavBytes, { headers: { 'content-type': 'audio/wav' } });
+      return new Response(new ReadableStream<Uint8Array>({
+        cancel() {
+          cancelStarted();
+          return cancellation;
+        },
+      }), { status: 302, headers: { location: 'https://cdn.example.test/next.wav' } });
+    });
+    outbound.safeFetch.mockImplementation((url, options) => outbound.actualSafeFetch(url, options, {
+      lookup: async () => [{ address: '93.184.216.34', family: 4 }],
+      fetch: transport,
+    }));
+
+    try {
+      const { attachDocumentToTicket } = await import('../businessOperations/shared');
+      const operation = attachDocumentToTicket(ctx, tx, ticketId, {
+        source: { url: 'https://example.test/redirect.wav' },
+        filename: 'redirect.wav',
+      });
+      const result = expect(operation).rejects.toMatchObject({ category: 'TransientError', code: 'TRANSIENT_FAILURE' });
+      await cancellationStarted;
+      await vi.advanceTimersByTimeAsync(20_001);
+      finishCancel();
+
+      await result;
+      expect(transport).toHaveBeenCalledOnce();
+      expect(uploadMock).not.toHaveBeenCalled();
+      expect(state.externalFiles).toHaveLength(0);
+      expect(state.documents).toHaveLength(0);
+      expect(state.associations).toHaveLength(0);
+    } finally {
+      finishCancel();
+      vi.useRealTimers();
+    }
+  });
 });
