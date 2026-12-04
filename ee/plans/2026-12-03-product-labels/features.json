@@ -46,7 +46,7 @@
     "commitGroup": "renderer",
     "prdRefs": ["Shipped templates"],
     "implemented": true,
-    "description": "Three standard templates: standard-product-label (4x2in, logo + name + QR(recordUrl) + Code 128(SKU) + SKU text, the class default), standard-product-label-code128 (3.5x1.125in, marginMm 2: name up to two lines, centred 84mm Code 128 of the SKU, SKU text, no QR), standard-product-label-qr (2.25x1.25in, marginMm 2: 22mm QR beside name + SKU). The label() cell builder is split so a template can declare its own page size, margin and shipped hidden fields"
+    "description": "Three standard templates on two sizes: standard-product-label (4x2in, logo + name + QR(recordUrl) + Code 128(SKU) + SKU text, the class default), standard-product-label-code128 (2.125x1in, the DYMO 1976411 poly stock: name up to two lines, centred 48mm Code 128 of the SKU, SKU text, no QR), standard-product-label-qr (2.125x1in: 18mm QR beside name up to three lines + SKU). Both small templates keep the shared marginMm 3, which leaves 48 x 19.4mm printable. The label() cell builder is split so a template can declare its own page size, margin and shipped hidden fields"
   },
   {
     "id": "F008",
@@ -95,7 +95,7 @@
     "commitGroup": "dialog",
     "prdRefs": ["Sheet presets"],
     "implemented": true,
-    "description": "labelLayoutPresets audited against the two new sizes: the Letter/A4 grids hold 4x2in cells only, the template-size-mismatch flow already points at 'Match template size', and no common stock matches 3.5x1.125in or 2.25x1.25in, so no sheet preset was added (recorded in the file)"
+    "description": "labelLayoutPresets audited against the new small size: the Letter/A4 grids hold 4x2in cells only, the template-size-mismatch flow already points at 'Match template size', and no common stock matches 2.125x1in (a DYMO roll), so no sheet preset was added (recorded in the file)"
   },
   {
     "id": "F015",

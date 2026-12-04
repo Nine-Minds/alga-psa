@@ -9,11 +9,11 @@
 
 Catalog products get printable identity labels: the product name, a scannable code of the **internal SKU**
 (never the manufacturer UPC), the SKU in text, a quantity per product, batch printing from the catalog, from
-Stock, at receiving, and from a sales order or transfer. Three sizes ship — the 4 × 2 in label with both codes
-that matches the existing AlgaPSA label family, the 3.5 × 1.125 in DYMO address label the ticket attached, and
-a 2.25 × 1.25 in QR shelf label — and a tenant clones any of them in the existing designer for other sizes and
-fields. Output is PDF through the browser print dialog, so DYMO, Zebra and Brother printers all work from the
-same file.
+Stock, at receiving, and from a sales order or transfer. Three templates ship on two sizes — the 4 × 2 in label
+with both codes that matches the existing AlgaPSA label family, and a barcode and a QR label on the
+2.125 × 1 in (54 × 25.4 mm) DYMO 1976411 durable poly stock the requester standardised on — and a tenant clones
+any of them in the existing designer for other sizes and fields. Output is PDF through the browser print dialog,
+so DYMO, Zebra and Brother printers all work from the same file.
 
 ## Problem
 
@@ -56,7 +56,7 @@ dialog. Product labels are a sixth class, not a second pipeline.
 1. **Warehouse lead labels the shelves.** Billing → Products, ticks eight products, **Print labels**. The dialog
    offers the tenant's product templates, one label each by default; they set 1 and print. Eight 4 × 2 in labels
    open as one PDF.
-2. **FTS prints its own label.** They made the 3.5 × 1.125 in barcode template the tenant default for the class
+2. **FTS prints its own label.** They made the 2.125 × 1 in barcode template the tenant default for the class
    in the designer. The same action now prints exactly their layout: one line of product name, centred Code 128
    of the SKU, the SKU beneath.
 3. **Receiving.** A PO line for 12 access points is received into Main Warehouse. The receive dialog answers
@@ -109,19 +109,19 @@ class-aware, so a product template previews a product rather than a ticket tag.
 | Code | Size | Content |
 | --- | --- | --- |
 | `standard-product-label` | 4 × 2 in | logo, name, QR of the record URL, full-width Code 128 of the SKU, SKU text — the class default |
-| `standard-product-label-code128` | 3.5 × 1.125 in | name (up to two lines), centred 84 mm Code 128 of the SKU, SKU text. No QR, no logo — the ticket's label |
-| `standard-product-label-qr` | 2.25 × 1.25 in | 22 mm QR of the record URL beside the name and SKU |
+| `standard-product-label-code128` | 2.125 × 1 in | name (up to two lines), centred 48 mm Code 128 of the SKU, SKU text. No QR, no logo — the ticket's label |
+| `standard-product-label-qr` | 2.125 × 1 in | 18 mm QR of the record URL beside the name (up to three lines) and the SKU |
 
 All three carry the three opt-in lines but ship them in `labelSettings.hiddenFields`, so turning one on is a
-tick box in a clone rather than a node to draw. The two small sizes use `marginMm: 2`; a 3.5 in label cannot
-spare 3 mm a side.
+tick box in a clone rather than a node to draw. Every template keeps the shared `marginMm: 3`, which leaves
+48 × 19.4 mm printable on the small stock.
 
 ### Sheet presets
 
 The Letter 2 × 5 and A4 2 × 7 grids hold 4 × 2 in cells, so they fit the default product label and refuse the
-two smaller sizes with `template-size-mismatch`, which the dialog already answers by pointing at "Match
-template size". No common Avery or A4 stock matches 3.5 × 1.125 in or 2.25 × 1.25 in closely enough to be worth
-a preset, so those print one per label off a roll. No new presets were added.
+two small ones with `template-size-mismatch`, which the dialog already answers by pointing at "Match template
+size". No common Avery or A4 stock matches 2.125 × 1 in closely enough to be worth a preset — it is a DYMO
+roll — so it prints one per label. No new presets were added.
 
 ## Code content and the QR rule
 
@@ -175,7 +175,8 @@ screen).
 ## Risks and mitigations
 
 - **A SKU too long for the bars.** 11 modules per character + 55 at the 0.25 mm minimum module: 95 mm holds ~29
-  characters, the 84 mm bars on the small label ~25. Longer SKUs fail per record with
+  characters, the 48 mm bars on the small label ~12 (more when the SKU ends in digits, which Code 128 packs two
+  to a symbol: `FTS-00064` needs 143 of the 192 modules the small label has). A longer SKU fails per record with
   `standard-product-label-qr` suggested, which prints any SKU.
 - **A product with no SKU.** Same path: named in the failure list with the QR template suggested. The QR label
   still prints it, keyed on the record link.
