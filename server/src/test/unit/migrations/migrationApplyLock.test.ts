@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Knex } from 'knex';
+import createKnex, { type Knex } from 'knex';
 
 const state = vi.hoisted(() => ({ clients: [] as any[], owners: new Map<string, object>(), fail: '', statements: [] as string[] }));
 vi.mock('pg', () => ({
@@ -54,6 +54,21 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('dedicated direct migration lock session', () => {
+  it('retains the password hidden by a real Knex connection configuration', async () => {
+    const applicationPool = createKnex({ client: 'pg', connection: { ...settings } });
+    try {
+      expect(Object.keys(applicationPool.client.connectionSettings)).not.toContain('password');
+      await withMigrationApplyLock(applicationPool, 'tenant-a', 'job-a', async () => {});
+      expect(state.clients[0].config).toMatchObject({
+        host: 'direct-postgres', port: 5432, user: settings.user,
+        password: settings.password, database: settings.database,
+        connectionString: undefined,
+      });
+    } finally {
+      await applicationPool.destroy();
+    }
+  });
+
   it('bypasses transaction pooling with application credentials and scopes the key by tenant/job', async () => {
     await withMigrationApplyLock(knex, 'Tenant-A', 'Job-A', async () => {
       expect(state.clients[0].end).not.toHaveBeenCalled();

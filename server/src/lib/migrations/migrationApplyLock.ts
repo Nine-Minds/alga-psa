@@ -24,6 +24,9 @@ export async function withMigrationApplyLock(
 
   const connection = new Client({
     ...knex.client.connectionSettings,
+    // Knex deliberately makes password non-enumerable; spreading its settings
+    // omits it. Keep the application credential on the dedicated session.
+    password: knex.client.connectionSettings.password,
     // Do not let a pooled URL override the explicit direct endpoint.
     connectionString: undefined,
     host,
