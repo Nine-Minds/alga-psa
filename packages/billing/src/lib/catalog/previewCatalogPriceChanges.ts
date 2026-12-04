@@ -146,7 +146,10 @@ function resolveInvoiceAlignedLineRate(
   const bundleResolution = bundleServices.length > 0
     ? resolveFixedLineRate(toResolverInput({ ...bundle, planServices: bundleServices, catalogPrices }, period))
     : null;
-  const bundleRate = bundleResolution?.line.rateCents ?? 0;
+  const bundleRate = bundleServices.length > 0
+    ? bundleResolution?.line.rateCents ?? null
+    : 0;
+  const unresolvedBundleTotal = bundleServices.length > 0 && bundleRate === null;
   const bundleOverrideApplies = bundleServices.length > 0 &&
     (bundleResolution?.line.source === 'line_override' || bundleResolution?.line.source === 'pricing_schedule');
 
@@ -164,8 +167,13 @@ function resolveInvoiceAlignedLineRate(
   // A line override or schedule supplies the covered bundle amount directly.
   // For derived and independently priced totals, invoice behavior differs by
   // member kind: unresolved products fail billing, while unresolved fixed
-  // services are skipped and contribute no amount.
+  // services are skipped when another bundle member supplies the fee. An
+  // inherited bundle with no resolvable fee remains a line-level blocker even
+  // when an independently priced member has a rate.
   const unresolvedServiceIds = [
+    ...(unresolvedBundleTotal && bundleResolution
+      ? unresolvedMembers(bundleResolution, bundleServices, bundle.revisions, period)
+      : []),
     ...(bundleOverrideApplies || !bundleResolution
       ? []
       : unresolvedProductMembers(bundleResolution, bundleServices, bundle.revisions, period)),
@@ -174,11 +182,27 @@ function resolveInvoiceAlignedLineRate(
       : unresolvedProductMembers(separateResolution, separateServices, bundle.revisions, period)),
   ];
 
-  if (unresolvedServiceIds.length > 0) {
+  if (unresolvedBundleTotal || unresolvedServiceIds.length > 0) {
     return { rateCents: null, unresolvedServiceIds: [...new Set(unresolvedServiceIds)] };
   }
 
-  return { rateCents: bundleRate + separateRate, unresolvedServiceIds: [] };
+  return { rateCents: (bundleRate ?? 0) + separateRate, unresolvedServiceIds: [] };
+}
+
+function unresolvedMembers(
+  resolution: ReturnType<typeof resolveFixedLineRate>,
+  services: FixedLineRateInputBundle['planServices'],
+  revisions: FixedLineRateInputBundle['revisions'],
+  period: InvoicedPeriod,
+): string[] {
+  return services.flatMap((service) => {
+    const rate = resolution.perService.get(service.config_id);
+    const effectiveService = {
+      ...service,
+      configuration_quantity: resolveEffectiveMemberQuantity({ period, revisions }, service),
+    };
+    return rate && memberContributionCents(rate, effectiveService) !== null ? [] : [service.service_id];
+  });
 }
 
 function unresolvedProductMembers(
@@ -187,19 +211,12 @@ function unresolvedProductMembers(
   revisions: FixedLineRateInputBundle['revisions'],
   period: InvoicedPeriod,
 ): string[] {
-  return services.flatMap((service) => {
-    // Invoice generation skips an unresolved fixed service contribution, but
-    // rejects a positive-quantity product with no price. Keep preview totals
-    // aligned with that distinction for both bundle and unit-priced services.
-    if (service.item_kind !== 'product') return [];
-
-    const rate = resolution.perService.get(service.config_id);
-    const effectiveService = {
-      ...service,
-      configuration_quantity: resolveEffectiveMemberQuantity({ period, revisions }, service),
-    };
-    return rate && memberContributionCents(rate, effectiveService) !== null ? [] : [service.service_id];
-  });
+  return unresolvedMembers(
+    resolution,
+    services.filter((service) => service.item_kind === 'product'),
+    revisions,
+    period,
+  );
 }
 
 /** Contract lines that use any of the services. */
