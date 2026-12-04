@@ -54,18 +54,23 @@ export class MigrationDomainApplier {
 
     const totals: ApplyRunResult = { cancelled: false, created: 0, skipped: 0, failed: 0 };
 
-    // The apply run is asynchronous, so a price book import re-checks the
-    // permission its server action already checked before touching anything.
-    if (job.price_book_id) {
+    const stagedTypes = new Set((await db.table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId }).distinct('entity_type')).map((row: any) => String(row.entity_type)));
+    const priceBookPath = Boolean(job.price_book_id) || stagedTypes.has('services') || stagedTypes.has('catalog_prices');
+    // The apply run is asynchronous, so feature and permission decisions are
+    // repeated by the worker, including standalone service-import jobs.
+    if (priceBookPath) {
       if (!(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: actorUserId, tenantId: this.tenant }))) {
         throw new Error('Price books are not enabled for this account.');
       }
       await withTransaction(this.knex, async (trx) => {
         await context.requirePermission(trx, 'import_export', 'manage');
         await context.requirePermission(trx, 'billing', 'read');
-        await context.requirePermission(trx, 'service', 'update');
-        const plan = await new MigrationReportService(this.knex, this.tenant).getCatalogPricePlan(migrationJobId);
-        if ((plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId)) {
+        if (job.price_book_id || stagedTypes.has('catalog_prices')) {
+          await context.requirePermission(trx, 'service', 'update');
+        }
+        const plan = job.price_book_id ? await new MigrationReportService(this.knex, this.tenant).getCatalogPricePlan(migrationJobId) : null;
+        if (stagedTypes.has('services') || (plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId)) {
           await context.requirePermission(trx, 'service', 'create');
         }
       });

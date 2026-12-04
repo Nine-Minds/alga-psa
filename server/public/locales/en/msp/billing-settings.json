@@ -1905,7 +1905,7 @@
       "errors": {
         "slow": "The import is still running. Check the price book list in a moment.",
         "unreadable": "That file could not be read. Check that it is a CSV or XLSX file with a header row.",
-        "applyFailed": "The price book could not be applied. Nothing was written. Try again, or contact your administrator if it keeps failing."
+        "applyFailed": "The request did not return a final status. Some import work may have been saved. Reopen the report or retry this job to check its persisted status."
       },
       "impact": {
         "columns": {

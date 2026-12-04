@@ -107,6 +107,9 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
     await page.locator('#price-book-download-report').click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe('price-book-import-report.csv');
+    const initialReportStream = await download.createReadStream();
+    let initialReportCsv = '';
+    for await (const chunk of initialReportStream!) initialReportCsv += chunk.toString();
 
     await page.locator('#price-book-import-done').click();
     await expect(page.locator('[data-automation-id="price-books-table"]')).toContainText('Smoke 2027');
@@ -125,8 +128,16 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
     await page.locator('#price-book-import-upload').click();
     const retryBody = await (await retryResponsePromise).json();
     expect(retryBody.migrationJobId).toBe(firstUploadBody.migrationJobId);
-    await expect(page.locator('[data-automation-id="price-book-preview-grid"]')).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('[data-automation-id="price-book-preview-grid"]')).toContainText('Already in this price book');
+    await expect(page.locator('#price-book-result-counts')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('[data-automation-id="price-book-preview-grid"]')).toHaveCount(0);
+    const retryReportDownload = page.waitForEvent('download');
+    await page.locator('#price-book-download-report').click();
+    const retryReport = await retryReportDownload;
+    const retryStream = await retryReport.createReadStream();
+    let retryCsv = '';
+    for await (const chunk of retryStream!) retryCsv += chunk.toString();
+    expect(retryCsv).toContain('SMOKE-1');
+    expect(retryCsv).toBe(initialReportCsv);
   } finally {
     await db.destroy();
   }

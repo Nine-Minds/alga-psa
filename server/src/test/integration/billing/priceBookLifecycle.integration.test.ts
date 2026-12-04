@@ -42,6 +42,7 @@ const { beforeAll: setupContext, beforeEach: resetContext, afterEach: rollbackCo
 
 import {
   createDraftPriceBook,
+  discardDraftPriceBook,
   deriveActivePriceBookId,
   getActivePriceBook,
 } from '@alga-psa/billing/lib/catalog/priceBooks';
@@ -186,6 +187,15 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     expect(listed).toContain(moving.contractLineId);
     expect(listed).not.toContain(still.contractLineId);
 
+    // The proposed source rate is unchanged, but changing the old effective
+    // rate changes the operator-approved delta and must stale the token.
+    await context.db('service_prices').where({ tenant: context.tenantId, service_id: serviceId, currency_code: 'USD', price_book_id: b2025 })
+      .update({ rate: 125 });
+    const stale = await makePriceBookActiveAgainAction(b2024, { effectiveDate: date, previewToken: scoped.previewToken });
+    expect('actionError' in stale).toBe(true);
+    await context.db('service_prices').where({ tenant: context.tenantId, service_id: serviceId, currency_code: 'USD', price_book_id: b2025 })
+      .update({ rate: 120 });
+
     const result = await makePriceBookActiveAgainAction(b2024, { effectiveDate: date, previewToken: scoped.previewToken });
     expect('priceBookId' in result).toBe(true);
     if (!('priceBookId' in result)) throw new Error('failed');
@@ -207,6 +217,25 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     expect(before_.find((r) => r.serviceId === serviceId)?.rateMinor).toBe(120);
     // The derived active price book at the new date is the copy.
     expect((await getActivePriceBook(context.db, context.tenantId, date))?.price_book_id).toBe(result.priceBookId);
+  });
+
+  it('serializes draft discard with publication and rechecks status after acquiring the billing lock', async () => {
+    const draftId = await book('Discard publication race', addDays(TODAY, 1), 'draft');
+    let signalEntered!: () => void;
+    let signalRelease!: () => void;
+    const entered = new Promise<void>((resolve) => { signalEntered = resolve; });
+    const release = new Promise<void>((resolve) => { signalRelease = resolve; });
+    const publishing = context.db.transaction(async (trx) => {
+      await (await import('@alga-psa/billing/lib/catalog/priceBooks')).markPriceBookApplied(trx, context.tenantId, draftId, context.userId, TODAY);
+      signalEntered();
+      await release;
+    });
+    await entered;
+    const discarding = context.db.transaction((trx) => discardDraftPriceBook(trx, context.tenantId, draftId, context.userId));
+    signalRelease();
+    await publishing;
+    await expect(discarding).rejects.toThrow(/Only a draft/);
+    expect((await context.db('catalog_price_books').where({ price_book_id: draftId }).first()).status).toBe('scheduled');
   });
 
   it('T14: withdrawing a scheduled price book removes its future rows; after its date it is refused', async () => {

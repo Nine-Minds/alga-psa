@@ -52,14 +52,27 @@ exports.up = async function up(knex) {
       table.uuid('created_by').nullable();
       table.timestamp('created_at', { useTz: true }).notNullable().defaultTo(knex.fn.now());
       table.primary(['tenant', 'staged_price_id']);
-      table.foreign(['tenant', 'price_book_id']).references(['tenant', 'price_book_id']).inTable('catalog_price_books').onDelete('CASCADE');
-      table.foreign(['tenant', 'service_id']).references(['tenant', 'service_id']).inTable('service_catalog').onDelete('CASCADE');
     });
     await knex.raw('CREATE INDEX IF NOT EXISTS catalog_price_book_stage_job_idx ON catalog_price_book_staged_prices (tenant, migration_job_id)');
     await knex.raw('CREATE INDEX IF NOT EXISTS catalog_price_book_stage_book_idx ON catalog_price_book_staged_prices (tenant, price_book_id, effective_date)');
     await knex.raw('CREATE UNIQUE INDEX IF NOT EXISTS catalog_price_book_stage_job_rate_uidx ON catalog_price_book_staged_prices (tenant, migration_job_id, service_id, currency_code)');
   }
 
+  // A prior interrupted run may have left the old inline FKs on this local
+  // table. Citus needs the referrer distributed and colocated before any of
+  // these composite constraints are considered.
+  await knex.raw(`
+    DO $$ DECLARE fk RECORD;
+    BEGIN
+      FOR fk IN
+        SELECT conname FROM pg_constraint
+        WHERE conrelid = 'catalog_price_book_staged_prices'::regclass AND contype = 'f'
+      LOOP
+        EXECUTE format('ALTER TABLE catalog_price_book_staged_prices DROP CONSTRAINT %I', fk.conname);
+      END LOOP;
+    END $$;
+  `);
+  await ensureTenantDistribution(knex, 'catalog_price_book_staged_prices');
   await ensureCompositeFk(knex, {
     table: 'catalog_price_book_staged_prices',
     constraint: 'catalog_price_book_staged_prices_job_fk',
@@ -68,7 +81,22 @@ exports.up = async function up(knex) {
     referencedColumns: ['tenant', 'migration_job_id'],
     onDelete: 'CASCADE',
   });
-  await ensureTenantDistribution(knex, 'catalog_price_book_staged_prices');
+  await ensureCompositeFk(knex, {
+    table: 'catalog_price_book_staged_prices',
+    constraint: 'catalog_price_book_staged_prices_book_fk',
+    columns: ['tenant', 'price_book_id'],
+    referencedTable: 'catalog_price_books',
+    referencedColumns: ['tenant', 'price_book_id'],
+    onDelete: 'CASCADE',
+  });
+  await ensureCompositeFk(knex, {
+    table: 'catalog_price_book_staged_prices',
+    constraint: 'catalog_price_book_staged_prices_service_fk',
+    columns: ['tenant', 'service_id'],
+    referencedTable: 'service_catalog',
+    referencedColumns: ['tenant', 'service_id'],
+    onDelete: 'CASCADE',
+  });
 };
 
 exports.down = async function down(_knex) {};

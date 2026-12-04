@@ -142,10 +142,12 @@ async function reactivationPreviewIdentity(trx: Knex.Transaction, tenant: string
   if (!found) return null;
   const current = await loadCatalogAsOf(trx, tenant, effectiveDate, null);
   const currentByKey = new Map(current.map((row) => [`${row.serviceId}|${row.currency}`, row.rateMinor]));
+  const currentRates = current.map((row) => ({ serviceId: row.serviceId, currency: row.currency, rateMinor: row.rateMinor }))
+    .sort((a, b) => `${a.serviceId}|${a.currency}`.localeCompare(`${b.serviceId}|${b.currency}`));
   const rates = found.asOf.map((row) => ({ serviceId: row.serviceId, currency: row.currency, rateMinor: row.rateMinor }))
     .sort((a, b) => `${a.serviceId}|${a.currency}`.localeCompare(`${b.serviceId}|${b.currency}`));
   const affected = rates.filter((row) => currentByKey.get(`${row.serviceId}|${row.currency}`) !== row.rateMinor);
-  return createHash('sha256').update(JSON.stringify({ sourceId, effectiveDate, rates, affected })).digest('hex');
+  return createHash('sha256').update(JSON.stringify({ sourceId, effectiveDate, rates, currentRates, affected })).digest('hex');
 }
 
 /** What making a price book active again would do to running contracts. Writes nothing. */

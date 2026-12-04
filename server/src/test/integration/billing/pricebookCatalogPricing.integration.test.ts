@@ -38,6 +38,7 @@ import { writeServiceCatalogPricing } from '@alga-psa/billing/lib/catalog/servic
 import { markPriceBookApplied, publishStagedPriceBookRates } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { previewServicePriceRemoval } from '@alga-psa/billing/actions/serviceActions';
 import { applyServicePriceChange, previewServicePriceChange } from '@alga-psa/billing/actions/servicePriceRolloutActions';
+import { previewCatalogPriceChanges } from '@alga-psa/billing/lib/catalog/previewCatalogPriceChanges';
 
 const TODAY = new Date().toISOString().slice(0, 10);
 const addDays = (date: string, days: number) => {
@@ -417,6 +418,59 @@ describe('pricebook catalog pricing: the single writer', () => {
     const { discardDraftPriceBook } = await import('@alga-psa/billing/lib/catalog/priceBooks');
     await context.db.transaction((trx) => discardDraftPriceBook(trx, context.tenantId, abandonedId, context.userId));
     expect(await context.db('service_prices').where({ price_book_id: abandonedId })).toHaveLength(0);
+  });
+
+  it('classifies the first effective catalog rate as a catalog change with its invoice delta', async () => {
+    const serviceId = await createTestService(context, { service_name: 'First catalog currency', billing_method: 'fixed', default_rate: 100 });
+    const assignment = await createFixedPlanAssignment(context, serviceId, { planName: 'Legacy catalog member' });
+    await context.db('contract_lines').where({ contract_line_id: assignment.contractLineId })
+      .update({ rate_provenance: 'inherited', custom_rate: null });
+    await context.db('contract_line_service_fixed_config')
+      .whereIn('config_id', context.db('contract_line_service_configuration').select('config_id').where({ contract_line_id: assignment.contractLineId }))
+      .update({ rate_provenance: 'inherited', base_rate: null, base_rate_basis: null });
+    await context.db('service_prices').where({ tenant: context.tenantId, service_id: serviceId }).del();
+    await materializeRecurringServicePeriods(context, assignment.contractLineId);
+
+    const impact = await previewCatalogPriceChanges(context.db, context.tenantId, [
+      { serviceId, currency: 'USD', newRateCents: 125 },
+    ], TODAY);
+    expect(impact.willChange.map((line) => [line.currentRateCents, line.newRateCents, line.deltaCents]))
+      .toContainEqual([100, 125, 25]);
+    expect(impact.custom).toHaveLength(0);
+    expect(impact.totalMonthlyDeltaByCurrency.USD).toBe(25);
+  });
+
+  it('publishes staged currencies atomically, rejects a second same-day rate, and keeps the primary mirror', async () => {
+    const serviceId = await createTestService(context, { service_name: 'Publication race', billing_method: 'fixed', default_rate: 100 });
+    const bookId = await makeBook('Race today', TODAY, 'draft');
+    const jobOne = uuidv4(); const jobTwo = uuidv4(); const jobThree = uuidv4();
+    await context.db('migration_jobs').insert([jobOne, jobTwo, jobThree].map((migration_job_id) => ({
+      tenant: context.tenantId, migration_job_id, owner_user_id: context.userId,
+      source_file_name: `${migration_job_id}.amp`, package_sha256: migration_job_id,
+      state: 'applying', price_book_id: bookId, price_book_currency_code: 'USD',
+    })));
+    await context.db('service_prices').where({ tenant: context.tenantId, service_id: serviceId, currency_code: 'USD', effective_date: '1970-01-01' })
+      .update({ rate: 100, price_book_id: null });
+    const stage = (migrationJobId: string, currency: string, rate: number, primary = 'USD') => context.db('catalog_price_book_staged_prices').insert({
+      tenant: context.tenantId, staged_price_id: uuidv4(), migration_job_id: migrationJobId, price_book_id: bookId,
+      price_id: uuidv4(), service_id: serviceId, currency_code: currency, rate, effective_date: TODAY,
+      primary_currency_code: primary, created_by: context.userId,
+    });
+    await stage(jobOne, 'USD', 120);
+    await stage(jobTwo, 'USD', 130);
+
+    await context.db.transaction(async (trx) => {
+      await markPriceBookApplied(trx, context.tenantId, bookId, context.userId, TODAY);
+      await publishStagedPriceBookRates(trx, context.tenantId, jobOne, bookId, TODAY);
+    });
+    await expect(context.db.transaction((trx) => publishStagedPriceBookRates(trx, context.tenantId, jobTwo, bookId, TODAY)))
+      .rejects.toThrow(/already effective/);
+    expect(Number((await context.db('service_prices').where({ service_id: serviceId, currency_code: 'USD', effective_date: TODAY }).first()).rate)).toBe(120);
+    expect(Number((await context.db('service_catalog').where({ service_id: serviceId }).first()).default_rate)).toBe(120);
+
+    await stage(jobThree, 'CAD', 80);
+    await context.db.transaction((trx) => publishStagedPriceBookRates(trx, context.tenantId, jobThree, bookId, TODAY));
+    expect(Number((await context.db('service_catalog').where({ service_id: serviceId }).first()).default_rate)).toBe(120);
   });
 
   describe('removing a currency (spec 3.3)', () => {

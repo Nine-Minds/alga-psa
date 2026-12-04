@@ -146,6 +146,17 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
   };
 
   const loadPreview = async (id: string) => {
+    // Upload identity may resolve to an already completed job. Show its
+    // persisted report without sending a terminal job back through preflight.
+    const persisted = await getPriceBookImportReport(id);
+    if (!('error' in persisted)) {
+      if (['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(persisted.jobState)) {
+        setReport(persisted); setStep('result'); onApplied(); return;
+      }
+      if (['queued', 'applying'].includes(persisted.jobState)) {
+        setStep('applying'); await recover(); return;
+      }
+    }
     const result = await previewPriceBookImport(id);
     if ('error' in result) { setError(result.error); return; }
     setPreview(result); setStep('preview');
@@ -169,10 +180,11 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
 
   const apply = async () => {
     if (!jobId) return;
+    const returningToResult = step === 'result';
     setBusy(true); setError(null); setStep('applying');
     try {
       const queued = await applyPriceBookImport(jobId);
-      if ('error' in queued) { setError(queued.error); setStep('preview'); return; }
+      if ('error' in queued) { setError(queued.error); setStep(returningToResult ? 'result' : 'preview'); return; }
       // The run is asynchronous; poll the report until every row has an outcome.
       for (let attempt = 0; attempt < 120; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -186,7 +198,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
     } catch {
       // A thrown server action (e.g. the job runner is unavailable) must not leave the dialog on "Applying…".
       setError(t('priceBooks.import.errors.applyFailed', { defaultValue: 'The request did not return a final status. Some import work may have been saved. Reopen the report or retry this job to check its persisted status.' }));
-      setStep('preview');
+      setStep(returningToResult ? 'result' : 'preview');
     } finally { setBusy(false); }
   };
 
@@ -411,7 +423,10 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
           <div className="space-y-4">
             {report.publicationMessage && <Alert id="price-book-publication-status" variant="warning"><AlertDescription>{report.publicationMessage}</AlertDescription></Alert>}
             {!report.publicationMessage && report.bookStatus !== 'scheduled' && report.bookStatus !== 'superseded' && <Alert id="price-book-publication-status" variant="warning"><AlertDescription>{t('priceBooks.import.result.notPublished', { defaultValue: `Import state: ${report.jobState}; price book state: ${report.bookStatus}. Reopen this job or retry after resolving the reported issue.` })}</AlertDescription></Alert>}
-            {['failed', 'cancelled'].includes(report.jobState) && report.bookStatus !== 'discarded' && <Button id="price-book-resume-import" variant="outline" onClick={apply} disabled={busy}>{t('priceBooks.import.resume', { defaultValue: 'Resume saved import' })}</Button>}
+            {(['failed', 'cancelled'].includes(report.jobState)
+              || (report.jobState === 'completed_with_errors' && report.bookStatus === 'draft' && report.rows.some((row) => !row.result.startsWith('blocked:'))))
+              && report.bookStatus !== 'discarded'
+              && <Button id="price-book-resume-import" variant="outline" onClick={apply} disabled={busy}>{t('priceBooks.import.resume', { defaultValue: 'Resume saved import' })}</Button>}
             <div id="price-book-result-counts" className="flex flex-wrap gap-2">
               {Object.entries(report.counts).map(([key, count]) => <Badge key={key} variant="secondary">{t(`priceBooks.import.result.${key}`, { defaultValue: key })}: {count}</Badge>)}
             </div>

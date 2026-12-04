@@ -289,6 +289,9 @@ export async function publishStagedPriceBookRates(
   today: string = todayCalendarDate(),
 ): Promise<number> {
   const db = tenantDb(trx, tenant);
+  // Serialize publication against every operation that can change the set of
+  // billing-visible rates for this tenant, including draft discard.
+  await lockTenantBilling(trx, tenant);
   const staged = await db.table('catalog_price_book_staged_prices')
     .where({ migration_job_id: migrationJobId, price_book_id: priceBookId })
     .orderBy('service_id').orderBy('currency_code')
@@ -320,6 +323,11 @@ export async function publishStagedPriceBookRates(
       if (atDate) {
         if (atDate.price_book_id !== priceBookId) {
           throw new ServiceCatalogPricingError([`A different source already prices ${row.currency_code} on ${effectiveDate}.`]);
+        }
+        if (effectiveDate <= today && Number(atDate.rate) !== Number(row.rate)) {
+          throw new ServiceCatalogPricingError([
+            `The ${row.currency_code} price for ${effectiveDate} is already effective. Use a new price book with a later date.`,
+          ]);
         }
         await db.table('service_prices').where({ price_id: atDate.price_id }).update({ rate: row.rate, updated_at: trx.fn.now() });
         continue;
@@ -355,10 +363,11 @@ export async function publishStagedPriceBookRates(
     }
     if (inserts.length > 0) await db.table('service_prices').insert(inserts);
 
-    if (effectiveDate === today) {
-      const primaryQuery = db.table('service_prices').where({ service_id: serviceId, effective_date: today });
-      if (primaryCurrency) primaryQuery.where({ currency_code: primaryCurrency });
-      const primary = await primaryQuery.orderBy('display_order').first();
+    if (effectiveDate === today && primaryCurrency) {
+      const primary = await onlyPublishedPriceBookRows(
+        db.table('service_prices').where({ service_id: serviceId, currency_code: primaryCurrency }),
+        'service_prices',
+      ).where('effective_date', '<=', today).orderBy('effective_date', 'desc').orderBy('display_order').first();
       if (primary) await db.table('service_catalog').where({ service_id: serviceId }).update({ default_rate: primary.rate });
     }
   }
@@ -374,6 +383,7 @@ export async function discardDraftPriceBook(
   priceBookId: string,
   actor: string | null,
 ): Promise<void> {
+  await lockTenantBilling(trx, tenant);
   const book = await getPriceBook(trx, tenant, priceBookId);
   if (!book) throw new ServiceCatalogPricingError(['Price book not found.']);
   if (book.status !== 'draft') {

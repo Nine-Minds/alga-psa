@@ -6,6 +6,7 @@ import { hasPermission } from '@alga-psa/auth';
 import { featureFlags } from '@alga-psa/core/server';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
 import { configurationForPriceBookJob } from './priceBookJobIdentity';
+import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import type { Knex } from 'knex';
@@ -44,17 +45,25 @@ async function requirePriceBookJobAccess(tenant: string, migrationJobId: string,
   const dbConn = await createTenantKnex(tenant);
   const job = await tenantDb(dbConn.knex, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
   if (!job) return;
+  const db = tenantDb(dbConn.knex, tenant);
+  const hasServiceImports = Boolean(await db.table('migration_staged_records')
+    .where({ migration_job_id: migrationJobId }).whereIn('entity_type', ['services', 'catalog_prices']).first('migration_staged_record_id'));
   await configurationForPriceBookJob(dbConn.knex, tenant, job);
-  if (!job.price_book_id) return;
+  if (!job.price_book_id && !hasServiceImports) return;
   const user = await getCurrentUser();
   if (!user || !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant }))) {
     throw new Error('Price books are not enabled for this account.');
   }
+  if (!(await hasPermission(user, 'import_export', 'manage'))) throw new Error('Permission denied: import_export:manage is required for price book imports.');
   if (!(await hasPermission(user, 'billing', 'read'))) throw new Error('Permission denied: billing:read is required for price book imports.');
   if (!applying) return;
-  if (!(await hasPermission(user, 'service', 'update'))) throw new Error('Permission denied: service:update is required for price book imports.');
-  const plan = await new MigrationReportService(dbConn.knex, tenant).getCatalogPricePlan(migrationJobId);
-  if ((plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId)) {
+  const stagedTypes = new Set((await db.table('migration_staged_records').where({ migration_job_id: migrationJobId }).distinct('entity_type')).map((row: any) => String(row.entity_type)));
+  if ((job.price_book_id || stagedTypes.has('catalog_prices')) && !(await hasPermission(user, 'service', 'update'))) {
+    throw new Error('Permission denied: service:update is required for price book imports.');
+  }
+  const plan = job.price_book_id ? await new MigrationReportService(dbConn.knex, tenant).getCatalogPricePlan(migrationJobId) : null;
+  const createsItems = stagedTypes.has('services') || (plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId);
+  if (createsItems) {
     if (!(await hasPermission(user, 'service', 'create'))) throw new Error('Permission denied: service:create is required for new catalog items.');
   }
 }
@@ -299,7 +308,11 @@ export async function executeMigrationJob(migrationJobId: string): Promise<{ job
   if (!job) {
     throw new Error('Migration job not found');
   }
-  const retryingPriceBook = Boolean(job.price_book_id) && ['failed', 'cancelled'].includes(String(job.state));
+  const unpublishedBook = job.price_book_id ? await getPriceBook(knex, tenant, String(job.price_book_id)) : null;
+  const retryingPriceBook = Boolean(job.price_book_id) && (
+    ['failed', 'cancelled'].includes(String(job.state))
+    || (job.state === 'completed_with_errors' && unpublishedBook?.status === 'draft')
+  );
   if (job.state !== 'ready' && !retryingPriceBook) {
     throw new Error('Only a ready job or a failed/cancelled price book job can run. Preflight it first.');
   }

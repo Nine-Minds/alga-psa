@@ -1571,6 +1571,22 @@ describe('AMP migration pipeline integration', () => {
       permissionGrants.asked = [];
     });
 
+    it('the staged-price migration is retryable and restores all composite foreign keys after distribution setup', async () => {
+      const migration = await import('../../../migrations/20261204100000_pricebook_job_identity_and_staged_prices.cjs');
+      await migration.up(db);
+      await migration.up(db);
+      const constraints = await db.raw(`
+        SELECT conname FROM pg_constraint
+        WHERE conrelid = 'catalog_price_book_staged_prices'::regclass AND contype = 'f'
+        ORDER BY conname
+      `);
+      expect((constraints.rows as Array<{ conname: string }>).map((row) => row.conname)).toEqual([
+        'catalog_price_book_staged_prices_book_fk',
+        'catalog_price_book_staged_prices_job_fk',
+        'catalog_price_book_staged_prices_service_fk',
+      ]);
+    }, HOOK_TIMEOUT);
+
     async function tenantWith(fixture: Fixture, currency: string | null) {
       const serviceTypeId = uuidv4();
       await tenantTable(fixture.tenantId, 'service_types').insert({ tenant: fixture.tenantId, id: serviceTypeId, name: `Type ${serviceTypeId.slice(0, 6)}`, is_active: true });
@@ -1641,6 +1657,18 @@ describe('AMP migration pipeline integration', () => {
         ...(options.serviceTypeId ? { products: { serviceTypeId: options.serviceTypeId }, services: { serviceTypeId: options.serviceTypeId, billingMethod: options.billingMethod ?? 'fixed' } } : {}),
       });
       return { migrationJobId, priceBookId: priceBook.price_book_id };
+    }
+
+    async function stageServiceOnlyImport(fixture: Fixture, serviceTypeId: string) {
+      const sourceRows = sampleEntityRows();
+      const rows = { services: sourceRows.services } satisfies AmpPackageRows;
+      const packagePathForJob = buildPackage('service-only-pricebook-gate', rows);
+      const migrationJobId = await createJob(fixture);
+      const staged = await new MigrationStager(db, fixture.tenantId).stage(migrationJobId, packagePathForJob);
+      expect(staged.rejected).toBe(false);
+      await configureJob(fixture, migrationJobId, { services: { serviceTypeId, billingMethod: 'fixed' } });
+      await preflight(fixture, migrationJobId);
+      return migrationJobId;
     }
 
     const preflight = (fixture: Fixture, jobId: string) => new MigrationPlanner(db, fixture.tenantId).preflight(jobId);
@@ -1997,6 +2025,10 @@ describe('AMP migration pipeline integration', () => {
 
       permissionGrants.allowed = new Set(['import_export:manage', 'billing:read', 'service:update', 'service:create']);
       await preflight(fixture, migrationJobId);
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      permissionGrants.allowed = new Set(['import_export:read', 'billing:read']);
+      const { getMigrationOutcomeSummary } = await import('../../lib/migrations/migrationActions');
+      await expect(getMigrationOutcomeSummary(migrationJobId)).rejects.toThrow(/import_export:manage/);
       permissionGrants.allowed = new Set(['import_export:manage']);
       expect(await previewPriceBookImport(migrationJobId)).toEqual({ error: expect.stringMatching(/billing:read/) });
       permissionGrants.allowed = new Set(['import_export:manage', 'billing:read']);
@@ -2037,7 +2069,7 @@ describe('AMP migration pipeline integration', () => {
       expect((await pricesOf(fixture, productId)).map((r: any) => Number(r.rate))).toEqual([1000, 2000]);
     }, HOOK_TIMEOUT);
 
-    it('T15: the applier re-checks RBAC: no service:update fails the run; no service:create creates nothing', async () => {
+    it('T15: the applier checks service:update independently before writing any price or item', async () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');
       await seedProduct(fixture, typeId, 'RB-1', 'RBAC Router', 1000);
@@ -2045,18 +2077,52 @@ describe('AMP migration pipeline integration', () => {
       const { migrationJobId } = await stageImport(fixture, csv, { serviceTypeId: typeId });
       await preflight(fixture, migrationJobId);
 
-      permissionGrants.allowed = new Set(['import_export:manage', 'service:create']);
+      permissionGrants.allowed = new Set(['import_export:manage', 'billing:read', 'service:create']);
       await expect(apply(fixture, migrationJobId)).rejects.toThrow(/service:update/);
       expect(await countPrices(fixture)).toBe(1);
+      expect((await pricesOf(fixture, (await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'RB-1' }).first()).service_id)).map((r: any) => Number(r.rate))).toEqual([1000]);
+    }, HOOK_TIMEOUT);
 
-      // service:update but not service:create: the matched price lands, the item to create does not.
-      permissionGrants.allowed = new Set(['import_export:manage', 'service:update']);
-      const partial = await apply(fixture, migrationJobId);
-      expect(partial.failed).toBeGreaterThan(0);
-      expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'NEW-RB' })).toHaveLength(0);
-      const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
-      expect(report.find((r) => r.sourceRow === 1)?.result).toBe('updated');
-      expect(report.find((r) => r.sourceRow === 2)?.result).toBe('failed');
+    it('T15: the applier checks service:create independently before writing any price or item', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const productId = await seedProduct(fixture, typeId, 'RB-2', 'RBAC Router Create', 1000);
+      const csv = 'SKU,Name,Price\nRB-2,RBAC Router Create,15.00\nNEW-RB2,Created Item,5.00\n';
+      const { migrationJobId } = await stageImport(fixture, csv, { serviceTypeId: typeId });
+      await preflight(fixture, migrationJobId);
+
+      permissionGrants.allowed = new Set(['import_export:manage', 'billing:read', 'service:update']);
+      await expect(apply(fixture, migrationJobId)).rejects.toThrow(/service:create/);
+      expect((await pricesOf(fixture, productId)).map((r: any) => Number(r.rate))).toEqual([1000]);
+      expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'NEW-RB2' })).toHaveLength(0);
+    }, HOOK_TIMEOUT);
+
+    it('T15: generic execute actions require service:create for a standalone services job', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const migrationJobId = await stageServiceOnlyImport(fixture, typeId);
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      permissionGrants.allowed = new Set(['import_export:manage', 'billing:read']);
+
+      const { executeMigrationJob } = await import('../../lib/migrations/migrationActions');
+      await expect(executeMigrationJob(migrationJobId)).rejects.toThrow(/service:create/);
+      const job = await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first();
+      expect(job.state).toBe('ready');
+      expect(job.job_id).toBeNull();
+      expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ service_name: 'Managed Onboarding' })).toHaveLength(0);
+      sessionUser.value = null;
+    }, HOOK_TIMEOUT);
+
+    it('T15: the async worker independently requires service:create for a standalone services job', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const migrationJobId = await stageServiceOnlyImport(fixture, typeId);
+      permissionGrants.allowed = new Set(['import_export:manage', 'billing:read']);
+
+      await expect(new MigrationDomainApplier(db, fixture.tenantId).applyJob(migrationJobId, fixture.ownerUserId))
+        .rejects.toThrow(/service:create/);
+      expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ service_name: 'Managed Onboarding' })).toHaveLength(0);
+      expect(await tenantTable(fixture.tenantId, 'migration_record_outcomes').where({ migration_job_id: migrationJobId })).toHaveLength(0);
     }, HOOK_TIMEOUT);
   });
 });
