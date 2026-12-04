@@ -54,7 +54,11 @@ None. No screen changes.
 **Recover expired subscriptions completely**
 
 - `CalendarWebhookMaintenanceService.processCandidate` already recreates a subscription when there is no subscription id or the renew call answers not-found. Keep that.
-- After a subscription is recreated (not after an ordinary renewal), run a catch-up delta sync for that provider so changes made during the gap are applied. Today the delta fetch from the stored `deltaLink` lives inline in `CalendarWebhookProcessor.processMicrosoftWebhook` and only runs when a notification arrives. Extract that into one provider-level "sync Microsoft delta" operation that both the webhook processor and the maintenance service call. The existing reset behaviour when the delta link is invalid must be preserved, since a delta link that has sat for months will often be rejected.
+- **Decision (2026-12-03, human, PR #4471 review): on recreate, the dead-period gap is discarded.** "Skip existing records when fixing the subscriptions. We can discard the previous records to avoid overloading calendars and generating a lot of unnecessary schedules." Catching up about ten months of Outlook changes for all 40 production connections would flood technicians' schedules. When a subscription is recreated (not after an ordinary renewal, which stays in place and keeps its `deltaLink`), `MicrosoftDeltaSyncService.resetDeltaBaseline` fetches a fresh delta from the initial window, discards what it returns and stores the new `@odata.deltaLink`. Nothing from the dead period is written to schedules. Inbound sync starts fresh from the moment of recreation. This applies to every future recreate, not only the first backfill.
+- **Ordering: baseline first, then register.** The stale `deltaLink` has to be gone before the new subscription can deliver a notification; otherwise the first notification replays it through `syncProviderDelta` and imports the gap. A `null` link is no safer (`syncProviderDelta` would import the whole 90 day / 365 day window). If the baseline fails, no subscription is registered and the failure goes through the existing health/status path; the next 30 minute run retries.
+- `MicrosoftDeltaSyncService` has two operations sharing one fetch-and-persist step: `syncProviderDelta` (apply changes; webhook path) and `resetDeltaBaseline` (discard changes). No flag on `syncProviderDelta`.
+- Remaining window: a change made between the baseline and registration produces no notification of its own; it is picked up with the next change that does.
+- Cost: one full window of Graph reads per recreate (about 40 providers on the first run), no schedule writes.
 - Tighten `isResourceNotFoundError`: it currently treats any error whose message contains `404` as not-found. Decide on status code and Graph error code (`ResourceNotFound`), so an unrelated error is not turned into a recreate.
 - A provider whose refresh token is no longer valid cannot be recovered by the job. It must end in the existing failure path (health row updated, provider status `error` after three consecutive failures) and must not be retried in a tight loop or block other providers in the tenant.
 
@@ -86,7 +90,7 @@ The job runs as a system maintenance job inside `runWithTenant`; tenant isolatio
 
 ## Observability
 
-- Keep the handler's per-tenant totals log (renewed, recreated, failed) and add the catch-up result (changes applied) for recreated subscriptions.
+- Keep the handler's per-tenant totals log (renewed, recreated, failed) and add the baseline result (`backlogDiscarded`: providers baselined, items skipped) for recreated subscriptions.
 - `calendar_provider_health` continues to record each attempt.
 
 ## Rollout / Migration

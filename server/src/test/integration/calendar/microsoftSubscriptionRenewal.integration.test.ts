@@ -86,6 +86,7 @@ vi.mock('@alga-psa/jobs/handlers/calendarWebhookMaintenanceHandler', () => ({
 
 import { runMaintenanceJob } from '@alga-psa/jobs/fanout';
 import { CalendarProviderService } from '@alga-psa/ee-calendar/lib/services/calendar/CalendarProviderService';
+import { CalendarWebhookProcessor } from '@alga-psa/ee-calendar/lib/services/calendar/CalendarWebhookProcessor';
 import { CalendarWebhookMaintenanceService } from '@alga-psa/ee-calendar/lib/services/calendar/CalendarWebhookMaintenanceService';
 
 const HOUR = 3600_000;
@@ -180,56 +181,114 @@ describe('Microsoft calendar subscription renewal (DB-backed)', () => {
     }
   });
 
-  it('T003: an expired subscription is recreated, health is written and the gap is caught up', async () => {
+  const expired404 = () => Object.assign(new Error('Error in renewWebhookSubscription: Request failed (code: ResourceNotFound)'), { status: 404, code: 'ResourceNotFound' });
+
+  it('T003: an expired subscription is recreated without importing the dead-period backlog, then imports only what changes afterwards', async () => {
     const id = await seedProvider(tenants.renew, {
       subscriptionId: 'expired-sub', expiresAt: new Date(Date.now() - 24 * HOUR), deltaLink: 'https://graph/old-delta',
     });
-    // Renewing an expired subscription is a Graph 404 ResourceNotFound.
-    shared.graph.renew.set(id, async () => { throw Object.assign(new Error('Error in renewWebhookSubscription: Request failed (code: ResourceNotFound)'), { status: 404, code: 'ResourceNotFound' }); });
+    shared.graph.renew.set(id, async () => { throw expired404(); });
+    // What Graph reports for the initial window: three changes made while the subscription was dead.
     shared.graph.delta.push({
-      changes: [{ id: 'outlook-event-1', changeType: 'updated' }, { id: 'outlook-event-2', changeType: 'deleted' }],
+      changes: [
+        { id: 'gap-created', changeType: 'updated' },
+        { id: 'gap-moved', changeType: 'updated' },
+        { id: 'gap-deleted', changeType: 'deleted' },
+      ],
       deltaLink: 'https://graph/new-delta',
     });
 
     const [result] = await new CalendarWebhookMaintenanceService().renewMicrosoftWebhooks({ tenantId: tenants.renew, lookAheadMinutes: 180 });
 
-    expect(result).toMatchObject({ providerId: id, success: true, action: 'recreated', catchUp: { changesApplied: 2, changesFailed: 0 } });
-    expect(shared.graph.calls).toContain(`register:${id}`);
+    expect(result).toMatchObject({ providerId: id, success: true, action: 'recreated', backlogDiscarded: { itemsSkipped: 3 } });
+    // The baseline is fetched from the initial window (no stored link) and runs before registration.
+    expect(shared.graph.deltaArgs).toEqual([undefined]);
+    expect(shared.graph.calls.filter((c) => c.startsWith('delta:') || c.startsWith('register:'))).toEqual([`delta:${id}`, `register:${id}`]);
+    // Nothing from the dead period reaches the schedule.
+    expect(shared.sync).toEqual([]);
+    expect(await storedDeltaLink(tenants.renew, id)).toBe('https://graph/new-delta');
     const row = await config(tenants.renew, id);
     expect(row.webhook_subscription_id).not.toBe('expired-sub');
     expect(new Date(row.webhook_expires_at).getTime()).toBeGreaterThan(Date.now() + 48 * HOUR);
-    expect(await storedDeltaLink(tenants.renew, id)).toBe('https://graph/new-delta');
-    expect(shared.graph.deltaArgs).toEqual(['https://graph/old-delta']);
-    expect(shared.sync).toEqual([
-      { kind: 'sync', externalEventId: 'outlook-event-1', providerId: id },
-      { kind: 'delete', externalEventId: 'outlook-event-2', providerId: id },
-    ]);
     expect(await health(tenants.renew, id)).toMatchObject({ subscription_status: 'healthy', last_renewal_result: 'success', consecutive_failure_count: 0 });
+
+    // A new Outlook change and a notification on the recreated subscription: exactly that change, nothing from the gap.
+    shared.graph.delta.push({ changes: [{ id: 'after-recreate', changeType: 'updated' }], deltaLink: 'https://graph/next-delta' });
+    const subscriptionId = (await config(tenants.renew, id)).webhook_subscription_id;
+    const outcome = await new CalendarWebhookProcessor().processMicrosoftWebhook([
+      { subscriptionId, changeType: 'updated', resourceData: { id: 'after-recreate' } },
+    ]);
+
+    expect(outcome).toEqual({ success: 1, failed: 0 });
+    expect(shared.graph.deltaArgs).toEqual([undefined, 'https://graph/new-delta']);
+    expect(shared.sync).toEqual([{ kind: 'sync', externalEventId: 'after-recreate', providerId: id }]);
+    expect(await storedDeltaLink(tenants.renew, id)).toBe('https://graph/next-delta');
   });
 
-  it('T003: a rejected stored deltaLink is reset and refetched during the catch-up', async () => {
+  it('T003: a provider with no subscription is registered after the stale deltaLink is replaced, even when Graph rejects the old link', async () => {
     const id = await seedProvider(tenants.renew, { subscriptionId: null, expiresAt: null, deltaLink: 'https://graph/stale-delta' });
-    shared.graph.delta.push({ changes: [], resetRequired: true });
-    shared.graph.delta.push({ changes: [{ id: 'after-reset', changeType: 'updated' }], deltaLink: 'https://graph/fresh-delta' });
+    shared.graph.delta.push({ changes: [{ id: 'gap-1', changeType: 'updated' }], deltaLink: 'https://graph/fresh-delta' });
 
     const [result] = await new CalendarWebhookMaintenanceService().renewMicrosoftWebhooks({ tenantId: tenants.renew });
 
-    expect(result).toMatchObject({ action: 'recreated', catchUp: { changesApplied: 1 } });
-    expect(shared.graph.deltaArgs).toEqual(['https://graph/stale-delta', undefined]);
+    expect(result).toMatchObject({ action: 'recreated', backlogDiscarded: { itemsSkipped: 1 } });
+    expect(shared.graph.deltaArgs).toEqual([undefined]);
     expect(await storedDeltaLink(tenants.renew, id)).toBe('https://graph/fresh-delta');
-    expect(shared.sync.map((s) => s.externalEventId)).toEqual(['after-reset']);
+    expect(shared.sync).toEqual([]);
   });
 
-  it('T004: an ordinary renewal extends the expiry and does not run a catch-up', async () => {
-    const id = await seedProvider(tenants.renew, { subscriptionId: 'live-sub', expiresAt: new Date(Date.now() + 30 * 60_000) });
-    shared.graph.delta.push({ changes: [{ id: 'must-not-sync', changeType: 'updated' }] });
+  it('T003: when the baseline fails nothing is registered, the failure is recorded and the old state is retried next run', async () => {
+    const id = await seedProvider(tenants.renew, {
+      subscriptionId: 'expired-sub', expiresAt: new Date(Date.now() - 24 * HOUR), deltaLink: 'https://graph/old-delta', failures: 0,
+    });
+    shared.graph.renew.set(id, async () => { throw expired404(); });
+    const originalShift = shared.graph.delta.shift.bind(shared.graph.delta);
+    shared.graph.delta.shift = () => { throw new Error('Graph unavailable'); };
+    try {
+      const [result] = await new CalendarWebhookMaintenanceService().renewMicrosoftWebhooks({ tenantId: tenants.renew });
+      expect(result).toMatchObject({ providerId: id, success: false, action: 'failed', error: 'Graph unavailable' });
+      expect(result.backlogDiscarded).toBeUndefined();
+    } finally {
+      shared.graph.delta.shift = originalShift;
+    }
+
+    expect(shared.graph.calls).not.toContain(`register:${id}`);
+    expect(shared.sync).toEqual([]);
+    expect(await health(tenants.renew, id)).toMatchObject({ subscription_status: 'error', last_renewal_result: 'failure', consecutive_failure_count: 1 });
+    // Old state untouched: still expired, so the next run picks it up again.
+    const row = await config(tenants.renew, id);
+    expect(row.webhook_subscription_id).toBe('expired-sub');
+    expect(await storedDeltaLink(tenants.renew, id)).toBe('https://graph/old-delta');
+
+    shared.graph.delta.push({ changes: [], deltaLink: 'https://graph/recovered-delta' });
+    const [retry] = await new CalendarWebhookMaintenanceService().renewMicrosoftWebhooks({ tenantId: tenants.renew });
+    expect(retry).toMatchObject({ providerId: id, success: true, action: 'recreated', backlogDiscarded: { itemsSkipped: 0 } });
+    expect(await storedDeltaLink(tenants.renew, id)).toBe('https://graph/recovered-delta');
+  });
+
+  it('T003: a baseline that returns no deltaLink fails the recreate instead of leaving the stale link in place', async () => {
+    const id = await seedProvider(tenants.renew, { subscriptionId: null, expiresAt: null, deltaLink: 'https://graph/old-delta' });
+    shared.graph.delta.push({ changes: [] });
+
+    const [result] = await new CalendarWebhookMaintenanceService().renewMicrosoftWebhooks({ tenantId: tenants.renew });
+
+    expect(result).toMatchObject({ success: false, action: 'failed' });
+    expect(shared.graph.calls).not.toContain(`register:${id}`);
+    expect(await storedDeltaLink(tenants.renew, id)).toBe('https://graph/old-delta');
+  });
+
+  it('T004: an ordinary renewal extends the expiry, keeps the deltaLink and runs no baseline', async () => {
+    const id = await seedProvider(tenants.renew, { subscriptionId: 'live-sub', expiresAt: new Date(Date.now() + 30 * 60_000), deltaLink: 'https://graph/live-delta' });
+    shared.graph.delta.push({ changes: [{ id: 'must-not-sync', changeType: 'updated' }], deltaLink: 'https://graph/must-not-store' });
 
     const [result] = await new CalendarWebhookMaintenanceService().renewMicrosoftWebhooks({ tenantId: tenants.renew, lookAheadMinutes: 180 });
 
     expect(result).toMatchObject({ providerId: id, success: true, action: 'renewed' });
-    expect(result.catchUp).toBeUndefined();
+    expect(result.backlogDiscarded).toBeUndefined();
     expect(shared.graph.calls).toEqual([`renew:${id}`]);
+    expect(shared.graph.deltaArgs).toEqual([]);
     expect(shared.sync).toEqual([]);
+    expect(await storedDeltaLink(tenants.renew, id)).toBe('https://graph/live-delta');
     expect(new Date((await config(tenants.renew, id)).webhook_expires_at).getTime()).toBeGreaterThan(Date.now() + 48 * HOUR);
     expect(await health(tenants.renew, id)).toMatchObject({ last_renewal_result: 'success' });
   });
@@ -254,20 +313,6 @@ describe('Microsoft calendar subscription renewal (DB-backed)', () => {
     expect(await db()('calendar_providers').where({ tenant: tenants.renew, id: bad }).first()).toMatchObject({ status: 'error' });
     expect(await health(tenants.renew, good)).toMatchObject({ last_renewal_result: 'success' });
     expect(await db()('calendar_providers').where({ tenant: tenants.renew, id: good }).first()).toMatchObject({ status: 'connected' });
-  });
-
-  it('a catch-up failure keeps the recreate and leaves the stored deltaLink alone', async () => {
-    const id = await seedProvider(tenants.renew, { subscriptionId: null, expiresAt: null, deltaLink: 'https://graph/keep-me' });
-    shared.graph.delta.length = 0;
-    const originalShift = shared.graph.delta.shift.bind(shared.graph.delta);
-    shared.graph.delta.shift = () => { throw new Error('Graph unavailable'); };
-    try {
-      const [result] = await new CalendarWebhookMaintenanceService().renewMicrosoftWebhooks({ tenantId: tenants.renew });
-      expect(result).toMatchObject({ success: true, action: 'recreated', catchUp: { changesApplied: 0, error: 'Graph unavailable' } });
-    } finally {
-      shared.graph.delta.shift = originalShift;
-    }
-    expect(await storedDeltaLink(tenants.renew, id)).toBe('https://graph/keep-me');
   });
 
   it('the schema refuses a second mapping for one external event, so a notification racing a maintenance sync cannot duplicate an entry', async () => {

@@ -91,7 +91,9 @@ describe('calendarWebhookMaintenanceHandler delegator', () => {
     expect(eeSource).toContain('CalendarWebhookMaintenanceService');
     expect(eeSource).toContain('GoogleCalendarAdapter');
     expect(eeSource).toContain('CalendarProviderService');
-    // The per-tenant totals log reports the catch-up after a recreated subscription.
-    expect(eeSource).toContain('changesApplied');
+    // The per-tenant totals log reports the discarded backlog after a recreated subscription.
+    expect(eeSource).toContain('backlogDiscarded');
+    expect(eeSource).toContain('itemsSkipped');
+    expect(eeSource).not.toContain('catchUp');
   });
 });

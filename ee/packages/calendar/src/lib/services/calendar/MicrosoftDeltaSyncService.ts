@@ -1,13 +1,16 @@
 /**
- * Microsoft calendar delta sync: the one provider-level operation that pulls
- * the changes Graph has recorded since the stored `deltaLink` and applies them
- * to the schedule.
+ * Microsoft calendar delta sync. Two provider-level operations share one
+ * fetch-and-persist step:
  *
- * Shared by the webhook processor (a notification arrived) and the maintenance
- * service (a subscription was recreated, so changes made while it was dead have
- * to be caught up). Applying a change is idempotent: CalendarSyncService maps an
- * external event id to one schedule entry, so a notification and a maintenance
- * run that both see the same change converge on the same entry.
+ * - `syncProviderDelta` pulls the changes Graph has recorded since the stored
+ *   `deltaLink` and applies them to the schedule (the webhook processor's path).
+ * - `resetDeltaBaseline` fetches a fresh delta, discards what it returns and
+ *   stores the new `deltaLink`, so sync starts from "now". The maintenance
+ *   service runs it when it recreates a dead subscription: changes made while
+ *   the subscription was dead are deliberately not imported.
+ *
+ * Applying a change is idempotent: CalendarSyncService maps an external event id
+ * to one schedule entry, so two paths that see the same change converge.
  */
 
 import { runWithTenant } from '@alga-psa/db';
@@ -22,6 +25,11 @@ export interface MicrosoftDeltaSyncResult {
   success: number;
   /** Changes that could not be applied after retries. */
   failed: number;
+}
+
+export interface MicrosoftDeltaBaselineResult {
+  /** Changes Graph returned for the initial window that were discarded, not applied. */
+  itemsSkipped: number;
 }
 
 export interface MicrosoftDeltaSyncOptions {
@@ -66,6 +74,60 @@ export class MicrosoftDeltaSyncService {
   ) {}
 
   /**
+   * The shared step: fetch from `startLink` (the initial window when undefined),
+   * resetting and refetching when Graph rejects the link, then persist the
+   * resulting deltaLink. Returns the changes without applying them.
+   *
+   * Throws when Graph cannot be reached or the token is unusable.
+   */
+  private async fetchAndStoreDelta(
+    adapter: MicrosoftCalendarAdapter,
+    provider: CalendarProviderConfig,
+    startLink: string | undefined
+  ): Promise<{ changes: CalendarEventChange[]; deltaLink?: string }> {
+    let deltaResult = await adapter.fetchDeltaChanges(startLink);
+
+    if (deltaResult.resetRequired) {
+      console.warn('[CalendarWebhookProcessor] Microsoft delta link invalid, resetting', {
+        providerId: provider.id
+      });
+
+      await this.providerService.updateProvider(provider.id, provider.tenant, {
+        vendorConfig: { deltaLink: null }
+      });
+      deltaResult = await adapter.fetchDeltaChanges(undefined);
+    }
+
+    if (deltaResult.deltaLink && deltaResult.deltaLink !== startLink) {
+      await this.providerService.updateProvider(provider.id, provider.tenant, {
+        vendorConfig: { deltaLink: deltaResult.deltaLink }
+      });
+    }
+
+    return { changes: deltaResult.changes, deltaLink: deltaResult.deltaLink };
+  }
+
+  /**
+   * Discard the backlog: fetch a fresh delta from the initial window, drop the
+   * changes it returns and store its deltaLink. Nothing is written to the
+   * schedule. Throws, leaving the old state in place, if Graph cannot be
+   * reached, the token is unusable, or Graph returns no deltaLink (a stale link
+   * must never survive a successful reset).
+   */
+  async resetDeltaBaseline(provider: CalendarProviderConfig): Promise<MicrosoftDeltaBaselineResult> {
+    return runWithTenant(provider.tenant, async () => {
+      const adapter = await this.createAdapter(provider);
+      await adapter.connect();
+
+      const { changes, deltaLink } = await this.fetchAndStoreDelta(adapter, provider, undefined);
+      if (!deltaLink) {
+        throw new Error('Microsoft Graph returned no deltaLink for the baseline fetch');
+      }
+      return { itemsSkipped: changes.length };
+    });
+  }
+
+  /**
    * Fetch from the stored deltaLink (resetting and refetching when Graph
    * rejects it), persist the new deltaLink, then apply every change.
    *
@@ -80,25 +142,11 @@ export class MicrosoftDeltaSyncService {
       const adapter = await this.createAdapter(provider);
       await adapter.connect();
 
-      const deltaLink = provider.provider_config?.deltaLink || undefined;
-      let deltaResult = await adapter.fetchDeltaChanges(deltaLink);
-
-      if (deltaResult.resetRequired) {
-        console.warn('[CalendarWebhookProcessor] Microsoft delta link invalid, resetting', {
-          providerId: provider.id
-        });
-
-        await this.providerService.updateProvider(provider.id, provider.tenant, {
-          vendorConfig: { deltaLink: null }
-        });
-        deltaResult = await adapter.fetchDeltaChanges(undefined);
-      }
-
-      if (deltaResult.deltaLink && deltaResult.deltaLink !== deltaLink) {
-        await this.providerService.updateProvider(provider.id, provider.tenant, {
-          vendorConfig: { deltaLink: deltaResult.deltaLink }
-        });
-      }
+      const deltaResult = await this.fetchAndStoreDelta(
+        adapter,
+        provider,
+        provider.provider_config?.deltaLink || undefined
+      );
 
       const queuedChanges: CalendarEventChange[] = [];
       const seen = new Set<string>();

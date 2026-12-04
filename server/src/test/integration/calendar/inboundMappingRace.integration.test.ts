@@ -5,7 +5,7 @@ import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig.ts';
 
 /**
- * alga-2026-0003322: the post-recreate catch-up and an inbound notification can
+ * alga-2026-0003322: two concurrent inbound notifications can
  * import the same external event at the same time. Both read "no mapping" and
  * create an entry; the loser hits the (tenant, external_event_id, provider)
  * unique index. That loss is a success, not a provider error.

@@ -22,12 +22,10 @@ interface RenewalResult {
   action: 'renewed' | 'recreated' | 'failed' | 'skipped';
   newExpiration?: string;
   error?: string;
-  /** Recreated subscriptions only: changes applied by the catch-up delta sync. */
-  catchUp?: {
-    changesApplied: number;
-    changesFailed: number;
-    /** Set when the catch-up could not run; the stored deltaLink is untouched, so the next notification replays the gap. */
-    error?: string;
+  /** Recreated subscriptions only: the dead-period backlog discarded by the delta baseline reset. */
+  backlogDiscarded?: {
+    /** Changes Graph reported for the baseline window; none were written to schedules. */
+    itemsSkipped: number;
   };
 }
 
@@ -199,7 +197,7 @@ export class CalendarWebhookMaintenanceService {
       // Case 1: No subscription ID -> Register new
       if (!config.provider_config?.webhookSubscriptionId) {
         logger.info(`No subscription ID for ${config.id}, registering new webhook`);
-        return await this.recreateSubscription(adapter, config);
+        return await this.recreateSubscription(config);
       }
 
       // Case 2: Has subscription ID -> Try to renew
@@ -249,7 +247,7 @@ export class CalendarWebhookMaintenanceService {
         // Check for 404 ResourceNotFound
         if (this.isResourceNotFoundError(error)) {
           logger.warn(`Subscription not found (404) for ${config.id}, attempting to recreate`);
-          return await this.recreateSubscription(adapter, config);
+          return await this.recreateSubscription(config);
         }
         
         throw error;
@@ -306,14 +304,30 @@ export class CalendarWebhookMaintenanceService {
    * Recreate a missing or expired subscription
    * The adapter handles webhook URL derivation from config or environment variables
    */
-  private async recreateSubscription(adapter: MicrosoftCalendarAdapter, config: CalendarProviderConfig): Promise<RenewalResult> {
+  private async recreateSubscription(config: CalendarProviderConfig): Promise<RenewalResult> {
     logger.info(`Attempting to recreate subscription for provider ${config.id}`, { 
       providerId: config.id, 
       tenant: config.tenant 
     });
 
     try {
-      await adapter.registerWebhookSubscription();
+      // Baseline first, then register. Changes made while the subscription was
+      // dead are discarded on purpose, so the stored deltaLink has to be replaced
+      // before the new subscription can deliver a notification: a notification
+      // arriving between registering and baselining would replay the stale link
+      // through syncProviderDelta and import the whole gap. If the baseline fails
+      // nothing is registered; the failure is recorded and the next run retries.
+      const { itemsSkipped } = await this.deltaSync.resetDeltaBaseline(config);
+
+      // The baseline's own adapter may have refreshed and persisted tokens, so
+      // register with an adapter built from the stored state.
+      const fresh = await new CalendarProviderService().getProvider(config.id, config.tenant, {
+        includeSecrets: true
+      });
+      if (!fresh) {
+        throw new Error('Provider no longer exists');
+      }
+      await new MicrosoftCalendarAdapter(fresh).registerWebhookSubscription();
       
       // Get updated expiry from adapter's config
       const updatedConfig = await this.getUpdatedProviderConfig(config.id, config.tenant);
@@ -347,47 +361,17 @@ export class CalendarWebhookMaintenanceService {
         });
       }
 
-      const catchUp = await this.catchUpAfterRecreate(config);
-
       return {
         providerId: config.id,
         tenant: config.tenant,
         success: true,
         action: 'recreated',
         newExpiration,
-        catchUp
+        backlogDiscarded: { itemsSkipped }
       };
     } catch (error: any) {
       logger.error(`Failed to recreate subscription for ${config.id}`, error);
       throw error;
-    }
-  }
-
-  /**
-   * Pull the changes made in Outlook while the subscription was dead. Runs only
-   * after a recreate; the provider is reloaded because registration (and the
-   * token refresh before it) persisted fresh state the hydrated candidate lacks.
-   * A catch-up failure does not undo the recreate: the subscription is live and
-   * the stored deltaLink only advances after a successful fetch, so the next
-   * notification replays the same gap.
-   */
-  private async catchUpAfterRecreate(config: CalendarProviderConfig): Promise<NonNullable<RenewalResult['catchUp']>> {
-    try {
-      const fresh = await new CalendarProviderService().getProvider(config.id, config.tenant, {
-        includeSecrets: true
-      });
-      if (!fresh) {
-        throw new Error('Provider no longer exists');
-      }
-      const result = await this.deltaSync.syncProviderDelta(fresh);
-      return { changesApplied: result.success, changesFailed: result.failed };
-    } catch (error: any) {
-      logger.warn(`Catch-up delta sync failed for ${config.id} after recreating its subscription`, {
-        providerId: config.id,
-        tenant: config.tenant,
-        error: error?.message || error
-      });
-      return { changesApplied: 0, changesFailed: 0, error: error?.message || String(error) };
     }
   }
 

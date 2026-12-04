@@ -39,11 +39,9 @@ export async function renewMicrosoftCalendarWebhooks(
         recreated: recreated.length,
         failed: failed.length
       },
-      catchUp: {
-        providersAttempted: recreated.length,
-        changesApplied: recreated.reduce((sum, r) => sum + (r.catchUp?.changesApplied ?? 0), 0),
-        changesFailed: recreated.reduce((sum, r) => sum + (r.catchUp?.changesFailed ?? 0), 0),
-        providersCatchUpFailed: recreated.filter(r => r.catchUp?.error).length
+      backlogDiscarded: {
+        providersBaselined: recreated.length,
+        itemsSkipped: recreated.reduce((sum, r) => sum + (r.backlogDiscarded?.itemsSkipped ?? 0), 0)
       }
     });
 

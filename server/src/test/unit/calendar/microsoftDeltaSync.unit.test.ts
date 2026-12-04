@@ -96,6 +96,21 @@ describe('T005: MicrosoftDeltaSyncService', () => {
     expect(result.failed).toBe(1);
   }, 10_000);
 
+  it('resetDeltaBaseline fetches from the initial window, applies nothing and stores the new deltaLink', async () => {
+    state.results.push({ changes: [{ id: 'e1', changeType: 'updated' }, { id: 'e2', changeType: 'deleted' }], deltaLink: 'https://graph/baseline' });
+    const result = await new MicrosoftDeltaSyncService().resetDeltaBaseline(provider());
+    expect(state.fetches).toEqual([{ deltaLink: undefined }]);
+    expect(state.updates.map((u) => u.data)).toEqual([{ vendorConfig: { deltaLink: 'https://graph/baseline' } }]);
+    expect(state.applied).toEqual([]);
+    expect(result).toEqual({ itemsSkipped: 2 });
+  });
+
+  it('resetDeltaBaseline throws when Graph returns no deltaLink, so a stale link is never reported as replaced', async () => {
+    state.results.push({ changes: [] });
+    await expect(new MicrosoftDeltaSyncService().resetDeltaBaseline(provider())).rejects.toThrow(/no deltaLink/);
+    expect(state.applied).toEqual([]);
+  });
+
   it('processMicrosoftWebhook delegates to it, merging notification changes, and keeps its result shape', async () => {
     state.results.push({ changes: [{ id: 'from-delta', changeType: 'updated' }], deltaLink: 'https://graph/next' });
     const processor = new CalendarWebhookProcessor();

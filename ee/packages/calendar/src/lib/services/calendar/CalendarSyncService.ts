@@ -846,8 +846,8 @@ export class CalendarSyncService {
       }
       return result;
     } catch (error: any) {
-      // Lost the race to import this event: a concurrent call (an inbound
-      // notification or the post-recreate catch-up) committed the entry and its
+      // Lost the race to import this event: a concurrent call (another inbound
+      // notification) committed the entry and its
       // mapping first, and our transaction - entry included - rolled back. That
       // is success, not a provider fault, so the status is left alone.
       if (isExternalEventMappingRace(error)) {
