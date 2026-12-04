@@ -423,6 +423,10 @@ describe('pricebook catalog pricing: the single writer', () => {
   });
 
   it('classifies the first effective catalog rate as a catalog change with its invoice delta', async () => {
+    await context.db('default_billing_settings')
+      .insert({ tenant: context.tenantId, default_currency_code: 'USD' })
+      .onConflict('tenant')
+      .merge({ default_currency_code: 'USD' });
     const serviceId = await createTestService(context, { service_name: 'First catalog currency', billing_method: 'fixed', default_rate: 100 });
     const assignment = await createFixedPlanAssignment(context, serviceId, { planName: 'Legacy catalog member' });
     await context.db('contract_lines').where({ contract_line_id: assignment.contractLineId })

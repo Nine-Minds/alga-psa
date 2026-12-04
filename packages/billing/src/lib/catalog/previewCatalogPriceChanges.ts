@@ -250,13 +250,21 @@ export async function previewCatalogPriceChanges(
     }
 
     const current = resolveFixedLineRate(toResolverInput(bundle, periodForLine));
-    const unresolvedLegacyDefault = !bundle.tenantDefaultCurrency && applicable.some((change) =>
-      bundle.planServices.some((member) =>
-        member.service_id === change.serviceId &&
-        toCents(member.default_rate) !== null &&
-        current.perService.get(member.config_id)?.rateCents === null,
-      ),
-    );
+    // A line override or active schedule has already won the same precedence
+    // chain billing uses; unresolved member fallbacks cannot affect that line
+    // total. Only inspect member rates when the resolved line decision depends
+    // on them (or no line rate resolved at all). Keep the check per member so
+    // an inherited bundle still reports an untagged legacy rate it needs.
+    const unresolvedLegacyDefault =
+      !bundle.tenantDefaultCurrency &&
+      (current.line.source === 'derived' || current.line.source === null) &&
+      applicable.some((change) =>
+        bundle.planServices.some((member) =>
+          member.service_id === change.serviceId &&
+          toCents(member.default_rate) !== null &&
+          current.perService.get(member.config_id)?.rateCents === null,
+        ),
+      );
     if (unresolvedLegacyDefault) {
       exclude(
         `Tenant default currency is not configured, so the untagged legacy catalog rate cannot be resolved for ${bundle.currency}. Configure the tenant default currency before previewing this change.`,

@@ -136,6 +136,7 @@ describe('Catalog price resolution – fixed path', () => {
       cleanupTables: [
         'invoice_charges',
         'invoices',
+        'client_billing_settings',
         'usage_tracking',
         'bucket_usage',
         'time_entries',
@@ -396,6 +397,153 @@ describe('Catalog price resolution – fixed path', () => {
     const excluded = preview.excluded.find((row) => row.contractLineId === contractLineId);
     expect(excluded).toMatchObject({
       currency: 'CAD',
+      currentRateCents: null,
+      newRateCents: null,
+      deltaCents: 0,
+    });
+    expect(excluded?.reason).toMatch(/tenant default currency is not configured/i);
+    expect(preview.willChange.some((row) => row.contractLineId === contractLineId)).toBe(false);
+
+    const billingCycleId = await context.createEntity('client_billing_cycles', {
+      client_id: context.clientId,
+      billing_cycle: 'monthly',
+      effective_date: '2023-01-01',
+      period_start_date: '2023-01-01',
+      period_end_date: '2023-02-01',
+    }, 'billing_cycle_id');
+    const invoice = await generateInvoiceForCycle(billingCycleId);
+    expect(invoice).toMatchObject({
+      messageKey: 'msp/invoicing:manualInvoices.errors.FIXED_LINE_RATE_UNRESOLVED',
+    });
+  });
+
+  it('previews and bills a custom CAD line when the tenant currency is not configured', async () => {
+    await context.db('default_billing_settings')
+      .where({ tenant: context.tenantId })
+      .del();
+    await context.db('client_billing_settings').insert({
+      tenant: context.tenantId,
+      client_id: context.clientId,
+      zero_dollar_invoice_handling: 'normal',
+      suppress_zero_dollar_invoices: false,
+      enable_credit_expiration: false,
+    });
+
+    const serviceId = await createTestService(context, {
+      service_name: 'Custom CAD line with no tenant currency',
+      billing_method: 'fixed',
+      default_rate: 800,
+      seedServicePrice: false,
+    });
+    const { contractLineId, contractId } = await createFixedPlanAssignment(context, serviceId, {
+      planName: 'Custom CAD line override',
+      baseRateCents: 800,
+      quantity: 1,
+      startDate: '2023-01-01',
+      billingTiming: 'advance',
+    });
+    await context.db('contracts')
+      .where({ tenant: context.tenantId, contract_id: contractId })
+      .update({ currency_code: 'CAD' });
+    await context.db('clients')
+      .where({ tenant: context.tenantId, client_id: context.clientId })
+      .update({ default_currency_code: 'CAD' });
+    const config = await context.db('contract_line_service_configuration')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId, service_id: serviceId })
+      .first('config_id');
+    await context.db('contract_line_service_fixed_config')
+      .where({ tenant: context.tenantId, config_id: config.config_id })
+      .update({ base_rate: null, base_rate_basis: null, pricing_basis: 'bundle', rate_provenance: 'inherited' });
+    await setLineProvenance(context, contractLineId, 'custom', 3000);
+    await materializeRecurringServicePeriods(context, contractLineId);
+
+    const csvPreview = await previewCatalogPriceChanges(
+      context.db,
+      context.tenantId,
+      [{ serviceId, currency: 'CAD', newRateCents: 1200 }],
+      '2023-01-01',
+    );
+    expect(csvPreview.custom).toContainEqual(expect.objectContaining({
+      contractLineId,
+      currency: 'CAD',
+      currentRateCents: 3000,
+      newRateCents: 3000,
+      deltaCents: 0,
+    }));
+    expect(csvPreview.excluded.some((row) => row.contractLineId === contractLineId)).toBe(false);
+    expect(csvPreview.totalMonthlyDeltaByCurrency.CAD ?? 0).toBe(0);
+
+    const rolloutPreview = await previewServicePriceChange(serviceId, 1200, '2023-01-01', 'CAD');
+    if (!('custom' in rolloutPreview)) throw new Error(JSON.stringify(rolloutPreview));
+    expect(rolloutPreview.custom).toContainEqual(expect.objectContaining({
+      contractLineId,
+      currency: 'CAD',
+      currentRateCents: 3000,
+      newRateCents: 3000,
+      deltaCents: 0,
+    }));
+    expect(rolloutPreview.excluded.some((row) => row.contractLineId === contractLineId)).toBe(false);
+    expect(rolloutPreview.totalMonthlyDeltaCents).toBe(0);
+
+    const billingCycleId = await context.createEntity('client_billing_cycles', {
+      client_id: context.clientId,
+      billing_cycle: 'monthly',
+      effective_date: '2023-01-01',
+      period_start_date: '2023-01-01',
+      period_end_date: '2023-02-01',
+    }, 'billing_cycle_id');
+    const invoice = await generateInvoiceForCycle(billingCycleId);
+    expect(invoice).toMatchObject({ subtotal: 3000, currencyCode: 'CAD' });
+  });
+
+  it('keeps the missing-currency exclusion when a CAD line depends on the untagged legacy rate', async () => {
+    await context.db('default_billing_settings')
+      .where({ tenant: context.tenantId })
+      .del();
+    await context.db('client_billing_settings').insert({
+      tenant: context.tenantId,
+      client_id: context.clientId,
+      zero_dollar_invoice_handling: 'normal',
+      suppress_zero_dollar_invoices: false,
+      enable_credit_expiration: false,
+    });
+
+    const serviceId = await createTestService(context, {
+      service_name: 'Untagged legacy CAD dependency',
+      billing_method: 'fixed',
+      default_rate: 800,
+      seedServicePrice: false,
+    });
+    const { contractLineId, contractId } = await createFixedPlanAssignment(context, serviceId, {
+      planName: 'Inherited CAD legacy line',
+      baseRateCents: 800,
+      quantity: 1,
+      startDate: '2023-01-01',
+      billingTiming: 'advance',
+    });
+    await context.db('contracts')
+      .where({ tenant: context.tenantId, contract_id: contractId })
+      .update({ currency_code: 'CAD' });
+    await context.db('clients')
+      .where({ tenant: context.tenantId, client_id: context.clientId })
+      .update({ default_currency_code: 'CAD' });
+    const config = await context.db('contract_line_service_configuration')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId, service_id: serviceId })
+      .first('config_id');
+    await context.db('contract_line_service_fixed_config')
+      .where({ tenant: context.tenantId, config_id: config.config_id })
+      .update({ base_rate: null, base_rate_basis: null, pricing_basis: 'bundle', rate_provenance: 'inherited' });
+    await setLineProvenance(context, contractLineId, 'inherited');
+    await materializeRecurringServicePeriods(context, contractLineId);
+
+    const preview = await previewCatalogPriceChanges(
+      context.db,
+      context.tenantId,
+      [{ serviceId, currency: 'CAD', newRateCents: 1200 }],
+      '2023-01-01',
+    );
+    const excluded = preview.excluded.find((row) => row.contractLineId === contractLineId);
+    expect(excluded).toMatchObject({
       currentRateCents: null,
       newRateCents: null,
       deltaCents: 0,
