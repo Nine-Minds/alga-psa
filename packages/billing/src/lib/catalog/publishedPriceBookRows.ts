@@ -1,0 +1,61 @@
+import type { Knex } from 'knex';
+
+/**
+ * Draft book rows are persisted separately, but this guard also protects any
+ * service_prices row tied to a book that has not successfully published.
+ */
+export function onlyPublishedPriceBookRows(query: Knex.QueryBuilder, alias: string): Knex.QueryBuilder {
+  return query.whereRaw(
+    `(${alias}.price_book_id IS NULL OR EXISTS (
+      SELECT 1 FROM catalog_price_books AS published_book
+      WHERE published_book.tenant = ${alias}.tenant
+        AND published_book.price_book_id = ${alias}.price_book_id
+        AND published_book.status IN ('scheduled', 'superseded')
+    ))`,
+  );
+}
+
+export interface EffectivePriceRow {
+  service_id: string;
+  currency_code: string;
+  effective_date: unknown;
+  display_order?: number | null;
+}
+
+const dateOf = (value: unknown): string =>
+  value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
+
+/** Latest row per item and currency at a date; callers supply only published rows. */
+export function latestEffectivePriceRowsByCurrency<T extends EffectivePriceRow>(
+  rows: ReadonlyArray<T>,
+  asOf: string,
+): Map<string, T> {
+  const latest = new Map<string, T>();
+  for (const row of rows) {
+    const effectiveDate = dateOf(row.effective_date);
+    if (effectiveDate > asOf) continue;
+    const key = `${row.service_id}|${row.currency_code}`;
+    const previous = latest.get(key);
+    if (!previous) {
+      latest.set(key, row);
+      continue;
+    }
+    const previousDate = dateOf(previous.effective_date);
+    if (
+      effectiveDate > previousDate ||
+      (effectiveDate === previousDate && Number(row.display_order ?? 0) < Number(previous.display_order ?? 0))
+    ) latest.set(key, row);
+  }
+  return latest;
+}
+
+/** Primary currency is the currency whose own effective row has display_order 0. */
+export function primaryCurrencyFromEffectiveRows<T extends EffectivePriceRow>(
+  rows: Iterable<T>,
+  serviceId: string,
+): string | null {
+  for (const row of rows) {
+    if (row.service_id === serviceId && Number(row.display_order ?? 0) === 0) return row.currency_code;
+  }
+  return null;
+}

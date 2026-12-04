@@ -33,6 +33,7 @@ import { CURRENCY_OPTIONS } from '@alga-psa/core';
 import { tenantDb } from '@alga-psa/db';
 import type { IServicePrice } from '@alga-psa/types';
 import { lockTenantBilling } from '../billing/billingMutationLock';
+import { latestEffectivePriceRowsByCurrency, onlyPublishedPriceBookRows, primaryCurrencyFromEffectiveRows } from './publishedPriceBookRows';
 
 export const EPOCH_EFFECTIVE_DATE = '1970-01-01';
 
@@ -488,12 +489,25 @@ export async function writeServiceCatalogPricing(
     if (prices.length === 0) return;
     const existing = await db.table<PriceRow>('service_prices')
       .where({ service_id: serviceId })
-      .orderBy('display_order', 'asc');
+      .select('*');
+    const publishedExisting = await onlyPublishedPriceBookRows(
+      db.table<PriceRow>('service_prices').where({ service_id: serviceId }),
+      'service_prices',
+    ).select('*');
+    // Repeated appendAt calls may be building this same still-draft book. Those
+    // rows participate in its order, while every other unpublished row stays
+    // invisible just as it does to billing.
+    const orderRows = [...new Map(
+      [...publishedExisting, ...existing.filter((row) => row.price_book_id === priceBookId)]
+        .map((row) => [row.price_id, row]),
+    ).values()];
+    const latestExistingByCurrency = latestEffectivePriceRowsByCurrency(orderRows, effectiveDate);
     const orderOf = new Map<string, number>();
-    for (const row of existing) {
-      if (!orderOf.has(row.currency_code)) orderOf.set(row.currency_code, row.display_order ?? 0);
+    for (const [key, row] of latestExistingByCurrency) {
+      const currency = key.slice(key.indexOf('|') + 1);
+      orderOf.set(currency, row.display_order ?? 0);
     }
-    let nextOrder = existing.length === 0 ? 0 : Math.max(...existing.map((row) => row.display_order ?? 0)) + 1;
+    let nextOrder = orderOf.size === 0 ? 0 : Math.max(...orderOf.values()) + 1;
 
     const toInsert: Array<Record<string, unknown>> = [];
     for (const [index, price] of prices.entries()) {
@@ -509,7 +523,7 @@ export async function writeServiceCatalogPricing(
       }
       let displayOrder = order === 'submitted' ? index : orderOf.get(price.currency_code);
       if (displayOrder === undefined) {
-        displayOrder = existing.length === 0 ? index : nextOrder++;
+        displayOrder = orderRows.length === 0 ? index : nextOrder++;
         orderOf.set(price.currency_code, displayOrder);
       }
       toInsert.push({
@@ -529,14 +543,17 @@ export async function writeServiceCatalogPricing(
     // down one place to make room.
     const primaryRow = primaryCurrency ? toInsert.find((row) => row.currency_code === primaryCurrency) : undefined;
     const primaryOrder = primaryRow ? Number(primaryRow.display_order) : 0;
-    if (primaryRow && primaryOrder !== 0 && !existing.some((row) => dateOf(row.effective_date) < effectiveDate)) {
-      const shifted = existing.filter((row) => dateOf(row.effective_date) === effectiveDate && (row.display_order ?? 0) < primaryOrder);
+    if (primaryRow && primaryOrder !== 0 && !orderRows.some((row) => dateOf(row.effective_date) < effectiveDate)) {
+      const shifted = orderRows.filter((row) => dateOf(row.effective_date) === effectiveDate && (row.display_order ?? 0) < primaryOrder);
       if (shifted.length > 0) {
         await db.table<PriceRow>('service_prices')
           .whereIn('price_id', shifted.map((row) => row.price_id))
           .update({ display_order: trx.raw('display_order + 1'), updated_at: trx.fn.now() });
       }
-      for (const row of shifted) orderOf.set(row.currency_code, (row.display_order ?? 0) + 1);
+      for (const row of shifted) {
+        row.display_order = (row.display_order ?? 0) + 1;
+        orderOf.set(row.currency_code, row.display_order);
+      }
       for (const row of toInsert) {
         if (row !== primaryRow && Number(row.display_order) < primaryOrder) row.display_order = Number(row.display_order) + 1;
       }
@@ -548,8 +565,14 @@ export async function writeServiceCatalogPricing(
     }
     if (effectiveDate === today) {
       // default_rate follows the primary price effective today.
-      const all = [...written, ...unchanged].filter((row) => dateOf(row.effective_date) === today);
-      const primary = all.find((row) => (row.display_order ?? 0) === 0 || orderOf.get(row.currency_code) === 0);
+      const effectiveAfterAppend = latestEffectivePriceRowsByCurrency(
+        [...orderRows, ...(toInsert as unknown as PriceRow[])],
+        effectiveDate,
+      );
+      const primaryCurrency = primaryCurrencyFromEffectiveRows(effectiveAfterAppend.values(), serviceId);
+      const primary = primaryCurrency
+        ? effectiveAfterAppend.get(`${serviceId}|${primaryCurrency}`)
+        : undefined;
       if (primary) servicePatch.default_rate = Number(primary.rate);
     }
   };

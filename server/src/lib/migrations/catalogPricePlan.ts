@@ -19,7 +19,11 @@ import {
   type CatalogItemResolution,
 } from '@alga-psa/billing/lib/catalog/catalogItemKey';
 import { loadCatalogIndex } from '@alga-psa/billing/lib/catalog/catalogItemIndex';
-import { getPriceBook, onlyPublishedPriceBookRows } from '@alga-psa/billing/lib/catalog/priceBooks';
+import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
+import {
+  latestEffectivePriceRowsByCurrency,
+  onlyPublishedPriceBookRows,
+} from '@alga-psa/billing/lib/catalog/publishedPriceBookRows';
 import { EPOCH_EFFECTIVE_DATE, todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { getTenantDefaultCurrency } from '@alga-psa/billing/lib/catalog/tenantDefaultCurrency';
 import {
@@ -205,7 +209,7 @@ export async function planCatalogPrices(
     if (resolution.outcome === 'ambiguous') resolution.candidates.forEach((candidate) => matchedIds.add(candidate.serviceId));
     if (resolution.outcome === 'conflict') resolution.items.forEach((candidate) => matchedIds.add(candidate.serviceId));
   }
-  type RateRow = { service_id: string; currency_code: string; rate: number; effective_date: string; price_book_id: string | null };
+  type RateRow = { service_id: string; currency_code: string; rate: number; effective_date: string; price_book_id: string | null; display_order: number };
   const tenantDefault = await getTenantDefaultCurrency(knex, tenant);
   const jobCurrency = config?.currency ?? tenantDefault;
   const resolvedCurrency = (row: StagedRow<AmpCatalogPriceRecord>): string | null => {
@@ -226,7 +230,8 @@ export async function planCatalogPrices(
       }
       const rows = await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices').whereIn('service_id', chunk).where('effective_date', '<=', effectiveDate)
         .orderBy('effective_date', 'desc')
-        .select('service_id', 'currency_code', 'rate', 'effective_date', 'price_book_id');
+        .orderBy('display_order', 'asc')
+        .select('service_id', 'currency_code', 'rate', 'effective_date', 'price_book_id', 'display_order');
       for (const row of rows as any[]) {
         const key = `${row.service_id}|${row.currency_code}`;
         const list = ratesByKey.get(key) ?? [];
@@ -236,15 +241,13 @@ export async function planCatalogPrices(
           rate: Number(row.rate),
           effective_date: row.effective_date instanceof Date ? row.effective_date.toISOString().slice(0, 10) : String(row.effective_date).slice(0, 10),
           price_book_id: row.price_book_id ?? null,
+          display_order: Number(row.display_order ?? 0),
         });
         ratesByKey.set(key, list);
       }
-      const primaryRows = await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices')
-        .whereIn('service_id', chunk).where({ display_order: 0 }).where('effective_date', '<=', effectiveDate)
-        .orderBy('effective_date', 'desc')
-        .select('service_id', 'currency_code');
-      for (const row of primaryRows as any[]) {
-        if (!establishedPrimaryByService.has(String(row.service_id))) {
+      const latestByCurrency = latestEffectivePriceRowsByCurrency(rows as any[], effectiveDate);
+      for (const row of latestByCurrency.values()) {
+        if (Number(row.display_order ?? 0) === 0 && !establishedPrimaryByService.has(String(row.service_id))) {
           establishedPrimaryByService.set(String(row.service_id), String(row.currency_code));
         }
       }
@@ -269,6 +272,7 @@ export async function planCatalogPrices(
           rate: Number(item.default_rate),
           effective_date: EPOCH_EFFECTIVE_DATE,
           price_book_id: null,
+          display_order: 0,
         }]);
       }
     }

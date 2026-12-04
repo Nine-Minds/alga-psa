@@ -219,6 +219,39 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     expect((await getActivePriceBook(context.db, context.tenantId, date))?.price_book_id).toBe(result.priceBookId);
   });
 
+  it('reactivates today with the effective CAD-to-EUR primary order and mirror', async () => {
+    const serviceId = await createTestService(context, {
+      service_name: 'Reactivated currency switch', billing_method: 'fixed', default_rate: 900,
+      currency_code: 'CAD', seedServicePrice: false,
+    });
+    const earlierDate = addDays(TODAY, -20);
+    const sourceDate = addDays(TODAY, -10);
+    const earlierBook = await book('Earlier CAD primary', earlierDate, 'superseded');
+    const sourceBook = await book('EUR primary source', sourceDate, 'superseded');
+    await context.db('service_prices').insert([
+      { price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD', rate: 1000, effective_date: earlierDate, display_order: 0, price_book_id: earlierBook },
+      { price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD', rate: 1250, effective_date: sourceDate, display_order: 1, price_book_id: sourceBook },
+      { price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'EUR', rate: 900, effective_date: sourceDate, display_order: 0, price_book_id: sourceBook },
+    ]);
+
+    const preview = await previewMakePriceBookActiveAgainAction(sourceBook, TODAY);
+    if (!('previewToken' in preview)) throw new Error('reactivation preview failed');
+    const result = await makePriceBookActiveAgainAction(sourceBook, {
+      effectiveDate: TODAY,
+      previewToken: preview.previewToken,
+    });
+    if (!('priceBookId' in result)) throw new Error('reactivation failed');
+
+    const reactivated = await context.db('service_prices')
+      .where({ tenant: context.tenantId, service_id: serviceId, price_book_id: result.priceBookId, effective_date: TODAY })
+      .orderBy('currency_code');
+    expect(reactivated.map((price: any) => [price.currency_code, Number(price.rate), Number(price.display_order)])).toEqual([
+      ['CAD', 1250, 1],
+      ['EUR', 900, 0],
+    ]);
+    expect(Number((await context.db('service_catalog').where({ service_id: serviceId }).first()).default_rate)).toBe(900);
+  });
+
   it('serializes draft discard with publication and rechecks status after acquiring the billing lock', async () => {
     const draftId = await book('Discard publication race', addDays(TODAY, 1), 'draft');
     let signalEntered!: () => void;

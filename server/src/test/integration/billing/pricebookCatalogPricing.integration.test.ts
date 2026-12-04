@@ -573,6 +573,65 @@ describe('pricebook catalog pricing: the single writer', () => {
     expect(Number((await context.db('service_catalog').where({ service_id: serviceId }).first()).default_rate)).toBe(950);
   });
 
+  it('keeps the catalog-editor primary when publishing over a demoted currency with stale primary history', async () => {
+    await context.db('default_billing_settings')
+      .insert({ tenant: context.tenantId, default_currency_code: 'CAD', zero_dollar_invoice_handling: 'normal', suppress_zero_dollar_invoices: false })
+      .onConflict('tenant').merge({ default_currency_code: 'CAD' });
+    const serviceId = await createTestService(context, {
+      service_name: 'Catalog editor currency switch', billing_method: 'fixed', default_rate: 1000,
+      currency_code: 'CAD', seedServicePrice: false,
+    });
+    const staleCadDate = addDays(TODAY, -10);
+    const cadDate = addDays(TODAY, -5);
+    const eurDate = addDays(TODAY, -20);
+    const staleCadBook = await makeBook('Stale CAD primary row', staleCadDate);
+    const cadBook = await makeBook('Latest CAD rate', cadDate);
+    const eurBook = await makeBook('Unchanged EUR rate', eurDate);
+    await context.db('service_prices').insert([
+      { price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD', rate: 1000, effective_date: staleCadDate, display_order: 0, price_book_id: staleCadBook },
+      { price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD', rate: 1000, effective_date: cadDate, display_order: 0, price_book_id: cadBook },
+      { price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'EUR', rate: 900, effective_date: eurDate, display_order: 1, price_book_id: eurBook },
+    ]);
+
+    // Use the catalog editor service path to promote EUR's unchanged $9.00 row
+    // and demote CAD while leaving the older CAD display-order row in history.
+    const { ServiceCatalogService } = await import('@/lib/api/services/ServiceCatalogService');
+    const service = new ServiceCatalogService();
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: context.db, tenant: context.tenantId });
+    await service.update(
+      serviceId,
+      { prices: [{ currency_code: 'EUR', rate: 900 }, { currency_code: 'CAD', rate: 1000 }] } as never,
+      { tenant: context.tenantId, userId: context.userId } as never,
+    );
+    expect(Number((await context.db('service_catalog').where({ service_id: serviceId }).first()).default_rate)).toBe(900);
+
+    const effectiveDate = TODAY;
+    const bookId = await makeBook('CAD import after editor switch', effectiveDate, 'draft');
+    const migrationJobId = uuidv4();
+    await context.db('migration_jobs').insert({
+      tenant: context.tenantId, migration_job_id: migrationJobId, owner_user_id: context.userId,
+      source_file_name: 'CAD-import.amp', package_sha256: migrationJobId, state: 'applying',
+      price_book_id: bookId, price_book_currency_code: 'CAD',
+    });
+    await context.db('catalog_price_book_staged_prices').insert({
+      tenant: context.tenantId, staged_price_id: uuidv4(), migration_job_id: migrationJobId,
+      price_book_id: bookId, price_id: uuidv4(), service_id: serviceId, currency_code: 'CAD',
+      rate: 1250, effective_date: effectiveDate, primary_currency_code: 'CAD', created_by: context.userId,
+    });
+    await context.db.transaction(async (trx) => {
+      await markPriceBookApplied(trx, context.tenantId, bookId, context.userId, effectiveDate);
+      await publishStagedPriceBookRates(trx, context.tenantId, migrationJobId, bookId, effectiveDate);
+    });
+
+    const cad = await context.db('service_prices').where({ service_id: serviceId, currency_code: 'CAD' })
+      .where('effective_date', '<=', effectiveDate).orderBy('effective_date', 'desc').first();
+    const eur = await context.db('service_prices').where({ service_id: serviceId, currency_code: 'EUR' })
+      .where('effective_date', '<=', effectiveDate).orderBy('effective_date', 'desc').first();
+    expect([Number(cad.rate), Number(cad.display_order)]).toEqual([1250, 1]);
+    expect([Number(eur.rate), Number(eur.display_order)]).toEqual([900, 0]);
+    expect(Number((await context.db('service_catalog').where({ service_id: serviceId }).first()).default_rate)).toBe(900);
+  });
+
   it('preserves legacy CAD period history when EUR publishes first and CAD publishes the next day', async () => {
     await context.db('default_billing_settings')
       .insert({ tenant: context.tenantId, default_currency_code: 'CAD', zero_dollar_invoice_handling: 'normal', suppress_zero_dollar_invoices: false })
