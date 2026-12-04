@@ -153,6 +153,9 @@ function resolveInvoiceAlignedLineRate(
 } {
   const bundleServices = bundle.planServices.filter((service) => !isSeparatelyPricedMember(service));
   const separateServices = bundle.planServices.filter(isSeparatelyPricedMember);
+  // Products bill through their own charge family and are not inputs to the
+  // fixed-service base rate used to decide whether a schedule overrides it.
+  const fixedServiceMembers = bundle.planServices.filter((service) => service.item_kind !== 'product');
 
   const bundleResolution = bundleServices.length > 0
     ? resolveFixedLineRate(toResolverInput({ ...bundle, planServices: bundleServices, catalogPrices }, period))
@@ -161,7 +164,7 @@ function resolveInvoiceAlignedLineRate(
   // configuration overrides. Resolve that catalog fallback separately so an
   // override that wins member-rate resolution does not hide a valid catalog
   // price from the invoice bundle-fee calculation.
-  const catalogMemberRates = new Map(bundleServices.map((service) => [
+  const catalogMemberRates = new Map(fixedServiceMembers.map((service) => [
     service.config_id,
     resolveMemberRate({
       period,
@@ -219,24 +222,15 @@ function resolveInvoiceAlignedLineRate(
   // Billing compares a schedule against the resolved base rate for the whole
   // line (including unit members). If equal, the schedule is not an override;
   // adding it to the bundle fee would double count that line total.
-  const invoicePlanServices: FixedPlanServiceRow[] = bundle.planServices.map((service) => {
-    const isBundleMember = !isSeparatelyPricedMember(service);
+  const invoicePlanServices: FixedPlanServiceRow[] = fixedServiceMembers.map((service) => {
     const resolvedCatalogRate = catalogMemberRates.get(service.config_id);
-    const separateRate = resolveMemberRate(
-      toResolverInput({ ...bundle, catalogPrices }, period),
-      service,
-    );
-    const catalogRate = isBundleMember
-      ? (resolvedCatalogRate?.source === 'catalog' || resolvedCatalogRate?.source === 'catalog_legacy'
-          ? resolvedCatalogRate.rateCents
-          : null)
-      : (separateRate.source === 'catalog' || separateRate.source === 'catalog_legacy'
-          ? separateRate.rateCents
-          : null);
+    const catalogRate = resolvedCatalogRate?.source === 'catalog' || resolvedCatalogRate?.source === 'catalog_legacy'
+      ? resolvedCatalogRate.rateCents
+      : null;
     return {
       service_id: service.service_id,
       service_name: service.service_id,
-      default_rate: null,
+      default_rate: resolvedCatalogRate?.source === 'catalog_legacy' ? catalogRate : null,
       currency_rate: catalogRate,
       tax_rate_id: null,
       config_id: service.config_id,
@@ -547,16 +541,17 @@ export async function previewCatalogPriceChanges(
       if (member.service_id !== change.serviceId) return false;
       const before = current.perService.get(member.config_id);
       const after = next.perService.get(member.config_id);
-      const bundleUsesCatalog = !isSeparatelyPricedMember(member) &&
-        bundleServices.every((bundleService) => bundleService.service_base_rate == null);
-      const followsCatalog = isSeparatelyPricedMember(member)
-        ? (after?.source === 'catalog' || (after?.source === 'unit_revision' && after.pricePolicy === 'catalog'))
-        : bundleUsesCatalog;
-      return followsCatalog
-        && (isSeparatelyPricedMember(member)
-          ? before?.rateCents !== after?.rateCents
-          : currentResolution.catalogMemberRates.get(member.config_id)?.rateCents !==
-            newResolution.catalogMemberRates.get(member.config_id)?.rateCents);
+      const fixedServiceUsesCatalog = member.item_kind !== 'product' &&
+        bundle.planServices
+          .filter((fixedService) => fixedService.item_kind !== 'product')
+          .every((fixedService) => fixedService.service_base_rate == null);
+      const memberFollowsCatalog = after?.source === 'catalog'
+        || (after?.source === 'unit_revision' && after.pricePolicy === 'catalog');
+      const catalogMemberRatesChanged = currentResolution.catalogMemberRates.get(member.config_id)?.rateCents !==
+        newResolution.catalogMemberRates.get(member.config_id)?.rateCents;
+      const billedMemberRateChanged = memberFollowsCatalog && before?.rateCents !== after?.rateCents;
+      const fixedServiceBaseChanged = fixedServiceUsesCatalog && catalogMemberRatesChanged;
+      return billedMemberRateChanged || fixedServiceBaseChanged;
     }));
 
     if (row.deltaCents !== 0 && changedCatalogMember) {
