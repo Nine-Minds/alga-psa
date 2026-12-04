@@ -1692,6 +1692,10 @@
       "skipFailures": "Ignorer ceux-ci et imprimer le reste",
       "skipped_one": "{{count}} enregistrement a été ignoré car il n'a pas pu être ouvert.",
       "skipped_other": "{{count}} enregistrements ont été ignorés car ils n'ont pas pu être ouverts.",
+      "missingImages_one": "{{count}} image des descriptions de tickets n'a pas pu être incluse. Elle est signalée sur la fiche.",
+      "missingImages_other": "{{count}} images des descriptions de tickets n'ont pas pu être incluses. Elles sont signalées sur les fiches.",
+      "unavailableImages_one": "{{count}} image des descriptions de tickets n'a pas pu être lue depuis le stockage. Elle est signalée sur la fiche ; réessayez l'impression plus tard.",
+      "unavailableImages_other": "{{count}} images des descriptions de tickets n'ont pas pu être lues depuis le stockage. Elles sont signalées sur les fiches ; réessayez l'impression plus tard.",
       "template": "Modèle",
       "ticketTitle": "Imprimer les étiquettes de travail",
       "tooMany": "Vous pouvez imprimer au maximum {{max}} étiquettes à la fois.",
@@ -1706,10 +1710,26 @@
       "batches": "{{total}} étiquettes sont imprimées en {{batches}} lots de {{max}} au maximum, un PDF par lot, dans l’ordre.",
       "confirmLargeJob": "Oui, imprimer les {{total}} étiquettes",
       "openEachBatch": "Chaque lot est un PDF distinct et seul le premier s’est ouvert tout seul. Ouvrez les autres pour les imprimer.",
-      "openBatch": "Ouvrir le lot {{index}} sur {{total}}"
+      "openBatch": "Ouvrir le lot {{index}} sur {{total}}",
+      "templatePaperWarning": "Ce modèle s'imprime sur une feuille entière. Choisissez « Utiliser la taille du modèle » (ou une mise en page pleine feuille), sinon le contenu ne tiendra pas sur l'étiquette.",
+      "paperMismatchWarning": "Ce modèle est conçu pour du papier {{template}}, mais la mise en page sélectionnée imprime sur {{layout}}. Choisissez « Utiliser la taille du modèle » ou la mise en page plein format correspondante, sinon le contenu ne tiendra pas.",
+      "worksheetPageSizeError": "La feuille de travail ne correspond pas à la mise en page d’impression sélectionnée. Utilisez « Utiliser la taille du modèle » ou une mise en page utilisant le même papier que le modèle.",
+      "worksheetTextOverflowError": "Cette feuille de travail contient du texte qui ne tient pas. Ajustez la mise en page ou raccourcissez le contenu avant impression.",
+      "worksheetMixedBatchError": "Les feuilles de travail client ne peuvent pas être imprimées avec d'autres étiquettes. Imprimez-les séparément."
     },
     "layout": {
-      "template-preferred": "Utiliser la taille du modèle"
+      "template-preferred": "Utiliser la taille du modèle",
+      "roll-4x2": "Une par étiquette (rouleau 4 × 2 po)",
+      "letter-2x5": "Feuille Lettre US, 2 × 5 (style Avery 5163)",
+      "a4-2x7": "Feuille A4, 2 × 7 (style 99,1 × 38,1 mm)",
+      "a4-full": "Feuille A4, une par page",
+      "letter-full": "Feuille Lettre US, une par page"
+    },
+    "paper": {
+      "a4": "A4",
+      "letter": "Lettre US",
+      "legal": "Légal US",
+      "custom": "{{width}} × {{height}} mm"
     }
   },
   "deleteEntity": {

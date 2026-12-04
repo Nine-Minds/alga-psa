@@ -17,6 +17,8 @@ export default defineConfig({
     },
     setupFiles: [path.resolve(__dirname, './src/test/setup.ts')],
     include: ['src/**/*.test.{ts,tsx}'],
+    // DB-backed suites run in the workspace DB lane (server/vitest.workspace-db.config.ts).
+    exclude: ['**/node_modules/**', '**/*.db.test.?(c|m)[jt]s?(x)'],
     testTimeout: 20000,
     sequence: { concurrent: false, shuffle: false },
     coverage: { enabled: false },

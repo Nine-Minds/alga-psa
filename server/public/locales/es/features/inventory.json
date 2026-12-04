@@ -532,6 +532,7 @@
     },
     "productSettings": {
       "alreadyExists": "Ya existe una configuración de inventario para este producto. Actualice la página e inténtelo de nuevo.",
+      "invalidDefaultAssetOwnership": "Elija una propiedad de activo predeterminada válida.",
       "invalidKitPricingMode": "Elija un modo de precios de kit válido.",
       "productNotFound": "Producto no encontrado. Puede haberse actualizado o eliminado. Actualice la página e inténtelo de nuevo.",
       "productsOnly": "El inventario solo se puede habilitar en productos.",
@@ -1610,6 +1611,9 @@
     "fromQuote": "Desde cotización",
     "fulfillDialog": {
       "allocatedToThis": "Asignado a esta orden",
+      "assetOwnership": "Propiedad del activo",
+      "assetOwnershipClient": "Propiedad del cliente",
+      "assetOwnershipMsp": "Propiedad del MSP",
       "hardHeldMany": "{{count}} unidades están reservadas en firme por otras órdenes y no se muestran.",
       "hardHeldOne": "{{count}} unidad está reservada en firme por otras órdenes y no se muestra.",
       "loadingUnits": "Cargando unidades…",

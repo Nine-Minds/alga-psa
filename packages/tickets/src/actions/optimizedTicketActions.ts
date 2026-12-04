@@ -1,5 +1,6 @@
 'use server';
 
+import { contactCommentEmailEnabled } from '@alga-psa/shared/lib/tickets/ticketEmailNotificationGate';
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
 import { dropTicketTeamOnUnassignment, applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { TicketBundleAssignmentLockedError } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
@@ -2940,6 +2941,16 @@ export interface UpdateTicketInTransactionOptions {
   suppressContactNotifications?: boolean;
   /** Also skip internal staff notifications; requires suppressContactNotifications. */
   suppressInternalNotifications?: boolean;
+  /**
+   * Server-internal reason for `suppressContactNotifications`: a customer-visible
+   * comment written on this same transaction carries the customer's copy of this
+   * update (the composer's "status after posting" picker). It travels on the
+   * TICKET_UPDATED payload as the pairing reason; suppression stays in force even
+   * if comment emails are disabled. Deliberately absent from every
+   * public wrapper's option allowlist: a caller must not be able to claim a comment
+   * carries a notification it is not sending.
+   */
+  contactNotificationCarriedByComment?: boolean;
   /** Automation exemption from close rules (workflow/import/auto-close/portal); audit-logged. */
   bypassCloseRules?: { source: CloseRuleBypassSource };
   /**
@@ -2970,9 +2981,12 @@ export async function updateTicketInTransaction(
         'suppressInternalNotifications',
         'bypassCloseRules',
         'propagateToChildren',
+        'contactNotificationCarriedByComment',
       ]);
       const suppressContactNotifications = options?.suppressContactNotifications === true;
       const suppressInternalNotifications = options?.suppressInternalNotifications === true;
+      const contactNotificationCarriedByComment =
+        suppressContactNotifications && options?.contactNotificationCarriedByComment === true;
 
       if (suppressInternalNotifications && !suppressContactNotifications) {
         throw new Error('suppressInternalNotifications requires suppressContactNotifications');
@@ -3333,6 +3347,7 @@ export async function updateTicketInTransaction(
         escalated: updatedTicket.escalated,
       },
       actorUserId: isSystemActor || collaborator ? undefined : user.user_id,
+      statusChangedPayloadExtras: { suppressContactNotifications, suppressInternalNotifications },
     });
 
     // Build structured changes object with old/new values
@@ -3525,6 +3540,7 @@ export async function updateTicketInTransaction(
             changes: eventChanges,
             suppressContactNotifications,
             suppressInternalNotifications,
+            ...(contactNotificationCarriedByComment ? { contactNotificationCarriedByComment: true } : {}),
           }),
           ctx: workflowCtx,
           eventName: 'Ticket Updated',
@@ -3557,11 +3573,19 @@ export async function updateTicketInTransaction(
     // line ("Morgan changed status from New to In Progress") rather than a
     // generic "ticket updated" entry. The curated diff includes resolved
     // labels for IDs where possible.
+    // Always record the event's contact suppression. The submission-time comment
+    // gate only selects the annotation: disabled comment emails mean a silent
+    // action, never a fallback update email. This is not a delivery receipt.
+    const contactCopyCarriedByComment = contactNotificationCarriedByComment
+      && await contactCommentEmailEnabled(trx, tenant);
     const notificationSuppressionDetails = suppressContactNotifications
       ? {
           notification_suppression: {
             suppress_contact_notifications: true,
             suppress_internal_notifications: suppressInternalNotifications,
+            ...(contactCopyCarriedByComment
+              ? { contact_notification_carried_by_comment: true }
+              : {}),
           },
         }
       : undefined;
@@ -3658,7 +3682,11 @@ export async function updateTicketInTransaction(
       },
       id,
       propagationData as Record<string, unknown>,
-      { propagateToChildren: options?.propagateToChildren },
+      {
+        propagateToChildren: options?.propagateToChildren,
+        suppressContactNotifications,
+        suppressInternalNotifications,
+      },
     );
 
     // Revalidate paths to update UI
@@ -3731,6 +3759,20 @@ export async function updateTicketWithCacheForCurrentUser(id: string, data: Part
 }
 
 /**
+ * A non-closing status change the comment carries in the same submit (the
+ * composer's "status after posting" picker). Written on the same transaction
+ * as the comment via {@link updateTicketInTransaction} so the TICKET_UPDATED
+ * email and the comment email commit together — the comment email's status
+ * line is always the status this write leaves the ticket on.
+ */
+export interface AddTicketCommentStatusAfterPostingInput {
+  statusId: string;
+  suppressContactNotifications?: boolean;
+  suppressInternalNotifications?: boolean;
+  propagateToChildren?: boolean;
+}
+
+/**
  * Input for {@link addTicketCommentInTransaction}.
  */
 export interface AddTicketCommentInput {
@@ -3749,6 +3791,7 @@ export interface AddTicketCommentInput {
   audienceId?: NativeCommentAudience | null;
   /** The author's organization when the caller admits seat principals (see `NativeCommentAuthor`). */
   audienceAuthor?: ContentAudienceReader | null;
+  statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null;
 }
 
 /**
@@ -3775,12 +3818,26 @@ export async function addTicketCommentInTransaction(
     schedule,
     emailRecipients,
     audienceId,
+    statusAfterPosting,
   } = input;
 
-  const suppressContactNotifications = notificationSuppression?.suppressContactNotifications === true;
-  const suppressInternalNotifications = notificationSuppression?.suppressInternalNotifications === true;
-  if (suppressInternalNotifications && !suppressContactNotifications) {
-    throw new Error('suppressInternalNotifications requires suppressContactNotifications');
+  // A scheduled comment's status change would land long before the comment is
+  // actually published, so the two are never allowed together.
+  if (statusAfterPosting && schedule) {
+    throw new Error('A status change cannot be scheduled together with the comment');
+  }
+
+  // Carrying a status is an MSP ticket write, not part of commenting: the
+  // composer's "status after posting" picker exists only on the MSP screens,
+  // and the sibling write surfaces refuse a portal session outright
+  // (updateTicketWithCache above, updateTicket in ticketActions). Server
+  // actions are directly invocable, so the refusal has to live here too -
+  // otherwise a portal principal who may comment on a ticket could move it to
+  // any status on its board, including the ones the portal's own action
+  // refuses as not portal-selectable. The refusal is raised before any write,
+  // so nothing - comment included - is left behind.
+  if (statusAfterPosting && !isMspPrincipalUserType(user.user_type)) {
+    throw new Error('Permission denied: operation not available in client portal');
   }
 
   // comments.author_type is internal|client|unknown: a service user is MSP-side so it is stored
@@ -3830,6 +3887,23 @@ export async function addTicketCommentInTransaction(
     throw new Error(isClientUserType(user.user_type) ? 'Permission denied: Cannot access ticket' : 'Ticket not found');
   }
 
+  // A pick that matches the ticket's current status is a no-op, same as the
+  // composer's own "do not change status" sentinel.
+  const requestedStatusAfterPosting =
+    statusAfterPosting && statusAfterPosting.statusId !== ticket.status_id ? statusAfterPosting : null;
+
+  // Honor explicit suppression for public replies as well as internal notes.
+  // Pairing suppresses the duplicate status notification independently below.
+  const suppressContactNotifications = notificationSuppression?.suppressContactNotifications === true;
+  const suppressInternalNotifications = notificationSuppression?.suppressInternalNotifications === true;
+  if (
+    (suppressInternalNotifications && !suppressContactNotifications)
+    || (statusAfterPosting?.suppressInternalNotifications === true
+      && statusAfterPosting.suppressContactNotifications !== true)
+  ) {
+    throw new Error('suppressInternalNotifications requires suppressContactNotifications');
+  }
+
   // Record-level authorization, before any thread/comment/workflow/notification write.
   // Tenant-wide ticket:update RBAC (checked by callers) does not scope a principal to
   // this specific ticket; evaluate the same per-record policy as the sibling actions.
@@ -3870,6 +3944,25 @@ export async function addTicketCommentInTransaction(
   const threadId = generatedIds.thread_id;
   const effectiveIsInternal = authorType === 'internal' ? isInternal : false;
   const nowIso = new Date().toISOString();
+
+  // One action, one customer email: a customer-visible comment is the
+  // customer's email for this submit, so the paired status-change email is
+  // always suppressed for the customer — never the caller's flag. An internal
+  // note carries no comment email to the customer, so the caller's flag (the
+  // "Don't notify the customer" checkbox) governs the status-change email, the
+  // same way it does from the ticket info panel.
+  const statusAfterPostingOptions: UpdateTicketInTransactionOptions | null = requestedStatusAfterPosting
+    ? {
+        suppressContactNotifications: !effectiveIsInternal
+          ? true
+          : requestedStatusAfterPosting.suppressContactNotifications === true,
+        suppressInternalNotifications: requestedStatusAfterPosting.suppressInternalNotifications === true,
+        ...(!effectiveIsInternal && !suppressContactNotifications
+          ? { contactNotificationCarriedByComment: true }
+          : {}),
+        propagateToChildren: requestedStatusAfterPosting.propagateToChildren,
+      }
+    : null;
 
   // One-off Cc/Bcc for this comment only. Validation rejects internal notes,
   // so the check runs against the effective visibility, not the raw flag.
@@ -3969,12 +4062,31 @@ export async function addTicketCommentInTransaction(
     });
   }
 
+  // Status-after-posting: write the status change on this SAME transaction so
+  // the TICKET_UPDATED/TICKET_STATUS_CHANGED after-commit hooks and the
+  // TICKET_COMMENT_ADDED publication below commit together — the comment
+  // email's status line is deterministically the status this leaves behind,
+  // never a race against a separate follow-up write.
+  if (requestedStatusAfterPosting) {
+    await updateTicketInTransaction(
+      trx,
+      user,
+      tenant,
+      ticketId,
+      { status_id: requestedStatusAfterPosting.statusId },
+      statusAfterPostingOptions ?? undefined,
+    );
+  }
+
   // Bundle child→master reopen: a public reply on a bundled child can
   // reopen the closed master when reopen_on_child_reply is set. This
   // mirrors the wiring in commentActions.createComment so the optimized
   // MSP-side comment path doesn't silently skip the reopen.
   if (!isInternal && !isScheduled) {
-    await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, user.user_id ?? null);
+    await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, user.user_id ?? null, {
+      suppressContactNotifications,
+      suppressInternalNotifications,
+    });
   }
 
   // If this is a bundle master in sync_updates mode, mirror public comments to children (idempotent).
@@ -4157,6 +4269,7 @@ export const addTicketCommentWithCache = withAuth(async (
   schedule?: ScheduledCommentPublication | null,
   emailRecipients?: CommentEmailRecipientsInput | null,
   audienceId?: NativeCommentAudience | null,
+  statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null,
 ): Promise<IComment | TicketActionError> => {
   // The catch sits outside the transaction on purpose: an expected error must
   // roll back anything already written instead of committing a half-written comment.
@@ -4178,6 +4291,7 @@ export const addTicketCommentWithCache = withAuth(async (
         schedule,
         emailRecipients,
         audienceId,
+        statusAfterPosting,
       });
     });
   } catch (error) {
@@ -4208,6 +4322,7 @@ export async function addTicketCommentWithCacheForCurrentUser(
   schedule?: ScheduledCommentPublication | null,
   emailRecipients?: CommentEmailRecipientsInput | null,
   audienceId?: NativeCommentAudience | null,
+  statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null,
 ): Promise<IComment | TicketActionError> {
   return addTicketCommentWithCache(
     ticketId,
@@ -4219,6 +4334,7 @@ export async function addTicketCommentWithCacheForCurrentUser(
     schedule,
     emailRecipients,
     audienceId,
+    statusAfterPosting,
   );
 }
 

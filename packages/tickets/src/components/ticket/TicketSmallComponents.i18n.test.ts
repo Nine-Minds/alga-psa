@@ -61,6 +61,15 @@ describe('small ticket component i18n wiring contract', () => {
     expect(source).toContain("t('errors.updateField', 'Failed to update {{field}}', { field })");
     expect(source).toContain("t('info.changesSaved', 'Changes saved successfully!')");
     expect(source).toContain("t('errors.saveChanges', 'Failed to save changes')");
+  });
+
+  // The comment copy moved with the save itself: publishing a comment is one
+  // shared hook now, used by this container and by every drawer host through
+  // TicketDetails' default.
+  it('T094: routes the shared comment-save toast/error copy through translations', () => {
+    const source = read('./useAddTicketComment.ts');
+
+    expect(source).toContain("const { t } = useTranslation('features/tickets');");
     expect(source).toContain("t('errors.authRequiredComment', 'You must be logged in to add comments')");
     expect(source).toContain("t('messages.commentAdded', 'Comment added successfully')");
     expect(source).toContain("t('errors.addComment', 'Failed to add comment')");

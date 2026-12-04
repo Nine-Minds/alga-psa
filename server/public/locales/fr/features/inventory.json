@@ -532,6 +532,7 @@
     },
     "productSettings": {
       "alreadyExists": "Des paramètres de stock existent déjà pour ce produit. Veuillez actualiser la page et réessayer.",
+      "invalidDefaultAssetOwnership": "Choisissez une propriété d’actif par défaut valide.",
       "invalidKitPricingMode": "Choisissez un mode de tarification de kit valide.",
       "productNotFound": "Produit introuvable. Il a peut-être été mis à jour ou supprimé. Veuillez actualiser la page et réessayer.",
       "productsOnly": "La gestion des stocks ne peut être activée que sur des produits.",
@@ -1610,6 +1611,9 @@
     "fromQuote": "Depuis le devis",
     "fulfillDialog": {
       "allocatedToThis": "Alloué à cette commande",
+      "assetOwnership": "Propriété de l'actif",
+      "assetOwnershipClient": "Appartient au client",
+      "assetOwnershipMsp": "Appartient au MSP",
       "hardHeldMany": "{{count}} unités sont réservées fermement par d'autres commandes et ne sont pas affichées.",
       "hardHeldOne": "{{count}} unité est réservée fermement par d'autres commandes et n'est pas affichée.",
       "loadingUnits": "Chargement des unités…",

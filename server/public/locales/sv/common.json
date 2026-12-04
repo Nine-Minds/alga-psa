@@ -1692,6 +1692,10 @@
       "skipFailures": "Hoppa över dessa och skriv ut resten",
       "skipped_one": "{{count}} post hoppades över eftersom den inte kunde öppnas.",
       "skipped_other": "{{count}} poster hoppades över eftersom de inte kunde öppnas.",
+      "missingImages_one": "{{count}} bild i ärendebeskrivningarna kunde inte tas med. Den är markerad på bladet.",
+      "missingImages_other": "{{count}} bilder i ärendebeskrivningarna kunde inte tas med. De är markerade på bladen.",
+      "unavailableImages_one": "{{count}} bild i ärendebeskrivningarna kunde inte läsas från lagringen. Den är markerad på bladet; försök skriva ut igen senare.",
+      "unavailableImages_other": "{{count}} bilder i ärendebeskrivningarna kunde inte läsas från lagringen. De är markerade på bladen; försök skriva ut igen senare.",
       "template": "Mall",
       "ticketTitle": "Skriv ut arbetsetiketter",
       "tooMany": "Du kan skriva ut högst {{max}} etiketter åt gången.",
@@ -1706,10 +1710,26 @@
       "batches": "{{total}} etiketter skrivs ut i {{batches}} omgångar med högst {{max}} styck, en PDF per omgång, i ordning.",
       "confirmLargeJob": "Ja, skriv ut alla {{total}} etiketter",
       "openEachBatch": "Varje omgång är en egen PDF och bara den första öppnades automatiskt. Öppna de övriga för att skriva ut dem.",
-      "openBatch": "Öppna omgång {{index}} av {{total}}"
+      "openBatch": "Öppna omgång {{index}} av {{total}}",
+      "templatePaperWarning": "Den här mallen skrivs ut på ett helt ark. Välj ”Använd mallens storlek” (eller en helsideslayout), annars får innehållet inte plats på etiketten.",
+      "paperMismatchWarning": "Den här mallen är utformad för {{template}}, men den valda layouten skriver ut på {{layout}}. Välj ”Använd mallens storlek” eller matchande layout för hela ark, annars får innehållet inte plats.",
+      "worksheetPageSizeError": "Arbetsbladet matchar inte den valda utskriftslayouten. Använd ”Använd mallens storlek” eller en layout med samma papper som mallen.",
+      "worksheetTextOverflowError": "Det här bladet innehåller text som inte får plats. Justera layouten eller förkorta innehållet före utskrift.",
+      "worksheetMixedBatchError": "Kundarbetsblad kan inte skrivas ut tillsammans med andra etiketter. Skriv ut dem separat."
     },
     "layout": {
-      "template-preferred": "Använd mallens storlek"
+      "template-preferred": "Använd mallens storlek",
+      "roll-4x2": "En per etikett (rulle 4 × 2 tum)",
+      "letter-2x5": "Letter-ark, 2 × 5 (Avery 5163-stil)",
+      "a4-2x7": "A4-ark, 2 × 7 (99,1 × 38,1 mm-stil)",
+      "a4-full": "A4-ark, ett per sida",
+      "letter-full": "Letter-ark, ett per sida"
+    },
+    "paper": {
+      "a4": "A4-ark",
+      "letter": "Letter-ark",
+      "legal": "Legal-ark",
+      "custom": "{{width}} × {{height}} mm"
     }
   },
   "deleteEntity": {

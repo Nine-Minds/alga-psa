@@ -61,6 +61,7 @@ import type { TicketSlaFields } from './slaClocks';
 import type { TicketLiveConflictState } from '../ticketLiveFields';
 import type { TicketNotificationSuppressionValue } from '../TicketNotificationSuppressionControl';
 import { resolveBoardStopwatchEnabled } from '../../../lib/boardLiveTicketTimer';
+import { useContactCreatePermission } from '../../../hooks/useContactCreatePermission';
 
 export interface TicketBentoLayoutProps {
   id: string;
@@ -154,13 +155,14 @@ export interface TicketBentoLayoutProps {
   onAddNewComment: (
     isInternal: boolean,
     isResolution: boolean,
-    closeStatusId?: string | null,
+    statusAfterPostingId?: string | null,
     options?: TicketNotificationSuppressionValue,
     schedule?: { publishAt: string; timeZone: string } | null,
     emailRecipients?: CommentEmailRecipientsPayload,
     audienceId?: ComposerAudience | null,
   ) => Promise<boolean>;
-  closedStatusOptions?: { value: string; label: string }[];
+  /** Every status of the ticket's board (open and closed), minus the current one. Backs the composer's "status after posting" picker. */
+  statusAfterPostingOptions?: { value: string; label: string; is_closed?: boolean }[];
   // Comment affordances on timeline nodes (reactions, edit, delete).
   currentUser?: { id: string; name: string; email?: string } | null;
   isEditing: boolean;
@@ -172,6 +174,8 @@ export interface TicketBentoLayoutProps {
   onDeleteComment: (comment: IComment) => void;
   reactionRefreshVersion?: number;
   canViewCommentMetadataDebug?: boolean;
+  /** Server-resolved `contact:create`; absent/null falls back to a client check. */
+  canCreateContact?: boolean | null;
   onClipboardImageUploaded?: () => void;
   uploadTicketAttachmentAction?: (
     formData: FormData,
@@ -287,6 +291,7 @@ const NO_LOCATION_VALUE = 'none';
 export function TicketBentoLayout(props: TicketBentoLayoutProps) {
   const { id, ticket } = props;
   const { t } = useTranslation('features/tickets');
+  const canCreateContact = useContactCreatePermission(props.canCreateContact);
   const dataSource = useTicketDataSource();
   const { capabilities } = dataSource;
   // A read-only screen offers no add actions.
@@ -625,7 +630,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               onValueChange={setSelectedContactId}
               clientId={effectiveClientId}
               placeholder={t('bento.tiles.selectOrChangeContact', 'Select or change contact')}
-              onAddNew={() => setIsQuickAddContactOpen(true)}
+              onAddNew={canCreateContact ? () => setIsQuickAddContactOpen(true) : undefined}
             />
             <div className="flex items-center justify-between gap-2">
               {props.contactInfo ? (
@@ -1165,7 +1170,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             isSubmitting={props.isSubmitting}
             onNewCommentContentChange={props.onNewCommentContentChange}
             onAddNewComment={props.onAddNewComment}
-            closedStatusOptions={props.closedStatusOptions}
+            statusAfterPostingOptions={props.statusAfterPostingOptions}
             onAddReplyComment={props.onAddReplyComment}
             currentUser={props.currentUser}
             isEditing={props.isEditing}

@@ -9,7 +9,7 @@
     "id": "T002",
     "description": "DB-backed migration & material core: add and edit unbilled ticket materials across billable (with custom and $0 rate override), non_billable, and contract_covered (with active client contract) modes; verify persisted columns, stock consumption with unit cogs_cost, rejection of positive rate on non-billable/contract-covered, and rejection of inactive or foreign-client contract_id",
     "featureIds": ["F002", "F004", "F005", "F007"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T003",
@@ -21,19 +21,19 @@
     "id": "T004",
     "description": "DB-backed serialized asset ownership & ticket delivery: deliver a serialized unit via ticket material with product default_asset_ownership='msp' and with an explicit per-delivery override; verify asset is created under the client with the expected ownership, auto-generated Unique Asset Tag, PR #4290 default spec metadata, stock_unit backlink, and ticket asset_associations link",
     "featureIds": ["F003", "F008", "F009", "F010"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T005",
     "description": "DB-backed sales order fulfillment ownership: fulfill a serialized sales order line with default_asset_ownership and with an explicit asset_ownership override; verify delivered asset receives the resolved ownership and preserves actual unit cogs_cost",
     "featureIds": ["F003", "F008", "F009", "F010"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T006",
     "description": "REST API & OpenAPI parity: POST and GET /api/v1/tickets/{id}/materials accept, validate, and return billing_mode, contract_id, asset_ownership, and rate >= 0, rejecting invalid mode/rate/contract combinations with 400 and field path, and OpenAPI registry schemas include the new fields",
     "featureIds": ["F005", "F010", "F012"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T007",

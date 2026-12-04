@@ -2025,7 +2025,8 @@
   "tickets": {
     "conversation": {
       "closeStatus": "Afsluitingsstatus",
-      "noStatusChange": "Status niet wijzigen"
+      "noStatusChange": "Status niet wijzigen",
+      "statusAfterPosting": "Status na publicatie"
     }
   },
   "common": {
@@ -2523,6 +2524,7 @@
       "loadError": "Kan de tijdlijn niet laden",
       "closeStatus": "Sluitstatus",
       "noStatusChange": "Status niet wijzigen",
+      "statusAfterPosting": "Status na publicatie",
       "showAllActivity": "Alle activiteit tonen",
       "collapseActivity": "Oudere activiteit inklappen",
       "replyingToComment": "Reageren op {{name}}",
@@ -3383,7 +3385,8 @@
     "externalSystemFallback": "een extern systeem",
     "annotation": {
       "silentAll": "stil — geen meldingen",
-      "silentContact": "stil — contact niet geïnformeerd"
+      "silentContact": "stil — contact niet geïnformeerd",
+      "contactNotifiedInComment": "contact geïnformeerd in de opmerking"
     },
     "events": {
       "created": "{{actor}} heeft het ticket aangemaakt",

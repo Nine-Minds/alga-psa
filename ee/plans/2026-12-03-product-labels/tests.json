@@ -102,7 +102,7 @@
     "commitGroup": "renderer",
     "featureIds": ["F007", "F011"],
     "implemented": true,
-    "description": "The designer preview sheet is each template's own label size with the same clipping, the same printable-area guide on its own margin, and every node in the same place as the printed cell — now evaluated through buildLabelModel, so a shipped hidden field is absent from both (previewSheet.e2e.test.ts)"
+    "description": "The designer preview sheet is each template's own label size with the same clipping, the same printable-area guide on its own margin, and every node in the same place as the printed cell — now evaluated through buildLabelModel with the worksheet flag the designer and the print path derive from the declared page (isWorksheetLabelTemplate), so a shipped hidden field is absent from both and the Letter / A4 customer worksheets keep their flow-page comparison (previewSheet.e2e.test.ts)"
   },
   {
     "id": "T016",

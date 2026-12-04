@@ -1,7 +1,7 @@
 'use client'
 
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import UserList from './UserList';
 import SeatTechnicianUsers from './SeatTechnicianUsers';
@@ -18,6 +18,8 @@ import { sendPortalInvitation, createClientPortalUser } from '@alga-psa/client-p
 import type { PortalInvitationErrorCode } from '@alga-psa/portal-shared/types';
 import { CopyClientPortalLinkButton } from './CopyClientPortalLinkButton';
 import { sendUserInvitation, getUserInvitations, revokeUserInvitation, type UserInvitationErrorCode } from '@alga-psa/users/actions/user-actions/userInvitationActions';
+import { getUserInvitationSettings, updateUserInvitationSettings } from '@alga-psa/users/actions/user-actions/userInvitationSettingsActions';
+import { DEFAULT_USER_INVITATION_VALIDITY_DAYS } from '@alga-psa/users/lib/userInvitationValidity';
 
 type PendingUserInvitation = Awaited<ReturnType<typeof getUserInvitations>>[number];
 
@@ -66,7 +68,7 @@ const GENERIC_USER_INVITE_ERROR_CODES: ReadonlySet<UserInvitationErrorCode> = ne
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import toast from 'react-hot-toast';
-import { handleError } from '@alga-psa/ui/lib/errorHandling';
+import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { IUser, IRole, isLicensedUserType, isClientUserType } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FieldWarnings } from '@alga-psa/ui/components/FieldWarnings';
@@ -167,6 +169,12 @@ const UserManagement = (): React.JSX.Element => {
   const [userView, setUserView] = useState<'list' | 'org'>('list');
   const [pendingInvitations, setPendingInvitations] = useState<PendingUserInvitation[]>([]);
   const [revokingInvitationId, setRevokingInvitationId] = useState<string | null>(null);
+  const [invitationValidityDays, setInvitationValidityDays] = useState(
+    DEFAULT_USER_INVITATION_VALIDITY_DAYS
+  );
+  const [invitationSettingsLoading, setInvitationSettingsLoading] = useState(true);
+  const [invitationSettingsSaving, setInvitationSettingsSaving] = useState(false);
+  const [invitationSettingsReadable, setInvitationSettingsReadable] = useState(true);
   const { isSolo } = useTier();
   const soloMspUserLimitReached = portalType === 'msp' && isSolo && (licenseUsage?.used ?? 0) >= 1;
   const soloMspLimitMessage = 'Solo plan is limited to 1 user. Upgrade to Pro to add more users.';
@@ -229,6 +237,7 @@ const UserManagement = (): React.JSX.Element => {
     fetchLicenseUsage();
     if (portalType === 'msp') {
       fetchPendingInvitations();
+      fetchInvitationSettings();
     }
     if (portalType === 'client') {
       fetchContacts();
@@ -341,6 +350,76 @@ const UserManagement = (): React.JSX.Element => {
       setPendingInvitations(invitations.filter(inv => inv.status === 'pending'));
     } catch (err) {
       console.error('Error fetching pending team invitations:', err);
+    }
+  };
+
+  const fetchInvitationSettings = async (): Promise<void> => {
+    try {
+      const settings = await getUserInvitationSettings();
+      if (isActionPermissionError(settings)) {
+        // No settings read: hide the control instead of showing a validity this
+        // viewer cannot see or change.
+        setInvitationSettingsReadable(false);
+        return;
+      }
+      setInvitationValidityDays(settings.invitationValidityDays);
+    } catch (err) {
+      console.error('Error fetching team invitation settings:', err);
+    } finally {
+      setInvitationSettingsLoading(false);
+    }
+  };
+
+  // A curated set inside the allowed 1–30 days; a validity stored outside it
+  // (a hand-edited setting) is offered too rather than silently reading as
+  // something else.
+  const invitationValidityOptions = useMemo<SelectOption[]>(() => {
+    const days = [...new Set([1, 2, 3, 5, 7, 14, 21, 30, invitationValidityDays])]
+      .sort((left, right) => left - right);
+    return days.map((count) => ({
+      value: String(count),
+      label: t('users.invitations.validityOption', {
+        count,
+        defaultValue_one: '{{count}} day',
+        defaultValue_other: '{{count}} days'
+      })
+    }));
+  }, [invitationValidityDays, t]);
+
+  const handleInvitationValidityDaysChange = async (next: string): Promise<void> => {
+    const days = Number(next);
+    if (!Number.isFinite(days) || days === invitationValidityDays) return;
+
+    const previous = invitationValidityDays;
+    setInvitationValidityDays(days);
+    setInvitationSettingsSaving(true);
+
+    try {
+      const result = await updateUserInvitationSettings({ invitationValidityDays: days });
+      if (isActionPermissionError(result)) {
+        setInvitationValidityDays(previous);
+        handleError(result);
+        return;
+      }
+
+      setInvitationValidityDays(result.invitationValidityDays);
+      toast.success(
+        t('users.invitations.validityUpdated', {
+          count: result.invitationValidityDays,
+          defaultValue_one: 'New invitations will stay valid for {{count}} day',
+          defaultValue_other: 'New invitations will stay valid for {{count}} days'
+        })
+      );
+    } catch (err) {
+      setInvitationValidityDays(previous);
+      handleError(
+        err,
+        t('users.invitations.validityUpdateFailed', {
+          defaultValue: 'Failed to update the team invitation validity'
+        })
+      );
+    } finally {
+      setInvitationSettingsSaving(false);
     }
   };
 
@@ -1099,6 +1178,31 @@ const UserManagement = (): React.JSX.Element => {
               {renderCreateUserActions()}
             </div>
             {showNewUserForm && renderNewUserForm()}
+            {invitationSettingsReadable && (
+              <div className="mb-4 flex items-start justify-between gap-6 border rounded-lg p-4">
+                <div>
+                  <h4 className="text-sm font-medium">
+                    {t('users.invitations.validityLabel', { defaultValue: 'Invitation validity' })}
+                  </h4>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {t('users.invitations.validityHelp', {
+                      defaultValue:
+                        'How long a team invitation link stays usable. Applies to invitations sent from now on; invitations already sent keep the period they were sent with. Resending an invitation gives it the full period again. A pending invitation holds a licensed user seat until it is accepted or expires, so a longer period holds that seat longer.'
+                    })}
+                  </p>
+                </div>
+                <div className="w-48 shrink-0">
+                  <CustomSelect
+                    id="user-invitation-validity-days"
+                    value={String(invitationValidityDays)}
+                    options={invitationValidityOptions}
+                    onValueChange={handleInvitationValidityDaysChange}
+                    disabled={invitationSettingsLoading || invitationSettingsSaving}
+                    data-automation-id="user-invitation-validity-days-select"
+                  />
+                </div>
+              </div>
+            )}
             {pendingInvitations.length > 0 && (
               <div className="mb-4 border rounded-lg p-4 space-y-3">
                 <div>

@@ -36,8 +36,8 @@ describe('native ticket data source contract', () => {
     expect('boundTicketId' in nativeTicketDataSource).toBe(false);
   });
 
-  it('declares 35 capabilities and the eighteen method groups, every method a function', () => {
-    expect(Object.keys(NATIVE_TICKET_CAPABILITIES)).toHaveLength(35);
+  it('declares 36 capabilities and the eighteen method groups, every method a function', () => {
+    expect(Object.keys(NATIVE_TICKET_CAPABILITIES)).toHaveLength(36);
     expect(Object.keys(NO_TICKET_CAPABILITIES)).toEqual(Object.keys(NATIVE_TICKET_CAPABILITIES));
     let methods = 0;
     for (const group of METHOD_GROUPS) {
@@ -48,7 +48,7 @@ describe('native ticket data source contract', () => {
         methods += 1;
       }
     }
-    expect(methods).toBe(109);
+    expect(methods).toBe(111);
   });
 
   it('forwards arguments and results unchanged, resolving the action at call time', async () => {
@@ -95,6 +95,7 @@ describe('native ticket data source contract', () => {
     const composed = composeTicketDataSource(nativeTicketDataSource, { kind: 'alternate' });
     expect(composed.capabilities.fixedFeeServices).toBe(false);
     expect(composed.materials.updateTicketMaterial).toBeUndefined();
+    expect(composed.materials.listClientActiveContractsForMaterial).toBeUndefined();
     expect(composed.materials.getTicketCatalogCategories).toBeUndefined();
     expect(composed.fixedFees.listTicketFixedFeeServices).not.toBe(nativeTicketDataSource.fixedFees.listTicketFixedFeeServices);
     expect(() => composed.fixedFees.listTicketFixedFeeServices('ticket-1')).toThrow(/does not support fixed-fee services/);

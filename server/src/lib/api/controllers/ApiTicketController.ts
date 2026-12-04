@@ -1771,7 +1771,9 @@ export class ApiTicketController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         const validatedData = await this.validateData(apiRequest, createTicketMaterialSchema);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        // runWithApiKeyContext (not bare runWithTenant): the delivered asset for a serialized product is
+        // created after commit by the createAsset server action, which resolves its caller via getCurrentUser().
+        return await this.runWithApiKeyContext(apiRequest, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const ticketId = await this.extractIdFromPath(apiRequest);

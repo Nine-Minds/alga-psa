@@ -403,7 +403,8 @@ async function deliverSeatInvitation(user: SeatUser, tenant: string, invitation:
       email: invitation.email, teamMemberName: `${invitation.firstName} ${invitation.lastName}`.trim(),
       tenantName: owner?.client_name || 'your team', roleName: 'Seat Technician',
       invitedByName: `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username || '',
-      inviteLink: link.toString(), expirationTime: '24 hours', tenant,
+      // The seat invitation row still expires in 24 hours, so one day is what the email may promise.
+      inviteLink: link.toString(), validityDays: 1, tenant,
     });
     return { delivered: sent !== false };
   } catch (error) {

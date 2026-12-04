@@ -532,6 +532,7 @@
     },
     "productSettings": {
       "alreadyExists": "Lagerinställningar finns redan för den här produkten. Ladda om sidan och försök igen.",
+      "invalidDefaultAssetOwnership": "Välj ett giltigt standardägande för tillgången.",
       "invalidKitPricingMode": "Välj en giltig prissättningsmodell för paketet.",
       "productNotFound": "Produkten hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
       "productsOnly": "Lagerhantering kan endast aktiveras för produkter.",
@@ -1610,6 +1611,9 @@
     "fromQuote": "Från offert",
     "fulfillDialog": {
       "allocatedToThis": "Reserverad för den här ordern",
+      "assetOwnership": "Ägare av tillgång",
+      "assetOwnershipClient": "Kundägd",
+      "assetOwnershipMsp": "MSP-ägd",
       "hardHeldMany": "{{count}} enheter är exklusivt reserverade för andra order och visas inte.",
       "hardHeldOne": "{{count}} enhet är exklusivt reserverad för en annan order och visas inte.",
       "loadingUnits": "Läser in enheter…",

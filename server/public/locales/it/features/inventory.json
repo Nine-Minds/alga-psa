@@ -532,6 +532,7 @@
     },
     "productSettings": {
       "alreadyExists": "Esistono già impostazioni di giacenza per questo prodotto. Aggiorna la pagina e riprova.",
+      "invalidDefaultAssetOwnership": "Scegli una proprietà predefinita dell’asset valida.",
       "invalidKitPricingMode": "Scegli una modalità di prezzo del kit valida.",
       "productNotFound": "Prodotto non trovato. Potrebbe essere stato aggiornato o eliminato. Aggiorna la pagina e riprova.",
       "productsOnly": "La gestione della giacenza può essere abilitata solo sui prodotti.",
@@ -1610,6 +1611,9 @@
     "fromQuote": "Da preventivo",
     "fulfillDialog": {
       "allocatedToThis": "Allocato a questo ordine",
+      "assetOwnership": "Proprietà dell'asset",
+      "assetOwnershipClient": "Di proprietà del cliente",
+      "assetOwnershipMsp": "Di proprietà dell'MSP",
       "hardHeldMany": "{{count}} unità sono riservate in modo rigido da altri ordini e non vengono mostrate.",
       "hardHeldOne": "{{count}} unità è riservata in modo rigido da altri ordini e non viene mostrata.",
       "loadingUnits": "Caricamento delle unità…",

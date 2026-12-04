@@ -61,6 +61,7 @@ import type {
 import type {
   addTicketCommentWithCache,
   addTicketCommentWithCacheForCurrentUser,
+  fetchBundleChildrenForMaster,
   updateTicketWithCache,
   updateTicketWithCacheForCurrentUser,
   getAdjacentTicketIds,
@@ -122,6 +123,7 @@ import type {
   addTicketMaterial,
   deleteTicketMaterial,
   updateTicketMaterial,
+  listClientActiveContractsForMaterial,
   searchServiceCatalogForPicker,
   getTicketCatalogCategories,
   getServicePrices,
@@ -233,6 +235,14 @@ export interface TicketCapabilities {
   assetAdd: boolean;
   /** Edit and delete on the viewer's own comments. Reading and replying are unaffected. */
   commentOwnEdit: boolean;
+  /**
+   * The composer's "status after posting" picker: a status change that rides with the comment
+   * in one submit. Only a comment writer that carries `statusAfterPosting` can honour it; a
+   * source whose writer drops it (the co-managed shared conversation, which posts the message
+   * to the owning tenant and nothing else) leaves this off, so the picker never offers an
+   * intent the submit cannot keep.
+   */
+  commentStatusChange: boolean;
   /** Adding or removing a reaction. Existing reactions stay under `reactions`. */
   reactionToggle: boolean;
   /** The Calls and emails tile (the client's logged interactions) and logging a call or email from it. */
@@ -277,6 +287,7 @@ export const NATIVE_TICKET_CAPABILITIES: Readonly<TicketCapabilities> = Object.f
   locationEdit: true,
   assetAdd: true,
   commentOwnEdit: true,
+  commentStatusChange: true,
   reactionToggle: true,
   interactions: true,
   watchListAllContacts: true,
@@ -565,6 +576,7 @@ export interface TicketCloseRuleMethods {
 }
 
 export interface TicketBundleMethods {
+  fetchBundleChildrenForMaster: typeof fetchBundleChildrenForMaster;
   previewBundleStatusPropagationAction: typeof previewBundleStatusPropagationAction;
   addChildrenToBundleAction: typeof addChildrenToBundleAction;
   findTicketByNumberAction: typeof findTicketByNumberAction;
@@ -609,6 +621,7 @@ export interface TicketMaterialMethods {
   addTicketMaterial: typeof addTicketMaterial;
   deleteTicketMaterial: typeof deleteTicketMaterial;
   updateTicketMaterial?: typeof updateTicketMaterial;
+  listClientActiveContractsForMaterial?: typeof listClientActiveContractsForMaterial;
   searchServiceCatalogForPicker: typeof searchServiceCatalogForPicker;
   /** Alternate sources opt in with their own catalog category loader. */
   getTicketCatalogCategories?: typeof getTicketCatalogCategories;
@@ -775,6 +788,9 @@ export function composeTicketDataSource(
   }
   if (overrides.kind && overrides.kind !== base.kind && !overrides.materials?.updateTicketMaterial) {
     merged.materials = { ...(merged.materials as TicketMaterialMethods), updateTicketMaterial: undefined };
+  }
+  if (overrides.kind && overrides.kind !== base.kind && !overrides.materials?.listClientActiveContractsForMaterial) {
+    merged.materials = { ...(merged.materials as TicketMaterialMethods), listClientActiveContractsForMaterial: undefined };
   }
   if (overrides.kind && overrides.kind !== base.kind && !overrides.materials?.getTicketCatalogCategories) {
     merged.materials = { ...(merged.materials as TicketMaterialMethods), getTicketCatalogCategories: undefined };

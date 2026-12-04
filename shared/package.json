@@ -84,6 +84,8 @@
     "./lib/sla/itilSlaDefaults": "./dist/lib/sla/itilSlaDefaults.js",
     "./lib/itil/priorityMatrix": "./dist/lib/itil/priorityMatrix.js",
     "./lib/itil/priorityMatrix.js": "./dist/lib/itil/priorityMatrix.js",
+    "./lib/tickets/ticketEmailAudience": "./dist/lib/tickets/ticketEmailAudience.js",
+    "./lib/tickets/ticketEmailNotificationGate": "./dist/lib/tickets/ticketEmailNotificationGate.js",
     "./lib/tickets/boardCreateCore": "./dist/lib/tickets/boardCreateCore.js",
     "./lib/tickets/boardCreateCore.js": "./dist/lib/tickets/boardCreateCore.js",
     "./lib/tickets/boardFieldFallbackTrace": "./dist/lib/tickets/boardFieldFallbackTrace.js",

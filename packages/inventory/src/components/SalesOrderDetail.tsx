@@ -19,7 +19,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { toast } from 'react-hot-toast';
-import type { ISalesOrder, IStockLocation, IVendor } from '@alga-psa/types';
+import type { AssetOwnership, ISalesOrder, IStockLocation, IVendor } from '@alga-psa/types';
 // Direct path, not the '../lib' barrel — that re-exports db-coupled modules and would pull
 // knex/fs into the browser bundle.
 import { FULFILLABLE_SO_STATUSES, PROCURABLE_SO_STATUSES } from '../lib/salesOrderState';
@@ -48,7 +48,12 @@ import {
  */
 export type FulfillAndInvoiceFn = (
   soLineId: string,
-  input?: { location_id?: string | null; unit_ids?: string[]; quantity?: number },
+  input?: {
+    location_id?: string | null;
+    unit_ids?: string[];
+    quantity?: number;
+    asset_ownership?: AssetOwnership | null;
+  },
 ) => Promise<{
   fulfillment: {
     quantity_fulfilled: number;
@@ -144,6 +149,7 @@ export function SalesOrderDetail({
 
   // Fulfill sub-dialog state.
   const [fulfillLine, setFulfillLine] = useState<SalesOrderLineDetail | null>(null);
+  const [fulfillAssetOwnership, setFulfillAssetOwnership] = useState<AssetOwnership>('client');
   const [fulfillQty, setFulfillQty] = useState('');
   const [fulfillLocation, setFulfillLocation] = useState('');
   const [candidates, setCandidates] = useState<FulfillmentCandidateUnit[]>([]);
@@ -218,6 +224,7 @@ export function SalesOrderDetail({
 
   const openFulfill = async (line: SalesOrderLineDetail) => {
     setFulfillLine(line);
+    setFulfillAssetOwnership(line.default_asset_ownership ?? 'client');
     setFulfillQty(String(remainingOf(line)));
     setFulfillLocation(line.reserved_location_id ?? '');
     setUnitSearch('');
@@ -265,6 +272,7 @@ export function SalesOrderDetail({
         return;
       }
       input = { unit_ids: [...selectedUnits] };
+      if (line.creates_asset_on_delivery) input.asset_ownership = fulfillAssetOwnership;
     } else {
       const qty = Number(fulfillQty);
       const remaining = remainingOf(line);
@@ -801,6 +809,25 @@ export function SalesOrderDetail({
 
             {fulfillLine.is_serialized ? (
               <div className="space-y-2">
+                {fulfillLine.creates_asset_on_delivery && (
+                  <div>
+                    <label
+                      htmlFor="so-fulfill-asset-ownership"
+                      className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1"
+                    >
+                      {t('salesOrders.fulfillDialog.assetOwnership', 'Asset ownership')}
+                    </label>
+                    <CustomSelect
+                      id="so-fulfill-asset-ownership"
+                      options={[
+                        { value: 'client', label: t('salesOrders.fulfillDialog.assetOwnershipClient', 'Client-owned') },
+                        { value: 'msp', label: t('salesOrders.fulfillDialog.assetOwnershipMsp', 'MSP-owned') },
+                      ]}
+                      value={fulfillAssetOwnership}
+                      onValueChange={(value) => setFulfillAssetOwnership(value === 'msp' ? 'msp' : 'client')}
+                    />
+                  </div>
+                )}
                 <SearchInput
                   id="so-fulfill-unit-search"
                   placeholder={t('salesOrders.fulfillDialog.searchPlaceholder', 'Search serial or MAC')}

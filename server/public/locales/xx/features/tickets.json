@@ -2025,7 +2025,8 @@
   "tickets": {
     "conversation": {
       "closeStatus": "⟦Ƈŀȯşḗ şŧȧŧŭş⟧",
-      "noStatusChange": "⟦Ḓȯ ƞȯŧ ƈħȧƞɠḗ şŧȧŧŭş⟧"
+      "noStatusChange": "⟦Ḓȯ ƞȯŧ ƈħȧƞɠḗ şŧȧŧŭş⟧",
+      "statusAfterPosting": "⟦Şŧȧŧŭş ȧƒŧḗř ƥȯşŧīƞɠ⟧"
     }
   },
   "common": {
@@ -2523,6 +2524,7 @@
       "loadError": "⟦Ƈȯŭŀḓ ƞȯŧ ŀȯȧḓ ŧħḗ ŧīḿḗŀīƞḗ⟧",
       "closeStatus": "⟦Ƈŀȯşḗ şŧȧŧŭş⟧",
       "noStatusChange": "⟦Ḓȯ ƞȯŧ ƈħȧƞɠḗ şŧȧŧŭş⟧",
+      "statusAfterPosting": "⟦Şŧȧŧŭş ȧƒŧḗř ƥȯşŧīƞɠ⟧",
       "showAllActivity": "⟦Şħȯẇ ȧŀŀ ȧƈŧīṽīŧẏ⟧",
       "collapseActivity": "⟦Ƈȯŀŀȧƥşḗ ȯŀḓḗř ȧƈŧīṽīŧẏ⟧",
       "replyingToComment": "⟦Řḗƥŀẏīƞɠ ŧȯ {{name}}⟧",
@@ -3383,7 +3385,8 @@
     "externalSystemFallback": "⟦ȧƞ ḗẋŧḗřƞȧŀ şẏşŧḗḿ⟧",
     "annotation": {
       "silentAll": "⟦şīŀḗƞŧ — ƞȯ ƞȯŧīƒīƈȧŧīȯƞş⟧",
-      "silentContact": "⟦şīŀḗƞŧ — ƈȯƞŧȧƈŧ ƞȯŧ ƞȯŧīƒīḗḓ⟧"
+      "silentContact": "⟦şīŀḗƞŧ — ƈȯƞŧȧƈŧ ƞȯŧ ƞȯŧīƒīḗḓ⟧",
+      "contactNotifiedInComment": "⟦ƈȯƞŧȧƈŧ ƞȯŧīƒīḗḓ īƞ ŧħḗ ƈȯḿḿḗƞŧ⟧"
     },
     "events": {
       "created": "⟦{{actor}} ƈřḗȧŧḗḓ ŧħḗ ŧīƈķḗŧ⟧",

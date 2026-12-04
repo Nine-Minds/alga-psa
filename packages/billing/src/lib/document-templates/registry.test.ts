@@ -87,11 +87,14 @@ describe('document type registry', () => {
   });
 
   // Most labels are designed for a 4 x 2 in thermal label; the two small product labels declare their own
-  // size (2.125 x 1 in, a DYMO 1976411 poly label) and print one per page at it.
+  // size (2.125 x 1 in, a DYMO 1976411 poly label) and the customer worksheets full-sheet paper. Each
+  // prints one per page at the size it declares.
   const PRODUCT_SMALL = { width: 2.125, height: 1, unit: 'in' };
   const LABEL_PAGE_SIZES: Record<string, { width: number; height: number; unit: string }> = {
     'standard-product-label-code128': PRODUCT_SMALL,
     'standard-product-label-qr': PRODUCT_SMALL,
+    'standard-ticket-customer-worksheet': { width: 8.5, height: 11, unit: 'in' },
+    'standard-ticket-customer-worksheet-a4': { width: 210, height: 297, unit: 'mm' },
   };
 
   it('every label standard template renders a cell against its class sample at the size it declares', async () => {

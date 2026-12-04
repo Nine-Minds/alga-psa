@@ -2035,7 +2035,8 @@
   "tickets": {
     "conversation": {
       "closeStatus": "Status zamknięcia",
-      "noStatusChange": "Nie zmieniaj statusu"
+      "noStatusChange": "Nie zmieniaj statusu",
+      "statusAfterPosting": "Status po opublikowaniu"
     }
   },
   "common": {
@@ -2533,6 +2534,7 @@
       "loadError": "Nie udało się wczytać osi czasu",
       "closeStatus": "Status zamknięcia",
       "noStatusChange": "Nie zmieniaj statusu",
+      "statusAfterPosting": "Status po opublikowaniu",
       "showAllActivity": "Pokaż całą aktywność",
       "collapseActivity": "Zwiń starszą aktywność",
       "replyingToComment": "Odpowiedź dla {{name}}",
@@ -3405,7 +3407,8 @@
     "externalSystemFallback": "systemem zewnętrznym",
     "annotation": {
       "silentAll": "tryb cichy — bez powiadomień",
-      "silentContact": "tryb cichy — bez powiadomienia kontaktu"
+      "silentContact": "tryb cichy — bez powiadomienia kontaktu",
+      "contactNotifiedInComment": "kontakt powiadomiony w komentarzu"
     },
     "events": {
       "created": "{{actor}}: utworzono zgłoszenie",

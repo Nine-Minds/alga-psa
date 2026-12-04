@@ -3,8 +3,8 @@
 /// <reference types="@testing-library/jest-dom/vitest" />
 
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { TicketBentoLayout, type TicketBentoLayoutProps } from './TicketBentoLayout';
 import { TicketDataSourceProvider } from '../TicketDataSourceContext';
 import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
@@ -27,7 +27,13 @@ vi.mock('@alga-psa/ui/components/Label', () => ({
   Label: ({ children, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) => <label {...props}>{children}</label>,
 }));
 
-vi.mock('@alga-psa/ui/components/ContactPicker', () => ({ ContactPicker: () => null }));
+const checkCurrentUserPermissionsMock = vi.fn().mockResolvedValue([]);
+vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
+  checkCurrentUserPermissions: (...args: unknown[]) => checkCurrentUserPermissionsMock(...args),
+}));
+vi.mock('@alga-psa/ui/components/ContactPicker', () => ({
+  ContactPicker: ({ onAddNew }: { onAddNew?: () => void }) => (onAddNew ? <button type="button" data-testid="picker-add-new" /> : null),
+}));
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: () => null }));
 vi.mock('@alga-psa/ui/components/ContactAvatar', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/ui/components/ClientAvatar', () => ({ __esModule: true, default: () => null }));
@@ -69,6 +75,7 @@ vi.mock('@alga-psa/ui/context', () => ({
     openInteractionDetails: vi.fn(),
   }),
 }));
+
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
@@ -275,5 +282,33 @@ describe('native neutrality: live-conflict fields do not reach the tile gates', 
     expect(screen.queryByTestId('s-team-picker')).toBeNull();
     expect(document.getElementById('bento-client-edit')).toBeNull();
     expect(document.getElementById('bento-contact-edit')).toBeNull();
+  });
+});
+
+describe('contact:create seed from the page bootstrap', () => {
+  const contactProps: Partial<TicketBentoLayoutProps> = {
+    onChangeContact: vi.fn(),
+    client: { client_id: 'client-1', client_name: 'Acme' } as any,
+    contactInfo: { contact_name_id: 'c-1', full_name: 'Pat' } as any,
+  };
+  afterEach(cleanup);
+  const openContactEditor = () => fireEvent.click(document.getElementById('bento-contact-edit')!);
+
+  it('offers Add new on first render with canCreateContact=true and never calls the client check', () => {
+    checkCurrentUserPermissionsMock.mockReset();
+    checkCurrentUserPermissionsMock.mockReturnValue(new Promise(() => {}));
+    renderWith(nativeTicketDataSource, { ...contactProps, canCreateContact: true });
+    openContactEditor();
+    expect(screen.getByTestId('picker-add-new')).toBeTruthy();
+    expect(checkCurrentUserPermissionsMock).not.toHaveBeenCalled();
+  });
+
+  it('offers no Add new with canCreateContact=false and never calls the client check', () => {
+    checkCurrentUserPermissionsMock.mockReset();
+    checkCurrentUserPermissionsMock.mockReturnValue(new Promise(() => {}));
+    renderWith(nativeTicketDataSource, { ...contactProps, canCreateContact: false });
+    openContactEditor();
+    expect(screen.queryByTestId('picker-add-new')).toBeNull();
+    expect(checkCurrentUserPermissionsMock).not.toHaveBeenCalled();
   });
 });

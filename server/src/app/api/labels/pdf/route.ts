@@ -50,6 +50,7 @@ import { getProductLabelPrintParts } from '@alga-psa/inventory/lib/productLabelP
 import { ticketLabelViewModelProvider } from '@alga-psa/tickets/lib/labelViewModelProvider';
 import { stagingContainerLabelViewModelProvider } from '@alga-psa/projects/lib/stagingLabelViewModelProvider';
 import { BarcodeError } from '@alga-psa/billing/lib/invoice-template-ast/barcode/constraints';
+import { getServerLocale, getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import type { LabelClass, LabelViewModelProvider } from '@alga-psa/types';
 
 import { printLabels, type PrintLabelsDeps } from '../../../../lib/labels/printLabels';
@@ -68,9 +69,34 @@ const PROVIDERS: Record<LabelClass, LabelViewModelProvider> = {
 
 const deps: PrintLabelsDeps = {
   providers: PROVIDERS,
-  renderPdf: (tenant, items, layout) => renderLabelBatchPdf(tenant, items, layout),
+  renderPdf: async (tenant, items, layout, { baseUrl }) => {
+    const locale = await getServerLocale();
+    const { t } = await getServerTranslation(locale, 'documents');
+    return renderLabelBatchPdf(tenant, items, layout, {
+      locale,
+      missingImageText: (name) =>
+        name
+          ? String(t('labels.worksheet.imageNotIncludedNamed', { defaultValue: '[Image not included: {{name}}]', name }))
+          : String(t('labels.worksheet.imageNotIncluded', { defaultValue: '[Image not included]' })),
+      baseUrl,
+    });
+  },
+  phoneExtensionLabel: async () => {
+    const { t } = await getServerTranslation(await getServerLocale(), 'common');
+    return String(t('common:phone.extension', { defaultValue: 'ext.' }));
+  },
   resolveTemplate: (tenant, labelClass, templateId) => resolveLabelTemplateForTenant(tenant, labelClass, templateId),
-  getLinkedAssetParts: (context, subjects) => getTicketLinkedAssetLabelParts(context, subjects),
+  getLinkedAssetParts: async (context, subjects) => {
+    const locale = await getServerLocale();
+    const { t } = await getServerTranslation(locale, 'documents');
+    return getTicketLinkedAssetLabelParts(context, subjects, {
+      formatCpuCoreCount: (count) =>
+        String(t('labels.worksheet.cpuCoreCount', {
+          count,
+          defaultValue: count === 1 ? '{{count}} core' : '{{count}} cores',
+        })),
+    });
+  },
   getProductLabelParts: (context, subjects, productContext) =>
     getProductLabelPrintParts(context, subjects, productContext),
   describeClientError: (error) => {
@@ -78,7 +104,11 @@ const deps: PrintLabelsDeps = {
       return { message: error.message, failures: error.failures };
     }
     if (error instanceof LabelLayoutError) {
-      return { message: error.message, ...(error.code ? { code: error.code } : {}) };
+      return {
+        message: error.message,
+        ...(error.code ? { code: error.code } : {}),
+        ...(error.errorCode ? { errorCode: error.errorCode } : {}),
+      };
     }
     if (error instanceof BarcodeError) {
       return { message: error.message };
@@ -122,6 +152,7 @@ export async function POST(request: Request) {
         error: result.message,
         ...(result.failures ? { failures: result.failures } : {}),
         ...(result.code ? { code: result.code } : {}),
+        ...(result.errorCode ? { errorCode: result.errorCode } : {}),
       });
     }
     return new Response(new Uint8Array(result.pdf), {
@@ -133,6 +164,12 @@ export async function POST(request: Request) {
         'X-Label-Count': String(result.labels),
         // Only a count: never which records were skipped or why.
         'X-Label-Skipped': String(result.skipped),
+        // Sheets the batch consumed: a worksheet flows across pages, so this can exceed the label count.
+        'X-Label-Sheets': String(result.sheets),
+        // Description images that could not be embedded; each one is marked on the printed worksheet.
+        'X-Label-Missing-Images': String(result.missingImages),
+        // Description images that could not be read from storage; each one is marked on the printed worksheet.
+        'X-Label-Unavailable-Images': String(result.unavailableImages),
       },
     });
   } catch (error) {

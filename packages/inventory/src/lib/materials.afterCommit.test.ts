@@ -140,6 +140,8 @@ describe('addMaterial post-commit effects', () => {
       parentType: input.parent_type,
       parentId: input.parent_id,
       createdBy: 'user-1',
+      // No per-delivery override was given, so the product default applies downstream.
+      assetOwnership: null,
     });
     expect(root.rootProbeCount).toBe(1);
     expect(h.publishInventoryEvent).toHaveBeenCalledExactlyOnceWith('INVENTORY_STOCK_LOW', pendingStockLow);

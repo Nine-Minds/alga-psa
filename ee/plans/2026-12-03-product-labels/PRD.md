@@ -236,13 +236,13 @@ localizing a template can never silently rewrite what a document says. Its test
 sales-order, packing-slip and pick-list; label templates have never been in it, and nothing in it carries a
 template name.
 
-A standard template's displayed name is `metadata.templateName`, a plain English string for all six label
-classes shipped today ("Standard Asset Label", "Standard Work Tag", …), surfaced by `listDocumentTemplates` →
-`listLabelTemplatesForTenant` → the print dialog and the designer list. The three product names follow that
-convention exactly, so they read the same as the five that came before them in every language, and no NEW
-inconsistency is introduced. Making template names translatable is a change to the document-template registry
-that has to cover all families at once (names are stored on rows as well as in code) — a follow-up, deliberately
-not smuggled into this card.
+The product decided the question in the other direction while this card was in flight: PR #4625 (on main at
+434372e8c7) removed the `labels.standardTemplates.*` / `documentTemplates.standardNames.*` lookups from the print
+dialog and the designer list and deleted both key blocks from every locale pack. A standard template's displayed
+name is now `metadata.templateName` everywhere — a name, not interface text — so the three product names show
+exactly as the eight siblings do, and adding locale keys for them would reintroduce the behaviour that PR was
+written to remove. `LabelPrintDialog.test.tsx` keeps main's regression case: with a translation sitting under a
+template's id, the option still shows the name the API returned.
 
 Every string the feature itself adds to a screen — the print dialog, the five entry-point actions, the Stock
 notices — is in all eleven locale packs. The designer's new class name and seven field labels go through

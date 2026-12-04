@@ -938,6 +938,23 @@
       "refusedCancelled": "Voided or cancelled invoices are not synced to {{provider}}.",
       "cycleFailed": "{{provider}} sync failed: {{reason}} The invoice was not sent; it stays queued and is retried on the next sync.",
       "cycleFailedNoReason": "{{provider}} sync failed. The invoice was not sent; it stays queued and is retried on the next sync."
+    },
+    "paymentLink": {
+      "copy": "Copy payment link",
+      "copied": "Payment link copied",
+      "manualCopy": "Your browser blocked copying. Copy the payment link from here:",
+      "reasons": {
+        "invoice-not-found": "This invoice could not be found.",
+        "invoice-voided": "This invoice has been voided, so it has no payment link.",
+        "invoice-paid": "This invoice is already paid, so it has no payment link.",
+        "invoice-not-finalized": "This invoice has not been finalized yet, so it has no payment link.",
+        "credit-note": "A credit note has nothing to pay, so it has no payment link.",
+        "nothing-due": "This invoice has no balance due, so it has no payment link.",
+        "offline-payment-method": "This invoice is billed by a method that is not paid online, so it has no payment link.",
+        "online-payments-off": "Online payments are not enabled for this account, so there is no payment link.",
+        "no-public-origin": "No public web address is configured for the client portal, so a payment link cannot be built.",
+        "link-unavailable": "The payment link could not be created right now. Please try again."
+      }
     }
   },
   "templateEditor": {
@@ -1194,7 +1211,9 @@
       "loadRecipients": "Failed to load recipient info",
       "sendFailed": "Failed to send emails",
       "scheduleFailed": "Failed to schedule invoice email"
-    }
+    },
+    "invoiceCancelledRefusal": "This invoice has been voided, so it cannot be emailed.",
+    "paidReceiptNotice": "This invoice is paid — the email will be sent as a paid receipt."
   },
   "generateTab": {
     "fields": {
@@ -1412,7 +1431,9 @@
           "quote-totals": "Quote Totals",
           "invoice": "Invoice",
           "customer": "Customer",
-          "tenant": "Tenant"
+          "tenant": "Tenant",
+          "work-tag": "Work Tag",
+          "asset": "Asset"
         }
       },
       "noFieldsMatch": "No fields match this search.",
@@ -1471,6 +1492,11 @@
       "insertDataField": "+ Insert data field…",
       "searchDataFields": "Search data fields…",
       "dataFields": "Data fields",
+      "bindingPathHint": "Type any binding path when the field you need is not listed.",
+      "useFieldPicker": "Use field picker",
+      "currentField": "Current",
+      "unbound": "Unbound",
+      "useCustomPath": "Use custom path",
       "box": {
         "top": "Top",
         "right": "Right",
@@ -2338,6 +2364,98 @@
       "tenantClient_address": {
         "label": "Tenant Address",
         "description": "Your company address."
+      },
+      "label_recordUrl": {
+        "label": "Record link",
+        "description": "Data path: {{path}}"
+      },
+      "label_identifier": {
+        "label": "Identifier",
+        "description": "Data path: {{path}}"
+      },
+      "label_code128Value": {
+        "label": "Barcode value",
+        "description": "Data path: {{path}}"
+      },
+      "label_title": {
+        "label": "Title",
+        "description": "Data path: {{path}}"
+      },
+      "label_clientName": {
+        "label": "Client name",
+        "description": "Data path: {{path}}"
+      },
+      "label_detail": {
+        "label": "Detail / reason",
+        "description": "Data path: {{path}}"
+      },
+      "label_secondaryIdentifier": {
+        "label": "Secondary identifier",
+        "description": "Data path: {{path}}"
+      },
+      "label_serialSuffix": {
+        "label": "Serial suffix",
+        "description": "Data path: {{path}}"
+      },
+      "label_assetSerialNumber": {
+        "label": "Full asset serial number",
+        "description": "Full serial of the selected asset, available on full-page customer worksheets."
+      },
+      "label_ticketDescription": {
+        "label": "Ticket description",
+        "description": "Ticket description as plain text, available on full-page customer worksheets."
+      },
+      "label_contactName": {
+        "label": "Contact Name",
+        "description": "Name of the contact assigned to the ticket."
+      },
+      "label_contactPhone": {
+        "label": "Contact Phone",
+        "description": "Primary phone number for the contact assigned to the ticket."
+      },
+      "label_contactEmail": {
+        "label": "Contact Email",
+        "description": "Email address for the contact assigned to the ticket."
+      },
+      "label_custodyLocation": {
+        "label": "Custody location",
+        "description": "Data path: {{path}}"
+      },
+      "label_nextAction": {
+        "label": "Next action",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_name": {
+        "label": "Asset name",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_manufacturer": {
+        "label": "Asset make",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_model": {
+        "label": "Asset model",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_osLine": {
+        "label": "Asset operating system",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_cpuLine": {
+        "label": "Asset CPU",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_ramLine": {
+        "label": "Asset RAM",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_storageLine": {
+        "label": "Asset storage",
+        "description": "Data path: {{path}}"
+      },
+      "tenant_brandText": {
+        "label": "Company name without logo",
+        "description": "Data path: {{path}}"
       }
     },
     "canvas": {
@@ -2852,6 +2970,8 @@
         "labelClass": "Label class",
         "labelFields": "Fields shown on the label",
         "labelFieldsHint": "The record link (QR code) and the identifier are always shown.",
+        "worksheetPageHint": "A ticket work tag with portrait paper at least 210 mm wide (A4, Letter, Legal or qualifying custom paper) prints as a full-page customer worksheet, adding the full asset serial and ticket description fields. Smaller pages print as tags.",
+        "worksheetFieldsHint": "Hiding the serial suffix also hides the full serial; hiding detail also hides the ticket description.",
         "notSaved": "Not saved yet",
         "savedAt": "Saved {{time}}",
         "version": "Version"
@@ -2892,6 +3012,26 @@
       "workTag": "Work Tag / Label",
       "stagingManifest": "Packing Manifest",
       "rmaReturnSlip": "RMA Return Slip"
+    },
+    "labelClasses": {
+      "ticket-work-tag": "Ticket work tag",
+      "asset-identity": "Asset label",
+      "stock-unit-identity": "Stock unit label",
+      "staging-container": "Staging box label",
+      "rma-work-tag": "RMA tag"
+    },
+    "labelFields": {
+      "clientName": "Client name",
+      "title": "Title",
+      "detail": "Detail / reason",
+      "secondaryIdentifier": "Secondary identifier",
+      "serialSuffix": "Serial suffix",
+      "assetSerialNumber": "Full asset serial number",
+      "ticketDescription": "Ticket description",
+      "custodyLocation": "Custody location",
+      "nextAction": "Next action",
+      "tenantLogo": "Company logo",
+      "tenantName": "Company name"
     }
   },
   "errors": {
