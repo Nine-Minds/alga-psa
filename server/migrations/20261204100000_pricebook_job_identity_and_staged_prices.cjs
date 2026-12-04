@@ -53,10 +53,14 @@ exports.up = async function up(knex) {
       table.timestamp('created_at', { useTz: true }).notNullable().defaultTo(knex.fn.now());
       table.primary(['tenant', 'staged_price_id']);
     });
-    await knex.raw('CREATE INDEX IF NOT EXISTS catalog_price_book_stage_job_idx ON catalog_price_book_staged_prices (tenant, migration_job_id)');
-    await knex.raw('CREATE INDEX IF NOT EXISTS catalog_price_book_stage_book_idx ON catalog_price_book_staged_prices (tenant, price_book_id, effective_date)');
-    await knex.raw('CREATE UNIQUE INDEX IF NOT EXISTS catalog_price_book_stage_job_rate_uidx ON catalog_price_book_staged_prices (tenant, migration_job_id, service_id, currency_code)');
   }
+
+  // These are also needed when a prior run created the table and was
+  // interrupted before all indexes were installed. The applier relies on the
+  // unique key for its idempotent ON CONFLICT writes.
+  await knex.raw('CREATE INDEX IF NOT EXISTS catalog_price_book_stage_job_idx ON catalog_price_book_staged_prices (tenant, migration_job_id)');
+  await knex.raw('CREATE INDEX IF NOT EXISTS catalog_price_book_stage_book_idx ON catalog_price_book_staged_prices (tenant, price_book_id, effective_date)');
+  await knex.raw('CREATE UNIQUE INDEX IF NOT EXISTS catalog_price_book_stage_job_rate_uidx ON catalog_price_book_staged_prices (tenant, migration_job_id, service_id, currency_code)');
 
   // A prior interrupted run may have left the old inline FKs on this local
   // table. Citus needs the referrer distributed and colocated before any of

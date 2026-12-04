@@ -103,6 +103,7 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
     expect(appliedRows.map((row) => [row.currency_code, String(row.rate), row.price_book_id])).toEqual([
       ['CAD', '1000', null], ['CAD', '1250', published.price_book_id],
     ]);
+    const afterApplyPrices = await snapshotCatalogPrices();
     const downloadPromise = page.waitForEvent('download');
     await page.locator('#price-book-download-report').click();
     const download = await downloadPromise;
@@ -110,6 +111,7 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
     const initialReportStream = await download.createReadStream();
     let initialReportCsv = '';
     for await (const chunk of initialReportStream!) initialReportCsv += chunk.toString();
+    expect(initialReportCsv).toContain('1,Smoke Router,product,CAD,updated,10.00,12.50,');
 
     await page.locator('#price-book-import-done').click();
     await expect(page.locator('[data-automation-id="price-books-table"]')).toContainText('Smoke 2027');
@@ -136,8 +138,8 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
     const retryStream = await retryReport.createReadStream();
     let retryCsv = '';
     for await (const chunk of retryStream!) retryCsv += chunk.toString();
-    expect(retryCsv).toContain('SMOKE-1');
     expect(retryCsv).toBe(initialReportCsv);
+    expect(await snapshotCatalogPrices()).toEqual(afterApplyPrices);
   } finally {
     await db.destroy();
   }

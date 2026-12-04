@@ -61,8 +61,20 @@ async function requirePriceBookJobAccess(tenant: string, migrationJobId: string,
   if ((job.price_book_id || stagedTypes.has('catalog_prices')) && !(await hasPermission(user, 'service', 'update'))) {
     throw new Error('Permission denied: service:update is required for price book imports.');
   }
-  const plan = job.price_book_id ? await new MigrationReportService(dbConn.knex, tenant).getCatalogPricePlan(migrationJobId) : null;
-  const createsItems = stagedTypes.has('services') || (plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId);
+  const reports = new MigrationReportService(dbConn.knex, tenant);
+  const [plan, preflight] = await Promise.all([
+    (job.price_book_id || hasServiceImports)
+      ? reports.getCatalogPricePlan(migrationJobId)
+      : Promise.resolve(null),
+    reports.getPreflightReport(migrationJobId),
+  ]);
+  const plannedItemCreates = preflight?.plan
+    .filter((entity) => entity.entityType === 'products' || entity.entityType === 'services')
+    .reduce((total, entity) => total + entity.toCreate, 0);
+  const createsItems = (plannedItemCreates === undefined
+    ? (stagedTypes.has('services') || stagedTypes.has('products'))
+    : plannedItemCreates > 0)
+    || (plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId);
   if (createsItems) {
     if (!(await hasPermission(user, 'service', 'create'))) throw new Error('Permission denied: service:create is required for new catalog items.');
   }

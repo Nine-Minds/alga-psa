@@ -1905,7 +1905,7 @@
       "errors": {
         "slow": "L'importazione è ancora in corso. Controlla l'elenco dei listini tra poco.",
         "unreadable": "Impossibile leggere il file. Verifica che sia un file CSV o XLSX con riga di intestazione.",
-        "applyFailed": "Impossibile applicare il listino. Non è stato salvato nulla. Riprova o contatta l'amministratore se il problema persiste."
+        "applyFailed": "La richiesta non ha restituito uno stato finale. Alcune modifiche dell'importazione potrebbero essere state salvate. Riapri il report o riprendi questa attività per verificare lo stato salvato."
       },
       "impact": {
         "columns": {

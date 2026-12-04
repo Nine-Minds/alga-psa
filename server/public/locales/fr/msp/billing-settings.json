@@ -1905,7 +1905,7 @@
       "errors": {
         "slow": "L'importation est toujours en cours. Consultez la liste de prix dans un instant.",
         "unreadable": "Impossible de lire ce fichier. Vérifiez qu'il s'agit d'un fichier CSV ou XLSX avec une ligne d'en-tête.",
-        "applyFailed": "La liste de prix n'a pas pu être appliquée. Rien n'a été enregistré. Réessayez ou contactez votre administrateur si le problème persiste."
+        "applyFailed": "La demande n'a pas renvoyé de statut final. Certaines données de l'import ont peut-être été enregistrées. Rouvrez le rapport ou relancez cette tâche pour vérifier son état enregistré."
       },
       "impact": {
         "columns": {

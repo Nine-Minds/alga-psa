@@ -1905,7 +1905,7 @@
       "errors": {
         "slow": "La importación sigue en curso. Compruebe la lista de precios en unos instantes.",
         "unreadable": "No se pudo leer el archivo. Compruebe que sea un archivo CSV o XLSX con fila de encabezado.",
-        "applyFailed": "No se pudo aplicar la lista de precios. No se ha guardado nada. Vuelva a intentarlo o contacte con su administrador si el error persiste."
+        "applyFailed": "La solicitud no devolvió un estado final. Es posible que se hayan guardado algunos cambios de la importación. Vuelva a abrir el informe o reanude este trabajo para comprobar su estado guardado."
       },
       "impact": {
         "columns": {

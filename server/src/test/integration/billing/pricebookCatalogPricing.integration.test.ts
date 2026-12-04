@@ -473,6 +473,50 @@ describe('pricebook catalog pricing: the single writer', () => {
     expect(Number((await context.db('service_catalog').where({ service_id: serviceId }).first()).default_rate)).toBe(120);
   });
 
+  it('keeps an existing CAD primary mirror when the book only changes EUR', async () => {
+    const serviceId = await createTestService(context, {
+      service_name: 'CAD primary with EUR change', billing_method: 'fixed', default_rate: 1000, currency_code: 'CAD',
+    });
+    const bookId = await makeBook('EUR today', TODAY, 'draft');
+    const migrationJobId = uuidv4();
+    await context.db('migration_jobs').insert({
+      tenant: context.tenantId,
+      migration_job_id: migrationJobId,
+      owner_user_id: context.userId,
+      source_file_name: `${migrationJobId}.amp`,
+      package_sha256: migrationJobId,
+      state: 'applying',
+      price_book_id: bookId,
+      price_book_currency_code: 'EUR',
+    });
+    await context.db('catalog_price_book_staged_prices').insert({
+      tenant: context.tenantId,
+      staged_price_id: uuidv4(),
+      migration_job_id: migrationJobId,
+      price_book_id: bookId,
+      price_id: uuidv4(),
+      service_id: serviceId,
+      currency_code: 'EUR',
+      rate: 1250,
+      effective_date: TODAY,
+      primary_currency_code: 'EUR',
+      created_by: context.userId,
+    });
+
+    await context.db.transaction(async (trx) => {
+      await markPriceBookApplied(trx, context.tenantId, bookId, context.userId, TODAY);
+      await publishStagedPriceBookRates(trx, context.tenantId, migrationJobId, bookId, TODAY);
+    });
+
+    const primary = await context.db('service_prices').where({ tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD' })
+      .where('effective_date', '<=', TODAY).orderBy('effective_date', 'desc').first();
+    const imported = await context.db('service_prices').where({ tenant: context.tenantId, service_id: serviceId, currency_code: 'EUR', effective_date: TODAY }).first();
+    expect(primary).toMatchObject({ display_order: 0 });
+    expect(Number(primary.rate)).toBe(1000);
+    expect(Number(imported.rate)).toBe(1250);
+    expect(Number((await context.db('service_catalog').where({ service_id: serviceId }).first()).default_rate)).toBe(1000);
+  });
+
   describe('removing a currency (spec 3.3)', () => {
     it('previewServicePriceRemoval counts the rows a save would delete and names the price books, writing nothing', async () => {
       const serviceId = await createTestService(context, { service_name: 'Removal item', billing_method: 'fixed', default_rate: 100 });

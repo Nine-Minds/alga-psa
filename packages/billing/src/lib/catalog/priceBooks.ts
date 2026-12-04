@@ -298,6 +298,19 @@ export async function publishStagedPriceBookRates(
     .select('*');
   if (staged.length === 0) return 0;
 
+  // Only a genuinely new catalog item takes the import currency as its primary
+  // currency. A matched item's mirror follows the primary currency already
+  // effective in the catalog, even when this job changes a different currency.
+  const createdItems = await db.table('migration_record_outcomes as outcome')
+    .join('migration_staged_records as staged', 'staged.migration_staged_record_id', 'outcome.migration_staged_record_id')
+    .where('outcome.migration_job_id', migrationJobId)
+    .where('outcome.tenant', tenant)
+    .where('staged.tenant', tenant)
+    .where('outcome.action', 'created')
+    .whereIn('staged.entity_type', ['products', 'services'])
+    .distinct('outcome.target_entity_id');
+  const createdItemIds = new Set(createdItems.map((row: any) => String(row.target_entity_id)));
+
   const book = await getPriceBook(trx, tenant, priceBookId);
   if (!book) throw new ServiceCatalogPricingError(['Price book not found while publishing staged rates.']);
   const byService = new Map<string, any[]>();
@@ -350,7 +363,12 @@ export async function publishStagedPriceBookRates(
       });
     }
 
-    const primaryCurrency = rows.find((row: any) => row.primary_currency_code)?.primary_currency_code as string | undefined;
+    const effectivePrimary = await onlyPublishedPriceBookRows(
+      db.table('service_prices').where({ service_id: serviceId, display_order: 0 }).where('effective_date', '<=', effectiveDate),
+      'service_prices',
+    ).orderBy('effective_date', 'desc').first('currency_code');
+    const importPrimary = rows.find((row: any) => row.primary_currency_code)?.primary_currency_code as string | undefined;
+    const primaryCurrency = createdItemIds.has(serviceId) ? importPrimary : effectivePrimary?.currency_code;
     const hasEarlierPrice = existing.some((row: any) => dateOf(row.effective_date) < effectiveDate);
     const primaryInsert = primaryCurrency ? inserts.find((row) => row.currency_code === primaryCurrency) : undefined;
     if (primaryInsert && !hasEarlierPrice && Number(primaryInsert.display_order) !== 0) {

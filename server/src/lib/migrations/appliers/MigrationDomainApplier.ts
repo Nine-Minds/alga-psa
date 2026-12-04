@@ -69,8 +69,21 @@ export class MigrationDomainApplier {
         if (job.price_book_id || stagedTypes.has('catalog_prices')) {
           await context.requirePermission(trx, 'service', 'update');
         }
-        const plan = job.price_book_id ? await new MigrationReportService(this.knex, this.tenant).getCatalogPricePlan(migrationJobId) : null;
-        if (stagedTypes.has('services') || (plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId)) {
+        const reports = new MigrationReportService(this.knex, this.tenant);
+        const [plan, preflight] = await Promise.all([
+          job.price_book_id || stagedTypes.has('services')
+            ? reports.getCatalogPricePlan(migrationJobId)
+            : Promise.resolve(null),
+          reports.getPreflightReport(migrationJobId),
+        ]);
+        const plannedItemCreates = preflight?.plan
+          .filter((entity) => entity.entityType === 'products' || entity.entityType === 'services')
+          .reduce((total, entity) => total + entity.toCreate, 0);
+        const createsItems = (plannedItemCreates === undefined
+          ? (stagedTypes.has('services') || stagedTypes.has('products'))
+          : plannedItemCreates > 0)
+          || (plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId);
+        if (createsItems) {
           await context.requirePermission(trx, 'service', 'create');
         }
       });

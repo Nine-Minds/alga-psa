@@ -763,8 +763,10 @@ export class ServiceMigrationApplier implements EntityApplier {
       throw new Error(resolution.outcome === 'unmatched' ? resolution.reason : resolution.reason);
     }
 
-    // A price book import creates items on behalf of the operator: re-check the permission here.
-    if (context.configuration.priceBook) await context.requirePermission(trx, 'service', 'create');
+    // Re-check at the write point because an asynchronous worker may have been
+    // queued before this actor lost permission, including standalone service
+    // jobs that carry pricebook rows but no book identity.
+    await context.requirePermission(trx, 'service', 'create');
     const serviceTypeId = context.configuration.services?.serviceTypeId;
     const billingMethod = context.configuration.services?.billingMethod;
     if (!serviceTypeId || !billingMethod) {

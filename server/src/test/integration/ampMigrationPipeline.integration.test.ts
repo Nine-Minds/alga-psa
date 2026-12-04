@@ -1585,6 +1585,16 @@ describe('AMP migration pipeline integration', () => {
         'catalog_price_book_staged_prices_job_fk',
         'catalog_price_book_staged_prices_service_fk',
       ]);
+
+      // Simulate an interruption after table creation but before index creation.
+      await db.raw('DROP INDEX IF EXISTS catalog_price_book_stage_job_rate_uidx');
+      await migration.up(db);
+      const indexes = await db('pg_indexes').where({
+        schemaname: 'public',
+        tablename: 'catalog_price_book_staged_prices',
+        indexname: 'catalog_price_book_stage_job_rate_uidx',
+      });
+      expect(indexes).toHaveLength(1);
     }, HOOK_TIMEOUT);
 
     async function tenantWith(fixture: Fixture, currency: string | null) {
@@ -2113,6 +2123,24 @@ describe('AMP migration pipeline integration', () => {
       sessionUser.value = null;
     }, HOOK_TIMEOUT);
 
+    it('T15: generic execute actions allow a matched update-only service job without service:create', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      await tenantTable(fixture.tenantId, 'service_types').where({ id: typeId }).update({ name: 'Professional Services' });
+      const existingServiceId = await seedService(fixture, typeId, 'Managed Onboarding');
+      await tenantTable(fixture.tenantId, 'service_catalog').where({ service_id: existingServiceId }).update({ sku: 'SVC-ONB' });
+      const migrationJobId = await stageServiceOnlyImport(fixture, typeId);
+      // Stop before scheduling after the access check, so this test exercises
+      // the server action gate without relying on a live job runner.
+      await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).update({ state: 'failed' });
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      permissionGrants.allowed = new Set(['import_export:manage', 'billing:read']);
+
+      const { executeMigrationJob } = await import('../../lib/migrations/migrationActions');
+      await expect(executeMigrationJob(migrationJobId)).rejects.toThrow(/Only a ready job/);
+      sessionUser.value = null;
+    }, HOOK_TIMEOUT);
+
     it('T15: the async worker independently requires service:create for a standalone services job', async () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');
@@ -2123,6 +2151,42 @@ describe('AMP migration pipeline integration', () => {
         .rejects.toThrow(/service:create/);
       expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ service_name: 'Managed Onboarding' })).toHaveLength(0);
       expect(await tenantTable(fixture.tenantId, 'migration_record_outcomes').where({ migration_job_id: migrationJobId })).toHaveLength(0);
+    }, HOOK_TIMEOUT);
+
+    it('T15: a matched update-only service job applies without service:create', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      await tenantTable(fixture.tenantId, 'service_types').where({ id: typeId }).update({ name: 'Professional Services' });
+      const existingServiceId = await seedService(fixture, typeId, 'Managed Onboarding');
+      await tenantTable(fixture.tenantId, 'service_catalog').where({ service_id: existingServiceId }).update({ sku: 'SVC-ONB' });
+      const migrationJobId = await stageServiceOnlyImport(fixture, typeId);
+      permissionGrants.allowed = new Set(['import_export:manage', 'billing:read']);
+
+      const applied = await apply(fixture, migrationJobId);
+      expect(applied).toMatchObject({ created: 0, skipped: 1, failed: 0, cancelled: false });
+      expect(permissionGrants.asked).not.toContain('service:create');
+      expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ service_name: 'Managed Onboarding' })).toHaveLength(1);
+    }, HOOK_TIMEOUT);
+
+    it('T15: the service applier rechecks service:create at the actual create point', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const migrationJobId = await stageServiceOnlyImport(fixture, typeId);
+      permissionGrants.allowed = new Set(['import_export:manage', 'billing:read', 'service:create']);
+      let createChecks = 0;
+      const permissionSpy = vi.spyOn(permissionGrants.allowed, 'has').mockImplementation((permission) => {
+        if (permission === 'service:create') return ++createChecks === 1;
+        return true;
+      });
+
+      try {
+        const applied = await apply(fixture, migrationJobId);
+        expect(createChecks).toBe(2);
+        expect(applied.failed).toBe(1);
+        expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ service_name: 'Managed Onboarding' })).toHaveLength(0);
+      } finally {
+        permissionSpy.mockRestore();
+      }
     }, HOOK_TIMEOUT);
   });
 });

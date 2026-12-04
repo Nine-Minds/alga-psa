@@ -154,7 +154,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
         setReport(persisted); setStep('result'); onApplied(); return;
       }
       if (['queued', 'applying'].includes(persisted.jobState)) {
-        setStep('applying'); await recover(); return;
+        setStep('applying'); await recover(id); return;
       }
     }
     const result = await previewPriceBookImport(id);
@@ -202,12 +202,12 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
     } finally { setBusy(false); }
   };
 
-  const recover = async () => {
-    if (!jobId) return;
+  const recover = async (recoverJobId: string | null = jobId) => {
+    if (!recoverJobId) return;
     setBusy(true);
     try {
       for (let attempt = 0; attempt < 120; attempt += 1) {
-        const persisted = await getPriceBookImportReport(jobId);
+        const persisted = await getPriceBookImportReport(recoverJobId);
         if ('error' in persisted) { setError(persisted.error); return; }
         if (['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(persisted.jobState)) {
           setReport(persisted); setStep('result'); onApplied(); return;
@@ -303,7 +303,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
   return (
     <Dialog id="price-book-import-dialog" isOpen={isOpen} onClose={close} title={t('priceBooks.import.title', { defaultValue: 'New price book from CSV' })} className="max-w-5xl">
       <div className="space-y-4">
-        {error && <div className="space-y-2"><Alert id="price-book-import-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>{jobId && <Button id="price-book-check-saved-status" variant="outline" onClick={recover} disabled={busy}>Check saved import status</Button>}</div>}
+        {error && <div className="space-y-2"><Alert id="price-book-import-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>{jobId && <Button id="price-book-check-saved-status" variant="outline" onClick={() => recover(jobId)} disabled={busy}>Check saved import status</Button>}</div>}
 
         {step === 'upload' && (
           <div className="space-y-4">
