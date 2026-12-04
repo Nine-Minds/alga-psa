@@ -8,16 +8,16 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (db: any) => ({ table: (table: string) => db(table) }),
   withTransaction: async (db: any, work: any) => work(db),
 }));
-vi.mock('../src/models/quote', () => ({ default: { getById: async () => state.quote } }));
-vi.mock('../src/models/contract', () => ({ default: { create: (...args: any[]) => state.writes(...args) } }));
-vi.mock('../src/models/quoteActivity', () => ({ default: {} }));
+vi.mock('../../../../../packages/billing/src/models/quote', () => ({ default: { getById: async () => state.quote } }));
+vi.mock('../../../../../packages/billing/src/models/contract', () => ({ default: { create: (...args: any[]) => state.writes(...args) } }));
+vi.mock('../../../../../packages/billing/src/models/quoteActivity', () => ({ default: {} }));
 vi.mock('@shared/services/numberingService', () => ({ SharedNumberingService: {} }));
 
-import { convertQuoteToDraftContract as serviceConvert } from '../src/services/quoteConversionService';
-import { convertQuoteToDraftContract as workerConvert, Quote } from '../../../shared/workflow/runtime/actions/businessOperations/crmWorkerDal';
-import { clientCadenceFrequencyActionError } from '../src/lib/billing/clientCadenceFrequencyActionError';
-import { rethrowAsStandardError } from '../../../shared/workflow/runtime/actions/businessOperations/shared';
-import { localizeWorkflowCadenceError } from '../../../ee/server/src/components/workflow-run-studio/workflowRunDisplayError';
+import { convertQuoteToDraftContract as serviceConvert } from '../../../../../packages/billing/src/services/quoteConversionService';
+import { convertQuoteToDraftContract as workerConvert, Quote } from '../../../../../shared/workflow/runtime/actions/businessOperations/crmWorkerDal';
+import { clientCadenceFrequencyActionError } from '../../../../../packages/billing/src/lib/billing/clientCadenceFrequencyActionError';
+import { rethrowAsStandardError } from '../../../../../shared/workflow/runtime/actions/businessOperations/shared';
+import { localizeWorkflowCadenceError } from '../../../../../ee/server/src/components/workflow-run-studio/workflowRunDisplayError';
 
 const db = ((table: string) => {
   const query: any = {
@@ -29,7 +29,7 @@ const db = ((table: string) => {
 }) as any;
 
 const resources = Object.fromEntries(['msp/contract-lines', 'features/billing'].map(ns => [ns,
-  JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../server/public/locales/de', ns + '.json'), 'utf8')),
+  JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../public/locales/de', ns + '.json'), 'utf8')),
 ]));
 
 describe('quote conversion cadence refusals reach callers before any write', () => {

@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { assertContractLineClientScope, assertContractConfigurationClientScope } from '../src/lib/billing/contractLineClientScope';
 
@@ -35,9 +37,15 @@ vi.mock('@alga-psa/auth', () => ({
     return localizeActionError(await fn(...args));
   },
 }));
+// The locale file is READ, never imported: importing it from this package would
+// make nx see @alga-psa/billing -> server and report a new dependency cycle, so
+// this follows the other localization tests here and resolves it with fs.
+function readLocale(relativePath: string): any {
+  return JSON.parse(fs.readFileSync(path.resolve(__dirname, relativePath), 'utf8'));
+}
 vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
   getServerTranslation: async () => {
-    const resources = await import('../../../server/public/locales/fr/msp/contracts.json');
+    const resources = readLocale('../../../server/public/locales/fr/msp/contracts.json');
     return { t: (key: string, options: any) => key === 'errors.contract.lineClientScopeDenied'
       ? resources.errors.contract.lineClientScopeDenied : options.defaultValue };
   },
