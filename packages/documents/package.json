@@ -146,8 +146,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@alga-psa/projects": "*",
-    "@alga-psa/tickets": "*",
     "@alga-psa/auth": "*",
     "@alga-psa/authorization": "*",
     "@alga-psa/core": "*",

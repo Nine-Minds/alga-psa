@@ -2,8 +2,8 @@ import { hasPermission } from '@alga-psa/auth';
 import { tenantDb } from '@alga-psa/db';
 import type { IUser } from '@alga-psa/types';
 import type { Knex } from 'knex';
-import { authorizeTicketRecordAccess } from '@alga-psa/tickets/lib/ticketRecordAuthorization';
-import { createProjectReadAuthorizer } from '@alga-psa/projects/lib/projectReadAuthorization';
+import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { createProjectReadAuthorizer } from '@alga-psa/authorization/projectReadAuthorization';
 
 export type AssociationEntityType =
   | 'client' | 'contact' | 'asset' | 'project_task' | 'ticket' | 'contract' | 'opportunity';
