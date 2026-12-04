@@ -28,6 +28,8 @@ interface AddContractLinesDialogProps {
   contractId: string;
   onAdd: () => Promise<void>;
   currencyCode: string;
+  /** The contract's client, or null when none is assigned; tells a missing cycle apart from a missing client. */
+  clientId?: string | null;
   /** `clients.billing_cycle` of the contract's client; drives the frequency choice. */
   clientBillingCycle?: string | null;
   /** True while the owning client's schedule fetch is still outstanding. */
@@ -40,6 +42,7 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
   contractId,
   onAdd,
   currencyCode,
+  clientId = null,
   clientBillingCycle,
   isClientBillingCycleLoading = false,
 }) => {
@@ -48,9 +51,19 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
   const [isAdding, setIsAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The frequency choice is settled before the first copy, so Add stays
-  // disabled without the cycle. Settled and still unreadable means the reason
-  // has to be on the screen, not just a greyed-out button.
-  const isClientCycleUnreadable = !clientBillingCycle && !isClientBillingCycleLoading;
+  // disabled while a client's cycle is still missing. Settled and still
+  // unreadable means the reason has to be on the screen, not just a greyed-out
+  // button.
+  //
+  // A contract with NO client assigned is not that case: there is no schedule
+  // for a preset frequency to diverge from, nothing to decide here, and the copy
+  // keeps the preset's own frequency (`resolveClientCadenceFrequencyIntent`
+  // returns `ok-client-cycle` for a null cycle). Gating on the cycle there would
+  // disable Add for good and blame a billing permission no administrator can
+  // grant, because no client exists to be permitted to.
+  const hasClient = !!clientId;
+  const isClientCycleUnreadable = hasClient && !clientBillingCycle && !isClientBillingCycleLoading;
+  const awaitsClientCycle = hasClient && !clientBillingCycle;
 
   const presetSelection = useContractLinePresetSelection({
     frequencyApprovalContext: JSON.stringify([contractId, clientBillingCycle]),
@@ -86,7 +99,7 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
   };
 
   const handleAdd = async () => {
-    if (selectedPresetIds.size === 0 || !clientBillingCycle) return;
+    if (selectedPresetIds.size === 0 || awaitsClientCycle) return;
 
     // Presets are copied in parallel, each in its own transaction, so a refusal
     // during the copy would add some and not others. Ask before the first write.
@@ -147,7 +160,7 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
           <Button
             id="confirm-add-contract-lines"
             onClick={handleAdd}
-            disabled={selectedPresetIds.size === 0 || isAdding || !clientBillingCycle}
+            disabled={selectedPresetIds.size === 0 || isAdding || awaitsClientCycle}
           >
             {isAdding
               ? t('addLines.actions.adding', { defaultValue: 'Adding...' })

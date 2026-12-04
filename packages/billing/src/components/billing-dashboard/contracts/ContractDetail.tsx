@@ -1878,7 +1878,12 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                       <div className="space-y-1">
                         {headerFrequencyFollowsClient ? (
                           <>
-                          {!contractClientBillingCycle && <ClientCadenceCycleUnavailableNotice />}
+                          {/* A contract with no client assigned has no schedule
+                              to read, so the read-access sentence would name a
+                              fix no administrator can perform. The notice below
+                              still says what the lines follow and where their
+                              frequency is set. */}
+                          {contractClientId && !contractClientBillingCycle && <ClientCadenceCycleUnavailableNotice />}
                           <ClientCadenceFrequencyNotice
                             clientBillingCycle={contractClientBillingCycle}
                             pointerTarget="contract-lines-tab"

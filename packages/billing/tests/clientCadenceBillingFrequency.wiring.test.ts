@@ -381,7 +381,9 @@ describe('client-cadence frequency: the authoring screens', () => {
     expect(detail).toContain(
       "summary !== null && summary.billedClientCadenceLineCount > 0 && summary.billedContractCadenceLineCount === 0",
     );
-    expect(detail).toContain('!contractClientBillingCycle && <ClientCadenceCycleUnavailableNotice');
+    // The read-access reason is claimed only where there is a client to be
+    // permitted to: a contract with no client assigned has no schedule to read.
+    expect(detail).toContain('contractClientId && !contractClientBillingCycle && <ClientCadenceCycleUnavailableNotice');
     expect(detail).toContain('pointerTarget="contract-lines-tab"');
     // The stat is derived from the lines' effective schedules: a contract whose
     // only line is a quarterly contract-cadence line never reads the monthly

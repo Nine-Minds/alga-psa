@@ -2589,6 +2589,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
             contractId={contract.contract_id}
             onAdd={handleAddContractLines}
             currencyCode={contract.currency_code || 'USD'}
+            clientId={clientId}
             clientBillingCycle={clientBillingCycle}
             isClientBillingCycleLoading={isClientScheduleLoading}
           />

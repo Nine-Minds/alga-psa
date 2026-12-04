@@ -194,6 +194,7 @@ describe('a blocked save says why the client billing cycle is missing', () => {
         onClose={vi.fn()}
         contractId="contract-1"
         currencyCode="USD"
+        clientId="client-1"
         clientBillingCycle={null}
         isClientBillingCycleLoading
         onAdd={vi.fn(async () => {})}
@@ -210,6 +211,7 @@ describe('a blocked save says why the client billing cycle is missing', () => {
         onClose={vi.fn()}
         contractId="contract-1"
         currencyCode="USD"
+        clientId="client-1"
         clientBillingCycle={null}
         isClientBillingCycleLoading={false}
         onAdd={vi.fn(async () => {})}
@@ -218,6 +220,48 @@ describe('a blocked save says why the client billing cycle is missing', () => {
 
     await screen.findByText(REASON);
     expect((document.getElementById('confirm-add-contract-lines') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  // A contract with no owner and no assignment makes `ContractLines` pass
+  // `clientId: null`, so the cycle can never arrive. Gating Add on the cycle
+  // there disabled it for good behind the billing-read-access sentence, which
+  // names a fix no administrator can perform: there is no client to permit. The
+  // copy itself never needed the cycle — with none to compare against, the
+  // preset's own frequency is stored, exactly as before this card.
+  it('add lines: no client assigned is not a dead end, and claims no permission', async () => {
+    actionMocks.getContractLinePresets.mockResolvedValue([{
+      preset_id: 'preset-quarterly',
+      preset_name: 'Quarterly Care',
+      contract_line_type: 'Fixed',
+      billing_frequency: 'quarterly',
+    }]);
+    actionMocks.getContractLinePresetServiceCounts.mockResolvedValue({ 'preset-quarterly': 0 });
+    actionMocks.copyPresetToContractLine.mockResolvedValue('line-1');
+
+    render(
+      <AddContractLinesDialog
+        isOpen
+        onClose={vi.fn()}
+        contractId="contract-1"
+        currencyCode="USD"
+        clientId={null}
+        clientBillingCycle={null}
+        isClientBillingCycleLoading={false}
+        onAdd={vi.fn(async () => {})}
+      />,
+    );
+
+    fireEvent.click(await screen.findByText('Quarterly Care'));
+    fireEvent.click(document.getElementById('preset-preset-quarterly')!);
+
+    expect(unavailableNotice()).toBeNull();
+    expect(document.body.textContent).not.toMatch(/ask an administrator/i);
+
+    const addButton = document.getElementById('confirm-add-contract-lines') as HTMLButtonElement;
+    expect(addButton.disabled).toBe(false);
+
+    fireEvent.click(addButton);
+    await waitFor(() => expect(actionMocks.copyPresetToContractLine).toHaveBeenCalledTimes(1));
   });
 
   it('add lines: says nothing once the cycle is readable', async () => {
