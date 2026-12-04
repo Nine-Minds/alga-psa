@@ -333,8 +333,8 @@ export default function TaskDocumentsSimple({
         await handleDocumentMutation();
       }
 
-      handleCloseDrawer();
-      setIsCreatingNew(false);
+      // Persistence succeeded; close without treating the saved draft as unsaved.
+      executeDrawerClose();
       setSelectedFolderPath(null); // Reset folder selection
     } catch (error) {
       handleError(error, docT('createFailed', 'Failed to create document'));
@@ -829,7 +829,6 @@ export default function TaskDocumentsSimple({
                 onClick={() => {
                   if (isCreatingNew) {
                     handleCloseDrawer();
-                    setIsCreatingNew(false);
                   } else {
                     setIsEditMode(false);
                     setHasContentChanged(false);
