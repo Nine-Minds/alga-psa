@@ -77,7 +77,7 @@ vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () 
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
-import { cleanupOrderKeysForStatus, reorderTask, bulkAddTagsToTasks } from './projectTaskActions';
+import { cleanupOrderKeysForStatus, reorderTask, reorderTasksInStatus, bulkAddTagsToTasks } from './projectTaskActions';
 
 describe('task ordering, cleanup, and bulk tags authorize persisted changes', () => {
   beforeEach(() => {
@@ -90,6 +90,7 @@ describe('task ordering, cleanup, and bulk tags authorize persisted changes', ()
 
   const orderActions = {
     reorder: () => reorderTask('task1'),
+    reorderLegacyBatch: () => reorderTasksInStatus([{ taskId: 'task1', newWbsCode: '1.2' }]),
     cleanup: () => cleanupOrderKeysForStatus('phase1', 'map1'),
   };
 
@@ -107,17 +108,24 @@ describe('task ordering, cleanup, and bulk tags authorize persisted changes', ()
     expect(state.cleanupCalls).toEqual([]);
   });
 
-  it.each(Object.keys(orderActions) as Array<keyof typeof orderActions>)('%s blocks order_key field redaction before writes', async (action) => {
-    state.decision = { allowed: true, redactedFields: ['project_task.order_key'] };
+  it.each(Object.keys(orderActions) as Array<keyof typeof orderActions>)('%s blocks its persisted ordering field redaction before writes', async (action) => {
+    state.decision = { allowed: true, redactedFields: [action === 'reorderLegacyBatch' ? 'project_task.wbs_code' : 'project_task.order_key'] };
     await orderActions[action]();
     expect(state.taskUpdates).toEqual([]);
     expect(state.cleanupCalls).toEqual([]);
   });
 
+  it.each(['project_task.wbs_code', 'project_task.updated_at'])('batch ordering blocks persisted field redaction %s', async (field) => {
+    state.decision = { allowed: true, redactedFields: [field] };
+    await reorderTasksInStatus([{ taskId: 'task1', newWbsCode: '1.2' }]);
+    expect(state.taskUpdates).toEqual([]);
+  });
+
   it.each(Object.keys(orderActions) as Array<keyof typeof orderActions>)('%s performs its persistence when unrestricted', async (action) => {
     await orderActions[action]();
     if (action === 'reorder') expect(state.taskUpdates).toEqual([{ order_key: 'a1', updated_at: expect.any(Date) }]);
-    else expect(state.cleanupCalls).toHaveLength(1);
+    if (action === 'reorderLegacyBatch') expect(state.taskUpdates).toEqual([{ wbs_code: '1.2', updated_at: expect.any(Date) }]);
+    if (action === 'cleanup') expect(state.cleanupCalls).toHaveLength(1);
   });
 
   it.each([

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   decision: { allowed: true, redactedFields: [] as string[] },
+  decisionsByProject: new Map<string, { allowed: boolean; redactedFields: string[] }>(),
   task: { task_id: 'task1', phase_id: 'phase1', project_status_mapping_id: 'mapping1', order_key: 'a0', wbs_code: '1.1' } as Record<string, any>,
   phase: { phase_id: 'phase1', project_id: 'p1' } as Record<string, any>,
   mapping: { project_status_mapping_id: 'mapping2', project_id: 'p1' } as Record<string, any>,
@@ -13,6 +14,7 @@ const state = vi.hoisted(() => ({
   missingLink: false,
   foreignPhase: false,
   foreignTask: false,
+  ticketProjects: ['p1'],
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -43,6 +45,7 @@ vi.mock('@alga-psa/db', () => ({
           let row: Record<string, any> | undefined;
           if (table === 'project_tasks') row = state.foreignTask ? undefined : state.task;
           if (table === 'project_phases') row = state.foreignPhase ? undefined : state.phase;
+          if (table === 'task_resources') row = { assignment_id: 'assignment1', task_id: 'task1', additional_user_id: 'u2' };
           if (table === 'project_status_mappings') row = state.mapping;
           if (table === 'task_checklist_items') row = state.missingChecklist ? undefined : state.checklist;
           if (table === 'project_ticket_links') row = state.missingLink ? undefined : state.link;
@@ -54,6 +57,7 @@ vi.mock('@alga-psa/db', () => ({
           }
           if (table === 'project_tasks' && alias === 'pt' && column === 'pp.project_id') return { project_id: state.phase.project_id };
           if (table === 'task_checklist_items' && alias === 'tci') return { project_id: state.phase.project_id };
+          if (table === 'task_resources' && alias === 'tr' && column === 'pp.project_id') return { project_id: 'p1' };
           return { ...row };
         },
         async update(changes: Record<string, unknown>) {
@@ -61,6 +65,12 @@ vi.mock('@alga-psa/db', () => ({
           if (table === 'project_tasks') Object.assign(state.task, changes);
           if (table === 'project_ticket_links') Object.assign(state.link, changes);
           return 1;
+        },
+        insert() { state.writes.push(`${table}:insert`); return query; },
+        async del() { state.writes.push(`${table}:delete`); return 1; },
+        then(resolve: (rows: unknown[]) => unknown, reject: (error: unknown) => unknown) {
+          const rows = table === 'project_ticket_links' ? state.ticketProjects.map((project_id) => ({ project_id })) : [];
+          return Promise.resolve(rows).then(resolve, reject);
         },
       };
       return query;
@@ -91,6 +101,8 @@ vi.mock('../models/projectTask', () => ({ default: {
     state.link.bill_under_project = billUnderProject;
   },
   deleteTaskTicketLink: async () => { state.writes.push('project_ticket_links:delete'); state.link = {}; },
+  deleteTaskTicketLinksByTicketId: async () => { state.writes.push('project_ticket_links:delete-by-ticket'); state.link = {}; },
+  removeTaskResource: async () => { state.writes.push('task_resources:delete'); },
 } }));
 vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: async (_trx: unknown, _tenant: string, project_id: string) => ({ project_id, client_id: 'c1', assigned_to: 'u1' }),
@@ -98,10 +110,11 @@ vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   generateNextWbsCode: async () => '1.2',
 } }));
 vi.mock('../lib/projectReadAuthorization', () => ({
-  createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async () =>
-    action === 'read' ? { allowed: true, redactedFields: [] } : state.decision,
+  createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string }) =>
+    action === 'read' ? { allowed: true, redactedFields: [] } : state.decisionsByProject.get(project.project_id ?? '') ?? state.decision,
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
+vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({ assertHumanWorkAssignee: async () => undefined }));
 vi.mock('@alga-psa/tags/actions/tagActions', () => ({ bulkApplyTagsToEntities: vi.fn(), findTagsByEntityIds: vi.fn() }));
 vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () => false }));
 vi.mock('../lib/orderingUtils', () => ({ OrderingService: { generateKeyForPosition: () => 'a1' } }));
@@ -111,7 +124,10 @@ import {
   addTicketLinkAction,
   setTicketLinkBillingAction,
   addTaskResourceAction,
+  addTaskResourcesAction,
+  removeTaskResourceAction,
   deleteTaskTicketLinkAction,
+  deleteTaskTicketLinksByTicketIdAction,
   updateChecklistItem,
   updateTaskStatus,
 } from './projectTaskActions';
@@ -124,13 +140,17 @@ const calls = {
   linkAdd: () => addTicketLinkAction('p1', 'task1', 'ticket1', 'phase1'),
   billing: () => setTicketLinkBillingAction('link1', false),
   resourceAdd: () => addTaskResourceAction('task1', 'u2'),
+  resourcesAdd: () => addTaskResourcesAction('task1', ['u2']),
+  resourceRemove: () => removeTaskResourceAction('assignment1'),
   linkDelete: () => deleteTaskTicketLinkAction('link1'),
+  ticketLinksDelete: () => deleteTaskTicketLinksByTicketIdAction('ticket1'),
 } as const;
 const persistedState = () => structuredClone({ task: state.task, checklist: state.checklist, link: state.link });
 
 describe('remaining task mutation routes enforce effective project update authorization', () => {
   beforeEach(() => {
     state.decision = { allowed: true, redactedFields: [] };
+    state.decisionsByProject.clear();
     state.task = { task_id: 'task1', phase_id: 'phase1', project_status_mapping_id: 'mapping1', order_key: 'a0', wbs_code: '1.1' };
     state.phase = { phase_id: 'phase1', project_id: 'p1' };
     state.mapping = { project_status_mapping_id: 'mapping2', project_id: 'p1' };
@@ -139,6 +159,7 @@ describe('remaining task mutation routes enforce effective project update author
     state.writes = [];
     state.callbacks = [];
     state.missingChecklist = state.missingLink = state.foreignPhase = state.foreignTask = false;
+    state.ticketProjects = ['p1'];
   });
 
   it.each(Object.keys(calls) as Array<keyof typeof calls>)('%s rejects denied effective update access after a clean parent read', async (route) => {
@@ -162,7 +183,8 @@ describe('remaining task mutation routes enforce effective project update author
   it.each([
     ['status', 'project_tasks.*'], ['checklistAdd', 'task_checklist_items.*'],
     ['checklistUpdate', 'task_checklist_items.*'], ['linkAdd', 'project_ticket_link.*'],
-    ['billing', 'project_ticket_link.*'], ['resourceAdd', 'task_resources.*'], ['linkDelete', 'project_ticket_links.*'],
+    ['billing', 'project_ticket_link.*'], ['resourceAdd', 'task_resources.*'], ['resourcesAdd', 'task_resources.*'],
+    ['resourceRemove', 'task_resources.*'], ['linkDelete', 'project_ticket_links.*'], ['ticketLinksDelete', 'project_ticket_links.*'],
   ] as const)('%s rejects child-resource wildcard redaction %s', async (route, wildcard) => {
     state.decision = { allowed: true, redactedFields: [wildcard] };
     const before = persistedState();
@@ -179,7 +201,11 @@ describe('remaining task mutation routes enforce effective project update author
     ['billing', 'project_ticket_link.bill_under_project'],
     ['resourceAdd', 'task_resources.additional_user_id'],
     ['resourceAdd', 'task_resources.assigned_to'],
+    ['resourcesAdd', 'task_resources.additional_user_id'],
+    ['resourcesAdd', 'task_resources.assigned_to'],
+    ['resourceRemove', 'task_resources.additional_user_id'],
     ['linkDelete', 'project_ticket_links.ticket_id'],
+    ['ticketLinksDelete', 'project_ticket_links.ticket_id'],
   ] as const)('%s rejects persisted field redaction %s', async (route, field) => {
     state.decision = { allowed: true, redactedFields: [field] };
     if (route === 'checklistAdd') state.checklist = {};
@@ -246,5 +272,16 @@ describe('remaining task mutation routes enforce effective project update author
     state.missingLink = true;
     await calls.billing();
     expect(state.writes).toEqual([]);
+  });
+
+  it('authorizes every parent before deleting links for a ticket', async () => {
+    state.ticketProjects = ['p1', 'p2'];
+    state.decisionsByProject.set('p2', { allowed: false, redactedFields: [] });
+    const before = persistedState();
+
+    await calls.ticketLinksDelete();
+
+    expect(state.writes).toEqual([]);
+    expect(persistedState()).toEqual(before);
   });
 });

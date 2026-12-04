@@ -9,6 +9,8 @@ const state = vi.hoisted(() => ({
     state.mappings.push({ project_status_mapping_id: 'map-created', project_id: 'p1', ...mapping } as any);
   }),
   authorizationInputs: [] as Array<{ action: string; client_id?: string | null; assigned_to?: string | null }>,
+  coarseUpdateAllowed: true,
+  statusWrites: [] as string[],
 }));
 
 function queryRows(table: string): unknown[] {
@@ -23,7 +25,7 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: (...args: any[]) => unknown) => (...args: unknown[]) => fn({ user_id: 'u1', user_type: 'internal', roles: [] }, { tenant: 't1' }, ...args),
   withOptionalAuth: (fn: (...args: any[]) => unknown) => (...args: unknown[]) => fn({ user_id: 'u1', user_type: 'internal', roles: [] }, { tenant: 't1' }, ...args),
 }));
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_user: unknown, _resource: string, action: string) => action !== 'update' || state.coarseUpdateAllowed }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {} }),
   withTransaction: async (_db: unknown, fn: (trx: unknown) => unknown) => fn({ raw: (sql: string) => sql }),
@@ -53,6 +55,11 @@ vi.mock('../models/project', () => ({ default: {
     state.addMapping(args[0], args[1] as string, args[2] as string, args[3] as Record<string, unknown>);
     return {} as any;
   },
+  addStatusToProject: async () => {
+    state.statusWrites.push('statuses');
+    state.statusWrites.push('project_status_mappings');
+    return { status_id: 'status-new' };
+  },
 } }));
 vi.mock('../lib/projectReadAuthorization', () => ({
   createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => async (project: { project_id?: string; client_id?: string | null; assigned_to?: string | null }) => {
@@ -69,6 +76,8 @@ describe('project phase and status tree projection', () => {
   beforeEach(() => {
     state.decisions.clear();
     state.authorizationInputs = [];
+    state.coarseUpdateAllowed = true;
+    state.statusWrites = [];
     state.mappings = [{ project_status_mapping_id: 'map1', mapping_id: 'map1', project_id: 'p1', phase_id: null, status_id: null, standard_status_id: 'ss1', is_standard: true, custom_name: null, display_order: 1, is_visible: true, name: 'Ready', is_closed: false }];
     state.addMapping.mockClear();
   });
@@ -125,6 +134,16 @@ describe('project phase and status tree projection', () => {
     expect(state.addMapping).not.toHaveBeenCalled();
   });
 
+  it('keeps read-only tree responses and skips bootstrap without coarse project:update permission', async () => {
+    state.mappings = [];
+    state.coarseUpdateAllowed = false;
+
+    const result = await getProjectTreeData('p1');
+
+    expect(result).toMatchObject([{ label: 'Visible project', children: [{ label: 'Private phase' }] }]);
+    expect(state.addMapping).not.toHaveBeenCalled();
+  });
+
   it('bootstraps defaults for unrestricted update access and preserves allowed phase labels', async () => {
     state.mappings = [];
 
@@ -149,9 +168,44 @@ describe('project phase and status tree projection', () => {
     expect(state.addMapping).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['read mapping custom name', ['project_status_mappings.custom_name'], []],
+    ['read mapping wildcard', ['project_status_mappings.*'], []],
+    ['update generated id', [], ['project_status_mappings.project_status_mapping_id']],
+    ['update tenant', [], ['project_status_mappings.tenant']],
+  ])('does not bootstrap when %s restricts a persisted mapping field', async (_name, readFields, updateFields) => {
+    state.mappings = [];
+    state.decisions.set('p1', { allowed: true, redactedFields: readFields });
+    state.decisions.set('update:p1', { allowed: true, redactedFields: updateFields });
+
+    await getProjectTreeData('p1');
+
+    expect(state.addMapping).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['mapping identifier', 'project_status_mappings.project_status_mapping_id'],
+    ['mapping tenant', 'project_status_mappings.tenant'],
+  ])('does not create custom statuses when %s is update-redacted', async (_name, field) => {
+    const { addStatusToProject } = await import('./projectActions');
+    state.decisions.set('update:p1', { allowed: true, redactedFields: [field] });
+
+    await addStatusToProject('p1', { name: 'New', status_type: 'project_task' } as any);
+
+    expect(state.statusWrites).toEqual([]);
+  });
+
+  it('creates a custom status and mapping when all persisted fields are writable', async () => {
+    const { addStatusToProject } = await import('./projectActions');
+
+    await addStatusToProject('p1', { name: 'New', status_type: 'project_task' } as any);
+
+    expect(state.statusWrites).toEqual(['statuses', 'project_status_mappings']);
+  });
+
   it.each(['client_id', 'assigned_to'])('retains the original project decision when %s is also redacted', async (parentField) => {
     state.projects[0].client_id = 'client-original';
-    state.decisions.set('p1', { allowed: true, redactedFields: [parentField, 'project_phases.phase_name', 'standard_status.name'] });
+    state.decisions.set('p1', { allowed: true, redactedFields: [parentField, 'project_tasks.task_name'] });
     state.decisions.set('update:p1', { allowed: true, redactedFields: [] });
     state.mappings = [];
 

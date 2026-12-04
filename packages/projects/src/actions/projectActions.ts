@@ -987,6 +987,9 @@ export const getProjectTreeData = withAuth(async (user, { tenant }, projectId?: 
     if (denied) return denied;
 
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      // Tree reads remain available to read-only users, but the lazy default
+      // mapping bootstrap is a write and requires the coarse project:update grant.
+      const coarseUpdateDenied = await checkPermission(user, 'project', 'update', trx);
       const projects = projectId ?
         [await ProjectModel.getById(trx, tenant, projectId)] :
         await ProjectModel.getAll(trx, tenant, true);
@@ -1034,14 +1037,19 @@ export const getProjectTreeData = withAuth(async (user, { tenant }, projectId?: 
 
           if (!statusMappings || statusMappings.length === 0) {
             const updateDecision = await authorizeProjectUpdate(originalProject);
-            const canBootstrap = updateDecision.allowed && !isWholeProjectRedacted(updateDecision.redactedFields ?? []);
+            const canBootstrap = !coarseUpdateDenied && updateDecision.allowed && !isWholeProjectRedacted(updateDecision.redactedFields ?? []);
             if (canBootstrap) {
               try {
-                assertProjectChildFieldsWritable(updateDecision.redactedFields ?? [], 'project_status_mappings', [
-                  'project_id', 'phase_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible',
-                ]);
-                assertProjectChildFieldsWritable(updateDecision.redactedFields ?? [], 'statuses', ['name', 'is_closed']);
-                assertProjectChildFieldsWritable(updateDecision.redactedFields ?? [], 'standard_statuses', ['name', 'is_closed']);
+                const mappingFields = [
+                  'project_status_mapping_id', 'tenant', 'project_id', 'phase_id', 'status_id',
+                  'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible',
+                  'created_at', 'updated_at',
+                ];
+                for (const decision of [readDecision, updateDecision]) {
+                  assertProjectChildFieldsWritable(decision.redactedFields ?? [], 'project_status_mappings', mappingFields);
+                  assertProjectChildFieldsWritable(decision.redactedFields ?? [], 'statuses', ['name', 'is_closed']);
+                  assertProjectChildFieldsWritable(decision.redactedFields ?? [], 'standard_statuses', ['name', 'is_closed']);
+                }
                 const standardStatuses = await ProjectModel.getStandardStatusesByType(trx, tenant, 'project_task');
                 await Promise.all(standardStatuses.map((status): Promise<IProjectStatusMapping> =>
                   ProjectModel.addProjectStatusMapping(trx, tenant, projectId, {
@@ -2613,7 +2621,8 @@ export const addStatusToProject = withAuth(async (user, { tenant }, projectId: s
                 ...Object.keys(statusData), 'status_id', 'tenant',
             ]);
             assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_status_mappings', [
-                'project_id', 'status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible',
+                'project_status_mapping_id', 'tenant', 'project_id', 'status_id', 'is_standard',
+                'custom_name', 'display_order', 'is_visible', 'created_at', 'updated_at',
             ]);
             return await ProjectModel.addStatusToProject(trx, tenant, projectId, statusData);
         });
