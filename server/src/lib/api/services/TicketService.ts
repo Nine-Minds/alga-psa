@@ -164,7 +164,7 @@ import { generatePreviewsForDocument } from '@alga-psa/documents/lib/documentPre
 import { attachDocument } from './documents/attachDocument';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
-import { addMaterial, InsufficientStockError, MaterialValidationError } from '@alga-psa/inventory/lib';
+import { addMaterial, listMaterials, InsufficientStockError, MaterialValidationError } from '@alga-psa/inventory/lib';
 import { v4 as uuidv4 } from 'uuid';
 // import { performanceTracker } from '../../analytics/performanceTracking';
 
@@ -1782,17 +1782,9 @@ export class TicketService extends BaseService<ITicket> {
     const { knex } = await this.getKnex();
     this.assertValidTicketId(ticketId);
 
-    const scopedDb = tenantDb(knex, context.tenant);
-    const materialQuery = tenantScopedTable(knex, 'ticket_materials as tm', context.tenant);
-    scopedDb.tenantJoin(materialQuery, 'service_catalog as sc', 'tm.service_id', 'sc.service_id', { type: 'left' });
-    const materials = await materialQuery
-      .where({
-        'tm.ticket_id': ticketId,
-      })
-      .select('tm.*', 'sc.service_name as service_name', 'sc.sku as sku')
-      .orderBy('tm.created_at', 'desc');
-
-    return materials as ITicketMaterial[];
+    // Same core read path as the MSP UI: joins the product, contract_name and the delivered
+    // asset's ownership, and adds is_serialized / quantity_locked.
+    return (await listMaterials(knex, context.tenant, 'ticket', ticketId)) as ITicketMaterial[];
   }
 
   async addTicketMaterial(
@@ -1820,6 +1812,10 @@ export class TicketService extends BaseService<ITicket> {
           currency_code: data.currency_code,
           description: data.description ?? null,
           unit_id: data.unit_id ?? null,
+          // Omitted billing_mode lets the core default to 'billable'; the core owns the rules.
+          billing_mode: data.billing_mode,
+          contract_id: data.contract_id ?? null,
+          asset_ownership: data.asset_ownership ?? null,
         },
         context.userId ?? null,
       )) as { ticket_material_id?: string };
@@ -1845,6 +1841,7 @@ export class TicketService extends BaseService<ITicket> {
     }
 
     const material = await this.getTicketMaterialById(
+      ticketId,
       created.ticket_material_id as string,
       context,
     );
@@ -1880,22 +1877,12 @@ export class TicketService extends BaseService<ITicket> {
   }
 
   private async getTicketMaterialById(
+    ticketId: string,
     ticketMaterialId: string,
     context: ServiceContext,
   ): Promise<ITicketMaterial | null> {
-    const { knex } = await this.getKnex();
-
-    const scopedDb = tenantDb(knex, context.tenant);
-    const materialQuery = tenantScopedTable(knex, 'ticket_materials as tm', context.tenant);
-    scopedDb.tenantJoin(materialQuery, 'service_catalog as sc', 'tm.service_id', 'sc.service_id', { type: 'left' });
-    const material = await materialQuery
-      .where({
-        'tm.ticket_material_id': ticketMaterialId,
-      })
-      .select('tm.*', 'sc.service_name as service_name', 'sc.sku as sku')
-      .first();
-
-    return (material as ITicketMaterial | undefined) ?? null;
+    const materials = await this.getTicketMaterials(ticketId, context);
+    return materials.find((material) => material.ticket_material_id === ticketMaterialId) ?? null;
   }
 
   private assertValidTicketId(id: string): void {

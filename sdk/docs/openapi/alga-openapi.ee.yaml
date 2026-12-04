@@ -20283,11 +20283,154 @@ components:
             - string
             - "null"
           maxLength: 1000
+        unit_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Stock unit to deliver; required for serial-numbered products.
+        billing_mode:
+          type: string
+          enum:
+            - billable
+            - non_billable
+            - contract_covered
+          description: Defaults to 'billable'. non_billable and contract_covered rows keep
+            stock/COGS/history but are never invoiced and require rate 0.
+        contract_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Covering contract; only for billing_mode 'contract_covered'. Must
+            be an active contract assigned to the ticket's client.
+        asset_ownership:
+          type:
+            - string
+            - "null"
+          enum:
+            - client
+            - msp
+            - null
+          description: Ownership ('client' or 'msp') of the asset created on delivery;
+            omit to use the product default.
       required:
         - service_id
         - quantity
         - rate
         - currency_code
+      description: Material to add to a ticket. rate is integer minor units.
+        billing_mode defaults to billable; asset_ownership applies only to
+        serialized products that create an asset on delivery.
+    WorkV1TicketMaterialResource:
+      type: object
+      properties:
+        ticket_material_id:
+          type: string
+          format: uuid
+        ticket_id:
+          type: string
+          format: uuid
+        client_id:
+          type: string
+          format: uuid
+        service_id:
+          type: string
+          format: uuid
+        service_name:
+          type:
+            - string
+            - "null"
+        sku:
+          type:
+            - string
+            - "null"
+        is_serialized:
+          type: boolean
+        quantity:
+          type: number
+        rate:
+          type: number
+          description: Integer minor units (cents).
+        currency_code:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+        is_billed:
+          type: boolean
+        billed_invoice_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        billed_at:
+          type:
+            - string
+            - "null"
+        billing_mode:
+          type: string
+          enum:
+            - billable
+            - non_billable
+            - contract_covered
+          description: billable rows invoice; non_billable and contract_covered never do.
+        contract_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        contract_name:
+          type:
+            - string
+            - "null"
+        asset_ownership:
+          type:
+            - string
+            - "null"
+          enum:
+            - client
+            - msp
+            - null
+          description: Ownership of the asset created by this material's delivery; null
+            when no asset was created.
+        quantity_locked:
+          type: boolean
+        created_at:
+          type:
+            - string
+            - "null"
+        updated_at:
+          type:
+            - string
+            - "null"
+      required:
+        - ticket_material_id
+        - ticket_id
+        - client_id
+        - service_id
+        - quantity
+        - rate
+        - currency_code
+        - is_billed
+        - billing_mode
+    WorkV1TicketMaterialEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/WorkV1TicketMaterialResource"
+      required:
+        - data
+    WorkV1TicketMaterialListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkV1TicketMaterialResource"
+      required:
+        - data
     WorkV1TicketChecklistItemParams:
       type: object
       properties:
@@ -115469,11 +115612,12 @@ paths:
           in: header
       responses:
         "200":
-          description: Ticket materials.
+          description: Ticket materials, newest first, with billing_mode, contract_id,
+            contract_name and asset_ownership.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/WorkV1ApiSuccess"
+                $ref: "#/components/schemas/WorkV1TicketMaterialListEnvelope"
         "400":
           description: "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the
             act-as header was sent with a key that cannot act as another user."
@@ -115529,8 +115673,13 @@ paths:
                 $ref: "#/components/schemas/WorkV1ApiError"
     post:
       summary: Add a ticket material
-      description: Associates a service item (material/supply) with a ticket,
-        specifying quantity, rate, and currency. Returns the created material.
+      description: "Associates a service item (material/supply) with a ticket,
+        specifying quantity, rate, and currency. Optional billing_mode
+        (billable, non_billable, contract_covered), contract_id and
+        asset_ownership are validated by the materials core: non-billable and
+        contract-covered rows require rate 0, contract_id requires
+        contract_covered and an active contract of the ticket client. Returns
+        the created material."
       tags:
         - Work Management v1
       security:
@@ -115584,10 +115733,12 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/WorkV1ApiSuccess"
+                $ref: "#/components/schemas/WorkV1TicketMaterialEnvelope"
         "400":
-          description: "Validation or request parsing failure. ACT_AS_NOT_SUPPORTED: the
-            act-as header was sent with a key that cannot act as another user."
+          description: "Invalid body or billing combination (field path reported, e.g.
+            contract_id or rate); insufficient or reserved stock (path:
+            quantity). ACT_AS_NOT_SUPPORTED: the act-as header was sent with a
+            key that cannot act as another user."
           content:
             application/json:
               schema:

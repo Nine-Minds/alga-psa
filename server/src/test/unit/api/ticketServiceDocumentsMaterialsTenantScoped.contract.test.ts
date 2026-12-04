@@ -43,7 +43,8 @@ describe('ticket service documents and materials tenant-scoped query contract', 
     expect(deleteSection).not.toContain('.where({ association_id: doc.association_id, tenant: context.tenant })');
     expect(deleteSection).not.toContain('.where({ document_id: documentId, tenant: context.tenant })');
 
-    expect(materialsSection).toContain("tenantScopedTable(knex, 'ticket_materials as tm', context.tenant)");
+    // Reads delegate to the core listMaterials (tenant-scoped via tenantDb there), the same path the UI uses.
+    expect(materialsSection).toContain("listMaterials(knex, context.tenant, 'ticket', ticketId)");
     expect(materialsSection).not.toContain("'tm.tenant': context.tenant");
 
     // addTicketMaterial delegates to the canonical materials service (F048);
@@ -63,8 +64,15 @@ describe('ticket service documents and materials tenant-scoped query contract', 
     expect(getDocumentSection).toContain("tenantScopedTable(knex, 'documents as d', context.tenant)");
     expect(getDocumentSection).not.toContain("'d.tenant': context.tenant");
 
-    expect(getMaterialSection).toContain("tenantScopedTable(knex, 'ticket_materials as tm', context.tenant)");
+    expect(getMaterialSection).toContain('this.getTicketMaterials(ticketId, context)');
     expect(getMaterialSection).not.toContain("'tm.tenant': context.tenant");
+
+    // S6: the billing fields are forwarded to the core, which owns validation.
+    expect(addMaterialSection).toContain('billing_mode: data.billing_mode');
+    expect(addMaterialSection).toContain('contract_id: data.contract_id ?? null');
+    expect(addMaterialSection).toContain('asset_ownership: data.asset_ownership ?? null');
+    expect(materialsLibSource).toContain('as asset_ownership');
+    expect(materialsLibSource).toContain("sm.movement_type = 'consume'");
 
     expect(documentTypeSection).toContain("db.table('document_types')");
     expect(documentTypeSection).not.toContain('.where({ tenant, type_name: mimeType })');

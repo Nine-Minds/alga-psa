@@ -68244,23 +68244,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": {}
-              }
-            }
-          ]
-        },
-        "meta": {
-          "type": "object",
-          "additionalProperties": {}
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/WorkV1TicketMaterialResource"
+          }
         }
       },
       "required": [
@@ -68274,7 +68261,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets/{id}/materials",
     "displayName": "Add a ticket material",
     "summary": "Add a ticket material",
-    "description": "Associates a service item (material/supply) with a ticket, specifying quantity, rate, and currency. Returns the created material.",
+    "description": "Associates a service item (material/supply) with a ticket, specifying quantity, rate, and currency. Optional billing_mode (billable, non_billable, contract_covered), contract_id and asset_ownership are validated by the materials core: non-billable and contract-covered rows require rate 0, contract_id requires contract_covered and an active contract of the ticket client. Returns the created material.",
     "tags": [
       "Work Management v1"
     ],
@@ -68329,6 +68316,43 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "null"
           ],
           "maxLength": 1000
+        },
+        "unit_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Stock unit to deliver; required for serial-numbered products."
+        },
+        "billing_mode": {
+          "type": "string",
+          "enum": [
+            "billable",
+            "non_billable",
+            "contract_covered"
+          ],
+          "description": "Defaults to 'billable'. non_billable and contract_covered rows keep stock/COGS/history but are never invoiced and require rate 0."
+        },
+        "contract_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Covering contract; only for billing_mode 'contract_covered'. Must be an active contract assigned to the ticket's client."
+        },
+        "asset_ownership": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "client",
+            "msp",
+            null
+          ],
+          "description": "Ownership ('client' or 'msp') of the asset created on delivery; omit to use the product default."
         }
       },
       "required": [
@@ -68336,29 +68360,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "quantity",
         "rate",
         "currency_code"
-      ]
+      ],
+      "description": "Material to add to a ticket. rate is integer minor units. billing_mode defaults to billable; asset_ownership applies only to serialized products that create an asset on delivery."
     },
     "responseBodySchema": {
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": {}
-              }
-            }
-          ]
-        },
-        "meta": {
-          "type": "object",
-          "additionalProperties": {}
+          "$ref": "#/components/schemas/WorkV1TicketMaterialResource"
         }
       },
       "required": [

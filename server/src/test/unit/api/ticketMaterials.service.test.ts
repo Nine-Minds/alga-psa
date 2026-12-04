@@ -1,17 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { MaterialValidationError } from '@alga-psa/inventory/lib';
 import { TicketService } from '../../../lib/api/services/TicketService';
+import { createTicketMaterialSchema } from '../../../lib/api/schemas/ticket';
 
-function createMaterialsListBuilder(rows: unknown[]) {
-  const builder = {
-    leftJoin: vi.fn(() => builder),
-    where: vi.fn(() => builder),
-    select: vi.fn(() => builder),
-    orderBy: vi.fn().mockResolvedValue(rows),
-  };
-
-  return builder;
-}
+// listMaterials / addMaterial default to the real core (the older cases below drive it with a mocked
+// knex); the S6 cases override them per test to pin what the service forwards and returns.
+const core = vi.hoisted(() => ({ listMaterials: vi.fn(), addMaterial: vi.fn() }));
+vi.mock('@alga-psa/inventory/lib', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/inventory/lib')>();
+  core.listMaterials.mockImplementation(actual.listMaterials);
+  core.addMaterial.mockImplementation(actual.addMaterial);
+  return { ...actual, listMaterials: core.listMaterials, addMaterial: core.addMaterial };
+});
 
 // tenantDb prepends where('<alias>.tenant', tenant) on the root builder, so
 // where/select must chain back to the same builder before first() resolves.
@@ -37,6 +38,7 @@ function createInsertBuilder(insertSpy: ReturnType<typeof vi.fn>) {
 describe('TicketService materials', () => {
   const ticketId = '123e4567-e89b-12d3-a456-426614174000';
   const materialId = '223e4567-e89b-12d3-a456-426614174000';
+  const contractId = '423e4567-e89b-12d3-a456-426614174000';
   const context = {
     tenant: 'tenant-1',
     userId: 'user-1',
@@ -46,48 +48,131 @@ describe('TicketService materials', () => {
     vi.clearAllMocks();
   });
 
-  it('T030: lists ticket materials with joined product names and sku', async () => {
+  const materialRow = (overrides: Record<string, unknown> = {}) => ({
+    ticket_material_id: materialId,
+    ticket_id: ticketId,
+    client_id: 'client-1',
+    service_id: 'service-1',
+    service_name: 'SSD Drive',
+    sku: 'SSD-1TB',
+    quantity: 2,
+    rate: 7500,
+    currency_code: 'USD',
+    is_billed: false,
+    billing_mode: 'billable',
+    contract_id: null,
+    contract_name: null,
+    asset_ownership: null,
+    ...overrides,
+  });
+
+  it('T030: lists ticket materials through the core listMaterials read path (billing_mode, contract_name, asset_ownership included)', async () => {
     const service = new TicketService();
     const rows = [
-      {
-        ticket_material_id: materialId,
-        ticket_id: ticketId,
-        service_id: 'service-1',
-        service_name: 'SSD Drive',
-        sku: 'SSD-1TB',
-        quantity: 2,
-        rate: 7500,
-        currency_code: 'USD',
-        is_billed: false,
-      },
+      materialRow({ billing_mode: 'contract_covered', rate: 0, contract_id: contractId, contract_name: 'Gold Support' }),
+      materialRow({ ticket_material_id: 'm-2', asset_ownership: 'msp', is_serialized: true, quantity_locked: true }),
     ];
-
-    const knex = vi.fn((table: string) => {
-      if (table === 'ticket_materials as tm') {
-        return createMaterialsListBuilder(rows);
-      }
-
-      throw new Error(`Unexpected table ${table}`);
-    }) as any;
-
+    const knex = vi.fn() as any;
     vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex });
+    core.listMaterials.mockResolvedValueOnce(rows);
 
-    await expect(service.getTicketMaterials(ticketId, context)).resolves.toEqual(rows);
+    const result = await service.getTicketMaterials(ticketId, context);
+    expect(result).toEqual(rows);
+    expect(core.listMaterials).toHaveBeenCalledWith(knex, 'tenant-1', 'ticket', ticketId);
+    for (const row of result) {
+      expect(row).toHaveProperty('billing_mode');
+      expect(row).toHaveProperty('contract_id');
+      expect(row).toHaveProperty('contract_name');
+      expect(row).toHaveProperty('asset_ownership');
+    }
   });
 
   it('T031: returns an empty array when a ticket has no materials', async () => {
     const service = new TicketService();
-    const knex = vi.fn((table: string) => {
-      if (table === 'ticket_materials as tm') {
-        return createMaterialsListBuilder([]);
-      }
-
-      throw new Error(`Unexpected table ${table}`);
-    }) as any;
-
-    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex });
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: vi.fn() });
+    core.listMaterials.mockResolvedValueOnce([]);
 
     await expect(service.getTicketMaterials(ticketId, context)).resolves.toEqual([]);
+  });
+
+  describe('S6: billing_mode / contract_id / asset_ownership on add', () => {
+    function setup(created = materialRow()) {
+      const service = new TicketService();
+      vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: vi.fn() });
+      core.addMaterial.mockResolvedValueOnce({ ticket_material_id: materialId });
+      core.listMaterials.mockResolvedValueOnce([created]);
+      return service;
+    }
+    const base = { service_id: 'service-1', quantity: 1, rate: 0, currency_code: 'USD' };
+
+    it('forwards a non_billable rate-0 row and returns the new fields', async () => {
+      const service = setup(materialRow({ billing_mode: 'non_billable', rate: 0 }));
+      const result = await service.addTicketMaterial(ticketId, { ...base, billing_mode: 'non_billable' }, context);
+      expect(core.addMaterial).toHaveBeenCalledWith(
+        expect.anything(), 'tenant-1',
+        expect.objectContaining({ parent_type: 'ticket', parent_id: ticketId, billing_mode: 'non_billable', rate: 0, contract_id: null, asset_ownership: null }),
+        'user-1',
+      );
+      expect(result).toMatchObject({ billing_mode: 'non_billable', rate: 0, contract_id: null, asset_ownership: null });
+    });
+
+    it('forwards contract_covered + contract_id and returns contract_name', async () => {
+      const service = setup(materialRow({ billing_mode: 'contract_covered', rate: 0, contract_id: contractId, contract_name: 'Gold Support' }));
+      const result = await service.addTicketMaterial(ticketId, { ...base, billing_mode: 'contract_covered', contract_id: contractId }, context);
+      expect(core.addMaterial).toHaveBeenCalledWith(
+        expect.anything(), 'tenant-1',
+        expect.objectContaining({ billing_mode: 'contract_covered', contract_id: contractId }),
+        'user-1',
+      );
+      expect(result).toMatchObject({ billing_mode: 'contract_covered', contract_id: contractId, contract_name: 'Gold Support' });
+    });
+
+    it('forwards asset_ownership and leaves billing_mode undefined so the core defaults it', async () => {
+      const service = setup(materialRow({ asset_ownership: 'msp' }));
+      const result = await service.addTicketMaterial(ticketId, { ...base, rate: 7500, asset_ownership: 'msp' }, context);
+      const input = core.addMaterial.mock.calls.at(-1)![2];
+      expect(input.asset_ownership).toBe('msp');
+      expect(input.billing_mode).toBeUndefined();
+      expect(result.asset_ownership).toBe('msp');
+    });
+
+    it.each(['contract_id', 'rate'])('maps MaterialValidationError(%s) to a 400 ValidationError with that path', async (path) => {
+      const service = new TicketService();
+      vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: vi.fn() });
+      core.addMaterial.mockRejectedValueOnce(new MaterialValidationError(`bad ${path}`, path));
+      await expect(service.addTicketMaterial(ticketId, { ...base, billing_mode: 'contract_covered' }, context)).rejects.toMatchObject({
+        statusCode: 400,
+        details: [expect.objectContaining({ path: [path], message: `bad ${path}` })],
+      });
+    });
+
+    it('still maps a ticket_id MaterialValidationError to 404', async () => {
+      const service = new TicketService();
+      vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: vi.fn() });
+      core.addMaterial.mockRejectedValueOnce(new MaterialValidationError('Ticket not found', 'ticket_id'));
+      await expect(service.addTicketMaterial(ticketId, base, context)).rejects.toMatchObject({ statusCode: 404 });
+    });
+  });
+
+  describe('S6: createTicketMaterialSchema', () => {
+    const body = { service_id: '323e4567-e89b-12d3-a456-426614174000', quantity: 1, rate: 0, currency_code: 'usd' };
+    const failPath = (input: Record<string, unknown>) => {
+      const r = createTicketMaterialSchema.safeParse(input);
+      return r.success ? null : r.error.issues[0].path;
+    };
+
+    it('accepts the new fields', () => {
+      const r = createTicketMaterialSchema.parse({ ...body, billing_mode: 'contract_covered', contract_id: contractId, asset_ownership: 'client' });
+      expect(r).toMatchObject({ billing_mode: 'contract_covered', contract_id: contractId, asset_ownership: 'client' });
+      expect(createTicketMaterialSchema.parse({ ...body, contract_id: null, asset_ownership: null }).asset_ownership).toBeNull();
+    });
+
+    it('rejects an unknown billing_mode, an unknown asset_ownership and a negative rate with their field path', () => {
+      expect(failPath({ ...body, billing_mode: 'free' })).toEqual(['billing_mode']);
+      expect(failPath({ ...body, asset_ownership: 'vendor' })).toEqual(['asset_ownership']);
+      expect(failPath({ ...body, rate: -1 })).toEqual(['rate']);
+      expect(failPath({ ...body, contract_id: 'not-a-uuid' })).toEqual(['contract_id']);
+    });
   });
 
   it('T032/T033: creates a material with valid data and resolves client_id from the ticket', async () => {

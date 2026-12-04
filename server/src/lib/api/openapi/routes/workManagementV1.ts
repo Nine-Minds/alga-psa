@@ -16,6 +16,7 @@ import {
   updateScheduleEntrySchema,
   updateTimePeriodSchema,
 } from '../../schemas/timeSheet';
+import { createTicketMaterialSchema, ticketMaterialResponseSchema } from '../../schemas/ticket';
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
 import {
   recurringSchedulePreviewInputSchema,
@@ -1122,13 +1123,18 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   );
   const TicketMaterialBody = registry.registerSchema(
     'WorkV1TicketMaterialBody',
-    zOpenApi.object({
-      service_id: zOpenApi.string().guid(),
-      quantity: zOpenApi.number().positive(),
-      rate: zOpenApi.number().min(0),
-      currency_code: zOpenApi.string().length(3),
-      description: zOpenApi.string().max(1000).nullable().optional(),
-    }),
+    createTicketMaterialSchema.describe(
+      'Material to add to a ticket. rate is integer minor units. billing_mode defaults to billable; asset_ownership applies only to serialized products that create an asset on delivery.',
+    ),
+  );
+  const TicketMaterialResource = registry.registerSchema('WorkV1TicketMaterialResource', ticketMaterialResponseSchema);
+  const TicketMaterialEnvelope = registry.registerSchema(
+    'WorkV1TicketMaterialEnvelope',
+    zOpenApi.object({ data: TicketMaterialResource }),
+  );
+  const TicketMaterialListEnvelope = registry.registerSchema(
+    'WorkV1TicketMaterialListEnvelope',
+    zOpenApi.object({ data: zOpenApi.array(TicketMaterialResource) }),
   );
   const TicketChecklistItemParams = registry.registerSchema(
     'WorkV1TicketChecklistItemParams',
@@ -2019,17 +2025,24 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     description: 'Returns the materials (service items/supplies) recorded against a ticket.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam },
-    responses: ticketStdResponses({ code: 200, description: 'Ticket materials.' }),
+    responses: {
+      ...ticketStdResponses({ code: 200, description: 'Ticket materials.' }),
+      200: { description: 'Ticket materials, newest first, with billing_mode, contract_id, contract_name and asset_ownership.', schema: TicketMaterialListEnvelope },
+    },
     extensions: ticketExt('read'), edition: 'both',
   });
 
   registry.registerRoute({
     method: 'post', path: '/api/v1/tickets/{id}/materials',
     summary: 'Add a ticket material',
-    description: 'Associates a service item (material/supply) with a ticket, specifying quantity, rate, and currency. Returns the created material.',
+    description: 'Associates a service item (material/supply) with a ticket, specifying quantity, rate, and currency. Optional billing_mode (billable, non_billable, contract_covered), contract_id and asset_ownership are validated by the materials core: non-billable and contract-covered rows require rate 0, contract_id requires contract_covered and an active contract of the ticket client. Returns the created material.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam, body: { schema: TicketMaterialBody } },
-    responses: ticketStdResponses({ code: 201, description: 'Material added.' }),
+    responses: {
+      ...ticketStdResponses({ code: 201, description: 'Material added.' }),
+      201: { description: 'Material added.', schema: TicketMaterialEnvelope },
+      400: { description: 'Invalid body or billing combination (field path reported, e.g. contract_id or rate); insufficient or reserved stock (path: quantity).', schema: ApiError },
+    },
     extensions: ticketExt('update'), edition: 'both',
   });
 

@@ -235,6 +235,17 @@ export async function listMaterials(
     if (parentType === 'ticket') {
       scoped.tenantJoin(query, 'contracts as ctr', 'm.contract_id', 'ctr.contract_id', { type: 'left' });
       query.select('ctr.contract_name as contract_name');
+      // Ownership of the asset the delivery created: material -> its consume movement's unit ->
+      // the unit's linked asset. NULL for rows that delivered no serialized unit / created no asset
+      // (and after an unwind, which unlinks the unit). Pinned to the tenant shard like is_serialized.
+      query.select(trx.raw(`(
+        SELECT a.ownership FROM stock_movements sm
+        JOIN stock_units su ON su.tenant = sm.tenant AND su.unit_id = sm.unit_id
+        JOIN assets a ON a.tenant = su.tenant AND a.asset_id = su.asset_id
+        WHERE sm.tenant = ? AND sm.tenant = m.tenant AND sm.source_doc_type = ?
+          AND sm.source_doc_id = m.?? AND sm.movement_type = 'consume' AND sm.unit_id IS NOT NULL
+        ORDER BY sm.created_at DESC LIMIT 1
+      ) as asset_ownership`, [tenant, cfg.sourceDocType, cfg.pk]));
     }
     if (parentType === 'project') {
       // C6: which materials were installed from staging (the drawer marks them).
