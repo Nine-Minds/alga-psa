@@ -9,7 +9,7 @@ import {
     normalizeTemplateRecurringStorage,
 } from '@shared/billingClients/recurrenceStorageModel';
 import type { IContractLine } from '@alga-psa/types';
-import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { actionError, permissionError, getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { ContractLineTimingNotAllowedError } from '@shared/billingClients/contractLineTimingRule';
 import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
@@ -386,7 +386,7 @@ export type ContractLineActionError = ActionMessageError | ActionPermissionError
 
 export function contractLineActionErrorFrom(error: unknown): ContractLineActionError | null {
     if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-        return permissionError(error.message);
+        return permissionError(error.message, getActionErrorMessageKey(error));
     }
 
     if (error instanceof Error) {

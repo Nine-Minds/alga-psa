@@ -7,6 +7,11 @@ const CONTRACT_CADENCE_ROLLOUT_BLOCK_MESSAGE =
 const createTenantKnex = vi.fn();
 let currentTrx: any;
 let ownerCycle: string | undefined;
+const permits = vi.fn();
+
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ permits }),
+}));
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnex(...args),
@@ -118,6 +123,13 @@ const makeTrx = () => {
   const contractLineServicesInsert = vi.fn(async () => []);
 
   const trx: any = vi.fn((table: string) => {
+    if (table === 'contracts' || table === 'client_contracts') {
+      return {
+        where: vi.fn().mockReturnThis(),
+        first: vi.fn(async () => ({ owner_client_id: 'owner-client' })),
+        select: vi.fn(async () => [{ client_id: 'assigned-client' }]),
+      };
+    }
     if (table === 'contract_lines') {
       return contractLinesBuilder;
     }
@@ -154,6 +166,7 @@ describe('contract line cadence_owner action persistence', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     ownerCycle = undefined;
+    permits.mockReset().mockResolvedValue(true);
     vi.mocked(hasPermission).mockReturnValue(true);
     const { trx } = makeTrx();
     currentTrx = trx;
@@ -178,6 +191,42 @@ describe('contract line cadence_owner action persistence', () => {
       enable_proration: false,
       billing_cycle_alignment: 'start',
     });
+  });
+
+  it.each(['custom', 'generic', 'preset'].flatMap((path) =>
+    ['owner-client', 'assigned-client'].map((deniedClient) => ({ path, deniedClient })),
+  ))('denies $path creation for $deniedClient before reading its cycle or writing', async ({ path, deniedClient }) => {
+    ownerCycle = 'monthly';
+    permits.mockImplementation(async (_resource, clientId) => clientId !== deniedClient);
+    presetFindById.mockResolvedValue({
+      preset_id: 'preset-1', preset_name: 'Support', contract_line_type: 'Fixed',
+      billing_frequency: 'quarterly', cadence_owner: 'client',
+    });
+    const input = {
+      contract_line_name: 'Support', contract_line_type: 'Fixed' as const,
+      billing_frequency: 'quarterly', cadence_owner: 'client' as const,
+      services: [{ service_id: 'svc-1', quantity: 1 }],
+    };
+    let result;
+    if (path === 'generic') {
+      const { createContractLine } = await import('../src/actions/contractLineAction');
+      result = await createContractLine({ ...input, contract_id: 'contract-1', tenant: 'tenant-1' } as any);
+    } else {
+      const { createCustomContractLine, copyPresetToContractLine } = await import('../src/actions/contractLinePresetActions');
+      result = path === 'custom'
+        ? await createCustomContractLine('contract-1', input)
+        : await copyPresetToContractLine('contract-1', 'preset-1');
+    }
+    expect(JSON.parse(JSON.stringify(result))).toEqual({
+      permissionError: 'Permission denied: Contract line is outside your client scope.',
+      messageKey: 'msp/contracts:errors.contract.lineClientScopeDenied',
+    });
+    expect(permits).toHaveBeenCalledWith('client', deniedClient);
+    expect(currentTrx.mock.calls.flat()).not.toContain('contracts as ct');
+    expect(contractLineCreate).not.toHaveBeenCalled();
+    expect(fixedConfigUpsert).not.toHaveBeenCalled();
+    expect(syncRecurringServicePeriods).not.toHaveBeenCalled();
+    expect(analyticsCapture).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -205,6 +254,27 @@ describe('contract line cadence_owner action persistence', () => {
     expect(contractLineCreate).not.toHaveBeenCalled();
     expect(fixedConfigUpsert).not.toHaveBeenCalled();
     expect(syncRecurringServicePeriods).not.toHaveBeenCalled();
+    expect(permits.mock.calls).toEqual([['client', 'assigned-client'], ['client', 'owner-client']]);
+  });
+
+  it('allows scoped generic creation and leaves unattached authoring without a client lookup', async () => {
+    const { createContractLine } = await import('../src/actions/contractLineAction');
+    ownerCycle = 'monthly';
+    const input = {
+      contract_line_name: 'Support', contract_line_type: 'Fixed',
+      billing_frequency: 'monthly', cadence_owner: 'client', tenant: 'tenant-1',
+    } as const;
+    await createContractLine({ ...input, contract_id: 'contract-1' } as any);
+    expect(permits.mock.calls).toEqual([['client', 'assigned-client'], ['client', 'owner-client']]);
+    expect(contractLineCreate).toHaveBeenCalledWith(currentTrx, expect.objectContaining({ billing_frequency: 'monthly' }));
+
+    permits.mockClear();
+    currentTrx.mockClear();
+    contractLineCreate.mockClear();
+    await createContractLine(input as any);
+    expect(permits).not.toHaveBeenCalled();
+    expect(currentTrx).not.toHaveBeenCalled();
+    expect(contractLineCreate).toHaveBeenCalledOnce();
   });
 
   it('keeps an explicit zero rate in the typed preset choice', async () => {

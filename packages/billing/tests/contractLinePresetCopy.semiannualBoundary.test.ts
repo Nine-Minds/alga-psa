@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import type { IUser } from '@alga-psa/types';
+import type { IUserWithRoles } from '@alga-psa/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dormantLineBoundaryFixture } from './helpers/dormantLineBoundaryFixture';
 
@@ -10,6 +10,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/db', () => ({ tenantDb: (trx: unknown) => trx }));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ permits: async () => true }),
+}));
 vi.mock('../src/models/contractLine', () => ({ default: { create: mocks.createLine } }));
 vi.mock('../src/models/contractLinePreset', () => ({ default: { findById: mocks.preset } }));
 vi.mock('../src/models/contractLinePresetFixedConfig', () => ({ default: {
@@ -58,9 +61,21 @@ describe('semiannual preset copy to prospective pricing boundary', () => {
           where: vi.fn().mockReturnThis(), count: vi.fn().mockReturnThis(),
           first: vi.fn().mockResolvedValue({ count: 0 }), update: vi.fn().mockResolvedValue(1),
         };
-        const copyTrx = { table: vi.fn(() => query), fn: { now: () => '2026-10-06' } } as unknown as Knex.Transaction;
+        const copyTrx = {
+          table: vi.fn((table) => {
+            if (table === 'contracts' || table === 'client_contracts') {
+              return {
+                where: vi.fn().mockReturnThis(),
+                first: async () => ({ owner_client_id: 'client-1' }),
+                select: async () => [{ client_id: 'client-1' }],
+              };
+            }
+            return query;
+          }),
+          fn: { now: () => '2026-10-06' },
+        } as unknown as Knex.Transaction;
         const lineId = await copyPresetToContractLineInTransaction(
-          copyTrx, { user_id: 'operator' } as IUser, 'tenant-1', 'contract-1', 'preset-1',
+          copyTrx, { user_id: 'operator', roles: [] } as unknown as IUserWithRoles, 'tenant-1', 'contract-1', 'preset-1',
           cadenceOwner === 'client' ? { divergent_frequency_resolution: 'contract-cadence' } : undefined,
           [],
         );

@@ -178,3 +178,38 @@ invoice evidence and the recorded browser check were retained, not rerun.
 No full suite, CI monitoring, production operations or external resources were
 used. The unrelated untracked evidence directory remains excluded. OpenAPI/MCP
 regeneration is unnecessary because this follow-up changes no schema.
+
+## Follow-up: frequency-refusal client-scope disclosure
+
+The new P2 finding remained present at `1ad4685594`, independently of the prior
+A/B/C fixes above. Six regression cases reproduced it: custom creation, generic
+creation and standalone preset copying each returned the destination's cycle
+when either its owning client or an assigned client was outside the caller's
+scope, despite having billing-create permission.
+
+- `contractLinePresetActions.ts`, `contractLineAction.ts` and the shared
+  `contractLinePresetCopyService.ts` now call the existing contract-client scope
+  guard before reading the cycle or writing a line. The shared copy core covers
+  standalone and composite saves. Its caller type now requires the authenticated
+  user's roles, as required by scope authorization.
+- Both action error readers retain the existing localized scope-denial key.
+  Denied responses contain no cycle, authored-rate or frequency-choice payload.
+- Removed exactly the three now-resolved authorization exemptions. The earlier
+  broad mutation gaps are not treated as proof that these reads were authorized.
+- Persistence fixtures now supply owner/assignment data. Coverage checks denied
+  access before the cycle query, line/configuration writes, period sync and
+  analytics; authorized preset choices and unowned generic authoring still work.
+
+Validation: **119 tests passed across eight focused suites**: preset cadence
+actions (18), semiannual preset boundaries (8), client scope (7), legacy line
+updates (21), contract copy choices (5), contract authorization (12), REST cadence
+compatibility (43), and repository read authorization (5). Billing application
+and tooling TypeScript checks and `git diff --check` passed.
+
+The previous A CI repairs and C human-review changes remain complete as recorded
+above. No engine amounts, schemas, rate normalization, client-cycle writers or
+UI behavior changed in this follow-up. Existing invoice/browser evidence and
+generated artifacts were retained; database reproduction, artifact regeneration
+and browser checks were not repeated. No CI monitoring, production operations,
+pushes or external infrastructure were used. The pre-existing untracked evidence
+directory remains excluded.

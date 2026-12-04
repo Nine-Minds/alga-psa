@@ -60,6 +60,10 @@ number of live affected lines and that their per-period rates do not scale.
 - Usage and seat-boundary reads work for clients with no default billing profile:
   they read the pre-profile calendar without provisioning a profile. Client
   calendar reads reached by user actions and REST copies enforce client scope.
+- Generic/custom line creation and preset copying check both owning and assigned
+  client scope before reading the destination's cycle. Out-of-scope requests
+  return a localized permission denial without disclosing the cycle in a
+  frequency refusal or creating a line.
 - Recorded bucket windows take precedence over new calendar derivation. A partial
   recorded window whose cadence cannot be inferred can continue from the day
   after its end through the billed window end, subject to containment and

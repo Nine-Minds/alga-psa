@@ -12,6 +12,7 @@ import { isContractLineTimingNotAllowedError } from '@shared/billingClients/cont
 import {
     actionError,
     permissionError,
+    getActionErrorMessageKey,
     type ActionMessageError,
     type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
@@ -35,7 +36,7 @@ export function contractLinePresetActionErrorFrom(error: unknown): ContractLineP
     }
 
     if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-        return permissionError(error.message);
+        return permissionError(error.message, getActionErrorMessageKey(error));
     }
 
     // Validation failures from the shared prepaid block config service.

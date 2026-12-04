@@ -15,6 +15,7 @@ import {
     IContractLineFixedConfig,
     IContractLineServiceConfiguration,
     IUser,
+    IUserWithRoles,
 } from '@alga-psa/types';
 import { resolveCopiedClientCadenceFrequency, type DivergentFrequencyResolution } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
@@ -34,6 +35,7 @@ import { getAnalyticsAsync } from '../lib/authHelpers';
 import { hasBundleFixedService, isUnitFixedService } from '../lib/fixedServiceBasis';
 import { normalizeContractLineDate, validateContractLineWindow } from '../lib/billing/contractLineWindow';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
+import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
 
 export class ContractLinePresetDomainError extends Error {
     constructor(message: string) {
@@ -88,7 +90,7 @@ export async function captureCopiedLineAnalytics(
  */
 export async function copyPresetLinesInTransaction(
     trx: Knex.Transaction,
-    user: IUser,
+    user: IUserWithRoles,
     tenantId: string,
     contractId: string,
     entries: Array<{ preset_id: string; overrides?: ContractLinePresetCopyOverrides }>,
@@ -142,13 +144,13 @@ export type ContractLinePresetCopyOverrides = {
  * The preset copy itself, on a caller-owned transaction, so a flow that must
  * also write the contract header and its client assignment atomically (the
  * quick-add contract save) commits the lines with them instead of leaving a
- * half-built contract behind. Authorization and error mapping belong to the
- * caller; `copyPresetToContractLine` (contractLinePresetActions) is the
- * standalone action wrapper.
+ * half-built contract behind. Billing permission and error mapping belong to
+ * the caller; client scope is checked here before reading the destination's
+ * schedule. `copyPresetToContractLine` is the standalone action wrapper.
  */
 export async function copyPresetToContractLineInTransaction(
     trx: Knex.Transaction,
-    user: IUser,
+    user: IUserWithRoles,
     tenantId: string,
     contractId: string,
     presetId: string,
@@ -161,6 +163,7 @@ export async function copyPresetToContractLineInTransaction(
      */
     analyticsSink?: ContractLineCopiedAnalytics[],
 ): Promise<string> {
+    await assertContractClientScope(trx, tenantId, user, contractId);
     // Recurring rates come from overrides, preset services and the preset
     // fixed config; reject a negative value at any of those sources.
     assertNonNegativeRate(overrides?.base_rate, 'Base rate');

@@ -26,6 +26,7 @@ import {
     isAdvanceTimingAllowedForLineType,
 } from '@shared/billingClients/contractLineTimingRule';
 import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
 import { syncRecurringServicePeriodsForContractLine } from './recurringServicePeriodSync';
 import { normalizeContractLineDate } from '../lib/billing/contractLineWindow';
 import {
@@ -169,6 +170,9 @@ export const createContractLine = withAuth(async (
 
             // Remove tenant field if present in planData to prevent override
             const { tenant: _, ...safePlanData } = planData;
+            if (safePlanData.contract_id) {
+                await assertContractClientScope(trx, tenant, user, safePlanData.contract_id);
+            }
             assertNonNegativeContractLineRate(safePlanData.custom_rate);
             const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
                 lineType: safePlanData.contract_line_type ?? null,
