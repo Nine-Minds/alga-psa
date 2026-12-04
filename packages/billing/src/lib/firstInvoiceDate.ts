@@ -63,6 +63,8 @@ export type FirstInvoiceDate =
       /** The unclipped schedule period containing the start date, `YYYY-MM-DD`. */
       schedulePeriodStart: string;
       schedulePeriodEnd: string;
+      /** Last day of that schedule period (the exclusive `schedulePeriodEnd` minus one day), `YYYY-MM-DD`. For display. */
+      schedulePeriodEndInclusive: string;
       /** True when the start date falls strictly inside the schedule period (the first period is partial). */
       startsMidPeriod: boolean;
     }
@@ -119,6 +121,7 @@ function toResult(
     servicePeriodEndInclusive: minusOneDay(servicePeriodEnd),
     schedulePeriodStart,
     schedulePeriodEnd: record.servicePeriod.end.slice(0, 10),
+    schedulePeriodEndInclusive: minusOneDay(record.servicePeriod.end.slice(0, 10)),
     startsMidPeriod: servicePeriodStart > schedulePeriodStart,
   };
 }

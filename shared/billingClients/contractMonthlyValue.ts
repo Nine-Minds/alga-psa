@@ -3,6 +3,7 @@ import { allocateByLargestRemainder, evaluateContractInvoiceAdjustments, type Au
 import { loadContractValuationPeriods, valuationDateOnly, valuationDay, type ValuationAssignment } from './contractValuationPeriods';
 import { buildInvoiceProfileScope, resolveRecurringLineLandingProfile } from './invoiceProfileScope';
 import { tenantDb } from '@alga-psa/db';
+import { effectiveBillingCadence } from './clientCadenceFrequencyRule';
 import { toCalendarDateString } from '@alga-psa/core';
 import { fixedMemberContributionCents, fixedRateBasisOf } from './fixedMemberRate';
 import {
@@ -163,8 +164,10 @@ export interface ContractFixedMonthlyValue {
   hasCadencePrepaidBlock: boolean;
   /**
    * Recurring amount of one billing period of each non-Usage line, in the
-   * line's own cadence (what a line header printed next to its frequency
-   * should show), gross of discounts. Discounts settle as separate items.
+   * cadence the engine bills it on — the client's billing cycle for a
+   * client-cadence line, the line's own frequency otherwise (what a line header
+   * printed next to that cadence should show), gross of discounts. Discounts
+   * settle as separate items. Same numbers the monthly value is built from.
    */
   linePeriodCentsByLine: Map<string, number>;
 }
@@ -201,7 +204,10 @@ interface DiscountValuationAssignment extends ValuationAssignment {
  *    valuation (minor units) — fixed bundles stay bundle-priced.
  *  - Usage lines are record-driven variable revenue: excluded from the fixed
  *    amount and surfaced through hasVariableUsage, never encoded as zero.
- *  - Each line is normalized to a monthly cadence via its billing_frequency.
+ *  - Each line is normalized to a monthly cadence via the frequency it is
+ *    actually billed on: the owning client's billing_cycle for a
+ *    cadence_owner='client' line (the engine never reads the line's own
+ *    frequency there), else its billing_frequency.
  *  - Active recurring contract discounts are netted, each against the base its
  *    `discounts.scope` gives it on the invoice; a scope that reduces no
  *    recurring charge reduces nothing here either
@@ -235,15 +241,24 @@ async function computeContractValuations(
   // requested contracts. Otherwise the report and overview would disagree.
   contractIds = [...new Set([...contractIds, ...discountRows.assignments.map((row) => row.contractId)])];
 
-  const lines = (await db.table('contract_lines as cln')
+  // `cadence_owner` and the owning client's cycle decide the cadence a line is
+  // actually billed on: a client-cadence line bills its rate once per CLIENT
+  // billing period whatever its stored `billing_frequency` says, so that is the
+  // frequency this valuation normalizes by. Without it a legacy "quarterly"
+  // line on a monthly client reported a third of what it invoices.
+  const lineQuery = db.table('contract_lines as cln');
+  db.tenantJoin(lineQuery, 'contracts as ctr', 'ctr.contract_id', 'cln.contract_id', { type: 'left' });
+  db.tenantJoin(lineQuery, 'clients as cl_owner', 'cl_owner.client_id', 'ctr.owner_client_id', { type: 'left' });
+  const lines = (await lineQuery
     .whereIn('cln.contract_id', contractIds)
     .select(
       'cln.contract_line_id',
       'cln.contract_id',
       'cln.contract_line_type',
       'cln.billing_frequency',
-      'cln.custom_rate',
       'cln.cadence_owner',
+      'cln.custom_rate',
+      { owner_client_billing_cycle: 'cl_owner.billing_cycle' },
       'cln.start_date',
       'cln.end_date',
       'cln.billing_profile_id',
@@ -252,8 +267,9 @@ async function computeContractValuations(
       contract_id: string;
       contract_line_type: string | null;
       billing_frequency: string | null;
+      cadence_owner: string | null;
       custom_rate: number | string | null;
-      cadence_owner?: string;
+      owner_client_billing_cycle: string | null;
       start_date?: string | Date | null;
       end_date?: string | Date | null;
       billing_profile_id?: string | null;
@@ -681,6 +697,13 @@ async function computeContractValuations(
     // valuation (minor units).
     return toCents(line.custom_rate) ?? 0;
   };
+  // The cadence the engine bills the line on. Client cadence derives service
+  // periods from the client's billing cycle and never reads the line's own
+  // frequency, so the stored frequency is not what gets charged. Shared with
+  // every other reader that shows or simulates a frequency.
+  const effectiveFrequency = (line: (typeof lines)[number]): string | null =>
+    effectiveBillingCadence(line, line.owner_client_billing_cycle);
+
   const valueByContract = new Map<string, ContractFixedMonthlyValue>();
   const monthlyValueCentsByAssignment = new Map<string, number>();
   const projections: Array<{
@@ -707,7 +730,7 @@ async function computeContractValuations(
         const components: Array<[string | null, number]> = [[null, periodGross - serviceTotal], ...services.entries()];
         // Keep normalization at the line boundary; splitting service scope
         // must not introduce extra monthly rounding.
-        const monthly = allocateByLargestRemainder(normalizeToMonthlyCents(periodGross, line.billing_frequency),
+        const monthly = allocateByLargestRemainder(normalizeToMonthlyCents(periodGross, effectiveFrequency(line)),
           components.map(([, amount], index) => ({ key: String(index), weight: amount })));
         const period = periods.get(`${assignment.clientContractId}:${line.contract_line_id}`);
         // Outside an assignment's dates there is no billed coverage. Keep its
@@ -744,11 +767,11 @@ async function computeContractValuations(
           // against the remaining eligible monthly charge capacity.
           const gross = grossPeriods.get(attachedLine.contract_line_id) ?? 0;
           const reduction = row.discountType === 'fixed' ? value : Math.round(gross * value);
-          value = normalizeToMonthlyCents(gross, attachedLine.billing_frequency)
-            - normalizeToMonthlyCents(Math.max(0, gross - reduction), attachedLine.billing_frequency);
+          value = normalizeToMonthlyCents(gross, effectiveFrequency(attachedLine))
+            - normalizeToMonthlyCents(Math.max(0, gross - reduction), effectiveFrequency(attachedLine));
           discountType = 'fixed';
         } else if (attachedLine && row.discountType === 'fixed') {
-          value = normalizeToMonthlyCents(value, attachedLine.billing_frequency);
+          value = normalizeToMonthlyCents(value, effectiveFrequency(attachedLine));
         }
         // Assignment fixed discounts are monthly approximations: $30 per
         // quarterly invoice is valued as $30/month, rather than $10/month.

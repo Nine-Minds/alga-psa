@@ -687,7 +687,7 @@
     "weekday": "Giorno feriale",
     "selectWeekday": "Seleziona il giorno della settimana...",
     "firstCycleStartDate": "Data di inizio del primo ciclo (UTC)",
-    "firstCycleStartHelp": "Utilizzato per stabilire una parità stabile; lasciare vuoto per cicli bisettimanali consecutivi.",
+    "firstCycleStartHelp": "Utilizzato per stabilire una parità stabile; lasciare vuoto per cicli che si ripetono ogni due settimane.",
     "startMonth": "Inizio mese",
     "selectMonth": "Seleziona il mese...",
     "historyStartDate": "Data di inizio cronologia fatturazione (facoltativo)",
@@ -695,7 +695,7 @@
     "billingPeriodsSemantics": "I periodi di fatturazione utilizzano la semantica [inizio, fine). La data di fine è l'inizio del periodo successivo.",
     "rollingNoAnchor": "Rotolamento (senza ancoraggio)",
     "weeklyRolling": "Settimanale (a rotazione)",
-    "biWeeklyRolling": "Bi-settimanale (a rotazione)",
+    "biWeeklyRolling": "Ogni due settimane (a rotazione)",
     "createInProgress": "Creazione...",
     "previewLoading": "Caricamento anteprima cadenza client...",
     "currentScheduleLoading": "Caricamento del programma attuale...",
@@ -706,7 +706,7 @@
     "uninvoicedCyclesToRegenerate": "Cicli non fatturati da rigenerare: {{count}}",
     "cycleOptions": {
       "weekly": "Settimanale",
-      "bi-weekly": "Bisettimanale",
+      "bi-weekly": "Ogni due settimane",
       "monthly": "Mensile",
       "quarterly": "Trimestrale",
       "semi-annually": "Semestrale",
@@ -714,7 +714,7 @@
     },
     "summary": {
       "weeklyAnchored": "Settimanale (giorno della settimana={{dayOfWeek}})",
-      "biWeeklyAnchored": "Bi-settimanale (inizia {{referenceDate}})",
+      "biWeeklyAnchored": "Ogni due settimane (inizia {{referenceDate}})",
       "monthly": "Mensile (giorno {{dayOfMonth}})",
       "quarterly": "Trimestrale ({{monthOfYear}}/{{dayOfMonth}})",
       "semiAnnually": "Semestrale ({{monthOfYear}}/{{dayOfMonth}})",
@@ -752,7 +752,9 @@
       "periods": "{{count}} periodo/i di addebito imminenti su {{lines}} riga/righe di contratto verranno ricostruiti in base al nuovo programma.",
       "from": "Ricostruito a partire dal {{date}}.",
       "billedPreserved": "Gli addebiti già fatturati vengono conservati e non cambieranno.",
-      "confirmHint": "Scegli «Conferma e salva» per applicare."
+      "confirmHint": "Scegli «Conferma e salva» per applicare.",
+      "perPeriodRates": "{{count}} riga/e di contratto vengono fatturate per periodo di fatturazione del cliente. La loro tariffa non viene riproporzionata: ciascuna addebiterà ora l'importo completo in ogni periodo {{cycle}}.",
+      "perPeriodExample": "Ad esempio, una riga da {{amount}} addebiterà {{amount}} in ogni periodo {{cycle}}."
     }
   },
   "clientContractAssignment": {

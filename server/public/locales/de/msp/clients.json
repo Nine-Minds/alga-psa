@@ -752,7 +752,9 @@
       "periods": "{{count}} bevorstehende(r) Abrechnungszeitraum/-räume über {{lines}} Vertragsposition(en) werden an den neuen Zeitplan angepasst.",
       "from": "Neu aufgebaut ab {{date}}.",
       "billedPreserved": "Bereits in Rechnung gestellte Posten bleiben erhalten und ändern sich nicht.",
-      "confirmHint": "Wählen Sie „Bestätigen und speichern“, um anzuwenden."
+      "confirmHint": "Wählen Sie „Bestätigen und speichern“, um anzuwenden.",
+      "perPeriodRates": "{{count}} Vertragsposition(en) werden pro Kundenabrechnungszeitraum abgerechnet. Ihr Tarif wird nicht umgerechnet: Jede berechnet künftig ihren vollen Betrag in jedem {{cycle}} Zeitraum.",
+      "perPeriodExample": "Beispiel: Eine Position über {{amount}} berechnet {{amount}} in jedem {{cycle}} Zeitraum."
     }
   },
   "clientContractAssignment": {

@@ -65,6 +65,8 @@ const ContractLineCard: React.FC<{
   onToggle: () => void;
   currencyCode: string;
   clientId: string | null;
+  /** `clients.billing_cycle`: what a client-cadence line is actually billed on. */
+  clientBillingCycle: string | null;
   formatCurrencyCents: (cents: number | null, currencyCode?: string) => string;
   formatFrequencyLabel: (frequency: string) => string;
   formatServiceCountLabel: (count: number) => string;
@@ -93,6 +95,7 @@ const ContractLineCard: React.FC<{
   onToggle,
   currencyCode,
   clientId,
+  clientBillingCycle,
   formatCurrencyCents,
   formatFrequencyLabel,
   formatServiceCountLabel,
@@ -124,6 +127,12 @@ const ContractLineCard: React.FC<{
   const headerAmountCents = hasProductMembers
     ? (line.recurring_amount ?? null)
     : (line.recurring_amount ?? line.base_rate);
+  // A client-cadence line bills once per CLIENT billing period; the engine never
+  // reads its stored frequency, so the row states the cycle it is billed on.
+  const billedFrequency =
+    (line.cadence_owner ?? 'client') === 'client' && clientBillingCycle
+      ? clientBillingCycle
+      : line.billing_frequency;
   return (
     <div className="border border-[rgb(var(--color-border-200))] rounded-lg overflow-hidden">
       <div className="flex items-center">
@@ -142,7 +151,7 @@ const ContractLineCard: React.FC<{
                 {formatContractLineType(line.display_kind ?? line.contract_line_type)}
               </Badge>
               <span>•</span>
-              <span>{formatFrequencyLabel(line.billing_frequency)}</span>
+              <span>{formatFrequencyLabel(billedFrequency)}</span>
               <span>•</span>
               <span data-testid={`overview-line-billing-timing-${line.contract_line_id}`}>{billingTimingLabel}</span>
               {line.contract_line_type === 'Fixed' && headerAmountCents !== null && (
@@ -613,6 +622,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
                   onToggle={() => toggleLine(line.contract_line_id)}
                   currencyCode={overview.currencyCode}
                   clientId={overview.clientId ?? null}
+                  clientBillingCycle={overview.clientBillingCycle ?? null}
                   formatCurrencyCents={formatCurrencyCents}
                   formatFrequencyLabel={formatFrequencyLabel}
                   formatServiceCountLabel={formatServiceCountLabel}

@@ -6,10 +6,13 @@
  * Same refusal, same readable message, whichever path the user took.
  */
 
+import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
+import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
 import { isContractLineTimingNotAllowedError } from '@shared/billingClients/contractLineTimingRule';
 import {
     actionError,
     permissionError,
+    getActionErrorMessageKey,
     type ActionMessageError,
     type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
@@ -18,6 +21,9 @@ import { ContractLinePresetDomainError } from '../services/contractLinePresetCop
 export type ContractLinePresetActionError = ActionMessageError | ActionPermissionError;
 
 export function contractLinePresetActionErrorFrom(error: unknown): ContractLinePresetActionError | null {
+    if (isClientCadenceFrequencyNotAllowedError(error)) {
+        return clientCadenceFrequencyActionError(error);
+    }
     if (isContractLineTimingNotAllowedError(error)) {
         return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
     }
@@ -30,7 +36,7 @@ export function contractLinePresetActionErrorFrom(error: unknown): ContractLineP
     }
 
     if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-        return permissionError(error.message);
+        return permissionError(error.message, getActionErrorMessageKey(error));
     }
 
     // Validation failures from the shared prepaid block config service.

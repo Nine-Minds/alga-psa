@@ -35,7 +35,7 @@ export const valuationDay = (asOf: string) => ({
 export async function loadContractValuationPeriods(
   conn: Knex | Knex.Transaction,
   tenant: string,
-  lines: Array<{ contract_line_id: string; contract_id: string; cadence_owner?: string; billing_frequency: string | null; start_date?: string | Date | null; end_date?: string | Date | null }>,
+  lines: Array<{ contract_line_id: string; contract_id: string; cadence_owner?: string | null; billing_frequency: string | null; start_date?: string | Date | null; end_date?: string | Date | null }>,
   assignments: ValuationAssignment[],
   asOf: string,
 ): Promise<{
