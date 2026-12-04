@@ -45,6 +45,10 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TFunction } from 'i18next';
 import { ServiceRequestCard } from '../../client-portal/request-services/ServiceRequestCard';
 import { ServiceRequestFormRenderer } from '../../../components/service-requests/ServiceRequestFormRenderer';
+import {
+  SubmissionAnswerList,
+  type SubmissionAnswerAttachment,
+} from '../../../components/service-requests/SubmissionAnswerList';
 import { ServiceRequestIconPicker } from './ServiceRequestIconPicker';
 import { AnswerMappingSection } from './AnswerMappingSection';
 import {
@@ -166,6 +170,10 @@ interface DefinitionSubmissionDetail extends DefinitionSubmissionRow {
   client_name: string | null;
   contact_name: string | null;
   created_ticket_display: string | null;
+  form_schema_snapshot: Record<string, unknown> | null;
+  /** Names for lookup answers, keyed by field key; the payload holds the ids. */
+  lookup_labels: Record<string, string>;
+  attachments: SubmissionAnswerAttachment[];
   audit_events: DefinitionSubmissionAuditEvent[];
 }
 
@@ -279,7 +287,8 @@ function buildItilUrgencyOptions(t: TFunction): SelectOption[] {
 
 export default function ServiceRequestDefinitionEditorPage() {
   const { t } = useTranslation('msp/service-requests');
-  const { formatDate } = useFormatters();
+  const { t: tCommon } = useTranslation('common');
+  const { formatDate, locale } = useFormatters();
   const router = useRouter();
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const params = useParams();
@@ -1628,7 +1637,6 @@ export default function ServiceRequestDefinitionEditorPage() {
         {selectedSubmissionDetail && (
           <div className="rounded border p-3 bg-[rgb(var(--color-border-100))] space-y-2">
             <div className="text-sm font-semibold">{t('editor.submissions.detailTitle')}</div>
-            <FieldRow label={t('editor.submissions.submissionId')} value={selectedSubmissionDetail.submission_id} />
             <FieldRow
               label={t('editor.submissions.formVersion')}
               value={t('editor.submissions.formVersionValue', {
@@ -1638,18 +1646,16 @@ export default function ServiceRequestDefinitionEditorPage() {
             <FieldRow
               label={t('editor.submissions.requesterUser')}
               value={
-                selectedSubmissionDetail.requester_user_name ??
-                selectedSubmissionDetail.requester_user_id ??
-                '-'
+                selectedSubmissionDetail.requester_user_name ?? '-'
               }
             />
             <FieldRow
               label={t('editor.submissions.client')}
-              value={selectedSubmissionDetail.client_name ?? selectedSubmissionDetail.client_id ?? '-'}
+              value={selectedSubmissionDetail.client_name ?? '-'}
             />
             <FieldRow
               label={t('editor.submissions.contact')}
-              value={selectedSubmissionDetail.contact_name ?? selectedSubmissionDetail.contact_id ?? '-'}
+              value={selectedSubmissionDetail.contact_name ?? '-'}
             />
             <FieldRow
               label={t('editor.submissions.ticketReference')}
@@ -1719,9 +1725,27 @@ export default function ServiceRequestDefinitionEditorPage() {
                 </ol>
               )}
             </div>
-            <pre className="text-xs bg-white p-2 rounded overflow-auto">
-              {JSON.stringify(selectedSubmissionDetail.submitted_payload, null, 2)}
-            </pre>
+            <div id="service-request-submission-answers" className="pt-2 space-y-2">
+              <div className="text-sm font-semibold">{t('editor.submissions.answersTitle')}</div>
+              {/* The answers as the requester gave them, read like the ticket reads them: a lookup
+                  answer shows the person's name, never the stored id. */}
+              <SubmissionAnswerList
+                formSchemaSnapshot={selectedSubmissionDetail.form_schema_snapshot}
+                payload={selectedSubmissionDetail.submitted_payload}
+                attachments={selectedSubmissionDetail.attachments ?? []}
+                format={{
+                  locale,
+                  yes: tCommon('yes', { defaultValue: 'Yes' }),
+                  no: tCommon('no', { defaultValue: 'No' }),
+                  referenceLabels: selectedSubmissionDetail.lookup_labels,
+                  unresolved: t('editor.submissions.lookupUnavailable'),
+                }}
+                labels={{
+                  noResponse: t('editor.submissions.noResponse'),
+                  unnamedAttachment: t('editor.submissions.unnamedAttachment'),
+                }}
+              />
+            </div>
           </div>
         )}
       </Card>
