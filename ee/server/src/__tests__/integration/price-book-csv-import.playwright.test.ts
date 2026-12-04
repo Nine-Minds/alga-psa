@@ -22,6 +22,11 @@ const nextMonth = (() => {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 2, 1)).toISOString().slice(0, 10);
 })();
 const displayDate = nextMonth.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$2/$3/$1');
+const pricesFile = {
+  name: 'prices.csv',
+  mimeType: 'text/csv',
+  buffer: Buffer.from('SKU,Name,Price,Price EUR\nSMOKE-1,Smoke Router,12.50,8.00\n'),
+};
 
 const normalizePgDate = (value: unknown): string => {
   if (value instanceof Date) return value.toISOString().slice(0, 10);
@@ -66,10 +71,16 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
       tenant: tenantId, service_id: serviceId, service_name: 'Smoke Router', item_kind: 'product', sku: 'SMOKE-1',
       billing_method: 'usage', custom_service_type_id: serviceTypeId, default_rate: 1000, unit_of_measure: 'each', is_active: true,
     });
-    await db('service_prices').insert({
-      tenant: tenantId, price_id: uuidv4(), service_id: serviceId, currency_code: 'CAD', rate: 1000,
-      effective_date: '1970-01-01', display_order: 0, price_book_id: null,
-    });
+    await db('service_prices').insert([
+      {
+        tenant: tenantId, price_id: uuidv4(), service_id: serviceId, currency_code: 'CAD', rate: 1000,
+        effective_date: '1970-01-01', display_order: 0, price_book_id: null,
+      },
+      {
+        tenant: tenantId, price_id: uuidv4(), service_id: serviceId, currency_code: 'EUR', rate: 800,
+        effective_date: '1970-01-01', display_order: 1, price_book_id: null,
+      },
+    ]);
     const snapshotCatalogPrices = async () => (await db('service_prices')
       .where({ tenant: tenantId })
       .select('service_id', 'currency_code', 'rate', 'effective_date', 'display_order', 'price_book_id', 'price_id')
@@ -86,9 +97,7 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
 
     const dialog = page.locator('#price-book-import-dialog-dialog, #price-book-import-dialog');
     await expect(dialog.first()).toBeVisible();
-    await page.locator('#price-book-import-file').setInputFiles({
-      name: 'prices.csv', mimeType: 'text/csv', buffer: Buffer.from('SKU,Name,Price\nSMOKE-1,Smoke Router,12.50\n'),
-    });
+    await page.locator('#price-book-import-file').setInputFiles(pricesFile);
     await page.locator('#price-book-import-name').fill('Smoke 2027');
     await page.locator('#price-book-effective-date').fill(displayDate);
     await page.locator('#price-book-effective-date').press('Tab');
@@ -97,7 +106,10 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
     // Map step: the inferred mapping is a default the operator can confirm.
     await expect(page.locator('[data-automation-id="price-book-import-mapping-table"]')).toBeVisible({ timeout: 30_000 });
     const beforePreview = await snapshotCatalogPrices();
-    expect(beforePreview).toEqual([[serviceId, 'CAD', '1000', '1970-01-01', 0, null, expect.any(String)]]);
+    expect(beforePreview).toEqual([
+      [serviceId, 'CAD', '1000', '1970-01-01', 0, null, expect.any(String)],
+      [serviceId, 'EUR', '800', '1970-01-01', 1, null, expect.any(String)],
+    ]);
     const firstUploadResponsePromise = page.waitForResponse((response) => response.url().includes('/api/migrations/spreadsheet') && response.request().method() === 'POST');
     await page.locator('#price-book-import-upload').click();
     const firstUploadBody = await (await firstUploadResponsePromise).json();
@@ -114,9 +126,10 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
     expect(published?.status).toBe('scheduled');
     expect(normalizePgDate(published?.effective_date)).toBe(nextMonth);
     const appliedRows = await db('service_prices').where({ tenant: tenantId, service_id: beforePreview[0][0] })
-      .orderBy('effective_date').select('currency_code', 'rate', 'price_book_id');
+      .orderBy(['currency_code', 'effective_date']).select('currency_code', 'rate', 'price_book_id');
     expect(appliedRows.map((row) => [row.currency_code, String(row.rate), row.price_book_id])).toEqual([
       ['CAD', '1000', null], ['CAD', '1250', published.price_book_id],
+      ['EUR', '800', null], ['EUR', '800', published.price_book_id],
     ]);
     const afterApplyPrices = await snapshotCatalogPrices();
     const downloadPromise = page.waitForEvent('download');
@@ -126,7 +139,8 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
     const initialReportStream = await download.createReadStream();
     let initialReportCsv = '';
     for await (const chunk of initialReportStream!) initialReportCsv += chunk.toString();
-    expect(initialReportCsv).toContain('1,Smoke Router,product,CAD,updated,10.00,12.50,');
+    expect(initialReportCsv).toContain('1,Smoke Router,product,CAD,updated,10.00,12.50,published');
+    expect(initialReportCsv).toContain('1,Smoke Router,product,EUR,unchanged,8.00,8.00,published');
 
     await page.locator('#price-book-import-done').click();
     await expect(page.locator('[data-automation-id="price-books-table"]')).toContainText('Smoke 2027');
@@ -134,9 +148,7 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
     // The real upload route must recover the same persisted job after an
     // operator repeats the exact upload following a lost response.
     await page.locator('#price-book-new-from-csv').click();
-    await page.locator('#price-book-import-file').setInputFiles({
-      name: 'prices.csv', mimeType: 'text/csv', buffer: Buffer.from('SKU,Name,Price\nSMOKE-1,Smoke Router,12.50\n'),
-    });
+    await page.locator('#price-book-import-file').setInputFiles(pricesFile);
     await page.locator('#price-book-import-name').fill('Smoke 2027');
     await page.locator('#price-book-effective-date').fill(displayDate);
     await page.locator('#price-book-effective-date').press('Tab');

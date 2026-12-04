@@ -235,7 +235,8 @@ export class MigrationDomainApplier {
     const stagedByPriceId = new Map(staged.map((row: any) => [String(row.price_id), row]));
     const expectedPriceIds = new Set<string>();
     for (const reviewed of catalog.rows ?? []) {
-      if (!['update', 'create'].includes(String(reviewed.outcome)) || reviewed.alreadyApplied || reviewed.newRateMinor == null) continue;
+      // An unchanged price still gets a dated row in the new book unless it is already published there.
+      if (!['update', 'create', 'unchanged'].includes(String(reviewed.outcome)) || reviewed.alreadyApplied || reviewed.newRateMinor == null) continue;
       const record = priceRecordByPackageId.get(String(reviewed.packageRecordId)) as any;
       const outcome = record && outcomeByRecord.get(String(record.migration_staged_record_id)) as any;
       const stagedPrice = outcome?.target_entity_id ? stagedByPriceId.get(String(outcome.target_entity_id)) as any : null;
