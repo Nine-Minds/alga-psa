@@ -1305,6 +1305,7 @@ const nextConfig = {
     removeConsole: { exclude: ['error', 'warn'] },
   },
   experimental: {
+    agentUpgrade: 'security',
     // We alias certain EE-only modules directly into `../ee/server/src/**` (outside this Next.js app root).
     // Ensure Next is allowed to import/compile source files from outside `server/`.
     externalDir: true,
@@ -1326,6 +1327,12 @@ const nextConfig = {
     // also skip the API-key gate and CORS handling, so the cap stays and is not to be raised.
     // Keep equal to NEXT_PROXY_MAX_BODY_BYTES (packages/storage/src/ingest/bufferedCap.ts; pinned by test).
     proxyClientMaxBodySize: '100mb',
+    // Opt-in for isolated Turbopack production-build benchmarks. Next 16.4
+    // supports build filesystem caching experimentally; keep it disabled for
+    // the active Webpack production path until the Turbopack trial is validated.
+    ...(truthyEnv(process.env.ALGA_TURBOPACK_BUILD_CACHE)
+      ? { turbopackFileSystemCacheForBuild: true }
+      : {}),
     // Next build "Collecting page data" uses a worker pool sized from this value.
     // Default-capped (see buildCpus above) to bound peak memory; override with
     // NEXT_BUILD_CPUS. In large repos the uncapped default (== host CPU count)
@@ -1345,9 +1352,6 @@ const nextConfig = {
     // Disable server source maps (RSC + server actions). Build-only — does
     // not affect production error traces from Sentry or similar tools.
     serverSourceMaps: false,
-    // Tried turbopackPersistentCaching — Next 16.2 only supports
-    // turbopackFileSystemCacheForDev (dev mode), not production builds.
-    // Revisit when Next exposes persistent build cache.
     // Tried optimizePackageImports (broad list, then just lucide-react) —
     // both regressed cold builds by 20 s and 480 s respectively in this
     // monorepo's webpack+SWC setup. Leaving it off.

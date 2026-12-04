@@ -590,6 +590,7 @@
         "empty": "This board already has all the standard categories."
       },
       "errors": {
+        "import": "Failed to import categories. Please try again.",
         "missingParents": "Cannot import subcategories without their parent categories. Please also select: {{parents}}",
         "duplicate": "Category already exists in this board",
         "create": "Failed to create category. Please try again.",

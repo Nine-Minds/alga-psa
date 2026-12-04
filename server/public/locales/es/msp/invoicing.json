@@ -472,6 +472,7 @@
       "FIXED_LINE_RATE_UNRESOLVED": "La línea de tarifa fija {{lines}} no tiene tarifa. Defina una tarifa en la línea del contrato (o un precio para sus servicios en la moneda del contrato) e inténtelo de nuevo.",
       "FIXED_LINE_NO_SERVICES": "La línea de tarifa fija {{lines}} tiene una tarifa pero ningún servicio en el que facturarla. Agregue un servicio a la línea del contrato e inténtelo de nuevo.",
       "SOURCE_ALREADY_BILLED": "Algunos elementos seleccionados ya no son facturables (ya facturados, no aprobados o eliminados). Actualiza e inténtalo de nuevo.",
+      "SOURCE_CHANGED": "Un producto o servicio de tarifa fija cambió o ya se facturó. Actualice los cargos e inténtelo de nuevo.",
       "SOURCE_NOT_ELIGIBLE": "Uno de los elementos seleccionados no pertenece a este ticket o ya no es elegible. Actualiza e inténtalo de nuevo.",
       "SOURCE_CURRENCY_MISMATCH": "Algunos productos seleccionados tienen un precio en una moneda distinta a la de facturación de este cliente, por lo que no se pueden añadir. Factúralos por separado en su propia moneda.",
       "SERVICE_REQUIRED": "Asigne un servicio a este cargo antes de guardar.",
@@ -537,6 +538,9 @@
     }
   },
   "quickInvoice": {
+    "fixedFeeServices": "Servicios",
+    "excludedFixedFees_one": "Se excluyó {{count}} servicio de tarifa fija porque su moneda difiere de la moneda de la factura.",
+    "excludedFixedFees_other": "Se excluyeron {{count}} servicios de tarifa fija porque su moneda difiere de la moneda de la factura.",
     "currencyExcluded": "Se excluyeron {{count}} producto(s) porque su moneda difiere de {{currency}}.",
     "action": "Factura rápida",
     "title": "Facturar rápidamente este ticket",
@@ -971,6 +975,23 @@
       },
       "change": "{{from}} → {{to}}",
       "none": "ninguno"
+    },
+    "paymentLink": {
+      "copy": "Copiar enlace de pago",
+      "copied": "Enlace de pago copiado",
+      "manualCopy": "Su navegador bloqueó la copia. Copie el enlace de pago desde aquí:",
+      "reasons": {
+        "invoice-not-found": "No se encontró esta factura.",
+        "invoice-voided": "Esta factura ha sido anulada, por lo que no tiene enlace de pago.",
+        "invoice-paid": "Esta factura ya está pagada, por lo que no tiene enlace de pago.",
+        "invoice-not-finalized": "Esta factura aún no se ha finalizado, por lo que no tiene enlace de pago.",
+        "credit-note": "Una nota de crédito no tiene nada que pagar, por lo que no tiene enlace de pago.",
+        "nothing-due": "Esta factura no tiene saldo pendiente, por lo que no tiene enlace de pago.",
+        "offline-payment-method": "Esta factura se cobra con un método que no se paga en línea, por lo que no tiene enlace de pago.",
+        "online-payments-off": "Los pagos en línea no están habilitados para esta cuenta, por lo que no hay enlace de pago.",
+        "no-public-origin": "No hay una dirección web pública configurada para el portal del cliente, por lo que no se puede crear un enlace de pago.",
+        "link-unavailable": "No se pudo crear el enlace de pago en este momento. Inténtelo de nuevo."
+      }
     }
   },
   "templateEditor": {
@@ -1227,7 +1248,9 @@
       "loadRecipients": "No se pudo cargar la información del destinatario",
       "sendFailed": "No se pudieron enviar correos electrónicos",
       "scheduleFailed": "No se pudo programar el correo de la factura"
-    }
+    },
+    "invoiceCancelledRefusal": "Esta factura ha sido anulada, por lo que no se puede enviar por correo electrónico.",
+    "paidReceiptNotice": "Esta factura está pagada: el correo se enviará como recibo de pago."
   },
   "generateTab": {
     "fields": {

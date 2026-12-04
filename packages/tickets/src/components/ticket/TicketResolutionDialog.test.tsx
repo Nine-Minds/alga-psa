@@ -692,7 +692,7 @@ describe("TicketResolutionDialog", () => {
       );
     const audienceSelect = () => document.getElementById("ticket-resolution-close-audience-select") as HTMLSelectElement;
 
-    it("replaces the Internal switch, blocks submit until an audience is chosen, and passes it through", () => {
+    it("replaces the Internal switch, starts on the narrowest native audience, and passes the choice through", () => {
       const onConfirm = vi.fn().mockResolvedValue(true);
       renderWithAudiences(onConfirm, ["requester", "shared_it", "organization_private"]);
       const confirm = screen.getByRole("button", { name: "Resolve and close" });
@@ -700,18 +700,24 @@ describe("TicketResolutionDialog", () => {
       expect(screen.queryByRole("switch", { name: /internal/i })).toBeNull();
       // Shared IT cannot carry a resolution: only the native audiences are offered here.
       expect(Array.from(audienceSelect().options).map((o) => o.value)).toEqual(["", "requester", "organization_private"]);
-      expect(confirm).toBeDisabled();
-      fireEvent.click(confirm);
-      expect(onConfirm).not.toHaveBeenCalled();
-
-      fireEvent.change(audienceSelect(), { target: { value: "organization_private" } });
+      expect(audienceSelect().value).toBe("organization_private");
       expect(confirm).toBeEnabled();
+
+      fireEvent.change(audienceSelect(), { target: { value: "requester" } });
       fireEvent.click(confirm);
       expect(onConfirm).toHaveBeenCalledTimes(1);
       const args = onConfirm.mock.calls[0];
       expect(args[0]).toBe("closed");
-      expect(args[3]).toBe(true);
-      expect(args[5]).toBe("organization_private");
+      expect(args[3]).toBe(false);
+      expect(args[5]).toBe("requester");
+    });
+
+    it("a seat technician, offered Requester and Shared IT, resolves to Requester by default", () => {
+      const onConfirm = vi.fn().mockResolvedValue(true);
+      renderWithAudiences(onConfirm, ["requester", "shared_it"]);
+      expect(audienceSelect().value).toBe("requester");
+      fireEvent.click(screen.getByRole("button", { name: "Resolve and close" }));
+      expect(onConfirm.mock.calls[0][5]).toBe("requester");
     });
 
     it("keeps the legacy Internal switch and passes no audience without config", () => {

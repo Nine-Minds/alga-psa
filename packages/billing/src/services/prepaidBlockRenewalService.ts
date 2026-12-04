@@ -41,7 +41,7 @@ async function blockLineIds(
   const query = db.table('contract_lines as cl');
   db.tenantJoin(query, 'contract_line_prepaid_blocks as cfg', 'cfg.contract_line_id', 'cl.contract_line_id');
   query.where({ 'cl.contract_id': contractId });
-  if (filter.triggerOnRenewal) query.where({ 'cfg.trigger_on_renewal': true });
+  if (filter.triggerOnRenewal) query.where({ 'cfg.trigger_on_renewal': true, 'cl.is_active': true });
   const rows: Array<{ contract_line_id: string }> = await query
     .orderBy('cl.contract_line_id', 'asc')
     .select('cl.contract_line_id');
@@ -53,6 +53,8 @@ export type RenewalIssuanceOutcome =
   | { contractLineId: string; action: 'already_issued' }
   | { contractLineId: string; action: 'skipped_open_issuance'; openKind: string; openDueDate: string | null }
   | { contractLineId: string; action: 'skipped_pending_block' }
+  | { contractLineId: string; action: 'skipped_inactive_line' }
+  | { contractLineId: string; action: 'skipped_outside_line_window' }
   | { contractLineId: string; action: 'skipped_line_started_after_cycle' };
 
 export interface RolledRenewalCycle {
@@ -73,10 +75,14 @@ export interface RolledRenewalCycle {
  * kind is reported as `skipped_open_issuance`, a pending block as `skipped_pending_block`. A line whose
  * block config (or the line itself) was created on or after the cycle start never owed that renewal
  * (`skipped_line_started_after_cycle`), which keeps a deploy from back-filling old cycles.
+ * Authored line windows are half-open: start <= cycle start < end. Check them on every call,
+ * including retries after a pending block or open issuance has cleared. Only active lines
+ * can renew; recheck activation after acquiring the config lock as well as during selection.
  *
  * Idempotent per (line, assignment, cycle start): a `renewal` issuance already recorded for that
  * due date in any status (including `invoiced`, after the block was already issued) is not repeated.
- * "Continues" = evergreen, or end_date falls after the new cycle start; otherwise nothing is done.
+ * "Continues" = evergreen, or inclusive end_date falls on or after the new cycle start;
+ * otherwise nothing is done.
  */
 export async function scheduleRenewalIssuancesForRolledCycle(
   trx: Knex.Transaction,
@@ -84,7 +90,7 @@ export async function scheduleRenewalIssuancesForRolledCycle(
   cycle: RolledRenewalCycle,
 ): Promise<RenewalIssuanceOutcome[]> {
   const endDate = toDateOnly(cycle.endDate);
-  if (endDate && endDate <= cycle.newCycleStart) return [];
+  if (endDate && endDate < cycle.newCycleStart) return [];
 
   const lineIds = await blockLineIds(trx, tenant, cycle.contractId, { triggerOnRenewal: true });
 
@@ -99,7 +105,17 @@ export async function scheduleRenewalIssuancesForRolledCycle(
 
     const line = await table(trx, tenant, 'contract_lines')
       .where({ contract_line_id: contractLineId })
-      .first('created_at');
+      .first('created_at', 'start_date', 'end_date', 'is_active');
+    if (line && !line.is_active) {
+      outcomes.push({ contractLineId, action: 'skipped_inactive_line' });
+      continue;
+    }
+    const lineStart = toDateOnly(line?.start_date);
+    const lineEnd = toDateOnly(line?.end_date);
+    if (!line || (lineStart && lineStart > cycle.newCycleStart) || (lineEnd && lineEnd <= cycle.newCycleStart)) {
+      outcomes.push({ contractLineId, action: 'skipped_outside_line_window' });
+      continue;
+    }
     const startedOn = await Promise.all(
       [config.created_at, line?.created_at].map((at) => (at ? resolvePrepaidBlockBusinessDate(trx, tenant, at) : null)),
     );
@@ -190,9 +206,9 @@ async function lineServiceSet(trx: Knex.Transaction, tenant: string, lineIds: st
  *    line has trigger_on_expiry and no other open issuance; when the new line has an open renewal
  *    issuance it is superseded with the renewal reason (restored if the renewal block is voided);
  *    otherwise it is superseded.
- *  - Time drawn from a moved block by the source line's still-uninvoiced entries is released by the
- *    reconcile of the new line (a block of contract A is never drawn by other-contract time); the
- *    entries then bill normally and the block gets the minutes back. Invoiced draws are untouched.
+ *  - Ownership is effective at the successor start, recorded in the reassignment audit.
+ *    Allocation resolves ownership at the work date, preserving source-term draws and
+ *    late-approved work while permitting successor-term draws. Invoiced draws are untouched.
  *
  * Returns without writing when the renewal contract has no active assignment yet.
  */
@@ -206,7 +222,7 @@ export async function reownBlocksForRenewalActivation(
   const target = await table(trx, tenant, 'client_contracts')
     .where({ contract_id: input.renewalContractId, is_active: true })
     .orderBy('start_date', 'asc')
-    .first('client_contract_id', 'client_id');
+    .first('client_contract_id', 'client_id', 'start_date');
   if (!target || target.client_contract_id === input.sourceClientContractId) return result;
 
   const businessDate = await resolvePrepaidBlockBusinessDate(trx, tenant);
@@ -274,6 +290,7 @@ export async function reownBlocksForRenewalActivation(
       reason: 'Re-owned by contract renewal',
       created_by: input.userId,
       metadata: {
+        effective_start_date: toDateOnly(target.start_date),
         from_contract_line_id: block.contract_line_id,
         to_contract_line_id: toLineId,
         from_client_contract_id: input.sourceClientContractId,

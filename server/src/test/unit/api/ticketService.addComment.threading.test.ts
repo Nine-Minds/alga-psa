@@ -82,4 +82,11 @@ describe('TicketService.addComment threading contract', () => {
     expect(body).toContain("await persistCommentPublication(trx, { eventType: 'TICKET_COMMENT_ADDED', payload: eventPayload }, publishStoredWorkflowEvent);");
     expect(body).not.toContain("safePublishEvent('TICKET_COMMENT_ADDED'");
   });
+
+  it('carries REST/MCP comment suppression into the bundle master reopen', () => {
+    const body = addCommentBody(readTicketServiceSource());
+
+    expect(body).toContain('const notificationSuppression = resolveTicketNotificationSuppression(data);');
+    expect(body).toContain('maybeReopenBundleMasterFromChildReply(trx, context.tenant, ticketId, context.userId, notificationSuppression)');
+  });
 });

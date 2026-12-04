@@ -66,6 +66,9 @@ export function coManagedSeatMessage(code: string | null | undefined, t: Transla
       return t('coManaged.seat.error.handoffUser', { defaultValue: 'The selected person is no longer available. Choose someone else.' });
     case 'ASSIGNMENT_NOT_PENDING':
       return t('coManaged.seat.error.notPending', { defaultValue: 'This technician already accepted, so the invitation cannot be changed.' });
+    case 'ASSIGNMENT_NOT_FOUND':
+    case 'ASSIGNMENT_NOT_LIVE':
+      return t('coManaged.seat.error.assignmentGone', { defaultValue: 'This technician no longer holds a seat. Refresh to see the current list.' });
     case 'ARRANGEMENT_ENDED':
     case 'ARRANGEMENT_NOT_FOUND':
       return t('coManaged.seat.error.arrangementGone', { defaultValue: 'This seat arrangement is no longer active. Refresh to see its state.' });

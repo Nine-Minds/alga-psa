@@ -16,21 +16,41 @@ import { assertRecordCreateAllowed } from '@alga-psa/authorization/recordCreateA
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import {
   createProjectActionDecider,
-  createProjectReadAuthorizer,
-  toProjectAuthorizationRecord,
-  type ProjectAuthorizationFields,
-} from '@alga-psa/authorization/projectReadAuthorization';
-import ProjectModel from '../models/project';
-
-export {
-  createProjectActionDecider,
-  createProjectReadAuthorizer,
-  createProjectReadDecider,
   toProjectAuthorizationRecord,
   type ProjectAuthorizationAction,
   type ProjectAuthorizationFields,
   type ProjectReadDecision,
 } from '@alga-psa/authorization/projectReadAuthorization';
+import ProjectModel from '../models/project';
+
+export {
+  createProjectActionDecider,
+  toProjectAuthorizationRecord,
+  type ProjectAuthorizationAction,
+  type ProjectAuthorizationFields,
+  type ProjectReadDecision,
+} from '@alga-psa/authorization/projectReadAuthorization';
+
+/** The read-action form of the shared project action decider. */
+export async function createProjectReadDecider(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  apiKeyId?: string | null,
+): Promise<(project: ProjectAuthorizationFields) => Promise<ProjectReadDecision>> {
+  return createProjectActionDecider(conn, tenant, user, 'read', apiKeyId);
+}
+
+export async function createProjectReadAuthorizer(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  action: ProjectAuthorizationAction = 'read',
+  apiKeyId?: string | null,
+): Promise<(project: ProjectAuthorizationFields) => Promise<boolean>> {
+  const decide = await createProjectActionDecider(conn, tenant, user, action, apiKeyId);
+  return async project => (await decide(project)).allowed;
+}
 
 /**
  * Builds a reusable project mutation decision for batch operations. Each row
@@ -73,18 +93,12 @@ export async function assertProjectReadAllowed(
   tenant: string,
   user: IUserWithRoles,
   projectId: string,
-  apiKeyId?: string | null
+  apiKeyId?: string | null,
 ): Promise<IProject> {
   const project = await ProjectModel.getById(conn, tenant, projectId);
-  if (!project) {
-    throw new Error('Project not found');
-  }
-
+  if (!project) throw new Error('Project not found');
   const authorize = await createProjectReadAuthorizer(conn, tenant, user, 'read', apiKeyId);
-  if (!(await authorize(project))) {
-    throw new Error('Permission denied: Cannot read project');
-  }
-
+  if (!(await authorize(project))) throw new Error('Permission denied: Cannot read project');
   return project;
 }
 
@@ -116,7 +130,7 @@ export async function assertProjectMutationAllowed(
   return project;
 }
 
-/** The create gate for MSP project creation: the candidate project's client (and assignee) are judged by the read rules. */
+/** The create gate for MSP project creation: candidate fields are judged by the read rules. */
 export async function assertProjectCreateAllowed(
   trx: Knex.Transaction,
   tenant: string,

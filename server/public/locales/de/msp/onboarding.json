@@ -590,6 +590,7 @@
         "empty": "Dieses Board enthält bereits alle Standard-Kategorien."
       },
       "errors": {
+        "import": "Kategorien konnten nicht importiert werden. Bitte versuchen Sie es erneut.",
         "missingParents": "Unterkategorien können nicht ohne ihre Elternkategorien importiert werden. Bitte wählen Sie auch: {{parents}}",
         "duplicate": "Kategorie existiert bereits in diesem Board",
         "create": "Kategorie konnte nicht erstellt werden. Bitte versuchen Sie es erneut.",

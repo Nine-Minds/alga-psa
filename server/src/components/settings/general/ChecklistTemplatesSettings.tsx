@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useRef } from 'react';
+import { standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Plus, MoreVertical } from "lucide-react";
 import { IBoard, IPriority, ITicketCategory, ColumnDefinition } from '@alga-psa/types';
@@ -528,15 +529,26 @@ const ChecklistTemplatesSettings: React.FC = () => {
   const boardNameById = new Map(boards.map((board) => [board.board_id, board.board_name || '-']));
   const boardRank = new Map(boardOptions.map((option, rank) => [option.value, rank]));
 
+  // R9/D10. A rule with no board matches a standard category on every ITIL board
+  // (`sameCategoryOrStandardCopy` in shared/lib/ticketQuery/ticketQuerySchema.ts), and every ITIL
+  // board owns its own copy of the standard set (D9) — so the cross-board list offers each standard
+  // category once, and without a board label, because it is not one board's.
+  const { categories: crossBoardCategories, aliases: categoryAliases } = standardCategoryFilterOptions(categories);
+  const displayRuleWhere = (node: PredicateNode): PredicateNode => {
+    if ('clauses' in node) return { ...node, clauses: node.clauses.map(displayRuleWhere) };
+    if (node.path !== 'category_id' && node.path !== 'subcategory_id') return node;
+    const translate = (value: unknown) => typeof value === 'string' ? categoryAliases[value] ?? value : value;
+    return { ...node, value: Array.isArray(node.value) ? node.value.map(translate) : translate(node.value) } as PredicateNode;
+  };
+
   // Category ids are board-scoped, so a rule's category must come from the rule's board.
-  // With no board selected, every board's categories are offered, grouped and labelled by board.
+  // With no board selected, every board's categories are offered, labelled by board.
   const categoryOptionsFor = (boardId: string | null): SelectOption[] => {
-    const topLevel = categories.filter((category) => !category.parent_category);
     if (boardId) {
       return [
         anyOption,
-        ...topLevel
-          .filter((category) => category.board_id === boardId)
+        ...categories
+          .filter((category) => !category.parent_category && category.board_id === boardId)
           .map((category): SelectOption => ({
             value: category.category_id,
             label: category.category_name,
@@ -545,14 +557,17 @@ const ChecklistTemplatesSettings: React.FC = () => {
     }
     return [
       anyOption,
-      ...topLevel
-        .slice()
+      ...crossBoardCategories
+        .filter((category) => !category.parent_category)
         .sort((a, b) =>
           (boardRank.get(a.board_id || '') ?? Number.MAX_SAFE_INTEGER) -
           (boardRank.get(b.board_id || '') ?? Number.MAX_SAFE_INTEGER)
         )
         .map((category): SelectOption => {
-          const boardName = category.board_id ? boardNameById.get(category.board_id) : undefined;
+          const boardName =
+            category.board_id && !category.standard_category_id
+              ? boardNameById.get(category.board_id)
+              : undefined;
           return {
             value: category.category_id,
             label: boardName ? `${category.category_name} (${boardName})` : category.category_name,
@@ -988,10 +1003,10 @@ const ChecklistTemplatesSettings: React.FC = () => {
                     {t('ticketing.checklistTemplates.predicate.tagsFailed')}
                     <Button id={`retry-rule-tags-${index}`} variant="ghost" onClick={() => void loadTagOptions()}>{t('ticketing.checklistTemplates.predicate.retry')}</Button>
                   </AlertDescription></Alert>}
-                  <ChecklistRuleMatchers rule={rule} index={index} clientNames={clientNames}
+                  <ChecklistRuleMatchers rule={{ ...rule, where: displayRuleWhere(rule.where) as PredicateGroup }} index={index} clientNames={clientNames}
                     tags={tagOptions} locations={locationOptions} ownerClientName={ownerClientName}
                     options={{ boards: boardOptions, categories: categoryOptionsFor(null),
-                      subcategories: categories.filter((category) => category.parent_category).map((category) => ({ value: category.category_id, label: category.category_name })),
+                      subcategories: crossBoardCategories.filter((category) => category.parent_category).map((category) => ({ value: category.category_id, label: category.category_name })),
                       priorities: priorityOptions,
                       origins: ['internal', 'client_portal', 'inbound_email', 'api', 'recurring'].map((value) => ({ value, label: t(`ticketing.checklistTemplates.fields.rules.originLabels.${value}`, { defaultValue: value }) })),
                       definitions: serviceRequestDefinitions.map((definition) => ({ value: definition.definition_id, label: definition.name })) }}

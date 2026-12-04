@@ -435,6 +435,7 @@
       "FIXED_LINE_RATE_UNRESOLVED": "La linea a tariffa fissa {{lines}} non ha una tariffa. Imposta una tariffa sulla linea di contratto (o un prezzo per i suoi servizi nella valuta del contratto) e riprova.",
       "FIXED_LINE_NO_SERVICES": "La riga a tariffa fissa {{lines}} ha una tariffa ma nessun servizio su cui fatturarla. Aggiungi un servizio alla riga del contratto e riprova.",
       "SOURCE_ALREADY_BILLED": "Alcuni elementi selezionati non sono più fatturabili (già fatturati, non approvati o rimossi). Aggiorna e riprova.",
+      "SOURCE_CHANGED": "Un prodotto o un servizio a tariffa fissa è stato modificato o è già stato fatturato. Aggiorna gli addebiti e riprova.",
       "SOURCE_NOT_ELIGIBLE": "Un elemento selezionato non appartiene a questo ticket o non è più idoneo. Aggiorna e riprova.",
       "SOURCE_CURRENCY_MISMATCH": "Alcuni prodotti selezionati sono prezzati in una valuta diversa da quella di fatturazione di questo cliente e non possono essere aggiunti. Fatturali separatamente nella loro valuta.",
       "SERVICE_REQUIRED": "Assegna un servizio a questo addebito prima di salvare.",
@@ -500,6 +501,9 @@
     }
   },
   "quickInvoice": {
+    "fixedFeeServices": "Servizi",
+    "excludedFixedFees_one": "È stata esclusa {{count}} voce di servizio a tariffa fissa perché la valuta differisce da quella della fattura.",
+    "excludedFixedFees_other": "Sono state escluse {{count}} voci di servizi a tariffa fissa perché la valuta differisce da quella della fattura.",
     "currencyExcluded": "{{count}} prodotto/i esclusi perché la loro valuta è diversa da {{currency}}.",
     "action": "Fattura rapida",
     "title": "Fattura rapida per questo ticket",
@@ -934,6 +938,23 @@
       "refusedCancelled": "Le fatture annullate non vengono sincronizzate con {{provider}}.",
       "cycleFailed": "Sincronizzazione con {{provider}} non riuscita: {{reason}} La fattura non è stata inviata; resta in coda e verrà ritentata alla prossima sincronizzazione.",
       "cycleFailedNoReason": "Sincronizzazione con {{provider}} non riuscita. La fattura non è stata inviata; resta in coda e verrà ritentata alla prossima sincronizzazione."
+    },
+    "paymentLink": {
+      "copy": "Copia link di pagamento",
+      "copied": "Link di pagamento copiato",
+      "manualCopy": "Il browser ha bloccato la copia. Copia il link di pagamento da qui:",
+      "reasons": {
+        "invoice-not-found": "Impossibile trovare questa fattura.",
+        "invoice-voided": "Questa fattura è stata annullata, quindi non ha un link di pagamento.",
+        "invoice-paid": "Questa fattura è già pagata, quindi non ha un link di pagamento.",
+        "invoice-not-finalized": "Questa fattura non è ancora stata finalizzata, quindi non ha un link di pagamento.",
+        "credit-note": "Una nota di credito non ha nulla da pagare, quindi non ha un link di pagamento.",
+        "nothing-due": "Questa fattura non ha un saldo dovuto, quindi non ha un link di pagamento.",
+        "offline-payment-method": "Questa fattura è addebitata con un metodo che non si paga online, quindi non ha un link di pagamento.",
+        "online-payments-off": "I pagamenti online non sono abilitati per questo account, quindi non c'è un link di pagamento.",
+        "no-public-origin": "Nessun indirizzo web pubblico è configurato per il portale clienti, quindi non è possibile creare un link di pagamento.",
+        "link-unavailable": "Al momento non è stato possibile creare il link di pagamento. Riprova."
+      }
     }
   },
   "templateEditor": {
@@ -1190,7 +1211,9 @@
       "loadRecipients": "Impossibile caricare le informazioni sul destinatario",
       "sendFailed": "Impossibile inviare e-mail",
       "scheduleFailed": "Impossibile programmare l’e-mail della fattura"
-    }
+    },
+    "invoiceCancelledRefusal": "Questa fattura è stata annullata, quindi non può essere inviata via e-mail.",
+    "paidReceiptNotice": "Questa fattura è pagata: l'e-mail verrà inviata come ricevuta di pagamento."
   },
   "generateTab": {
     "fields": {

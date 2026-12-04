@@ -690,9 +690,6 @@ async function writeMappingAudit(
   trx: Knex.Transaction,
   { tenant, userId, operation, mapping, before, details }: MappingAuditParams
 ): Promise<void> {
-  // The auditLog helper reads app.current_tenant to stamp the row; make it
-  // resolvable for the duration of this transaction.
-  await trx.raw("SELECT set_config('app.current_tenant', ?, true)", [tenant]);
   const realm = mapping.external_realm_id ?? null;
   const changedData: Record<string, unknown> = {
     integration_type: mapping.integration_type,
@@ -731,6 +728,7 @@ async function writeMappingAudit(
   };
 
   await auditLog(trx, {
+    tenant: tenant,
     userId,
     operation,
     tableName: 'tenant_external_entity_mappings',

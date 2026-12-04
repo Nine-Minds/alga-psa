@@ -484,4 +484,93 @@ describe('ContractLineService client-owned mutation paths', () => {
       }),
     );
   });
+
+  it('T011b: assignPlanToClient carries the source hourly terms so the column default cannot override a 0', async () => {
+    const knex = { scope: 'root-knex' };
+    const inserted: Array<Record<string, unknown>> = [];
+
+    const trx = ((table: string) => {
+      if (table === 'client_contracts') {
+        const builder = {
+          where() {
+            return builder;
+          },
+          async first() {
+            return {
+              template_contract_id: 'template-contract-1',
+              contract_id: 'live-contract-1',
+            };
+          },
+        };
+        return builder;
+      }
+
+      if (table === 'contract_lines') {
+        const builder = {
+          insert(row: Record<string, unknown>) {
+            inserted.push(row);
+            return builder;
+          },
+          async returning() {
+            return [{ contract_line_id: 'new-line-1', contract_id: 'live-contract-1' }];
+          },
+        };
+        return builder;
+      }
+
+      throw new Error(`Unexpected table ${table}`);
+    }) as any;
+
+    withTransaction.mockImplementation(async (receivedKnex, callback) => {
+      expect(receivedKnex).toBe(knex);
+      return callback(trx);
+    });
+
+    const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
+    const service = new ContractLineService();
+    const context = { tenant: 'tenant-1', userId: 'user-1' } as any;
+
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex });
+    // The source line says "no minimum, no rounding"; the clone must say so too.
+    vi.spyOn(service as any, 'getExistingPlan').mockResolvedValue({
+      contract_line_id: 'template-line-1',
+      contract_line_name: 'Template Hourly Line',
+      description: null,
+      billing_frequency: 'monthly',
+      contract_line_type: 'Hourly',
+      service_category: null,
+      billing_timing: 'arrears',
+      cadence_owner: 'client',
+      custom_rate: null,
+      display_order: 0,
+      enable_proration: false,
+      enable_overtime: false,
+      overtime_rate: null,
+      overtime_threshold: null,
+      enable_after_hours_rate: false,
+      after_hours_multiplier: null,
+      minimum_billable_time: 0,
+      round_up_to_nearest: 0,
+    });
+    vi.spyOn(service as any, 'validateClientExists').mockResolvedValue(undefined);
+    vi.spyOn(service as any, 'validateNoOverlappingAssignments').mockResolvedValue(undefined);
+    vi.spyOn(service as any, 'generateClientPlanLinks').mockReturnValue([]);
+    vi.spyOn(service as any, 'addCreateAuditFields').mockImplementation(async (_trx: unknown, row: any) => row);
+    vi.spyOn(service as any, 'filterAuditFields').mockImplementation(async (_trx: unknown, row: any) => row);
+
+    await service.assignPlanToClient(
+      {
+        client_contract_id: 'client-contract-1',
+        client_id: 'client-1',
+        contract_line_id: 'template-line-1',
+        start_date: '2026-03-20',
+        end_date: null,
+        custom_rate: null,
+      } as any,
+      context,
+    );
+
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]).toMatchObject({ minimum_billable_time: 0, round_up_to_nearest: 0 });
+  });
 });

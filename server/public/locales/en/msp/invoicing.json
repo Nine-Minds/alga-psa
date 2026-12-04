@@ -435,6 +435,7 @@
       "FIXED_LINE_RATE_UNRESOLVED": "Fixed fee line {{lines}} has no rate. Set a rate on the contract line (or a price for its services in the contract currency), then try again.",
       "FIXED_LINE_NO_SERVICES": "Fixed fee line {{lines}} has a rate but no service to bill it on. Add a service to the contract line, then try again.",
       "SOURCE_ALREADY_BILLED": "Some selected items are no longer billable (already invoiced, not approved, or removed). Refresh and try again.",
+      "SOURCE_CHANGED": "A product or fixed-fee service changed or was already billed. Refresh the charges and try again.",
       "SOURCE_NOT_ELIGIBLE": "A selected item is not one of this ticket's billable items, or it is no longer eligible. Refresh and try again.",
       "SOURCE_CURRENCY_MISMATCH": "Some selected products are priced in a different currency than this client invoices in, so they cannot be added. Invoice them separately in their own currency.",
       "SERVICE_REQUIRED": "Assign a service to this charge before saving.",
@@ -500,6 +501,9 @@
     }
   },
   "quickInvoice": {
+    "fixedFeeServices": "Services",
+    "excludedFixedFees_one": "{{count}} fixed-fee service entry was excluded because its currency differs from the invoice currency.",
+    "excludedFixedFees_other": "{{count}} fixed-fee service entries were excluded because their currency differs from the invoice currency.",
     "currencyExcluded": "{{count}} product(s) excluded because their currency differs from {{currency}}.",
     "action": "Quick invoice",
     "title": "Quick invoice this ticket",
@@ -934,6 +938,23 @@
       "refusedCancelled": "Voided or cancelled invoices are not synced to {{provider}}.",
       "cycleFailed": "{{provider}} sync failed: {{reason}} The invoice was not sent; it stays queued and is retried on the next sync.",
       "cycleFailedNoReason": "{{provider}} sync failed. The invoice was not sent; it stays queued and is retried on the next sync."
+    },
+    "paymentLink": {
+      "copy": "Copy payment link",
+      "copied": "Payment link copied",
+      "manualCopy": "Your browser blocked copying. Copy the payment link from here:",
+      "reasons": {
+        "invoice-not-found": "This invoice could not be found.",
+        "invoice-voided": "This invoice has been voided, so it has no payment link.",
+        "invoice-paid": "This invoice is already paid, so it has no payment link.",
+        "invoice-not-finalized": "This invoice has not been finalized yet, so it has no payment link.",
+        "credit-note": "A credit note has nothing to pay, so it has no payment link.",
+        "nothing-due": "This invoice has no balance due, so it has no payment link.",
+        "offline-payment-method": "This invoice is billed by a method that is not paid online, so it has no payment link.",
+        "online-payments-off": "Online payments are not enabled for this account, so there is no payment link.",
+        "no-public-origin": "No public web address is configured for the client portal, so a payment link cannot be built.",
+        "link-unavailable": "The payment link could not be created right now. Please try again."
+      }
     }
   },
   "templateEditor": {
@@ -1190,7 +1211,9 @@
       "loadRecipients": "Failed to load recipient info",
       "sendFailed": "Failed to send emails",
       "scheduleFailed": "Failed to schedule invoice email"
-    }
+    },
+    "invoiceCancelledRefusal": "This invoice has been voided, so it cannot be emailed.",
+    "paidReceiptNotice": "This invoice is paid — the email will be sent as a paid receipt."
   },
   "generateTab": {
     "fields": {

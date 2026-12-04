@@ -252,8 +252,14 @@ describe('search index source event publishing contracts', () => {
     const timeEntrySource =
       readRepoFile('packages/scheduling/src/actions/timeEntryCrudActions.ts') +
       readRepoFile('server/src/lib/api/services/TimeEntryService.ts');
+    // Board create/update/delete live in the shared lifecycle module that both the web action
+    // and the REST service call (F103/F110), so that is where the events are published.
     const boardSource =
       readRepoFile('packages/tickets/src/actions/board-actions/boardActions.ts') +
+      readRepoFile('packages/tickets/src/services/boardLifecycle.ts') +
+      // BOARD_CREATED is published by the one board create, which lives below the packages that
+      // call it (F111 of ee/plans/2026-11-21-itil-remediation).
+      readRepoFile('shared/lib/tickets/boardCreateCore.ts') +
       readRepoFile('server/src/lib/api/services/BoardService.ts');
     const categorySource =
       readRepoFile('packages/tickets/src/actions/ticketCategoryActions.ts') +

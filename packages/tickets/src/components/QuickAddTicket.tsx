@@ -44,7 +44,7 @@ import { DialogComponent, FormFieldComponent, ButtonComponent, ContainerComponen
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { useRegisterUIComponent } from '@alga-psa/ui/ui-reflection/useRegisterUIComponent';
 import { calculateItilPriority, ItilLabels } from '@alga-psa/tickets/lib/itilUtils';
-import { getBoardDefaultPriorityId } from '../lib/boardDefaultPriority';
+import { filterPrioritiesForBoard, getBoardDefaultPriorityId } from '../lib/boardDefaultPriority';
 import { QuickAddTagPicker } from '@alga-psa/tags/components/QuickAddTagPicker';
 import type { PendingTag } from '@alga-psa/types';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
@@ -52,10 +52,10 @@ import { createTagsForEntity } from '@alga-psa/tags/actions/tagActions';
 import { getTeams } from '@alga-psa/teams/actions/team-actions/teamActions';
 import { getTeamAvatarUrlsBatchAction } from '@alga-psa/teams/actions/team-actions/avatarActions';
 import { isTeamActionError } from '@alga-psa/teams/actions/team-actions/teamActionErrors';
-import { assignTeamToTicket } from '../actions/teamAssignmentActions';
 import type { ITeam } from '@alga-psa/types';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import { useContactCreatePermission } from '../hooks/useContactCreatePermission';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import QuickAddCategory from './QuickAddCategory';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
@@ -223,6 +223,7 @@ export function QuickAddTicket({
 }: QuickAddTicketProps) {
   const router = useRouter();
   const { data: session } = useSession();
+  const canCreateContact = useContactCreatePermission();
   const { renderQuickAddClient, renderQuickAddContact } = useQuickAddClient();
   const { t } = useTranslation('features/tickets');
   const [error, setError] = useState<string | null>(null);
@@ -281,8 +282,6 @@ export function QuickAddTicket({
   const [boardConfig, setBoardConfig] = useState<BoardCategoryData['boardConfig']>({
     category_type: 'custom',
     priority_type: 'custom',
-    display_itil_impact: false,
-    display_itil_urgency: false,
   });
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [users, setUsers] = useState<IUser[]>([]);
@@ -362,6 +361,11 @@ export function QuickAddTicket({
     }
     return null;
   }, [itilImpact, itilUrgency]);
+
+  // R4: the pair is needed unless the form already carries an ITIL priority (a prefill from a
+  // duplicate or a template can), and one value without the other is never enough.
+  const needsItilAssessment =
+    !itilImpact || !itilUrgency ? (!priorityId || Boolean(itilImpact) !== Boolean(itilUrgency)) : false;
 
   // ITIL options for selects
   const itilImpactOptions = useMemo<SelectOption[]>(() => [
@@ -655,8 +659,6 @@ export function QuickAddTicket({
             setBoardConfig({
               category_type: 'custom',
               priority_type: 'custom',
-              display_itil_impact: false,
-              display_itil_urgency: false,
             });
             return;
           }
@@ -670,8 +672,6 @@ export function QuickAddTicket({
             setBoardConfig({
               category_type: 'custom',
               priority_type: 'custom',
-              display_itil_impact: false,
-              display_itil_urgency: false,
             });
           }
         } catch (error) {
@@ -680,8 +680,6 @@ export function QuickAddTicket({
           setBoardConfig({
             category_type: 'custom',
             priority_type: 'custom',
-            display_itil_impact: false,
-            display_itil_urgency: false,
           });
         }
       } else {
@@ -1151,9 +1149,13 @@ export function QuickAddTicket({
         validationErrors.push(t('validation.quickAdd.priorityRequired', 'Please select a priority'));
       }
     } else if (boardConfig.priority_type === 'itil') {
-      // ITIL priority boards require impact and urgency
-      if (!itilImpact) validationErrors.push(t('validation.quickAdd.impactRequired', 'Please select an impact'));
-      if (!itilUrgency) validationErrors.push(t('validation.quickAdd.urgencyRequired', 'Please select an urgency'));
+      // R4: Impact and Urgency go together or not at all. A ticket prefilled from a duplicate or a
+      // template may carry an ITIL priority with no assessment ("Not assessed", D5); that is a
+      // valid ticket, so the pair is only required when neither it nor a priority is there.
+      if (needsItilAssessment) {
+        if (!itilImpact) validationErrors.push(t('validation.quickAdd.impactRequired', 'Please select an impact'));
+        if (!itilUrgency) validationErrors.push(t('validation.quickAdd.urgencyRequired', 'Please select an urgency'));
+      }
     } else {
       // Default to custom behavior if priority_type is undefined
       if (!priorityId) {
@@ -1271,6 +1273,7 @@ export function QuickAddTicket({
 
     try {
       const formData = new FormData();
+      if (assignedTeamId) formData.append('assigned_team_id', assignedTeamId);
       formData.append('title', title);
       const stagedClipboardImageUrls = new Set(
         descriptionUploadSession.stagedClipboardImages.map((image) => image.url)
@@ -1397,21 +1400,6 @@ export function QuickAddTicket({
         }
       }
 
-      // Assign team if selected
-      if (assignedTeamId && newTicket.ticket_id) {
-        try {
-          const assignResult = await assignTeamToTicket(newTicket.ticket_id, assignedTeamId);
-          if (isReturnedActionError(assignResult)) {
-            throw new Error(getErrorMessage(assignResult));
-          }
-        } catch (teamError) {
-          console.error('Failed to assign team:', teamError);
-          toast.error(teamError instanceof Error
-            ? teamError.message
-            : t('quickAdd.teamAssignmentPartialFailure', 'Ticket created but team assignment failed'));
-        }
-      }
-
       // Create tags for the new ticket
       let createdTags: typeof newTicket.tags = [];
       if (pendingTags.length > 0 && newTicket.ticket_id) {
@@ -1484,7 +1472,7 @@ export function QuickAddTicket({
 
   const hasRequiredFieldErrors = !title.trim() || !boardId || !statusId ||
     (boardConfig.priority_type === 'custom' && !priorityId) ||
-    (boardConfig.priority_type === 'itil' && (!itilImpact || !itilUrgency)) ||
+    (boardConfig.priority_type === 'itil' && needsItilAssessment) ||
     (boardConfig.priority_type === undefined && !priorityId) ||
     !clientId;
 
@@ -1506,10 +1494,7 @@ export function QuickAddTicket({
       const selectedBoard = boards.find(board => board.board_id === boardId);
       const priorityType = selectedBoard?.priority_type ?? boardConfig.priority_type ?? 'custom';
 
-      return priorities
-        .filter(priority => priorityType === 'itil'
-          ? Boolean(priority.is_from_itil_standard)
-          : !priority.is_from_itil_standard)
+      return filterPrioritiesForBoard(priorities, priorityType)
         .map((priority): SelectOption => ({
           value: priority.priority_id,
           label: (
@@ -1773,7 +1758,7 @@ export function QuickAddTicket({
                           : t('quickAdd.selectContact', 'Select contact')
                       }
                       buttonWidth="full"
-                      onAddNew={() => setIsQuickAddContactOpen(true)}
+                      onAddNew={canCreateContact ? () => setIsQuickAddContactOpen(true) : undefined}
                     />
                   )}
                   {clientId && (
@@ -2036,6 +2021,19 @@ export function QuickAddTicket({
                                   <span className="text-sm text-gray-500">
                                     ({t('itil.impact', 'Impact')} {itilImpact} × {t('itil.urgency', 'Urgency')} {itilUrgency})
                                   </span>
+                                </div>
+                              ) : priorityId ? (
+                                /* A prefill can carry an ITIL priority with no assessment (D5). */
+                                <div className="flex items-center gap-2" id="quick-add-itil-not-assessed">
+                                  <div
+                                    className="w-3 h-3 rounded-full border border-border"
+                                    style={{ backgroundColor: priorities.find((priority) => priority.priority_id === priorityId)?.color || '#6B7280' }}
+                                  />
+                                  <span className="text-foreground">
+                                    {priorities.find((priority) => priority.priority_id === priorityId)?.priority_name
+                                      ?? t('itil.notAssessed', 'Not assessed')}
+                                  </span>
+                                  <span className="text-sm text-muted-foreground">({t('itil.notAssessed', 'Not assessed')})</span>
                                 </div>
                               ) : (
                                 <span className="text-gray-500">{t('itil.calculatePrompt', 'Select Impact and Urgency to calculate priority')}</span>

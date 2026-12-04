@@ -19,6 +19,10 @@ const payloadState = vi.hoisted(() => ({
   fetchProjectTaskCountsForWebhookMock: vi.fn(),
 }));
 
+const tagState = vi.hoisted(() => ({
+  getByEntityMock: vi.fn(),
+}));
+
 vi.mock('@/lib/eventBus', () => ({
   getEventBus: () => ({
     subscribe: async (eventType: string, handler: any) => {
@@ -64,6 +68,10 @@ vi.mock('@/lib/webhooks/WebhookDeliveryQueue', () => ({
   },
 }));
 
+vi.mock('@alga-psa/tags/models/tagMapping', () => ({
+  default: { getByEntity: (...args: unknown[]) => tagState.getByEntityMock(...args) },
+}));
+
 import {
   registerProjectWebhookSubscriber,
   unregisterProjectWebhookSubscriber,
@@ -81,6 +89,8 @@ describe('projectWebhookSubscriber', () => {
     payloadState.buildProjectTaskWebhookPayloadMock.mockReset();
     payloadState.fetchProjectPhasesForWebhookMock.mockReset();
     payloadState.fetchProjectTaskCountsForWebhookMock.mockReset();
+    tagState.getByEntityMock.mockReset();
+    tagState.getByEntityMock.mockResolvedValue([]);
 
     payloadState.buildProjectWebhookPayloadMock.mockResolvedValue({
       project_id: 'project-1',
@@ -207,5 +217,105 @@ describe('projectWebhookSubscriber', () => {
         task_name: 'Draft plan',
       },
     });
+  });
+
+  const emitProjectCreated = async () => {
+    const handlers = eventBusState.handlers.get('PROJECT_CREATED');
+    const [handler] = Array.from(handlers!) as Array<(event: unknown) => Promise<void>>;
+    await handler({
+      id: 'event-project-1',
+      timestamp: '2026-05-15T13:00:00.000Z',
+      eventType: 'PROJECT_CREATED',
+      payload: { tenantId: TENANT, projectId: 'project-1' },
+    });
+  };
+
+  it('gates the enqueue on event_filter.conditions, before the allowlist projection', async () => {
+    webhookModelState.listForEventTypeMock.mockResolvedValue([
+      {
+        webhookId: 'match',
+        eventFilter: { conditions: [{ field: 'client_name', operator: 'equals', value: 'Acme' }] },
+        // client_name is filtered on but not delivered: conditions see the full payload.
+        payloadFields: { project: ['project_name'] },
+      },
+      {
+        webhookId: 'miss',
+        eventFilter: { conditions: [{ field: 'client_name', operator: 'equals', value: 'Globex' }] },
+        payloadFields: null,
+      },
+      {
+        webhookId: 'and-fails',
+        eventFilter: {
+          conditions: [
+            { field: 'project_name', operator: 'contains', value: 'migration' },
+            { field: 'client_name', operator: 'not_equals', value: 'Acme' },
+          ],
+        },
+        payloadFields: null,
+      },
+      {
+        webhookId: 'absent-field',
+        eventFilter: { conditions: [{ field: 'status_name', operator: 'not_equals', value: 'Closed' }] },
+        payloadFields: null,
+      },
+    ]);
+
+    await emitProjectCreated();
+
+    expect(queueState.enqueueMock).toHaveBeenCalledTimes(1);
+    expect(queueState.enqueueMock.mock.calls[0][0]).toMatchObject({
+      webhookId: 'match',
+      payload: { project_id: 'project-1', project_name: 'Migration' },
+    });
+  });
+
+  it('resolves project tags tenant-scoped for a tags filter and matches case-insensitively', async () => {
+    tagState.getByEntityMock.mockResolvedValue([{ tag_text: 'Strategic' }]);
+    webhookModelState.listForEventTypeMock.mockResolvedValue([
+      { webhookId: 'tag-match', eventFilter: { tags: ['STRATEGIC'] }, payloadFields: null },
+      { webhookId: 'tag-miss', eventFilter: { tags: ['internal'] }, payloadFields: null },
+    ]);
+
+    await emitProjectCreated();
+
+    expect(tagState.getByEntityMock).toHaveBeenCalledTimes(1);
+    expect(tagState.getByEntityMock).toHaveBeenCalledWith({}, TENANT, 'project-1', 'project');
+    expect(queueState.enqueueMock.mock.calls.map((c) => c[0].webhookId)).toEqual(['tag-match']);
+  });
+
+  it('does not look up tags when no subscriber filters on them', async () => {
+    webhookModelState.listForEventTypeMock.mockResolvedValue([
+      { webhookId: 'plain', eventFilter: { entity_ids: ['project-1'] }, payloadFields: null },
+    ]);
+
+    await emitProjectCreated();
+
+    expect(tagState.getByEntityMock).not.toHaveBeenCalled();
+    expect(queueState.enqueueMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the tag snapshot a task payload already carries', async () => {
+    payloadState.buildProjectTaskWebhookPayloadMock.mockResolvedValue({
+      project_id: 'project-1',
+      task_id: 'task-1',
+      task_name: 'Draft plan',
+      tags: ['Urgent'],
+    });
+    webhookModelState.listForEventTypeMock.mockResolvedValue([
+      { webhookId: 'tag-match', eventFilter: { tags: ['urgent'] }, payloadFields: null },
+      { webhookId: 'tag-miss', eventFilter: { tags: ['later'] }, payloadFields: null },
+    ]);
+
+    const handlers = eventBusState.handlers.get('PROJECT_TASK_UPDATED');
+    const [handler] = Array.from(handlers!) as Array<(event: unknown) => Promise<void>>;
+    await handler({
+      id: 'event-task-1',
+      timestamp: '2026-05-15T13:00:00.000Z',
+      eventType: 'PROJECT_TASK_UPDATED',
+      payload: { tenantId: TENANT, projectId: 'project-1', taskId: 'task-1' },
+    });
+
+    expect(tagState.getByEntityMock).not.toHaveBeenCalled();
+    expect(queueState.enqueueMock.mock.calls.map((c) => c[0].webhookId)).toEqual(['tag-match']);
   });
 });

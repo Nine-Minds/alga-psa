@@ -686,7 +686,8 @@
       "duplicate": "Esta atribuição de contrato do cliente já existe.",
       "missingField": "Falta um campo obrigatório do contrato do cliente.",
       "missingFieldNamed": "Falta um campo obrigatório do contrato do cliente: {{field}}.",
-      "alreadyActiveScheduled": "Este contrato já está ativo e começa em {{startDate}}; não há nada para ativar."
+      "alreadyActiveScheduled": "Este contrato já está ativo e começa em {{startDate}}; não há nada para ativar.",
+      "clientScopeDenied": "Permissão negada: não é possível alterar as atribuições de contrato deste cliente"
     },
     "cycle": {
       "cannotCreateNext": "Não é possível criar o próximo ciclo de faturamento no momento"

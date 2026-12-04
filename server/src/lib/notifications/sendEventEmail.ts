@@ -22,6 +22,7 @@ import { projectCoManagedNotificationSnapshot } from '@alga-psa/co-managed/share
 import { persistReplyToken } from './replyTokenPersistence';
 import { lookupEmailTemplate } from './emailTemplateLookup';
 import { isTicketEmailTemplate, templateVariablesHiddenFromClients } from '@alga-psa/notifications/lib/templateVariables/ticketEmailAudience';
+import { isInlineTicketImageCid } from '../eventBus/subscribers/ticketCommentInlineImageEmail';
 
 /** The comment email in either rendering: the internal template or its client counterpart. */
 const isTicketCommentTemplate = (template: string): boolean => isTicketEmailTemplate(template, 'ticket-comment-added');
@@ -56,6 +57,29 @@ function warnAboutVariablesHiddenFromClients(
     variables: hidden,
   });
 }
+/**
+ * An inline-only part is only worth sending if the rendered body shows it. A
+ * caller attaches the images of the variable it expects the template to print,
+ * but the template that actually renders is the tenant's if they have one: a
+ * Description box still printing `ticket.description` instead of
+ * `ticket.descriptionHtml` displays no image, and every unreferenced CID part
+ * then shows up as a stray attachment on the message.
+ *
+ * Only the ticket inline-image CIDs are inline-only. A part with any other CID —
+ * or none at all — is a file the recipient is meant to receive whether or not the
+ * body links to it, so it is always kept.
+ */
+export function retainReferencedInlineAttachments(
+  html: string,
+  attachments: EmailAttachment[] | undefined,
+): EmailAttachment[] | undefined {
+  if (!attachments?.length) return attachments;
+  const referenced = attachments.filter(
+    (attachment) => !isInlineTicketImageCid(attachment.cid) || html.includes(attachment.cid!),
+  );
+  return referenced.length === attachments.length ? attachments : referenced;
+}
+
 const EMAIL_SERVICE_DISABLED_MESSAGE = 'Email service is disabled or not configured';
 const DEFAULT_REPLY_TOKEN_LIFETIME_DAYS = 30;
 
@@ -653,6 +677,18 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       text = augmented.text;
     }
 
+    // The body is final here (template, projection and reply markers all applied),
+    // so this is where an inline part nothing displays can be told apart.
+    const attachments = retainReferencedInlineAttachments(html, params.attachments);
+    if (attachments !== params.attachments) {
+      logger.info('[SendEventEmail] Dropped inline attachments the rendered body does not reference', {
+        tenantId: params.tenantId,
+        template: params.template,
+        templateSource,
+        dropped: (params.attachments?.length ?? 0) - (attachments?.length ?? 0),
+      });
+    }
+
     // Send via TenantEmailService (handles tenant provider and EE fallback)
     const service = TenantEmailService.getInstance(params.tenantId);
     const processor = new StaticTemplateProcessor(subject, html, text);
@@ -688,7 +724,7 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       // RFC 3834: mark event-driven notifications as auto-generated so compliant
       // recipient systems do not auto-reply (caller-supplied headers win on conflict).
       headers: { ...AUTO_GENERATED_MAIL_HEADERS, ...params.headers },
-      attachments: params.attachments,
+      attachments,
       providerId: params.providerId,
       from: params.from,
       userId: params.recipientUserId  // For rate limiting

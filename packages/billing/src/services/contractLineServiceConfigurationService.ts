@@ -24,6 +24,7 @@ import {
   IUserTypeRate,
   IUserWithRoles
 } from '@alga-psa/types';
+import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 import ContractLineServiceConfiguration from '../models/contractLineServiceConfiguration';
 import ContractLineServiceFixedConfig, { resolveFixedMemberRateWrite } from '../models/contractLineServiceFixedConfig';
 import ContractLineServiceHourlyConfig from '../models/contractLineServiceHourlyConfig';
@@ -254,8 +255,8 @@ export class ContractLineServiceConfigurationService {
           await hourlyConfigModel.create({
             config_id: configId,
             hourly_rate: hourlyData.hourly_rate, // Use new field
-            minimum_billable_time: hourlyData.minimum_billable_time ?? 15, // Use new field
-            round_up_to_nearest: hourlyData.round_up_to_nearest ?? 15 // Use new field
+            minimum_billable_time: hourlyData.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+            round_up_to_nearest: hourlyData.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES
             // Removed plan-wide fields: enable_overtime, overtime_rate, etc.
           });
           
@@ -735,7 +736,10 @@ export class ContractLineServiceConfigurationService {
         'hourly_rate', 'minimum_billable_time', 'round_up_to_nearest', 'enable_overtime',
         'overtime_rate', 'overtime_threshold', 'enable_after_hours_rate', 'after_hours_multiplier',
       ]);
-      createDefaults = { minimum_billable_time: 15, round_up_to_nearest: 15 };
+      createDefaults = {
+        minimum_billable_time: DEFAULT_HOURLY_MINUTES,
+        round_up_to_nearest: DEFAULT_HOURLY_MINUTES,
+      };
     } else if (configurationType === 'Usage') {
       table = 'contract_template_line_service_usage_config';
       values = pick(['unit_of_measure', 'enable_tiered_pricing', 'minimum_usage', 'base_rate']);
@@ -1080,8 +1084,8 @@ export class ContractLineServiceConfigurationService {
         const createData: Omit<IContractLineServiceHourlyConfig, 'created_at' | 'updated_at'> = {
             config_id: configId,
             hourly_rate: hourlyConfigData.hourly_rate,
-            minimum_billable_time: hourlyConfigData.minimum_billable_time ?? 15, // Provide defaults
-            round_up_to_nearest: hourlyConfigData.round_up_to_nearest ?? 15, // Provide defaults
+            minimum_billable_time: hourlyConfigData.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+            round_up_to_nearest: hourlyConfigData.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
             tenant: this.tenant,
         };
         await hourlyConfigModel.create(createData);

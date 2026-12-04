@@ -226,6 +226,8 @@ export interface CoManagedSeatOverviewRow {
   state: 'active' | 'ended';
   seats: number;
   usedSeats: number;
+  /** The arrangement's seats are funded by the free seat trial, not the purchased pool. */
+  trial?: boolean;
 }
 
 /**
@@ -247,16 +249,18 @@ export async function readCoManagedSeatOverviewRows(
     .select('a.arrangement_id', 'a.client_id', 'a.allocation_id', 'a.state', 'c.client_name');
   if (arrangements.length === 0) return [];
   const [allocations, assignments] = await Promise.all([
-    sponsor.table('co_managed_allocations').whereIn('allocation_id', arrangements.map((row) => row.allocation_id)).select('allocation_id', 'seats'),
+    sponsor.table('co_managed_allocations').whereIn('allocation_id', arrangements.map((row) => row.allocation_id)).select('allocation_id', 'seats', 'funding_source'),
     sponsor.table('co_managed_seat_assignments').whereIn('arrangement_id', arrangements.map((row) => row.arrangement_id))
       .whereNot('state', 'revoked').groupBy('arrangement_id').select('arrangement_id').count('* as used'),
   ]);
   return arrangements.map((row): CoManagedSeatOverviewRow => {
     const ended = row.state === 'ended';
+    const allocation = allocations.find((entry) => entry.allocation_id === row.allocation_id);
     return {
       arrangementId: row.arrangement_id, clientId: row.client_id, clientName: row.client_name ?? null, state: row.state,
-      seats: ended ? 0 : Number(allocations.find((entry) => entry.allocation_id === row.allocation_id)?.seats ?? 0),
+      seats: ended ? 0 : Number(allocation?.seats ?? 0),
       usedSeats: ended ? 0 : Number(assignments.find((entry) => entry.arrangement_id === row.arrangement_id)?.used ?? 0),
+      ...(allocation?.funding_source === 'seat_trial' ? { trial: true } : {}),
     };
   });
 }
@@ -308,6 +312,8 @@ export interface CoManagedOverviewEntry {
   relationshipId: string | null;
   /** Stable key for the row; never shown. */
   key: string;
+  /** Seat rows funded by the free seat trial: shown as such, and not counted against the purchased pool. */
+  trial?: boolean;
 }
 
 /**

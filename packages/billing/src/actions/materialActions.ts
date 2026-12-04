@@ -1,7 +1,7 @@
 'use server';
 
 import { createTenantKnex } from '@alga-psa/db';
-import { ITicketMaterial, IProjectMaterial } from '@alga-psa/types';
+import { ITicketMaterial, IProjectMaterial, type TicketMaterialBillingMode, type AssetOwnership } from '@alga-psa/types';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { addMaterial, deleteMaterial, listMaterials } from '@alga-psa/inventory/lib';
@@ -85,7 +85,11 @@ export const addTicketMaterial = withAuth(async (user, { tenant }, input: {
   currency_code: string;
   description?: string | null;
   unit_id?: string | null; // serialized: the picked stock unit to deliver
+  billing_mode?: TicketMaterialBillingMode;
+  contract_id?: string | null;
   allow_reserved_override?: boolean;
+  /** Serialized: ownership for the created asset; omit to use the product default. */
+  asset_ownership?: AssetOwnership | null;
 }): Promise<ITicketMaterial | MaterialActionError | StockConflictResult> => {
   return withMaterialActionErrors(async () => {
   if (!await hasPermission(user, 'billing', 'create')) {
@@ -138,6 +142,8 @@ export const addProjectMaterial = withAuth(async (user, { tenant }, input: {
   description?: string | null;
   unit_id?: string | null; // serialized: the picked stock unit to deliver
   allow_reserved_override?: boolean;
+  /** Serialized: ownership for the created asset; omit to use the product default. */
+  asset_ownership?: AssetOwnership | null;
 }): Promise<IProjectMaterial | MaterialActionError | StockConflictResult> => {
   return withMaterialActionErrors(async () => {
   if (!await hasPermission(user, 'billing', 'create')) {

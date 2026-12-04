@@ -61,6 +61,14 @@ const BILLING_METHOD_OPTION_VALUES = ['fixed', 'hourly', 'usage'] as const;
 
 const LICENSE_TERM_OPTION_VALUES = ['monthly', 'annual', 'perpetual'] as const;
 
+// Sorting is server-side: the list is paginated, so a client-side sort would only
+// reorder the page in hand. Each entry is both a DataTable column id and a
+// getServices sort field; the remaining columns are rendered from client-side
+// lookups or per-page aggregates the server cannot order by, so they are declared
+// non-sortable rather than left to no-op.
+const SORTABLE_COLUMN_IDS = ['service_name', 'billing_method'] as const;
+type ServiceSortField = (typeof SORTABLE_COLUMN_IDS)[number];
+
 // Bulk activate/deactivate composes the single-item action, so the selection is
 // issued in small batches instead of one request per row all at once.
 const BULK_CHUNK_SIZE = 10;
@@ -91,6 +99,8 @@ const ServiceCatalogManager: React.FC = () => {
   const [selectedBillingMethod, setSelectedBillingMethod] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [searchInputValue, setSearchInputValue] = useState('');
+  const [sortBy, setSortBy] = useState<ServiceSortField>('service_name');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   // State for tax rates - Use full ITaxRate
   const [taxRates, setTaxRates] = useState<ITaxRate[]>([]);
   const [isLoadingTaxRates, setIsLoadingTaxRates] = useState(true);
@@ -181,6 +191,7 @@ const ServiceCatalogManager: React.FC = () => {
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const latestRequestRef = useRef(0);
   const isInitialMountRef = useRef(true);
+  const isInitialSortRef = useRef(true);
   const serviceToDeleteName = useMemo(() => {
     if (!serviceToDelete) {
       return t('serviceCatalog.table.thisService', { defaultValue: 'this service' });
@@ -210,6 +221,17 @@ const ServiceCatalogManager: React.FC = () => {
     clearSelection();
     fetchServices(false);
   }, [selectedServiceType, selectedBillingMethod, searchTerm]);
+
+  // Reordering keeps the operator on the page they are reading: the row count is
+  // unchanged, so page 2 of the new order is still a page of results.
+  useEffect(() => {
+    if (isInitialSortRef.current) {
+      isInitialSortRef.current = false;
+      return;
+    }
+    clearSelection();
+    fetchServices(true);
+  }, [sortBy, sortDirection]);
 
   useEffect(() => {
     fetchServices(false); // Initial fetch starts at page 1
@@ -314,8 +336,8 @@ const ServiceCatalogManager: React.FC = () => {
         billing_method: selectedBillingMethod === 'all'
           ? undefined
           : selectedBillingMethod as 'fixed' | 'hourly' | 'usage',
-        sort: 'service_name',
-        order: 'asc',
+        sort: sortBy,
+        order: sortDirection,
       });
       if (requestId !== latestRequestRef.current) return;
       if (isActionMessageError(response) || isActionPermissionError(response)) {
@@ -624,6 +646,12 @@ const ServiceCatalogManager: React.FC = () => {
     clearSelection();
   }, [clearSelection]);
 
+  const handleSortChange = useCallback((field: string, direction: 'asc' | 'desc') => {
+    if (!SORTABLE_COLUMN_IDS.includes(field as ServiceSortField)) return;
+    setSortBy(field as ServiceSortField);
+    setSortDirection(direction);
+  }, []);
+
   const handleSelectAllVisible = (checked: boolean) => {
     setSelectedServiceIds(checked ? new Set(visibleServiceIds) : new Set());
     rangeSelect.resetAnchor();
@@ -829,6 +857,8 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.serviceType', { defaultValue: 'Service Type' }),
         dataIndex: 'service_type_name', // Use the service_type_name field that comes from the join
+        // Rendered from the client-side service-type lookup; see SORTABLE_COLUMN_IDS.
+        sortable: false,
         render: (value, record) => {
           const type = allServiceTypes.find(t => t.id === record.custom_service_type_id);
           return type?.name || value || t('common.notAvailable', { defaultValue: 'N/A' });
@@ -853,6 +883,8 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.pricing', { defaultValue: 'Pricing' }),
         dataIndex: 'prices',
+        // Multi-currency: the displayed primary rate is not one orderable column.
+        sortable: false,
         render: (prices: IServicePrice[] | undefined, record) => {
           const scheduled = record.scheduled_prices ?? [];
           let primaryDisplay: React.ReactNode;
@@ -898,6 +930,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.unit', { defaultValue: 'Unit' }),
         dataIndex: 'unit_of_measure',
+        sortable: false,
         render: (value, record) =>
           record.billing_method === 'usage'
             ? value || t('common.notAvailable', { defaultValue: 'N/A' })
@@ -907,6 +940,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.taxRate', { defaultValue: 'Tax Rate' }),
         dataIndex: 'tax_rate_id', // Use the new field from the DB
+        sortable: false,
         render: (tax_rate_id) => {
           if (!tax_rate_id) return t('serviceCatalog.table.nonTaxable', { defaultValue: 'Non-Taxable' });
           const rate = taxRates.find(r => r.tax_rate_id === tax_rate_id);
@@ -928,6 +962,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.contractUsage', { defaultValue: 'Contracts' }),
         dataIndex: 'contract_usage',
+        sortable: false,
         render: (_value, record, index) => {
           const serviceId = record.service_id;
           const count = serviceId ? usageByService[serviceId]?.contractCount : undefined;
@@ -977,6 +1012,7 @@ const ServiceCatalogManager: React.FC = () => {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
       width: '5%',
+      sortable: false,
       render: (_, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -1147,6 +1183,10 @@ const ServiceCatalogManager: React.FC = () => {
                 totalItems={totalCount} // Pass total count for server-side pagination
                 onPageChange={handlePageChange}
                 onItemsPerPageChange={handlePageSizeChange}
+                manualSorting={true}
+                sortBy={sortBy}
+                sortDirection={sortDirection}
+                onSortChange={handleSortChange}
                 rowClassName={(record: IService) =>
                   record.service_id && selectedServiceIds.has(record.service_id)
                     ? 'bg-table-selected'
