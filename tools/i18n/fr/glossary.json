@@ -2082,6 +2082,7 @@
   "identicalAllowlist": {
     "exact": [
       "true",
+      "A4",
       "minutes",
       "Urgent",
       "Standard",
@@ -2099,6 +2100,7 @@
       "Conversation",
       "{{from}} → {{to}}",
       "RMA {{id}}",
+      "{{width}} × {{height}} mm",
       "Datto RMM",
       "mention",
       ",",
