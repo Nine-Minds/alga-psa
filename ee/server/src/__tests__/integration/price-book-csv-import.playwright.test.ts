@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection } from '../../lib/testing/db-test-utils';
-import type { TenantTestData } from '../../lib/testing/tenant-test-factory';
+import { createTestTenant } from '../../lib/testing/tenant-test-factory';
+import { LoginPage } from '../page-objects/LoginPage';
 import {
   applyPlaywrightAuthEnvDefaults,
-  createTenantAndLogin,
+  prepareTenantForPlaywright,
   resolvePlaywrightBaseUrl,
 } from './helpers/playwrightAuthSessionHelper';
 
@@ -35,13 +36,17 @@ const normalizePgDate = (value: unknown): string => {
 test('Price books: upload a CSV, map columns, preview, apply, and download the report', async ({ page }) => {
   test.setTimeout(300_000);
   const db = createTestDbConnection();
-  let tenantData: TenantTestData | null = null;
   try {
-    tenantData = await createTenantAndLogin(db, page, {
-      tenantOptions: {
-        tenantId: process.env.PRICEBOOK_SMOKE_TENANT_ID,
-        companyName: `Price Book Smoke ${uuidv4().slice(0, 8)}`,
-      },
+    const configuredTenantId = process.env.PRICEBOOK_SMOKE_TENANT_ID;
+    if (configuredTenantId) {
+      expect(await db('tenants').where({ tenant: configuredTenantId }).first('tenant')).toBeUndefined();
+    }
+    const tenantData = await createTestTenant(db, {
+      tenantId: configuredTenantId,
+      companyName: `Price Book Smoke ${uuidv4().slice(0, 8)}`,
+    });
+    const tenantId = tenantData.tenant.tenantId;
+    await prepareTenantForPlaywright(db, tenantId, {
       completeOnboarding: { completedAt: new Date() },
       permissions: [{
         roleName: 'Admin',
@@ -53,7 +58,6 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
         ],
       }],
     });
-    const tenantId = tenantData.tenant.tenantId;
     await db('default_billing_settings').insert({ tenant: tenantId, default_currency_code: 'CAD' }).onConflict('tenant').merge({ default_currency_code: 'CAD' });
     const serviceTypeId = uuidv4();
     await db('service_types').insert({ tenant: tenantId, id: serviceTypeId, name: 'Smoke type', is_active: true });
@@ -72,7 +76,12 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
       .orderBy([{ column: 'service_id' }, { column: 'currency_code' }, { column: 'effective_date' }]))
       .map((row) => [row.service_id, row.currency_code, String(row.rate), normalizePgDate(row.effective_date), row.display_order, row.price_book_id, row.price_id]);
 
-    await page.goto(`${baseUrl}/msp/settings?tab=billing&section=price-books`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+    const priceBooksPath = '/msp/settings/billing?section=price-books';
+    const login = new LoginPage(page);
+    await login.goto(`${baseUrl}/auth/msp/signin?callbackUrl=${encodeURIComponent(priceBooksPath)}`);
+    await login.login(tenantData.adminUser.email, tenantData.adminUser.temporaryPassword);
+    await page.waitForURL((url) => url.pathname.startsWith('/msp/'), { timeout: 60_000 });
+    await page.goto(`${baseUrl}${priceBooksPath}`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
     await page.locator('#price-book-new-from-csv').click();
 
     const dialog = page.locator('#price-book-import-dialog-dialog, #price-book-import-dialog');
