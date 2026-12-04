@@ -101,6 +101,7 @@ vi.mock('@alga-psa/ui/components', async () => ({
 import TicketConversation from '../TicketConversation';
 import TicketNavigation from '../TicketNavigation';
 import InlineReplyComposer from '@alga-psa/ui/components/InlineReplyComposer';
+import { TICKET_CONVERSATION_ORDER_STORAGE_KEY } from '../ticketConversationOrderPreference';
 
 function PageScope({ children }: { children?: React.ReactNode }) {
   useShortcutScope('page');
@@ -399,8 +400,38 @@ describe('full-page ticket view with nothing typed', () => {
 
 
 describe('standard conversation historical order', () => {
+  // jsdom's own window.localStorage is non-functional in this package's environment,
+  // so the order preference it reads/writes needs the same Map-backed stand-in the
+  // sibling TicketConversation.commentOrderPreference suite installs.
+  const storedPreferences = new Map<string, string>();
+  const localStorageMock = {
+    getItem: (key: string) => storedPreferences.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      storedPreferences.set(key, value);
+    },
+    removeItem: (key: string) => {
+      storedPreferences.delete(key);
+    },
+    clear: () => {
+      storedPreferences.clear();
+    },
+  };
+  const originalLocalStorage = Object.getOwnPropertyDescriptor(window, 'localStorage');
+
+  beforeEach(() => {
+    storedPreferences.clear();
+    Object.defineProperty(window, 'localStorage', { value: localStorageMock, configurable: true });
+  });
+
+  afterEach(() => {
+    storedPreferences.clear();
+    if (originalLocalStorage) {
+      Object.defineProperty(window, 'localStorage', originalLocalStorage);
+    }
+  });
+
   it('renders microsecond chronology and reverses it through the conversation control', async () => {
-    window.localStorage.removeItem('ticketConversationNewestFirst');
+    expect(window.localStorage.getItem(TICKET_CONVERSATION_ORDER_STORAGE_KEY)).toBeNull();
     const comments = [
       { comment_id: 'earlier', created_at: '2020-01-01T00:00:00.123100Z' },
       { comment_id: 'later', created_at: '2020-01-01T00:00:00.123900Z' },
@@ -412,6 +443,5 @@ describe('standard conversation historical order', () => {
     await waitFor(() => expect(renderedOrder()).toEqual(['later', 'earlier']));
     fireEvent.click(screen.getByText('Newest first'));
     await waitFor(() => expect(renderedOrder()).toEqual(['earlier', 'later']));
-    window.localStorage.removeItem('ticketConversationNewestFirst');
   });
 });
