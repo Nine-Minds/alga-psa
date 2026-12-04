@@ -159,7 +159,6 @@ export function LabelPrintDialog({
   const clampQuantity = (value: number) => Math.max(1, Math.min(MAX_LABEL_QUANTITY, Math.trunc(value) || 1));
   const quantityOf = useCallback(
     (recordId: string) => clampQuantity(quantities[recordId] ?? quantityForAll),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [quantities, quantityForAll]
   );
   const labelCount = hasQuantity ? ids.reduce((total, id) => total + quantityOf(id), 0) : ids.length;
@@ -261,7 +260,6 @@ export function LabelPrintDialog({
       }
       setOutcome(last && last.status === 'printed' ? { ...last, printed, skipped } : last);
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [ids, print, labelClass, templateId, preset, isSingleTicket, title, detail, defaultTitle, defaultDetail, linkedAssetId, linkedAssets, batch, quantityOf, hasQuantity, isProduct, locationId, productContext]
   );
 
