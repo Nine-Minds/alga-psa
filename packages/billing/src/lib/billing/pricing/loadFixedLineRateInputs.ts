@@ -218,6 +218,7 @@ export async function loadFixedLineRateInputs(
       "service_id",
       "config_id",
       "effective_period_start",
+      "quantity",
       "unit_rate_cents",
       "price_policy",
       "created_at",

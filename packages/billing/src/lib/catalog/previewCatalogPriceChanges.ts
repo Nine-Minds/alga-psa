@@ -271,7 +271,9 @@ export async function previewCatalogPriceChanges(
       if (member.service_id !== change.serviceId) return false;
       const before = current.perService.get(member.config_id);
       const after = next.perService.get(member.config_id);
-      return after?.source === 'catalog'
+      const followsCatalog = after?.source === 'catalog'
+        || (after?.source === 'unit_revision' && after.pricePolicy === 'catalog');
+      return followsCatalog
         && before?.rateCents !== after.rateCents;
     }));
 

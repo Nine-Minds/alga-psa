@@ -1515,7 +1515,9 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         await assignContractLineToClient(context, contractLineId, { startDate: createTestDateISO({ year: 2023, month: 1, day: 1 }) });
         await updateCatalogPrice(context, seat.serviceId, { rateCents: 12000, effectiveDate: '2023-02-01' });
         const scheduled = await scheduleUnitPricingRevision({
-          contract_line_id: contractLineId, service_id: seat.serviceId, config_id: seat.configId, quantity: 10,
+          // Deliberately differs from the stored member quantity (10): preview
+          // and billing must both use the effective revision quantity.
+          contract_line_id: contractLineId, service_id: seat.serviceId, config_id: seat.configId, quantity: policy === 'catalog' ? 12 : 10,
           price_policy: policy, unit_rate_cents: overrideRate, effective_period_start: '2023-02-01',
         });
         if ('actionError' in (scheduled as object)) throw new Error(JSON.stringify(scheduled));
@@ -1538,8 +1540,14 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         '2023-03-01',
       );
       expect(preview.willChange.map((row) => row.contractLineId)).toEqual([catalogLine.contractLineId]);
-      expect(preview.willChange[0]).toMatchObject({ currentRateCents: 120000, newRateCents: 130000 });
+      expect(preview.willChange[0]).toMatchObject({ currentRateCents: 144000, newRateCents: 156000, deltaCents: 12000 });
+      expect(preview.totalMonthlyDeltaByCurrency.USD).toBe(12000);
       expect([...preview.custom, ...preview.unreviewed].map((row) => row.contractLineId)).toEqual([overrideLine.contractLineId]);
+      expect(preview.custom.find((row) => row.contractLineId === overrideLine.contractLineId)).toMatchObject({
+        currentRateCents: 90000,
+        newRateCents: 90000,
+        deltaCents: 0,
+      });
 
       // Applying the price book (dated March) raises both catalog prices to 130.
       const bookId = uuidv4();
@@ -1551,11 +1559,12 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         });
       }
 
-      // Billing resolver: February still bills 10 x 120 + 10 x 90, March picks up the price book for the catalog line only.
+      // Billing uses the catalog revision's effective quantity (12), while
+      // the explicit override revision remains custom at its own quantity (10).
       const february = unwrapInvoiceResult(await generateInvoiceForCycle(await setupInvoiceCycle(2023, 3, 1)));
-      expect(february.subtotal).toBe(120000 + 90000);
+      expect(february.subtotal).toBe(144000 + 90000);
       const march = unwrapInvoiceResult(await generateInvoiceForCycle(await setupInvoiceCycle(2023, 4, 1)));
-      expect(march.subtotal).toBe(130000 + 90000);
+      expect(march.subtotal).toBe(156000 + 90000);
     });
 
     it('refuses to delete a configuration that carries scheduled revisions (stop via zero instead)', async () => {

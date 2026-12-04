@@ -147,6 +147,7 @@ describe('Catalog price resolution – fixed path', () => {
         'contract_line_service_fixed_config',
         'service_prices',
         'catalog_price_books',
+        'contract_line_unit_pricing_revisions',
         'service_catalog',
         'contract_lines',
         'contracts',
@@ -257,6 +258,95 @@ describe('Catalog price resolution – fixed path', () => {
       .select('*');
     expect(invoiceItems).toHaveLength(1);
     expect(parseInt(invoiceItems[0].net_amount)).toBe(12000);
+  });
+
+  it('uses a legacy default rate only in the configured tenant currency', async () => {
+    await context.db('default_billing_settings')
+      .insert({ tenant: context.tenantId, default_currency_code: 'CAD' })
+      .onConflict('tenant')
+      .merge({ default_currency_code: 'CAD' });
+    expect(await context.db('default_billing_settings')
+      .where({ tenant: context.tenantId })
+      .first('default_currency_code')).toMatchObject({ default_currency_code: 'CAD' });
+
+    const serviceId = await createTestService(context, {
+      service_name: 'CAD legacy default rate',
+      billing_method: 'fixed',
+      default_rate: 800,
+      seedServicePrice: false,
+    });
+    expect(await context.db('service_prices').where({ tenant: context.tenantId, service_id: serviceId })).toHaveLength(0);
+    const eurClientId = await createClient(
+      context.db,
+      context.tenantId,
+      'EUR legacy fallback client',
+    );
+    await context.db('clients')
+      .where({ tenant: context.tenantId, client_id: eurClientId })
+      .update({ default_currency_code: 'EUR' });
+    await setupClientTaxConfiguration(context, {
+      clientId: eurClientId,
+      regionCode: 'US-NY',
+      regionName: 'New York',
+      description: 'NY State Tax',
+      startDate: '2020-01-01T00:00:00.000Z',
+      taxPercentage: 0,
+    });
+    const cadLine = await createFixedPlanAssignment(context, serviceId, {
+      planName: 'CAD legacy line',
+      baseRateCents: 800,
+      quantity: 1,
+      startDate: '2023-01-01',
+      billingTiming: 'advance',
+    });
+    const eurLine = await createFixedPlanAssignment(context, serviceId, {
+      planName: 'EUR legacy line',
+      baseRateCents: 800,
+      quantity: 1,
+      startDate: '2023-01-01',
+      billingTiming: 'advance',
+      clientId: eurClientId,
+    });
+
+    for (const [line, currency] of [[cadLine, 'CAD'], [eurLine, 'EUR']] as const) {
+      await context.db('contracts')
+        .where({ tenant: context.tenantId, contract_id: line.contractId })
+        .update({ currency_code: currency, is_active: true });
+      const config = await context.db('contract_line_service_configuration')
+        .where({ tenant: context.tenantId, contract_line_id: line.contractLineId, service_id: serviceId })
+        .first('config_id');
+      await context.db('contract_line_service_fixed_config')
+        .where({ tenant: context.tenantId, config_id: config.config_id })
+        .update({ base_rate: null, base_rate_basis: null, pricing_basis: 'bundle', rate_provenance: 'inherited' });
+      await context.db('contract_lines')
+        .where({ tenant: context.tenantId, contract_line_id: line.contractLineId })
+        .update({ custom_rate: null, rate_provenance: 'inherited' });
+      await materializeRecurringServicePeriods(context, line.contractLineId);
+    }
+    await context.db('clients')
+      .where({ tenant: context.tenantId, client_id: context.clientId })
+      .update({ default_currency_code: 'CAD' });
+    async function cycleFor(clientId: string, startDate: string, endDate: string) {
+      return context.createEntity('client_billing_cycles', {
+        client_id: clientId,
+        billing_cycle: 'monthly',
+        effective_date: startDate,
+        period_start_date: startDate,
+        period_end_date: endDate,
+      }, 'billing_cycle_id');
+    }
+
+    const billingCycleId = await cycleFor(context.clientId, '2023-01-01', '2023-02-01');
+    const cadInvoice = await generateInvoiceForCycle(billingCycleId);
+    expect(cadInvoice).not.toBeNull();
+    expect(cadInvoice).toMatchObject({ subtotal: 800, currencyCode: 'CAD' });
+
+    const eurInvoice = await generateInvoiceForCycle(
+      await cycleFor(eurClientId, '2023-01-01', '2023-02-01'),
+    );
+    expect(eurInvoice).toMatchObject({
+      messageKey: 'msp/invoicing:manualInvoices.errors.FIXED_LINE_RATE_UNRESOLVED',
+    });
   });
 
   it('does not invoice a foreign-primary mirror in CAD when no CAD catalog price exists', async () => {

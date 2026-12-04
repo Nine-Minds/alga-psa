@@ -103,6 +103,8 @@ export interface UnitPricingRevisionRateRow {
   service_id: string;
   config_id: string;
   effective_period_start: string | Date;
+  /** Effective member quantity. Older fixtures may omit it and use the stored configuration quantity. */
+  quantity?: number | string | null;
   /** Null for a catalog-policy revision (inheritance carries no rate). */
   unit_rate_cents: number | string | null;
   /** `override` (explicit rate) or `catalog` (inherit the currency price). */
@@ -207,25 +209,18 @@ function quantityOf(service: PlanServiceRateRow): number {
   return Number.isFinite(quantity) ? quantity : 1;
 }
 
-/** Member-level chain: first non-null wins. */
-export function resolveMemberRate(
-  input: Pick<
-    ResolveFixedLineRateInput,
-    "period" | "currency" | "revisions" | "catalogPrices" | "tenantDefaultCurrency"
-  >,
+function effectiveUnitPricingRevision(
+  input: Pick<ResolveFixedLineRateInput, "period" | "revisions">,
   service: PlanServiceRateRow,
-): ResolvedRate {
-  const periodStart = input.period.start;
-
-  // 1. Latest admitted unit-pricing revision, keyed on (service_id, config_id).
-  const applicableRevisions = input.revisions
+): UnitPricingRevisionRateRow | null {
+  const applicable = input.revisions
     .filter(
       (revision) =>
         revision.service_id === service.service_id &&
         revision.config_id === service.config_id &&
         compareCalendarDates(
           toCalendarDate(revision.effective_period_start),
-          periodStart,
+          input.period.start,
         ) <= 0,
     )
     .sort((a, b) => {
@@ -239,8 +234,22 @@ export function resolveMemberRate(
         toCalendarDate(a.created_at ?? ""),
       );
     });
-  if (applicableRevisions.length > 0) {
-    const revision = applicableRevisions[0];
+  return applicable[0] ?? null;
+}
+
+/** Member-level chain: first non-null wins. */
+export function resolveMemberRate(
+  input: Pick<
+    ResolveFixedLineRateInput,
+    "period" | "currency" | "revisions" | "catalogPrices" | "tenantDefaultCurrency"
+  >,
+  service: PlanServiceRateRow,
+): ResolvedRate {
+  const periodStart = input.period.start;
+
+  // 1. Latest admitted unit-pricing revision, keyed on (service_id, config_id).
+  const revision = effectiveUnitPricingRevision(input, service);
+  if (revision) {
     const revisionIdentity = {
       revisionId: revision.revision_id ?? null,
       revisionVersion:
@@ -599,7 +608,14 @@ export function resolveFixedLineRate(
   let hasMemberRate = false;
   for (const service of input.planServices) {
     const member = perService.get(service.config_id);
-    const contribution = member ? memberContributionCents(member, service) : null;
+    const revision = effectiveUnitPricingRevision(input, service);
+    const effectiveService =
+      revision?.quantity === null || revision?.quantity === undefined
+        ? service
+        : { ...service, configuration_quantity: revision.quantity };
+    const contribution = member
+      ? memberContributionCents(member, effectiveService)
+      : null;
     if (contribution === null) continue;
     derived += contribution;
     hasMemberRate = true;

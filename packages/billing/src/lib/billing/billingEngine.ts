@@ -2,6 +2,7 @@ import { resolveInvoiceDiscounts } from './resolveInvoiceDiscounts';
 import { applyProjectCapAdjustments } from './domain/projectCapAdjustments';
 import { capAppliesToInvoiceCurrency, resolveInvoiceCurrency } from './compute/projectCapMath';
 import { resolveUsageMeasurementRevision } from './usageMeasurementTransitions';
+import { getTenantDefaultCurrency } from '../catalog/tenantDefaultCurrency';
 import { Knex } from "knex";
 import {
   calculateContractBilling,
@@ -4115,6 +4116,7 @@ export class BillingEngine {
     }
 
     const db = tenantDb(this.knex, this.tenant!);
+    const tenantDefaultCurrency = await getTenantDefaultCurrency(this.knex, this.tenant!);
     const detailIds = [
       ...new Set(
         pendingLines
@@ -4190,7 +4192,10 @@ export class BillingEngine {
         "cls.contract_line_id as batched_contract_line_id",
         "sc.service_id",
         "sc.service_name",
-        this.knex.raw("case when esp_foreign_primary.currency_code is null then sc.default_rate else null end as default_rate"),
+        this.knex.raw(
+          "case when esp_foreign_primary.currency_code is null and ? = ? then sc.default_rate else null end as default_rate",
+          [currency, tenantDefaultCurrency],
+        ),
         "esp.rate as currency_rate",
         "sc.tax_rate_id",
         "cls.quantity as service_quantity",
@@ -4338,6 +4343,7 @@ export class BillingEngine {
   }> {
     const db = tenantDb(this.knex, this.tenant!);
     const tenant = this.tenant;
+    const tenantDefaultCurrency = await getTenantDefaultCurrency(this.knex, this.tenant!);
 
     // Query services from contract_line_services (the contract definition)
     // Note: client_contract_line_id is actually a contract_line_id value (see getClientContractLinesAndCycle)
@@ -4393,7 +4399,10 @@ export class BillingEngine {
       .select(
         "sc.service_id",
         "sc.service_name",
-        this.knex.raw("case when esp_foreign_primary.currency_code is null then sc.default_rate else null end as default_rate"),
+        this.knex.raw(
+          "case when esp_foreign_primary.currency_code is null and ? = ? then sc.default_rate else null end as default_rate",
+          [clientContractLine.currency_code || "USD", tenantDefaultCurrency],
+        ),
         "esp.rate as currency_rate",
         "esp.price_id as currency_price_id",
         "esp.effective_date as currency_price_effective_date",
@@ -5077,6 +5086,7 @@ export class BillingEngine {
       }>;
       if (revisionRows.length > 0) {
         const contractCurrency = clientContractLine.currency_code || "USD";
+        const tenantDefaultCurrency = await getTenantDefaultCurrency(this.knex, this.tenant);
         const revisionCandidates = revisionRows.map((revision) => ({
           revision_id: revision.revision_id,
           service_id: revision.service_id,
@@ -5109,13 +5119,19 @@ export class BillingEngine {
           // currency/period `service_prices` price. `Number(null)` must never
           // become a billed zero (the previous bug), so the legacy `default_rate`
           // is admitted only as the resolver's own last-resort fallback.
-          const catalogRate =
-            service.currency_rate ?? service.default_rate ?? null;
+          // `default_rate` is currency-untagged legacy data. Only expose it as
+          // a currency-scoped catalog candidate when the contract uses the
+          // configured tenant default; otherwise an inherited foreign-currency
+          // contract could bill the tenant's legacy amount as its own currency.
+          const legacyRateForCurrency =
+            tenantDefaultCurrency === contractCurrency ? service.default_rate : null;
+          const catalogRate = service.currency_rate ?? legacyRateForCurrency ?? null;
           const resolved = resolveMemberRate(
             {
               period: { start: servicePeriodStart, end: servicePeriodEnd },
               currency: contractCurrency,
               revisions: revisionCandidates,
+              tenantDefaultCurrency,
               catalogPrices:
                 catalogRate === null
                   ? []
@@ -7101,6 +7117,7 @@ export class BillingEngine {
     }
 
     const db = tenantDb(this.knex, this.tenant);
+    const tenantDefaultCurrency = await getTenantDefaultCurrency(this.knex, this.tenant);
     const client = (await db
       .table("clients")
       .where({
@@ -7169,7 +7186,10 @@ export class BillingEngine {
     const planServices = await planServicesQuery.select(
       "sc.service_id",
       "sc.service_name",
-      this.knex.raw("case when sp_foreign_primary.currency_code is null then sc.default_rate else null end as default_rate"),
+      this.knex.raw(
+        "case when sp_foreign_primary.currency_code is null and ? = ? then sc.default_rate else null end as default_rate",
+        [clientContractLine.currency_code || "USD", tenantDefaultCurrency],
+      ),
       "sc.tax_rate_id",
       "clsc.config_id",
       "cls.quantity as service_quantity",
