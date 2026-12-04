@@ -67,7 +67,6 @@ let db: Knex;
 let fixture: CloseRulesFixture;
 let mspUser: any;
 let technician: any;
-let assignmentId: string;
 let arrangementId: string;
 let otherClientId: string;
 let otherClientName: string;
@@ -86,6 +85,31 @@ async function principal(userId: string): Promise<any> {
     this.on('r.tenant', 'ur.tenant').andOn('r.role_id', 'ur.role_id');
   }).where({ 'ur.tenant': dbRef.tenant, 'ur.user_id': userId }).select('r.*');
   return { ...user, roles };
+}
+
+/**
+ * A seat technician of the arrangement: a real user holding the real Seat Technician role and an active assignment.
+ * Vitest shuffles test order, and revoking an assignment removes the user's role, so a test that revokes seeds its
+ * own technician rather than sharing the one the other cases use.
+ */
+async function seedTechnician(): Promise<{ principal: any; assignmentId: string }> {
+  const userId = randomUUID();
+  const assignmentId = randomUUID();
+  await db('users').insert({ tenant: tenant(), user_id: userId, username: `s7-${userId.slice(0, 8)}`, first_name: 'Seat', last_name: 'Contact',
+    hashed_password: 'not-used', user_type: 'internal', email: `s7-${userId.slice(0, 8)}@example.com` });
+  await db.transaction(async (trx) => {
+    // The real Seat Technician role, as seat admission writes it: the grant under test is the role's own.
+    const roleId = await admitCoManagedSeatRole(trx, tenant());
+    await trx('user_roles').insert({ tenant: tenant(), user_id: userId, role_id: roleId });
+    const held = await trx('role_permissions as rp')
+      .join('permissions as p', function () { this.on('p.tenant', 'rp.tenant').andOn('p.permission_id', 'rp.permission_id'); })
+      .where({ 'rp.tenant': tenant(), 'rp.role_id': roleId, 'p.resource': 'contact', 'p.action': 'create', 'p.msp': true }).first();
+    expect(held, 'the Seat Technician role holds contact:create').toBeTruthy();
+    await retainBuiltinResolverSubject(trx, { tenant: tenant(), userId }, CO_MANAGED_SEAT_RESOLVER_ID);
+    await trx('co_managed_seat_assignments').insert({ tenant: tenant(), assignment_id: assignmentId, arrangement_id: arrangementId,
+      user_id: userId, state: 'active' });
+  });
+  return { principal: await principal(userId), assignmentId };
 }
 
 async function create(user: any, fields: { email: string; client_id?: string | null }) {
@@ -131,23 +155,7 @@ beforeAll(async () => {
     operationId: randomUUID(), seats: 2 });
   arrangementId = arrangement.arrangement_id;
 
-  const userId = randomUUID();
-  assignmentId = randomUUID();
-  await db('users').insert({ tenant: tenant(), user_id: userId, username: `s7-${userId.slice(0, 8)}`, first_name: 'Seat', last_name: 'Contact',
-    hashed_password: 'not-used', user_type: 'internal', email: `s7-${userId.slice(0, 8)}@example.com` });
-  await db.transaction(async (trx) => {
-    // The real Seat Technician role, as seat admission writes it: the grant under test is the role's own.
-    const roleId = await admitCoManagedSeatRole(trx, tenant());
-    await trx('user_roles').insert({ tenant: tenant(), user_id: userId, role_id: roleId });
-    const held = await trx('role_permissions as rp')
-      .join('permissions as p', function () { this.on('p.tenant', 'rp.tenant').andOn('p.permission_id', 'rp.permission_id'); })
-      .where({ 'rp.tenant': tenant(), 'rp.role_id': roleId, 'p.resource': 'contact', 'p.action': 'create', 'p.msp': true }).first();
-    expect(held, 'the Seat Technician role holds contact:create').toBeTruthy();
-    await retainBuiltinResolverSubject(trx, { tenant: tenant(), userId }, CO_MANAGED_SEAT_RESOLVER_ID);
-    await trx('co_managed_seat_assignments').insert({ tenant: tenant(), assignment_id: assignmentId, arrangement_id: arrangementId,
-      user_id: userId, state: 'active' });
-  });
-  technician = await principal(userId);
+  technician = (await seedTechnician()).principal;
 }, HOOK_TIMEOUT);
 
 afterAll(async () => {
@@ -192,9 +200,10 @@ describe('a seat technician creates a contact through the contact form action (F
   it('is refused after the assignment is revoked (seatWriteAdmission)', async () => {
     const e = email('revoked');
     // Control: the same create succeeds first, so the refusal is the revoke's.
-    expect(await create(technician, { email: email('before-revoke'), client_id: fixture.clientId })).toMatchObject({ success: true });
-    await revokeCoManagedSeatAssignment(db, { sponsorTenant: tenant(), assignmentId, arrangementId });
-    const result = await create(technician, { email: e, client_id: fixture.clientId });
+    const revokable = await seedTechnician();
+    expect(await create(revokable.principal, { email: email('before-revoke'), client_id: fixture.clientId })).toMatchObject({ success: true });
+    await revokeCoManagedSeatAssignment(db, { sponsorTenant: tenant(), assignmentId: revokable.assignmentId, arrangementId });
+    const result = await create(revokable.principal, { email: e, client_id: fixture.clientId });
     expect(result).toMatchObject({ success: false });
     expect(await contactCount(e)).toBe(0);
   }, HOOK_TIMEOUT);
