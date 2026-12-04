@@ -1978,9 +1978,10 @@ describe('AMP migration pipeline integration', () => {
       );
       const references = await tenantTable(fixture.tenantId, 'collaboration_actor_references').select('*');
       expect(references).toHaveLength(2);
-      // An author who named no organization is labelled with the source system.
+      // An author who named no organization is labelled for where the history
+      // came from, never with the manifest's machine slug.
       const priya = references.find((row: any) => row.display_name === 'Priya Nandal');
-      expect(priya.organization_name).toBe('fixture');
+      expect(priya.organization_name).toBe('Imported history');
     }, HOOK_TIMEOUT);
 
     it('imports a comment dated before its ticket with a warning instead of a failure', async () => {

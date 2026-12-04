@@ -78,3 +78,10 @@ export function emailLocalPart(value: string): string {
   const at = trimmed.indexOf('@');
   return at > 0 ? trimmed.slice(0, at) : trimmed;
 }
+
+/** The domain of an email address, lowercased; empty when there is none. */
+export function emailDomain(value: string): string {
+  const trimmed = value.trim().toLowerCase();
+  const at = trimmed.lastIndexOf('@');
+  return at > 0 ? trimmed.slice(at + 1) : '';
+}

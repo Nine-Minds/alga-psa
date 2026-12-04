@@ -180,6 +180,11 @@ Notable mapping decisions:
 - A note or response whose `FromAddress` matches an exported contact is
   attributed to that contact; otherwise its author's name is carried as text
   from the `Users` feed. No Alga user is ever created or guessed.
+- An author's organization travels only when a feed states it: the customer a
+  matched contact belongs to, or the ticket's customer for a sender on one of
+  that customer's email domains. A technician's employer appears in no feed, so
+  their notes show the name with the source system the history came from, never
+  an invented organization.
 - `IsPrivate` makes a note internal. A response is what the customer was sent,
   so it is always client-visible.
 - Rich-text bodies are reduced to plain text with one diagnostic per feed

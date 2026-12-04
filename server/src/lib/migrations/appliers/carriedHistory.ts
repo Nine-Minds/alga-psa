@@ -96,6 +96,31 @@ export interface CarriedCommentAuthor {
 }
 
 /**
+ * The organization shown beside an imported author's name when the package
+ * carries none. It says where the name came from, which is the only thing the
+ * import actually knows: the source system's own product name, which reads the
+ * same in every locale. The manifest's machine slug (`nable-msp-manager`) is
+ * not for a human to read, and the import never invents an employer, so a
+ * source with no product name of its own — a spreadsheet, a third-party
+ * exporter — gets the neutral label instead of its slug.
+ */
+const SOURCE_SYSTEM_LABELS: Record<string, string> = {
+  'nable-msp-manager': 'N-able MSP Manager',
+  'connectwise-psa': 'ConnectWise PSA',
+};
+
+const IMPORTED_HISTORY_LABEL = 'Imported history';
+
+export function importedAuthorOrganization(
+  authorOrganization: string | null | undefined,
+  sourceSystem: string | null | undefined,
+): string {
+  const carried = (authorOrganization ?? '').trim();
+  if (carried) return carried;
+  return SOURCE_SYSTEM_LABELS[(sourceSystem ?? '').trim().toLowerCase()] ?? IMPORTED_HISTORY_LABEL;
+}
+
+/**
  * Attribution for a comment whose author matched no tenant contact but whose
  * source name travelled with the package. One
  * `collaboration_actor_references` row per distinct (name, organization) pair,
@@ -114,8 +139,7 @@ export async function carriedCommentAuthor(
   authorOrganization: string | null,
 ): Promise<CarriedCommentAuthor> {
   const displayName = authorName.trim();
-  const organizationName =
-    (authorOrganization ?? '').trim() || context.sourceSystem?.trim() || 'Imported history';
+  const organizationName = importedAuthorOrganization(authorOrganization, context.sourceSystem);
 
   // Dedicated, deterministic namespace: never reuse an authenticated collaborator
   // just because their display name matches. DB lookup also survives retries and

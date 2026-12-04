@@ -79,7 +79,7 @@ accounts, companies, or organizations.
 | `body` | yes | Comment text |
 | `is_internal` | no | `1` for internal notes, `0` for client-visible comments |
 | `author_name` | no | The writer's name when they match no contact; shown as text. A consumer never creates or guesses a user from it |
-| `author_organization` | no | The writer's organization, shown beside the name |
+| `author_organization` | no | The writer's organization, shown beside the name. Carry it only where the source states it: with no organization, the import shows the name beside the system the history came from rather than claiming an employer |
 
 The shared `created_at` is the comment's own time in the source system. A
 consumer stores the comment with it, so an imported conversation keeps its

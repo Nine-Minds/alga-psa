@@ -179,6 +179,41 @@ describe('mspmanager-odata', () => {
     } finally { reader.close(); }
   });
 
+  it('names the customer an unmatched sender wrote from, and only on their own domain', async () => {
+    const inputDir = join(workDir, 'author-organization');
+    await mkdir(inputDir);
+    for (const feed of ['Customers', 'Locations', 'Contacts', 'AssetsView', 'TicketsView', 'TicketsNotes', 'TicketsResponses', 'Users']) {
+      const data = JSON.parse(await readFile(join(fixturesDir, `${feed}.json`), 'utf8'));
+      if (feed === 'TicketsNotes') {
+        // Nobody's contact, nobody's technician: a colleague on the customer's
+        // own email domain, and an outside party on someone else's.
+        data.value[1].FromAddress = 'Front.Desk@Northwind-Dental.example';
+        data.value[1].FromDisplay = 'Front Desk';
+        data.value.push({
+          ...data.value[1],
+          TicketNoteId: 'b5555555-5555-4555-8555-555555555555',
+          Description: 'Our supplier says the sensor needs a firmware update.',
+          FromAddress: 'rep@supplier.example',
+          FromDisplay: 'Supplier Rep',
+        });
+      }
+      await writeFile(join(inputDir, `${feed}.json`), JSON.stringify(data));
+    }
+    const { outputPath } = await produce(inputDir, 'author-organization');
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      const comments = reader.allRows('ticket_comments');
+      const colleague = comments.find((row) => row.body === 'It did it again this morning, around 8:40.');
+      expect(colleague).toMatchObject({
+        author_package_record_id: null,
+        author_name: 'Front Desk',
+        author_organization: 'Northwind Example Dental',
+      });
+      const outsider = comments.find((row) => String(row.body).startsWith('Our supplier'));
+      expect(outsider).toMatchObject({ author_name: 'Supplier Rep', author_organization: null });
+    } finally { reader.close(); }
+  });
+
   it.each(['json', 'csv', 'xlsx'])('preserves customer extensions in PascalCase and camelCase %s feeds', async (format) => {
     for (const casing of ['pascal', 'camel']) {
       const name = `extensions-${format}-${casing}`;
@@ -297,18 +332,24 @@ describe('mspmanager-odata', () => {
       expect(open?.category_name).toBe('Network');
       expect(open?.closed_at).toBeNull();
 
-      // A note from the customer's own address is attributed to the contact.
+      // A note from the customer's own address is attributed to the contact,
+      // and carries the customer that contact belongs to, so the attribution
+      // survives even if the contact itself cannot be imported.
       const customerNote = comments.find((row) => row.body === 'It did it again this morning, around 8:40.');
       expect(customerNote?.author_package_record_id).toBe('contacts-c1111111-1111-4111-8111-111111111111');
       expect(customerNote?.author_name).toBe('Dana Reyes');
+      expect(customerNote?.author_organization).toBe('Northwind Example Dental');
       expect(customerNote?.is_internal).toBe(0);
       expect(customerNote?.created_at).toBe('2026-03-03T14:45:00Z');
 
       // A technician's private note keeps their name as text, with no contact.
+      // No feed states who a technician works for, so the connector claims no
+      // organization for them rather than guessing one.
       const techNote = comments.find((row) => row.body === 'Replaced the PSU. Watching for 48 hours before closing.');
       expect(techNote?.is_internal).toBe(1);
       expect(techNote?.author_package_record_id).toBeNull();
       expect(techNote?.author_name).toBe('Alex Burke');
+      expect(techNote?.author_organization).toBeNull();
 
       // A response is what the customer saw, so it is never internal, and its
       // HTML entities are decoded.

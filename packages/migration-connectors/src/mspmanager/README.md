@@ -138,9 +138,17 @@ never collide.
 | `CreatedDate` | `created_at` |
 | `FromAddress` matching one unambiguous exported contact | `author_package_record_id` |
 | otherwise the `Users` name, else `FromDisplay`, else the address local part | `author_name` |
+| the matched contact's `Customers` name, or the ticket's customer when the sender is on one of its domains | `author_organization` |
 
 A response is what the customer was sent, so it is always client-visible. A
 note is internal only when MSP Manager marked it private.
+
+An author's organization is only carried when a feed states it: the customer a
+matched contact belongs to, or — for a sender who is neither a contact nor an
+exported technician — the ticket's customer, and then only when the address is
+on that customer's `EmailDomain` or on the domain of one of its contacts. No
+feed says who a technician works for, so their notes carry no organization and
+the import labels them for where the history came from instead.
 
 Email matching ignores casing and surrounding whitespace. An email shared by
 distinct contacts never selects the first contact: the comment retains its

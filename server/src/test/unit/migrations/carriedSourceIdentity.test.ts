@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { carriedCommentAuthor, carriedTimestamp, recordSourceTicketNumber } from '@/lib/migrations/appliers/carriedHistory';
+import {
+  carriedCommentAuthor,
+  carriedTimestamp,
+  importedAuthorOrganization,
+  recordSourceTicketNumber,
+} from '@/lib/migrations/appliers/carriedHistory';
 import { ApplierContext } from '@/lib/migrations/appliers/context';
 import { itilSqliteKnex } from '../../../../../shared/test-utils/itilSqliteKnex';
 
@@ -44,6 +49,18 @@ it('isolates imported names from live collaborators and other jobs/tenants, and 
   expect((await save('job-b')).actor_reference_id).not.toBe(first.actor_reference_id);
   expect((await save('job-a', 'tenant-b')).actor_reference_id).not.toBe(first.actor_reference_id);
   expect(await fixture.db('collaboration_actor_references').count({ count: '*' }).first()).toEqual({ count: 4 });
+});
+
+it('never shows a machine source slug as an imported author’s organization', () => {
+  // The package's own organization always wins.
+  expect(importedAuthorOrganization('Northwind Example Dental', 'nable-msp-manager')).toBe('Northwind Example Dental');
+  // Without one, the label names the system the history came from, not its slug.
+  expect(importedAuthorOrganization(null, 'nable-msp-manager')).toBe('N-able MSP Manager');
+  expect(importedAuthorOrganization('  ', 'connectwise-psa')).toBe('ConnectWise PSA');
+  // A source with no product name of its own claims no employer at all.
+  for (const system of ['csv-upload', 'something-bespoke', '', null]) {
+    expect(importedAuthorOrganization(null, system)).toBe('Imported history');
+  }
 });
 
 it('retains microsecond source timestamps while normalizing their timezone', () => {

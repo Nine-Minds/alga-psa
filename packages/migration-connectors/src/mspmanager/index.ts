@@ -14,7 +14,7 @@ import {
   type MspManagerFeed,
 } from './feeds';
 import { readFeedFile, type FeedFile } from './read';
-import { emailLocalPart, htmlToPlainText, looksLikeHtml, odataDatePart } from './values';
+import { emailDomain, emailLocalPart, htmlToPlainText, looksLikeHtml, odataDatePart } from './values';
 
 /**
  * `mspmanager-odata`: converts a directory of saved N-able MSP Manager OData
@@ -33,6 +33,7 @@ const DERIVED = {
   isInternal: '__IsInternal',
   authorContactId: '__AuthorContactId',
   authorName: '__AuthorName',
+  authorOrganization: '__AuthorOrganization',
 } as const;
 
 const DATE_ONLY_TARGETS = new Set(['purchase_date', 'warranty_ends_on']);
@@ -120,11 +121,12 @@ export const mspManagerODataConnector: AmpConnector = {
       (row.ContactId ?? '').trim().toLowerCase(),
       [row.FirstName, row.LastName].map(part => (part ?? '').trim()).filter(Boolean).join(' '),
     ]));
+    const customers = customerIndex(files.get('TicketsView'), files.get('Contacts'), files.get('Customers'));
 
     const inputs: EntityRowsInput[] = [];
     for (const feed of MSPMANAGER_FEEDS) {
       const file = files.get(feed.feed) as FeedFile;
-      const prepared = prepareFeed(feed, file, { users, contactsByEmail, contactNames });
+      const prepared = prepareFeed(feed, file, { users, contactsByEmail, contactNames, customers });
       inputs.push({
         entityType: feed.entityType,
         label: file.label,
@@ -211,6 +213,66 @@ interface FeedContext {
   users: Map<string, UserIdentity>;
   contactsByEmail: Map<string, string | null>;
   contactNames: Map<string, string>;
+  customers: CustomerIndex;
+}
+
+interface CustomerIndex {
+  /** Customer id -> customer name, for the organization an author wrote from. */
+  names: Map<string, string>;
+  /** Contact id -> the customer that contact belongs to. */
+  byContact: Map<string, string>;
+  /** Ticket id -> the customer the ticket belongs to. */
+  byTicket: Map<string, string>;
+  /** Customer id -> email domains known to be that customer's. */
+  domains: Map<string, Set<string>>;
+}
+
+/**
+ * Who an imported note's author wrote on behalf of, from the feeds themselves:
+ * `TicketsView` names the ticket's customer, `Contacts` places each contact at
+ * one, and `Customers` plus the contacts' own addresses give that customer's
+ * email domains. A technician is not in any of them, so a note of theirs
+ * carries no organization and the import labels it — the connector never
+ * guesses an employer from a feed that does not state one.
+ */
+function customerIndex(
+  tickets: FeedFile | undefined,
+  contacts: FeedFile | undefined,
+  customers: FeedFile | undefined,
+): CustomerIndex {
+  const index: CustomerIndex = { names: new Map(), byContact: new Map(), byTicket: new Map(), domains: new Map() };
+  const addDomain = (customerId: string, domain: string) => {
+    if (!customerId || !domain) return;
+    const domains = index.domains.get(customerId) ?? new Set<string>();
+    domains.add(domain);
+    index.domains.set(customerId, domains);
+  };
+  for (const row of customers?.rows ?? []) {
+    const id = (row.CustomerId ?? '').trim().toLowerCase();
+    if (!id) continue;
+    const name = (row.CustomerName ?? '').trim();
+    if (name) index.names.set(id, name);
+    // EmailDomain is the bare domain, sometimes written with the leading "@".
+    addDomain(id, (row.EmailDomain ?? '').trim().toLowerCase().replace(/^@/, ''));
+  }
+  for (const row of contacts?.rows ?? []) {
+    const contactId = (row.ContactId ?? '').trim().toLowerCase();
+    const customerId = (row.CustomerId ?? '').trim().toLowerCase();
+    if (!contactId || !customerId) continue;
+    index.byContact.set(contactId, customerId);
+    addDomain(customerId, emailDomain(row.EmailAddress ?? ''));
+  }
+  for (const row of tickets?.rows ?? []) {
+    const ticketId = (row.TicketId ?? '').trim().toLowerCase();
+    const customerId = (row.CustomerId ?? '').trim().toLowerCase();
+    if (!ticketId || !customerId) continue;
+    index.byTicket.set(ticketId, customerId);
+    // The view carries the name too, so a customer missing from `Customers`
+    // still has one.
+    const name = (row.CustomerName ?? '').trim();
+    if (name && !index.names.has(customerId)) index.names.set(customerId, name);
+  }
+  return index;
 }
 
 /**
@@ -261,6 +323,7 @@ function derivedColumnsFor(feed: MspManagerFeed): Record<string, string> {
       [DERIVED.isInternal]: 'is_internal',
       [DERIVED.authorContactId]: 'author_package_record_id',
       [DERIVED.authorName]: 'author_name',
+      [DERIVED.authorOrganization]: 'author_organization',
     };
   }
   return {};
@@ -304,11 +367,42 @@ function deriveRow(
     (user?.name ?? '').trim() ||
     (row.FromDisplay ?? '').trim() ||
     (fromAddress ? emailLocalPart(fromAddress) : '');
+  const authorOrganization = authorCustomerName(row, { contactId, isStaff: Boolean(user), fromAddress }, context);
   return {
     [DERIVED.isInternal]: isInternal,
     ...(contactId ? { [DERIVED.authorContactId]: contactId } : {}),
     ...(authorName ? { [DERIVED.authorName]: authorName } : {}),
+    ...(authorOrganization ? { [DERIVED.authorOrganization]: authorOrganization } : {}),
   };
+}
+
+/**
+ * The customer an author wrote on behalf of, when the feeds say so: a matched
+ * contact's own customer, or — for a sender who is not an exported technician —
+ * the ticket's customer when the address is on one of that customer's domains.
+ * Anything else returns nothing rather than a guess, so the name travels
+ * without a claimed employer.
+ *
+ * It matters even when the author matched a contact: if that contact fails to
+ * import (a duplicate email, say), the comment keeps "Name (Customer)" instead
+ * of falling back to a bare name.
+ */
+function authorCustomerName(
+  row: Record<string, string>,
+  author: { contactId: string | null | undefined; isStaff: boolean; fromAddress: string },
+  context: FeedContext,
+): string {
+  const { customers } = context;
+  if (author.contactId) {
+    const customerId = customers.byContact.get(author.contactId.toLowerCase());
+    return (customerId && customers.names.get(customerId)) || '';
+  }
+  if (author.isStaff || !author.fromAddress) return '';
+  const customerId = customers.byTicket.get((row.TicketId ?? '').trim().toLowerCase());
+  if (!customerId) return '';
+  const domain = emailDomain(author.fromAddress);
+  if (!domain || !customers.domains.get(customerId)?.has(domain)) return '';
+  return customers.names.get(customerId) ?? '';
 }
 
 /**
