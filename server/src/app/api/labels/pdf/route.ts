@@ -108,7 +108,7 @@ const json = (status: number, body: unknown) =>
 const printLabelsAuthenticated = withAuth(
   async (user, { tenant }, body: Record<string, unknown>, baseUrl: string) => {
     const { t } = await getServerTranslation(await getServerLocale(), 'common');
-    const phoneExtensionLabel = String(t('phone.extension', { defaultValue: 'ext.' }));
+    const phoneExtensionLabel = String(t('common:phone.extension', { defaultValue: 'ext.' }));
     return printLabels(deps, { user, tenant, baseUrl, phoneExtensionLabel }, body as never);
   }
 );
