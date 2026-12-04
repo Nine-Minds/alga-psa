@@ -20,6 +20,7 @@ const nextMonth = (() => {
   const now = new Date();
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 2, 1)).toISOString().slice(0, 10);
 })();
+const displayDate = nextMonth.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$2/$3/$1');
 
 const normalizePgDate = (value: unknown): string => {
   if (value instanceof Date) return value.toISOString().slice(0, 10);
@@ -37,7 +38,10 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
   let tenantData: TenantTestData | null = null;
   try {
     tenantData = await createTenantAndLogin(db, page, {
-      tenantOptions: { companyName: `Price Book Smoke ${uuidv4().slice(0, 8)}` },
+      tenantOptions: {
+        tenantId: process.env.PRICEBOOK_SMOKE_TENANT_ID,
+        companyName: `Price Book Smoke ${uuidv4().slice(0, 8)}`,
+      },
       completeOnboarding: { completedAt: new Date() },
       permissions: [{
         roleName: 'Admin',
@@ -64,9 +68,9 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
     });
     const snapshotCatalogPrices = async () => (await db('service_prices')
       .where({ tenant: tenantId })
-      .select('service_id', 'currency_code', 'rate', 'effective_date', 'display_order', 'price_book_id')
+      .select('service_id', 'currency_code', 'rate', 'effective_date', 'display_order', 'price_book_id', 'price_id')
       .orderBy([{ column: 'service_id' }, { column: 'currency_code' }, { column: 'effective_date' }]))
-      .map((row) => [row.service_id, row.currency_code, String(row.rate), normalizePgDate(row.effective_date), row.display_order, row.price_book_id]);
+      .map((row) => [row.service_id, row.currency_code, String(row.rate), normalizePgDate(row.effective_date), row.display_order, row.price_book_id, row.price_id]);
 
     await page.goto(`${baseUrl}/msp/settings?tab=billing&section=price-books`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
     await page.locator('#price-book-new-from-csv').click();
@@ -77,13 +81,14 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
       name: 'prices.csv', mimeType: 'text/csv', buffer: Buffer.from('SKU,Name,Price\nSMOKE-1,Smoke Router,12.50\n'),
     });
     await page.locator('#price-book-import-name').fill('Smoke 2027');
-    await page.locator('#price-book-effective-date').fill(nextMonth);
+    await page.locator('#price-book-effective-date').fill(displayDate);
+    await page.locator('#price-book-effective-date').press('Tab');
     await page.locator('#price-book-import-inspect').click();
 
     // Map step: the inferred mapping is a default the operator can confirm.
     await expect(page.locator('[data-automation-id="price-book-import-mapping-table"]')).toBeVisible({ timeout: 30_000 });
     const beforePreview = await snapshotCatalogPrices();
-    expect(beforePreview).toEqual([[serviceId, 'CAD', '1000', '1970-01-01', 0, null]]);
+    expect(beforePreview).toEqual([[serviceId, 'CAD', '1000', '1970-01-01', 0, null, expect.any(String)]]);
     const firstUploadResponsePromise = page.waitForResponse((response) => response.url().includes('/api/migrations/spreadsheet') && response.request().method() === 'POST');
     await page.locator('#price-book-import-upload').click();
     const firstUploadBody = await (await firstUploadResponsePromise).json();
@@ -98,6 +103,7 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
     await expect(page.locator('#price-book-result-counts')).toBeVisible({ timeout: 120_000 });
     const published = await db('catalog_price_books').where({ tenant: tenantId, name: 'Smoke 2027' }).first();
     expect(published?.status).toBe('scheduled');
+    expect(normalizePgDate(published?.effective_date)).toBe(nextMonth);
     const appliedRows = await db('service_prices').where({ tenant: tenantId, service_id: beforePreview[0][0] })
       .orderBy('effective_date').select('currency_code', 'rate', 'price_book_id');
     expect(appliedRows.map((row) => [row.currency_code, String(row.rate), row.price_book_id])).toEqual([
@@ -123,7 +129,8 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
       name: 'prices.csv', mimeType: 'text/csv', buffer: Buffer.from('SKU,Name,Price\nSMOKE-1,Smoke Router,12.50\n'),
     });
     await page.locator('#price-book-import-name').fill('Smoke 2027');
-    await page.locator('#price-book-effective-date').fill(nextMonth);
+    await page.locator('#price-book-effective-date').fill(displayDate);
+    await page.locator('#price-book-effective-date').press('Tab');
     await page.locator('#price-book-import-inspect').click();
     await expect(page.locator('[data-automation-id="price-book-import-mapping-table"]')).toBeVisible({ timeout: 30_000 });
     const retryResponsePromise = page.waitForResponse((response) => response.url().includes('/api/migrations/spreadsheet') && response.request().method() === 'POST');

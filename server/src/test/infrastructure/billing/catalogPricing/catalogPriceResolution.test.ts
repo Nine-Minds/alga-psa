@@ -4,6 +4,7 @@ import '../../../../../test-utils/nextApiMock';
 import { setupCommonMocks } from '../../../../../test-utils/testMocks';
 import { v4 as uuidv4 } from 'uuid';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
+import { BillingEngine, createFixedChargePreviewSession } from '@alga-psa/billing/lib/billing/billingEngine';
 
 import { TextEncoder as NodeTextEncoder } from 'util';
 import { TestContext } from '../../../../../test-utils/testContext';
@@ -2827,6 +2828,33 @@ describe('Catalog price resolution – fixed path', () => {
     });
     return id;
   }
+
+  it('shows the invoiced fixed amount for arrears periods on both sides of a price book date', async () => {
+    const serviceId = await createTestService(context, {
+      service_name: 'Catalog endpoint billed in arrears', billing_method: 'fixed', default_rate: 10000,
+    });
+    const { contractLineId } = await createFixedPlanAssignment(context, serviceId, {
+      planName: 'Catalog arrears', billingFrequency: 'monthly', billingTiming: 'arrears',
+      baseRateCents: 10000, quantity: 1, startDate: JAN_START,
+    });
+    await linkMemberToCatalog(contractLineId);
+    await setLineProvenance(context, contractLineId, 'inherited');
+    await materializeRecurringServicePeriods(context, contractLineId);
+    await stampPriceBook(serviceId, 12000, '2023-01-15', await makeBook('Mid-January', '2023-01-15'));
+
+    const engine = new BillingEngine();
+    const session = createFixedChargePreviewSession();
+    const aprilStart = createTestDateISO({ year: 2023, month: 4, day: 1 });
+    const started = await engine.previewFixedChargeAmountsForInvoiceWindow(context.clientId, FEB_START, MAR_START, session);
+    const affected = await engine.previewFixedChargeAmountsForInvoiceWindow(context.clientId, MAR_START, aprilStart, session);
+    const startedInvoice = await invoiceCycle(FEB_START, MAR_START);
+    const affectedInvoice = await invoiceCycle(MAR_START, aprilStart);
+
+    expect(startedInvoice.subtotal).toBe(10000);
+    expect(affectedInvoice.subtotal).toBe(12000);
+    expect(started.get(contractLineId)).toBe(startedInvoice.subtotal);
+    expect(affected.get(contractLineId)).toBe(affectedInvoice.subtotal);
+  });
 
   it('T9: a price book rate moves inherited lines from the first period on or after its date; custom and unreviewed lines stay', async () => {
     const inherited = await seedInheritedLine('T9 inherited', 10000, JAN_START);

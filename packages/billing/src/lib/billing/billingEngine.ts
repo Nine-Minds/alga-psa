@@ -348,17 +348,14 @@ type FixedChargeLineStaticInputs = {
   /** planServices is empty because every member is a product/license. */
   hasProductMembers: boolean;
   /**
-   * True when no base rate resolves from any source, which makes the line
-   * price to nothing in EVERY window (see computeFixedCharges' base-rate
-   * resolution). Such lines are skipped instead of recomputed per window.
+   * True when no base rate resolves from any source for this service period
+   * and currency (see computeFixedCharges' base-rate resolution).
    */
   unpriceable: boolean;
 };
 
 /**
- * Per-request cache of fixed-line static inputs, keyed by contract line id.
- * Callers pricing several invoice windows in one request share one session so
- * each line is loaded — and rejected as unpriceable — at most once.
+ * Per-request cache of fixed-line inputs for a line, price date, and currency.
  */
 export type FixedChargePreviewSession = Map<
   string,
@@ -3875,8 +3872,7 @@ export class BillingEngine {
    *
    * The load phase is batched across the whole window (line details, plan
    * services, pricing schedules, client, tax context) instead of running per
-   * line, and `session` carries the window-independent parts across windows in
-   * the same request.
+   * line. The session shares loads with matching price dates and currencies.
    */
   public async previewFixedChargeAmountsForInvoiceWindow(
     clientId: string,
@@ -3935,25 +3931,28 @@ export class BillingEngine {
       return result;
     }
 
-    const dueFixedLines = lines.filter(
-      (line) =>
-        String(line.contract_line_type ?? "").toLowerCase() === "fixed" &&
-        Boolean(persistedSelections![line.client_contract_line_id]?.line),
-    );
-    if (dueFixedLines.length === 0) {
-      return result;
-    }
-
     let priceableLines: IClientContractLine[];
-    let staticInputsByLineId: Map<string, FixedChargeLineStaticInputs>;
+    const staticInputsByLineId = new Map<string, FixedChargeLineStaticInputs>();
     try {
-      staticInputsByLineId = await this.loadFixedChargeLineStaticInputs(
-        dueFixedLines,
-        billingPeriod.startDate,
-        dueFixedLines[0]?.currency_code || "USD",
-        session,
-      );
-      priceableLines = dueFixedLines.filter(
+      // Arrears and advance can share an invoice window while covering different
+      // service periods. Price each group using the same date as invoice generation.
+      const groups = new Map<string, { asOf: string; currency: string; lines: IClientContractLine[] }>();
+      const tenantCurrency = await getTenantDefaultCurrency(this.knex, this.tenant);
+      for (const line of lines) {
+        const selection = persistedSelections[line.client_contract_line_id]?.line;
+        const currency = line.currency_code || tenantCurrency;
+        if (!selection || !currency || line.contract_line_type?.toLowerCase() !== "fixed") continue;
+        const asOf = selection.servicePeriodStart;
+        const key = `${asOf}:${currency}`;
+        const group = groups.get(key) ?? { asOf, currency, lines: [] };
+        group.lines.push(line);
+        groups.set(key, group);
+      }
+      for (const { asOf, currency, lines: groupLines } of groups.values()) {
+        const inputs = await this.loadFixedChargeLineStaticInputs(groupLines, asOf, currency, tenantCurrency, session);
+        for (const [lineId, input] of inputs) staticInputsByLineId.set(lineId, input);
+      }
+      priceableLines = lines.filter(
         (line) =>
           staticInputsByLineId.get(line.client_contract_line_id)
             ?.unpriceable === false,
@@ -4068,6 +4067,7 @@ export class BillingEngine {
     clientContractLines: IClientContractLine[],
     asOf: string,
     currency: string,
+    tenantDefaultCurrency: string | null,
     session?: FixedChargePreviewSession,
   ): Promise<Map<string, FixedChargeLineStaticInputs>> {
     const staticInputsByLineId = new Map<string, FixedChargeLineStaticInputs>();
@@ -4088,7 +4088,6 @@ export class BillingEngine {
     }
 
     const db = tenantDb(this.knex, this.tenant!);
-    const tenantDefaultCurrency = await getTenantDefaultCurrency(this.knex, this.tenant!);
     const detailIds = [
       ...new Set(
         pendingLines
