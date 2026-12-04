@@ -960,7 +960,6 @@
       "success_many": "{{count}} tickets supprimés"
     },
     "bundle": {
-      "ambiguousNumber": "Plusieurs tickets correspondent à ce numéro. Sélectionnez un ticket parmi les suggestions.",
       "dialogTitle": "Regrouper les tickets",
       "multiClientTitle": "Le regroupement concerne plusieurs clients",
       "multiClientMessage": "Ce forfait comprend les tickets de plusieurs clients. Confirmez que vous souhaitez continuer.",
@@ -1851,6 +1850,7 @@
       "boardInactive": "Le tableau de destination est inactif. Choisissez un tableau actif."
     },
     "bundle": {
+      "ambiguousNumber": "Plusieurs tickets correspondent à ce numéro. Sélectionnez un ticket parmi les suggestions.",
       "masterAlreadyBundleMaster": "Le ticket {{tickets}} est déjà un ticket principal de regroupement et ne peut pas être ajouté comme ticket enfant. Dissociez-le d’abord ou utilisez-le comme ticket principal.",
       "masterAlreadyBundleMasters": "Les tickets {{tickets}} sont déjà des tickets principaux de regroupement et ne peuvent pas être ajoutés comme tickets enfants. Dissociez-les d’abord ou utilisez l’un d’eux comme ticket principal.",
       "selectChild": "Sélectionnez au moins un ticket enfant différent du ticket principal.",

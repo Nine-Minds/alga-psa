@@ -964,7 +964,6 @@
       "success_many": "Usunięto {{count}} zgłoszeń"
     },
     "bundle": {
-      "ambiguousNumber": "Więcej niż jedno zgłoszenie pasuje do tego numeru. Wybierz zgłoszenie z podpowiedzi.",
       "dialogTitle": "Połącz zgłoszenia",
       "multiClientTitle": "Połączenie obejmuje wielu klientów",
       "multiClientMessage": "To połączenie obejmuje zgłoszenia od wielu klientów. Potwierdź, że chcesz kontynuować.",
@@ -1861,6 +1860,7 @@
       "boardInactive": "Tablica docelowa jest nieaktywna. Wybierz aktywną tablicę."
     },
     "bundle": {
+      "ambiguousNumber": "Więcej niż jedno zgłoszenie pasuje do tego numeru. Wybierz zgłoszenie z podpowiedzi.",
       "masterAlreadyBundleMaster": "Zgłoszenie {{tickets}} jest już zgłoszeniem nadrzędnym pakietu i nie może zostać dodane jako zgłoszenie podrzędne. Najpierw rozwiąż pakiet albo użyj go jako zgłoszenia nadrzędnego.",
       "masterAlreadyBundleMasters": "Zgłoszenia {{tickets}} są już zgłoszeniami nadrzędnymi pakietów i nie mogą zostać dodane jako zgłoszenia podrzędne. Najpierw rozwiąż pakiety albo użyj jednego z nich jako zgłoszenia nadrzędnego.",
       "selectChild": "Wybierz co najmniej jedno zgłoszenie podrzędne inne niż nadrzędne.",

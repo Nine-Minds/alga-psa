@@ -960,7 +960,6 @@
       "success_many": "Tickets {{count}} excluídos"
     },
     "bundle": {
-      "ambiguousNumber": "Mais de um ticket corresponde a este número. Selecione um ticket nas sugestões.",
       "dialogTitle": "Pacote de tickets",
       "multiClientTitle": "O pacote abrange vários clientes",
       "multiClientMessage": "Este pacote inclui tickets de vários clientes. Confirme que deseja prosseguir.",
@@ -1851,6 +1850,7 @@
       "boardInactive": "O quadro de destino está inativo. Escolha um quadro ativo."
     },
     "bundle": {
+      "ambiguousNumber": "Mais de um ticket corresponde a este número. Selecione um ticket nas sugestões.",
       "masterAlreadyBundleMaster": "O ticket {{tickets}} já é um ticket principal de agrupamento e não pode ser adicionado como ticket filho. Desfaça o agrupamento primeiro ou use-o como ticket principal.",
       "masterAlreadyBundleMasters": "Os tickets {{tickets}} já são tickets principais de agrupamento e não podem ser adicionados como tickets filhos. Desfaça os agrupamentos primeiro ou use um deles como ticket principal.",
       "selectChild": "Selecione pelo menos um ticket filho diferente do principal.",

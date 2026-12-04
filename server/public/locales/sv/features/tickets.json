@@ -886,7 +886,6 @@
       "success": "{{count}} ärenden har raderats"
     },
     "bundle": {
-      "ambiguousNumber": "Flera ärenden matchar detta nummer. Välj ett ärende bland förslagen.",
       "dialogTitle": "Gruppera ärenden",
       "multiClientTitle": "Gruppen omfattar flera kunder",
       "multiClientMessage": "Den här gruppen innehåller ärenden från flera kunder. Bekräfta att du vill fortsätta.",
@@ -1713,6 +1712,7 @@
       "boardInactive": "Måltavlan är inaktiv. Välj en aktiv tavla."
     },
     "bundle": {
+      "ambiguousNumber": "Flera ärenden matchar detta nummer. Välj ett ärende bland förslagen.",
       "masterAlreadyBundleMaster": "Ärende {{tickets}} är redan huvudärende i en grupp och kan inte läggas till som underärende. Lös upp gruppen först eller använd ärendet som huvudärende.",
       "masterAlreadyBundleMasters": "Ärendena {{tickets}} är redan huvudärenden i grupper och kan inte läggas till som underärenden. Lös upp grupperna först eller använd ett av ärendena som huvudärende.",
       "selectChild": "Välj minst ett underärende som skiljer sig från huvudärendet.",

@@ -960,7 +960,6 @@
       "success_many": "{{count}} tickets deleted"
     },
     "bundle": {
-      "ambiguousNumber": "More than one ticket matches this number. Select a ticket from the suggestions.",
       "dialogTitle": "Bundle Tickets",
       "multiClientTitle": "Bundle spans multiple clients",
       "multiClientMessage": "This bundle includes tickets from multiple clients. Confirm that you want to proceed.",
@@ -1851,6 +1850,7 @@
       "boardInactive": "The destination board is inactive. Choose an active board."
     },
     "bundle": {
+      "ambiguousNumber": "More than one ticket matches this number. Select a ticket from the suggestions.",
       "masterAlreadyBundleMaster": "Ticket {{tickets}} is already a bundle master and cannot be added as children. Unbundle them first, or use one of them as the master.",
       "masterAlreadyBundleMasters": "Tickets {{tickets}} are already bundle masters and cannot be added as children. Unbundle them first, or use one of them as the master.",
       "selectChild": "Select at least one child ticket different from the master.",

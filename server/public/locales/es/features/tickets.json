@@ -960,7 +960,6 @@
       "success_many": "{{count}} tickets eliminados"
     },
     "bundle": {
-      "ambiguousNumber": "Más de un ticket coincide con este número. Seleccione un ticket de las sugerencias.",
       "dialogTitle": "Agrupar tickets",
       "multiClientTitle": "La agrupación abarca varias empresas",
       "multiClientMessage": "Esta agrupación incluye tickets de varias empresas. Confirme que quiere continuar.",
@@ -1851,6 +1850,7 @@
       "boardInactive": "El tablero de destino está inactivo. Elija un tablero activo."
     },
     "bundle": {
+      "ambiguousNumber": "Más de un ticket coincide con este número. Seleccione un ticket de las sugerencias.",
       "masterAlreadyBundleMaster": "El ticket {{tickets}} ya es un ticket principal de agrupación y no puede añadirse como ticket secundario. Deshaga la agrupación primero o utilícelo como principal.",
       "masterAlreadyBundleMasters": "Los tickets {{tickets}} ya son tickets principales de agrupación y no pueden añadirse como tickets secundarios. Deshaga las agrupaciones primero o utilice uno de ellos como principal.",
       "selectChild": "Seleccione al menos un ticket secundario distinto del principal.",

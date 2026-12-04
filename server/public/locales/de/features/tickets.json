@@ -886,7 +886,6 @@
       "success": "{{count}} Tickets gelöscht"
     },
     "bundle": {
-      "ambiguousNumber": "Mehrere Tickets stimmen mit dieser Nummer überein. Wählen Sie ein Ticket aus den Vorschlägen aus.",
       "dialogTitle": "Tickets bündeln",
       "multiClientTitle": "Bündel umfasst mehrere Kunden",
       "multiClientMessage": "Dieses Bündel umfasst Tickets mehrerer Kunden. Bestätigen Sie, dass Sie fortfahren möchten.",
@@ -1713,6 +1712,7 @@
       "boardInactive": "Das Zielboard ist inaktiv. Wählen Sie ein aktives Board."
     },
     "bundle": {
+      "ambiguousNumber": "Mehrere Tickets stimmen mit dieser Nummer überein. Wählen Sie ein Ticket aus den Vorschlägen aus.",
       "masterAlreadyBundleMaster": "Ticket {{tickets}} ist bereits ein Bündel-Haupt-Ticket und kann nicht als untergeordnetes Ticket hinzugefügt werden. Lösen Sie das Bündel zuerst auf oder verwenden Sie es als Haupt-Ticket.",
       "masterAlreadyBundleMasters": "Tickets {{tickets}} sind bereits Bündel-Haupt-Tickets und können nicht als untergeordnete Tickets hinzugefügt werden. Lösen Sie die Bündel zuerst auf oder verwenden Sie eines davon als Haupt-Ticket.",
       "selectChild": "Wählen Sie mindestens ein untergeordnetes Ticket, das sich vom Haupt-Ticket unterscheidet.",

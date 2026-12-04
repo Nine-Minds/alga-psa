@@ -960,7 +960,6 @@
       "success_many": "{{count}} ticket eliminati"
     },
     "bundle": {
-      "ambiguousNumber": "Più ticket corrispondono a questo numero. Seleziona un ticket tra i suggerimenti.",
       "dialogTitle": "Raggruppa ticket",
       "multiClientTitle": "Il raggruppamento include più clienti",
       "multiClientMessage": "Questo raggruppamento include ticket di più clienti. Conferma per procedere.",
@@ -1851,6 +1850,7 @@
       "boardInactive": "La bacheca di destinazione è inattiva. Scegliere una bacheca attiva."
     },
     "bundle": {
+      "ambiguousNumber": "Più ticket corrispondono a questo numero. Seleziona un ticket tra i suggerimenti.",
       "masterAlreadyBundleMaster": "Il ticket {{tickets}} è già un ticket principale di raggruppamento e non può essere aggiunto come ticket figlio. Sciogliere prima il raggruppamento oppure usarlo come ticket principale.",
       "masterAlreadyBundleMasters": "I ticket {{tickets}} sono già ticket principali di raggruppamento e non possono essere aggiunti come ticket figlio. Sciogliere prima i raggruppamenti oppure usarne uno come ticket principale.",
       "selectChild": "Selezionare almeno un ticket figlio diverso dal ticket principale.",

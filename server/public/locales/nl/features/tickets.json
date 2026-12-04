@@ -960,7 +960,6 @@
       "success_many": "{{count}} tickets verwijderd"
     },
     "bundle": {
-      "ambiguousNumber": "Meerdere tickets komen overeen met dit nummer. Selecteer een ticket uit de suggesties.",
       "dialogTitle": "Tickets bundelen",
       "multiClientTitle": "Bundel bevat meerdere klanten",
       "multiClientMessage": "Deze bundel bevat tickets van meerdere klanten. Bevestig dat u wilt doorgaan.",
@@ -1851,6 +1850,7 @@
       "boardInactive": "Het doelbord is inactief. Kies een actief bord."
     },
     "bundle": {
+      "ambiguousNumber": "Meerdere tickets komen overeen met dit nummer. Selecteer een ticket uit de suggesties.",
       "masterAlreadyBundleMaster": "Ticket {{tickets}} is al een hoofdticket van een bundel en kan niet als onderliggend ticket worden toegevoegd. Hef de bundel eerst op of gebruik het als hoofdticket.",
       "masterAlreadyBundleMasters": "Tickets {{tickets}} zijn al hoofdtickets van een bundel en kunnen niet als onderliggende tickets worden toegevoegd. Hef de bundels eerst op of gebruik er een als hoofdticket.",
       "selectChild": "Selecteer ten minste één onderliggend ticket dat verschilt van het hoofdticket.",
