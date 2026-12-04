@@ -84,6 +84,7 @@ export default defineConfig({
       'src/db/__tests__/product-upgrade-role-grants.contract.test.ts',
       'src/schedules/__tests__/**/*.test.ts',
       'src/scripts/__tests__/upgrade-tenant-product.test.ts',
+      'src/activities/__tests__/appliance-license-cadence.test.ts',
     ],
     coverage: { provider: 'v8', enabled: false },
     fileParallelism: false,
