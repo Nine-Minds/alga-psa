@@ -58,7 +58,14 @@ createServer((request, response) => {
     return;
   }
   if (url.pathname.startsWith('/evidence/')) {
-    const name = decodeURIComponent(url.pathname.slice('/evidence/'.length));
+    let name;
+    try {
+      name = decodeURIComponent(url.pathname.slice('/evidence/'.length));
+    } catch (error) {
+      if (!(error instanceof URIError)) throw error;
+      response.writeHead(400).end('Invalid evidence path');
+      return;
+    }
     if (!name || name.includes('/') || name.includes('\\') || name === '.' || name === '..') {
       response.writeHead(400).end('Invalid evidence path');
       return;
