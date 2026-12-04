@@ -4,6 +4,7 @@ const state = vi.hoisted(() => ({
   decision: { allowed: true, redactedFields: [] as string[] },
   task: { task_id: 'task1', phase_id: 'phase1', task_name: 'before', description: 'before', assigned_to: null },
   checklist: [{ item_name: 'before item', description: 'before description', assigned_to: null, completed: false, due_date: null, order_number: 1 }],
+  persistedNewTaskPhase: null as string | null,
   writes: [] as string[],
 }));
 
@@ -33,11 +34,13 @@ vi.mock('../models/projectTask', () => ({ default: {
     Object.assign(state.task, changes);
     return { ...state.task };
   },
-  addTask: async (_trx: unknown, _tenant: string, _phaseId: string, input: Record<string, unknown>) => {
+  addTask: async (_trx: unknown, _tenant: string, phaseId: string, input: Record<string, unknown>) => {
     state.writes.push('task');
+    state.persistedNewTaskPhase = phaseId;
     Object.assign(state.task, input);
     return { ...state.task };
   },
+  getChecklistItems: async () => state.checklist.map((item) => ({ ...item })),
   deleteChecklistItems: async () => { state.writes.push('checklist-delete'); state.checklist = []; },
   addChecklistItem: async (_trx: unknown, _tenant: string, _taskId: string, input: Record<string, unknown>) => {
     state.writes.push('checklist-add');
@@ -65,6 +68,7 @@ describe('task mutations enforce effective project update authorization before p
     state.decision = { allowed: true, redactedFields: [] };
     state.task = { task_id: 'task1', phase_id: 'phase1', task_name: 'before', description: 'before', assigned_to: null };
     state.checklist = [item('before item')];
+    state.persistedNewTaskPhase = null;
     state.writes = [];
   });
 
@@ -110,5 +114,45 @@ describe('task mutations enforce effective project update authorization before p
     expect(state.writes).toContain('task');
     expect(state.task.task_name).toBe('after');
     expect(state.checklist).toContainEqual(expect.objectContaining({ item_name: 'after item' }));
+  });
+
+  it.each([
+    ['wildcard', ['task_checklist_items.*']],
+    ['specific item field', ['task_checklist_items.item_name']],
+  ])('updateTaskWithChecklist cannot clear existing items under %s redaction', async (_name, redactedFields) => {
+    state.decision = { allowed: true, redactedFields };
+    await updateTaskWithChecklist('task1', { task_name: 'after', checklist_items: [] } as any);
+    expect(state.writes).toEqual([]);
+    expect(state.task.task_name).toBe('before');
+    expect(state.checklist).toEqual([item('before item')]);
+  });
+
+  it('updateTaskWithChecklist clears the checklist when unrestricted', async () => {
+    await updateTaskWithChecklist('task1', { task_name: 'after', checklist_items: [] } as any);
+    expect(state.task.task_name).toBe('after');
+    expect(state.checklist).toEqual([]);
+    expect(state.writes).toContain('checklist-delete');
+  });
+
+  it('updateTaskWithChecklist leaves checklist rows untouched when checklist_items is omitted', async () => {
+    await updateTaskWithChecklist('task1', { task_name: 'after' } as any);
+    expect(state.task.task_name).toBe('after');
+    expect(state.checklist).toEqual([item('before item')]);
+    expect(state.writes).toEqual(['task']);
+  });
+
+  it('addTaskToPhase blocks the separately persisted phase association when that task field is redacted', async () => {
+    state.decision = { allowed: true, redactedFields: ['project_tasks.phase_id'] };
+    await mutations[1][1]();
+    expect(state.writes).toEqual([]);
+    expect(state.persistedNewTaskPhase).toBeNull();
+    expect(state.task.task_name).toBe('before');
+    expect(state.checklist).toEqual([item('before item')]);
+  });
+
+  it('addTaskToPhase persists the separately supplied phase association when unrestricted', async () => {
+    await mutations[1][1]();
+    expect(state.persistedNewTaskPhase).toBe('phase1');
+    expect(state.writes).toContain('task');
   });
 });

@@ -68,6 +68,7 @@ const SEARCH_TERMS = {
   mixedPositiveExclusion: 'commonamber -hiddenamber',
   exclusionOnly: '-hiddenamber',
 } as const;
+const ORIGINAL_STORED_VECTOR_BASELINE = '0b01336f9631253be710c2fae29dff06ec2d156f';
 
 let knex: Knex;
 let tenant: string;
@@ -136,7 +137,7 @@ async function seedSearchCorpus(): Promise<void> {
       created_at: FIXTURE_SOURCE_TIMESTAMP, updated_at: FIXTURE_SOURCE_TIMESTAMP,
     });
     const indexRows = [
-      { object_type: 'project', object_id: projectId, parent_type: null, parent_id: null, title: projectName, subtitle: null, body: 'Project body content' },
+      { object_type: 'project', object_id: projectId, parent_type: null, parent_id: null, title: projectName, subtitle: null, body: index % 3 === 0 ? `Hidden hiddenamber project body ${index}` : 'Project body content' },
       { object_type: 'project_phase', object_id: phaseId, parent_type: 'project', parent_id: projectId, title: `Planning phase ${index}`, subtitle: projectName, body: 'Phase body content' },
       { object_type: 'project_task', object_id: taskId, parent_type: 'project', parent_id: projectId, title: `Review task ${index}`, subtitle: projectName, body: 'Task body content' },
       { object_type: 'project_task_comment', object_id: randomUUID(), parent_type: 'project_task', parent_id: taskId, title: `Review task ${index}`, subtitle: projectName, body: 'Comment body content' },
@@ -240,6 +241,7 @@ async function runBenchmark(): Promise<Record<string, unknown>> {
       databaseMs.push(combinedDatabaseMs);
     }
     queries[kind] = {
+      queryInput: term,
       actionMs,
       databaseMs,
       databaseStatementMs,
@@ -262,6 +264,9 @@ async function runBenchmark(): Promise<Record<string, unknown>> {
   const result = {
     schemaVersion: 1,
     revision,
+    confidentialityAssertions: revision === ORIGINAL_STORED_VECTOR_BASELINE
+      ? 'performance baseline only; result counts are recorded but not treated as confidentiality assertions'
+      : 'head results assert hidden-field exclusion confidentiality and authorized result counts',
     benchmark: { projects: PROJECT_COUNT, indexEntriesPerProject: INDEX_ENTRIES_PER_PROJECT, totalIndexRows: PROJECT_COUNT * INDEX_ENTRIES_PER_PROJECT },
     tenant,
     authorization: {
@@ -336,7 +341,9 @@ describe('project list search performance benchmark (isolated disposable Postgre
     const searches = result.searches as Record<string, { returnedProjectCount: number }>;
     expect(searches).toHaveProperty('mixedPositiveExclusion');
     expect(searches).toHaveProperty('exclusionOnly');
-    expect(searches.mixedPositiveExclusion).toMatchObject({ returnedProjectCount: PROJECT_COUNT / 4 });
-    expect(searches.exclusionOnly).toMatchObject({ returnedProjectCount: PROJECT_COUNT / 2 });
+    if (result.revision !== ORIGINAL_STORED_VECTOR_BASELINE) {
+      expect(searches.mixedPositiveExclusion).toMatchObject({ returnedProjectCount: PROJECT_COUNT / 4 });
+      expect(searches.exclusionOnly).toMatchObject({ returnedProjectCount: PROJECT_COUNT / 2 });
+    }
   }, 20 * 60 * 1000);
 });

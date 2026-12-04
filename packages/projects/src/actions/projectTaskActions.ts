@@ -653,6 +653,9 @@ export const updateTaskWithChecklist = withAuth(async (
             const validatedChecklistItems = checklist_items === undefined
                 ? undefined
                 : validateArray(createChecklistItemSchema, checklist_items);
+            const existingChecklistItems = validatedChecklistItems === undefined
+                ? []
+                : await ProjectTaskModel.getChecklistItems(trx, tenant, taskId);
             const targetProjectId = validatedTaskData.phase_id
                 ? await resolveProjectIdForPhase(trx, tenant, validatedTaskData.phase_id)
                 : projectId;
@@ -663,7 +666,10 @@ export const updateTaskWithChecklist = withAuth(async (
                 user as IUserWithRoles,
                 [projectId, targetProjectId],
                 Object.keys(validatedTaskData),
-                validatedChecklistItems?.flatMap((item) => Object.keys(item)) ?? [],
+                [
+                    ...existingChecklistItems.flatMap((item) => Object.keys(item)),
+                    ...(validatedChecklistItems?.flatMap((item) => Object.keys(item)) ?? []),
+                ],
             );
 
             const updatedTask = await ProjectTaskModel.updateTask(trx, tenant, taskId, validatedTaskData as Partial<IProjectTask>);
@@ -801,7 +807,7 @@ export const addTaskToPhase = withAuth(async (
                 tenant,
                 user as IUserWithRoles,
                 [projectId],
-                Object.keys(validatedTaskData),
+                ['phase_id', ...Object.keys(validatedTaskData)],
                 validatedChecklistItems.flatMap((item) => Object.keys(item)),
             );
 
