@@ -315,6 +315,34 @@ export function resolveFixedPlanLevelBaseRate({
     : null;
 }
 
+/**
+ * The invoice blocker decision for a fixed contract line. Pricing schedules
+ * are applied after this check, so they cannot make an unresolved bundle
+ * billable; stored member shares of zero remain valid resolved fees.
+ */
+export function isFixedLineUnpriceable(
+  clientContractLine: Pick<IClientContractLine, "custom_rate">,
+  contractLineDetails: FixedChargeComputeInputs["contractLineDetails"],
+  planServices: FixedPlanServiceRow[],
+): boolean {
+  if (contractLineDetails?.contract_line_type !== "Fixed") {
+    return false;
+  }
+
+  const bundleMembers = planServices.filter(
+    (service) => service.pricing_basis !== "unit",
+  );
+  if (hasUnitPricedFixedMembers(planServices) && bundleMembers.length === 0) {
+    return false;
+  }
+
+  return resolveFixedPlanLevelBaseRate({
+    clientContractLine,
+    contractLineDetails,
+    planServices: bundleMembers.length > 0 ? bundleMembers : planServices,
+  }) === null;
+}
+
 export function shouldApplyAdvanceTerminationCoverageSettlement(
   clientContractLine: IClientContractLine,
   billingPeriod: IBillingPeriod,

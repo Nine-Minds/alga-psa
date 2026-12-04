@@ -28,6 +28,10 @@ import {
   type RateProvenance,
 } from '../billing/pricing/resolveFixedLineRate';
 import { isPeriodAlreadyInvoiced, type InvoicedPeriod } from '../billing/pricing/isPeriodAlreadyInvoiced';
+import {
+  isFixedLineUnpriceable,
+  type FixedPlanServiceRow,
+} from '../billing/compute/computeFixedCharges';
 
 export interface CatalogPriceChange {
   serviceId: string;
@@ -155,14 +159,36 @@ function resolveInvoiceAlignedLineRate(
   const bundleResolution = bundleServices.length > 0
     ? resolveFixedLineRate(toResolverInput({ ...bundle, planServices: bundleServices, catalogPrices }, period))
     : null;
-  // Billing validates that bundle members have a usable base fee before it
-  // applies a pricing schedule. A schedule therefore cannot rescue an
-  // inherited bundle whose member prices are all missing (or whose catalog
-  // contributions sum to zero). Explicit zero overrides remain valid.
-  const unresolvedMemberBundleFee = bundleServices.length > 0 && (
-    !memberRateResolution ||
-    memberRateResolution.line.rateCents === null ||
-    (memberRateResolution.line.source === 'derived' && memberRateResolution.line.rateCents === 0)
+  const invoiceBundleServices: FixedPlanServiceRow[] = bundleServices.map((service) => {
+    const resolved = memberRateResolution?.perService.get(service.config_id);
+    const isCatalogRate = resolved?.source === 'catalog';
+    const isLegacyCatalogRate = resolved?.source === 'catalog_legacy';
+    const catalogRate = resolved && (isCatalogRate || isLegacyCatalogRate)
+      ? resolved.rateCents
+      : null;
+    return {
+      service_id: service.service_id,
+      service_name: service.service_id,
+      default_rate: isLegacyCatalogRate ? catalogRate : null,
+      currency_rate: isCatalogRate ? catalogRate : null,
+      tax_rate_id: null,
+      config_id: service.config_id,
+      service_quantity: service.service_quantity,
+      configuration_quantity: service.configuration_quantity,
+      service_base_rate: service.service_base_rate ?? null,
+      base_rate_basis: service.base_rate_basis,
+      pricing_basis: service.pricing_basis,
+    };
+  });
+  // Use the invoice blocker decision itself. It checks stored member shares,
+  // including a valid zero-cent share, before considering any schedule.
+  const invoiceLineCustomRate = bundle.line.custom_rate == null
+    ? undefined
+    : Number(bundle.line.custom_rate);
+  const unresolvedMemberBundleFee = bundleServices.length > 0 && isFixedLineUnpriceable(
+    { custom_rate: invoiceLineCustomRate },
+    { contract_line_type: 'Fixed', custom_rate: bundle.line.custom_rate },
+    invoiceBundleServices,
   );
   const bundleRate = bundleServices.length > 0 && !unresolvedMemberBundleFee
     ? bundleResolution?.line.rateCents ?? null
@@ -414,7 +440,10 @@ export async function previewCatalogPriceChanges(
         ...newResolution.unresolvedServiceIds,
       ])];
       const itemNames = await serviceNames(unresolvedServiceIds);
-      exclude(`Cannot estimate this line because pricing is unresolved for ${itemNames.join(', ')} in ${bundle.currency}.`);
+      const unresolvedPricing = itemNames.length > 0
+        ? `pricing is unresolved for ${itemNames.join(', ')}`
+        : 'the fixed bundle fee is unresolved';
+      exclude(`Cannot estimate this line because ${unresolvedPricing} in ${bundle.currency}.`);
       continue;
     }
     const currentRateCents = currentResolution.rateCents;

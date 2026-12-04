@@ -109,7 +109,7 @@ import contractLine from "../../models/contractLine";
 import service from "../../models/service";
 import { TaxService } from "../../services/taxService";
 import {
-  resolveFixedPlanLevelBaseRate,
+  isFixedLineUnpriceable,
   hasUnitPricedFixedMembers,
   buildChargeComputeTaxContext,
   buildTimeEntryWorkItemSnapshot,
@@ -423,37 +423,6 @@ const selectActivePricingSchedule = (
       const bDate = normalizeScheduleDate(b.effective_date) ?? "";
       return bDate < aDate ? -1 : bDate > aDate ? 1 : 0;
     })[0];
-};
-
-/** Pricing-schedule overrides cannot rescue a missing plan-level base rate. */
-const isFixedLineUnpriceable = (
-  clientContractLine: IClientContractLine,
-  contractLineDetails: any,
-  planServices: any[],
-): boolean => {
-  if (contractLineDetails?.contract_line_type !== "Fixed") {
-    return false;
-  }
-
-  // Pricing basis is per service: unit-priced (recurring-seat) members price
-  // quantity × unit rate, so the bundle plan-level base rate only matters for
-  // the remaining bundle members. A pure-seats line is never unpriceable for
-  // lack of a bundle rate; a mixed line is unpriceable only when its bundle
-  // members cannot resolve a fee.
-  const bundleMembers = planServices.filter(
-    (service: { pricing_basis?: string | null }) => service.pricing_basis !== "unit",
-  );
-  if (hasUnitPricedFixedMembers(planServices) && bundleMembers.length === 0) {
-    return false;
-  }
-
-  return (
-    resolveFixedPlanLevelBaseRate({
-      clientContractLine,
-      contractLineDetails,
-      planServices: bundleMembers.length > 0 ? bundleMembers : planServices,
-    }) === null
-  );
 };
 
 export class BillingEngine {
