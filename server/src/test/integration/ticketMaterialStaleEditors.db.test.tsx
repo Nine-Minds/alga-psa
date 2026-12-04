@@ -42,7 +42,7 @@ vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({
 }));
 
 import TicketChargeEditDialog from '@alga-psa/tickets/components/ticket/TicketChargeEditDialog';
-import { updateTicketMaterial } from '@alga-psa/tickets/actions/materialCatalogActions';
+import { listTicketMaterials, updateTicketMaterial } from '@alga-psa/tickets/actions/materialCatalogActions';
 
 let db: Knex;
 const tenant = uuid();
@@ -88,13 +88,18 @@ it.each([
       client_id: client, service_id: product, quantity: 1, description: 'Old description',
       rate: initial === 'billable' ? 2500 : 0, currency_code: 'EUR', billing_mode: initial,
       contract_id: initial === 'contract_covered' ? contract : null });
-    const snapshot = await db('ticket_materials').where({ tenant, ticket_material_id: material }).first();
+    // Use the same action result the card receives, including PostgreSQL's
+    // bigint representation. Do not normalize the rate in the fixture.
+    const listed = await listTicketMaterials(ticket);
+    if (!Array.isArray(listed)) throw new Error('Material listing failed');
+    const snapshot = listed.find((row) => row.ticket_material_id === material);
+    if (!snapshot) throw new Error('New material missing from listing');
     const oldClosed = vi.fn();
     const newClosed = vi.fn();
     const loadContracts = async () => [{ contract_id: contract, contract_name: 'S8 agreement' }];
     const view = render(<>
       {['old', 'new'].map((id) => <TicketChargeEditDialog key={id} id={id} quantity={1} description={snapshot.description}
-        pricing={{ billingMode: snapshot.billing_mode, rate: Number(snapshot.rate), currency: snapshot.currency_code, contractId: snapshot.contract_id, contractName: 'S8 agreement', loadContracts }}
+        pricing={{ billingMode: snapshot.billing_mode, rate: snapshot.rate, currency: snapshot.currency_code, contractId: snapshot.contract_id, contractName: snapshot.contract_name, loadContracts }}
         onSave={(input) => updateTicketMaterial(material, input)} onClose={id === 'old' ? oldClosed : newClosed} />)}
     </>);
     const newer = within(view.getByTestId('new'));

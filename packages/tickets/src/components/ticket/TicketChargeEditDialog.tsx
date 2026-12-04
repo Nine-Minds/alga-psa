@@ -18,8 +18,8 @@ export interface TicketChargeEditPricing {
   billingMode: TicketMaterialBillingMode;
   contractId?: string | null;
   contractName?: string | null;
-  /** Minor units. */
-  rate: number;
+  /** Minor units; PostgreSQL bigint values may arrive as strings. */
+  rate: number | string;
   currency: string;
   loadContracts?: LoadMaterialContracts;
 }
@@ -40,7 +40,9 @@ export default function TicketChargeEditDialog({
   }) => Promise<unknown>;
 }) {
   const { t } = useTranslation('features/tickets');
-  const [originalPricing] = useState(pricing);
+  // Normalize the persisted snapshot once so display and change detection use
+  // the same numeric representation, including PostgreSQL bigint strings.
+  const [originalPricing] = useState(() => pricing ? { ...pricing, rate: Number(pricing.rate) } : undefined);
   const [value, setValue] = useState(String(quantity));
   const [text, setText] = useState(description ?? '');
   const [saving, setSaving] = useState(false);
@@ -49,7 +51,7 @@ export default function TicketChargeEditDialog({
   const contractSelection = useMaterialContractSelection(billingMode, pricing?.loadContracts,
     pricing?.contractId ? { contract_id: pricing.contractId, contract_name: pricing.contractName } : null);
   const [billableRate, setBillableRate] = useState<number | undefined>(
-    pricing ? fromMinorUnits(pricing.billingMode === 'billable' ? pricing.rate : 0, undefined, pricing.currency) : undefined);
+    originalPricing ? fromMinorUnits(originalPricing.billingMode === 'billable' ? originalPricing.rate : 0, undefined, originalPricing.currency) : undefined);
   const zeroRate = isZeroRateMaterialMode(billingMode);
   const rateValid = !pricing || zeroRate || (billableRate !== undefined && Number.isFinite(billableRate) && billableRate >= 0);
   const valid = rateValid && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 2147483647;
