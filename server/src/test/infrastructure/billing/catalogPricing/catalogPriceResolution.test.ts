@@ -1199,6 +1199,50 @@ describe('Catalog price resolution – fixed path', () => {
     expect(preview.totalMonthlyDeltaByCurrency.CAD).toBe(800);
   });
 
+  it('excludes a bundle change when a positive scheduled catalog-policy unit service has no contract-currency price', async () => {
+    const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(true, 'unit-service', {
+      includeCadCatalogPrice: false,
+    });
+    await setLineProvenance(context, contractLineId, 'inherited');
+    const bundleMember = await context.db('contract_line_services')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId })
+      .whereNot('service_id', memberServiceId)
+      .first('service_id');
+    await updateCatalogPrice(context, bundleMember.service_id, {
+      rateCents: 500, currency: 'CAD', effectiveDate: '1970-01-01',
+    });
+    const config = await context.db('contract_line_service_configuration')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId, service_id: memberServiceId })
+      .first('config_id');
+    await context.db('contract_line_unit_pricing_revisions').insert({
+      tenant: context.tenantId,
+      revision_id: uuidv4(),
+      contract_line_id: contractLineId,
+      service_id: memberServiceId,
+      config_id: config.config_id,
+      effective_period_start: '2023-01-01',
+      quantity: 2,
+      price_policy: 'catalog',
+      unit_rate_cents: null,
+    });
+
+    const preview = await previewCatalogPriceChanges(context.db, context.tenantId,
+      [{ serviceId: bundleMember.service_id, currency: 'CAD', newRateCents: 900 }], '2023-02-01');
+    const invoiceBeforeChange = await invoiceCycle('2023-01-01', '2023-02-01').catch((error) => String(error));
+    await updateCatalogPrice(context, bundleMember.service_id, {
+      rateCents: 900, currency: 'CAD', effectiveDate: '2023-02-01',
+    });
+    const invoiceAfterChange = await invoiceCycle('2023-02-01', '2023-03-01').catch((error) => String(error));
+    const excluded = preview.excluded.find((row) => row.contractLineId === contractLineId);
+
+    expect(invoiceBeforeChange).toMatch(/has no CAD unit price/);
+    expect(invoiceAfterChange).toMatch(/has no CAD unit price/);
+    expect(excluded).toMatchObject({ currentRateCents: null, newRateCents: null, deltaCents: 0 });
+    expect(excluded?.reason).toMatch(/Mixed CAD seat has no CAD unit price/);
+    expect(preview.willChange.some((row) => row.contractLineId === contractLineId)).toBe(false);
+    expect(preview.totalMonthlyDeltaByCurrency.CAD ?? 0).toBe(0);
+  });
+
   it('classifies an unscheduled catalog change from the resulting billed total', async () => {
     const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(true, 'unit-service');
     await setLineProvenance(context, contractLineId, 'inherited');

@@ -149,6 +149,7 @@ function resolveInvoiceAlignedLineRate(
 ): {
   rateCents: number | null;
   unresolvedServiceIds: string[];
+  unresolvedUnitServiceIds: string[];
   catalogMemberRates: Map<string, ReturnType<typeof resolveMemberRate>>;
 } {
   const bundleServices = bundle.planServices.filter((service) => !isSeparatelyPricedMember(service));
@@ -294,6 +295,9 @@ function resolveInvoiceAlignedLineRate(
   // services are skipped when another bundle member supplies the fee. An
   // inherited bundle with no resolvable fee remains a line-level blocker even
   // when an independently priced member has a rate.
+  const unresolvedUnitServiceIds = !separateResolution
+    ? []
+    : unresolvedUnitServiceMembers(separateResolution, separateServices, bundle.revisions, period);
   const unresolvedServiceIds = [
     ...(unresolvedBundleTotal && bundleResolution
       ? unresolvedMembers(bundleResolution, bundleServices, bundle.revisions, period)
@@ -304,12 +308,14 @@ function resolveInvoiceAlignedLineRate(
     ...(!separateResolution
       ? []
       : unresolvedProductMembers(separateResolution, separateServices, bundle.revisions, period)),
+    ...unresolvedUnitServiceIds,
   ];
 
   if (unresolvedBundleTotal || unresolvedServiceIds.length > 0) {
     return {
       rateCents: null,
       unresolvedServiceIds: [...new Set(unresolvedServiceIds)],
+      unresolvedUnitServiceIds: [...new Set(unresolvedUnitServiceIds)],
       catalogMemberRates,
     };
   }
@@ -317,6 +323,7 @@ function resolveInvoiceAlignedLineRate(
   return {
     rateCents: (bundleRate ?? 0) + separateRate,
     unresolvedServiceIds: [],
+    unresolvedUnitServiceIds: [],
     catalogMemberRates,
   };
 }
@@ -346,6 +353,25 @@ function unresolvedProductMembers(
   return unresolvedMembers(
     resolution,
     services.filter((service) => service.item_kind === 'product'),
+    revisions,
+    period,
+  );
+}
+
+/** Separately billed unit services block invoicing when a positive quantity has no rate. */
+function unresolvedUnitServiceMembers(
+  resolution: ReturnType<typeof resolveFixedLineRate>,
+  services: FixedLineRateInputBundle['planServices'],
+  revisions: FixedLineRateInputBundle['revisions'],
+  period: InvoicedPeriod,
+): string[] {
+  return unresolvedMembers(
+    resolution,
+    services.filter((service) =>
+      service.pricing_basis === 'unit' &&
+      service.item_kind !== 'product' &&
+      resolution.perService.get(service.config_id)?.pricePolicy === 'catalog',
+    ),
     revisions,
     period,
   );
@@ -527,10 +553,18 @@ export async function previewCatalogPriceChanges(
         ...newResolution.unresolvedServiceIds,
       ])];
       const itemNames = await serviceNames(unresolvedServiceIds);
-      const unresolvedPricing = itemNames.length > 0
+      const unresolvedUnitServiceIds = [...new Set([
+        ...currentResolution.unresolvedUnitServiceIds,
+        ...newResolution.unresolvedUnitServiceIds,
+      ])];
+      const unitServiceNames = await serviceNames(unresolvedUnitServiceIds);
+      const hasUnresolvedUnitService = unitServiceNames.length > 0;
+      const unresolvedPricing = hasUnresolvedUnitService
+        ? `${unitServiceNames.join(', ')} has no ${bundle.currency} unit price`
+        : itemNames.length > 0
         ? `pricing is unresolved for ${itemNames.join(', ')}`
         : 'the fixed bundle fee is unresolved';
-      exclude(`Cannot estimate this line because ${unresolvedPricing} in ${bundle.currency}.`);
+      exclude(`Cannot estimate this line because ${unresolvedPricing}${hasUnresolvedUnitService ? '' : ` in ${bundle.currency}`}.`);
       continue;
     }
     const currentRateCents = currentResolution.rateCents;
