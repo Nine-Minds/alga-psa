@@ -107,6 +107,20 @@
     }
   },
   "contractDetail": {
+    "simulatorLoading": "Läser in simulatorn…",
+    "unnamedBoard": "Namnlös tavla",
+    "notFound": "Avtalet hittades inte",
+    "loadFailed": "Det gick inte att läsa in avtalet",
+    "invoicesLoadFailed": "Det gick inte att läsa in fakturorna för den här avtalstilldelningen.",
+    "deleteFailed": "Det gick inte att radera avtalet",
+    "backToContracts": "Tillbaka till avtal",
+    "viewSourceQuote": "Visa ursprunglig offert",
+    "clientDrawer": {
+      "loading": "Läser in…",
+      "notFound": "Kunden hittades inte.",
+      "openClient": "Öppna kund",
+      "loadFailed": "Det gick inte att läsa in kunduppgifterna."
+    },
     "alerts": {
       "saveSuccess": "Avtalet har sparats.",
       "unsavedChanges": "Du har osparade ändringar. Klicka på ”Spara ändringar” för att tillämpa dem."
@@ -150,7 +164,11 @@
       "title": "Kundtilldelning",
       "useTenantRenewalDefaults": "Använd organisationens standardinställningar för förnyelse",
       "usingCustomSettings": "Anpassade tilldelningsinställningar används",
-      "usingTenantDefaults": "Organisationens standardinställningar används"
+      "usingTenantDefaults": "Organisationens standardinställningar används",
+      "billingProfileUseDefault": "Använd {{name}} (kundens standard)",
+      "billingProfileAssigned": "Tilldelad faktureringsprofil",
+      "billingProfileUnavailable": "Ingen profil – tilldelning väntar",
+      "billingProfileLoading": "Läser in faktureringsprofil…"
     },
     "clientOwnership": {
       "assignmentStatus": "Tilldelningsstatus",
@@ -375,6 +393,82 @@
         "failed": "Det gick inte att ändra hur tjänsten mäts."
       },
       "effectiveFrom": "Ändrad mätning gäller från"
+    },
+    "billing": {
+      "title": "Faktureringsprofil och betalningsvillkor",
+      "asOf": "per {{date}}",
+      "profileLabel": "Faktureringsprofil",
+      "inactive": "Inaktiv",
+      "lineCountOne": "{{count}} rad",
+      "lineCountOther": "{{count}} rader",
+      "termsLabel": "Betalningsvillkor",
+      "terms": {
+        "net_30": "Netto 30",
+        "net_15": "Netto 15",
+        "net_14": "Netto 14",
+        "net_7": "Netto 7",
+        "due_on_receipt": "Förfaller vid mottagande"
+      },
+      "termsSource": {
+        "profile": "från faktureringsprofilen",
+        "client": "från kunden",
+        "tenant": "från hyresgästens standard",
+        "default": "standard – inga villkor angivna"
+      },
+      "profileSource": {
+        "client_default": "kundens standard",
+        "contract": "tilldelad avtalet",
+        "contract_line": "angiven på raden",
+        "work_item": "angiven på ärendet eller projektet"
+      },
+      "valueSource": {
+        "profile": "Profil",
+        "client": "Kund",
+        "contract": "Avtal",
+        "default": "Standard"
+      },
+      "dueSentence": "En faktura daterad {{invoiceDate}} förfaller {{dueDate}} — {{terms}} {{source}}",
+      "detailsToggle": "Övriga faktureringsuppgifter",
+      "fieldNone": "Ingen",
+      "taxRegionChain": "Tjänsteregion, sedan avtalsradens plats, sedan kundens standard",
+      "taxExempt": "Skattebefriad",
+      "taxable": "Skattepliktig",
+      "templateCustom": "Anpassad mall",
+      "templateDefault": "Standardmall",
+      "paymentMethod": {
+        "credit_card": "Kreditkort",
+        "bank_transfer": "Banköverföring",
+        "check": "Check"
+      },
+      "fieldLabel": {
+        "bill_to": "Faktureras till",
+        "payment_method": "Betalningssätt",
+        "tax_exemption": "Skattebefrielse",
+        "tax_region": "Skatteregion",
+        "delivery": "Fakturaleverans",
+        "template": "Fakturamall",
+        "po_number": "Inköpsordernummer",
+        "currency": "Valuta",
+        "cadence": "Faktureringsfrekvens",
+        "profile_billing_cycle": "Profilens faktureringscykel",
+        "profile_billing_cycle_unapplied": "Profilens faktureringscykel (tillämpas ännu inte)"
+      },
+      "warnings": {
+        "inactiveProfile": "{{name}} är inaktiv. Avgifter förblir kopplade till den, men faktureras på standardprofilen med dess betalningsvillkor.",
+        "mixedProfiles": "Det här avtalet faktureras via {{count}} olika profiler, så ingen enskild profil täcker det. Varje faktura använder betalningsvillkoren för den profil den utfärdas på.",
+        "lineOverride": "Raden \"{{line}}\" faktureras via {{name}} i stället för avtalets profil.",
+        "workItemOverride": "Tid på ett ärende eller projekt faktureras via det arbetsobjektets profil om det har en. Annars gäller kundens standardprofil.",
+        "workItemOverrideWithProfiles": "Tid på ett ärende eller projekt faktureras via det arbetsobjektets profil om det har en ({{names}}). Annars gäller kundens standardprofil.",
+        "mixedProfilesSameInvoice": "Avgifterna i det här avtalet är hänförda till {{count}} olika profiler, men alla hamnar på {{invoice}}s faktura, så en enda uppsättning betalningsvillkor gäller.",
+        "bucketCoverageNote": "På rader med förbetalt paket eller timblock följer tid som täcks av paketet eller blocket inte arbetsobjektet; endast den återstående timtiden gör det."
+      },
+      "simulationNote": "Den simulerade prissättningen använder skattebefrielsen på kundnivå. En profils egen befrielse tillämpas inte i denna simulering.",
+      "dueSentenceWorkItem": "En faktura daterad {{invoiceDate}} förfaller {{dueDate}} — {{terms}} {{source}}, om inte ärendet eller projektet faktureras via en annan profil",
+      "workItemProfileLine": "Om ärendet eller projektet faktureras via {{name}}:",
+      "invoiceLanding": {
+        "notBilledSeparately": "Hänförd till {{attributed}}; faktureras på {{invoice}} ({{attributed}} faktureras inte separat) — {{terms}}, förfaller {{dueDate}}",
+        "inactiveProfile": "Kopplad till {{attributed}}; fakturerad på {{invoice}} ({{attributed}} är inaktiv och har därför ingen egen faktura) — {{terms}}, förfaller {{dueDate}}"
+      }
     }
   },
   "contractDialog": {
@@ -416,8 +510,6 @@
     "po": {
       "amountLabel": "Inköpsorderbelopp (valfritt)",
       "amountPlaceholder": "0,00",
-      "comingSoon": "Fakturaintegration kommer snart. Inställningarna sparas, men kravet på inköpsorder börjar gälla först i en kommande version.",
-      "noteLabel": "Obs:",
       "numberLabel": "Inköpsordernummer *",
       "numberPlaceholder": "T.ex. PO-2024-12345",
       "requirePurchaseOrder": "Kräv inköpsorder",
@@ -554,6 +646,8 @@
       "fixedInfoHeading": "Om tjänstetaxorna nedan:",
       "minimumBillableTime": "Minsta debiterbara tid (minuter)",
       "minutesValue": "{{count}} min",
+      "noMinimum": "Inget minimum",
+      "noRounding": "Ingen avrundning",
       "roundUpToNearest": "Avrunda uppåt till närmaste (minuter)",
       "title": "Avtalsradsinställningar",
       "usageInfo": "Förbrukningsbaserade avtalsrader konfigureras per tjänst med enhetstaxor.",
@@ -706,6 +800,9 @@
       "cost": "Kostnad: {{cost}}",
       "costInCurrency": "Kostnad i {{currency}}: {{cost}}",
       "margin": "Marginal: {{margin}} per enhet"
+    },
+    "invoiceText": {
+      "subtitleLabel": "Fakturarubrik (undertitel)"
     }
   },
   "contractLineEdit": {
@@ -722,7 +819,9 @@
       "rate": "Taxa",
       "invoiceText": "Fakturaradstext",
       "invoiceTextPlaceholder": "Visas på fakturan; radens namn används som standard",
-      "invoiceTextHelp": "Den här texten visas ordagrant på den återkommande fakturaraden."
+      "invoiceTextHelp": "Den här texten visas ordagrant på den återkommande fakturaraden.",
+      "invoiceSubtitle": "Fakturarubrik (undertitel)",
+      "invoiceSubtitleHelp": "En nedtonad andra rad under fakturaradens text."
     },
     "sections": {
       "billingTiming": "Faktureringstidpunkt",
@@ -793,7 +892,13 @@
       "minimumBillableMinutes": "Minsta debiterbara antal minuter",
       "roundUpToNearest": "Avrunda uppåt till närmaste (minuter)",
       "servicesAndRates": "Tjänster och timtaxor",
-      "title": "Inställningar för tidsdebitering"
+      "summaryMinimum": "Minst {{count}} min",
+      "summaryNoMinimum": "Inget minimum",
+      "summaryNoRounding": "Ingen avrundning",
+      "summaryRounding": "Avrundar till {{count}} min",
+      "summaryVariesByService": "Varierar per tjänst",
+      "title": "Inställningar för tidsdebitering",
+      "zeroHint": "Ange 0 för inget minimum eller ingen avrundning."
     },
     "loading": "Läser in förinställningar för avtalsrader…",
     "selection": {
@@ -925,7 +1030,8 @@
     "startDateLabel": "Radens startdatum",
     "endDateLabel": "Radens slutdatum",
     "prepaidBlockTitle": "Förbetalt block",
-    "prepaidBlockDescription": "Ange blockets storlek och pris. Priset är som standard timmar x tjänstens pris och sparas som ett uttryckligt belopp."
+    "prepaidBlockDescription": "Ange blockets storlek och pris. Priset är som standard timmar x tjänstens pris och sparas som ett uttryckligt belopp.",
+    "hourlyTermsZeroHint": "Ange 0 för inget minimum eller ingen avrundning."
   },
   "pricingSchedules": {
     "list": {
@@ -939,7 +1045,8 @@
         "customRate": "Anpassad taxa",
         "effectiveDate": "Gäller från",
         "endDate": "Slutdatum",
-        "notes": "Anteckningar"
+        "notes": "Anteckningar",
+        "appliesTo": "Gäller för"
       },
       "dialogs": {
         "confirmDeleteSchedule": "Vill du radera det här prisschemat?"
@@ -961,7 +1068,10 @@
       "values": {
         "defaultRate": "Standardtaxa",
         "ongoing": "Pågående",
-        "useDefaultRate": "Använd standardtaxa"
+        "useDefaultRate": "Använd standardtaxa",
+        "wholeContract": "Hela avtalet",
+        "wholeContractEffect": "Hela avtalet — reservavgift på {{amount}} per aktiv avtalsrad med fast avgift ({{count}} rader). Radspecifika prisscheman har företräde.",
+        "unnamedLine": "Namnlös rad"
       }
     },
     "dialog": {
@@ -981,7 +1091,6 @@
         "failedToSavePricingSchedule": "Det gick inte att spara prisschemat"
       },
       "fields": {
-        "customRate": "Anpassad taxa",
         "customRatePlaceholder": "0,00",
         "duration": "Varaktighet",
         "durationPlaceholder": "T.ex. 6",
@@ -992,7 +1101,13 @@
         "notesPlaceholder": "Lägg till anteckningar om prisändringen (t.ex. ”Årlig taxehöjning”)",
         "unit": "Enhet",
         "useDefaultRate": "Använd standardtaxa",
-        "useDuration": "Använd varaktighet"
+        "useDuration": "Använd varaktighet",
+        "appliesTo": "Gäller för",
+        "appliesToPlaceholder": "Välj en avtalsrad med fast avgift",
+        "lineFee": "Belopp per faktureringsperiod",
+        "lineFeeHelp": "Vad raden debiterar varje faktureringsperiod som prisschemat omfattar, i stället för sin vanliga avgift.",
+        "lineFeeHelpMixed": "Ersätter radens paketavgift varje faktureringsperiod som prisschemat omfattar. Tjänster med pris per enhet behåller sitt enhetspris.",
+        "lineFeeHelpWholeContract": "Reservavgift för varje aktiv avtalsrad med fast avgift under de faktureringsperioder som omfattas. Radspecifika prisscheman har företräde."
       },
       "title": {
         "addPricingSchedule": "Lägg till prisschema",
@@ -1005,7 +1120,21 @@
         "durationRequired": "Ett värde krävs när varaktighet används",
         "effectiveDateRequired": "Datum då ändringen börjar gälla krävs",
         "endDateAfterEffectiveDate": "Slutdatum måste vara efter datumet då ändringen börjar gälla",
-        "endDateRequiredWhenEnabled": "Slutdatum krävs när ”Har slutdatum” är aktiverat"
+        "endDateRequiredWhenEnabled": "Slutdatum krävs när ”Har slutdatum” är aktiverat",
+        "scopeRequired": "Välj en avtalsrad med fast avgift för prisschemat"
+      },
+      "values": {
+        "wholeContract": "Hela avtalet",
+        "unnamedLine": "Namnlös rad"
+      },
+      "notices": {
+        "wholeContract": "Hela avtalet: reservschema för aktiva avtalsrader med fast avgift. Radspecifika prisscheman har företräde.",
+        "wholeContractEffect": "Hela avtalet: reservavgift på {{amount}} per aktiv avtalsrad med fast avgift och faktureringsperiod ({{count}} rader). Radspecifika prisscheman har företräde.",
+        "unitPricedExcluded": "Rader som debiterar per enhet listas inte: ett prisschema ändrar aldrig ett pris per enhet. Ändra enhetspriset på raden i stället."
+      },
+      "empty": {
+        "allLinesUnitPriced": "Varje fast rad i avtalet debiterar per enhet. Ett prisschema ändrar aldrig ett pris per enhet — ändra enhetspriset på raden i stället.",
+        "noEligibleLines": "Avtalet har ingen rad med fast avgift, så ett prisschema har inget att prissätta om."
       }
     }
   },
@@ -1112,6 +1241,10 @@
       "status": "Status"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "Förnyelseutkastet ”{{draftName}}” ({{draftDates}}) är kopplat till {{contractName}}. Att ersätta det kopplar bort utkastet — det blir ett vanligt avtalsutkast och slutför inte längre den här förnyelsen — och ett nytt utkast skapas för den avtalstid som nu tar slut.",
+        "title": "Ersätta förnyelseutkastet?"
+      },
       "terminate": {
         "clientSuffix": " för {{clientName}}",
         "message": "Vill du avsluta ”{{contractName}}”{{clientSuffix}}?",
@@ -1123,6 +1256,17 @@
     },
     "errors": {
       "failedToFetch": "Det gick inte att hämta kundavtal"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Dagar sedan slutet",
+        "endedOn": "Avtalstiden slutade"
+      },
+      "description": "Avtal med automatisk förnyelse vars avtalstid redan har löpt ut. De förnyas inte och efterfaktureras inte automatiskt: skapa ett förnyelseutkast, justera datumen och aktivera det, eller bekräfta att avtalet inte förnyas.",
+      "title": "Förfallna avtal med automatisk förnyelse",
+      "lookback": "Avtalstider som löpte ut under de senaste {{days}} dagarna.",
+      "truncated": "Endast de {{shown}} senaste visas.",
+      "loadMore": "Nästa"
     },
     "loading": "Läser in kundavtal…",
     "po": {
@@ -1139,18 +1283,22 @@
     },
     "toasts": {
       "failedToActivate": "Det gick inte att aktivera avtalet",
+      "failedToCreateRenewalDraft": "Det gick inte att skapa förnyelseutkastet",
       "failedToDelete": "Det gick inte att radera avtalet",
       "failedToMarkNonRenewing": "Det gick inte att markera att förnyelsen inte ska genomföras",
       "failedToMarkRenewing": "Det gick inte att markera att förnyelsen ska genomföras",
       "failedToRestore": "Det gick inte att återställa avtalet",
       "failedToResumeDraft": "Det gick inte att återuppta utkastet",
-      "failedToTerminate": "Det gick inte att avsluta avtalet"
+      "failedToTerminate": "Det gick inte att avsluta avtalet",
+      "renewalDraftStartsToday": "Den här perioden hade redan löpt ut, så förnyelseutkastet börjar i dag ({{date}}) och inte dagen efter det gamla slutdatumet. Granska datumen innan du aktiverar det."
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Skapa förnyelseutkast",
         "markNonRenewing": "Markera som ej förnyas",
         "markRenewing": "Markera som förnyas",
-        "openMenu": "Öppna förnyelseåtgärder"
+        "openMenu": "Öppna förnyelseåtgärder",
+        "replaceRenewalDraft": "Ersätt förnyelseutkast"
       },
       "columns": {
         "actions": "Åtgärder",
@@ -1158,6 +1306,8 @@
         "contract": "Avtal",
         "daysUntilDue": "Dagar till sista datum",
         "decisionDue": "Sista beslutsdatum",
+        "renewal": "Förnyelse",
+        "renewalDraft": "Förnyelseutkast",
         "status": "Status",
         "type": "Typ"
       },
@@ -1165,6 +1315,15 @@
       "empty": "Inga kommande förnyelser för det valda intervallet.",
       "filterAriaLabel": "Filtrera kommande förnyelser",
       "filterPlaceholder": "Filtrera kommande förnyelser…",
+      "openEnded": "tills vidare",
+      "overdueDays": "{{count}} dagar försenat",
+      "renewal": {
+        "auto": "Förnyas automatiskt {{date}}",
+        "manual": "Manuell",
+        "none": "Ingen",
+        "termMonths": "{{count}} mån",
+        "until": "till {{date}}"
+      },
       "status": {
         "completed": "Slutförd",
         "nonRenewing": "Förnyas inte",
@@ -1272,7 +1431,9 @@
       "unitRateFromCatalog": "Katalogpris i kundens valuta",
       "unitAmountLabel": "Återkommande belopp:",
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
-      "prepaidBlockKind": "Förbetalt block"
+      "prepaidBlockKind": "Förbetalt block",
+      "noMinimum": "Inget minimum",
+      "noRounding": "Ingen avrundning"
     },
     "editBasicsTitle": "Redigera mallens grunduppgifter",
     "editGuidanceTitle": "Redigera mallens vägledning",
@@ -1343,6 +1504,8 @@
       "client": "Kundkontext",
       "hypothetical": "Hypotetisk kundprofil",
       "open": "Simulera",
+      "pickClient": "Välj en kund",
+      "specificClient": "En specifik kund",
       "title": "Mallsimulering"
     },
     "pricing": {
@@ -1553,7 +1716,11 @@
       "nameLabel": "Radnamn (valfritt)",
       "namePlaceholder": "Fast rad {{number}}",
       "removeLine": "Ta bort fast rad",
-      "noServiceWarning": "Den här raden har ett återkommande belopp men ingen tjänst att fakturera det på. Lägg till en tjänst innan du slutför; du kan fortfarande spara den som utkast."
+      "noServiceWarning": "Den här raden har ett återkommande belopp men ingen tjänst att fakturera det på. Lägg till en tjänst innan du slutför; du kan fortfarande spara den som utkast.",
+      "invoiceTitleLabel": "Fakturatitel (valfri)",
+      "invoiceTitlePlaceholder": "Standard är radens namn",
+      "invoiceSubtitleLabel": "Fakturaundertitel (valfri)",
+      "invoiceSubtitlePlaceholder": "t.ex. Hanterade slutpunkter och säkerhetskopiering"
     },
     "recurringChange": {
       "title": "Bekräfta ändring av återkommande summa",
@@ -1834,6 +2001,8 @@
         "everyMinutes": "Intervall: {{count}} min",
         "hours": "{{count}} h",
         "minutes": "{{count}} min",
+        "noMinimum": "Inget minimum",
+        "noRounding": "Ingen avrundning",
         "overageRatePerHour": "{{rate}}/timme",
         "rolloverDisabled": "Inaktiverad",
         "rolloverEnabled": "Aktiverad"
@@ -2001,7 +2170,9 @@
       "serviceRateRow": "{{serviceName}} - {{rate}}/timme",
       "minimumTimeLabel": "Minsta tid:",
       "roundUpLabel": "Avrunda uppåt:",
-      "minutesValue": "{{count}} min"
+      "minutesValue": "{{count}} min",
+      "noMinimum": "Inget minimum",
+      "noRounding": "Ingen avrundning"
     },
     "usage": {
       "badgeCount": {
@@ -2073,7 +2244,8 @@
     "fromTemplatePriceSet": "Från mallens {{currency}}-priser",
     "noCurrencyAmount": "Inget belopp i {{currency}}. Ange ett, annars kan avtalet inte skapas.",
     "overtimeRate": "Övertidspris",
-    "bucketOverageRate": "Överskridandepris"
+    "bucketOverageRate": "Överskridandepris",
+    "hourlyTermsZeroHint": "Ange 0 för inget minimum eller ingen avrundning."
   },
   "templateWizard": {
     "title": {
@@ -2192,7 +2364,11 @@
     },
     "actions": {
       "addService": "Lägg till tjänst"
-    }
+    },
+    "invoiceTitleLabel": "Fakturatitel (valfri)",
+    "invoiceTitlePlaceholder": "Standard är radens namn",
+    "invoiceSubtitleLabel": "Fakturaundertitel (valfri)",
+    "invoiceSubtitlePlaceholder": "t.ex. Hanterade slutpunkter och säkerhetskopiering"
   },
   "templateProducts": {
     "heading": "Produkter",
@@ -2328,7 +2504,9 @@
     "hourly": {
       "minimumBillableTimeLabel": "Minsta debiterbara tid:",
       "roundUpLabel": "Avrunda uppåt:",
-      "minutes": "{{count}} min"
+      "minutes": "{{count}} min",
+      "noMinimum": "Inget minimum",
+      "noRounding": "Ingen avrundning"
     },
     "usage": {
       "unitLabel": "Enhet:"
@@ -2469,7 +2647,9 @@
       "unexpected": "Simulatorn kunde inte köras på grund av ett oväntat fel. Försök igen. Kontakta supporten om det fortsätter."
     },
     "diagnostics": {
-      "title": "Simuleringsanteckningar"
+      "title": "Simuleringsanteckningar",
+      "scheduleWithoutFixedFee": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Ett prisschema ersätter en fast avgift, och den här raden har ingen – dess tjänster faktureras per enhet eller är produkter med individuellt pris.",
+      "scheduleWithoutService": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Raden har ingen tjänst att fakturera avgiften på, så ingenting faktureras till den taxan."
     },
     "explanation": {
       "amount": "Belopp",
@@ -2570,7 +2750,9 @@
         "discountName": "Rabattnamn",
         "discountType": "Rabattyp",
         "discountValue": "Rabattvärde",
+        "lineMinimumBillableMinutes": "Minsta debiterbara antal minuter för avtalsraden",
         "lineName": "Avtalsradsnamn",
+        "lineRoundUpMinutes": "Avrunda uppåt till minuter för avtalsraden",
         "lineType": "Radtyp",
         "minimumBillableMinutes": "Minsta debiterbara antal minuter",
         "minimumUsage": "Minsta förbrukning",
@@ -2594,8 +2776,11 @@
         "quarterly": "Kvartalsvis",
         "semi-annually": "Halvårsvis"
       },
+      "hourlyMinimumOverriddenByLine": "Avtalsradens minimum ersätter minimum för denna tjänst.",
+      "hourlyRoundingOverriddenByLine": "Avtalsradens avrundning ersätter avrundningen för denna tjänst.",
       "licenseSuffix": " · licens",
       "lineCount": "Rader: {{count}}",
+      "lineHourlyTermsHint": "De gäller hela avtalsraden. Lämna tomt för att använda varje tjänsts egna värden; 0 betyder inget minimum eller ingen avrundning.",
       "lineSummary": "{{type}} · {{frequency}} · {{timing}} · {{services}}",
       "oneService": "1 tjänst",
       "serviceCount": "Tjänster: {{count}}",
@@ -2609,6 +2794,7 @@
       "oneTime": "engångsdebitering",
       "overtime": "övertid",
       "placeholders": {
+        "fromServiceTerms": "från tjänster",
         "minimum": "minimivärde",
         "minimumMinutes": "minsta antal minuter",
         "overtimeRate": "övertidstaxa per timme",
@@ -2735,7 +2921,8 @@
       "notAllowed": "Ett av avtalsvärdena är inte tillåtet. Granska formuläret och försök igen.",
       "missingField": "Ett obligatoriskt avtalsfält saknas.",
       "missingFieldNamed": "Ett obligatoriskt avtalsfält saknas: {{field}}.",
-      "deleteFailed": "Något gick fel när avtalet skulle raderas. Ange referensen {{ref}} när du kontaktar supporten."
+      "deleteFailed": "Något gick fel när avtalet skulle raderas. Ange referensen {{ref}} när du kontaktar supporten.",
+      "clientScopeDenied": "Åtkomst nekad: avtal för den här kunden kan inte uppdateras"
     },
     "wizard": {
       "permissions": {
@@ -2753,25 +2940,32 @@
       "recordInvalid": "En av de valda posterna i avtalsguiden är inte längre giltig. Ladda om sidan och försök igen.",
       "duplicate": "En matchande post finns redan i avtalsguiden.",
       "resumeUnsupportedShape": "Det här utkastet kan inte återupptas i guiden utan att dess priser ändras: {{lines}}",
+      "resumeHourlyTermsVaryByService": "Det här utkastet kan inte återupptas i guiden utan att dess priser ändras: minsta debiterbara tid eller avrundning varierar mellan tjänsterna på raden ”{{lineName}}”.",
       "fixedLineNoService": "Den fasta raden \"{{lineName}}\" har ett återkommande belopp men ingen tjänst att fakturera det på. Lägg till en tjänst innan du slutför.",
       "templateAmountsMissing": "Avtalet kan inte skapas i {{currency}}. Följande belopp saknar värde i {{currency}}: {{amounts}}. Ange ett belopp för varje eller lägg till {{currency}}-priser i mallen.",
       "currencyPricingMissing": "Avtalet kan inte skapas i {{currency}}. Inget pris i {{currency}} är angivet för: {{services}}.",
       "invalidTemplateCurrency": "\"{{currency}}\" är inte en giltig ISO 4217-valutakod",
       "templateCurrencyHasPriceSet": "Den här mallen har redan en prislista i {{currency}}. Ta bort den innan {{currency}} blir basvaluta.",
-      "standingTerms": "Det här utkastet har löpande rabattvillkor. Redigera flikarna Rader och Rabatter för att bevara villkoren."
+      "standingTerms": "Det här utkastet har löpande rabattvillkor. Redigera flikarna Rader och Rabatter för att bevara villkoren.",
+      "renewalDraftNotResumable": "Det här förnyelseutkastet kopierades från avtalet det förnyar, så konfigurationsguiden kan inte ändra det utan att bygga om dess avtalsrader. Granska och aktivera det på avtalssidan."
     },
     "pricingSchedule": {
       "endAfterEffective": "Slutdatum måste vara efter datumet då ändringen börjar gälla",
       "overlaps": "Schemat överlappar ett befintligt prisschema",
       "wouldOverlap": "Schemat skulle överlappa ett befintligt prisschema",
-      "notFound": "Prisschemat hittades inte"
+      "notFound": "Prisschemat hittades inte",
+      "invalidDate": "Datumet då ändringen börjar gälla och slutdatumet måste vara kalenderdatum (ÅÅÅÅ-MM-DD)",
+      "lineNotEligible": "Prisscheman gäller för en rad med fast avgift i avtalet; välj en av dess fasta rader",
+      "lineUnitPriced": "Raden debiterar per enhet, så ett prisschema skulle inte ändra vad den debiterar. Ändra enhetspriset på raden i stället.",
+      "lineRequired": "Välj en avtalsrad med fast avgift för prisschemat"
     },
     "renewals": {
       "permissions": {
         "read": "Åtkomst nekad: förnyelsekön kan inte läsas",
         "update": "Åtkomst nekad: förnyelsekön kan inte uppdateras",
         "ownerOtherTenant": "Åtkomst nekad: förnyelser kan inte tilldelas en användare från en annan organisation.",
-        "contractOtherTenant": "Åtkomst nekad: förnyelsen kan inte slutföras med ett avtal från en annan organisation."
+        "contractOtherTenant": "Åtkomst nekad: förnyelsen kan inte slutföras med ett avtal från en annan organisation.",
+        "clientScope": "Åtkomst nekad: det går inte att skapa ett förnyelseutkast för den här kunden"
       },
       "clientContractIdRequired": "Kundavtals-ID krävs.",
       "workItemNotFound": "Förnyelseposten hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
@@ -2782,7 +2976,19 @@
       "ownerUnavailable": "Den valda förnyelseansvariga är inte längre tillgänglig. Ladda om sidan och försök igen.",
       "activatedContractIdRequired": "ID för det aktiverade förnyelseavtalet krävs.",
       "contractNotActive": "Det aktiverade förnyelseavtalet är inte längre aktivt. Ladda om sidan och försök igen.",
-      "manualRetryDueOnly": "Manuellt återförsök är bara tillgängligt för förnyelsecykler vars förnyelsedatum har nåtts."
+      "manualRetryDueOnly": "Manuellt återförsök är bara tillgängligt för förnyelsecykler vars förnyelsedatum har nåtts.",
+      "draftDatesNotComputable": "Det här avtalet har inga användbara avtalstidsdatum, så ett förnyelseutkast kan inte dateras. Ange först dess startdatum.",
+      "draftSystemManaged": "Systemhanterade standardavtal används bara för härledning och kan därför inte förnyas.",
+      "draftStatusNotEligible": "Ett förnyelseutkast kan bara skapas medan förnyelsen är öppen.",
+      "activation": {
+        "startsBeforeSourceStart": "Förnyelseavtalet börjar {{successorStart}}, på eller före startdatumet för avtalstiden som löper ut ({{sourceStart}}). Justera förnyelseutkastets startdatum så att det följer efter avtalstiden det förnyar.",
+        "assignmentActivationRequired": "Använd ”Ange som aktiv” för förnyelseutkastets tilldelning.",
+        "conflictingSuccessor": "Den här förnyelsen är kopplad till ett annat efterföljande avtal eller är redan slutförd. Uppdatera förnyelselistan och öppna det länkade avtalet.",
+        "ambiguousSourceAssignment": "Flera ursprungliga tilldelningar matchar den här förnyelsen. Koppla utkastet till ett enda förnyelseärende innan du aktiverar det.",
+        "sourceInvoicedPastBoundary": "Avtalet som löper ut har redan en faktura som täcker tjänster från och med {{successorStart}} (faktura {{invoice}}). Justera förnyelseutkastets startdatum så att det börjar efter den fakturerade perioden.",
+        "successorAssignmentInactive": "Det här förnyelseavtalet har ännu ingen aktiv kundtilldelning. Aktivera tilldelningen för att slutföra förnyelsen.",
+        "notLinked": "Det avtalet är inte förnyelsen av det här avtalet. Ladda om sidan och försök igen."
+      }
     }
   },
   "wizardFirstInvoice": {

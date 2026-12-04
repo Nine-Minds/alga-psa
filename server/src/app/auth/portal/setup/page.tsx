@@ -27,6 +27,7 @@ const PORTAL_ERROR_CODE_KEYS: Record<PortalInvitationErrorCode, string> = {
   TENANT_CONTEXT_REQUIRED: 'auth.portalSetup.errors.tenantContextRequired',
   RESET_PASSWORD_FAILED: 'auth.portalSetup.errors.resetPasswordFailed',
   CREATE_USER_FAILED: 'auth.portalSetup.errors.createUserFailed',
+  PORTAL_ROLE_NOT_CONFIGURED: 'auth.portalSetup.errors.createUserFailed',
   SETUP_FAILED: 'auth.portalSetup.errors.setupFailed',
   VERIFICATION_FAILED: 'auth.portalSetup.errors.verificationFailed',
   INVITATION_FAILED: 'auth.portalSetup.errors.invitationFailed',
@@ -36,6 +37,7 @@ const PORTAL_ERROR_CODE_KEYS: Record<PortalInvitationErrorCode, string> = {
   CONTACT_NOT_FOUND: 'auth.portalSetup.errors.contactNotFound',
   CONTACT_MISSING_EMAIL: 'auth.portalSetup.errors.contactMissingEmail',
   CONTACT_INVALID_EMAIL: 'auth.portalSetup.errors.contactInvalidEmail',
+  CONTACT_INACTIVE: 'auth.portalSetup.errors.contactInactive',
   USER_EXISTS_FOR_CONTACT: 'auth.portalSetup.errors.userExistsForContact',
   PORTAL_USER_ALREADY_EXISTS: 'auth.portalSetup.errors.portalUserAlreadyExists',
   NO_DEFAULT_CLIENT: 'auth.portalSetup.errors.noDefaultClient',
@@ -43,7 +45,11 @@ const PORTAL_ERROR_CODE_KEYS: Record<PortalInvitationErrorCode, string> = {
   NO_LOCATION_EMAIL: 'auth.portalSetup.errors.noLocationEmail',
   BASE_URL_NOT_CONFIGURED: 'auth.portalSetup.errors.baseUrlNotConfigured',
   INVITATION_NOT_FOUND: 'auth.portalSetup.errors.invitationNotFound',
-  REVOKE_FAILED: 'auth.portalSetup.errors.revokeFailed'
+  REVOKE_FAILED: 'auth.portalSetup.errors.revokeFailed',
+  BATCH_LIMIT_EXCEEDED: 'auth.portalSetup.errors.batchLimitExceeded',
+  NO_TARGETS_SELECTED: 'auth.portalSetup.errors.noTargetsSelected',
+  INVITATION_STATE_MISMATCH: 'auth.portalSetup.errors.invitationStateMismatch',
+  RATE_LIMITED: 'auth.portalSetup.errors.rateLimited'
 };
 
 interface ContactInfo {
@@ -205,12 +211,18 @@ function PortalSetupContent() {
           router.push(signinUrl);
         }
       } else {
-        toast.error(translatePortalError(
+        const message = translatePortalError(
           result.errorCode,
           result.error,
           'auth.portalSetup.createFailed',
           'Failed to create account'
-        ));
+        );
+        if (result.errorCode === 'PORTAL_USER_ALREADY_EXISTS') {
+          // "You already have an account" is a dead end for this form: show the
+          // persistent card with the sign-in button, not a toast that scrolls away.
+          setError(message);
+        }
+        toast.error(message);
       }
     } catch (error) {
       console.error('Setup completion error:', error);

@@ -513,6 +513,8 @@ export async function setupSchedules() {
         },
       });
     }
+    // Retire the temporary archive engine's durable maintenance schedule.
+    await deleteScheduleIfExists(client, 'maintenance-fanout:portable-restore-upload-cleanup');
 
     for (const { scheduleId: marketingScheduleId, jobName, cron } of MARKETING_FANOUT_SCHEDULES) {
       await upsertSchedule(client, marketingScheduleId, {

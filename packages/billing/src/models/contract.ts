@@ -13,6 +13,7 @@ import type { Knex } from 'knex';
 import type { IContract, IContractWithClient, IContractLine } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import {
   deriveClientContractStatus,
   getTenantLocalToday,
@@ -175,6 +176,7 @@ const Contract = {
         .pluck('contract_line_id');
 
       if (contractLineIds.length > 0) {
+        await lockTenantBilling(knexOrTrx as Knex.Transaction, tenant);
         await contractTable(knexOrTrx, tenant, 'recurring_service_periods')
           .whereIn('obligation_id', contractLineIds)
           .delete();
@@ -257,6 +259,13 @@ const Contract = {
         .where({ converted_contract_id: contractId })
         .update({ converted_contract_id: null });
       await contractTable(knexOrTrx, tenant, 'project_billing_configs')
+        .where({ contract_id: contractId })
+        .update({ contract_id: null });
+      // ticket_materials (tenant, contract_id) FK is NO ACTION on Citus / PG < 15.
+      // Only contract_id is nulled: billing_mode stays (contract is optional for
+      // 'contract_covered') and tenant stays intact.
+      // LEVERAGE: pattern contract-unlink — 4th explicit "null the FK before deleting the contract" site (quotes, opportunities, project_billing_configs, ticket_materials)
+      await contractTable(knexOrTrx, tenant, 'ticket_materials')
         .where({ contract_id: contractId })
         .update({ contract_id: null });
 

@@ -9,6 +9,7 @@ import type { IContractOverview, IContractLineOverview } from '@alga-psa/billing
 import { Package, Clock, Activity, Coins, Layers3, ChevronDown, ChevronRight, Edit } from 'lucide-react';
 import { getContractLineBillingTimingLabel } from './contractLineBillingTimingLabel';
 import { unitFixedServiceAmountCents } from '../../../lib/fixedServiceBasis';
+import { BillingTermsSection } from './BillingTermsSection';
 import { UsageLegacyTransitionDialog, type UsageLegacyTransitionMode } from './UsageLegacyTransitionDialog';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatBillingFrequency, useFormatContractLineType } from '@alga-psa/billing/hooks/useBillingEnumOptions';
@@ -111,12 +112,18 @@ const ContractLineCard: React.FC<{
   reportPeriodCountLabel,
   onStartLegacyTransition,
 }) => {
-  // The line's own rate is the amount for a bundle. A line billing product
-  // members is quantity x rate: the server resolves that with the shared
-  // valuation, and the line rate (a historical 0.00 placeholder) is never
-  // printed in its place -- no amount beats a wrong A$0.00.
+  // The server resolves every Fixed line's amount with the shared valuation —
+  // the rate the engine would bill this period, including an active pricing
+  // schedule — so a line header can never disagree with the contract's monthly
+  // value beside it (a 500.00 line under a 900.00 schedule printed 500.00). The
+  // line's own rate is the fallback for a template, which has no contract rows
+  // to value. A line billing product members is quantity x rate: its line rate
+  // (a historical 0.00 placeholder) is never printed in place of an unresolved
+  // amount -- no amount beats a wrong A$0.00.
   const hasProductMembers = line.services.some((service) => service.item_kind === 'product');
-  const headerAmountCents = hasProductMembers ? (line.recurring_amount ?? null) : line.base_rate;
+  const headerAmountCents = hasProductMembers
+    ? (line.recurring_amount ?? null)
+    : (line.recurring_amount ?? line.base_rate);
   return (
     <div className="border border-[rgb(var(--color-border-200))] rounded-lg overflow-hidden">
       <div className="flex items-center">
@@ -568,6 +575,11 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Billing profile & payment terms, resolved live by the engine's own chains */}
+        {overview.billingTrace && (
+          <BillingTermsSection trace={overview.billingTrace} formatFrequency={formatFrequencyLabel} />
+        )}
 
         {/* Contract Lines List */}
         {overview.contractLines.length > 0 ? (

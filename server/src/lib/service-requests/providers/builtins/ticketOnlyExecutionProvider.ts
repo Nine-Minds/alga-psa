@@ -5,24 +5,23 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import { TicketModel } from '@shared/models/ticketModel';
 import { ticketCreatedPublishedByCaller } from '@shared/lib/tickets/ticketLifecycleEvents';
 import type { Knex } from 'knex';
-import { calculateItilPriority } from '@alga-psa/tickets/lib/itilUtils';
+import { resolveTicketPriorityFields } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { getTenantDefaultLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
+import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import {
+  normalizeTicketSubject,
+  renderServiceRequestTemplate,
+  type ServiceRequestTemplateFormat,
+} from '../../ticketTextTemplate';
+import {
+  describeFormAnswer,
+  getFieldElementKind,
+  groupFormElementsBySection,
+} from '../../formSchema';
 
 function getStringConfig(config: Record<string, unknown>, key: string): string | undefined {
   const value = config[key];
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined;
-}
-
-function renderTemplate(
-  template: string,
-  payload: Record<string, unknown>
-): string {
-  return template.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_match, fieldKey: string) => {
-    const value = payload[fieldKey];
-    if (value === null || value === undefined) {
-      return '';
-    }
-    return String(value);
-  });
 }
 
 function getNumberConfig(config: Record<string, unknown>, key: string): number | undefined {
@@ -37,14 +36,22 @@ function getNumberConfig(config: Record<string, unknown>, key: string): number |
   return undefined;
 }
 
-function buildTicketTitle(
-  contextPayload: Record<string, unknown>,
+export interface TicketTextContext {
+  formSchema: Record<string, unknown> | undefined;
+  payload: Record<string, unknown>;
+  format: ServiceRequestTemplateFormat;
+}
+
+/** Subject chain: template, then legacy `titleFieldKey`, then the first non-empty answer, then `Service Request <id8>`. */
+export function buildTicketTitle(
+  text: TicketTextContext,
   definitionId: string,
   config: Record<string, unknown>
 ): string {
+  const { payload } = text;
   const configuredTemplate = getStringConfig(config, 'titleTemplate');
   if (configuredTemplate) {
-    const rendered = renderTemplate(configuredTemplate, contextPayload).trim();
+    const rendered = normalizeTicketSubject(renderServiceRequestTemplate(configuredTemplate, text));
     if (rendered.length > 0) {
       return rendered;
     }
@@ -52,37 +59,136 @@ function buildTicketTitle(
 
   const configuredFieldKey = getStringConfig(config, 'titleFieldKey');
   if (configuredFieldKey) {
-    const configuredValue = contextPayload[configuredFieldKey];
-    if (typeof configuredValue === 'string' && configuredValue.trim().length > 0) {
-      return configuredValue.trim();
+    const configuredValue = payload[configuredFieldKey];
+    if (typeof configuredValue === 'string') {
+      const normalized = normalizeTicketSubject(configuredValue);
+      if (normalized.length > 0) {
+        return normalized;
+      }
     }
   }
 
-  const firstStringValue = Object.values(contextPayload).find(
-    (value) => typeof value === 'string' && value.trim().length > 0
-  ) as string | undefined;
-
-  if (firstStringValue) {
-    return firstStringValue.trim();
+  for (const value of Object.values(payload)) {
+    if (typeof value === 'string') {
+      const normalized = normalizeTicketSubject(value);
+      if (normalized.length > 0) {
+        return normalized;
+      }
+    }
   }
 
   return `Service Request ${definitionId.slice(0, 8)}`;
 }
 
-function buildTicketDescription(
-  payload: Record<string, unknown>,
+interface FormFieldSnapshot {
+  key?: unknown;
+  type?: unknown;
+  label?: unknown;
+  options?: Array<{ label?: unknown; value?: unknown }>;
+}
+
+const textCell = (text: string, bold = false) => [
+  { type: 'text', text, styles: bold ? { bold: true } : {} },
+];
+
+const paragraph = (text: string, bold = false) => ({
+  type: 'paragraph',
+  content: textCell(text, bold),
+});
+
+function describeAnswer(
+  field: FormFieldSnapshot | undefined,
+  value: unknown,
+  format: ServiceRequestTemplateFormat
+): string {
+  return describeFormAnswer(field, value, { ...format, empty: '—' });
+}
+
+function elementLabel(element: FormFieldSnapshot): string {
+  return typeof element?.label === 'string' && element.label.trim()
+    ? element.label.trim()
+    : String(element?.key ?? '');
+}
+
+/**
+ * The ticket description as serialized rich-text blocks: the configured prefix, then the
+ * answers in form order. A form with sections gets one labelled block per section — the
+ * section's name, then a table of its answers — so the technician reads the request in the
+ * shape it was asked. Answers the schema does not describe follow in a table of their own.
+ * Cells use the inline-array form, which the ticket editor and the notification email
+ * renderer both read.
+ */
+export function buildTicketDescription(
+  text: TicketTextContext,
   config: Record<string, unknown>
 ): string {
-  const descriptionPrefix = getStringConfig(config, 'descriptionPrefix');
+  const { payload, formSchema } = text;
+  const configuredPrefix = getStringConfig(config, 'descriptionPrefix');
+  // Line breaks are kept: only the subject is normalized.
+  const descriptionPrefix = configuredPrefix ? renderServiceRequestTemplate(configuredPrefix, text).trim() || undefined : undefined;
   const includeFormResponses = config.includeFormResponsesInDescription !== false;
-  const payloadLines = Object.entries(payload).map(([key, value]) => `${key}: ${String(value)}`);
-  const payloadSummary = payloadLines.length > 0 ? payloadLines.join('\n') : 'No structured payload captured.';
+  const emptySummary = 'No structured payload captured.';
+  const blocks: unknown[] = descriptionPrefix ? [paragraph(descriptionPrefix)] : [];
 
   if (!includeFormResponses) {
-    return descriptionPrefix ?? 'No structured payload captured.';
+    return JSON.stringify(blocks.length > 0 ? blocks : [paragraph(emptySummary)]);
   }
 
-  return descriptionPrefix ? `${descriptionPrefix}\n\n${payloadSummary}` : payloadSummary;
+  const fields: FormFieldSnapshot[] = Array.isArray(formSchema?.fields)
+    ? (formSchema.fields as FormFieldSnapshot[]).filter((field) => typeof field?.key === 'string')
+    : [];
+  const fieldByKey = new Map(fields.map((field) => [field.key as string, field]));
+
+  // One table per section, in form order; a form without sections stays a single table.
+  const tables: Array<{ label?: string; keys: string[] }> = [];
+  for (const group of groupFormElementsBySection(fields)) {
+    const keys = group.elements
+      .filter(
+        (element) =>
+          typeof element?.key === 'string' &&
+          getFieldElementKind(element.type) === 'input' &&
+          element.key in payload
+      )
+      .map((element) => element.key as string);
+    if (keys.length === 0) {
+      continue;
+    }
+    tables.push({ label: group.section ? elementLabel(group.section) : undefined, keys });
+  }
+
+  // Answers the schema does not describe (a key removed from a later draft) still show up.
+  const undescribedKeys = Object.keys(payload).filter((key) => !fieldByKey.has(key));
+  if (undescribedKeys.length > 0) {
+    const last = tables[tables.length - 1];
+    if (last && last.label === undefined) {
+      last.keys.push(...undescribedKeys);
+    } else {
+      tables.push({ keys: undescribedKeys });
+    }
+  }
+
+  if (tables.length === 0) {
+    blocks.push(paragraph(emptySummary));
+    return JSON.stringify(blocks);
+  }
+
+  for (const table of tables) {
+    if (table.label) {
+      blocks.push(paragraph(table.label, true));
+    }
+    blocks.push({
+      type: 'table',
+      content: {
+        type: 'tableContent',
+        rows: table.keys.map((key) => {
+          const field = fieldByKey.get(key);
+          const label = typeof field?.label === 'string' && field.label.trim() ? field.label.trim() : key;
+          return { cells: [textCell(label, true), textCell(describeAnswer(field, payload[key], text.format))] };
+        }),
+      },
+    });
+  }
+  return JSON.stringify(blocks);
 }
 
 function validateTicketOnlyExecutionConfig(config: Record<string, unknown>) {
@@ -176,26 +282,26 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
           } as const;
         }
 
-        let priorityId =
-          configuredPriorityId ??
-          (
-            await db.table('priorities')
-              .orderBy('order_number', 'asc')
-              .first<{ priority_id: string }>('priority_id')
-          )?.priority_id;
-
-        if (configuredItilImpact && configuredItilUrgency) {
-          const priorityLevel = calculateItilPriority(configuredItilImpact, configuredItilUrgency);
-          const itilPriorityRecord = await db.table('priorities')
-            .where('is_from_itil_standard', true)
-            .where('priority_name', 'like', `P${priorityLevel} -%`)
-            .where('item_type', 'ticket')
-            .first<{ priority_id: string }>('priority_id');
-
-          if (itilPriorityRecord?.priority_id) {
-            priorityId = itilPriorityRecord.priority_id;
-          }
-        }
+        // R4/R6: one rule resolves the priority with the Impact/Urgency pair for this board.
+        // Impact × Urgency decides the priority only on a board that uses ITIL priorities and is
+        // found by `itil_priority_level` (D8), never by a `P{n} -` name; on a board with the
+        // tenant's own priorities neither value is stored. Nobody watches a service request being
+        // executed, so a configured priority that does not fit the board falls back to the board's
+        // default (R7) rather than failing the request.
+        //
+        // This resolve answers one question: has the board any priority at all? The create funnel is
+        // handed what the definition CONFIGURED (below), not what came back here, so it applies the
+        // same rule once and records the fall-back's trace on the ticket (R6/D7). Handing it the
+        // resolved value would show it a priority that already fits, and a swapped priority — the
+        // thing an admin needs to see — would leave no entry.
+        const resolvedPriority = await resolveTicketPriorityFields(trx, context.tenant, {
+          boardId,
+          priorityId: configuredPriorityId ?? null,
+          itilImpact: configuredItilImpact ?? null,
+          itilUrgency: configuredItilUrgency ?? null,
+          policy: 'fallback',
+        });
+        const priorityId = resolvedPriority.priority_id ?? undefined;
 
         if (!priorityId) {
           return {
@@ -204,8 +310,17 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
           } as const;
         }
 
-        const title = buildTicketTitle(context.payload, context.definitionId, context.config);
-        const description = buildTicketDescription(context.payload, context.config);
+        // Once per execution, on the provider's transaction (no second pool connection). The locale is
+        // the tenant's default, not the requester's: the subject is a shared record read by technicians.
+        const locale = await getTenantDefaultLocale(context.tenant, 'internal', trx);
+        const { t } = await getServerTranslation(locale, 'common');
+        const text: TicketTextContext = {
+          formSchema: context.formSchema,
+          payload: context.payload,
+          format: { locale, yes: t('yes', { defaultValue: 'Yes' }), no: t('no', { defaultValue: 'No' }) },
+        };
+        const title = buildTicketTitle(text, context.definitionId, context.config);
+        const description = buildTicketDescription(text, context.config);
 
         const ticket = await TicketModel.createTicketWithRetry(
           {
@@ -213,21 +328,26 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
             description,
             board_id: boardId,
             status_id: statusId,
-            priority_id: priorityId,
+            // The configured values, so the funnel resolves them and reports what it changed; the
+            // board's default stands in only where the definition named no priority.
+            priority_id: configuredPriorityId ?? priorityId,
             category_id: configuredCategoryId,
             subcategory_id: configuredSubcategoryId,
             assigned_to: configuredAssignedTo,
             client_id: context.clientId,
             contact_id: context.contactId ?? undefined,
-            itil_impact: configuredItilImpact,
-            itil_urgency: configuredItilUrgency,
+            itil_impact: configuredItilImpact ?? undefined,
+            itil_urgency: configuredItilUrgency ?? undefined,
             entered_by: context.requesterUserId,
             source: 'client_portal',
             ticket_origin: 'client_portal',
           },
           context.tenant,
           trx,
-          {},
+          // R6: nobody watches a service request execute, so a configured priority that does not fit
+          // the board falls back to its default and a category that is not the board's is dropped,
+          // rather than failing the request. Both are recorded on the ticket by the funnel.
+          { boardFieldPolicy: 'fallback' },
           ticketCreatedPublishedByCaller('published on the owning transaction after the savepoint succeeds'),
           undefined,
           context.requesterUserId,

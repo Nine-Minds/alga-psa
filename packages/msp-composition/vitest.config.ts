@@ -33,12 +33,19 @@ export default defineConfig({
       { find: /^@alga-psa\/assets\/(.*)$/, replacement: path.resolve(__dirname, '../assets/src/$1') },
       { find: /^@alga-psa\/tickets$/, replacement: path.resolve(__dirname, '../tickets/src/index.ts') },
       { find: /^@alga-psa\/tickets\/(.*)$/, replacement: path.resolve(__dirname, '../tickets/src/$1') },
+      { find: /^@alga-psa\/inventory\/(.*)$/, replacement: path.resolve(__dirname, '../inventory/src/$1') },
       { find: /^@alga-psa\/opportunities$/, replacement: path.resolve(__dirname, '../opportunities/src/index.ts') },
       { find: /^@alga-psa\/opportunities\/(.*)$/, replacement: path.resolve(__dirname, '../opportunities/src/$1') },
       { find: /^@alga-psa\/surveys$/, replacement: path.resolve(__dirname, '../surveys/src/index.ts') },
       { find: /^@alga-psa\/surveys\/(.*)$/, replacement: path.resolve(__dirname, '../surveys/src/$1') },
       { find: /^@alga-psa\/sla$/, replacement: path.resolve(__dirname, '../sla/src/index.ts') },
       { find: /^@alga-psa\/sla\/(.*)$/, replacement: path.resolve(__dirname, '../sla/src/$1') },
+      // CE stubs for @enterprise/* (the edition-swapped seam), as the tickets package does.
+      { find: /^@enterprise$/, replacement: path.resolve(__dirname, '../ee/src/index.ts') },
+      { find: /^@enterprise\/(.*)$/, replacement: `${path.resolve(__dirname, '../ee/src')}/$1` },
+      // The client ticket tab's tag actions and hooks, same reason.
+      { find: /^@alga-psa\/tags$/, replacement: path.resolve(__dirname, '../tags/src/index.ts') },
+      { find: /^@alga-psa\/tags\/(.*)$/, replacement: path.resolve(__dirname, '../tags/src/$1') },
     ],
   },
 });

@@ -30,13 +30,14 @@ import {
 } from '../lib/document-templates/storage';
 import { labelClassOfCustomTemplate, labelClassOfStandardCode } from '../lib/label-template-ast/labelTemplates';
 import { buildLabelModel } from '../lib/label-batch/renderLabelBatchHtml';
+import { isWorksheetLabelTemplate } from '../lib/label-batch/layout';
 import { evaluateTemplateAst } from '../lib/invoice-template-ast/evaluator';
 import { INVOICE_TEMPLATE_BINDING_ALIASES } from '../lib/invoice-template-ast/bindingAliases';
 import { renderTemplateAstHtmlDocument } from '../lib/invoice-template-ast/server-render';
 import { resolveTemplatePreviewSheetFromAst } from '../lib/invoice-template-ast/printSettings';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { mapDbSalesOrderToViewModel } from '../lib/adapters/salesOrderAdapters';
-import { overlaySalesOrderSampleTenant } from '../components/invoice-designer/preview/tenantBrandingOverlay';
+import { overlayLabelSampleTenant, overlaySalesOrderSampleTenant } from '../components/invoice-designer/preview/tenantBrandingOverlay';
 import { createPDFGenerationService } from '../services/pdfGenerationService';
 
 /**
@@ -348,18 +349,30 @@ export const runAuthoritativeTemplatePreview = withAuth(
     } else {
       const sample = getDocumentTypeRegistryEntry(type).buildSampleViewModel();
       // Show the tenant's real "Your Company" branding on the sample, resolved through the same adapter
-      // the live document uses. Null branding keeps the sample's synthetic issuer.
+      // the live document uses. Null branding keeps the sample's synthetic issuer. Labels carry their
+      // issuer in the camelCase `LabelTenantClient` shape, so they overlay through their own helper.
       const tenantParty = await fetchTenantParty(knex, tenant).catch(() => null);
-      previewModel = overlaySalesOrderSampleTenant(sample, tenantParty);
+      previewModel = type === 'work-tag'
+        ? (overlayLabelSampleTenant(sample as unknown as LabelViewModel, tenantParty) as unknown as Record<string, unknown>)
+        : overlaySalesOrderSampleTenant(sample, tenantParty);
     }
 
     if (type === 'work-tag') {
-      // The preview shows what the printed label shows: hidden fields nulled, display lines derived.
-      const sampleLabel = previewModel as unknown as LabelViewModel;
+      // The preview shows what the printed label shows: hidden fields nulled, display lines derived,
+      // and the same worksheet line-budget rules as the print path (`renderLabelBatchHtml`), keyed
+      // on the page size the template declares.
+      // The template decides what the preview shows: its own label class (the editor always records
+      // it in `metadata.labelClass`; a custom without it keeps the read-time default) and its declared
+      // page size — never the sample's hard-coded class. An asset, RMA or staging template therefore
+      // previews with the same field gates the print path applies to those labels, even when it is
+      // authored on worksheet-sized paper.
+      const templateLabelClass = labelClassOfCustomTemplate(templateAst);
+      const sampleLabel = { ...previewModel, labelClass: templateLabelClass } as unknown as LabelViewModel;
       previewModel = buildLabelModel(
         sampleLabel,
         sampleLabel.tenantClient,
-        templateAst.metadata?.labelSettings?.hiddenFields
+        templateAst.metadata?.labelSettings?.hiddenFields,
+        { worksheet: isWorksheetLabelTemplate(templateLabelClass, templateAst.metadata) }
       ) as unknown as Record<string, unknown>;
     }
 
@@ -371,14 +384,27 @@ export const runAuthoritativeTemplatePreview = withAuth(
     const dateFormat = await createPDFGenerationService(tenant).resolveRenderCountry(
       existingDocumentId ? { salesOrderId: existingDocumentId } : {}
     );
+    const printGeometry = getDocumentTypeRegistryEntry(type).printGeometry;
+    const previewLocale = normalizeLocale(locale) ?? undefined;
     const html = await renderTemplateAstHtmlDocument(templateAst, evaluation, {
       title: 'Preview',
       knex,
-      locale: normalizeLocale(locale) ?? undefined,
+      locale: previewLocale,
       dateFormat,
-      // A label is drawn on the cell it prints in (same size, margin and clipping); documents stay unframed.
-      previewSheet: resolveTemplatePreviewSheetFromAst(templateAst, getDocumentTypeRegistryEntry(type).printGeometry) ?? undefined,
+      // A label is drawn on the single cell it prints in (same size, margin and clipping). A document
+      // prints across many pages, so it is drawn as those pages below instead of framed here.
+      previewSheet:
+        printGeometry === 'label-cell'
+          ? resolveTemplatePreviewSheetFromAst(templateAst, printGeometry) ?? undefined
+          : undefined,
+      printGeometry,
     });
-    return { html };
+    if (printGeometry === 'label-cell') {
+      return { html };
+    }
+    const { paginateDocumentPreviewHtml } = await import('../lib/invoice-template-ast/previewPagination.server');
+    // No caption locale: the author reading the preview is captioned in their own language, whatever
+    // language they asked to see the document itself in.
+    return { html: (await paginateDocumentPreviewHtml(html, templateAst)).html };
   },
 );

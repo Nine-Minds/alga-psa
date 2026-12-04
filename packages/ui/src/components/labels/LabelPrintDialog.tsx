@@ -1,14 +1,22 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { MAX_LABELS_PER_REQUEST, type LabelClass, type LabelPrintFailure } from '@alga-psa/types';
-import { Dialog, DialogContent, DialogFooter } from '../Dialog';
+import {
+  INVOICE_PAPER_PRESET_IDS,
+  INVOICE_PAPER_PRESET_REGISTRY,
+  MAX_LABELS_PER_REQUEST,
+  customPageSizeToMm,
+  type LabelClass,
+  type LabelPrintErrorCode,
+  type LabelPrintFailure,
+} from '@alga-psa/types';
+import { Dialog, DialogContent } from '../Dialog';
 import { Button } from '../Button';
 import { Input } from '../Input';
 import { Checkbox } from '../Checkbox';
 import CustomSelect from '../CustomSelect';
 import { Alert, AlertDescription } from '../Alert';
-import { useTranslation } from '../../lib/i18n/client';
+import { useFormatters, useTranslation } from '../../lib/i18n/client';
 import {
   DEFAULT_LABEL_LAYOUT_PRESET,
   LABEL_LAYOUT_PRESETS,
@@ -18,6 +26,7 @@ import {
 } from './labelLayoutPresets';
 import {
   useLabelPrint,
+  LABEL_TEMPLATE_SIZE_MISMATCH,
   type LabelPrintOutcome,
   type LabelTemplateList,
   type LabelSubject,
@@ -26,6 +35,13 @@ import {
 
 const MAX_OVERRIDE_LENGTH = 120;
 const NO_LINKED_ASSET = '__none__';
+const TEMPLATE_PREFERRED_PRESET: LabelLayoutPresetId = 'template-preferred';
+
+/** Expand physical asset labels in stable adjacent groups: A,A,B,B. */
+export function expandAssetLabelCopies<T>(subjects: readonly T[], copiesPerAsset: number): T[] {
+  const copies = Math.max(1, Math.min(10, Math.trunc(copiesPerAsset) || 1));
+  return subjects.flatMap((subject) => Array.from({ length: copies }, () => subject));
+}
 
 export interface LabelPrintDialogProps {
   isOpen: boolean;
@@ -74,10 +90,10 @@ export function LabelPrintDialog({
   idPrefix = 'label-print',
 }: LabelPrintDialogProps) {
   const { t } = useTranslation('common');
+  const { formatNumber } = useFormatters();
   const { print, loadTemplates, loadLinkedAssets, isPrinting } = useLabelPrint();
 
   const isSingleTicket = labelClass === 'ticket-work-tag' && ids.length === 1;
-  const tooMany = ids.length > MAX_LABELS_PER_REQUEST;
 
   const [templates, setTemplates] = useState<LabelTemplateList | null>(null);
   const [templateId, setTemplateId] = useState<string>('');
@@ -89,6 +105,9 @@ export function LabelPrintDialog({
   const [batch, setBatch] = useState(false);
   const [outcome, setOutcome] = useState<LabelPrintOutcome | null>(null);
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
+  const [copiesPerAsset, setCopiesPerAsset] = useState(2);
+  const labelCount = labelClass === 'asset-identity' ? ids.length * copiesPerAsset : ids.length;
+  const tooMany = labelCount > MAX_LABELS_PER_REQUEST;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -98,6 +117,7 @@ export function LabelPrintDialog({
     setDetail(defaultDetail);
     setLinkedAssetId(NO_LINKED_ASSET);
     setBatch(false);
+    setCopiesPerAsset(2);
     setPreset(readStoredPreset());
     let cancelled = false;
     void loadTemplates(labelClass).then((list) => {
@@ -137,19 +157,72 @@ export function LabelPrintDialog({
     [t]
   );
 
-  const templateOptions = (templates?.templates ?? []).map((tpl) => ({ value: tpl.id, label: tpl.name }));
+  const templateOptions = (templates?.templates ?? []).map((tpl) => ({
+    value: tpl.id,
+    label: tpl.source === 'standard'
+      ? t(`labels.standardTemplates.${tpl.id}`, { defaultValue: tpl.name })
+      : tpl.name,
+  }));
+
+  // Human-readable page size for a template or layout preset, used by the paper-mismatch warning.
+  const formatPaper = (size?: { width: number; height: number } | null): string | null => {
+    if (!size) return null;
+    const preset = INVOICE_PAPER_PRESET_IDS.map((id) => INVOICE_PAPER_PRESET_REGISTRY[id]).find(
+      (candidate) => Math.abs(size.width - candidate.widthMm) < 1 && Math.abs(size.height - candidate.heightMm) < 1
+    );
+    if (preset) return t(`labels.paper.${preset.id.toLowerCase()}`, { defaultValue: preset.label });
+    return t('labels.paper.custom', {
+      defaultValue: '{{width}} × {{height}} mm',
+      width: formatNumber(Math.round(size.width)),
+      height: formatNumber(Math.round(size.height)),
+    });
+  };
+  const mmFromLayout = (layout: unknown): { width: number; height: number } | null => {
+    if (!layout || typeof layout !== 'object') return null;
+    const l = layout as {
+      kind?: string;
+      pageSize?: { width: number; height: number; unit: string };
+      labelWidth?: number;
+      labelHeight?: number;
+      unit?: string;
+    };
+    const source = l.kind === 'grid' ? { width: l.labelWidth, height: l.labelHeight, unit: l.unit } : l.pageSize;
+    if (!source || typeof source.width !== 'number' || typeof source.height !== 'number') return null;
+    if (source.unit !== 'in' && source.unit !== 'mm') return null;
+    const { widthMm, heightMm } = customPageSizeToMm({ width: source.width, height: source.height, unit: source.unit });
+    return { width: widthMm, height: heightMm };
+  };
+  // True when the chosen layout prints on a different paper than the template declares (e.g. an A4
+  // template sent through the Letter layout), which the server rejects with a paper-size error.
+  const paperMismatch = (() => {
+    if (preset === 'template-preferred') return null;
+    const resolvedTemplateId = templateId || templates?.defaultTemplateId || templates?.templates[0]?.id;
+    const tpl = (templates?.templates ?? []).find((candidate) => candidate.id === resolvedTemplateId);
+    if (!tpl?.isWorksheet) return null;
+    const templatePaper = tpl.paperSizeMm ?? null;
+    const layoutPaper = mmFromLayout(LABEL_LAYOUT_PRESETS[preset].layout);
+    if (!templatePaper || !layoutPaper) return null;
+    const same = Math.abs(templatePaper.width - layoutPaper.width) < 1 && Math.abs(templatePaper.height - layoutPaper.height) < 1;
+    if (same) return null;
+    return { template: formatPaper(templatePaper), layout: formatPaper(layoutPaper) };
+  })();
 
   const run = useCallback(
-    async (skipRecordIds: Set<string>, overrideTemplateCode?: string) => {
-      const labels: LabelSubject[] = isSingleTicket
+    async (skipRecordIds: Set<string>, overrideTemplateCode?: string, layoutPreset: LabelLayoutPresetId = preset) => {
+      const selectedLabels: LabelSubject[] = isSingleTicket
         ? buildLabelSubjects(ids[0], linkedAssets, linkedAssetId, batch)
         : ids.filter((id) => !skipRecordIds.has(id)).map((recordId) => ({ recordId }));
+      const labels: LabelSubject[] = labelClass === 'asset-identity'
+        ? expandAssetLabelCopies(selectedLabels, copiesPerAsset).map((subject) => ({ ...subject }))
+        : selectedLabels;
       if (labels.length === 0) return;
+      const layout = LABEL_LAYOUT_PRESETS[layoutPreset].layout;
       const result = await print({
         labelClass,
         labels,
         templateId: overrideTemplateCode ?? (templateId || undefined),
-        layout: LABEL_LAYOUT_PRESETS[preset].layout,
+        // No layout = print at the template's own size.
+        ...(layout ? { layout } : {}),
         ...(isSingleTicket
           ? {
               overrides: {
@@ -161,7 +234,7 @@ export function LabelPrintDialog({
       });
       setOutcome(result);
     },
-    [ids, print, labelClass, templateId, preset, isSingleTicket, title, detail, defaultTitle, defaultDetail, linkedAssetId, linkedAssets, batch]
+    [ids, print, labelClass, templateId, preset, isSingleTicket, title, detail, defaultTitle, defaultDetail, linkedAssetId, linkedAssets, batch, copiesPerAsset]
   );
 
   const heldAssets = linkedAssets.filter((a) => a.custody);
@@ -189,12 +262,46 @@ export function LabelPrintDialog({
   }
 
   const failures: LabelPrintFailure[] = outcome?.status === 'failed' ? outcome.failures : [];
+  // Skipping is only useful when something is left to print. A single ticket's tags all share one
+  // record, and a batch where every remaining record failed would otherwise reprint nothing at all.
+  const failedRecordIds = new Set(failures.map((f) => f.recordId));
+  const canSkipFailures =
+    !isSingleTicket && ids.some((id) => !excluded.has(id) && !failedRecordIds.has(id));
+  // The chosen layout is smaller than the template's own label size: point at the preset that fits.
+  const sizeMismatch =
+    outcome?.status === 'failed' &&
+    outcome.code === LABEL_TEMPLATE_SIZE_MISMATCH &&
+    preset !== TEMPLATE_PREFERRED_PRESET;
+
+  const localizedWorksheetError = (code?: LabelPrintErrorCode): string | null => {
+    if (code === 'worksheetPageSize') {
+      return t('labels.dialog.worksheetPageSizeError', {
+        defaultValue: 'The worksheet does not fit the selected print layout. Use "Match template size" or a layout on the same paper as the template.',
+      });
+    }
+    if (code === 'worksheetMixedBatch') {
+      return t('labels.dialog.worksheetMixedBatchError', {
+        defaultValue: 'Customer worksheets cannot be printed together with other labels. Print them separately.',
+      });
+    }
+    if (code === 'worksheetTextOverflow') {
+      return t('labels.dialog.worksheetTextOverflowError', {
+        defaultValue: 'This worksheet contains text that will not fit. Adjust the layout or shorten the content before printing.',
+      });
+    }
+    return null;
+  };
 
   const skipFailures = () => {
     const next = new Set(excluded);
     failures.forEach((f) => next.add(f.recordId));
     setExcluded(next);
     void run(next);
+  };
+
+  const matchTemplateSize = () => {
+    onPresetChange(TEMPLATE_PREFERRED_PRESET);
+    void run(excluded, undefined, TEMPLATE_PREFERRED_PRESET);
   };
 
   return (
@@ -207,12 +314,45 @@ export function LabelPrintDialog({
           ? t('labels.dialog.assetTitle', { defaultValue: 'Print asset labels' })
           : t('labels.dialog.ticketTitle', { defaultValue: 'Print work tags' })
       }
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button id={`${idPrefix}-cancel-button`} variant="outline" onClick={onClose}>
+            {t('actions.close', { defaultValue: 'Close' })}
+          </Button>
+          <Button
+            id={`${idPrefix}-submit-button`}
+            disabled={isPrinting || tooMany || ids.length === 0}
+            onClick={() => void run(excluded)}
+          >
+            {isPrinting
+              ? t('labels.dialog.printing', { defaultValue: 'Preparing…' })
+              : t('labels.dialog.print', { defaultValue: 'Print' })}
+          </Button>
+        </div>
+      }
     >
       <DialogContent>
         <div className="space-y-4">
           <p className="text-sm text-[rgb(var(--color-text-600))]">
             {t('labels.dialog.count', { defaultValue: '{{count}} selected', count: ids.length })}
           </p>
+
+          {labelClass === 'asset-identity' && (
+            <div>
+              <label htmlFor={`${idPrefix}-copies-per-asset`} className="mb-1 block text-sm font-medium">
+                {t('labels.dialog.copiesPerAsset', { defaultValue: 'Copies per asset' })}
+              </label>
+              <Input
+                id={`${idPrefix}-copies-per-asset`}
+                type="number"
+                min={1}
+                max={10}
+                value={copiesPerAsset}
+                onChange={(event) => setCopiesPerAsset(Math.max(1, Math.min(10, Number(event.target.value) || 1)))}
+              />
+              <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{t('labels.dialog.adjacentCopies', { defaultValue: 'Copies print together for each asset.' })}</p>
+            </div>
+          )}
 
           {tooMany && (
             <Alert variant="warning">
@@ -250,6 +390,21 @@ export function LabelPrintDialog({
               onValueChange={onPresetChange}
             />
           </div>
+
+          {/* A worksheet template declares a full-sheet page; a different paper cannot hold it, so say
+              so before the print fails with "does not fit on the label". */}
+          {paperMismatch && (
+            <Alert variant="warning">
+              <AlertDescription>
+                {t('labels.dialog.paperMismatchWarning', {
+                  defaultValue:
+                    'This template is designed for {{template}} paper, but the selected layout prints on {{layout}}. Choose "Match template size" or the matching full-sheet layout, or the content will not fit.',
+                  template: paperMismatch.template,
+                  layout: paperMismatch.layout,
+                })}
+              </AlertDescription>
+            </Alert>
+          )}
 
           {isSingleTicket && (
             <>
@@ -326,6 +481,24 @@ export function LabelPrintDialog({
                       })}
                     </>
                   )}
+                  {outcome.missingImages > 0 && (
+                    <>
+                      {' '}
+                      {t('labels.dialog.missingImages', {
+                        defaultValue: '{{count}} images in the ticket descriptions could not be included. They are marked on the worksheets.',
+                        count: outcome.missingImages,
+                      })}
+                    </>
+                  )}
+                  {outcome.unavailableImages > 0 && (
+                    <>
+                      {' '}
+                      {t('labels.dialog.unavailableImages', {
+                        defaultValue: '{{count}} images in the ticket descriptions could not be read from storage. They are marked on the worksheets; try printing again later.',
+                        count: outcome.unavailableImages,
+                      })}
+                    </>
+                  )}
                   {outcome.popupBlocked && (
                     <>
                       {' '}
@@ -352,15 +525,31 @@ export function LabelPrintDialog({
                   <p>
                     {outcome.httpStatus === 404
                       ? t('labels.dialog.notFound', { defaultValue: 'These records could not be opened.' })
-                      : outcome.message ||
+                      : localizedWorksheetError(outcome.errorCode) ||
+                        (failures.some((failure) => failure.errorCode)
+                         ? t('labels.dialog.failed', { defaultValue: 'The labels could not be printed.' })
+                         : outcome.message) ||
                         t('labels.dialog.failed', { defaultValue: 'The labels could not be printed.' })}
                   </p>
+                  {sizeMismatch && (
+                    <p id={`${idPrefix}-size-mismatch`}>
+                      {t('labels.dialog.sizeMismatch', {
+                        defaultValue:
+                          'This layout is smaller than the label this template is designed for. Print at the template’s own size instead.',
+                      })}
+                      <Button id={`${idPrefix}-match-template-size`} variant="link" size="sm" onClick={matchTemplateSize}>
+                        {t(`labels.layout.${TEMPLATE_PREFERRED_PRESET}`, {
+                          defaultValue: LABEL_LAYOUT_PRESETS[TEMPLATE_PREFERRED_PRESET].defaultLabel,
+                        })}
+                      </Button>
+                    </p>
+                  )}
                   {failures.length > 0 && (
                     <>
                       <ul className="list-disc pl-5">
                         {failures.map((f) => (
                           <li key={`${f.recordId}-${f.index}`}>
-                            <span className="font-medium">{f.identifier}</span>: {f.message}
+                            <span className="font-medium">{f.identifier}</span>: {localizedWorksheetError(f.errorCode) || f.message}
                             {f.suggestedTemplateCode && (
                               <Button
                                 id={`${idPrefix}-use-${f.recordId}`}
@@ -377,9 +566,11 @@ export function LabelPrintDialog({
                           </li>
                         ))}
                       </ul>
-                      <Button id={`${idPrefix}-skip-failures-button`} variant="outline" size="sm" onClick={skipFailures}>
-                        {t('labels.dialog.skipFailures', { defaultValue: 'Skip these and print the rest' })}
-                      </Button>
+                      {canSkipFailures && (
+                        <Button id={`${idPrefix}-skip-failures-button`} variant="outline" size="sm" onClick={skipFailures}>
+                          {t('labels.dialog.skipFailures', { defaultValue: 'Skip these and print the rest' })}
+                        </Button>
+                      )}
                     </>
                   )}
                 </div>
@@ -387,20 +578,6 @@ export function LabelPrintDialog({
             </Alert>
           )}
         </div>
-        <DialogFooter>
-          <Button id={`${idPrefix}-cancel-button`} variant="outline" onClick={onClose}>
-            {t('actions.close', { defaultValue: 'Close' })}
-          </Button>
-          <Button
-            id={`${idPrefix}-submit-button`}
-            disabled={isPrinting || tooMany || ids.length === 0}
-            onClick={() => void run(excluded)}
-          >
-            {isPrinting
-              ? t('labels.dialog.printing', { defaultValue: 'Preparing…' })
-              : t('labels.dialog.print', { defaultValue: 'Print' })}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

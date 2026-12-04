@@ -1,11 +1,17 @@
 'use server';
 
+import { isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { hasPermission, withAuth } from '@alga-psa/auth';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import type { IDocument, IDocumentAssociationInput } from '@alga-psa/types';
 import { assertEntityAssociationAllowed, type AssociationEntityType } from '@alga-psa/documents/lib/entityAssociationPolicy';
+import { getAuthorizedDocumentById } from '@shared/lib/documentAccess';
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
+import { canAuthorizeDocumentAssociation, isDocumentFieldRedacted } from '@shared/lib/documentAuthorization';
+import { permissionError } from '@alga-psa/ui/lib/errorHandling';
+import type { ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
 interface BlockContentInput {
   block_data: any;
@@ -37,23 +43,38 @@ export const createBlockDocument = withAuth(async (
   user,
   { tenant },
   input: CreateBlockDocumentInput
-): Promise<{ document_id: string; content_id: string }> => {
+): Promise<{ document_id: string; content_id: string } | ActionPermissionError> => {
   if (!await hasPermission(user, 'document', 'create')) {
-    throw new Error('Permission denied: Cannot create documents');
+    return permissionError('Permission denied: Cannot create documents', 'documents:errors.permissions.create');
   }
   if (input.user_id !== undefined && input.user_id !== user.user_id) {
-    throw new Error('Permission denied: Cannot create documents for another user');
+    return permissionError('Permission denied: Cannot create documents for another user', 'documents:errors.permissions.create');
   }
   if (Boolean(input.entityId) !== Boolean(input.entityType)) {
-    throw new Error('Permission denied: Cannot associate documents');
+    return permissionError('Permission denied: Cannot authorize document association', 'documents:errors.permissions.create');
   }
   const { knex } = await createTenantKnex();
 
-  if (input.entityId && input.entityType) {
-    await assertEntityAssociationAllowed(knex, tenant, user, input.entityType, input.entityId);
-  }
-
   const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+    if (input.entityId && input.entityType) {
+      const associationTarget = ASSOCIATION_TARGETS[input.entityType];
+      if (!associationTarget) {
+        return permissionError('Permission denied: Unsupported document association', 'documents:errors.permissions.create');
+      }
+      const targetExists = await tenantDb(trx, tenant).table(associationTarget.table)
+        .where(associationTarget.idColumn, input.entityId)
+        .first(associationTarget.idColumn);
+      if (!targetExists || !await hasPermission(user, associationTarget.permission, 'read', trx) ||
+        !await isDocumentAssociationCreateAllowed(trx, {
+          tenant,
+          user,
+          targets: [{ entityType: input.entityType, entityId: input.entityId }],
+        }) ||
+        !await canAuthorizeDocumentAssociation(trx, tenant, user, input.entityId, input.entityType)) {
+        return permissionError('Permission denied: Cannot associate documents with this record', 'documents:errors.permissions.create');
+      }
+      await assertEntityAssociationAllowed(trx, tenant, user, input.entityType, input.entityId);
+    }
     const documentId = uuidv4();
 
     const documentData: Partial<IDocument> = {
@@ -96,6 +117,10 @@ export const createBlockDocument = withAuth(async (
     return { document_id: documentId, content_id: contentId };
   });
 
+  if ('permissionError' in result) {
+    return result;
+  }
+
   return result;
 });
 
@@ -103,11 +128,25 @@ export const createBlockDocument = withAuth(async (
  * Read block content for a document.
  */
 export const getBlockContent = withAuth(async (
-  _user,
+  user,
   { tenant },
   documentId: string
 ) => {
   const { knex } = await createTenantKnex();
+
+  if (!await hasPermission(user, 'document', 'read')) {
+    return permissionError('Permission denied: Cannot read documents', 'documents:errors.permissions.read');
+  }
+
+  const authorizedDocument = await withTransaction(knex, (trx: Knex.Transaction) =>
+    getAuthorizedDocumentById(trx, tenant, user, documentId, () => resolveMeetingDocumentBrowserActor(user, tenant))
+  );
+  if (!authorizedDocument) {
+    return permissionError('Permission denied: Cannot read documents', 'documents:errors.permissions.read');
+  }
+  if (isDocumentFieldRedacted(authorizedDocument, 'content')) {
+    return null;
+  }
 
   const content = await tenantDb(knex, tenant).table('document_block_content')
     .where({ document_id: documentId })
@@ -121,22 +160,26 @@ export const getBlockContent = withAuth(async (
  * Update (or create) block content for an existing document.
  */
 export const updateBlockContent = withAuth(async (
-  _user,
+  user,
   { tenant },
   documentId: string,
   input: BlockContentInput & { user_id: string }
 ) => {
   const { knex } = await createTenantKnex();
 
+  if (!await hasPermission(user, 'document', 'update')) {
+    return permissionError('Permission denied: Cannot update documents', 'documents:errors.permissions.update');
+  }
+
   const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
-    const document = await tenantDb(trx, tenant).table('documents')
-      .where({ document_id: documentId })
-      .first();
+    const document = await getAuthorizedDocumentById(trx, tenant, user, documentId, () => resolveMeetingDocumentBrowserActor(user, tenant));
 
     if (!document) {
-      throw new Error('Document not found or access denied');
+      return permissionError('Permission denied: Cannot update documents', 'documents:errors.permissions.update');
     }
-
+    if (isDocumentFieldRedacted(document, 'content')) {
+      return permissionError('Permission denied: Cannot update redacted document content', 'documents:errors.permissions.update');
+    }
     const blockDataValue = typeof input.block_data === 'string'
       ? input.block_data
       : JSON.stringify(input.block_data);
@@ -171,10 +214,22 @@ export const updateBlockContent = withAuth(async (
 
     await tenantDb(trx, tenant).table('documents')
       .where({ document_id: documentId })
-      .update({ updated_at: trx.fn.now(), edited_by: input.user_id });
+      .update({ updated_at: trx.fn.now(), edited_by: user.user_id });
 
     return updatedContent;
   });
 
+  if (result && typeof result === 'object' && 'permissionError' in result) {
+    return result;
+  }
   return result;
 });
+
+const ASSOCIATION_TARGETS: Partial<Record<NonNullable<CreateBlockDocumentInput['entityType']>, { table: string; idColumn: string; permission: string }>> = {
+  ticket: { table: 'tickets', idColumn: 'ticket_id', permission: 'ticket' },
+  client: { table: 'clients', idColumn: 'client_id', permission: 'client' },
+  contact: { table: 'contacts', idColumn: 'contact_name_id', permission: 'contact' },
+  asset: { table: 'assets', idColumn: 'asset_id', permission: 'asset' },
+  project_task: { table: 'project_tasks', idColumn: 'task_id', permission: 'project_task' },
+  contract: { table: 'client_contracts', idColumn: 'contract_id', permission: 'billing' },
+};

@@ -1,3 +1,4 @@
+import { assignmentEndExclusive } from './assignmentEndBoundary';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
@@ -18,6 +19,7 @@ import { isRecurringLineExpectedInClientCadenceWindow } from './recurringTiming'
 import { whereLiveClientCadenceRecurringLine } from './liveClientCadenceRecurringLine';
 import { getClientBillingCycleAnchor } from './billingSchedule';
 import { loadBilledClientCadenceRecurringPeriods } from './billedClientCadenceRecurringPeriods';
+import { lockTenantBilling } from './billingMutationLock';
 import {
   backfillRecurringServicePeriods,
   type IRecurringServicePeriodBackfillPlan,
@@ -428,6 +430,8 @@ async function persistRecurringServicePeriodRegeneration(
     recordsToInsert: IRecurringServicePeriodRecord[];
   },
 ) {
+  if (params.recordsToSupersede.length === 0 && params.recordsToInsert.length === 0) return;
+  await lockTenantBilling(trx, params.tenant);
   const db = tenantDb(trx, params.tenant);
   for (const record of params.recordsToSupersede) {
     await db.table('recurring_service_periods')
@@ -509,7 +513,9 @@ async function computeClientCadenceRegeneration(
       billedBoundaryEnd,
       fallbackStart: materializedAt,
     });
-    const assignmentEnd = normalizeDateOnlyValue(obligation.end_date);
+    const assignmentEnd = normalizeDateOnlyValue(
+      assignmentEndExclusive(normalizeDateOnlyValue(obligation.end_date)),
+    );
     const lineEnd = normalizeDateOnlyValue(obligation.line_end_date);
     const obligationEnd = assignmentEnd && lineEnd
       ? (compareIsoDateOnly(lineEnd, assignmentEnd) < 0 ? lineEnd : assignmentEnd)
@@ -695,12 +701,16 @@ export async function retireFutureClientCadenceRowsForLine(
     retiredAt: string;
   },
 ): Promise<void> {
-  await tenantDb(trx, params.tenant).table('recurring_service_periods')
+  const query = tenantDb(trx, params.tenant).table('recurring_service_periods')
     .where({
       obligation_id: params.contractLineId,
       cadence_owner: 'client',
     })
-    .whereNotIn('lifecycle_state', ['archived', 'superseded', 'billed'])
+    .whereNotIn('lifecycle_state', ['archived', 'superseded', 'billed']);
+  // Only a real retirement is a billing mutation.
+  if (!(await query.clone().first('record_id'))) return;
+  await lockTenantBilling(trx, params.tenant);
+  await query
     .update({
       lifecycle_state: 'superseded',
       updated_at: params.retiredAt,

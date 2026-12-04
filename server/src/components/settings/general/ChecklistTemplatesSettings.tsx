@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useRef } from 'react';
+import { standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Plus, MoreVertical } from "lucide-react";
 import { IBoard, IPriority, ITicketCategory, ColumnDefinition } from '@alga-psa/types';
@@ -60,6 +61,8 @@ import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerAc
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import ChecklistRuleMatchers from './ChecklistRuleMatchers';
 import { findAllTagsByType } from '@alga-psa/tags/actions/tagActions';
+import { listTicketFilterLocations } from '@alga-psa/tickets/actions/clientLookupActions';
+import type { WhereLocationOption } from '@alga-psa/tickets/lib/ticketWhereFilters';
 import type { ITag } from '@alga-psa/types';
 import type { PredicateGroup, PredicateNode } from '@alga-psa/predicates';
 
@@ -97,6 +100,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
   const [newItemName, setNewItemName] = useState('');
   const [applyRules, setApplyRules] = useState<IChecklistTemplateApplyRule[]>([]);
   const [tagOptions, setTagOptions] = useState<Record<'client' | 'contact', ITag[]>>({ client: [], contact: [] });
+  const [locationOptions, setLocationOptions] = useState<WhereLocationOption[]>([]);
   const [tagLoadError, setTagLoadError] = useState(false);
   const [clientNames, setClientNames] = useState<Record<string, string>>({});
   const [serviceRequestDefinitions, setServiceRequestDefinitions] = useState<ChecklistRuleServiceRequestDefinitionOption[]>([]);
@@ -123,6 +127,14 @@ const ChecklistTemplatesSettings: React.FC = () => {
       const [client, contact] = await Promise.all([findAllTagsByType('client'), findAllTagsByType('contact')]);
       if (!Array.isArray(client) || !Array.isArray(contact)) throw new Error('Tag options unavailable');
       setTagOptions({ client, contact });
+      // The same list the ticket-list toolbar offers: every active location, labelled by client.
+      // A failure here leaves the location paths with no options rather than failing the panel.
+      const locations = await listTicketFilterLocations(null).catch(() => []);
+      setLocationOptions(locations.map((location) => ({
+        location_id: location.location_id,
+        location_name: location.location_name,
+        client_name: location.client_name,
+      })));
     } catch { setTagLoadError(true); }
   };
 
@@ -445,7 +457,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
   const handleAddRule = async () => {
     if (!editingTemplate) return;
     try {
-      const created = await createChecklistTemplateApplyRule(editingTemplate.template_id, { where: { join: 'and', clauses: [] }, is_enabled: false });
+      const created = await createChecklistTemplateApplyRule(editingTemplate.template_id, { where: { join: 'or', clauses: [] }, is_enabled: false });
       if (isReturnedActionError(created)) {
         toast.error(getErrorMessage(created));
         return;
@@ -517,15 +529,26 @@ const ChecklistTemplatesSettings: React.FC = () => {
   const boardNameById = new Map(boards.map((board) => [board.board_id, board.board_name || '-']));
   const boardRank = new Map(boardOptions.map((option, rank) => [option.value, rank]));
 
+  // R9/D10. A rule with no board matches a standard category on every ITIL board
+  // (`sameCategoryOrStandardCopy` in shared/lib/ticketQuery/ticketQuerySchema.ts), and every ITIL
+  // board owns its own copy of the standard set (D9) — so the cross-board list offers each standard
+  // category once, and without a board label, because it is not one board's.
+  const { categories: crossBoardCategories, aliases: categoryAliases } = standardCategoryFilterOptions(categories);
+  const displayRuleWhere = (node: PredicateNode): PredicateNode => {
+    if ('clauses' in node) return { ...node, clauses: node.clauses.map(displayRuleWhere) };
+    if (node.path !== 'category_id' && node.path !== 'subcategory_id') return node;
+    const translate = (value: unknown) => typeof value === 'string' ? categoryAliases[value] ?? value : value;
+    return { ...node, value: Array.isArray(node.value) ? node.value.map(translate) : translate(node.value) } as PredicateNode;
+  };
+
   // Category ids are board-scoped, so a rule's category must come from the rule's board.
-  // With no board selected, every board's categories are offered, grouped and labelled by board.
+  // With no board selected, every board's categories are offered, labelled by board.
   const categoryOptionsFor = (boardId: string | null): SelectOption[] => {
-    const topLevel = categories.filter((category) => !category.parent_category);
     if (boardId) {
       return [
         anyOption,
-        ...topLevel
-          .filter((category) => category.board_id === boardId)
+        ...categories
+          .filter((category) => !category.parent_category && category.board_id === boardId)
           .map((category): SelectOption => ({
             value: category.category_id,
             label: category.category_name,
@@ -534,14 +557,17 @@ const ChecklistTemplatesSettings: React.FC = () => {
     }
     return [
       anyOption,
-      ...topLevel
-        .slice()
+      ...crossBoardCategories
+        .filter((category) => !category.parent_category)
         .sort((a, b) =>
           (boardRank.get(a.board_id || '') ?? Number.MAX_SAFE_INTEGER) -
           (boardRank.get(b.board_id || '') ?? Number.MAX_SAFE_INTEGER)
         )
         .map((category): SelectOption => {
-          const boardName = category.board_id ? boardNameById.get(category.board_id) : undefined;
+          const boardName =
+            category.board_id && !category.standard_category_id
+              ? boardNameById.get(category.board_id)
+              : undefined;
           return {
             value: category.category_id,
             label: boardName ? `${category.category_name} (${boardName})` : category.category_name,
@@ -977,10 +1003,10 @@ const ChecklistTemplatesSettings: React.FC = () => {
                     {t('ticketing.checklistTemplates.predicate.tagsFailed')}
                     <Button id={`retry-rule-tags-${index}`} variant="ghost" onClick={() => void loadTagOptions()}>{t('ticketing.checklistTemplates.predicate.retry')}</Button>
                   </AlertDescription></Alert>}
-                  <ChecklistRuleMatchers rule={rule} index={index} clientNames={clientNames}
-                    tags={tagOptions} ownerClientName={ownerClientName}
+                  <ChecklistRuleMatchers rule={{ ...rule, where: displayRuleWhere(rule.where) as PredicateGroup }} index={index} clientNames={clientNames}
+                    tags={tagOptions} locations={locationOptions} ownerClientName={ownerClientName}
                     options={{ boards: boardOptions, categories: categoryOptionsFor(null),
-                      subcategories: categories.filter((category) => category.parent_category).map((category) => ({ value: category.category_id, label: category.category_name })),
+                      subcategories: crossBoardCategories.filter((category) => category.parent_category).map((category) => ({ value: category.category_id, label: category.category_name })),
                       priorities: priorityOptions,
                       origins: ['internal', 'client_portal', 'inbound_email', 'api', 'recurring'].map((value) => ({ value, label: t(`ticketing.checklistTemplates.fields.rules.originLabels.${value}`, { defaultValue: value }) })),
                       definitions: serviceRequestDefinitions.map((definition) => ({ value: definition.definition_id, label: definition.name })) }}

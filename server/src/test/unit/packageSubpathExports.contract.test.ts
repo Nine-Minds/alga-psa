@@ -117,7 +117,8 @@ function walk(dir: string, acc: string[]): void {
     return;
   }
   for (const entry of entries) {
-    if (SKIP_DIRS.has(entry.name)) continue;
+    // The native-runtime test copies source here and can remove it mid-scan.
+    if (SKIP_DIRS.has(entry.name) || entry.isDirectory() && entry.name.startsWith('.native-runtime-')) continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) walk(full, acc);
     else if (SOURCE_FILE.test(entry.name)) acc.push(full);

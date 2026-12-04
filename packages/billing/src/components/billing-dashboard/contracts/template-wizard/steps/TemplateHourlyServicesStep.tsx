@@ -14,6 +14,7 @@ import { BucketOverlayFields } from '../../BucketOverlayFields';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { PrepaidBlockLinesEditor } from '../../PrepaidBlockLinesEditor';
+import { wholeMinutes } from '../../../../../lib/billing/compute/hourlyTerms';
 
 interface TemplateHourlyServicesStepProps {
   data: TemplateWizardData;
@@ -167,10 +168,7 @@ export function TemplateHourlyServicesStep({
                   value={data.minimum_billable_time ?? ''}
                   onChange={(event) =>
                     updateData({
-                      minimum_billable_time: Math.max(
-                        0,
-                        Number(event.target.value) || 0
-                      ),
+                      minimum_billable_time: wholeMinutes(event.target.value),
                     })
                   }
                   placeholder={t('templateHourly.rounding.defaultIntervalPlaceholder', {
@@ -197,10 +195,7 @@ export function TemplateHourlyServicesStep({
                   value={data.round_up_to_nearest ?? ''}
                   onChange={(event) =>
                     updateData({
-                      round_up_to_nearest: Math.max(
-                        0,
-                        Number(event.target.value) || 0
-                      ),
+                      round_up_to_nearest: wholeMinutes(event.target.value),
                     })
                   }
                   placeholder={t('templateHourly.rounding.defaultIntervalPlaceholder', {

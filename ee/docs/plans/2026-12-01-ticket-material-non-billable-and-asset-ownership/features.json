@@ -1,0 +1,98 @@
+[
+  {
+    "id": "F001",
+    "description": "Bring in PR #4290 (refs/pull/4290/head, including PR #3925 fixed-fee services, editable ticket charges, serialized asset delivery linking, SWR asset cache refresh, unwindDeliveredAsset, and default_asset_metadata) preserving contributor authorship, resolve conflicts with main and the failing Server unit shard 2 test, and land on main as the base slice",
+    "prdRefs": ["Prerequisite Base: PR #4290 (includes PR #3925)", "Architecture & Data Model > 1. Base Integration (Slice 1 — PR #4290)"],
+    "implemented": false
+  },
+  {
+    "id": "F002",
+    "description": "Add additive migration adding billing_mode (default 'billable', check constraint for billable/non_billable/contract_covered) and nullable contract_id to ticket_materials",
+    "prdRefs": ["Architecture & Data Model > 2. Database Migrations"],
+    "implemented": true
+  },
+  {
+    "id": "F003",
+    "description": "Add additive migration adding nullable default_asset_ownership (check constraint for client/msp) to product_inventory_settings",
+    "prdRefs": ["Architecture & Data Model > 2. Database Migrations"],
+    "implemented": true
+  },
+  {
+    "id": "F004",
+    "description": "Update shared TypeScript interfaces (ITicketMaterial, IProductInventorySettings, TicketMaterialBillingMode) for billing_mode, contract_id, contract_name, and default_asset_ownership",
+    "prdRefs": ["Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions"],
+    "implemented": true
+  },
+  {
+    "id": "F005",
+    "description": "Extend canonical addMaterial and listMaterials in packages/inventory/src/lib/materials.ts to validate and persist billing_mode, optional active client contract_id, rate >= 0 (enforcing rate = 0 for non_billable/contract_covered), and contract_name projection",
+    "prdRefs": ["Goals > 2. Ticket material billing modes and price override", "Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions"],
+    "implemented": true
+  },
+  {
+    "id": "F006",
+    "description": "Exclude non_billable and contract_covered ticket_materials from recurring billing (billingEngine), Quick Invoice (getTicketBillableItems and generateTicketInvoice), manual invoice source validation (invoiceService), and atomic source claiming (claimTicketChargeSources)",
+    "prdRefs": ["Goals > 2. Ticket material billing modes and price override", "Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions"],
+    "implemented": true
+  },
+  {
+    "id": "F007",
+    "description": "Extend updateTicketMaterial (from PR #3925) so unbilled ticket materials can update rate, billing_mode, and contract_id with the same validation rules, serialized quantity lock, and updated_at version bump",
+    "prdRefs": ["Goals > 2. Ticket material billing modes and price override", "Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions"],
+    "implemented": true
+  },
+  {
+    "id": "F008",
+    "description": "Persist and return default_asset_ownership in productInventorySettingsActions (following PR #4290's tenantDb/forUpdate pattern) and project creates_asset_on_delivery and default_asset_ownership in queryCatalogPickerItems and getSalesOrder",
+    "prdRefs": ["Goals > 3. Selectable asset ownership", "Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions"],
+    "implemented": true
+  },
+  {
+    "id": "F009",
+    "description": "Resolve delivered asset ownership in createAndLinkDeliveredAsset using per-delivery asset_ownership override -> product default_asset_ownership -> 'client' while preserving Unique Asset Tag generation, PR #4290 default_asset_metadata seeding, and ticket asset_associations linking",
+    "prdRefs": ["Goals > 3. Selectable asset ownership", "Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions"],
+    "implemented": true
+  },
+  {
+    "id": "F010",
+    "description": "Propagate asset_ownership override through addMaterial/recordStockConsumption, fulfillSalesOrderLine/fulfillAndInvoiceSoLine, ticket/billing material server actions, and TicketDataSource",
+    "prdRefs": ["Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions"],
+    "implemented": true
+  },
+  {
+    "id": "F011",
+    "description": "Add active client contracts lookup action for ticket materials and wire it through TicketDataSource",
+    "prdRefs": ["Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions", "UX / UI Notes > 1. Ticket Materials"],
+    "implemented": true
+  },
+  {
+    "id": "F012",
+    "description": "Extend REST API POST/GET /api/v1/tickets/{id}/materials (TicketService, ApiTicketController, Zod schemas, OpenAPI definitions) to support billing_mode, contract_id, asset_ownership, and rate >= 0",
+    "prdRefs": ["Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions"],
+    "implemented": false
+  },
+  {
+    "id": "F013",
+    "description": "Update TicketMaterialsCard, TicketChargeTable, and TicketChargeEditDialog (from PR #3925/#4290) with billing mode selector, active client contract picker for Covered by contract, editable CurrencyInput price override for Billable (locked to $0.00 for non-billable/contract-covered), asset ownership selector for delivery-asset serialized products, distinct status badges, and filtered unbilled totals",
+    "prdRefs": ["UX / UI Notes > 1. Ticket Materials"],
+    "implemented": false
+  },
+  {
+    "id": "F014",
+    "description": "Update QuickAddProduct inventory settings UI (alongside PR #4290's default_asset_type and BuiltinAssetSpecFields) to configure Default asset ownership (Client-owned / MSP-owned) when Creates asset on delivery is enabled",
+    "prdRefs": ["UX / UI Notes > 2. Product Inventory Settings"],
+    "implemented": true
+  },
+  {
+    "id": "F015",
+    "description": "Update SalesOrderDetail serialized fulfillment dialog to allow choosing Asset ownership (Client-owned / MSP-owned), prefilled from the product's default_asset_ownership, when the product creates assets on delivery",
+    "prdRefs": ["UX / UI Notes > 3. Sales Order Fulfillment Dialog"],
+    "implemented": true
+  },
+  {
+    "id": "F016",
+    "description": "Filter $0.00 fulfilled sales orders (both from-stock and drop-ship) out of queryUnbilled in packages/inventory/src/lib/dashboardQueries.ts so they do not appear in the Inventory Dashboard Needs attention feed",
+    "prdRefs": ["Goals > 4. Filter $0 sales orders out of the Inventory Dashboard unbilled feed", "Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions"],
+    "implemented": false
+  }
+]

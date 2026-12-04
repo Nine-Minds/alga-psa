@@ -17,6 +17,7 @@ import { toISODate, toPlainDate } from "@alga-psa/core";
 import { loadClientInvoiceSchedule } from "./clientInvoiceSchedule";
 import { resolveUnitOfMeasure } from "@alga-psa/core/unitOfMeasure";
 import { resolveEffectiveBillingTiming } from "@alga-psa/shared/billingClients/contractLineTimingRule";
+import { hourlyMinutesOrNull } from "@alga-psa/billing/lib/billing/compute/hourlyTerms";
 import { assumptionKey } from "./syntheticActivity";
 import { simulationRefusal } from "./simulationRefusal";
 
@@ -240,6 +241,15 @@ export async function draftContractToScenario(
     enable_overtime: false,
     overtime_threshold: null,
     overtime_rate: null,
+    // The wizard's minimum/rounding fields are the LINE's terms (that is the
+    // column the wizard writes), so a draft simulates under the same
+    // precedence the engine bills a saved line under.
+    ...(type === "Hourly"
+      ? {
+          minimum_billable_time: hourlyMinutesOrNull(draft.minimum_billable_time),
+          round_up_to_nearest: hourlyMinutesOrNull(draft.round_up_to_nearest),
+        }
+      : {}),
     services,
   });
 
@@ -426,6 +436,8 @@ export async function draftContractToScenario(
       client_id: client.client_id,
       client_name: client.client_name,
     },
+    // A draft has no assignment or lines yet, so no profile is resolved.
+    billing_identity: null,
     invoice_schedule: invoiceSchedule,
     billing_frequency: draft.billing_frequency,
     contract_start_date: draft.start_date ? midnight(draft.start_date) : null,
@@ -433,6 +445,13 @@ export async function draftContractToScenario(
     currency_code: currencyCode,
     available_services: availableServices,
     lines,
+    // A wizard draft cannot carry pricing schedules: ContractDraftSimulationInput
+    // has no schedule field and the wizard has no schedule step — schedules are
+    // authored against a saved contract (contract_pricing_schedules.contract_id
+    // is a saved contract, and the dialog that writes them opens from a saved
+    // contract). A draft therefore has none to load, scoped or contract-wide;
+    // snapshotContractToScenario loads them with their scope once the contract
+    // is saved.
     pricing_schedules: [],
     discounts: draftDiscountsToScenario(draft.discounts),
     adjustments: [],

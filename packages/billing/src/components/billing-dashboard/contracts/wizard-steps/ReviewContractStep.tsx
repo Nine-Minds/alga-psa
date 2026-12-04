@@ -29,6 +29,7 @@ import { FirstInvoiceNotice } from './FirstInvoiceNotice';
 import { fixedLineDisplayName } from './firstInvoiceLines';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { meaningfulFixedLines } from '../../../../lib/contractWizardFixedLines';
+import { DEFAULT_HOURLY_MINUTES } from '../../../../constants/billing';
 import {
   fixedLinePeriodCents,
   hasBundleFixedService,
@@ -297,6 +298,11 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
     line.services.some((service) => service.service_id),
   );
   const hasUsageServices = !!(data.usage_services && data.usage_services.length > 0);
+
+  // The terms the hourly lines will actually be created with: a blank field is the
+  // shared default the server writes, an explicit 0 stays 0 ("none").
+  const effectiveMinimumBillableTime = data.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES;
+  const effectiveRoundUpToNearest = data.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES;
 
   const recurringCadenceOwnerLabel =
     data.cadence_owner === 'contract'
@@ -796,46 +802,43 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                 ))}
               </ul>
             </div>
-            {(data.minimum_billable_time ||
-              data.round_up_to_nearest ||
-              (data.hourly_billing_frequency &&
-                data.hourly_billing_frequency !== data.billing_frequency)) && (
-              <div className="pt-2 border-t space-y-1">
-                {data.minimum_billable_time && (
-                  <p className="text-[rgb(var(--color-text-500))]">
-                    <strong>{t('wizardReview.hourly.minimumTimeLabel', { defaultValue: 'Minimum Time:' })}</strong>{' '}
-                    {t('wizardReview.hourly.minutesValue', {
-                      count: data.minimum_billable_time,
+            {/* The minimum and rounding always show: these lines bill under them whether or not
+                the user typed anything, and an explicit 0 is "none", not "unset". */}
+            <div className="pt-2 border-t space-y-1">
+              <p id="contract-wizard-review-hourly-minimum" className="text-[rgb(var(--color-text-500))]">
+                <strong>{t('wizardReview.hourly.minimumTimeLabel', { defaultValue: 'Minimum Time:' })}</strong>{' '}
+                {effectiveMinimumBillableTime === 0
+                  ? t('wizardReview.hourly.noMinimum', { defaultValue: 'No minimum' })
+                  : t('wizardReview.hourly.minutesValue', {
+                      count: effectiveMinimumBillableTime,
                       defaultValue: '{{count}} minutes',
                     })}
-                  </p>
-                )}
-                {data.round_up_to_nearest && (
-                  <p className="text-[rgb(var(--color-text-500))]">
-                    <strong>{t('wizardReview.hourly.roundUpLabel', { defaultValue: 'Round Up:' })}</strong>{' '}
-                    {t('wizardReview.hourly.minutesValue', {
-                      count: data.round_up_to_nearest,
+              </p>
+              <p id="contract-wizard-review-hourly-rounding" className="text-[rgb(var(--color-text-500))]">
+                <strong>{t('wizardReview.hourly.roundUpLabel', { defaultValue: 'Round Up:' })}</strong>{' '}
+                {effectiveRoundUpToNearest === 0
+                  ? t('wizardReview.hourly.noRounding', { defaultValue: 'No rounding' })
+                  : t('wizardReview.hourly.minutesValue', {
+                      count: effectiveRoundUpToNearest,
                       defaultValue: '{{count}} minutes',
                     })}
-                  </p>
+              </p>
+              {data.hourly_billing_frequency &&
+                data.hourly_billing_frequency !== data.billing_frequency && (
+                  <div className="flex items-center gap-2">
+                    <Repeat className="h-4 w-4 text-[rgb(var(--color-text-300))]" />
+                    <p className="text-[rgb(var(--color-text-500))]">
+                      <strong>
+                        {t('wizardReview.common.billingFrequencyOverrideLabel', {
+                          defaultValue: 'Billing Frequency Override:',
+                        })}
+                      </strong>{' '}
+                      {formatBillingFrequency(data.hourly_billing_frequency) ||
+                        data.hourly_billing_frequency}
+                    </p>
+                  </div>
                 )}
-                {data.hourly_billing_frequency &&
-                  data.hourly_billing_frequency !== data.billing_frequency && (
-                    <div className="flex items-center gap-2">
-                      <Repeat className="h-4 w-4 text-[rgb(var(--color-text-300))]" />
-                      <p className="text-[rgb(var(--color-text-500))]">
-                        <strong>
-                          {t('wizardReview.common.billingFrequencyOverrideLabel', {
-                            defaultValue: 'Billing Frequency Override:',
-                          })}
-                        </strong>{' '}
-                        {formatBillingFrequency(data.hourly_billing_frequency) ||
-                          data.hourly_billing_frequency}
-                      </p>
-                    </div>
-                  )}
-              </div>
-            )}
+            </div>
           </div>
         </Card>
       )}

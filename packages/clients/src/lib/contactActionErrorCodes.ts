@@ -32,3 +32,14 @@ export function parseContactActionError(message: string): ParsedContactActionErr
 
   return { code: match[1] as ContactActionErrorCode, detail: match[2]!.trim() };
 }
+
+/**
+ * Authorization refusals are not prefixed with a code: the actions pass `Permission denied: …` through as-is
+ * (RBAC, cross-client and out-of-scope create refusals alike), so callers recognise them by that prefix.
+ */
+export function isContactActionPermissionDenied(message: string): boolean {
+  return /^\s*Permission denied:/.test(message);
+}
+
+/** Message key on a failed `addContact` for the generic duplicate-email result (no client, name or contact). */
+export const CONTACT_EMAIL_IN_USE_MESSAGE_KEY = 'msp/contacts:errors.contact.emailInUse';

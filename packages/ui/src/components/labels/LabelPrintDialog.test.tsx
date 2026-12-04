@@ -3,6 +3,15 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createInstance, type TFunction } from 'i18next';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const frCommon = JSON.parse(readFileSync(
+  resolve(__dirname, '../../../../../server/public/locales/fr/common.json'), 'utf8',
+));
+
+const translation = vi.hoisted(() => ({ t: null as TFunction | null }));
 
 const hook = vi.hoisted(() => ({
   print: vi.fn(),
@@ -13,23 +22,40 @@ const hook = vi.hoisted(() => ({
 vi.mock('../../lib/i18n/client', () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) => {
+      if (translation.t) return translation.t(key, options);
       let s = String(options?.defaultValue ?? key);
       for (const [k, v] of Object.entries(options ?? {})) s = s.replace(`{{${k}}}`, String(v));
       return s;
     },
   }),
+  useFormatters: () => ({ formatNumber: (value: number) => String(value) }),
 }));
-vi.mock('./useLabelPrint', () => ({
+vi.mock('./useLabelPrint', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./useLabelPrint')>()),
   useLabelPrint: () => ({ ...hook, isPrinting: false }),
 }));
 vi.mock('../Dialog', () => ({
-  Dialog: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) => (isOpen ? <div>{children}</div> : null),
+  Dialog: ({ isOpen, children, footer }: { isOpen: boolean; children: React.ReactNode; footer?: React.ReactNode }) =>
+    isOpen ? <div>{children}<div data-testid="dialog-footer">{footer}</div></div> : null,
   DialogContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  DialogFooter: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
+// Option elements carry no text so the labels only ever appear in data-options, never as page text.
 vi.mock('../CustomSelect', () => ({
-  default: ({ id, disabled, options }: { id: string; disabled?: boolean; options: Array<{ value: string; label: string }> }) => (
-    <div data-testid="select" id={id} data-disabled={String(Boolean(disabled))} data-options={JSON.stringify(options.map((o) => o.label))} />
+  default: ({ id, disabled, options, value, onValueChange }: {
+    id: string; disabled?: boolean; value?: string;
+    options: Array<{ value: string; label: string }>; onValueChange?: (value: string) => void;
+  }) => (
+    <select
+      data-testid="select"
+      id={id}
+      value={value ?? ''}
+      disabled={Boolean(disabled)}
+      data-disabled={String(Boolean(disabled))}
+      data-options={JSON.stringify(options.map((o) => o.label))}
+      onChange={(event) => onValueChange?.(event.target.value)}
+    >
+      {options.map((option) => <option key={option.value} value={option.value} />)}
+    </select>
   ),
 }));
 vi.mock('../Checkbox', () => ({
@@ -54,12 +80,24 @@ const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 
 beforeEach(() => {
+  translation.t = null;
+  window.localStorage.clear();
   hook.print.mockReset();
   hook.loadTemplates.mockResolvedValue({ defaultTemplateId: 'standard-ticket-work-tag', templates: [{ id: 'standard-ticket-work-tag', name: 'Ticket', source: 'standard' }] });
   hook.loadLinkedAssets.mockResolvedValue([]);
+  window.localStorage.removeItem('alga.labels.layout');
 });
 
 describe('LabelPrintDialog', () => {
+  it('places print and close actions in the dialog footer', () => {
+    const onClose = vi.fn();
+    render(<LabelPrintDialog isOpen onClose={onClose} labelClass="asset-identity" ids={[A]} />);
+    const footer = screen.getByTestId('dialog-footer');
+    expect(footer.contains(screen.getByText('Print'))).toBe(true);
+    fireEvent.click(screen.getByText('Close'));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('reports the skipped count after printing', async () => {
     hook.print.mockResolvedValue({ status: 'printed', printed: 2, skipped: 3, blobUrl: 'blob:x', popupBlocked: false });
     render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="asset-identity" ids={[A, B]} />);
@@ -68,11 +106,51 @@ describe('LabelPrintDialog', () => {
     expect(screen.getByText(/3 records were skipped because they could not be opened\./)).toBeTruthy();
   });
 
+  it('says how many description images could not be printed, and stays quiet when all were', async () => {
+    hook.print.mockResolvedValueOnce({ status: 'printed', printed: 1, skipped: 0, missingImages: 2, blobUrl: 'blob:x', popupBlocked: false });
+    const { unmount } = render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="ticket-work-tag" ids={[A]} />);
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(screen.getByText(/2 images in the ticket descriptions could not be included\./)).toBeTruthy());
+    unmount();
+
+    hook.print.mockResolvedValueOnce({ status: 'printed', printed: 1, skipped: 0, missingImages: 0, blobUrl: 'blob:x', popupBlocked: false });
+    render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="ticket-work-tag" ids={[A]} />);
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(screen.getByText(/Printed 1 label/)).toBeTruthy());
+    expect(screen.queryByText(/could not be included/)).toBeNull();
+  });
+
+  it('reports images that could not be read from storage separately from missing ones', async () => {
+    hook.print.mockResolvedValueOnce({ status: 'printed', printed: 1, skipped: 0, missingImages: 0, unavailableImages: 2, blobUrl: 'blob:x', popupBlocked: false });
+    render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="ticket-work-tag" ids={[A]} />);
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(screen.getByText(/2 images in the ticket descriptions could not be read from storage\./)).toBeTruthy());
+    expect(screen.queryByText(/could not be included/)).toBeNull();
+  });
+
   it('offers an Open PDF link when the popup was blocked', async () => {
     hook.print.mockResolvedValue({ status: 'printed', printed: 1, skipped: 0, blobUrl: 'blob:x', popupBlocked: true });
     render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="asset-identity" ids={[A]} />);
     fireEvent.click(screen.getByText('Print'));
     await waitFor(() => expect(screen.getByText('Open PDF')).toBeTruthy());
+  });
+
+  it('uses the tenant default template for the paper mismatch warning and formats custom paper sizes', async () => {
+    window.localStorage.setItem('alga.labels.layout', 'letter-full');
+    hook.loadTemplates.mockResolvedValue({
+      defaultTemplateId: 'tenant-default',
+      templates: [{
+        id: 'tenant-default',
+        name: 'Tenant worksheet',
+        source: 'custom',
+        isWorksheet: true,
+        paperSizeMm: { width: 300, height: 400 },
+      }],
+    });
+    render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="ticket-work-tag" ids={[A]} />);
+    await waitFor(() => expect(document.body.textContent).toContain(
+      'This template is designed for 300 × 400 mm paper, but the selected layout prints on Letter.',
+    ));
   });
 
   it('lists 422 failures, and "Skip these" reprints without the failing records', async () => {
@@ -87,7 +165,94 @@ describe('LabelPrintDialog', () => {
     await waitFor(() => expect(screen.getByText('Use standard-asset-label')).toBeTruthy());
     fireEvent.click(screen.getByText('Skip these and print the rest'));
     await waitFor(() => expect(hook.print).toHaveBeenCalledTimes(2));
-    expect(hook.print.mock.calls[1][0].labels).toEqual([{ recordId: B }]);
+    expect(hook.print.mock.calls[1][0].labels).toEqual([{ recordId: B }, { recordId: B }]);
+  });
+
+  it('renders French copy controls and prints the chosen copies adjacent for each asset', async () => {
+    const missing = vi.fn();
+    const i18n = createInstance();
+    await i18n.init({ lng: 'fr', fallbackLng: false, resources: { fr: { common: frCommon } },
+      saveMissing: true, missingKeyHandler: missing });
+    translation.t = i18n.getFixedT('fr', 'common');
+    hook.print.mockResolvedValue({ status: 'printed', printed: 6, skipped: 0, blobUrl: 'blob:x', popupBlocked: false });
+    render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="asset-identity" ids={[A, B]} />);
+    const copies = screen.getByLabelText('Exemplaires par actif') as HTMLInputElement;
+    expect(copies.value).toBe('2');
+    expect(screen.getByText('Les exemplaires de chaque actif sont imprimés ensemble.')).toBeTruthy();
+    fireEvent.change(copies, { target: { value: '3' } });
+    fireEvent.click(screen.getByText('Imprimer'));
+    await waitFor(() => expect(hook.print).toHaveBeenCalled());
+    expect(hook.print.mock.calls[0][0].labels).toEqual([
+      { recordId: A }, { recordId: A }, { recordId: A },
+      { recordId: B }, { recordId: B }, { recordId: B },
+    ]);
+    expect(missing.mock.calls.map(call => call[2]).filter(key =>
+      key === 'labels.dialog.copiesPerAsset' || key === 'labels.dialog.adjacentCopies'
+    )).toEqual([]);
+  });
+
+  it('names the ticket whose worksheet overflows, and "Skip these" reprints the rest', async () => {
+    hook.print
+      .mockResolvedValueOnce({
+        status: 'failed',
+        httpStatus: 422,
+        message: 'server fallback',
+        failures: [{ index: 1, recordId: B, identifier: 'TIC-2', templateCode: 'standard-ticket-customer-worksheet', message: 'server detail', errorCode: 'worksheetTextOverflow' }],
+      })
+      .mockResolvedValue({ status: 'printed', printed: 1, skipped: 0, blobUrl: 'blob:x', popupBlocked: false });
+    render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="ticket-work-tag" ids={[A, B]} />);
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(screen.getByText('TIC-2')).toBeTruthy());
+    expect(screen.getByText(/This worksheet contains text that will not fit\./)).toBeTruthy();
+    expect(screen.queryByText('server fallback')).toBeNull();
+    expect(screen.queryByText(/server detail/)).toBeNull();
+    fireEvent.click(screen.getByText('Skip these and print the rest'));
+    await waitFor(() => expect(hook.print).toHaveBeenCalledTimes(2));
+    expect(hook.print.mock.calls[1][0].labels).toEqual([{ recordId: A }]);
+  });
+
+  it('localizes worksheet page-size failures instead of showing the server fallback', async () => {
+    hook.print.mockResolvedValue({
+      status: 'failed',
+      httpStatus: 422,
+      message: 'server fallback',
+      failures: [{ index: 0, recordId: A, identifier: 'TIC-1', templateCode: 'custom', message: 'server detail', errorCode: 'worksheetPageSize' }],
+    });
+    render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="ticket-work-tag" ids={[A]} />);
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(screen.getByText(
+      /The worksheet does not fit the selected print layout/,
+    )).toBeTruthy());
+    expect(screen.queryByText('server fallback')).toBeNull();
+    expect(screen.queryByText(/server detail/)).toBeNull();
+  });
+
+  it('a worksheet refused for the whole batch points at the template size and offers no skip', async () => {
+    window.localStorage.setItem('alga.labels.layout', 'roll-4x2');
+    hook.print.mockResolvedValue({
+      status: 'failed', httpStatus: 422, code: 'template-size-mismatch', errorCode: 'worksheetPageSize',
+      message: 'server fallback', failures: [],
+    });
+    render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="ticket-work-tag" ids={[A, B]} />);
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(document.getElementById('label-print-size-mismatch')).toBeTruthy());
+    expect(screen.getByText(/The worksheet does not fit the selected print layout\. Use "Match template size"/)).toBeTruthy();
+    expect(screen.queryByText('server fallback')).toBeNull();
+    expect(screen.queryByText('Skip these and print the rest')).toBeNull();
+  });
+
+  it('hides "Skip these" when every remaining record failed', async () => {
+    hook.print.mockResolvedValue({
+      status: 'failed', httpStatus: 422, message: 'cannot print',
+      failures: [
+        { index: 0, recordId: A, identifier: 'TIC-1', templateCode: 'x', message: 'too long' },
+        { index: 1, recordId: B, identifier: 'TIC-2', templateCode: 'x', message: 'too long' },
+      ],
+    });
+    render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="ticket-work-tag" ids={[A, B]} />);
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(screen.getByText('TIC-2')).toBeTruthy());
+    expect(screen.queryByText('Skip these and print the rest')).toBeNull();
   });
 
   it('disables printing above the 200-label limit and says why', async () => {
@@ -95,6 +260,64 @@ describe('LabelPrintDialog', () => {
     render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="asset-identity" ids={ids} />);
     expect(screen.getByText('You can print at most 200 labels at a time.')).toBeTruthy();
     expect((screen.getByText('Print') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('defaults to the template size: no layout is sent, and the option is offered first', async () => {
+    hook.print.mockResolvedValue({ status: 'printed', printed: 1, skipped: 0, blobUrl: 'blob:x', popupBlocked: false });
+    render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="asset-identity" ids={[A]} />);
+    const layoutSelect = document.getElementById('label-print-layout-select') as HTMLSelectElement;
+    expect(JSON.parse(layoutSelect.getAttribute('data-options')!)[0]).toBe('Match template size');
+    expect(layoutSelect.value).toBe('template-preferred');
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(hook.print).toHaveBeenCalled());
+    expect('layout' in hook.print.mock.calls[0][0]).toBe(false);
+  });
+
+  it('choosing the 4 x 2 in roll sends that layout and remembers it', async () => {
+    hook.print.mockResolvedValue({ status: 'printed', printed: 1, skipped: 0, blobUrl: 'blob:x', popupBlocked: false });
+    render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="asset-identity" ids={[A]} />);
+    fireEvent.change(document.getElementById('label-print-layout-select')!, { target: { value: 'roll-4x2' } });
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(hook.print).toHaveBeenCalled());
+    expect(hook.print.mock.calls[0][0].layout).toEqual({ kind: 'one-per-page', pageSize: { width: 4, height: 2, unit: 'in' } });
+    expect(window.localStorage.getItem('alga.labels.layout')).toBe('roll-4x2');
+  });
+
+  it('restores a remembered layout choice', async () => {
+    window.localStorage.setItem('alga.labels.layout', 'letter-2x5');
+    hook.print.mockResolvedValue({ status: 'printed', printed: 1, skipped: 0, blobUrl: 'blob:x', popupBlocked: false });
+    render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="asset-identity" ids={[A]} />);
+    expect((document.getElementById('label-print-layout-select') as HTMLSelectElement).value).toBe('letter-2x5');
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(hook.print).toHaveBeenCalled());
+    expect(hook.print.mock.calls[0][0].layout).toMatchObject({ kind: 'grid', paper: 'Letter' });
+  });
+
+  it('a size-mismatch refusal points at the template size and reprints without a layout', async () => {
+    window.localStorage.setItem('alga.labels.layout', 'roll-4x2');
+    hook.print
+      .mockResolvedValueOnce({
+        status: 'failed', httpStatus: 422, code: 'template-size-mismatch',
+        message: 'Label 1 is designed for 62.0 x 80.0 mm but its label cell is 101.6 x 50.8 mm.',
+        failures: [],
+      })
+      .mockResolvedValue({ status: 'printed', printed: 1, skipped: 0, blobUrl: 'blob:x', popupBlocked: false });
+    render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="ticket-work-tag" ids={[A]} />);
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(document.getElementById('label-print-size-mismatch')).toBeTruthy());
+    fireEvent.click(screen.getByText('Match template size'));
+    await waitFor(() => expect(hook.print).toHaveBeenCalledTimes(2));
+    expect('layout' in hook.print.mock.calls[1][0]).toBe(false);
+    expect(window.localStorage.getItem('alga.labels.layout')).toBe('template-preferred');
+  });
+
+  it('a refusal without that code shows no template-size pointer', async () => {
+    window.localStorage.setItem('alga.labels.layout', 'roll-4x2');
+    hook.print.mockResolvedValue({ status: 'failed', httpStatus: 422, message: 'too long', failures: [] });
+    render(<LabelPrintDialog isOpen onClose={vi.fn()} labelClass="ticket-work-tag" ids={[A]} />);
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(screen.getByText('too long')).toBeTruthy());
+    expect(document.getElementById('label-print-size-mismatch')).toBeNull();
   });
 
   it('single ticket: sends overrides only for fields the user changed', async () => {
