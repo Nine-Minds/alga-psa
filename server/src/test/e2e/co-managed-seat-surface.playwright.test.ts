@@ -225,8 +225,9 @@ test.describe('Co-managed seat: the operational surface resolves per principal (
 /**
  * T009 (S7, F010 / F011), seat-technician steps: a seat technician adds a contact from Add Ticket.
  *
- * STATUS: written, NOT RUN. It needs the app server and the e2e database, and this slice was built without
- * starting either; it is checked by the typechecker only. The server-side halves ran as database tests:
+ * STATUS: written, NOT RUN. It needs the app server and the e2e database. Its selectors were checked against the
+ * dev app while preparing the human review, where the same steps, driven by hand, passed. The server-side halves
+ * ran as database tests:
  *   server/src/test/integration/coManagedSeatContactCreate.db.test.ts           create, other client, no client,
  *                                                                               revoked, generic duplicate
  *   server/src/test/integration/coManagedSeatContactCreateMigration.db.test.ts  the role grant
@@ -257,12 +258,15 @@ test.describe('Co-managed seat: a technician adds a contact from Add Ticket (T00
       await signInAs(page, db, tenantData, seat);
       await page.goto(`${baseUrl}/msp/tickets`, { waitUntil: 'domcontentloaded' });
       await page.locator('#add-ticket-button').click();
-      await expect(page.locator('#quick-add-ticket-dialog')).toBeVisible();
+      await expect(page.locator('#ticket-quick-add-dialog-dialog')).toBeVisible();
+      // The contact picker appears once a client is chosen; the technician is offered only the arrangement's.
+      await page.locator('#ticket-quick-add-client-trigger').click();
+      await page.locator(`#ticket-quick-add-client-option-${ownClient.client_id}`).click();
 
       const openQuickAddContact = async () => {
-        await page.locator('[id$="-contact"]').first().click();
-        await page.getByText('Add new contact', { exact: true }).click();
-        await expect(page.locator('#quick-add-contact-dialog')).toBeVisible();
+        await page.locator('#ticket-quick-add-contact').click();
+        await page.locator('#contact-picker-add-new-btn').click();
+        await expect(page.locator('#quick-add-contact-dialog-dialog')).toBeVisible();
         // The client is the arrangement's, read-only, with no picker and so no add-client option.
         await expect(page.locator('#quick-add-contact-client-fixed')).toHaveValue(ownClient.client_name);
         await expect(page.locator('#quick-add-contact-client')).toHaveCount(0);
@@ -272,19 +276,19 @@ test.describe('Co-managed seat: a technician adds a contact from Add Ticket (T00
       // A duplicate of an email held at another client: the generic message, naming neither contact nor client.
       await openQuickAddContact();
       await page.locator('#quick-add-contact-name').fill('Duplicate Attempt');
-      await page.locator('#quick-add-contact-email').fill(heldEmail);
+      await page.locator('#quick-add-contact-email-primary-email').fill(heldEmail);
       await page.locator('#quick-add-contact-submit').click();
-      await expect(page.locator('#quick-add-contact-dialog')).toContainText(/already in use/i);
-      await expect(page.locator('#quick-add-contact-dialog')).not.toContainText(otherClientName);
-      await expect(page.locator('#quick-add-contact-dialog')).not.toContainText('Held Holder');
+      await expect(page.locator('#quick-add-contact-dialog-dialog')).toContainText(/already in use/i);
+      await expect(page.locator('#quick-add-contact-dialog-dialog')).not.toContainText(otherClientName);
+      await expect(page.locator('#quick-add-contact-dialog-dialog')).not.toContainText('Held Holder');
       await expect(page.locator('#quick-add-contact-existing-offer')).toHaveCount(0);
-      await page.locator('#quick-add-contact-email').fill(`new-${uuidv4().slice(0, 8)}@example.com`);
+      await page.locator('#quick-add-contact-email-primary-email').fill(`new-${uuidv4().slice(0, 8)}@example.com`);
       await page.locator('#quick-add-contact-name').fill('Added By Technician');
 
       // Saving creates the contact at the arrangement's client and selects it on the ticket.
       await page.locator('#quick-add-contact-submit').click();
-      await expect(page.locator('#quick-add-contact-dialog')).toHaveCount(0);
-      await expect(page.locator('#quick-add-ticket-dialog')).toContainText('Added By Technician');
+      await expect(page.locator('#quick-add-contact-dialog-dialog')).toHaveCount(0);
+      await expect(page.locator('#ticket-quick-add-dialog-dialog')).toContainText('Added By Technician');
       const created = await db('contacts').where({ tenant, full_name: 'Added By Technician' }).first();
       expect(created?.client_id).toBe(ownClient.client_id);
     } finally {
