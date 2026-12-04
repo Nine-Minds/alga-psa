@@ -2853,6 +2853,7 @@
         "COMMENT_SOURCE_DATE_UNUSABLE": "Kommentarens datum kan inte behållas: det måste vara giltigt, inte framtida och tidigast ärendets faktiska öppningsdatum. Importtiden används i stället.",
         "CONTACT_LOCATION_NOT_APPLIED": "Kontaktplatsen {{locationId}} importerades inte. Kontakten importerades utan den.",
         "SOURCE_NUMBER_CONFLICT": "Källärendets nummer står i konflikt med en befintlig länk. Ärendet importerades utan det numret.",
+        "PRODUCT_SKU_MATCHED": "Den befintliga produkten ”{{productName}}” matchades via SKU {{sku}} och ändrades inte.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Att tillämpa migreringen kräver en direkt PostgreSQL-anslutning. Be administratören att ställa in DB_HOST_ADMIN och DB_PORT_ADMIN mot PostgreSQL och inte mot PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Källkontakten importerades inte. Kommentaren behåller källans författarnamn som text.",
         "COMMENT_AUTHOR_UNAVAILABLE": "Källkontakten importerades inte och källan saknar författarnamn. Kommentaren har ingen författartillskrivning."

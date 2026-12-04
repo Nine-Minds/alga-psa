@@ -2853,6 +2853,7 @@
         "COMMENT_SOURCE_DATE_UNUSABLE": "The source comment date cannot be retained: it must be valid, not in the future, and on or after the effective ticket opening date. The import uses the current time instead.",
         "CONTACT_LOCATION_NOT_APPLIED": "Contact location {{locationId}} was not imported. The contact was imported without it.",
         "SOURCE_NUMBER_CONFLICT": "The source ticket number conflicts with an existing link. The ticket was imported without that number.",
+        "PRODUCT_SKU_MATCHED": "Matched the existing product \"{{productName}}\" by SKU {{sku}}; it was left unchanged.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Migration apply requires a direct PostgreSQL connection. Ask your administrator to configure DB_HOST_ADMIN and DB_PORT_ADMIN for PostgreSQL, not PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "The source contact was not imported. The comment keeps the source author name as text.",
         "COMMENT_AUTHOR_UNAVAILABLE": "The source contact was not imported and no source author name was provided. The comment has no author attribution."

@@ -2853,6 +2853,7 @@
         "COMMENT_SOURCE_DATE_UNUSABLE": "Das Kommentardatum kann nicht übernommen werden: Es muss gültig, nicht zukünftig und frühestens das tatsächliche Eröffnungsdatum des Tickets sein. Stattdessen wird die Importzeit verwendet.",
         "CONTACT_LOCATION_NOT_APPLIED": "Der Kontaktstandort {{locationId}} wurde nicht importiert. Der Kontakt wurde ohne diesen Standort importiert.",
         "SOURCE_NUMBER_CONFLICT": "Die Quell-Ticketnummer steht im Konflikt mit einem bestehenden Link. Das Ticket wurde ohne diese Nummer importiert.",
+        "PRODUCT_SKU_MATCHED": "Das vorhandene Produkt „{{productName}}“ wurde über die SKU {{sku}} zugeordnet und nicht geändert.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Das Anwenden der Migration erfordert eine direkte PostgreSQL-Verbindung. Bitten Sie Ihren Administrator, DB_HOST_ADMIN und DB_PORT_ADMIN auf PostgreSQL und nicht auf PgBouncer zu setzen.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Der Quellkontakt wurde nicht importiert. Der Kommentar behält den Namen des Autors aus der Quelle als Text.",
         "COMMENT_AUTHOR_UNAVAILABLE": "Der Quellkontakt wurde nicht importiert und die Quelle enthält keinen Autorennamen. Der Kommentar hat keine Autorenzuordnung."

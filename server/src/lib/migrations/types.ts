@@ -152,12 +152,35 @@ export interface MigrationOutcomeSummary {
 }
 
 /**
- * Machine-readable prefix of the outcome warning an applier writes when it
- * matched an existing product by SKU; the report service turns it into
- * MigrationOutcomeClaim.matchReason.
+ * Machine-readable prefix of the outcome warning appliers wrote when they
+ * matched an existing product by SKU, before the warning became a code; the
+ * report service turns either spelling into MigrationOutcomeClaim.matchReason.
  */
-// LEVERAGE: friction outcome-structured-reason — migration_record_outcomes has no reason column, so a skip's cause rides as a prefixed free-text warning.
+// LEVERAGE: friction outcome-structured-reason — migration_record_outcomes has no reason column, so a skip's cause rides in its warnings.
 export const SKU_MATCH_WARNING_PREFIX = 'sku_match: ';
+
+/**
+ * The SKU match now rides as a code with its own context, like every other
+ * outcome message: the server records what happened and the browser chooses
+ * the language, rather than storing an English sentence that renders raw on a
+ * translated screen.
+ */
+export const SKU_MATCH_WARNING_CODE = 'PRODUCT_SKU_MATCHED';
+
+export function skuMatchWarning(productName: string, sku: string): string {
+  return JSON.stringify({ code: SKU_MATCH_WARNING_CODE, context: { productName, sku } });
+}
+
+/** True for both the code form and the warnings written before it. */
+export function isSkuMatchWarning(warning: string): boolean {
+  if (warning.startsWith(SKU_MATCH_WARNING_PREFIX)) return true;
+  if (!warning.startsWith('{')) return false;
+  try {
+    return (JSON.parse(warning) as { code?: unknown }).code === SKU_MATCH_WARNING_CODE;
+  } catch {
+    return false;
+  }
+}
 
 /** The prior migration whose identity mapping claimed a skipped record. */
 export interface MigrationOutcomeClaim {

@@ -2853,6 +2853,7 @@
         "COMMENT_SOURCE_DATE_UNUSABLE": "De reactiedatum kan niet worden behouden: deze moet geldig, niet toekomstig en op of na de werkelijke openingsdatum van het ticket zijn. De importtijd wordt gebruikt.",
         "CONTACT_LOCATION_NOT_APPLIED": "Contactlocatie {{locationId}} is niet geïmporteerd. Het contact is zonder die locatie geïmporteerd.",
         "SOURCE_NUMBER_CONFLICT": "Het oorspronkelijke ticketnummer conflicteert met een bestaande koppeling. Het ticket is zonder dat nummer geïmporteerd.",
+        "PRODUCT_SKU_MATCHED": "Het bestaande product “{{productName}}” is gekoppeld via SKU {{sku}}; het is niet gewijzigd.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Het toepassen van de migratie vereist een directe PostgreSQL-verbinding. Vraag uw beheerder om DB_HOST_ADMIN en DB_PORT_ADMIN naar PostgreSQL te laten verwijzen en niet naar PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Het broncontact is niet geïmporteerd. De reactie behoudt de naam van de oorspronkelijke auteur als tekst.",
         "COMMENT_AUTHOR_UNAVAILABLE": "Het broncontact is niet geïmporteerd en de bron bevat geen auteursnaam. De reactie heeft geen auteurstoewijzing."

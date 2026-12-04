@@ -6,12 +6,31 @@ import en from '../../../../public/locales/en/msp/settings.json';
 import de from '../../../../public/locales/de/msp/settings.json';
 import { MIGRATION_MESSAGE_CODES, translateMigrationMessage } from '@/components/settings/migrations/migrationMessages';
 
-it('renders a persisted structured location warning in the operator locale with its identifier', async () => {
+async function german() {
   const i18n = i18next.createInstance();
-  await i18n.init({ lng: 'de', resources: { en: { translation: en }, de: { translation: de } } });
+  await i18n.init({
+    lng: 'de', resources: { en: { translation: en }, de: { translation: de } },
+    interpolation: { escapeValue: false },
+  });
+  return i18n.t.bind(i18n);
+}
+
+it('renders a persisted structured location warning in the operator locale with its identifier', async () => {
+  const t = await german();
   const persisted = JSON.stringify({ code: 'CONTACT_LOCATION_NOT_APPLIED', context: { locationId: 'location-42' } });
-  expect(translateMigrationMessage(persisted, i18n.t.bind(i18n))).toBe(
+  expect(translateMigrationMessage(persisted, t)).toBe(
     'Der Kontaktstandort location-42 wurde nicht importiert. Der Kontakt wurde ohne diesen Standort importiert.');
+});
+
+/** A product skipped because its SKU already exists is a translated line too. */
+it('renders a SKU match in the operator locale, from a code or from an older outcome', async () => {
+  const t = await german();
+  const coded = JSON.stringify({ code: 'PRODUCT_SKU_MATCHED', context: { productName: 'Edge Firewall', sku: 'FW-100' } });
+  const translated = 'Das vorhandene Produkt „Edge Firewall“ wurde über die SKU FW-100 zugeordnet und nicht geändert.';
+  expect(translateMigrationMessage(coded, t)).toBe(translated);
+  // The English sentence older imports stored reads back into the same copy.
+  expect(translateMigrationMessage(
+    'sku_match: Matched existing product "Edge Firewall" by SKU FW-100; it was left unchanged.', t)).toBe(translated);
 });
 it.each(['legacy failure', '{invalid', '{"code":"UNKNOWN"}', '{"code":"CONTACT_LOCATION_NOT_APPLIED"}'])('preserves unknown legacy outcomes: %s', message => {
   expect(translateMigrationMessage(message, () => 'translated')).toBe(message);
