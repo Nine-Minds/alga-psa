@@ -176,15 +176,15 @@ export function buildLabelModel(
     secondaryIdentifier,
     serialSuffix,
     assetSerialNumber:
-      worksheet && !hidden.has('assetSerialNumber') && !hidden.has('serialSuffix')
+      worksheet && !hidden.has('assetSerialNumber')
         ? viewModel.assetSerialNumber ?? null
         : null,
     ticketDescription:
-      worksheet && !hidden.has('ticketDescription') && !hidden.has('detail')
+      worksheet && !hidden.has('ticketDescription')
         ? viewModel.ticketDescription ?? null
         : null,
     ticketDescriptionRichText:
-      worksheet && !hidden.has('ticketDescription') && !hidden.has('detail')
+      worksheet && !hidden.has('ticketDescription')
         ? viewModel.ticketDescriptionRichText ?? viewModel.ticketDescription ?? null
         : null,
     linkedAsset: worksheet ? applySpecVisibility(viewModel.linkedAsset ?? null, hidden) : null,

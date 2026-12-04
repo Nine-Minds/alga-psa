@@ -5,7 +5,6 @@ import { composeLabelSheets } from './composeLabelSheets';
 import {
   LabelLayoutError,
   isWorksheetLabelTemplate,
-  labelMetadataPrefersPaperPage,
   planLabelBatch,
   resolveCommonTemplatePageSize,
   resolveLabelBatchPdfOptions,
@@ -50,7 +49,6 @@ describe('planLabelBatch', () => {
 
     it('uses the Letter preset when no custom page size is set', () => {
       expect(resolveWorksheetDesignSizeMm('ticket-work-tag', letter)).toEqual({ widthMm: 215.9, heightMm: 279.4 });
-      expect(labelMetadataPrefersPaperPage(letter)).toBe(true);
       expect(resolveCommonTemplatePageSize([{ labelClass: 'ticket-work-tag' as const, metadata: letter }])).toEqual({ width: 215.9, height: 279.4, unit: 'mm' });
     });
 
@@ -111,7 +109,6 @@ describe('planLabelBatch', () => {
       // one-per-page at 2 x 1 in; it is never treated as a worksheet and never forces the roll.
       const tagSized = { printSettings: { customPageSize: { width: 2, height: 1, unit: 'in' as const } } };
       expect(isWorksheetLabelTemplate('ticket-work-tag', tagSized)).toBe(false);
-      expect(labelMetadataPrefersPaperPage(tagSized)).toBe(false);
       expect(resolveCommonTemplatePageSize([{ labelClass: 'ticket-work-tag' as const, metadata: tagSized }]))
         .toEqual({ width: 2, height: 1, unit: 'in' });
       // Mixed batches are strict the other way: a tag-sized template disagrees with a Letter worksheet.

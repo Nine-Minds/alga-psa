@@ -108,10 +108,10 @@ describe('buildLabelModel', () => {
 
   it.each([
     [['assetSerialNumber'], null, 'Description'],
-    [['serialSuffix'], null, 'Description'],
+    [['serialSuffix'], '1234567', 'Description'],
     [['ticketDescription'], '1234567', null],
-    [['detail'], '1234567', null],
-  ] as const)('respects worksheet hiding and existing privacy controls: %s', (hidden, serial, description) => {
+    [['detail'], '1234567', 'Description'],
+  ] as const)('each worksheet field is hidden only by its own setting: %s', (hidden, serial, description) => {
     const model = buildLabelModel(
       {
         ...vm,

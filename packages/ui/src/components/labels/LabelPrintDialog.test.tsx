@@ -143,7 +143,7 @@ describe('LabelPrintDialog', () => {
         id: 'tenant-default',
         name: 'Tenant worksheet',
         source: 'custom',
-        prefersPaperPage: true,
+        isWorksheet: true,
         paperSizeMm: { width: 300, height: 400 },
       }],
     });

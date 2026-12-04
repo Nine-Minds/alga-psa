@@ -89,7 +89,6 @@ export class LabelLayoutError extends Error {
   }
 }
 
-
 const EPSILON_MM = 0.01;
 const toMm = (value: number, unit: LabelLengthUnit): number => (unit === 'in' ? value * 25.4 : value);
 
@@ -275,13 +274,6 @@ export function resolveLabelBatchPdfOptions(geometry: LabelBatchGeometry): Invoi
 
 export const LABEL_SHEET_MIN_MM = CUSTOM_PAGE_SIZE_MM_RANGE.min;
 
-/**
- * Page size range a template may ask the printer for on its own (the print dialog's "template paper"
- * default). Wider than the schema's absolute bounds (10 - 1200 mm) on the small end because a page
- * below ~60 mm is a die-cut tag, not paper a normal printer holds, and belongs on the roll layout.
- */
-export const LABEL_TEMPLATE_FIT_PAGE_MM_RANGE = { min: 60, max: 1200 } as const;
-
 type LabelTemplatePageMetadata = {
   printSettings?: { customPageSize?: CustomPageSize; paperPreset?: InvoicePaperPresetId };
 };
@@ -331,15 +323,4 @@ export function resolveWorksheetDesignSizeMm(
   metadata?: LabelTemplatePageMetadata | null
 ): { widthMm: number; heightMm: number } | null {
   return isWorksheetLabelTemplate(labelClass, metadata) ? resolveTemplateDeclaredPageSizeMm(metadata) : null;
-}
-
-/** True when a template's own page size is paper an ordinary printer holds (a worksheet, not a tag). */
-export function labelMetadataPrefersPaperPage(
-  metadata?: LabelTemplatePageMetadata | null
-): boolean {
-  const size = resolveTemplateDeclaredPageSizeMm(metadata);
-  if (!size) return false;
-  const { widthMm, heightMm } = size;
-  const { min, max } = LABEL_TEMPLATE_FIT_PAGE_MM_RANGE;
-  return widthMm >= min && widthMm <= max && heightMm >= min && heightMm <= max;
 }

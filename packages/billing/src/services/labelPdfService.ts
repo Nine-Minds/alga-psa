@@ -11,7 +11,7 @@ import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { labelTextOverflowError, renderLabelBatchHtml, type LabelPrintItem } from '../lib/label-batch/renderLabelBatchHtml';
 import {
   LabelLayoutError,
-  labelMetadataPrefersPaperPage,
+  isWorksheetLabelTemplate,
   resolveTemplateDeclaredPageSizeMm,
   type LabelBatchLayout,
 } from '../lib/label-batch/layout';
@@ -200,7 +200,8 @@ export async function listLabelTemplatesForTenant(
     id: string;
     name: string;
     source: 'standard' | 'custom';
-    prefersPaperPage: boolean;
+    /** A full-page customer worksheet: the dialog warns when the chosen layout uses other paper. */
+    isWorksheet: boolean;
     /** The page the template declares in mm, when it declares one. */
     paperSizeMm?: { width: number; height: number } | null;
   }>;
@@ -220,9 +221,7 @@ export async function listLabelTemplatesForTenant(
         id: item.template_id,
         name: item.name,
         source: item.source,
-        // True when the template asks for a full sheet (an A4 or Letter worksheet): the dialog offers
-        // "template paper" as the layout default for it.
-        prefersPaperPage: labelMetadataPrefersPaperPage(metadata),
+        isWorksheet: isWorksheetLabelTemplate(labelClass, metadata),
         paperSizeMm: toDialogPaperSize(resolveTemplateDeclaredPageSizeMm(metadata)),
       };
     });

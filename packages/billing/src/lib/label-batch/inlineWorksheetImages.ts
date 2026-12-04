@@ -20,6 +20,8 @@ export interface InlineWorksheetImagesOptions {
    */
   baseUrl?: string | null;
   logContext?: Record<string, unknown>;
+  /** Overrides {@link MAX_TOTAL_INLINED_IMAGE_CHARS}; for tests. */
+  maxTotalImageChars?: number;
 }
 
 export interface InlineWorksheetImagesResult {
@@ -32,6 +34,10 @@ export interface InlineWorksheetImagesResult {
 
 // Distinct documents read from storage at once; a description can reference many images.
 const MAX_CONCURRENT_RESOLVES = 4;
+
+// Total inlined image data per batch. Each file is already size-capped; this bounds the HTML a batch of
+// screenshot-heavy descriptions can build. Images past the budget print as the missing-image marker.
+export const MAX_TOTAL_INLINED_IMAGE_CHARS = 32 * 1024 * 1024;
 
 // `/api/documents/view/{fileId}` with an optional query, relative or absolute: the bytes are read
 // from storage for the printing tenant, never fetched over HTTP (Puppeteer has no session).
@@ -192,14 +198,28 @@ export async function inlineWorksheetDescriptionImages(
   };
 
   const limit = createLimiter(MAX_CONCURRENT_RESOLVES);
+  const budget = options.maxTotalImageChars ?? MAX_TOTAL_INLINED_IMAGE_CHARS;
+  let inlinedChars = 0;
   const outcomeByDocumentId = new Map<string, Promise<ImageOutcome>>();
   const resolveOnce = (documentPath: string, recordId: unknown): Promise<ImageOutcome> => {
     const documentId = /\/api\/documents\/view\/([a-f0-9-]+)/i.exec(documentPath)![1].toLowerCase();
     let pending = outcomeByDocumentId.get(documentId);
     if (!pending) {
       pending = limit(() => resolve(documentPath)).then(
-        (dataUrl): ImageOutcome =>
-          dataUrl && DATA_IMAGE_URL_RE.test(dataUrl) ? { status: 'inlined', dataUrl } : { status: 'missing' },
+        (dataUrl): ImageOutcome => {
+          if (!dataUrl || !DATA_IMAGE_URL_RE.test(dataUrl)) return { status: 'missing' };
+          if (inlinedChars + dataUrl.length > budget) {
+            logger.warn('[inlineWorksheetDescriptionImages] Batch image budget reached; printing a marker instead', {
+              ...logContext,
+              recordId,
+              url: documentPath,
+              budget,
+            });
+            return { status: 'missing' };
+          }
+          inlinedChars += dataUrl.length;
+          return { status: 'inlined', dataUrl };
+        },
         (error): ImageOutcome => {
           // A storage failure must not masquerade as a missing file: log it and count it apart.
           logger.warn('[inlineWorksheetDescriptionImages] Description image could not be read from storage', {

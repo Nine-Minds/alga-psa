@@ -151,6 +151,20 @@ describe('inlineWorksheetDescriptionImages', () => {
     expect(peak).toBe(4);
   });
 
+  it('prints a marker for images past the batch budget instead of inlining them', async () => {
+    const resolve = vi.fn(async () => PNG);
+    const blocks = [image(`/api/documents/view/${FILE_A}`), image(`/api/documents/view/${FILE_B}`, 'second.png')];
+    const { items, missingImages } = await inlineWorksheetDescriptionImages([ticket(blocks)], resolve, marker, {
+      maxTotalImageChars: PNG.length,
+    });
+    const out = items[0].viewModel.ticketDescriptionRichText as any[];
+    expect(out[0].props.url).toBe(PNG);
+    expect(JSON.stringify(out[1])).toContain('[Image not included: second.png]');
+    expect(missingImages).toBe(1);
+    expect(loggerWarn).toHaveBeenCalledWith(expect.stringContaining('budget'), expect.objectContaining({ budget: PNG.length }));
+    loggerWarn.mockClear();
+  });
+
   it('inlines images inside ProseMirror doc content (attrs.src) and table rows', async () => {
     const resolve = vi.fn(async (url: string) => (url.includes(FILE_A) ? PNG : null));
     const doc = {
