@@ -72,3 +72,46 @@ describe('primaryCurrentPrice', () => {
     expect(primaryCurrentPrice(rows, TODAY)?.rate).toBe(12500);
   });
 });
+
+/**
+ * A rate is stored in its own currency's minor units, so the label has to scale it by that currency's
+ * exponent — the catalog screen and the invoice both do. A fixed hundredths divisor is wrong on every
+ * currency that is not two-decimal, and it is wrong in the direction that understates the price.
+ */
+describe('productPriceLine', () => {
+  const priceLine = (rate: number | string | null, currency: string | null, fallback: string | null = null) =>
+    productPriceLine({ price_rate: rate, price_currency: currency, default_rate: null }, fallback);
+
+  it('scales a two-decimal currency by hundredths', () => {
+    expect(priceLine(12900, 'USD')).toBe('USD 129.00');
+    expect(priceLine(9500, 'EUR')).toBe('EUR 95.00');
+  });
+
+  it('prints a zero-decimal currency whole: ¥5,000 is 5000 minor units, not 50.00', () => {
+    expect(priceLine(5000, 'JPY')).toBe('JPY 5000');
+  });
+
+  it('prints a three-decimal currency to its own precision', () => {
+    expect(priceLine(1500, 'KWD')).toBe('KWD 1.500');
+    expect(priceLine(12345, 'BHD')).toBe('BHD 12.345');
+  });
+
+  it('falls back to the tenant default currency when the row has none', () => {
+    expect(priceLine(5000, null, 'JPY')).toBe('JPY 5000');
+  });
+
+  it('prints nothing without a rate or without any currency to name it in', () => {
+    expect(priceLine(null, 'USD')).toBeNull();
+    expect(priceLine(12900, null, null)).toBeNull();
+    expect(priceLine(12900, '   ', '  ')).toBeNull();
+  });
+
+  it('reads a numeric rate that arrives as text, like the driver returns it', () => {
+    expect(priceLine('12900', 'USD')).toBe('USD 129.00');
+  });
+
+  it('keeps printing when the stored currency code is one Intl cannot resolve', () => {
+    // `currency_code` is a bare varchar(3): bad data must not turn a print job into a 500.
+    expect(priceLine(12900, '123')).toBe('123 129.00');
+  });
+});

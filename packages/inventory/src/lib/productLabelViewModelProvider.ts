@@ -1,4 +1,5 @@
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { currencyFractionDigits, fromMinorUnits } from '@alga-psa/core';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import {
   recordUrl,
@@ -96,7 +97,16 @@ export function primaryCurrentPrice(
   return current[0] ?? null;
 }
 
-/** "USD 129.00" — a bare number on a label says nothing, so a price with no currency is not printed. */
+/**
+ * "USD 129.00" — a bare number on a label says nothing, so a price with no currency is not printed.
+ *
+ * Catalog rates are stored in the ROW CURRENCY's own minor units, so the exponent is taken from that
+ * currency (USD 2, JPY 0, KWD 3) exactly as the catalog screen (`minorUnitsToRateText`) and the document
+ * renderer (`formatCurrencyFromMinorUnits`) take it. A fixed `/100` would print a ¥5,000 product as
+ * "JPY 50.00" and a KWD 1.500 one as "KWD 15.00" while every other surface shows the real price. The
+ * CODE is spelled out instead of a symbol because "$" on a shelf label does not say which dollar, and a
+ * provider has no reader locale to localize one.
+ */
 export function productPriceLine(
   row: Pick<ProductLabelRow, 'default_rate' | 'price_rate' | 'price_currency'>,
   defaultCurrency: string | null
@@ -105,7 +115,13 @@ export function productPriceLine(
   if (!Number.isFinite(minorUnits)) return null;
   const currency = trimmed(row.price_currency) ?? trimmed(defaultCurrency);
   if (!currency) return null;
-  return `${currency} ${(minorUnits / 100).toFixed(2)}`;
+  try {
+    return `${currency} ${fromMinorUnits(minorUnits, undefined, currency).toFixed(currencyFractionDigits(currency))}`;
+  } catch {
+    // `currency_code` is a plain varchar(3), so a code `Intl` cannot resolve is bad data — it falls back
+    // to hundredths rather than failing the whole print job.
+    return `${currency} ${(minorUnits / 100).toFixed(2)}`;
+  }
 }
 
 /** The label fields for one readable product row. `priceLine` is null for a caller without `service:read`. */
