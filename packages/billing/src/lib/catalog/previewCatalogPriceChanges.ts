@@ -222,8 +222,15 @@ function resolveInvoiceAlignedLineRate(
   // Billing compares a schedule against the resolved base rate for the whole
   // line (including unit members). If equal, the schedule is not an override;
   // adding it to the bundle fee would double count that line total.
+  const periodResolverInput = toResolverInput({ ...bundle, catalogPrices }, period);
   const invoicePlanServices: FixedPlanServiceRow[] = fixedServiceMembers.map((service) => {
     const resolvedCatalogRate = catalogMemberRates.get(service.config_id);
+    const periodRate = resolveMemberRate(periodResolverInput, service);
+    // Invoicing selects a period-effective unit revision before comparing a
+    // schedule with the fixed-service base. Without a revision, the schedule
+    // base still uses the catalog input (configuration overrides affect the
+    // billed seat charge, but do not erase the catalog dependency).
+    const effectiveQuantity = resolveEffectiveMemberQuantity(periodResolverInput, service);
     const catalogRate = resolvedCatalogRate?.source === 'catalog' || resolvedCatalogRate?.source === 'catalog_legacy'
       ? resolvedCatalogRate.rateCents
       : null;
@@ -235,9 +242,13 @@ function resolveInvoiceAlignedLineRate(
       tax_rate_id: null,
       config_id: service.config_id,
       service_quantity: service.service_quantity,
-      configuration_quantity: service.configuration_quantity,
-      service_base_rate: service.service_base_rate ?? null,
-      base_rate_basis: service.base_rate_basis,
+      configuration_quantity: effectiveQuantity,
+      service_base_rate: periodRate.source === 'unit_revision'
+        ? periodRate.rateCents
+        : service.service_base_rate ?? null,
+      base_rate_basis: periodRate.source === 'unit_revision'
+        ? periodRate.basis
+        : service.base_rate_basis,
       pricing_basis: service.pricing_basis,
     };
   });
@@ -508,7 +519,6 @@ export async function previewCatalogPriceChanges(
       (prices, change) => withNewPrice(prices, change.serviceId, change.currency, change.newRateCents, effectiveDate),
       bundle.catalogPrices,
     );
-    const next = resolveFixedLineRate(toResolverInput({ ...bundle, catalogPrices }, periodForLine));
     const currentResolution = resolveInvoiceAlignedLineRate(bundle, periodForLine, bundle.catalogPrices);
     const newResolution = resolveInvoiceAlignedLineRate(bundle, periodForLine, catalogPrices);
     if (currentResolution.rateCents === null || newResolution.rateCents === null) {
@@ -534,27 +544,10 @@ export async function previewCatalogPriceChanges(
       reason: null,
     };
 
-    // Classify from the members that actually changed. A bundle can contain
-    // both a custom member and a catalog-following member; one override must
-    // not hide the catalog member's effect on the aggregate line total.
-    const changedCatalogMember = applicable.some((change) => bundle.planServices.some((member) => {
-      if (member.service_id !== change.serviceId) return false;
-      const before = current.perService.get(member.config_id);
-      const after = next.perService.get(member.config_id);
-      const fixedServiceUsesCatalog = member.item_kind !== 'product' &&
-        bundle.planServices
-          .filter((fixedService) => fixedService.item_kind !== 'product')
-          .every((fixedService) => fixedService.service_base_rate == null);
-      const memberFollowsCatalog = after?.source === 'catalog'
-        || (after?.source === 'unit_revision' && after.pricePolicy === 'catalog');
-      const catalogMemberRatesChanged = currentResolution.catalogMemberRates.get(member.config_id)?.rateCents !==
-        newResolution.catalogMemberRates.get(member.config_id)?.rateCents;
-      const billedMemberRateChanged = memberFollowsCatalog && before?.rateCents !== after?.rateCents;
-      const fixedServiceBaseChanged = fixedServiceUsesCatalog && catalogMemberRatesChanged;
-      return billedMemberRateChanged || fixedServiceBaseChanged;
-    }));
-
-    if (row.deltaCents !== 0 && changedCatalogMember) {
+    // The proposal changes only catalog inputs. A nonzero before/after invoice
+    // total is therefore the authoritative classification signal, including
+    // catalog changes that affect a schedule's fixed-service base.
+    if (row.deltaCents !== 0) {
       willChange.push(row);
       totalMonthlyDeltaByCurrency[bundle.currency] = (totalMonthlyDeltaByCurrency[bundle.currency] ?? 0) + row.deltaCents;
     } else if (provenance === 'unreviewed') {

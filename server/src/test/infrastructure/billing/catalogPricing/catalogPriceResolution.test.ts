@@ -1113,6 +1113,128 @@ describe('Catalog price resolution – fixed path', () => {
     expect(preview.totalMonthlyDeltaByCurrency.CAD).toBe(800);
   });
 
+  it('uses an effective override seat rate when comparing the scheduled fixed-service base', async () => {
+    const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(true, 'unit-service');
+    await setLineProvenance(context, contractLineId, 'inherited');
+    const bundleMember = await context.db('contract_line_services')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId })
+      .whereNot('service_id', memberServiceId)
+      .first('service_id');
+    await updateCatalogPrice(context, bundleMember.service_id, {
+      rateCents: 500, currency: 'CAD', effectiveDate: '1970-01-01',
+    });
+    const line = await context.db('contract_lines')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId })
+      .first('contract_id');
+    await context.db('contract_pricing_schedules').insert({
+      schedule_id: uuidv4(), tenant: context.tenantId, contract_id: line.contract_id,
+      effective_date: '2023-01-01', end_date: null, custom_rate: 1300,
+    });
+    const config = await context.db('contract_line_service_configuration')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId, service_id: memberServiceId })
+      .first('config_id');
+    await context.db('contract_line_unit_pricing_revisions').insert({
+      tenant: context.tenantId, revision_id: uuidv4(), contract_line_id: contractLineId,
+      service_id: memberServiceId, config_id: config.config_id,
+      effective_period_start: '2023-01-01', quantity: 1, price_policy: 'override', unit_rate_cents: 700,
+    });
+
+    const preview = await previewCatalogPriceChanges(context.db, context.tenantId,
+      [{ serviceId: memberServiceId, currency: 'CAD', newRateCents: 1200 }], '2023-02-01');
+    const invoiceBeforeChange = await invoiceCycle('2023-01-01', '2023-02-01');
+    await updateCatalogPrice(context, memberServiceId, {
+      rateCents: 1200, currency: 'CAD', effectiveDate: '2023-02-01',
+    });
+    const invoiceAfterChange = await invoiceCycle('2023-02-01', '2023-03-01');
+    const row = [...preview.willChange, ...preview.custom, ...preview.unreviewed]
+      .find((candidate) => candidate.contractLineId === contractLineId);
+
+    expect(invoiceBeforeChange).toMatchObject({ subtotal: 2000, currencyCode: 'CAD' });
+    expect(invoiceAfterChange).toMatchObject({ subtotal: 2000, currencyCode: 'CAD' });
+    expect(row).toMatchObject({ currentRateCents: 2000, newRateCents: 2000, deltaCents: 0 });
+    expect(preview.willChange.some((candidate) => candidate.contractLineId === contractLineId)).toBe(false);
+    expect(preview.custom.some((candidate) => candidate.contractLineId === contractLineId)).toBe(true);
+    expect(preview.totalMonthlyDeltaByCurrency.CAD ?? 0).toBe(0);
+  });
+
+  it('uses effective catalog seat quantity when comparing the scheduled fixed-service base', async () => {
+    const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(true, 'unit-service');
+    await setLineProvenance(context, contractLineId, 'inherited');
+    const bundleMember = await context.db('contract_line_services')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId })
+      .whereNot('service_id', memberServiceId)
+      .first('service_id');
+    await updateCatalogPrice(context, bundleMember.service_id, {
+      rateCents: 500, currency: 'CAD', effectiveDate: '1970-01-01',
+    });
+    const line = await context.db('contract_lines')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId })
+      .first('contract_id');
+    await context.db('contract_pricing_schedules').insert({
+      schedule_id: uuidv4(), tenant: context.tenantId, contract_id: line.contract_id,
+      effective_date: '2023-01-01', end_date: null, custom_rate: 1300,
+    });
+    const config = await context.db('contract_line_service_configuration')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId, service_id: memberServiceId })
+      .first('config_id');
+    await context.db('contract_line_unit_pricing_revisions').insert({
+      tenant: context.tenantId, revision_id: uuidv4(), contract_line_id: contractLineId,
+      service_id: memberServiceId, config_id: config.config_id,
+      effective_period_start: '2023-01-01', quantity: 2, price_policy: 'catalog', unit_rate_cents: null,
+    });
+
+    const preview = await previewCatalogPriceChanges(context.db, context.tenantId,
+      [{ serviceId: memberServiceId, currency: 'CAD', newRateCents: 1200 }], '2023-02-01');
+    const invoiceBeforeChange = await invoiceCycle('2023-01-01', '2023-02-01');
+    await updateCatalogPrice(context, memberServiceId, {
+      rateCents: 1200, currency: 'CAD', effectiveDate: '2023-02-01',
+    });
+    const invoiceAfterChange = await invoiceCycle('2023-02-01', '2023-03-01');
+    const row = preview.willChange.find((candidate) => candidate.contractLineId === contractLineId);
+
+    expect(invoiceBeforeChange).toMatchObject({ subtotal: 2900, currencyCode: 'CAD' });
+    expect(invoiceAfterChange).toMatchObject({ subtotal: 3700, currencyCode: 'CAD' });
+    expect(row).toMatchObject({ currentRateCents: 2900, newRateCents: 3700, deltaCents: 800 });
+    expect(preview.willChange.some((candidate) => candidate.contractLineId === contractLineId)).toBe(true);
+    expect(preview.totalMonthlyDeltaByCurrency.CAD).toBe(800);
+  });
+
+  it('classifies an unscheduled catalog change from the resulting billed total', async () => {
+    const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(true, 'unit-service');
+    await setLineProvenance(context, contractLineId, 'inherited');
+    const bundleMember = await context.db('contract_line_services')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId })
+      .whereNot('service_id', memberServiceId)
+      .first('service_id');
+    await updateCatalogPrice(context, bundleMember.service_id, {
+      rateCents: 500, currency: 'CAD', effectiveDate: '1970-01-01',
+    });
+    const serviceConfig = await context.db('contract_line_service_configuration')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId, service_id: memberServiceId })
+      .first('config_id');
+    await context.db('contract_line_service_fixed_config')
+      .where({ tenant: context.tenantId, config_id: serviceConfig.config_id })
+      .update({ base_rate: 700, base_rate_basis: 'per_unit', rate_provenance: 'custom' });
+    await context.db('contract_line_service_configuration')
+      .where({ tenant: context.tenantId, contract_line_id: contractLineId, service_id: bundleMember.service_id })
+      .update({ custom_rate: 500 });
+
+    const preview = await previewCatalogPriceChanges(context.db, context.tenantId,
+      [{ serviceId: bundleMember.service_id, currency: 'CAD', newRateCents: 900 }], '2023-02-01');
+    const invoiceBeforeChange = await invoiceCycle('2023-01-01', '2023-02-01');
+    await updateCatalogPrice(context, bundleMember.service_id, {
+      rateCents: 900, currency: 'CAD', effectiveDate: '2023-02-01',
+    });
+    const invoiceAfterChange = await invoiceCycle('2023-02-01', '2023-03-01');
+    const row = preview.willChange.find((candidate) => candidate.contractLineId === contractLineId);
+
+    expect(invoiceBeforeChange).toMatchObject({ subtotal: 1200, currencyCode: 'CAD' });
+    expect(invoiceAfterChange).toMatchObject({ subtotal: 1600, currencyCode: 'CAD' });
+    expect(row).toMatchObject({ currentRateCents: 1200, newRateCents: 1600, deltaCents: 400 });
+    expect(preview.willChange.some((candidate) => candidate.contractLineId === contractLineId)).toBe(true);
+    expect(preview.totalMonthlyDeltaByCurrency.CAD).toBe(400);
+  });
+
   it('keeps an equal CAD catalog fee visible when a bundle configuration override wins member resolution', async () => {
     const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(true, 'unit-service');
     await setLineProvenance(context, contractLineId, 'inherited');
