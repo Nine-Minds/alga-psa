@@ -16,6 +16,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 const PRODUCT_A = 'aaaaaaaa-0000-4000-8000-000000000001';
 const PRODUCT_B = 'bbbbbbbb-0000-4000-8000-000000000002';
+const PRODUCT_C = 'bbbbbbbb-0000-4000-8000-000000000009';
 const LOCATION = 'cccccccc-0000-4000-8000-000000000003';
 const PO_ID = 'dddddddd-0000-4000-8000-000000000004';
 const PO_LINE = 'eeeeeeee-0000-4000-8000-000000000005';
@@ -174,6 +175,7 @@ vi.mock('@alga-psa/ui/components/labels/LabelPrintDialog', () => ({
         data-label-class={props.labelClass}
         data-ids={JSON.stringify(props.ids)}
         data-quantities={JSON.stringify(props.defaultQuantities ?? null)}
+        data-record-labels={JSON.stringify(props.recordLabels ?? null)}
         data-location={props.locationId ?? ''}
         data-context={JSON.stringify(props.productContext ?? null)}
       />
@@ -240,6 +242,31 @@ describe('StockOverview product labels', () => {
     expect(JSON.parse(dialog('stock-label-print').getAttribute('data-ids')!).sort()).toEqual(
       [PRODUCT_A, PRODUCT_B].sort(),
     );
+  });
+
+  it('drops the selection when the filter behind it changes, so no hidden product is printed', async () => {
+    renderStock();
+    fireEvent.click(document.getElementById(`stock-select-${PRODUCT_A}`)!);
+    fireEvent.click(document.getElementById(`stock-select-${PRODUCT_B}`)!);
+    expect(document.getElementById('stock-bulk-action-bar')).toBeTruthy();
+    // Both products are in stock, so the needs-attention filter hides every selected row.
+    fireEvent.click(document.getElementById('stock-overview-low-filter')!);
+    expect(document.getElementById('stock-bulk-action-bar')).toBeNull();
+    fireEvent.click(document.getElementById('stock-overview-low-filter')!);
+    expect(document.getElementById('stock-bulk-action-bar')).toBeNull();
+  });
+
+  it('a shift-range stops at the rows the filter shows', async () => {
+    const out = { ...product(PRODUCT_A, 'UniFi 6 Pro', 'FTS-00064', 0), any_out: true };
+    const hidden = product(PRODUCT_B, 'PoE injector', 'FTS-00065', 3);
+    const alsoOut = { ...product(PRODUCT_C, 'Patch panel', 'FTS-00066', 0), any_out: true };
+    render(<StockOverview initialProducts={[out, hidden, alsoOut] as never} />);
+    fireEvent.click(document.getElementById('stock-overview-low-filter')!);
+    fireEvent.click(document.getElementById(`stock-select-${PRODUCT_A}`)!);
+    fireEvent.click(document.getElementById(`stock-select-${PRODUCT_C}`)!, { shiftKey: true });
+    fireEvent.click(document.getElementById('stock-bulk-action-bar-print-labels')!);
+    // The in-stock product sits between them in the unfiltered list; a range must not reach it.
+    expect(JSON.parse(dialog('stock-label-print').getAttribute('data-ids')!)).toEqual([PRODUCT_A, PRODUCT_C]);
   });
 
   it('opens the stock-levels drill-in for ?productId= (the canonical product link and scan landing)', async () => {
@@ -375,9 +402,9 @@ describe('Transfer product labels', () => {
     actions.getTransfer.mockResolvedValue({
       transfer_id: TRANSFER, from_location_id: LOCATION, to_location_id: LOCATION, status: 'dispatched',
       lines: [
-        { transfer_line_id: 't1', transfer_id: TRANSFER, service_id: PRODUCT_A, quantity: 2 },
-        { transfer_line_id: 't2', transfer_id: TRANSFER, service_id: PRODUCT_A, quantity: 3 },
-        { transfer_line_id: 't3', transfer_id: TRANSFER, service_id: PRODUCT_B, quantity: 1 },
+        { transfer_line_id: 't1', transfer_id: TRANSFER, service_id: PRODUCT_A, quantity: 2, service_name: 'UniFi 6 Pro' },
+        { transfer_line_id: 't2', transfer_id: TRANSFER, service_id: PRODUCT_A, quantity: 3, service_name: 'UniFi 6 Pro' },
+        { transfer_line_id: 't3', transfer_id: TRANSFER, service_id: PRODUCT_B, quantity: 1, service_name: null },
       ],
     });
     render(
@@ -392,6 +419,11 @@ describe('Transfer product labels', () => {
     expect(JSON.parse(el.getAttribute('data-ids')!)).toEqual([PRODUCT_A, PRODUCT_B]);
     expect(JSON.parse(el.getAttribute('data-quantities')!)).toEqual({ [PRODUCT_A]: 5, [PRODUCT_B]: 1 });
     expect(JSON.parse(el.getAttribute('data-context')!)).toEqual({ transferId: TRANSFER });
+    // The quantity list names the products; a line with no product name says so rather than showing a UUID.
+    expect(JSON.parse(el.getAttribute('data-record-labels')!)).toEqual({
+      [PRODUCT_A]: 'UniFi 6 Pro',
+      [PRODUCT_B]: 'Unnamed product',
+    });
   });
 
   it('says so instead of opening an empty dialog when a transfer has no lines', async () => {

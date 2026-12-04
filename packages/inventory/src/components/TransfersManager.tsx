@@ -98,6 +98,7 @@ export function TransfersManager({
   const [labelTransfer, setLabelTransfer] = useState<{
     transferId: string;
     quantities: Record<string, number>;
+    names: Record<string, string>;
   } | null>(null);
   const [cancelTarget, setCancelTarget] = useState<IStockTransfer | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -360,14 +361,17 @@ export function TransfersManager({
         return;
       }
       const quantities: Record<string, number> = {};
+      // The quantity list names the product, never the raw service_id the transfer line carries.
+      const names: Record<string, string> = {};
       for (const line of full?.lines ?? []) {
         quantities[line.service_id] = (quantities[line.service_id] ?? 0) + Math.max(1, Number(line.quantity) || 1);
+        names[line.service_id] = line.service_name?.trim() || t('stock.unnamedProduct', 'Unnamed product');
       }
       if (Object.keys(quantities).length === 0) {
         toast.error(t('transfers.labels.noLines', 'This transfer has no lines to label.'));
         return;
       }
-      setLabelTransfer({ transferId: transfer.transfer_id, quantities });
+      setLabelTransfer({ transferId: transfer.transfer_id, quantities, names });
     },
     [t],
   );
@@ -449,7 +453,7 @@ export function TransfersManager({
       <DataTable id="transfers-table" data={transfers} columns={columns} />
 
       {/* The "For" line is off in every shipped template; a tenant template that shows it gets
-          "For To {destination}" from the transfer. */}
+          "For {destination}" from the transfer. */}
       <LabelPrintDialog
         isOpen={labelTransfer !== null}
         onClose={() => setLabelTransfer(null)}
@@ -458,6 +462,7 @@ export function TransfersManager({
         {...(labelTransfer
           ? {
               defaultQuantities: labelTransfer.quantities,
+              recordLabels: labelTransfer.names,
               productContext: { transferId: labelTransfer.transferId },
             }
           : {})}
