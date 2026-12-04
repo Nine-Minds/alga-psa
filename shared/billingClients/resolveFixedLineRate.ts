@@ -33,6 +33,19 @@ export type RateSource =
   | "catalog"
   | "catalog_legacy";
 
+/**
+ * Scheduled unit-rate validity shared by invoicing and contract-impact preview.
+ * A non-positive quantity contributes zero; otherwise the rate must be finite,
+ * resolved, and non-negative. Zero is a valid unit rate.
+ */
+export function isScheduledUnitRateValid(
+  quantity: number,
+  rateCents: number | null,
+): boolean {
+  if (!(quantity > 0)) return true;
+  return rateCents !== null && Number.isFinite(rateCents) && rateCents >= 0;
+}
+
 export interface ResolvedRate {
   rateCents: number | null;
   source: RateSource | null;

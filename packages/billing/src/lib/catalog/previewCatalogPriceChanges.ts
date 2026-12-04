@@ -21,6 +21,7 @@ import {
 } from '../billing/pricing/loadFixedLineRateInputs';
 import {
   memberContributionCents,
+  isScheduledUnitRateValid,
   normalizeProvenance,
   resolveEffectiveMemberQuantity,
   resolveFixedLineRate,
@@ -365,16 +366,18 @@ function unresolvedUnitServiceMembers(
   revisions: FixedLineRateInputBundle['revisions'],
   period: InvoicedPeriod,
 ): string[] {
-  return unresolvedMembers(
-    resolution,
-    services.filter((service) =>
-      service.pricing_basis === 'unit' &&
-      service.item_kind !== 'product' &&
-      resolution.perService.get(service.config_id)?.pricePolicy === 'catalog',
-    ),
-    revisions,
-    period,
-  );
+  return services.flatMap((service) => {
+    if (
+      service.pricing_basis !== 'unit' ||
+      service.item_kind === 'product' ||
+      resolution.perService.get(service.config_id)?.pricePolicy !== 'catalog'
+    ) {
+      return [];
+    }
+    const quantity = resolveEffectiveMemberQuantity({ period, revisions }, service);
+    const rateCents = resolution.perService.get(service.config_id)?.rateCents ?? null;
+    return isScheduledUnitRateValid(quantity, rateCents) ? [] : [service.service_id];
+  });
 }
 
 /** Contract lines that use any of the services. */
@@ -558,9 +561,22 @@ export async function previewCatalogPriceChanges(
         ...newResolution.unresolvedUnitServiceIds,
       ])];
       const unitServiceNames = await serviceNames(unresolvedUnitServiceIds);
+      const invalidUnitServiceNames = unresolvedUnitServiceIds.flatMap((serviceId) => {
+        const service = bundle.planServices.find((member) => member.service_id === serviceId);
+        if (!service) return [];
+        const rates = [currentResolution, newResolution].map(
+          (resolution) => resolution.catalogMemberRates.get(service.config_id)?.rateCents ?? null,
+        );
+        const invalidRate = rates.find((rate) => rate !== null && rate < 0);
+        return invalidRate === undefined
+          ? []
+          : [`${serviceNameById?.get(serviceId) ?? serviceId} has an invalid ${bundle.currency} unit price (${invalidRate} cents)`];
+      });
       const hasUnresolvedUnitService = unitServiceNames.length > 0;
       const unresolvedPricing = hasUnresolvedUnitService
-        ? `${unitServiceNames.join(', ')} has no ${bundle.currency} unit price`
+        ? invalidUnitServiceNames.length > 0
+          ? invalidUnitServiceNames.join(', ')
+          : `${unitServiceNames.join(', ')} has no ${bundle.currency} unit price`
         : itemNames.length > 0
         ? `pricing is unresolved for ${itemNames.join(', ')}`
         : 'the fixed bundle fee is unresolved';

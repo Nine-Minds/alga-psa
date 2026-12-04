@@ -146,7 +146,10 @@ import {
   selectEffectiveRecurringUnitPricing,
   toRecurringUnitRevisionCandidate,
 } from "@alga-psa/shared/billingClients/recurringUnitPricing";
-import { resolveMemberRate } from "@alga-psa/shared/billingClients/resolveFixedLineRate";
+import {
+  isScheduledUnitRateValid,
+  resolveMemberRate,
+} from "@alga-psa/shared/billingClients/resolveFixedLineRate";
 import { whereLiveRecurringContractLine } from "@alga-psa/shared/billingClients/liveClientCadenceRecurringLine";
 import {
   buildContractLineAttributionDecision,
@@ -5126,12 +5129,7 @@ export class BillingEngine {
           );
           const quantity = Number(revision.quantity);
           const resolvedRateCents = resolved.rateCents;
-          if (
-            quantity > 0 &&
-            (resolvedRateCents === null ||
-              !Number.isFinite(resolvedRateCents) ||
-              resolvedRateCents < 0)
-          ) {
+          if (!isScheduledUnitRateValid(quantity, resolvedRateCents)) {
             throw new Error(
               `Scheduled revision for unit-priced service "${service.service_name}" (${service.service_id}) has no ${contractCurrency} unit price. ` +
                 `Add a ${contractCurrency} catalog price or set an explicit override on the scheduled change.`,
