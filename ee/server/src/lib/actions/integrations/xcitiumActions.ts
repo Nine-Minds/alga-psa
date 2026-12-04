@@ -8,6 +8,8 @@ import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { TIER_FEATURES, type IUserWithRoles } from '@alga-psa/types';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
 import { moveRmmOrganizationAssets } from '@alga-psa/shared/rmm/moveRmmOrganizationAssets';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { createAssetReadContext, isAssetClientActionAllowed, isAssetClientReadAllowed } from '@alga-psa/authorization/assetReadAuthorization';
 import { XCITIUM_TOKEN_SECRET, XcitiumError, xcitiumErrorMessage, validateXcitiumToken } from '../../integrations/xcitium/contracts';
 import { normalizeXcitiumUrl } from '../../integrations/xcitium/xcitiumApiClient';
 import { buildXcitiumClient, discoverXcitiumCompanies, syncXcitiumCompany, listXcitiumCompanyDevices, syncXcitiumDeviceBatch } from '../../integrations/xcitium/service';
@@ -104,7 +106,11 @@ export const updateXcitiumMapping = action('update', async (user, tenant, input:
     if (parsed.data.expectedClientId !== undefined && mapping.client_id !== parsed.data.expectedClientId) {
       throw new XcitiumError('The company mapping changed. Reload settings before changing its client.');
     }
-    if (clientId && !await db.table('clients').where({ client_id: clientId }).first('client_id')) throw new XcitiumError('Client not found.');
+    if (clientId) {
+      if (!await db.table('clients').where({ client_id: clientId }).first('client_id')) throw new XcitiumError('Client not found.');
+      const clientScope = await createClientScopeContext(trx, tenant, user);
+      if (!await clientScope.permits('client', clientId)) throw new XcitiumError('Permission denied: Cannot map this client.');
+    }
     const clientChanged = clientId !== mapping.client_id;
     if (clientChanged && !await hasPermission(user, 'asset', 'update')) throw new XcitiumError('Permission denied: Cannot move assets.');
     await db.table('rmm_organization_mappings').where({ mapping_id: mappingId }).update({
@@ -124,6 +130,14 @@ export const syncXcitiumDevices = action('update', async (user, tenant, mappingI
   const selected = xcitiumDeviceSelectionSchema.safeParse(selection);
   if (!selected.success) throw new XcitiumError('Enter the test device ID and UUID before importing.');
   if (!await hasPermission(user, 'asset', 'create') || !await hasPermission(user, 'asset', 'update')) throw new XcitiumError('Permission denied: Cannot sync assets.');
+  const { knex } = await createTenantKnex();
+  const mapping = await tenantDb(knex, tenant).table('rmm_organization_mappings').where({ mapping_id: mappingId }).first('client_id');
+  if (mapping?.client_id) {
+    const context = await createAssetReadContext(knex, tenant, user);
+    if (!await isAssetClientActionAllowed(knex, tenant, context, mapping.client_id, 'update')) {
+      throw new XcitiumError('Permission denied: Cannot sync assets.');
+    }
+  }
   return syncXcitiumCompany(tenant, mappingId, user.user_id, selected.data);
 });
 
@@ -139,7 +153,13 @@ export const disconnectXcitium = action('update', async (_user, tenant) => {
 export const listXcitiumDevices = action('read', async (user, tenant, mappingId: string) => {
   if (!z.string().uuid().safeParse(mappingId).success) throw new XcitiumError('Invalid company mapping.');
   if (!await hasPermission(user, 'asset', 'read')) throw new XcitiumError('Permission denied: Cannot read assets.');
-  return listXcitiumCompanyDevices(tenant, mappingId);
+  const result = await listXcitiumCompanyDevices(tenant, mappingId);
+  if (result.clientId) {
+    const { knex } = await createTenantKnex();
+    const context = await createAssetReadContext(knex, tenant, user);
+    if (!await isAssetClientReadAllowed(knex, context, result.clientId)) throw new XcitiumError('Permission denied: Cannot read assets.');
+  }
+  return result;
 });
 
 export const importXcitiumDevices = action('update', async (user, tenant, input: {
@@ -148,6 +168,11 @@ export const importXcitiumDevices = action('update', async (user, tenant, input:
   const parsed = z.object({ mappingId: z.string().uuid(), clientId: z.string().uuid(), devices: xcitiumDeviceSelectionsSchema }).strict().safeParse(input);
   if (!parsed.success) throw new XcitiumError('Select between 1 and 200 devices from a mapped company.');
   if (!await hasPermission(user, 'asset', 'create') || !await hasPermission(user, 'asset', 'update')) {
+    throw new XcitiumError('Permission denied: Cannot sync assets.');
+  }
+  const { knex } = await createTenantKnex();
+  const context = await createAssetReadContext(knex, tenant, user);
+  if (!await isAssetClientActionAllowed(knex, tenant, context, parsed.data.clientId, 'update')) {
     throw new XcitiumError('Permission denied: Cannot sync assets.');
   }
   return syncXcitiumDeviceBatch(tenant, parsed.data.mappingId, user.user_id, parsed.data.devices, { expectedClientId: parsed.data.clientId });

@@ -8,6 +8,15 @@ vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_user: unknown, re
 vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTierAccess: h.tier }));
 vi.mock('@alga-psa/core/secrets', () => ({ getSecretProviderInstance: async () => ({ getTenantSecret: h.getSecret, setTenantSecret: h.setSecret }) }));
 vi.mock('@alga-psa/shared/rmm/moveRmmOrganizationAssets', () => ({ moveRmmOrganizationAssets: vi.fn() }));
+// The client/asset-scope kernel is infrastructure (see OPAQUE_PATH in
+// readAuthorizationCoverage.contract.test.ts); these actions' own tests cover
+// the hasPermission boundary, not the kernel's own scope narrowing.
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({ createClientScopeContext: async () => ({ permits: async () => h.allowed }) }));
+vi.mock('@alga-psa/authorization/assetReadAuthorization', () => ({
+  createAssetReadContext: async () => ({}),
+  isAssetClientReadAllowed: async () => h.allowed,
+  isAssetClientActionAllowed: async () => h.allowed,
+}));
 vi.mock('../../../../lib/integrations/xcitium/service', () => ({ buildXcitiumClient: h.build, discoverXcitiumCompanies: h.discover, syncXcitiumCompany: h.sync, listXcitiumCompanyDevices: h.list, syncXcitiumDeviceBatch: h.batch }));
 vi.mock('@alga-psa/db', () => {
   const knex: any = { fn: { now: () => 'now' }, raw: vi.fn() };
@@ -38,7 +47,7 @@ const user = { user_id: 'actor' };
 const context = { tenant: 'tenant-a' };
 // withAuth is replaced with its authenticated callback for these tests.
 const invoke = (action: unknown, ...args: unknown[]) => (action as any)(user, context, ...args);
-beforeEach(() => { vi.clearAllMocks(); h.allowed = true; h.deniedPermissions = []; h.mapping = undefined; h.updateCount = 1; h.writes = []; h.filters = []; h.existing = undefined; h.getSecret.mockResolvedValue('STORED-SECRET'); h.build.mockReset().mockResolvedValue({ knex: { fn: { now: () => 'now' } }, integration: { integration_id: 'integration', instance_url: 'https://example-msp.itsm-us1.comodo.com', updated_at: new Date('2026-11-25T12:00:00.123Z'), configuration_version: h.version }, client: { listCompanies: async () => [] } }); });
+beforeEach(() => { vi.clearAllMocks(); h.allowed = true; h.deniedPermissions = []; h.mapping = undefined; h.updateCount = 1; h.writes = []; h.filters = []; h.existing = undefined; h.getSecret.mockResolvedValue('STORED-SECRET'); h.build.mockReset().mockResolvedValue({ knex: { fn: { now: () => 'now' } }, integration: { integration_id: 'integration', instance_url: 'https://example-msp.itsm-us1.comodo.com', updated_at: new Date('2026-11-25T12:00:00.123Z'), configuration_version: h.version }, client: { listCompanies: async () => [] } }); h.list.mockReset().mockResolvedValue({ clientId: null, devices: [] }); });
 
 describe('Xcitium authenticated actions', () => {
   it.each([undefined, {}, { id: 10 }, { id: 10, uuid: 'invalid' }])('refuses unbounded device imports at the server action boundary', async selection => {
