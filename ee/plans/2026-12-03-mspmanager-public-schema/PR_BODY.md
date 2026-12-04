@@ -1,3 +1,22 @@
+AMP ticket and comment exports now read PostgreSQL timestamps as text and
+preserve their fractional seconds through UTC serialization. Reimporting two
+comments within the same millisecond retains their chronological order.
+Teams ticket searches now use the shared tenant-scoped origin lookup before
+limiting results, with source-number field authorization and public-link
+visibility. Bot commands, natural-language resolution, and message extensions
+pass the viewer context. External Systems settings now translates Previous PSA
+using the existing tickets namespace while retaining custom labels.
+
+Validation for these three review findings: 83 tests passed across seven
+focused suites, covering export timestamp precision, Teams origin visibility,
+tenant isolation, filtering/limits, existing Teams handlers, action metadata,
+and German settings rendering. Export query tests use compiled PostgreSQL SQL
+and in-memory fixtures; they are not a live PostgreSQL round-trip claim.
+No browser walkthrough, database-backed importer suite, or live worker check
+was performed in this round. The latest operator instruction assigns full
+browser acceptance to the pipeline; actual apply and recovery remain
+unverified. No external resources were created and no push or merge occurred.
+
 MSP Manager comment conversion now matches contact emails only when they identify
 one distinct source contact. Shared addresses preserve the recorded author as
 text, independent of feed order, including Users email lookups. An ambiguous

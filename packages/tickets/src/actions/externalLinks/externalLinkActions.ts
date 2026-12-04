@@ -90,6 +90,7 @@ export interface ITicketExternalLinkView {
 export interface ExternalSystemOption {
   key: string;
   label: string;
+  labelKey?: string;
   icon: string;
   urlTemplate?: string;
   allowTextIdentity?: boolean;
@@ -495,6 +496,7 @@ export const listExternalSystems = withAuth(
       return definitions.map((definition) => ({
         key: definition.key,
         label: definition.label,
+        labelKey: definition.labelKey,
         icon: definition.icon,
         urlTemplate: definition.urlTemplate,
         allowTextIdentity: definition.allowTextIdentity,
