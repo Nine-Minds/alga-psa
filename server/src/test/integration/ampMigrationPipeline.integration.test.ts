@@ -1864,6 +1864,12 @@ describe('AMP migration pipeline integration', () => {
       const contact = await tenantTable(fixture.tenantId, 'contacts')
         .where({ email: 'jane.doe@acme.example' })
         .first();
+      // pg's type parser turns the raw reads above into Date objects, which
+      // cannot hold the microseconds the REST path projects as text. Compare
+      // the response against the stored instants rendered the same way.
+      const storedStamps = await tenantTable(fixture.tenantId, 'comments')
+        .select(db.raw(`to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS stamp`))
+        .orderBy('comments.created_at', 'asc');
       // Read the rows the real applier/model inserted, without fabricating a
       // markdown_content value as the earlier service-only test did.
       const service = new TicketService();
@@ -1875,7 +1881,12 @@ describe('AMP migration pipeline integration', () => {
           { tenant: fixture.tenantId, userId: fixture.ownerUserId } as any, { contentFormat: 'markdown' });
         expect(compact.map(row => row.markdown_content)).toEqual(comments.map((row: any) => row.note));
         expect(compact[2].created_by_name).toBe('Alex Burke (Example MSP)');
-        expect(compact.map(row => row.created_at)).toEqual(comments.map((row: any) => row.created_at));
+        expect(compact.map(row => row.created_at)).toEqual(storedStamps.map((row: any) => row.stamp));
+        expect(compact.map(row => row.created_at)).toEqual([
+          '2024-04-01T09:00:00.000000Z',
+          '2024-04-02T09:00:00.000000Z',
+          '2024-04-03T09:00:00.000000Z',
+        ]);
       } finally {
         connection.mockRestore();
         visibility.mockRestore();

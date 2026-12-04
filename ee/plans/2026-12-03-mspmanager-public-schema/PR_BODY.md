@@ -257,3 +257,71 @@ jsdom's (`setItem is not a function`); packages/tickets/src/test/setup.ts lacks
 the stub that server and packages/integrations carry, and neither that setup
 file nor TicketingDashboard.tsx is touched anywhere on this branch, so the gap
 is identical on main and environment-only (CI runs Node 20).
+
+Review-round fixes (two reproduced defects):
+
+1. Localized bundle refusal was keyed to a path no locale shipped. The new
+   "more than one ticket matches this number" refusal that
+   `findTicketByNumberAction` returns once an imported source number can
+   collide with an Alga `ticket_number` carried the key
+   `features/tickets:errors.bundle.ambiguousNumber`, but the copy had been
+   added under `bulk.bundle.ambiguousNumber`. `localizeActionError` found no
+   entry and fell back to the English `message`, so all ten translated locales
+   rendered English while the translated sentence sat unused. The copy now
+   lives at `errors.bundle.ambiguousNumber`, beside the fifteen other refusals
+   this action returns, in en/de/es/fr/it/nl/pl/pt/sv with the pseudo-locales
+   regenerated from en. `scripts/validate-translations.cjs`,
+   `tools/i18n/audit-all.cjs` and the glossary/template-parity gates pass
+   (41790 keys per locale, 0 untranslated, 0 forbidden).
+
+   `packages/tickets/src/actions/ticketBundleActions.messageKeys.test.ts` now
+   guards the whole class of defect for this file: it extracts every
+   `features/tickets:` message key from the action source and requires each to
+   resolve in all eleven locale packs. The locale parity gate compares locales
+   to each other, not code to locales, so it could not have caught this.
+   Reverting the locale move reproduces the failure (all 11 locales reported
+   unresolved); with the move the test passes.
+
+2. The Part A comment-history acceptance test compared values of two different
+   types. `TicketService.getTicketComments` projects `created_at` as
+   microsecond text so imported history can be reordered, while a raw knex read
+   goes through pg's `timestamptz` parser and always yields a `Date`, so
+   `expect(compact.map(r => r.created_at)).toEqual(comments.map(r => r.created_at))`
+   could never hold. The test now renders the stored instants with the same
+   `to_char` projection and compares the response against those, plus the three
+   literal microsecond stamps the fixture imports, which keeps the original
+   intent (the response preserves each comment's own instant and order) without
+   comparing text to `Date`.
+
+   Lane result: `cd server && TEST_DB_NAME=amp_pipeline_mc5_test
+   TEST_DB_PORT=5432 npx vitest run --config vitest.amp-existing.config.ts
+   --testNamePattern='^(?!.*persists typed custom asset fields).*'` →
+   36 passed, 1 skipped. The disposable `amp_pipeline_mc5_test` database was
+   dropped afterwards.
+
+Lane prerequisite for the one excluded test (pre-existing, not this card):
+`persists typed custom asset fields through isolated Temporal forwarding` fails
+in that lane as `client2.xGroupCreate is not a function`, which is
+`server/src/test/stubs/redis.ts` — `server/vitest.config.ts:439` aliases the
+bare `redis` specifier to a never-connecting stub unless `REAL_REDIS=1`, and
+`vi.resetModules()` inside the test cannot undo a config-level alias. Run it on
+its own with `REAL_REDIS=1 TEST_DB_NAME=amp_pipeline_mc5_test TEST_DB_PORT=5432
+npx vitest run --config vitest.amp-existing.config.ts --testNamePattern='persists
+typed custom asset fields'` → passes (5.9s), which is end-to-end evidence that
+migration_apply forwarding through Temporal and Redis event publication works.
+`REAL_REDIS=1` must not be set for the whole lane: the other 36 tests then bind
+to the shared development Redis under the default prefix and the isolated-Redis
+test fails. Both `vitest.amp-existing.config.ts` and that test predate this
+branch and are unchanged by it, so the lane gap is main's, not this card's; no
+config was changed here.
+
+Environment prerequisite re-checked (read-only). The mc5 dev server
+(`next dev -p 3105`, PID 82538) and its Temporal worker (PID 82540) both
+started at 19:12 on 2026-12-03, one minute after `server/.env` gained
+`DB_HOST_ADMIN=127.0.0.1` / `DB_PORT_ADMIN=5432`, so the live process already
+carries the admin connection the apply lock requires and needs no restart.
+Migration `70ceca1d-c9d9-444b-b3bc-c0fac648774f` is no longer stuck queued: it
+now reads `failed` with `completed_at` 2026-12-03T16:25:31Z, which the recovery
+path sets and which leaves the job re-configurable and re-preflightable. No
+database or service state was changed; the only writes in this round are the
+source files above.
