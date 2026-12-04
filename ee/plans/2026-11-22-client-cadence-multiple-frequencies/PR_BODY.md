@@ -220,4 +220,3 @@ answerable one, not a dead end), `useContractLinePresetSelection`
 The committed reproduction covers six monthly windows: the quarterly fixed line
 charges 900.00 per window and the annual line charges 12,000.00 per window, with
 monthly valuations matching those amounts. No engine amount changes were made.
-Focused verification for this review is recorded in [REVIEW_ABC.md](REVIEW_ABC.md).
