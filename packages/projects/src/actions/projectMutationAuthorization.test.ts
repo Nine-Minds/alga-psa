@@ -34,7 +34,14 @@ const state = vi.hoisted(() => ({
     email_reply_tokens: ['tenant', 'token_id', 'project_id', 'created_at', 'updated_at'],
     user_preferences: ['tenant', 'user_id', 'setting_name', 'setting_value', 'created_at', 'updated_at'],
     statuses: ['tenant', 'status_id', 'name', 'status_type', 'is_closed', 'created_at', 'updated_at'],
+    project_phase_rate_overrides: ['tenant', 'rate_override_id', 'phase_id', 'service_id', 'rate', 'override_service_id', 'created_at', 'updated_at'],
+    project_billing_schedule_entries: ['tenant', 'schedule_entry_id', 'config_id', 'entry_type', 'description', 'amount', 'percentage', 'trigger_type', 'phase_id', 'status', 'created_at', 'updated_at'],
+    comment_threads: ['tenant', 'thread_id', 'project_task_id', 'root_comment_id', 'is_internal', 'reply_count', 'last_activity_at', 'email_message_id', 'email_references', 'email_provider_thread_id', 'created_at', 'created_by'],
+    project_billing_configs: ['tenant', 'config_id', 'project_id', 'billing_model', 'total_price', 'currency', 'invoice_mode', 'contract_id', 'cap_amount', 'cap_behavior', 'cap_notify_thresholds', 'deposit_treatment', 'is_taxable', 'tax_region', 'created_at', 'updated_at'],
+    project_billing_cap_usage: ['tenant', 'cap_usage_id', 'config_id', 'billed_amount', 'written_down_amount', 'notified_thresholds', 'updated_at'],
   } as Record<string, string[]>,
+  databaseForeignKeys: [] as Array<{ child_table: string; parent_table: string; child_columns: string[]; parent_columns: string[]; delete_rule: 'CASCADE' | 'SET NULL' | 'NO ACTION' | 'RESTRICT' }>,
+  databaseRows: {} as Record<string, Array<Record<string, unknown>>>,
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -42,19 +49,21 @@ vi.mock('@alga-psa/auth', () => ({
   withOptionalAuth: (fn: (...args: any[]) => unknown) => (...args: unknown[]) => fn({ user_id: 'u1', user_type: 'internal', roles: [] }, { tenant: 't1' }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_user: unknown, _resource: string, action: string) => !(state.coarseUpdateDenied && action === 'update') }));
-vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: async () => ({ knex: {} }),
-  withTransaction: async (_db: unknown, fn: (trx: unknown) => unknown) => fn({}),
-  registerAfterCommit: vi.fn(),
-  tenantDb: () => ({
-    table(name: string) {
+vi.mock('@alga-psa/db', () => {
+  const makeTable = (name: string) => {
       const builder: any = {
-        where: (conditions: Record<string, string> | string) => {
+        where: (conditions: Record<string, string> | string | ((this: any) => void)) => {
+          if (typeof conditions === 'function') conditions.call(builder);
           if (typeof conditions === 'object' && conditions['pt.task_id'] === 'foreign-task') state.foreignTask = true;
+          return builder;
+        },
+        orWhere: (conditions: Record<string, string> | string | ((this: any) => void)) => {
+          if (typeof conditions === 'function') conditions.call(builder);
           return builder;
         },
         whereNull: () => builder,
         whereIn: () => builder,
+        orWhereIn: () => builder,
         orderBy: () => builder,
         join: (_table: string, callback: (this: any) => void) => {
           callback.call({ on() { return this; }, andOn() { return this; } });
@@ -64,10 +73,11 @@ vi.mock('@alga-psa/db', () => ({
         select: () => builder,
         columnInfo: async () => Object.fromEntries((state.schemaColumns[name] ?? ['id']).map((column) => [column, { type: 'text' }])),
         then: (resolve: (rows: unknown[]) => unknown, reject: (error: unknown) => unknown) => Promise.resolve(
-          name.includes('project_status_mappings') ? state.statusProjects.map((project_id) => ({ project_id }))
+          state.databaseRows[name]
+            ?? (name.includes('project_status_mappings') ? state.statusProjects.map((project_id) => ({ project_id }))
             : name.includes('project_task_dependencies') ? state.dependencyRows
               : name.includes('project_tasks as pt') ? state.dependencyProjectIds.map((project_id) => ({ project_id }))
-                : []
+                : [])
         ).then(resolve, reject),
         update: () => { state.writes.push(name.includes('project_billing_schedule_entries') ? 'billing' : 'phase-lifecycle'); return builder; },
         delete: () => { state.writes.push(`delete:${name}`); return Promise.resolve(1); },
@@ -78,9 +88,17 @@ vi.mock('@alga-psa/db', () => ({
         returning: async () => [{ phase_id: 'ph1', project_id: 'p1', completed_at: '2026-12-04T00:00:00.000Z' }],
       };
       return builder;
-    },
-  }),
-}));
+  };
+  const makeTrx = () => Object.assign((name: string) => makeTable(name), {
+    raw: async () => ({ rows: state.databaseForeignKeys }),
+  });
+  return {
+    createTenantKnex: async () => ({ knex: {} }),
+    withTransaction: async (_db: unknown, fn: (trx: unknown) => unknown) => fn(makeTrx()),
+    registerAfterCommit: vi.fn(),
+    tenantDb: () => ({ table: makeTable }),
+  };
+});
 vi.mock('../models/project', () => ({ default: {
   getById: async (_trx: unknown, _tenant: string, project_id: string) => ({ project_id, client_id: 'c1', assigned_to: 'u1' }),
   getPhaseById: async () => ({ phase_id: 'ph1', project_id: 'p1', completed_at: null }),
@@ -112,7 +130,17 @@ vi.mock('../lib/projectReadAuthorization', () => ({
 }));
 vi.mock('@alga-psa/core/server', () => ({
   deleteEntityWithValidation: async (_type: string, _id: string, _knex: unknown, tenant: string, onDelete: (trx: unknown, tenant: string) => Promise<void>) => {
-    await onDelete({}, tenant);
+    const trx = Object.assign((name: string) => {
+      const builder: any = {
+        columnInfo: async () => Object.fromEntries((state.schemaColumns[name] ?? ['id']).map((column) => [column, { type: 'text' }])),
+        where: () => builder,
+        whereIn: () => builder,
+        select: () => builder,
+        then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve(state.databaseRows[name] ?? []).then(resolve),
+      };
+      return builder;
+    }, { raw: async () => ({ rows: state.databaseForeignKeys }) });
+    await onDelete(trx, tenant);
     return { deleted: true, canDelete: true };
   },
 }));
@@ -147,6 +175,8 @@ describe('project child mutation authorization', () => {
     state.dependencyProjectIds = [];
     state.coarseUpdateDenied = false;
     state.deletingPhaseIds = [];
+    state.databaseForeignKeys = [];
+    state.databaseRows = {};
   });
 
   it.each(['phase', 'structure', 'status'] as const)('%s rejects a denied effective update decision after an allowed clean read', async (action) => {
@@ -347,6 +377,63 @@ describe('project child mutation authorization', () => {
     'project_task_comment_reactions.emoji',
     'project_task_comment_reactions.reaction_id',
   ] as const;
+
+  const setDatabaseDeletionFixture = () => {
+    state.deletingPhaseIds = ['ph1'];
+    state.deletingTaskIds = ['task1'];
+    state.databaseForeignKeys = [
+      { child_table: 'project_status_mappings', parent_table: 'project_phases', child_columns: ['tenant', 'phase_id'], parent_columns: ['tenant', 'phase_id'], delete_rule: 'CASCADE' },
+      { child_table: 'project_phase_rate_overrides', parent_table: 'project_phases', child_columns: ['tenant', 'phase_id'], parent_columns: ['tenant', 'phase_id'], delete_rule: 'CASCADE' },
+      { child_table: 'project_billing_schedule_entries', parent_table: 'project_phases', child_columns: ['tenant', 'phase_id'], parent_columns: ['tenant', 'phase_id'], delete_rule: 'SET NULL' },
+      { child_table: 'comment_threads', parent_table: 'project_tasks', child_columns: ['tenant', 'project_task_id'], parent_columns: ['tenant', 'task_id'], delete_rule: 'CASCADE' },
+      { child_table: 'project_billing_configs', parent_table: 'projects', child_columns: ['tenant', 'project_id'], parent_columns: ['tenant', 'project_id'], delete_rule: 'CASCADE' },
+      { child_table: 'project_billing_schedule_entries', parent_table: 'project_billing_configs', child_columns: ['tenant', 'config_id'], parent_columns: ['tenant', 'config_id'], delete_rule: 'CASCADE' },
+      { child_table: 'project_billing_cap_usage', parent_table: 'project_billing_configs', child_columns: ['tenant', 'config_id'], parent_columns: ['tenant', 'config_id'], delete_rule: 'CASCADE' },
+    ];
+    state.databaseRows = {
+      projects: [{ tenant: 't1', project_id: 'p1' }],
+      project_phases: [{ tenant: 't1', phase_id: 'ph1', project_id: 'p1' }],
+      project_tasks: [{ tenant: 't1', task_id: 'task1', phase_id: 'ph1' }],
+      project_status_mappings: [{ tenant: 't1', project_status_mapping_id: 'map1', project_id: 'p1', phase_id: 'ph1', custom_name: 'Review' }],
+      project_phase_rate_overrides: [{ tenant: 't1', rate_override_id: 'rate1', phase_id: 'ph1', rate: 2000 }],
+      project_billing_schedule_entries: [{ tenant: 't1', schedule_entry_id: 'entry1', config_id: 'config1', phase_id: 'ph1' }],
+      comment_threads: [{ tenant: 't1', thread_id: 'thread1', project_task_id: 'task1', email_message_id: 'mail1' }],
+      project_billing_configs: [{ tenant: 't1', config_id: 'config1', project_id: 'p1', billing_model: 'fixed_price' }],
+      project_billing_cap_usage: [{ tenant: 't1', cap_usage_id: 'usage1', config_id: 'config1' }],
+    };
+  };
+
+  it.each([
+    ['phase', () => deletePhase('ph1'), 'project_status_mappings.custom_name', 'project_status_mappings'],
+    ['phase', () => deletePhase('ph1'), 'project_phase_rate_overrides.rate', 'project_phase_rate_overrides'],
+    ['phase', () => deletePhase('ph1'), 'project_billing_schedule_entries.phase_id', 'project_billing_schedule_entries'],
+    ['phase', () => deletePhase('ph1'), 'comment_threads.email_message_id', 'comment_threads'],
+    ['project', () => deleteProject('p1'), 'project_phase_rate_overrides.*', 'project_phase_rate_overrides'],
+    ['project', () => deleteProject('p1'), 'comment_threads.*', 'comment_threads'],
+    ['project', () => deleteProject('p1'), 'project_billing_configs.*', 'project_billing_configs'],
+    ['project', () => deleteProject('p1'), 'project_billing_schedule_entries.*', 'project_billing_schedule_entries'],
+    ['project', () => deleteProject('p1'), 'project_billing_cap_usage.*', 'project_billing_cap_usage'],
+  ] as const)('%s deletion blocks live database FK effects for %s before writes', async (_action, remove, redactedField, protectedTable) => {
+    setDatabaseDeletionFixture();
+    const protectedRows = structuredClone(state.databaseRows[protectedTable]);
+    state.decisions.set('p1', { allowed: true, redactedFields: [redactedField] });
+
+    await remove();
+
+    expect(state.databaseRows[protectedTable]).toEqual(protectedRows);
+    expect(state.writes).toEqual([]);
+    expect(state.deleted.project || state.deleted.phase).toBe(false);
+  });
+
+  it.each([
+    ['phase', () => deletePhase('ph1'), 'phase'],
+    ['project', () => deleteProject('p1'), 'project'],
+  ] as const)('%s deletion proceeds when live FK effects are unrestricted', async (_action, remove, deletedKey) => {
+    setDatabaseDeletionFixture();
+    await remove();
+    expect(state.deleted[deletedKey]).toBe(true);
+    expect(state.writes.length).toBeGreaterThan(0);
+  });
 
   it.each([deletions[0], deletions[1]] as const)(
     '%s deletion blocks every schema field removed by task cascades',

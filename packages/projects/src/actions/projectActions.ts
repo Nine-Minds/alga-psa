@@ -56,6 +56,7 @@ import { filterAuthorizedTicketIds } from './projectTaskActions';
 import { applyTicketLinkRestriction } from '../lib/taskTicketMapping';
 import { revalidatePath } from 'next/cache';
 import { createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
+import { resolveProjectDeletionEffects, type ProjectDeletionRoot } from '../lib/projectDeletionFootprint';
 import { assertProjectChildFieldsWritable, assertProjectFieldsWritable, authorizeAndProjectProjectRecords, authorizeProjectRecordsForDisplay, isProjectChildFieldRedacted, isProjectFieldRedacted, isWholeProjectRedacted, projectRecord, PROJECT_SEARCH_INDEX_FIELD_SOURCES, PROJECT_SEARCH_INDEX_TYPES, type ProjectReadDecision } from '../lib/projectReadProjection';
 import { countActiveStockClaims } from '@alga-psa/inventory/lib/staging';
 
@@ -368,12 +369,11 @@ type ProjectDeletionWrite = { resource: string; fields?: readonly string[] };
 
 async function resolveProjectDeletionFootprint(
   trx: Knex.Transaction,
-  tenant: string,
   writes: readonly ProjectDeletionWrite[],
 ): Promise<ProjectDeletionWrite[]> {
   return Promise.all(writes.map(async ({ resource, fields }) => ({
     resource,
-    fields: fields ?? Object.keys(await tenantScopedTable(trx, resource, tenant).columnInfo()),
+    fields: fields ?? Object.keys(await trx(resource).columnInfo()),
   })));
 }
 
@@ -384,27 +384,42 @@ async function assertProjectDeletionAllowed(
   projectId: string,
   writes: readonly ProjectDeletionWrite[],
   includeProjectFields = false,
+  databaseRoots: readonly ProjectDeletionRoot[] = [],
 ): Promise<void> {
   const coarseUpdateDenied = await checkPermission(user, 'project', 'update', trx);
   if (coarseUpdateDenied) throw coarseUpdateDenied;
 
-  const project = await assertProjectReadAllowed(trx, tenant, user, projectId);
-  const projectFields = includeProjectFields
-    ? Object.keys(await tenantScopedTable(trx, 'projects', tenant).columnInfo())
-    : [];
-  const deletionFootprint = await resolveProjectDeletionFootprint(trx, tenant, writes);
+  const databaseEffects = await resolveProjectDeletionEffects(trx, tenant, databaseRoots);
+  const affectedProjectIds = new Set([
+    projectId,
+    ...databaseEffects.flatMap((effect) => effect.projectIds),
+  ]);
+  const baseFootprint = await resolveProjectDeletionFootprint(trx, writes);
 
-  const authorizeUpdate = await createProjectReadAuthorizer(trx, tenant, user, 'update');
-  const updateDecision = await authorizeUpdate(project);
-  if (!updateDecision.allowed) throw new Error('Permission denied: Cannot update project');
-  if (isWholeProjectRedacted(updateDecision.redactedFields ?? [])) {
-    throw new Error('Permission denied: Cannot update redacted project field');
-  }
-  if (projectFields.length > 0) {
-    assertProjectFieldsWritable(updateDecision.redactedFields ?? [], projectFields);
-  }
-  for (const { resource, fields = [] } of deletionFootprint) {
-    assertProjectChildFieldsWritable(updateDecision.redactedFields ?? [], resource, fields);
+  for (const affectedProjectId of affectedProjectIds) {
+    const project = await assertProjectReadAllowed(trx, tenant, user, affectedProjectId);
+    const projectFields = includeProjectFields && affectedProjectId === projectId
+      ? Object.keys(await trx('projects').columnInfo())
+      : [];
+    const deletionFootprint = [
+      ...(affectedProjectId === projectId ? baseFootprint : []),
+      ...databaseEffects
+        .filter((effect) => effect.projectIds.includes(affectedProjectId))
+        .map(({ resource, fields }) => ({ resource, fields })),
+    ];
+
+    const authorizeUpdate = await createProjectReadAuthorizer(trx, tenant, user, 'update');
+    const updateDecision = await authorizeUpdate(project);
+    if (!updateDecision.allowed) throw new Error('Permission denied: Cannot update project');
+    if (isWholeProjectRedacted(updateDecision.redactedFields ?? [])) {
+      throw new Error('Permission denied: Cannot update redacted project field');
+    }
+    if (projectFields.length > 0) {
+      assertProjectFieldsWritable(updateDecision.redactedFields ?? [], projectFields);
+    }
+    for (const { resource, fields = [] } of deletionFootprint) {
+      assertProjectChildFieldsWritable(updateDecision.redactedFields ?? [], resource, fields);
+    }
   }
 }
 
@@ -1476,7 +1491,18 @@ export const deletePhase = withAuth(async (user, { tenant }, phaseId: string): P
                 .where({ phase_id: phaseId })
                 .pluck('task_id') as string[];
             const externalDependencyProjectIds = await resolveExternalDependencyProjectIds(trx, tenant, taskIds);
-            await assertProjectDeletionAllowed(trx, tenant, user as IUserWithRoles, projectId, PHASE_DELETION_WRITES);
+            await assertProjectDeletionAllowed(
+                trx,
+                tenant,
+                user as IUserWithRoles,
+                projectId,
+                PHASE_DELETION_WRITES,
+                false,
+                [
+                    { table: 'project_phases', keyColumn: 'phase_id', ids: [phaseId], projectId },
+                    { table: 'project_tasks', keyColumn: 'task_id', ids: taskIds, projectId },
+                ],
+            );
             for (const relatedProjectId of externalDependencyProjectIds) {
                 await assertProjectDeletionAllowed(trx, tenant, user as IUserWithRoles, relatedProjectId, [
                     { resource: 'project_task_dependencies' },
@@ -2203,6 +2229,11 @@ export const deleteProject = withAuth(async (
                 projectId,
                 PROJECT_DELETION_WRITES,
                 true,
+                [
+                    { table: 'projects', keyColumn: 'project_id', ids: [projectId], projectId },
+                    { table: 'project_phases', keyColumn: 'phase_id', ids: phaseIds, projectId },
+                    { table: 'project_tasks', keyColumn: 'task_id', ids: taskIds, projectId },
+                ],
             );
             for (const relatedProjectId of externalDependencyProjectIds) {
                 await assertProjectDeletionAllowed(
@@ -2867,6 +2898,8 @@ export const deleteProjectStatus = withAuth(async (user, { tenant }, projectId: 
                     user as IUserWithRoles,
                     affectedProjectId,
                     statusDeletionWrites,
+                    false,
+                    [{ table: 'statuses', keyColumn: 'status_id', ids: [statusId], projectId: affectedProjectId }],
                 );
             }
             await ProjectModel.deleteProjectStatus(trx, tenant, statusId);
