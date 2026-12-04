@@ -35,7 +35,7 @@ export async function discoverXcitiumCompanies(tenant: string) {
         external_organization_id: String(company.id), external_organization_name: company.name,
         auto_sync_assets: false, auto_create_tickets: false, contact_assignment_mode: 'off',
       }).onConflict(['tenant', 'integration_id', 'external_organization_id'])
-        .merge({ external_organization_name: company.name, updated_at: trx.fn.now() });
+        .merge({ external_organization_name: company.name, updated_at: new Date().toISOString() });
     }
   });
   return companies.length;

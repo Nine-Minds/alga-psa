@@ -66,7 +66,7 @@ export const saveXcitiumConfiguration = action('update', async (_user, tenant, i
       await db.table('rmm_integrations').insert({
         tenant, provider: 'xcitium', instance_url: instanceUrl, is_active: false,
         settings: JSON.stringify({ deviceSync: { enabled: false }, alertPolling: { enabled: false } }),
-      }).onConflict(['tenant', 'provider']).merge({ instance_url: instanceUrl, is_active: false, updated_at: trx.fn.now() });
+      }).onConflict(['tenant', 'provider']).merge({ instance_url: instanceUrl, is_active: false, updated_at: new Date().toISOString() });
     });
   } catch (error) {
     if (secretChanged) await secrets.setTenantSecret(tenant, XCITIUM_TOKEN_SECRET, previousToken ?? null);
