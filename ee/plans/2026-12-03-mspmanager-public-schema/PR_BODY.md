@@ -238,3 +238,22 @@ untracked files were preserved. This check created no external resources and
 changed no database or service state. The prior handoff also records a
 replacement worker that could not be signalled; host recovery should account
 for it before restarting the slot.
+
+Test-round fix (origin badge contract): the foundational commit for this card
+gave the ticket origin badge its translated "Previous PSA" label for the
+`psa_import` system that Part A links imported tickets to, but the source-text
+contract test in packages/tickets still asserted the old literal
+`systemLabel={originExternalLink?.display.label ?? null}`, so the existing
+suite went red. The assertion now reads the `systemLabel` prop expression and
+requires both the display-label fallback and the `externalLinks.previousPsa`
+translation, so it keeps checking that the badge receives a readable label
+rather than a registry key without pinning one exact formatting. No product
+code changed in this round.
+
+Full packages/tickets suite after the fix: 2587 passed, 4 failed in
+TicketingDashboard.printLabels and TicketConversation.fullPageGuard. Those four
+come from this sandbox's Node 25 experimental global `localStorage` shadowing
+jsdom's (`setItem is not a function`); packages/tickets/src/test/setup.ts lacks
+the stub that server and packages/integrations carry, and neither that setup
+file nor TicketingDashboard.tsx is touched anywhere on this branch, so the gap
+is identical on main and environment-only (CI runs Node 20).
