@@ -11,10 +11,6 @@ export default defineConfig({
   },
   resolve: {
     alias: [
-      {
-        find: /^@alga-psa\/shared\/lib\/tickets\/historicalTimestamp$/,
-        replacement: path.resolve(__dirname, '../../shared/lib/tickets/historicalTimestamp.ts'),
-      },
       // Components inside this package import their siblings through the
       // published package name; resolve those to src so tests don't need a
       // pre-built dist/.

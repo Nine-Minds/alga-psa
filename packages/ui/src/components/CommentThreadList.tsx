@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { compareHistoricalTimestamps } from '@alga-psa/shared/lib/tickets/historicalTimestamp';
+import { compareHistoricalTimestamps } from '@alga-psa/formatting/historicalTimestamp';
 
 export interface CommentThreadGroup<TComment> {
   threadId: string;
