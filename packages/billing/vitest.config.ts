@@ -63,6 +63,8 @@ export default defineConfig({
       'src/actions/voidInvoiceActions.test.ts',
       'src/actions/documentTemplateActions.existingDocument.test.ts',
       'src/components/billing-dashboard/documents/DocumentTemplateEditor.existingDocument.test.tsx',
+      // A standard layout is listed under its own name; only the "(Standard)" badge is translated.
+      'src/components/billing-dashboard/documents/DocumentTemplatesPage.standardName.test.tsx',
       'src/components/billing-dashboard/LineItem.test.tsx',
       'src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx',
       'src/components/billing-dashboard/invoicing/DraftInvoiceAdjustmentsCard.authRecovery.test.tsx',
