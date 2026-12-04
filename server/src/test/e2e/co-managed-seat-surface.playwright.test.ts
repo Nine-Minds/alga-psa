@@ -22,7 +22,7 @@ import { test, expect, type Page } from '@playwright/test';
 import crypto from 'node:crypto';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
-import { createCoManagedSeatArrangement } from '@alga-psa/co-managed/seatArrangement';
+import { createCoManagedSeatArrangement, setCoManagedSeatBoardScope } from '@alga-psa/co-managed/seatArrangement';
 import { admitCoManagedSeatRole } from '@alga-psa/co-managed/seatRole';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
@@ -216,6 +216,77 @@ test.describe('Co-managed seat: the operational surface resolves per principal (
       await expect(apiKeysTab).toHaveAttribute('aria-selected', 'true');
       await page.goto(`${baseUrl}/msp/profile`, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('[data-automation-id="edit-user-image-button"]')).toBeVisible();
+    } finally {
+      await db.destroy();
+    }
+  });
+});
+
+/**
+ * T009 (S7, F010 / F011), seat-technician steps: a seat technician adds a contact from Add Ticket.
+ *
+ * STATUS: written, NOT RUN. It needs the app server and the e2e database, and this slice was built without
+ * starting either; it is checked by the typechecker only. The server-side halves ran as database tests:
+ *   server/src/test/integration/coManagedSeatContactCreate.db.test.ts           create, other client, no client,
+ *                                                                               revoked, generic duplicate
+ *   server/src/test/integration/coManagedSeatContactCreateMigration.db.test.ts  the role grant
+ */
+test.describe('Co-managed seat: a technician adds a contact from Add Ticket (T009)', () => {
+  test('the client is fixed, saving selects the new contact, and a duplicate at another client is generic', async ({ page }) => {
+    test.setTimeout(300_000);
+    const db = createTestDbConnection();
+
+    try {
+      const tenantData = await createTenantAndLogin(db, page, { companyName: `Seat contact ${uuidv4().slice(0, 6)}` });
+      const tenant = tenantData.tenant.tenantId;
+      const ownClient = await db('clients').where({ tenant, client_id: tenantData.client!.clientId }).first();
+      const seat = await seedSeatTechnician(db, tenantData);
+
+      const arrangement = await db('co_managed_seat_arrangements').where({ tenant, client_id: ownClient.client_id }).first();
+      const boardId = uuidv4();
+      await db('boards').insert({ tenant, board_id: boardId, board_name: `Seat board ${boardId.slice(0, 6)}`, is_default: false });
+      await setCoManagedSeatBoardScope(db, { sponsorTenant: tenant, arrangementId: arrangement.arrangement_id, boards: [{ boardId, canCreate: true }] });
+
+      // A contact at another client holds an email the technician will try to reuse.
+      const otherClientName = `Other client ${uuidv4().slice(0, 6)}`;
+      const otherClientId = uuidv4();
+      await db('clients').insert({ ...ownClient, client_id: otherClientId, client_name: otherClientName });
+      const heldEmail = `held-${uuidv4().slice(0, 8)}@example.com`;
+      await db('contacts').insert({ tenant, contact_name_id: uuidv4(), client_id: otherClientId, full_name: 'Held Holder', email: heldEmail, is_inactive: false });
+
+      await signInAs(page, db, tenantData, seat);
+      await page.goto(`${baseUrl}/msp/tickets`, { waitUntil: 'domcontentloaded' });
+      await page.locator('#add-ticket-button').click();
+      await expect(page.locator('#quick-add-ticket-dialog')).toBeVisible();
+
+      const openQuickAddContact = async () => {
+        await page.locator('[id$="-contact"]').first().click();
+        await page.getByText('Add new contact', { exact: true }).click();
+        await expect(page.locator('#quick-add-contact-dialog')).toBeVisible();
+        // The client is the arrangement's, read-only, with no picker and so no add-client option.
+        await expect(page.locator('#quick-add-contact-client-fixed')).toHaveValue(ownClient.client_name);
+        await expect(page.locator('#quick-add-contact-client')).toHaveCount(0);
+        await expect(page.getByText('Add new client', { exact: false })).toHaveCount(0);
+      };
+
+      // A duplicate of an email held at another client: the generic message, naming neither contact nor client.
+      await openQuickAddContact();
+      await page.locator('#quick-add-contact-name').fill('Duplicate Attempt');
+      await page.locator('#quick-add-contact-email').fill(heldEmail);
+      await page.locator('#quick-add-contact-submit').click();
+      await expect(page.locator('#quick-add-contact-dialog')).toContainText(/already in use/i);
+      await expect(page.locator('#quick-add-contact-dialog')).not.toContainText(otherClientName);
+      await expect(page.locator('#quick-add-contact-dialog')).not.toContainText('Held Holder');
+      await expect(page.locator('#quick-add-contact-existing-offer')).toHaveCount(0);
+      await page.locator('#quick-add-contact-email').fill(`new-${uuidv4().slice(0, 8)}@example.com`);
+      await page.locator('#quick-add-contact-name').fill('Added By Technician');
+
+      // Saving creates the contact at the arrangement's client and selects it on the ticket.
+      await page.locator('#quick-add-contact-submit').click();
+      await expect(page.locator('#quick-add-contact-dialog')).toHaveCount(0);
+      await expect(page.locator('#quick-add-ticket-dialog')).toContainText('Added By Technician');
+      const created = await db('contacts').where({ tenant, full_name: 'Added By Technician' }).first();
+      expect(created?.client_id).toBe(ownClient.client_id);
     } finally {
       await db.destroy();
     }
