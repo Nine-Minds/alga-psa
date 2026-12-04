@@ -1660,18 +1660,21 @@ export const getAvailableServicesAndTickets = withAuth(async (
     const tickets = canReadTickets ? await withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
       const visibility = await getClientContactVisibilityContext(trx, tenant, currentUser.contact_id!);
-      const rows = await applyTicketVisibilityFilter(scopedDb.table('tickets'), visibility, {
-        boardColumn: 'tickets.board_id', contactColumn: 'tickets.contact_name_id',
-        billingProfileColumn: 'tickets.billing_profile_id', watchListColumn: 'tickets.attributes',
-        sharedWorkspaceTickets: { ticketIdColumn: 'tickets.ticket_id', closedColumn: 'tickets.is_closed' },
-      })
-        .where({
-          client_id: clientId
+      // The visibility filter hands back an untyped builder, so name the
+      // selected shape here rather than letting the rows decay to `any`.
+      const rows: Array<{ ticket_id: string; ticket_number: string; title: string }> =
+        await applyTicketVisibilityFilter(scopedDb.table('tickets'), visibility, {
+          boardColumn: 'tickets.board_id', contactColumn: 'tickets.contact_name_id',
+          billingProfileColumn: 'tickets.billing_profile_id', watchListColumn: 'tickets.attributes',
+          sharedWorkspaceTickets: { ticketIdColumn: 'tickets.ticket_id', closedColumn: 'tickets.is_closed' },
         })
-        .whereNull('closed_at')
-        .select('ticket_id', 'ticket_number', 'title')
-        .orderBy('entered_at', 'desc')
-        .limit(50); // Limit to recent 50 tickets
+          .where({
+            client_id: clientId
+          })
+          .whereNull('closed_at')
+          .select('ticket_id', 'ticket_number', 'title')
+          .orderBy('entered_at', 'desc')
+          .limit(50); // Limit to recent 50 tickets
       // Only public origin links on tickets already authorized for this client
       // may reach the browser. Keep separate tickets when source numbers overlap.
       const canReadOrigins = rows.length > 0 && await canSearchTicketOrigins(trx, tenant, currentUser);
