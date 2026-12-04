@@ -166,12 +166,34 @@ export function expandPriceBookSheet(
       }
     }
     for (const target of priceColumns) {
-      const text = cell(target);
-      if (text !== undefined) cells.push({ text, currency: priceColumnCurrency(target) as string, suffix: priceColumnCurrency(target) as string });
+      const currency = priceColumnCurrency(target) as string;
+      const headers = targetHeaders.get(target) ?? [];
+      const populated = headers.flatMap((header, index) => {
+        const text = row[header];
+        return typeof text === 'string' && text.trim().length > 0
+          ? [{ text: text.trim(), currency, sourceIndex: index + 1 }]
+          : [];
+      });
+      if (populated.length > 1) {
+        warn(n, 'CSV_CONFLICTING_PRICE_COLUMNS', `${populated.map(({ text }) => text).join(' / ')} are both mapped to ${currency}; both values are preserved and the duplicate price rows will be blocked for resolution.`);
+      }
+      cells.push(...populated.map(({ text, sourceIndex }) => ({
+        text,
+        currency,
+        suffix: populated.length === 1
+          ? generic !== undefined && rowCurrency === currency ? `${currency}-COLUMN-${sourceIndex}` : currency
+          : `${currency}-${sourceIndex}`,
+      })));
     }
 
     if (cells.length === 0 && !itemRecordCreated) {
       warn(n, 'CSV_MISSING_REQUIRED', 'the row has no price and creates no item; it was skipped.');
+    }
+    if (cells.length === 0 && itemRecordCreated) {
+      // Keep the attempted item visible in the price plan and block its
+      // dependent create. A price book import must not silently create a
+      // catalog item with no usable price.
+      cells.push({ text: '', error: 'price_missing', suffix: 'NO_PRICE' });
     }
 
     for (const priceCell of cells) {

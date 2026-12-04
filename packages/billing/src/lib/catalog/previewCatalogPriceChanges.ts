@@ -15,6 +15,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
+import { normalizeCadenceBillingCycle } from '../cadenceVocabulary';
 import {
   loadFixedLineRateInputs,
   toResolverInput,
@@ -56,6 +57,8 @@ export interface CatalogPriceChangePreviewRow {
   currentRateCents: number | null;
   newRateCents: number | null;
   deltaCents: number;
+  servicePeriodStart: string;
+  servicePeriodEnd: string;
   reason: string | null;
   /** The changed services this line uses (one entry per service whose change reached the line's currency). */
   serviceIds: string[];
@@ -70,6 +73,15 @@ export interface CatalogPriceChangesPreview {
   excluded: CatalogPriceChangePreviewRow[];
   /** Monthly revenue change of the `willChange` rows, per contract currency. */
   totalMonthlyDeltaByCurrency: Record<string, number>;
+}
+
+function monthlyEquivalentCents(amountCents: number, billingFrequency: string): number {
+  const cadence = normalizeCadenceBillingCycle(billingFrequency);
+  const months = cadence === 'quarterly' ? 3
+    : cadence === 'semi-annually' ? 6
+      : cadence === 'annually' ? 12
+        : 1;
+  return Math.round(amountCents / months);
 }
 
 export interface PreviewCatalogPriceChangesOptions {
@@ -483,6 +495,8 @@ export async function previewCatalogPriceChanges(
       clientName: bundle.clientId ? clientNameById.get(bundle.clientId) ?? null : null,
       currency: bundle.currency,
       provenance,
+      servicePeriodStart: periodForLine?.start ?? effectiveDate,
+      servicePeriodEnd: periodForLine?.end ?? addOneMonth(effectiveDate),
       serviceIds: applicable.length > 0 ? [...new Set(applicable.map((change) => change.serviceId))] : lineServiceIds,
     };
     const exclude = (reason: string) => excluded.push({
@@ -600,7 +614,8 @@ export async function previewCatalogPriceChanges(
     // catalog changes that affect a schedule's fixed-service base.
     if (row.deltaCents !== 0) {
       willChange.push(row);
-      totalMonthlyDeltaByCurrency[bundle.currency] = (totalMonthlyDeltaByCurrency[bundle.currency] ?? 0) + row.deltaCents;
+      totalMonthlyDeltaByCurrency[bundle.currency] = (totalMonthlyDeltaByCurrency[bundle.currency] ?? 0)
+        + monthlyEquivalentCents(row.deltaCents, bundle.billingFrequency);
     } else if (provenance === 'unreviewed') {
       unreviewed.push({ ...row, provenance: 'unreviewed' });
     } else {

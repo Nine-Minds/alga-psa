@@ -14,6 +14,7 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@alga-psa/ui/components/DropdownMenu';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import type { ColumnDefinition } from '@alga-psa/types';
 import {
@@ -41,6 +42,7 @@ const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1)
 export default function PriceBooksTab(): React.JSX.Element {
   const { t } = useTranslation('msp/billing-settings');
   const { formatDate } = useFormatters();
+  const format = useCurrencyFormat();
   const [books, setBooks] = React.useState<PriceBookSummary[]>([]);
   const [importOpen, setImportOpen] = React.useState(false);
   const [confirm, setConfirm] = React.useState<{ kind: 'withdraw' | 'discard'; book: PriceBookSummary } | null>(null);
@@ -48,6 +50,14 @@ export default function PriceBooksTab(): React.JSX.Element {
   const reactivateRequestId = React.useRef(0);
   const [reactivatePending, setReactivatePending] = React.useState(false);
   const [reactivatePreviewKey, setReactivatePreviewKey] = React.useState<string | null>(null);
+  const reactivationImpactColumns: ColumnDefinition<MakeActiveAgainPreview['impact']['willChange'][number]>[] = [
+    { title: t('priceBooks.reactivate.columns.client', { defaultValue: 'Client' }), dataIndex: 'clientName', render: (value: string | null) => value ?? '—' },
+    { title: t('priceBooks.reactivate.columns.contract', { defaultValue: 'Contract' }), dataIndex: 'contractName', render: (value: string | null) => value ?? '—' },
+    { title: t('priceBooks.reactivate.columns.line', { defaultValue: 'Contract line' }), dataIndex: 'contractLineName', render: (value: string | null) => value ?? '—' },
+    { title: t('priceBooks.reactivate.columns.period', { defaultValue: 'Service period' }), dataIndex: 'servicePeriodStart', render: (_: string, row) => `${formatDate(new Date(`${row.servicePeriodStart}T00:00:00`))} – ${formatDate(new Date(`${row.servicePeriodEnd}T00:00:00`))}` },
+    { title: t('priceBooks.reactivate.columns.currency', { defaultValue: 'Currency' }), dataIndex: 'currency' },
+    { title: t('priceBooks.reactivate.columns.rate', { defaultValue: 'Current → restored' }), dataIndex: 'currentRateCents', render: (_: number | null, row) => row.currentRateCents === null || row.newRateCents === null ? (row.reason ?? '—') : `${format.money(row.currentRateCents, row.currency)} → ${format.money(row.newRateCents, row.currency)}` },
+  ];
 
   const load = React.useCallback(async () => {
     const result = await listPriceBooksAction();
@@ -181,9 +191,17 @@ export default function PriceBooksTab(): React.JSX.Element {
             {reactivatePending && <p id="price-book-reactivate-preview-pending" className="text-sm text-gray-600">{t('priceBooks.reactivate.previewPending', { defaultValue: 'Updating impact preview…' })}</p>}
             {!reactivatePending && !reactivate.preview && <p id="price-book-reactivate-preview-failed" className="text-sm text-destructive">{t('priceBooks.reactivate.previewFailed', { defaultValue: 'Impact preview is unavailable. Change the date to try again.' })}</p>}
             {reactivate.preview && reactivatePreviewKey === `${reactivate.book.price_book_id}|${iso(reactivate.date)}` && (
-              <p id="price-book-reactivate-impact" className="text-sm">
-                {t('priceBooks.reactivate.impact', { defaultValue: '{{willChange}} contract lines will change, {{custom}} keep a custom price, {{unreviewed}} are not yet reviewed.', willChange: reactivate.preview.impact.willChange.length, custom: reactivate.preview.impact.custom.length, unreviewed: reactivate.preview.impact.unreviewed.length })}
-              </p>
+              <div id="price-book-reactivate-impact" className="space-y-3 text-sm">
+                {(['willChange', 'custom', 'unreviewed', 'excluded'] as const).map((key) => (
+                  <section key={key} id={`price-book-reactivate-${key}`} className="space-y-1">
+                    <h3 className="font-medium">{t(`priceBooks.reactivate.sections.${key}`, { defaultValue: { willChange: 'Will change', custom: 'Keep custom price', unreviewed: 'Not yet reviewed', excluded: 'Excluded' }[key] })} ({reactivate.preview!.impact[key].length})</h3>
+                    {reactivate.preview!.impact[key].length > 0 && <DataTable id={`price-book-reactivate-${key}-table`} data={reactivate.preview!.impact[key]} columns={reactivationImpactColumns} pagination pageSize={5} />}
+                  </section>
+                ))}
+                {Object.entries(reactivate.preview.impact.totalMonthlyDeltaByCurrency).map(([currency, delta]) => (
+                  <p key={currency}>{t('priceBooks.reactivate.monthlyImpact', { defaultValue: 'Monthly impact ({{currency}}): {{amount}}', currency, amount: format.moneySigned(delta, currency) })}</p>
+                ))}
+              </div>
             )}
             <div className="flex justify-end gap-2">
               <Button id="price-book-reactivate-cancel" variant="outline" onClick={() => setReactivate(null)}>{t('priceBooks.import.cancel', { defaultValue: 'Cancel' })}</Button>

@@ -334,33 +334,53 @@ export async function executeMigrationJob(migrationJobId: string): Promise<{ job
     // mappings and the finalizer can safely complete publication.
     const reset = await db.table('migration_jobs')
       .where({ migration_job_id: migrationJobId, state: job.state })
-      .update({ state: 'ready', cancel_requested_at: null, error: null, updated_at: knex.fn.now() });
+      .update({ state: 'ready', job_id: null, cancel_requested_at: null, error: null, updated_at: knex.fn.now() });
     if (Number(reset) === 0) throw new Error('The import state changed while recovery was starting. Check its saved status before retrying.');
   }
+
+  // Reserve dispatch before enqueueing. A fast worker may begin before
+  // scheduleJob resolves, so dispatch completion must never write `queued`
+  // over a newer worker or cancellation state.
+  const reserved = await db.table('migration_jobs')
+    .where({ migration_job_id: migrationJobId, state: 'ready' })
+    .whereNull('job_id')
+    .update({ state: 'queued', queued_at: knex.fn.now(), updated_at: knex.fn.now() });
+  if (Number(reserved) === 0) throw new Error('The migration job changed while dispatch was starting. Check its saved status before retrying.');
 
   // AMP apply must use the same edition-aware runner that registers its worker
   // handler. The legacy JobService always enqueues through pg-boss, which can
   // be consumed by an unrelated CE worker in an enterprise deployment.
-  await initializeJobRunner();
-  const runner = await getJobRunner();
-  const { jobId } = await runner.scheduleJob('migration_apply', {
-    tenantId: tenant,
-    metadata: { user_id: userId, migrationJobId },
-    migrationJobId,
-    userId,
-  });
+  let jobId: string | undefined;
+  try {
+    await initializeJobRunner();
+    const runner = await getJobRunner();
+    ({ jobId } = await runner.scheduleJob('migration_apply', {
+      tenantId: tenant,
+      metadata: { user_id: userId, migrationJobId },
+      migrationJobId,
+      userId,
+    }));
+  } catch (error) {
+    await db.table('migration_jobs').where({ migration_job_id: migrationJobId, state: 'queued' }).whereNull('job_id').update({
+      state: 'failed', error: (error as Error).message, updated_at: knex.fn.now(),
+    });
+    throw error;
+  }
   if (!jobId) {
+    await db.table('migration_jobs').where({ migration_job_id: migrationJobId, state: 'queued' }).whereNull('job_id').update({
+      state: 'failed', error: 'Migration job scheduling completed without returning a job id.', updated_at: knex.fn.now(),
+    });
     throw new Error('Migration job scheduling completed without returning a job id.');
   }
 
-  await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
-    state: 'queued',
+  const recorded = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).whereNull('job_id').update({
     job_id: jobId,
-    queued_at: knex.fn.now(),
-    cancel_requested_at: null,
-    error: null,
     updated_at: knex.fn.now(),
   });
+  if (Number(recorded) === 0) {
+    const current = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
+    if (!current || !current.job_id) throw new Error('The migration job was scheduled but its runner ID could not be recorded. Check its saved status before retrying.');
+  }
 
   return { jobId };
 }

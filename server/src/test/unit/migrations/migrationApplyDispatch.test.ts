@@ -11,8 +11,11 @@ const mocks = vi.hoisted(() => ({
   table: vi.fn(),
   where: vi.fn(),
   first: vi.fn(),
+  whereNull: vi.fn(),
+  whereIn: vi.fn(),
   update: vi.fn(),
 }));
+let jobState = 'ready';
 
 vi.mock('@alga-psa/db', async importOriginal => ({
   ...await importOriginal<any>(),
@@ -29,14 +32,20 @@ import { executeMigrationJob } from '../../../lib/migrations/migrationActions';
 describe('executeMigrationJob dispatch', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    jobState = 'ready';
     mocks.getCurrentUser.mockResolvedValue({ tenant: 'tenant-1', user_id: 'user-1' });
     mocks.hasPermission.mockResolvedValue(true);
     mocks.createTenantKnex.mockResolvedValue({ knex: { fn: { now: () => 'database-now' } } });
     mocks.tenantDb.mockReturnValue({ table: mocks.table });
     mocks.table.mockReturnValue({ where: mocks.where });
-    mocks.where.mockReturnValue({ first: mocks.first, update: mocks.update });
+    mocks.where.mockReturnValue({ first: mocks.first, update: mocks.update, whereNull: mocks.whereNull, whereIn: mocks.whereIn });
+    mocks.whereNull.mockReturnValue({ update: mocks.update });
+    mocks.whereIn.mockReturnValue({ first: vi.fn().mockResolvedValue(null) });
     mocks.first.mockResolvedValue({ migration_job_id: 'migration-1', state: 'ready' });
-    mocks.update.mockResolvedValue(1);
+    mocks.update.mockImplementation(async (values: { state?: string }) => {
+      if (values.state) jobState = values.state;
+      return 1;
+    });
     mocks.initializeJobRunner.mockResolvedValue(undefined);
     mocks.getJobRunner.mockResolvedValue({ scheduleJob: mocks.scheduleJob });
   });
@@ -54,10 +63,13 @@ describe('executeMigrationJob dispatch', () => {
       migrationJobId: 'migration-1',
       userId: 'user-1',
     });
-    expect(mocks.update).toHaveBeenCalledWith({
+    expect(mocks.update).toHaveBeenNthCalledWith(1, {
       state: 'queued',
-      job_id: 'runner-job-42',
       queued_at: 'database-now',
+      updated_at: 'database-now',
+    });
+    expect(mocks.update).toHaveBeenNthCalledWith(2, {
+      job_id: 'runner-job-42',
       updated_at: 'database-now',
     });
   });
@@ -68,6 +80,30 @@ describe('executeMigrationJob dispatch', () => {
     await expect(executeMigrationJob('migration-1')).rejects.toThrow('Temporal unavailable');
 
     expect(mocks.scheduleJob).toHaveBeenCalledOnce();
-    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.update).toHaveBeenNthCalledWith(1, {
+      state: 'queued', queued_at: 'database-now', updated_at: 'database-now',
+    });
+    expect(mocks.update).toHaveBeenNthCalledWith(2, {
+      state: 'failed', error: 'Temporal unavailable', updated_at: 'database-now',
+    });
+  });
+
+  it('does not move a worker-advanced state backwards after scheduling resolves', async () => {
+    mocks.scheduleJob.mockImplementation(async () => {
+      // The worker starts while scheduleJob is still awaiting its hand-off.
+      jobState = 'applying';
+      return { jobId: 'runner-job-43', externalId: 'temporal-workflow-43' };
+    });
+
+    await expect(executeMigrationJob('migration-1')).resolves.toEqual({ jobId: 'runner-job-43' });
+
+    expect(mocks.update).toHaveBeenNthCalledWith(1, {
+      state: 'queued', queued_at: 'database-now', updated_at: 'database-now',
+    });
+    expect(mocks.update).toHaveBeenNthCalledWith(2, {
+      job_id: 'runner-job-43', updated_at: 'database-now',
+    });
+    expect(mocks.update).not.toHaveBeenCalledWith(expect.objectContaining({ state: 'queued', job_id: 'runner-job-43' }));
+    expect(jobState).toBe('applying');
   });
 });

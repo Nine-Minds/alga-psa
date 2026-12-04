@@ -26,6 +26,7 @@ export interface FixedLineRateInputBundle {
   contractName: string | null;
   clientId: string | null;
   currency: string;
+  billingFrequency: string;
   contractIsActive: boolean;
   contractHasEnded: boolean;
   lineIsActive: boolean;
@@ -90,7 +91,7 @@ export async function loadFixedLineRateInputs(
         query.where("rate_provenance", options.provenance);
       }
     })
-    .select("contract_line_id", "contract_line_name", "custom_rate", "rate_provenance", "contract_id", "is_active");
+    .select("contract_line_id", "contract_line_name", "custom_rate", "rate_provenance", "contract_id", "is_active", "billing_frequency");
 
   if (lineRows.length === 0) {
     return result;
@@ -277,6 +278,7 @@ export async function loadFixedLineRateInputs(
       contractName: contract?.contract_name ?? null,
       clientId: assignment?.client_id ? String(assignment.client_id) : null,
       currency,
+      billingFrequency: String(line.billing_frequency ?? 'monthly'),
       contractIsActive,
       contractHasEnded,
       lineIsActive: line.is_active !== false,

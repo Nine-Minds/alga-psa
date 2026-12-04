@@ -183,8 +183,13 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
     const returningToResult = step === 'result';
     setBusy(true); setError(null); setStep('applying');
     try {
-      const queued = await applyPriceBookImport(jobId);
-      if ('error' in queued) { setError(queued.error); setStep(returningToResult ? 'result' : 'preview'); return; }
+      const queued = await applyPriceBookImport(jobId, preview?.previewFingerprint);
+      if ('error' in queued) {
+        setError(queued.error);
+        setStep(returningToResult ? 'result' : 'preview');
+        if (/changed after the preview|fresh preview/i.test(queued.error)) await loadPreview(jobId);
+        return;
+      }
       // The run is asynchronous; poll the report until every row has an outcome.
       for (let attempt = 0; attempt < 120; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -279,6 +284,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
     { title: t('priceBooks.import.impact.columns.client', { defaultValue: 'Client' }), dataIndex: 'clientName', render: (value: string | null) => value ?? '—' },
     { title: t('priceBooks.import.impact.columns.contract', { defaultValue: 'Contract' }), dataIndex: 'contractName', render: (value: string | null) => value ?? '—' },
     { title: t('priceBooks.import.impact.columns.line', { defaultValue: 'Line' }), dataIndex: 'contractLineName', render: (value: string | null) => value ?? '—' },
+    { title: t('priceBooks.import.impact.columns.period', { defaultValue: 'Service period' }), dataIndex: 'servicePeriodStart', render: (_: string, row: PriceBookImpactLine) => `${row.servicePeriodStart} – ${row.servicePeriodEnd}` },
     { title: t('priceBooks.import.impact.columns.rate', { defaultValue: 'Rate' }), dataIndex: 'currentRateMinor', id: 'rate', sortable: false, render: (_: number | null, row: PriceBookImpactLine) => row.currentRateMinor === null ? (row.reason ?? '—') : `${money(row.currentRateMinor, row.currency)} → ${money(row.newRateMinor, row.currency)}` },
   ];
 
@@ -426,7 +432,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
             {(['failed', 'cancelled'].includes(report.jobState)
               || (report.jobState === 'completed_with_errors' && report.bookStatus === 'draft' && report.rows.some((row) => !row.result.startsWith('blocked:'))))
               && report.bookStatus !== 'discarded'
-              && <Button id="price-book-resume-import" variant="outline" onClick={apply} disabled={busy}>{t('priceBooks.import.resume', { defaultValue: 'Resume saved import' })}</Button>}
+              && <Button id="price-book-resume-import" variant="outline" onClick={() => { if (jobId) void loadPreview(jobId); }} disabled={busy}>{t('priceBooks.import.resume', { defaultValue: 'Review and resume saved import' })}</Button>}
             <div id="price-book-result-counts" className="flex flex-wrap gap-2">
               {Object.entries(report.counts).map(([key, count]) => <Badge key={key} variant="secondary">{t(`priceBooks.import.result.${key}`, { defaultValue: key })}: {count}</Badge>)}
             </div>

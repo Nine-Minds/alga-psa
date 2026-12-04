@@ -92,6 +92,7 @@ const PRICE_ERROR_MESSAGES: Record<string, string> = {
   precision: 'The price has more decimal places than its currency allows.',
   invalid: 'The price is not a plain decimal amount.',
   overflow: 'The price is too large.',
+  price_missing: 'This item has no price and will not be created by this price book import.',
 };
 
 async function loadStaged<T>(
@@ -342,7 +343,9 @@ export async function planCatalogPrices(
     const priceError = readPriceExtension(record.extension_json);
     if (priceError.error) {
       const message = PRICE_ERROR_MESSAGES[priceError.error] ?? 'The price could not be read.';
-      const code = priceError.error === 'currency_unresolved' ? 'CONFIG_TENANT_CURRENCY_MISSING' : 'CATALOG_PRICE_INVALID';
+      const code = priceError.error === 'currency_unresolved' ? 'CONFIG_TENANT_CURRENCY_MISSING'
+        : priceError.error === 'price_missing' ? 'CATALOG_PRICE_MISSING'
+          : 'CATALOG_PRICE_INVALID';
       rows.push({ ...base, outcome: 'invalid', code, message: `${message} (${priceError.text ?? ''})` });
       addBlock(row, code, message);
       continue;

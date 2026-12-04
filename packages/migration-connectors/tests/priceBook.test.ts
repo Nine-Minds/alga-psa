@@ -105,7 +105,7 @@ describe('price book conversion', () => {
     expect(result.valid).toBe(true);
     expect(products.map((r) => r.source_record_id).sort()).toEqual(['row-1', 'row-6']);
     expect(services.map((r) => r.source_record_id).sort()).toEqual(['row-2', 'row-5']);
-    expect(prices.map((r) => r.source_record_id).sort()).toEqual(['row-1-DEFAULT', 'row-2-DEFAULT', 'row-3-DEFAULT', 'row-5-DEFAULT']);
+    expect(prices.map((r) => r.source_record_id).sort()).toEqual(['row-1-DEFAULT', 'row-2-DEFAULT', 'row-3-DEFAULT', 'row-5-DEFAULT', 'row-6-NO_PRICE']);
     const byId = Object.fromEntries(prices.map((r) => [r.source_record_id as string, r]));
     expect(byId['row-1-DEFAULT']).toMatchObject({ product_package_record_id: 'products-row-1', item_kind: 'product', rate_minor: 1000, currency: 'USD' });
     expect(byId['row-2-DEFAULT']).toMatchObject({ service_package_record_id: 'services-row-2', item_kind: 'service', rate_minor: 20000 });
@@ -122,6 +122,32 @@ describe('price book conversion', () => {
     expect(prices.map((r) => [r.source_record_id, r.currency, r.rate_minor]).sort()).toEqual([
       ['row-1-CAD', 'CAD', 1350],
       ['row-1-USD', 'USD', 1000],
+    ]);
+  });
+
+  it('preserves both populated source values when two headers target the same currency', async () => {
+    const { result, prices } = await convert(
+      'SKU,Name,Offer,Street Price\nA1,Widget,10.00,12.00\n',
+      undefined,
+      { SKU: 'sku', Name: 'name', Offer: 'price:CAD', 'Street Price': 'price:CAD' },
+    );
+    expect(prices.map((row) => [row.source_record_id, row.currency, row.rate_minor]).sort()).toEqual([
+      ['row-1-CAD-1', 'CAD', 1000],
+      ['row-1-CAD-2', 'CAD', 1200],
+    ]);
+    expect(result.diagnostics.find((diagnostic) => diagnostic.code === 'CSV_CONFLICTING_PRICE_COLUMNS')?.message)
+      .toContain('10.00 / 12.00');
+  });
+
+  it('preserves generic and currency-specific values that collide in the row currency', async () => {
+    const { prices } = await convert(
+      'SKU,Name,Price,Currency,Specific\nA1,Widget,10.00,CAD,12.00\n',
+      undefined,
+      { SKU: 'sku', Name: 'name', Price: 'price', Currency: 'currency', Specific: 'price:CAD' },
+    );
+    expect(prices.map((row) => [row.currency, row.rate_minor]).sort()).toEqual([
+      ['CAD', 1000],
+      ['CAD', 1200],
     ]);
   });
 
@@ -153,10 +179,12 @@ describe('price book conversion', () => {
     expect(ext(byId.A2).__price_error).toBe('negative');
   });
 
-  it('an item-only row creates the item and no price', async () => {
+  it('keeps an item-only row visible as a missing-price record', async () => {
     const { products, prices, result } = await convert('SKU,Name,Price\nA1,Widget,\n', 'USD');
     expect(result.valid).toBe(true);
     expect(products).toHaveLength(1);
-    expect(prices).toHaveLength(0);
+    expect(prices).toHaveLength(1);
+    expect(prices[0]).toMatchObject({ source_record_id: 'row-1-NO_PRICE', rate_minor: null, currency: null });
+    expect(ext(prices[0])).toEqual({ __price_error: 'price_missing' });
   });
 });

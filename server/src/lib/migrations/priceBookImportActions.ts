@@ -1,5 +1,6 @@
 'use server';
 
+import { createHash } from 'node:crypto';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
@@ -65,6 +66,8 @@ export interface PriceBookImpactLine {
   currency: string;
   currentRateMinor: number | null;
   newRateMinor: number | null;
+  servicePeriodStart: string;
+  servicePeriodEnd: string;
   reason: string | null;
   itemNames: string[];
 }
@@ -86,6 +89,8 @@ export interface PriceBookImportPreview {
   /** True when the job will create items (apply then needs service:create). */
   createsItems: boolean;
   blockedRowCount: number;
+  /** Binds publication to the exact rows and contract impact shown to the operator. */
+  previewFingerprint: string;
 }
 
 export async function updatePriceBookJobConfiguration(
@@ -115,6 +120,8 @@ const toImpactLine = (row: any, nameOfService: (id: string) => string): PriceBoo
   currency: row.currency,
   currentRateMinor: row.currentRateCents,
   newRateMinor: row.newRateCents,
+  servicePeriodStart: row.servicePeriodStart,
+  servicePeriodEnd: row.servicePeriodEnd,
   reason: row.reason,
   itemNames: (row.serviceIds as string[]).map(nameOfService),
 });
@@ -145,7 +152,7 @@ export async function previewPriceBookImport(migrationJobId: string): Promise<Pr
     : null;
 
   const createsItems = rows.some((row) => row.outcome === 'create' && !row.matchedItemId);
-  return {
+  const preview = {
     state: preflight.state,
     issues: preflight.issues,
     priceBookName: book?.name ?? null,
@@ -162,10 +169,27 @@ export async function previewPriceBookImport(migrationJobId: string): Promise<Pr
     createsItems,
     blockedRowCount: rows.filter((row) => row.code !== null).length,
   };
+  const fingerprintInput = JSON.stringify({
+    jobId: migrationJobId,
+    priceBookId: book?.price_book_id ?? null,
+    effectiveDate: plan?.effectiveDate ?? book?.effective_date ?? null,
+    rows: [...rows].sort((a, b) => a.sourceRow - b.sourceRow || String(a.currency).localeCompare(String(b.currency))),
+    impact: {
+      willChange: [...preview.impact.willChange].sort((a, b) => a.key.localeCompare(b.key)),
+      custom: [...preview.impact.custom].sort((a, b) => a.key.localeCompare(b.key)),
+      unreviewed: [...preview.impact.unreviewed].sort((a, b) => a.key.localeCompare(b.key)),
+      excluded: [...preview.impact.excluded].sort((a, b) => a.key.localeCompare(b.key)),
+      totalMonthlyDeltaByCurrency: preview.impact.totalMonthlyDeltaByCurrency,
+    },
+  });
+  return {
+    ...preview,
+    previewFingerprint: createHash('sha256').update(fingerprintInput).digest('hex'),
+  };
 }
 
 /** Applies a previewed job. Blocked rows do not stop it; the job-wide blockers do. */
-export async function applyPriceBookImport(migrationJobId: string): Promise<{ jobId: string } | PriceBookImportError> {
+export async function applyPriceBookImport(migrationJobId: string, reviewedFingerprint?: string): Promise<{ jobId: string } | PriceBookImportError> {
   const first = await authorize([['import_export', 'manage'], ['billing', 'read'], ['service', 'update']]);
   if ('error' in first) return first;
   const source = await loadAuthoritativePriceBookJob(first.tenant, migrationJobId);
@@ -176,6 +200,12 @@ export async function applyPriceBookImport(migrationJobId: string): Promise<{ jo
   if ((plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId)) {
     const create = await authorize([['service', 'create']]);
     if ('error' in create) return create;
+  }
+  if (!reviewedFingerprint) return { error: 'Run a fresh preview and review its contract impact before applying this price book.' };
+  const currentPreview = await previewPriceBookImport(migrationJobId);
+  if ('error' in currentPreview) return currentPreview;
+  if (currentPreview.previewFingerprint !== reviewedFingerprint) {
+    return { error: 'The import or contract impact changed after the preview. Review a fresh preview before applying; no prices were published.' };
   }
   return executeMigrationJob(migrationJobId);
 }

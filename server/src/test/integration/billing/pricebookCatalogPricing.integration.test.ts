@@ -446,6 +446,29 @@ describe('pricebook catalog pricing: the single writer', () => {
     expect(impact.totalMonthlyDeltaByCurrency.USD).toBe(25);
   });
 
+  it('shows the period used and normalizes quarterly impact to a monthly amount', async () => {
+    const serviceId = await createTestService(context, { service_name: 'Quarterly catalog member', billing_method: 'fixed', default_rate: 100 });
+    const assignment = await createFixedPlanAssignment(context, serviceId, { planName: 'Quarterly inherited contract' });
+    await context.db('contract_lines').where({ contract_line_id: assignment.contractLineId }).update({ billing_frequency: 'quarterly', rate_provenance: 'inherited', custom_rate: null });
+    await context.db('contract_line_service_fixed_config')
+      .whereIn('config_id', context.db('contract_line_service_configuration').select('config_id').where({ contract_line_id: assignment.contractLineId }))
+      .update({ rate_provenance: 'inherited', base_rate: null, base_rate_basis: null });
+    await materializeRecurringServicePeriods(context, assignment.contractLineId);
+
+    const impact = await previewCatalogPriceChanges(context.db, context.tenantId, [
+      { serviceId, currency: 'USD', newRateCents: 151 },
+    ], TODAY);
+    expect(impact.willChange).toHaveLength(1);
+    expect(impact.willChange[0]).toMatchObject({
+      servicePeriodStart: expect.any(String),
+      servicePeriodEnd: expect.any(String),
+      currentRateCents: 100,
+      newRateCents: 151,
+      deltaCents: 51,
+    });
+    expect(impact.totalMonthlyDeltaByCurrency.USD).toBe(17);
+  });
+
   it('publishes staged currencies atomically, rejects a second same-day rate, and keeps the primary mirror', async () => {
     const serviceId = await createTestService(context, { service_name: 'Publication race', billing_method: 'fixed', default_rate: 100 });
     const bookId = await makeBook('Race today', TODAY, 'draft');
