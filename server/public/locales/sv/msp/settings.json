@@ -2851,7 +2851,7 @@
         "BOARD_SUBCATEGORY_INVALID": "Underkategorin måste tillhöra den valda kategorin på måltavlan.",
         "TICKET_SOURCE_DATES_UNUSABLE": "Ärendets datum kan inte behållas: de måste vara giltiga, inte framtida, kronologiska och förenliga med den mappade statusen. Importtiden används i stället.",
         "COMMENT_SOURCE_DATE_UNUSABLE": "Kommentarens datum kan inte behållas: det måste vara giltigt, inte framtida och tidigast ärendets faktiska öppningsdatum. Importtiden används i stället.",
-        "CONTACT_LOCATION_NOT_APPLIED": "Kontaktens plats {{locationId}} har inte importerats. Åtgärda felet för platsen och försök importera igen.",
+        "CONTACT_LOCATION_NOT_APPLIED": "Kontaktplatsen {{locationId}} importerades inte. Kontakten importerades utan den.",
         "SOURCE_NUMBER_CONFLICT": "Källärendets nummer står i konflikt med en befintlig länk. Ärendet importerades utan det numret.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Att tillämpa migreringen kräver en direkt PostgreSQL-anslutning. Be administratören att ställa in DB_HOST_ADMIN och DB_PORT_ADMIN mot PostgreSQL och inte mot PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Källkontakten importerades inte. Kommentaren behåller källans författarnamn som text.",

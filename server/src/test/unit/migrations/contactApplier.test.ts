@@ -73,11 +73,16 @@ describe('ContactMigrationApplier', () => {
     expect(mocks.replaceContactLocations).not.toHaveBeenCalled();
   });
 
-  it('refuses an unresolved location instead of recording successful data loss', async () => {
+  it('imports the contact without an unresolved location, naming the lost site', async () => {
     const { trx } = trxWithUser({ user_id: 'user-1', user_type: 'internal' });
-    await expect(new ContactMigrationApplier().apply(trx, context({ resolveReference: async () => null }),
-      { ...record, location_package_record_id: 'missing' })).rejects.toThrow(JSON.stringify({ code: 'CONTACT_LOCATION_NOT_APPLIED', context: { locationId: 'missing' } }));
-    expect(mocks.createContactAs).not.toHaveBeenCalled();
+    const result = await new ContactMigrationApplier().apply(trx, context({ resolveReference: async () => null }),
+      { ...record, location_package_record_id: 'missing' });
+    expect(result).toMatchObject({ targetEntityType: 'contact', targetEntityId: 'contact-1' });
+    expect(result.warnings).toEqual([
+      JSON.stringify({ code: 'CONTACT_LOCATION_NOT_APPLIED', context: { locationId: 'missing' } }),
+    ]);
+    expect(mocks.createContactAs).toHaveBeenCalledTimes(1);
+    expect(mocks.replaceContactLocations).not.toHaveBeenCalled();
   });
 
   it('propagates a cross-client location refusal so the record savepoint rolls back', async () => {

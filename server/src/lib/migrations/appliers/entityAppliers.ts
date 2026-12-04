@@ -276,8 +276,12 @@ export class ContactMigrationApplier implements EntityApplier {
     let locationId: string | null = null;
     if (record.location_package_record_id) {
       locationId = await context.resolveReference(trx, 'locations', record.location_package_record_id);
+      // The site may have been skipped by conversion or have failed to apply.
+      // The contact itself is complete, so it is imported without the site and
+      // its outcome says which site was lost — losing the contact (and every
+      // other contact at that site) is worse than losing one reference.
       if (!locationId) {
-        throw new Error(JSON.stringify({
+        warnings.push(JSON.stringify({
           code: 'CONTACT_LOCATION_NOT_APPLIED',
           context: { locationId: record.location_package_record_id },
         }));
