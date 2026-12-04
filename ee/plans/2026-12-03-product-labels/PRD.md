@@ -83,6 +83,11 @@ dialog. Product labels are a sixth class, not a second pipeline.
   same-for-all count replaces every row override, so the field always means what it says.
 - Over 200 labels: a notice, not a refusal — "{{total}} labels print as {{batches}} batches of at most {{max}},
   one PDF each, in order." The submit button stays enabled. Every other class keeps the hard cap it had.
+- A batched job hands back one PDF per batch, and a browser only honours `window.open` while a user gesture is
+  still active: the second and later calls of one click are dropped. So only the FIRST batch opens itself, and
+  the result lists "Open batch n of m" for every batch that rendered — including when a later batch was refused,
+  so the PDFs that did render are never lost behind the failure. A single-batch job is unchanged (one PDF, with
+  the "Open PDF" link if the popup was blocked).
 - Over 1 000 labels (five batches) the notice carries a tick box, "Yes, print all {{total}} labels", and the
   submit button waits for it: selecting every product with on-hand quantities prefilled can reach thousands of
   labels, i.e. a PDF and a print dialog per batch, and that is worth one deliberate click.
@@ -97,6 +102,12 @@ dialog. Product labels are a sixth class, not a second pipeline.
 | `PurchaseOrdersManager` receive dialog | offered after a successful receipt, quantity + location prefilled; serialized lines also offer `stock-unit-identity` |
 | `SalesOrderDetail` | per-line **Print label**, passes `salesOrderId` |
 | `TransfersManager` | row **Print labels**, loads the transfer's lines, passes `transferId` |
+
+A bulk action only ever prints rows the operator can see: on Stock Overview the selection is dropped when the
+rows behind it change (search, the needs-attention filter, a reload) — the `ProductsManager` rule — a shift-range
+runs over the filtered rows rather than the whole list, and the bulk action takes the selected rows that are
+on screen, in the order they are read. Every quantity row is named by its product (the transfer loads the
+product name with its lines, so a line never shows a raw `service_id`).
 
 ### Designer (`DocumentTemplateEditor`)
 
@@ -115,6 +126,16 @@ class-aware, so a product template previews a product rather than a ticket tag.
 All three carry the three opt-in lines but ship them in `labelSettings.hiddenFields`, so turning one on is a
 tick box in a clone rather than a node to draw. Every template keeps the shared `marginMm: 3`, which leaves
 48 × 19.4 mm printable on the small stock.
+
+#### Where the two small sizes come from
+
+The capture for this card asked for 3.5 × 1.125 in (a DYMO address label) and 2.25 × 1.25 in, both read off the
+sample image attached to the ticket. The requester's follow-up on `alga-2026-0003522` corrected that guess: FTS
+is standardising on **DYMO 1976411** (1 × 2-1/8 in, 25 × 54 mm, durable poly) for product labels and DYMO 30323
+(2-1/8 × 4 in) for asset tags. Both small templates therefore ship at 2.125 × 1 in and the two guessed sizes are
+not in the branch at all. Asset tags are out of scope here and were not touched: the shipped asset family is
+already 4 × 2 in, i.e. the 30323 stock's own 4 in long edge, so nothing in it contradicts the follow-up. Fit on
+the corrected size is measured, not assumed — see Risks, and the tests that parse the emitted SVG.
 
 ### Sheet presets
 
@@ -156,10 +177,15 @@ Read-only, from existing columns. No migration.
 
 - `service_catalog` where `item_kind = 'product'`: `service_name`, `sku`, `barcode`, `manufacturer`, `vendor`,
   `product_category`, `unit_of_measure`, `default_rate`.
-- `service_prices`: the row every other catalog reader calls the price — the primary currency (lowest
-  `display_order`, then the first currency) and, inside it, the NEWEST row already in effect — via a
-  `DISTINCT ON` lateral, so a multi-currency or effective-dated product neither fans out nor prints a
-  superseded rate. A price with no currency is not printed: a bare number on a label says nothing.
+- `service_prices`: the row every other catalog reader calls the price. The rows are read in the catalog
+  reader's own order (`display_order`, `currency_code`) and reduced by the catalog's own rule, mirrored in
+  `primaryCurrentPrice`: per currency keep the NEWEST row already in effect (a future-dated row is a scheduled
+  change, never today's price), then take the primary currency — lowest `display_order` among the rows that are
+  current, then the first currency code. The two steps cannot be one SQL `ORDER BY`: sorting by `display_order`
+  first lets a superseded row of a currency outrank its own successor, which would print last year's rate. The
+  rule is mirrored rather than imported because `@alga-psa/inventory` does not depend on `@alga-psa/billing`.
+  A caller without `service:read` never reads pricing at all. A price with no currency is not printed: a bare
+  number on a label says nothing.
 - `default_billing_settings.default_currency_code`, read only when a product has no price row of its own.
 - `product_inventory_settings.default_location_id` and `stock_locations.name` for the storage location.
 - `sales_orders` + `clients`, or `stock_transfers` + `stock_locations`, for the "For" line.
@@ -184,3 +210,29 @@ screen).
   whose own quantity exceeds 200 is split, because nothing else can print it.
 - **Opt-in lines overflowing a clone.** The lines are capped with `maxHeight` like every other label line, so a
   template with all three turned on clips rather than spilling off the label, and the designer previews it.
+- **A batch whose PDF never reaches the operator.** One PDF per batch, only the first opened by the browser,
+  every batch offered as a link — see the print dialog notes.
+
+## Language scope: standard template names
+
+The plan asked for the three new standard template names to be translated "via
+`standardTemplateI18n.manifest.json`". That file is not a translation manifest: it pins every machine identifier
+(node, binding, transform, column, totals-row ids and data paths) of the standard **document** families, so that
+localizing a template can never silently rewrite what a document says. Its test
+(`packages/billing/src/lib/document-templates/standardTemplateI18n.test.ts`, `FAMILIES`) covers invoice, quote,
+sales-order, packing-slip and pick-list; label templates have never been in it, and nothing in it carries a
+template name.
+
+A standard template's displayed name is `metadata.templateName`, a plain English string for all six label
+classes shipped today ("Standard Asset Label", "Standard Work Tag", …), surfaced by `listDocumentTemplates` →
+`listLabelTemplatesForTenant` → the print dialog and the designer list. The three product names follow that
+convention exactly, so they read the same as the five that came before them in every language, and no NEW
+inconsistency is introduced. Making template names translatable is a change to the document-template registry
+that has to cover all families at once (names are stored on rows as well as in code) — a follow-up, deliberately
+not smuggled into this card.
+
+Every string the feature itself adds to a screen — the print dialog, the five entry-point actions, the Stock
+notices — is in all eleven locale packs. The designer's new class name and seven field labels go through
+`t('documentTemplates.labelClasses.*' / '.labelFields.*')` with an English default, exactly like the five
+classes and nine fields already there; those two key spaces are absent from every locale pack today, which is
+pre-existing and class-wide, not something this card introduced.

@@ -130,7 +130,7 @@
     "commitGroup": "dialog",
     "featureIds": ["F013"],
     "implemented": true,
-    "description": "A 300-label product job prints as two consecutive requests of 150 at whole-record boundaries rather than being refused, says so, and reports the total printed; the dialog stops at the first refused batch and shows it, and a job of thousands of labels waits for the confirmation tick box before any request goes out (LabelPrintDialog.test.tsx)"
+    "description": "A 300-label product job prints as two consecutive requests of 150 at whole-record boundaries rather than being refused, says so, and reports the total printed; only the first batch asks for a tab (openPdf true, then false) and every rendered batch is offered as an 'Open batch n of m' link, including when a later batch is refused; a single batch still shows the one 'Open PDF' link of a blocked popup; the dialog stops at the first refused batch and shows it, and a job of thousands of labels waits for the confirmation tick box before any request goes out (LabelPrintDialog.test.tsx)"
   },
   {
     "id": "T020",
@@ -151,7 +151,7 @@
     "commitGroup": "entry-points",
     "featureIds": ["F016"],
     "implemented": true,
-    "description": "StockOverview prints one product from its row with the on-hand quantity prefilled, prints the selection in bulk, opens the stock-levels drill-in for ?productId= (and offers that product's label from it), and tells the user a ?productId= that is not on the screen does not track stock instead of opening nothing (inventoryProductLabels.printLabels.test.tsx)"
+    "description": "StockOverview prints one product from its row with the on-hand quantity prefilled, prints the selection in bulk, drops the selection when the needs-attention filter hides those rows, keeps a shift-range inside the filtered rows, opens the stock-levels drill-in for ?productId= (and offers that product's label from it), and tells the user a ?productId= that is not on the screen does not track stock instead of opening nothing (inventoryProductLabels.printLabels.test.tsx)"
   },
   {
     "id": "T023",
@@ -165,7 +165,7 @@
     "commitGroup": "entry-points",
     "featureIds": ["F018"],
     "implemented": true,
-    "description": "A sales order line passes its order for the For line with the ordered quantity; a transfer loads its lines, sums duplicate products, passes the transfer, and says so instead of opening an empty dialog when it has no lines (inventoryProductLabels.printLabels.test.tsx)"
+    "description": "A sales order line passes its order for the For line with the ordered quantity; a transfer loads its lines, sums duplicate products, names each one from the joined service_name (a line with none says 'Unnamed product' rather than showing a UUID), passes the transfer, and says so instead of opening an empty dialog when it has no lines (inventoryProductLabels.printLabels.test.tsx)"
   },
   {
     "id": "T025",
@@ -173,5 +173,12 @@
     "featureIds": ["F020"],
     "implemented": true,
     "description": "The checked-in pseudo-locales match the generator, every pack has the same keys as English, and the locale quality gates pass with no English left and no glossary violation in any of the eight translated packs (pseudoLocalesInSync.test.ts, scripts/validate-translations.cjs, localeQualityGates.test.ts)"
+  },
+  {
+    "id": "T026",
+    "commitGroup": "provider",
+    "featureIds": ["F003"],
+    "implemented": true,
+    "description": "primaryCurrentPrice agrees with the catalog reader on every shape that matters: the only row in effect, a scheduled rise that is not today's price, a rise that took effect superseding its own currency even with a HIGHER display_order (the shape a single SQL ORDER BY gets wrong), the primary currency being the lowest display_order among the rows that are current, an equal display_order broken on the currency code, nothing current at all, and a timestamp or Date effective_date read as its calendar day (productLabelPrice.test.ts)"
   }
 ]
