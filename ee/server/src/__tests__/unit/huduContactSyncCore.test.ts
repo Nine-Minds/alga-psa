@@ -41,6 +41,16 @@ const realignRealmMock = vi.fn();
 const createContactMock = vi.fn();
 const updateContactMock = vi.fn();
 const getContactByIdMock = vi.fn();
+/** Real signature, so the field keys the sync announces can be asserted. */
+const trackContactUpdatesMock = vi.fn(
+  async (
+    _trx: unknown,
+    _tenant: string,
+    _ids: string[],
+    _keys: string[],
+    mutate: () => Promise<unknown>
+  ) => mutate()
+);
 
 /** Rows the faked knex serves, keyed by table. */
 let contactRows: Array<Record<string, unknown>> = [];
@@ -109,13 +119,7 @@ vi.mock('@alga-psa/shared/models/contactModel', () => ({
 
 vi.mock('@alga-psa/shared/lib/contacts/contactEvents', () => ({
   queueContactCreated: vi.fn(),
-  trackContactUpdates: async (
-    _trx: unknown,
-    _tenant: string,
-    _ids: string[],
-    _keys: string[],
-    mutate: () => Promise<unknown>
-  ) => mutate(),
+  trackContactUpdates: trackContactUpdatesMock,
 }));
 
 vi.mock('@ee/lib/integrations/hudu/huduClient', async (importOriginal) => ({
@@ -596,6 +600,19 @@ describe('pull', () => {
       },
       TENANT,
       expect.anything()
+    );
+    // A phone-only change must still be ANNOUNCED. `phone_numbers` is the key
+    // the UI's own update action passes, and the payload builder drops
+    // `updated_at`, so withholding it published no CONTACT_UPDATED at all: the
+    // new number never reached the search index (phone tokens are indexed) and
+    // no workflow subscribed to the event fired.
+    expect(trackContactUpdatesMock).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      ['contact-1'],
+      ['phone_numbers'],
+      expect.any(Function),
+      { actorUserId: ACTOR }
     );
   });
 

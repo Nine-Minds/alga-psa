@@ -73,6 +73,13 @@ Two more rules in the same spirit:
   set, so the pull merges instead: a number already on the contact writes
   nothing, a new one is added as the default with every existing row kept
   (demoted to non-default). An office DID is never lost to a cell number.
+- **Every pulled change is announced, phones included.** The pull reports its
+  patch keys to `trackContactUpdates` exactly as the UI's own update action
+  does — `phone_numbers` among them. Withholding that key made a phone-only
+  pull publish nothing at all (`buildContactUpdatedPayload` drops `updated_at`,
+  so the fallback produced an empty `updatedFields`), which left the contact's
+  new number out of the search index — phone tokens are part of the indexed
+  body — and fired no CONTACT_UPDATED workflow.
 - **A dangling link is not a failure.** When the AlgaPSA contact (or document) a
   link names has been deleted by hand, the row is flagged
   `stale` + `alga_missing` once and skipped from then on. Counting it `failed`

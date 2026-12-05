@@ -1037,13 +1037,20 @@ async function applyContactPatch(
   contact: AlgaContactRow,
   patch: Record<string, unknown>
 ): Promise<void> {
-  const eventKeys = Object.keys(patch).filter((key) => key !== 'phone_numbers');
+  // Every key the patch carries is a public contact field, `phone_numbers`
+  // included — the UI's own update action passes it the same way. Withholding
+  // it made a phone-only pull announce nothing at all: buildContactUpdatedPayload
+  // drops `updated_at`, so the old fallback produced an empty `updatedFields`
+  // and CONTACT_UPDATED was never published. The contact's new number then
+  // stayed out of the search index (phone tokens are part of the indexed body)
+  // and no workflow subscribed to the event ever heard about it.
+  const eventKeys = Object.keys(patch);
   await withTransaction(knex, async (trx) => {
     await trackContactUpdates(
       trx,
       tenant,
       [contact.contact_name_id],
-      eventKeys.length > 0 ? eventKeys : ['updated_at'],
+      eventKeys,
       async () => {
         await ContactModel.updateContact(contact.contact_name_id, patch as never, tenant, trx);
       },
