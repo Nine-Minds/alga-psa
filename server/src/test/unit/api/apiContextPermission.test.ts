@@ -55,4 +55,35 @@ describe('hasApiContextPermission', () => {
       undefined,
     );
   });
+
+  // Service-level callers may attach a partial (or absent) user while still carrying the verified
+  // `userId`. The verified id must decide which roles are read, so roles are still evaluated and the
+  // query never receives an undefined id.
+  it('uses the verified context userId when the loaded user has no id', async () => {
+    await expect(
+      hasApiContextPermission({ tenant: 'tenant', userId: 'verified-id', user: {} }, 'billing', 'read'),
+    ).resolves.toBe(true);
+    expect(hasPermissionMock).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 'verified-id' }),
+      'billing',
+      'read',
+      undefined,
+    );
+  });
+
+  it('prefers the verified context userId over the loaded user id', async () => {
+    await expect(
+      hasApiContextPermission(
+        { tenant: 'tenant', userId: 'verified-id', user: { user_id: 'stale-id', user_type: 'internal' } },
+        'billing',
+        'read',
+      ),
+    ).resolves.toBe(true);
+    expect(hasPermissionMock).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 'verified-id', user_type: 'internal' }),
+      'billing',
+      'read',
+      undefined,
+    );
+  });
 });
