@@ -71,6 +71,56 @@ interface ClientCsvRow {
   total: MovementColumns;
 }
 
+/** Every client in the report, flattened across its currency sections — the CSV's and the print table's rows. */
+export function deferredRevenueCsvRows(report: DeferredRevenueReportPayload | null): ClientCsvRow[] {
+  if (!report) return [];
+  return report.sections.flatMap((section) =>
+    section.clients.map((client) => ({
+      clientId: client.clientId,
+      clientName: client.clientName,
+      currencyCode: client.currencyCode,
+      credits: client.credits,
+      hours: client.hours,
+      total: client.total,
+    })),
+  );
+}
+
+function deferredRevenueCsvColumns(t: (key: string, options?: Record<string, unknown>) => string): CsvColumn[] {
+  const columns: CsvColumn[] = [
+    { key: 'client', header: t('deferredRevenue.csv.client', { defaultValue: 'Client' }), value: (row) => row.clientName },
+    { key: 'currency', header: t('deferredRevenue.csv.currency', { defaultValue: 'Currency' }), value: (row) => row.currencyCode },
+  ];
+  for (const label of ['credits.opening', 'credits.issued', 'credits.applied', 'credits.expired', 'credits.adjustments', 'credits.closing'] as const) {
+    columns.push({ key: label, header: label, value: (row) => row.credits[label.split('.')[1] as keyof MovementColumns] });
+  }
+  for (const label of ['hours.opening', 'hours.issued', 'hours.applied', 'hours.expired', 'hours.closing'] as const) {
+    columns.push({ key: label, header: label, value: (row) => row.hours[label.split('.')[1] as keyof MovementColumns] });
+  }
+  columns.push({ key: 'total.closing', header: 'total.closing', value: (row) => row.total.closing });
+  return columns;
+}
+
+/** The month's rollforward as CSV: one row per client and currency, every credit and hour movement. */
+export function buildDeferredRevenueCsv(
+  report: DeferredRevenueReportPayload,
+  month: string,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): CsvDocument {
+  const rows = deferredRevenueCsvRows(report);
+  const columns = deferredRevenueCsvColumns(t);
+  return {
+    filename: csvFilename(['deferred-revenue', month]),
+    sections: [
+      {
+        title: t('deferredRevenue.title', { defaultValue: 'Deferred revenue / prepaid liability' }),
+        headers: columns.map((column) => column.header),
+        rows: rows.map((row) => columns.map((column) => column.value(row))),
+      },
+    ],
+  };
+}
+
 
 function MovementCells({
   movement,
@@ -504,34 +554,7 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
     });
   }, []);
 
-  const csvRows: ClientCsvRow[] = useMemo(() => {
-    if (!report) return [];
-    return report.sections.flatMap((section) =>
-      section.clients.map((client) => ({
-        clientId: client.clientId,
-        clientName: client.clientName,
-        currencyCode: client.currencyCode,
-        credits: client.credits,
-        hours: client.hours,
-        total: client.total,
-      })),
-    );
-  }, [report]);
-
-  const csvColumns: CsvColumn[] = useMemo(() => {
-    const columns: CsvColumn[] = [
-      { key: 'client', header: t('deferredRevenue.csv.client', { defaultValue: 'Client' }), value: (row) => row.clientName },
-      { key: 'currency', header: t('deferredRevenue.csv.currency', { defaultValue: 'Currency' }), value: (row) => row.currencyCode },
-    ];
-    for (const label of ['credits.opening', 'credits.issued', 'credits.applied', 'credits.expired', 'credits.adjustments', 'credits.closing'] as const) {
-      columns.push({ key: label, header: label, value: (row) => row.credits[label.split('.')[1] as keyof MovementColumns] });
-    }
-    for (const label of ['hours.opening', 'hours.issued', 'hours.applied', 'hours.expired', 'hours.closing'] as const) {
-      columns.push({ key: label, header: label, value: (row) => row.hours[label.split('.')[1] as keyof MovementColumns] });
-    }
-    columns.push({ key: 'total.closing', header: 'total.closing', value: (row) => row.total.closing });
-    return columns;
-  }, [t]);
+  const csvRows: ClientCsvRow[] = useMemo(() => deferredRevenueCsvRows(report), [report]);
 
   const printColumns: PrintableTableColumn<ClientCsvRow>[] = useMemo(() => {
     const label = (key: string, fallback: string) =>
@@ -576,17 +599,8 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
 
   const buildCsv = useMemo<(() => CsvDocument) | null>(() => {
     if (!report || csvRows.length === 0) return null;
-    return () => ({
-      filename: csvFilename(['deferred-revenue', month]),
-      sections: [
-        {
-          title: t('deferredRevenue.title', { defaultValue: 'Deferred revenue / prepaid liability' }),
-          headers: csvColumns.map((column) => column.header),
-          rows: csvRows.map((row) => csvColumns.map((column) => column.value(row))),
-        },
-      ],
-    });
-  }, [csvColumns, csvRows, month, report, t]);
+    return () => buildDeferredRevenueCsv(report, month, t);
+  }, [csvRows, month, report, t]);
 
   useRegisterReportCsv(buildCsv);
 
