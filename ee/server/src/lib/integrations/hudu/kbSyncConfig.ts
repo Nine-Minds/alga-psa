@@ -17,8 +17,18 @@ import {
 
 export const HUDU_KB_SYNC_KEY = 'kb_sync' as const;
 
-/** Folder path the pull files imported articles under (and push reads back). */
-export const HUDU_KB_FOLDER_PATH = 'Hudu KB' as const;
+/**
+ * Folder path the pull files imported articles under (and the push reads back).
+ *
+ * ROOTED, like every other folder path in the documents system (`/Contracts`,
+ * `/Assets/<id>`): the folder tree is built by splitting on `/` and re-joining
+ * with a leading slash, and the document list filters on
+ * `folder_path = '<path>' OR folder_path LIKE '<path>/%'`. An unrooted value
+ * therefore produced a `/Hudu KB` folder in the tree that matched none of the
+ * documents actually stored in it — a folder that always read "0 documents"
+ * and showed nothing when opened.
+ */
+export const HUDU_KB_FOLDER_PATH = '/Hudu KB' as const;
 
 export interface HuduKbSyncSettings {
   enabled: boolean;

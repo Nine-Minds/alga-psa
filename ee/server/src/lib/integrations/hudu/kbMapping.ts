@@ -38,6 +38,8 @@ export interface HuduKbMappingMetadata {
   url?: string | null;
   draft?: boolean | null;
   stale?: boolean;
+  /** The mapped AlgaPSA document no longer exists: a dangling link, not a failure. */
+  alga_missing?: boolean;
   /** Hash of the last body applied FROM Hudu into AlgaPSA. */
   last_pull_hash?: string | null;
   /** Hash of the last body pushed FROM AlgaPSA into Hudu. */
@@ -183,6 +185,14 @@ export async function clearHuduKbMappingRow(
 export interface GetHuduKbMappingRowsFilter {
   /** Hudu company id, or HUDU_KB_GLOBAL_REALM for the central KB. */
   realm?: string | number | null;
+  /**
+   * Also return rows for these Hudu article ids WHATEVER realm they carry. An
+   * article that moved between Hudu companies (or a client re-mapped to a
+   * different company) leaves its row stamped with the old realm; without this
+   * the realm-scoped query reads the article as unmapped, imports it a second
+   * time, and then fails the link — one orphan document per run, forever.
+   */
+  articleIds?: Array<string | number>;
 }
 
 /** The tenant's Hudu article mappings, with the mapped document's name joined on. */
@@ -205,10 +215,41 @@ export async function getHuduKbMappingRows(
       'm.alga_entity_type': HUDU_KB_MAPPING_ENTITY_TYPE,
     })
     .select('m.*', 'd.document_name as document_name');
+  const articleIds = (filter.articleIds ?? []).map(String);
   if (filter.realm !== undefined) {
-    query.andWhere({ 'm.external_realm_id': huduKbRealm(filter.realm) });
+    if (articleIds.length === 0) {
+      query.andWhere({ 'm.external_realm_id': huduKbRealm(filter.realm) });
+    } else {
+      query.andWhere((builder) => {
+        builder
+          .where('m.external_realm_id', huduKbRealm(filter.realm))
+          .orWhereIn('m.external_entity_id', articleIds);
+      });
+    }
   }
   return query;
+}
+
+/**
+ * Re-stamp a row's realm after its article moved to another Hudu KB. The link
+ * itself (document ↔ article) is unchanged; only the recorded KB moves, so the
+ * next run finds the row in the realm the article actually lives in.
+ */
+export async function realignHuduKbMappingRealm(
+  knex: Knex,
+  tenant: string,
+  mappingId: string,
+  huduCompanyId: string | number | null
+): Promise<number> {
+  const realm = huduKbRealm(huduCompanyId);
+  return tenantDb(knex, tenant).table(HUDU_MAPPING_TABLE)
+    .where({ ...scope, id: mappingId })
+    .update({
+      external_realm_id: realm,
+      metadata: knex.raw(`coalesce(metadata, '{}'::jsonb) || ?::jsonb`, JSON.stringify({
+        hudu_company_id: huduCompanyId === null || huduCompanyId === undefined ? null : String(huduCompanyId),
+      })),
+    });
 }
 
 /** Merge a metadata patch into a mapping row and optionally stamp last_synced_at. */

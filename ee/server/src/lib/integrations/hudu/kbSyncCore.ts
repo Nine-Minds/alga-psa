@@ -22,7 +22,9 @@
  */
 
 import logger from '@alga-psa/core/logger';
-import { publishEvent } from '@alga-psa/event-bus/publishers';
+import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { buildDocumentAssociatedPayload } from '@alga-psa/workflow-streams';
+import { CacheFactory } from 'server/src/lib/cache/CacheFactory';
 import { createTenantKnex } from 'server/src/lib/db';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
@@ -46,11 +48,13 @@ import {
   getHuduKbMappingRows,
   HUDU_KB_GLOBAL_REALM,
   huduKbRealm,
+  realignHuduKbMappingRealm,
   setHuduKbMappingRow,
   updateHuduKbMappingMetadata,
+  type HuduKbMappingMetadata,
   type HuduKbMappingRow,
 } from './kbMapping';
-import { huduPayloadHash, resolveSyncWinner } from './syncFingerprint';
+import { huduPayloadHash, recordedSyncTimestamps, resolveSyncWinner } from './syncFingerprint';
 import type { HuduArticle } from './contracts';
 import { directionPulls, directionPushes } from './contactFieldMap';
 
@@ -146,7 +150,13 @@ export async function syncHuduKbRealmCore(
     const articles = await fetchRealmArticles(client, huduCompanyId);
     const articleById = new Map(articles.map((article) => [String(article.id), article]));
 
-    const mappingRows = await getHuduKbMappingRows(knex, tenant, { realm });
+    // Realm rows PLUS a row for any article we just fetched whatever realm it
+    // carries, so an article that moved between Hudu KBs is recognised as
+    // already imported instead of imported again (and then refused) every run.
+    const mappingRows = await getHuduKbMappingRows(knex, tenant, {
+      realm,
+      articleIds: articles.map((article) => article.id),
+    });
     // Typed to the base row so a freshly written mapping (no joined document
     // name) can be cached alongside the joined ones.
     const mappingByArticleId = new Map<string, HuduKbMappingRow>(
@@ -156,16 +166,59 @@ export async function syncHuduKbRealmCore(
       mappingRows.map((row) => [row.alga_entity_id, row])
     );
 
+    /**
+     * Persist a metadata patch AND keep the in-run caches coherent, so the push
+     * phase sees the fingerprints the pull just stamped. Reading the pre-pull
+     * copy made the push re-assert the lossy HTML round trip of an article
+     * nobody had edited.
+     */
+    const stamp = async (
+      mapping: HuduKbMappingRow,
+      patch: HuduKbMappingMetadata
+    ): Promise<HuduKbMappingRow> => {
+      await updateHuduKbMappingMetadata(knex, tenant, mapping.id, patch, syncedAt);
+      const merged: HuduKbMappingRow = {
+        ...mapping,
+        last_synced_at: syncedAt,
+        metadata: { ...(mapping.metadata ?? {}), ...patch },
+      };
+      mappingByArticleId.set(merged.external_entity_id, merged);
+      mappingByDocumentId.set(merged.alga_entity_id, merged);
+      return merged;
+    };
+
+    /**
+     * An article whose mapping row still names another realm moved between
+     * Hudu KBs (or the client was re-mapped). The link is kept — it is the same
+     * article — and only the recorded realm moves, which is what stops the pull
+     * creating a second document for it.
+     */
+    const alignRealm = async (mapping: HuduKbMappingRow): Promise<HuduKbMappingRow> => {
+      if (mapping.external_realm_id === realm) return mapping;
+      await realignHuduKbMappingRealm(knex, tenant, mapping.id, huduCompanyId);
+      logger.info('[HuduKbSyncCore] re-aligned a KB mapping to the article’s current Hudu KB', {
+        tenant,
+        mappingId: mapping.id,
+        from: mapping.external_realm_id,
+        to: realm,
+      });
+      const merged: HuduKbMappingRow = { ...mapping, external_realm_id: realm };
+      mappingByArticleId.set(merged.external_entity_id, merged);
+      mappingByDocumentId.set(merged.alga_entity_id, merged);
+      return merged;
+    };
+
     // ---- Pull: Hudu article → in-app document ----
     if (directionPulls(config.settings.direction)) {
       for (const article of articles) {
         try {
-          const mapping = mappingByArticleId.get(String(article.id)) ?? null;
+          const existing = mappingByArticleId.get(String(article.id)) ?? null;
+          const mapping = existing ? await alignRealm(existing) : null;
 
           if (article.archived === true) {
             if (mapping && mapping.metadata?.stale !== true) {
               counts.stale += 1;
-              await updateHuduKbMappingMetadata(knex, tenant, mapping.id, { stale: true }, syncedAt);
+              await stamp(mapping, { stale: true });
             } else {
               counts.skipped += 1;
             }
@@ -181,7 +234,7 @@ export async function syncHuduKbRealmCore(
 
           if (!mapping) {
             const blocks = await huduHtmlToBlocks(body);
-            const documentId = await createDocumentFromArticle(
+            const { documentId, associationId } = await createDocumentFromArticle(
               knex,
               tenant,
               actorUserId,
@@ -215,6 +268,9 @@ export async function syncHuduKbRealmCore(
             }
             mappingByArticleId.set(String(article.id), write.mapping);
             mappingByDocumentId.set(documentId, write.mapping);
+            if (clientId && associationId) {
+              await publishDocumentAssociated(tenant, documentId, clientId, associationId, actorUserId);
+            }
             await publishDocumentUpdated(tenant, documentId, actorUserId, ['document_name', 'content']);
             counts.created += 1;
             continue;
@@ -226,38 +282,40 @@ export async function syncHuduKbRealmCore(
           // different namespace and could never match.)
           if (mapping.metadata?.last_pull_hash === pullHash) {
             counts.skipped += 1;
-            await updateHuduKbMappingMetadata(
-              knex,
-              tenant,
-              mapping.id,
-              { hudu_updated_at: isoOrNull(article.updated_at), stale: false },
-              syncedAt
-            );
+            await stamp(mapping, {
+              hudu_updated_at: isoOrNull(article.updated_at),
+              stale: false,
+            });
             continue;
           }
 
           const document = await readDocument(knex, tenant, mapping.alga_entity_id);
           if (!document) {
-            counts.failed += 1;
+            // The mapped AlgaPSA document is gone (deleted by hand). Flag the
+            // dangling link once instead of reporting a permanent per-run
+            // failure, and never re-import it: that would resurrect a document
+            // the tenant deleted.
+            if (mapping.metadata?.alga_missing === true) {
+              counts.skipped += 1;
+            } else {
+              counts.stale += 1;
+              await stamp(mapping, { stale: true, alga_missing: true });
+            }
             continue;
           }
 
+          // Same first-link rule as the contact core: with no fingerprint
+          // recorded there is no history to compare against, so the decision is
+          // plain newest-wins (see recordedSyncTimestamps).
           if (config.settings.direction === 'two_way') {
             const winner = resolveSyncWinner({
               algaUpdatedAt: document.updated_at,
               huduUpdatedAt: article.updated_at ?? null,
-              lastAlgaUpdatedAt: mapping.metadata?.alga_updated_at ?? null,
-              lastHuduUpdatedAt: mapping.metadata?.hudu_updated_at ?? null,
+              ...recordedSyncTimestamps(mapping.metadata),
             });
             if (winner === 'conflict') {
               counts.conflicts += 1;
-              await updateHuduKbMappingMetadata(
-                knex,
-                tenant,
-                mapping.id,
-                { conflict: true, conflict_at: syncedAt },
-                syncedAt
-              );
+              await stamp(mapping, { conflict: true, conflict_at: syncedAt });
               if (config.settings.conflict_winner === 'alga') {
                 counts.skipped += 1;
                 continue;
@@ -270,28 +328,24 @@ export async function syncHuduKbRealmCore(
 
           const blocks = await huduHtmlToBlocks(body);
           await writeDocumentContent(knex, tenant, actorUserId, document.document_id, article.name, blocks);
+          await invalidatePreview(tenant, document.document_id);
           await publishDocumentUpdated(tenant, document.document_id, actorUserId, [
             'document_name',
             'content',
           ]);
           counts.updated += 1;
           const written = await readDocument(knex, tenant, document.document_id);
-          await updateHuduKbMappingMetadata(
-            knex,
-            tenant,
-            mapping.id,
-            {
-              hudu_article_name: article.name,
-              stale: false,
-              conflict: false,
-              last_pull_hash: pullHash,
-              // See the create path: stamp the PUSH shape from what we wrote.
-              last_push_hash: documentPushHash(article.name, blocks),
-              hudu_updated_at: isoOrNull(article.updated_at),
-              alga_updated_at: isoOrNull(written?.updated_at) ?? new Date().toISOString(),
-            },
-            syncedAt
-          );
+          await stamp(mapping, {
+            hudu_article_name: article.name,
+            stale: false,
+            alga_missing: false,
+            conflict: false,
+            last_pull_hash: pullHash,
+            // See the create path: stamp the PUSH shape from what we wrote.
+            last_push_hash: documentPushHash(article.name, blocks),
+            hudu_updated_at: isoOrNull(article.updated_at),
+            alga_updated_at: isoOrNull(written?.updated_at) ?? new Date().toISOString(),
+          });
         } catch (error) {
           counts.failed += 1;
           logger.warn('[HuduKbSyncCore] pull article failed', {
@@ -349,11 +403,18 @@ export async function syncHuduKbRealmCore(
           }
 
           const article = articleById.get(mapping.external_entity_id) ?? null;
+          if (!article) {
+            // The mapped article is gone from this KB (deleted, or moved out).
+            // The end-of-run sweep flags the mapping stale; a write here would
+            // 404 on every run.
+            counts.skipped += 1;
+            continue;
+          }
           // ECHO SUPPRESSION: our body is byte-identical to the one we last
           // pushed AND the article has not moved since. A drifted article is
           // re-asserted, which is what a push direction means.
           const huduUnchanged =
-            !article || isoOrNull(article.updated_at) === (mapping.metadata?.hudu_updated_at ?? null);
+            isoOrNull(article.updated_at) === (mapping.metadata?.hudu_updated_at ?? null);
           if (mapping.metadata?.last_push_hash === pushHash && huduUnchanged) {
             counts.skipped += 1;
             continue;
@@ -362,9 +423,8 @@ export async function syncHuduKbRealmCore(
           if (config.settings.direction === 'two_way') {
             const winner = resolveSyncWinner({
               algaUpdatedAt: document.updated_at,
-              huduUpdatedAt: article?.updated_at ?? null,
-              lastAlgaUpdatedAt: mapping.metadata?.alga_updated_at ?? null,
-              lastHuduUpdatedAt: mapping.metadata?.hudu_updated_at ?? null,
+              huduUpdatedAt: article.updated_at ?? null,
+              ...recordedSyncTimestamps(mapping.metadata),
             });
             if (winner === 'conflict' && config.settings.conflict_winner !== 'alga') {
               counts.skipped += 1;
@@ -381,23 +441,17 @@ export async function syncHuduKbRealmCore(
             content,
           });
           counts.pushedUpdated += 1;
-          await updateHuduKbMappingMetadata(
-            knex,
-            tenant,
-            mapping.id,
-            {
-              hudu_article_name: updated.name,
-              stale: false,
-              conflict: false,
-              last_push_hash: pushHash,
-              // Stamp the PULL shape from Hudu's own response: what we just
-              // wrote must not read as a remote change on the next pull.
-              last_pull_hash: articlePullHash(updated.name ?? document.document_name, updated.content ?? content),
-              hudu_updated_at: isoOrNull(updated.updated_at),
-              alga_updated_at: isoOrNull(document.updated_at),
-            },
-            syncedAt
-          );
+          await stamp(mapping, {
+            hudu_article_name: updated.name,
+            stale: false,
+            conflict: false,
+            last_push_hash: pushHash,
+            // Stamp the PULL shape from Hudu's own response: what we just
+            // wrote must not read as a remote change on the next pull.
+            last_pull_hash: articlePullHash(updated.name ?? document.document_name, updated.content ?? content),
+            hudu_updated_at: isoOrNull(updated.updated_at),
+            alga_updated_at: isoOrNull(document.updated_at),
+          });
         } catch (error) {
           counts.failed += 1;
           logger.warn('[HuduKbSyncCore] push document failed', {
@@ -411,11 +465,14 @@ export async function syncHuduKbRealmCore(
     }
 
     // ---- Mapped articles that vanished from Hudu ⇒ stale, never deleted ----
-    for (const mapping of mappingRows) {
+    for (const row of mappingRows) {
+      // Read through the in-run cache so a row this run already flagged is not
+      // counted a second time.
+      const mapping = mappingByArticleId.get(row.external_entity_id) ?? row;
       if (articleById.has(mapping.external_entity_id)) continue;
       if (mapping.metadata?.stale === true) continue;
       counts.stale += 1;
-      await updateHuduKbMappingMetadata(knex, tenant, mapping.id, { stale: true }, syncedAt);
+      await stamp(mapping, { stale: true });
     }
 
     logger.info('[HuduKbSyncCore] sync completed', { tenant, realm, clientId, ...counts });
@@ -579,7 +636,7 @@ async function createDocumentFromArticle(
   clientId: string | null,
   name: string,
   blocks: unknown
-): Promise<string> {
+): Promise<{ documentId: string; associationId: string | null }> {
   return withTransaction(knex, async (trx) => {
     const documentId = uuidv4();
     const documentData: IDocument = {
@@ -603,17 +660,76 @@ async function createDocumentFromArticle(
       updated_at: trx.fn.now(),
     });
 
+    let associationId: string | null = null;
     if (clientId) {
-      await DocumentAssociation.create(trx, {
+      const association = await DocumentAssociation.create(trx, {
         document_id: documentId,
         entity_id: clientId,
         entity_type: 'client',
         tenant,
       });
+      associationId = association.association_id;
     }
 
-    return documentId;
+    return { documentId, associationId };
   });
+}
+
+/**
+ * Announce the client association, exactly as every other writer of
+ * `document_associations` does. Workflows and automations subscribe to
+ * DOCUMENT_ASSOCIATED, so an import that creates the row silently is invisible
+ * to them. Best-effort: a failed publish must never fail the sync.
+ */
+async function publishDocumentAssociated(
+  tenant: string,
+  documentId: string,
+  clientId: string,
+  associationId: string,
+  actorUserId: string
+): Promise<void> {
+  try {
+    const occurredAt = new Date().toISOString();
+    await publishWorkflowEvent({
+      eventType: 'DOCUMENT_ASSOCIATED',
+      payload: buildDocumentAssociatedPayload({
+        documentId,
+        entityType: 'client',
+        entityId: clientId,
+        associatedByUserId: actorUserId,
+        associatedAt: occurredAt,
+      }),
+      ctx: {
+        tenantId: tenant,
+        occurredAt,
+        actor: { actorType: 'USER', actorUserId },
+      },
+      idempotencyKey: `document_associated:${associationId}`,
+    });
+  } catch (error) {
+    logger.warn('[HuduKbSyncCore] DOCUMENT_ASSOCIATED event failed', {
+      tenant,
+      documentId,
+      error: toErrorMessage(error),
+    });
+  }
+}
+
+/**
+ * Drop the document's cached preview. The preview is rendered from the block
+ * content, so a pull that rewrites the body leaves a stale thumbnail behind —
+ * the same invalidation updateBlockContent and the collab persistence do.
+ */
+async function invalidatePreview(tenant: string, documentId: string): Promise<void> {
+  try {
+    await CacheFactory.getPreviewCache(tenant).delete(documentId);
+  } catch (error) {
+    logger.warn('[HuduKbSyncCore] preview cache invalidation failed', {
+      tenant,
+      documentId,
+      error: toErrorMessage(error),
+    });
+  }
 }
 
 /**

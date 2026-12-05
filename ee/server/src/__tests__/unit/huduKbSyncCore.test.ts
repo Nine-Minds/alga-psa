@@ -26,7 +26,10 @@ const updateMetadataMock = vi.fn();
 const documentInsertMock = vi.fn();
 const associationCreateMock = vi.fn();
 const publishEventMock = vi.fn();
+const publishWorkflowEventMock = vi.fn();
+const previewCacheDeleteMock = vi.fn();
 const mappingRealmsMock = vi.fn();
+const realignRealmMock = vi.fn();
 
 let documentRows: Array<Record<string, unknown>> = [];
 let blockRows: Array<Record<string, unknown>> = [];
@@ -107,6 +110,11 @@ vi.mock('@alga-psa/core/logger', () => ({
 
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishEvent: publishEventMock,
+  publishWorkflowEvent: publishWorkflowEventMock,
+}));
+
+vi.mock('server/src/lib/cache/CacheFactory', () => ({
+  CacheFactory: { getPreviewCache: () => ({ delete: previewCacheDeleteMock }) },
 }));
 
 vi.mock('@alga-psa/documents/models/document', () => ({
@@ -138,6 +146,7 @@ vi.mock('@ee/lib/integrations/hudu/kbMapping', async (importOriginal) => ({
   setHuduKbMappingRow: setHuduKbMappingRowMock,
   updateHuduKbMappingMetadata: updateMetadataMock,
   getHuduKbMappingRealmsForDocuments: mappingRealmsMock,
+  realignHuduKbMappingRealm: realignRealmMock,
 }));
 
 vi.mock('@ee/lib/integrations/hudu/referenceData', async (importOriginal) => ({
@@ -210,8 +219,11 @@ beforeEach(() => {
   listAllArticlesMock.mockResolvedValue([]);
   getHuduKbMappingRowsMock.mockResolvedValue([]);
   mappingRealmsMock.mockResolvedValue(new Map());
+  realignRealmMock.mockResolvedValue(1);
   updateMetadataMock.mockResolvedValue(1);
   publishEventMock.mockResolvedValue('event-1');
+  publishWorkflowEventMock.mockResolvedValue(undefined);
+  previewCacheDeleteMock.mockResolvedValue(undefined);
   documentInsertMock.mockImplementation(async (_trx, doc) => ({ document_id: doc.document_id }));
   associationCreateMock.mockResolvedValue({ association_id: 'assoc-1' });
   setHuduKbMappingRowMock.mockImplementation(async (_knex, _tenant, input) => ({
@@ -279,7 +291,7 @@ describe('pull', () => {
       expect.anything(),
       expect.objectContaining({
         document_name: 'VPN Setup Guide',
-        folder_path: 'Hudu KB',
+        folder_path: '/Hudu KB',
         created_by: ACTOR,
         tenant: TENANT,
       })
@@ -438,6 +450,84 @@ describe('pull', () => {
 
     expect(result).toMatchObject({ state: 'ok', stale: 1 });
   });
+
+  it('an article already imported for ANOTHER Hudu KB is re-aligned, never imported twice', async () => {
+    // The article now lives in this client's company; its link still names the
+    // KB it used to live in (an article moved in Hudu, or a client re-mapped).
+    getArticlesMock.mockResolvedValue([article({ content: '<p>Moved body.</p>' })]);
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow({ external_realm_id: '77' })]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'VPN Setup Guide', updated_at: '2026-12-01T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-1', block_data: '[]', content_id: 'c-1' }];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    // Treating it as unmapped created a SECOND document, then failed the link —
+    // one orphan document per run, for ever.
+    expect(result).toMatchObject({ state: 'ok', created: 0, updated: 1, failed: 0 });
+    expect(documentInsertMock).not.toHaveBeenCalled();
+    expect(realignRealmMock).toHaveBeenCalledWith(expect.anything(), TENANT, 'kbmap-1', HUDU_COMPANY);
+    // The realm-scoped query alone could not see that row, which is why the
+    // fetched article ids are part of the lookup.
+    expect(getHuduKbMappingRowsMock).toHaveBeenCalledWith(expect.anything(), TENANT, {
+      realm: HUDU_COMPANY,
+      articleIds: [5],
+    });
+  });
+
+  it('a mapped document that was DELETED flags the link, it is not a failure', async () => {
+    getArticlesMock.mockResolvedValue([article({ content: '<p>New body.</p>' })]);
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow()]);
+    // The document the link names no longer exists.
+    documentRows = [];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    expect(result).toMatchObject({ state: 'ok', failed: 0, created: 0, stale: 1 });
+    expect(documentInsertMock).not.toHaveBeenCalled();
+    expect(updateMetadataMock).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      'kbmap-1',
+      expect.objectContaining({ stale: true, alga_missing: true }),
+      expect.any(String)
+    );
+  });
+
+  it('announces the client association and drops the stale preview', async () => {
+    getArticlesMock.mockResolvedValue([article()]);
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    // Every other writer of document_associations publishes this; workflows and
+    // automations subscribe to it.
+    expect(publishWorkflowEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: 'DOCUMENT_ASSOCIATED',
+        idempotencyKey: 'document_associated:assoc-1',
+      })
+    );
+  });
+
+  it('invalidates the cached preview of a document it rewrote', async () => {
+    getArticlesMock.mockResolvedValue([article({ content: '<p>Updated body.</p>' })]);
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow()]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'VPN Setup Guide', updated_at: '2026-12-01T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-1', block_data: '[]', content_id: 'c-1' }];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    // The preview is rendered from the block content; without this the old
+    // thumbnail outlives the body it was rendered from.
+    expect(previewCacheDeleteMock).toHaveBeenCalledWith('doc-1');
+  });
 });
 
 describe('push', () => {
@@ -447,6 +537,9 @@ describe('push', () => {
   ]);
 
   it('updates the mapped Hudu article with serialized HTML', async () => {
+    // A push run reads the realm's articles too; a mapping whose article is not
+    // in that list is left alone (the write would 404).
+    getArticlesMock.mockResolvedValue([article()]);
     getHuduKbMappingRowsMock.mockResolvedValue([mappingRow()]);
     documentRows = [
       { document_id: 'doc-1', document_name: 'Runbook', updated_at: '2026-12-05T10:00:00.000Z' },
@@ -469,7 +562,7 @@ describe('push', () => {
       {
         document_id: 'doc-2',
         document_name: 'New Runbook',
-        folder_path: 'Hudu KB',
+        folder_path: '/Hudu KB',
         updated_at: '2026-12-05T10:00:00.000Z',
       },
     ];
@@ -500,7 +593,7 @@ describe('push', () => {
       {
         document_id: 'doc-3',
         document_name: 'MSP Playbook',
-        folder_path: 'Hudu KB',
+        folder_path: '/Hudu KB',
         updated_at: '2026-12-05T10:00:00.000Z',
       },
     ];
@@ -521,7 +614,7 @@ describe('push', () => {
       {
         document_id: 'doc-2',
         document_name: 'Acme VPN runbook',
-        folder_path: 'Hudu KB',
+        folder_path: '/Hudu KB',
         updated_at: '2026-12-05T10:00:00.000Z',
       },
     ];
@@ -544,7 +637,7 @@ describe('push', () => {
       {
         document_id: 'doc-2',
         document_name: 'MSP Playbook',
-        folder_path: 'Hudu KB',
+        folder_path: '/Hudu KB',
         updated_at: '2026-12-05T10:00:00.000Z',
       },
     ];
@@ -566,7 +659,7 @@ describe('push', () => {
       {
         document_id: 'doc-4',
         document_name: 'invoice.pdf',
-        folder_path: 'Hudu KB',
+        folder_path: '/Hudu KB',
         updated_at: '2026-12-05T10:00:00.000Z',
         entity_type: 'client',
         entity_id: CLIENT,
@@ -600,6 +693,7 @@ describe('push', () => {
   });
 
   it('isolates a per-record Hudu failure and keeps going', async () => {
+    getArticlesMock.mockResolvedValue([article()]);
     getHuduKbMappingRowsMock.mockResolvedValue([mappingRow()]);
     documentRows = [
       { document_id: 'doc-1', document_name: 'Runbook', updated_at: '2026-12-05T10:00:00.000Z' },
@@ -619,15 +713,22 @@ describe('two_way newest-wins', () => {
     { type: 'paragraph', content: [{ type: 'text', text: 'Alga body.', styles: {} }] },
   ]);
 
+  /**
+   * Metadata for a link that HAS synced before. The recorded timestamps only
+   * count as history when a fingerprint went with them; a link that never
+   * synced falls back to plain newest-wins (recordedSyncTimestamps).
+   */
+  const syncedMetadata = (at: string) => ({
+    alga_updated_at: at,
+    hudu_updated_at: at,
+    last_pull_hash: 'prior-pull',
+    last_push_hash: 'prior-push',
+  });
+
   it('Hudu newer ⇒ the document is rewritten from Hudu', async () => {
     getArticlesMock.mockResolvedValue([article({ updated_at: '2026-12-05T10:00:00.000Z' })]);
     getHuduKbMappingRowsMock.mockResolvedValue([
-      mappingRow({
-        metadata: {
-          alga_updated_at: '2026-12-01T10:00:00.000Z',
-          hudu_updated_at: '2026-12-01T10:00:00.000Z',
-        },
-      }),
+      mappingRow({ metadata: syncedMetadata('2026-12-01T10:00:00.000Z') }),
     ]);
     documentRows = [
       { document_id: 'doc-1', document_name: 'VPN Setup Guide', updated_at: '2026-12-01T10:00:00.000Z' },
@@ -644,12 +745,7 @@ describe('two_way newest-wins', () => {
   it('AlgaPSA newer ⇒ Hudu is rewritten from the document', async () => {
     getArticlesMock.mockResolvedValue([article({ updated_at: '2026-12-01T10:00:00.000Z' })]);
     getHuduKbMappingRowsMock.mockResolvedValue([
-      mappingRow({
-        metadata: {
-          alga_updated_at: '2026-12-01T10:00:00.000Z',
-          hudu_updated_at: '2026-12-01T10:00:00.000Z',
-        },
-      }),
+      mappingRow({ metadata: syncedMetadata('2026-12-01T10:00:00.000Z') }),
     ]);
     documentRows = [
       { document_id: 'doc-1', document_name: 'VPN Setup Guide', updated_at: '2026-12-05T10:00:00.000Z' },
@@ -664,15 +760,33 @@ describe('two_way newest-wins', () => {
     expect(updatedBlocks.length).toBe(0);
   });
 
+  it('the push does not re-assert what the pull just wrote in the SAME run', async () => {
+    // Markup the serializer cannot reproduce verbatim, so the body we would
+    // push back is not the body Hudu gave us: if the push reads the mapping as
+    // it stood BEFORE the pull, it "sees" a local edit and overwrites the
+    // untouched Hudu article with the degraded round trip.
+    getArticlesMock.mockResolvedValue([
+      article({ content: '<h1>Runbook</h1><div>Hudu body.</div>', updated_at: '2026-12-05T10:00:00.000Z' }),
+    ]);
+    getHuduKbMappingRowsMock.mockResolvedValue([
+      mappingRow({ metadata: syncedMetadata('2026-12-01T10:00:00.000Z') }),
+    ]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'VPN Setup Guide', updated_at: '2026-12-01T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-1', block_data: blockData, content_id: 'c-1' }];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('two_way') });
+
+    expect(result).toMatchObject({ state: 'ok', updated: 1, pushedUpdated: 0 });
+    expect(updateArticleMock).not.toHaveBeenCalled();
+  });
+
   it('both changed ⇒ conflict flagged and the configured winner writes', async () => {
     getArticlesMock.mockResolvedValue([article({ updated_at: '2026-12-04T10:00:00.000Z' })]);
     getHuduKbMappingRowsMock.mockResolvedValue([
-      mappingRow({
-        metadata: {
-          alga_updated_at: '2026-12-01T10:00:00.000Z',
-          hudu_updated_at: '2026-12-01T10:00:00.000Z',
-        },
-      }),
+      mappingRow({ metadata: syncedMetadata('2026-12-01T10:00:00.000Z') }),
     ]);
     documentRows = [
       { document_id: 'doc-1', document_name: 'VPN Setup Guide', updated_at: '2026-12-05T10:00:00.000Z' },
