@@ -921,7 +921,7 @@
     "supportEmail": {
       "label": "E-mail de suporte",
       "placeholder": "suporte@suaempresadeti.com.br",
-      "help": "Salvo como seu endereço de contato de suporte — exibido aos clientes no portal e usado nos e-mails de compromissos. Para transformar automaticamente e-mails recebidos em tickets, conecte uma caixa de correio depois em Configurações > E-mail."
+      "help": "Salvo como seu endereço de contato de suporte — usado nos e-mails de compromissos e exibido no painel “Precisa de ajuda?” do portal do cliente quando você o seleciona em Configurações > Portal do cliente > Marca. Para transformar automaticamente e-mails recebidos em tickets, conecte uma caixa de correio depois em Configurações > E-mail."
     },
     "finalRequirement": {
       "label": "Obrigatório:",

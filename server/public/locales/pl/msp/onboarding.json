@@ -923,7 +923,7 @@
     "supportEmail": {
       "label": "E-mail wsparcia",
       "placeholder": "support@twojafirma.pl",
-      "help": "Zapisany jako adres kontaktowy wsparcia — widoczny dla klientów w portalu i używany w e-mailach dotyczących spotkań. Aby automatycznie zamieniać przychodzące e-maile w zgłoszenia, podłącz później skrzynkę w Ustawienia > E-mail."
+      "help": "Zapisany jako adres kontaktowy wsparcia — używany w e-mailach dotyczących spotkań i wyświetlany w panelu „Potrzebujesz pomocy?” w portalu klienta, gdy zaznaczysz go w Ustawienia > Portal klienta > Branding. Aby automatycznie zamieniać przychodzące e-maile w zgłoszenia, podłącz później skrzynkę w Ustawienia > E-mail."
     },
     "finalRequirement": {
       "label": "Wymagane:",
