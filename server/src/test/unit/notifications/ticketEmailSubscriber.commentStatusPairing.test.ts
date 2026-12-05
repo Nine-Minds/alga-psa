@@ -136,7 +136,7 @@ vi.mock('../../../lib/db', async (importOriginal) => ({
 vi.mock('../../../lib/notifications/sendEventEmail', () => ({
   sendEventEmail: vi.fn(async (params: SendEmailParams) => {
     state.sends.push(params);
-    return true;
+    return [params.to, ...(params.cc ?? []).map(address => address.email), ...(params.bcc ?? []).map(address => address.email)];
   }),
   resolveEventEmailLocale: vi.fn(async () => 'en'),
 }));
