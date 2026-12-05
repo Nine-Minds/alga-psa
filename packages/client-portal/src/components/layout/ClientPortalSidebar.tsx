@@ -18,6 +18,7 @@ import {
   Settings,
   User,
   KeyRound,
+  FileBarChart,
 } from 'lucide-react';
 import type { ProductCode } from '@alga-psa/types';
 import { useBranding } from '@alga-psa/tenancy/components';
@@ -61,6 +62,8 @@ interface SidebarPermissions {
   hasVisibilityGroupAccess: boolean;
   hasProjectAccess: boolean;
   hasDocumentAccess: boolean;
+  hasWarrantyReportAccess: boolean;
+  hasAuditReportAccess: boolean;
   isLicenseDistributor: boolean;
 }
 
@@ -172,6 +175,11 @@ export function ClientPortalSidebar({
           label: t('nav.knowledgeBase', 'Knowledge Base'),
           icon: BookOpen,
         },
+        // Reports are off until the MSP grants a portal role one of them; the
+        // routes enforce the same permissions server-side.
+        ...(permissions.hasWarrantyReportAccess || permissions.hasAuditReportAccess
+          ? [{ key: 'reports', href: '/client-portal/reports', label: t('nav.reports', 'Reports'), icon: FileBarChart }]
+          : []),
       ];
 
   const moreItems: NavItem[] = permissionsLoaded

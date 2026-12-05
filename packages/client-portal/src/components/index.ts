@@ -39,6 +39,12 @@ export { default as LicenseManagementPage } from './account/LicenseManagementPag
 
 export { default as ClientPortalLayout } from './layout/ClientPortalLayout';
 export { ClientDevicesPage } from './assets/ClientDevicesPage';
+
+// Fixed portal reports; each one is off until the MSP grants its permission.
+export { ClientReportsPage, type ClientReportsPageProps } from './reports/ClientReportsPage';
+export { ClientWarrantyReport } from './reports/ClientWarrantyReport';
+export { ClientAuditReportList } from './reports/ClientAuditReportList';
+export { ClientAuditReportDetail } from './reports/ClientAuditReportDetail';
 export {
   ClientPortalPageProvider,
   useClientPortalHeader,

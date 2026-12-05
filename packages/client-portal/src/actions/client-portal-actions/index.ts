@@ -14,4 +14,5 @@ export * from './visibilityGroupActions';
 export * from './dashboard';
 export * from './notificationActivities';
 export * from './client-assets';
+export * from './client-reports';
 export * from './clientPortalFeatureSettingsActions';
