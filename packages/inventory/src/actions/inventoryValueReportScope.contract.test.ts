@@ -65,4 +65,19 @@ describe('inventory value report access and valuation contract', () => {
     expect(detail).toContain('row.cost_currency || tenantCurrency');
     expect(detail).toContain('totalsByCurrency');
   });
+
+  /**
+   * `product_inventory_settings.average_cost` is denominated in that row's
+   * `cost_currency`, not the tenant's: receive.ts refuses a receipt in any other
+   * currency and writes the moving average in the product's, and landed cost and
+   * reorder read it the same way. Stamping the tenant currency on the row put a
+   * EUR-cost product's value under a dollar sign and into the dollar total, so
+   * the per-currency totals this report promises were not per currency at all.
+   */
+  it('reads a non-serialized row\'s currency from the product, never from the tenant', () => {
+    const detail = sectionFrom('export const inventoryValueDetailReport', 'export interface MarginReportRow');
+    expect(detail).toContain("'pis.cost_currency'");
+    expect(detail).toContain("'sl.location_id', 'pis.cost_currency')");
+    expect(detail).not.toContain('currency_code: tenantCurrency');
+  });
 });

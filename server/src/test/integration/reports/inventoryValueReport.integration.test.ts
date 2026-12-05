@@ -89,6 +89,8 @@ describe('inventory value report (real DB)', () => {
   let widgetId: string;
   let laptopId: string;
   let noCostId: string;
+  /** A non-serialized product whose average cost is kept in euros. */
+  let euroPartId: string;
   /** A user a published bundle limits to one client, so no per-row limit exists for them. */
   let restrictedUserId: string;
   let inventoryValueDetailReport: any;
@@ -124,16 +126,22 @@ describe('inventory value report (real DB)', () => {
     widgetId = randomUUID();
     laptopId = randomUUID();
     noCostId = randomUUID();
+    euroPartId = randomUUID();
     await scopedDb.table('service_catalog').insert([
       { tenant: tenantId, service_id: widgetId, service_name: 'Widget', sku: 'WDG-1', billing_method: 'fixed', custom_service_type_id: serviceTypeId },
       { tenant: tenantId, service_id: laptopId, service_name: 'Laptop', sku: 'LAP-1', billing_method: 'fixed', custom_service_type_id: serviceTypeId },
       { tenant: tenantId, service_id: noCostId, service_name: 'Cable', sku: 'CBL-1', billing_method: 'fixed', custom_service_type_id: serviceTypeId },
+      { tenant: tenantId, service_id: euroPartId, service_name: 'Euro part', sku: 'EUR-1', billing_method: 'fixed', custom_service_type_id: serviceTypeId, cost_currency: 'EUR' },
     ]);
     await scopedDb.table('product_inventory_settings').insert([
-      { tenant: tenantId, service_id: widgetId, track_stock: true, is_serialized: false, average_cost: 1500 },
-      { tenant: tenantId, service_id: laptopId, track_stock: true, is_serialized: true, average_cost: null },
+      { tenant: tenantId, service_id: widgetId, track_stock: true, is_serialized: false, average_cost: 1500, cost_currency: 'USD' },
+      { tenant: tenantId, service_id: laptopId, track_stock: true, is_serialized: true, average_cost: null, cost_currency: 'USD' },
       // A tracked product with no average cost yet: counted at zero, not dropped.
-      { tenant: tenantId, service_id: noCostId, track_stock: true, is_serialized: false, average_cost: null },
+      { tenant: tenantId, service_id: noCostId, track_stock: true, is_serialized: false, average_cost: null, cost_currency: 'USD' },
+      // A non-serialized product bought in euros: receive.ts refuses a receipt in
+      // any other currency and writes the moving average in this one, so its
+      // average_cost is euros and must never be totalled with the tenant's USD.
+      { tenant: tenantId, service_id: euroPartId, track_stock: true, is_serialized: false, average_cost: 2000, cost_currency: 'EUR' },
     ]);
 
     warehouse = randomUUID();
@@ -147,6 +155,7 @@ describe('inventory value report (real DB)', () => {
       { tenant: tenantId, service_id: widgetId, location_id: warehouse, quantity_on_hand: 10 },
       { tenant: tenantId, service_id: widgetId, location_id: van, quantity_on_hand: 3 },
       { tenant: tenantId, service_id: noCostId, location_id: warehouse, quantity_on_hand: 7 },
+      { tenant: tenantId, service_id: euroPartId, location_id: warehouse, quantity_on_hand: 5 },
     ]);
 
     await scopedDb.table('stock_units').insert([
@@ -257,14 +266,34 @@ describe('inventory value report (real DB)', () => {
     expect(allValues).not.toContain(999999);
   });
 
+  /**
+   * A moving average is denominated in the product's own cost currency, so a
+   * EUR-cost product's value belongs in the EUR total — not under the tenant's
+   * dollar sign and not added to the dollar figure.
+   */
+  it('values a non-serialized product in the currency its average cost is kept in', async () => {
+    const report = await inventoryValueDetailReport();
+
+    expect(findRow(report, euroPartId, warehouse, 'EUR')).toMatchObject({
+      service_name: 'Euro part',
+      is_serialized: false,
+      quantity: 5,
+      unit_cost: 2000,
+      value_cents: 10000,
+    });
+    // The same row must not also appear as dollars.
+    expect(findRow(report, euroPartId, warehouse, 'USD')).toBeUndefined();
+  });
+
   it('totals per currency and never adds one currency to another', async () => {
     const report = await inventoryValueDetailReport();
     const byCurrency = Object.fromEntries(report.totals.map((total: any) => [total.currency_code, total]));
 
     // USD: widgets 15000 + 4500, cable 0, laptops 200000 + unlocated 50000
     expect(byCurrency.USD.value_cents).toBe(15000 + 4500 + 0 + 200000 + 50000);
-    expect(byCurrency.EUR.value_cents).toBe(80000);
-    expect(byCurrency.EUR.quantity).toBe(1);
+    // EUR: the euro-bought serial 80000 plus the euro-cost part 5 × 2000
+    expect(byCurrency.EUR.value_cents).toBe(80000 + 10000);
+    expect(byCurrency.EUR.quantity).toBe(1 + 5);
     expect(report.totals).toHaveLength(2);
   });
 

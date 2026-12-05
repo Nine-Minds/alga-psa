@@ -212,9 +212,13 @@ async function assertCanReadInventoryValueReport(user: any, tenant: string): Pro
  * serial's cost is a fact about that unit and averaging it away loses the
  * expensive one. Units filed at no location are reported, not dropped.
  *
- * Totals are per currency: a serialized unit records the currency it was bought
- * in, and a single "stock value" mixing them is a number that is true in no
- * currency.
+ * Totals are per currency, and each row carries the currency its cost is
+ * actually denominated in: `product_inventory_settings.cost_currency` for a
+ * moving average (receive.ts refuses a receipt in any other currency and then
+ * writes the average in that one; landed cost and reorder read it the same way),
+ * `stock_units.cost_currency` for a serial. Stamping the tenant currency on a
+ * EUR-cost product would print a euro figure with a dollar sign and add it to
+ * the dollar total — a number that is true in no currency.
  */
 export const inventoryValueDetailReport = withAuth(
   async (user, { tenant }): Promise<InventoryValueDetailReport | InventoryReportingActionError> => {
@@ -245,6 +249,7 @@ export const inventoryValueDetailReport = withAuth(
             service_name: string | null;
             sku: string | null;
             location_id: string;
+            cost_currency: string | null;
             quantity: string;
             unit_cost: string | null;
             value: string;
@@ -253,11 +258,12 @@ export const inventoryValueDetailReport = withAuth(
             'sc.service_name',
             'sc.sku',
             'sl.location_id',
+            'pis.cost_currency',
             trx.raw('SUM(sl.quantity_on_hand) as quantity'),
             trx.raw('MAX(COALESCE(pis.average_cost, 0)) as unit_cost'),
             trx.raw('SUM(sl.quantity_on_hand * COALESCE(pis.average_cost, 0)) as value'),
           )
-          .groupBy('sl.service_id', 'sc.service_name', 'sc.sku', 'sl.location_id');
+          .groupBy('sl.service_id', 'sc.service_name', 'sc.sku', 'sl.location_id', 'pis.cost_currency');
 
         const serializedQuery = scopedDb.table('stock_units as su');
         scopedDb.tenantJoin(serializedQuery, 'service_catalog as sc', 'su.service_id', 'sc.service_id');
@@ -296,7 +302,9 @@ export const inventoryValueDetailReport = withAuth(
             quantity: Number(row.quantity ?? 0),
             unit_cost: Number(row.unit_cost ?? 0),
             value_cents: Math.round(Number(row.value ?? 0)),
-            currency_code: tenantCurrency,
+            // The average cost is denominated in the product's cost currency,
+            // not the tenant's.
+            currency_code: row.cost_currency || tenantCurrency,
           })),
           ...serialized.map((row): InventoryValueDetailRow => {
             const locationId = row.location_id ?? UNASSIGNED_LOCATION_ID;
