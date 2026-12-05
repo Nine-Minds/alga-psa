@@ -1,0 +1,261 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const tenantDbMock = vi.fn();
+vi.mock('@alga-psa/db', () => ({
+  tenantDb: (...args: unknown[]) => tenantDbMock(...args),
+}));
+
+const { claimDueSchedules, latestRunWarnings, mapScheduleRow } = await import('./store');
+
+const TENANT = '11111111-1111-1111-1111-111111111111';
+const NOW = new Date('2026-03-11T07:01:00Z');
+const NEXT = new Date('2026-03-18T07:00:00Z');
+
+interface Row {
+  tenant: string;
+  schedule_id: string;
+  is_paused: boolean;
+  next_run_at: Date | null;
+  send_time: string;
+  recurrence: unknown;
+}
+
+/**
+ * A tiny `report_schedules` that honours the optimistic guard the claim relies
+ * on: the UPDATE matches only while the row still carries the `next_run_at` the
+ * reader saw. That is the whole double-send defence, so it is what the fake
+ * models.
+ */
+function fakeStore(initial: Row[]) {
+  const rows = initial.map((row) => ({ ...row }));
+  const db = {
+    rows,
+    table(name: string) {
+      expect(name).toBe('report_schedules');
+      let selected = [...rows];
+      let guard: { schedule_id?: string; next_run_at?: Date; is_paused?: boolean } = {};
+      const builder: any = {
+        where(column: string | Record<string, unknown>, value?: unknown) {
+          if (typeof column === 'object') {
+            guard = { ...guard, ...(column as never) };
+            selected = selected.filter((row) => (row as never as Record<string, unknown>)[Object.keys(column)[0]] === Object.values(column)[0]);
+            return builder;
+          }
+          if (column === 'is_paused') {
+            guard.is_paused = value as boolean;
+            selected = selected.filter((row) => row.is_paused === value);
+            return builder;
+          }
+          if (column === 'next_run_at' && value instanceof Date) {
+            guard.next_run_at = value;
+            selected = selected.filter(
+              (row) => row.next_run_at instanceof Date && row.next_run_at.getTime() === value.getTime(),
+            );
+            return builder;
+          }
+          return builder;
+        },
+        whereNotNull(column: string) {
+          selected = selected.filter((row) => (row as never as Record<string, unknown>)[column] !== null);
+          return builder;
+        },
+        select() {
+          return Promise.resolve(selected.map((row) => ({ ...row })));
+        },
+        update(patch: Record<string, unknown>) {
+          const live = rows.filter((row) => {
+            if (guard.schedule_id && row.schedule_id !== guard.schedule_id) return false;
+            if (guard.is_paused !== undefined && row.is_paused !== guard.is_paused) return false;
+            if (
+              guard.next_run_at &&
+              !(row.next_run_at instanceof Date && row.next_run_at.getTime() === guard.next_run_at.getTime())
+            ) {
+              return false;
+            }
+            return true;
+          });
+          for (const row of live) Object.assign(row, patch);
+          return Promise.resolve(live.length);
+        },
+      };
+      // The time comparison the claim's read uses (`next_run_at <= now`).
+      const originalWhere = builder.where;
+      builder.where = (column: unknown, operatorOrValue?: unknown, maybeValue?: unknown) => {
+        if (column === 'next_run_at' && operatorOrValue === '<=') {
+          selected = selected.filter(
+            (row) => row.next_run_at instanceof Date && row.next_run_at.getTime() <= (maybeValue as Date).getTime(),
+          );
+          return builder;
+        }
+        return originalWhere(column as never, operatorOrValue);
+      };
+      return builder;
+    },
+  };
+  return db;
+}
+
+const knex = { fn: { now: () => 'now()' } } as never;
+
+beforeEach(() => {
+  tenantDbMock.mockReset();
+});
+
+describe('claimDueSchedules', () => {
+  it('claims a due schedule and advances its next run in the same statement', async () => {
+    const store = fakeStore([
+      {
+        tenant: TENANT,
+        schedule_id: 's-1',
+        is_paused: false,
+        next_run_at: new Date('2026-03-11T07:00:00Z'),
+        send_time: '07:00',
+        recurrence: { frequency: 'weekly', weekday: 3 },
+      },
+    ]);
+    tenantDbMock.mockReturnValue(store);
+
+    const claimed = await claimDueSchedules(knex, TENANT, NOW, () => NEXT);
+    expect(claimed.map((row) => row.schedule_id)).toEqual(['s-1']);
+    expect(store.rows[0].next_run_at).toEqual(NEXT);
+  });
+
+  it('claims nothing that is paused or not yet due', async () => {
+    const store = fakeStore([
+      {
+        tenant: TENANT,
+        schedule_id: 's-paused',
+        is_paused: true,
+        next_run_at: new Date('2026-03-11T07:00:00Z'),
+        send_time: '07:00',
+        recurrence: {},
+      },
+      {
+        tenant: TENANT,
+        schedule_id: 's-future',
+        is_paused: false,
+        next_run_at: new Date('2026-03-12T07:00:00Z'),
+        send_time: '07:00',
+        recurrence: {},
+      },
+      {
+        tenant: TENANT,
+        schedule_id: 's-never',
+        is_paused: false,
+        next_run_at: null,
+        send_time: '07:00',
+        recurrence: {},
+      },
+    ]);
+    tenantDbMock.mockReturnValue(store);
+    expect(await claimDueSchedules(knex, TENANT, NOW, () => NEXT)).toEqual([]);
+  });
+
+  it('is idempotent across two overlapping ticks: one claim, one advance', async () => {
+    // The double fan-out case. Both ticks read the same due row; only the first
+    // UPDATE matches, so exactly one send is enqueued.
+    const store = fakeStore([
+      {
+        tenant: TENANT,
+        schedule_id: 's-1',
+        is_paused: false,
+        next_run_at: new Date('2026-03-11T07:00:00Z'),
+        send_time: '07:00',
+        recurrence: { frequency: 'weekly', weekday: 3 },
+      },
+    ]);
+    tenantDbMock.mockReturnValue(store);
+
+    const first = await claimDueSchedules(knex, TENANT, NOW, () => NEXT);
+    const second = await claimDueSchedules(knex, TENANT, NOW, () => NEXT);
+
+    expect(first.map((row) => row.schedule_id)).toEqual(['s-1']);
+    expect(second).toEqual([]);
+    expect(store.rows[0].next_run_at).toEqual(NEXT);
+  });
+});
+
+describe('mapScheduleRow', () => {
+  it('reads jsonb columns whether the driver hands them over parsed or as text', () => {
+    const base = {
+      tenant: TENANT,
+      schedule_id: 's-1',
+      report_id: 'ticket-workload',
+      name: 'Weekly workload',
+      send_time: '07:00',
+      include_link: true,
+      owner_user_id: 'u-1',
+      created_by: 'u-1',
+      is_paused: false,
+      paused_reason: null,
+      next_run_at: new Date('2026-03-18T07:00:00Z'),
+      last_run_at: null,
+      last_error: null,
+      consecutive_failures: 0,
+    };
+    const parsed = mapScheduleRow(
+      {
+        ...base,
+        parameters: { rangeToken: 'previousWeek', filters: {} },
+        recurrence: { frequency: 'weekly', weekday: 3 },
+        formats: { pdf: true, csv: true },
+        recipients: { userIds: ['u-2'], contactIds: [] },
+      } as never,
+      { canManage: true },
+    );
+    const asText = mapScheduleRow(
+      {
+        ...base,
+        parameters: JSON.stringify({ rangeToken: 'previousWeek', filters: {} }),
+        recurrence: JSON.stringify({ frequency: 'weekly', weekday: 3 }),
+        formats: JSON.stringify({ pdf: true, csv: true }),
+        recipients: JSON.stringify({ userIds: ['u-2'], contactIds: [] }),
+      } as never,
+      { canManage: true },
+    );
+    expect(asText).toEqual(parsed);
+    expect(parsed.nextRunAt).toBe('2026-03-18T07:00:00.000Z');
+    expect(parsed.recipients.userIds).toEqual(['u-2']);
+    expect(parsed.lastRunWarnings).toEqual([]);
+  });
+});
+
+describe('latestRunWarnings', () => {
+  it('surfaces only the undelivered recipients of the LATEST run per schedule', async () => {
+    const runs = [
+      {
+        schedule_id: 's-1',
+        started_at: new Date('2026-03-11T07:00:00Z'),
+        recipient_results: [
+          { kind: 'user', id: 'u-1', email: 'a@b.test', status: 'sent', reason: null },
+          { kind: 'user', id: 'u-2', email: null, status: 'skipped', reason: 'Missing the reports:read permission' },
+        ],
+      },
+      {
+        schedule_id: 's-1',
+        started_at: new Date('2026-03-04T07:00:00Z'),
+        recipient_results: [{ kind: 'contact', id: 'c-9', email: null, status: 'skipped', reason: 'stale' }],
+      },
+    ];
+    tenantDbMock.mockReturnValue({
+      table() {
+        const builder: any = {
+          whereIn: () => builder,
+          orderBy: () => builder,
+          select: () => Promise.resolve(runs),
+        };
+        return builder;
+      },
+    });
+
+    const warnings = await latestRunWarnings(knex, TENANT, ['s-1']);
+    expect(warnings.get('s-1')).toEqual([
+      { kind: 'user', id: 'u-2', email: null, status: 'skipped', reason: 'Missing the reports:read permission' },
+    ]);
+  });
+
+  it('costs no statement when there is nothing to look up', async () => {
+    expect((await latestRunWarnings(knex, TENANT, [])).size).toBe(0);
+    expect(tenantDbMock).not.toHaveBeenCalled();
+  });
+});

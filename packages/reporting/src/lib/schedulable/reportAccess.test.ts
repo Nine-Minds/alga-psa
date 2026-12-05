@@ -1,0 +1,169 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const hasPermissionMock = vi.fn();
+const resolveReportClientScopeMock = vi.fn();
+
+vi.mock('@alga-psa/auth', () => ({
+  hasPermission: (...args: unknown[]) => hasPermissionMock(...args),
+}));
+vi.mock('../reports/clientScope/reportClientScope', () => ({
+  resolveReportClientScope: (...args: unknown[]) => resolveReportClientScopeMock(...args),
+}));
+
+const { checkScheduledReportAccess } = await import('./reportAccess');
+const { findSchedulableReport } = await import('./catalog');
+
+const TENANT = '11111111-1111-1111-1111-111111111111';
+const WORKLOAD = findSchedulableReport('ticket-workload')!;
+const DEFERRED = findSchedulableReport('deferred-revenue')!;
+
+const knex = {} as never;
+
+function user(overrides: Record<string, unknown> = {}) {
+  return {
+    user_id: 'user-1',
+    tenant: TENANT,
+    user_type: 'internal',
+    is_inactive: false,
+    ...overrides,
+  } as never;
+}
+
+/** A subject nothing narrows: the common case for a tenant without bundles. */
+function unnarrowed() {
+  return { narrowed: false, permitsClient: vi.fn(async () => true) };
+}
+
+/** A client-restricted subject that may read exactly `allowed`. */
+function narrowedTo(allowed: string[]) {
+  return {
+    narrowed: true,
+    permitsClient: vi.fn(async (_db: unknown, _tenant: string, clientId: string) =>
+      allowed.includes(clientId),
+    ),
+  };
+}
+
+beforeEach(() => {
+  hasPermissionMock.mockReset().mockResolvedValue(true);
+  resolveReportClientScopeMock.mockReset().mockResolvedValue(unnarrowed());
+});
+
+describe('checkScheduledReportAccess', () => {
+  const entitlement = { productCode: 'psa' as const, tier: 'pro' as const };
+
+  it('admits an active internal user with the permission, product and tier', async () => {
+    const result = await checkScheduledReportAccess(knex, {
+      tenant: TENANT,
+      user: user(),
+      report: WORKLOAD,
+      entitlement,
+    });
+    expect(result).toEqual({ ok: true });
+    expect(hasPermissionMock).toHaveBeenCalledWith(expect.anything(), 'reports', 'read', knex);
+  });
+
+  it('refuses a client-portal user outright', async () => {
+    const result = await checkScheduledReportAccess(knex, {
+      tenant: TENANT,
+      user: user({ user_type: 'client' }),
+      report: WORKLOAD,
+      entitlement,
+    });
+    expect(result).toMatchObject({ ok: false, reason: 'not_internal' });
+    // The cheaper refusal short-circuits before any permission statement runs.
+    expect(hasPermissionMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses a deactivated user, which is how a schedule finds a gone owner', async () => {
+    const result = await checkScheduledReportAccess(knex, {
+      tenant: TENANT,
+      user: user({ is_inactive: true }),
+      report: WORKLOAD,
+      entitlement,
+    });
+    expect(result).toMatchObject({ ok: false, reason: 'inactive' });
+  });
+
+  it('refuses a user without the report permission', async () => {
+    hasPermissionMock.mockResolvedValue(false);
+    const result = await checkScheduledReportAccess(knex, {
+      tenant: TENANT,
+      user: user(),
+      report: DEFERRED,
+      entitlement,
+    });
+    expect(result).toMatchObject({ ok: false, reason: 'missing_permission' });
+  });
+
+  it('refuses a report the tenant product does not carry', async () => {
+    const result = await checkScheduledReportAccess(knex, {
+      tenant: TENANT,
+      user: user(),
+      // Time utilization is PSA-only; algadesk does not carry it.
+      report: findSchedulableReport('time-utilization')!,
+      entitlement: { productCode: 'algadesk', tier: 'pro' },
+    });
+    expect(result).toMatchObject({ ok: false, reason: 'product_not_included' });
+  });
+
+  it('refuses a report above the tenant tier', async () => {
+    const result = await checkScheduledReportAccess(knex, {
+      tenant: TENANT,
+      user: user(),
+      report: findSchedulableReport('team-performance')!,
+      entitlement: { productCode: 'psa', tier: 'essentials' },
+    });
+    expect(result).toMatchObject({ ok: false, reason: 'tier_not_included' });
+  });
+
+  it('refuses a tenant-wide report for a client-narrowed user', async () => {
+    // Otherwise the mail would either leak other clients' rows or report on a
+    // subset labelled as the whole workspace.
+    resolveReportClientScopeMock.mockResolvedValue(narrowedTo(['client-a']));
+    const result = await checkScheduledReportAccess(knex, {
+      tenant: TENANT,
+      user: user(),
+      report: WORKLOAD,
+      entitlement,
+    });
+    expect(result).toMatchObject({ ok: false, reason: 'client_narrowed_user' });
+  });
+
+  it('admits a per-client report for a client inside the user scope', async () => {
+    const scope = narrowedTo(['client-a']);
+    resolveReportClientScopeMock.mockResolvedValue(scope);
+    const result = await checkScheduledReportAccess(knex, {
+      tenant: TENANT,
+      user: user(),
+      report: { ...WORKLOAD, perClient: true },
+      clientId: 'client-a',
+      entitlement,
+    });
+    expect(result).toEqual({ ok: true });
+    expect(scope.permitsClient).toHaveBeenCalledWith(knex, TENANT, 'client-a');
+  });
+
+  it('refuses a per-client report for a client outside the user scope', async () => {
+    resolveReportClientScopeMock.mockResolvedValue(narrowedTo(['client-a']));
+    const result = await checkScheduledReportAccess(knex, {
+      tenant: TENANT,
+      user: user(),
+      report: { ...WORKLOAD, perClient: true },
+      clientId: 'client-b',
+      entitlement,
+    });
+    expect(result).toMatchObject({ ok: false, reason: 'client_not_in_scope' });
+  });
+
+  it('refuses a per-client report with no client at all', async () => {
+    const result = await checkScheduledReportAccess(knex, {
+      tenant: TENANT,
+      user: user(),
+      report: { ...WORKLOAD, perClient: true },
+      clientId: null,
+      entitlement,
+    });
+    expect(result).toMatchObject({ ok: false, reason: 'client_not_in_scope' });
+  });
+});

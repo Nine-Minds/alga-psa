@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import { computeNextRunAt, toRecurrenceRule, weekdayToken } from './nextRun';
+
+/** The wall clock, in `timeZone`, of the instant a schedule resolved to. */
+function wallClock(instant: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(instant);
+}
+
+describe('weekdayToken', () => {
+  it('maps ISO weekdays onto the recurrence engine tokens', () => {
+    expect(weekdayToken(1)).toBe('mon');
+    expect(weekdayToken(7)).toBe('sun');
+    expect(() => weekdayToken(0)).toThrow();
+    expect(() => weekdayToken(8)).toThrow();
+  });
+});
+
+describe('toRecurrenceRule', () => {
+  it('builds open-ended weekly and monthly rules the shared engine accepts', () => {
+    expect(toRecurrenceRule({ frequency: 'weekly', weekday: 3 })).toEqual({
+      frequency: 'weekly',
+      interval: 1,
+      weekdays: ['wed'],
+      end: { type: 'never' },
+    });
+    expect(toRecurrenceRule({ frequency: 'monthly', day: 'last' })).toEqual({
+      frequency: 'monthly',
+      interval: 1,
+      on: { type: 'dayOfMonth', day: 'last' },
+      end: { type: 'never' },
+    });
+  });
+});
+
+describe('computeNextRunAt', () => {
+  it('fires on the asked weekday at the asked wall clock', () => {
+    // Tuesday 2026-03-10 10:00 UTC; next Wednesday 07:00 UTC.
+    const next = computeNextRunAt(
+      { frequency: 'weekly', weekday: 3 },
+      '07:00',
+      'UTC',
+      new Date('2026-03-10T10:00:00Z'),
+    );
+    expect(next.toISOString()).toBe('2026-03-11T07:00:00.000Z');
+  });
+
+  it('skips today when its send time has already passed', () => {
+    // It is Wednesday 08:00, the 07:00 slot is gone: the next one is a week out.
+    const next = computeNextRunAt(
+      { frequency: 'weekly', weekday: 3 },
+      '07:00',
+      'UTC',
+      new Date('2026-03-11T08:00:00Z'),
+    );
+    expect(next.toISOString()).toBe('2026-03-18T07:00:00.000Z');
+  });
+
+  it('takes today when its send time is still ahead', () => {
+    const next = computeNextRunAt(
+      { frequency: 'weekly', weekday: 3 },
+      '07:00',
+      'UTC',
+      new Date('2026-03-11T06:59:00Z'),
+    );
+    expect(next.toISOString()).toBe('2026-03-11T07:00:00.000Z');
+  });
+
+  it('keeps the wall clock across a spring-forward change', () => {
+    // US DST starts 2026-03-08. A Monday 07:00 New York schedule asked on
+    // Friday 2026-03-06 lands on 2026-03-09 at 07:00 LOCAL — 11:00Z, not the
+    // 12:00Z that a fixed-offset calculation would produce.
+    const next = computeNextRunAt(
+      { frequency: 'weekly', weekday: 1 },
+      '07:00',
+      'America/New_York',
+      new Date('2026-03-06T12:00:00Z'),
+    );
+    expect(wallClock(next, 'America/New_York')).toBe('2026-03-09, 07:00');
+    expect(next.toISOString()).toBe('2026-03-09T11:00:00.000Z');
+  });
+
+  it('keeps the wall clock across an autumn fall-back change', () => {
+    // US DST ends 2026-11-01. A Monday 07:00 New York schedule asked the Friday
+    // before lands on 2026-11-02 07:00 local = 12:00Z.
+    const next = computeNextRunAt(
+      { frequency: 'weekly', weekday: 1 },
+      '07:00',
+      'America/New_York',
+      new Date('2026-10-30T12:00:00Z'),
+    );
+    expect(wallClock(next, 'America/New_York')).toBe('2026-11-02, 07:00');
+    expect(next.toISOString()).toBe('2026-11-02T12:00:00.000Z');
+  });
+
+  it('resolves a send time inside the spring-forward gap forward, not away', () => {
+    // 02:30 does not exist on 2026-03-08 in New York. The schedule must still
+    // fire that day rather than silently skip a month of sends.
+    const next = computeNextRunAt(
+      { frequency: 'weekly', weekday: 7 },
+      '02:30',
+      'America/New_York',
+      new Date('2026-03-07T12:00:00Z'),
+    );
+    expect(next.toISOString()).toBe('2026-03-08T07:30:00.000Z');
+    expect(wallClock(next, 'America/New_York')).toBe('2026-03-08, 03:30');
+  });
+
+  it('clamps a monthly 31st to the last day of a short month instead of skipping it', () => {
+    // Asked at the end of January: February has no 31st, so the Feb occurrence
+    // is the 28th. Skipping it would silently lose a month's report.
+    const next = computeNextRunAt(
+      { frequency: 'monthly', day: 31 },
+      '07:00',
+      'UTC',
+      new Date('2026-01-31T08:00:00Z'),
+    );
+    expect(next.toISOString()).toBe('2026-02-28T07:00:00.000Z');
+  });
+
+  it('clamps the 31st to Feb 29 in a leap year', () => {
+    const next = computeNextRunAt(
+      { frequency: 'monthly', day: 31 },
+      '07:00',
+      'UTC',
+      new Date('2028-01-31T08:00:00Z'),
+    );
+    expect(next.toISOString()).toBe('2028-02-29T07:00:00.000Z');
+  });
+
+  it('honours "last day of the month"', () => {
+    const next = computeNextRunAt(
+      { frequency: 'monthly', day: 'last' },
+      '23:00',
+      'UTC',
+      new Date('2026-04-01T00:00:00Z'),
+    );
+    expect(next.toISOString()).toBe('2026-04-30T23:00:00.000Z');
+  });
+
+  it('uses the tenant day, not the server day, at a timezone boundary', () => {
+    // 2026-03-11T02:00Z is still March 10 in Los Angeles. A Wednesday (the
+    // 11th) 07:00 LA schedule is therefore the next day locally, 14:00Z — a
+    // UTC-day calculation would place it a week later.
+    const next = computeNextRunAt(
+      { frequency: 'weekly', weekday: 3 },
+      '07:00',
+      'America/Los_Angeles',
+      new Date('2026-03-11T02:00:00Z'),
+    );
+    expect(wallClock(next, 'America/Los_Angeles')).toBe('2026-03-11, 07:00');
+    expect(next.toISOString()).toBe('2026-03-11T14:00:00.000Z');
+  });
+
+  it('crosses the date line: a Pacific/Auckland day is ahead of UTC', () => {
+    // 2026-03-10T20:00Z is already Wednesday the 11th in Auckland, 09:00 local,
+    // so a Wednesday 07:00 schedule has missed today and goes to next week.
+    const next = computeNextRunAt(
+      { frequency: 'weekly', weekday: 3 },
+      '07:00',
+      'Pacific/Auckland',
+      new Date('2026-03-10T20:00:00Z'),
+    );
+    expect(wallClock(next, 'Pacific/Auckland')).toBe('2026-03-18, 07:00');
+  });
+
+  it('always returns an instant strictly after the reference moment', () => {
+    const reference = new Date('2026-03-11T07:00:00Z');
+    const next = computeNextRunAt({ frequency: 'weekly', weekday: 3 }, '07:00', 'UTC', reference);
+    expect(next.getTime()).toBeGreaterThan(reference.getTime());
+  });
+});

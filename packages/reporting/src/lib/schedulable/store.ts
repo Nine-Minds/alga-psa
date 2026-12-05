@@ -1,0 +1,326 @@
+/**
+ * Reads and writes of `report_schedules` / `report_schedule_runs`.
+ *
+ * Every statement goes through `tenantDb`, so the tenant is in the WHERE of the
+ * read and in the row of the write — these are tenant tables with the tenant in
+ * the primary key and no RLS behind them.
+ */
+import type { Knex } from 'knex';
+import { tenantDb } from '@alga-psa/db';
+import type {
+  PausedReason,
+  RecipientResult,
+  ReportSchedule,
+  ReportScheduleInput,
+  ReportScheduleRun,
+  ScheduleFormats,
+  ScheduleParameters,
+  ScheduleRecipients,
+  ScheduleRecurrence,
+} from './types';
+
+export const REPORT_SCHEDULES_TABLE = 'report_schedules';
+export const REPORT_SCHEDULE_RUNS_TABLE = 'report_schedule_runs';
+
+export interface ReportScheduleRow {
+  tenant: string;
+  schedule_id: string;
+  report_id: string;
+  name: string;
+  parameters: ScheduleParameters;
+  recurrence: ScheduleRecurrence;
+  send_time: string;
+  formats: ScheduleFormats;
+  include_link: boolean;
+  recipients: ScheduleRecipients;
+  owner_user_id: string;
+  created_by: string;
+  is_paused: boolean;
+  paused_reason: PausedReason | null;
+  next_run_at: Date | string | null;
+  last_run_at: Date | string | null;
+  last_error: string | null;
+  consecutive_failures: number;
+}
+
+function jsonValue<T>(value: unknown, fallback: T): T {
+  if (value === null || value === undefined) return fallback;
+  if (typeof value === 'string') {
+    try {
+      return JSON.parse(value) as T;
+    } catch {
+      return fallback;
+    }
+  }
+  return value as T;
+}
+
+function iso(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+
+/** A stored row as the UI reads it. `canManage` and the run warnings come from the caller. */
+export function mapScheduleRow(
+  row: ReportScheduleRow & { owner_name?: string | null },
+  extras: { canManage: boolean; lastRunWarnings?: RecipientResult[] },
+): ReportSchedule {
+  return {
+    scheduleId: row.schedule_id,
+    reportId: row.report_id,
+    name: row.name,
+    parameters: jsonValue<ScheduleParameters>(row.parameters, { filters: {} }),
+    recurrence: jsonValue<ScheduleRecurrence>(row.recurrence, { frequency: 'weekly', weekday: 1 }),
+    sendTime: row.send_time,
+    formats: jsonValue<ScheduleFormats>(row.formats, { pdf: true, csv: false }),
+    includeLink: Boolean(row.include_link),
+    recipients: jsonValue<ScheduleRecipients>(row.recipients, { userIds: [], contactIds: [] }),
+    ownerUserId: row.owner_user_id,
+    ownerName: row.owner_name ?? null,
+    createdBy: row.created_by,
+    isPaused: Boolean(row.is_paused),
+    pausedReason: row.paused_reason,
+    nextRunAt: iso(row.next_run_at),
+    lastRunAt: iso(row.last_run_at),
+    lastError: row.last_error,
+    consecutiveFailures: Number(row.consecutive_failures ?? 0),
+    canManage: extras.canManage,
+    lastRunWarnings: extras.lastRunWarnings ?? [],
+  };
+}
+
+export async function listScheduleRows(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+): Promise<Array<ReportScheduleRow & { owner_name: string | null }>> {
+  const db = tenantDb(knex, tenant);
+  const query = db.table(`${REPORT_SCHEDULES_TABLE} as s`);
+  db.tenantJoin(query, 'users as u', 's.owner_user_id', 'u.user_id', { type: 'left' });
+  return query
+    .select(
+      's.*',
+      knex.raw("NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') as owner_name"),
+    )
+    .orderBy('s.created_at', 'desc');
+}
+
+export async function findScheduleRow(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  scheduleId: string,
+): Promise<ReportScheduleRow | null> {
+  return (
+    (await tenantDb(knex, tenant)
+      .table(REPORT_SCHEDULES_TABLE)
+      .where({ schedule_id: scheduleId })
+      .first()) ?? null
+  );
+}
+
+export interface InsertScheduleInput extends ReportScheduleInput {
+  ownerUserId: string;
+  createdBy: string;
+  nextRunAt: Date;
+}
+
+export async function insertScheduleRow(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  input: InsertScheduleInput,
+): Promise<string> {
+  const [inserted] = await tenantDb(knex, tenant)
+    .table(REPORT_SCHEDULES_TABLE)
+    .insert({
+      report_id: input.reportId,
+      name: input.name,
+      parameters: JSON.stringify(input.parameters),
+      recurrence: JSON.stringify(input.recurrence),
+      send_time: input.sendTime,
+      formats: JSON.stringify(input.formats),
+      include_link: input.includeLink,
+      recipients: JSON.stringify(input.recipients),
+      owner_user_id: input.ownerUserId,
+      created_by: input.createdBy,
+      next_run_at: input.nextRunAt,
+    })
+    .returning('schedule_id');
+  return typeof inserted === 'string' ? inserted : inserted.schedule_id;
+}
+
+export async function updateScheduleRow(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  scheduleId: string,
+  input: ReportScheduleInput & { nextRunAt: Date; updatedBy: string },
+): Promise<void> {
+  await tenantDb(knex, tenant)
+    .table(REPORT_SCHEDULES_TABLE)
+    .where({ schedule_id: scheduleId })
+    .update({
+      // report_id and owner_user_id are deliberately absent: an edit never
+      // repoints a schedule at another report, and never transfers ownership,
+      // so nobody can borrow the owner's access by editing.
+      name: input.name,
+      parameters: JSON.stringify(input.parameters),
+      recurrence: JSON.stringify(input.recurrence),
+      send_time: input.sendTime,
+      formats: JSON.stringify(input.formats),
+      include_link: input.includeLink,
+      recipients: JSON.stringify(input.recipients),
+      next_run_at: input.nextRunAt,
+      updated_by: input.updatedBy,
+      updated_at: knex.fn.now(),
+    });
+}
+
+export async function setSchedulePaused(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  scheduleId: string,
+  paused: { isPaused: boolean; reason: PausedReason | null; nextRunAt?: Date | null; updatedBy?: string },
+): Promise<void> {
+  await tenantDb(knex, tenant)
+    .table(REPORT_SCHEDULES_TABLE)
+    .where({ schedule_id: scheduleId })
+    .update({
+      is_paused: paused.isPaused,
+      paused_reason: paused.reason,
+      ...(paused.nextRunAt !== undefined ? { next_run_at: paused.nextRunAt } : {}),
+      ...(paused.updatedBy ? { updated_by: paused.updatedBy } : {}),
+      updated_at: knex.fn.now(),
+    });
+}
+
+export async function deleteScheduleRow(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  scheduleId: string,
+): Promise<void> {
+  const db = tenantDb(knex, tenant);
+  await db.table(REPORT_SCHEDULE_RUNS_TABLE).where({ schedule_id: scheduleId }).del();
+  await db.table(REPORT_SCHEDULES_TABLE).where({ schedule_id: scheduleId }).del();
+}
+
+/**
+ * Claim every schedule that is due, advancing `next_run_at` in the same
+ * statement. Two dispatcher ticks racing each other therefore claim disjoint
+ * sets — the loser's UPDATE matches nothing, so nobody is mailed twice.
+ */
+export async function claimDueSchedules(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  now: Date,
+  nextRunFor: (row: ReportScheduleRow) => Date,
+): Promise<ReportScheduleRow[]> {
+  const db = tenantDb(knex, tenant);
+  const due: ReportScheduleRow[] = await db
+    .table(REPORT_SCHEDULES_TABLE)
+    .where('is_paused', false)
+    .whereNotNull('next_run_at')
+    .where('next_run_at', '<=', now)
+    .select('*');
+
+  const claimed: ReportScheduleRow[] = [];
+  for (const row of due) {
+    const updated = await db
+      .table(REPORT_SCHEDULES_TABLE)
+      .where({ schedule_id: row.schedule_id })
+      .where('is_paused', false)
+      // The optimistic guard: the row must still carry the next_run_at this
+      // tick read, or another tick already took it.
+      .where('next_run_at', row.next_run_at as Date)
+      .update({ next_run_at: nextRunFor(row), updated_at: knex.fn.now() });
+    if (updated > 0) claimed.push(row);
+  }
+  return claimed;
+}
+
+export async function recordRun(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  run: {
+    scheduleId: string;
+    startedAt: Date;
+    status: 'succeeded' | 'failed';
+    error: string | null;
+    recipientResults: RecipientResult[];
+    formats: ScheduleFormats;
+  },
+): Promise<void> {
+  await tenantDb(knex, tenant).table(REPORT_SCHEDULE_RUNS_TABLE).insert({
+    schedule_id: run.scheduleId,
+    started_at: run.startedAt,
+    finished_at: new Date(),
+    status: run.status,
+    error: run.error,
+    recipient_results: JSON.stringify(run.recipientResults),
+    formats: JSON.stringify(run.formats),
+  });
+}
+
+/** Outcome bookkeeping on the schedule itself, so the list can explain the last run. */
+export async function recordRunOutcome(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  scheduleId: string,
+  outcome: { ranAt: Date; error: string | null },
+): Promise<void> {
+  await tenantDb(knex, tenant)
+    .table(REPORT_SCHEDULES_TABLE)
+    .where({ schedule_id: scheduleId })
+    .update({
+      last_run_at: outcome.ranAt,
+      last_error: outcome.error,
+      consecutive_failures: outcome.error
+        ? knex.raw('consecutive_failures + 1')
+        : 0,
+      updated_at: knex.fn.now(),
+    });
+}
+
+export async function listRunsForSchedule(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  scheduleId: string,
+  limit = 20,
+): Promise<ReportScheduleRun[]> {
+  const rows = await tenantDb(knex, tenant)
+    .table(REPORT_SCHEDULE_RUNS_TABLE)
+    .where({ schedule_id: scheduleId })
+    .orderBy('started_at', 'desc')
+    .limit(limit)
+    .select('*');
+  return rows.map((row: any) => ({
+    runId: row.run_id,
+    scheduleId: row.schedule_id,
+    startedAt: iso(row.started_at)!,
+    finishedAt: iso(row.finished_at),
+    status: row.status,
+    error: row.error,
+    recipientResults: jsonValue<RecipientResult[]>(row.recipient_results, []),
+    formats: jsonValue<ScheduleFormats>(row.formats, { pdf: true, csv: false }),
+  }));
+}
+
+/** The recipients the latest run of each schedule could not deliver to. */
+export async function latestRunWarnings(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  scheduleIds: readonly string[],
+): Promise<Map<string, RecipientResult[]>> {
+  const warnings = new Map<string, RecipientResult[]>();
+  if (scheduleIds.length === 0) return warnings;
+  const rows = await tenantDb(knex, tenant)
+    .table(REPORT_SCHEDULE_RUNS_TABLE)
+    .whereIn('schedule_id', [...scheduleIds])
+    .orderBy('started_at', 'desc')
+    .select('schedule_id', 'recipient_results', 'started_at');
+  for (const row of rows as any[]) {
+    if (warnings.has(row.schedule_id)) continue;
+    warnings.set(
+      row.schedule_id,
+      jsonValue<RecipientResult[]>(row.recipient_results, []).filter((result) => result.status !== 'sent'),
+    );
+  }
+  return warnings;
+}
