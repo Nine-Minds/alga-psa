@@ -7,10 +7,10 @@ import { getTeamsRuntimeAvailability } from '../getTeamsRuntimeAvailability';
 import { buildTeamsAvailabilityJsonResponse } from '../teamsAvailabilityResponses';
 import {
   BotConnectorRequestError,
-  isBotConnectorConfigured,
   sendBotActivity,
   updateBotActivity,
 } from './teamsBotConnector';
+import { isBotConnectorConfigured } from './teamsBotCredentials';
 import {
   authenticateTeamsInboundRequest,
   isTeamsInboundRejected,
@@ -2167,6 +2167,7 @@ export async function handleTeamsBotActivity(
     // Client-tenant fallback discovery (clients.entra_tenant_id) trusts only
     // the verified JWT tid — never the body-derived channelData value.
     verifiedSenderMicrosoftTenantId: options.verifiedIdentity?.microsoftTenantId || undefined,
+    allowedPsaTenants: options.verifiedIdentity?.allowedPsaTenants ?? null,
   });
 
   const baseMetadata: TeamsBotResponseActivity['metadata'] = {
@@ -2575,7 +2576,7 @@ function isCardRejectionError(error: unknown): boolean {
 
 // Only the connector's activity dispatch reports a status. Token-acquisition
 // failures carry a status in their message too, but downgrading the card would
-// not help a bad TEAMS_BOT_APP_PASSWORD — they classify as neither.
+// not help a rejected bot client secret — they classify as neither.
 function botConnectorErrorStatus(error: unknown): number | null {
   return error instanceof BotConnectorRequestError ? error.status : null;
 }
@@ -2614,7 +2615,15 @@ export async function handleTeamsBotActivityRequest(
   const conversationId = normalizeOptionalString(activity.conversation?.id);
   const replyToId = normalizeOptionalString(activity.id);
 
-  if (serviceUrl && conversationId && isBotConnectorConfigured()) {
+  // Credentials may come from the tenant's Microsoft profile, so the send needs
+  // the PSA tenant this activity resolved to. When resolution failed there is
+  // still an error card to deliver: fall back to the single tenant the inbound
+  // token's audience matched, which is the appliance's normal shape.
+  const psaTenant =
+    normalizeOptionalString(response.metadata?.tenantId) ??
+    (identity.allowedPsaTenants?.length === 1 ? identity.allowedPsaTenants[0] : null);
+
+  if (serviceUrl && conversationId && (await isBotConnectorConfigured(psaTenant))) {
     const primary = buildWireActivity(response, true);
     const fallback = buildWireActivity(response, false);
     const hasAdaptive = Boolean(response.adaptiveAttachments && response.adaptiveAttachments.length > 0);
@@ -2624,6 +2633,7 @@ export async function handleTeamsBotActivityRequest(
       skipLabel: string
     ): Promise<void> => {
       const result = await sendBotActivity({
+        tenant: psaTenant,
         serviceUrl,
         conversationId,
         replyToId,
@@ -2659,6 +2669,7 @@ export async function handleTeamsBotActivityRequest(
         // refreshes the card rather than duplicating the reply.
         try {
           await updateBotActivity({
+            tenant: psaTenant,
             serviceUrl,
             conversationId,
             activityId: response.replaceActivityId!,

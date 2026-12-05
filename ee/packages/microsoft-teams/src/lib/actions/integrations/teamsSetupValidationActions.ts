@@ -5,7 +5,12 @@ import { withAuth } from '@alga-psa/auth/withAuth';
 
 import { resolveTeamsMicrosoftProviderConfigImpl } from '../../auth/teamsMicrosoftProviderResolution';
 import { fetchMicrosoftGraphAppToken } from '../../graphAuth';
-import { readBotCredentialsFromEnv } from '../../teams/bot/teamsBotConnector';
+import {
+  resolveBotCredentials,
+  teamsBotCredentialGuidance,
+  type BotCredentialSource,
+  type ResolvedBotCredentials,
+} from '../../teams/bot/teamsBotCredentials';
 import { getMicrosoftLoginBaseUrl, getMicrosoftTokenUrl } from '../../teams/microsoftEndpoints';
 import { getTeamsAvailability } from '../../teams/teamsAvailability';
 
@@ -30,7 +35,6 @@ const REQUIRED_GRAPH_APPLICATION_PERMISSIONS = [
   'CallRecords.Read.All',
 ] as const;
 
-const BOT_ENV_GUIDANCE = 'Configure TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID, and TEAMS_BOT_APP_PASSWORD.';
 
 export type TeamsGraphCredentialFailureReason =
   | 'feature_disabled'
@@ -95,6 +99,27 @@ function toErrorMessage(error: unknown): string {
 function extractAadstsCode(text: string): string | null {
   const match = /AADSTS\d+/i.exec(text);
   return match ? match[0].toUpperCase() : null;
+}
+
+// Microsoft rejected credentials we actually hold, so the remedy names the
+// field the admin can edit on this deployment: the environment variable when
+// the deployment supplies one, the Microsoft profile field when it does not.
+function botSecretGuidance(source: BotCredentialSource): string {
+  return source === 'profile'
+    ? 'Issue a new client secret on the bot app registration and update the client secret on the Microsoft profile selected for Teams.'
+    : 'Update TEAMS_BOT_APP_PASSWORD with a valid client secret from the bot app registration.';
+}
+
+function botAppIdGuidance(source: BotCredentialSource): string {
+  return source === 'profile'
+    ? "Verify the client ID on the Microsoft profile selected for Teams matches the Azure Bot app registration."
+    : 'Verify TEAMS_BOT_APP_ID matches the Azure Bot app registration.';
+}
+
+function botTenantGuidance(source: BotCredentialSource): string {
+  return source === 'profile'
+    ? 'Verify the directory (tenant) ID on the Microsoft profile selected for Teams owns the bot app registration.'
+    : 'Verify TEAMS_BOT_APP_TENANT_ID is the directory (tenant) id of the bot app registration.';
 }
 
 /**
@@ -299,11 +324,9 @@ function isBotTokenFailure(
   return !result.ok;
 }
 
-async function requestBotFrameworkToken(credentials: {
-  appId: string;
-  tenantId: string;
-  password: string;
-}): Promise<BotTokenRequestResult> {
+async function requestBotFrameworkToken(
+  credentials: ResolvedBotCredentials
+): Promise<BotTokenRequestResult> {
   const tokenUrl = getMicrosoftTokenUrl(credentials.tenantId);
   let response: Response;
   try {
@@ -334,21 +357,21 @@ async function requestBotFrameworkToken(credentials: {
       return {
         ok: false,
         reason: 'invalid_password',
-        message: `Microsoft rejected the bot client secret (${code}). Update TEAMS_BOT_APP_PASSWORD with a valid client secret from the bot app registration.`,
+        message: `Microsoft rejected the bot client secret (${code}). ${botSecretGuidance(credentials.source)}`,
       };
     }
     if (code === 'AADSTS700016') {
       return {
         ok: false,
         reason: 'invalid_app_id',
-        message: `Microsoft did not recognize the bot app id (${code}). Verify TEAMS_BOT_APP_ID matches the Azure Bot app registration.`,
+        message: `Microsoft did not recognize the bot app id (${code}). ${botAppIdGuidance(credentials.source)}`,
       };
     }
     if (code === 'AADSTS90002') {
       return {
         ok: false,
         reason: 'invalid_tenant_id',
-        message: `Microsoft did not recognize the bot tenant (${code}). Verify TEAMS_BOT_APP_TENANT_ID is the directory (tenant) id of the bot app registration.`,
+        message: `Microsoft did not recognize the bot tenant (${code}). ${botTenantGuidance(credentials.source)}`,
       };
     }
     return {
@@ -383,9 +406,9 @@ export async function validateTeamsBotConnectorImpl(
     return { status: 'failed', reason: 'feature_disabled', message: feature.message };
   }
 
-  const credentials = readBotCredentialsFromEnv();
+  const credentials = await resolveBotCredentials(tenant);
   if (!credentials) {
-    return { status: 'failed', reason: 'not_configured', message: BOT_ENV_GUIDANCE };
+    return { status: 'failed', reason: 'not_configured', message: teamsBotCredentialGuidance() };
   }
 
   const tokenResult = await requestBotFrameworkToken(credentials);

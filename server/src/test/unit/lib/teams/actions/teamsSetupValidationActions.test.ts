@@ -12,6 +12,11 @@ const hoisted = vi.hoisted(() => {
       clientSecret: 'client-secret-1',
       microsoftTenantId: 'aad-tenant-1',
     } as Record<string, unknown>,
+    // When set, stands in for credentials resolved from the tenant's Microsoft
+    // profile; null leaves the real environment-variable resolver in charge.
+    profileCredentials: null as
+      | { appId: string; tenantId: string; password: string; source: 'profile' }
+      | null,
   };
 
   return {
@@ -41,6 +46,19 @@ vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/teamsAvailability', () => ({
 vi.mock('@alga-psa/ee-microsoft-teams/lib/auth/teamsMicrosoftProviderResolution', () => ({
   resolveTeamsMicrosoftProviderConfigImpl: hoisted.resolveProviderConfigMock,
 }));
+
+// Only the profile leg of resolution is stubbed (it would otherwise need a
+// database); the environment leg and the source-specific guidance stay real.
+vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsBotCredentials', async (importOriginal) => {
+  const original = await importOriginal<
+    typeof import('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsBotCredentials')
+  >();
+  return {
+    ...original,
+    resolveBotCredentials: async () =>
+      original.readBotCredentialsFromEnv() ?? hoisted.state.profileCredentials,
+  };
+});
 
 import {
   probeTeamsGraphPermissionsImpl,
@@ -110,6 +128,7 @@ function stubBotEnv(overrides: Record<string, string> = {}) {
 
 beforeEach(() => {
   hoisted.state.hasPermission = true;
+  hoisted.state.profileCredentials = null;
   hoisted.state.availability = { enabled: true, reason: 'enabled', message: undefined };
   readyResolution();
   hoisted.hasPermissionMock.mockClear();
@@ -417,6 +436,36 @@ describe('validateTeamsBotConnector (T093)', () => {
     const message = (result as { message: string }).message;
     expect(message).toContain('TEAMS_BOT_APP_PASSWORD');
     expect(message).toContain('AADSTS7000215');
+  });
+
+  it('T015: maps AADSTS failures to Microsoft-profile guidance when the credentials came from the profile', async () => {
+    hoisted.state.profileCredentials = {
+      appId: 'client-1',
+      tenantId: 'aad-tenant-1',
+      password: 'profile-secret',
+      source: 'profile',
+    };
+    fetchMock.mockResolvedValueOnce(
+      aadErrorResponse('AADSTS7000215', 'Invalid client secret provided.')
+    );
+
+    const result = await validateTeamsBotConnectorImpl(USER, { tenant: TENANT });
+    expect(result).toMatchObject({ status: 'failed', reason: 'invalid_password' });
+    const message = (result as { message: string }).message;
+    expect(message).toContain('AADSTS7000215');
+    expect(message).toContain('Microsoft profile selected for Teams');
+    expect(message).not.toContain('TEAMS_BOT_APP_PASSWORD');
+  });
+
+  it('T015: names the Microsoft profile in the not_configured guidance on an appliance', async () => {
+    vi.stubEnv('DEPLOYMENT_PROFILE', 'appliance');
+
+    const result = await validateTeamsBotConnectorImpl(USER, { tenant: TENANT });
+    expect(result).toMatchObject({ status: 'failed', reason: 'not_configured' });
+    const message = (result as { message: string }).message;
+    expect(message).toContain('Microsoft profile');
+    expect(message).not.toContain('TEAMS_BOT_APP_ID');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('maps an unknown app id (AADSTS700016) to invalid_app_id naming TEAMS_BOT_APP_ID', async () => {

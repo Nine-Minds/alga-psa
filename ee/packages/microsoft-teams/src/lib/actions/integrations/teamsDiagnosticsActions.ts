@@ -22,11 +22,12 @@ import {
 import {
   getLatestTeamsConversationReferenceImpl,
 } from '../../teams/bot/teamsConversationReferences';
+import { sendBotActivity } from '../../teams/bot/teamsBotConnector';
 import {
-  isBotConnectorConfigured,
-  readBotCredentialsFromEnv,
-  sendBotActivity,
-} from '../../teams/bot/teamsBotConnector';
+  resolveBotCredentials,
+  teamsBotCredentialGuidance,
+  type BotCredentialSource,
+} from '../../teams/bot/teamsBotCredentials';
 import type { TeamsBotResponseActivity } from '../../teams/bot/teamsBotHandler';
 import { resolveTeamsRecordingsWebhookUrl } from '../../meetings/artifactSubscriptions';
 
@@ -87,8 +88,11 @@ const MISSING_CONVERSATION_REFERENCE_DETAIL =
   'Open the AlgaPSA bot in Teams and send it any message first, then retry.';
 const LINK_MICROSOFT_ACCOUNT_RECOMMENDATION = 'Link your Microsoft account in your profile settings.';
 const MESSAGE_BOT_RECOMMENDATION = 'Open the AlgaPSA bot in Teams and send it any message first, then retry.';
-const BOT_ENV_RECOMMENDATION = 'Configure TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID, and TEAMS_BOT_APP_PASSWORD.';
 const ACTIVATE_INTEGRATION_RECOMMENDATION = 'Activate the Teams integration in settings.';
+
+function credentialSourceLabel(source: BotCredentialSource): string {
+  return source === 'profile' ? 'Microsoft profile' : 'environment';
+}
 
 export type TeamsDiagnosticsStatus = DiagnosticsStepStatus;
 
@@ -388,7 +392,7 @@ export async function sendTeamsTestMessageImpl(
     return skippedResult('capability_disabled', 'Enable the Teams personal bot capability before sending a test message.', delivery.deliveryId);
   }
 
-  if (!isBotConnectorConfigured()) {
+  if (!(await resolveBotCredentials(tenant))) {
     const delivery = await recordTeamsTestDelivery({
       tenant,
       userId,
@@ -396,7 +400,7 @@ export async function sendTeamsTestMessageImpl(
       reason: 'bot_not_configured',
       retryable: false,
     });
-    return skippedResult('bot_not_configured', 'Configure TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID, and TEAMS_BOT_APP_PASSWORD.', delivery.deliveryId);
+    return skippedResult('bot_not_configured', teamsBotCredentialGuidance(), delivery.deliveryId);
   }
 
   const recipientLink = await resolveTeamsRecipientLink(tenant, userId);
@@ -430,6 +434,7 @@ export async function sendTeamsTestMessageImpl(
   const sentAt = new Date().toISOString();
   try {
     const result = await sendBotActivity({
+      tenant,
       serviceUrl: conversationReference.serviceUrl,
       conversationId: conversationReference.conversationId,
       activity: buildTeamsTestActivity({ tenant, userId }),
@@ -674,14 +679,19 @@ export async function runTeamsDiagnosticsImpl(
   });
 
   defineStep('bot_connector', 'Bot connector credentials', async () => {
-    if (!isBotConnectorConfigured()) {
+    const credentials = await resolveBotCredentials(tenant);
+    if (!credentials) {
       return {
         status: 'fail',
         detail: 'Teams bot connector credentials are not configured.',
-        recommendations: [BOT_ENV_RECOMMENDATION],
+        recommendations: [teamsBotCredentialGuidance()],
       };
     }
-    return { status: 'pass', detail: 'Teams bot connector credentials are configured.' };
+    return {
+      status: 'pass',
+      detail: `Teams bot connector credentials are configured (source: ${credentialSourceLabel(credentials.source)}).`,
+      data: { credentialSource: credentials.source },
+    };
   });
 
   defineStep('bot_id_consistency', 'Manifest bot id matches runtime credentials', async () => {
@@ -702,12 +712,23 @@ export async function runTeamsDiagnosticsImpl(
       };
     }
 
-    const credentials = readBotCredentialsFromEnv();
+    const credentials = await resolveBotCredentials(tenant);
     if (!credentials) {
       return {
         status: 'skip',
         detail: 'Bot connector credentials are required before the manifest bot id can be compared.',
-        recommendations: [BOT_ENV_RECOMMENDATION],
+        recommendations: [teamsBotCredentialGuidance()],
+      };
+    }
+
+    if (credentials.source === 'profile') {
+      // The manifest bot id and the runtime app id are both the selected
+      // profile's client id, so they cannot drift apart here.
+      return {
+        status: 'pass',
+        detail:
+          'The manifest bot id and the runtime bot credentials both come from the Microsoft profile selected for Teams, so they always match.',
+        data: { manifestBotId, runtimeBotAppId: credentials.appId, credentialSource: credentials.source },
       };
     }
 

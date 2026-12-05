@@ -9,7 +9,11 @@ import {
   TEAMS_NOTIFICATION_CHANNEL_MODES,
   type TeamsNotificationChannelMode,
 } from '../../notifications/teamsNotificationDelivery';
-import { isBotConnectorConfigured } from '../../teams/bot/teamsBotConnector';
+import {
+  evictProfileBotCredentials,
+  resolveTeamsBotConnectorStatus,
+  type TeamsBotConnectorStatus,
+} from '../../teams/bot/teamsBotCredentials';
 import { getTeamsAvailability } from '../../teams/teamsAvailability';
 import {
   TEAMS_ALLOWED_ACTIONS,
@@ -66,6 +70,7 @@ type TeamsNotificationChannels = Partial<Record<TeamsNotificationCategory, Teams
 type TeamsIntegrationPayload = NonNullable<TeamsIntegrationStatusResponse['integration']> & {
   notificationChannels: TeamsNotificationChannels;
   botConnectorConfigured: boolean;
+  botCredentialSource: TeamsBotConnectorStatus['credentialSource'];
 };
 
 type TeamsIntegrationStatusResponseWithChannels = Omit<TeamsIntegrationStatusResponse, 'integration'> & {
@@ -165,7 +170,7 @@ function normalizeNullableString(value: unknown): string | null {
 // a conscious admin decision.
 const TEAMS_CAPABILITIES_OPT_IN: readonly TeamsCapability[] = ['group_chat_bot', 'channel_bot', 'guest_ticket_submission'];
 
-function defaultTeamsIntegrationState() {
+function defaultTeamsIntegrationState(botConnector: TeamsBotConnectorStatus) {
   return {
     selectedProfileId: null,
     installStatus: 'not_configured' as TeamsInstallStatus,
@@ -184,13 +189,17 @@ function defaultTeamsIntegrationState() {
     sendMeetingInvites: true,
     downloadRecordings: false,
     exposeRecordingsInPortal: false,
-    botConnectorConfigured: isBotConnectorConfigured(),
+    botConnectorConfigured: botConnector.configured,
+    botCredentialSource: botConnector.credentialSource,
   };
 }
 
-function mapTeamsIntegrationRow(row?: TeamsIntegrationRow | null): TeamsIntegrationPayload {
+function mapTeamsIntegrationRow(
+  row: TeamsIntegrationRow | null | undefined,
+  botConnector: TeamsBotConnectorStatus
+): TeamsIntegrationPayload {
   if (!row) {
-    return defaultTeamsIntegrationState();
+    return defaultTeamsIntegrationState(botConnector);
   }
 
   return {
@@ -211,7 +220,8 @@ function mapTeamsIntegrationRow(row?: TeamsIntegrationRow | null): TeamsIntegrat
     sendMeetingInvites: row.send_meeting_invites !== false,
     downloadRecordings: Boolean(row.download_recordings),
     exposeRecordingsInPortal: Boolean(row.expose_recordings_in_portal),
-    botConnectorConfigured: isBotConnectorConfigured(),
+    botConnectorConfigured: botConnector.configured,
+    botCredentialSource: botConnector.credentialSource,
   };
 }
 
@@ -321,7 +331,7 @@ export async function getTeamsIntegrationStatusImpl(
     const row = await getTeamsIntegrationRow(knex, tenant);
     return {
       success: true,
-      integration: mapTeamsIntegrationRow(row),
+      integration: mapTeamsIntegrationRow(row, await resolveTeamsBotConnectorStatus(tenant)),
     };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to load Teams integration settings' };
@@ -338,7 +348,7 @@ export async function getTeamsIntegrationExecutionStateImpl(
 
   const { knex } = await createTenantKnex();
   const row = await getTeamsIntegrationRow(knex, tenant);
-  const integration = mapTeamsIntegrationRow(row);
+  const integration = mapTeamsIntegrationRow(row, await resolveTeamsBotConnectorStatus(tenant));
 
   return {
     selectedProfileId: integration.selectedProfileId,
@@ -424,9 +434,10 @@ export async function saveTeamsIntegrationSettingsImpl(
     const db = tenantDb(knex, tenant);
 
     const existing = await getTeamsIntegrationRow(knex, tenant);
+    const botConnector = await resolveTeamsBotConnectorStatus(tenant);
     const next = {
-      ...defaultTeamsIntegrationState(),
-      ...mapTeamsIntegrationRow(existing),
+      ...defaultTeamsIntegrationState(botConnector),
+      ...mapTeamsIntegrationRow(existing, botConnector),
     };
 
     const selectedProfileId = input.selectedProfileId === undefined ? next.selectedProfileId : input.selectedProfileId;
@@ -537,6 +548,10 @@ export async function saveTeamsIntegrationSettingsImpl(
       await db.table('teams_integrations').insert(row);
     }
 
+    // The selected profile may have changed, so any credentials cached from the
+    // previous one are stale.
+    evictProfileBotCredentials(tenant);
+
     // Provision the Online Meeting interaction type once the tenant activates Teams.
     if (installStatus === 'active') {
       await ensureOnlineMeetingInteractionType(knex, tenant, (user as any)?.user_id ?? null);
@@ -544,7 +559,9 @@ export async function saveTeamsIntegrationSettingsImpl(
 
     return {
       success: true,
-      integration: mapTeamsIntegrationRow(row),
+      // Re-resolved: saving may have changed which profile supplies the
+      // credentials, so the banner must reflect the row just written.
+      integration: mapTeamsIntegrationRow(row, await resolveTeamsBotConnectorStatus(tenant)),
     };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to save Teams integration settings' };
