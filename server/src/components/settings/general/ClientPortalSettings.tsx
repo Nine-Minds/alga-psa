@@ -17,6 +17,11 @@ import {
   type PortalSidebarStyle,
 } from '@alga-psa/tenancy/actions/tenant-actions/tenantBrandingActions';
 import {
+  parseSupportContactDisplay,
+  SUPPORT_CONTACT_DISPLAY_NONE,
+  type TenantSupportContactDisplay,
+} from '@alga-psa/tenancy/lib/supportContactDisplay';
+import {
   getTenantLocaleSettingsAction,
 } from '@alga-psa/tenancy/actions/tenant-actions/tenantLocaleActions';
 import {
@@ -27,6 +32,7 @@ import { toast } from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import EntityImageUpload from '@alga-psa/ui/components/EntityImageUpload';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
@@ -60,6 +66,34 @@ import { DEFAULT_PORTAL_INVITATION_VALIDITY_DAYS } from '@alga-psa/portal-shared
 const UNSET_LOCALE_VALUE = '__inherit__';
 const DEFAULT_PORTAL_HERO_GRADIENT: PortalHeroGradient = 'primary-shades';
 const DEFAULT_PORTAL_SIDEBAR_STYLE: PortalSidebarStyle = 'default';
+
+// The Need help? panel is opt-in, so every line starts unticked and no existing
+// portal begins publishing contact details on its own.
+const SUPPORT_CONTACT_DISPLAY_LINES: ReadonlyArray<{
+  key: keyof TenantSupportContactDisplay;
+  id: string;
+  label: string;
+  defaultValue: string;
+}> = [
+  {
+    key: 'phone',
+    id: 'support-display-phone',
+    label: 'clientPortal.branding.supportContactDisplay.phone',
+    defaultValue: 'Phone',
+  },
+  {
+    key: 'email',
+    id: 'support-display-email',
+    label: 'clientPortal.branding.supportContactDisplay.email',
+    defaultValue: 'Email',
+  },
+  {
+    key: 'address',
+    id: 'support-display-address',
+    label: 'clientPortal.branding.supportContactDisplay.address',
+    defaultValue: 'Address',
+  },
+];
 
 const hexToRgb = (hex: string): [number, number, number] | null => {
   const match = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
@@ -119,6 +153,9 @@ const ClientPortalSettings = () => {
   const [clientName, setClientName] = useState<string>('');
   const [supportEmail, setSupportEmail] = useState<string>('');
   const [supportPhone, setSupportPhone] = useState<string>('');
+  const [supportContactDisplay, setSupportContactDisplay] = useState<TenantSupportContactDisplay>(
+    SUPPORT_CONTACT_DISPLAY_NONE,
+  );
   const [tenantId, setTenantId] = useState<string>('');
   const [previewMode, setPreviewMode] = useState<'dashboard' | 'signin' | null>(null);
   const [previewTheme, setPreviewTheme] = useState<'light' | 'dark'>('light');
@@ -228,6 +265,7 @@ const ClientPortalSettings = () => {
           setClientName(brandingSettings.clientName || '');
           setSupportEmail(brandingSettings.supportEmail || '');
           setSupportPhone(brandingSettings.supportPhone || '');
+          setSupportContactDisplay(parseSupportContactDisplay(brandingSettings.supportContactDisplay));
         }
 
         if (orgLocaleSettings?.defaultLocale) {
@@ -394,6 +432,7 @@ const ClientPortalSettings = () => {
     clientName: string;
     supportEmail: string;
     supportPhone: string;
+    supportContactDisplay: TenantSupportContactDisplay;
   }>) => {
     const brandingData = {
       logoUrl: logoUrl, // Keep existing logo URL
@@ -409,6 +448,7 @@ const ClientPortalSettings = () => {
       clientName: updates.clientName !== undefined ? updates.clientName : clientName,
       supportEmail: updates.supportEmail !== undefined ? updates.supportEmail : supportEmail,
       supportPhone: updates.supportPhone !== undefined ? updates.supportPhone : supportPhone,
+      supportContactDisplay: updates.supportContactDisplay ?? supportContactDisplay,
     };
 
     await updateTenantBrandingAction(brandingData);
@@ -428,6 +468,7 @@ const ClientPortalSettings = () => {
         clientName,
         supportEmail,
         supportPhone,
+        supportContactDisplay,
       });
       // Refresh branding context after saving
       await refreshBranding();
@@ -685,42 +726,77 @@ const ClientPortalSettings = () => {
               </p>
             </div>
 
-            {/* Support Email */}
-            <div>
-              <Input
-                id="support-email"
-                label={t('clientPortal.branding.fields.supportEmail', { defaultValue: 'Support Email' })}
-                type="email"
-                value={supportEmail}
-                onChange={(e) => setSupportEmail(e.target.value)}
-                placeholder="support@yourcompany.com"
-                disabled={brandingLoading || brandingSaving}
-                containerClassName="mb-1"
-              />
-              <p className="text-sm text-gray-500">
-                {t('clientPortal.branding.help.supportEmail', {
-                  defaultValue: 'Shown to clients in the client portal’s Need help? panel and in outbound emails such as appointment confirmations. Left empty, the portal falls back to the email on your own company’s location.'
-                })}
-              </p>
-            </div>
+            {/* Support contact: the two values on the left, and beside them the
+                choice of which lines the portal's Need help? panel prints. */}
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+              <div className="space-y-6">
+                {/* Support Email */}
+                <div>
+                  <Input
+                    id="support-email"
+                    label={t('clientPortal.branding.fields.supportEmail', { defaultValue: 'Support Email' })}
+                    type="email"
+                    value={supportEmail}
+                    onChange={(e) => setSupportEmail(e.target.value)}
+                    placeholder="support@yourcompany.com"
+                    disabled={brandingLoading || brandingSaving}
+                    containerClassName="mb-1"
+                  />
+                  <p className="text-sm text-gray-500">
+                    {t('clientPortal.branding.help.supportEmail', {
+                      defaultValue: 'Used in outbound emails such as appointment confirmations, and shown in the client portal’s Need help? panel once you select it alongside. Left empty, the portal falls back to the email on your own company’s location.'
+                    })}
+                  </p>
+                </div>
 
-            {/* Support Phone */}
-            <div>
-              <Input
-                id="support-phone"
-                label={t('clientPortal.branding.fields.supportPhone', { defaultValue: 'Support Phone' })}
-                type="tel"
-                value={supportPhone}
-                onChange={(e) => setSupportPhone(e.target.value)}
-                placeholder="+1 (555) 123-4567"
-                disabled={brandingLoading || brandingSaving}
-                containerClassName="mb-1"
-              />
-              <p className="text-sm text-gray-500">
-                {t('clientPortal.branding.help.supportPhone', {
-                  defaultValue: 'Optional. Shown beside the support email in the client portal’s Need help? panel and in client-facing emails. Left empty, the portal falls back to the phone on your own company’s location.'
-                })}
-              </p>
+                {/* Support Phone */}
+                <div>
+                  <Input
+                    id="support-phone"
+                    label={t('clientPortal.branding.fields.supportPhone', { defaultValue: 'Support Phone' })}
+                    type="tel"
+                    value={supportPhone}
+                    onChange={(e) => setSupportPhone(e.target.value)}
+                    placeholder="+1 (555) 123-4567"
+                    disabled={brandingLoading || brandingSaving}
+                    containerClassName="mb-1"
+                  />
+                  <p className="text-sm text-gray-500">
+                    {t('clientPortal.branding.help.supportPhone', {
+                      defaultValue: 'Optional. Used in client-facing emails, and shown in the client portal’s Need help? panel once you select it alongside. Left empty, the portal falls back to the phone on your own company’s location.'
+                    })}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                {/* Themed tokens rather than gray utilities, matching Input's own label. */}
+                <label className="block text-sm font-medium mb-2 text-[rgb(var(--color-text-700))]">
+                  {t('clientPortal.branding.fields.supportContactDisplay', {
+                    defaultValue: 'Show in the client portal',
+                  })}
+                </label>
+                <div className="space-y-2">
+                  {SUPPORT_CONTACT_DISPLAY_LINES.map(({ key, id, label, defaultValue }) => (
+                    <Checkbox
+                      key={key}
+                      id={id}
+                      label={t(label, { defaultValue })}
+                      checked={supportContactDisplay[key]}
+                      onChange={(e) => setSupportContactDisplay((current) => ({
+                        ...current,
+                        [key]: e.target.checked,
+                      }))}
+                      disabled={brandingLoading || brandingSaving}
+                    />
+                  ))}
+                </div>
+                <p className="text-sm mt-2 text-[rgb(var(--color-text-500))]">
+                  {t('clientPortal.branding.help.supportContactDisplay', {
+                    defaultValue: 'Pick what the client portal’s Need help? panel shows your clients. Nothing is shown until you select a line. The address always comes from your own company’s location.',
+                  })}
+                </p>
+              </div>
             </div>
 
             {/* Logo uploads — the light and dark marks side by side, since they
