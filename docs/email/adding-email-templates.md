@@ -105,6 +105,26 @@ Email branding recognises a copied row that it wrote itself (`TICKET_EMAIL_TEMPL
 
 The template editor lists only client-safe variables for a client template.
 
+## Ticket mention emails
+
+The `System` email category uses the `user-mentioned` subtype and template. It is separate from the existing in-app mention subtype in `internal_notification_subtypes`, even though both use the same name.
+
+For new ticket posts, the ticket email subscriber sends the standard post emails first, then sends mention emails only to mentioned internal users whose addresses were not accepted for standard delivery. Deduplication includes the authorized To/Cc/Bcc envelope, assignees, additional agents, watchers, board-rule recipients, bundled requesters and existing co-managed routing. Accepted delayed-retry emails also count; disabled preferences, rejected audiences and skipped sends do not. Addresses are compared without case or surrounding whitespace.
+
+Internal and external posts use the same mention-email admission checks. Existing co-managed seat scope and comment-audience restrictions still apply; ordinary client portal users are not mention-email recipients. Self-mentions do not send email, and `@everyone` expands to active internal users. In-app mention delivery keeps its own preferences and does not depend on the email channel.
+
+Ticket mention emails resolve their recipient inputs once and send in batches of at most five concurrent recipients. Every batch completes before a send failure propagates for retry.
+
+A resolution post paired with a ticket close skips its comment email. The close event identifies that specific comment, so the handler sends its mention fallback after the standard close envelopes are known without repeating old mentions on a later re-close. Edited comments notify only newly added mentions; they do not resend the standard post email.
+
+The mention body reuses `comment.contentHtml`, the raw-HTML variable already registered for the task and ticket comment emails, with markup prepared by the shared BlockNote formatter rather than untrusted HTML passed through directly. The formatter never copies raw author HTML: it walks the BlockNote block tree and emits markup only for block and inline types it knows. Every text run goes through `escapeHtml`, link hrefs through `sanitizeHref` (http/https/mailto only) and image srcs through `sanitizeImageSrc` (those schemes plus inline `data:` URIs), and inline styles such as text and background colors are escaped into fixed `style` attributes. Anything the formatter does not recognize is dropped, so the only HTML reaching the inbox is markup the formatter itself constructed.
+
+New-post mention email delivery shares the existing ticket-email consumer and `EventEmailRetryQueue` retry paths. Post and close emails use `ticket_email_event_deliveries`, keyed by tenant, stable event ID and normalized recipient address, with the shared delivery-ledger claim/finish protocol. Each authorized To/Cc/Bcc envelope is claimed in one transaction without splitting the message. Successful addresses are not sent again if a later mention fails; failed, definitely-not-sent attempts remain retryable. Attachment and co-managed sends also retain their existing delivery claims and authorization.
+
+An unknown provider outcome (including a worker lost after claiming a send) is never automatically reclaimed. Its addresses are withheld from both standard and mention email retries and flagged `requires_reconciliation`; logs identify the tenant and event for operator investigation. Rate-limited ledgered mail returns through `EventEmailRetryQueue`, not the rendered-mail queue, so retries retain the delivery identity and existing authorization checks. Delivery claims do not make close-event publication durable: the existing after-commit close-event hook still needs its own recovery if publication fails.
+
+If a retry adds Cc/Bcc after the To recipient was delivered, the new copies are recorded with `TICKET_EMAIL_ENVELOPE_CHANGED` and `requires_reconciliation` before the send is refused. They remain discoverable in the ledger rather than disappearing with a rolled-back envelope claim.
+
 ## Checks
 
 ```bash

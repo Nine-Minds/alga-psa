@@ -66,10 +66,14 @@ describe('customer-local authors', () => {
 
 describe('shared ticket data source with a conversation', () => {
   it('is writable for the conversation only, offering exactly the server-resolved audiences', () => {
-    const source = createCoManagedSharedTicketDataSource(summary, '/back', { conversation: fakeConversation(['requester', 'shared_it', 'organization_private']) });
+    const conversation = fakeConversation(['requester', 'shared_it', 'organization_private']);
+    const source = createCoManagedSharedTicketDataSource(summary, '/back', { conversation });
     expect(source.screen.readOnly).toBe(false);
     expect(source.conversation.audiences).toEqual(['requester', 'shared_it', 'organization_private']);
     expect(() => (source.ticket.updateTicket as any)()).toThrow(/read-only/);
+    expect(() => source.comments.resolveTicketWithComment('tk1', 'closed', { content: 'hi', isInternal: false }))
+      .toThrow(/read-only/);
+    expect(conversation.write).not.toHaveBeenCalled();
   });
 
   it('stays read-only when the viewer may write nowhere', () => {
