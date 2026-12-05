@@ -27,7 +27,7 @@ import {
   isUnsupportedRecurrence,
 } from '../../utils/calendar/recurrenceConverter';
 import ScheduleEntry, { scheduleSeriesHasRemainingOccurrence } from '@alga-psa/shared/models/scheduleEntry';
-import { addScheduleOccurrenceException, isScheduleOccurrenceExcepted } from '@alga-psa/shared/utils/recurrenceUtils';
+import { addScheduleOccurrenceException, isScheduleOccurrenceExcepted, rezoneScheduleRecurrence } from '@alga-psa/shared/utils/recurrenceUtils';
 import { v4 as uuidv4 } from 'uuid';
 import { publishEvent } from '../../eventBus/publishers';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -276,7 +276,24 @@ export class CalendarSyncService {
         const groupCalendar = entry.calendar_id
           ? await tenantDb(trx, tenant).table('calendars').where({ calendar_id: entry.calendar_id, calendar_type: 'group' }).first()
           : null;
-        const externalEvent = await mapScheduleEntryToExternalEvent(entry, provider.provider_type, undefined, groupCalendar?.name);
+        let exportEntry = entry;
+        if (existingMapping && entry.is_recurring && !entry.is_all_day && entry.recurrence_pattern && !entry.recurrence_pattern.timeZone) {
+          // Older local series have no stored zone. Keep the mapped series'
+          // recurrence calendar when serializing its bound and exceptions.
+          try {
+            const mappedEvent = await adapter.getEvent(existingMapping.external_event_id);
+            const timeZone = mappedEvent.recurrenceTimeZone ?? mappedEvent.start.timeZone;
+            if (mappedEvent.instanceType === 'master' && timeZone) {
+              exportEntry = {
+                ...entry,
+                recurrence_pattern: rezoneScheduleRecurrence({ ...entry, recurrence_pattern: entry.recurrence_pattern }, timeZone),
+              };
+            }
+          } catch (error) {
+            if (!isProviderEventGone(error)) throw error;
+          }
+        }
+        const externalEvent = await mapScheduleEntryToExternalEvent(exportEntry, provider.provider_type, undefined, groupCalendar?.name);
 
         if (existingMapping) {
           const updatedEvent = await this.updateProviderEventIfPresent(adapter, existingMapping.external_event_id, externalEvent);

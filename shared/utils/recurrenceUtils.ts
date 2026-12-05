@@ -359,6 +359,23 @@ export function rescheduleScheduleSeries(
   };
 }
 
+/** Preserve a legacy series' rule slots when exporting into its mapped provider zone. */
+export function rezoneScheduleRecurrence(
+  entry: ScheduleRecurrenceEntry & { recurrence_pattern: IRecurrencePattern },
+  timeZone: string,
+): IRecurrencePattern {
+  const anchor = new Date(entry.scheduled_start);
+  const updated = { ...entry, recurrence_pattern: { ...entry.recurrence_pattern, timeZone } };
+  const { recurrence_pattern } = rescheduleScheduleSeries(entry, anchor, updated);
+  const previous = scheduleCalendar(entry);
+  const next = scheduleCalendar(updated);
+  const { day, instant } = recurrenceEnd(entry.recurrence_pattern, previous.dayOf);
+  if (!day) return recurrence_pattern;
+  const lastDay = instant && previous.startOn(day) > instant ? day.getTime() - DAY_MS : day.getTime();
+  const dayShift = next.dayOf(anchor).getTime() - previous.dayOf(anchor).getTime();
+  return { ...recurrence_pattern, endDate: new Date(lastDay + dayShift), endDateKind: 'date' };
+}
+
 /**
  * The rule runs on calendar days stored in UTC fields. Materialization applies
  * the master's wall-clock time in the same calendar. Count, end dates and
@@ -426,6 +443,43 @@ export function effectiveScheduleRecurrenceBound(
     if (slots.length === count) return { count };
   }
   return { endDate, endDateKind };
+}
+
+/** Convert a schedule's inclusive bound to a timed cutoff in the series calendar. */
+export function scheduleRecurrenceEndInstant(entry: ScheduleRecurrenceEntry & { recurrence_pattern: IRecurrencePattern }): Date | undefined {
+  const { dayOf, startOn } = scheduleCalendar(entry);
+  const { day, instant } = recurrenceEnd(entry.recurrence_pattern, dayOf);
+  return instant ?? (day && startOn(day));
+}
+
+/** Resolve date exclusions to the actual starts they exclude. Legacy dates use
+ * the UTC day of the start, and typed dates use the series calendar day. */
+export function scheduleRecurrenceExceptionStarts(entry: ScheduleRecurrenceEntry & { recurrence_pattern: IRecurrencePattern }): Date[] {
+  const pattern = entry.recurrence_pattern;
+  if (!pattern.exceptions?.length && !pattern.occurrenceExceptions?.length) return [];
+
+  const series = compileScheduleRecurrence(entry);
+  if (!series) throw new Error('Cannot resolve exceptions for an invalid schedule recurrence');
+  const days = new Set([
+    ...(pattern.exceptions ?? []).map((value) => new Date(value)).filter((date) => Number.isFinite(date.getTime())).map(utcDateKey),
+    ...(pattern.occurrenceExceptions ?? []).flatMap(({ kind, value }) => {
+      const date = new Date(value);
+      if (!Number.isFinite(date.getTime())) return [];
+      return [kind === 'date' ? value : utcDateKey(series.dayOf(date))];
+    }),
+  ]);
+  const isExcepted = compileExceptionMatcher(pattern);
+  const starts = new Set<number>();
+  for (const day of days) {
+    const midnight = Date.parse(day + 'T00:00:00Z');
+    // An occurrence on a legacy UTC date can fall on either neighboring
+    // calendar day in the series zone.
+    for (const slot of series.rule.between(new Date(midnight - DAY_MS), new Date(midnight + DAY_MS), true)) {
+      const start = series.startWithinEnd(slot);
+      if (start && isExcepted(start, slot)) starts.add(start.getTime());
+    }
+  }
+  return [...starts].sort((a, b) => a - b).map((start) => new Date(start));
 }
 
 /** COUNT includes rule slots excluded by exceptions or holidays. */

@@ -78,14 +78,14 @@ describe('convertRecurrenceLinesToPattern', () => {
   });
 
   it.each([
-    ['20270101', '2027-01-01T00:00:00.000Z'],
-    ['20270101T000000Z', '2027-01-01T00:00:00.000Z'],
-    ['20270101T045959Z', '2027-01-01T04:59:59.000Z'],
-  ])('round-trips UNTIL=%s through schedule storage', (until, isoDate) => {
+    ['20270101', '2027-01-01T00:00:00.000Z', '20270101T151500Z'],
+    ['20270101T000000Z', '2027-01-01T00:00:00.000Z', '20270101T000000Z'],
+    ['20270101T045959Z', '2027-01-01T04:59:59.000Z', '20270101T045959Z'],
+  ])('serializes UNTIL=%s from schedule storage as a timed cutoff', (until, isoDate, timed) => {
     const rule = `FREQ=WEEKLY;UNTIL=${until}`;
     const parsed = pattern(rule, 'America/New_York');
     expect(parsed.endDate?.toISOString()).toBe(isoDate);
-    expect(convertRecurrencePatternToRRULE(JSON.parse(JSON.stringify(parsed)))).toBe(rule);
+    expect(convertRecurrencePatternToRRULE(JSON.parse(JSON.stringify(parsed)))).toBe(`FREQ=WEEKLY;UNTIL=${timed}`);
   });
 
   it.each([
@@ -132,16 +132,19 @@ describe('convertRecurrenceLinesToPattern', () => {
     ]);
   });
 
-  it('round-trips calendar dates and exact instants, including midnight', () => {
-    const imported = pattern([
+  it('exports timed exclusions for calendar dates and exact instants, including midnight', () => {
+    const start = new Date('2027-01-01T00:00:00Z');
+    const timeZone = 'America/New_York';
+    const imported = convertRecurrenceLinesToPattern([
       'RRULE:FREQ=DAILY',
       'EXDATE;VALUE=DATE:20270103',
-      'EXDATE:20270104T000000Z',
-    ], 'America/New_York');
-    const exported = convertRecurrencePatternToLines(JSON.parse(JSON.stringify(imported)));
-    expect(pattern(exported!, 'America/New_York').occurrenceExceptions).toEqual([
-      { kind: 'date', value: '2027-01-03' },
+      'EXDATE:20270105T000000Z',
+    ], start, timeZone);
+    if (!imported || imported.unsupported) throw new Error('Expected a timed series');
+    const exported = convertRecurrencePatternToLines(JSON.parse(JSON.stringify(imported.pattern)));
+    expect(pattern(exported!, timeZone).occurrenceExceptions).toEqual([
       { kind: 'instant', value: '2027-01-04T00:00:00.000Z' },
+      { kind: 'instant', value: '2027-01-05T00:00:00.000Z' },
     ]);
   });
 

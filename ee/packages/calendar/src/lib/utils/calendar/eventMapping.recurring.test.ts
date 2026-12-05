@@ -331,6 +331,9 @@ describe('Microsoft event mapping for recurring series', () => {
     const post = vi.spyOn((adapter as any).httpClient, 'post').mockImplementation(async (_url, body: any) => ({
       data: { ...body, id: 'graph-alga-master', type: 'seriesMaster' },
     }));
+    const slot = { id: 'graph-instance-2', originalStart: '2027-01-05T03:00:00.000Z' };
+    vi.spyOn((adapter as any).httpClient, 'get').mockResolvedValue({ data: { value: [slot] } });
+    const remove = vi.spyOn((adapter as any).httpClient, 'delete').mockResolvedValue({ status: 204 });
     const first = new Date('2027-01-04T03:00:00Z');
     const second = new Date('2027-01-05T03:00:00Z');
     const exported = await adapter.createEvent({
@@ -340,6 +343,7 @@ describe('Microsoft event mapping for recurring series', () => {
       recurrence: ['FREQ=DAILY;COUNT=2', 'EXDATE:20270105T030000Z'],
     });
     expect(post).toHaveBeenCalledOnce();
+    expect(remove).toHaveBeenCalledWith('/me/calendar/events/graph-instance-2');
     const entry = await mapExternalEventToScheduleEntry(exported, 'tenant-1', 'microsoft');
     expect(generateOccurrences({
       scheduled_start: new Date(entry.scheduled_start!),
@@ -348,11 +352,7 @@ describe('Microsoft event mapping for recurring series', () => {
     }, first, second, { includeMaster: true })).toEqual([first]);
   });
 
-  it('prefers AlgaRRULE over the placeholder recurrence createEvent posts', async () => {
-    // The real shape of an Alga-exported series in Outlook: createEvent writes a
-    // stand-in native recurrence (daily/noEnd) next to the true rule, and
-    // updateEvent only refreshes the property. Reading the native object here
-    // would turn a weekly entry into a daily one and push that back as AlgaRRULE.
+  it('prefers AlgaRRULE over the native placeholder in older exports', async () => {
     const placeholder = {
       pattern: { type: 'daily', interval: 1 },
       range: { type: 'noEnd', startDate: '2026-10-05T10:15:00' },

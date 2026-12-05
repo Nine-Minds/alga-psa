@@ -7,7 +7,11 @@
  */
 
 import { parseCalendarDateTime, toCalendarDateString } from '@alga-psa/core';
-import { effectiveScheduleRecurrenceBound } from '@alga-psa/shared/utils/recurrenceUtils';
+import {
+  effectiveScheduleRecurrenceBound,
+  scheduleRecurrenceEndInstant,
+  scheduleRecurrenceExceptionStarts,
+} from '@alga-psa/shared/utils/recurrenceUtils';
 import type { IRecurrencePattern, ScheduleOccurrenceException } from '@alga-psa/types';
 
 const DAY_NAMES = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
@@ -70,22 +74,20 @@ export function convertRecurrencePatternToRRULE(
     parts.push(`BYMONTH=${pattern.monthOfYear}`);
   }
 
-  const { count, endDate, endDateKind } = effectiveScheduleRecurrenceBound({
-    scheduled_start: scheduledStart ?? pattern.startDate, is_all_day: isAllDay, recurrence_pattern: pattern,
-  });
+  const entry = { scheduled_start: scheduledStart ?? pattern.startDate, is_all_day: isAllDay, recurrence_pattern: pattern };
+  const { count, endDate } = effectiveScheduleRecurrenceBound(entry);
   if (count) {
     parts.push(`COUNT=${count}`);
   }
 
   if (endDate) {
-    const untilDate = new Date(endDate);
-    if (isAllDay || endDateKind === 'date') {
+    if (isAllDay) {
       // All-day starts are UTC midnight. The UTC date of an inclusive cutoff
       // is the last day included, even when truncation stores 23:59:59.999.
-      parts.push(`UNTIL=${formatRRULEDate(untilDate).slice(0, 8)}`);
+      parts.push(`UNTIL=${formatRRULEDate(new Date(endDate)).slice(0, 8)}`);
     } else {
-      if (!endDateKind) untilDate.setUTCHours(23, 59, 59, 999);
-      parts.push(`UNTIL=${formatRRULEDate(untilDate)}`);
+      const untilDate = scheduleRecurrenceEndInstant(entry);
+      if (untilDate) parts.push(`UNTIL=${formatRRULEDate(untilDate)}`);
     }
   }
 
@@ -113,13 +115,6 @@ export function convertRecurrencePatternToRRULE(
     }
   }
 
-  if (!isAllDay && pattern.exceptions && pattern.exceptions.length > 0) {
-    const exdates = pattern.exceptions
-      .map((date) => formatRRULEDate(new Date(date)))
-      .join(',');
-    parts.push(`EXDATE=${exdates}`);
-  }
-
   return parts.join(';');
 }
 
@@ -138,11 +133,10 @@ export function convertRecurrencePatternToLines(
     ].map((value) => formatRRULEDate(new Date(value)).slice(0, 8)));
     return [...lines, ...Array.from(days, (day) => `EXDATE;VALUE=DATE:${day}`)];
   }
-  for (const exception of pattern.occurrenceExceptions ?? []) {
-    lines.push(exception.kind === 'date'
-      ? `EXDATE;VALUE=DATE:${exception.value.replaceAll('-', '')}`
-      : `EXDATE:${formatRRULEDate(new Date(exception.value))}`);
-  }
+  const starts = scheduleRecurrenceExceptionStarts({
+    scheduled_start: scheduledStart ?? pattern.startDate, is_all_day: false, recurrence_pattern: pattern,
+  });
+  for (const start of starts) lines.push(`EXDATE:${formatRRULEDate(start)}`);
   return lines;
 }
 

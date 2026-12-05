@@ -1394,6 +1394,13 @@ export class MsGraphCore implements EmulatorCore {
     if (event) event.lastModifiedDateTime = this.env.clock.now().toISOString();
   }
 
+  listCalendarInstances(master: GraphCalendarEvent, start: number, end: number): GraphCalendarEvent[] {
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) {
+      throw new GraphApiError(400, { error: { code: 'InvalidArgument', message: 'Provide an ordered instance date window' } });
+    }
+    return this.expandCalendarSeries(master, start, end);
+  }
+
   /**
    * Expand a series master into the occurrences overlapping [start, end), the
    * way calendarView/delta does. Instances are synthetic: Graph never returns
@@ -2048,12 +2055,14 @@ function expandSeriesSlots(
   const anchor = new Date(masterStart);
   const timeOfDay = masterStart - Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth(), anchor.getUTCDate());
   const slots: number[] = [];
+  let consumed = 0;
   const horizon = Math.min(windowEnd, rule.until ?? windowEnd);
   const pushDay = (year: number, month: number, day: number) => {
     const slot = Date.UTC(year, month, day) + timeOfDay;
     if (slot < masterStart) return;
     if (rule.until !== undefined && slot > rule.until) return;
-    if (rule.count !== undefined && slots.length >= rule.count) return;
+    if (rule.count !== undefined && consumed >= rule.count) return;
+    consumed++;
     if (slot + duration <= windowStart || slot >= horizon) return;
     slots.push(slot);
   };
@@ -2073,7 +2082,7 @@ function expandSeriesSlots(
         : rule.weekdays.includes(date.getUTCDay())
           && Math.round((cursor - ((date.getUTCDay() + 6) % 7) * dayMs - weekAnchor) / weekMs) % rule.interval === 0;
       if (inInterval) pushDay(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-      if (rule.count !== undefined && slots.length >= rule.count) break;
+      if (rule.count !== undefined && consumed >= rule.count) break;
       cursor += stepDays * dayMs;
     }
     return slots;
@@ -2095,7 +2104,7 @@ function expandSeriesSlots(
         if (day !== null) pushDay(year, month, day);
       }
     }
-    if (rule.count !== undefined && slots.length >= rule.count) break;
+    if (rule.count !== undefined && consumed >= rule.count) break;
     month += monthlyStep;
     year += Math.floor(month / 12);
     month = ((month % 12) + 12) % 12;
