@@ -2393,7 +2393,8 @@
       "Lenovo ThinkPad T14",
       "Xcitium",
       "{{devices}}; {{contacts}}.",
-      "Online"
+      "Online",
+      "{{value}} h"
     ],
     "caseInsensitive": [
       "account",

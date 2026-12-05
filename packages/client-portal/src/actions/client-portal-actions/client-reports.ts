@@ -1,7 +1,5 @@
 'use server';
 
-/* eslint-disable custom-rules/no-feature-to-feature-imports -- The portal service summary must be the same builder the MSP prints, so it composes @alga-psa/reporting's client summary core rather than re-deriving the numbers; same reason the portal dashboard composes the ticket visibility helpers. */
-
 /**
  * The client portal side of the client service summary.
  *

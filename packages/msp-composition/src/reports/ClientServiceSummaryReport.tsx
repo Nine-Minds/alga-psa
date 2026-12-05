@@ -130,7 +130,6 @@ function SummaryBody({
 }) {
   const emptyText = t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' });
   const dash = t('units.dash', { defaultValue: '—' });
-  const has = (section: ClientServiceSummarySection) => report.includedSections.includes(section);
 
   const printMetrics: PrintMetric[] = [];
   if (report.tickets) {

@@ -1,0 +1,690 @@
+/**
+ * Client service summary against a real database.
+ *
+ * What this file proves:
+ *  - the numbers the summary reports for a seeded client and window are the
+ *    seeded numbers (tickets opened/closed/open-at-period-end, SLA met vs
+ *    missed, hours total/billable and by service, prepaid pool bought against
+ *    what is left, open and completed projects, satisfaction),
+ *  - a second client's tickets, hours, pools, projects and ratings never leak
+ *    into the first client's report,
+ *  - the portal action reports the signed-in contact's own client and nothing
+ *    else, is refused when the MSP's per-report switch is off, and is refused
+ *    without the portal-only `client_report:read` grant,
+ *  - every MSP reporting action refuses a portal user, including one whose role
+ *    holds the new portal report permission.
+ *
+ * The permission matrix that does not need a database — per-section gates for
+ * a role missing ticket/billing/project read, the tier refusal, the
+ * client-out-of-scope refusal for a portfolio-restricted internal user, and the
+ * contact-scoped visibility case — is covered deterministically in
+ * packages/reporting/src/actions/clientServiceSummaryActions.permissions.test.ts
+ * and packages/client-portal/src/actions/client-portal-actions/client-reports.permissions.test.ts.
+ *
+ * Self-sufficient: seeds its own tenant and never depends on dev-DB fixtures.
+ */
+
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Knex } from 'knex';
+import { randomUUID } from 'node:crypto';
+
+import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { createTenant, createUser } from '../../../test-utils/testDataFactory';
+import { tenantDb } from '@alga-psa/db';
+
+vi.mock('server/src/lib/utils/getSecret', () => ({
+  getSecret: vi.fn(async (_key: string, envVar?: string, fallback?: string) =>
+    (envVar && process.env[envVar]) || fallback || ''),
+}));
+
+vi.mock('@alga-psa/core/secrets', () => ({
+  getSecret: vi.fn(async (_key: string, envVar?: string, fallback?: string) =>
+    (envVar && process.env[envVar]) || fallback || ''),
+  getSecretProviderInstance: vi.fn(async () => ({ getAppSecret: async () => '' })),
+  secretProvider: {
+    getSecret: vi.fn(async (_key: string, envVar?: string, fallback?: string) =>
+      (envVar && process.env[envVar]) || fallback || ''),
+  },
+}));
+
+vi.mock('@alga-psa/core/logger', () => {
+  const stub = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
+  return { default: stub, logger: stub };
+});
+
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+
+let mockDb: Knex;
+let mockCurrentUser: any = null;
+/** `${resource}:${action}` the current caller holds, for the rbac mock. */
+let grantedPermissions = new Set<string>();
+
+vi.mock('@alga-psa/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/db')>();
+  return {
+    ...actual,
+    createTenantKnex: vi.fn(async () => ({ knex: mockDb, tenant: mockCurrentUser?.tenant })),
+    withTransaction: vi.fn(async (db: Knex, callback: (trx: Knex.Transaction) => Promise<any>) =>
+      db.transaction(async (trx) => callback(trx))),
+  };
+});
+
+const withAuthMock = (action: any) => async (...args: any[]) => {
+  const user = mockCurrentUser;
+  if (!user) throw new Error('User not authenticated');
+  const { runWithTenant } = await import('@alga-psa/db');
+  return runWithTenant(user.tenant, () => action(user, { tenant: user.tenant }, ...args));
+};
+
+const hasPermissionMock = vi.fn(async (_user: any, resource: string, action: string) =>
+  grantedPermissions.has(`${resource}:${action}`));
+
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: withAuthMock,
+  withOptionalAuth: withAuthMock,
+  withAuthCheck: (action: any) => async (...args: any[]) => action(mockCurrentUser, ...args),
+  getSession: async () => ({ user: undefined }),
+  hasPermission: (...args: any[]) => (hasPermissionMock as any)(...args),
+}));
+
+vi.mock('@alga-psa/auth/withAuth', () => ({ withAuth: withAuthMock }));
+vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: (...args: any[]) => (hasPermissionMock as any)(...args),
+}));
+
+// CE licensing no-ops tier gating; keep the suite independent of the edition.
+vi.mock('@alga-psa/licensing', async (importOriginal) => {
+  const actual = await importOriginal<any>();
+  return { ...actual, assertTenantTierAccess: vi.fn(async () => undefined) };
+});
+
+vi.mock('@shared/services/productAccessGuard', () => ({
+  assertPsaOnlyTenantAccess: vi.fn(async () => undefined),
+  ProductAccessError: class ProductAccessError extends Error {},
+}));
+
+const dayOf = (date: Date): string => date.toISOString().slice(0, 10);
+const daysAgo = (days: number): Date => new Date(Date.now() - days * 86_400_000);
+
+describe('client service summary (real DB)', () => {
+  let db: Knex;
+  let tenantId: string;
+  let internalUserId: string;
+  let portalUserId: string;
+  let portalContactId: string;
+  let clientA: string;
+  let clientB: string;
+  let serviceId: string;
+  let getClientServiceSummaryReport: any;
+  let getClientPortalServiceSummary: any;
+  let getTicketWorkloadReport: any;
+  let getProjectHoursReport: any;
+  let getDeferredRevenueReport: any;
+
+  // A 30-day window ending yesterday, so "now" never drifts past it mid-run.
+  const windowFrom = dayOf(daysAgo(30));
+  const windowTo = dayOf(daysAgo(1));
+  const RANGE = { from: windowFrom, to: windowTo };
+
+  const scoped = () => tenantDb(db, tenantId);
+
+  async function seedClient(name: string): Promise<string> {
+    const clientId = randomUUID();
+    await scoped().table('clients').insert({
+      tenant: tenantId,
+      client_id: clientId,
+      client_name: name,
+      created_at: db.fn.now(),
+      updated_at: db.fn.now(),
+    });
+    return clientId;
+  }
+
+  async function insertTicket(params: {
+    clientId: string;
+    statusId: string;
+    priorityId: string;
+    boardId: string;
+    slaPolicyId?: string | null;
+    enteredAt: Date;
+    closedAt?: Date | null;
+    responseMet?: boolean | null;
+    resolutionMet?: boolean | null;
+  }): Promise<string> {
+    const ticketId = randomUUID();
+    await scoped().table('tickets').insert({
+      tenant: tenantId,
+      ticket_id: ticketId,
+      ticket_number: `CSS-${randomUUID().slice(0, 8)}`,
+      title: `Summary ticket ${randomUUID().slice(0, 6)}`,
+      client_id: params.clientId,
+      status_id: params.statusId,
+      priority_id: params.priorityId,
+      board_id: params.boardId,
+      assigned_to: internalUserId,
+      sla_policy_id: params.slaPolicyId ?? null,
+      sla_started_at: params.slaPolicyId ? params.enteredAt : null,
+      sla_response_at: params.slaPolicyId ? new Date(params.enteredAt.getTime() + 20 * 60_000) : null,
+      sla_response_met: params.responseMet ?? null,
+      sla_resolution_at: params.slaPolicyId ? (params.closedAt ?? null) : null,
+      sla_resolution_met: params.resolutionMet ?? null,
+      closed_at: params.closedAt ?? null,
+      entered_at: params.enteredAt,
+      updated_at: params.enteredAt,
+    });
+    return ticketId;
+  }
+
+  async function insertTimeEntry(params: {
+    ticketId: string;
+    workedMinutes: number;
+    billableMinutes: number;
+    at: Date;
+  }): Promise<void> {
+    await scoped().table('time_entries').insert({
+      tenant: tenantId,
+      entry_id: randomUUID(),
+      user_id: internalUserId,
+      work_item_id: params.ticketId,
+      work_item_type: 'ticket',
+      start_time: new Date(params.at.getTime() - params.workedMinutes * 60_000),
+      end_time: params.at,
+      billable_duration: params.billableMinutes,
+      service_id: serviceId,
+      work_date: dayOf(params.at),
+      work_timezone: 'UTC',
+    });
+  }
+
+  async function insertProject(params: {
+    clientId: string;
+    name: string;
+    statusId: string;
+    startDate: string;
+    endDate: string | null;
+  }): Promise<void> {
+    await scoped().table('projects').insert({
+      tenant: tenantId,
+      project_id: randomUUID(),
+      project_name: params.name,
+      project_number: `PRJ-${randomUUID().slice(0, 6)}`,
+      wbs_code: `WBS-${randomUUID().slice(0, 6)}`,
+      client_id: params.clientId,
+      status: params.statusId,
+      start_date: params.startDate,
+      end_date: params.endDate,
+      is_inactive: false,
+    });
+  }
+
+  async function insertRating(params: {
+    clientId: string;
+    ticketId: string;
+    templateId: string;
+    rating: number;
+    submittedAt: Date;
+  }): Promise<void> {
+    const tokenHash = randomUUID();
+    await scoped().table('survey_invitations').insert({
+      tenant: tenantId,
+      invitation_id: randomUUID(),
+      ticket_id: params.ticketId,
+      client_id: params.clientId,
+      template_id: params.templateId,
+      survey_token_hash: `inv-${tokenHash}`,
+      token_expires_at: new Date(Date.now() + 86_400_000),
+      sent_at: params.submittedAt,
+      responded: true,
+      responded_at: params.submittedAt,
+    });
+    await scoped().table('survey_responses').insert({
+      tenant: tenantId,
+      response_id: randomUUID(),
+      ticket_id: params.ticketId,
+      client_id: params.clientId,
+      template_id: params.templateId,
+      rating: params.rating,
+      survey_token_hash: `res-${tokenHash}`,
+      token_expires_at: new Date(Date.now() + 86_400_000),
+      submitted_at: params.submittedAt,
+    });
+  }
+
+  beforeAll(async () => {
+    db = await createTestDbConnection();
+    mockDb = db;
+
+    tenantId = await createTenant(db, 'Client service summary tenant');
+    internalUserId = await createUser(db, tenantId, {
+      email: `css-msp-${randomUUID().slice(0, 8)}@example.com`,
+      first_name: 'Summary',
+      last_name: 'Staff',
+      user_type: 'internal',
+    });
+
+    clientA = await seedClient(`css-client-a-${randomUUID().slice(0, 6)}`);
+    clientB = await seedClient(`css-client-b-${randomUUID().slice(0, 6)}`);
+
+    // Board, statuses, priority.
+    const boardId = randomUUID();
+    await scoped().table('boards').insert({
+      tenant: tenantId,
+      board_id: boardId,
+      board_name: 'Service summary board',
+      description: 'Seeded by clientServiceSummary.integration.test',
+    });
+    const openStatusId = randomUUID();
+    const closedStatusId = randomUUID();
+    await scoped().table('statuses').insert([
+      { tenant: tenantId, status_id: openStatusId, board_id: boardId, name: 'Open', is_closed: false, status_type: 'ticket', order_number: 1 },
+      { tenant: tenantId, status_id: closedStatusId, board_id: boardId, name: 'Closed', is_closed: true, status_type: 'ticket', order_number: 100 },
+    ]);
+    const priorityId = randomUUID();
+    await scoped().table('priorities').insert({
+      tenant: tenantId,
+      priority_id: priorityId,
+      priority_name: 'High',
+      color: '#808080',
+      order_number: 1,
+      created_by: internalUserId,
+      created_at: db.fn.now(),
+    });
+
+    // SLA policy with a target for that priority, so the SLA section has
+    // targets to compare the actuals against.
+    const scheduleId = randomUUID();
+    await scoped().table('business_hours_schedules').insert({
+      tenant: tenantId,
+      schedule_id: scheduleId,
+      schedule_name: 'Summary 24x7',
+      timezone: 'UTC',
+      is_default: true,
+      is_24x7: true,
+      created_at: db.fn.now(),
+      updated_at: db.fn.now(),
+    });
+    const slaPolicyId = randomUUID();
+    await scoped().table('sla_policies').insert({
+      tenant: tenantId,
+      sla_policy_id: slaPolicyId,
+      policy_name: 'Summary SLA',
+      description: 'Seeded',
+      is_default: true,
+      business_hours_schedule_id: scheduleId,
+      created_at: db.fn.now(),
+      updated_at: db.fn.now(),
+    });
+    await scoped().table('sla_policy_targets').insert({
+      tenant: tenantId,
+      target_id: randomUUID(),
+      sla_policy_id: slaPolicyId,
+      priority_id: priorityId,
+      response_time_minutes: 30,
+      resolution_time_minutes: 240,
+      escalation_1_percent: 50,
+      escalation_2_percent: 75,
+      escalation_3_percent: 90,
+      is_24x7: true,
+      created_at: db.fn.now(),
+      updated_at: db.fn.now(),
+    });
+
+    // Service catalog entry the hours and the bucket pool both point at.
+    let serviceTypeId = (await scoped().table('service_types').first('id'))?.id;
+    if (!serviceTypeId) {
+      serviceTypeId = randomUUID();
+      await scoped().table('service_types').insert({
+        id: serviceTypeId,
+        tenant: tenantId,
+        name: `Summary service type ${randomUUID().slice(0, 6)}`,
+        is_active: true,
+      });
+    }
+    serviceId = randomUUID();
+    await scoped().table('service_catalog').insert({
+      tenant: tenantId,
+      service_id: serviceId,
+      service_name: 'Remote support',
+      billing_method: 'hourly',
+      custom_service_type_id: serviceTypeId,
+    });
+
+    // Prepaid pool on client A: 600 minutes bought, 60 rolled over, 180 used.
+    const contractId = randomUUID();
+    const contractLineId = randomUUID();
+    const bucketId = randomUUID();
+    await scoped().table('contracts').insert({
+      tenant: tenantId, contract_id: contractId, contract_name: 'Summary contract',
+    });
+    await scoped().table('contract_lines').insert({
+      tenant: tenantId,
+      contract_line_id: contractLineId,
+      contract_id: contractId,
+      contract_line_name: 'Summary block',
+      contract_line_type: 'Bucket',
+      billing_frequency: 'monthly',
+      cadence_owner: 'client',
+      is_template: false,
+      is_active: true,
+    });
+    await scoped().table('client_contracts').insert({
+      tenant: tenantId,
+      client_contract_id: randomUUID(),
+      client_id: clientA,
+      contract_id: contractId,
+      start_date: dayOf(daysAgo(365)),
+      end_date: null,
+      is_active: true,
+    });
+    await scoped().table('contract_line_buckets').insert({
+      tenant: tenantId,
+      bucket_id: bucketId,
+      contract_line_id: contractLineId,
+      bucket_name: 'Summary pool',
+      total_minutes: 600,
+      overage_rate: 15000,
+      allow_rollover: true,
+      covers_all_services: false,
+    });
+    await scoped().table('contract_line_bucket_services').insert({
+      tenant: tenantId,
+      bucket_id: bucketId,
+      contract_line_id: contractLineId,
+      service_id: serviceId,
+      burn_multiplier: 1,
+    });
+    await scoped().table('bucket_usage').insert({
+      tenant: tenantId,
+      usage_id: randomUUID(),
+      client_id: clientA,
+      contract_line_id: contractLineId,
+      service_catalog_id: serviceId,
+      bucket_id: bucketId,
+      // A period that spans the whole window and the report's as-of day.
+      period_start: dayOf(daysAgo(45)),
+      period_end: dayOf(daysAgo(0)),
+      minutes_used: 180,
+      overage_minutes: 0,
+      rolled_over_minutes: 60,
+    });
+
+    // Client A tickets:
+    //  - 2 opened inside the window, one of them closed inside it,
+    //  - 1 opened before the window and still open (open at period end only).
+    const closedInWindow = await insertTicket({
+      clientId: clientA, statusId: closedStatusId, priorityId, boardId,
+      slaPolicyId, enteredAt: daysAgo(20), closedAt: daysAgo(18),
+      responseMet: true, resolutionMet: true,
+    });
+    const openInWindow = await insertTicket({
+      clientId: clientA, statusId: openStatusId, priorityId, boardId,
+      slaPolicyId, enteredAt: daysAgo(10), closedAt: null,
+      responseMet: false, resolutionMet: null,
+    });
+    await insertTicket({
+      clientId: clientA, statusId: openStatusId, priorityId, boardId,
+      slaPolicyId: null, enteredAt: daysAgo(90), closedAt: null,
+    });
+    // Outside the window entirely: neither opened nor open at the end of it.
+    await insertTicket({
+      clientId: clientA, statusId: closedStatusId, priorityId, boardId,
+      slaPolicyId: null, enteredAt: daysAgo(200), closedAt: daysAgo(199),
+    });
+
+    // Client B contamination: its own tickets, hours, project and rating.
+    const bTicket = await insertTicket({
+      clientId: clientB, statusId: openStatusId, priorityId, boardId,
+      slaPolicyId, enteredAt: daysAgo(12), closedAt: null,
+      responseMet: false, resolutionMet: false,
+    });
+
+    // Hours on client A: 120 worked / 90 billable, plus 60/60 — 180/150 total.
+    await insertTimeEntry({ ticketId: closedInWindow, workedMinutes: 120, billableMinutes: 90, at: daysAgo(19) });
+    await insertTimeEntry({ ticketId: openInWindow, workedMinutes: 60, billableMinutes: 60, at: daysAgo(9) });
+    // Client B's hours, inside the same window, must never be counted for A.
+    await insertTimeEntry({ ticketId: bTicket, workedMinutes: 300, billableMinutes: 300, at: daysAgo(11) });
+
+    // Projects. One open, one closed with an end date inside the window.
+    const projectOpenStatusId = randomUUID();
+    const projectClosedStatusId = randomUUID();
+    await scoped().table('statuses').insert([
+      { tenant: tenantId, status_id: projectOpenStatusId, name: 'In progress', is_closed: false, status_type: 'project', order_number: 1 },
+      { tenant: tenantId, status_id: projectClosedStatusId, name: 'Delivered', is_closed: true, status_type: 'project', order_number: 100 },
+    ]);
+    await insertProject({
+      clientId: clientA, name: 'Yellow Brick Road', statusId: projectOpenStatusId,
+      startDate: dayOf(daysAgo(60)), endDate: null,
+    });
+    await insertProject({
+      clientId: clientA, name: 'Emerald Rollout', statusId: projectClosedStatusId,
+      startDate: dayOf(daysAgo(80)), endDate: dayOf(daysAgo(15)),
+    });
+    await insertProject({
+      clientId: clientB, name: 'Winkie Country Migration', statusId: projectOpenStatusId,
+      startDate: dayOf(daysAgo(60)), endDate: null,
+    });
+
+    // Satisfaction. Client A: 5 and 3 inside the window (avg 4), plus a 1
+    // outside it that only moves the all-time figure. Client B: a 2.
+    const templateId = randomUUID();
+    await scoped().table('survey_templates').insert({
+      tenant: tenantId,
+      template_id: templateId,
+      template_name: `Summary template ${randomUUID().slice(0, 6)}`,
+    });
+    await insertRating({ clientId: clientA, ticketId: closedInWindow, templateId, rating: 5, submittedAt: daysAgo(18) });
+    await insertRating({ clientId: clientA, ticketId: openInWindow, templateId, rating: 3, submittedAt: daysAgo(9) });
+    await insertRating({ clientId: clientA, ticketId: closedInWindow, templateId, rating: 1, submittedAt: daysAgo(200) });
+    await insertRating({ clientId: clientB, ticketId: bTicket, templateId, rating: 2, submittedAt: daysAgo(11) });
+
+    // A portal user on client A, with the real role rows the portal billing
+    // check reads (it queries role_permissions directly, not hasPermission).
+    portalContactId = randomUUID();
+    await scoped().table('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: portalContactId,
+      full_name: 'Portal Reader',
+      client_id: clientA,
+      email: `css-portal-${randomUUID().slice(0, 8)}@example.com`,
+      created_at: db.fn.now(),
+      updated_at: db.fn.now(),
+    });
+    portalUserId = await createUser(db, tenantId, {
+      email: `css-portal-user-${randomUUID().slice(0, 8)}@example.com`,
+      first_name: 'Portal',
+      last_name: 'Reader',
+      user_type: 'client',
+      contact_id: portalContactId,
+    });
+
+    const portalRoleId = randomUUID();
+    await scoped().table('roles').insert({
+      tenant: tenantId, role_id: portalRoleId, role_name: 'Summary Portal Reader',
+      description: 'Seeded', msp: false, client: true,
+    });
+    await scoped().table('user_roles').insert({ tenant: tenantId, user_id: portalUserId, role_id: portalRoleId });
+    const billingPermissionId = randomUUID();
+    await scoped().table('permissions').insert({
+      tenant: tenantId, permission_id: billingPermissionId,
+      resource: 'billing', action: 'read', msp: false, client: true,
+    });
+    await scoped().table('role_permissions').insert({
+      tenant: tenantId, role_id: portalRoleId, permission_id: billingPermissionId,
+    });
+
+    ({ getClientServiceSummaryReport } = await import('@alga-psa/reporting/actions/clientServiceSummaryActions'));
+    ({ getClientPortalServiceSummary } = await import(
+      '@alga-psa/client-portal/actions/client-portal-actions/client-reports'
+    ));
+    ({ getTicketWorkloadReport } = await import('@alga-psa/reporting/actions/helpdeskReportActions'));
+    ({ getProjectHoursReport } = await import('@alga-psa/reporting/actions/projectReportActions'));
+    ({ getDeferredRevenueReport } = await import(
+      '@alga-psa/reporting/actions/report-actions/getDeferredRevenueReport'
+    ));
+  }, 240_000);
+
+  afterAll(async () => {
+    await db?.destroy().catch(() => undefined);
+  }, 60_000);
+
+  function asMsp(): void {
+    mockCurrentUser = { user_id: internalUserId, tenant: tenantId, user_type: 'internal', roles: [] };
+    grantedPermissions = new Set([
+      'reports:read', 'client:read', 'ticket:read', 'billing:read', 'project:read',
+    ]);
+  }
+
+  function asPortalUser(permissions: string[] = ['client_report:read', 'ticket:read', 'project:read']): void {
+    mockCurrentUser = {
+      user_id: portalUserId,
+      tenant: tenantId,
+      user_type: 'client',
+      contact_id: portalContactId,
+      roles: [],
+    };
+    grantedPermissions = new Set(permissions);
+  }
+
+  async function setServiceSummaryEnabled(enabled: boolean): Promise<void> {
+    const now = new Date();
+    const settings = { clientPortal: { serviceSummaryEnabled: enabled } };
+    await scoped().table('tenant_settings')
+      .insert({ tenant: tenantId, settings: JSON.stringify(settings), updated_at: now })
+      .onConflict('tenant')
+      .merge({ settings: JSON.stringify(settings), updated_at: now });
+  }
+
+  describe('MSP summary for one client and window', () => {
+    it('reports the seeded ticket, SLA, hours, pool, project and rating figures', async () => {
+      asMsp();
+
+      const report = await getClientServiceSummaryReport(clientA, RANGE);
+
+      expect(report.permissionError).toBeUndefined();
+      expect(report.actionError).toBeUndefined();
+      expect(report.clientId).toBe(clientA);
+      expect(report.period).toEqual({ from: windowFrom, to: windowTo });
+      expect(report.includedSections).toEqual(['tickets', 'sla', 'hours', 'buckets', 'projects', 'csat']);
+      expect(report.omittedSections).toEqual([]);
+
+      // Two raised inside the window, one of those closed inside it. Open when
+      // the window ended: the one still open from inside it, plus the
+      // 90-day-old one that was never closed — the 200-day-old closed ticket
+      // and the one closed inside the window are both out.
+      expect(report.tickets.openedInPeriod).toBe(2);
+      expect(report.tickets.closedInPeriod).toBe(1);
+      expect(report.tickets.openAtPeriodEnd).toBe(2);
+      expect(report.tickets.rows).toHaveLength(2);
+
+      expect(report.sla.responseMet).toBe(1);
+      expect(report.sla.responseMissed).toBe(1);
+      expect(report.sla.resolutionMet).toBe(1);
+      expect(report.sla.resolutionMissed).toBe(0);
+      expect(report.sla.targetResponseMinutes).toBe(30);
+      expect(report.sla.targetResolutionMinutes).toBe(240);
+
+      // 120 + 60 worked minutes, 90 + 60 billable.
+      expect(report.hours.totalHours).toBe(3);
+      expect(report.hours.billableHours).toBe(2.5);
+      expect(report.hours.byService).toHaveLength(1);
+      expect(report.hours.byService[0].serviceName).toBe('Remote support');
+      expect(report.hours.byService[0].hours).toBe(3);
+
+      // 600 bought + 60 rolled over, 180 used, 480 left.
+      expect(report.buckets).toHaveLength(1);
+      expect(report.buckets[0].label).toBe('Summary pool');
+      expect(report.buckets[0].purchasedHours).toBe(11);
+      expect(report.buckets[0].usedHours).toBe(3);
+      expect(report.buckets[0].rolloverHours).toBe(1);
+      expect(report.buckets[0].remainingHours).toBe(8);
+
+      expect(report.projects.open).toBe(1);
+      expect(report.projects.completedInPeriod).toBe(1);
+      expect(report.projects.rows.map((row: any) => row.projectName).sort())
+        .toEqual(['Emerald Rollout', 'Yellow Brick Road']);
+
+      // 5 and 3 inside the window; the 1 from 200 days ago only moves all-time.
+      expect(report.csat.periodAverage).toBe(4);
+      expect(report.csat.responseCount).toBe(2);
+      expect(report.csat.allTimeAverage).toBeCloseTo(3, 5);
+    });
+
+    it('never includes another client’s tickets, hours, pools, projects or ratings', async () => {
+      asMsp();
+
+      const report = await getClientServiceSummaryReport(clientA, RANGE);
+      const serialized = JSON.stringify(report);
+
+      expect(serialized).not.toContain(clientB);
+      expect(serialized).not.toContain('Winkie Country Migration');
+      // Client B's 300 billable minutes would have shown up as 5 extra hours.
+      expect(report.hours.totalHours).toBe(3);
+      // And its rating of 2 would have pulled the period average off 4.
+      expect(report.csat.periodAverage).toBe(4);
+
+      const reportB = await getClientServiceSummaryReport(clientB, RANGE);
+      expect(reportB.clientId).toBe(clientB);
+      expect(reportB.tickets.openedInPeriod).toBe(1);
+      expect(reportB.hours.totalHours).toBe(5);
+      expect(reportB.buckets).toEqual([]);
+      expect(reportB.projects.rows.map((row: any) => row.projectName)).toEqual(['Winkie Country Migration']);
+    });
+  });
+
+  describe('portal summary', () => {
+    it('reports the signed-in contact’s own client, and only that client', async () => {
+      await setServiceSummaryEnabled(true);
+      asPortalUser();
+
+      const report = await getClientPortalServiceSummary(RANGE);
+
+      expect(report.permissionError).toBeUndefined();
+      expect(report.clientId).toBe(clientA);
+      expect(JSON.stringify(report)).not.toContain(clientB);
+      // Portal copies carry no per-ticket rows and no hours-vs-estimate.
+      expect(report.tickets.rows).toEqual([]);
+      expect(report.projects.rows.every((row: any) => row.actualHours === null)).toBe(true);
+      expect(report.hours.totalHours).toBe(3);
+      expect(report.buckets[0].remainingHours).toBe(8);
+    });
+
+    it('is refused when the MSP switch is off, even with the role grant', async () => {
+      await setServiceSummaryEnabled(false);
+      asPortalUser();
+
+      const result = await getClientPortalServiceSummary(RANGE);
+
+      expect(result.permissionError).toBe('This report is not available in your portal');
+      await setServiceSummaryEnabled(true);
+    });
+
+    it('is refused without the portal report permission', async () => {
+      await setServiceSummaryEnabled(true);
+      asPortalUser(['ticket:read', 'project:read']);
+
+      const result = await getClientPortalServiceSummary(RANGE);
+
+      expect(result.permissionError).toBe('Unauthorized to view client portal reports');
+    });
+  });
+
+  describe('MSP reporting actions refuse portal users', () => {
+    it('refuses a portal user holding client_report:read everywhere', async () => {
+      await setServiceSummaryEnabled(true);
+      // The worst case: a portal role that also (wrongly) held reports:read.
+      asPortalUser(['client_report:read', 'reports:read', 'client:read', 'ticket:read', 'billing:read', 'project:read']);
+
+      const workload = await getTicketWorkloadReport(30);
+      expect(workload.permissionError ?? workload.actionError).toContain('internal users only');
+
+      const projectHours = await getProjectHoursReport();
+      expect(projectHours.permissionError ?? projectHours.actionError).toContain('internal users only');
+
+      const deferred = await getDeferredRevenueReport({ month: new Date().toISOString().slice(0, 7) });
+      expect(deferred.permissionError ?? deferred.actionError).toContain('internal users only');
+
+      const ownClient = await getClientServiceSummaryReport(clientA, RANGE);
+      expect(ownClient.permissionError ?? ownClient.actionError).toContain('internal users only');
+    });
+  });
+});
