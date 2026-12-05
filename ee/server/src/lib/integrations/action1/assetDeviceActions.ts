@@ -24,7 +24,7 @@ async function resolveAction1Target(ref: RmmAssetDeviceRef) {
   const identity = await db.table('tenant_external_entity_mappings').where({
     integration_type: ACTION1_PROVIDER, alga_entity_type: 'asset',
     alga_entity_id: ref.assetId, external_entity_id: ref.deviceId,
-  }).first('external_realm_id');
+  }).first('external_realm_id', 'metadata');
   if (!asset || !identity?.external_realm_id) {
     throw new Action1Error('Re-sync this endpoint to record its Action1 organization before using device actions.');
   }
@@ -38,10 +38,13 @@ async function resolveAction1Target(ref: RmmAssetDeviceRef) {
   const extension = extensionTable
     ? await db.table(extensionTable).where({ asset_id: ref.assetId }).first('os_type', 'os_version')
     : null;
+  const metadata = (identity.metadata && typeof identity.metadata === 'object' ? identity.metadata : {}) as Record<string, unknown>;
   return {
     client, settings, regionOrigin: client.regionOrigin,
     mappingId: mapping.mapping_id as string, clientId: mapping.client_id as string,
     organizationId: String(identity.external_realm_id),
+    // The name Action1 last reported, which a local rename does not change.
+    deviceName: typeof metadata.deviceName === 'string' && metadata.deviceName ? metadata.deviceName : null,
     // Windows-only, decided from what the last sync stored, never from a call.
     isWindows: /windows/i.test(`${extension?.os_type ?? ''} ${extension?.os_version ?? ''}`),
   };
@@ -98,7 +101,7 @@ export const action1AssetDeviceActions: RmmAssetDeviceActions = {
       tenant: ref.tenant, assetId: ref.assetId, endpointId: ref.deviceId,
       organizationId: target.organizationId, actorUserId: ref.actorUserId ?? null,
     });
-    const deepLink = () => action1ConsoleDeepLink(target.regionOrigin, target.organizationId, ref.assetName);
+    const deepLink = () => action1ConsoleDeepLink(target.regionOrigin, target.organizationId, target.deviceName ?? ref.assetName);
     if (target.settings.consoleDeepLinkFallback) return deepLink();
     try {
       const started = await target.client.startRemoteSession(target.organizationId, ref.deviceId);

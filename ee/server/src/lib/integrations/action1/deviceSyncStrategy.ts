@@ -8,8 +8,10 @@ export const action1DeviceSyncStrategy = {
     return runWithTenant(input.tenantId, async () => {
       const result = await runAction1DeviceSync(input.tenantId, { integrationId: input.integrationId, since: input.since });
       // The job advances the delta cursor on any resolved promise, so a failed
-      // organization has to throw or its endpoints are skipped for good.
-      if (result.failed > 0) {
+      // organization — whether its listing or its write failed — has to throw
+      // or its endpoints are skipped for good. What other organizations wrote
+      // is already committed and stays.
+      if (result.failed > 0 || result.errors.length > 0) {
         throw new Error(`Action1 device sync failed for ${result.failed} endpoint(s)${result.errors.length ? `: ${result.errors.join('; ')}` : ''}`);
       }
       return { devicesProcessed: result.devicesProcessed };

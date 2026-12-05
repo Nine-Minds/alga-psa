@@ -119,7 +119,9 @@ export async function runAction1DeviceSync(
   };
   if (!mappings.length) return result;
 
-  const byOrganization = await listAction1Endpoints(client, mappings, settings);
+  const listing = await listAction1Endpoints(client, mappings, settings);
+  const byOrganization = listing.grouped;
+  result.errors.push(...listing.errors);
   const state = await loadAction1DeviceState(db);
   const assets = await loadAction1Assets(db);
   const ingested: Array<{ endpoint: Action1Endpoint; assetId: string; mapping: Action1MappingRow }> = [];
@@ -165,6 +167,9 @@ export async function runAction1DeviceSync(
           }
           snapshot.metadata = {
             syncHash: hash,
+            // Kept for the console deep link, which must filter on the name
+            // Action1 knows, not on an asset a technician may have renamed.
+            deviceName: snapshot.displayName,
             ...(previous?.softwareSyncedAt ? { softwareSyncedAt: previous.softwareSyncedAt } : {}),
           };
           const ingestion = await ingestNormalizedRmmDeviceSnapshot({
@@ -194,10 +199,11 @@ export async function runAction1DeviceSync(
   result.softwareSynced = rotation.synced;
   result.softwareFailed = rotation.failed;
 
+  const incomplete = result.failed > 0 || result.errors.length > 0;
   await db.table('rmm_integrations').where({ integration_id: integration.integration_id }).update({
     last_sync_at: knex.fn.now(),
-    sync_status: result.failed ? 'failed' : 'completed',
-    sync_error: result.failed ? result.errors[0] ?? 'Action1 sync failed.' : null,
+    sync_status: incomplete ? 'failed' : 'completed',
+    sync_error: incomplete ? result.errors[0] ?? 'Action1 sync failed.' : null,
     updated_at: knex.fn.now(),
   });
   return result;
@@ -219,10 +225,10 @@ export async function refreshAction1Endpoint(
   });
   const mapping = await db.table('rmm_organization_mappings')
     .where({ integration_id: integration.integration_id, mapping_id: input.mappingId }).first();
-  const previous = (await loadAction1DeviceState(db)).get(endpoint.id);
+  const previous = (await loadAction1DeviceState(db, endpoint.id)).get(endpoint.id);
   const syncHash = action1SnapshotSyncHash(snapshot,
     { client_id: input.clientId, contact_assignment_mode: mapping?.contact_assignment_mode ?? null });
-  const existingAsset = (await loadAction1Assets(db)).get(endpoint.id);
+  const existingAsset = (await loadAction1Assets(db, endpoint.id)).get(endpoint.id);
   if (existingAsset) {
     snapshot.serialNumber ??= existingAsset.serial_number;
     snapshot.location = existingAsset.location;
@@ -230,6 +236,7 @@ export async function refreshAction1Endpoint(
   }
   snapshot.metadata = {
     syncHash,
+    deviceName: snapshot.displayName,
     ...(previous?.softwareSyncedAt ? { softwareSyncedAt: previous.softwareSyncedAt } : {}),
   };
   const outcome = await ingestNormalizedRmmDeviceSnapshot({ tenant, knex, resolvedClientId: input.clientId, snapshot });
@@ -256,7 +263,7 @@ export async function refreshAction1Endpoint(
  */
 async function listAction1Endpoints(
   client: Action1ApiClient, mappings: Action1MappingRow[], settings: Action1Settings,
-): Promise<Map<string, Action1Endpoint[]>> {
+): Promise<{ grouped: Map<string, Action1Endpoint[]>; errors: string[] }> {
   const mapped = new Set(mappings.map(mapping => mapping.external_organization_id));
   const grouped = new Map<string, Action1Endpoint[]>();
   const add = (organizationId: string | undefined, endpoint: Action1Endpoint) => {
@@ -274,19 +281,39 @@ async function listAction1Endpoints(
   // `all` is only usable if it actually labels endpoints with an organization.
   if (all && (all.length === 0 || all.some(endpoint => endpoint.organization_id))) {
     for (const endpoint of all) add(endpoint.organization_id, endpoint);
-    return grouped;
+    return { grouped, errors: [] };
   }
+  // A deleted or forbidden organization must not stop the others: its listing
+  // is reported and the run carries on. Only a listing that fails everywhere
+  // fails the run.
+  const errors: string[] = [];
+  let listed = 0;
+  let firstFailure: unknown = null;
   for (const mapping of mappings) {
-    const endpoints = await client.listEndpoints(mapping.external_organization_id, { includePatchCounts: settings.includePatchCounts });
-    for (const endpoint of endpoints) add(mapping.external_organization_id, endpoint);
+    try {
+      const endpoints = await client.listEndpoints(mapping.external_organization_id, { includePatchCounts: settings.includePatchCounts });
+      for (const endpoint of endpoints) add(mapping.external_organization_id, endpoint);
+      listed++;
+    } catch (error) {
+      if (!firstFailure) firstFailure = error;
+      errors.push(`Action1 could not list the endpoints of ${mapping.external_organization_name}.`);
+    }
   }
-  return grouped;
+  if (!listed && firstFailure) throw firstFailure;
+  return { grouped, errors };
 }
 
-async function loadAction1DeviceState(db: ReturnType<typeof tenantDb>): Promise<Map<string, Action1DeviceState>> {
+/** `externalEntityId` narrows the read to one endpoint, which is what a single
+ * refresh needs; a sync reads the whole provider's state once. */
+async function loadAction1DeviceState(
+  db: ReturnType<typeof tenantDb>, externalEntityId?: string,
+): Promise<Map<string, Action1DeviceState>> {
   const rows: Array<{ id: string; alga_entity_id: string | null; external_entity_id: string; metadata: unknown }> = await db
     .table('tenant_external_entity_mappings')
-    .where({ integration_type: ACTION1_PROVIDER, alga_entity_type: 'asset' })
+    .where({
+      integration_type: ACTION1_PROVIDER, alga_entity_type: 'asset',
+      ...(externalEntityId ? { external_entity_id: externalEntityId } : {}),
+    })
     .select('id', 'alga_entity_id', 'external_entity_id', 'metadata');
   return new Map(rows.map(row => {
     const metadata = (row.metadata && typeof row.metadata === 'object' ? row.metadata : {}) as Record<string, unknown>;
@@ -300,10 +327,10 @@ async function loadAction1DeviceState(db: ReturnType<typeof tenantDb>): Promise<
   }));
 }
 
-async function loadAction1Assets(db: ReturnType<typeof tenantDb>) {
+async function loadAction1Assets(db: ReturnType<typeof tenantDb>, deviceId?: string) {
   const rows: Array<{ asset_id: string; rmm_device_id: string; asset_type: NormalizedRmmExternalDeviceSnapshot['assetType'];
     client_id: string | null; serial_number: string | null; location: string | null }> = await db.table('assets')
-    .where({ rmm_provider: ACTION1_PROVIDER })
+    .where({ rmm_provider: ACTION1_PROVIDER, ...(deviceId ? { rmm_device_id: deviceId } : {}) })
     .select('asset_id', 'rmm_device_id', 'asset_type', 'client_id', 'serial_number', 'location');
   return new Map(rows.map(row => [row.rmm_device_id, row]));
 }

@@ -115,6 +115,16 @@ Tunables live in `rmm_integrations.settings.action1`:
 | `includePatchCounts` | `true` | Whether listings request missing-update and vulnerability counts |
 | `consoleDeepLinkFallback` | `false` | Return the console deep link instead of starting a session |
 
+None of these has a settings screen yet: they are edited in the
+`rmm_integrations.settings` JSON column. `includePatchCounts` is the one to
+know about, because it is the switch that sends the still-unverified `fields=*`
+query on listings; turn it off for a tenant whose Action1 rejects it.
+
+A per-organization listing that fails is reported and the remaining
+organizations still sync, but the run is recorded as failed so the scheduler
+does not advance its cursor past the organization it missed. A run where no
+listing at all succeeds writes nothing.
+
 ## Rate limiting
 
 Action1 recommends staying under **30 requests per minute per enterprise**,
@@ -123,8 +133,9 @@ runs against the API (Action1's own Jira or HaloPSA connector, scripts). The
 client therefore:
 
 - throttles itself to `requestsPerMinute` (default 20), dispatching one request
-  per slot. The throttle is per process, and the web server and the job worker
-  each hold their own — which is why the default sits below the ceiling rather
+  per slot. The throttle belongs to one client, and a client is built per
+  action, so a scheduled sync and a manual one started while it runs each hold
+  their own budget — which is why the default sits below the ceiling rather
   than on it;
 - schedules interactive work (a connection test, a remote session, a single
   asset refresh) ahead of queued background sync requests, while still counting
@@ -156,7 +167,7 @@ target reaches a thrown error, a log line or an asset's metadata.
 | `agentStatus` / `lifecycleState` | `Connected` → online/active; `Disconnected` and `Pending Uninstall` → offline |
 | `lastSeenAt` | `last_seen` |
 | `extension.manufacturer` | `manufacturer` |
-| `extension.osType` / `osVersion` | `OS`, `platform` |
+| `extension.osType` / `osVersion` | `platform` (the family) and `OS` (the build string); either one stands in for the other when it is missing |
 | `extension.lanIp` | `address` |
 | `extension.currentUser` | `user` (drives contact assignment when the mapping's mode is auto) |
 | `extension.lastRebootAt` | `last_boot_time` |
@@ -191,6 +202,9 @@ If Action1 refuses to start the session (HTTP 401/403, which is what both a
 missing `remote_connect` permission and an ETP signature requirement look
 like), Alga returns a console deep link instead:
 `{regionOrigin}/console/endpoints?limit=20&from=0&org={orgId}&filter={endpointName}`.
+The filter is the name Action1 reported at the last sync, stored on the asset's
+external mapping, so renaming the asset in Alga does not break the link; the
+Alga asset name is used only when no synced name is on file yet.
 That is the link format Action1's own connectors generate; the technician lands
 on the endpoint and starts the session from the console. Setting
 `settings.action1.consoleDeepLinkFallback` to `true` makes the deep link the

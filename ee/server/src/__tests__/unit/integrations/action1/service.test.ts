@@ -187,6 +187,19 @@ describe('Action1 device sync', () => {
     });
     expect(await runAction1DeviceSync('tenant-a')).toMatchObject({ created: 1 });
   });
+  it('syncs the other organizations when one per-organization walk fails', async () => {
+    h.mappings = [mapping('mapping-1', 'org-1'), mapping('mapping-2', 'org-2', 'client-b')];
+    h.listEndpoints.mockImplementation(async (orgId: string) => {
+      if (orgId === 'all' || orgId === 'org-1') throw new Error('that walk is unavailable');
+      return [endpoint('endpoint-2', 'org-2')];
+    });
+    const result = await runAction1DeviceSync('tenant-a');
+    expect(result).toMatchObject({ created: 1 });
+    expect(result.errors[0]).toContain('Org org-1');
+    expect(h.ingest.mock.calls.map(call => call[0].snapshot.externalDeviceId)).toEqual(['endpoint-2']);
+    const patch = h.queries.find(query => query.table === 'rmm_integrations' && query.patch)?.patch;
+    expect(patch).toMatchObject({ sync_status: 'failed' });
+  });
   it('discards endpoints of unmapped organizations before any write', async () => {
     h.listEndpoints.mockResolvedValue([endpoint('endpoint-1', 'org-1'), endpoint('endpoint-rogue', 'org-unmapped')]);
     await runAction1DeviceSync('tenant-a');
@@ -310,6 +323,17 @@ describe('Action1 incremental sync', () => {
       tenantId: 'tenant-a', integrationId: 'integration-1', since: new Date('2026-12-01T00:00:00Z'),
     })).rejects.toThrow('Action1 device sync failed');
   });
+  it('throws from the scheduled strategy when one organization could not be listed', async () => {
+    h.mappings = [mapping('mapping-1', 'org-1'), mapping('mapping-2', 'org-2', 'client-b')];
+    h.listEndpoints.mockImplementation(async (orgId: string) => {
+      if (orgId === 'all' || orgId === 'org-1') throw new Error('that walk is unavailable');
+      return [endpoint('endpoint-2', 'org-2')];
+    });
+    await expect(action1DeviceSyncStrategy.syncDevicesIncremental({
+      tenantId: 'tenant-a', integrationId: 'integration-1', since: new Date('2026-12-01T00:00:00Z'),
+    })).rejects.toThrow('Action1 device sync failed');
+    expect(h.ingest).toHaveBeenCalledTimes(1);
+  });
   it('reports processed devices from the scheduled strategy on success', async () => {
     expect(await action1DeviceSyncStrategy.syncDevicesIncremental({
       tenantId: 'tenant-a', integrationId: 'integration-1', since: new Date('2026-12-01T00:00:00Z'),
@@ -376,6 +400,14 @@ describe('Action1 single endpoint refresh', () => {
     expect(h.getInstalledSoftware).toHaveBeenCalledTimes(1);
     expect(h.syncSoftware).toHaveBeenCalledWith(expect.anything(), 'tenant-a', 'asset-endpoint-1',
       [{ name: 'Synthetic App', version: null, publisher: null, installPath: null }]);
+  });
+  it('reads the local state of this endpoint only, not the whole tenant', async () => {
+    await refreshAction1Endpoint('tenant-a', input);
+    const reads = h.queries.filter(query =>
+      (query.table === 'tenant_external_entity_mappings' || query.table === 'assets') && !query.patch);
+    expect(reads.length).toBeGreaterThan(0);
+    expect(reads.every(query => query.filters.some(filter =>
+      filter.external_entity_id === 'endpoint-1' || filter.rmm_device_id === 'endpoint-1'))).toBe(true);
   });
   it('rejects an endpoint that moved to another organization', async () => {
     h.getEndpoint.mockResolvedValue(endpoint('endpoint-1', 'org-2'));

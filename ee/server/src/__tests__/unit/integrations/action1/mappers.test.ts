@@ -23,11 +23,18 @@ describe('mapAction1Endpoint', () => {
       displayName: 'SYNTHETIC-PC', serialNumber: 'SYNTH-SERIAL', assetType: 'workstation',
       agentStatus: 'online', lifecycleState: 'active', lastSeenAt: '2026-12-01T09:30:00.000Z',
       extension: {
-        manufacturer: 'Synthetic Devices', osType: 'Windows 11 Pro', lanIp: '10.0.1.20', currentUser: 'TEST\\robin',
+        manufacturer: 'Synthetic Devices', osType: 'Windows', osVersion: 'Windows 11 Pro',
+        lanIp: '10.0.1.20', currentUser: 'TEST\\robin',
         lastRebootAt: '2026-11-28T22:15:10.000Z', agentVersion: '2.4.1', cpuModel: 'Synthetic CPU 3.2GHz',
         ramGb: 16, pendingPatches: 7,
       },
     });
+  });
+  it('keeps the OS family and the OS build in separate columns', () => {
+    const snapshot = mapAction1Endpoint(parse({ OS: 'Ubuntu 24.04 LTS', platform: 'Linux' }), 'integration-1');
+    expect(snapshot.extension).toMatchObject({ osType: 'Linux', osVersion: 'Ubuntu 24.04 LTS' });
+    const platformOnly = mapAction1Endpoint(parse({ OS: 'Windows 11 Pro' }), 'integration-1');
+    expect(platformOnly.extension).toMatchObject({ osType: 'Windows 11 Pro', osVersion: 'Windows 11 Pro' });
   });
   it('falls back to device_name and then the id for a display name', () => {
     expect(mapAction1Endpoint(parse({ device_name: 'synthetic-pc.test' }), 'integration-1').displayName).toBe('synthetic-pc.test');

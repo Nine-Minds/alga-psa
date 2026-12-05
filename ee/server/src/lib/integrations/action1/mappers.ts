@@ -84,8 +84,10 @@ export function mapAction1Endpoint(
     lastSeenAt: parseAction1Timestamp(endpoint.last_seen),
     extension: {
       manufacturer: endpoint.manufacturer,
-      osType: endpoint.OS ?? endpoint.platform,
-      osVersion: endpoint.OS,
+      // `platform` is the family ("Windows"), `OS` the full build string, so
+      // the two extension columns do not end up holding the same text.
+      osType: endpoint.platform ?? endpoint.OS,
+      osVersion: endpoint.OS ?? endpoint.platform,
       lanIp: endpoint.address,
       currentUser: endpoint.user,
       lastRebootAt: parseAction1Timestamp(endpoint.last_boot_time),

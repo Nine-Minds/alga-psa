@@ -166,6 +166,12 @@ describe('Action1 console deep link fallback', () => {
       .toBe('https://app.action1.com/console/endpoints?limit=20&from=0&org=org-1&filter=SYNTHETIC+PC');
     expect(h.startSession).not.toHaveBeenCalled();
   });
+  it('filters on the name Action1 reported, not on a renamed asset', async () => {
+    h.settings.consoleDeepLinkFallback = true;
+    h.identity = { external_realm_id: 'org-1', metadata: { deviceName: 'ACTION1-PC' } };
+    expect(await settle(actions.remoteControlUrl!({ ...ref, assetName: 'Renamed by a tech' }, 'splashtop')))
+      .toBe('https://app.action1.com/console/endpoints?limit=20&from=0&org=org-1&filter=ACTION1-PC');
+  });
   it.each([401, 403])('falls back to the console link when Action1 refuses with HTTP %s', async status => {
     h.startSession.mockRejectedValue(new Action1Error('Action1 rejected the request.', status));
     expect(await settle(actions.remoteControlUrl!(ref, 'splashtop'))).toContain('/console/endpoints?');
