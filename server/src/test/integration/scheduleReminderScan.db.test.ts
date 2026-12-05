@@ -754,10 +754,7 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     }]);
   });
 
-  it('uses the appointment descriptor even when an interaction on the same ticket is also due', async () => {
-    await grantRead('ticket');
-    await grantRead('interaction');
-    const interaction = await interactionFixture();
+  async function appointmentFixture(options: { users?: string[]; ticketId?: string; preferredUserId?: string }) {
     const serviceTypeId = randomUUID();
     const serviceId = randomUUID();
     const requestId = randomUUID();
@@ -770,9 +767,18 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     });
     await table('appointment_requests').insert({
       tenant, appointment_request_id: requestId, service_id: serviceId, status: 'approved',
-      ticket_id: interaction.ticketId, requested_date: '2027-01-04', requested_time: '10:00', requested_duration: 60,
+      ticket_id: options.ticketId, preferred_assigned_user_id: options.preferredUserId,
+      requested_date: '2027-01-04', requested_time: '10:00', requested_duration: 60,
     });
-    const appointmentEntryId = await entry({ workType: 'appointment_request', workId: requestId });
+    const appointmentEntryId = await entry({ workType: 'appointment_request', workId: requestId, users: options.users });
+    return { appointmentEntryId, requestId };
+  }
+
+  it('uses the appointment descriptor even when an interaction on the same ticket is also due', async () => {
+    await grantRead('ticket');
+    await grantRead('interaction');
+    const interaction = await interactionFixture();
+    const { appointmentEntryId, requestId } = await appointmentFixture({ ticketId: interaction.ticketId });
 
     await scan();
     const rows = await notifications();
@@ -783,6 +789,32 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     expect(rows.find((row) => row.metadata.entryId === appointmentEntryId)).toMatchObject({
       link: buildAppointmentRequestReviewPath(requestId), message: expect.stringMatching(/Onsite router replacement$/),
     });
+  });
+
+  it('uses the co-managed appointment read policy and retries after the recipient gains access', async () => {
+    await table('tenants').update({ product_code: 'co_managed' });
+    const other = await recipient();
+    const { appointmentEntryId, requestId } = await appointmentFixture({
+      users: [user, other], preferredUserId: user,
+    });
+    vi.stubEnv('FORCE_CAPABILITIES', 'co-managed:on');
+    try {
+      await import('@alga-psa/co-managed/schedulingRegistration');
+      await scan();
+      expect(await notifications()).toMatchObject([{
+        user_id: user, link: buildAppointmentRequestReviewPath(requestId), metadata: { entryId: appointmentEntryId },
+      }]);
+      expect(await ledgers()).toMatchObject([{ user_id: user, state: 'sent' }]);
+
+      await table('appointment_requests').where({ appointment_request_id: requestId }).update({
+        preferred_assigned_user_id: other,
+      });
+      await scan();
+      expect((await notifications()).map((row) => row.user_id).sort()).toEqual([user, other].sort());
+      expect(await ledgers()).toHaveLength(2);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('T009 selects tenants with an eligible timed entry or active series across the inclusive horizon', async () => {

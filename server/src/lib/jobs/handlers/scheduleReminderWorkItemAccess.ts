@@ -70,7 +70,8 @@ export async function canReadReminderWorkItem(
     case 'opportunity_step':
       return hasPermission(recipient, 'opportunities', 'read', trx);
     case 'appointment_request':
-      // The request review uses the same schedule read permission as the entry.
+      // Native review uses schedule read permission. The scheduling provider
+      // has already applied the co-managed request policy where it serves.
     case 'ad_hoc':
       return true;
     default:

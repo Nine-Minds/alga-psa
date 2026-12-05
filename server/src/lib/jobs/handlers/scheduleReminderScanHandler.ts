@@ -9,6 +9,7 @@ import { getScheduleReminderLeadMinutesForUsers } from '@alga-psa/db/models/sche
 import { createNotificationFromTemplateInternal } from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
 import { getUserLocale } from '@alga-psa/notifications/actions/internal-notification-actions/createNotificationCore';
 import { resolveCalendarAccess } from '@alga-psa/scheduling/lib/calendarAccess';
+import { scheduleSeam } from '@alga-psa/scheduling/lib/sharedWorkScheduling';
 import {
   describeScheduleWorkItems,
   scheduleWorkItemKey,
@@ -265,6 +266,9 @@ async function deliverReminder(
 }
 
 async function canReadReminderEntry(trx: Knex.Transaction, tenant: string, userId: string, entry: IScheduleEntry): Promise<boolean> {
+  const admission = await scheduleSeam.delegate(tenant, (provider) => provider.canReadScheduleReminder(trx, tenant, userId, entry));
+  if (admission.handled && !admission.allowed) return false;
+
   const user = { tenant, user_id: userId, user_type: 'internal' as const };
   if (!await hasPermission(user, 'user_schedule', 'read', trx)) return false;
   const scope = await createScheduleEntryReadScope(trx, tenant, user);

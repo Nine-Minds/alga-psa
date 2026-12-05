@@ -4,14 +4,14 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import { generateOccurrences } from '@alga-psa/shared/utils/recurrenceUtils';
 import { retainCoManagedWorkspace } from './nativeWorkspace';
 import { lockCoManagedLocalAuthentication, snapshotCoManagedAuthenticatedActor, type CoManagedAuthenticatedActor } from './localAuthentication';
-import { authorizeCoManagedLocalRecord, CoManagedSharedWorkError, isCoManagedUuid } from './sharedWorkIdentity';
+import { authorizeCoManagedLocalRecord, CoManagedSharedWorkError, isCoManagedUuid, type CoManagedHomeActor } from './sharedWorkIdentity';
 import { hasCoManagedLocalPermission } from './localPermission';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
 
 export interface ScheduleSource { record: AuthorizationRecord; fields: readonly string[]; workItem: { id: string; type: string; title: string } | null }
 
 // LEVERAGE: pattern native-operational-source-admission — time and schedule read the same work roots; keep schedule authority independent of time-entry permissions.
-export async function retainScheduleSource(trx: Knex.Transaction, actor: CoManagedAuthenticatedActor, subject: AuthorizationSubject,
+export async function retainScheduleSource(trx: Knex.Transaction, actor: CoManagedHomeActor, subject: AuthorizationSubject,
   entry: { work_item_type: string; work_item_id: string | null; entry_id?: string }, writing = false): Promise<ScheduleSource> {
   const owner = tenantDb(trx, actor.tenant), id = entry.work_item_id;
   if (['ad_hoc', 'non_billable_category'].includes(entry.work_item_type) && (!id || id === '__non_billable__')) return { record: {}, fields: [], workItem: null };
@@ -62,7 +62,7 @@ export function isScheduleFieldHidden(fields: readonly string[], names: readonly
   return isCoManagedReadFieldHidden(fields, names.flatMap(name => [name, `values.${name}`, `schedule_entries.${name}`]));
 }
 
-export function scheduleView(row: any, assignments: string[], actor: CoManagedAuthenticatedActor, fields: readonly string[], source: ScheduleSource) {
+export function scheduleView(row: any, assignments: string[], actor: CoManagedHomeActor, fields: readonly string[], source: ScheduleSource) {
   const hidden = (...names: string[]) => isScheduleFieldHidden(fields, names);
   // `is_all_day` belongs with the timestamps, not with content: it says how
   // scheduled_start/scheduled_end are to be read (exclusive UTC-midnight
@@ -90,6 +90,32 @@ export function scheduleView(row: any, assignments: string[], actor: CoManagedAu
   if (!hidden('duration_hours')) view.duration_hours = Math.round((Date.parse(end) - Date.parse(start)) / 36000) / 100;
   if (!hidden('is_current')) view.is_current = Date.parse(start) <= Date.now() && Date.now() < Date.parse(end);
   return view;
+}
+
+export interface ScheduleEntrySourceRef {
+  entry_id: string;
+  work_item_type: string;
+  work_item_id: string | null;
+}
+
+export async function retainNativeScheduleEntryRead(
+  trx: Knex.Transaction,
+  actor: CoManagedHomeActor,
+  subject: AuthorizationSubject,
+  hint: ScheduleEntrySourceRef,
+  canReadOthers: boolean,
+) {
+  const owner = tenantDb(trx, actor.tenant);
+  const source = await retainScheduleSource(trx, actor, subject, hint);
+  const row = await owner.table('schedule_entries').where('entry_id', hint.entry_id).forShare().first();
+  if (!row || row.work_item_id !== hint.work_item_id || row.work_item_type !== hint.work_item_type) throw new CoManagedSharedWorkError();
+  const assignments = (await owner.table('schedule_entry_assignees').where('entry_id', row.entry_id)
+    .orderBy('user_id').forShare().select('user_id')).map((item) => item.user_id);
+  if (!canReadOthers && !assignments.includes(actor.userId)) throw new CoManagedSharedWorkError();
+  const { redactedFields } = await authorizeCoManagedLocalRecord(trx, actor, subject, 'user_schedule', 'read', {
+    ...source.record, id: row.entry_id, ownerUserId: assignments.length === 1 ? assignments[0] : undefined, assignedUserIds: assignments,
+  });
+  return { row, assignments, source, redactedFields };
 }
 
 /** API and native detail readers share actual schedule, assignee and source
@@ -136,22 +162,16 @@ export async function readCoManagedNativeSchedules(db: Knex, tenant: string, ide
     };
     for (const hint of hints) {
       try {
-        const source = await retainScheduleSource(trx, actor, credential.subject, hint);
-        const row = await owner.table('schedule_entries').where('entry_id', hint.entry_id).forShare().first();
-        if (!row || row.work_item_id !== hint.work_item_id || row.work_item_type !== hint.work_item_type) throw new CoManagedSharedWorkError();
+        const { row, assignments, source, redactedFields } =
+          await retainNativeScheduleEntryRead(trx, actor, credential.subject, hint, canReadOthers);
         if (options.calendar && row.original_entry_id) continue;
-        const assignments = (await owner.table('schedule_entry_assignees').where('entry_id', row.entry_id).orderBy('user_id').forShare().select('user_id')).map(item => item.user_id);
-        if (!canReadOthers && !assignments.includes(actor.userId)) throw new CoManagedSharedWorkError();
-        const policy = await authorizeCoManagedLocalRecord(trx, actor, credential.subject, 'user_schedule', 'read', {
-          ...source.record, id: row.entry_id, ownerUserId: assignments.length === 1 ? assignments[0] : undefined, assignedUserIds: assignments,
-        });
         // Admit critical fields before expanding. An explicit recurrence-field
         // restriction also withholds derived occurrences; private Busy entries
         // still disclose their authorized occupancy without the stored pattern.
-        scheduleView(row, assignments, actor, policy.redactedFields, source);
-        if (options.calendar && row.is_recurring && isScheduleFieldHidden([...policy.redactedFields, ...source.fields], ['recurrence_pattern', 'is_recurring', 'original_entry_id'])) continue;
+        scheduleView(row, assignments, actor, redactedFields, source);
+        if (options.calendar && row.is_recurring && isScheduleFieldHidden([...redactedFields, ...source.fields], ['recurrence_pattern', 'is_recurring', 'original_entry_id'])) continue;
         for (const occurrence of await calendarRows(row)) {
-          const view = scheduleView(occurrence, assignments, actor, policy.redactedFields, source);
+          const view = scheduleView(occurrence, assignments, actor, redactedFields, source);
           if (options.calendar) {
             if (Date.parse(view.scheduled_start) >= calendarEnd! || Date.parse(view.scheduled_end) <= calendarStart!) continue;
             const ids = options.calendar.technicianIds;

@@ -23,13 +23,6 @@ export async function register() {
       console.error('Failed to initialize observability:', error);
     }
 
-    try {
-      const { initializeApp } = await import('./lib/initializeApp');
-      await initializeApp();
-    } catch (error) {
-      console.error('Failed to initialize application:', error);
-    }
-
     // Registering the co-managed capability resolvers is a side effect of this import. A failure
     // leaves the gate unregistered, which fails closed (admits/serves are false).
     try {
@@ -38,12 +31,19 @@ export async function register() {
       console.error('Failed to register the co-managed capability:', error);
     }
 
-    // Shared-work providers (schedule, appointment, interaction, meeting seams). Registration is
-    // best-effort: without it every seam answers { handled: false } and native behaviour is unchanged.
+    // Register the scheduling policy before initializeApp starts accepting
+    // reminder jobs from pg-boss and Temporal.
     try {
       await import('@alga-psa/co-managed/schedulingRegistration');
     } catch (error) {
       console.error('Failed to register the co-managed scheduling providers:', error);
+    }
+
+    try {
+      const { initializeApp } = await import('./lib/initializeApp');
+      await initializeApp();
+    } catch (error) {
+      console.error('Failed to initialize application:', error);
     }
 
     // CM L6b: organization-SLA handlers on the ticket-lifecycle registry. Best-effort: without them
