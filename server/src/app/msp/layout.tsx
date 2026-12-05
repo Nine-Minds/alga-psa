@@ -19,7 +19,7 @@ import { getDateFormatPreference } from "@alga-psa/clients/actions/countryAction
 import { SYSTEM_DATE_FORMAT } from "@alga-psa/core/i18n/countryDateFormat";
 import { isDirectoryListRoute } from '@alga-psa/core/i18n/config';
 import { preloadLocaleResources } from "@/lib/i18n/preloadLocaleResources";
-import { isSelfHostLicensing } from "@alga-psa/licensing";
+import { isSelfHostLicensingForRender } from "@/lib/getRenderLicenseState";
 import { isEnterprise } from "@alga-psa/core/features";
 import { getTenantBrandingByTenantId } from "@alga-psa/tenancy/actions/tenant-actions/getTenantBrandingByDomain";
 import { getRenderTenantTheme } from "@/lib/getRenderTenantTheme";
@@ -51,7 +51,18 @@ const loadMspWhiteLabel = cache(async (tenantId: string) => {
 // The default includes the suffix because defaults bypass their own template
 // (i.e. 'Dashboard | AlgaPSA' is rendered literally, not wrapped by the template).
 export async function generateMetadata(): Promise<Metadata> {
-  const { t } = await getServerTranslation(undefined, 'metadata');
+  // The favicon read needs no translations, so it starts with them. Branding (and so a custom favicon)
+  // exists only on Enterprise; Community never looks up the session for it.
+  const faviconRequest = isEnterprise
+    ? (async () => {
+        const session = await getSession().catch(() => null);
+        const tenantId = session?.user?.tenant;
+        if (!tenantId) return null;
+        const { tenantBranding } = await loadMspWhiteLabel(tenantId);
+        return tenantBranding?.faviconUrl ?? null;
+      })()
+    : Promise.resolve(null);
+  const [{ t }, faviconUrl] = await Promise.all([getServerTranslation(undefined, 'metadata'), faviconRequest]);
 
   const metadata: Metadata = {
     title: {
@@ -64,13 +75,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
   // A white-labeled tenant owns the browser tab too. Next merges icons from the
   // leaf segment, so this replaces the root layout's /favicon.ico.
-  const session = await getSession().catch(() => null);
-  const tenantId = session?.user?.tenant;
-  if (tenantId) {
-    const { tenantBranding } = await loadMspWhiteLabel(tenantId);
-    if (tenantBranding?.faviconUrl) {
-      metadata.icons = { icon: tenantBranding.faviconUrl };
-    }
+  if (faviconUrl) {
+    metadata.icons = { icon: faviconUrl };
   }
 
   return metadata;
@@ -163,7 +169,7 @@ export default async function MspLayout({
     return { needsOnboarding, onboardingResolvedServerSide };
   })();
 
-  const selfHostRequest = isSelfHostLicensing();
+  const selfHostRequest = isSelfHostLicensingForRender();
   const directoryShell = pathname && isDirectoryListRoute(pathname) &&
     productCode !== 'algadesk' && productCode !== 'co_managed' && session.user.id && session.user.tenant
       ? (await import('@/lib/loadDirectoryShell')).loadDirectoryShell(session.user.id, session.user.tenant, selfHostRequest)

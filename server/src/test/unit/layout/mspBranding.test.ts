@@ -160,7 +160,8 @@ describe('MSP sidebar branding', () => {
   });
 
   it('lets a tenant favicon override the stock one on both shells', () => {
-    expect(mspLayout).toContain('metadata.icons = { icon: tenantBranding.faviconUrl }');
+    expect(mspLayout).toContain('metadata.icons = { icon: faviconUrl }');
+    expect(mspLayout).toContain('tenantBranding?.faviconUrl');
     expect(clientPortalLayout).toContain('metadata.icons = { icon: branding.faviconUrl }');
   });
 

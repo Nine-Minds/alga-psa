@@ -334,7 +334,19 @@ export const getCurrentUserPermissions = withOptionalAuth(async (
       return [];
     }
 
-    const rolesWithPermissions = await getUserRolesWithPermissions(currentUser.user_id);
+    // The caller's own roles: the outer wrapper already authenticated them, so read directly instead of
+    // authenticating a second time through getUserRolesWithPermissions (whose same-user path has no
+    // further permission check either). A read failure is expected-or-rethrown exactly as there.
+    let rolesWithPermissions: IRoleWithPermissions[];
+    try {
+      const { knex } = await createTenantKnex();
+      rolesWithPermissions = await withTransaction(knex, (trx: Knex.Transaction) =>
+        User.getUserRolesWithPermissions(trx, currentUser.user_id));
+    } catch (error) {
+      logger.error(`Failed to fetch roles with permissions for user with id ${currentUser.user_id}:`, error);
+      if (!isExpectedUserQueryError(error)) throw error;
+      rolesWithPermissions = [];
+    }
 
     // Flatten permissions from all roles and make them unique
     const allPermissions = rolesWithPermissions.reduce((acc, role) => {
