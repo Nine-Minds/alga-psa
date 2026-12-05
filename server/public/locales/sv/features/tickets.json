@@ -1489,6 +1489,8 @@
     "searchProducts": "Sök produkter…",
     "noProductsFound": "Inga produkter hittades",
     "loadingPrices": "Läser in priser…",
+    "pricesLoadError": "Det gick inte att läsa in katalogpriserna.",
+    "clientCurrencyLoadError": "Det gick inte att läsa in kundens valuta.",
     "noPrices": "Inga priser har konfigurerats för den här produkten",
     "selectCurrency": "Välj valuta…",
     "descriptionOptional": "Beskrivning (valfri)",
@@ -1533,7 +1535,23 @@
     "stockInsufficient": "Bara {{onHand}} i lager, {{requested}} begärda.",
     "reservedStockTitle": "Lagret är reserverat för en försäljningsorder eller ett projekt",
     "reservedStockMessage": "Bara {{free}} av den här produkten är lediga. {{reserved}} i lager är reserverade för försäljningsorder eller projekt och du begärde {{requested}}. Om du lägger till det ändå tas lager som en försäljningsorder eller ett projekt räknar med, och det kan bli underfyllt.",
-    "reservedStockConfirm": "Lägg till ändå"
+    "reservedStockConfirm": "Lägg till ändå",
+    "billingMode": "Faktureringsläge",
+    "billingModeBillable": "Fakturerbar",
+    "billingModeNonBillable": "Ej fakturerbar",
+    "billingModeContractCovered": "Täckt av avtal",
+    "contract": "Avtal",
+    "noSpecificContract": "Inget specifikt avtal",
+    "noActiveContracts": "Den här kunden har inga aktiva avtal. Materialet registreras utan avtal.",
+    "contractsLoadError": "Det gick inte att läsa in avtalen.",
+    "selectedContractUnavailable": "{{contract}} är inte längre tillgängligt. Välj ett aktivt avtal eller inget specifikt avtal.",
+    "listPrice": "Listpris: {{price}}",
+    "zeroRateNote": "Den här posten faktureras inte, så priset är fast på noll.",
+    "assetOwnership": "Tillgångens ägare",
+    "assetOwnershipClient": "Ägs av kunden",
+    "assetOwnershipMsp": "Ägs av MSP:n",
+    "nonBillable": "Ej fakturerbar",
+    "contractCovered": "Täckt av avtal"
   },
   "watchList": {
     "title": "Bevakningslista",
@@ -1652,7 +1670,8 @@
       "productRequired": "Välj en produkt",
       "currencyRequired": "Välj en valuta",
       "quantityMin": "Antalet måste vara minst 1",
-      "unitRequired": "Välj ett serienummer eller en enhet att leverera"
+      "unitRequired": "Välj ett serienummer eller en enhet att leverera",
+      "priceInvalid": "Ange ett pris på noll eller mer"
     },
     "watchList": {
       "invalidEmail": "Ange en giltig e-postadress.",
@@ -1767,6 +1786,7 @@
       "itilPriorityNameCollision": "Det går inte att lägga till ITIL-prioriteten ”{{priority}}” eftersom en prioritet redan har det namnet. Byt namn på den befintliga prioriteten och försök igen."
     },
     "material": {
+      "contractUnavailable": "Välj ett aktivt avtal eller fortsätt utan avtal.",
       "invalidValue": "Ett av de valda materialvärdena är ogiltigt. Ladda om sidan och försök igen.",
       "missingField": "Ett obligatoriskt materialfält saknas.",
       "missingFieldNamed": "Ett obligatoriskt materialfält saknas: {{field}}.",

@@ -1619,6 +1619,8 @@
     "searchProducts": "Pesquisar produtos...",
     "noProductsFound": "Nenhum produto encontrado",
     "loadingPrices": "Carregando preços...",
+    "pricesLoadError": "Não foi possível carregar os preços do catálogo.",
+    "clientCurrencyLoadError": "Não foi possível carregar a moeda do cliente.",
     "noPrices": "Nenhum preço configurado para este produto",
     "selectCurrency": "Selecione a moeda...",
     "descriptionOptional": "Descrição (opcional)",
@@ -1663,7 +1665,23 @@
     "stockInsufficient": "Apenas {{onHand}} em estoque, {{requested}} solicitados.",
     "reservedStockTitle": "O estoque está reservado para um pedido de venda ou projeto",
     "reservedStockMessage": "Apenas {{free}} deste produto estão livres. {{reserved}} em estoque estão reservados para pedidos de venda ou projetos e você solicitou {{requested}}. Adicionar mesmo assim retira estoque com que um pedido de venda ou projeto conta e pode deixá-lo incompleto.",
-    "reservedStockConfirm": "Adicionar mesmo assim"
+    "reservedStockConfirm": "Adicionar mesmo assim",
+    "billingMode": "Modo de faturação",
+    "billingModeBillable": "Faturável",
+    "billingModeNonBillable": "Não faturável",
+    "billingModeContractCovered": "Coberto por contrato",
+    "contract": "Contrato",
+    "noSpecificContract": "Nenhum contrato específico",
+    "noActiveContracts": "Este cliente não tem contratos ativos. O material é registado sem contrato.",
+    "contractsLoadError": "Não foi possível carregar os contratos.",
+    "selectedContractUnavailable": "{{contract}} já não está disponível. Selecione um contrato ativo ou nenhum contrato específico.",
+    "listPrice": "Preço de tabela: {{price}}",
+    "zeroRateNote": "Este item não é faturado, por isso o preço fica fixado em zero.",
+    "assetOwnership": "Propriedade do ativo",
+    "assetOwnershipClient": "Propriedade do cliente",
+    "assetOwnershipMsp": "Propriedade do MSP",
+    "nonBillable": "Não faturável",
+    "contractCovered": "Coberto por contrato"
   },
   "watchList": {
     "title": "Lista de observação",
@@ -1790,7 +1808,8 @@
       "productRequired": "Selecione um produto",
       "currencyRequired": "Selecione uma moeda",
       "quantityMin": "A quantidade deve ser pelo menos 1",
-      "unitRequired": "Selecione uma série/unidade para entregar"
+      "unitRequired": "Selecione uma série/unidade para entregar",
+      "priceInvalid": "Introduza um preço de zero ou mais"
     },
     "watchList": {
       "invalidEmail": "Insira um endereço de e-mail válido.",
@@ -1905,6 +1924,7 @@
       "itilPriorityNameCollision": "Não é possível adicionar a prioridade ITIL «{{priority}}» porque já existe uma prioridade com esse nome. Altere o nome da prioridade existente e tente novamente."
     },
     "material": {
+      "contractUnavailable": "Escolha um contrato ativo ou continue sem contrato.",
       "invalidValue": "Um dos valores de material selecionados é inválido. Atualize a página e tente novamente.",
       "missingField": "Falta um campo obrigatório do material.",
       "missingFieldNamed": "Falta um campo obrigatório do material: {{field}}.",
