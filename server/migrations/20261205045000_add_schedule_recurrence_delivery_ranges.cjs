@@ -8,7 +8,18 @@ exports.up = async function up(knex) {
 
   // Existing unchanged splits shared a single series key. Their stored starts
   // mark the partition boundaries, including where an earlier rule was extended.
-  const bySeries = `PARTITION BY tenant, COALESCE(recurrence_series_id, entry_id) ORDER BY scheduled_start, entry_id`;
+  // Splitting at a segment's first slot leaves an empty segment with the same
+  // start. Place it before the live segment, which inherits the old key.
+  const bySeries = `
+    PARTITION BY tenant, COALESCE(recurrence_series_id, entry_id)
+    ORDER BY scheduled_start, (
+      recurrence_pattern->>'endDateKind' = 'instant'
+      AND recurrence_pattern->>'endDate' = to_char(
+        (scheduled_start - interval '1 millisecond') AT TIME ZONE 'UTC',
+        'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'
+      )
+    ) IS NOT TRUE, entry_id
+  `;
   const segments = tenantDb(knex, 'schedule-delivery-range-backfill')
     .unscoped('schedule_entries', 'find existing split schedule series across tenants')
     .where('is_recurring', true)
