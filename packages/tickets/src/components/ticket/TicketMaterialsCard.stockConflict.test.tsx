@@ -102,9 +102,11 @@ const conflict = (overrides: Record<string, unknown>) => ({
 async function openFormAndSubmit() {
   render(<TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />);
   fireEvent.click(await screen.findByRole('button', { name: 'Add Material' }));
+  await screen.findByRole('option', { name: /Widget/ });
   fireEvent.change(await screen.findByTestId('async-searchable-select'), { target: { value: 'service-1' } });
   fireEvent.change(await screen.findByLabelText('Quantity'), { target: { value: '5' } });
   const submit = await screen.findAllByRole('button', { name: 'Add Material' });
+  await waitFor(() => expect(submit[submit.length - 1]).toBeEnabled());
   fireEvent.click(submit[submit.length - 1]);
 }
 
