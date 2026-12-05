@@ -14,6 +14,7 @@ export default defineConfig({
     'src/components/index.ts',
     'src/hooks/index.ts',
     'src/lib/fanout/index.ts',
+    'src/lib/jobDescriptors.ts',
     'src/lib/handlers/*.ts',
     'src/lib/handler-utils/*.ts',
     'src/lib/jobs/runners/*.ts',

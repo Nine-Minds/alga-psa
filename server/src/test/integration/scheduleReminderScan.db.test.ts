@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import type { Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildScheduleEntryLink } from '@alga-psa/core';
+import { buildAppointmentRequestReviewPath, buildScheduleEntryLink } from '@alga-psa/core';
 import { tenantDb } from '@alga-psa/db';
 import { setScheduleReminderLeadMinutes } from '@alga-psa/db/models/scheduleReminderPreferences';
 import * as deliveryLedger from '@alga-psa/shared/lib/deliveryLedger';
@@ -72,10 +72,10 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     return id;
   }
 
-  async function grantRead(resource: string) {
+  async function grantRead(resource: string, roleId = scheduleRole) {
     const permissionId = randomUUID();
     await table('permissions').insert({ tenant, permission_id: permissionId, resource, action: 'read', msp: true, client: false });
-    await table('role_permissions').insert({ tenant, role_id: scheduleRole, permission_id: permissionId });
+    await table('role_permissions').insert({ tenant, role_id: roleId, permission_id: permissionId });
   }
 
   async function recipient() {
@@ -106,7 +106,9 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
         ledgerTable, 'internal_notifications', 'user_internal_notification_preferences', 'user_preferences',
         'tenant_internal_notification_category_settings', 'tenant_internal_notification_subtype_settings',
         'schedule_entry_assignees', 'schedule_entries', 'calendar_shares', 'calendars', 'holidays',
-        'interactions', 'tickets', 'statuses', 'user_roles', 'role_permissions', 'roles', 'permissions',
+        'interactions', 'appointment_requests', 'service_catalog', 'service_types', 'tickets',
+        'project_tasks', 'project_phases', 'project_status_mappings', 'projects',
+        'statuses', 'user_roles', 'role_permissions', 'roles', 'permissions',
         'tenant_settings', 'clients', 'users', 'tenants',
       ]) {
         await table(name, owner).delete();
@@ -317,6 +319,36 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     expect(await table(ledgerTable).where({ entry_id: sixStarted }).first()).toBeUndefined();
   });
 
+  it('keeps the final New York calendar day eligible after UTC midnight and skips its local holiday', async () => {
+    const master = new Date('2027-01-04T03:00:00Z');
+    const finalStart = new Date('2027-01-05T03:00:00Z');
+    await setScheduleReminderLeadMinutes(db, tenant, user, [0]);
+    const entryId = await entry({
+      start: master,
+      pattern: {
+        startDate: master, endDate: new Date('2027-01-04T23:59:59Z'),
+        frequency: 'daily', interval: 1, timeZone: 'America/New_York',
+      },
+    });
+    const getFinalOccurrence = () => ScheduleEntry.getAll(db, tenant, shift(finalStart, -1), shift(finalStart, 1));
+
+    expect(await selector(finalStart)).toContainEqual({ tenant });
+    expect(await getFinalOccurrence()).toMatchObject([{ original_entry_id: entryId, scheduled_start: finalStart }]);
+    const holidayId = randomUUID();
+    await table('holidays').insert({ tenant, holiday_id: holidayId, holiday_date: '2027-01-04', holiday_name: 'Local holiday' });
+    expect(await getFinalOccurrence()).toEqual([]);
+    await scan(finalStart);
+    expect(await ledgers()).toEqual([]);
+
+    await table('holidays').where({ holiday_id: holidayId }).delete();
+    await scan(finalStart);
+    expect(await notifications()).toMatchObject([{
+      link: buildScheduleEntryLink(entryId, finalStart),
+      metadata: { entryId, occurrenceStart: finalStart.toISOString(), leadMinutes: 0 },
+    }]);
+    expect(await selector(shift(finalStart, 6))).not.toContainEqual({ tenant });
+  });
+
   it('T008 excludes ineligible entries and recipients and preserves enablement precedence', async () => {
     const empty = await createUser(db, tenant);
     const inactive = await createUser(db, tenant, { is_inactive: true });
@@ -372,6 +404,81 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     expect(await ledgers()).toHaveLength(2);
   });
 
+  it('uses the linked task title only for an assignee who can read the project', async () => {
+    const scheduleOnly = await recipient();
+    const projectRole = randomUUID();
+    await table('roles').insert({ tenant, role_id: projectRole, role_name: 'Project reader', msp: true, client: false });
+    await grantRead('project', projectRole);
+    await table('user_roles').insert({ tenant, user_id: user, role_id: projectRole });
+
+    const clientId = await createClient(db, tenant);
+    const projectId = randomUUID();
+    const phaseId = randomUUID();
+    const taskId = randomUUID();
+    const statusId = randomUUID();
+    const mappingId = randomUUID();
+    await table('statuses').insert({ tenant, status_id: statusId, name: 'Active', status_type: 'project', order_number: 1 });
+    await table('projects').insert({
+      tenant, project_id: projectId, client_id: clientId, project_name: 'VPN rollout',
+      status: statusId, project_number: 'P-123', wbs_code: '1',
+    });
+    await table('project_phases').insert({
+      tenant, phase_id: phaseId, project_id: projectId, phase_name: 'Validation', status: 'active', order_number: 1, wbs_code: '1.1',
+    });
+    const taskStatus = randomUUID();
+    await table('statuses').insert({ tenant, status_id: taskStatus, name: 'Ready', status_type: 'project_task', order_number: 1 });
+    await table('project_status_mappings').insert({
+      tenant, project_status_mapping_id: mappingId, project_id: projectId, phase_id: phaseId,
+      status_id: taskStatus, display_order: 1, is_standard: false,
+    });
+    await table('project_tasks').insert({
+      tenant, task_id: taskId, phase_id: phaseId, task_name: 'Run the staging VPN checklist',
+      wbs_code: '1.1.1', project_status_mapping_id: mappingId,
+    });
+    await entry({ workType: 'project_task', workId: taskId, users: [user, scheduleOnly] });
+
+    await scan();
+    const rows = await notifications();
+    const link = recordPath('project_task', taskId, { projectId, phaseId });
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row.user_id === user)).toMatchObject({
+      link, message: expect.stringMatching(/Run the staging VPN checklist$/),
+    });
+    expect(rows.find((row) => row.user_id === scheduleOnly)).toMatchObject({
+      link, message: expect.stringMatching(/Confirm VPN access$/),
+    });
+  });
+
+  it('uses the appointment descriptor even when an interaction on the same ticket is also due', async () => {
+    await grantRead('ticket');
+    const interaction = await interactionFixture();
+    const serviceTypeId = randomUUID();
+    const serviceId = randomUUID();
+    const requestId = randomUUID();
+    await table('service_types').insert({
+      tenant, id: serviceTypeId, name: 'Visit', is_active: true, order_number: 1,
+    });
+    await table('service_catalog').insert({
+      tenant, service_id: serviceId, service_name: 'Onsite router replacement', billing_method: 'fixed',
+      default_rate: 0, custom_service_type_id: serviceTypeId, unit_of_measure: 'each',
+    });
+    await table('appointment_requests').insert({
+      tenant, appointment_request_id: requestId, service_id: serviceId, status: 'approved',
+      ticket_id: interaction.ticketId, requested_date: '2027-01-04', requested_time: '10:00', requested_duration: 60,
+    });
+    const appointmentEntryId = await entry({ workType: 'appointment_request', workId: requestId });
+
+    await scan();
+    const rows = await notifications();
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row.metadata.entryId === interaction.entryId)).toMatchObject({
+      link: recordPath('ticket', interaction.ticketId), message: expect.stringMatching(/Reset VPN access$/),
+    });
+    expect(rows.find((row) => row.metadata.entryId === appointmentEntryId)).toMatchObject({
+      link: buildAppointmentRequestReviewPath(requestId), message: expect.stringMatching(/Onsite router replacement$/),
+    });
+  });
+
   it('T009 selects tenants with an eligible timed entry or active series across the inclusive horizon', async () => {
     const eligible = await tenantFixture();
     const ineligible = await tenantFixture();
@@ -390,13 +497,20 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     await entry({ owner: ineligible, users: [excluded], start: past, pattern: {
       startDate: past, endDate: shift(past, 1440), frequency: 'daily', interval: 1,
     } });
+    await entry({ owner: ineligible, users: [excluded], start: past, pattern: {
+      startDate: past, count: 1, frequency: 'weekly', interval: 1,
+    } });
     const series = await tenantFixture();
     await entry({ owner: series, users: [await createUser(db, series)], start: past, pattern: {
       startDate: past, frequency: 'daily', interval: 1,
     } });
+    const countedSeries = await tenantFixture();
+    await entry({ owner: countedSeries, users: [await createUser(db, countedSeries)], start: past, pattern: {
+      startDate: past, count: 4, frequency: 'weekly', interval: 1,
+    } });
     const selected = (await selector()).map((row) => row.tenant).filter((id) => tenants.includes(id));
-    expect(new Set(selected)).toEqual(new Set([tenant, eligible, series]));
-    expect(selected).toHaveLength(3);
+    expect(new Set(selected)).toEqual(new Set([tenant, eligible, series, countedSeries]));
+    expect(selected).toHaveLength(4);
   });
 
   it('dispatches the EE activity through the server subscriber and purges T003 retention even for former schedule tenants', async () => {

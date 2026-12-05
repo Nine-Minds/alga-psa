@@ -5,7 +5,7 @@ import { tenantDb } from '@alga-psa/db';
 import { scheduleMarketingJobsForTenant } from './marketingScheduleCutover';
 import { initializeJobRunner } from './initializeJobRunner';
 import { convergeCeMaintenanceSchedules } from './convergeCeMaintenanceSchedules';
-import { prepareMaintenanceRegistry } from './runMaintenanceJobExclusive';
+import { defineScheduleReminderScanJob } from './handlers/scheduleReminderScanJob';
 
 const isEnterpriseWorkflowEdition = (): boolean =>
   process.env.EDITION === 'enterprise'
@@ -67,7 +67,7 @@ export async function initializeScheduledJobs(): Promise<void> {
     // Every recurring maintenance job (credits, auto-close, SLA, ...) runs from one
     // global pg-boss cron schedule each, which fans out across tenants on every
     // firing, so new tenants are covered without a restart.
-    await prepareMaintenanceRegistry();
+    defineScheduleReminderScanJob();
     await convergeCeMaintenanceSchedules(await initializeJobRunner());
 
     const tenantIds = await listActiveTenants();

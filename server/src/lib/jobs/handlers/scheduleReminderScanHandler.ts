@@ -1,13 +1,10 @@
 import type { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/authorization/rbac';
-import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { createScheduleEntryReadScope, unreadableScheduleEntryIds } from '@alga-psa/authorization/scheduleEntryReadAuthorization';
-import { createTicketReadScope, narrowTicketQueryToReadable } from '@alga-psa/authorization/ticketReadAuthorization';
 import logger from '@alga-psa/core/logger';
 import { normalizeLocale } from '@alga-psa/core/i18n/config';
 import { resolveEffectiveTimeZone, runWithTenant, tenantDb, withTransaction, type TenantDb } from '@alga-psa/db';
 import { getScheduleReminderLeadMinutesForUsers } from '@alga-psa/db/models/scheduleReminderPreferences';
-import User from '@alga-psa/db/models/user';
 import { createNotificationFromTemplateInternal } from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
 import { getUserLocale } from '@alga-psa/notifications/actions/internal-notification-actions/createNotificationCore';
 import { resolveCalendarAccess } from '@alga-psa/scheduling/lib/calendarAccess';
@@ -23,9 +20,15 @@ import {
   SCHEDULE_REMINDER_LEDGER,
   scheduleReminderKey,
 } from '@alga-psa/shared/lib/deliveryLedger';
-import { expandScheduleEntryOccurrences, getScheduleRecurrenceHolidays } from '@alga-psa/shared/models/scheduleEntry';
+import {
+  constrainScheduleRecurrenceMasters,
+  expandScheduleEntryOccurrences,
+  getScheduleRecurrenceHolidays,
+  scheduleSeriesHasRemainingOccurrence,
+} from '@alga-psa/shared/models/scheduleEntry';
 import { SCHEDULE_REMINDER_SCAN_SCHEDULE, type IScheduleEntry } from '@alga-psa/types';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { canReadReminderWorkItemTitle } from './scheduleReminderWorkItemAccess';
 
 const MINUTE_MS = 60_000;
 const RETENTION_MS = 30 * 24 * 60 * MINUTE_MS;
@@ -39,7 +42,7 @@ function scanWindow(now: Date) {
   };
 }
 
-function eligibleAssignments(db: TenantDb, entries: Knex.QueryBuilder, from: Date, through: Date) {
+function eligibleAssignments(db: TenantDb, entries: Knex.QueryBuilder) {
   db.tenantJoin(entries, 'schedule_entry_assignees as a', 'e.entry_id', 'a.entry_id');
   db.tenantJoin(entries, 'users as u', 'a.user_id', 'u.user_id');
   return entries
@@ -47,27 +50,32 @@ function eligibleAssignments(db: TenantDb, entries: Knex.QueryBuilder, from: Dat
     .where('u.is_inactive', false)
     .whereNotNull('e.scheduled_start')
     .where('e.is_all_day', false)
+    .whereNotIn('e.status', ['closed', 'completed', 'cancelled']);
+}
+
+function constrainStandaloneEntries(query: Knex.QueryBuilder, from: Date, through: Date) {
+  return query
     .whereNull('e.original_entry_id')
-    .whereNotIn('e.status', ['closed', 'completed', 'cancelled'])
-    .andWhere(function () {
-      this.where(function () {
-        this.whereRaw('e.is_recurring IS NOT TRUE').whereBetween('e.scheduled_start', [from, through]);
-      }).orWhere(function () {
-        this.where('e.is_recurring', true)
-          .whereNotNull('e.recurrence_pattern')
-          .where('e.scheduled_start', '<=', through)
-          .andWhere(function () {
-            this.whereRaw("(e.recurrence_pattern->>'endDate') IS NULL")
-              .orWhereRaw("LEFT(e.recurrence_pattern->>'endDate', 10) >= ?", [from.toISOString().slice(0, 10)]);
-          });
-      });
-    });
+    .whereRaw('e.is_recurring IS NOT TRUE')
+    .whereBetween('e.scheduled_start', [from, through]);
 }
 
 export async function selectScheduleReminderTenants(db: TenantDb, now: Date): Promise<Array<{ tenant: string }>> {
   const { from, through } = scanWindow(now);
   const entries = db.unscoped('schedule_entries as e', 'reminder fan-out discovers tenants with eligible schedule entries');
-  return eligibleAssignments(db, entries, from, through).distinct({ tenant: 'e.tenant' });
+  const eligible = eligibleAssignments(db, entries);
+  const [standalone, masters] = await Promise.all([
+    constrainStandaloneEntries(eligible.clone(), from, through).distinct('e.tenant'),
+    constrainScheduleRecurrenceMasters(eligible, 'e', through)
+      .distinct('e.tenant', 'e.scheduled_start', 'e.recurrence_pattern'),
+  ]);
+  const tenants = new Set<string>(standalone.map(({ tenant }) => tenant));
+  for (const master of masters) {
+    if (!tenants.has(master.tenant) && scheduleSeriesHasRemainingOccurrence(master, from)) {
+      tenants.add(master.tenant);
+    }
+  }
+  return [...tenants].map((tenant) => ({ tenant }));
 }
 
 export async function purgeExpiredScheduleReminderDeliveries(knex: Knex, discovery: TenantDb, now: Date): Promise<void> {
@@ -96,7 +104,11 @@ interface Occurrence {
 export async function scanScheduleReminders(knex: Knex, tenant: string, now = new Date()): Promise<void> {
   const { from, through } = scanWindow(now);
   const db = tenantDb(knex, tenant);
-  const rows: Array<IScheduleEntry & { assignee_id: string }> = await eligibleAssignments(db, db.table('schedule_entries as e'), from, through)
+  const rows: Array<IScheduleEntry & { assignee_id: string }> = await eligibleAssignments(db, db.table('schedule_entries as e'))
+    .andWhere(function () {
+      this.where((query) => constrainStandaloneEntries(query, from, through))
+        .orWhere((query) => constrainScheduleRecurrenceMasters(query, 'e', through));
+    })
     .select('e.*', { assignee_id: 'a.user_id' });
   if (rows.length === 0) return;
 
@@ -151,7 +163,8 @@ export async function scanScheduleReminders(knex: Knex, tenant: string, now = ne
 
   const failures: unknown[] = [];
   for (const { occurrence, work } of reminders) {
-    const ticket = work.ticketId && tickets.get(scheduleWorkItemKey(ticketRef(work.ticketId)));
+    const ticket = work.workItemType === 'interaction' && work.ticketId &&
+      tickets.get(scheduleWorkItemKey(ticketRef(work.ticketId)));
     for (const { userId, leadMinutes } of occurrence.due) {
       try {
         await deliverReminder(knex, tenant, occurrence, work, userId, leadMinutes, ticket && !ticket.missing ? ticket : work);
@@ -195,8 +208,10 @@ async function deliverReminder(
       style: 'unit',
       unit: leadMinutes === 60 ? 'hour' : 'minute',
     }).format(leadMinutes === 60 ? 1 : leadMinutes);
-    const canReadLinkedTicket = linkedWork.ticketId && linkedWork.workItemType === 'ticket' &&
-      await canReadReminderTicket(trx, tenant, userId, linkedWork.ticketId);
+    const linkedTitle = linkedWork.title &&
+      await canReadReminderWorkItemTitle(trx, tenant, userId, linkedWork, entry.work_item_id)
+      ? linkedWork.title
+      : entry.title;
     const notification = await createNotificationFromTemplateInternal(trx, {
       tenant,
       user_id: userId,
@@ -209,7 +224,7 @@ async function deliverReminder(
         leadMinutes,
         leadLabel,
         startTime: new Intl.DateTimeFormat(locale, { timeZone, timeStyle: 'short' }).format(start),
-        linkedRecord: `${label(linkedWork)} ${canReadLinkedTicket ? linkedWork.title : entry.title}`,
+        linkedRecord: `${label(linkedWork)} ${linkedTitle}`,
       },
       metadata: {
         entryId,
@@ -247,19 +262,4 @@ async function canReadReminderEntry(trx: Knex.Transaction, tenant: string, userI
     }
   }
   return true;
-}
-
-async function canReadReminderTicket(trx: Knex.Transaction, tenant: string, userId: string, ticketId: string): Promise<boolean> {
-  const user = await User.getUserWithRoles(trx, userId);
-  if (!user || !await hasPermission(user, 'ticket', 'read', trx)) return false;
-  const scope = await createTicketReadScope(trx, tenant, user);
-  // The descriptor combines the title and number. Use the schedule title if
-  // policy can hide either field from this recipient.
-  const summaryFields = projectReadableRecord('ticket', { ticket_id: ticketId, title: true, ticket_number: true },
-    scope.rules.flatMap((rule) => rule.redactedFields ?? []));
-  if (!summaryFields?.title || !summaryFields.ticket_number) return false;
-
-  const ticket = tenantDb(trx, tenant).table('tickets as t').where('t.ticket_id', ticketId);
-  await narrowTicketQueryToReadable(trx, scope, ticket);
-  return Boolean(await ticket.first('t.ticket_id'));
 }

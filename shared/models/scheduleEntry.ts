@@ -23,7 +23,7 @@ import type {
 } from '@alga-psa/types';
 import { v4 as uuidv4, validate as isUuid } from 'uuid';
 import { toCalendarDateString } from '@alga-psa/core';
-import { generateOccurrences } from '../utils/recurrenceUtils';
+import { generateOccurrences, hasRemainingScheduleOccurrence, type ScheduleRecurrenceEntry } from '../utils/recurrenceUtils';
 
 /** All-day dates use UTC-midnight boundaries and an exclusive end date. */
 export function validateAllDayInterval(entry: Pick<IScheduleEntry, 'is_all_day' | 'scheduled_start' | 'scheduled_end'>): void {
@@ -247,16 +247,7 @@ const ScheduleEntry = {
     // Get master recurring entries that might have occurrences in the range
     const masterQuery = tenantScopedTable(knexOrTrx, 'schedule_entries', tenant);
     applyVisibilityFilter(knexOrTrx, masterQuery, tenant, visibility);
-    const masterEntries = await masterQuery
-      .where('is_recurring', true)
-      .whereNotNull('recurrence_pattern')
-      .whereNull('original_entry_id')
-      .where('scheduled_start', '<=', end)
-      .andWhere(function () {
-        this.where('scheduled_end', '>=', start)
-          .orWhereRaw("(recurrence_pattern->>'endDate')::date >= ?", [start])
-          .orWhereRaw("(recurrence_pattern->>'endDate') IS NULL");
-      })
+    const masterEntries = await constrainScheduleRecurrenceMasters(masterQuery, 'schedule_entries', end)
       .select('*') as unknown as IScheduleEntry[];
 
     if (masterEntries.length === 0) return [];
@@ -287,14 +278,17 @@ const ScheduleEntry = {
       if (!entry.recurrence_pattern) continue;
 
       try {
-        const occurrences = expandScheduleEntryOccurrences(entry, start, end, holidays);
+        const recurrencePattern = ScheduleEntry.parseRecurrencePattern(entry.recurrence_pattern);
+        if (!recurrencePattern) continue;
+        const master = { ...entry, recurrence_pattern: recurrencePattern };
+        const occurrences = expandScheduleEntryOccurrences(master, start, end, holidays);
 
         // Create virtual entries for each occurrence
         const duration =
           new Date(entry.scheduled_end).getTime() - new Date(entry.scheduled_start).getTime();
         const virtualEntries = occurrences.map(
           (occurrence): IScheduleEntry => ({
-            ...entry,
+            ...master,
             entry_id: `${entry.entry_id}_${occurrence.getTime()}`,
             scheduled_start: occurrence,
             scheduled_end: new Date(occurrence.getTime() + duration),
@@ -1152,9 +1146,17 @@ const ScheduleEntry = {
   },
 };
 
+/** Select candidate masters. The recurrence engine resolves their calendar bounds. */
+export function constrainScheduleRecurrenceMasters(query: Knex.QueryBuilder, table: string, through: Date): Knex.QueryBuilder {
+  return query.where(`${table}.is_recurring`, true)
+    .whereNotNull(`${table}.recurrence_pattern`)
+    .whereNull(`${table}.original_entry_id`)
+    .where(`${table}.scheduled_start`, '<=', through);
+}
+
 /** Expand all virtual starts, including the first occurrence of a timed or all-day series. */
 export function expandScheduleEntryOccurrences(
-  entry: IScheduleEntry,
+  entry: ScheduleRecurrenceEntry,
   start: Date,
   end: Date,
   holidays: IHoliday[],
@@ -1165,6 +1167,11 @@ export function expandScheduleEntryOccurrences(
     includeMaster: true,
     holidays,
   });
+}
+
+export function scheduleSeriesHasRemainingOccurrence(entry: ScheduleRecurrenceEntry, from: Date): boolean {
+  const pattern = ScheduleEntry.parseRecurrencePattern(entry.recurrence_pattern ?? null);
+  return pattern !== null && hasRemainingScheduleOccurrence({ ...entry, recurrence_pattern: pattern }, from);
 }
 
 /** Global holidays apply to schedule recurrence. Holidays for a particular SLA schedule do not. */
