@@ -3077,6 +3077,33 @@ describe('Catalog price resolution – fixed path', () => {
     // Tiered usage persists the blended invoice unit price, while the report
     // carries the actual configured tier rate and quantity behind the amount.
     expect([Number(tieredCharge?.quantity), Number(tieredCharge?.unit_price), Number(tieredCharge?.net_amount)]).toEqual([4, 300, 600]);
+
+    // A retirement marker is the latest effective row, not a filter that lets
+    // the previous rate through. Started March periods above retained their
+    // catalog amount; new April activity must not bill the retired mirror.
+    await context.db('user_type_rates').where({ tenant: context.tenantId, config_id: hourlyConfig.config_id }).del();
+    const mayStart = createTestDateISO({ year: 2023, month: 5, day: 1 });
+    await context.db('time_entries').insert({
+      tenant: context.tenantId, entry_id: uuidv4(), user_id: context.userId,
+      start_time: '2023-04-15T10:00:00.000Z', end_time: '2023-04-15T11:00:00.000Z',
+      work_timezone: 'UTC', work_date: '2023-04-15', work_item_id: ticketId, work_item_type: 'ticket',
+      approval_status: 'APPROVED', service_id: hourlyService, billable_duration: 60,
+    });
+    await context.db('usage_tracking').insert({
+      tenant: context.tenantId, usage_id: uuidv4(), client_id: context.clientId, service_id: usageService,
+      usage_date: '2023-04-15', quantity: 4,
+    });
+    await context.db('service_prices').insert([
+      { tenant: context.tenantId, price_id: uuidv4(), service_id: hourlyService, currency_code: 'USD', rate: 12000, effective_date: '2023-04-01', display_order: 0, is_retired: true },
+      { tenant: context.tenantId, price_id: uuidv4(), service_id: usageService, currency_code: 'USD', rate: 300, effective_date: '2023-04-01', display_order: 0, is_retired: true },
+    ]);
+    const priorMeteredCharges = await context.db('invoice_charges').where({ tenant: context.tenantId })
+      .whereIn('service_id', [hourlyService, usageService]);
+    const retiredApril = await invoiceCycle(aprilStart, mayStart);
+    expect('invoice_id' in retiredApril).toBe(false);
+    expect(JSON.stringify(retiredApril)).toMatch(/rate|price|unresolved/i);
+    expect(await context.db('invoice_charges').where({ tenant: context.tenantId })
+      .whereIn('service_id', [hourlyService, usageService])).toEqual(priorMeteredCharges);
   }, 120000);
 
   it('previews and bills the next price book period when it starts at the prior invoice period end', async () => {

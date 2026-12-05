@@ -240,6 +240,7 @@ export class ServiceCatalogService extends BaseService<IService> {
     const { knex } = await this.getKnex();
     const tenant = context.tenant;
     const db = tenantDb(knex, tenant);
+    await activateDuePriceBookItems(knex, tenant);
 
     const service = await db.tenantJoin(db.table('service_catalog as sc'), 'service_types as st', 'sc.custom_service_type_id', 'st.id', { type: 'left' })
       .where('sc.service_id', id)

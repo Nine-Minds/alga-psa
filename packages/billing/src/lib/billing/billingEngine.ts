@@ -6104,7 +6104,7 @@ export class BillingEngine {
       "service_catalog.service_name",
       "service_catalog.default_rate",
       "service_catalog.tax_rate_id",
-      "sp.rate as currency_rate",
+      this.knex.raw("case when sp.is_retired then null else sp.rate end as currency_rate"),
       this.knex.raw(
         contributed
           ? `COALESCE(project_tasks.task_name, tickets.title, ${CONTRIBUTED_WORK_ALIAS}.work_item_name) as work_item_name`
@@ -6507,7 +6507,7 @@ export class BillingEngine {
           "service_catalog.service_name",
           "service_catalog.default_rate",
           "service_catalog.tax_rate_id",
-          "sp.rate as currency_rate",
+          this.knex.raw("case when sp.is_retired then null else sp.rate end as currency_rate"),
         );
       periodTotalRows.push(...fetchedTotals);
     }
@@ -6576,7 +6576,7 @@ export class BillingEngine {
         "service_catalog.service_name",
         "service_catalog.default_rate",
         "service_catalog.tax_rate_id",
-        "sp.rate as currency_rate",
+        this.knex.raw("case when sp.is_retired then null else sp.rate end as currency_rate"),
       ); // Fetch tax_rate_id
 
     const fetchedUsageRecords: any[] = [

@@ -193,6 +193,9 @@ export function splitServicePricesByEffectiveDate(
 
   for (const price of prices) {
     const effective = calendarDateOf(price.effective_date);
+    // Retirement rows remain persisted as historical ownership markers, but
+    // are not choices in the ordinary catalog editor/API price list.
+    if ((price as IServicePrice & { is_retired?: boolean }).is_retired) continue;
     if (effective > asOf) {
       scheduled.push(price);
       continue;

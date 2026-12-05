@@ -158,6 +158,23 @@ describe('pricebook catalog pricing: the single writer', () => {
       expect(rows).toContainEqual(['USD', 150, TODAY, null]);
     });
 
+    it('caller: a REST default_rate-only edit preserves the legacy opening rate and writes today in the same transaction', async () => {
+      await context.db('default_billing_settings')
+        .insert({ tenant: context.tenantId, default_currency_code: 'USD', zero_dollar_invoice_handling: 'normal', suppress_zero_dollar_invoices: false })
+        .onConflict('tenant').merge({ default_currency_code: 'USD' });
+      const serviceId = await createTestService(context, { service_name: 'Legacy mirror', billing_method: 'usage', default_rate: 100 });
+      await context.db('service_prices').where({ tenant: context.tenantId, service_id: serviceId }).del();
+      const { ServiceCatalogService } = await import('@/lib/api/services/ServiceCatalogService');
+      const service = new ServiceCatalogService();
+      vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: context.db, tenant: context.tenantId });
+      const result = await service.update(serviceId, { default_rate: 170 } as never, { tenant: context.tenantId, userId: context.userId } as never);
+      expect(Number(result.default_rate)).toBe(170);
+      expect((await tenantRows(serviceId)).map(asTuple)).toEqual([
+        ['USD', 100, '1970-01-01', null],
+        ['USD', 170, TODAY, null],
+      ]);
+    });
+
     it('caller: applyServicePriceChange (rollout dialog, immediate) keeps history', async () => {
       const { serviceId, b2024, b2025 } = await seedWithTwoBooks();
       const result = await applyServicePriceChange({ serviceId, prices: [{ currency_code: 'USD', rate: 160 }] });

@@ -64,6 +64,9 @@ async function put(id: string, body: unknown): Promise<Outcome> {
 const priceRows = async (serviceId: string, tenant = tenantId) =>
   (await table('service_prices', tenant).where({ service_id: serviceId }).orderBy(['display_order', 'currency_code']))
     .map((r: any) => [r.currency_code, Number(r.rate), r.display_order]);
+const priceHistory = async (serviceId: string, tenant = tenantId) =>
+  (await table('service_prices', tenant).where({ service_id: serviceId }).orderBy(['currency_code', 'effective_date']))
+    .map((r: any) => ({ currency: r.currency_code, rate: Number(r.rate), date: String(new Date(r.effective_date).toISOString().slice(0, 10)), retired: Boolean(r.is_retired) }));
 const defaultRateOf = async (serviceId: string, tenant = tenantId) =>
   Number((await table('service_catalog', tenant).where({ service_id: serviceId }).first('default_rate')).default_rate);
 
@@ -168,18 +171,29 @@ describe('products REST API currency_code shorthand (alga0002285)', () => {
     const id = await seedProduct([['USD', 1000], ['EUR', 900]]);
     const result = await put(id, { currency_code: 'EUR', default_rate: 950 });
     expect(result.status).toBe(200);
-    // The edit lands at today and the earlier EUR row stays as history.
-    const rows = await priceRows(id);
-    expect(rows).toHaveLength(3);
-    expect(rows).toEqual(expect.arrayContaining([['EUR', 950, 0], ['USD', 1000, 1]]));
-    expect(await defaultRateOf(id)).toBe(950);
+    // API prices are the current effective rates; history retains the original
+    // USD/EUR values separately from the dated primary-order edit.
     expect(result.body.prices.map((p: any) => [p.currency_code, Number(p.rate)])).toEqual([['EUR', 950], ['USD', 1000]]);
+    const rows = await priceHistory(id);
+    expect(rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ currency: 'EUR', rate: 900, date: '1970-01-01', retired: false }),
+      expect.objectContaining({ currency: 'EUR', rate: 950, retired: false }),
+      expect.objectContaining({ currency: 'USD', rate: 1000, date: '1970-01-01', retired: false }),
+      expect.objectContaining({ currency: 'USD', rate: 1000, retired: false }),
+    ]));
+    expect(await defaultRateOf(id)).toBe(950);
   }, HOOK_TIMEOUT);
 
   it('6. update with currency_code for a new currency adds it as primary and keeps existing prices', async () => {
     const id = await seedProduct([['USD', 1000], ['EUR', 900]]);
-    expect((await put(id, { currency_code: 'GBP', default_rate: 800 })).status).toBe(200);
-    expect(await priceRows(id)).toEqual([['GBP', 800, 0], ['USD', 1000, 1], ['EUR', 900, 2]]);
+    const result = await put(id, { currency_code: 'GBP', default_rate: 800 });
+    expect(result.status).toBe(200);
+    expect(result.body.prices.map((p: any) => [p.currency_code, Number(p.rate)])).toEqual([['GBP', 800], ['USD', 1000], ['EUR', 900]]);
+    expect(await priceHistory(id)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ currency: 'GBP', rate: 800, retired: false }),
+      expect.objectContaining({ currency: 'USD', rate: 1000, date: '1970-01-01', retired: false }),
+      expect.objectContaining({ currency: 'EUR', rate: 900, date: '1970-01-01', retired: false }),
+    ]));
     expect(await defaultRateOf(id)).toBe(800);
   }, HOOK_TIMEOUT);
 
@@ -218,11 +232,16 @@ describe('products REST API currency_code shorthand (alga0002285)', () => {
     const id = created.body.service_id;
     expect(await priceRows(id)).toEqual([['EUR', 300, 0], ['USD', 400, 1]]);
     expect(await defaultRateOf(id)).toBe(300);
-    expect((await put(id, { prices: [{ currency_code: 'USD', rate: 450 }] })).status).toBe(200);
-    // EUR was removed (its rows deleted); USD keeps its earlier row and gains one at today.
-    const rows = await priceRows(id);
-    expect(rows.filter((row) => row[0] === 'EUR')).toHaveLength(0);
-    expect(rows).toEqual(expect.arrayContaining([['USD', 450, 0], ['USD', 400, 1]]));
+    const updated = await put(id, { prices: [{ currency_code: 'USD', rate: 450 }] });
+    expect(updated.status).toBe(200);
+    expect(updated.body.prices.map((p: any) => [p.currency_code, Number(p.rate)])).toEqual([['USD', 450]]);
+    // EUR is absent from the ordinary API read but its old rate and retirement
+    // marker remain available to historical billing and audit readers.
+    const history = await priceHistory(id);
+    expect(history).toEqual(expect.arrayContaining([
+      expect.objectContaining({ currency: 'EUR', rate: 300, retired: true }),
+      expect.objectContaining({ currency: 'USD', rate: 450, retired: false }),
+    ]));
     expect(await defaultRateOf(id)).toBe(450);
   }, HOOK_TIMEOUT);
 

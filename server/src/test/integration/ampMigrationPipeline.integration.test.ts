@@ -1867,6 +1867,58 @@ describe('AMP migration pipeline integration', () => {
       expect((await db.transaction((trx) => loadCatalogAsOf(trx, fixture.tenantId, today, null))).find((row) => row.serviceId === firstId)?.rateMinor).toBe(1000);
     }, HOOK_TIMEOUT);
 
+    it('re-preflights an interrupted two-price Apply and publishes both reviewed rows exactly once', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const firstId = await seedProduct(fixture, typeId, 'RESUME-1', 'Resume one', 1000);
+      const secondId = await seedProduct(fixture, typeId, 'RESUME-2', 'Resume two', 2000);
+      await tenantTable(fixture.tenantId, 'service_prices').whereIn('service_id', [firstId, secondId]).update({ effective_date: '2020-01-01' });
+      const { migrationJobId, priceBookId } = await stageImport(fixture,
+        'SKU,Name,Price\nRESUME-1,Resume one,15.00\nRESUME-2,Resume two,25.00\n',
+        { name: 'Resumable two price revision', date: FUTURE_DATE, serviceTypeId: typeId },
+      );
+      await preflight(fixture, migrationJobId);
+      const priceApplier = ENTITY_APPLIERS.catalog_prices;
+      const applyOne = priceApplier.apply.bind(priceApplier);
+      let processed = 0;
+      const stopAfterFirst = vi.spyOn(priceApplier, 'apply').mockImplementation(async (...args) => {
+        const result = await applyOne(...args);
+        processed += 1;
+        if (processed === 1) await tenantTable(fixture.tenantId, 'migration_jobs')
+          .where({ migration_job_id: migrationJobId }).update({ cancel_requested_at: db.fn.now() });
+        return result;
+      });
+      try {
+        expect(await apply(fixture, migrationJobId)).toMatchObject({ cancelled: true, failed: 0 });
+      } finally {
+        stopAfterFirst.mockRestore();
+      }
+      expect(await tenantTable(fixture.tenantId, 'catalog_price_book_staged_prices').where({ migration_job_id: migrationJobId })).toHaveLength(1);
+      // The background worker owns the terminal job transition after the
+      // applier reports cancellation; model that persisted transition before
+      // exercising the public resume preflight action.
+      await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId })
+        .update({ state: 'cancelled', updated_at: db.fn.now() });
+
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      permissionGrants.allowed = new Set(['import_export:manage', 'billing:read', 'service:update']);
+      const { preflightMigrationJob } = await import('../../lib/migrations/migrationActions');
+      const resumedPreflight = await preflightMigrationJob(migrationJobId);
+      expect(resumedPreflight.state).toBe('ready');
+      expect((await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first('cancel_requested_at')).cancel_requested_at).toBeNull();
+      expect((await planOf(fixture, migrationJobId)).rows).toHaveLength(2);
+      expect((await planOf(fixture, migrationJobId)).rows.every((row) => !row.alreadyApplied)).toBe(true);
+      const resumed = await apply(fixture, migrationJobId);
+      expect(resumed).toMatchObject({ cancelled: false, failed: 0 });
+      expect(await tenantTable(fixture.tenantId, 'catalog_price_book_staged_prices').where({ migration_job_id: migrationJobId })).toHaveLength(0);
+      for (const [id, rate] of [[firstId, 1500], [secondId, 2500]] as const) {
+        const published = await pricesOf(fixture, id).where({ price_book_id: priceBookId, effective_date: FUTURE_DATE });
+        expect(published).toHaveLength(1);
+        expect(Number(published[0].rate)).toBe(rate);
+      }
+      sessionUser.value = null;
+    }, HOOK_TIMEOUT);
+
     it('discards interrupted product and service creations without leaving provisional catalog entries', async () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');
@@ -2707,6 +2759,126 @@ describe('AMP migration pipeline integration', () => {
       const staleCatalog = await applyPriceBookImport(migrationJobId, reviewedAgain.previewFingerprint);
       expect(staleCatalog).toEqual({ error: expect.stringMatching(/changed after the preview/i) });
       expect(await tenantTable(fixture.tenantId, 'service_prices').where({ service_id: productId, effective_date: FUTURE_DATE })).toHaveLength(0);
+      sessionUser.value = null;
+    }, HOOK_TIMEOUT);
+
+    it('persists the canonical Apply impact snapshot through JSONB and the packaged domain finalizer', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const billingFixture = { ...fixture, db };
+      const serviceId = await createTestService(billingFixture as never, {
+        service_name: 'Snapshot parity service', billing_method: 'fixed', default_rate: 1000, currency_code: 'CAD',
+      });
+      await tenantTable(fixture.tenantId, 'service_catalog').where({ service_id: serviceId }).update({ sku: 'SNAPSHOT-PARITY' });
+      const assignment = await createFixedPlanAssignment(billingFixture as never, serviceId, { planName: 'Snapshot parity contract' });
+      await tenantTable(fixture.tenantId, 'contracts').where({ contract_id: assignment.contractId }).update({ currency_code: 'CAD' });
+      await setLineProvenance(billingFixture as never, assignment.contractLineId, 'inherited');
+      await tenantTable(fixture.tenantId, 'contract_line_service_fixed_config')
+        .whereIn('config_id', tenantTable(fixture.tenantId, 'contract_line_service_configuration')
+          .select('config_id').where({ contract_line_id: assignment.contractLineId }))
+        .update({ rate_provenance: 'inherited', base_rate: null, base_rate_basis: null });
+      await tenantTable(fixture.tenantId, 'recurring_service_periods').insert({
+        tenant: fixture.tenantId, record_id: uuidv4(), schedule_key: `snapshot:${assignment.contractLineId}`,
+        period_key: `period:${FUTURE_DATE}:${addDays(FUTURE_DATE, 30)}`, revision: 1,
+        obligation_id: assignment.contractLineId, charge_family: 'fixed', cadence_owner: 'contract',
+        due_position: 'arrears', lifecycle_state: 'generated', service_period_start: FUTURE_DATE,
+        service_period_end: addDays(FUTURE_DATE, 30), invoice_window_start: FUTURE_DATE,
+        invoice_window_end: addDays(FUTURE_DATE, 30), provenance_kind: 'generated', source_rule_version: '1.0.0',
+      });
+      const { migrationJobId } = await stageImport(fixture,
+        'Type,SKU,Name,Price\nservice,SNAPSHOT-PARITY,Snapshot parity service,15.00\n',
+        { serviceTypeId: typeId, date: FUTURE_DATE },
+      );
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      permissionGrants.allowed = new Set(['import_export:manage', 'billing:read', 'service:update']);
+      await preflight(fixture, migrationJobId);
+      const migrationActions = await import('../../lib/migrations/migrationActions');
+      const dispatch = vi.spyOn(migrationActions, 'executeMigrationJob').mockImplementation(async (jobId) => ({ jobId }));
+      try {
+        const { previewPriceBookImport, applyPriceBookImport } = await import('../../lib/migrations/priceBookImportActions');
+        const reviewed = await previewPriceBookImport(migrationJobId);
+        if ('error' in reviewed) throw new Error(reviewed.error);
+        expect(reviewed.impact.willChange).toHaveLength(1);
+        expect(reviewed.impact.willChange[0]).toHaveProperty('key');
+        expect(reviewed.impactSnapshot.willChange[0]).toHaveProperty('contractLineId', assignment.contractLineId);
+        const queued = await applyPriceBookImport(migrationJobId, reviewed.previewFingerprint);
+        expect(queued).toEqual({ jobId: migrationJobId });
+        const persisted = await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first();
+        const storedImpact = typeof persisted.reviewed_impact_snapshot === 'string'
+          ? JSON.parse(persisted.reviewed_impact_snapshot)
+          : persisted.reviewed_impact_snapshot;
+        expect(storedImpact.willChange[0]).toHaveProperty('contractLineId', assignment.contractLineId);
+        const result = await new MigrationDomainApplier(db, fixture.tenantId).applyJob(migrationJobId, fixture.ownerUserId);
+        expect(result).toMatchObject({ cancelled: false, failed: 0 });
+        expect(await tenantTable(fixture.tenantId, 'catalog_price_books').where({ price_book_id: persisted.price_book_id }).first('status'))
+          .toMatchObject({ status: 'scheduled' });
+      } finally {
+        dispatch.mockRestore();
+        sessionUser.value = null;
+      }
+    }, HOOK_TIMEOUT);
+
+    it('requires a fresh preview if a reviewed item creation becomes a SKU match before Apply', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const { migrationJobId } = await stageImport(fixture,
+        'Type,SKU,Name,Price\nproduct,CREATE-RACE,Proposed product,42.00\n',
+        { serviceTypeId: typeId },
+      );
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      permissionGrants.allowed = new Set(['import_export:manage', 'billing:read', 'service:update', 'service:create']);
+      await preflight(fixture, migrationJobId);
+      const { previewPriceBookImport, applyPriceBookImport } = await import('../../lib/migrations/priceBookImportActions');
+      const reviewed = await previewPriceBookImport(migrationJobId);
+      if ('error' in reviewed) throw new Error(reviewed.error);
+      expect(reviewed.rows).toMatchObject([{ itemAction: 'create', outcome: 'create', newRateMinor: 4200 }]);
+      const competitor = await seedProduct(fixture, typeId, 'CREATE-RACE', 'Competing product', 500);
+      const applied = await applyPriceBookImport(migrationJobId, reviewed.previewFingerprint);
+      expect(applied).toEqual({ error: expect.stringMatching(/changed after the preview/i) });
+      expect(Number((await tenantTable(fixture.tenantId, 'service_catalog').where({ service_id: competitor }).first()).default_rate)).toBe(500);
+      expect(await pricesOf(fixture, competitor).where({ effective_date: FUTURE_DATE })).toHaveLength(0);
+      sessionUser.value = null;
+    }, HOOK_TIMEOUT);
+
+    it('keeps a newer preflight result when an older controlled request completes last', async () => {
+      const fixture = await createFixture();
+      const migrationJobId = await createJob(fixture);
+      await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).update({ state: 'ready' });
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      permissionGrants.allowed = new Set(['import_export:manage']);
+      const { preflightMigrationJob } = await import('../../lib/migrations/migrationActions');
+      let enteredResolve!: () => void;
+      const entered = new Promise<void>((resolve) => { enteredResolve = resolve; });
+      let releaseFirst!: () => void;
+      const release = new Promise<void>((resolve) => { releaseFirst = resolve; });
+      const plannerPrototype = MigrationPlanner.prototype as any;
+      const originalResetBlocks = plannerPrototype.resetRecordBlocks;
+      let firstPlannerPaused = false;
+      const resetBlocks = vi.spyOn(plannerPrototype, 'resetRecordBlocks').mockImplementation(async function (this: unknown, jobId: string) {
+        if (!firstPlannerPaused) {
+          firstPlannerPaused = true;
+          enteredResolve();
+          await release;
+        }
+        return originalResetBlocks.call(this, jobId);
+      });
+      const first = preflightMigrationJob(migrationJobId);
+      const firstResult = first.then((value) => ({ value }), (error) => ({ error }));
+      await entered;
+      try {
+        await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId })
+          .update({ updated_at: '2000-01-01T00:00:00.000Z' });
+        const newer = await preflightMigrationJob(migrationJobId);
+        expect(newer.state).toBe('ready');
+      } finally {
+        releaseFirst();
+        resetBlocks.mockRestore();
+      }
+      const settledFirst = await firstResult;
+      expect(settledFirst).toHaveProperty('error');
+      expect(String((settledFirst as { error: unknown }).error)).toMatch(/superseded/i);
+      expect(await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first('state'))
+        .toMatchObject({ state: 'ready' });
       sessionUser.value = null;
     }, HOOK_TIMEOUT);
 

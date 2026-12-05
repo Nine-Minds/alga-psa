@@ -11,7 +11,8 @@ import { featureFlags } from '@alga-psa/core/server';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
 import { discardDraftPriceBook, findOrCreateDraftPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
-import { isServiceCatalogPricingError, todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
+import { lockTenantBilling } from '@alga-psa/billing/lib/billing/billingMutationLock';
+import { isServiceCatalogPricingError, ServiceCatalogPricingError, todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
     } catch { return NextResponse.json({ error: 'AMP_SPREADSHEET_INVALID' }, { status: 400 }); }
   }
   if (isPriceBook) {
-    if (!priceBookName || !/^\d{4}-\d{2}-\d{2}$/.test(priceBookDate) || priceBookDate < todayCalendarDate() || (jobCurrency && !isSupportedCurrency(jobCurrency))) return NextResponse.json({ error: 'PRICE_BOOK_INVALID' }, { status: 400 });
+    if (!priceBookName || !/^\d{4}-\d{2}-\d{2}$/.test(priceBookDate) || (jobCurrency && !isSupportedCurrency(jobCurrency))) return NextResponse.json({ error: 'PRICE_BOOK_INVALID' }, { status: 400 });
   }
   const declaredSizeHeader = request.headers.get('x-amp-file-size');
   const declaredSize = declaredSizeHeader === null ? NaN : Number(declaredSizeHeader);
@@ -111,6 +112,10 @@ export async function POST(request: Request) {
       if (isPriceBook) {
         const { knex } = await createTenantKnex(user.tenant);
         const prepared = await withTransaction(knex, async (trx) => {
+          // Serialize reservation lookup + creation. Without this lock, two
+          // byte-identical first uploads can both observe no identity row and
+          // race to reserve artifacts before the unique index chooses a winner.
+          await lockTenantBilling(trx, user.tenant);
           const created = await findOrCreateDraftPriceBook(trx, user.tenant, {
             name: priceBookName,
             effectiveDate: priceBookDate,
@@ -160,6 +165,11 @@ export async function POST(request: Request) {
               state: priorJob.state,
               uploadToken: token,
             };
+          }
+          // An exact prior upload may be resumed after its effective date has
+          // passed. New identities may not create additional back-dated jobs.
+          if (priceBookDate < todayCalendarDate()) {
+            throw new ServiceCatalogPricingError(['A new price book import cannot be back-dated. Re-upload the exact saved import to reopen its report.']);
           }
           const namespace = spreadsheetImportNamespace(user.tenant, idDigest);
           const db = tenantDb(trx, user.tenant);

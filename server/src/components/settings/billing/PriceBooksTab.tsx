@@ -146,7 +146,9 @@ export default function PriceBooksTab(): React.JSX.Element {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {book.displayStatus !== 'draft' && <DropdownMenuItem id="price-book-download" onClick={() => download(book)}>{t('priceBooks.actions.download', { defaultValue: 'Download' })}</DropdownMenuItem>}
-            {book.source_migration_job_id && <DropdownMenuItem id="price-book-import-report" onClick={() => { setSavedJobId(book.source_migration_job_id); setImportOpen(true); }}>{t('priceBooks.actions.importReport', { defaultValue: 'View import report' })}</DropdownMenuItem>}
+            {book.importJobIds.map((jobId, index) => <DropdownMenuItem key={jobId} id={`price-book-import-report-${index + 1}`} onClick={() => { setSavedJobId(jobId); setImportOpen(true); }}>{book.importJobIds.length > 1
+              ? t('priceBooks.actions.importRevisionReport', { defaultValue: 'View import report (revision {{revision}})', revision: book.importJobIds.length - index })
+              : t('priceBooks.actions.importReport', { defaultValue: 'View import report' })}</DropdownMenuItem>)}
             {(book.displayStatus === 'superseded' || book.displayStatus === 'active') && <DropdownMenuItem id="price-book-make-active-again" onClick={() => openReactivate(book)}>{t('priceBooks.actions.makeActiveAgain', { defaultValue: 'Make active again' })}</DropdownMenuItem>}
             {book.displayStatus === 'scheduled' && <DropdownMenuItem id="price-book-withdraw" onClick={() => setConfirm({ kind: 'withdraw', book })}>{t('priceBooks.actions.withdraw', { defaultValue: 'Withdraw' })}</DropdownMenuItem>}
             {book.displayStatus === 'draft' && <DropdownMenuItem id="price-book-discard" onClick={() => setConfirm({ kind: 'discard', book })}>{t('priceBooks.actions.discard', { defaultValue: 'Discard' })}</DropdownMenuItem>}

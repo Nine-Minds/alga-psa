@@ -34,7 +34,7 @@ import { tenantDb } from '@alga-psa/db';
 import type { IServicePrice } from '@alga-psa/types';
 import { lockTenantBilling } from '../billing/billingMutationLock';
 import { calendarDateFromSqlDate } from '../billing/dateOnly';
-import { latestEffectivePriceRowsByCurrency, onlyPublishedPriceBookRows, primaryCurrencyFromEffectiveRows } from './publishedPriceBookRows';
+import { latestEffectivePriceRowsByCurrency, latestEffectivePriceRowsIncludingRetiredByCurrency, onlyPublishedPriceBookRows, primaryCurrencyFromEffectiveRows } from './publishedPriceBookRows';
 import { getTenantDefaultCurrency } from './tenantDefaultCurrency';
 
 export const EPOCH_EFFECTIVE_DATE = '1970-01-01';
@@ -469,9 +469,31 @@ export async function writeServiceCatalogPricing(
         { column: 'currency_code', order: 'asc' },
         { column: 'effective_date', order: 'desc' },
       ]);
-    const primary = rows[0];
-    if (primary) {
-      await upsertAtToday(primary.currency_code, input.defaultRate, primary.display_order ?? 0);
+    const service = await db.table('service_catalog').where({ service_id: serviceId }).first('default_rate');
+    const tenantCurrency = await getTenantDefaultCurrency(trx, tenant);
+    const effectiveByCurrency = latestEffectivePriceRowsIncludingRetiredByCurrency(
+      rows.map((row) => ({ ...row, effective_date: row.effective_date! })),
+      today,
+    );
+    const primaryCurrency = primaryCurrencyFromEffectiveRows(effectiveByCurrency.values(), serviceId);
+    const currency = primaryCurrency
+      ?? (tenantCurrency && effectiveByCurrency.has(`${serviceId}|${tenantCurrency}`) ? tenantCurrency : rows[0]?.currency_code)
+      ?? tenantCurrency;
+    if (currency) {
+      // A default_rate-only edit of a genuine legacy item must retain the
+      // opening value before the mirror is updated. The untagged value belongs
+      // to the tenant currency only when no foreign primary owns the mirror.
+      if (!effectiveByCurrency.has(`${serviceId}|${currency}`)
+        && service?.default_rate != null
+        && (!primaryCurrency || primaryCurrency === currency)) {
+        await db.table<PriceRow>('service_prices').insert({
+          price_id: uuidv4(), tenant, service_id: serviceId, currency_code: currency,
+          rate: Number(service.default_rate), effective_date: EPOCH_EFFECTIVE_DATE,
+          display_order: 0, price_book_id: null, created_by: actor,
+        });
+      }
+      const currentPrimary = effectiveByCurrency.get(`${serviceId}|${currency}`);
+      await upsertAtToday(currency, input.defaultRate, currentPrimary?.display_order ?? 0);
     }
   }
 

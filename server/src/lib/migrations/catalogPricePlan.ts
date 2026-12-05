@@ -116,7 +116,11 @@ async function loadStaged<T>(
     packageRecordId: row.package_record_id,
     sourceRecordId: row.source_record_id,
     payload: parsePayload<T>(row.payload),
-    alreadyMapped: row.mapped_source_record_id !== null && row.mapped_source_record_id !== undefined,
+    // AMP identity mappings are a resumability ledger, not evidence that a
+    // staged catalog price was published. Price rows can have outcomes committed
+    // before the atomic price-book publication; always re-plan them against the
+    // effective catalog so a resumed Apply reviews the complete revision.
+    alreadyMapped: entityType !== 'catalog_prices' && row.mapped_source_record_id !== null && row.mapped_source_record_id !== undefined,
   }));
 }
 
@@ -154,6 +158,18 @@ export async function planCatalogPrices(
   const prices = await loadStaged<AmpCatalogPriceRecord>(db, migrationJobId, 'catalog_prices');
   const products = await loadStaged<AmpProductRecord>(db, migrationJobId, 'products');
   const services = await loadStaged<AmpServiceRecord>(db, migrationJobId, 'services');
+  const itemOutcomeRows = await db.table('migration_record_outcomes as outcome')
+    .join('migration_staged_records as staged', 'staged.migration_staged_record_id', 'outcome.migration_staged_record_id')
+    .where({ 'outcome.migration_job_id': migrationJobId })
+    .whereIn('staged.entity_type', ['products', 'services'])
+    .orderBy('outcome.attempt', 'desc')
+    .select('staged.package_record_id', 'outcome.action', 'outcome.target_entity_id');
+  const itemOutcomeByPackageId = new Map<string, { action: string; targetId: string | null }>();
+  for (const outcome of itemOutcomeRows as Array<{ package_record_id: string; action: string; target_entity_id: string | null }>) {
+    if (!itemOutcomeByPackageId.has(String(outcome.package_record_id))) {
+      itemOutcomeByPackageId.set(String(outcome.package_record_id), { action: outcome.action, targetId: outcome.target_entity_id });
+    }
+  }
   const productById = new Map(products.map((row) => [row.packageRecordId, row]));
   const serviceById = new Map(services.map((row) => [row.packageRecordId, row]));
 
@@ -262,7 +278,10 @@ export async function planCatalogPrices(
       const legacyItems = await db.table('service_catalog').whereIn('service_id', [...matchedIds])
         .whereNotNull('default_rate').select('service_id', 'default_rate', 'created_at');
       for (const item of legacyItems as any[]) {
-        const createdDate = item.created_at ? new Date(item.created_at).toISOString().slice(0, 10) : EPOCH_EFFECTIVE_DATE;
+        // `created_at` is an instant, so its UTC date is intentional here. A
+        // missing timestamp must not make an ordinary creation look like a
+        // pre-existing epoch legacy rate.
+        const createdDate = item.created_at ? new Date(item.created_at).toISOString().slice(0, 10) : todayCalendarDate();
         if (effectiveDate && createdDate > effectiveDate) continue;
         const key = `${item.service_id}|${tenantDefault}`;
         const establishedPrimary = establishedPrimaryByService.get(String(item.service_id));
@@ -425,7 +444,7 @@ export async function planCatalogPrices(
         addBlock(row, 'CATALOG_PRICE_UNMATCHED', message);
         continue;
       }
-      rows.push({ ...base, outcome: 'create', itemKind: resolution.kind, warnings: resolution.warnings, message: 'Creates a new item.' });
+      rows.push({ ...base, outcome: 'create', itemKind: resolution.kind, itemAction: 'create', warnings: resolution.warnings, message: 'Creates a new item.' });
       continue;
     }
 
@@ -435,6 +454,11 @@ export async function planCatalogPrices(
     base.itemKind = item.itemKind;
     base.matchedItemId = item.serviceId;
     base.warnings = [...resolution.warnings];
+    const linkedItemRef = record.product_package_record_id ?? record.service_package_record_id;
+    const linkedOutcome = linkedItemRef ? itemOutcomeByPackageId.get(linkedItemRef) : undefined;
+    const itemAction = linkedOutcome?.action === 'created' && String(linkedOutcome.targetId) === String(item.serviceId)
+      ? 'create'
+      : 'match';
     if (!item.isActive) base.warnings.push('This item is inactive.');
     const inactiveFlag = (linked as AmpProductRecord | undefined)?.is_active === 0;
     if (inactiveFlag) base.warnings.push('The file marks this item inactive; matched items are left unchanged and only the price is imported.');
@@ -467,7 +491,7 @@ export async function planCatalogPrices(
       continue;
     }
     const outcome: CatalogPriceOutcome = !inEffect ? 'create' : inEffect.rate === record.rate_minor ? 'unchanged' : 'update';
-    rows.push({ ...base, outcome, message: outcome === 'unchanged' ? 'Same as the price in effect; written so the price book is complete.' : null });
+    rows.push({ ...base, outcome, itemAction, message: outcome === 'unchanged' ? 'Same as the price in effect; written so the price book is complete.' : null });
   }
 
   // Item-only rows that resolve ambiguously also block their own record.

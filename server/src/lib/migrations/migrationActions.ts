@@ -325,13 +325,15 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
     .table('migration_jobs')
     .where({ migration_job_id: migrationJobId, state: job.state })
     .update({ state: 'preflighting', updated_at: knex.fn.now() })
-    .returning('updated_at');
+    // Preserve PostgreSQL microseconds: pg's default Date parser truncates
+    // updated_at to milliseconds, which is not a safe compare-and-swap token.
+    .returning(knex.raw('updated_at::text as updated_at'));
   if (reserved.length === 0) {
     throw new Error('The migration job changed while preflight was starting. Reopen it and try again.');
   }
   try {
     const planner = new MigrationPlanner(knex, tenant);
-    return await planner.preflight(migrationJobId);
+    return await planner.preflight(migrationJobId, reserved[0].updated_at);
   } catch (error) {
     // The planner resets per-record blocks before it can fail, so any prior
     // plan is no longer trustworthy; send the job back to be preflighted again
@@ -339,7 +341,7 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
     try {
       await db
         .table('migration_jobs')
-        .where({ migration_job_id: migrationJobId, state: 'preflighting' })
+        .where({ migration_job_id: migrationJobId, state: 'preflighting', updated_at: reserved[0].updated_at })
         .update({ state: 'needs_configuration', preflighted_at: null, updated_at: knex.fn.now() });
     } catch (revertError) {
       console.error('[migrations] failed to revert job state after preflight failure', revertError);

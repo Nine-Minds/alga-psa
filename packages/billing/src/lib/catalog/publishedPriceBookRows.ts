@@ -31,6 +31,15 @@ export function latestEffectivePriceRowsByCurrency<T extends EffectivePriceRow>(
   rows: ReadonlyArray<T>,
   asOf: string,
 ): Map<string, T> {
+  return new Map([...latestEffectivePriceRowsIncludingRetiredByCurrency(rows, asOf)]
+    .filter(([, row]) => !row.is_retired));
+}
+
+/** Latest effective row including retirement markers, so callers can distinguish "no rate" from "no row". */
+export function latestEffectivePriceRowsIncludingRetiredByCurrency<T extends EffectivePriceRow>(
+  rows: ReadonlyArray<T>,
+  asOf: string,
+): Map<string, T> {
   const latest = new Map<string, T>();
   for (const row of rows) {
     const effectiveDate = dateOf(row.effective_date);
@@ -47,7 +56,7 @@ export function latestEffectivePriceRowsByCurrency<T extends EffectivePriceRow>(
       (effectiveDate === previousDate && Number(row.display_order ?? 0) < Number(previous.display_order ?? 0))
     ) latest.set(key, row);
   }
-  return new Map([...latest].filter(([, row]) => !row.is_retired));
+  return latest;
 }
 
 /** Primary currency is the currency whose own effective row has display_order 0. */

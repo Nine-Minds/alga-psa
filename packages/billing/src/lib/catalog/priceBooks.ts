@@ -42,6 +42,7 @@ export interface PriceBookSummary extends PriceBookRow {
   itemCount: number;
   currencyCount: number;
   appliedByName: string | null;
+  importJobIds: string[];
 }
 
 const dateOf = calendarDateFromSqlDate;
@@ -146,6 +147,14 @@ export async function listPriceBooks(
     counts.map((row: any) => [String(row.price_book_id), { items: Number(row.items), currencies: Number(row.currencies) }]),
   );
   const userIds = [...new Set(books.map((book) => book.applied_by).filter((id): id is string => Boolean(id)))];
+  const importJobs = await db.table('migration_jobs').whereIn('price_book_id', books.map((book) => book.price_book_id))
+    .orderBy('created_at', 'desc').select('price_book_id', 'migration_job_id');
+  const importJobIdsByBook = new Map<string, string[]>();
+  for (const job of importJobs as Array<{ price_book_id: string; migration_job_id: string }>) {
+    const ids = importJobIdsByBook.get(String(job.price_book_id)) ?? [];
+    ids.push(String(job.migration_job_id));
+    importJobIdsByBook.set(String(job.price_book_id), ids);
+  }
   const users = userIds.length > 0
     ? await db.table('users').whereIn('user_id', userIds).select('user_id', 'first_name', 'last_name')
     : [];
@@ -159,6 +168,7 @@ export async function listPriceBooks(
     itemCount: countById.get(book.price_book_id)?.items ?? 0,
     currencyCount: countById.get(book.price_book_id)?.currencies ?? 0,
     appliedByName: book.applied_by ? nameById.get(book.applied_by) ?? null : null,
+    importJobIds: importJobIdsByBook.get(book.price_book_id) ?? (book.source_migration_job_id ? [book.source_migration_job_id] : []),
   }));
 }
 

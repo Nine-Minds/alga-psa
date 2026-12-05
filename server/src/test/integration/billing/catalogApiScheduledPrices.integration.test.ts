@@ -161,4 +161,25 @@ describe('catalog API reads split current from scheduled prices', () => {
     expect(result!.scheduled_prices).toHaveLength(1);
     expect(Number(result!.scheduled_prices![0].rate)).toBe(12000);
   }, HOOK_TIMEOUT);
+
+  it('direct getById activates due priced creations before any list request', async () => {
+    const bookId = uuidv4();
+    const today = new Date().toISOString().slice(0, 10);
+    await table('catalog_price_books').insert({
+      tenant: tenantId, price_book_id: bookId, name: `Due book ${bookId.slice(0, 8)}`,
+      effective_date: today, status: 'scheduled',
+    });
+    for (const itemKind of ['service', 'product'] as const) {
+      const id = await seedCatalogEntry({ itemKind, serviceName: `Due ${itemKind}` });
+      await table('service_catalog').where({ service_id: id }).update({
+        is_active: false,
+        available_from_price_book_id: bookId,
+        available_from: today,
+        available_requested_active: true,
+      });
+      const service = itemKind === 'service' ? serviceFor(ServiceCatalogService) : serviceFor(ProductCatalogService);
+      const result = await service.getById(id, { tenant: tenantId, userId } as never);
+      expect(result).toMatchObject({ service_id: id, is_active: true, available_from: null, available_from_price_book_id: null });
+    }
+  }, HOOK_TIMEOUT);
 });

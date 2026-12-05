@@ -88,6 +88,8 @@ export interface PriceBookImportPreview {
     excluded: PriceBookImpactLine[];
     totalMonthlyDeltaByCurrency: Record<string, number>;
   };
+  /** Canonical server impact data; the UI projection above must never be used as a publication token. */
+  impactSnapshot: NonNullable<Awaited<ReturnType<typeof previewCatalogPriceChanges>>>;
   /** True when the job will create items (apply then needs service:create). */
   createsItems: boolean;
   blockedRowCount: number;
@@ -151,6 +153,8 @@ export async function previewPriceBookImport(migrationJobId: string): Promise<Pr
   const plan = await reports.getCatalogPricePlan(migrationJobId);
   const job = await tenantDb(knex, auth.tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
   const book = configuration.priceBook ? await getPriceBook(knex, auth.tenant, configuration.priceBook.priceBookId) : null;
+  const effectiveDate = plan?.effectiveDate ?? book?.effective_date ?? null;
+  if (!effectiveDate) return { error: 'The price book has no effective date. Reconfigure and preview it again.' };
 
   const rows = plan?.rows ?? [];
   // Contract impact: one combined preview for every changed price of existing items.
@@ -159,16 +163,15 @@ export async function previewPriceBookImport(migrationJobId: string): Promise<Pr
     .map((row) => ({ serviceId: row.matchedItemId!, currency: row.currency!, newRateCents: row.newRateMinor! }));
   const nameById = new Map(rows.filter((row) => row.matchedItemId).map((row) => [row.matchedItemId!, row.itemName ?? '']));
   const nameOf = (id: string) => nameById.get(id) ?? '';
-  const impact = plan?.effectiveDate && changes.length > 0
-    ? await previewCatalogPriceChanges(knex, auth.tenant, changes, plan.effectiveDate)
-    : null;
+  const impact = await previewCatalogPriceChanges(knex, auth.tenant, changes, effectiveDate);
+  const impactSnapshot = impact;
 
   const createsItems = rows.some((row) => row.outcome === 'create' && !row.matchedItemId);
   const preview = {
     state: preflight.state,
     issues: preflight.issues,
     priceBookName: book?.name ?? null,
-    effectiveDate: plan?.effectiveDate ?? book?.effective_date ?? null,
+    effectiveDate,
     counts: plan?.counts ?? { create: 0, update: 0, unchanged: 0, unmatched: 0, ambiguous: 0, conflict: 0, invalid: 0 },
     rows: rows.map(({ matchedItemId: _matchedItemId, ...row }) => row),
     impact: {
@@ -178,22 +181,17 @@ export async function previewPriceBookImport(migrationJobId: string): Promise<Pr
       excluded: (impact?.excluded ?? []).map((row) => toImpactLine(row, nameOf)),
       totalMonthlyDeltaByCurrency: impact?.totalMonthlyDeltaByCurrency ?? {},
     },
+    impactSnapshot,
     createsItems,
     blockedRowCount: rows.filter((row) => row.code !== null).length,
   };
   const fingerprintInput = JSON.stringify({
     jobId: migrationJobId,
     priceBookId: book?.price_book_id ?? null,
-    effectiveDate: plan?.effectiveDate ?? book?.effective_date ?? null,
+    effectiveDate,
     configuration,
     rows: [...rows].sort((a, b) => a.sourceRow - b.sourceRow || String(a.currency).localeCompare(String(b.currency))),
-    impact: {
-      willChange: [...preview.impact.willChange].sort((a, b) => a.key.localeCompare(b.key)),
-      custom: [...preview.impact.custom].sort((a, b) => a.key.localeCompare(b.key)),
-      unreviewed: [...preview.impact.unreviewed].sort((a, b) => a.key.localeCompare(b.key)),
-      excluded: [...preview.impact.excluded].sort((a, b) => a.key.localeCompare(b.key)),
-      totalMonthlyDeltaByCurrency: preview.impact.totalMonthlyDeltaByCurrency,
-    },
+    impact: impactSnapshot,
   });
   return {
     ...preview,
@@ -247,7 +245,7 @@ export async function applyPriceBookImport(migrationJobId: string, reviewedFinge
     .update({
       reviewed_preview_fingerprint: reviewedFingerprint,
       reviewed_catalog_snapshot: JSON.stringify(reviewedCatalogSnapshot),
-      reviewed_impact_snapshot: JSON.stringify(currentPreview.impact),
+      reviewed_impact_snapshot: JSON.stringify(currentPreview.impactSnapshot),
       updated_at: knex.fn.now(),
     });
   if (Number(stored) === 0) return { error: 'The import state changed before it could be queued. Run a fresh preview and review it again.' };

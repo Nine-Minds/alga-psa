@@ -285,14 +285,7 @@ export class MigrationDomainApplier {
     const fresh = catalog.changes.length > 0
       ? await previewCatalogPriceChanges(trx, this.tenant, catalog.changes, effectiveDate)
       : { willChange: [], custom: [], unreviewed: [], excluded: [], totalMonthlyDeltaByCurrency: {} };
-    const normalized = (impact: any) => ({
-      willChange: (impact.willChange ?? []).map((row: any) => [row.key ?? row.contractLineId, row.currency, row.currentRateMinor ?? row.currentRateCents, row.newRateMinor ?? row.newRateCents, row.servicePeriodStart, row.servicePeriodEnd, row.reason, row.skippedInvoicedPeriods, row.rateImpacts]).sort((a: any[], b: any[]) => String(a[0]).localeCompare(String(b[0]))),
-      custom: (impact.custom ?? []).map((row: any) => [row.key ?? row.contractLineId, row.currency, row.currentRateMinor ?? row.currentRateCents, row.newRateMinor ?? row.newRateCents, row.servicePeriodStart, row.servicePeriodEnd, row.reason, row.skippedInvoicedPeriods, row.rateImpacts]).sort((a: any[], b: any[]) => String(a[0]).localeCompare(String(b[0]))),
-      unreviewed: (impact.unreviewed ?? []).map((row: any) => [row.key ?? row.contractLineId, row.currency, row.currentRateMinor ?? row.currentRateCents, row.newRateMinor ?? row.newRateCents, row.servicePeriodStart, row.servicePeriodEnd, row.reason, row.skippedInvoicedPeriods, row.rateImpacts]).sort((a: any[], b: any[]) => String(a[0]).localeCompare(String(b[0]))),
-      excluded: (impact.excluded ?? []).map((row: any) => [row.key ?? row.contractLineId, row.currency, row.currentRateMinor ?? row.currentRateCents, row.newRateMinor ?? row.newRateCents, row.servicePeriodStart, row.servicePeriodEnd, row.reason, row.skippedInvoicedPeriods, row.rateImpacts]).sort((a: any[], b: any[]) => String(a[0]).localeCompare(String(b[0]))),
-      totalMonthlyDeltaByCurrency: impact.totalMonthlyDeltaByCurrency ?? {},
-    });
-    if (JSON.stringify(normalized(fresh)) !== JSON.stringify(normalized(reviewedImpact))) {
+    if (JSON.stringify(canonical(fresh)) !== JSON.stringify(canonical(reviewedImpact))) {
       throw new Error('Contract pricing changed after this price book was reviewed. Re-preview before publishing.');
     }
   }
