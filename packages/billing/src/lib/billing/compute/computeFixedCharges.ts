@@ -746,7 +746,6 @@ export function computeFixedCharges(
         console.error(
           `[BillingEngine] Unit-priced service ${service.service_id} on contract line ${clientContractLine.contract_line_id} has no valid unit rate; skipping seat charge.`,
         );
-        blockers.push(unresolvedRateBlocker());
         continue;
       }
       const rate = Math.ceil(unitRate);

@@ -770,6 +770,95 @@ describe('Catalog price resolution – fixed path', () => {
       .rejects.toThrow(/no.*CAD.*unit price|unresolved|missing pricing/i);
   });
 
+  it('prices only the selected fixed obligation when another active line has an unpriced imported service', async () => {
+    const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(false, 'unit-service', { includeCadCatalogPrice: false });
+    const tenant = context.tenantId;
+    await setLineProvenance(context, contractLineId, 'inherited');
+    await context.db('default_billing_settings').insert({ tenant, default_currency_code: 'CAD' });
+    await recordHistoricalPriceBookCreatedService(memberServiceId);
+
+    const selectedServiceId = await createTestService(context, {
+      service_name: 'Selected CAD 17 service',
+      billing_method: 'fixed',
+      default_rate: 1700,
+      seedServicePrice: false,
+    });
+    await updateCatalogPrice(context, selectedServiceId, {
+      currency: 'CAD', rateCents: 1700, effectiveDate: '2023-01-01',
+    });
+    const selected = await createFixedPlanAssignment(context, selectedServiceId, {
+      planName: 'Selected priced fixed line',
+      baseRateCents: 1700,
+      quantity: 1,
+      startDate: '2023-01-01',
+      billingTiming: 'advance',
+    });
+    await context.db('contracts')
+      .where({ tenant, contract_id: selected.contractId })
+      .update({ currency_code: 'CAD' });
+    await materializeRecurringServicePeriods(context, selected.contractLineId);
+
+    const engine = new BillingEngine();
+    const selection = {
+      servicePeriodRecordId: null,
+      duePosition: 'advance',
+      servicePeriodStart: '2023-01-01',
+      servicePeriodEnd: '2023-01-31',
+      servicePeriodStartExclusive: '2023-01-01',
+      servicePeriodEndExclusive: '2023-02-01',
+      coverageRatio: 1,
+    };
+    const calculateSelectedInvoice = () => engine.calculateBillingForExecutionWindow(
+      context.clientId,
+      '2023-01-01',
+      '2023-02-01',
+      {
+        recurringTimingSelectionSource: 'persisted',
+        recurringTimingSelections: { [selected.contractLineId]: { line: selection } },
+      } as any,
+    );
+
+    const before = await calculateSelectedInvoice();
+    await updateCatalogPrice(context, memberServiceId, {
+      currency: 'CAD', rateCents: 9999, effectiveDate: '2023-01-01',
+    });
+    const after = await calculateSelectedInvoice();
+    expect(before).toMatchObject({ totalAmount: 1700 });
+    expect(after).toMatchObject({ totalAmount: 1700 });
+  });
+
+  it('excludes an imported unpriced unit sibling from catalog impact when billing rejects the line', async () => {
+    const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(false, 'unit-service');
+    const tenant = context.tenantId;
+    await context.db('default_billing_settings').insert({ tenant, default_currency_code: 'CAD' });
+    const siblingServiceId = await createTestService(context, {
+      service_name: 'Unpriced imported CAD seat',
+      billing_method: 'fixed',
+      default_rate: 0,
+      seedServicePrice: false,
+    });
+    await addServiceToFixedPlan(context, contractLineId, siblingServiceId, { quantity: 1 });
+    const configIds = await context.db('contract_line_service_configuration')
+      .where({ tenant, contract_line_id: contractLineId })
+      .pluck('config_id');
+    await context.db('contract_line_service_fixed_config')
+      .where({ tenant })
+      .whereIn('config_id', configIds)
+      .update({ base_rate: null, base_rate_basis: null, pricing_basis: 'unit', rate_provenance: 'inherited' });
+    await recordHistoricalPriceBookCreatedService(siblingServiceId);
+    await setLineProvenance(context, contractLineId, 'inherited');
+
+    const preview = await previewCatalogPriceChanges(context.db, tenant,
+      [{ serviceId: memberServiceId, currency: 'CAD', newRateCents: 1200 }], '2023-01-01');
+    await updateCatalogPrice(context, memberServiceId, {
+      currency: 'CAD', rateCents: 1200, effectiveDate: '2023-01-01',
+    });
+    await expect(invoiceCycle('2023-01-01', '2023-02-01'))
+      .rejects.toThrow(/no CAD unit price/);
+    expect(preview.excluded.some((row) => row.contractLineId === contractLineId)).toBe(true);
+    expect(preview.totalMonthlyDeltaByCurrency.CAD ?? 0).toBe(0);
+  });
+
   it('previews and bills a unit-only CAD line at the catalog unit price despite a line override', async () => {
     const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(false, 'unit-service');
     const preview = await previewCatalogPriceChanges(

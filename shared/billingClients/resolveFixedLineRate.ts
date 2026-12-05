@@ -46,6 +46,15 @@ export function isScheduledUnitRateValid(
   return rateCents !== null && Number.isFinite(rateCents) && rateCents >= 0;
 }
 
+/** A provisional pricebook mirror cannot satisfy a positive unit obligation. */
+export function isUnresolvedPriceBookUnitRate(
+  quantity: number,
+  rateCents: number | null,
+  legacyCatalogRateEligible: boolean | undefined,
+): boolean {
+  return legacyCatalogRateEligible === false && !isScheduledUnitRateValid(quantity, rateCents);
+}
+
 export interface ResolvedRate {
   rateCents: number | null;
   source: RateSource | null;

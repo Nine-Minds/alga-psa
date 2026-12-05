@@ -31,6 +31,7 @@ import {
 } from '../billing/pricing/loadFixedLineRateInputs';
 import {
   memberContributionCents,
+  isUnresolvedPriceBookUnitRate,
   isScheduledUnitRateValid,
   normalizeProvenance,
   resolveEffectiveMemberQuantity,
@@ -405,14 +406,25 @@ function unresolvedUnitServiceMembers(
   return services.flatMap((service) => {
     if (
       service.pricing_basis !== 'unit' ||
-      service.item_kind === 'product' ||
-      resolution.perService.get(service.config_id)?.pricePolicy !== 'catalog'
+      service.item_kind === 'product'
     ) {
       return [];
     }
     const quantity = resolveEffectiveMemberQuantity({ period, revisions }, service);
-    const rateCents = resolution.perService.get(service.config_id)?.rateCents ?? null;
-    return isScheduledUnitRateValid(quantity, rateCents) ? [] : [service.service_id];
+    const memberRate = resolution.perService.get(service.config_id);
+    const rateCents = memberRate?.rateCents ?? null;
+    // A pricebook-created default_rate mirror is provisional. Apply the same
+    // provenance, quantity, and effective-rate rule as invoice pricing so a
+    // priced sibling cannot make an imported unpriced seat look billable.
+    const catalogPolicyRequiresRate = memberRate?.pricePolicy === 'catalog';
+    const importedMirrorRequiresRate = isUnresolvedPriceBookUnitRate(
+      quantity,
+      rateCents,
+      service.legacy_catalog_rate_eligible,
+    );
+    return (catalogPolicyRequiresRate && !isScheduledUnitRateValid(quantity, rateCents)) || importedMirrorRequiresRate
+      ? [service.service_id]
+      : [];
   });
 }
 

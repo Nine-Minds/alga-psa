@@ -147,6 +147,7 @@ import {
   toRecurringUnitRevisionCandidate,
 } from "@alga-psa/shared/billingClients/recurringUnitPricing";
 import {
+  isUnresolvedPriceBookUnitRate,
   isScheduledUnitRateValid,
   resolveMemberRate,
 } from "@alga-psa/shared/billingClients/resolveFixedLineRate";
@@ -1775,61 +1776,6 @@ export class BillingEngine {
           )
         : {};
 
-    // Fixed unit services created by a pricebook can predate their first
-    // published rate. The catalog resolver handles that state for scheduled
-    // unit revisions, but legacy fixed lines without a revision pass through
-    // the recurring due-work amount path. Refuse those lines here so the
-    // provisional default_rate mirror cannot be converted into a zero charge.
-    // Published zero and explicit overrides remain resolved values; zero
-    // quantity does not need a unit rate.
-    const unresolvedImportedUnitLines = new Map<string, { lineName: string; currency: string; serviceName: string }>();
-    for (const line of clientContractLines) {
-      if (line.contract_line_type?.toLowerCase() !== "fixed") continue;
-      const timing = recurringTimingSelections[line.client_contract_line_id]?.line;
-      const servicePeriodStart = timing?.servicePeriodStart ?? billingPeriod.startDate;
-      const { planServices } = await this.queryFixedChargeLineServices(line, servicePeriodStart);
-      for (const service of planServices) {
-        const quantity = Number(
-          service.configuration_quantity ?? service.service_quantity ?? service.quantity ?? 1,
-        );
-        if (
-          service.price_book_created_catalog_item !== true ||
-          service.pricing_basis !== "unit" ||
-          !Number.isFinite(quantity) || quantity <= 0 ||
-          service.service_base_rate != null ||
-          service.configuration_custom_rate != null ||
-          service.currency_rate != null ||
-          service.default_rate != null
-        ) continue;
-
-        const revision = await tenantDb(this.knex, this.tenant!).table("contract_line_unit_pricing_revisions")
-          .where({
-            tenant: this.tenant,
-            contract_line_id: line.contract_line_id,
-            service_id: service.service_id,
-          })
-          .where("effective_period_start", "<=", servicePeriodStart)
-          .orderBy("effective_period_start", "desc")
-          .first("revision_id");
-        if (!revision) {
-          unresolvedImportedUnitLines.set(line.contract_line_id, {
-            lineName: line.contract_line_name || line.contract_line_id,
-            currency: line.currency_code || billingCurrency,
-            serviceName: service.service_name,
-          });
-        }
-      }
-    }
-    if (unresolvedImportedUnitLines.size > 0) {
-      const unresolved = unresolvedImportedUnitLines.values().next().value as {
-        lineName: string;
-        currency: string;
-        serviceName: string;
-      };
-      throw new Error(
-        `Fixed fee line ${unresolved.lineName} has no ${unresolved.currency} unit price${unresolved.serviceName ? ` for ${unresolved.serviceName}` : ""}. Add a catalog price or set an explicit override.`,
-      );
-    }
     const nonContractSelection = options.nonContractSelection;
 
     const materialCharges = projectBillingContext
@@ -5259,6 +5205,35 @@ export class BillingEngine {
             },
           };
         });
+      }
+    }
+
+    // Pricebook-created unit services have a provisional default_rate mirror,
+    // so a missing period-effective CAD price must be validated while pricing
+    // this selected fixed obligation. This is deliberately scoped to its
+    // service period and line; scanning every active line here can reject an
+    // invoice for an unrelated, unselected obligation.
+    for (const service of effectivePlanServices) {
+      if (
+        service.price_book_created_catalog_item !== true ||
+        service.pricing_basis !== "unit" ||
+        service.effective_pricing
+      ) continue;
+      const quantity = Number(
+        service.configuration_quantity ?? service.service_quantity ?? service.quantity ?? 0,
+      );
+      const rawUnitRate =
+        service.service_base_rate ??
+        (service.configuration_custom_rate != null
+          ? Number(service.configuration_custom_rate)
+          : undefined) ??
+        service.currency_rate;
+      const unitRate = rawUnitRate == null ? null : Number(rawUnitRate);
+      if (isUnresolvedPriceBookUnitRate(quantity, unitRate, false)) {
+        const contractCurrency = clientContractLine.currency_code || await getTenantDefaultCurrency(this.knex, this.tenant);
+        throw new Error(
+          `Fixed fee line ${clientContractLine.contract_line_name || clientContractLine.contract_line_id} has no ${contractCurrency} unit price for ${service.service_name}. Add a catalog price or set an explicit override.`,
+        );
       }
     }
 
