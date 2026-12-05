@@ -71,6 +71,9 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: 'rmm-polling-reconcile', cron: '*/5 * * * *' },
   { jobName: 'recover-comment-publications', cron: '* * * * *' },
   { jobName: 'generate-recurring-tickets', cron: '*/15 * * * *' },
+  // Scheduled report delivery: the tick only wakes tenants that already have a
+  // due schedule, so a five-minute cadence keeps a 07:00 send close to 07:00.
+  { jobName: 'report-schedule-dispatch', cron: '*/5 * * * *' },
 ];
 
 /**

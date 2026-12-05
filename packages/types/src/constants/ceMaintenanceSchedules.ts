@@ -41,6 +41,7 @@ export const CE_SHARED_MAINTENANCE_JOBS: ReadonlyArray<string> = [
   'cleanup-inbound-email-quarantine',
   'create-client-contract-line-cycles',
   'create-next-time-periods',
+  'report-schedule-dispatch',
 ];
 
 export const CE_ONLY_MAINTENANCE_SCHEDULES: ReadonlyArray<{ jobName: string; cron: string }> = [

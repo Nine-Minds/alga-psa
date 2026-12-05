@@ -17,6 +17,8 @@ export const SERVER_MAINTENANCE_JOBS = {
   createClientContractLineCycles: 'create-client-contract-line-cycles',
   rmmPollingReconcile: 'rmm-polling-reconcile',
   generateRecurringTickets: 'generate-recurring-tickets',
+  // Claims the report schedules whose send time has passed and enqueues one send each.
+  reportScheduleDispatch: 'report-schedule-dispatch',
   // Registered by registerCoManagedUploadCleanup (gated on the `co-managed` capability); inert when it is off.
   coManagedUploadCleanup: 'co-managed-upload-cleanup',
 } as const;

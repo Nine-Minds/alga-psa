@@ -51,6 +51,7 @@ import {
 } from './handlers/finalizeLinkAcceptedQuoteHandler';
 import { opportunityDisciplineHandler, OpportunityDisciplineJobData } from './handlers/opportunityDisciplineHandler';
 import { opportunityWeeklyDigestHandler, OpportunityWeeklyDigestJobData } from './handlers/opportunityWeeklyDigestHandler';
+import { reportScheduleSendHandler, ReportScheduleSendJobData } from './handlers/reportScheduleSendHandler';
 import { opportunityGeneratorsHandler, OpportunityGeneratorsJobData } from './handlers/opportunityGeneratorsHandler';
 import { InvoiceZipJobHandler, InvoiceZipJobData } from './handlers/invoiceZipHandler';
 import { InvoiceEmailHandler, InvoiceEmailJobData } from './handlers/invoiceEmailHandler';
@@ -446,6 +447,22 @@ export async function registerAllJobHandlers(
       name: 'opportunity-generators',
       handler: async (_jobId, data) => opportunityGeneratorsHandler(data),
       retry: { maxAttempts: 3 },
+    },
+    registerOpts
+  );
+
+  // One send of one report schedule. maxAttempts 1 on purpose: the handler
+  // records its own failure on the schedule (and auto-pauses past the
+  // threshold), so a runner retry would re-render and re-mail an already
+  // delivered report rather than fix anything.
+  JobHandlerRegistry.register<ReportScheduleSendJobData & BaseJobData>(
+    {
+      name: 'report-schedule-send',
+      handler: async (_jobId, data) => {
+        await reportScheduleSendHandler(data);
+      },
+      retry: { maxAttempts: 1 },
+      timeoutMs: 300000, // PDF render + SMTP
     },
     registerOpts
   );

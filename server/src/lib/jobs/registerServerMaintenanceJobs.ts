@@ -14,6 +14,7 @@ import { huduAutoSyncHandler } from './handlers/huduAutoSyncHandler';
 import { reconcileScheduledCommentPublications } from './handlers/publishScheduledCommentHandler';
 import { createClientContractLineCyclesForAllTenants, createNextTimePeriodForTenant } from './tenantPeriodMaintenance';
 import { generateRecurringTicketsHandler, tenantsWithActiveRecurringTickets } from './handlers/generateRecurringTicketsHandler';
+import { reportScheduleDispatchHandler, tenantsWithDueReportSchedules } from './handlers/reportScheduleDispatchHandler';
 import { wireJobCapabilityFilter } from './capabilityJobFilter';
 import { defineCoManagedSlaObservationJob } from './handlers/coManagedSlaObservationJob';
 import { initializeJobRunner } from './initializeJobRunner';
@@ -111,6 +112,12 @@ export function registerServerMaintenanceJobs(): void {
     scope: 'tenant',
     run: (tenantId) => generateRecurringTicketsHandler({ tenantId }),
     tenants: tenantsWithActiveRecurringTickets,
+    concurrency: 5,
+  });
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.reportScheduleDispatch, {
+    scope: 'tenant',
+    run: (tenantId) => reportScheduleDispatchHandler({ tenantId }),
+    tenants: tenantsWithDueReportSchedules,
     concurrency: 5,
   });
   // Converges per-integration RMM polling schedules with rmm_integrations.
