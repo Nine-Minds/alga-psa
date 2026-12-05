@@ -16,7 +16,6 @@ describe('Employee Utilization report wiring', () => {
     expect(entry.category).toBe('operations');
     expect(entry.minimumTier).toBe('pro');
     expect(entry.products).toEqual(['psa']);
-    expect(entry.kind).toBe('embedded');
     expect(entry.rangeMode).toBe('days');
     // Per-person hours, so the roster needs the timesheet permission.
     expect(entry.employeeScope).toBe('roster-or-self');

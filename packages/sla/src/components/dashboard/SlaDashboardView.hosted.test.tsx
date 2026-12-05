@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+
+import React from 'react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const getSlaOverview = vi.fn();
+const getSlaTrend = vi.fn();
+const getBreachRateByPriority = vi.fn();
+const getRecentBreaches = vi.fn();
+const getTicketsAtRisk = vi.fn();
+
+vi.mock('../../actions/slaReportingActions', () => ({
+  getSlaOverview: (...args: unknown[]) => getSlaOverview(...args),
+  getSlaTrend: (...args: unknown[]) => getSlaTrend(...args),
+  getBreachRateByPriority: (...args: unknown[]) => getBreachRateByPriority(...args),
+  getRecentBreaches: (...args: unknown[]) => getRecentBreaches(...args),
+  getTicketsAtRisk: (...args: unknown[]) => getTicketsAtRisk(...args),
+}));
+
+const stubT = (key: string, options?: Record<string, unknown>) => {
+  const template = (options?.defaultValue as string) ?? key;
+  if (typeof template !== 'string' || !options) return template;
+  return template.replace(/\{\{(\w+)\}\}/g, (match, token) =>
+    options[token] === undefined ? match : String(options[token]),
+  );
+};
+
+vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/ui/lib/i18n/client')>()),
+  useTranslation: () => ({ t: stubT }),
+  useFormatters: () => ({
+    formatCalendarDate: (day: string) => day,
+    formatDate: (day: string) => String(day),
+    formatNumber: (value: number) => String(value),
+    formatCurrency: (value: number) => String(value),
+  }),
+}));
+
+const { SlaDashboardView } = await import('./SlaDashboardView');
+
+const overview = {
+  compliance: {
+    overallRate: 92,
+    responseRate: 95,
+    resolutionRate: 90,
+    totalTickets: 40,
+    responseMetCount: 38,
+    responseBreachedCount: 2,
+    resolutionMetCount: 36,
+    resolutionBreachedCount: 4,
+  },
+  atRiskCount: 3,
+  pausedCount: 1,
+};
+
+beforeEach(() => {
+  getSlaOverview.mockResolvedValue(overview);
+  getSlaTrend.mockResolvedValue([]);
+  getBreachRateByPriority.mockResolvedValue([]);
+  getRecentBreaches.mockResolvedValue([]);
+  getTicketsAtRisk.mockResolvedValue([]);
+});
+
+afterEach(() => {
+  vi.clearAllMocks();
+  cleanup();
+});
+
+/**
+ * Hosted in the reports hub, the SLA dashboard reports on the hub's window.
+ *
+ * The complaint that drove this: the hub's header had no range control for SLA, because the dashboard
+ * kept a selector of its own buried in the pane. Now there is one control, in the header, in the URL —
+ * and the figures have to actually follow it.
+ */
+describe('SlaDashboardView hosted in the reports hub', () => {
+  it('filters by the window it was handed and hides its own selector', async () => {
+    render(<SlaDashboardView hostedRange={{ from: '2026-01-01', to: '2026-01-31' }} />);
+
+    await waitFor(() => {
+      expect(getSlaOverview).toHaveBeenCalled();
+    });
+
+    expect(getSlaOverview).toHaveBeenCalledWith({ dateFrom: '2026-01-01', dateTo: '2026-01-31' });
+    // 31 inclusive days, so the trend is asked for the same span the header names.
+    expect(getSlaTrend).toHaveBeenCalledWith({ dateFrom: '2026-01-01', dateTo: '2026-01-31' }, 31);
+    // No second range control inside the pane to disagree with the header's.
+    expect(document.querySelector('#sla-dashboard-range')).toBeNull();
+  });
+
+  it('keeps its own selector when it is the settings tab rather than a hosted pane', async () => {
+    render(<SlaDashboardView />);
+
+    await waitFor(() => {
+      expect(getSlaOverview).toHaveBeenCalled();
+    });
+
+    // Standalone it owns the window, so the select is there and the end bound is left open.
+    expect(document.querySelector('#sla-dashboard-range')).toBeTruthy();
+    expect(getSlaOverview.mock.calls[0][0].dateTo).toBeUndefined();
+  });
+
+  it('says why rather than showing an empty dashboard when the report is refused', async () => {
+    // The shape the reporting actions return a refusal in — returned, not thrown, so it survives the
+    // server-action boundary.
+    getSlaOverview.mockResolvedValue({ permissionError: 'Report not available for your role.' });
+
+    render(<SlaDashboardView hostedRange={{ from: '2026-01-01', to: '2026-01-31' }} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Report not available for your role.')).toBeTruthy();
+    });
+  });
+});

@@ -16,7 +16,6 @@ describe('Project Hours report wiring', () => {
     expect(entry.category).toBe('operations');
     expect(entry.minimumTier).toBe('pro');
     expect(entry.products).toEqual(['psa']);
-    expect(entry.kind).toBe('embedded');
 
     expect(registry).toContain("'project-hours': asModule(() => import('./ProjectHoursReport'))");
   });
@@ -24,8 +23,12 @@ describe('Project Hours report wiring', () => {
   it('declares no range at all, rather than being handed one it would ignore', () => {
     // Budget-versus-actual is cumulative, so a 7/30/90d selector does not narrow it; showing
     // "Last 30 days" over these numbers would be a lie.
-    expect(findReport('project-hours')!.rangeMode).toBe('none');
-    expect(hub).toContain("t('reportsPage.dateRange.allActiveProjects'");
+    const entry = findReport('project-hours')!;
+    expect(entry.rangeMode).toBe('none');
+    // The entry carries the sentence the header shows where the range control would be, so the hub
+    // explains the window rather than knowing this report by name.
+    expect(entry.fixedWindowKey).toBe('reportsPage.dateRange.allActiveProjects');
+    expect(hub).toContain('t(selected.fixedWindowKey');
     expect(hub).toContain("selected.rangeMode === 'days' ? range : undefined");
   });
 
