@@ -1,14 +1,17 @@
 'use client';
 
 
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { Bell } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { NotificationDropdown } from './NotificationDropdown';
 import { useSession } from 'next-auth/react';
 import { useInternalNotifications, type InternalNotificationsSeed } from '../hooks/useInternalNotifications';
+
+// The dropdown (and its item rows) load the first time the bell opens; Radix mounts the content only then.
+const NotificationDropdown = lazy(() =>
+  import('./NotificationDropdown').then((module) => ({ default: module.NotificationDropdown })));
 
 interface NotificationBellProps {
   initialInbox?: InternalNotificationsSeed;
@@ -84,6 +87,13 @@ function NotificationBellInner({ tenant, userId, className = '', initialInbox, i
           sideOffset={8}
           align="end"
         >
+          <Suspense
+            fallback={(
+              <div className="flex items-center justify-center p-8" role="status">
+                <div className="h-6 w-6 animate-spin rounded-full border-b-2 border-gray-900 dark:border-gray-100" />
+              </div>
+            )}
+          >
           <NotificationDropdown
             notifications={notifications}
             unreadCount={unreadCount}
@@ -95,6 +105,7 @@ function NotificationBellInner({ tenant, userId, className = '', initialInbox, i
             onRefresh={refresh}
             onClose={() => setOpen(false)}
           />
+          </Suspense>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
