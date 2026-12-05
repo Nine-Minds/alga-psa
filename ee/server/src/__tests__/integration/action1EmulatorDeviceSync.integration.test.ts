@@ -556,10 +556,12 @@ describe('Action1 against the emulator', { shuffle: false, concurrent: false }, 
     expect(deepLink).toContain(`org=${windowsAsset.rmm_device_id ? encodeURIComponent(organizationIds['Northwind Traders']) : ''}`);
     await disarm('remote-session-refused');
 
-    // A session that never connects times out and surfaces a readable error
-    // rather than a blank tab forever.
+    // A session that never connects times out onto the same console link, so a
+    // technician who waited out the poll budget still reaches the endpoint.
     await arm('remote-session-stuck');
-    await expect(action1AssetDeviceActions.remoteControlUrl!(ref, 'splashtop')).rejects.toThrow(/did not connect/);
+    const timedOut = await action1AssetDeviceActions.remoteControlUrl!(ref, 'splashtop');
+    expect(timedOut).toContain('/console/endpoints?');
+    expect(timedOut).toBe(deepLink);
     await disarm('remote-session-stuck');
   });
 

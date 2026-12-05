@@ -459,7 +459,7 @@
   },
   {
     "id": "F056",
-    "description": "If phase 0 shows the session URL is unusable, remoteControlUrl returns the console deep link to the endpoint's filtered list instead",
+    "description": "remoteControlUrl returns the console deep link to the endpoint's filtered list whenever a session does not come up — a refusal or a poll-budget timeout — and always when phase 0 shows the session URL is unusable",
     "implemented": true,
     "prdRefs": [
       "Remote desktop",

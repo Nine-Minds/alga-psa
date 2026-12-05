@@ -263,11 +263,14 @@ fails the device sync.
   Datto and Xcitium.
 - `reboot` throws "not supported", as Xcitium's does.
 
-**Fallback** if the session URL needs a console login or a signature (see
-Risks): return a console deep link instead,
-`{regionOrigin}/console/endpoints?org={orgId}&filter={endpointName}`. That is
-the link format Action1's own connectors generate. The technician lands on the
-endpoint and starts the session there.
+**Fallback** whenever the session does not come up — a refusal (HTTP 401/403,
+which is what a missing permission and an ETP signature requirement both look
+like), an agent that never connects within the 30 s poll budget, or a tenant
+where the session URL needs a console login (see Risks): return a console deep
+link instead, `{regionOrigin}/console/endpoints?org={orgId}&filter={endpointName}`.
+That is the link format Action1's own connectors generate. The technician lands
+on the endpoint and starts the session there. A session URL that is present but
+not a trusted Action1 URL is refused outright rather than swapped for the link.
 
 ### Alert tickets (phase 3)
 

@@ -760,7 +760,7 @@
   },
   {
     "id": "T092",
-    "description": "Against the emulator and a real database: remote desktop is offered on a Windows asset and not a Mac one, returns the session URL once connected, stores nothing about the session, falls back to the console deep link on an ETP refusal and reports a timeout when the session never connects; reboot stays unsupported",
+    "description": "Against the emulator and a real database: remote desktop is offered on a Windows asset and not a Mac one, returns the session URL once connected, stores nothing about the session, and falls back to the same console deep link both on an ETP refusal and when the session never connects within the poll budget; reboot stays unsupported",
     "implemented": true,
     "featureIds": [
       "F050",

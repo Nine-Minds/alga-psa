@@ -7,7 +7,11 @@ const h = vi.hoisted(() => ({
   startSession: vi.fn(), getSession: vi.fn(), refresh: vi.fn(),
 }));
 
-vi.mock('@alga-psa/core/logger', () => ({ default: { info: (...args: unknown[]) => h.logs.push(args), warn: vi.fn(), error: vi.fn() } }));
+vi.mock('@alga-psa/core/logger', () => ({ default: {
+  info: (...args: unknown[]) => h.logs.push(args),
+  warn: (...args: unknown[]) => h.logs.push(args),
+  error: vi.fn(),
+} }));
 vi.mock('@alga-psa/db', () => ({
   tenantDb: (_knex: unknown, tenant: string) => ({
     table: (table: string) => ({
@@ -118,10 +122,14 @@ describe('Action1 remote session', () => {
     expect(h.getSession).toHaveBeenCalledWith('org-1', 'endpoint-1', 'session-1');
     expect(h.getSession.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
-  it('gives up with a readable error when the session never connects', async () => {
+  /** A technician who waited out the poll budget gets the same landing place
+   * as a refusal: the endpoint in the Action1 console, not a generic failure. */
+  it('returns the console link when the session never connects', async () => {
     h.startSession.mockResolvedValue({ id: 'session-1', connected: false });
     h.getSession.mockResolvedValue({ id: 'session-1', connected: false });
-    await expect(settle(actions.remoteControlUrl!(ref, 'splashtop'))).rejects.toThrow('did not connect the remote session in time');
+    expect(await settle(actions.remoteControlUrl!(ref, 'splashtop')))
+      .toBe('https://app.action1.com/console/endpoints?limit=20&from=0&org=org-1&filter=SYNTHETIC+PC');
+    expect(h.logs.some(entry => String(entry[0]).includes('did not connect'))).toBe(true);
   });
   it('records who launched the session, and never the URL', async () => {
     await settle(actions.remoteControlUrl!(ref, 'splashtop'));
@@ -136,7 +144,7 @@ describe('Action1 remote session', () => {
 });
 
 describe('Action1 remote URL validation', () => {
-  it.each([
+  const REFUSED = [
     'http://remote.action1.com/remote?id=a',
     'https://remote.evil.example/remote?id=a',
     'javascript:alert(1)',
@@ -144,10 +152,21 @@ describe('Action1 remote URL validation', () => {
     'https://action1.com.evil.example/remote',
     '',
     'not a url',
-  ])('refuses the session URL %s', async value => {
+  ];
+  it.each(REFUSED)('refuses the session URL %s', value => {
     expect(() => validateAction1RemoteUrl(value)).toThrow('will not open');
+  });
+  /** A URL that is present but untrusted is refused outright rather than
+   * quietly swapped for the console link, which would hide the bad answer. */
+  it.each(REFUSED.filter(value => value !== ''))('never opens the untrusted session URL %s', async value => {
     h.startSession.mockResolvedValue({ id: 'session-1', connected: true, remote_session: value });
-    await expect(settle(actions.remoteControlUrl!(ref, 'splashtop'))).rejects.toThrow();
+    await expect(settle(actions.remoteControlUrl!(ref, 'splashtop'))).rejects.toThrow('will not open');
+  });
+  /** An empty URL is indistinguishable from no URL at all, so it lands on the
+   * console link like any other session that did not come up. */
+  it('lands on the console link when Action1 returns an empty session URL', async () => {
+    h.startSession.mockResolvedValue({ id: 'session-1', connected: true, remote_session: '' });
+    expect(await settle(actions.remoteControlUrl!(ref, 'splashtop'))).toContain('/console/endpoints?');
   });
   it.each(['https://remote.action1.com/remote?id=a~b~c', 'https://app.eu.action1.com/session', 'https://action1.com/remote'])(
     'accepts the Action1 session URL %s', value => {

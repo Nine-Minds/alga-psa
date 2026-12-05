@@ -121,7 +121,15 @@ export const action1AssetDeviceActions: RmmAssetDeviceActions = {
         session = await target.client.getRemoteSession(target.organizationId, ref.deviceId, started.id);
       }
       if (!session.connected || !session.remote_session) {
-        throw new Action1Error('Action1 did not connect the remote session in time. Try again, or open the endpoint in the Action1 console.');
+        // The agent may simply never answer — asleep, offline since the last
+        // sync, or held back by ETP. A technician who has waited out the poll
+        // budget is sent to the endpoint in the console rather than to a
+        // generic failure: the same landing place as a refusal.
+        logger.warn('[Action1] remote session did not connect; returning the console link', {
+          tenant: ref.tenant, assetId: ref.assetId, endpointId: ref.deviceId,
+          organizationId: target.organizationId, sessionStarted: Boolean(started.id),
+        });
+        return deepLink();
       }
       return validateAction1RemoteUrl(session.remote_session);
     } catch (error) {

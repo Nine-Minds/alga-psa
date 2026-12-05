@@ -268,10 +268,14 @@ Remote desktop is offered only for Windows endpoints — Action1 states Mac and
 Linux endpoints are not supported — and the decision is made from what the last
 sync stored, so opening the Remote Access menu costs no API call.
 
-If Action1 refuses to start the session (HTTP 401/403, which is what both a
-missing `remote_connect` permission and an ETP signature requirement look
-like), Alga returns a console deep link instead:
+If the session does not come up, Alga returns a console deep link instead:
 `{regionOrigin}/console/endpoints?limit=20&from=0&org={orgId}&filter={endpointName}`.
+That covers both ways it can fail to come up — Action1 refusing to start it
+(HTTP 401/403, which is what both a missing `remote_connect` permission and an
+ETP signature requirement look like) and an agent that never answers within
+the 30-second poll budget, which is what an endpoint asleep or offline since
+the last sync looks like. A session URL that is present but untrusted is a
+different matter and is refused outright rather than swapped for the link.
 The filter is the name Action1 reported at the last sync, stored on the asset's
 external mapping, so renaming the asset in Alga does not break the link; the
 Alga asset name is used only when no synced name is on file yet.
