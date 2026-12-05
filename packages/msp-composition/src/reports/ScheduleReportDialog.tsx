@@ -16,11 +16,11 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
-import { CustomSelect } from '@alga-psa/ui/components/CustomSelect';
+import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
-import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
+import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   findSchedulableReport,
@@ -61,8 +61,10 @@ const WEEKDAY_KEYS = [
   { value: '7', key: 'scheduledReports.weekday.sunday', defaultValue: 'Sunday' },
 ];
 
-function isActionError(value: unknown): boolean {
-  return Boolean(value && typeof value === 'object' && (value as { success?: unknown }).success === false);
+
+/** A returned action refusal, as the errorHandling payloads actually shape it. */
+function isRefusal(value: unknown): boolean {
+  return isActionMessageError(value) || isActionPermissionError(value);
 }
 
 export default function ScheduleReportDialog({
@@ -126,7 +128,7 @@ export default function ScheduleReportDialog({
     listReportScheduleRecipientOptions(reportId, clientId)
       .then((result) => {
         if (cancelled) return;
-        if (isActionError(result)) {
+        if (isRefusal(result)) {
           setUserOptions([]);
           setError(getErrorMessage(result));
           return;
@@ -155,7 +157,7 @@ export default function ScheduleReportDialog({
     let cancelled = false;
     listReportScheduleContactOptions(reportId, clientId)
       .then((result) => {
-        if (cancelled || isActionError(result)) return;
+        if (cancelled || isRefusal(result)) return;
         setContactOptions(
           (result as Array<{ contactId: string; name: string; email: string | null }>).map((option) => ({
             id: option.contactId,
@@ -218,7 +220,7 @@ export default function ScheduleReportDialog({
       const result = schedule
         ? await updateReportSchedule(schedule.scheduleId, payload)
         : await createReportSchedule(payload);
-      if (isActionError(result)) {
+      if (isRefusal(result)) {
         setError(getErrorMessage(result));
         return;
       }

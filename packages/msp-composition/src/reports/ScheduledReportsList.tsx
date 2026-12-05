@@ -15,7 +15,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
+import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   findSchedulableReport,
@@ -80,9 +80,6 @@ const PAUSED_REASON_LABELS: Record<PausedReason, { key: string; defaultValue: st
   },
 };
 
-function isActionError(value: unknown): boolean {
-  return Boolean(value && typeof value === 'object' && (value as { success?: unknown }).success === false);
-}
 
 function describeCadence(schedule: ReportSchedule, t: TranslateFn): string {
   if (schedule.recurrence.frequency === 'weekly') {
@@ -104,6 +101,11 @@ function describeCadence(schedule: ReportSchedule, t: TranslateFn): string {
   });
 }
 
+/** A returned action refusal, as the errorHandling payloads actually shape it. */
+function isRefusal(value: unknown): boolean {
+  return isActionMessageError(value) || isActionPermissionError(value);
+}
+
 export default function ScheduledReportsList() {
   const { t } = useTranslation('msp/reports');
   const { formatDate } = useFormatters();
@@ -117,7 +119,7 @@ export default function ScheduledReportsList() {
   const load = useCallback(async () => {
     try {
       const result = await listReportSchedules();
-      if (isActionError(result)) {
+      if (isRefusal(result)) {
         setError(getErrorMessage(result));
         setSchedules([]);
         return;
@@ -144,7 +146,7 @@ export default function ScheduledReportsList() {
       setNotice(null);
       try {
         const result = await run();
-        if (isActionError(result)) {
+        if (isRefusal(result)) {
           setError(getErrorMessage(result));
           return;
         }
@@ -198,11 +200,15 @@ export default function ScheduledReportsList() {
             {t('scheduledReports.loading', { defaultValue: 'Loading scheduled reports…' })}
           </p>
         ) : schedules.length === 0 ? (
-          <p className="text-sm text-[rgb(var(--color-text-500))]">
-            {t('scheduledReports.empty', {
-              defaultValue: 'Nothing is scheduled yet. Use "Schedule" on a report above.',
-            })}
-          </p>
+          // Only an invitation when the list really is empty: a refusal above
+          // already says why there is nothing here.
+          error ? null : (
+            <p className="text-sm text-[rgb(var(--color-text-500))]">
+              {t('scheduledReports.empty', {
+                defaultValue: 'Nothing is scheduled yet. Use "Schedule" on a report above.',
+              })}
+            </p>
+          )
         ) : (
           <div className="divide-y divide-[rgb(var(--color-border-200))]">
             {schedules.map((schedule) => {
