@@ -58,6 +58,10 @@
     "./lib/tenantSupportContact": {
       "types": "./src/lib/tenantSupportContact.ts",
       "import": "./src/lib/tenantSupportContact.ts"
+    },
+    "./lib/supportContactDisplay": {
+      "types": "./src/lib/supportContactDisplay.ts",
+      "import": "./src/lib/supportContactDisplay.ts"
     }
   },
   "scripts": {

@@ -23,7 +23,12 @@ vi.mock('@alga-psa/db', () => ({
   })),
 }));
 
-import { fetchTenantDefaultCompanyLocationRow, resolveTenantSupportContact } from './tenantSupportContact';
+import {
+  fetchTenantDefaultCompanyLocationRow,
+  parseSupportContactDisplay,
+  resolveTenantSupportContact,
+  SUPPORT_CONTACT_DISPLAY_NONE,
+} from './tenantSupportContact';
 
 const knex: any = { raw: vi.fn((value: string) => value) };
 
@@ -62,6 +67,10 @@ describe('fetchTenantDefaultCompanyLocationRow', () => {
   });
 });
 
+// The panel publishes nothing by default, so every resolution case has to say
+// which lines the admin ticked.
+const everyLine = { phone: true, email: true, address: true };
+
 describe('resolveTenantSupportContact', () => {
   beforeEach(() => {
     state.rows = { tenant_companies: { ...office } };
@@ -75,6 +84,7 @@ describe('resolveTenantSupportContact', () => {
     const contact = await resolveTenantSupportContact(knex, 'tenant-1', {
       supportEmail: 'help@managednerds.test',
       supportPhone: '+1 800 555 0199',
+      supportContactDisplay: everyLine,
     });
 
     expect(contact).toEqual({
@@ -88,6 +98,7 @@ describe('resolveTenantSupportContact', () => {
     const contact = await resolveTenantSupportContact(knex, 'tenant-1', {
       supportPhone: '+1 800 555 0199',
       supportEmail: '   ',
+      supportContactDisplay: everyLine,
     });
 
     expect(contact).toMatchObject({
@@ -97,7 +108,9 @@ describe('resolveTenantSupportContact', () => {
   });
 
   it('falls back to the location for both fields when nothing was typed', async () => {
-    const contact = await resolveTenantSupportContact(knex, 'tenant-1', {});
+    const contact = await resolveTenantSupportContact(knex, 'tenant-1', {
+      supportContactDisplay: everyLine,
+    });
 
     expect(contact).toMatchObject({
       phone: '+1 206 555 0100',
@@ -108,7 +121,7 @@ describe('resolveTenantSupportContact', () => {
   });
 
   it('asks for the default location first, unlike the billing-address order', async () => {
-    await resolveTenantSupportContact(knex, 'tenant-1', {});
+    await resolveTenantSupportContact(knex, 'tenant-1', { supportContactDisplay: everyLine });
 
     expect(state.orderByRaw).toEqual([
       'cl.is_default DESC NULLS LAST, cl.is_billing_address DESC NULLS LAST',
@@ -116,7 +129,7 @@ describe('resolveTenantSupportContact', () => {
   });
 
   it('only looks at the tenant\'s own company, and never a deleted one', async () => {
-    await resolveTenantSupportContact(knex, 'tenant-1', {});
+    await resolveTenantSupportContact(knex, 'tenant-1', { supportContactDisplay: everyLine });
 
     expect(state.wheres).toEqual([{ 'tc.is_default': true }]);
     expect(state.whereNulls).toEqual(['tc.deleted_at']);
@@ -127,7 +140,10 @@ describe('resolveTenantSupportContact', () => {
     state.rows = {};
 
     await expect(
-      resolveTenantSupportContact(knex, 'tenant-1', { supportEmail: 'help@managednerds.test' }),
+      resolveTenantSupportContact(knex, 'tenant-1', {
+        supportEmail: 'help@managednerds.test',
+        supportContactDisplay: everyLine,
+      }),
     ).resolves.toEqual({
       phone: null,
       email: 'help@managednerds.test',
@@ -138,15 +154,68 @@ describe('resolveTenantSupportContact', () => {
   it('survives a default company with no locations', async () => {
     state.rows = { tenant_companies: { client_id: 'tenant-client', client_name: 'Managed Nerds' } };
 
-    await expect(resolveTenantSupportContact(knex, 'tenant-1', {})).resolves.toBeNull();
+    await expect(
+      resolveTenantSupportContact(knex, 'tenant-1', { supportContactDisplay: everyLine }),
+    ).resolves.toBeNull();
   });
 
   it('returns null when neither branding nor a location says anything', async () => {
     state.rows = {};
 
-    await expect(resolveTenantSupportContact(knex, 'tenant-1', {})).resolves.toBeNull();
     await expect(
-      resolveTenantSupportContact(knex, 'tenant-1', { supportEmail: '', supportPhone: '  ' }),
+      resolveTenantSupportContact(knex, 'tenant-1', { supportContactDisplay: everyLine }),
     ).resolves.toBeNull();
+    await expect(
+      resolveTenantSupportContact(knex, 'tenant-1', {
+        supportEmail: '',
+        supportPhone: '  ',
+        supportContactDisplay: everyLine,
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it('publishes nothing until a line is ticked, and skips the lookup', async () => {
+    for (const display of [undefined, {}, { phone: false, email: false, address: false }, 'yes']) {
+      await expect(
+        resolveTenantSupportContact(knex, 'tenant-1', {
+          supportEmail: 'help@managednerds.test',
+          supportPhone: '+1 800 555 0199',
+          supportContactDisplay: display,
+        }),
+      ).resolves.toBeNull();
+    }
+
+    // Nothing to publish means nothing to look up.
+    expect(state.orderByRaw).toEqual([]);
+  });
+
+  it('leaves out the lines the admin did not tick', async () => {
+    await expect(
+      resolveTenantSupportContact(knex, 'tenant-1', {
+        supportEmail: 'help@managednerds.test',
+        supportPhone: '+1 800 555 0199',
+        supportContactDisplay: { phone: true, email: false, address: false },
+      }),
+    ).resolves.toEqual({ phone: '+1 800 555 0199', email: null, address: null });
+
+    await expect(
+      resolveTenantSupportContact(knex, 'tenant-1', {
+        supportContactDisplay: { phone: false, email: false, address: true },
+      }),
+    ).resolves.toEqual({
+      phone: null,
+      email: null,
+      address: expect.stringContaining('Seattle'),
+    });
+  });
+
+  it('only accepts a literal true from the stored settings bag', async () => {
+    expect(parseSupportContactDisplay({ phone: 'true', email: 1, address: true })).toEqual({
+      phone: false,
+      email: false,
+      address: true,
+    });
+    expect(parseSupportContactDisplay(null)).toEqual(SUPPORT_CONTACT_DISPLAY_NONE);
+    expect(parseSupportContactDisplay([true])).toEqual(SUPPORT_CONTACT_DISPLAY_NONE);
   });
 });

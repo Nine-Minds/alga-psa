@@ -36,6 +36,7 @@ export async function readTenantPortalSettings(tenant: string): Promise<{
   theme: unknown;
   supportEmail: unknown;
   supportPhone: unknown;
+  supportContactDisplay: unknown;
 } | null> {
   const { knex } = await createTenantKnex(tenant);
   const row = await tenantDb(knex, tenant).table('tenant_settings').select('settings').first();
@@ -48,6 +49,8 @@ export async function readTenantPortalSettings(tenant: string): Promise<{
     // Stored at the top level of `settings`, not inside `branding`.
     supportEmail: settings.supportEmail,
     supportPhone: settings.supportPhone,
+    // Which of those lines (and the company address) the portal may print.
+    supportContactDisplay: settings.supportContactDisplay,
   };
 }
 

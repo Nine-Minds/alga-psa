@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
     },
     supportEmail: 'help@example.test',
     supportPhone: '+15551234567',
+    supportContactDisplay: { phone: true, email: true, address: true },
   },
   // The support contact lookup reads the tenant's own company, so the table
   // mock has to answer per table rather than hand back settings every time.
@@ -54,6 +55,7 @@ describe('tenant branding response projection', () => {
       nested: { credential: 'private' },
       unexpected: ['private'],
     };
+    state.settings.supportContactDisplay = { phone: true, email: true, address: true };
   });
 
   it('projects authenticated and public branding responses using the same allow-list', async () => {
@@ -83,5 +85,19 @@ describe('tenant branding response projection', () => {
     });
     // Unauthenticated and caller-supplied tenant id: branding allow-list only.
     await expect(getTenantBrandingByIdAction('tenant-a')).resolves.not.toHaveProperty('supportContact');
+  });
+
+  it('returns the display choice to the settings form and withholds a contact nobody published', async () => {
+    await expect(getTenantBrandingAction()).resolves.toMatchObject({
+      supportContactDisplay: { phone: true, email: true, address: true },
+    });
+
+    state.settings.supportContactDisplay = { phone: false, email: false, address: false };
+
+    const unpublished = await getTenantBrandingAction();
+    expect(unpublished).not.toHaveProperty('supportContact');
+    expect(unpublished).toMatchObject({
+      supportContactDisplay: { phone: false, email: false, address: false },
+    });
   });
 });

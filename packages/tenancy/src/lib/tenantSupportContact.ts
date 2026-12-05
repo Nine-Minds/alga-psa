@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { displayAddressField, displayCountry, formatPostalAddress } from '@alga-psa/core';
+import { parseSupportContactDisplay } from './supportContactDisplay';
 
 /**
  * Which location of the tenant's own company a caller wants.
@@ -87,25 +88,46 @@ export interface TenantSupportContact {
   address: string | null;
 }
 
+/** Which of those lines the admin chose to publish. */
+export {
+  parseSupportContactDisplay,
+  SUPPORT_CONTACT_DISPLAY_NONE,
+  type TenantSupportContactDisplay,
+} from './supportContactDisplay';
+
 /**
  * The contact a client should reach the MSP on, resolved field by field: what
  * the admin typed under Settings -> Client Portal -> Branding wins, and each
  * field left blank falls back to the tenant's own company location. There is no
  * support-address field, so the address always comes from that location.
  *
- * Null when nothing at all resolves — the portal then prints no block.
+ * Only the lines the admin ticked are resolved at all, so an unpublished field
+ * never reaches a portal client. Null when nothing is ticked or nothing
+ * resolves — the portal then prints no block.
  */
 export async function resolveTenantSupportContact(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
-  support: { supportEmail?: unknown; supportPhone?: unknown },
+  support: { supportEmail?: unknown; supportPhone?: unknown; supportContactDisplay?: unknown },
 ): Promise<TenantSupportContact | null> {
+  const display = parseSupportContactDisplay(support.supportContactDisplay);
+
+  // Nothing published: skip the lookup entirely, which is every tenant that
+  // has not opted in.
+  if (!display.phone && !display.email && !display.address) {
+    return null;
+  }
+
   const location = await fetchTenantDefaultCompanyLocationRow(knexOrTrx, tenant, 'default');
 
   const contact: TenantSupportContact = {
-    phone: asTrimmedString(support.supportPhone) || asTrimmedString(location?.phone) || null,
-    email: asTrimmedString(support.supportEmail) || asTrimmedString(location?.email) || null,
-    address: buildLocationAddress(location),
+    phone: display.phone
+      ? asTrimmedString(support.supportPhone) || asTrimmedString(location?.phone) || null
+      : null,
+    email: display.email
+      ? asTrimmedString(support.supportEmail) || asTrimmedString(location?.email) || null
+      : null,
+    address: display.address ? buildLocationAddress(location) : null,
   };
 
   return contact.phone || contact.email || contact.address ? contact : null;

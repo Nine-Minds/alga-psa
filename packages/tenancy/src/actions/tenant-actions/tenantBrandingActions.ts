@@ -9,7 +9,11 @@ import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { requireTenantSettingsUpdate } from './tenantSettingsAuthorization';
 import { sanitizePortalBranding } from '../../lib/sanitizePortalBranding';
-import { resolveTenantSupportContact } from '../../lib/tenantSupportContact';
+import {
+  parseSupportContactDisplay,
+  resolveTenantSupportContact,
+  type TenantSupportContactDisplay,
+} from '../../lib/tenantSupportContact';
 
 export type PortalHeroGradient = 'primary-shades' | 'primary-secondary';
 export type PortalSidebarStyle = 'default' | 'primary' | 'secondary' | 'custom';
@@ -56,11 +60,17 @@ export interface TenantBranding {
   supportEmail?: string;
   supportPhone?: string;
   /**
+   * Which "Need help?" lines the admin ticked in the settings form. Opt-in, so
+   * a tenant that never saved these shows no panel at all.
+   */
+  supportContactDisplay?: TenantSupportContactDisplay;
+  /**
    * The support contact the client portal prints under "Need help?", already
    * resolved: what the admin typed wins per field, anything left blank falls
-   * back to the tenant's default company location. Kept apart from the raw
-   * supportEmail/supportPhone above so the settings form still shows exactly
-   * what was typed. Never stored — resolved on read.
+   * back to the tenant's default company location, and unticked lines are left
+   * out. Kept apart from the raw supportEmail/supportPhone above so the
+   * settings form still shows exactly what was typed. Never stored — resolved
+   * on read.
    */
   supportContact?: {
     phone: string | null;
@@ -107,6 +117,8 @@ async function projectBrandingWithSupportContact(
 
   return {
     ...(branding ?? {}),
+    // The admin's own choice, so the settings form can tick the right boxes.
+    supportContactDisplay: parseSupportContactDisplay(settings?.supportContactDisplay),
     ...(supportContact ? { supportContact } : {}),
   } as TenantBranding;
 }
@@ -159,10 +171,15 @@ export const updateTenantBrandingAction = withAuth(async (user: IUserWithRoles, 
   // Build updated settings with branding and computed styles.
   // supportEmail/supportPhone live at the top level of `settings` because
   // that's what appointmentHelpers.getTenantSettings reads (contactEmail/Phone fallbacks).
+  // The display choice sits beside them, since it governs those two values plus
+  // the company address they fall back to.
   const updatedSettings = {
     ...existingSettings,
     supportEmail: branding.supportEmail ?? existingSettings.supportEmail ?? '',
     supportPhone: branding.supportPhone ?? existingSettings.supportPhone ?? '',
+    supportContactDisplay: parseSupportContactDisplay(
+      branding.supportContactDisplay ?? existingSettings.supportContactDisplay,
+    ),
     branding: {
       logoUrl: branding.logoUrl,
       logoDarkUrl,

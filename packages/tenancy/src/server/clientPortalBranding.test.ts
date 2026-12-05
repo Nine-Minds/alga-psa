@@ -36,6 +36,7 @@ describe('client portal branding', () => {
       branding: { clientName: 'Example', primaryColor: '#123456', nested: { credential: 'private' } },
       supportEmail: 'help@example.test',
       supportPhone: '+15551234567',
+      supportContactDisplay: { phone: true, email: true, address: true },
     };
     state.tenantCompanyRow = { phone: '+15559999999', email: 'office@example.test', city: 'Toronto' };
 
@@ -51,7 +52,26 @@ describe('client portal branding', () => {
     });
   });
 
+  it('prints only the lines the admin ticked', async () => {
+    state.settings = {
+      branding: { clientName: 'Example' },
+      supportEmail: 'help@example.test',
+      supportPhone: '+15551234567',
+      supportContactDisplay: { phone: false, email: true, address: false },
+    };
+    state.tenantCompanyRow = { phone: '+15559999999', email: 'office@example.test', city: 'Toronto' };
+
+    const branding = await getClientPortalBrandingByTenantId('tenant-a');
+
+    expect(branding?.supportContact).toEqual({
+      phone: null,
+      email: 'help@example.test',
+      address: null,
+    });
+  });
+
   it('still returns the contact for a tenant that never saved branding', async () => {
+    state.settings = { supportContactDisplay: { phone: true, email: true, address: false } };
     state.tenantCompanyRow = { phone: '+15559999999', email: 'office@example.test' };
 
     const branding = await getClientPortalBrandingByTenantId('tenant-a');
@@ -61,6 +81,13 @@ describe('client portal branding', () => {
       email: 'office@example.test',
       address: null,
     });
+  });
+
+  it('publishes nothing for a tenant that never opted in', async () => {
+    state.settings = { supportEmail: 'help@example.test' };
+    state.tenantCompanyRow = { phone: '+15559999999', email: 'office@example.test', city: 'Toronto' };
+
+    await expect(getClientPortalBrandingByTenantId('tenant-a')).resolves.toBeNull();
   });
 
   it('returns null when there is neither branding nor a contact', async () => {
