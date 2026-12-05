@@ -1,0 +1,596 @@
+/**
+ * syncHuduKbRealmCore — the Hudu article ↔ in-app document two-way sync.
+ *
+ * The Hudu client, the mapping persistence and the document models are faked;
+ * the realm resolution, direction logic, echo suppression, newest-wins, draft
+ * handling and the stale rule are REAL.
+ */
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const TENANT = 'tenant-hudu-kb';
+const ACTOR = 'actor-user';
+const CLIENT = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+const HUDU_COMPANY = '1';
+
+const createTenantKnexMock = vi.fn();
+const resolveHuduCompanyIdForClientMock = vi.fn();
+const getArticlesMock = vi.fn();
+const listAllArticlesMock = vi.fn();
+const getArticleMock = vi.fn();
+const createArticleMock = vi.fn();
+const updateArticleMock = vi.fn();
+const getHuduKbMappingRowsMock = vi.fn();
+const setHuduKbMappingRowMock = vi.fn();
+const updateMetadataMock = vi.fn();
+const documentInsertMock = vi.fn();
+const associationCreateMock = vi.fn();
+
+let documentRows: Array<Record<string, unknown>> = [];
+let blockRows: Array<Record<string, unknown>> = [];
+let insertedBlocks: Array<Record<string, unknown>> = [];
+let updatedBlocks: Array<Record<string, unknown>> = [];
+let updatedDocuments: Array<Record<string, unknown>> = [];
+
+function queryBuilder(table: string) {
+  const state: { ids?: string[]; filter: Record<string, unknown> } = { filter: {} };
+  const qb: Record<string, any> = {};
+  const rowsFor = () => {
+    const source =
+      table === 'documents' || table === 'documents as d'
+        ? documentRows
+        : table === 'document_block_content'
+          ? blockRows
+          : [];
+    return source.filter(
+      (row) =>
+        (!state.ids || state.ids.includes(String(row.document_id))) &&
+        Object.entries(state.filter).every(([key, value]) => {
+          const column = key.includes('.') ? key.split('.').pop() as string : key;
+          return row[column] === value;
+        })
+    );
+  };
+  qb.where = vi.fn((arg: Record<string, unknown> | string, value?: unknown) => {
+    if (typeof arg === 'string') {
+      state.filter[arg] = value;
+    } else {
+      Object.assign(state.filter, arg ?? {});
+    }
+    return qb;
+  });
+  qb.andWhere = qb.where;
+  qb.whereIn = vi.fn((_column: string, ids: string[]) => {
+    state.ids = ids.map(String);
+    return qb;
+  });
+  qb.orderBy = vi.fn(() => qb);
+  // Chainable like knex: listPushableDocuments calls .select() and THEN
+  // .andWhere() on the same builder, so select must not resolve here.
+  qb.select = vi.fn(() => qb);
+  qb.first = vi.fn(async () => rowsFor()[0]);
+  qb.insert = vi.fn(async (row: Record<string, unknown>) => {
+    if (table === 'document_block_content') insertedBlocks.push(row);
+    return [row];
+  });
+  qb.update = vi.fn(async (patch: Record<string, unknown>) => {
+    if (table === 'document_block_content') updatedBlocks.push({ ...state.filter, ...patch });
+    if (table === 'documents') updatedDocuments.push({ ...state.filter, ...patch });
+    return 1;
+  });
+  qb.then = (resolve: (rows: unknown[]) => unknown) => Promise.resolve(rowsFor()).then(resolve);
+  return qb;
+}
+
+const knexMock: any = vi.fn((table: string) => queryBuilder(table));
+knexMock.raw = vi.fn((sql: string, binding?: unknown) => ({ sql, binding }));
+
+vi.mock('server/src/lib/db', () => ({ createTenantKnex: createTenantKnexMock }));
+
+vi.mock('@alga-psa/db', () => ({
+  tenantDb: () => ({
+    table: (table: string) => queryBuilder(table),
+    tenantJoin: vi.fn(),
+  }),
+  withTransaction: async (_knex: unknown, callback: (trx: unknown) => unknown) =>
+    callback({ fn: { now: () => 'now()' } }),
+}));
+
+vi.mock('@alga-psa/core/logger', () => ({
+  default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('@alga-psa/documents/models/document', () => ({
+  default: { insert: documentInsertMock },
+}));
+vi.mock('@alga-psa/documents/models/documentAssociation', () => ({
+  default: { create: associationCreateMock },
+}));
+
+vi.mock('@ee/lib/integrations/hudu/huduClient', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  createHuduClient: async () => ({
+    getArticles: getArticlesMock,
+    listAllArticles: listAllArticlesMock,
+    getArticle: getArticleMock,
+    createArticle: createArticleMock,
+    updateArticle: updateArticleMock,
+  }),
+}));
+
+vi.mock('@ee/lib/integrations/hudu/companyMapping', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  resolveHuduCompanyIdForClient: resolveHuduCompanyIdForClientMock,
+}));
+
+vi.mock('@ee/lib/integrations/hudu/kbMapping', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  getHuduKbMappingRows: getHuduKbMappingRowsMock,
+  setHuduKbMappingRow: setHuduKbMappingRowMock,
+  updateHuduKbMappingMetadata: updateMetadataMock,
+}));
+
+vi.mock('@ee/lib/integrations/hudu/referenceData', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  buildHuduRecordUrl: () => 'https://hudu.example.com/a/kb-1',
+}));
+
+async function loadCore() {
+  return import('@ee/lib/integrations/hudu/kbSyncCore');
+}
+
+function config(direction: 'pull' | 'push' | 'two_way', overrides: Record<string, unknown> = {}) {
+  return {
+    settings: {
+      enabled: true,
+      direction,
+      include_central: false,
+      include_drafts: false,
+      push_unmapped: false,
+      conflict_winner: 'alga' as const,
+      ...overrides,
+    },
+    baseUrl: 'https://hudu.example.com',
+  } as never;
+}
+
+function article(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 5,
+    company_id: 1,
+    name: 'VPN Setup Guide',
+    content: '<h2>VPN</h2><p>Install the client.</p>',
+    draft: false,
+    archived: false,
+    updated_at: '2026-12-02T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function mappingRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'kbmap-1',
+    tenant: TENANT,
+    integration_type: 'hudu',
+    alga_entity_type: 'document',
+    alga_entity_id: 'doc-1',
+    external_entity_id: '5',
+    external_realm_id: HUDU_COMPANY,
+    sync_status: 'manual_link',
+    last_synced_at: null,
+    metadata: {},
+    created_at: 'x',
+    updated_at: 'x',
+    document_name: 'VPN Setup Guide',
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  documentRows = [];
+  blockRows = [];
+  insertedBlocks = [];
+  updatedBlocks = [];
+  updatedDocuments = [];
+  createTenantKnexMock.mockResolvedValue({ knex: knexMock, tenant: TENANT });
+  resolveHuduCompanyIdForClientMock.mockResolvedValue(HUDU_COMPANY);
+  getArticlesMock.mockResolvedValue([]);
+  listAllArticlesMock.mockResolvedValue([]);
+  getHuduKbMappingRowsMock.mockResolvedValue([]);
+  updateMetadataMock.mockResolvedValue(1);
+  documentInsertMock.mockImplementation(async (_trx, doc) => ({ document_id: doc.document_id }));
+  associationCreateMock.mockResolvedValue({ association_id: 'assoc-1' });
+  setHuduKbMappingRowMock.mockImplementation(async (_knex, _tenant, input) => ({
+    ok: true,
+    mapping: mappingRow({
+      id: 'kbmap-new',
+      alga_entity_id: input.documentId,
+      external_entity_id: String(input.huduArticleId),
+      metadata: input.metadata ?? {},
+    }),
+  }));
+});
+
+describe('gates and realm resolution', () => {
+  it('returns disabled when the KB sync is off', async () => {
+    const { syncHuduKbRealmCore } = await loadCore();
+    expect(
+      await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull', { enabled: false }) })
+    ).toEqual({ state: 'disabled' });
+    expect(getArticlesMock).not.toHaveBeenCalled();
+  });
+
+  it('returns unmapped when the client has no Hudu company', async () => {
+    resolveHuduCompanyIdForClientMock.mockResolvedValue(null);
+    const { syncHuduKbRealmCore } = await loadCore();
+    expect(await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') })).toEqual({
+      state: 'unmapped',
+    });
+  });
+
+  it('reads the company list for a client realm', async () => {
+    const { syncHuduKbRealmCore } = await loadCore();
+    await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+    expect(getArticlesMock).toHaveBeenCalledWith(1);
+    expect(listAllArticlesMock).not.toHaveBeenCalled();
+  });
+
+  it('walks the global pages and keeps only company-less articles for the central realm', async () => {
+    listAllArticlesMock.mockResolvedValue([
+      article({ id: 90, company_id: null, name: 'MSP Playbook' }),
+      article({ id: 91, company_id: 1, name: 'Client doc' }),
+    ]);
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, null, { config: config('pull') });
+
+    expect(getArticlesMock).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ state: 'ok', created: 1 });
+    expect(setHuduKbMappingRowMock).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      expect.objectContaining({ huduArticleId: 90, huduCompanyId: null })
+    );
+  });
+});
+
+describe('pull', () => {
+  it('creates a document with block content under the Hudu KB folder and associates the client', async () => {
+    getArticlesMock.mockResolvedValue([article()]);
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    expect(result).toMatchObject({ state: 'ok', created: 1 });
+    expect(documentInsertMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        document_name: 'VPN Setup Guide',
+        folder_path: 'Hudu KB',
+        created_by: ACTOR,
+        tenant: TENANT,
+      })
+    );
+    expect(associationCreateMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ entity_id: CLIENT, entity_type: 'client' })
+    );
+    // The body really was converted to blocks, not stored as HTML.
+    const blocks = JSON.parse(String(insertedBlocks[0].block_data));
+    expect(blocks[0].type).toBe('heading');
+  });
+
+  it('creates a tenant-level document (no association) for the central KB', async () => {
+    listAllArticlesMock.mockResolvedValue([article({ id: 90, company_id: null })]);
+    const { syncHuduKbRealmCore } = await loadCore();
+    await syncHuduKbRealmCore(TENANT, ACTOR, null, { config: config('pull') });
+    expect(associationCreateMock).not.toHaveBeenCalled();
+  });
+
+  it('skips drafts unless include_drafts is on', async () => {
+    getArticlesMock.mockResolvedValue([article({ draft: true })]);
+    const { syncHuduKbRealmCore } = await loadCore();
+
+    const skipped = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+    expect(skipped).toMatchObject({ state: 'ok', skipped: 1, created: 0 });
+
+    const included = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, {
+      config: config('pull', { include_drafts: true }),
+    });
+    expect(included).toMatchObject({ state: 'ok', created: 1 });
+  });
+
+  it('falls back to a single GET when the list payload carries no body', async () => {
+    getArticlesMock.mockResolvedValue([{ ...article(), content: undefined }]);
+    getArticleMock.mockResolvedValue(article({ content: '<p>Fetched body.</p>' }));
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    expect(getArticleMock).toHaveBeenCalledWith(5);
+    expect(result).toMatchObject({ state: 'ok', created: 1 });
+  });
+
+  it('updates the mapped document when the Hudu body changed', async () => {
+    getArticlesMock.mockResolvedValue([article({ content: '<p>Updated body.</p>' })]);
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow()]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'VPN Setup Guide', updated_at: '2026-12-01T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-1', block_data: '[]', content_id: 'c-1' }];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    expect(result).toMatchObject({ state: 'ok', updated: 1, created: 0 });
+    expect(updatedBlocks.length).toBe(1);
+    expect(updatedDocuments[0]).toMatchObject({ document_name: 'VPN Setup Guide', edited_by: ACTOR });
+  });
+
+  it('ECHO SUPPRESSION: skips an article whose body equals our last push', async () => {
+    const { huduPayloadHash } = await import('@ee/lib/integrations/hudu/syncFingerprint');
+    const current = article();
+    const hash = huduPayloadHash({ name: current.name, content: current.content });
+
+    getArticlesMock.mockResolvedValue([current]);
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow({ metadata: { last_push_hash: hash } })]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'Something else', updated_at: '2026-12-01T10:00:00.000Z' },
+    ];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    expect(result).toMatchObject({ state: 'ok', skipped: 1, updated: 0 });
+    expect(updatedBlocks.length).toBe(0);
+  });
+
+  it('archived in Hudu ⇒ stale mapping, document untouched', async () => {
+    getArticlesMock.mockResolvedValue([article({ archived: true })]);
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow()]);
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    expect(result).toMatchObject({ state: 'ok', stale: 1 });
+    expect(updateMetadataMock).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      'kbmap-1',
+      { stale: true },
+      expect.any(String)
+    );
+    expect(updatedBlocks.length).toBe(0);
+  });
+
+  it('a vanished article flags the mapping stale and never deletes the document', async () => {
+    getArticlesMock.mockResolvedValue([]);
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow()]);
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    expect(result).toMatchObject({ state: 'ok', stale: 1 });
+  });
+});
+
+describe('push', () => {
+  const blockData = JSON.stringify([
+    { type: 'heading', props: { level: 2 }, content: [{ type: 'text', text: 'Runbook', styles: {} }] },
+    { type: 'paragraph', content: [{ type: 'text', text: 'Step one.', styles: {} }] },
+  ]);
+
+  it('updates the mapped Hudu article with serialized HTML', async () => {
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow()]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'Runbook', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-1', block_data: blockData }];
+    updateArticleMock.mockResolvedValue({ id: 5, name: 'Runbook', updated_at: 'x' });
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    expect(result).toMatchObject({ state: 'ok', pushedUpdated: 1 });
+    expect(updateArticleMock).toHaveBeenCalledWith(5, {
+      name: 'Runbook',
+      content: '<h2>Runbook</h2><p>Step one.</p>',
+    });
+  });
+
+  it('creates a Hudu article for an unmapped folder document only when push_unmapped is on', async () => {
+    documentRows = [
+      {
+        document_id: 'doc-2',
+        document_name: 'New Runbook',
+        folder_path: 'Hudu KB',
+        updated_at: '2026-12-05T10:00:00.000Z',
+        // Joined document_associations columns: the folder scan inner-joins
+        // them to restrict the push to this client's documents.
+        entity_type: 'client',
+        entity_id: CLIENT,
+      },
+    ];
+    blockRows = [{ document_id: 'doc-2', block_data: blockData }];
+    createArticleMock.mockResolvedValue({ id: 99, name: 'New Runbook', updated_at: 'x' });
+
+    const { syncHuduKbRealmCore } = await loadCore();
+
+    const off = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+    expect(off).toMatchObject({ state: 'ok', pushedCreated: 0 });
+    expect(createArticleMock).not.toHaveBeenCalled();
+
+    const on = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, {
+      config: config('push', { push_unmapped: true }),
+    });
+    expect(on).toMatchObject({ state: 'ok', pushedCreated: 1 });
+    expect(createArticleMock).toHaveBeenCalledWith({
+      name: 'New Runbook',
+      content: '<h2>Runbook</h2><p>Step one.</p>',
+      company_id: 1,
+    });
+  });
+
+  it('omits company_id when pushing to the central KB', async () => {
+    documentRows = [
+      {
+        document_id: 'doc-3',
+        document_name: 'MSP Playbook',
+        folder_path: 'Hudu KB',
+        updated_at: '2026-12-05T10:00:00.000Z',
+      },
+    ];
+    blockRows = [{ document_id: 'doc-3', block_data: blockData }];
+    createArticleMock.mockResolvedValue({ id: 100, name: 'MSP Playbook', updated_at: 'x' });
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    await syncHuduKbRealmCore(TENANT, ACTOR, null, { config: config('push', { push_unmapped: true }) });
+
+    expect(createArticleMock).toHaveBeenCalledWith({
+      name: 'MSP Playbook',
+      content: '<h2>Runbook</h2><p>Step one.</p>',
+    });
+  });
+
+  it('ignores a document with no block content (a file upload, not an article)', async () => {
+    documentRows = [
+      {
+        document_id: 'doc-4',
+        document_name: 'invoice.pdf',
+        folder_path: 'Hudu KB',
+        updated_at: '2026-12-05T10:00:00.000Z',
+        entity_type: 'client',
+        entity_id: CLIENT,
+      },
+    ];
+    blockRows = [];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, {
+      config: config('push', { push_unmapped: true }),
+    });
+
+    expect(result).toMatchObject({ state: 'ok', pushedCreated: 0 });
+    expect(createArticleMock).not.toHaveBeenCalled();
+  });
+
+  it('ECHO SUPPRESSION: skips a document whose body equals our last push', async () => {
+    const { huduPayloadHash } = await import('@ee/lib/integrations/hudu/syncFingerprint');
+    const hash = huduPayloadHash({ name: 'Runbook', content: '<h2>Runbook</h2><p>Step one.</p>' });
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow({ metadata: { last_push_hash: hash } })]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'Runbook', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-1', block_data: blockData }];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    expect(result).toMatchObject({ state: 'ok', skipped: 1, pushedUpdated: 0 });
+    expect(updateArticleMock).not.toHaveBeenCalled();
+  });
+
+  it('isolates a per-record Hudu failure and keeps going', async () => {
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow()]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'Runbook', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-1', block_data: blockData }];
+    updateArticleMock.mockRejectedValue(new Error('422 validation'));
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    expect(result).toMatchObject({ state: 'ok', failed: 1 });
+  });
+});
+
+describe('two_way newest-wins', () => {
+  const blockData = JSON.stringify([
+    { type: 'paragraph', content: [{ type: 'text', text: 'Alga body.', styles: {} }] },
+  ]);
+
+  it('Hudu newer ⇒ the document is rewritten from Hudu', async () => {
+    getArticlesMock.mockResolvedValue([article({ updated_at: '2026-12-05T10:00:00.000Z' })]);
+    getHuduKbMappingRowsMock.mockResolvedValue([
+      mappingRow({
+        metadata: {
+          alga_updated_at: '2026-12-01T10:00:00.000Z',
+          hudu_updated_at: '2026-12-01T10:00:00.000Z',
+        },
+      }),
+    ]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'VPN Setup Guide', updated_at: '2026-12-01T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-1', block_data: blockData }];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('two_way') });
+
+    expect(result).toMatchObject({ state: 'ok', updated: 1, pushedUpdated: 0 });
+    expect(updateArticleMock).not.toHaveBeenCalled();
+  });
+
+  it('AlgaPSA newer ⇒ Hudu is rewritten from the document', async () => {
+    getArticlesMock.mockResolvedValue([article({ updated_at: '2026-12-01T10:00:00.000Z' })]);
+    getHuduKbMappingRowsMock.mockResolvedValue([
+      mappingRow({
+        metadata: {
+          alga_updated_at: '2026-12-01T10:00:00.000Z',
+          hudu_updated_at: '2026-12-01T10:00:00.000Z',
+        },
+      }),
+    ]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'VPN Setup Guide', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-1', block_data: blockData }];
+    updateArticleMock.mockResolvedValue({ id: 5, name: 'VPN Setup Guide', updated_at: 'x' });
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('two_way') });
+
+    expect(result).toMatchObject({ state: 'ok', pushedUpdated: 1, updated: 0 });
+    expect(updatedBlocks.length).toBe(0);
+  });
+
+  it('both changed ⇒ conflict flagged and the configured winner writes', async () => {
+    getArticlesMock.mockResolvedValue([article({ updated_at: '2026-12-04T10:00:00.000Z' })]);
+    getHuduKbMappingRowsMock.mockResolvedValue([
+      mappingRow({
+        metadata: {
+          alga_updated_at: '2026-12-01T10:00:00.000Z',
+          hudu_updated_at: '2026-12-01T10:00:00.000Z',
+        },
+      }),
+    ]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'VPN Setup Guide', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-1', block_data: blockData }];
+    updateArticleMock.mockResolvedValue({ id: 5, name: 'VPN Setup Guide', updated_at: 'x' });
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('two_way') });
+
+    expect(result).toMatchObject({ state: 'ok', conflicts: 1, pushedUpdated: 1, updated: 0 });
+    expect(updateMetadataMock).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      'kbmap-1',
+      expect.objectContaining({ conflict: true }),
+      expect.any(String)
+    );
+  });
+});
+
+describe('transport failure', () => {
+  it('surfaces a typed error without throwing out of the core', async () => {
+    getArticlesMock.mockRejectedValue(new Error('Hudu rate limit exceeded (429).'));
+    const { syncHuduKbRealmCore } = await loadCore();
+    expect(
+      await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') })
+    ).toMatchObject({ state: 'error' });
+  });
+});

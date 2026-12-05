@@ -1,0 +1,204 @@
+/**
+ * Hudu article HTML ⇄ BlockNote conversion (Phase 3).
+ *
+ * The real @blocknote/server-util parser runs here (that is the point — a
+ * mocked parser would prove nothing about fidelity), so the HTML→blocks half
+ * does genuine round trips. The blocks→HTML half is the module's own
+ * serializer and is asserted structurally.
+ *
+ * The documented conversion limits are pinned as tests, not prose: remote
+ * images survive as URLs, unexportable blocks flatten to text, and script/style
+ * content is stripped in both directions.
+ */
+
+import { describe, expect, it } from 'vitest';
+import {
+  blockPlainText,
+  blocksToHuduHtml,
+  huduHtmlToBlocks,
+  parseBlockData,
+  sanitizeArticleHtml,
+  type HuduBlock,
+} from '@ee/lib/integrations/hudu/articleContent';
+
+describe('sanitizeArticleHtml', () => {
+  it('strips script, style, iframe and inline event handlers', () => {
+    const dirty = `
+      <p>Keep me</p>
+      <script>steal()</script>
+      <style>.x{color:red}</style>
+      <iframe src="https://evil.example.com"></iframe>
+      <a href="javascript:alert(1)" onclick="alert(2)">link</a>
+    `;
+    const clean = sanitizeArticleHtml(dirty);
+    expect(clean).toContain('Keep me');
+    expect(clean).not.toContain('steal()');
+    expect(clean).not.toContain('color:red');
+    expect(clean).not.toContain('evil.example.com');
+    expect(clean).not.toContain('onclick');
+    expect(clean).not.toContain('javascript:');
+  });
+
+  it('tolerates null/undefined bodies', () => {
+    expect(sanitizeArticleHtml(undefined as unknown as string)).toBe('');
+  });
+});
+
+describe('huduHtmlToBlocks (pull)', () => {
+  it('parses headings, paragraphs and lists into blocks', async () => {
+    const blocks = await huduHtmlToBlocks(
+      '<h2>VPN Setup</h2><p>Install the client.</p><ul><li>Download</li><li>Sign in</li></ul>'
+    );
+    const types = blocks.map((block) => block.type);
+    expect(types[0]).toBe('heading');
+    expect(types).toContain('paragraph');
+    expect(types.filter((type) => type === 'bulletListItem').length).toBe(2);
+    expect(blockPlainText(blocks[0])).toBe('VPN Setup');
+  });
+
+  it('keeps an inline Hudu-hosted image as a REMOTE url (documented limit)', async () => {
+    const url = 'https://hudu.localtest.me/rails/active_storage/blobs/abc/diagram.png';
+    const blocks = await huduHtmlToBlocks(`<p>Before</p><img src="${url}" alt="Network diagram" />`);
+    const image = blocks.find((block) => block.type === 'image');
+    expect(image).toBeTruthy();
+    expect((image?.props as { url?: string })?.url).toBe(url);
+  });
+
+  it('never carries script content into blocks', async () => {
+    const blocks = await huduHtmlToBlocks('<p>Safe</p><script>alert(1)</script>');
+    expect(JSON.stringify(blocks)).not.toContain('alert(1)');
+  });
+
+  it('returns one empty paragraph for a blank body so the document is editable', async () => {
+    expect(await huduHtmlToBlocks('')).toEqual([
+      {
+        type: 'paragraph',
+        props: { textAlignment: 'left', backgroundColor: 'default', textColor: 'default' },
+        content: [],
+      },
+    ]);
+    expect((await huduHtmlToBlocks(null)).length).toBe(1);
+  });
+});
+
+describe('blocksToHuduHtml (push)', () => {
+  const paragraph = (text: string): HuduBlock => ({
+    type: 'paragraph',
+    content: [{ type: 'text', text, styles: {} }],
+  });
+
+  it('renders headings at their level and paragraphs as <p>', () => {
+    const html = blocksToHuduHtml([
+      { type: 'heading', props: { level: 3 }, content: [{ type: 'text', text: 'Runbook', styles: {} }] },
+      paragraph('Step one.'),
+    ]);
+    expect(html).toBe('<h3>Runbook</h3><p>Step one.</p>');
+  });
+
+  it('groups consecutive list items into one list and marks checklists', () => {
+    const html = blocksToHuduHtml([
+      { type: 'bulletListItem', content: [{ type: 'text', text: 'A', styles: {} }] },
+      { type: 'bulletListItem', content: [{ type: 'text', text: 'B', styles: {} }] },
+      { type: 'numberedListItem', content: [{ type: 'text', text: 'One', styles: {} }] },
+      { type: 'checkListItem', props: { checked: true }, content: [{ type: 'text', text: 'Done', styles: {} }] },
+      { type: 'checkListItem', props: { checked: false }, content: [{ type: 'text', text: 'Todo', styles: {} }] },
+    ]);
+    expect(html).toBe(
+      '<ul><li>A</li><li>B</li></ul><ol><li>One</li></ol><ul><li>[x] Done</li><li>[ ] Todo</li></ul>'
+    );
+  });
+
+  it('carries inline marks and safe links, and drops unsafe hrefs', () => {
+    const html = blocksToHuduHtml([
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'bold', styles: { bold: true } },
+          { type: 'text', text: 'it', styles: { italic: true } },
+          { type: 'link', href: 'https://example.com', content: [{ type: 'text', text: 'ok', styles: {} }] },
+          { type: 'link', href: 'javascript:alert(1)', content: [{ type: 'text', text: 'bad', styles: {} }] },
+        ],
+      },
+    ]);
+    expect(html).toContain('<strong>bold</strong>');
+    expect(html).toContain('<em>it</em>');
+    expect(html).toContain('<a href="https://example.com">ok</a>');
+    expect(html).toContain('bad');
+    expect(html).not.toContain('javascript:');
+  });
+
+  it('escapes HTML in text so article content cannot inject markup', () => {
+    const html = blocksToHuduHtml([paragraph('<img src=x onerror=alert(1)>')]);
+    expect(html).toBe('<p>&lt;img src=x onerror=alert(1)&gt;</p>');
+  });
+
+  it('renders tables as tables', () => {
+    const html = blocksToHuduHtml([
+      {
+        type: 'table',
+        content: {
+          rows: [
+            { cells: [[{ type: 'text', text: 'Host', styles: {} }], [{ type: 'text', text: 'IP', styles: {} }]] },
+            { cells: [[{ type: 'text', text: 'dc01', styles: {} }], [{ type: 'text', text: '10.0.0.1', styles: {} }]] },
+          ],
+        },
+      } as HuduBlock,
+    ]);
+    expect(html).toBe(
+      '<table><tbody><tr><td>Host</td><td>IP</td></tr><tr><td>dc01</td><td>10.0.0.1</td></tr></tbody></table>'
+    );
+  });
+
+  it('FLATTENS an unexportable block to a paragraph of its text (documented limit)', () => {
+    const html = blocksToHuduHtml([
+      { type: 'audio', props: { url: 'https://example.com/a.mp3' }, content: [{ type: 'text', text: 'Recording', styles: {} }] },
+    ]);
+    expect(html).toBe('<p>Recording</p>');
+  });
+
+  it('keeps nested children rather than dropping them', () => {
+    const html = blocksToHuduHtml([
+      {
+        type: 'bulletListItem',
+        content: [{ type: 'text', text: 'Parent', styles: {} }],
+        children: [paragraph('Child')],
+      },
+    ]);
+    expect(html).toBe('<ul><li>Parent<p>Child</p></li></ul>');
+  });
+
+  it('never returns a blank body (Hudu rejects an empty content on create)', () => {
+    expect(blocksToHuduHtml([])).toBe('<p></p>');
+    expect(blocksToHuduHtml(null)).toBe('<p></p>');
+  });
+});
+
+describe('round trip', () => {
+  it('survives heading + paragraph + list + link text through both directions', async () => {
+    const original =
+      '<h2>Onboarding</h2><p>Give the new hire a <strong>laptop</strong>.</p>' +
+      '<ul><li>Create the account</li><li>Assign a <a href="https://example.com/kit">kit</a></li></ul>';
+
+    const blocks = await huduHtmlToBlocks(original);
+    const html = blocksToHuduHtml(blocks);
+
+    expect(html).toContain('<h2>Onboarding</h2>');
+    expect(html).toContain('<strong>laptop</strong>');
+    expect(html).toContain('<li>Create the account</li>');
+    expect(html).toContain('<a href="https://example.com/kit">kit</a>');
+
+    // And back again: a second pull produces the same readable structure.
+    const reparsed = await huduHtmlToBlocks(html);
+    expect(reparsed.map((block) => block.type)).toEqual(blocks.map((block) => block.type));
+  });
+});
+
+describe('parseBlockData', () => {
+  it('accepts an array, a JSON string, and refuses anything else', () => {
+    expect(parseBlockData([{ type: 'paragraph' }])).toEqual([{ type: 'paragraph' }]);
+    expect(parseBlockData('[{"type":"paragraph"}]')).toEqual([{ type: 'paragraph' }]);
+    expect(parseBlockData('not json')).toEqual([]);
+    expect(parseBlockData('{"type":"paragraph"}')).toEqual([]);
+    expect(parseBlockData(null)).toEqual([]);
+  });
+});
