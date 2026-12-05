@@ -3065,12 +3065,14 @@ export const bulkUpdateTicketStatus = withAuth(async (
   // Dropped outright when the target status does not close, so an ordinary
   // bulk status change can never mint resolutions.
   let resolutionContent: string | null = null;
+  let targetStatusCloses = false;
   const resolutionText = resolutionComment?.text?.trim();
   if (resolutionText) {
     const targetStatus = await tenantScopedTable(knex, 'statuses', tenant)
       .where({ status_id: statusId })
-      .first();
-    if (targetStatus?.is_closed) {
+      .first('is_closed');
+    targetStatusCloses = targetStatus?.is_closed === true;
+    if (targetStatusCloses) {
       resolutionContent = JSON.stringify(createTicketRichTextParagraph(resolutionText));
     }
   }
@@ -3083,23 +3085,39 @@ export const bulkUpdateTicketStatus = withAuth(async (
     let phase = 'status' as 'resolution' | 'status';
     try {
       await withTransaction(knex, async (trx: Knex.Transaction) => {
+        let resolutionCommentId: string | undefined;
         if (resolutionContent) {
           phase = 'resolution';
-          await addTicketCommentInTransaction(trx, user as IUserWithRoles, tenant, {
+          const currentTicket = await tenantScopedTable(trx, 'tickets', tenant)
+            .where({ ticket_id: ticketId }).forUpdate().first('status_id');
+          if (!currentTicket) throw new Error('Ticket not found');
+          const currentStatus = currentTicket.status_id
+            ? await tenantScopedTable(trx, 'statuses', tenant)
+              .where({ status_id: currentTicket.status_id }).first('is_closed')
+            : null;
+          // Pair only when this update actually closes the ticket: the target status
+          // closes and the ticket is not already closed.
+          const closesTicket = targetStatusCloses && !currentStatus?.is_closed;
+          const comment = await addTicketCommentInTransaction(trx, user as IUserWithRoles, tenant, {
             ticketId,
             content: resolutionContent,
             isInternal: resolutionComment?.isInternal === true,
             isResolution: true,
-            closesTicket: true,
+            closesTicket,
             notificationSuppression: {
               suppressContactNotifications: statusOptions.suppressContactNotifications,
               suppressInternalNotifications: statusOptions.suppressInternalNotifications,
             },
           });
+          if (!comment.comment_id) throw new Error('Resolution comment was saved without an ID');
+          if (closesTicket) resolutionCommentId = comment.comment_id;
           phase = 'status';
         }
 
-        await updateTicketInTransaction(trx, user as IUserWithRoles, tenant, ticketId, { status_id: statusId }, statusOptions);
+        await updateTicketInTransaction(trx, user as IUserWithRoles, tenant, ticketId, { status_id: statusId }, {
+          ...statusOptions,
+          ...(resolutionCommentId ? { resolutionCommentId } : {}),
+        });
       });
       updatedIds.push(ticketId);
     } catch (error: unknown) {

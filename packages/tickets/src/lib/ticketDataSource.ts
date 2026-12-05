@@ -61,6 +61,7 @@ import type {
 import type {
   addTicketCommentWithCache,
   addTicketCommentWithCacheForCurrentUser,
+  resolveTicketWithComment,
   fetchBundleChildrenForMaster,
   updateTicketWithCache,
   updateTicketWithCacheForCurrentUser,
@@ -515,6 +516,7 @@ export interface TicketCommentMethods {
   deleteComment: typeof deleteComment;
   addTicketCommentWithCache: typeof addTicketCommentWithCache;
   addTicketCommentWithCacheForCurrentUser: typeof addTicketCommentWithCacheForCurrentUser;
+  resolveTicketWithComment: typeof resolveTicketWithComment;
   cancelScheduledComment: typeof cancelScheduledComment;
   rescheduleScheduledComment: typeof rescheduleScheduledComment;
   /** Draft clipboard images / attachments created while composing. */
