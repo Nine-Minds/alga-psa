@@ -1,9 +1,9 @@
 "use client";
 
 import React from "react";
+import dynamic from "next/dynamic";
 import { AppSessionProvider } from "@alga-psa/auth/client";
 import DefaultLayout from "@/components/layout/DefaultLayout";
-import AlgaDeskMspShell from "@/components/layout/AlgaDeskMspShell";
 import CoManagedCustomerShell from '@/components/co-managed/CoManagedCustomerShell';
 import CoManagedWorkspaceNotice, { type CoManagedWorkspaceNoticeState } from '@/components/co-managed/CoManagedWorkspaceNotice';
 import { TagProvider } from "@alga-psa/tags/context";
@@ -41,6 +41,10 @@ import {
 import { TicketNotificationDefaultsProvider } from '@alga-psa/tickets/lib/notificationSuppressionDefaults';
 
 import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
+
+// AlgaDesk-only shell (document editor providers and all): its own chunk, so the PSA shell that serves Clients
+// and Contacts does not carry it. Still server-rendered on the AlgaDesk branch.
+const AlgaDeskMspShell = dynamic(() => import("@/components/layout/AlgaDeskMspShell"));
 
 interface Props {
   children: React.ReactNode;
