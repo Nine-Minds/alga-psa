@@ -255,6 +255,38 @@ describe('Internal notification CRUD (integration)', () => {
     expect(unread.notifications.every(n => !n.is_read)).toBe(true);
   });
 
+  it('counts the filtered total and the unfiltered badges in one read', async () => {
+    const first = await createNotification({ category: 'integration' });
+    await createNotification({ category: 'integration' });
+    await createNotification({ category: 'other' });
+    await markAsReadAction(testTenantId, testUserId, first!.internal_notification_id);
+
+    // A filter that matches nothing on the page still reports the user's badges.
+    const filtered = await getNotificationsAction({
+      tenant: testTenantId,
+      user_id: testUserId,
+      is_read: true,
+      category: 'other',
+      limit: 5,
+    });
+    expect(filtered.notifications).toHaveLength(0);
+    expect(filtered.total).toBe(0);
+    expect(filtered.unread_count).toBe(2);
+
+    const unreadIntegration = await getNotificationsAction({
+      tenant: testTenantId,
+      user_id: testUserId,
+      is_read: false,
+      category: 'integration',
+      limit: 1,
+    });
+    expect(unreadIntegration.total).toBe(1);
+    expect(unreadIntegration.notifications).toHaveLength(1);
+    expect(unreadIntegration.has_more).toBe(false);
+    expect(unreadIntegration.unread_count).toBe(2);
+    expect(typeof unreadIntegration.unread_high).toBe('number');
+  });
+
   it('returns unread counts with category breakdown', async () => {
     await createNotification({ category: 'integration' });
     const readNotification = await createNotification({ category: 'integration' });

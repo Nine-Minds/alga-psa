@@ -316,34 +316,36 @@ export const getNotificationsAction = withAuth(async (
       query = query.where({ category: request.category });
     }
 
-    // Get total count
-    const [{ count: totalCount }] = await query.clone().count('* as count');
+    // One aggregate answers the filtered total, the unread badge and the unread-high badge (the
+    // latter so the bell can render high-only without another round trip). The badges ignore the
+    // request filters; only the total honours them.
+    const totalFilter: string[] = [];
+    const totalBindings: unknown[] = [];
+    if (request.is_read !== undefined) {
+      totalFilter.push('is_read = ?');
+      totalBindings.push(request.is_read);
+    }
+    if (request.category) {
+      totalFilter.push('category = ?');
+      totalBindings.push(request.category);
+    }
+    const [counts] = await tenantScopedTable(trx, 'internal_notifications', tenant)
+      .where({ user_id: userId })
+      .whereNull('deleted_at')
+      .select(
+        trx.raw(`count(*) filter (where ${totalFilter.length ? totalFilter.join(' and ') : 'true'}) as total_count`, totalBindings as any),
+        trx.raw('count(*) filter (where is_read = false) as unread_count'),
+        trx.raw("count(*) filter (where is_read = false and priority = 'high') as unread_high_count"),
+      );
+    const totalCount = counts?.total_count ?? 0;
+    const unreadCount = counts?.unread_count ?? 0;
+    const unreadHighCount = counts?.unread_high_count ?? 0;
 
     // Get notifications
     const notifications = await query
       .orderBy('created_at', 'desc')
       .limit(limit)
       .offset(offset);
-
-    // Get unread count
-    const [{ count: unreadCount }] = await tenantScopedTable(trx, 'internal_notifications', tenant)
-      .where({
-        user_id: userId,
-        is_read: false
-      })
-      .whereNull('deleted_at')
-      .count('* as count');
-
-    // Unread high-priority count so the bell badge can render high-only
-    // (task 29.8.46) without a second round-trip.
-    const [{ count: unreadHighCount }] = await tenantScopedTable(trx, 'internal_notifications', tenant)
-      .where({
-        user_id: userId,
-        is_read: false,
-        priority: 'high'
-      })
-      .whereNull('deleted_at')
-      .count('* as count');
 
     return {
       notifications,
