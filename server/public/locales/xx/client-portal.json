@@ -986,6 +986,13 @@
       "endDate": "⟦Ḗƞḓ Ḓȧŧḗ⟧",
       "apply": "⟦Ȧƥƥŀẏ Ƒīŀŧḗř⟧"
     },
+    "export": {
+      "csv": "⟦Ḗẋƥȯřŧ ƇŞṼ⟧",
+      "client": "⟦Ƈŀīḗƞŧ⟧",
+      "dateRange": "⟦Ḓȧŧḗ Řȧƞɠḗ⟧",
+      "period": "⟦Ƥḗřīȯḓ⟧",
+      "rangeValue": "⟦{{start}} ŧȯ {{end}}⟧"
+    },
     "usageMetrics": {
       "title": "⟦Ŭşȧɠḗ Ḿḗŧřīƈş⟧",
       "bucketHistoryTitle": "⟦Ɓŭƈķḗŧ Ħȯŭřş Ŭşȧɠḗ Ħīşŧȯřẏ⟧",
@@ -996,9 +1003,19 @@
       "empty": {
         "title": "⟦Ƞȯ ŭşȧɠḗ ḿḗŧřīƈş ȧṽȧīŀȧƀŀḗ⟧",
         "description": "⟦Ŧħḗřḗ ȧřḗ ƞȯ ŭşȧɠḗ ḿḗŧřīƈş řḗƈȯřḓḗḓ ƒȯř ŧħḗ şḗŀḗƈŧḗḓ ḓȧŧḗ řȧƞɠḗ.⟧"
+      },
+      "history": {
+        "columns": {
+          "periodStart": "⟦Ƥḗřīȯḓ şŧȧřŧ⟧",
+          "periodEnd": "⟦Ƥḗřīȯḓ ḗƞḓ⟧",
+          "hoursUsed": "⟦Ħȯŭřş ŭşḗḓ⟧",
+          "hoursTotal": "⟦Ħȯŭřş ŧȯŧȧŀ⟧",
+          "percentUsed": "⟦% ŭşḗḓ⟧"
+        }
       }
     },
     "hoursByService": {
+      "title": "⟦Ħȯŭřş ƀẏ Şḗřṽīƈḗ⟧",
       "columns": {
         "serviceType": "⟦Şḗřṽīƈḗ Ŧẏƥḗ⟧",
         "hours": "⟦Ħȯŭřş⟧"
@@ -1081,13 +1098,24 @@
       }
     },
     "segments": {
+      "title": "⟦Ɓīŀŀīƞɠ ƀẏ şḗɠḿḗƞŧ⟧",
       "allSegments": "⟦Ẇħȯŀḗ ȯřɠȧƞīşȧŧīȯƞ⟧",
       "organizationTotalLabel": "⟦Ŧȯŧȧŀ ȧƈřȯşş ẏȯŭř ȯřɠȧƞīşȧŧīȯƞ⟧",
       "periodLabel": "⟦{{start}} ŧȯ {{end}}⟧",
       "selectorLabel": "⟦Şħȯẇ⟧",
       "empty": "⟦Ƞȯ ƀīŀŀḗḓ ƈħȧřɠḗş īƞ ŧħīş ƥḗřīȯḓ.⟧",
       "chargesTitle": "⟦Ƈħȧřɠḗş īƞ ŧħīş şḗɠḿḗƞŧ⟧",
-      "noCharges": "⟦Ƞȯ ƈħȧřɠḗş īƞ ŧħīş ƥḗřīȯḓ.⟧"
+      "noCharges": "⟦Ƞȯ ƈħȧřɠḗş īƞ ŧħīş ƥḗřīȯḓ.⟧",
+      "columns": {
+        "segment": "⟦Şḗɠḿḗƞŧ⟧",
+        "total": "⟦Ŧȯŧȧŀ⟧",
+        "share": "⟦Şħȧřḗ %⟧",
+        "currency": "⟦Ƈŭřřḗƞƈẏ⟧",
+        "description": "⟦Ḓḗşƈřīƥŧīȯƞ⟧",
+        "invoiceNumber": "⟦Īƞṽȯīƈḗ ƞŭḿƀḗř⟧",
+        "invoiceDate": "⟦Īƞṽȯīƈḗ ḓȧŧḗ⟧",
+        "amount": "⟦Ȧḿȯŭƞŧ⟧"
+      }
     }
   },
   "assets": {

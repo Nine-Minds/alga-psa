@@ -986,6 +986,13 @@
       "endDate": "Fecha de finalización",
       "apply": "Aplicar filtro"
     },
+    "export": {
+      "csv": "Exportar CSV",
+      "client": "Cliente",
+      "dateRange": "Intervalo de fechas",
+      "period": "Período",
+      "rangeValue": "{{start}} a {{end}}"
+    },
     "usageMetrics": {
       "title": "Métricas de uso",
       "bucketHistoryTitle": "Historial de uso de la bolsa de horas",
@@ -996,9 +1003,19 @@
       "empty": {
         "title": "No hay métricas de uso disponibles",
         "description": "No hay métricas de uso registradas para el intervalo de fechas seleccionado."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Inicio del período",
+          "periodEnd": "Fin del período",
+          "hoursUsed": "Horas utilizadas",
+          "hoursTotal": "Horas totales",
+          "percentUsed": "% utilizado"
+        }
       }
     },
     "hoursByService": {
+      "title": "Horas por servicio",
       "columns": {
         "serviceType": "Tipo de servicio",
         "hours": "Horas"
@@ -1081,13 +1098,24 @@
       }
     },
     "segments": {
+      "title": "Facturación por segmento",
       "allSegments": "Toda la organización",
       "organizationTotalLabel": "Total de su organización",
       "periodLabel": "{{start}} a {{end}}",
       "selectorLabel": "Mostrar",
       "empty": "No hay cargos facturados en este período.",
       "chargesTitle": "Cargos de este segmento",
-      "noCharges": "No hay cargos en este período."
+      "noCharges": "No hay cargos en este período.",
+      "columns": {
+        "segment": "Segmento",
+        "total": "Total",
+        "share": "Participación %",
+        "currency": "Moneda",
+        "description": "Descripción",
+        "invoiceNumber": "Número de factura",
+        "invoiceDate": "Fecha de la factura",
+        "amount": "Importe"
+      }
     }
   },
   "assets": {
