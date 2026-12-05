@@ -83,11 +83,14 @@ function materializeScheduleDeliveryRanges(entry: ScheduleOccurrenceIdentity): S
   return [...prefix, ...ranges];
 }
 
-function splitScheduleDeliveryRanges(entry: ScheduleOccurrenceIdentity, start: Date) {
+function splitScheduleDeliveryRanges(entry: ScheduleOccurrenceIdentity, start: Date, newStart: Date) {
   const startsAt = start.getTime();
   const ranges = materializeScheduleDeliveryRanges(entry);
-  // Each half keeps the old keys inside its portion of the timeline.
-  // If the rules later expand across the split, each half uses its own keys there.
+  // A moved segment gets its own identity. The original keeps its entire map,
+  // including keys it will need if its recurrence later extends past the split.
+  if (newStart.getTime() !== startsAt) return { before: ranges, after: null };
+
+  // For an unchanged split, the continuation takes over keys from the split onward.
   return {
     before: [
       ...ranges.filter((range) => range.startsAt === null || range.startsAt < startsAt),
@@ -696,8 +699,7 @@ const ScheduleEntry = {
             if (count === 0) throw new Error('Cannot split a schedule series after its last occurrence');
 
             const newStartDate = editedOccurrenceStart!;
-            const deliveryRanges = splitScheduleDeliveryRanges(originalEntry, virtualTimestamp);
-            const keepsStart = new Date(newStartDate).getTime() === virtualTimestamp.getTime();
+            const deliveryRanges = splitScheduleDeliveryRanges(originalEntry, virtualTimestamp, new Date(newStartDate));
 
             // Truncate original master to end before the current instance
             const futureOriginalPattern = {
@@ -745,7 +747,7 @@ const ScheduleEntry = {
               recurrence_pattern: JSON.stringify(newPattern),
               is_recurring: true,
               original_entry_id: null,
-              recurrence_delivery_ranges: keepsStart ? JSON.stringify(deliveryRanges.after) : null,
+              recurrence_delivery_ranges: deliveryRanges.after && JSON.stringify(deliveryRanges.after),
               is_private: entry.is_private !== undefined ? entry.is_private : originalEntry.is_private,
               is_all_day: entry.is_all_day ?? originalEntry.is_all_day,
               calendar_id: entry.calendar_id !== undefined ? entry.calendar_id : (originalEntry.calendar_id ?? null),

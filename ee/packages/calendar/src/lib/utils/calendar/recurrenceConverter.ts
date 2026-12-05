@@ -32,7 +32,7 @@ export function isUnsupportedRecurrence(
   return conversion?.unsupported === true;
 }
 
-export function convertRecurrencePatternToRRULE(pattern: IRecurrencePattern): string | null {
+export function convertRecurrencePatternToRRULE(pattern: IRecurrencePattern, isAllDay = false): string | null {
   if (!pattern || !pattern.frequency) {
     return null;
   }
@@ -71,7 +71,9 @@ export function convertRecurrencePatternToRRULE(pattern: IRecurrencePattern): st
 
   if (pattern.endDate) {
     const untilDate = new Date(pattern.endDate);
-    if (pattern.endDateKind === 'date') {
+    if (isAllDay || pattern.endDateKind === 'date') {
+      // All-day starts are UTC midnight. The UTC date of an inclusive cutoff
+      // is the last day included, even when truncation stores 23:59:59.999.
       parts.push(`UNTIL=${formatRRULEDate(untilDate).slice(0, 8)}`);
     } else {
       if (!pattern.endDateKind) untilDate.setUTCHours(23, 59, 59, 999);
@@ -103,7 +105,7 @@ export function convertRecurrencePatternToRRULE(pattern: IRecurrencePattern): st
     }
   }
 
-  if (pattern.exceptions && pattern.exceptions.length > 0) {
+  if (!isAllDay && pattern.exceptions && pattern.exceptions.length > 0) {
     const exdates = pattern.exceptions
       .map((date) => formatRRULEDate(new Date(date)))
       .join(',');
@@ -113,10 +115,17 @@ export function convertRecurrencePatternToRRULE(pattern: IRecurrencePattern): st
   return parts.join(';');
 }
 
-export function convertRecurrencePatternToLines(pattern: IRecurrencePattern): string[] | undefined {
-  const rule = convertRecurrencePatternToRRULE(pattern);
+export function convertRecurrencePatternToLines(pattern: IRecurrencePattern, isAllDay = false): string[] | undefined {
+  const rule = convertRecurrencePatternToRRULE(pattern, isAllDay);
   if (!rule) return undefined;
   const lines = [rule];
+  if (isAllDay) {
+    const days = new Set([
+      ...(pattern.exceptions ?? []),
+      ...(pattern.occurrenceExceptions ?? []).map(({ value }) => value),
+    ].map((value) => formatRRULEDate(new Date(value)).slice(0, 8)));
+    return [...lines, ...Array.from(days, (day) => `EXDATE;VALUE=DATE:${day}`)];
+  }
   for (const exception of pattern.occurrenceExceptions ?? []) {
     lines.push(exception.kind === 'date'
       ? `EXDATE;VALUE=DATE:${exception.value.replaceAll('-', '')}`

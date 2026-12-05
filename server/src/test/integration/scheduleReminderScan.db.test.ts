@@ -9,7 +9,7 @@ import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority'
 import { tenantDb } from '@alga-psa/db';
 import { setScheduleReminderLeadMinutes } from '@alga-psa/db/models/scheduleReminderPreferences';
 import * as deliveryLedger from '@alga-psa/shared/lib/deliveryLedger';
-import ScheduleEntry, { constrainScheduleRecurrenceMasters } from '@alga-psa/shared/models/scheduleEntry';
+import ScheduleEntry, { constrainScheduleRecurrenceMasters, expandScheduleEntryOccurrences } from '@alga-psa/shared/models/scheduleEntry';
 import { deleteInteractionScheduleEntries, syncInteractionScheduleEntries } from '@alga-psa/clients/actions/interactionCreateHelper';
 import { IEditScope, recordPath, type IInteraction, type IRecurrencePattern } from '@alga-psa/types';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
@@ -66,7 +66,7 @@ async function importNewYorkRecurrence(rule: string | string[], start: Date): Pr
   return imported.pattern;
 }
 
-describe('schedule entry reminder scan (PostgreSQL)', () => {
+describe('schedule entry reminder scan', () => {
   let db: Knex;
   let tenant: string;
   let user: string;
@@ -257,6 +257,44 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     expect(broadcast).toHaveBeenCalledOnce();
   });
 
+  it('holds the entry and recipient assignment through delivery commit', async () => {
+    const entryId = await entry();
+    const finish = vi.mocked(deliveryLedger.finishDelivery);
+    const originalFinish = finish.getMockImplementation()!;
+    finish.mockImplementationOnce(async (...args) => {
+      for (const name of ['schedule_entries', 'schedule_entry_assignees']) {
+        await expect(db.transaction((writer) => tenantDb(writer, tenant).table(name)
+          .where('entry_id', entryId).forUpdate().noWait().first('entry_id')))
+          .rejects.toMatchObject({ code: '55P03' });
+      }
+      expect(broadcast).not.toHaveBeenCalled();
+      return originalFinish(...args);
+    });
+    await scan();
+    const [notification] = await notifications();
+    expect(await ledgers()).toMatchObject([{ state: 'sent', notification_id: notification.internal_notification_id }]);
+    expect(broadcast).toHaveBeenCalledOnce();
+  });
+
+  it('defers delivery while a writer holds the assignment before changing the entry', async () => {
+    const entryId = await entry();
+    await db.transaction(async (writer) => {
+      await tenantDb(writer, tenant).table('schedule_entry_assignees')
+        .where({ entry_id: entryId, user_id: user }).forUpdate().first('entry_id');
+      await scan();
+      await ScheduleEntry.update(writer, tenant, entryId, { title: 'Updated during scan' });
+    });
+    expect(await notifications()).toEqual([]);
+    expect(await ledgers()).toEqual([]);
+    expect(broadcast).not.toHaveBeenCalled();
+    await scan();
+    await scan();
+    const rows = await notifications();
+    expect(rows).toMatchObject([{ title: expect.stringContaining('Updated during scan') }]);
+    expect(await ledgers()).toMatchObject([{ state: 'sent', notification_id: rows[0].internal_notification_id }]);
+    expect(broadcast).toHaveBeenCalledOnce();
+  });
+
   it('T004 reads the interaction edit, reassignment, closure, deletion and missing work without events', async () => {
     await grantRead('interaction');
     const moved = await interactionFixture();
@@ -285,6 +323,73 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     await scan(shift(newStart, -15));
     expect(await notifications()).toMatchObject([{ user_id: otherUser, metadata: { entryId: moved.entryId, occurrenceStart: newStart.toISOString() } }]);
   });
+
+  it.each(['delete occurrence', 'reschedule', 'reassign'] as const)(
+    'discards a candidate when a concurrent writer commits %s before delivery',
+    async (edit) => {
+      const masterStart = shift(START, -1440);
+      const entryId = await entry(edit === 'delete occurrence' ? {
+        start: masterStart,
+        pattern: { startDate: masterStart, frequency: 'daily', interval: 1, timeZone: 'UTC' },
+      } : {});
+      const replacementUser = edit === 'reassign' ? await recipient() : user;
+      const replacementStart = edit === 'reschedule' ? shift(START, 3) : START;
+      // Both assignees have schedule-read permission and the entry is public.
+      await table('schedule_entries').where({ entry_id: entryId }).update({ is_private: false });
+
+      const transaction = db.transaction.bind(db);
+      const selected = Promise.withResolvers<void>();
+      const resume = Promise.withResolvers<void>();
+      const pause = vi.spyOn(db, 'transaction').mockImplementationOnce(async (callback, config) => {
+        selected.resolve();
+        await resume.promise;
+        return transaction(callback, config);
+      });
+      const scanning = scan();
+      try {
+        await Promise.race([
+          selected.promise,
+          scanning.then(() => { throw new Error('Scan completed before selecting a candidate'); }),
+        ]);
+        await db.transaction(async (trx) => {
+          if (edit === 'delete occurrence') {
+            expect(await ScheduleEntry.delete(trx, tenant, `${entryId}_${START.getTime()}`, IEditScope.SINGLE)).toBe(true);
+          } else if (edit === 'reschedule') {
+            await ScheduleEntry.update(trx, tenant, entryId, {
+              scheduled_start: replacementStart, scheduled_end: shift(replacementStart, 60),
+            });
+          } else {
+            await ScheduleEntry.updateAssignees(trx, tenant, entryId, [replacementUser]);
+          }
+        });
+      } finally {
+        resume.resolve();
+        await scanning.finally(() => pause.mockRestore());
+      }
+
+      expect(await notifications()).toEqual([]);
+      expect(await ledgers()).toEqual([]);
+      expect(broadcast).not.toHaveBeenCalled();
+      const replacementDue = shift(replacementStart, -15);
+      await scan(replacementDue);
+      await scan(shift(replacementDue, 1));
+      const rows = await notifications();
+      if (edit === 'delete occurrence') {
+        expect(rows).toEqual([]);
+        expect(await ledgers()).toEqual([]);
+        expect(broadcast).not.toHaveBeenCalled();
+      } else {
+        expect(rows).toMatchObject([{
+          user_id: replacementUser, metadata: { entryId, occurrenceStart: replacementStart.toISOString(), leadMinutes: 15 },
+        }]);
+        expect(await ledgers()).toMatchObject([{
+          entry_id: entryId, occurrence_start: replacementStart, user_id: replacementUser, lead_minutes: 15,
+          state: 'sent', notification_id: rows[0].internal_notification_id,
+        }]);
+        expect(broadcast).toHaveBeenCalledOnce();
+      }
+    },
+  );
 
   it('T005 delivers after rescheduling an already-reminded entry using the new occurrence key', async () => {
     const entryId = await entry();
@@ -550,7 +655,7 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     expect(await notifications()).toHaveLength(3);
   });
 
-  it('delivers both overlapping slots after a moved Future split vacates a previously reminded slot', async () => {
+  it('preserves the original claim and delivers one overlapping slot after a moved Future split', async () => {
     const second = shift(START, 1440);
     const third = shift(second, 1440);
     const fourth = shift(third, 1440);
@@ -559,6 +664,11 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     const master = await entry({ pattern });
     await scan(due);
     const [originalClaim] = await ledgers();
+    const [originalNotification] = await notifications();
+    expect(await ledgers()).toMatchObject([{
+      entry_id: master, occurrence_start: fourth, user_id: user, lead_minutes: 15,
+      state: 'sent', notification_id: originalNotification.internal_notification_id,
+    }]);
 
     const future = await ScheduleEntry.update(db, tenant, `${master}_${third.getTime()}`, {
       scheduled_start: fourth, scheduled_end: shift(fourth, 60),
@@ -574,14 +684,55 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     await scan(shift(due, 2));
     const claims = await ledgers();
     expect(claims).toContainEqual(originalClaim);
-    expect(new Set(claims.map(({ entry_id }) => entry_id)).size).toBe(3);
-    const newNotifications = (await notifications()).filter((row) => row.internal_notification_id !== originalClaim.notification_id);
-    expect(newNotifications.map((row) => row.metadata.entryId).sort()).toEqual(segmentIds);
-    for (const notification of newNotifications) {
-      expect(notification.link).toBe(buildScheduleEntryLink(notification.metadata.entryId, fourth));
-      expect(claims.find(({ notification_id }) => notification_id === notification.internal_notification_id))
-        .toMatchObject({ state: 'sent', occurrence_start: fourth, user_id: user, lead_minutes: 15 });
+    expect(claims).toHaveLength(2);
+    expect(new Set(claims.map(({ entry_id }) => entry_id))).toEqual(new Set(segmentIds));
+    const rows = await notifications();
+    expect(rows).toHaveLength(2);
+    expect(rows).toContainEqual(originalNotification);
+    const separate = rows.find((row) => row.internal_notification_id !== originalClaim.notification_id);
+    expect(separate).toMatchObject({
+      user_id: user, link: buildScheduleEntryLink(future!.entry_id, fourth),
+      metadata: { entryId: future!.entry_id, occurrenceStart: fourth.toISOString(), leadMinutes: 15 },
+    });
+    expect(claims.find(({ notification_id }) => notification_id === separate!.internal_notification_id))
+      .toMatchObject({ entry_id: future!.entry_id, state: 'sent', occurrence_start: fourth, user_id: user, lead_minutes: 15 });
+    expect(broadcast).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    { scope: IEditScope.SINGLE, line: 'EXDATE;VALUE=DATE:20270314', retained: [13, 15, 16] },
+    { scope: IEditScope.FUTURE, line: 'UNTIL=20270313', retained: [13] },
+  ])('round-trips all-day recurrence after a $scope deletion', async ({ scope, line, retained }) => {
+    const day = (date: number) => new Date(Date.UTC(2027, 2, date));
+    const start = day(13);
+    const through = day(16);
+    const entryId = await entry({
+      start,
+      allDay: true,
+      pattern: { startDate: start, frequency: 'daily', interval: 1, timeZone: 'America/New_York' },
+    });
+    expect(await ScheduleEntry.delete(db, tenant, `${entryId}_${day(14).getTime()}`, scope)).toBe(true);
+    const saved = await ScheduleEntry.get(db, tenant, entryId);
+    const expected = retained.map(day);
+    expect(expandScheduleEntryOccurrences(saved!, start, through, [])).toEqual(expected);
+
+    const { mapScheduleEntryToExternalEvent, mapExternalEventToScheduleEntry } = await import(fileURLToPath(new URL(
+      '../../../../ee/packages/calendar/src/lib/utils/calendar/eventMapping.ts', import.meta.url
+    )));
+    const event = await mapScheduleEntryToExternalEvent(saved!, 'google', new Map());
+    expect(event.start.date).toBe('2027-03-13');
+    if (scope === IEditScope.SINGLE) {
+      expect(event.recurrence).toEqual(['FREQ=DAILY', line]);
+    } else {
+      expect(event.recurrence).toEqual([`FREQ=DAILY;${line}`]);
     }
+    const imported = await mapExternalEventToScheduleEntry(event, tenant, 'google');
+    expect(imported.is_all_day).toBe(true);
+    expect(expandScheduleEntryOccurrences({
+      scheduled_start: new Date(imported.scheduled_start!),
+      is_all_day: imported.is_all_day,
+      recurrence_pattern: imported.recurrence_pattern,
+    }, start, through, [])).toEqual(expected);
   });
 
   it('keeps ordinal slots and their sent keys through an Edit All metadata change', async () => {

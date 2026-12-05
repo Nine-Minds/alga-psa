@@ -5,7 +5,7 @@ import { buildScheduleEntryLink } from '@alga-psa/core';
 import logger from '@alga-psa/core/logger';
 import { normalizeLocale } from '@alga-psa/core/i18n/config';
 import { resolveEffectiveTimeZone, runWithTenant, tenantDb, withTransaction, type TenantDb } from '@alga-psa/db';
-import { getScheduleReminderLeadMinutesForUsers } from '@alga-psa/db/models/scheduleReminderPreferences';
+import { getScheduleReminderLeadMinutes, getScheduleReminderLeadMinutesForUsers } from '@alga-psa/db/models/scheduleReminderPreferences';
 import { createNotificationFromTemplateInternal } from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
 import { getUserLocale } from '@alga-psa/notifications/actions/internal-notification-actions/createNotificationCore';
 import { resolveCalendarAccess } from '@alga-psa/scheduling/lib/calendarAccess';
@@ -46,20 +46,27 @@ function scanWindow(now: Date) {
   };
 }
 
-function eligibleAssignments(db: TenantDb, entries: Knex.QueryBuilder) {
-  db.tenantJoin(entries, 'schedule_entry_assignees as a', 'e.entry_id', 'a.entry_id');
-  db.tenantJoin(entries, 'users as u', 'a.user_id', 'u.user_id');
-  return entries
-    .where('u.user_type', 'internal')
-    .where('u.is_inactive', false)
+function eligibleEntries<T extends Knex.QueryBuilder>(entries: T): T {
+  entries
+    .whereNull('e.original_entry_id')
     .whereNotNull('e.scheduled_start')
     .where('e.is_all_day', false)
     .whereNotIn('e.status', ['closed', 'completed', 'cancelled']);
+  return entries;
+}
+
+function eligibleRecipients(users: Knex.QueryBuilder) {
+  return users.where('u.user_type', 'internal').where('u.is_inactive', false);
+}
+
+function eligibleAssignments(db: TenantDb, entries: Knex.QueryBuilder) {
+  db.tenantJoin(entries, 'schedule_entry_assignees as a', 'e.entry_id', 'a.entry_id');
+  db.tenantJoin(entries, 'users as u', 'a.user_id', 'u.user_id');
+  return eligibleRecipients(eligibleEntries(entries));
 }
 
 function constrainStandaloneEntries(query: Knex.QueryBuilder, from: Date, through: Date) {
   return query
-    .whereNull('e.original_entry_id')
     .whereRaw('e.is_recurring IS NOT TRUE')
     .whereBetween('e.scheduled_start', [from, through]);
 }
@@ -100,11 +107,11 @@ export async function purgeExpiredScheduleReminderDeliveries(knex: Knex, discove
 
 type ReminderScheduleEntry = IScheduleEntry & ScheduleOccurrenceIdentity;
 
-interface Occurrence {
-  entry: ReminderScheduleEntry;
+interface ReminderCandidate {
+  entryId: string;
   start: Date;
-  ref: ScheduleWorkItemRef;
-  due: Array<{ userId: string; leadMinutes: number }>;
+  userId: string;
+  leadMinutes: number;
 }
 
 export async function scanScheduleReminders(knex: Knex, tenant: string, now = new Date()): Promise<void> {
@@ -131,79 +138,99 @@ export async function scanScheduleReminders(knex: Knex, tenant: string, now = ne
 
   const nowMs = now.getTime();
   const earliestFire = nowMs - 10 * MINUTE_MS;
-  const occurrences: Occurrence[] = [];
+  const candidates: ReminderCandidate[] = [];
   for (const { entry, assignees } of entries.values()) {
     const starts = entry.is_recurring
       ? expandScheduleEntryOccurrences(entry, from, through, holidays)
       : [new Date(entry.scheduled_start)];
     for (const start of starts) {
       if (start < from || start > through) continue;
-      const due = assignees.flatMap((userId) => (leadsByUser.get(userId) ?? []).flatMap((leadMinutes) => {
-        const fireAt = start.getTime() - leadMinutes * MINUTE_MS;
-        return fireAt >= earliestFire && fireAt <= nowMs ? [{ userId, leadMinutes }] : [];
-      }));
-      if (due.length === 0) continue;
-      occurrences.push({
-        entry, start, due,
-        ref: {
-          entry_id: entry.entry_id,
-          entry_title: entry.title,
-          work_item_type: entry.work_item_type,
-          work_item_id: entry.work_item_id,
-          occurrence: entry.is_recurring ? start : undefined,
-        },
-      });
+      for (const userId of assignees) {
+        for (const leadMinutes of leadsByUser.get(userId) ?? []) {
+          const fireAt = start.getTime() - leadMinutes * MINUTE_MS;
+          if (fireAt >= earliestFire && fireAt <= nowMs) {
+            candidates.push({ entryId: entry.entry_id, start, userId, leadMinutes });
+          }
+        }
+      }
     }
   }
-  if (occurrences.length === 0) return;
-
-  const descriptors = await describeScheduleWorkItems(knex, tenant, occurrences.map(({ ref }) => ref));
-  const reminders = occurrences.flatMap((occurrence) => {
-    const work = descriptors.get(scheduleWorkItemKey(occurrence.ref));
-    return work && !work.missing && !work.done ? [{ occurrence, work }] : [];
-  });
-  const ticketRef = (ticketId: string) => ({ work_item_type: 'ticket', work_item_id: ticketId });
-  const tickets = await describeScheduleWorkItems(knex, tenant, reminders.flatMap(({ work }) =>
-    work.workItemType !== 'ticket' && work.ticketId ? [ticketRef(work.ticketId)] : [],
-  ));
 
   const failures: unknown[] = [];
-  for (const { occurrence, work } of reminders) {
-    const ticket = work.ticketId ? tickets.get(scheduleWorkItemKey(ticketRef(work.ticketId))) : undefined;
-    for (const { userId, leadMinutes } of occurrence.due) {
-      try {
-        await deliverReminder(knex, tenant, occurrence, work, userId, leadMinutes, ticket && !ticket.missing ? ticket : undefined);
-      } catch (error) {
-        if (error === SUPPRESSED) continue;
-        logger.warn('[maintenance] Schedule reminder delivery failed', {
-          jobName, tenant, entryId: occurrence.entry.entry_id, userId, leadMinutes, error,
-        });
-        failures.push(error);
-      }
+  for (const candidate of candidates) {
+    try {
+      await deliverReminder(knex, tenant, candidate);
+    } catch (error) {
+      if (error === SUPPRESSED) continue;
+      const { entryId, userId, leadMinutes } = candidate;
+      logger.warn('[maintenance] Schedule reminder delivery failed', {
+        jobName, tenant, entryId, userId, leadMinutes, error,
+      });
+      failures.push(error);
     }
   }
   if (failures.length) throw new AggregateError(failures, 'Schedule reminder deliveries failed');
 }
 
+async function lockCurrentReminderEntry(trx: Knex.Transaction, tenant: string, candidate: ReminderCandidate) {
+  const { entryId, start, userId, leadMinutes } = candidate;
+  const db = tenantDb(trx, tenant);
+  // Share locks keep this tenant's entry and assignment valid through commit.
+  const entry = await eligibleEntries(db.table<ReminderScheduleEntry>('schedule_entries as e'))
+    .where('e.entry_id', entryId).forShare().first('e.*');
+  if (!entry) return;
+
+  // Deletion paths can lock assignments before the entry. Defer to the next
+  // scan if a writer already holds the assignment, avoiding a lock cycle.
+  const assignment = await db.table('schedule_entry_assignees')
+    .where({ entry_id: entryId, user_id: userId }).forShare().skipLocked().first('user_id');
+  if (!assignment) return;
+  const recipient = await eligibleRecipients(db.table('users as u'))
+    .where('u.user_id', userId).first('u.user_id');
+  if (!recipient || !(await getScheduleReminderLeadMinutes(trx, tenant, userId)).includes(leadMinutes)) return;
+
+  if (!entry.is_recurring) {
+    return new Date(entry.scheduled_start).getTime() === start.getTime() ? entry : undefined;
+  }
+  const holidays = await getScheduleRecurrenceHolidays(trx, tenant, start, start);
+  if (expandScheduleEntryOccurrences(entry, start, start, holidays)
+    .some((occurrence) => occurrence.getTime() === start.getTime())) return entry;
+}
+
+async function describeReminderWorkItem(trx: Knex.Transaction, tenant: string, ref: ScheduleWorkItemRef) {
+  const descriptors = await describeScheduleWorkItems(trx, tenant, [ref]);
+  const work = descriptors.get(scheduleWorkItemKey(ref));
+  return work && !work.missing ? work : undefined;
+}
+
 async function deliverReminder(
   knex: Knex,
   tenant: string,
-  { entry, start }: Occurrence,
-  work: FoundScheduleWorkItem,
-  userId: string,
-  leadMinutes: number,
-  linkedTicket?: FoundScheduleWorkItem,
+  candidate: ReminderCandidate,
 ): Promise<void> {
-  const entryId = entry.entry_id;
+  const { entryId, start, userId, leadMinutes } = candidate;
   const occurrenceStart = start.toISOString();
-  const key = scheduleReminderKey({
-    entryId: getScheduleOccurrenceDeliveryEntryId(entry, start), occurrenceStart, userId, leadMinutes,
-  });
   await runWithTenant(tenant, () => withTransaction(knex, async (trx) => {
+    const entry = await lockCurrentReminderEntry(trx, tenant, candidate);
+    if (!entry) return;
+    const key = scheduleReminderKey({
+      entryId: getScheduleOccurrenceDeliveryEntryId(entry, start), occurrenceStart, userId, leadMinutes,
+    });
     if (!await claimDelivery(trx, SCHEDULE_REMINDER_LEDGER, tenant, key)) return;
     if (!await canReadReminderEntry(trx, tenant, userId, entry)) throw SUPPRESSED;
+    const work = await describeReminderWorkItem(trx, tenant, {
+      entry_id: entryId,
+      entry_title: entry.title,
+      work_item_type: entry.work_item_type,
+      work_item_id: entry.work_item_id,
+      occurrence: entry.is_recurring ? start : undefined,
+    });
+    if (!work || work.done) throw SUPPRESSED;
     if (!await canReadReminderWorkItem(trx, tenant, userId, work, entry.work_item_id)) throw SUPPRESSED;
 
+    const linkedTicket = work.workItemType !== 'ticket' && work.ticketId
+      ? await describeReminderWorkItem(trx, tenant, { work_item_type: 'ticket', work_item_id: work.ticketId })
+      : undefined;
     const readableTicket = work.workItemType === 'ticket' ? work
       : linkedTicket && await canReadReminderWorkItem(trx, tenant, userId, linkedTicket, linkedTicket.ticketId ?? null)
         ? linkedTicket : undefined;
