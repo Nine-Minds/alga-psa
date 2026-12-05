@@ -23,7 +23,10 @@ import type {
 } from '@alga-psa/types';
 import { v4 as uuidv4, validate as isUuid } from 'uuid';
 import { toCalendarDateString } from '@alga-psa/core';
-import { generateOccurrences, hasRemainingScheduleOccurrence, type ScheduleRecurrenceEntry } from '../utils/recurrenceUtils';
+import {
+  addScheduleOccurrenceException, generateOccurrences, hasRemainingScheduleOccurrence,
+  partitionScheduleExceptions, type ScheduleRecurrenceEntry,
+} from '../utils/recurrenceUtils';
 
 /** All-day dates use UTC-midnight boundaries and an exclusive end date. */
 export function validateAllDayInterval(entry: Pick<IScheduleEntry, 'is_all_day' | 'scheduled_start' | 'scheduled_end'>): void {
@@ -586,14 +589,9 @@ const ScheduleEntry = {
             // original occurrence timestamp; using a rescheduled start here would
             // leave the original generated occurrence visible alongside the
             // standalone override.
-            const exceptionDate = virtualTimestamp
-              ? new Date(virtualTimestamp)
-              : new Date(entry.scheduled_start || originalEntry.scheduled_start);
-            exceptionDate.setUTCHours(0, 0, 0, 0);
-            const updatedPattern = {
-              ...originalPattern,
-              exceptions: [...(originalPattern.exceptions || []), exceptionDate],
-            };
+            const updatedPattern = addScheduleOccurrenceException(
+              originalPattern, virtualTimestamp ?? new Date(originalEntry.scheduled_start),
+            );
 
             await tenantScopedTable(knexOrTrx, 'schedule_entries', tenant)
               .where('entry_id', masterEntryId)
@@ -627,15 +625,14 @@ const ScheduleEntry = {
             }
 
             const newMasterId = uuidv4();
+            const exceptions = partitionScheduleExceptions({ ...originalEntry, recurrence_pattern: originalPattern }, virtualTimestamp);
 
             // Truncate original master to end before the current instance
             const futureOriginalPattern = {
               ...originalPattern,
               endDate: new Date(virtualTimestamp.getTime() - 1),
               endDateKind: 'instant',
-              exceptions: originalPattern.exceptions?.filter(
-                (d) => new Date(d) < virtualTimestamp
-              ),
+              ...exceptions.before,
             };
 
             await tenantScopedTable(knexOrTrx, 'schedule_entries', tenant)
@@ -651,14 +648,13 @@ const ScheduleEntry = {
                   ...entry.recurrence_pattern,
                   startDate: newStartDate,
                   exceptions: [],
+                  occurrenceExceptions: [],
                 }
               : {
                   ...originalPattern,
                   startDate: newStartDate,
                   endDate: originalPattern.endDate,
-                  exceptions: originalPattern.exceptions?.filter(
-                    (d) => new Date(d) >= virtualTimestamp
-                  ),
+                  ...exceptions.after,
                 };
 
             const newMasterEntry = {
@@ -712,6 +708,7 @@ const ScheduleEntry = {
                     ? entry.recurrence_pattern.endDateKind : originalPattern.endDateKind,
                   timeZone: entry.recurrence_pattern.timeZone ?? originalPattern.timeZone,
                   exceptions: originalPattern.exceptions || [],
+                  occurrenceExceptions: originalPattern.occurrenceExceptions,
                   daysOfWeek: entry.recurrence_pattern.daysOfWeek || originalPattern.daysOfWeek,
                   dayOfMonth: entry.recurrence_pattern.dayOfMonth || originalPattern.dayOfMonth,
                   monthOfYear:
@@ -873,13 +870,7 @@ const ScheduleEntry = {
         switch (deleteType) {
           case 'single': {
             if (virtualTimestamp) {
-              // Virtual instance: add exception date to master pattern
-              const exceptionDate = new Date(virtualTimestamp);
-              exceptionDate.setUTCHours(0, 0, 0, 0);
-              const updatedPattern = {
-                ...originalPattern,
-                exceptions: [...(originalPattern.exceptions || []), exceptionDate],
-              };
+              const updatedPattern = addScheduleOccurrenceException(originalPattern, virtualTimestamp);
 
               await tenantScopedTable(knexOrTrx, 'schedule_entries', tenant)
                 .where('entry_id', masterEntryId)
@@ -911,14 +902,9 @@ const ScheduleEntry = {
                   new Date(originalEntry.scheduled_end).getTime() -
                   new Date(originalEntry.scheduled_start).getTime();
 
-                const exceptionDate = new Date(originalEntry.scheduled_start);
-                exceptionDate.setUTCHours(0, 0, 0, 0);
-
-                const newPattern = {
-                  ...originalPattern,
-                  startDate: nextOccurrence,
-                  exceptions: [...(originalPattern.exceptions || []), exceptionDate],
-                };
+                const newPattern = addScheduleOccurrenceException(
+                  { ...originalPattern, startDate: nextOccurrence }, new Date(originalEntry.scheduled_start),
+                );
 
                 await tenantScopedTable(knexOrTrx, 'schedule_entries', tenant).insert({
                   entry_id: newMasterId,
@@ -971,10 +957,7 @@ const ScheduleEntry = {
                 ...originalPattern,
                 endDate: new Date(virtualTimestamp.getTime() - 1),
                 endDateKind: 'instant',
-                exceptions:
-                  originalPattern.exceptions?.filter(
-                    (d) => new Date(d) < virtualTimestamp
-                  ) || [],
+                ...partitionScheduleExceptions({ ...originalEntry, recurrence_pattern: originalPattern }, virtualTimestamp).before,
               };
 
               await tenantScopedTable(knexOrTrx, 'schedule_entries', tenant)

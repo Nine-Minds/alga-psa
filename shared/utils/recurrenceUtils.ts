@@ -1,4 +1,4 @@
-import type { IScheduleEntry, IHoliday, IRecurrencePattern } from '@alga-psa/types';
+import type { IScheduleEntry, IHoliday, IRecurrencePattern, ScheduleOccurrenceException } from '@alga-psa/types';
 import * as rrulePkg from 'rrule';
 import type { Frequency, Weekday } from 'rrule';
 import { toCalendarDateString } from '@alga-psa/core';
@@ -187,6 +187,70 @@ export interface GenerateOccurrencesOptions {
   includeMaster?: boolean;
 }
 
+function scheduleCalendar(entry: ScheduleRecurrenceEntry) {
+  const allDay = entry.is_all_day === true;
+  const zone = entry.recurrence_pattern?.timeZone;
+  const timeZone = !allDay && zone && isSupportedTimeZone(zone) ? zone : undefined;
+  const dayOf = (instant: Date): Date => {
+    if (timeZone) {
+      const { year, month, day } = zoneParts(instant, timeZone);
+      return new Date(Date.UTC(year, month - 1, day));
+    }
+    return new Date(formatDateString(instant, allDay) + 'T00:00:00Z');
+  };
+  return { allDay, timeZone, dayOf };
+}
+
+function compileExceptionMatcher(pattern: IRecurrencePattern) {
+  const legacyValues = Array.isArray(pattern.exceptions) ? pattern.exceptions : [];
+  const legacyDays = new Set(legacyValues.flatMap((value) => {
+    const date = new Date(value);
+    return Number.isFinite(date.getTime()) ? [utcDateKey(date)] : [];
+  }));
+  const dates = new Set<string>();
+  const starts = new Set<number>();
+  const exceptions = Array.isArray(pattern.occurrenceExceptions) ? pattern.occurrenceExceptions : [];
+  for (const exception of exceptions) {
+    if (exception?.kind === 'date') dates.add(exception.value);
+    if (exception?.kind === 'instant') starts.add(new Date(exception.value).getTime());
+  }
+  return (start: Date, day: Date) =>
+    starts.has(start.getTime()) ||
+    (dates.size > 0 && dates.has(utcDateKey(day))) ||
+    (legacyDays.size > 0 && legacyDays.has(utcDateKey(start)));
+}
+
+export function isScheduleOccurrenceExcepted(entry: ScheduleRecurrenceEntry, start: Date): boolean {
+  const pattern = entry.recurrence_pattern;
+  return !!pattern && compileExceptionMatcher(pattern)(start, scheduleCalendar(entry).dayOf(start));
+}
+
+export function addScheduleOccurrenceException(pattern: IRecurrencePattern, start: Date): IRecurrencePattern {
+  const value = start.toISOString();
+  const exceptions = pattern.occurrenceExceptions ?? [];
+  if (exceptions.some((exception) => exception.kind === 'instant' && exception.value === value)) return pattern;
+  return { ...pattern, occurrenceExceptions: [...exceptions, { kind: 'instant', value }] };
+}
+
+export function partitionScheduleExceptions(entry: ScheduleRecurrenceEntry, start: Date) {
+  const pattern = entry.recurrence_pattern;
+  const startDay = utcDateKey(scheduleCalendar(entry).dayOf(start));
+  const byStart = (value: Date | string) => new Date(value) < start;
+  const before: Pick<IRecurrencePattern, 'exceptions' | 'occurrenceExceptions'> = {};
+  const after: typeof before = {};
+  if (pattern?.exceptions) {
+    before.exceptions = pattern.exceptions.filter(byStart);
+    after.exceptions = pattern.exceptions.filter((value) => !byStart(value));
+  }
+  if (pattern?.occurrenceExceptions) {
+    const isBefore = (exception: ScheduleOccurrenceException) =>
+      exception.kind === 'date' ? exception.value < startDay : byStart(exception.value);
+    before.occurrenceExceptions = pattern.occurrenceExceptions.filter(isBefore);
+    after.occurrenceExceptions = pattern.occurrenceExceptions.filter((exception) => !isBefore(exception));
+  }
+  return { before, after };
+}
+
 /**
  * The rule runs on calendar days stored in UTC fields. Materialization applies
  * the master's wall-clock time in the same calendar. Count, end dates and
@@ -197,17 +261,7 @@ function compileScheduleRecurrence(entry: ScheduleRecurrenceEntry) {
   const master = new Date(entry.scheduled_start);
   if (!pattern || !Number.isFinite(master.getTime())) return null;
 
-  const allDay = entry.is_all_day === true;
-  const timeZone = !allDay && pattern.timeZone && isSupportedTimeZone(pattern.timeZone)
-    ? pattern.timeZone
-    : undefined;
-  const dayOf = (instant: Date): Date => {
-    if (timeZone) {
-      const { year, month, day } = zoneParts(instant, timeZone);
-      return new Date(Date.UTC(year, month - 1, day));
-    }
-    return new Date(formatDateString(instant, allDay) + 'T00:00:00Z');
-  };
+  const { allDay, timeZone, dayOf } = scheduleCalendar(entry);
   const dtstart = isCalendarDate(pattern.startDate)
     ? new Date(pattern.startDate + 'T00:00:00Z')
     : dayOf(new Date(pattern.startDate));
@@ -230,11 +284,7 @@ function compileScheduleRecurrence(entry: ScheduleRecurrenceEntry) {
   });
   const masterDay = dayOf(master).getTime();
   const masterTime = timeZone ? zoneParts(master, timeZone) : undefined;
-  // Exceptions are persisted as UTC date keys, including in occurrence edits.
-  const exceptions = new Set((Array.isArray(pattern.exceptions) ? pattern.exceptions : []).flatMap((value) => {
-    const date = new Date(value);
-    return Number.isFinite(date.getTime()) ? [utcDateKey(date)] : [];
-  }));
+  const isExcepted = compileExceptionMatcher(pattern);
 
   return {
     until,
@@ -262,7 +312,7 @@ function compileScheduleRecurrence(entry: ScheduleRecurrenceEntry) {
         );
       }
       if (endInstant && start > endInstant) return null;
-      return exceptions.has(utcDateKey(start)) ? null : start;
+      return isExcepted(start, day) ? null : start;
     },
   };
 }

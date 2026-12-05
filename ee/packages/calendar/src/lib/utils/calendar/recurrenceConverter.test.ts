@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   convertRecurrenceLinesToPattern,
   convertRecurrencePatternToRRULE,
+  convertRecurrencePatternToLines,
   convertRRULEToRecurrencePattern,
   isUnsupportedRecurrence,
 } from './recurrenceConverter';
@@ -91,9 +92,22 @@ describe('convertRecurrenceLinesToPattern', () => {
       'EXDATE;TZID=America/New_York:20261203T101500',
       'EXDATE:20270107T151500Z',
     ]);
-    expect(parsed.exceptions?.map((date) => date.toISOString())).toEqual([
-      '2026-12-03T10:15:00.000Z',
-      '2027-01-07T15:15:00.000Z',
+    expect(parsed.occurrenceExceptions).toEqual([
+      { kind: 'instant', value: '2026-12-03T15:15:00.000Z' },
+      { kind: 'instant', value: '2027-01-07T15:15:00.000Z' },
+    ]);
+  });
+
+  it('round-trips calendar dates and exact instants, including midnight', () => {
+    const imported = pattern([
+      'RRULE:FREQ=DAILY',
+      'EXDATE;VALUE=DATE:20270103',
+      'EXDATE:20270104T000000Z',
+    ], 'America/New_York');
+    const exported = convertRecurrencePatternToLines(JSON.parse(JSON.stringify(imported)));
+    expect(pattern(exported!, 'America/New_York').occurrenceExceptions).toEqual([
+      { kind: 'date', value: '2027-01-03' },
+      { kind: 'instant', value: '2027-01-04T00:00:00.000Z' },
     ]);
   });
 

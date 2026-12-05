@@ -2,6 +2,10 @@ import { TenantEntity } from ".";
 import { IUser } from './auth.interfaces';
 import { WorkItemType } from './workItem.interfaces';
 
+export type ScheduleOccurrenceException =
+  | { kind: 'date'; value: string }
+  | { kind: 'instant'; value: string };
+
 export interface IRecurrencePattern {
   frequency: 'daily' | 'weekly' | 'monthly' | 'yearly';
   interval: number;
@@ -18,7 +22,10 @@ export interface IRecurrencePattern {
   endDate?: Date;
   /** A calendar date is stored at UTC midnight and includes the whole day in the series calendar. */
   endDateKind?: 'date' | 'instant';
+  /** Legacy UTC-day exclusions. */
   exceptions?: Date[];
+  /** Calendar dates (YYYY-MM-DD) or exact starts (ISO instants). */
+  occurrenceExceptions?: ScheduleOccurrenceException[];
   count?: number;
   workdaysOnly?: boolean;
   /**

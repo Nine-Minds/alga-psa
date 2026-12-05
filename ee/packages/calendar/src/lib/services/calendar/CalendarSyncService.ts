@@ -27,6 +27,7 @@ import {
   isUnsupportedRecurrence,
 } from '../../utils/calendar/recurrenceConverter';
 import ScheduleEntry from '@alga-psa/shared/models/scheduleEntry';
+import { addScheduleOccurrenceException, isScheduleOccurrenceExcepted } from '@alga-psa/shared/utils/recurrenceUtils';
 import { v4 as uuidv4 } from 'uuid';
 import { publishEvent } from '../../eventBus/publishers';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -113,12 +114,6 @@ function likePrefix(value: string): string {
   return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
-function utcMidnight(value: Date): Date {
-  const date = new Date(value);
-  date.setUTCHours(0, 0, 0, 0);
-  return date;
-}
-
 /** `calendar_event_mappings.occurrence_index`, however the driver hands it over. */
 function parseOccurrenceIndex(value: unknown): Record<string, string> {
   const parsed = typeof value === 'string' ? safeJsonParse(value) : value;
@@ -152,16 +147,16 @@ function mergeSeriesExceptions(
 ): IRecurrencePattern | null | undefined {
   if (!incoming) return incoming;
   const previous = ScheduleEntry.parseRecurrencePattern((existing ?? null) as any);
-  if (!previous?.exceptions?.length) return incoming;
-
-  const byDay = new Map<number, Date>();
-  for (const value of [...(incoming.exceptions ?? []), ...previous.exceptions]) {
-    const date = utcMidnight(new Date(value));
-    if (!isNaN(date.getTime())) byDay.set(date.getTime(), date);
-  }
+  if (!previous) return incoming;
+  const legacyDays = [...(incoming.exceptions ?? []), ...(previous.exceptions ?? [])];
+  const exceptions = [...(incoming.occurrenceExceptions ?? []), ...(previous.occurrenceExceptions ?? [])];
   return {
     ...incoming,
-    exceptions: [...byDay.values()].sort((left, right) => left.getTime() - right.getTime()),
+    ...(legacyDays.length ? { exceptions: [...new Set(legacyDays.map((value) => new Date(value).getTime()))]
+      .filter(Number.isFinite).map((time) => new Date(time)) } : {}),
+    ...(exceptions.length ? { occurrenceExceptions: [...new Map(
+      exceptions.map((exception) => [`${exception.kind}:${exception.value}`, exception]),
+    ).values()] } : {}),
   };
 }
 
@@ -1321,13 +1316,11 @@ export class CalendarSyncService {
     const pattern = ScheduleEntry.parseRecurrencePattern(masterEntry.recurrence_pattern ?? null);
     if (!pattern) return false;
 
-    const exceptionDate = utcMidnight(occurrenceStart);
-    const existing = (pattern.exceptions ?? []).map((value) => utcMidnight(new Date(value)).getTime());
-    if (existing.includes(exceptionDate.getTime())) return false;
+    if (isScheduleOccurrenceExcepted({ ...masterEntry, recurrence_pattern: pattern }, occurrenceStart)) return false;
 
     await ScheduleEntry.update(knex, tenant, masterEntry.entry_id, {
       ...masterEntry,
-      recurrence_pattern: { ...pattern, exceptions: [...(pattern.exceptions ?? []), exceptionDate] },
+      recurrence_pattern: addScheduleOccurrenceException(pattern, occurrenceStart),
     });
     return true;
   }
@@ -1411,7 +1404,7 @@ export class CalendarSyncService {
 
     // The virtual id tells the model which occurrence to except out of the
     // master before the standalone override is written.
-    const virtualId = `${masterEntry.entry_id}_${utcMidnight(occurrenceStart).getTime()}`;
+    const virtualId = `${masterEntry.entry_id}_${occurrenceStart.getTime()}`;
     const override = await ScheduleEntry.update(knex, tenant, virtualId, overrideFields, IEditScope.SINGLE);
     if (!override) {
       return { success: false, error: 'Failed to create series exception entry' };

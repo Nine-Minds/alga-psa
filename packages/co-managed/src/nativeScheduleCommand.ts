@@ -1,11 +1,12 @@
 import type { Knex } from 'knex';
+import { parseCalendarDateTime, toCalendarDateString } from '@alga-psa/core';
 import { tenantDb, withTransaction, registerAfterCommit } from '@alga-psa/db';
 import { assertCoManagedOperationalWrite } from '@alga-psa/licensing/lifecycle';
 import { createAuthorizationKernel, BuiltinAuthorizationKernelProvider, BundleAuthorizationKernelProvider, resolveBundleNarrowingRulesForEvaluation,
   type AuthorizationRecord, type AuthorizationSubject } from '@alga-psa/authorization';
 import ScheduleEntry, { validateAllDayInterval } from '@alga-psa/shared/models/scheduleEntry';
 import { generateOccurrences } from '@alga-psa/shared/utils/recurrenceUtils';
-import type { IEditScope } from '@alga-psa/types';
+import type { IEditScope, ScheduleOccurrenceException } from '@alga-psa/types';
 import { retainCoManagedWorkspace } from './nativeWorkspace';
 import { hasNativeTimeReferences } from './nativeTimeReferences';
 import { retainScheduleSource, isScheduleFieldHidden, scheduleView } from './nativeScheduleRead';
@@ -26,6 +27,18 @@ function instant(value: unknown) {
   if (!(typeof value === 'string' || value instanceof Date)) return invalid();
   const date = new Date(value); if (!Number.isFinite(date.getTime())) return invalid(); return date;
 }
+function occurrenceException(value: unknown): ScheduleOccurrenceException {
+  if (!value || typeof value !== 'object' || !('kind' in value) || !('value' in value) ||
+      typeof value.value !== 'string') return invalid();
+  try {
+    if (value.kind === 'instant') return { kind: 'instant', value: parseCalendarDateTime(value.value).toISOString() };
+    if (value.kind !== 'date' || !/^\d{4}-\d{2}-\d{2}$/.test(value.value)) return invalid();
+    const date = toCalendarDateString(value.value);
+    return date ? { kind: 'date', value: date } : invalid();
+  } catch {
+    return invalid();
+  }
+}
 function recurrence(value: unknown) {
   if (value == null || value === '') return null;
   let pattern: any; try { pattern = typeof value === 'string' ? JSON.parse(value) : value; } catch { return invalid(); }
@@ -37,11 +50,13 @@ function recurrence(value: unknown) {
   if (pattern.weekOfMonth !== undefined && ![1, 2, 3, 4, -1].includes(pattern.weekOfMonth)) return invalid();
   if (pattern.timeZone !== undefined && (typeof pattern.timeZone !== 'string' || !pattern.timeZone.trim())) return invalid();
   if (pattern.exceptions !== undefined && !Array.isArray(pattern.exceptions)) return invalid();
+  if (pattern.occurrenceExceptions !== undefined && !Array.isArray(pattern.occurrenceExceptions)) return invalid();
   if (pattern.workdaysOnly !== undefined && typeof pattern.workdaysOnly !== 'boolean') return invalid();
   return { frequency: pattern.frequency, interval: pattern.interval, startDate, ...(endDate ? { endDate } : {}),
     ...Object.fromEntries(['dayOfMonth', 'monthOfYear', 'count', 'workdaysOnly', 'weekOfMonth', 'timeZone'].filter(key => pattern[key] != null).map(key => [key, pattern[key]])),
     ...(pattern.daysOfWeek ? { daysOfWeek: [...new Set(pattern.daysOfWeek)] } : {}),
     ...(pattern.exceptions ? { exceptions: pattern.exceptions.map(instant) } : {}),
+    ...(pattern.occurrenceExceptions ? { occurrenceExceptions: pattern.occurrenceExceptions.map(occurrenceException) } : {}),
   };
 }
 function normalize(input: Record<string, any>, existing: any, actor: CoManagedAuthenticatedActor) {

@@ -173,10 +173,11 @@ describe('ScheduleEntry - Recurrence Operations', () => {
         ScheduleEntry.updateAssignees = vi.fn(async () => {});
 
         try {
+          const originalStart = new Date('2024-01-17T09:00:00Z');
           const result = await ScheduleEntry.update(
             mock.knex,
             TENANT,
-            'master-1_1705485600000', // virtual ID: master-1 at Jan 17 2024 09:00 UTC
+            `master-1_${originalStart.getTime()}`,
             {
               title: 'Updated Standup',
               scheduled_start: new Date('2024-01-17T10:00:00Z'),
@@ -201,11 +202,8 @@ describe('ScheduleEntry - Recurrence Operations', () => {
 
           // Should have updated master pattern with exception
           expect(mock.wasUpdateCalled()).toBe(true);
-          const updateArgs = mock.getUpdateArgs();
-          expect(updateArgs.recurrence_pattern).toBeDefined();
-          const updatedPattern = JSON.parse(updateArgs.recurrence_pattern);
-          expect(updatedPattern.exceptions).toBeDefined();
-          expect(updatedPattern.exceptions.length).toBeGreaterThan(0);
+          const original = { ...masterEntry, ...mock.getUpdateArgs() };
+          expect(expandScheduleEntryOccurrences(original, originalStart, originalStart, [])).toEqual([]);
         } finally {
           ScheduleEntry.getAssignedUserIds = origGetAssigned;
           ScheduleEntry.updateAssignees = origUpdateAssignees;
@@ -410,7 +408,7 @@ describe('ScheduleEntry - Recurrence Operations', () => {
 
   describe('delete() with IEditScope', () => {
     describe('SINGLE scope — virtual instance', () => {
-      it('should add exception date to master pattern', async () => {
+      it('excludes the selected start from the master pattern', async () => {
         const mock = createMockKnex();
         const masterEntry = makeMasterEntry();
         mock.setFirstResult('schedule_entries', masterEntry);
@@ -428,17 +426,10 @@ describe('ScheduleEntry - Recurrence Operations', () => {
 
         // Should have updated (not deleted) the master with an exception
         expect(mock.wasUpdateCalled()).toBe(true);
-        const updateArgs = mock.getUpdateArgs();
-        const updatedPattern = JSON.parse(updateArgs.recurrence_pattern);
-        expect(updatedPattern.exceptions).toBeDefined();
-        expect(updatedPattern.exceptions.length).toBe(1);
-
-        // The exception should be midnight UTC on Jan 17
-        const exceptionDate = new Date(updatedPattern.exceptions[0]);
-        expect(exceptionDate.getUTCFullYear()).toBe(2024);
-        expect(exceptionDate.getUTCMonth()).toBe(0); // January
-        expect(exceptionDate.getUTCDate()).toBe(17);
-        expect(exceptionDate.getUTCHours()).toBe(0);
+        const saved = { ...masterEntry, ...mock.getUpdateArgs() };
+        const start = new Date(virtualTimestamp);
+        const next = new Date('2024-01-18T09:00:00Z');
+        expect(expandScheduleEntryOccurrences(saved, start, next, [])).toEqual([next]);
       });
     });
 
@@ -644,7 +635,7 @@ describe('ScheduleEntry - Recurrence Operations', () => {
       expect(mock.wasUpdateCalled()).toBe(true);
       const updateArgs = mock.getUpdateArgs();
       const pattern = JSON.parse(updateArgs.recurrence_pattern);
-      expect(pattern.exceptions).toHaveLength(1);
+      expect(pattern.occurrenceExceptions).toEqual([{ kind: 'instant', value: new Date(1705485600000).toISOString() }]);
     });
   });
 

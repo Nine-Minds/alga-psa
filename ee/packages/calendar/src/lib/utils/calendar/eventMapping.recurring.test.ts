@@ -8,6 +8,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({ table: () => ({ whereIn: () => ({ select: async () => [] }), whereRaw: () => ({ select: async () => [] }) }) }),
 }));
 
+import { generateOccurrences } from '@alga-psa/shared/utils/recurrenceUtils';
 import { mapExternalEventToScheduleEntry } from './eventMapping';
 import { GoogleCalendarAdapter } from '../../services/calendar/providers/GoogleCalendarAdapter';
 import {
@@ -322,6 +323,29 @@ describe('Microsoft event mapping for recurring series', () => {
 
     expect(mapped.recurrence).toEqual(['FREQ=WEEKLY;BYDAY=MO']);
     expect(mapped.instanceType).toBe('master');
+  });
+
+  it('round-trips an exported EXDATE through the Graph recurrence property', async () => {
+    const adapter = new MicrosoftCalendarAdapter(providerConfig('microsoft'));
+    vi.spyOn(adapter as any, 'ensureValidToken').mockResolvedValue(undefined);
+    const post = vi.spyOn((adapter as any).httpClient, 'post').mockImplementation(async (_url, body: any) => ({
+      data: { ...body, id: 'graph-alga-master', type: 'seriesMaster' },
+    }));
+    const first = new Date('2027-01-04T03:00:00Z');
+    const second = new Date('2027-01-05T03:00:00Z');
+    const exported = await adapter.createEvent({
+      id: '', provider: 'microsoft', title: 'Follow up',
+      start: { dateTime: first.toISOString(), timeZone: 'UTC' },
+      end: { dateTime: '2027-01-04T03:30:00Z', timeZone: 'UTC' },
+      recurrence: ['FREQ=DAILY;COUNT=2', 'EXDATE:20270105T030000Z'],
+    });
+    expect(post).toHaveBeenCalledOnce();
+    const entry = await mapExternalEventToScheduleEntry(exported, 'tenant-1', 'microsoft');
+    expect(generateOccurrences({
+      scheduled_start: new Date(entry.scheduled_start!),
+      is_all_day: entry.is_all_day,
+      recurrence_pattern: entry.recurrence_pattern,
+    }, first, second, { includeMaster: true })).toEqual([first]);
   });
 
   it('prefers AlgaRRULE over the placeholder recurrence createEvent posts', async () => {

@@ -382,7 +382,7 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
         // Store original RRULE in extended properties
         eventData.singleValueExtendedProperties = [{
           id: 'String {66f5a359-4659-4830-9070-00047ec6ac6e} Name AlgaRRULE',
-          value: event.recurrence[0]
+          value: event.recurrence.join('\n')
         }];
       }
 
@@ -478,7 +478,7 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
         // Similar to createEvent, store RRULE in extended properties
         updateData.singleValueExtendedProperties = [{
           id: 'String {66f5a359-4659-4830-9070-00047ec6ac6e} Name AlgaRRULE',
-          value: event.recurrence[0]
+          value: event.recurrence.join('\n')
         }];
       }
 
@@ -928,8 +928,8 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
     const algaRRULE = (event.singleValueExtendedProperties || []).find(
       (prop: any) => prop.id?.includes('AlgaRRULE')
     )?.value;
-    if (algaRRULE) {
-      recurrence = [algaRRULE];
+    if (typeof algaRRULE === 'string' && algaRRULE) {
+      recurrence = algaRRULE.split(/\r?\n/);
     } else {
       const nativeRecurrence = event.recurrence ? graphRecurrenceToRRULE(event.recurrence) : null;
       if (nativeRecurrence) recurrence = [nativeRecurrence];

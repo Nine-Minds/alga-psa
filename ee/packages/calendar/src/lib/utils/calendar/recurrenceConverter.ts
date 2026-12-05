@@ -6,7 +6,8 @@
  * series by one day.)
  */
 
-import type { IRecurrencePattern } from '@alga-psa/types';
+import { parseCalendarDateTime, toCalendarDateString } from '@alga-psa/core';
+import type { IRecurrencePattern, ScheduleOccurrenceException } from '@alga-psa/types';
 
 const DAY_NAMES = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
 const WEEKDAY_INDEXES = [0, 1, 2, 3, 4];
@@ -112,6 +113,18 @@ export function convertRecurrencePatternToRRULE(pattern: IRecurrencePattern): st
   return parts.join(';');
 }
 
+export function convertRecurrencePatternToLines(pattern: IRecurrencePattern): string[] | undefined {
+  const rule = convertRecurrencePatternToRRULE(pattern);
+  if (!rule) return undefined;
+  const lines = [rule];
+  for (const exception of pattern.occurrenceExceptions ?? []) {
+    lines.push(exception.kind === 'date'
+      ? `EXDATE;VALUE=DATE:${exception.value.replaceAll('-', '')}`
+      : `EXDATE:${formatRRULEDate(new Date(exception.value))}`);
+  }
+  return lines;
+}
+
 /**
  * Convert a provider `recurrence[]` array (Google) or a single RRULE string into
  * an Alga pattern. Rules Alga cannot express come back as an explicit
@@ -131,30 +144,32 @@ export function convertRecurrenceLinesToPattern(
   }
 
   const rruleBodies: string[] = [];
-  const exceptions: Date[] = [];
+  const exceptionLines: Array<{ values: string; timeZone?: string }> = [];
 
   for (const rawLine of rawLines) {
     const line = rawLine.trim();
     // "RRULE:FREQ=…", "EXDATE;TZID=America/New_York:20261203T101500", or a bare
     // RRULE body (the shape Alga itself emits).
-    const named = /^([A-Za-z][A-Za-z0-9-]*)(?:;[^:]*)?:(.*)$/.exec(line);
+    const named = /^([A-Za-z][A-Za-z0-9-]*)(;[^:]*)?:(.*)$/.exec(line);
     const name = named
       ? named[1].toUpperCase()
       : line.toUpperCase().includes('FREQ=')
         ? 'RRULE'
         : '';
-    const value = named ? named[2] : line;
+    const value = named ? named[3] : line;
 
     switch (name) {
       case 'RRULE':
         rruleBodies.push(value);
         break;
-      case 'EXDATE':
-        for (const part of value.split(',')) {
-          const parsed = parseRRULEDate(part.trim());
-          if (parsed) exceptions.push(parsed);
-        }
+      case 'EXDATE': {
+        const zone = /;TZID=(?:"([^"]+)"|([^;]+))/i.exec(named?.[2] ?? '');
+        exceptionLines.push({
+          values: value,
+          timeZone: zone?.[1] ?? zone?.[2] ?? timeZone,
+        });
         break;
+      }
       case 'RDATE':
         return { unsupported: true, reason: 'RDATE lines are not supported' };
       case 'DTSTART':
@@ -174,15 +189,25 @@ export function convertRecurrenceLinesToPattern(
     return { unsupported: true, reason: 'Multiple RRULE lines are not supported' };
   }
 
-  return parseRRULEBody(rruleBodies[0], startDate, exceptions, timeZone);
+  const conversion = parseRRULEBody(rruleBodies[0], startDate, timeZone);
+  if (isUnsupportedRecurrence(conversion)) return conversion;
+  const exceptions: ScheduleOccurrenceException[] = [];
+  for (const line of exceptionLines) {
+    for (const part of line.values.split(',')) {
+      const exception = parseOccurrenceException(part.trim(), line.timeZone);
+      if (!exception) return { unsupported: true, reason: `Invalid EXDATE value "${part.trim()}"` };
+      exceptions.push(exception);
+    }
+  }
+  if (exceptions.length) conversion.pattern.occurrenceExceptions = exceptions;
+  return conversion;
 }
 
 function parseRRULEBody(
   body: string,
   startDate: Date,
-  extraExceptions: Date[],
   timeZone?: string
-): RecurrenceConversion {
+): RecurrencePatternResult | UnsupportedRecurrenceResult {
   const rruleMap: Record<string, string> = {};
   for (const component of body.split(';')) {
     const index = component.indexOf('=');
@@ -326,9 +351,8 @@ function parseRRULEBody(
         .filter((date): date is Date => date !== null)
     : [];
 
-  const allExceptions = [...extraExceptions, ...inlineExceptions];
-  if (allExceptions.length > 0) {
-    pattern.exceptions = allExceptions;
+  if (inlineExceptions.length > 0) {
+    pattern.exceptions = inlineExceptions;
   }
 
   if (timeZone) {
@@ -336,6 +360,21 @@ function parseRRULEBody(
   }
 
   return { pattern };
+}
+
+function parseOccurrenceException(value: string, timeZone?: string): ScheduleOccurrenceException | null {
+  const iso = value
+    .replace(/^(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')
+    .replace(/T(\d{2})(\d{2})(\d{2})/, 'T$1:$2:$3');
+  try {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+      const date = toCalendarDateString(iso);
+      return date ? { kind: 'date', value: date } : null;
+    }
+    return { kind: 'instant', value: parseCalendarDateTime(iso, timeZone ?? 'UTC').toISOString() };
+  } catch {
+    return null;
+  }
 }
 
 /**

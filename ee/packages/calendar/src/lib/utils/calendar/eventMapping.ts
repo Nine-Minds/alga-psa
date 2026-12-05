@@ -12,7 +12,7 @@ import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { parseCalendarDateTime } from '@alga-psa/core';
 import {
   convertRecurrenceLinesToPattern,
-  convertRecurrencePatternToRRULE,
+  convertRecurrencePatternToLines,
   isUnsupportedRecurrence,
 } from './recurrenceConverter';
 
@@ -48,10 +48,7 @@ export async function mapScheduleEntryToExternalEvent(
   let recurrence: string[] | undefined;
   if (entry.recurrence_pattern && entry.is_recurring) {
     try {
-      const rrule = convertRecurrencePatternToRRULE(entry.recurrence_pattern);
-      if (rrule) {
-        recurrence = [rrule];
-      }
+      recurrence = convertRecurrencePatternToLines(entry.recurrence_pattern);
     } catch (error) {
       console.error('Failed to convert recurrence pattern to RRULE:', error);
     }

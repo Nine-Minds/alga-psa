@@ -3,12 +3,15 @@ import { fileURLToPath } from 'node:url';
 import type { Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildAppointmentRequestReviewPath, buildScheduleEntryLink } from '@alga-psa/core';
+import { registerCapabilityParticipation } from '@alga-psa/core/capability';
+import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
+import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
 import { tenantDb } from '@alga-psa/db';
 import { setScheduleReminderLeadMinutes } from '@alga-psa/db/models/scheduleReminderPreferences';
 import * as deliveryLedger from '@alga-psa/shared/lib/deliveryLedger';
 import ScheduleEntry, { constrainScheduleRecurrenceMasters } from '@alga-psa/shared/models/scheduleEntry';
 import { deleteInteractionScheduleEntries, syncInteractionScheduleEntries } from '@alga-psa/clients/actions/interactionCreateHelper';
-import { recordPath, type IInteraction, type IRecurrencePattern } from '@alga-psa/types';
+import { IEditScope, recordPath, type IInteraction, type IRecurrencePattern } from '@alga-psa/types';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 import {
@@ -52,6 +55,16 @@ const START = new Date('2027-01-04T15:00:00.000Z');
 const shift = (date: Date, minutes: number) => new Date(date.getTime() + minutes * 60_000);
 const leadTime = shift(START, -15);
 const ledgerTable = 'schedule_entry_reminder_deliveries';
+
+async function importNewYorkRecurrence(rule: string | string[], start: Date): Promise<IRecurrencePattern> {
+  // Keep the CE build free of a project dependency on the EE calendar importer.
+  const { convertRecurrenceLinesToPattern } = await import(fileURLToPath(new URL(
+    '../../../../ee/packages/calendar/src/lib/utils/calendar/recurrenceConverter.ts', import.meta.url
+  )));
+  const imported = convertRecurrenceLinesToPattern(rule, start, 'America/New_York');
+  if (!imported || !('pattern' in imported)) throw new Error('Expected an imported recurrence pattern');
+  return imported.pattern;
+}
 
 describe('schedule entry reminder scan (PostgreSQL)', () => {
   let db: Knex;
@@ -108,7 +121,8 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
         'schedule_entry_assignees', 'schedule_entries', 'calendar_shares', 'calendars', 'holidays',
         'interactions', 'appointment_requests', 'service_catalog', 'service_types', 'tickets',
         'project_tasks', 'project_phases', 'project_status_mappings', 'projects',
-        'statuses', 'user_roles', 'role_permissions', 'roles', 'permissions',
+        'co_managed_seat_board_scopes', 'co_managed_seat_assignments', 'co_managed_seat_arrangements',
+        'authorization_resolver_subjects', 'statuses', 'boards', 'user_roles', 'role_permissions', 'roles', 'permissions',
         'tenant_settings', 'clients', 'users', 'tenants',
       ]) {
         await table(name, owner).delete();
@@ -350,6 +364,45 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
   });
 
   it.each([
+    'EXDATE;TZID=America/New_York:20270104T220000',
+    'EXDATE:20270105T030000Z',
+    'EXDATE;VALUE=DATE:20270104',
+  ])('keeps the previous evening when an import excludes only %s', async (exdate) => {
+    const surviving = new Date('2027-01-04T03:00:00Z');
+    const cancelled = new Date('2027-01-05T03:00:00Z');
+    const pattern = await importNewYorkRecurrence(['RRULE:FREQ=DAILY;COUNT=2', exdate], surviving);
+    const entryId = await entry({ start: surviving, pattern });
+    await setScheduleReminderLeadMinutes(db, tenant, user, [0]);
+
+    const schedule = await ScheduleEntry.getAll(db, tenant, surviving, cancelled);
+    expect(schedule.map((row) => row.scheduled_start)).toEqual([surviving]);
+    await scan(surviving);
+    await scan(cancelled);
+    expect(await notifications()).toMatchObject([{ metadata: { entryId, occurrenceStart: surviving.toISOString() } }]);
+    expect(await ledgers()).toMatchObject([{ entry_id: entryId, occurrence_start: surviving, state: 'sent' }]);
+    expect(broadcast).toHaveBeenCalledOnce();
+  });
+
+  it.each([0, 1])('deletes only the targeted New York evening across spring DST (%s)', async (removedIndex) => {
+    // Both dates are March 14 in UTC, but their New York dates are March 13 and 14.
+    const starts = [new Date('2027-03-14T00:30:00Z'), new Date('2027-03-14T23:30:00Z')];
+    const [master, last] = starts;
+    const surviving = starts[1 - removedIndex];
+    const pattern = await importNewYorkRecurrence('FREQ=DAILY;COUNT=2', master);
+    const entryId = await entry({ start: master, pattern });
+    await setScheduleReminderLeadMinutes(db, tenant, user, [0]);
+
+    const occurrences = await ScheduleEntry.getAll(db, tenant, master, last);
+    expect(occurrences.map((row) => row.scheduled_start)).toEqual(starts);
+    await expect(ScheduleEntry.delete(db, tenant, occurrences[removedIndex].entry_id, IEditScope.SINGLE)).resolves.toBe(true);
+    expect((await ScheduleEntry.getAll(db, tenant, master, last)).map((row) => row.scheduled_start)).toEqual([surviving]);
+    for (const start of starts) await scan(start);
+    expect(await notifications()).toMatchObject([{ metadata: { entryId, occurrenceStart: surviving.toISOString() } }]);
+    expect(await ledgers()).toMatchObject([{ entry_id: entryId, occurrence_start: surviving, state: 'sent' }]);
+    expect(broadcast).toHaveBeenCalledOnce();
+  });
+
+  it.each([
     { until: '20270104', legacy: false, delivers: true },
     { until: '20270104', legacy: true, delivers: true },
     { until: '20270104T000000Z', legacy: false, delivers: false },
@@ -357,19 +410,12 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     { until: '20270105T025959Z', legacy: true, delivers: false },
     { until: '20270105T030000Z', legacy: false, delivers: true },
   ])('applies imported UNTIL=$until (legacy storage: $legacy)', async ({ until, legacy, delivers }) => {
-    const { convertRecurrenceLinesToPattern } = await import(fileURLToPath(new URL(
-      '../../../../ee/packages/calendar/src/lib/utils/calendar/recurrenceConverter.ts', import.meta.url
-    ))) as {
-      convertRecurrenceLinesToPattern: (rule: string, start: Date, timeZone: string) =>
-        { pattern: IRecurrencePattern } | { unsupported: true } | null;
-    };
     const master = new Date('2027-01-04T03:00:00Z');
     const finalStart = new Date('2027-01-05T03:00:00Z');
-    const imported = convertRecurrenceLinesToPattern(`FREQ=DAILY;UNTIL=${until}`, master, 'America/New_York');
-    if (!imported || !('pattern' in imported)) throw new Error('Expected an imported recurrence pattern');
-    if (legacy) delete imported.pattern.endDateKind; // Reproduce the old serialized import.
+    const pattern = await importNewYorkRecurrence(`FREQ=DAILY;UNTIL=${until}`, master);
+    if (legacy) delete pattern.endDateKind; // Reproduce the old serialized import.
 
-    const entryId = await entry({ start: master, pattern: imported.pattern });
+    const entryId = await entry({ start: master, pattern });
     await setScheduleReminderLeadMinutes(db, tenant, user, [0]);
     const candidateQuery = constrainScheduleRecurrenceMasters(
       table('schedule_entries'), 'schedule_entries', shift(finalStart, -5), shift(finalStart, 70),
@@ -454,6 +500,55 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     expect(interaction).toMatchObject({ user_id: user, link: recordPath('ticket', ticketId) });
     expect(interaction.message).not.toContain('Reset VPN access');
     expect(await ledgers()).toHaveLength(2);
+  });
+
+  it('delivers shared IT ticket reminders only to in-scope seat assignees', async () => {
+    await grantRead('ticket');
+    const outOfScope = await recipient();
+    const clientId = await createClient(db, tenant, 'Shared IT client');
+    const otherClientId = await createClient(db, tenant, 'Other client');
+    const boardId = randomUUID();
+    const otherBoardId = randomUUID();
+    await table('boards').insert([
+      { tenant, board_id: boardId, board_name: 'Shared desk' },
+      { tenant, board_id: otherBoardId, board_name: 'MSP only' },
+    ]);
+    for (const [userId, seatClientId] of [[user, clientId], [outOfScope, otherClientId]]) {
+      const arrangementId = randomUUID();
+      await table('co_managed_seat_arrangements').insert({
+        tenant, arrangement_id: arrangementId, client_id: seatClientId, allocation_id: randomUUID(), state: 'active',
+      });
+      await db.transaction((trx) => retainBuiltinResolverSubject(trx, { tenant, userId }, CO_MANAGED_SEAT_RESOLVER_ID));
+      await table('co_managed_seat_assignments').insert({
+        tenant, assignment_id: randomUUID(), arrangement_id: arrangementId, user_id: userId, state: 'active',
+      });
+      await table('co_managed_seat_board_scopes').insert({ tenant, arrangement_id: arrangementId, board_id: boardId });
+    }
+    const ticketId = randomUUID();
+    const privateTicketId = randomUUID();
+    await table('tickets').insert([
+      { tenant, ticket_id: ticketId, board_id: boardId, client_id: clientId, ticket_number: 'TK-503', title: 'Shared VPN repair' },
+      { tenant, ticket_id: privateTicketId, board_id: otherBoardId, client_id: clientId, ticket_number: 'TK-504', title: 'Private VPN repair' },
+    ]);
+    const entryId = await entry({ workType: 'ticket', workId: ticketId, users: [user, outOfScope] });
+    await entry({ workType: 'ticket', workId: privateTicketId });
+
+    vi.stubEnv('FORCE_CAPABILITIES', '');
+    registerCapabilityParticipation('co-managed-seat', async ({ tenantIds }) => tenantIds.filter((id) => id === tenant));
+    try {
+      await scan();
+      await scan();
+      const rows = await notifications();
+      expect(rows).toMatchObject([{ user_id: user, link: recordPath('ticket', ticketId), metadata: { entryId, ticketId } }]);
+      expect(rows[0].message).toContain('Shared VPN repair');
+      expect(await ledgers()).toMatchObject([{
+        user_id: user, entry_id: entryId, state: 'sent', notification_id: rows[0].internal_notification_id,
+      }]);
+      expect(broadcast).toHaveBeenCalledOnce();
+    } finally {
+      registerCapabilityParticipation('co-managed-seat', null);
+      vi.unstubAllEnvs();
+    }
   });
 
   it('uses the linked task title only for an assignee who can read the project', async () => {

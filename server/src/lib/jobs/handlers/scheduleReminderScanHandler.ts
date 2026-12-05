@@ -218,6 +218,7 @@ async function deliverReminder(
       template_name: leadMinutes === 0 ? 'schedule-entry-reminder-now' : 'schedule-entry-reminder',
       category: 'schedule',
       link: work.link,
+      ...(work.ticketId ? { ticketAudience: { ticketId: work.ticketId, audience: 'shared_it' } } : {}),
       data: {
         workLabel: label(work),
         entryTitle: entry.title,
