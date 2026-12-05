@@ -63,6 +63,22 @@ afterEach(() => {
 
 mocks.translations = { de, en, es, fr, it: itLocale, nl, pl, pt, sv, xx, yy };
 
+it('keeps the reopened job report when an earlier report arrives late', async () => {
+  let finishEarlier!: (report: unknown) => void;
+  const earlier = new Promise(resolve => { finishEarlier = resolve; });
+  const result = { rows: [], counts: {}, jobState: 'completed', bookStatus: 'scheduled' };
+  mocks.getReport.mockReturnValueOnce(earlier).mockResolvedValueOnce({ ...result, publicationMessage: 'New job report' });
+  const props = { onClose: vi.fn(), onApplied: mocks.onApplied };
+  const view = render(<PriceBookImportDialog {...props} isOpen savedJobId="old-job" />);
+  view.rerender(<PriceBookImportDialog {...props} isOpen={false} />);
+  view.rerender(<PriceBookImportDialog {...props} isOpen savedJobId="new-job" />);
+  expect(await screen.findByText('New job report')).toBeInTheDocument();
+  await act(async () => { finishEarlier({ ...result, publicationMessage: 'Old job report' }); });
+  expect(screen.queryByText('Old job report')).toBeNull();
+  expect(screen.getByText('New job report')).toBeInTheDocument();
+  expect(mocks.onApplied).toHaveBeenCalledTimes(1);
+});
+
 it('recovers the returned queued job id through completion when an upload resolves to an in-flight job', async () => {
   const queued = { rows: [], counts: {}, jobState: 'queued', bookStatus: 'draft', publicationMessage: null };
   const completed = {

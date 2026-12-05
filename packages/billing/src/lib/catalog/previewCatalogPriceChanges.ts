@@ -504,7 +504,7 @@ export async function previewCatalogPriceChanges(
   const excluded: CatalogPriceChangePreviewRow[] = [];
   const totalMonthlyDeltaByCurrency: Record<string, number> = {};
 
-  for (const bundle of bundles.values()) {
+  for (const bundle of [...bundles.values()].sort((a, b) => a.contractLineId.localeCompare(b.contractLineId))) {
     const eligibleMaterialized = (materializedPeriodsByLine.get(bundle.contractLineId) ?? [])
       .filter((candidate) => candidate.start >= effectiveDate)
       .filter((candidate) => !bundle.assignmentStartDate || candidate.start >= bundle.assignmentStartDate)

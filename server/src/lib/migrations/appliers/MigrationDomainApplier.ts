@@ -133,7 +133,7 @@ export class MigrationDomainApplier {
       .first();
     if (Number(eligiblePrices?.count ?? 0) === 0) {
       await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
-        error: 'No catalog prices could be applied. The price book remains a draft and the previously active prices are unchanged.',
+        error: 'No catalog prices could be applied from this revision.',
         updated_at: this.knex.fn.now(),
       });
       return false;
@@ -162,7 +162,7 @@ export class MigrationDomainApplier {
         .forUpdate()
         .first('cancel_requested_at', 'reviewed_preview_fingerprint', 'reviewed_catalog_snapshot', 'reviewed_impact_snapshot');
       if (latestJob?.cancel_requested_at) return true;
-      await this.assertReviewedPriceBookOutcome(trx, migrationJobId, latestJob, context.configuration);
+      const itemOnlyIds = await this.assertReviewedPriceBookOutcome(trx, migrationJobId, latestJob, context.configuration);
       // Capture the complete staged item set before publication consumes it.
       // This is also the set whose prices commit atomically with activation.
       const pricedItems = new Set((await tx.table('catalog_price_book_staged_prices')
@@ -179,12 +179,12 @@ export class MigrationDomainApplier {
         .whereIn('staged.entity_type', ['products', 'services'])
         .select('outcome.target_entity_id', 'staged.payload');
       for (const row of created as Array<{ target_entity_id: string; payload: unknown }>) {
-        if (!pricedItems.has(row.target_entity_id)) continue;
+        if (!pricedItems.has(row.target_entity_id) && !itemOnlyIds.has(row.target_entity_id)) continue;
         const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload as Record<string, unknown>;
         const active = (payload as Record<string, unknown>)?.is_active;
         const requestedActive = active === undefined || active === null ? true : ![false, 0, '0', 'false'].includes(active as any);
         const effectiveDate = calendarDateFromSqlDate(priceBook.effectiveDate);
-        const deferred = effectiveDate > todayCalendarDate();
+        const deferred = pricedItems.has(row.target_entity_id) && effectiveDate > todayCalendarDate();
         await tx.table('service_catalog').where({ service_id: row.target_entity_id }).update({
           is_active: deferred ? false : requestedActive,
           available_from_price_book_id: deferred ? priceBook.priceBookId : null,
@@ -201,7 +201,7 @@ export class MigrationDomainApplier {
   }
 
   /** Recheck the operator's catalog and contract outcome under the publication lock. */
-  private async assertReviewedPriceBookOutcome(trx: Knex.Transaction, migrationJobId: string, job: any, configuration: unknown): Promise<void> {
+  private async assertReviewedPriceBookOutcome(trx: Knex.Transaction, migrationJobId: string, job: any, configuration: unknown): Promise<Set<string>> {
     if (!job?.reviewed_preview_fingerprint || !job.reviewed_catalog_snapshot || !job.reviewed_impact_snapshot) {
       throw new Error('This price book job has no complete reviewed publication snapshot. Re-run preview and Apply.');
     }
@@ -221,10 +221,11 @@ export class MigrationDomainApplier {
       throw new Error('The saved price book review is incomplete. Run a fresh preview before publishing.');
     }
 
-    const current = await loadCatalogAsOf(trx, this.tenant, effectiveDate, null);
+    const serviceIds = new Set<string>((catalog.rows ?? []).map((row: any) => row.matchedItemId).filter(Boolean));
+    const current = serviceIds.size ? await loadCatalogAsOf(trx, this.tenant, effectiveDate, null, [...serviceIds]) : [];
     const currentByKey = new Map(current.map((row) => [`${row.serviceId}|${row.currency}`, row.rateMinor]));
     for (const row of catalog.rows ?? []) {
-      if (!row.matchedItemId || !row.currency || row.alreadyApplied) continue;
+      if (!row.matchedItemId || !row.currency || row.alreadyApplied || row.newRateMinor == null || !['create', 'update', 'unchanged'].includes(row.outcome)) continue;
       const now = currentByKey.get(`${row.matchedItemId}|${row.currency}`) ?? null;
       if (now !== (row.currentRateMinor ?? null)) {
         throw new Error('A catalog rate changed after this price book was reviewed. Re-preview before publishing.');
@@ -247,15 +248,17 @@ export class MigrationDomainApplier {
     const outcomeByRecord = new Map(latestPriceOutcomes.map((row: any) => [String(row.migration_staged_record_id), row]));
     const stagedByPriceId = new Map(staged.map((row: any) => [String(row.price_id), row]));
     const expectedPriceIds = new Set<string>();
+    const itemOnlyIds = new Set<string>();
     for (const reviewed of catalog.rows ?? []) {
       // An unchanged price still gets a dated row in the new book unless it is already published there.
-      if (!['update', 'create', 'unchanged'].includes(String(reviewed.outcome)) || reviewed.alreadyApplied || reviewed.newRateMinor == null) continue;
+      if (!['update', 'create', 'unchanged'].includes(String(reviewed.outcome)) || reviewed.alreadyApplied) continue;
       const record = priceRecordByPackageId.get(String(reviewed.packageRecordId)) as any;
-      const outcome = record && outcomeByRecord.get(String(record.migration_staged_record_id)) as any;
+      if (!record) throw new Error('A reviewed import row is missing. Re-preview before publishing.');
+      const outcome = outcomeByRecord.get(String(record.migration_staged_record_id)) as any;
       const stagedPrice = outcome?.target_entity_id ? stagedByPriceId.get(String(outcome.target_entity_id)) as any : null;
-      if (!record || !outcome || !stagedPrice || Number(stagedPrice.rate) !== Number(reviewed.newRateMinor) ||
+      if (reviewed.newRateMinor != null && (!outcome || !stagedPrice || Number(stagedPrice.rate) !== Number(reviewed.newRateMinor) ||
           (reviewed.matchedItemId && String(stagedPrice.service_id) !== String(reviewed.matchedItemId)) ||
-          (reviewed.currency && String(stagedPrice.currency_code) !== String(reviewed.currency))) {
+          (reviewed.currency && String(stagedPrice.currency_code) !== String(reviewed.currency)))) {
         throw new Error('An imported item match or rate changed after review. Re-preview before publishing.');
       }
 
@@ -264,17 +267,30 @@ export class MigrationDomainApplier {
       // the staged price to a different catalog item.
       const payload = typeof record.payload === 'string' ? JSON.parse(record.payload) : record.payload;
       const itemRef = payload?.product_package_record_id ?? payload?.service_package_record_id;
-      if (reviewed.itemAction === 'create' && itemRef) {
+      if (itemRef && (reviewed.itemAction === 'create' || reviewed.newRateMinor == null)) {
         const entityType = payload?.product_package_record_id ? 'products' : 'services';
         const itemRecord = await tx.table('migration_staged_records')
           .where({ migration_job_id: migrationJobId, entity_type: entityType, package_record_id: itemRef })
           .first('migration_staged_record_id');
-        const itemOutcome = itemRecord && await tx.table('migration_record_outcomes')
+        const itemOutcomes = itemRecord ? await tx.table('migration_record_outcomes')
           .where({ migration_job_id: migrationJobId, migration_staged_record_id: itemRecord.migration_staged_record_id })
-          .orderBy('attempt', 'desc').first('action', 'target_entity_id');
-        if (itemOutcome?.action !== 'created' || String(itemOutcome.target_entity_id) !== String(stagedPrice.service_id)) {
+          .orderBy('attempt', 'desc').select('action', 'target_entity_id') : [];
+        const itemOutcome = itemOutcomes[0];
+        const createdHere = itemOutcomes.some((attempt: any) =>
+          attempt.action === 'created' && attempt.target_entity_id === itemOutcome.target_entity_id);
+        if (!itemOutcome?.target_entity_id ||
+            (reviewed.itemAction === 'create' && !createdHere) ||
+            (reviewed.matchedItemId && String(itemOutcome.target_entity_id) !== String(reviewed.matchedItemId)) ||
+            (stagedPrice && String(itemOutcome.target_entity_id) !== String(stagedPrice.service_id))) {
           throw new Error('A proposed new catalog item resolved to a different match after review. Re-preview before publishing.');
         }
+      }
+      if (reviewed.newRateMinor == null) {
+        if (!outcome?.target_entity_id || (reviewed.matchedItemId && String(outcome.target_entity_id) !== String(reviewed.matchedItemId))) {
+          throw new Error('An item-only match changed after review. Re-preview before publishing.');
+        }
+        itemOnlyIds.add(String(outcome.target_entity_id));
+        continue;
       }
       expectedPriceIds.add(String(stagedPrice.price_id));
     }
@@ -282,12 +298,11 @@ export class MigrationDomainApplier {
       throw new Error('The staged price rows no longer match the complete reviewed import. Re-preview before publishing.');
     }
 
-    const fresh = catalog.changes.length > 0
-      ? await previewCatalogPriceChanges(trx, this.tenant, catalog.changes, effectiveDate)
-      : { willChange: [], custom: [], unreviewed: [], excluded: [], totalMonthlyDeltaByCurrency: {} };
+    const fresh = await previewCatalogPriceChanges(trx, this.tenant, catalog.changes, effectiveDate);
     if (JSON.stringify(canonical(fresh)) !== JSON.stringify(canonical(reviewedImpact))) {
       throw new Error('Contract pricing changed after this price book was reviewed. Re-preview before publishing.');
     }
+    return itemOnlyIds;
   }
 
   private async applyEntity(

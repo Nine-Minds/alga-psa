@@ -65,9 +65,15 @@ export class MigrationReportService {
       .where({ migration_job_id: migrationJobId })
       .whereIn('migration_staged_record_id', staged.map((row: any) => row.migration_staged_record_id))
       .orderBy('attempt', 'asc')
-      .select('migration_staged_record_id', 'action', 'errors', 'warnings');
+      .select('migration_staged_record_id', 'action', 'target_entity_id', 'errors', 'warnings');
     const latest = new Map<string, any>();
-    for (const outcome of outcomes as any[]) latest.set(outcome.migration_staged_record_id, outcome);
+    for (const outcome of outcomes as any[]) {
+      const prior = latest.get(outcome.migration_staged_record_id);
+      // A retry can skip a row whose staged write committed in an earlier
+      // attempt of this job. Preserve the outcome of that write in the report.
+      if (outcome.action === 'skipped' && prior?.action === 'created' && prior.target_entity_id === outcome.target_entity_id) continue;
+      latest.set(outcome.migration_staged_record_id, outcome);
+    }
 
     const rows: CatalogPriceReportRow[] = staged.map((record: any) => {
       const payload = typeof record.payload === 'string' ? JSON.parse(record.payload) : record.payload;
@@ -136,19 +142,11 @@ export class MigrationReportService {
       if (planned?.alreadyApplied) return { ...base, result: 'unchanged (already applied)', message: planned.message };
       return base;
     });
-    const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first('price_book_id');
-    const publishedIds = new Set<string>();
-    if (job?.price_book_id) {
-      const prices = await db.table('service_prices').where({ price_book_id: job.price_book_id }).select('price_id');
-      for (const price of prices) publishedIds.add(String(price.price_id));
-    }
-    const publishedByRecord = new Map<string, boolean>();
-    for (const [stagedId, outcome] of latest) {
-      publishedByRecord.set(stagedId, outcome.target_entity_id != null && publishedIds.has(String(outcome.target_entity_id)));
-    }
+    const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first('price_book_published_at');
     return rows.map((row, index) => ({
       ...row,
-      published: publishedByRecord.get(String(staged[index]?.migration_staged_record_id)) ?? false,
+      published: Boolean(job?.price_book_published_at) && row.newRateMinor != null &&
+        latest.get(staged[index].migration_staged_record_id)?.action === 'created',
     })).sort((a, b) => a.sourceRow - b.sourceRow || (a.currency ?? '').localeCompare(b.currency ?? ''));
   }
 

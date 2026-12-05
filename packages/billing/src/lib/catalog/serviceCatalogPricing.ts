@@ -10,8 +10,8 @@
  *  - current window   = rows with `effective_date <= today`. `current` upserts
  *    each submitted currency at today and keeps every earlier row, so effective-
  *    dated history (and price book rows) survive an ordinary save. A currency
- *    that is *removed* is the one destructive case: its rows at or before today
- *    are deleted.
+ *    that is removed receives a dated retirement marker. Unaffiliated future
+ *    prices for that currency are cleared.
  *  - future window    = rows with `effective_date > today`. `scheduled` replaces
  *    the rows that belong to no price book (price book rows are kept; only
  *    withdrawing the price book removes them); `scheduledAt` merges one date (the rollout dialog) and
@@ -424,13 +424,11 @@ export async function writeServiceCatalogPricing(
   if (current !== undefined) {
     const keep = new Set(current.map((price) => price.currency_code));
     const existingCurrencies = await db.table<PriceRow>('service_prices')
-      .where({ service_id: serviceId }).where('effective_date', '<=', today).distinct('currency_code');
+      .where({ service_id: serviceId }).distinct('currency_code');
     for (const { currency_code: currency } of existingCurrencies as Array<{ currency_code: string }>) {
       if (keep.has(currency)) continue;
-      // A currency removed from the catalog cannot retain rates scheduled for
-      // future periods. Those periods have not started, so deleting those
-      // rows does not alter historical invoices; the dated retirement below
-      // preserves the price for periods that started before this edit.
+      // Withdrawal of published book prices is a separate operation. Clear
+      // ordinary future prices and date the retirement for new periods.
       await db.table<PriceRow>('service_prices')
         .where({ service_id: serviceId, currency_code: currency })
         .where('effective_date', '>', today)
@@ -476,14 +474,12 @@ export async function writeServiceCatalogPricing(
       today,
     );
     const primaryCurrency = primaryCurrencyFromEffectiveRows(effectiveByCurrency.values(), serviceId);
-    const currency = primaryCurrency
-      ?? (tenantCurrency && effectiveByCurrency.has(`${serviceId}|${tenantCurrency}`) ? tenantCurrency : rows[0]?.currency_code)
-      ?? tenantCurrency;
+    const currency = primaryCurrency ?? tenantCurrency;
     if (currency) {
       // A default_rate-only edit of a genuine legacy item must retain the
       // opening value before the mirror is updated. The untagged value belongs
       // to the tenant currency only when no foreign primary owns the mirror.
-      if (!effectiveByCurrency.has(`${serviceId}|${currency}`)
+      if (!input.newCatalogItem && !effectiveByCurrency.has(`${serviceId}|${currency}`)
         && service?.default_rate != null
         && (!primaryCurrency || primaryCurrency === currency)) {
         await db.table<PriceRow>('service_prices').insert({
@@ -494,6 +490,8 @@ export async function writeServiceCatalogPricing(
       }
       const currentPrimary = effectiveByCurrency.get(`${serviceId}|${currency}`);
       await upsertAtToday(currency, input.defaultRate, currentPrimary?.display_order ?? 0);
+    } else if (!input.newCatalogItem && Number(service?.default_rate) !== input.defaultRate) {
+      throw new ServiceCatalogPricingError(['Set a tenant billing currency or supply a currency with the catalog rate before changing it.']);
     }
   }
 
@@ -733,7 +731,7 @@ export interface RemovedPricesPreview {
   preservedPublishedBookCount: number;
   /** The currencies being removed. */
   currencies: string[];
-  /** Price books whose latest rates would be retired, by name. */
+  /** Published price books whose future rows will be preserved. */
   priceBookNames: string[];
 }
 
@@ -753,7 +751,7 @@ export async function previewRemovedCurrentPrices(
     .orderBy('effective_date', 'desc');
   const byCurrency = new Map<string, PriceRow[]>();
   for (const row of rows) byCurrency.set(row.currency_code, [...(byCurrency.get(row.currency_code) ?? []), row]);
-  const currentRows = [...byCurrency.values()].map((history) => history.find((row) => dateOf(row.effective_date) <= today && !row.is_retired)).filter((row): row is PriceRow => Boolean(row));
+  const currentRows = [...byCurrency.values()].map((history) => history.find((row) => dateOf(row.effective_date) <= today)).filter((row): row is PriceRow => Boolean(row && !row.is_retired));
   const ordinaryFutureRows = rows.filter((row) => dateOf(row.effective_date) > today && !row.price_book_id);
   const preservedBooks = rows.filter((row) => dateOf(row.effective_date) > today && Boolean(row.price_book_id));
   const affected = [...currentRows, ...ordinaryFutureRows];

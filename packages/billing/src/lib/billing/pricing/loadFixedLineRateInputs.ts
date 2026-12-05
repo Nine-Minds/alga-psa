@@ -203,7 +203,7 @@ export async function loadFixedLineRateInputs(
 
   const configIds = [...new Set((planServiceRows as any[]).map((row) => String(row.config_id)))];
   const userTypeRateRows = configIds.length > 0
-    ? await db.table("user_type_rates").where({ tenant }).whereIn("config_id", configIds).select("config_id", "user_type", "rate")
+    ? await db.table("user_type_rates").where({ tenant }).whereIn("config_id", configIds).orderBy("user_type").select("config_id", "user_type", "rate")
     : [];
   const userTypeRateCounts = new Map<string, number>();
   const userTypeRates = new Map<string, Array<{ userType: string; rateCents: number }>>();

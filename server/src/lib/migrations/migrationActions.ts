@@ -324,7 +324,7 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
   const reserved = await db
     .table('migration_jobs')
     .where({ migration_job_id: migrationJobId, state: job.state })
-    .update({ state: 'preflighting', updated_at: knex.fn.now() })
+    .update({ state: 'preflighting', reviewed_preview_fingerprint: null, reviewed_catalog_snapshot: null, reviewed_impact_snapshot: null, updated_at: knex.fn.now() })
     // Preserve PostgreSQL microseconds: pg's default Date parser truncates
     // updated_at to milliseconds, which is not a safe compare-and-swap token.
     .returning(knex.raw('updated_at::text as updated_at'));
@@ -392,10 +392,11 @@ export async function executeMigrationJob(migrationJobId: string, reviewedFinger
   // Reserve dispatch before enqueueing. A fast worker may begin before
   // scheduleJob resolves, so dispatch completion must never write `queued`
   // over a newer worker or cancellation state.
-  const reserved = await db.table('migration_jobs')
+  const reservation = db.table('migration_jobs')
     .where({ migration_job_id: migrationJobId, state: 'ready' })
-    .whereNull('job_id')
-    .update({ state: 'queued', queued_at: knex.fn.now(), updated_at: knex.fn.now() });
+    .whereNull('job_id');
+  if (job.price_book_id) reservation.where({ reviewed_preview_fingerprint: reviewedFingerprint });
+  const reserved = await reservation.update({ state: 'queued', queued_at: knex.fn.now(), updated_at: knex.fn.now() });
   if (Number(reserved) === 0) throw new Error('The migration job changed while dispatch was starting. Check its saved status before retrying.');
 
   // AMP apply must use the same edition-aware runner that registers its worker

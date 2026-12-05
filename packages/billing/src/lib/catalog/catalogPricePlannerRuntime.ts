@@ -16,7 +16,7 @@ export type {
   CatalogItemResolution,
 } from './catalogItemKey';
 export { loadCatalogIndex } from './catalogItemIndex';
-export { getPriceBook } from './priceBooks';
+export { getPriceBook, loadCatalogAsOf } from './priceBooks';
 export {
   latestEffectivePriceRowsByCurrency,
   onlyPublishedPriceBookRows,

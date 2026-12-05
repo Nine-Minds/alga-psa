@@ -177,6 +177,7 @@ export const previewMakePriceBookActiveAgainAction = withAuth(async (
   if (denied) return denied;
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx: Knex.Transaction) => {
+    await lockTenantBilling(trx, tenant);
     const snapshot = await reactivationPreviewSnapshot(trx, tenant, sourcePriceBookId, effectiveDate);
     if (!snapshot) return actionError('Only an applied price book can be made active again.', 'msp/billing-settings:priceBooks.errors.notApplied');
     if ('empty' in snapshot) return actionError('This price book contains no restorable prices.', 'msp/billing-settings:priceBooks.errors.notApplied');

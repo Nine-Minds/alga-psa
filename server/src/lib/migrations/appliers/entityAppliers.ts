@@ -925,7 +925,7 @@ export class CatalogPriceMigrationApplier implements EntityApplier {
     const atDate = inEffect && (toCalendarDate(inEffect.effective_date) ?? String(inEffect.effective_date).slice(0, 10)) === effective
       ? inEffect
       : null;
-    const oldRate = inEffect ? Number(inEffect.rate) : null;
+    const oldRate = inEffect && !inEffect.is_retired ? Number(inEffect.rate) : null;
     const today = todayCalendarDate();
 
     // A different file for the same date may revise a row nobody has been billed at;

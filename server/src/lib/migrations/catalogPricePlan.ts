@@ -2,7 +2,6 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
-import { toCalendarDate } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
 import {
   AMP_PRICE_ERROR_EXTENSION_KEY,
   AMP_PRICE_TEXT_EXTENSION_KEY,
@@ -20,9 +19,8 @@ import {
   type CatalogItemResolution,
   loadCatalogIndex,
   getPriceBook,
-  latestEffectivePriceRowsByCurrency,
+  loadCatalogAsOf,
   onlyPublishedPriceBookRows,
-  EPOCH_EFFECTIVE_DATE,
   todayCalendarDate,
   getTenantDefaultCurrency,
 } from '@alga-psa/billing/lib/catalog/catalogPricePlannerRuntime';
@@ -166,7 +164,8 @@ export async function planCatalogPrices(
     .select('staged.package_record_id', 'outcome.action', 'outcome.target_entity_id');
   const itemOutcomeByPackageId = new Map<string, { action: string; targetId: string | null }>();
   for (const outcome of itemOutcomeRows as Array<{ package_record_id: string; action: string; target_entity_id: string | null }>) {
-    if (!itemOutcomeByPackageId.has(String(outcome.package_record_id))) {
+    if (!itemOutcomeByPackageId.has(String(outcome.package_record_id)) ||
+        (outcome.action === 'created' && outcome.target_entity_id === itemOutcomeByPackageId.get(String(outcome.package_record_id))?.targetId)) {
       itemOutcomeByPackageId.set(String(outcome.package_record_id), { action: outcome.action, targetId: outcome.target_entity_id });
     }
   }
@@ -227,77 +226,27 @@ export async function planCatalogPrices(
     if (resolution.outcome === 'ambiguous') resolution.candidates.forEach((candidate) => matchedIds.add(candidate.serviceId));
     if (resolution.outcome === 'conflict') resolution.items.forEach((candidate) => matchedIds.add(candidate.serviceId));
   }
-  type RateRow = { service_id: string; currency_code: string; rate: number; effective_date: string; price_book_id: string | null; display_order: number };
   const tenantDefault = await getTenantDefaultCurrency(knex, tenant);
   const jobCurrency = config?.currency ?? tenantDefault;
   const resolvedCurrency = (row: StagedRow<AmpCatalogPriceRecord>): string | null => {
     const code = row.payload.currency || jobCurrency || null;
     return code && isSupportedCurrency(code) ? code : null;
   };
-  const ratesByKey = new Map<string, RateRow[]>();
-  const currenciesWithExplicitPrices = new Set<string>();
-  const establishedPrimaryByService = new Map<string, string>();
-  if (effectiveDate && matchedIds.size > 0) {
+  const currentRates = new Map<string, number>();
+  const sameDayRows = new Map<string, { rate: number; price_book_id: string | null }>();
+  if (effectiveDate) {
     const ids = [...matchedIds];
     for (let offset = 0; offset < ids.length; offset += 1000) {
       const chunk = ids.slice(offset, offset + 1000);
-      const existingPrices = await db.table('service_prices').whereIn('service_id', chunk)
-        .select('service_id', 'currency_code');
-      for (const row of existingPrices as any[]) {
-        currenciesWithExplicitPrices.add(`${row.service_id}|${row.currency_code}`);
-      }
-      const rows = await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices').whereIn('service_id', chunk).where('effective_date', '<=', effectiveDate)
-        .orderBy('effective_date', 'desc')
-        .orderBy('display_order', 'asc')
-        .select('service_id', 'currency_code', 'rate', 'effective_date', 'price_book_id', 'display_order');
-      for (const row of rows as any[]) {
-        const key = `${row.service_id}|${row.currency_code}`;
-        const list = ratesByKey.get(key) ?? [];
-        list.push({
-          service_id: row.service_id,
-          currency_code: row.currency_code,
-          rate: Number(row.rate),
-          effective_date: toCalendarDate(row.effective_date) ?? String(row.effective_date).slice(0, 10),
-          price_book_id: row.price_book_id ?? null,
-          display_order: Number(row.display_order ?? 0),
-        });
-        ratesByKey.set(key, list);
-      }
-      const latestByCurrency = latestEffectivePriceRowsByCurrency(rows as any[], effectiveDate);
-      for (const row of latestByCurrency.values()) {
-        if (Number(row.display_order ?? 0) === 0 && !establishedPrimaryByService.has(String(row.service_id))) {
-          establishedPrimaryByService.set(String(row.service_id), String(row.currency_code));
-        }
-      }
-    }
-    // The fixed-line resolver treats a legacy default_rate as the tenant's
-    // default-currency price only while that currency has no explicit history.
-    // Preview must use the same opening value so old-price and delta columns
-    // match billing until the publisher persists that history row.
-    if (tenantDefault) {
-      const legacyItems = await db.table('service_catalog').whereIn('service_id', [...matchedIds])
-        .whereNotNull('default_rate').select('service_id', 'default_rate', 'created_at');
-      for (const item of legacyItems as any[]) {
-        // `created_at` is an instant, so its UTC date is intentional here. A
-        // missing timestamp must not make an ordinary creation look like a
-        // pre-existing epoch legacy rate.
-        const createdDate = item.created_at ? new Date(item.created_at).toISOString().slice(0, 10) : todayCalendarDate();
-        if (effectiveDate && createdDate > effectiveDate) continue;
-        const key = `${item.service_id}|${tenantDefault}`;
-        const establishedPrimary = establishedPrimaryByService.get(String(item.service_id));
-        if (
-          (establishedPrimary && establishedPrimary !== tenantDefault) ||
-          currenciesWithExplicitPrices.has(key) || ratesByKey.has(key)
-        ) continue;
-        ratesByKey.set(key, [{
-          service_id: item.service_id,
-          currency_code: tenantDefault,
-          rate: Number(item.default_rate),
-          effective_date: EPOCH_EFFECTIVE_DATE,
-          price_book_id: null,
-          display_order: 0,
-        }]);
-      }
+      const current = await loadCatalogAsOf(knex, tenant, effectiveDate, null, chunk);
+      for (const row of current) currentRates.set(`${row.serviceId}|${row.currency}`, row.rateMinor);
+      // Same-day ownership is relevant even when the effective row retired the currency.
+      const rows = await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices')
+        .whereIn('service_id', chunk).where({ effective_date: effectiveDate })
+        .select('service_id', 'currency_code', 'rate', 'price_book_id');
+      for (const row of rows) sameDayRows.set(`${row.service_id}|${row.currency_code}`, {
+        rate: Number(row.rate), price_book_id: row.price_book_id,
+      });
     }
   }
 
@@ -305,10 +254,9 @@ export async function planCatalogPrices(
   const candidatesWithCurrentPrice = (items: CatalogItem[], currency: string | null): string[] => items.map((item) => {
     const description = describeCatalogCandidate(item);
     if (!currency) return `${description} · No applicable currency is configured`;
-    const history = ratesByKey.get(`${item.serviceId}|${currency}`) ?? [];
-    const current = history[0];
-    const formatted = current
-      ? formatCurrencyFromMinorUnits(Number(current.rate), 'en-US', currency)
+    const current = currentRates.get(`${item.serviceId}|${currency}`);
+    const formatted = current !== undefined
+      ? formatCurrencyFromMinorUnits(current, 'en-US', currency)
       : 'not set';
     return `${description} · Current ${currency} price: ${formatted}`;
   });
@@ -463,10 +411,9 @@ export async function planCatalogPrices(
     const inactiveFlag = (linked as AmpProductRecord | undefined)?.is_active === 0;
     if (inactiveFlag) base.warnings.push('The file marks this item inactive; matched items are left unchanged and only the price is imported.');
 
-    const history = ratesByKey.get(`${item.serviceId}|${currency}`) ?? [];
-    const atDate = history.find((entry) => entry.effective_date === effectiveDate);
-    const inEffect = history[0] ?? null; // newest first, all on or before the date
-    base.currentRateMinor = inEffect ? inEffect.rate : null;
+    const key = `${item.serviceId}|${currency}`;
+    const atDate = sameDayRows.get(key);
+    base.currentRateMinor = currentRates.get(key) ?? null;
 
     if (atDate) {
       if (atDate.price_book_id !== null && effectiveDate! <= today && atDate.price_book_id !== config?.priceBookId) {
@@ -490,7 +437,7 @@ export async function planCatalogPrices(
       }
       continue;
     }
-    const outcome: CatalogPriceOutcome = !inEffect ? 'create' : inEffect.rate === record.rate_minor ? 'unchanged' : 'update';
+    const outcome: CatalogPriceOutcome = base.currentRateMinor === null ? 'create' : base.currentRateMinor === record.rate_minor ? 'unchanged' : 'update';
     rows.push({ ...base, outcome, itemAction, message: outcome === 'unchanged' ? 'Same as the price in effect; written so the price book is complete.' : null });
   }
 

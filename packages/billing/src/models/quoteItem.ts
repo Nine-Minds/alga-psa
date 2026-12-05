@@ -6,6 +6,7 @@ import { resolveTenantUnitCodeForLabel } from '@alga-psa/shared/billingClients/t
 import { deriveServiceTaxTreatment } from '@alga-psa/shared/billingClients/serviceTaxTreatment';
 import { knownUnitCodeForLabel } from '@alga-psa/core/unitOfMeasure';
 import { onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
+import { getTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
 import { latestEffectivePriceRowsIncludingRetiredByCurrency, primaryCurrencyFromEffectiveRows } from '../lib/catalog/publishedPriceBookRows';
 
 function ensureIntegerField(value: unknown, fieldName: string): void {
@@ -195,7 +196,8 @@ const QuoteItem = {
           .where({ quote_id: item.quote_id })
           .select('currency_code')
           .first();
-        const currencyCode = quote?.currency_code ?? 'USD';
+        const tenantCurrency = await getTenantDefaultCurrency(knexOrTrx, tenant);
+        const currencyCode = quote?.currency_code ?? tenantCurrency;
 
         // Only the price effective today: a future-dated row scheduled through
         // the catalog rollout is not the price to quote yet.
@@ -216,7 +218,7 @@ const QuoteItem = {
         // different currency.
         resolvedUnitPrice = exact
           ? (exact.is_retired ? 0 : Number(exact.rate))
-          : primary && primary !== currencyCode
+          : !currencyCode || currencyCode !== tenantCurrency || (primary && primary !== currencyCode)
             ? 0
             : Number(service.default_rate ?? 0);
       }

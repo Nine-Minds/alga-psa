@@ -13,7 +13,7 @@ import { tenantDb } from '@alga-psa/db';
 import { lockTenantBilling } from '../billing/billingMutationLock';
 import { calendarDateFromSqlDate } from '../billing/dateOnly';
 import { EPOCH_EFFECTIVE_DATE, ServiceCatalogPricingError, todayCalendarDate } from './serviceCatalogPricing';
-import { latestEffectivePriceRowsByCurrency, onlyPublishedPriceBookRows, primaryCurrencyFromEffectiveRows } from './publishedPriceBookRows';
+import { latestEffectivePriceRowsByCurrency, latestEffectivePriceRowsIncludingRetiredByCurrency, onlyPublishedPriceBookRows, primaryCurrencyFromEffectiveRows } from './publishedPriceBookRows';
 
 export { onlyPublishedPriceBookRows } from './publishedPriceBookRows';
 
@@ -358,7 +358,7 @@ export async function publishStagedPriceBookRates(
       db.table('service_prices').where({ service_id: serviceId }),
       'service_prices',
     ).select('*');
-    const latestBeforeLegacyPrice = latestEffectivePriceRowsByCurrency(existing as any[], effectiveDate);
+    const latestBeforeLegacyPrice = latestEffectivePriceRowsIncludingRetiredByCurrency(existing as any[], effectiveDate);
     const establishedPrimary = primaryCurrencyFromEffectiveRows(latestBeforeLegacyPrice.values(), serviceId);
     const legacyPrimaryCurrency = createdItemIds.has(serviceId)
       ? null
@@ -570,6 +570,7 @@ export async function loadCatalogAsOf(
   tenant: string,
   asOf: string,
   priceBookId: string | null,
+  serviceIds?: string[],
 ): Promise<CatalogAsOfRow[]> {
   const db = tenantDb(trx, tenant);
   const tenantDefault = await db.table('default_billing_settings').first('default_currency_code');
@@ -581,6 +582,7 @@ export async function loadCatalogAsOf(
     db.table('migration_record_outcomes as outcome'), 'migration_jobs as job',
     'outcome.migration_job_id', 'job.migration_job_id',
   )
+    .modify((query) => { if (serviceIds) query.whereIn('outcome.target_entity_id', serviceIds); })
     .whereIn('outcome.target_entity_type', ['product', 'service'])
     .where('outcome.action', 'created')
     .whereNotNull('outcome.target_entity_id')
@@ -595,7 +597,9 @@ export async function loadCatalogAsOf(
     const priorDate = createdDatesByItem.get(serviceId);
     if (!priorDate || createdDate < priorDate) createdDatesByItem.set(serviceId, createdDate);
   }
-  const catalogItems = await db.table('service_catalog').where({ tenant }).select('service_id', 'created_at');
+  const catalogItems = await db.table('service_catalog').where({ tenant })
+    .modify((query) => { if (serviceIds) query.whereIn('service_id', serviceIds); })
+    .select('service_id', 'created_at');
   for (const row of catalogItems as any[]) {
     if (!row.created_at) continue;
     const serviceId = String(row.service_id);
@@ -618,6 +622,7 @@ export async function loadCatalogAsOf(
     'outcome.migration_job_id', 'job.migration_job_id',
   )
     .whereNotNull('job.price_book_id')
+    .modify((query) => { if (serviceIds) query.whereIn('outcome.target_entity_id', serviceIds); })
     .whereIn('outcome.target_entity_type', ['product', 'service'])
     .where('outcome.action', 'created')
     .whereNotNull('outcome.target_entity_id')
@@ -626,6 +631,7 @@ export async function loadCatalogAsOf(
   const rows = await db
     .tenantJoin(db.table('service_prices as sp'), 'service_catalog as sc', 'sp.service_id', 'sc.service_id')
     .modify((query) => onlyPublishedPriceBookRows(query, 'sp'))
+    .modify((query) => { if (serviceIds) query.whereIn('sp.service_id', serviceIds); })
     .where('sp.effective_date', '<=', asOf)
     .select('sp.service_id', 'sp.currency_code', 'sp.rate', 'sp.effective_date', 'sp.price_book_id', 'sp.display_order', 'sp.is_retired', 'sc.service_name', 'sc.sku', 'sc.item_kind')
     // Select the effective row before applying presentation order. `display_order`
@@ -668,6 +674,7 @@ export async function loadCatalogAsOf(
   // currency. Never infer a currency for it from a contract or imported book.
   if (legacyCurrency) {
     const legacyItems = await db.table('service_catalog')
+      .modify((query) => { if (serviceIds) query.whereIn('service_id', serviceIds); })
       .whereNotNull('default_rate')
       .select('service_id', 'service_name', 'sku', 'item_kind', 'default_rate');
     for (const item of legacyItems as Array<Record<string, any>>) {

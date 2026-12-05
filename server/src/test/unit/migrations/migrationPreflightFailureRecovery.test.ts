@@ -39,7 +39,7 @@ describe('preflightMigrationJob failure recovery', () => {
     vi.clearAllMocks();
     mocks.getCurrentUser.mockResolvedValue({ tenant: 'tenant-1', user_id: 'user-1' });
     mocks.hasPermission.mockResolvedValue(true);
-    mocks.createTenantKnex.mockResolvedValue({ knex: { fn: { now: () => 'database-now' } } });
+    mocks.createTenantKnex.mockResolvedValue({ knex: { fn: { now: () => 'database-now' }, raw: vi.fn() } });
     mocks.tenantDb.mockReturnValue({ table: mocks.table });
     mocks.table.mockReturnValue({ where: mocks.where });
     mocks.where.mockReturnValue({ first: mocks.first, update: mocks.update, whereIn: mocks.whereIn, distinct: vi.fn().mockResolvedValue([]) });
@@ -55,7 +55,7 @@ describe('preflightMigrationJob failure recovery', () => {
 
     await expect(preflightMigrationJob('job-1')).rejects.toThrow('remaining connection slots');
 
-    expect(mocks.update).toHaveBeenNthCalledWith(1, { state: 'preflighting', updated_at: 'database-now' });
+    expect(mocks.update).toHaveBeenNthCalledWith(1, { state: 'preflighting', reviewed_preview_fingerprint: null, reviewed_catalog_snapshot: null, reviewed_impact_snapshot: null, updated_at: 'database-now' });
     expect(mocks.update).toHaveBeenNthCalledWith(2, {
       state: 'needs_configuration',
       preflighted_at: null,
@@ -96,7 +96,7 @@ describe('preflightMigrationJob failure recovery', () => {
       state: 'needs_configuration', job_id: null, preflighted_at: null, cancel_requested_at: null,
       error: null, updated_at: 'database-now',
     });
-    expect(mocks.update).toHaveBeenNthCalledWith(2, { state: 'preflighting', updated_at: 'database-now' });
+    expect(mocks.update).toHaveBeenNthCalledWith(2, { state: 'preflighting', reviewed_preview_fingerprint: null, reviewed_catalog_snapshot: null, reviewed_impact_snapshot: null, updated_at: 'database-now' });
     expect(mocks.preflight).toHaveBeenCalledOnce();
   });
 });

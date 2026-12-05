@@ -152,6 +152,12 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tenantTable(tenantId, 'contract_pricing_schedules').del();
   await tenantTable(tenantId, 'contract_line_services').del();
   await tenantTable(tenantId, 'contract_line_service_fixed_config').del();
+  await tenantTable(tenantId, 'user_type_rates').del();
+  await tenantTable(tenantId, 'contract_line_service_rate_tiers').del();
+  await tenantTable(tenantId, 'contract_line_service_hourly_configs').del();
+  await tenantTable(tenantId, 'contract_line_service_usage_config').del();
+  await tenantTable(tenantId, 'recurring_service_periods').del();
+  await tenantTable(tenantId, 'invoices').del();
   await tenantTable(tenantId, 'contract_line_service_configuration').del();
   if (await db.schema.hasTable('client_contract_lines')) {
     await tenantTable(tenantId, 'client_contract_lines').del();
@@ -1789,9 +1795,7 @@ describe('AMP migration pipeline integration', () => {
       const changes = (plan?.rows ?? []).filter((row) =>
         ['create', 'update'].includes(row.outcome) && row.matchedItemId && row.currency && row.newRateMinor !== null && !row.alreadyApplied,
       ).map((row) => ({ serviceId: row.matchedItemId!, currency: row.currency!, newRateCents: row.newRateMinor! }));
-      const impact = changes.length > 0
-        ? await previewCatalogPriceChanges(db, fixture.tenantId, changes, plan!.effectiveDate!)
-        : { willChange: [], custom: [], unreviewed: [], excluded: [], totalMonthlyDeltaByCurrency: {} };
+      const impact = await previewCatalogPriceChanges(db, fixture.tenantId, changes, plan!.effectiveDate!);
       const catalog = await loadCatalogAsOf(db, fixture.tenantId, plan!.effectiveDate!, null);
       const rates = new Map(catalog.map((row) => [`${row.serviceId}|${row.currency}`, row.rateMinor]));
       const reviewedCatalog = {
@@ -2216,6 +2220,39 @@ describe('AMP migration pipeline integration', () => {
       expect(job.error).toMatch(/No catalog prices could be applied/);
     }, HOOK_TIMEOUT);
 
+    it('reports the publication of each revision and each CSV row independently', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const options = { name: 'Revision report', serviceTypeId: typeId };
+      const original = await stageImport(fixture, 'SKU,Name,Price\nREPORT,Report product,12.00\n', options);
+      await preflight(fixture, original.migrationJobId);
+      await apply(fixture, original.migrationJobId);
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      const { getPriceBookImportReport, getPriceBookImportReportCsv } = await import('../../lib/migrations/priceBookImportActions');
+      try {
+        const blocked = 'missing-item,Missing,10.00';
+        const header = 'Item ref,Name,Price';
+        const failed = await stageImport(fixture, [header, blocked].join('\n'), options);
+        await preflight(fixture, failed.migrationJobId);
+        await apply(fixture, failed.migrationJobId);
+        const unpublished = await getPriceBookImportReport(failed.migrationJobId);
+        expect(unpublished).toMatchObject({ bookStatus: 'scheduled', revisionPublished: false, rows: [{ published: false }] });
+        expect((await getPriceBookImportReportCsv(failed.migrationJobId)).toString()).toContain(',unpublished,');
+        const item = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'REPORT' }).first();
+        const mixed = await stageImport(fixture, [header, `${item.service_id},Report product,14.00`, blocked].join('\n'), options);
+        await preflight(fixture, mixed.migrationJobId);
+        await apply(fixture, mixed.migrationJobId);
+        const report = await getPriceBookImportReport(mixed.migrationJobId);
+        expect(report).toMatchObject({ bookStatus: 'scheduled', revisionPublished: true, rows: [{ published: true }, { published: false }] });
+        const csv = await getPriceBookImportReportCsv(mixed.migrationJobId);
+        if (typeof csv !== 'string') throw Error(csv.error);
+        expect(csv.split('\n')[1]).toContain(',published,');
+        expect(csv.split('\n')[2]).toContain(',unpublished,');
+      } finally {
+        sessionUser.value = null;
+      }
+    }, HOOK_TIMEOUT);
+
     it('T6: new products and new services are created in one pass, each with its price book price', async () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');
@@ -2261,7 +2298,7 @@ describe('AMP migration pipeline integration', () => {
 
       await apply(fixture, migrationJobId);
       const created = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'NO-PRICE-1' }).first();
-      expect(created).toBeDefined();
+      expect(created).toMatchObject({ is_active: true, available_from: null });
       expect(await pricesOf(fixture, created.service_id)).toHaveLength(0);
       const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
       expect(report).toMatchObject([
@@ -2332,6 +2369,7 @@ describe('AMP migration pipeline integration', () => {
         ['Blank product', 'unchanged'],
         ['Blank service', 'unchanged'],
       ]);
+      expect(report.map((row) => row.published)).toEqual([true, false, false]);
       expect(report.slice(1).map((row) => row.itemAction)).toEqual(['create', 'create']);
       expect(await pricesOf(fixture, catalog.find((row: any) => row.sku === 'BLANK-P')?.service_id)).toHaveLength(0);
     }, HOOK_TIMEOUT);
@@ -2467,7 +2505,20 @@ describe('AMP migration pipeline integration', () => {
           { outcome: 'create', newRateMinor: 2125, currency: 'CAD' },
         ]);
 
-        await reviewForWorker(fixture, imported.migrationJobId);
+        sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+        permissionGrants.allowed = new Set(['import_export:manage', 'billing:read', 'service:update', 'service:create']);
+        const actions = await import('../../lib/migrations/migrationActions');
+        const dispatch = vi.spyOn(actions, 'executeMigrationJob').mockImplementation(async jobId => ({ jobId }));
+        try {
+          const { previewPriceBookImport, applyPriceBookImport } = await import('../../lib/migrations/priceBookImportActions');
+          const reviewed = await previewPriceBookImport(imported.migrationJobId);
+          if ('error' in reviewed) throw new Error(reviewed.error);
+          expect(reviewed.createsItems).toBe(true);
+          expect(await applyPriceBookImport(imported.migrationJobId, reviewed.previewFingerprint)).toEqual({ jobId: imported.migrationJobId });
+        } finally {
+          dispatch.mockRestore();
+          sessionUser.value = null;
+        }
         await tenantTable(fixture.tenantId, 'migration_jobs')
           .where({ migration_job_id: imported.migrationJobId }).update({ state: 'queued' });
         await applyMigrationThroughIsolatedTemporalAndEventBus(fixture, imported.migrationJobId);
@@ -2785,8 +2836,55 @@ describe('AMP migration pipeline integration', () => {
         service_period_end: addDays(FUTURE_DATE, 30), invoice_window_start: FUTURE_DATE,
         invoice_window_end: addDays(FUTURE_DATE, 30), provenance_kind: 'generated', source_rule_version: '1.0.0',
       });
+      const firstEnd = addDays(FUTURE_DATE, 30);
+      const fixedPeriods = tenantTable(fixture.tenantId, 'recurring_service_periods').where({ obligation_id: assignment.contractLineId });
+      const invoiced = await fixedPeriods.clone().first();
+      const invoiceId = uuidv4();
+      await tenantTable(fixture.tenantId, 'invoices').insert({
+        tenant: fixture.tenantId, invoice_id: invoiceId, client_id: fixture.clientId,
+        invoice_number: 'SNAPSHOT', invoice_date: FUTURE_DATE, due_date: firstEnd,
+        subtotal: 1000, total_amount: 1000, tax: 0, status: 'draft', currency_code: 'CAD',
+      });
+      await fixedPeriods.update({ lifecycle_state: 'billed', invoice_id: invoiceId, invoice_linked_at: db.fn.now() });
+      await tenantTable(fixture.tenantId, 'recurring_service_periods').insert({
+        ...invoiced, record_id: uuidv4(), period_key: `snapshot:${firstEnd}`,
+        service_period_start: firstEnd, service_period_end: addDays(firstEnd, 30),
+        invoice_window_start: firstEnd, invoice_window_end: addDays(firstEnd, 30),
+      });
+      const csv = ['Type,SKU,Name,Price', 'service,SNAPSHOT-PARITY,Snapshot parity service,15.00'];
+      for (const method of ['hourly', 'usage'] as const) {
+        const name = `Snapshot ${method}`;
+        const member = await createTestService(billingFixture as never, {
+          service_name: name, billing_method: method, default_rate: 1000, currency_code: 'CAD',
+        });
+        const line = await createFixedPlanAssignment(billingFixture as never, member, {
+          planName: name, startDate: FUTURE_DATE,
+        });
+        const lineType = method === 'hourly' ? 'Hourly' : 'Usage';
+        await tenantTable(fixture.tenantId, 'contracts').where({ contract_id: line.contractId }).update({ currency_code: 'CAD' });
+        await tenantTable(fixture.tenantId, 'contract_lines').where({ contract_line_id: line.contractLineId }).update({ contract_line_type: lineType });
+        const [config] = await tenantTable(fixture.tenantId, 'contract_line_service_configuration')
+          .where({ contract_line_id: line.contractLineId, service_id: member })
+          .update({ configuration_type: lineType, custom_rate: null }).returning('config_id');
+        if (method === 'hourly') {
+          await tenantTable(fixture.tenantId, 'contract_line_service_hourly_configs').insert({
+            tenant: fixture.tenantId, config_id: config.config_id, hourly_rate: 1700, minimum_billable_time: 0, round_up_to_nearest: 0,
+          });
+          await tenantTable(fixture.tenantId, 'user_type_rates').insert({
+            tenant: fixture.tenantId, config_id: config.config_id, user_type: 'technician', rate: 1600,
+          });
+        } else {
+          await tenantTable(fixture.tenantId, 'contract_line_service_usage_config').insert({
+            tenant: fixture.tenantId, config_id: config.config_id, unit_of_measure: 'unit', enable_tiered_pricing: true, minimum_usage: 0,
+          });
+          await tenantTable(fixture.tenantId, 'contract_line_service_rate_tiers').insert({
+            tenant: fixture.tenantId, config_id: config.config_id, min_quantity: 0, max_quantity: 10, rate: 1400,
+          });
+        }
+        csv.push(`service,,${name},15.00`);
+      }
       const { migrationJobId } = await stageImport(fixture,
-        'Type,SKU,Name,Price\nservice,SNAPSHOT-PARITY,Snapshot parity service,15.00\n',
+        csv.join('\n'),
         { serviceTypeId: typeId, date: FUTURE_DATE },
       );
       sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
@@ -2799,8 +2897,12 @@ describe('AMP migration pipeline integration', () => {
         const reviewed = await previewPriceBookImport(migrationJobId);
         if ('error' in reviewed) throw new Error(reviewed.error);
         expect(reviewed.impact.willChange).toHaveLength(1);
-        expect(reviewed.impact.willChange[0]).toHaveProperty('key');
-        expect(reviewed.impactSnapshot.willChange[0]).toHaveProperty('contractLineId', assignment.contractLineId);
+        expect(reviewed.impact.willChange[0].skippedInvoicedPeriods).toContainEqual({ start: FUTURE_DATE, end: firstEnd });
+        const metered = reviewed.impact.custom.flatMap(row => row.rateImpacts ?? []);
+        expect(metered).toEqual(expect.arrayContaining([
+          expect.objectContaining({ serviceName: 'Snapshot hourly', newRateMinor: 1700, userTypeRates: [{ userType: 'technician', rateMinor: 1600 }] }),
+          expect.objectContaining({ serviceName: 'Snapshot usage', tierRates: [{ minQuantity: 0, maxQuantity: 10, rateMinor: 1400 }] }),
+        ]));
         const queued = await applyPriceBookImport(migrationJobId, reviewed.previewFingerprint);
         expect(queued).toEqual({ jobId: migrationJobId });
         const persisted = await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first();
@@ -2838,6 +2940,150 @@ describe('AMP migration pipeline integration', () => {
       expect(Number((await tenantTable(fixture.tenantId, 'service_catalog').where({ service_id: competitor }).first()).default_rate)).toBe(500);
       expect(await pricesOf(fixture, competitor).where({ effective_date: FUTURE_DATE })).toHaveLength(0);
       sessionUser.value = null;
+    }, HOOK_TIMEOUT);
+
+    it('rechecks the restoration proposal after waiting for a concurrent catalog writer', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const item = await seedProduct(fixture, typeId, 'RESTORE-RACE', 'Restore race', 500);
+      const source = await stageImport(fixture, 'SKU,Name,Price\nRESTORE-RACE,Restore race,42.00\n', { serviceTypeId: typeId });
+      await preflight(fixture, source.migrationJobId);
+      await apply(fixture, source.migrationJobId);
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      const effectiveDate = addDays(FUTURE_DATE, 7);
+      const preview = await previewMakePriceBookActiveAgainAction(source.priceBookId, effectiveDate);
+      if (!('previewToken' in preview)) throw Error(JSON.stringify(preview));
+      const writer = await db.transaction();
+      try {
+        const { lockTenantBilling } = await import('@alga-psa/billing/lib/billing/billingMutationLock');
+        await lockTenantBilling(writer, fixture.tenantId);
+        const pending = makePriceBookActiveAgainAction(source.priceBookId, { effectiveDate, previewToken: preview.previewToken });
+        const deadline = Date.now() + 10000;
+        while (!(await writer.raw('select exists(select 1 from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))) as waiting')).rows[0].waiting) {
+          if (Date.now() > deadline) throw Error('Apply did not reach the catalog lock');
+          await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        await writer('service_prices').where({ tenant: fixture.tenantId, service_id: item, price_book_id: source.priceBookId }).update({ rate: 4300 });
+        await writer.commit();
+        expect(JSON.stringify(await pending)).toMatch(/changed after the preview/i);
+        expect(await tenantTable(fixture.tenantId, 'catalog_price_books').where({ copied_from_price_book_id: source.priceBookId })).toHaveLength(0);
+      } finally {
+        if (!writer.isCompleted()) await writer.rollback();
+        sessionUser.value = null;
+      }
+    }, HOOK_TIMEOUT);
+
+    it('rejects an item created by another writer after dispatch and preserves its original price', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const { migrationJobId, priceBookId } = await stageImport(fixture,
+        'Type,SKU,Name,Price\nproduct,QUEUED-RACE,Proposed product,42.00\n', { serviceTypeId: typeId });
+      await preflight(fixture, migrationJobId);
+      await reviewForWorker(fixture, migrationJobId);
+      const existing = await seedProduct(fixture, typeId, 'QUEUED-RACE', 'Competing product', 500);
+      await expect(new MigrationDomainApplier(db, fixture.tenantId).applyJob(migrationJobId, fixture.ownerUserId))
+        .rejects.toThrow(/different match after review/i);
+      expect((await pricesOf(fixture, existing)).map((price: any) => Number(price.rate))).toEqual([500]);
+      expect(await tenantTable(fixture.tenantId, 'service_prices').where({ price_book_id: priceBookId })).toHaveLength(0);
+    }, HOOK_TIMEOUT);
+
+    it('retains one reservation and artifact when exact uploads overlap and the first owner expires', async () => {
+      const fixture = await createFixture();
+      await tenantWith(fixture, 'CAD');
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      permissionGrants.allowed = new Set(['import_export:manage', 'billing:read']);
+      const { StorageService } = await import('@alga-psa/storage/StorageService');
+      const { POST } = await import('../../app/api/migrations/spreadsheet/route');
+      const csv = 'Type,SKU,Name,Price\nproduct,UPLOAD-RACE,Upload test,5.00\n';
+      const request = () => new Request('http://localhost/api/migrations/spreadsheet', {
+        method: 'POST', body: csv, headers: {
+          'x-amp-file-name': 'race.csv', 'x-amp-file-size': String(Buffer.byteLength(csv)),
+          'x-amp-import-profile': 'price_book', 'x-amp-price-book-name': 'Concurrent upload',
+          'x-amp-price-book-effective-date': FUTURE_DATE, 'x-amp-job-currency': 'CAD',
+        },
+      });
+      let entered!: () => void;
+      const storing = new Promise<void>(resolve => { entered = resolve; });
+      let resume!: () => void;
+      const release = new Promise<void>(resolve => { resume = resolve; });
+      const files: string[] = [];
+      const upload = vi.spyOn(StorageService, 'uploadStream').mockImplementation(async (_tenant, stream) => {
+        for await (const _chunk of stream) { /* consume the artifact */ }
+        const file_id = uuidv4();
+        files.push(file_id);
+        if (files.length === 1) { entered(); await release; }
+        return { file_id } as Awaited<ReturnType<typeof StorageService.uploadStream>>;
+      });
+      const deleted = vi.spyOn(StorageService, 'deleteFile').mockResolvedValue(undefined);
+      const first = POST(request());
+      try {
+        await Promise.race([storing, first.then(async result => { throw Error(await result.text()); })]);
+        const second = await POST(request());
+        const inspecting = await second.json();
+        expect(inspecting).toMatchObject({ reused: true, state: 'inspecting' });
+        expect(upload).toHaveBeenCalledTimes(1);
+        const job = tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: inspecting.migrationJobId });
+        await job.clone().update({ price_book_upload_started_at: '2000-01-01' });
+        const recovered = await POST(request());
+        expect(await recovered.json()).toMatchObject({ migrationJobId: inspecting.migrationJobId, state: 'needs_configuration' });
+        resume();
+        expect((await first).status).toBe(400);
+        expect(deleted.mock.calls.map(call => call[0])).toEqual([files[0]]);
+        expect(await job.clone().first()).toMatchObject({ source_file_id: files[1], price_book_upload_token: null });
+        expect(await tenantTable(fixture.tenantId, 'migration_jobs').where({ price_book_id: inspecting.priceBookId })).toHaveLength(1);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(addDays(FUTURE_DATE, 1)));
+        const reopened = await POST(request());
+        expect(await reopened.json()).toMatchObject({ reused: true, migrationJobId: inspecting.migrationJobId });
+        expect(upload).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+        resume();
+        await first;
+        upload.mockRestore();
+        deleted.mockRestore();
+        sessionUser.value = null;
+      }
+    }, HOOK_TIMEOUT);
+
+    it('invalidates dispatch when another session changes the reviewed service creation options', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const { migrationJobId } = await stageImport(fixture, 'Type,Name,Price\nservice,Option race,42.00\n', { serviceTypeId: typeId });
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      const actions = await import('../../lib/migrations/migrationActions');
+      const { previewPriceBookImport, applyPriceBookImport, updatePriceBookJobConfiguration } = await import('../../lib/migrations/priceBookImportActions');
+      const preview = await previewPriceBookImport(migrationJobId);
+      if ('error' in preview) throw Error(preview.error);
+      let dispatchEntered!: () => void;
+      const entered = new Promise<void>(resolve => { dispatchEntered = resolve; });
+      let releaseDispatch!: () => void;
+      const release = new Promise<void>(resolve => { releaseDispatch = resolve; });
+      const originalDispatch = actions.executeMigrationJob;
+      const dispatch = vi.spyOn(actions, 'executeMigrationJob').mockImplementation(async (...args) => {
+        dispatchEntered();
+        await release;
+        return originalDispatch(...args);
+      });
+      const applying = applyPriceBookImport(migrationJobId, preview.previewFingerprint);
+      try {
+        await Promise.race([entered, applying.then(value => { throw Error(JSON.stringify(value)); })]);
+        expect(await updatePriceBookJobConfiguration(migrationJobId, { services: { serviceTypeId: typeId, billingMethod: 'usage' } }))
+          .toEqual({ success: true });
+        const revised = await previewPriceBookImport(migrationJobId);
+        if ('error' in revised) throw Error(revised.error);
+        expect(revised.previewFingerprint).not.toBe(preview.previewFingerprint);
+        releaseDispatch();
+        await expect(applying).rejects.toThrow(/latest reviewed preview/i);
+        expect(await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first())
+          .toMatchObject({ state: 'ready', reviewed_catalog_snapshot: null, job_id: null });
+        expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ service_name: 'Option race' })).toHaveLength(0);
+      } finally {
+        releaseDispatch();
+        await applying.catch(() => undefined);
+        dispatch.mockRestore();
+        sessionUser.value = null;
+      }
     }, HOOK_TIMEOUT);
 
     it('keeps a newer preflight result when an older controlled request completes last', async () => {
@@ -2967,7 +3213,7 @@ describe('AMP migration pipeline integration', () => {
       const migrationJobId = await stageServiceOnlyImport(fixture, typeId);
       // Stop before scheduling after the access check, so this test exercises
       // the server action gate without relying on a live job runner.
-      await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).update({ state: 'failed' });
+      await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).update({ state: 'applying' });
       sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
       permissionGrants.allowed = new Set(['import_export:manage', 'billing:read']);
 

@@ -601,8 +601,8 @@ export const getServiceById = withAuth(async (user, { tenant }, serviceId: strin
     const { knex: db } = await createTenantKnex();
     try {
         return await withTransaction(db, async (trx: Knex.Transaction) => {
-            const service = await Service.getById(trx, serviceId)
-            return service
+            await activateDuePriceBookItems(trx, tenant);
+            return Service.getById(trx, serviceId);
         });
     } catch (error) {
         const expected = serviceActionErrorFrom(error);

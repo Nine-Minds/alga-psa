@@ -8,7 +8,7 @@ import { featureFlags } from '@alga-psa/core/server';
 import { minorUnitsToDecimalText } from '@alga-psa/core/formatters';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
 import { previewCatalogPriceChanges } from '@alga-psa/billing/lib/catalog/previewCatalogPriceChanges';
-import { getPriceBook, loadCatalogAsOf } from '@alga-psa/billing/lib/catalog/priceBooks';
+import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { executeMigrationJob, preflightMigrationJob } from './migrationActions';
 import { MigrationReportService } from './MigrationReportService';
 import { configurationForPriceBookJob } from './priceBookJobIdentity';
@@ -88,8 +88,6 @@ export interface PriceBookImportPreview {
     excluded: PriceBookImpactLine[];
     totalMonthlyDeltaByCurrency: Record<string, number>;
   };
-  /** Canonical server impact data; the UI projection above must never be used as a publication token. */
-  impactSnapshot: NonNullable<Awaited<ReturnType<typeof previewCatalogPriceChanges>>>;
   /** True when the job will create items (apply then needs service:create). */
   createsItems: boolean;
   blockedRowCount: number;
@@ -111,7 +109,8 @@ export async function updatePriceBookJobConfiguration(
   if (!['needs_configuration', 'blocked', 'ready'].includes(String(job.state))) return { error: `Configuration cannot change while the job is ${job.state}.` };
   const next: MigrationJobConfiguration = { ...current, ...(patch.services ? { services: patch.services } : {}), ...(patch.products ? { products: patch.products } : {}) };
   const updated = await db.table('migration_jobs').where({ migration_job_id: migrationJobId, state: job.state }).update({
-    configuration: JSON.stringify(next), state: 'needs_configuration', preflighted_at: null, updated_at: knex.fn.now(),
+    configuration: JSON.stringify(next), state: 'needs_configuration', preflighted_at: null, reviewed_preview_fingerprint: null,
+    reviewed_catalog_snapshot: null, reviewed_impact_snapshot: null, updated_at: knex.fn.now(),
   });
   if (Number(updated) === 0) return { error: 'The import changed while its configuration was being saved. Reopen the job and review it again.' };
   return { success: true };
@@ -147,12 +146,20 @@ export async function previewPriceBookImport(migrationJobId: string): Promise<Pr
   if ('error' in auth) return auth;
   const source = await loadAuthoritativePriceBookJob(auth.tenant, migrationJobId);
   if (!source.ok) return { error: source.error };
+  const prepared = await preparePriceBookReview(auth.tenant, migrationJobId, source);
+  return 'error' in prepared ? { error: prepared.error! } : prepared.preview;
+}
+
+async function preparePriceBookReview(
+  tenant: string,
+  migrationJobId: string,
+  source: Extract<Awaited<ReturnType<typeof loadAuthoritativePriceBookJob>>, { ok: true }>,
+) {
   const preflight = await preflightMigrationJob(migrationJobId);
   const { knex, configuration } = source;
-  const reports = new MigrationReportService(knex, auth.tenant);
+  const reports = new MigrationReportService(knex, tenant);
   const plan = await reports.getCatalogPricePlan(migrationJobId);
-  const job = await tenantDb(knex, auth.tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
-  const book = configuration.priceBook ? await getPriceBook(knex, auth.tenant, configuration.priceBook.priceBookId) : null;
+  const book = configuration.priceBook ? await getPriceBook(knex, tenant, configuration.priceBook.priceBookId) : null;
   const effectiveDate = plan?.effectiveDate ?? book?.effective_date ?? null;
   if (!effectiveDate) return { error: 'The price book has no effective date. Reconfigure and preview it again.' };
 
@@ -163,10 +170,9 @@ export async function previewPriceBookImport(migrationJobId: string): Promise<Pr
     .map((row) => ({ serviceId: row.matchedItemId!, currency: row.currency!, newRateCents: row.newRateMinor! }));
   const nameById = new Map(rows.filter((row) => row.matchedItemId).map((row) => [row.matchedItemId!, row.itemName ?? '']));
   const nameOf = (id: string) => nameById.get(id) ?? '';
-  const impact = await previewCatalogPriceChanges(knex, auth.tenant, changes, effectiveDate);
-  const impactSnapshot = impact;
+  const impact = await previewCatalogPriceChanges(knex, tenant, changes, effectiveDate);
 
-  const createsItems = rows.some((row) => row.outcome === 'create' && !row.matchedItemId);
+  const createsItems = rows.some((row) => row.itemAction === 'create' && !row.matchedItemId);
   const preview = {
     state: preflight.state,
     issues: preflight.issues,
@@ -181,7 +187,6 @@ export async function previewPriceBookImport(migrationJobId: string): Promise<Pr
       excluded: (impact?.excluded ?? []).map((row) => toImpactLine(row, nameOf)),
       totalMonthlyDeltaByCurrency: impact?.totalMonthlyDeltaByCurrency ?? {},
     },
-    impactSnapshot,
     createsItems,
     blockedRowCount: rows.filter((row) => row.code !== null).length,
   };
@@ -191,11 +196,11 @@ export async function previewPriceBookImport(migrationJobId: string): Promise<Pr
     effectiveDate,
     configuration,
     rows: [...rows].sort((a, b) => a.sourceRow - b.sourceRow || String(a.currency).localeCompare(String(b.currency))),
-    impact: impactSnapshot,
+    impact,
   });
   return {
-    ...preview,
-    previewFingerprint: createHash('sha256').update(fingerprintInput).digest('hex'),
+    rows, changes, configuration, impact, preflightedAt: preflight.preflightedAt,
+    preview: { ...preview, previewFingerprint: createHash('sha256').update(fingerprintInput).digest('hex') },
   };
 }
 
@@ -205,47 +210,47 @@ export async function applyPriceBookImport(migrationJobId: string, reviewedFinge
   if ('error' in first) return first;
   const source = await loadAuthoritativePriceBookJob(first.tenant, migrationJobId);
   if (!source.ok) return { error: source.error };
-  const { knex, configuration } = source;
-  const reports = new MigrationReportService(knex, first.tenant);
-  const plan = await reports.getCatalogPricePlan(migrationJobId);
-  if ((plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId)) {
+  const { knex } = source;
+  if (!reviewedFingerprint) {
+    const plan = await new MigrationReportService(knex, first.tenant).getCatalogPricePlan(migrationJobId);
+    if (plan?.rows.some((row) => row.itemAction === 'create' && !row.matchedItemId)) {
+      const create = await authorize([['service', 'create']]);
+      if ('error' in create) return create;
+    }
+    return { error: 'Run a fresh preview and review its contract impact before applying this price book.' };
+  }
+  const prepared = await preparePriceBookReview(first.tenant, migrationJobId, source);
+  if ('error' in prepared) return { error: prepared.error! };
+  const { preview: currentPreview, rows, configuration, changes } = prepared;
+  if (currentPreview.createsItems) {
     const create = await authorize([['service', 'create']]);
     if ('error' in create) return create;
   }
-  if (!reviewedFingerprint) return { error: 'Run a fresh preview and review its contract impact before applying this price book.' };
-  const currentPreview = await previewPriceBookImport(migrationJobId);
-  if ('error' in currentPreview) return currentPreview;
   if (currentPreview.previewFingerprint !== reviewedFingerprint) {
     return { error: 'The import or contract impact changed after the preview. Review a fresh preview before applying; no prices were published.' };
   }
-  const effectiveDate = currentPreview.effectiveDate;
-  const currentCatalog = effectiveDate ? await loadCatalogAsOf(knex, first.tenant, effectiveDate, null) : [];
-  const currentRateByKey = new Map(currentCatalog.map((row) => [`${row.serviceId}|${row.currency}`, row.rateMinor]));
   const reviewedCatalogSnapshot = {
     effectiveDate: currentPreview.effectiveDate,
     configuration,
-    rows: (plan?.rows ?? []).map((row) => ({
+    rows: rows.map((row) => ({
       packageRecordId: row.packageRecordId,
       outcome: row.outcome,
       itemAction: row.itemAction,
       matchedItemId: row.matchedItemId,
       currency: row.currency,
-      currentRateMinor: row.matchedItemId && row.currency
-        ? currentRateByKey.get(`${row.matchedItemId}|${row.currency}`) ?? null
-        : null,
+      currentRateMinor: row.currentRateMinor,
       newRateMinor: row.newRateMinor,
       alreadyApplied: row.alreadyApplied,
     })),
-    changes: (plan?.rows ?? [])
-      .filter((row) => (row.outcome === 'update' || row.outcome === 'create') && row.matchedItemId && row.currency && row.newRateMinor !== null && !row.alreadyApplied)
-      .map((row) => ({ serviceId: row.matchedItemId!, currency: row.currency!, newRateCents: row.newRateMinor! })),
+    changes,
   };
   const stored = await tenantDb(knex, first.tenant).table('migration_jobs')
-    .where({ migration_job_id: migrationJobId, state: 'ready' })
+    .where({ migration_job_id: migrationJobId, state: 'ready', preflighted_at: prepared.preflightedAt })
+    .whereRaw('configuration = ?::jsonb', [JSON.stringify(source.job.configuration)])
     .update({
       reviewed_preview_fingerprint: reviewedFingerprint,
       reviewed_catalog_snapshot: JSON.stringify(reviewedCatalogSnapshot),
-      reviewed_impact_snapshot: JSON.stringify(currentPreview.impactSnapshot),
+      reviewed_impact_snapshot: JSON.stringify(prepared.impact),
       updated_at: knex.fn.now(),
     });
   if (Number(stored) === 0) return { error: 'The import state changed before it could be queued. Run a fresh preview and review it again.' };
@@ -275,10 +280,10 @@ export async function getPriceBookImportReport(migrationJobId: string): Promise<
     const key = row.result.startsWith('blocked:') ? 'blocked' : row.result.startsWith('unchanged') ? 'unchanged' : row.result;
     counts[key] = (counts[key] ?? 0) + 1;
   }
-  const revisionPublished = Boolean(persistedJob.price_book_published_at) || rows.some((row) => row.published);
+  const revisionPublished = Boolean(persistedJob.price_book_published_at);
   const publicationMessage = revisionPublished ? null : (
     persistedJob.error || ((rows.length > 0 && rows.every((row) => row.result.startsWith('blocked:')))
-      ? 'No prices could be applied. The price book remains a draft and active prices are unchanged.'
+      ? 'No catalog prices could be applied from this revision.'
       : 'This import revision is unpublished. Existing published prices remain in effect; retry or reopen this job to recover.'
     )
   );

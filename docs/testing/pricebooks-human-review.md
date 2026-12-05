@@ -41,3 +41,11 @@ A separate hourly line has a configured `$175/hour` contract rate. Its preview c
 The fixed-price cadence fixture invoices January first, then previews the same effective date and selects February (`2023-02-01` through `2023-03-01`) as the first unbilled affected period. Publishing `$120` for February and invoicing the next arrears cycle charges `$120`; the January invoice remains `$100`.
 
 For ordinary catalog history, `pricebookCatalogPricing.integration.test.ts` calls `ServiceCatalogService.update` and `ProductCatalogService.update` through the REST service entry points. It confirms that a catalog edit appends today's row while older pricebook rows remain persisted. Human Review should repeat the service edit with the tenant's pricebook feature flag disabled, then inspect persisted old and new `service_prices` rows separately.
+
+Run the ordinary REST edit with the pricebook flag disabled from `server/`. The fixture sets the tenant currency to CAD and removes explicit prices before calling the ordinary service update.
+
+```sh
+TZ=UTC TEST_DB_PORT=5474 TEST_DB_NAME=test_pricebooks npx vitest run src/test/integration/billing/pricebookCatalogPricing.integration.test.ts --coverage.enabled=false -t 'REST default_rate-only'
+```
+
+The fixture starts at CAD 1.00 and submits CAD 1.70. Inspect the dated rows after the update. The opening row is CAD 1.00 effective 1970-01-01. The edit adds CAD 1.70 effective on the UTC calendar date of the run. For the live comparison, record that date, both row identities and the service-period start on either side of the edit.

@@ -27,6 +27,13 @@ export class MigrationPlanner {
   ) {}
 
   async preflight(migrationJobId: string, reservationUpdatedAt?: unknown): Promise<PreflightResult> {
+    // The catalog report and staging flags belong to the same reservation as
+    // the final job state. Losing that reservation rolls them all back.
+    return withTransaction(this.knex, (trx) =>
+      new MigrationPlanner(trx, this.tenant).runPreflight(migrationJobId, reservationUpdatedAt));
+  }
+
+  private async runPreflight(migrationJobId: string, reservationUpdatedAt?: unknown): Promise<PreflightResult> {
     const db = tenantDb(this.knex, this.tenant);
     const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
     if (!job) {
@@ -86,20 +93,18 @@ export class MigrationPlanner {
 
     const blocking = issues.filter((issue) => issue.severity === 'blocking');
     const state: PreflightResult['state'] = blocking.length > 0 ? 'blocked' : 'ready';
-    const preflightedAt = new Date().toISOString();
-
-    await withTransaction(this.knex, async (trx) => {
+    const preflightedAt = await withTransaction(this.knex, async (trx) => {
       const tx = tenantDb(trx, this.tenant);
       let reservation = tx.table('migration_jobs').where({ migration_job_id: migrationJobId });
       if (reservationUpdatedAt !== undefined) {
         reservation = reservation.where({ state: 'preflighting', updated_at: reservationUpdatedAt });
       }
       const committed = await reservation.update({
-        state,
+        state: reservationUpdatedAt === undefined && ['applying', 'queued'].includes(job.state) ? job.state : state,
         preflighted_at: trx.fn.now(),
         updated_at: trx.fn.now(),
-      });
-      if (reservationUpdatedAt !== undefined && Number(committed) === 0) {
+      }).returning(trx.raw(`to_char(preflighted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as version`));
+      if (!committed.length) {
         throw new Error('This preflight was superseded by a newer request. Reopen the job to see the current preview.');
       }
       await tx
@@ -110,8 +115,9 @@ export class MigrationPlanner {
         tenant: this.tenant,
         migration_job_id: migrationJobId,
         report_type: 'preflight',
-        summary: JSON.stringify({ state, issues, plan, preflightedAt }),
+        summary: JSON.stringify({ state, issues, plan, preflightedAt: committed[0].version }),
       });
+      return committed[0].version;
     });
 
     return { state, issues, plan, preflightedAt };

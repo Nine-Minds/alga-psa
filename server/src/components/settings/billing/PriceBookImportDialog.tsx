@@ -47,7 +47,6 @@ const OUTCOME_VARIANT: Record<CatalogPriceOutcome, BadgeVariant> = {
 };
 const OUTCOMES: CatalogPriceOutcome[] = ['create', 'update', 'unchanged', 'unmatched', 'ambiguous', 'conflict', 'invalid'];
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
 const toIsoDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 /** The next billing period boundary, the default the price change rollout dialog uses. */
 const nextMonthBoundary = (): Date => {
@@ -86,10 +85,12 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
       if (generation !== responseGeneration.current) return;
       if (typeof code === 'string') { setTenantCurrency(code); setCurrency((current) => current || code); }
     });
+    return () => { responseGeneration.current += 1; };
   }, [isOpen]);
 
   const reset = () => {
     responseGeneration.current += 1;
+    setBusy(false);
     setStep('upload'); setFile(null); setName(''); setHeaders([]); setSampleRows([]); setMapping({});
     setJobId(null); setPreview(null); setReport(null); setError(null); setOutcomeFilter('all');
     setEffectiveDate(nextMonthBoundary());
@@ -165,7 +166,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
       if (!resume && ['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(persisted.jobState)) {
         setReport(persisted); setStep('result'); onApplied(); return;
       }
-      if (['queued', 'applying'].includes(persisted.jobState)) {
+      if (['inspecting', 'preflighting', 'queued', 'applying'].includes(persisted.jobState)) {
         setStep('applying'); await recover(id, expectedGeneration); return;
       }
     }
@@ -189,7 +190,10 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
   // LEVERAGE: pattern migration-config-issue — the dialog re-derives which preflight codes are "service config"; the planner could tag them.
   React.useEffect(() => {
     if (step !== 'preview' || !jobId || !needsServiceConfig || serviceTypes.length > 0) return;
-    void getMigrationConfigurationOptions(jobId).then((options) => setServiceTypes(options.serviceTypes));
+    const generation = responseGeneration.current;
+    void getMigrationConfigurationOptions(jobId).then((options) => {
+      if (generation === responseGeneration.current) setServiceTypes(options.serviceTypes);
+    });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, jobId, preview]);
 
@@ -197,10 +201,15 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
     if (!jobId) return;
     const generation = responseGeneration.current;
     setBusy(true); setError(null);
-    const saved = await updatePriceBookJobConfiguration(jobId, { services: { serviceTypeId, billingMethod }, products: { serviceTypeId } });
-    if (generation !== responseGeneration.current) return;
-    if ('error' in saved) setError(saved.error); else await loadPreview(jobId, false, generation);
-    if (generation === responseGeneration.current) setBusy(false);
+    try {
+      const saved = await updatePriceBookJobConfiguration(jobId, { services: { serviceTypeId, billingMethod }, products: { serviceTypeId } });
+      if (generation !== responseGeneration.current) return;
+      if ('error' in saved) setError(saved.error); else await loadPreview(jobId, false, generation);
+    } catch (caught) {
+      if (generation === responseGeneration.current) setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      if (generation === responseGeneration.current) setBusy(false);
+    }
   };
 
   const apply = async () => {
@@ -229,6 +238,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
       }
       setError(t('priceBooks.import.errors.slow', { defaultValue: 'The import is still running. Check the price book list in a moment.' })); setStep('preview');
     } catch {
+      if (generation !== responseGeneration.current) return;
       // A thrown server action (e.g. the job runner is unavailable) must not leave the dialog on "Applying…".
       setError(t('priceBooks.import.errors.applyFailed', { defaultValue: 'The request did not return a final status. Some import work may have been saved. Reopen the report or retry this job to check its persisted status.' }));
       setStep(returningToResult ? 'result' : 'preview');
@@ -246,22 +256,30 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
         if (['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(persisted.jobState)) {
           setReport(persisted); setStep('result'); onApplied(); return;
         }
-        if (!['queued', 'applying'].includes(persisted.jobState)) {
+        if (['needs_configuration', 'ready', 'blocked'].includes(persisted.jobState)) {
+          await loadPreview(recoverJobId, false, expectedGeneration);
+          return;
+        }
+        if (!['inspecting', 'preflighting', 'queued', 'applying'].includes(persisted.jobState)) {
           setReport(persisted); setStep('preview');
           setError(t('priceBooks.import.errors.recoveryState', { defaultValue: `Saved job state: ${persisted.jobState}; price book state: ${persisted.bookStatus}. Resume the saved import when ready.`, jobState: persisted.jobState, bookStatus: persisted.bookStatus }));
           return;
         }
         await new Promise((resolve) => setTimeout(resolve, 1500));
       }
+      if (expectedGeneration !== responseGeneration.current) return;
       setError(t('priceBooks.import.errors.recoveryPending', { defaultValue: 'The saved import is still queued or applying. Check its status again shortly.' }));
     } catch {
+      if (expectedGeneration !== responseGeneration.current) return;
       setError(t('priceBooks.import.errors.recoveryUnavailable', { defaultValue: 'The saved import status could not be reached. Check again shortly; do not upload the same file as a new book.' }));
-    } finally { setBusy(false); }
+    } finally { if (expectedGeneration === responseGeneration.current) setBusy(false); }
   };
 
   const downloadReport = async () => {
     if (!jobId) return;
+    const generation = responseGeneration.current;
     const csv = await getPriceBookImportReportCsv(jobId);
+    if (generation !== responseGeneration.current) return;
     if (typeof csv !== 'string') return;
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
@@ -272,7 +290,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
   const money = (minor: number | null, rowCurrency: string | null) =>
     minor === null || !rowCurrency ? '—' : format.money(minor, rowCurrency);
 
-  const hasName = name.trim().length > 0 && effectiveDate.getTime() >= new Date(todayIso()).getTime() - 86_400_000;
+  const hasName = name.trim().length > 0;
   const mappedTargets = new Set(Object.values(mapping));
   const hasPriceColumn = [...mappedTargets].some((value) => value === 'price' || value.startsWith('price:'));
   const hasKeyColumn = ['item_ref', 'sku', 'name'].some((value) => mappedTargets.has(value));
@@ -365,7 +383,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="price-book-effective-date">{t('priceBooks.import.upload.effectiveDate', { defaultValue: 'Effective date' })}</Label>
-                <DatePicker id="price-book-effective-date" value={effectiveDate} onChange={setEffectiveDate} minDate={new Date()} />
+                <DatePicker id="price-book-effective-date" value={effectiveDate} onChange={setEffectiveDate} />
               </div>
               <div>
                 <Label htmlFor="price-book-import-currency">{t('priceBooks.import.upload.currency', { defaultValue: 'Currency for blank currency cells' })}</Label>
