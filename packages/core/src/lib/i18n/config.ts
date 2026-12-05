@@ -251,6 +251,8 @@ export const ROUTE_NAMESPACES = {
   '/msp/service-requests': ['common', 'msp/core', 'features/tickets', 'msp/service-requests', 'client-portal/service-requests', 'features/documents'],
   '/msp/settings/extensions': ['common', 'msp/core', 'msp/settings', 'msp/extensions'],
   '/msp/settings/opportunities': ['common', 'msp/core', 'msp/settings', 'msp/opportunities', 'features/documents'],
+  // The SLA dashboard tab mounts the reports hub's SlaDashboardView, which translates through msp/reports.
+  '/msp/settings/sla': ['common', 'msp/core', 'msp/settings', 'msp/reports', 'features/tickets'],
   '/msp/settings': ['common', 'msp/core', 'msp/settings', 'msp/extensions', 'msp/keyboard-shortcuts', 'msp/admin', 'msp/email-providers', 'features/projects', 'features/tickets', 'msp/billing-settings', 'msp/service-catalog', 'features/billing', 'msp/calendar', 'msp/integrations', 'features/documents'],
   '/msp/profile': ['common', 'msp/core', 'msp/settings', 'msp/profile', 'msp/calendar', 'msp/schedule'],
   '/msp/security-settings': ['common', 'msp/core', 'msp/settings', 'msp/profile'],

@@ -606,6 +606,12 @@
         "backwards": "The end date is before the start date.",
         "tooLong": "A custom date range can cover at most {{maxDays}} days.",
         "startsInFuture": "The custom date range starts after today, so there is nothing to report yet."
+      },
+      "access": {
+        "internalOnly": "This report is available to internal users only.",
+        "productUnavailable": "This report is not available in this workspace.",
+        "planRequired": "This report is not included in your current plan.",
+        "notPermitted": "You do not have permission to view this report."
       }
     }
   }

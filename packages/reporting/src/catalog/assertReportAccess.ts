@@ -9,6 +9,7 @@ import {
   type ProductCode,
   type TenantTier,
 } from '@alga-psa/types';
+import { CodedError } from '@alga-psa/ui/lib/errorHandling';
 import { loadProductPrincipal } from '@shared/services/productPrincipal';
 import {
   reportingActionErrorFrom,
@@ -27,9 +28,27 @@ import { findReport, isUnrestrictedOnly, type ReportCatalogEntry, type ReportId 
  * localised action errors.
  */
 
-/** A permission-denied throw in the shape the reporting error mapper turns into a permission error. */
-function denied(reason: string): Error {
-  return new Error(`Permission denied: ${reason}`);
+/**
+ * The four sentences a refused viewer may be shown. Keyed rather than hard-coded English: the diagnostic in
+ * `Error.message` is for logs, and the key is what `withAuth` rewrites into the caller's language before the
+ * payload leaves the server.
+ */
+const ACCESS_MESSAGE_KEYS = {
+  internalOnly: 'msp/reports:errors.report.access.internalOnly',
+  productUnavailable: 'msp/reports:errors.report.access.productUnavailable',
+  planRequired: 'msp/reports:errors.report.access.planRequired',
+  notPermitted: 'msp/reports:errors.report.access.notPermitted',
+} as const;
+
+/**
+ * A permission-denied throw in the shape the reporting error mapper turns into a permission error.
+ *
+ * `CodedError` rather than a bare `Error` so the refusal carries its own i18n key: a plain
+ * `Permission denied: …` string would reach the viewer as untranslated English (and, across the server-action
+ * boundary, as nothing at all).
+ */
+function denied(reason: string, messageKey: string): CodedError {
+  return new CodedError(`Permission denied: ${reason}`, 'PERMISSION_DENIED', messageKey);
 }
 
 async function resolveProduct(tenant: string, userId: string): Promise<ProductCode | null> {
@@ -64,28 +83,31 @@ export async function assertReportAccess(
 ): Promise<ReportCatalogEntry> {
   const entry = findReport(reportId);
   // An unknown id is refused exactly like a forbidden one, so probing ids tells a caller nothing.
-  if (!entry) throw denied(`unknown report ${reportId}`);
+  if (!entry) throw denied(`unknown report ${reportId}`, ACCESS_MESSAGE_KEYS.notPermitted);
 
   if (user.user_type !== 'internal') {
-    throw denied('reports are for internal users only');
+    throw denied('reports are for internal users only', ACCESS_MESSAGE_KEYS.internalOnly);
   }
 
   const product = options.product ?? (await resolveProduct(tenant, user.user_id));
   if (!product || !entry.products.includes(product)) {
-    throw denied(`${entry.id} is not available for this product`);
+    throw denied(`${entry.id} is not available for this product`, ACCESS_MESSAGE_KEYS.productUnavailable);
   }
 
   // CE compiles every tier in, so only EE gates on it — matching assertTenantTierAccess.
   if (isEnterprise) {
     const tier = options.tier ?? (await resolveTenantTier(tenant));
     if (!tierAtLeast(tier, entry.minimumTier)) {
-      throw denied(`${entry.id} requires the ${entry.minimumTier} plan or higher`);
+      throw denied(
+        `${entry.id} requires the ${entry.minimumTier} plan or higher`,
+        ACCESS_MESSAGE_KEYS.planRequired,
+      );
     }
   }
 
   for (const permission of entry.requiredPermissions) {
     if (!(await hasPermission(user, permission.resource, permission.action, knex))) {
-      throw denied(`Cannot read ${permission.resource}`);
+      throw denied(`Cannot read ${permission.resource}`, ACCESS_MESSAGE_KEYS.notPermitted);
     }
   }
 
@@ -95,6 +117,9 @@ export async function assertReportAccess(
       throw new ClientScopeRefusedError({
         code: entry.clientScope.reason,
         reportId: entry.id,
+        // The catalogued sentences for `undeclared_table`, `unsupported_join` and `not_client_attributable`
+        // name the table to blame, so an entry using one of those codes declares it.
+        table: entry.clientScope.table,
         reason:
           entry.clientScope.reason === 'unnarrowable_report'
             ? 'it totals the ledgers of every client together and has no per-row client limit'

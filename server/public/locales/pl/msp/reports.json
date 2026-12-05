@@ -606,6 +606,12 @@
         "backwards": "Data końcowa jest wcześniejsza niż data początkowa.",
         "tooLong": "Niestandardowy zakres dat może obejmować maksymalnie {{maxDays}} dni.",
         "startsInFuture": "Niestandardowy zakres dat zaczyna się po dzisiejszym dniu, więc nie ma jeszcze danych do raportu."
+      },
+      "access": {
+        "internalOnly": "Ten raport jest dostępny tylko dla użytkowników wewnętrznych.",
+        "productUnavailable": "Ten raport nie jest dostępny w tej przestrzeni roboczej.",
+        "planRequired": "Ten raport nie jest objęty Twoim obecnym planem.",
+        "notPermitted": "Nie masz uprawnień do wyświetlenia tego raportu."
       }
     }
   }

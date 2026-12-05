@@ -56,7 +56,12 @@ export interface ReportPermission {
  */
 export type ReportClientScopeRule =
   | 'narrowed'
-  | { mode: 'unrestricted-only'; reason: ClientScopeRefusalCode };
+  | {
+      mode: 'unrestricted-only';
+      reason: ClientScopeRefusalCode;
+      /** The table to blame, for the refusal sentences that name one (`{{table}}`). */
+      table?: string;
+    };
 
 /**
  * Whether the report shows a roster of people.
@@ -398,7 +403,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     href: '/msp/inventory/margin',
     rangeMode: 'none',
     // Margin is computed over the shop's own stock movements, which belong to the MSP and not to any client.
-    clientScope: { mode: 'unrestricted-only', reason: 'not_client_attributable' },
+    clientScope: { mode: 'unrestricted-only', reason: 'not_client_attributable', table: 'stock_movements' },
     employeeScope: 'none',
   },
   {
@@ -415,7 +420,8 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     kind: 'link',
     href: '/msp/inventory/write-offs',
     rangeMode: 'none',
-    clientScope: { mode: 'unrestricted-only', reason: 'not_client_attributable' },
+    // Same ledger as the margin report: stock movements are the shop's, not a client's.
+    clientScope: { mode: 'unrestricted-only', reason: 'not_client_attributable', table: 'stock_movements' },
     employeeScope: 'none',
   },
   {
@@ -444,10 +450,13 @@ export function findReport(reportId: string): ReportCatalogEntry | undefined {
   return BY_ID.get(reportId);
 }
 
+/** The `unrestricted-only` half of {@link ReportClientScopeRule}, named so the guard below can narrow to it. */
+export type ReportUnrestrictedOnlyRule = Extract<ReportClientScopeRule, { mode: 'unrestricted-only' }>;
+
 /** True when the report can only be run unrestricted — a narrowed viewer neither sees nor may open it. */
 export function isUnrestrictedOnly(
   entry: ReportCatalogEntry,
-): entry is ReportCatalogEntry & { clientScope: { mode: 'unrestricted-only'; reason: ClientScopeRefusalCode } } {
+): entry is ReportCatalogEntry & { clientScope: ReportUnrestrictedOnlyRule } {
   return entry.clientScope !== 'narrowed';
 }
 

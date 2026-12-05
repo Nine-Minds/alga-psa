@@ -606,6 +606,12 @@
         "backwards": "La data di fine è precedente alla data di inizio.",
         "tooLong": "Un intervallo di date personalizzato può coprire al massimo {{maxDays}} giorni.",
         "startsInFuture": "L'intervallo di date personalizzato inizia dopo oggi, quindi non c'è ancora nulla da riportare."
+      },
+      "access": {
+        "internalOnly": "Questo report è disponibile solo per gli utenti interni.",
+        "productUnavailable": "Questo report non è disponibile in questo spazio di lavoro.",
+        "planRequired": "Questo report non è incluso nel tuo piano attuale.",
+        "notPermitted": "Non hai il permesso di visualizzare questo report."
       }
     }
   }

@@ -11,6 +11,7 @@ import { ReportClientScopeRefusedError } from '../../lib/reports/core/types';
 import { REPORT_RANGE_PROBLEMS, ReportRangeError } from '../reportRange';
 import {
   actionError,
+  CodedError,
   isAuthorizationThrow,
   permissionError,
   type ActionMessageError,
@@ -58,7 +59,11 @@ export function reportingActionErrorFrom(error: unknown): ReportingActionError |
       isAuthorizationThrow(error) ||
       message.startsWith('Unauthorized')
     ) {
-      return permissionError(message);
+      // A CodedError refusal carries its own catalogue key; keep it so the viewer reads the sentence in
+      // their language instead of the English diagnostic the message is written for.
+      return error instanceof CodedError
+        ? permissionError(message, error.messageKey, error.messageParams)
+        : permissionError(message);
     }
     if (message.startsWith('Validation Error:')) {
       return actionError(message.replace(/^Validation Error:\s*/, ''));

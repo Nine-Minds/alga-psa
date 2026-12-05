@@ -606,6 +606,12 @@
         "backwards": "De einddatum ligt vóór de begindatum.",
         "tooLong": "Een aangepast datumbereik kan maximaal {{maxDays}} dagen beslaan.",
         "startsInFuture": "Het aangepaste datumbereik begint na vandaag, dus er is nog niets te rapporteren."
+      },
+      "access": {
+        "internalOnly": "Dit rapport is alleen beschikbaar voor interne gebruikers.",
+        "productUnavailable": "Dit rapport is niet beschikbaar in deze werkruimte.",
+        "planRequired": "Dit rapport valt niet onder uw huidige abonnement.",
+        "notPermitted": "U hebt geen rechten om dit rapport te bekijken."
       }
     }
   }

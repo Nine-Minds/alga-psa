@@ -606,6 +606,12 @@
         "backwards": "Slutdatumet ligger före startdatumet.",
         "tooLong": "Ett anpassat datumintervall kan omfatta högst {{maxDays}} dagar.",
         "startsInFuture": "Det anpassade datumintervallet börjar efter i dag, så det finns inget att rapportera än."
+      },
+      "access": {
+        "internalOnly": "Den här rapporten är endast tillgänglig för interna användare.",
+        "productUnavailable": "Den här rapporten är inte tillgänglig i den här arbetsytan.",
+        "planRequired": "Den här rapporten ingår inte i din nuvarande plan.",
+        "notPermitted": "Du har inte behörighet att visa den här rapporten."
       }
     }
   }

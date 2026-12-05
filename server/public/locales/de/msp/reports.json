@@ -606,6 +606,12 @@
         "backwards": "Das Enddatum liegt vor dem Startdatum.",
         "tooLong": "Ein benutzerdefinierter Zeitraum darf höchstens {{maxDays}} Tage umfassen.",
         "startsInFuture": "Der benutzerdefinierte Zeitraum beginnt nach heute, daher gibt es noch nichts auszuwerten."
+      },
+      "access": {
+        "internalOnly": "Dieser Bericht steht nur internen Benutzern zur Verfügung.",
+        "productUnavailable": "Dieser Bericht ist in diesem Arbeitsbereich nicht verfügbar.",
+        "planRequired": "Dieser Bericht ist in Ihrem aktuellen Tarif nicht enthalten.",
+        "notPermitted": "Sie haben keine Berechtigung, diesen Bericht anzuzeigen."
       }
     }
   }

@@ -606,6 +606,12 @@
         "backwards": "La date de fin est antérieure à la date de début.",
         "tooLong": "Une période personnalisée peut couvrir au maximum {{maxDays}} jours.",
         "startsInFuture": "La période personnalisée commence après aujourd’hui, il n’y a donc encore rien à afficher."
+      },
+      "access": {
+        "internalOnly": "Ce rapport est réservé aux utilisateurs internes.",
+        "productUnavailable": "Ce rapport n’est pas disponible dans cet espace de travail.",
+        "planRequired": "Ce rapport n’est pas inclus dans votre offre actuelle.",
+        "notPermitted": "Vous n’avez pas l’autorisation de consulter ce rapport."
       }
     }
   }
