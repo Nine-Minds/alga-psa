@@ -1,0 +1,471 @@
+import type { ProductCode, TenantTier } from '@alga-psa/types';
+import type { ClientScopeRefusalCode } from '../lib/reports/clientScope/refusal';
+
+/**
+ * The one catalog of user-facing reports.
+ *
+ * Every entry says, in one place, what the report is and who may see it: the hub list filters by it, the
+ * `/msp/reports/<id>` route refuses by it, and each data action asserts against it. Adding a report is this
+ * entry plus its module — nothing else.
+ *
+ * This file is pure data: no database, no React, no server-only imports, so the browser bundle and the
+ * server read exactly the same definitions. The metric engine in `lib/reports` (ReportRegistry/ReportEngine)
+ * stays what it is — the engine behind billing.overview and the platform reports — and is deliberately not
+ * merged with this: one answers "what may this person open?", the other "how is this metric computed?".
+ */
+
+export type ReportCategory = 'helpdesk' | 'operations' | 'service' | 'billing' | 'sales' | 'inventory';
+
+/** `embedded` mounts in the hub's detail pane; `link` sends the viewer to the screen that owns it. */
+export type ReportKind = 'embedded' | 'link';
+
+/** Which range control the hub shows: rolling-days + custom span, a single month, or none at all. */
+export type ReportRangeMode = 'days' | 'monthly' | 'none';
+
+/** Icon names resolved to components by the hub, so this module stays free of React imports. */
+export type ReportIconName =
+  | 'bar-chart'
+  | 'timer'
+  | 'mail'
+  | 'clock'
+  | 'users'
+  | 'gauge'
+  | 'target'
+  | 'file-bar-chart'
+  | 'hand-coins'
+  | 'percent'
+  | 'package'
+  | 'ghost'
+  | 'shield-check'
+  | 'smile'
+  | 'trending-up'
+  | 'wallet';
+
+export interface ReportPermission {
+  resource: string;
+  action: string;
+}
+
+/**
+ * How the report behaves for an internal user whose client access is narrowed by a bundle rule.
+ *
+ * Mandatory on every entry, so no report can be mounted in the hub without someone having decided this.
+ * `narrowed` means the data actions run through `clientScopedTenantDb` and the viewer sees their clients'
+ * numbers; `unrestricted-only` means the report cannot be limited to a set of clients at all, so a narrowed
+ * viewer never sees it listed and is refused with the catalogued reason if they ask for it by id.
+ */
+export type ReportClientScopeRule =
+  | 'narrowed'
+  | { mode: 'unrestricted-only'; reason: ClientScopeRefusalCode };
+
+/**
+ * Whether the report shows a roster of people.
+ *
+ * `roster-or-self`: the full roster needs `time_sheet:read_all` (the permission timesheet approval already
+ * uses); without it the action narrows every per-person query to the caller and flags the payload `selfOnly`
+ * so the hub can say so. `none`: the report shows no per-person breakdown.
+ */
+export type ReportEmployeeScope = 'none' | 'roster-or-self';
+
+export interface ReportCatalogEntry {
+  id: ReportId;
+  titleKey: string;
+  titleDefault: string;
+  descriptionKey: string;
+  descriptionDefault: string;
+  category: ReportCategory;
+  icon: ReportIconName;
+  products: ProductCode[];
+  minimumTier: TenantTier;
+  /** Every one of these must be held; an empty list would mean "any internal user", which no report is. */
+  requiredPermissions: ReportPermission[];
+  kind: ReportKind;
+  /** Where a `link` report lives, and the pop-out target for the screen that still owns an embedded one. */
+  href?: string;
+  rangeMode: ReportRangeMode;
+  clientScope: ReportClientScopeRule;
+  employeeScope: ReportEmployeeScope;
+}
+
+export const REPORT_IDS = [
+  'ticket-workload',
+  'ticket-aging',
+  'email-channel-health',
+  'time-utilization',
+  'team-performance',
+  'employee-utilization',
+  'project-hours',
+  'sla',
+  'csat-dashboard',
+  'csat-analytics',
+  'contract-reports',
+  'profitability',
+  'spend-by-billing-profile',
+  'deferred-revenue',
+  'opportunity-pipeline',
+  'inventory-margin',
+  'inventory-write-offs',
+  'inventory-ghost-usage',
+] as const;
+
+export type ReportId = (typeof REPORT_IDS)[number];
+
+const READ_REPORTS: ReportPermission = { resource: 'reports', action: 'read' };
+const READ_TICKETS: ReportPermission = { resource: 'ticket', action: 'read' };
+const READ_BILLING: ReportPermission = { resource: 'billing', action: 'read' };
+const READ_INVENTORY: ReportPermission = { resource: 'inventory', action: 'read' };
+
+export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
+  {
+    id: 'ticket-workload',
+    titleKey: 'reportsPage.reportCatalog.ticketWorkload.title',
+    titleDefault: 'Ticket Workload',
+    descriptionKey: 'reportsPage.reportCatalog.ticketWorkload.description',
+    descriptionDefault: 'Created, closed, and currently open tickets grouped by status, priority, and assignee.',
+    category: 'helpdesk',
+    icon: 'bar-chart',
+    products: ['psa', 'algadesk'],
+    minimumTier: 'solo',
+    requiredPermissions: [READ_REPORTS],
+    kind: 'embedded',
+    rangeMode: 'days',
+    // Tickets are client-owned; already narrowed through clientScopedTenantDb.
+    clientScope: 'narrowed',
+    employeeScope: 'none',
+  },
+  {
+    id: 'ticket-aging',
+    titleKey: 'reportsPage.reportCatalog.ticketAging.title',
+    titleDefault: 'Ticket Aging',
+    descriptionKey: 'reportsPage.reportCatalog.ticketAging.description',
+    descriptionDefault: 'Open-ticket age buckets, response ownership, and oldest active tickets.',
+    category: 'helpdesk',
+    icon: 'timer',
+    products: ['psa', 'algadesk'],
+    minimumTier: 'solo',
+    requiredPermissions: [READ_REPORTS],
+    kind: 'embedded',
+    rangeMode: 'days',
+    clientScope: 'narrowed',
+    employeeScope: 'none',
+  },
+  {
+    id: 'email-channel-health',
+    titleKey: 'reportsPage.reportCatalog.emailChannelHealth.title',
+    titleDefault: 'Email Channel Health',
+    descriptionKey: 'reportsPage.reportCatalog.emailChannelHealth.description',
+    descriptionDefault: 'Email intake volume, ticket creation speed, and mailbox connection health.',
+    category: 'helpdesk',
+    icon: 'mail',
+    products: ['psa', 'algadesk'],
+    minimumTier: 'solo',
+    requiredPermissions: [READ_REPORTS],
+    kind: 'embedded',
+    rangeMode: 'days',
+    // Tickets are narrowed; the mailbox roster itself is configuration and passes through.
+    clientScope: 'narrowed',
+    employeeScope: 'none',
+  },
+  {
+    id: 'time-utilization',
+    titleKey: 'reportsPage.reportCatalog.timeUtilization.title',
+    titleDefault: 'Time Utilization',
+    descriptionKey: 'reportsPage.reportCatalog.timeUtilization.description',
+    descriptionDefault: 'Tracked work by person and service area for PSA operations.',
+    category: 'operations',
+    icon: 'clock',
+    products: ['psa'],
+    minimumTier: 'solo',
+    requiredPermissions: [READ_REPORTS],
+    kind: 'embedded',
+    rangeMode: 'days',
+    clientScope: 'narrowed',
+    // Per-person hours: the whole roster is other people's timesheet data, so it needs time_sheet:read_all.
+    employeeScope: 'roster-or-self',
+  },
+  {
+    id: 'team-performance',
+    titleKey: 'reportsPage.reportCatalog.teamPerformance.title',
+    titleDefault: 'Team Performance',
+    descriptionKey: 'reportsPage.reportCatalog.teamPerformance.description',
+    descriptionDefault: 'Team-level throughput and response ownership for multi-user workspaces.',
+    category: 'operations',
+    icon: 'users',
+    products: ['psa'],
+    minimumTier: 'pro',
+    requiredPermissions: [READ_REPORTS],
+    kind: 'embedded',
+    rangeMode: 'days',
+    clientScope: 'narrowed',
+    employeeScope: 'roster-or-self',
+  },
+  {
+    id: 'employee-utilization',
+    titleKey: 'reportsPage.reportCatalog.employeeUtilization.title',
+    titleDefault: 'Employee Utilization',
+    descriptionKey: 'reportsPage.reportCatalog.employeeUtilization.description',
+    descriptionDefault: 'Hours worked against each team member’s weekly capacity.',
+    category: 'operations',
+    icon: 'gauge',
+    products: ['psa'],
+    minimumTier: 'pro',
+    requiredPermissions: [READ_REPORTS],
+    kind: 'embedded',
+    rangeMode: 'days',
+    clientScope: 'narrowed',
+    employeeScope: 'roster-or-self',
+  },
+  {
+    id: 'project-hours',
+    titleKey: 'reportsPage.reportCatalog.projectHours.title',
+    titleDefault: 'Project Hours vs Estimates',
+    descriptionKey: 'reportsPage.reportCatalog.projectHours.description',
+    descriptionDefault: 'Tracked hours against task estimates and project budgets, with the phases running long.',
+    category: 'operations',
+    icon: 'target',
+    products: ['psa'],
+    minimumTier: 'pro',
+    requiredPermissions: [READ_REPORTS],
+    kind: 'embedded',
+    // Life-to-date against the estimate: no window narrows it.
+    rangeMode: 'none',
+    clientScope: 'narrowed',
+    employeeScope: 'none',
+  },
+  {
+    id: 'sla',
+    titleKey: 'reportsPage.reportCatalog.sla.title',
+    titleDefault: 'SLA Attainment',
+    descriptionKey: 'reportsPage.reportCatalog.sla.description',
+    descriptionDefault: 'Compliance rate, breaches by priority, technician and client, and the tickets at risk now.',
+    category: 'service',
+    icon: 'shield-check',
+    products: ['psa', 'algadesk'],
+    minimumTier: 'pro',
+    requiredPermissions: [READ_REPORTS, READ_TICKETS],
+    kind: 'embedded',
+    // The dashboard carries its own range selector, so the hub does not add a second one.
+    rangeMode: 'none',
+    // Every figure is rooted in tickets, which are client-owned; boards and policies are configuration.
+    clientScope: 'narrowed',
+    employeeScope: 'none',
+  },
+  {
+    id: 'csat-dashboard',
+    titleKey: 'reportsPage.reportCatalog.csatDashboard.title',
+    titleDefault: 'CSAT Dashboard',
+    descriptionKey: 'reportsPage.reportCatalog.csatDashboard.description',
+    descriptionDefault: 'Survey response rate, satisfaction distribution and the issues customers raise most.',
+    category: 'service',
+    icon: 'smile',
+    products: ['psa', 'algadesk'],
+    minimumTier: 'pro',
+    requiredPermissions: [READ_REPORTS, READ_TICKETS],
+    // A React server component that reads its own data; the hub links out rather than faking a client mount.
+    kind: 'link',
+    href: '/msp/surveys/dashboard',
+    rangeMode: 'none',
+    clientScope: 'narrowed',
+    employeeScope: 'none',
+  },
+  {
+    id: 'csat-analytics',
+    titleKey: 'reportsPage.reportCatalog.csatAnalytics.title',
+    titleDefault: 'CSAT Analytics',
+    descriptionKey: 'reportsPage.reportCatalog.csatAnalytics.description',
+    descriptionDefault: 'Response trend, rating distribution and the full response log with filters.',
+    category: 'service',
+    icon: 'trending-up',
+    products: ['psa', 'algadesk'],
+    minimumTier: 'pro',
+    requiredPermissions: [READ_REPORTS, READ_TICKETS],
+    kind: 'link',
+    href: '/msp/surveys/analytics',
+    rangeMode: 'none',
+    clientScope: 'narrowed',
+    employeeScope: 'none',
+  },
+  {
+    id: 'contract-reports',
+    titleKey: 'reportsPage.reportCatalog.contractReports.title',
+    titleDefault: 'Contract Reports',
+    descriptionKey: 'reportsPage.reportCatalog.contractReports.description',
+    descriptionDefault: 'Contract revenue, renewals due, bucket utilization and hour-block consumption.',
+    category: 'billing',
+    icon: 'file-bar-chart',
+    products: ['psa'],
+    minimumTier: 'pro',
+    requiredPermissions: [READ_BILLING],
+    kind: 'embedded',
+    rangeMode: 'none',
+    // Contracts hang off clients, so every figure can be limited to the viewer's clients.
+    clientScope: 'narrowed',
+    employeeScope: 'none',
+  },
+  {
+    id: 'profitability',
+    titleKey: 'reportsPage.reportCatalog.profitability.title',
+    titleDefault: 'Profitability',
+    descriptionKey: 'reportsPage.reportCatalog.profitability.description',
+    descriptionDefault: 'Revenue, cost and margin by client, agreement and ticket.',
+    category: 'billing',
+    icon: 'percent',
+    products: ['psa'],
+    minimumTier: 'pro',
+    // billing:read is the existing gate on cost rates (profitabilityReportActions, projectBillingConfigActions):
+    // there is no narrower cost-visibility permission to adopt, so this report keeps that gate rather than
+    // inventing one that no role is granted.
+    requiredPermissions: [READ_BILLING],
+    kind: 'embedded',
+    rangeMode: 'none',
+    // Audited during implementation: every profitability figure comes from hand-written CTE SQL
+    // (fetchRevenueFacts and its siblings are `knex.raw`), which is the catalogue's `raw_sql` case — there
+    // is no table structure to hang a client predicate on. Rather than ship a total that silently covers
+    // every client to someone restricted to a few, the report is unrestricted-only until those fact
+    // queries are rebuilt as structured ones.
+    clientScope: { mode: 'unrestricted-only', reason: 'raw_sql' },
+    employeeScope: 'none',
+  },
+  {
+    id: 'spend-by-billing-profile',
+    titleKey: 'reportsPage.reportCatalog.spendByBillingProfile.title',
+    titleDefault: 'Spend by Billing Profile',
+    descriptionKey: 'reportsPage.reportCatalog.spendByBillingProfile.description',
+    descriptionDefault: 'What each billing profile was charged, and the charges behind the total.',
+    category: 'billing',
+    icon: 'wallet',
+    products: ['psa'],
+    minimumTier: 'pro',
+    // Matches the permission the action already enforces.
+    requiredPermissions: [{ resource: 'billing_profile_report', action: 'read' }],
+    // Needs a client chosen before it means anything, and that picker lives on the billing page.
+    kind: 'link',
+    href: '/msp/billing?tab=reports',
+    rangeMode: 'none',
+    // Takes one client id, so narrowing is the per-client scope check rather than a scoped handle: a
+    // viewer asking about a client outside their scope is refused.
+    clientScope: 'narrowed',
+    employeeScope: 'none',
+  },
+  {
+    id: 'deferred-revenue',
+    titleKey: 'reportsPage.reportCatalog.deferredRevenue.title',
+    titleDefault: 'Deferred Revenue',
+    descriptionKey: 'reportsPage.reportCatalog.deferredRevenue.description',
+    descriptionDefault: 'Prepaid liability across clients: credit balances and unburned bucket hours by month.',
+    category: 'billing',
+    icon: 'hand-coins',
+    products: ['psa'],
+    minimumTier: 'pro',
+    requiredPermissions: [READ_REPORTS, READ_BILLING],
+    kind: 'embedded',
+    rangeMode: 'monthly',
+    // A roll-up of every client's ledger into one liability figure: there is no per-row client limit that
+    // leaves the number meaning anything, so a narrowed viewer is refused rather than shown a partial total.
+    clientScope: { mode: 'unrestricted-only', reason: 'unnarrowable_report' },
+    employeeScope: 'none',
+  },
+  {
+    id: 'opportunity-pipeline',
+    titleKey: 'reportsPage.reportCatalog.opportunityPipeline.title',
+    titleDefault: 'Opportunity Pipeline',
+    descriptionKey: 'reportsPage.reportCatalog.opportunityPipeline.description',
+    descriptionDefault: 'Weighted pipeline and forecast by stage and currency, with the deals behind each total.',
+    category: 'sales',
+    icon: 'trending-up',
+    products: ['psa'],
+    minimumTier: 'pro',
+    requiredPermissions: [{ resource: 'opportunities', action: 'read' }],
+    kind: 'embedded',
+    rangeMode: 'none',
+    // Audited during implementation: the tenant manifest declares `opportunities` clientKeyed by `client_id`,
+    // so every pipeline row is client-attributable and the report narrows cleanly rather than being refused.
+    clientScope: 'narrowed',
+    employeeScope: 'none',
+  },
+  {
+    id: 'inventory-margin',
+    titleKey: 'reportsPage.reportCatalog.inventoryMargin.title',
+    titleDefault: 'Margin Report',
+    descriptionKey: 'reportsPage.reportCatalog.inventoryMargin.description',
+    descriptionDefault: 'Per-product revenue, cost of goods sold, and margin from fulfilled sales orders.',
+    category: 'inventory',
+    icon: 'percent',
+    products: ['psa'],
+    minimumTier: 'solo',
+    requiredPermissions: [READ_INVENTORY],
+    kind: 'link',
+    href: '/msp/inventory/margin',
+    rangeMode: 'none',
+    // Margin is computed over the shop's own stock movements, which belong to the MSP and not to any client.
+    clientScope: { mode: 'unrestricted-only', reason: 'not_client_attributable' },
+    employeeScope: 'none',
+  },
+  {
+    id: 'inventory-write-offs',
+    titleKey: 'reportsPage.reportCatalog.inventoryWriteOffs.title',
+    titleDefault: 'Write-offs',
+    descriptionKey: 'reportsPage.reportCatalog.inventoryWriteOffs.description',
+    descriptionDefault: 'Inventory shrink and adjustments written off, by reason and period.',
+    category: 'inventory',
+    icon: 'package',
+    products: ['psa'],
+    minimumTier: 'solo',
+    requiredPermissions: [READ_INVENTORY],
+    kind: 'link',
+    href: '/msp/inventory/write-offs',
+    rangeMode: 'none',
+    clientScope: { mode: 'unrestricted-only', reason: 'not_client_attributable' },
+    employeeScope: 'none',
+  },
+  {
+    id: 'inventory-ghost-usage',
+    titleKey: 'reportsPage.reportCatalog.inventoryGhostUsage.title',
+    titleDefault: 'Ghost Usage',
+    descriptionKey: 'reportsPage.reportCatalog.inventoryGhostUsage.description',
+    descriptionDefault: 'Closed hardware tickets with no recorded parts — cost the shop may have eaten.',
+    category: 'inventory',
+    icon: 'ghost',
+    products: ['psa'],
+    minimumTier: 'solo',
+    requiredPermissions: [READ_INVENTORY],
+    kind: 'link',
+    href: '/msp/inventory/ghost-usage',
+    rangeMode: 'none',
+    // Every row is a closed ticket, so unlike the other two inventory reports this one does narrow.
+    clientScope: 'narrowed',
+    employeeScope: 'none',
+  },
+];
+
+const BY_ID = new Map<string, ReportCatalogEntry>(REPORT_CATALOG.map((entry) => [entry.id, entry]));
+
+export function findReport(reportId: string): ReportCatalogEntry | undefined {
+  return BY_ID.get(reportId);
+}
+
+/** True when the report can only be run unrestricted — a narrowed viewer neither sees nor may open it. */
+export function isUnrestrictedOnly(
+  entry: ReportCatalogEntry,
+): entry is ReportCatalogEntry & { clientScope: { mode: 'unrestricted-only'; reason: ClientScopeRefusalCode } } {
+  return entry.clientScope !== 'narrowed';
+}
+
+export const CATEGORY_LABELS: Readonly<Record<ReportCategory, { key: string; defaultValue: string }>> = {
+  helpdesk: { key: 'reportsPage.categories.helpdesk', defaultValue: 'Help desk' },
+  operations: { key: 'reportsPage.categories.operations', defaultValue: 'Operations' },
+  service: { key: 'reportsPage.categories.service', defaultValue: 'Service levels' },
+  billing: { key: 'reportsPage.categories.billing', defaultValue: 'Billing' },
+  sales: { key: 'reportsPage.categories.sales', defaultValue: 'Sales' },
+  inventory: { key: 'reportsPage.categories.inventory', defaultValue: 'Inventory' },
+};
+
+/** Catalog order within the side list; categories are listed in this order. */
+export const CATEGORY_ORDER: readonly ReportCategory[] = [
+  'helpdesk',
+  'operations',
+  'service',
+  'billing',
+  'sales',
+  'inventory',
+];
