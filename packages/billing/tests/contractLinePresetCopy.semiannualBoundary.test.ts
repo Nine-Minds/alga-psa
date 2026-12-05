@@ -25,9 +25,9 @@ vi.mock('../src/models/contractLineFixedConfig', () => ({ default: class {
 vi.mock('@shared/billingClients/clientCadenceLineFrequency', () => ({
   getOwnerClientBillingCycleForContract: async () => 'monthly',
 }));
-vi.mock('../src/lib/billing/contractLineWindow', () => ({
+vi.mock('../src/lib/billing/contractLineWindow', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../src/lib/billing/contractLineWindow')>(),
   validateContractLineWindow: async () => null,
-  normalizeContractLineDate: () => null,
 }));
 vi.mock('../src/actions/bucketOverlayActions', () => ({ upsertBucketOverlayInTransaction: vi.fn() }));
 vi.mock('../src/actions/recurringServicePeriodSync', () => ({ syncRecurringServicePeriodsForContractLine: vi.fn() }));
