@@ -15,6 +15,7 @@ import {
   normalizeRatingConfig,
   type BasicFormField,
   type BasicFormSchema,
+  type RatingDefaultLabelResolver,
 } from '@alga-psa/forms';
 
 export const SURVEY_RATING_TYPE = 'rating';
@@ -131,12 +132,18 @@ export interface SurveyTemplateProjection {
  */
 export function buildDefaultSurveyFormSchema(
   template: Partial<SurveyTemplateProjection>,
+  defaultLabel?: RatingDefaultLabelResolver,
 ): BasicFormSchema {
-  const rating = normalizeRatingConfig({
-    type: template.ratingType,
-    scale: template.ratingScale,
-    labels: template.ratingLabels,
-  });
+  // A score's labels are stored text the *client* later reads, so a blank one
+  // is filled in the author's language, not English.
+  const rating = normalizeRatingConfig(
+    {
+      type: template.ratingType,
+      scale: template.ratingScale,
+      labels: template.ratingLabels,
+    },
+    defaultLabel,
+  );
 
   return {
     fields: [
@@ -203,6 +210,7 @@ export function projectSurveyTemplateColumns(
 export function applySurveyTemplateSettingsToForm(
   schema: BasicFormSchema,
   patch: Partial<SurveyTemplateProjection>,
+  defaultLabel?: RatingDefaultLabelResolver,
 ): BasicFormSchema {
   const ratingElement = getSurveyRatingElement(schema.fields);
   const commentElement = getSurveyCommentElement(schema.fields);
@@ -216,13 +224,16 @@ export function applySurveyTemplateSettingsToForm(
         typeof patch.ratingScale === 'number' && patch.ratingScale !== field.rating?.scale;
       const next: BasicFormField = {
         ...field,
-        rating: normalizeRatingConfig({
-          type: patch.ratingType ?? field.rating?.type,
-          scale: patch.ratingScale ?? field.rating?.scale,
-          labels: scaleChanged
-            ? (patch.ratingLabels ?? {})
-            : { ...field.rating?.labels, ...(patch.ratingLabels ?? {}) },
-        }),
+        rating: normalizeRatingConfig(
+          {
+            type: patch.ratingType ?? field.rating?.type,
+            scale: patch.ratingScale ?? field.rating?.scale,
+            labels: scaleChanged
+              ? (patch.ratingLabels ?? {})
+              : { ...field.rating?.labels, ...(patch.ratingLabels ?? {}) },
+          },
+          defaultLabel,
+        ),
       };
       if (patch.promptText?.trim()) next.label = patch.promptText.trim();
       return next;
@@ -245,12 +256,44 @@ export function readSurveyFormSchema(raw: unknown): BasicFormSchema {
   return enforceSurveyRatingInvariants(normalizeBasicFormSchema(raw));
 }
 
-/** What the builder host must forbid on the rating block, and allow everywhere else. */
-export function surveyElementConstraints(element: BasicFormField): {
+/**
+ * What the builder host must forbid on the rating block, and allow everywhere
+ * else.
+ *
+ * "Not deletable" is about the *obligatory* block — the first rating element in
+ * form order, the one the survey cannot do without. A second one is never
+ * offered (the palette drops the entry once one exists, and it cannot be
+ * duplicated), but a document that somehow holds two must not trap its author:
+ * the extra one stays removable, otherwise every save is refused with no way
+ * back.
+ */
+export function surveyElementConstraints(
+  element: BasicFormField,
+  elements: ReadonlyArray<BasicFormField> = [element],
+): {
   canDelete: boolean;
   canCondition: boolean;
   canMakeOptional: boolean;
+  canDuplicate: boolean;
 } {
   const isRating = element.type === SURVEY_RATING_TYPE;
-  return { canDelete: !isRating, canCondition: !isRating, canMakeOptional: !isRating };
+  const obligatory = getSurveyRatingElement(elements);
+  const isObligatory = isRating && (!obligatory || obligatory.key === element.key);
+  return {
+    canDelete: !isObligatory,
+    canCondition: !isRating,
+    canMakeOptional: !isRating,
+    canDuplicate: !isRating,
+  };
+}
+
+/** Whether the survey palette still offers an element type. */
+export function surveyPaletteEntryAvailable(
+  entryId: string,
+  elements: ReadonlyArray<BasicFormField>,
+): boolean {
+  if (SURVEY_UNSUPPORTED_TYPES.includes(entryId)) return false;
+  // The form holds exactly one score; once it is there the entry is spent.
+  if (entryId === SURVEY_RATING_TYPE) return getRatingElements(elements).length === 0;
+  return true;
 }

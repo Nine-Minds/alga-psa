@@ -18,8 +18,12 @@ import {
   replaceSurveyFormSchemaAction,
   validateSurveyFormForPublishAction,
 } from '@alga-psa/surveys/actions/surveyFormActions';
-import { surveyElementConstraints } from '@alga-psa/surveys/lib/surveyFormSchema';
+import {
+  surveyElementConstraints,
+  surveyPaletteEntryAvailable,
+} from '@alga-psa/surveys/lib/surveyFormSchema';
 import { isActionMessageError, isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 import { FormBuilder } from '../forms/builder/FormBuilder';
 import { FORM_PALETTE_ENTRIES } from '../forms/builder/formBuilderPalette';
@@ -36,8 +40,14 @@ export interface SurveyFormBuilderProps {
 /** The respond page is the form's own page, so every colour here does something. */
 const SURVEY_APPEARANCE = ['accent', 'pageBackground', 'cardBackground', 'text'] as const;
 
-/** A public page has no session and no tenant lookups: these two cannot be served. */
-const SURVEY_PALETTE = FORM_PALETTE_ENTRIES.filter((entry) => entry.id !== 'file-upload');
+/**
+ * A public page has no session and no tenant lookups, so an upload is not in
+ * the palette at all; the score is in it only while the form has none, because
+ * a survey holds exactly one.
+ */
+const SURVEY_PALETTE = FORM_PALETTE_ENTRIES.filter((entry) =>
+  surveyPaletteEntryAvailable(entry.id, [])
+);
 
 function unwrap(result: unknown): void {
   if (isActionMessageError(result) || isActionPermissionError(result)) {
@@ -51,6 +61,7 @@ export function SurveyFormBuilder({
   initialSchema,
   backHref,
 }: SurveyFormBuilderProps): React.ReactElement {
+  const { t } = useTranslation('msp/surveys');
   const persist = useCallback(
     async (document: FormBuilderDocument) => {
       unwrap(
@@ -73,12 +84,19 @@ export function SurveyFormBuilder({
       publish: {
         validate: () => validateSurveyFormForPublishAction(templateId),
         run: async () => unwrap(await publishSurveyFormAction(templateId)),
+        // The designer's own sentence sends the author to a definition page,
+        // which a survey template does not have.
+        blockedMessage: t('settings.form.publishBlocked', {
+          defaultValue: 'Fix the questions below, then publish.',
+        }),
       },
       paletteEntries: SURVEY_PALETTE,
+      paletteEntryAvailable: (entry, elements) =>
+        surveyPaletteEntryAvailable(entry.id, elements),
       constraintsFor: surveyElementConstraints,
       appearanceControls: SURVEY_APPEARANCE,
     }),
-    [backHref, persist, templateId]
+    [backHref, persist, t, templateId]
   );
 
   return (

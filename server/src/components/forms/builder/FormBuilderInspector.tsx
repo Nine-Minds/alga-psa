@@ -348,15 +348,17 @@ export function FormBuilderInspector({
           {typeLabel}
         </span>
         <div className="flex shrink-0 items-center gap-1">
-          <Button
-            id="service-request-form-builder-duplicate"
-            variant="ghost"
-            size="icon"
-            tooltipText={t('formBuilder.toolbar.duplicate')}
-            onClick={onDuplicate}
-          >
-            <Plus className="h-4 w-4" />
-          </Button>
+          {constraints.canDuplicate ? (
+            <Button
+              id="service-request-form-builder-duplicate"
+              variant="ghost"
+              size="icon"
+              tooltipText={t('formBuilder.toolbar.duplicate')}
+              onClick={onDuplicate}
+            >
+              <Plus className="h-4 w-4" />
+            </Button>
+          ) : null}
           {constraints.canDelete ? (
             <Button
               id="service-request-form-builder-delete"

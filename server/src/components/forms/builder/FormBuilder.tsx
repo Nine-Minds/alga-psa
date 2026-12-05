@@ -59,7 +59,7 @@ import {
   type BasicFormField,
 } from '@alga-psa/forms';
 import { FormRenderer } from '../FormRenderer';
-import { hostConstraintsFor, type FormBuilderHost } from './host';
+import { hostConstraintsFor, hostPaletteEntries, type FormBuilderHost } from './host';
 import { FormBuilderNamespaceContext } from './i18n';
 import { ratingDefaultLabelFrom } from './ratingDefaultLabels';
 import { FormBuilderCanvas } from './FormBuilderCanvas';
@@ -261,7 +261,13 @@ export function FormBuilder({
         clearDesignerDraftBackup(storageNamespace, documentId);
       } catch (error) {
         console.error('Failed to save form schema', error);
-        setNotice({ tone: 'error', message: t('formBuilder.messages.saveFailed') });
+        // The host's refusal names which rule the document broke; the generic
+        // sentence alone leaves the author with nothing to act on.
+        setNotice({
+          tone: 'error',
+          message: t('formBuilder.messages.saveFailed'),
+          detail: error instanceof Error && error.message ? error.message : undefined,
+        });
       } finally {
         setIsSaving(false);
       }
@@ -360,15 +366,21 @@ export function FormBuilder({
   }, [storageNamespace, documentId]);
 
   const paletteEntries = host.paletteEntries ?? FORM_PALETTE_ENTRIES;
+  // An entry the host will not accept a second of is not offered a second time:
+  // adding it would only produce a document every save refuses.
+  const offeredPaletteEntries = useMemo(
+    () => hostPaletteEntries(host, paletteEntries, document.elements),
+    [host, paletteEntries, document.elements]
+  );
   const paletteItems = useMemo(
     () =>
-      paletteEntries.map((entry) => ({
+      offeredPaletteEntries.map((entry) => ({
         ...entry,
         label: t(`editor.form.types.${entry.id}`, { defaultValue: entry.id }),
         description: t(`formBuilder.types.${entry.id}.description`, { defaultValue: '' }),
         category: entry.category,
       })),
-    [paletteEntries, t]
+    [offeredPaletteEntries, t]
   );
 
   const groupedPaletteItems = useMemo(() => {
@@ -458,7 +470,7 @@ export function FormBuilder({
       if (errors.length > 0) {
         setNotice({
           tone: 'error',
-          message: t('formBuilder.messages.publishBlocked'),
+          message: host.publish.blockedMessage ?? t('formBuilder.messages.publishBlocked'),
           detail: errors[0],
         });
         return;
@@ -889,7 +901,7 @@ export function FormBuilder({
         hasRuleOutsideBuilder={
           !!selected && unadoptedRuleKeys.has(selected.key)
         }
-        constraints={hostConstraintsFor(host, selected)}
+        constraints={hostConstraintsFor(host, selected, document.elements)}
         appearanceControls={host.appearanceControls}
         onDuplicate={() =>
           selected && setState((previous) => duplicateElement(previous, selected.key))

@@ -13,6 +13,7 @@ import {
   projectSurveyTemplateColumns,
   getSurveyRatingElement,
   surveyElementConstraints,
+  surveyPaletteEntryAvailable,
   validateSurveyFormSchema,
 } from './surveyFormSchema';
 
@@ -89,16 +90,35 @@ describe('survey form invariants', () => {
   });
 
   it('pins the rating block in the builder and leaves every other element free', () => {
-    expect(surveyElementConstraints(schemaOf([rating()]).fields[0])).toEqual({
+    const form = schemaOf([rating(), comment]);
+    expect(surveyElementConstraints(form.fields[0], form.fields)).toEqual({
       canDelete: false,
       canCondition: false,
       canMakeOptional: false,
+      canDuplicate: false,
     });
-    expect(surveyElementConstraints(schemaOf([comment]).fields[0])).toEqual({
+    expect(surveyElementConstraints(form.fields[1], form.fields)).toEqual({
       canDelete: true,
       canCondition: true,
       canMakeOptional: true,
+      canDuplicate: true,
     });
+  });
+
+  it('never offers a second score, and lets a stray one be removed', () => {
+    const one = schemaOf([comment, rating()]);
+    expect(surveyPaletteEntryAvailable('rating', one.fields)).toBe(false);
+    expect(surveyPaletteEntryAvailable('rating', schemaOf([comment]).fields)).toBe(true);
+    // Never servable on a public page, whatever the form holds.
+    expect(surveyPaletteEntryAvailable('file-upload', [])).toBe(false);
+    expect(surveyPaletteEntryAvailable('long-text', one.fields)).toBe(true);
+
+    // A document that somehow holds two must not trap its author: only the
+    // obligatory block — the first one — is undeletable.
+    const two = { fields: [...one.fields, { ...one.fields[1]!, key: 'rating_two' }] };
+    expect(surveyElementConstraints(two.fields[1]!, two.fields).canDelete).toBe(false);
+    expect(surveyElementConstraints(two.fields[2]!, two.fields).canDelete).toBe(true);
+    expect(surveyElementConstraints(two.fields[2]!, two.fields).canDuplicate).toBe(false);
   });
 });
 
