@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { isNegativeRating, negativeRatingThreshold } from './negativeRating';
@@ -41,5 +43,20 @@ describe('negative rating rule', () => {
     expect(negativeRatingThreshold(0)).toBe(0);
     expect(negativeRatingThreshold(Number.NaN)).toBe(0);
     expect(isNegativeRating(1, 0)).toBe(false);
+  });
+});
+
+describe('the analytics call site', () => {
+  const source = fs.readFileSync(
+    path.resolve(__dirname, '../services/SurveyAnalyticsService.ts'),
+    'utf-8',
+  );
+
+  it('runs the same rule the alert path runs, off the row\'s own scale', () => {
+    expect(source).toContain('sr.rating <= (sr.rating_scale * 2) / 5');
+    // The flat threshold is gone from both the dashboard count and the
+    // top-issues list.
+    expect(source).not.toContain('NEGATIVE_RATING_THRESHOLD = 2');
+    expect(source.match(/NEGATIVE_RATING_SQL/g)?.length).toBe(3);
   });
 });

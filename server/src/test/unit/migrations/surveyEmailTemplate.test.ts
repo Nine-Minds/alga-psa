@@ -8,6 +8,7 @@
  * of the ten-option row, which has no media query to fall back on.
  */
 import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import Handlebars from 'handlebars';
@@ -278,5 +279,20 @@ describe('survey email templates', () => {
       expect(rendered.match(/<td align="center" valign="top"/g)?.length).toBe(10);
       expect(rendered).toContain('font-size:22px');
     });
+  });
+});
+
+describe('survey send path', () => {
+  const source = fs.readFileSync(
+    path.resolve(__dirname, '../../../services/surveyService.ts'),
+    'utf-8',
+  );
+
+  it('keeps no local debug log of who was emailed', () => {
+    // Every send used to append the contact's email address to a
+    // survey-debug.log beside the process.
+    expect(source).not.toContain('appendFileSync');
+    expect(source).not.toContain('survey-debug.log');
+    expect(source).not.toContain('appendDebug');
   });
 });

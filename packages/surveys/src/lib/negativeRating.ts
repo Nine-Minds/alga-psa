@@ -19,6 +19,3 @@ export function negativeRatingThreshold(scale: number): number {
 export function isNegativeRating(rating: number, scale: number): boolean {
   return rating <= negativeRatingThreshold(scale);
 }
-
-/** The same rule as SQL, for queries that read `rating_scale` off the row. */
-export const NEGATIVE_RATING_SQL = '(?? * 2) / 5';
