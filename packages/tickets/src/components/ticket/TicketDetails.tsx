@@ -2926,6 +2926,7 @@ const handleClose = () => {
             // Header "Updated … by …": local UI state only; the server stamps the row.
             setTicket(prev => ({
                 ...prev,
+                ...(contactChange ? { contact_name_id: contactChange.contactId } : {}),
                 ...(groupChange ? { contact_group_id: groupChange.groupId } : {}),
                 updated_at: new Date().toISOString(),
             }));

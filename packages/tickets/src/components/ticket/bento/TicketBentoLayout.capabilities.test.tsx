@@ -32,7 +32,12 @@ vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
   checkCurrentUserPermissions: (...args: unknown[]) => checkCurrentUserPermissionsMock(...args),
 }));
 vi.mock('@alga-psa/ui/components/ContactPicker', () => ({
-  ContactPicker: ({ onAddNew }: { onAddNew?: () => void }) => (onAddNew ? <button type="button" data-testid="picker-add-new" /> : null),
+  ContactPicker: ({ onAddNew, onValueChange }: { onAddNew?: () => void; onValueChange: (value: string) => void }) => (
+    <>
+      {onAddNew ? <button type="button" data-testid="picker-add-new" /> : null}
+      <button type="button" onClick={() => onValueChange('')}>Deselect contact</button>
+    </>
+  ),
 }));
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: () => null }));
 vi.mock('@alga-psa/ui/components/ContactAvatar', () => ({ __esModule: true, default: () => null }));
@@ -310,5 +315,62 @@ describe('contact:create seed from the page bootstrap', () => {
     openContactEditor();
     expect(screen.queryByTestId('picker-add-new')).toBeNull();
     expect(checkCurrentUserPermissionsMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('inline contact audience clearing', () => {
+  const contactProps: Partial<TicketBentoLayoutProps> = {
+    client: { client_id: 'client-1', client_name: 'Acme' } as any,
+    contactInfo: { contact_name_id: 'c-1', full_name: 'Pat' } as any,
+    canCreateContact: false,
+  };
+  afterEach(cleanup);
+
+  it('saves a manually deselected contact as null without changing the group', () => {
+    const onChangeContact = vi.fn();
+    const onChangeContactGroup = vi.fn();
+    renderWith(nativeTicketDataSource, {
+      ...contactProps,
+      ticket: { ...baseProps().ticket, contact_group_id: 'group-1' },
+      onChangeContact,
+      onChangeContactGroup,
+    });
+    fireEvent.click(document.getElementById('bento-contact-edit')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Deselect contact' }));
+    fireEvent.click(screen.getByTestId('bento-contact-save'));
+    expect(onChangeContact).toHaveBeenCalledWith(null);
+    expect(onChangeContactGroup).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('clears only the group (contact selected: %s)', (hasContact) => {
+    const onChangeContact = vi.fn();
+    const onChangeContactGroup = vi.fn();
+    renderWith(nativeTicketDataSource, {
+      ...contactProps,
+      contactInfo: hasContact ? contactProps.contactInfo : null,
+      ticket: { ...baseProps().ticket, contact_group_id: 'group-1' },
+      onChangeContact,
+      onChangeContactGroup,
+    });
+    expect(screen.queryByRole('button', { name: 'Clear contact group' })).toBeNull();
+    fireEvent.click(document.getElementById('bento-contact-edit')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear contact group' }));
+    expect(onChangeContactGroup).toHaveBeenCalledWith(null);
+    expect(onChangeContact).not.toHaveBeenCalled();
+    expect(document.getElementById('bento-contact-picker')).toBeNull();
+  });
+
+  it('does not offer group clearing when the group field is frozen', () => {
+    const frozen = composeTicketDataSource(nativeTicketDataSource, {
+      screen: { frozenFields: ['contact_group_id'] },
+    });
+    renderWith(frozen, {
+      ...contactProps,
+      ticket: { ...baseProps().ticket, contact_group_id: 'group-1' },
+      onChangeContact: vi.fn(),
+      onChangeContactGroup: vi.fn(),
+    });
+    fireEvent.click(document.getElementById('bento-contact-edit')!);
+    expect(screen.queryByRole('button', { name: 'Clear contact group' })).toBeNull();
   });
 });

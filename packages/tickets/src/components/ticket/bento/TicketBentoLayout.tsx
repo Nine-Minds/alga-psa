@@ -421,8 +421,8 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
   // One picker edits both audiences, the same as ticket creation: each value is
   // written only when it changed, so saving a group never re-prompts the contact.
   const saveContactEditor = React.useCallback(() => {
-    if (selectedContactId !== null && selectedContactId !== (props.contactInfo?.contact_name_id ?? null)) {
-      props.onChangeContact?.(selectedContactId);
+    if (selectedContactId !== null && (selectedContactId || null) !== (props.contactInfo?.contact_name_id ?? null)) {
+      props.onChangeContact?.(selectedContactId || null);
     }
     if (canEditContactGroup && selectedContactGroupId !== (ticket.contact_group_id ?? null)) {
       if (props.onChangeContactGroup) {
@@ -675,22 +675,40 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               onContactGroupChange={canEditContactGroup ? setSelectedContactGroupId : undefined}
             />
             <div className="flex items-center justify-between gap-2">
-              {props.contactInfo ? (
-                <button
-                  id={`${id}-contact-clear`}
-                  type="button"
-                  className="text-xs font-medium text-red-500 hover:text-red-700"
-                  onClick={() => {
-                    props.onChangeContact?.(null);
-                    setContactEditOpen(false);
-                    setSelectedContactId(null);
-                  }}
-                >
-                  {t('bento.tiles.clearContact', 'Clear contact')}
-                </button>
-              ) : (
-                <span />
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {props.contactInfo ? (
+                  <button
+                    id={`${id}-contact-clear`}
+                    type="button"
+                    className="text-xs font-medium text-red-500 hover:text-red-700"
+                    onClick={() => {
+                      props.onChangeContact?.(null);
+                      setContactEditOpen(false);
+                      setSelectedContactId(null);
+                    }}
+                  >
+                    {t('bento.tiles.clearContact', 'Clear contact')}
+                  </button>
+                ) : null}
+                {ticket.contact_group_id && canEditContactGroup ? (
+                  <button
+                    id={`${id}-contact-group-clear`}
+                    type="button"
+                    className="text-xs font-medium text-red-500 hover:text-red-700"
+                    onClick={() => {
+                      if (props.onChangeContactGroup) {
+                        props.onChangeContactGroup(null);
+                      } else {
+                        void props.onSelectChange('contact_group_id', null);
+                      }
+                      setContactEditOpen(false);
+                      setSelectedContactId(null);
+                    }}
+                  >
+                    {t('bento.tiles.clearContactGroup', 'Clear contact group')}
+                  </button>
+                ) : null}
+              </div>
               <div className="flex items-center gap-2">
                 <Button
                   {...withDataAutomationId({ id: `${id}-contact-cancel` })}
