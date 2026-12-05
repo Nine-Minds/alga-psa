@@ -28,7 +28,7 @@
   },
   {
     "id": "F004",
-    "description": "Register Action1 in providerRegistry.ts as an Enterprise provider with connection, scopeSync and deviceSync true, events false and remoteActions false until phase 2 lands",
+    "description": "Register Action1 in providerRegistry.ts as an Enterprise provider with connection, scopeSync, deviceSync, events and remoteActions true",
     "implemented": true,
     "prdRefs": [
       "Provider registration checklist"
@@ -485,7 +485,7 @@
   {
     "id": "F059",
     "description": "action1AlertFetcher lists endpoints of mapped organizations and builds condition observations for each enabled signal",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Alert tickets (phase 3)"
     ]
@@ -493,7 +493,7 @@
   {
     "id": "F060",
     "description": "ENDPOINT_OFFLINE is failing when an endpoint has been Disconnected longer than the configured grace period, default 24 hours",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Alert tickets (phase 3)"
     ]
@@ -501,7 +501,7 @@
   {
     "id": "F061",
     "description": "REBOOT_REQUIRED is failing when reboot_required has been Yes longer than the configured grace period, default 72 hours",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Alert tickets (phase 3)"
     ]
@@ -509,7 +509,7 @@
   {
     "id": "F062",
     "description": "MISSING_CRITICAL_UPDATES and CRITICAL_VULNERABILITIES are failing when the respective critical count is above zero",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Alert tickets (phase 3)"
     ]
@@ -517,7 +517,7 @@
   {
     "id": "F063",
     "description": "A failed or partial listing yields uncertain evidence and neither opens nor resolves any alert",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Alert tickets (phase 3)"
     ]
@@ -525,15 +525,15 @@
   {
     "id": "F064",
     "description": "Each signal is off by default and enabled per integration in settings",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Alert tickets (phase 3)"
     ]
   },
   {
     "id": "F065",
-    "description": "Register the fetcher, add 'action1' to RMM_ALERT_POLLING_PROVIDERS and set events true in the provider registry",
-    "implemented": false,
+    "description": "Register the fetcher behind a guarded @enterprise import, add 'action1' to RMM_ALERT_POLLING_PROVIDERS and set events true in the provider registry; CE gets an undefined stub",
+    "implemented": true,
     "prdRefs": [
       "Alert tickets (phase 3)",
       "Provider registration checklist"
@@ -541,8 +541,8 @@
   },
   {
     "id": "F066",
-    "description": "Action1 settings expose the signal toggles and grace periods and the shared alert automation rules panel",
-    "implemented": false,
+    "description": "Action1 settings expose the four signal toggles and their grace periods, saved through updateAction1AlertSettings, plus the shared alert automation rules panel",
+    "implemented": true,
     "prdRefs": [
       "Alert tickets (phase 3)"
     ]
@@ -562,6 +562,49 @@
     "implemented": true,
     "prdRefs": [
       "Provider registration checklist"
+    ]
+  },
+  {
+    "id": "F069",
+    "description": "ACTION1_API_BASE_URL overrides the Action1 origin for the token call, every API call and the remote-session URL check when the server environment sets it; it is never tenant input, never stored in rmm_integrations and never editable in the settings UI, and with it unset every non-region host is still refused",
+    "implemented": true,
+    "prdRefs": [
+      "Connection and credentials"
+    ]
+  },
+  {
+    "id": "F070",
+    "description": "packages/emulators/action1 serves Action1's documented v3 contract under /api/3.0 \u2014 token grant, organizations, managed endpoints with from/limit paging and the fields= gate, installed software, remote sessions, and the ETP-protected automation endpoint \u2014 registered with the suite host and the container image",
+    "implemented": true,
+    "prdRefs": [
+      "Design",
+      "Non-functional"
+    ]
+  },
+  {
+    "id": "F071",
+    "description": "The emulator boots with a usable MSP dataset and no control call: four organizations (one left for Add new client) and 25 endpoints on all four platforms, some offline, some reboot-required, some with critical updates and vulnerabilities, each with software, behind a fixed client id and secret documented in its README",
+    "implemented": true,
+    "prdRefs": [
+      "Design"
+    ]
+  },
+  {
+    "id": "F072",
+    "description": "The emulator's control surface covers the fleet drift and faults an Action1 consumer must survive: add/rename/remove organizations, add/patch/remove endpoints, offline and back, reboot flag, update and vulnerability counts, software, token revocation, a requests-per-minute ceiling, 429 bursts, 5xx, a slow listing, total_items drift, duplicate ids, a malformed page, a stuck session and an ETP refusal",
+    "implemented": true,
+    "prdRefs": [
+      "Design",
+      "Rate limiting",
+      "Remote desktop"
+    ]
+  },
+  {
+    "id": "F073",
+    "description": "Alga's real Action1 code runs against the emulator over HTTP in two integration suites plus a suite scenario yaml, covering connect, token, organizations, mapping, device sync, polling, rate limiting, software, patch data, remote desktop, alerts and sanitized errors",
+    "implemented": true,
+    "prdRefs": [
+      "Acceptance criteria"
     ]
   }
 ]

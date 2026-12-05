@@ -530,7 +530,7 @@
   {
     "id": "T067",
     "description": "An endpoint Disconnected for 25 hours yields a failing ENDPOINT_OFFLINE observation; 2 hours yields healthy",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F060",
       "F059"
@@ -539,7 +539,7 @@
   {
     "id": "T068",
     "description": "reboot_required Yes beyond the grace period yields a failing REBOOT_REQUIRED observation",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F061"
     ]
@@ -547,7 +547,7 @@
   {
     "id": "T069",
     "description": "missing_updates.critical of 3 yields failing MISSING_CRITICAL_UPDATES; 0 yields healthy",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F062"
     ]
@@ -555,7 +555,7 @@
   {
     "id": "T070",
     "description": "A listing error yields uncertain observations and reconciliation synthesizes no reset",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F063"
     ]
@@ -563,7 +563,7 @@
   {
     "id": "T071",
     "description": "A disabled signal produces no observations",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F064"
     ]
@@ -571,7 +571,7 @@
   {
     "id": "T072",
     "description": "Observations are produced only for endpoints of mapped organizations",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F059"
     ]
@@ -579,7 +579,7 @@
   {
     "id": "T073",
     "description": "A failing then healthy sequence opens one ticket and auto-resolves it when the rule enables autoResolveTicket",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F065",
       "F059"
@@ -588,7 +588,7 @@
   {
     "id": "T074",
     "description": "Action1 settings persist signal toggles and grace periods",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F066"
     ]
@@ -599,6 +599,209 @@
     "implemented": true,
     "featureIds": [
       "F068"
+    ]
+  },
+  {
+    "id": "T076",
+    "description": "With ACTION1_API_BASE_URL unset the client refuses every non-region host; with it set the token call and every API call go to that origin (plain http included) and the remote-session URL check accepts exactly that origin and nothing else",
+    "implemented": true,
+    "featureIds": [
+      "F069"
+    ]
+  },
+  {
+    "id": "T077",
+    "description": "A value that is not an http(s) URL in ACTION1_API_BASE_URL is ignored rather than widening the allowlist",
+    "implemented": true,
+    "featureIds": [
+      "F069"
+    ]
+  },
+  {
+    "id": "T078",
+    "description": "Emulator wire tests: the token grant in both encodings, a wrong secret, an expired and a revoked token, organization paging, the endpoint projection with Yes/No booleans and the documented date format, the fields= gate, the four platforms and three statuses, installed software, remote sessions, ETP refusal, the 429 ceiling and every fault",
+    "implemented": true,
+    "featureIds": [
+      "F070",
+      "F071",
+      "F072"
+    ]
+  },
+  {
+    "id": "T079",
+    "description": "The emulator boots with four organizations and 25 endpoints across all four platforms, with offline, reboot-required, unpatched and vulnerable machines and software on each, before any control call",
+    "implemented": true,
+    "featureIds": [
+      "F071"
+    ]
+  },
+  {
+    "id": "T080",
+    "description": "Against the emulator over HTTP: the token is cached across calls, refreshed before expiry with a short bearer lifetime, and a revoked token drops only the failed token and retries once",
+    "implemented": true,
+    "featureIds": [
+      "F010",
+      "F011",
+      "F073"
+    ]
+  },
+  {
+    "id": "T081",
+    "description": "Against the emulator over HTTP: organization discovery pages a 154-organization listing, a rename lands and a removed organization disappears",
+    "implemented": true,
+    "featureIds": [
+      "F015",
+      "F024",
+      "F073"
+    ]
+  },
+  {
+    "id": "T082",
+    "description": "Against the emulator over HTTP: a drifting total_items, a repeated id and a malformed page each reject the walk, and the same walk succeeds once the fault is disarmed",
+    "implemented": true,
+    "featureIds": [
+      "F015",
+      "F033",
+      "F073"
+    ]
+  },
+  {
+    "id": "T083",
+    "description": "Against the emulator over HTTP: a 429 is retried after retry_after on both a listing and the token grant and the call still completes, while the client's own spacing stays under the configured rate",
+    "implemented": true,
+    "featureIds": [
+      "F012",
+      "F013",
+      "F073"
+    ]
+  },
+  {
+    "id": "T084",
+    "description": "Against the emulator over HTTP: a 5xx and a request timeout both surface the same sanitized message, carrying no secret, token or upstream detail",
+    "implemented": true,
+    "featureIds": [
+      "F009",
+      "F073"
+    ]
+  },
+  {
+    "id": "T085",
+    "description": "Against the emulator and a real database: saving credentials mints no token and leaves the integration inactive, the connection test activates it, a wrong secret fails cleanly without leaking, and disconnect removes both secrets",
+    "implemented": true,
+    "featureIds": [
+      "F018",
+      "F020",
+      "F021",
+      "F073"
+    ]
+  },
+  {
+    "id": "T086",
+    "description": "Against the emulator and a real database: discovery preserves a client mapping through a rediscovery, picks up a rename, keeps a removed organization's row, and the region is locked once an organization is mapped",
+    "implemented": true,
+    "featureIds": [
+      "F019",
+      "F024",
+      "F073"
+    ]
+  },
+  {
+    "id": "T087",
+    "description": "Against the emulator and a real database: a manual sync writes only the mapped organization's endpoints with every mapped field and leaves no secret, token or session URL in the asset or its mapping metadata; a second sync creates no duplicates, updates changed fields and leaves a vanished endpoint alone",
+    "implemented": true,
+    "featureIds": [
+      "F027",
+      "F032",
+      "F035",
+      "F036",
+      "F073"
+    ]
+  },
+  {
+    "id": "T088",
+    "description": "Against the emulator and a real database: a drifting, duplicated or malformed walk writes nothing, and a failed /all listing falls back to the per-organization walk and still ingests",
+    "implemented": true,
+    "featureIds": [
+      "F031",
+      "F033",
+      "F073"
+    ]
+  },
+  {
+    "id": "T089",
+    "description": "Against the emulator and a real database: the scheduled strategy refreshes assets with no manual action and an incremental run skips unchanged endpoints",
+    "implemented": true,
+    "featureIds": [
+      "F037",
+      "F041",
+      "F073"
+    ]
+  },
+  {
+    "id": "T090",
+    "description": "Against the emulator and a real database: a single-asset refresh pulls that endpoint's software into the shared catalog, a scheduled run stamps at most softwarePerRun endpoints, and a failing software call is counted without failing the sync",
+    "implemented": true,
+    "featureIds": [
+      "F044",
+      "F045",
+      "F046",
+      "F047",
+      "F073"
+    ]
+  },
+  {
+    "id": "T091",
+    "description": "Against the emulator and a real database: missing-update and vulnerability counts land on the asset, follow a change in the emulator, and are absent when includePatchCounts is off",
+    "implemented": true,
+    "featureIds": [
+      "F038",
+      "F073"
+    ]
+  },
+  {
+    "id": "T092",
+    "description": "Against the emulator and a real database: remote desktop is offered on a Windows asset and not a Mac one, returns the session URL once connected, stores nothing about the session, falls back to the console deep link on an ETP refusal and reports a timeout when the session never connects; reboot stays unsupported",
+    "implemented": true,
+    "featureIds": [
+      "F050",
+      "F051",
+      "F052",
+      "F053",
+      "F056",
+      "F073"
+    ]
+  },
+  {
+    "id": "T093",
+    "description": "Against the emulator and a real database: with every signal off a poll opens nothing; with them on, each of the four signals opens one ticket per endpoint through the alert rules, a repeat poll opens nothing more, a failed listing neither opens nor resolves anything, an unmapped organization produces nothing, and recovery resolves them",
+    "implemented": true,
+    "featureIds": [
+      "F059",
+      "F060",
+      "F061",
+      "F062",
+      "F063",
+      "F064",
+      "F065",
+      "F073"
+    ]
+  },
+  {
+    "id": "T094",
+    "description": "Against the emulator and a real database: changing a mapping's client moves its assets through the shared confirmation path, and a stale expectation is refused",
+    "implemented": true,
+    "featureIds": [
+      "F026",
+      "F073"
+    ]
+  },
+  {
+    "id": "T095",
+    "description": "The suite boots the Action1 emulator alongside the others and runs the action1-endpoint-lifecycle scenario to its recovered state",
+    "implemented": true,
+    "featureIds": [
+      "F070",
+      "F073"
     ]
   }
 ]

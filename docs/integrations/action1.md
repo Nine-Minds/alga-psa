@@ -9,10 +9,12 @@ the asset drawer or the ticket sidebar.
 
 **Nothing in this integration has been exercised against a live Action1
 tenant.** Everything below is implemented from Action1's public OpenAPI
-specification (v3) and its API documentation. The section "Verified versus
-assumed" lists what a first live tenant still has to confirm. No customer
-credential, token, hostname or endpoint data belongs in this repository or its
-fixtures.
+specification (v3) and its API documentation, and exercised end to end against
+the [Action1 emulator](../../packages/emulators/action1/README.md), which
+serves that same documented contract. Emulator-verified is not
+vendor-verified: the section "Verified versus assumed" lists what a first live
+tenant still has to confirm. No customer credential, token, hostname or
+endpoint data belongs in this repository or its fixtures.
 
 ## Implemented
 
@@ -41,10 +43,15 @@ fixtures.
   implemented. The v3 automation call exists, but Endpoint Takeover Prevention
   requires those commands to be signed with a human administrator's key, which
   Alga does not hold.
-- No alert tickets. Action1 exposes no alerts API and no webhooks, so the
-  provider registry advertises `events: false` and no alert fetcher is
-  registered. Condition-derived tickets (offline, reboot required, missing
-  critical updates, critical vulnerabilities) are a later phase.
+- Condition alert tickets. Action1 exposes no alerts API and no webhooks, so
+  the four signals its own Jira and HaloPSA connectors derive are polled out of
+  the endpoint listing instead: endpoint offline, reboot required, missing
+  critical updates, critical vulnerabilities. Every signal is off by default
+  and carries its own grace period (see below).
+- Patch management in Alga means the missing-update and vulnerability counts on
+  the asset (`pendingPatches` and `systemInfo.vulnerabilities`) plus the two
+  patch signals. Deploying or approving updates is not offered, for the same
+  ETP reason as reboot and run script.
 
 ## Setup
 
@@ -60,6 +67,9 @@ fixtures.
 5. **Sync Organizations**, then map each organization to an Alga client.
 6. **Sync endpoints now** for a first pass, then enable the device-sync
    schedule in the shared Device Sync panel.
+7. Optionally turn on the condition signals under **Condition Alerts**, set
+   their grace periods, and configure what they do in the shared alert
+   automation panel below them.
 
 ### Recommended Action1 role
 
@@ -114,11 +124,16 @@ Tunables live in `rmm_integrations.settings.action1`:
 | `softwarePerRun` | 50 | Endpoints whose software a scheduled run pulls |
 | `includePatchCounts` | `true` | Whether listings request missing-update and vulnerability counts |
 | `consoleDeepLinkFallback` | `false` | Return the console deep link instead of starting a session |
+| `alerts.<SIGNAL>.enabled` | `false` | Whether a condition signal is polled at all (edited from the settings card) |
+| `alerts.<SIGNAL>.graceMinutes` | 1440 / 4320 / 0 / 0 | How long a condition must hold before a ticket opens (edited from the settings card) |
 
-None of these has a settings screen yet: they are edited in the
-`rmm_integrations.settings` JSON column. `includePatchCounts` is the one to
-know about, because it is the switch that sends the still-unverified `fields=*`
-query on listings; turn it off for a tenant whose Action1 rejects it.
+The `alerts` block is edited from the settings card; the four above it have no
+screen yet and are edited in the `rmm_integrations.settings` JSON column.
+`includePatchCounts` is the one to know about, because it is the switch that
+sends the still-unverified `fields=*` query on listings; turn it off for a
+tenant whose Action1 rejects it — and note that doing so also silences the
+missing-update and vulnerability signals, which have no counts to read without
+it.
 
 A per-organization listing that fails is reported and the remaining
 organizations still sync, but the run is recorded as failed so the scheduler
@@ -154,6 +169,45 @@ Hardening, as for the other RMM clients: HTTPS only, a fixed host allowlist
 from the region enum, redirects disabled, bounded response size and request
 time, and sanitized errors. No credential, token, response body or redirect
 target reaches a thrown error, a log line or an asset's metadata.
+
+## Condition alert tickets
+
+Action1 has no alerts API, so Alga derives four conditions by polling the
+endpoint listing on the shared alert-reconciliation schedule and hands them to
+the same durable condition lifecycle UniFi uses. Each observation is one
+endpoint, one signal; `reconcileConditionObservations` owns the trigger and
+recovery transitions, and the resulting events go through the normal alert
+rules, so boards, priorities, maintenance windows and auto-resolve behave
+exactly as they do for a webhook-fed provider.
+
+| Signal | Fails when | Default grace |
+|---|---|---|
+| `ENDPOINT_OFFLINE` | `status` is `Disconnected` or `Pending Uninstall` | 24 h, measured from `last_seen` |
+| `REBOOT_REQUIRED` | `reboot_required` is `Yes` | 72 h, measured from Alga's first observation |
+| `MISSING_CRITICAL_UPDATES` | `missing_updates.critical > 0` | none |
+| `CRITICAL_VULNERABILITIES` | `vulnerabilities.critical > 0` | none |
+
+Rules that hold for all four:
+
+- Every signal is **off by default**: workstation-offline tickets are noise for
+  most MSPs.
+- Only mapped organizations are a scope. An endpoint in an unmapped
+  organization never produces an observation, so it can never open or close
+  anything.
+- A listing that failed — the whole walk or one organization in the
+  per-organization fallback — contributes no evidence for that scope. Nothing
+  opens and nothing resolves on a failed or partial poll.
+- Recovery is the next listing reporting the endpoint healthy; there is no
+  outbound reset call, because there is nothing at Action1 to reset.
+- Only `ENDPOINT_OFFLINE` has a provider-side start time (`last_seen`). The
+  other three measure their grace from Alga's first observation, so lowering a
+  grace period takes effect on the next poll while raising one does not
+  retroactively close an open ticket.
+- The two patch signals need the counts, which only arrive when
+  `includePatchCounts` is on.
+
+Failed automations — the fifth signal Action1's HaloPSA connector offers — and
+per-CVE tickets need extra fan-out calls and are not derived.
 
 ## Endpoint field mapping
 
@@ -212,8 +266,29 @@ only behaviour, for a tenant where the session URL turns out to be unusable.
 
 ## Verified versus assumed
 
-Verified against primary sources (Action1's OpenAPI v3 specification, API
-documentation, product documentation and its own open-source connectors):
+### Verified against the emulator only, not against live Action1
+
+Every behaviour in this document is exercised end to end against
+[`packages/emulators/action1`](../../packages/emulators/action1/README.md),
+which implements Action1's documented v3 contract and nothing more. That proves
+Alga's side of the contract — connect, discovery, mapping, device sync and its
+fallbacks, the schedule, software rotation, patch counts, remote desktop and
+both of its fallbacks, the four condition signals, rate limiting and error
+sanitization — against a server that answers the way the specification says
+Action1 does. It does **not** prove that Action1 answers that way. Treat every
+row in the "assumed" list below as unconfirmed until a live tenant says
+otherwise, and treat a green emulator suite as evidence about Alga, not about
+Action1.
+
+The suites are
+`ee/server/src/__tests__/integration/action1EmulatorApiClient.integration.test.ts`,
+`ee/server/src/__tests__/integration/action1EmulatorDeviceSync.integration.test.ts`
+and `packages/emulators/action1/tests/rest.test.ts`.
+
+### Verified against primary sources
+
+Action1's OpenAPI v3 specification, API documentation, product documentation
+and its own open-source connectors:
 
 - the five regional origins and the `/api/3.0` prefix;
 - `POST /oauth2/token` with `client_id` and `client_secret`, a bearer token and
@@ -258,3 +333,15 @@ Assumed, and to be confirmed on the first live tenant:
   its meaning is not; Alga does not send it.
 - **API access on the free tier.** Nothing says the first 200 free endpoints
   exclude API access, and nothing says they include it.
+
+## Pointing Alga at the emulator
+
+`ACTION1_API_BASE_URL` is a deployment-level override, read from the server
+environment only. When it is set, the token call, every API call and the
+remote-session URL check go to that origin, plain http included. It is never
+tenant input, never stored in `rmm_integrations` and never editable in the
+settings UI, and the region select keeps working exactly as it does in
+production; with the variable unset the only reachable hosts are the five fixed
+https origins above. Use it for the emulator and for nothing else — see the
+[emulator README](../../packages/emulators/action1/README.md) for the port, the
+seeded credentials and the control surface.

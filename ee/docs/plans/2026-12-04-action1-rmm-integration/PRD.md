@@ -1,7 +1,9 @@
 # Action1 RMM Integration (Enterprise)
 
-- **Date:** 2026-12-04
-- **Status:** Draft — investigation complete, no code written, nothing verified against a live Action1 tenant
+- **Date:** 2026-12-04 (revised 2026-12-05)
+- **Status:** Phases 1–3 implemented and verified end to end against the
+  Action1 emulator (`packages/emulators/action1`); nothing verified against a
+  live Action1 tenant
 - **Provider id:** `action1`
 - **Depends on:** PR #4620 (`integration/Xcitium`). Interacts with PR #4409 (NinjaOne Remote connection-type registry).
 
@@ -9,9 +11,13 @@
 
 Add Action1 as an Enterprise RMM provider: connect with API credentials, map
 Action1 organizations to Alga clients, sync endpoints as assets on a schedule,
-pull software inventory, and launch Action1 remote desktop from the asset page.
-Alert tickets follow in a later phase and are derived by polling, because
-Action1 exposes no alerts API and no webhooks.
+pull software inventory, launch Action1 remote desktop from the asset page, and
+open condition-derived alert tickets. The alerts are derived by polling,
+because Action1 exposes no alerts API and no webhooks.
+
+Because nothing in the environment can answer as Action1, the integration ships
+with an emulator (`packages/emulators/action1`) that serves Action1's documented
+v3 contract, and every scenario is proved against it end to end.
 
 Most of the work is a re-skin of the Xcitium integration (PR #4620) on top of
 the shared RMM plumbing. Action1 is the easier target of the two: it has a
@@ -50,6 +56,9 @@ progress. No PSA today launches Action1 remote sessions or device actions.
   tickets in phase 3.
 - Parsing Action1 alert emails.
 - A Community Edition implementation. CE gets stubs only, as for Xcitium.
+- Deploying or approving updates. "Patch management" in Alga means the
+  missing-update and vulnerability counts on the asset plus the two patch
+  alert signals; acting on them needs an ETP signing key Alga must not hold.
 - Supporting more than one Action1 enterprise per Alga tenant.
 
 ## Users and primary flows
@@ -134,6 +143,15 @@ docs/integrations/action1.md
 - Region is one of five fixed values. `rmm_integrations.instance_url` stores the
   regional origin; there is no free-form host, so credentials can only be sent
   to an Action1 host.
+- **`ACTION1_API_BASE_URL`** is a deployment-level override of that origin,
+  following the convention `LEVELIO_API_BASE_URL` and `HUNTRESS_API_BASE_URL`
+  already set. When the server environment sets it, the token call, every API
+  call and the remote-session URL check go to that origin, plain http included.
+  It is read from the environment only: never tenant input, never stored in
+  `rmm_integrations`, never shown or editable in the settings UI, and the
+  region select is unchanged. With it unset — every production deployment —
+  behaviour is exactly the five fixed https origins, redirects off, https-only
+  session URL. It exists so the emulator can answer as Action1.
 - `action1_client_id` and `action1_client_secret` are tenant secrets. Settings
   return only whether each is present.
 - Saving makes no request and leaves the integration inactive. A successful
@@ -325,7 +343,9 @@ No database migration is expected. Xcitium needed none.
   metadata.
 - A sync of 1,000 endpoints across 50 organizations completes its listing in
   under 15 API calls when `all` works.
-- No test requires a live Action1 tenant or a running database.
+- No test requires a live Action1 tenant. The mocked unit suites need no
+  database; the two emulator suites drive the real code over HTTP, and the
+  device-sync one additionally uses the standard disposable migrated database.
 
 ## Security and permissions
 
@@ -366,12 +386,15 @@ No database migration is expected. Xcitium needed none.
 | Phase | Scope | Exit |
 |---|---|---|
 | 0 | Free Action1 tenant, API credential, one Windows endpoint. Answer the open questions marked "live test" | Findings recorded in `SCRATCHPAD.md`; remote design confirmed or switched to the fallback |
-| 1 | Connect, organization mapping, device sync, scheduled refresh, software inventory, single-asset refresh, docs, locales | An MSP can keep Action1 assets current in Alga |
-| 2 | Remote desktop | A technician can start a session from an asset or ticket |
-| 3 | Condition-derived alert tickets | Registry flag `events: true` |
-| 4 | Device actions | Only if signing has a workable answer |
+| 1 | Connect, organization mapping, device sync, scheduled refresh, software inventory, single-asset refresh, docs, locales | **Shipped.** An MSP can keep Action1 assets current in Alga |
+| 2 | Remote desktop | **Shipped.** A technician can start a session from an asset or ticket |
+| 3 | Condition-derived alert tickets | **Shipped.** Registry flag `events: true` |
+| 4 | Device actions | Not started; only if signing has a workable answer. The emulator already models the ETP refusal so it can be tested when it is |
 
-Phases 1 and 2 together are roughly the size of the Xcitium PR.
+Phases 1–3 ship together, with the emulator and its integration suites.
+Phase 0 remains an operator action: the "assumed" list in
+`docs/integrations/action1.md` is what a live tenant still has to confirm, and
+that document names which behaviour is emulator-verified only.
 
 ## Open questions
 
