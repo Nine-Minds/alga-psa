@@ -62,3 +62,16 @@ it('holds the first save until the seeded load has finished', async () => {
   await waitFor(() => expect(view.result.current.hasLoadedFromDb).toBe(true));
   expect(actions.savePreference).not.toHaveBeenCalled();
 });
+
+it('a theme change while the seed is pending does not fall through to the action', async () => {
+  getPreference.mockClear();
+  theme.current = 'light';
+  let release: (value: { preference: 'dark' }) => void = () => undefined;
+  const seed = new Promise<{ preference: 'dark' }>((resolve) => { release = resolve; });
+  const view = renderHook(() => useAppTheme(seed), { wrapper });
+  theme.current = 'dark'; // next-themes reports a new theme, so the load effect re-runs
+  view.rerender();
+  release({ preference: 'dark' });
+  await waitFor(() => expect(view.result.current.hasLoadedFromDb).toBe(true));
+  expect(getPreference).not.toHaveBeenCalled();
+});

@@ -48,6 +48,7 @@ export function useAppTheme(seed?: PromiseLike<ThemePreferenceSeed>) {
   const pendingSeed = useRef(seed);
   // With a server seed the first save waits for it, and a theme the server already holds is not saved back.
   const seedUnresolved = useRef(!!seed);
+  const loadInFlight = useRef(false);
   const confirmedServerTheme = useRef<ThemePreference | null | undefined>(undefined);
 
   useEffect(() => {
@@ -55,6 +56,11 @@ export function useAppTheme(seed?: PromiseLike<ThemePreferenceSeed>) {
     if (status !== 'authenticated' || hasLoadedFromDb) {
       return;
     }
+
+    // One load per mount: a theme change while the (seeded) read is pending re-runs this effect, and a second
+    // load would fall through to the action and send the browser request the seed was there to avoid.
+    if (loadInFlight.current) return;
+    loadInFlight.current = true;
 
     const loadPreference = async () => {
       try {
@@ -73,6 +79,7 @@ export function useAppTheme(seed?: PromiseLike<ThemePreferenceSeed>) {
         console.error('Failed to load theme preference:', error);
       } finally {
         seedUnresolved.current = false;
+        loadInFlight.current = false;
         setHasLoadedFromDb(true);
       }
     };

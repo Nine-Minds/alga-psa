@@ -36,7 +36,6 @@ import { findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
 import { useRouter } from 'next/navigation';
 import { useSearchParams } from 'next/navigation';
 import ClientsGrid from './ClientsGrid';
-import ClientsList from './ClientsList';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { TrashIcon, MoreVertical, CloudDownload, Upload, LayoutGrid, List, Search, XCircle, Power, RotateCcw, Printer, Settings2, Share2 } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
@@ -314,6 +313,7 @@ const ClientResults = memo(({
           openTicketCounts={openTicketCounts}
         />
       ) : (
+        <Suspense fallback={<LoadingIndicator text={t('clientsPage.loadingClients', { defaultValue: 'Loading clients...' })} />}>
         <ClientsList
           selectedClients={selectedClients}
           filteredClients={filteredClients}
@@ -336,6 +336,7 @@ const ClientResults = memo(({
           columnSizing={columnSizing}
           onColumnSizingChange={onColumnSizingChange}
         />
+        </Suspense>
       )}
     </ShortcutActiveRegion>
   );
@@ -1957,5 +1958,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
 // The CSV wizard is only needed once someone opens it; it is kept mounted afterwards so closing and
 // reopening behave exactly as before.
 const ClientsImportDialog = lazy(() => import('./ClientsImportDialog'));
+// The table renderer is only needed in table mode; grid mode (the default) never downloads it.
+const ClientsList = lazy(() => import('./ClientsList'));
 
 export default Clients;
