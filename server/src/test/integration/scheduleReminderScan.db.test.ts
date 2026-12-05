@@ -355,16 +355,25 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     expect((await ledgers()).map(({ occurrence_start }) => occurrence_start)).toEqual(expectedStarts);
   });
 
-  it.each([false, true])('reminds for both overlapping Future segments with an earlier delivery %s', async (earlierDelivery) => {
+  it.each([
+    { edit: 'Future', earlierDelivery: false },
+    { edit: 'Future', earlierDelivery: true },
+    { edit: 'Edit All after Future', earlierDelivery: false },
+    { edit: 'Edit All after Future', earlierDelivery: true },
+  ])('reminds for both overlapping segments after $edit (earlier delivery: $earlierDelivery)', async ({ edit, earlierDelivery }) => {
     const second = shift(START, 1440);
     const third = shift(second, 1440);
     const due = shift(second, -15);
     const master = await entry({ pattern: { startDate: START, frequency: 'daily', interval: 1, timeZone: 'UTC' } });
     if (earlierDelivery) await scan(due);
 
-    const future = await ScheduleEntry.update(db, tenant, `${master}_${third.getTime()}`, {
-      scheduled_start: second, scheduled_end: shift(second, 60),
-    }, IEditScope.FUTURE);
+    const move = { scheduled_start: second, scheduled_end: shift(second, 60) };
+    const future = await ScheduleEntry.update(db, tenant, `${master}_${third.getTime()}`,
+      edit === 'Future' ? move : { title: 'Future segment' }, IEditScope.FUTURE);
+    if (edit !== 'Future') {
+      expect(future?.scheduled_start).toEqual(third);
+      await ScheduleEntry.update(db, tenant, `${future!.entry_id}_${third.getTime()}`, move, IEditScope.ALL);
+    }
     const segmentIds = [master, future!.entry_id];
     const overlapping = await ScheduleEntry.getAll(db, tenant, second, second);
     expect(overlapping.map(({ original_entry_id }) => original_entry_id).sort()).toEqual([...segmentIds].sort());
@@ -381,16 +390,22 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
         user_id: user, link: buildScheduleEntryLink(entryId, second),
         metadata: { occurrenceStart: second.toISOString(), leadMinutes: 15 },
       });
-      expect(claims.find((row) => row.entry_id === entryId)).toMatchObject({
+      expect(claims.find((row) => row.notification_id === notification!.internal_notification_id)).toMatchObject({
         occurrence_start: second, user_id: user, lead_minutes: 15, state: 'sent',
-        notification_id: notification!.internal_notification_id,
       });
     }
+    expect(new Set(claims.map((row) => row.entry_id)).size).toBe(2);
+
+    await ScheduleEntry.update(db, tenant, `${future!.entry_id}_${second.getTime()}`, {
+      ...move, title: 'Edited without moving',
+    }, IEditScope.ALL);
+    await scan(shift(due, 2));
+    expect(await notifications()).toHaveLength(2);
 
     await ScheduleEntry.update(db, tenant, `${future!.entry_id}_${second.getTime()}`, {
       title: 'Renamed future segment',
     }, IEditScope.FUTURE);
-    await scan(shift(due, 2));
+    await scan(shift(due, 3));
     expect(await notifications()).toHaveLength(2);
     expect(await ledgers()).toHaveLength(2);
   });
@@ -441,10 +456,20 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
       await scan(start);
       await scan(shift(start, 60));
     }
-    expect(await ledgers()).toMatchObject(expected.map((start, index) => ({
-      entry_id: split && index > 0 ? moved!.entry_id : entryId, occurrence_start: start, state: 'sent',
-    })));
-    expect(await notifications()).toHaveLength(3);
+    const rows = await notifications();
+    const claims = await ledgers();
+    expect(rows).toHaveLength(3);
+    expect(claims).toHaveLength(3);
+    for (const [index, start] of expected.entries()) {
+      const receivingEntryId = split && index > 0 ? moved!.entry_id : entryId;
+      const notification = rows.find((row) => row.metadata.occurrenceStart === start.toISOString());
+      expect(notification).toMatchObject({
+        link: buildScheduleEntryLink(receivingEntryId, start), metadata: { entryId: receivingEntryId },
+      });
+      expect(claims[index]).toMatchObject({
+        occurrence_start: start, state: 'sent', notification_id: notification!.internal_notification_id,
+      });
+    }
     expect(broadcast).toHaveBeenCalledTimes(3);
   });
 

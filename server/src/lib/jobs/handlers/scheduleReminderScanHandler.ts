@@ -25,6 +25,7 @@ import {
 import {
   constrainScheduleRecurrenceMasters,
   expandScheduleEntryOccurrences,
+  getScheduleOccurrenceDeliveryEntryId,
   getScheduleRecurrenceHolidays,
   scheduleSeriesHasRemainingOccurrence,
 } from '@alga-psa/shared/models/scheduleEntry';
@@ -197,12 +198,9 @@ async function deliverReminder(
 ): Promise<void> {
   const entryId = entry.entry_id;
   const occurrenceStart = start.toISOString();
-  // An extracted entry shares the original slot's key until moved to another start.
-  // At a different start it can coexist with another occurrence of its series.
-  const originalSlot = entry.recurrence_occurrence_start;
-  const deliveryEntryId = !originalSlot || new Date(originalSlot).getTime() === start.getTime()
-    ? entry.recurrence_series_id ?? entryId : entryId;
-  const key = scheduleReminderKey({ entryId: deliveryEntryId, occurrenceStart, userId, leadMinutes });
+  const key = scheduleReminderKey({
+    entryId: getScheduleOccurrenceDeliveryEntryId(entry, start), occurrenceStart, userId, leadMinutes,
+  });
   await runWithTenant(tenant, () => withTransaction(knex, async (trx) => {
     if (!await claimDelivery(trx, SCHEDULE_REMINDER_LEDGER, tenant, key)) return;
     if (!await canReadReminderEntry(trx, tenant, userId, entry)) throw SUPPRESSED;

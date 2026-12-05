@@ -29,6 +29,31 @@ import {
   type ScheduleRecurrenceEntry,
 } from '../utils/recurrenceUtils';
 
+interface ScheduleOccurrenceIdentity {
+  entry_id: string;
+  recurrence_series_id?: string | null;
+  recurrence_occurrence_start?: Date | string | null;
+}
+
+/** Use the series identity for recurring slots and unchanged Single extracts. */
+export function getScheduleOccurrenceDeliveryEntryId(entry: ScheduleOccurrenceIdentity, start: Date): string {
+  const originalSlot = entry.recurrence_occurrence_start;
+  if (originalSlot != null && new Date(originalSlot).getTime() !== start.getTime()) return entry.entry_id;
+  return entry.recurrence_series_id ?? entry.entry_id;
+}
+
+function scheduleSeriesIdAfterStartEdit(
+  entry: ScheduleOccurrenceIdentity & { scheduled_start: Date | string | null },
+  start: Date | string | null,
+): string | null {
+  if (start == null || (entry.scheduled_start != null && new Date(entry.scheduled_start).getTime() === new Date(start).getTime())) {
+    return entry.recurrence_series_id ?? null;
+  }
+  // A split segment may still use this row's ID or its inherited identity.
+  // Allocate a new identity when moving the existing row so neither can collide.
+  return uuidv4();
+}
+
 /** All-day dates use UTC-midnight boundaries and an exclusive end date. */
 export function validateAllDayInterval(entry: Pick<IScheduleEntry, 'is_all_day' | 'scheduled_start' | 'scheduled_end'>): void {
   if (!entry.is_all_day) return;
@@ -737,6 +762,7 @@ const ScheduleEntry = {
                 status: entry.status || originalEntry.status,
                 work_item_id: entry.work_item_id || originalEntry.work_item_id,
                 work_item_type: entry.work_item_type || originalEntry.work_item_type,
+                recurrence_series_id: scheduleSeriesIdAfterStartEdit(originalEntry, series.scheduled_start),
                 recurrence_pattern: JSON.stringify(series.recurrence_pattern),
                 is_recurring: true,
                 is_all_day: allDay,
@@ -785,7 +811,12 @@ const ScheduleEntry = {
     }
 
     if (entry.title !== undefined) updateData.title = entry.title;
-    if (entry.scheduled_start !== undefined) updateData.scheduled_start = entry.scheduled_start;
+    if (entry.scheduled_start !== undefined) {
+      updateData.scheduled_start = entry.scheduled_start;
+      if (originalEntry.is_recurring) {
+        updateData.recurrence_series_id = scheduleSeriesIdAfterStartEdit(originalEntry, entry.scheduled_start);
+      }
+    }
     if (entry.scheduled_end !== undefined) updateData.scheduled_end = entry.scheduled_end;
     if (entry.notes !== undefined) updateData.notes = entry.notes;
     if (entry.status !== undefined) updateData.status = entry.status;
