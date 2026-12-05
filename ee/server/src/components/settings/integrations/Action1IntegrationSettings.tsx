@@ -51,6 +51,10 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
   const [move, setMove] = useState<{ mapping: Mapping; clientId: string } | null>(null);
   const { clients: pendingClients } = useClientNames(move ? [move.clientId] : [], searchClientsForPicker);
 
+  const regionLabel = useCallback((value: string) => t(`integrations.rmm.action1.regions.${value}`, {
+    defaultValue: REGION_LABELS.find(option => option.value === value)?.defaultLabel ?? value,
+  }), [t]);
+
   const load = useCallback(async () => {
     const result = await getAction1Settings();
     if (result.success === false) throw new Error(result.error);
@@ -134,7 +138,7 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
               ? t('integrations.rmm.action1.configured', { defaultValue: 'Credentials saved' })
               : t('integrations.rmm.action1.notConfigured', { defaultValue: 'Not configured' })}</div>
             <div className="text-xs text-muted-foreground">{settings?.region
-              ? t('integrations.rmm.action1.regionSaved', { defaultValue: 'Region: {{region}}', region: settings.region })
+              ? t('integrations.rmm.action1.regionSaved', { defaultValue: 'Region: {{region}}', region: regionLabel(settings.region) })
               : t('integrations.rmm.action1.regionNotSet', { defaultValue: 'Region not set' })}</div>
           </div>
           <div className="text-sm text-muted-foreground">{t('integrations.rmm.action1.mappingCount', {
@@ -148,8 +152,7 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
               <CustomSelect id="action1-region" value={region} disabled={busy || !settings || regionLocked}
                 placeholder={t('integrations.rmm.action1.region', { defaultValue: 'Region' })}
                 onValueChange={setRegion} options={REGION_LABELS.map(option => ({
-                  value: option.value,
-                  label: t(`integrations.rmm.action1.regions.${option.value}`, { defaultValue: option.defaultLabel }),
+                  value: option.value, label: regionLabel(option.value),
                 }))} />
               {regionLocked && <p className="text-xs text-muted-foreground">{t('integrations.rmm.action1.regionLocked', { defaultValue: 'The region cannot change once organizations are mapped.' })}</p>}
             </div>

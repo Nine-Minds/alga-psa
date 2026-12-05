@@ -61,6 +61,11 @@ describe('Action1 settings', () => {
     expect(h.sync).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Region')).toHaveValue('eu');
   });
+  it('names the saved region with its label, not its code', async () => {
+    render(<Action1IntegrationSettings />);
+    expect(await screen.findByText('Region: Europe')).toBeInTheDocument();
+    expect(screen.queryByText('Region: eu')).not.toBeInTheDocument();
+  });
   it('saves the region and both credentials, then clears them from the form', async () => {
     render(<Action1IntegrationSettings />);
     await screen.findByText('A client secret is saved. Leave blank to keep it.');
