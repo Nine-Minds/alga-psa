@@ -7,7 +7,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import ScheduleEntry from '@alga-psa/shared/models/scheduleEntry';
+import ScheduleEntry, { expandScheduleEntryOccurrences } from '@alga-psa/shared/models/scheduleEntry';
 import type { IScheduleEntry, IRecurrencePattern } from '@alga-psa/types';
 
 // ---------- Mock Knex Builder ----------
@@ -245,23 +245,13 @@ describe('ScheduleEntry - Recurrence Operations', () => {
           expect(result!.is_recurring).toBe(true);
           expect(result!.title).toBe('Renamed Standup');
 
-          // Should have updated original master (truncating its endDate)
           expect(mock.wasUpdateCalled()).toBe(true);
-          const updateArgs = mock.getUpdateArgs();
-          const truncatedPattern = JSON.parse(updateArgs.recurrence_pattern);
-          // endDate should be the day before the virtual timestamp
-          const expectedEnd = new Date('2024-01-19T23:59:59.999');
-          expect(new Date(truncatedPattern.endDate).getDate()).toBe(expectedEnd.getDate());
-
-          // Should have inserted a new master entry
           expect(mock.wasInsertCalled()).toBe(true);
-          const insertArgs = mock.getInsertArgs();
-          expect(insertArgs.is_recurring).toBe(true);
-          expect(insertArgs.recurrence_pattern).toBeDefined();
-          const newPattern = JSON.parse(insertArgs.recurrence_pattern);
-          expect(new Date(newPattern.startDate).getTime()).toBe(
-            new Date('2024-01-20T09:00:00Z').getTime()
-          );
+          const previousStart = new Date('2024-01-19T09:00:00Z');
+          const splitStart = new Date(virtualTimestamp);
+          const original = { ...masterEntry, ...mock.getUpdateArgs() };
+          expect(expandScheduleEntryOccurrences(original, previousStart, splitStart, [])).toEqual([previousStart]);
+          expect(expandScheduleEntryOccurrences(mock.getInsertArgs(), previousStart, splitStart, [])).toEqual([splitStart]);
         } finally {
           ScheduleEntry.getAssignedUserIds = origGetAssigned;
           ScheduleEntry.updateAssignees = origUpdateAssignees;
@@ -485,7 +475,7 @@ describe('ScheduleEntry - Recurrence Operations', () => {
     });
 
     describe('FUTURE scope — virtual instance', () => {
-      it('should truncate master series endDate to before this instance', async () => {
+      it('keeps earlier occurrences and removes the selected occurrence and later ones', async () => {
         const mock = createMockKnex();
         const masterEntry = makeMasterEntry();
         mock.setFirstResult('schedule_entries', masterEntry);
@@ -501,16 +491,11 @@ describe('ScheduleEntry - Recurrence Operations', () => {
 
         expect(result).toBe(true);
 
-        // Should have updated master with truncated endDate
         expect(mock.wasUpdateCalled()).toBe(true);
-        const updateArgs = mock.getUpdateArgs();
-        const updatedPattern = JSON.parse(updateArgs.recurrence_pattern);
-
-        // endDate should be Jan 19 end of day
-        const endDate = new Date(updatedPattern.endDate);
-        expect(endDate.getDate()).toBe(19);
-        expect(endDate.getHours()).toBe(23);
-        expect(endDate.getMinutes()).toBe(59);
+        const previousStart = new Date('2024-01-19T09:00:00Z');
+        const nextStart = new Date('2024-01-21T09:00:00Z');
+        const truncated = { ...masterEntry, ...mock.getUpdateArgs() };
+        expect(expandScheduleEntryOccurrences(truncated, previousStart, nextStart, [])).toEqual([previousStart]);
       });
 
       it('should filter out exceptions after the truncation point', () => {
