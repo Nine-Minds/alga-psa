@@ -322,6 +322,14 @@ describe('asset maintenance workflow actions and shared lifecycle', () => {
     }));
   });
 
+  it("uses the client's serialized default contact for a maintenance ticket", async () => {
+    state.tables.clients[0].properties = JSON.stringify({ primary_contact_id: ids.defaultContact });
+    await execute('create_maintenance_ticket', { ...ticketInput, use_client_default_contact: true });
+    expect(createTicketWithSideEffects).toHaveBeenLastCalledWith(expect.anything(), state.tenant, expect.objectContaining({
+      ticket: expect.objectContaining({ contact_id: ids.defaultContact }),
+    }));
+  });
+
   it("rejects a contact that is not an active contact of the asset's client", async () => {
     await expect(execute('create_maintenance_ticket', { ...ticketInput, contact_id: ids.otherClientContact }))
       .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });

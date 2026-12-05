@@ -841,11 +841,15 @@ describe('ticket workflow runtime board-scoped statuses', () => {
     await action.handler({ ...input, use_client_default_contact: true, contact_id: 'contact-explicit' }, createActionContext());
     tables.contacts[0].is_inactive = true;
     await action.handler({ ...input, use_client_default_contact: true }, createActionContext());
+    tables.contacts[0].is_inactive = false;
+    tables.clients[0].properties = JSON.stringify({ primary_contact_id: 'contact-default' });
+    await action.handler({ ...input, use_client_default_contact: true }, createActionContext());
 
     expect(contactPassed(0)).toBeUndefined();
     expect(contactPassed(1)).toBe('contact-default');
     expect(contactPassed(2)).toBe('contact-explicit');
     expect(contactPassed(3)).toBeUndefined();
+    expect(contactPassed(4)).toBe('contact-default');
   });
 
   it('T042: tickets.find returns response_state in the ticket summary', async () => {
