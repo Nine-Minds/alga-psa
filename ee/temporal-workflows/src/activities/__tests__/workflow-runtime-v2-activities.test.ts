@@ -153,7 +153,11 @@ describe('workflow-runtime-v2 activities', () => {
 
   it.each([
     ['comment-existing-ticket', 'message-1:ticket-1', { ticketId: 'ticket-1', author_type: 'contact', source: 'email' }],
-    ['create-ticket-with-comment', 'provider-1:message-1', { targetClientId: 'client-1', ticketDefaults: { board_id: 'board-1' } }],
+    ['create-ticket-with-comment', 'provider-1:message-1', {
+      targetClientId: 'client-1',
+      targetContactGroupId: null,
+      ticketDefaults: { board_id: 'board-1' },
+    }],
     ['attachments-new-ticket', 'message-1:new-ticket:attachments', { ticketId: 'new-ticket', emailId: 'message-1', providerId: 'provider-1', tenant: 'tenant-1', attachments: [] }],
   ] as const)('resolves shipped email %s inputs and replays its tenant-scoped idempotency key', async (stepId, key, expectedArgs) => {
     const resolvers = await import('@alga-psa/shared/workflow/runtime/utils/mappingResolver');
@@ -175,7 +179,7 @@ describe('workflow-runtime-v2 activities', () => {
     const scopes: any = {
       payload: { tenantId: 'tenant-1', providerId: 'provider-1', emailData: { id: 'message-1', attachments: [], from: { email: 'sender@example.com' } } },
       workflow: { parsedEmail: { sanitizedText: 'Please help' }, existingTicketResolution: { ticket: { ticketId: 'ticket-1' } },
-        ticketContext: { targetClientId: 'client-1', targetContactId: null, targetAuthorUserId: null, targetLocationId: null, ticketDefaults: { board_id: 'board-1' } }, createdTicket: { ticket_id: 'new-ticket' } },
+        ticketContext: { targetClientId: 'client-1', targetContactId: null, targetContactGroupId: null, targetAuthorUserId: null, targetLocationId: null, ticketDefaults: { board_id: 'board-1' } }, createdTicket: { ticket_id: 'new-ticket' } },
       lexical: [], meta: {}, error: null,
       system: { runId: 'run-email', workflowId: definition.id, workflowVersion: definition.version, tenantId: 'tenant-1' },
     };

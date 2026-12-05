@@ -207,4 +207,77 @@ describe('T001: one contact create command behind addContact, createClientContac
       expect(await rows(clientless, plainTenant)).toBe(1);
     });
   });
+
+  describe('createClientContact with setAsClientDefault (client creation flows)', () => {
+    const newClient = async (properties?: Record<string, unknown>) => {
+      const clientId = uuidv4();
+      await db('clients').insert({
+        tenant: plainTenant,
+        client_id: clientId,
+        client_name: `Default ${clientId.slice(0, 8)} ${mark}`,
+        billing_cycle: 'monthly',
+        is_tax_exempt: false,
+        ...(properties ? { properties: JSON.stringify(properties) } : {}),
+      });
+      return clientId;
+    };
+    const clientProperties = async (clientId: string) =>
+      (await db('clients').where({ tenant: plainTenant, client_id: clientId }).first('properties'))?.properties ?? {};
+    const createDefault = (clientId: string, email: string) =>
+      run(() => createClientContact({ clientId, fullName: `Default ${email}`, email, setAsClientDefault: true }), plainTenant);
+
+    it('makes the first contact the client default', async () => {
+      actAs(ids.plainUser, plainTenant);
+      const clientId = await newClient({ note: 'kept' });
+      const email = `default-first-${mark}@example.com`;
+      const contact = await createDefault(clientId, email);
+
+      expect(await clientProperties(clientId)).toMatchObject({
+        note: 'kept',
+        primary_contact_id: contact.contact_name_id,
+        primary_contact_name: `Default ${email}`,
+      });
+    });
+
+    it('keeps a default the client already has', async () => {
+      actAs(ids.plainUser, plainTenant);
+      const existingDefault = uuidv4();
+      const clientId = await newClient({ primary_contact_id: existingDefault, primary_contact_name: 'Already set' });
+      await createDefault(clientId, `default-kept-${mark}@example.com`);
+
+      expect(await clientProperties(clientId)).toMatchObject({
+        primary_contact_id: existingDefault,
+        primary_contact_name: 'Already set',
+      });
+    });
+
+    it('keeps a contact group the client already has as its default', async () => {
+      actAs(ids.plainUser, plainTenant);
+      const existingGroup = uuidv4();
+      const clientId = await newClient({ primary_contact_group_id: existingGroup });
+      await createDefault(clientId, `default-group-kept-${mark}@example.com`);
+
+      const properties = await clientProperties(clientId);
+      expect(properties).toMatchObject({ primary_contact_group_id: existingGroup });
+      expect(properties).not.toHaveProperty('primary_contact_id');
+    });
+
+    it('refuses without client update permission, writing neither the contact nor the default', async () => {
+      actAs(ids.plainUser, plainTenant);
+      const clientId = await newClient();
+      const email = `default-denied-${mark}@example.com`;
+      const { hasPermission } = await import('@alga-psa/auth');
+      vi.mocked(hasPermission).mockImplementation(async (_user: any, resource: string, action: string) =>
+        !(resource === 'client' && action === 'update'));
+      try {
+        const result = await outcome(() => createDefault(clientId, email));
+        expect(result.ok).toBe(false);
+        expect(result.message).toMatch(/Permission denied/i);
+      } finally {
+        vi.mocked(hasPermission).mockImplementation(async () => true);
+      }
+      expect(await rows(email, plainTenant)).toBe(0);
+      expect(await clientProperties(clientId)).not.toHaveProperty('primary_contact_id');
+    });
+  });
 });

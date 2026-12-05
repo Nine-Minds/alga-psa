@@ -3,6 +3,22 @@ import type { Knex } from 'knex';
 import { ticketStatusChangedEventPayloadSchema } from '@alga-psa/event-schemas/schemas/domain/ticketEventSchemas';
 import type { SendEmailParams } from '../../../lib/notifications/sendEventEmail';
 
+type TestRecipient = {
+  kind: 'msp_user' | 'customer_user' | 'requester_contact' | 'team';
+  principalId: string;
+  email?: string;
+  redactedFields?: readonly string[];
+};
+type TestCoManagedStep = {
+  plan: {
+    audience: 'requester' | 'shared_it' | 'organization_private';
+    sponsorRecipients: TestRecipient[];
+    threadId: string | null;
+    relationshipId: string;
+    replyTokenMetadata: Record<string, unknown>;
+  };
+};
+
 // One action, one customer email: a customer-visible comment that carries a
 // non-closing status change must reach the contact as the comment email only
 // (with the NEW status on its meta line), and the paired TICKET_UPDATED must
@@ -20,6 +36,8 @@ const state = vi.hoisted(() => ({
   ticket: {} as Record<string, unknown>,
   commentRow: null as Record<string, unknown> | null,
   users: [] as Array<Record<string, unknown>>,
+  contactGroupRecipients: [] as Array<{ contact_name_id: string; full_name: string; email: string }>,
+  coManagedStep: null as TestCoManagedStep | null,
   // Tenant notification settings: the subtype ids switched off for the tenant.
   disabledSubtypeIds: [] as number[],
 }));
@@ -59,14 +77,23 @@ function rowsFor(table: string, criteria: Record<string, unknown>): unknown[] {
 
 function makeBuilder(table: string) {
   let criteria: Record<string, unknown> = {};
-  const rows = () => rowsFor(table, criteria);
+  const whereInFilters: Array<{ column: string; values: unknown[] }> = [];
+  const rows = () => rowsFor(table, criteria).filter((row) =>
+    whereInFilters.every(({ column, values }) => {
+      if (!/^[\w.]+$/.test(column)) return true;
+      return values.includes((row as Record<string, unknown>)[column.split('.').pop()!]);
+    })
+  );
   const builder: any = {
     select: () => builder,
     where: (added: unknown) => {
       if (added && typeof added === 'object') criteria = { ...criteria, ...(added as object) };
       return builder;
     },
-    whereIn: () => builder,
+    whereIn: (column: string, values: unknown[]) => {
+      whereInFilters.push({ column, values });
+      return builder;
+    },
     whereNot: () => builder,
     andWhere: () => builder,
     orderBy: () => builder,
@@ -89,6 +116,15 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
   getConnection: async () => fakeKnex,
   createTenantKnex: async (tenant?: string) => ({ knex: fakeKnex, tenant }),
 }));
+vi.mock('@alga-psa/auth/lib/commercialAccess', () => ({
+  assertCommercialReadPermission: vi.fn(async () => undefined),
+}));
+vi.mock('../../../lib/utils/notificationLinkResolver', () => ({
+  resolveNotificationLinks: vi.fn(async () => ({
+    internalUrl: '/msp/tickets/ticket-1',
+    portalUrl: '/client-portal/tickets/ticket-1',
+  })),
+}));
 vi.mock('../../../lib/db/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/db/db')>()),
   getConnection: async () => fakeKnex,
@@ -97,8 +133,7 @@ vi.mock('../../../lib/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/db')>()),
   createTenantKnex: async (tenant?: string) => ({ knex: fakeKnex, tenant }),
 }));
-vi.mock('../../../lib/notifications/sendEventEmail', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../lib/notifications/sendEventEmail')>()),
+vi.mock('../../../lib/notifications/sendEventEmail', () => ({
   sendEventEmail: vi.fn(async (params: SendEmailParams) => {
     state.sends.push(params);
     return true;
@@ -130,6 +165,32 @@ vi.mock('@alga-psa/shared/lib/tickets/ticketAssignees', () => ({
 }));
 vi.mock('../../../lib/notifications/boardNotificationAudience', () => ({
   filterRecipientsWhoCanReadTicket: async (_db: unknown, _tenant: string, _ticket: string, recipients: unknown[]) => recipients,
+}));
+vi.mock('@shared/models/contactGroups', () => ({
+  resolveActiveContactGroupRecipients: async () => state.contactGroupRecipients,
+}));
+vi.mock('../../../lib/notifications/coManagedCommentDelivery', () => ({
+  resolveCoManagedCommentStep: async () => state.coManagedStep,
+  audienceRecipients: (
+    step: TestCoManagedStep,
+    local: { requester: TestRecipient | null; customerUsers: TestRecipient[] },
+  ): TestRecipient[] => {
+    const sponsor = step.plan.sponsorRecipients ?? [];
+    if (step.plan.audience === 'requester') {
+      return [...(local.requester ? [local.requester] : []), ...local.customerUsers, ...sponsor];
+    }
+    if (step.plan.audience === 'shared_it') return [...local.customerUsers, ...sponsor];
+    if (step.plan.audience === 'organization_private') return [...local.customerUsers];
+    return [];
+  },
+  coManagedSendFields: (_step: TestCoManagedStep, _kind: string, sourceId: string, recipient: TestRecipient) => ({
+    delivery: {
+      ledger: 'co-managed',
+      key: { delivery_kind: 'ticket_comment_email', source_id: sourceId, recipient: recipient.email ?? recipient.principalId },
+    },
+    conversationToken: 'co-managed-token',
+    tokenMetadata: {},
+  }),
 }));
 
 let handleStatusEmail: (event: any) => Promise<void>;
@@ -210,6 +271,7 @@ function accumulated(
 }
 
 const contactSends = () => state.sends.filter((send) => send.to === 'requester@example.com');
+const groupSends = () => state.sends.filter((send) => send.to === 'group@example.com');
 const internalSends = () => state.sends.filter((send) => send.to === 'tech@example.com');
 
 describe('a comment paired with a status change sends the customer one email', () => {
@@ -221,10 +283,26 @@ describe('a comment paired with a status change sends the customer one email', (
       await import('../../../lib/eventBus/subscribers/internalNotificationSubscriber'));
   });
 
+  it('does not send accumulated updates to the contact group when every change is suppressed', async () => {
+    state.ticket = ticketRow({ contact_group_id: 'group-1' });
+    state.contactGroupRecipients = [
+      { contact_name_id: 'group-contact', full_name: 'Group Member', email: 'group@example.com' },
+    ];
+
+    await handleAccumulatedTicketUpdates(accumulated([
+      updateEvent({ status_id: { old: 'status-open', new: 'status-waiting' } }, true, { carriedByComment: true }),
+    ]));
+
+    expect(groupSends()).toEqual([]);
+    expect(internalSends()).toHaveLength(1);
+  });
+
   beforeEach(() => {
     state.sends.length = 0;
     state.alerts.length = 0;
     state.disabledSubtypeIds = [];
+    state.contactGroupRecipients = [];
+    state.coManagedStep = null;
     state.ticket = ticketRow();
     state.commentRow = {
       comment_user_id: AGENT,
@@ -272,6 +350,97 @@ describe('a comment paired with a status change sends the customer one email', (
     expect(toContact[0].context.ticket.metaLine).toBe(`Ticket #4242 · High Priority · ${WAITING_STATUS}`);
     expect(toContact[0].context.ticket.status).toBe(WAITING_STATUS);
     expect(internalSends().filter((send) => send.template === 'ticket-updated')).toHaveLength(1);
+  });
+
+  it('deduplicates a group member who is also an explicit Cc when there is no primary email', async () => {
+    state.ticket = ticketRow({
+      contact_group_id: 'group-1',
+      contact_email: null,
+      client_email: null,
+    });
+    state.contactGroupRecipients = [
+      { contact_name_id: 'group-contact', full_name: 'Group Member', email: 'group@example.com' },
+    ];
+    state.commentRow!.comment_metadata = {
+      email_recipients: { cc: [{ email: 'group@example.com' }] },
+    };
+
+    await handleTicketCommentAdded({
+      id: 'group-cc-comment',
+      eventType: 'TICKET_COMMENT_ADDED',
+      payload: {
+        tenantId: TENANT,
+        ticketId: 'ticket-1',
+        actorUserId: AGENT,
+        comment: { id: 'comment-1', content: 'Please confirm.', author: 'Jane Smith', isInternal: false },
+      },
+    });
+
+    expect(groupSends()).toHaveLength(1);
+  });
+
+  it('includes contact-group members in co-managed requester-audience comment delivery', async () => {
+    state.ticket = ticketRow({ contact_group_id: 'group-1' });
+    state.contactGroupRecipients = [
+      { contact_name_id: 'group-contact', full_name: 'Group Member', email: 'group@example.com' },
+    ];
+    state.coManagedStep = {
+      plan: {
+        audience: 'requester',
+        sponsorRecipients: [],
+        threadId: 'thread-1',
+        relationshipId: 'relationship-1',
+        replyTokenMetadata: {},
+      },
+    };
+
+    await handleTicketCommentAdded({
+      id: 'co-managed-group-comment',
+      eventType: 'TICKET_COMMENT_ADDED',
+      payload: {
+        tenantId: TENANT,
+        ticketId: 'ticket-1',
+        actorUserId: AGENT,
+        comment: { id: 'comment-1', content: 'Please confirm.', author: 'Jane Smith', isInternal: false },
+      },
+    });
+
+    expect(groupSends()).toEqual([
+      expect.objectContaining({
+        contactId: 'group-contact',
+        template: 'ticket-comment-added-client',
+        delivery: expect.objectContaining({ ledger: 'co-managed' }),
+      }),
+    ]);
+  });
+
+  it('does not add contact-group members to a co-managed shared-it comment audience', async () => {
+    state.ticket = ticketRow({ contact_group_id: 'group-1' });
+    state.contactGroupRecipients = [
+      { contact_name_id: 'group-contact', full_name: 'Group Member', email: 'group@example.com' },
+    ];
+    state.coManagedStep = {
+      plan: {
+        audience: 'shared_it',
+        sponsorRecipients: [],
+        threadId: 'thread-1',
+        relationshipId: 'relationship-1',
+        replyTokenMetadata: {},
+      },
+    };
+
+    await handleTicketCommentAdded({
+      id: 'co-managed-shared-it-comment',
+      eventType: 'TICKET_COMMENT_ADDED',
+      payload: {
+        tenantId: TENANT,
+        ticketId: 'ticket-1',
+        actorUserId: AGENT,
+        comment: { id: 'comment-1', content: 'Internal shared update.', author: 'Jane Smith', isInternal: false },
+      },
+    });
+
+    expect(groupSends()).toEqual([]);
   });
 
   it.each([false, true])('suppresses a public reply and its paired status without fallback (internal=%s)', async (suppressInternalNotifications) => {
@@ -353,10 +522,21 @@ describe('a comment paired with a status change sends the customer one email', (
   });
 
   it('still lists an unrelated loud change for the contact, without the paired status change', async () => {
+    state.users.push({
+      user_id: 'user-other',
+      first_name: 'Bob',
+      last_name: 'Loud',
+      user_type: 'internal',
+      email: 'bob@example.com',
+    });
+    state.ticket = ticketRow({ contact_group_id: 'group-1' });
+    state.contactGroupRecipients = [
+      { contact_name_id: 'group-contact', full_name: 'Group Member', email: 'group@example.com' },
+    ];
     await handleAccumulatedTicketUpdates(
       accumulated([
         updateEvent({ status_id: { old: 'status-open', new: 'status-waiting' } }, true, { carriedByComment: true }),
-        updateEvent({ title: { old: 'Printer is down', new: 'Printer is down on floor 3' } }, false),
+        updateEvent({ title: { old: 'Printer is down', new: 'Printer is down on floor 3' } }, false, { userId: 'user-other' }),
       ], 'ticket-mixed'),
     );
 
@@ -367,6 +547,10 @@ describe('a comment paired with a status change sends the customer one email', (
     expect(toContact[0].context.ticket.changeItems.map((item: { label: string }) => item.label)).toEqual(['Title']);
     expect(toContact[0].subject).toBe('Ticket Updated: Printer is down');
     expect(toContact[0].context.ticket.updateCount).toBe(1);
+    expect(groupSends()).toHaveLength(1);
+    expect(groupSends()[0].context.ticket.changeItems.map((item: { label: string }) => item.label)).toEqual(['Title']);
+    expect(groupSends()[0].context.ticket.updatedBy).toBe('Bob Loud');
+    expect(groupSends()[0].subject).toBe('Ticket Updated: Printer is down');
 
     // Internal recipients still see the whole batch.
     const toAgent = internalSends();

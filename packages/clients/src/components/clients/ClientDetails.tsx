@@ -11,7 +11,7 @@ import type { ISlaPolicy } from '@alga-psa/types';
 import { BillingCycleType } from '@alga-psa/types';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { translateFieldValidation, validateClientNameField } from '@alga-psa/validation';
-import ClientContactsList from '../contacts/ClientContactsList';
+import ClientContactsTabsShell from '../contacts/ClientContactsTabsShell';
 import QuickAddContact from '../contacts/QuickAddContact';
 import { Text, Heading } from '@radix-ui/themes';
 import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
@@ -1129,30 +1129,54 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     setDefaultContactOptions(contacts);
   }, [contacts]);
 
+  // The default contact is either one contact or one contact group; setting one clears the other.
+  const applyDefaultContactProperties = useCallback((patch: {
+    primary_contact_id: string;
+    primary_contact_name: string;
+    primary_contact_group_id: string;
+  }) => {
+    const applyPatch = (source: IClient) => {
+      const target = JSON.parse(JSON.stringify(source)) as IClient;
+      if (!target.properties) {
+        target.properties = {};
+      }
+      Object.assign(target.properties as Record<string, unknown>, patch);
+      return target;
+    };
+
+    setEditedClient((prevClient) => applyPatch(prevClient));
+    setHasUnsavedChanges(() =>
+      JSON.stringify(applyPatch(editedClient)) !== JSON.stringify(savedClientRef.current)
+    );
+  }, [editedClient]);
+
   const handleDefaultContactChange = useCallback((contactId: string) => {
     const selected = contactId ? clientActiveContacts.find((c) => c.contact_name_id === contactId) : undefined;
     const selectedName = contactId ? (selected?.full_name ?? '') : '';
+    const currentGroupId = editedClient.properties?.primary_contact_group_id ?? '';
 
-    setEditedClient((prevClient) => {
-      const updatedClient = JSON.parse(JSON.stringify(prevClient)) as IClient;
-      if (!updatedClient.properties) {
-        updatedClient.properties = {};
-      }
-      (updatedClient.properties as any).primary_contact_id = contactId;
-      (updatedClient.properties as any).primary_contact_name = selectedName;
-      return updatedClient;
+    applyDefaultContactProperties({
+      primary_contact_id: contactId,
+      primary_contact_name: selectedName,
+      primary_contact_group_id: contactId ? '' : currentGroupId,
     });
+  }, [clientActiveContacts, editedClient, applyDefaultContactProperties]);
 
-    setHasUnsavedChanges(() => {
-      const tempClient = JSON.parse(JSON.stringify(editedClient)) as IClient;
-      if (!tempClient.properties) {
-        tempClient.properties = {};
-      }
-      (tempClient.properties as any).primary_contact_id = contactId;
-      (tempClient.properties as any).primary_contact_name = selectedName;
-      return JSON.stringify(tempClient) !== JSON.stringify(savedClientRef.current);
+  const handleDefaultContactGroupChange = useCallback((groupId: string | null) => {
+    if (!groupId) {
+      applyDefaultContactProperties({
+        primary_contact_id: editedClient.properties?.primary_contact_id ?? '',
+        primary_contact_name: editedClient.properties?.primary_contact_name ?? '',
+        primary_contact_group_id: '',
+      });
+      return;
+    }
+    applyDefaultContactProperties({
+      primary_contact_id: '',
+      primary_contact_name: '',
+      primary_contact_group_id: groupId,
     });
-  }, [clientActiveContacts, editedClient, client]);
+  }, [editedClient, applyDefaultContactProperties]);
 
   const [inboundEmailDomains, setInboundEmailDomains] = useState<Array<{ id: string; domain: string; auto_create_contacts: boolean }>>([]);
   const [inboundDomainDraft, setInboundDomainDraft] = useState('');
@@ -1386,6 +1410,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           isSaving={isSaving}
           onFieldChange={handleFieldChange}
           onDefaultContactChange={handleDefaultContactChange}
+          onDefaultContactGroupChange={handleDefaultContactGroupChange}
           onAddInboundDomain={handleAddInboundDomain}
           onRemoveInboundDomain={handleRemoveInboundDomain}
           onToggleInboundDomainAutoCreate={handleToggleInboundDomainAutoCreate}
@@ -1512,16 +1537,11 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       )
     },
     {
+      // Contacts owns its own Individuals / Groups tabs inside the focus view
+      // (like Billing does for Contracts / Tax rates), so the rail stays untouched.
       id: 'contacts',
       label: t('clientDetails.contacts', { defaultValue: 'Contacts' }),
-      content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
-          <ClientContactsList
-            clientId={client.client_id}
-            client={client}
-          />
-        </div>
-      )
+      content: <ClientContactsTabsShell client={client} />
     },
     {
       id: 'documents',
@@ -1777,6 +1797,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     handleBillingConfigSave,
     contacts,
     handleDefaultContactChange,
+    handleDefaultContactGroupChange,
     inboundDestinationOptions,
     isInboundDestinationOptionsLoading,
     inboundEmailDomains,

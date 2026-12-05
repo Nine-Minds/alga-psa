@@ -361,6 +361,8 @@
       "retry": "Ponów"
     },
     "audits": "Audyty",
+    "individuals": "Osoby",
+    "groups": "Grupy",
     "submitServiceRequest": "Prześlij zgłoszenie usługi"
   },
   "clientCommandCenter": {
@@ -1101,6 +1103,7 @@
   "clientQuickView": {
     "notFound": "Nie znaleziono klienta",
     "loadError": "Nie udało się załadować szczegółów klienta",
+    "contactsLoadError": "Nie udało się załadować kontaktów klienta",
     "unknownError": "Coś poszło nie tak"
   },
   "clientServiceOverlapMatrix": {
@@ -1992,7 +1995,8 @@
     "cardExpiry": ", ważna do {{month}}/{{year}}",
     "legacyPaymentTerms": "„{{value}}” nie jest rozpoznawanym warunkiem płatności i nigdy nie został zastosowany. Zapisanie spowoduje jego usunięcie.",
     "cardOnFile": "{{type}} z końcówką {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Domyślne dla organizacji: {{value}}"
+    "tenantDefaultValue": "Domyślne dla organizacji: {{value}}",
+    "billingContact": "Kontakt ds. rozliczeń"
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Alerty salda przedpłaconego",
@@ -2148,7 +2152,9 @@
       "archived": "Ten profil rozliczeniowy jest zarchiwizowany.",
       "selectionNotThisClient": "Jeden z wybranych profili rozliczeniowych nie należy do tego klienta.",
       "invalidPaymentTerms": "Wybierz jeden z wymienionych terminów płatności.",
-      "invalidPaymentMethod": "Wybierz jedną z wymienionych metod płatności."
+      "invalidPaymentMethod": "Wybierz jedną z wymienionych metod płatności.",
+      "contactGroupNotThisClient": "Ta grupa kontaktów nie należy do tego klienta.",
+      "contactGroupExclusive": "Grupy kontaktów rozliczeniowych nie można łączyć z kontaktem rozliczeniowym ani adresem e-mail do rozliczeń."
     },
     "clientMerge": {
       "blocked": "Nie można ukończyć tego scalenia.",

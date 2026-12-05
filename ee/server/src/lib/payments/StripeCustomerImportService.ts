@@ -142,6 +142,7 @@ export class StripeCustomerImportService {
     const candidates: MatchCandidate[] = [];
     for (const profile of alga.profiles.filter((p) => p.isActive)) {
       const recipient = await resolveInvoiceBillingRecipient({ knexOrTrx: this.knex, tenantId: this.tenantId, clientId: profile.clientId, billingProfileId: profile.billingProfileId });
+      // Stripe customers carry one email: a billing contact group matches on its first active member.
       candidates.push({ clientId: profile.clientId, billingProfileId: profile.billingProfileId, clientName: profile.clientName, profileName: profile.profileName,
         email: recipient.recipientEmail || null, mapped: mapped.has(profile.billingProfileId), clientActiveProfileCount: activeCounts.get(profile.clientId) ?? 1 });
     }

@@ -1,10 +1,10 @@
 import { IContact } from '@alga-psa/types';
-import Contacts from './Contacts';
+import ContactsTabsShell from './ContactsTabsShell';
 
 interface ContactsLayoutProps {
   uniqueContacts: IContact[];
 }
 
 export default function ContactsLayout({ uniqueContacts }: ContactsLayoutProps) {
-  return <Contacts initialContacts={uniqueContacts} />;
+  return <ContactsTabsShell initialTab="individuals" initialContacts={uniqueContacts} />;
 }

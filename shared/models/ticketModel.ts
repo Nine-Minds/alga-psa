@@ -38,6 +38,7 @@ import { TicketWatcherService } from '../services/tickets/ticketWatcherService';
 import { parseTicketWatchListAttributes } from '../lib/tickets/watchList';
 import { resolveAssetBillingProfileId } from './assetBillingProfileModel';
 import { resolveContactLocationId, shouldResolveContactLocation } from './contactLocation';
+import { assertContactGroupBelongsToClient } from './contactGroups';
 import {
   BoardFieldRuleError,
   prepareTicketCreateFields,
@@ -80,6 +81,7 @@ export const ticketFormSchema = z.object({
   client_id: z.string().guid('Client ID must be a valid UUID'),
   location_id: z.string().guid('Location ID must be a valid UUID').nullable().optional(),
   contact_name_id: z.string().guid('Contact ID must be a valid UUID').nullable(),
+  contact_group_id: z.string().guid('Contact group ID must be a valid UUID').nullable().optional(),
   status_id: z.string().guid('Status ID must be a valid UUID'),
   assigned_to: z.string().guid('Assigned to must be a valid UUID').nullable(),
   priority_id: z.string().guid('Priority ID must be a valid UUID').nullable(), // Required - used for both custom and ITIL priorities
@@ -124,6 +126,7 @@ export const ticketSchema = z.object({
   location_id: z.string().guid().nullable().optional(),
   billing_profile_id: z.string().guid().nullable().optional(),
   contact_name_id: z.string().guid().nullable(),
+  contact_group_id: z.string().guid().nullable().optional(),
   status_id: z.string().guid(),
   category_id: z.string().guid().nullable(),
   subcategory_id: z.string().guid().nullable(),
@@ -218,6 +221,12 @@ export interface CreateTicketInput {
    * charge in the common case (decision D3, F049/F050).
    */
   billing_profile_id?: string | null;
+  /**
+   * Contact group the ticket was raised for. The group identity stays on the
+   * row (like `assigned_team_id`); the closed/reply email fanout expands it to
+   * active members at send time. `undefined` = not supplied, `null` = cleared.
+   */
+  contact_group_id?: string | null;
   status_id?: string;
   assigned_to?: string | null;
   assigned_team_id?: string | null;
@@ -289,6 +298,7 @@ export interface UpdateTicketInput {
   client_id?: string;
   location_id?: string | null;
   contact_name_id?: string | null;
+  contact_group_id?: string | null;
   status_id?: string;
   board_id?: string;
   category_id?: string | null;
@@ -501,7 +511,7 @@ export function validateData<T>(schema: z.ZodSchema<T>, data: unknown): T {
  */
 export function cleanNullableFields(data: Record<string, any>): Record<string, any> {
   const cleaned = { ...data };
-  const nullableFields = ['contact_name_id', 'category_id', 'subcategory_id', 'location_id', 'assigned_to', 'assigned_team_id'];
+  const nullableFields = ['contact_name_id', 'contact_group_id', 'category_id', 'subcategory_id', 'location_id', 'assigned_to', 'assigned_team_id'];
   
   for (const field of nullableFields) {
     if (cleaned[field] === '') {
@@ -530,6 +540,7 @@ export const INPUT_DRIVEN_TICKET_COLUMNS = [
   'url',
   'client_id',
   'contact_name_id',
+  'contact_group_id',
   'location_id',
   'billing_profile_id',
   'status_id',
@@ -609,6 +620,7 @@ const CREATE_TICKET_FIELD_HANDLING: { [K in keyof CreateTicketInput]-?: TicketCr
     kind: 'resolve',
     build: ({ cleanedInput }) => ({ contact_name_id: cleanedInput.contact_id || null }),
   },
+  contact_group_id: { kind: 'column', column: 'contact_group_id', nullish: true },
   location_id: { kind: 'column', column: 'location_id' },
   billing_profile_id: {
     kind: 'resolve',
@@ -851,6 +863,28 @@ export class TicketModel {
   }
 
   /**
+   * Validates that a contact group belongs to the specified client. A group is
+   * a client-scoped record (co-located tenant+group_id FK), so a group of
+   * another client is always a mistake rather than a legal cross-reference.
+   */
+  static async validateContactGroupBelongsToClient(
+    contactGroupId: string,
+    clientId: string,
+    tenant: string,
+    trx: Knex.Transaction
+  ): Promise<BusinessRuleResult> {
+    try {
+      await assertContactGroupBelongsToClient(trx, tenant, contactGroupId, clientId);
+      return { valid: true };
+    } catch (error) {
+      return {
+        valid: false,
+        error: `Contact group validation failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+      };
+    }
+  }
+
+  /**
    * Validates that a subcategory belongs to the specified parent category
    */
   static async validateCategorySubcategoryRelationship(
@@ -936,6 +970,19 @@ export class TicketModel {
         );
         if (!locationResult.valid && locationResult.error) {
           errors.push(locationResult.error);
+        }
+      }
+
+      // Validate the contact group belongs to the client if both are provided
+      if (input.contact_group_id && input.client_id) {
+        const groupResult = await this.validateContactGroupBelongsToClient(
+          input.contact_group_id,
+          input.client_id,
+          tenant,
+          trx
+        );
+        if (!groupResult.valid && groupResult.error) {
+          errors.push(groupResult.error);
         }
       }
 
@@ -1533,6 +1580,13 @@ export class TicketModel {
     await assertImplicitTeamAssignmentUnlocked(trx, tenant, currentTicket, nextTeamId);
     const updateData = cleanNullableFields({ ...validatedData });
     delete updateData.assigned_team_id;
+    if (
+      updateData.client_id !== undefined &&
+      updateData.client_id !== currentTicket.client_id &&
+      !('contact_group_id' in updateData)
+    ) {
+      updateData.contact_group_id = null;
+    }
     const effectiveBoardId = updateData.board_id || currentTicket.board_id;
     const isBoardChange =
       'board_id' in updateData &&
@@ -1572,6 +1626,21 @@ export class TicketModel {
       );
       if (!locationResult.valid && locationResult.error) {
         throw new Error(locationResult.error);
+      }
+    }
+
+    // Validate the contact group belongs to the client if provided, using the
+    // same effective-client rule as the location check above.
+    if ('contact_group_id' in updateData && updateData.contact_group_id) {
+      const clientId = 'client_id' in updateData ? updateData.client_id : currentTicket.client_id;
+      const groupResult = await this.validateContactGroupBelongsToClient(
+        updateData.contact_group_id,
+        clientId,
+        tenant,
+        trx
+      );
+      if (!groupResult.valid && groupResult.error) {
+        throw new Error(groupResult.error);
       }
     }
 

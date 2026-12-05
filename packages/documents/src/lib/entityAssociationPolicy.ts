@@ -6,7 +6,7 @@ import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecor
 import { createProjectReadAuthorizer } from '@alga-psa/authorization/projectReadAuthorization';
 
 export type AssociationEntityType =
-  | 'client' | 'contact' | 'asset' | 'project_task' | 'ticket' | 'contract' | 'opportunity';
+  | 'client' | 'contact' | 'contact_group' | 'asset' | 'project_task' | 'ticket' | 'contract' | 'opportunity';
 
 type Policy = {
   permission: [string, 'create' | 'update'];
@@ -20,6 +20,7 @@ type Policy = {
 export const ASSOCIATION_POLICY: Record<AssociationEntityType, Policy> = {
   client: { permission: ['client', 'update'], table: 'clients', idColumn: 'client_id', limitation: 'No separate client record mutation authorizer exists.' },
   contact: { permission: ['contact', 'update'], table: 'contacts', idColumn: 'contact_name_id', limitation: 'No separate contact record mutation authorizer exists.' },
+  contact_group: { permission: ['contact', 'update'], table: 'contact_groups', idColumn: 'group_id', limitation: 'No separate contact group record mutation authorizer exists.' },
   asset: { permission: ['asset', 'update'], table: 'assets', idColumn: 'asset_id', limitation: 'No separate asset record mutation authorizer exists.' },
   project_task: {
     permission: ['project', 'update'], table: 'project_tasks', idColumn: 'task_id',

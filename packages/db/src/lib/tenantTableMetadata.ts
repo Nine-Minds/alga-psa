@@ -194,6 +194,8 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   count_sessions: { scope: 'tenant' },
   contact_additional_email_addresses: { scope: 'tenant' },
   contact_email_type_definitions: { scope: 'tenant' },
+  contact_group_members: { scope: 'tenant' },
+  contact_groups: { scope: 'tenant' },
   contact_phone_numbers: { scope: 'tenant' },
   contact_phone_type_definitions: { scope: 'tenant' },
   contacts: { scope: 'tenant' },

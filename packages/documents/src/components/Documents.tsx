@@ -107,7 +107,7 @@ interface DocumentsProps {
   userId: string;
   searchTermFromParent?: string;
   entityId?: string;
-  entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'opportunity';
+  entityType?: 'ticket' | 'client' | 'contact' | 'contact_group' | 'asset' | 'project_task' | 'contract' | 'opportunity';
   isLoading?: boolean;
   onDocumentCreated?: () => Promise<void>;
   isInDrawer?: boolean;

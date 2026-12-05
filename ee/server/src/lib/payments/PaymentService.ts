@@ -1306,6 +1306,8 @@ export class PaymentService {
     return {
       client_id: client.client_id,
       client_name: client.client_name,
+      // A Stripe customer holds one email, so a billing contact group
+      // contributes its first active member (recipientEmail).
       billing_location_email: resolved.recipientEmail || undefined,
     };
   }

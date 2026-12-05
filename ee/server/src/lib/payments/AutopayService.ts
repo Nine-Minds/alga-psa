@@ -313,7 +313,9 @@ export class AutopayService {
         const emailService = await getSystemEmailService();
         // LEVERAGE: pattern html-escape-url — inline HTML attribute escaping, also written elsewhere in billing emails
         const safeUrl = payUrl.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-        await emailService.sendEmail({ to: recipient.recipientEmail, tenantId: this.tenantId, entityType: 'invoice', entityId: invoiceId,
+        // A billing contact group is one message: first member in `to`, the rest cc'd.
+        const ccRecipients = recipient.recipients.slice(1);
+        await emailService.sendEmail({ to: recipient.recipientEmail, cc: ccRecipients.length > 0 ? ccRecipients : undefined, tenantId: this.tenantId, entityType: 'invoice', entityId: invoiceId,
           subject: `Payment needed for invoice ${invoice.invoice_number ?? ''}`.trim(),
           html: `<p>We could not complete auto-pay for invoice ${invoice.invoice_number ?? ''}.</p><p><a href="${safeUrl}">Pay invoice</a></p>`,
           text: `We could not complete auto-pay for invoice ${invoice.invoice_number ?? ''}. Pay here: ${payUrl}` });

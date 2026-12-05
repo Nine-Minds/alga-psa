@@ -217,3 +217,62 @@ export interface UpdateContactInput {
   /** Omitted leaves links untouched; [] removes them all. */
   locations?: ContactLocationInput[];
 }
+
+/**
+ * A named bundle of one client's contacts. Selecting a group on a ticket fans
+ * out to every active member; inactive members stay addressable individually
+ * but never receive group mail.
+ */
+export interface IContactGroup extends TenantEntity {
+  group_id: string;
+  client_id: string;
+  name: string;
+  description: string | null;
+  notes_document_id?: string | null;
+  created_by: string | null;
+  is_inactive: boolean;
+  created_at: string;
+  updated_at: string;
+
+  /** Member contacts; set by loaders on demand (detail pages, quick view), not by list rows. */
+  members?: IContactGroupMember[];
+  /** Live member count for list columns; set by list loaders. */
+  member_count?: number;
+  /** Client name for cross-client list columns; set by the msp-side list loader. */
+  client_name?: string | null;
+  client_logo_url?: string | null;
+  /** Uploaded group icon; null renders the name's initials. */
+  avatarUrl?: string | null;
+}
+
+/**
+ * A contact's membership in a group, with the read-through contact identity.
+ * Members are ordered by the group's saved `position`; the first active member
+ * is the group's address wherever only one fits (e.g. a Stripe customer).
+ */
+export interface IContactGroupMember {
+  contact_name_id: string;
+  full_name: string;
+  email: string | null;
+  /** Every number on the contact, in the contact's own display order. */
+  phone_numbers?: IContactPhoneNumber[];
+  avatarUrl?: string | null;
+  is_inactive: boolean;
+  added_at: string;
+}
+
+export interface CreateContactGroupInput {
+  client_id: string;
+  name: string;
+  description?: string;
+  /** Initial membership; omitted creates an empty group. */
+  member_ids?: string[];
+}
+
+export interface UpdateContactGroupInput {
+  name?: string;
+  description?: string;
+  is_inactive?: boolean;
+  /** Replaces the membership set when present; omitted leaves it untouched. */
+  member_ids?: string[];
+}

@@ -331,6 +331,8 @@
       "retry": "Réessayer"
     },
     "audits": "Audits",
+    "individuals": "Individus",
+    "groups": "Groupes",
     "submitServiceRequest": "Soumettre une demande de service"
   },
   "clientCommandCenter": {
@@ -1043,6 +1045,7 @@
   "clientQuickView": {
     "notFound": "Client introuvable",
     "loadError": "Échec du chargement des détails du client",
+    "contactsLoadError": "Échec du chargement des contacts du client",
     "unknownError": "Quelque chose s'est mal passé"
   },
   "clientServiceOverlapMatrix": {
@@ -1932,7 +1935,8 @@
     "cardExpiry": ", expire le {{month}}/{{year}}",
     "legacyPaymentTerms": "« {{value}} » n’est pas une condition de paiement reconnue et n’a jamais été appliquée. Elle sera supprimée lors de l’enregistrement.",
     "cardOnFile": "{{type}} se terminant par {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Valeur par défaut du locataire : {{value}}"
+    "tenantDefaultValue": "Valeur par défaut du locataire : {{value}}",
+    "billingContact": "Contact de facturation"
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Alertes de solde prépayé",
@@ -2088,7 +2092,9 @@
       "archived": "Ce profil de facturation est archivé.",
       "selectionNotThisClient": "L’un des profils de facturation sélectionnés n’appartient pas à ce client.",
       "invalidPaymentTerms": "Choisissez l’une des conditions de paiement proposées.",
-      "invalidPaymentMethod": "Choisissez l’un des modes de paiement proposés."
+      "invalidPaymentMethod": "Choisissez l’un des modes de paiement proposés.",
+      "contactGroupNotThisClient": "Ce groupe de contacts n’appartient pas à ce client.",
+      "contactGroupExclusive": "Un groupe de contacts de facturation ne peut pas être associé à un contact de facturation ou à une adresse e-mail de facturation."
     },
     "clientMerge": {
       "blocked": "Cette fusion ne peut pas être effectuée.",

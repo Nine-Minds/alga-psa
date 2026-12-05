@@ -73,7 +73,7 @@ describe('AutopayService single-attempt executor', () => {
     expireActiveLinksForInvoice.mockResolvedValue(undefined);
     getOrCreatePaymentLink.mockResolvedValue({ url: 'https://checkout.stripe.com/c/pay/cs_live_dying' });
     getPaymentSettings.mockResolvedValue({ paymentLinkExpirationHours: 720 });
-    resolveRecipient.mockResolvedValue({ recipientEmail: 'billing@example.test' });
+    resolveRecipient.mockResolvedValue({ recipientEmail: 'billing@example.test', recipients: [{ email: 'billing@example.test', name: 'Billing' }] });
     sendEmail.mockResolvedValue({ success: true });
     buildDurablePaymentUrl.mockResolvedValue('https://app.example.test/pay/TOKEN');
     buildPortalInvoiceUrl.mockResolvedValue('https://app.example.test/client-portal/billing?tab=invoices&invoiceId=invoice-1');

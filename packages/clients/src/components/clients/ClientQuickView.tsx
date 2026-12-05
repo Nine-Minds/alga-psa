@@ -56,6 +56,7 @@ import { useRouter } from 'next/navigation';
 import { Heading } from '@radix-ui/themes';
 import { AlertCircle, ExternalLink, RefreshCw, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
 import ClientLocations from './ClientLocations';
 import {
   formatEntraRunStatusLabel,
@@ -333,6 +334,38 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     };
   }, [editedClient?.client_id]);
 
+  // The default-contact picker lists the client's active contacts; without them a
+  // client that already has a default would show "No active contacts". A viewer without
+  // contact:read gets an empty picker rather than an error toast.
+  useEffect(() => {
+    if (!editedClient?.client_id) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const permissions = await checkCurrentUserPermissions([{ resource: 'contact', action: 'read' }]);
+        const canReadContacts = permissions?.some(
+          (result) => result.resource === 'contact' && result.action === 'read' && result.granted
+        ) ?? false;
+        if (!canReadContacts) {
+          if (!cancelled) setDefaultContactOptions([]);
+          return;
+        }
+        const contacts = await getContactsByClient(editedClient.client_id, 'active');
+        if (!cancelled) {
+          setDefaultContactOptions(contacts ?? []);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          console.error('Failed to load client contacts:', err);
+          toast.error(t('clientQuickView.contactsLoadError', { defaultValue: 'Failed to load client contacts' }));
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [editedClient?.client_id, t]);
+
   const clientActiveContacts = useMemo(() => {
     return (defaultContactOptions ?? []).filter((contact) => !contact?.is_inactive);
   }, [defaultContactOptions]);
@@ -538,10 +571,29 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       updatedClient.properties = updatedClient.properties || {};
       (updatedClient.properties as any).primary_contact_id = contactId;
       (updatedClient.properties as any).primary_contact_name = selectedName;
+      // A default contact and a default contact group are mutually exclusive.
+      if (contactId) {
+        (updatedClient.properties as any).primary_contact_group_id = '';
+      }
       updateUnsavedState(updatedClient);
       return updatedClient;
     });
   }, [clientActiveContacts, updateUnsavedState]);
+
+  const handleDefaultContactGroupChange = useCallback((groupId: string | null) => {
+    setEditedClient((prevClient) => {
+      if (!prevClient) return prevClient;
+      const updatedClient = JSON.parse(JSON.stringify(prevClient)) as IClient;
+      updatedClient.properties = updatedClient.properties || {};
+      (updatedClient.properties as any).primary_contact_group_id = groupId ?? '';
+      if (groupId) {
+        (updatedClient.properties as any).primary_contact_id = '';
+        (updatedClient.properties as any).primary_contact_name = '';
+      }
+      updateUnsavedState(updatedClient);
+      return updatedClient;
+    });
+  }, [updateUnsavedState]);
 
   const editedClientRef = useRef(editedClient);
   editedClientRef.current = editedClient;
@@ -1084,6 +1136,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                 isSaving={isSaving}
                 onFieldChange={handleFieldChange}
                 onDefaultContactChange={handleDefaultContactChange}
+                onDefaultContactGroupChange={handleDefaultContactGroupChange}
                 onAddInboundDomain={handleAddInboundDomain}
                 onRemoveInboundDomain={handleRemoveInboundDomain}
                 onToggleInboundDomainAutoCreate={handleToggleInboundDomainAutoCreate}

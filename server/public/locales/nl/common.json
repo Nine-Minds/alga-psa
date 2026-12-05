@@ -1489,7 +1489,9 @@
     "boards": "Borden",
     "inactiveSuffix": "(Inactief)",
     "searchClients": "Klanten zoeken...",
-    "noClientsFound": "Geen klanten gevonden."
+    "noClientsFound": "Geen klanten gevonden.",
+    "contactGroupsSection": "Groepen",
+    "contactGroupMemberCount": "{{count}} leden"
   },
   "serviceTypeSelect": {
     "placeholder": "Servicetype selecteren...",
@@ -2344,5 +2346,9 @@
       "enter": "Focusmodus",
       "exit": "Focusmodus verlaten"
     }
+  },
+  "contactGroupAvatar": {
+    "alt": "Pictogram van {{name}}",
+    "defaultAlt": "Pictogram contactgroep"
   }
 }

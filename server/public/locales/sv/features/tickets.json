@@ -454,6 +454,8 @@
     "updateDescriptionFailed": "Det gick inte att uppdatera beskrivningen",
     "prepareTimeEntryFailed": "Ett fel uppstod när tidposten förbereddes. Försök igen.",
     "updateContactFailed": "Det gick inte att uppdatera kontakten",
+    "contactGroupUpdated": "Kontaktgruppen har uppdaterats",
+    "updateContactGroupFailed": "Det gick inte att uppdatera kontaktgruppen",
     "updateClientFailed": "Det gick inte att uppdatera kunden",
     "updateLocationFailed": "Det gick inte att uppdatera platsen",
     "deleteCommentFailed": "Det gick inte att radera kommentaren",
@@ -482,7 +484,8 @@
     "updateBillingProfileFailed": "Det gick inte att uppdatera faktureringsprofilen",
     "scheduleOpenFailed": "Det gick inte att öppna schemaläggaren",
     "sharedWorkspaceReadOnly": "Du ser det här ärendet eftersom det gäller en enhet i en delad arbetsplats. Bara den som skapade det kan lägga till något.",
-    "loadPartyTagsFailed": "Det gick inte att läsa in beställarens och kundens taggar"
+    "loadPartyTagsFailed": "Det gick inte att läsa in beställarens och kundens taggar",
+    "contactGroupsLoadError": "Det gick inte att läsa in kontaktgrupper."
   },
   "conversation": {
     "comments": "Kommentarer",
@@ -1259,7 +1262,13 @@
     "removeContactTitle": "Ta bort ärendets kontakt?",
     "changeContactPrompt": "Kontakten, den ansvarige och bevakarna meddelas om den här ändringen om du inte stänger av deras aviseringar.",
     "changeContact": "Ändra kontakt",
-    "removeContact": "Ta bort kontakt"
+    "removeContact": "Ta bort kontakt",
+    "changeContactGroupTitle": "Ändra ärendets kontaktgrupp?",
+    "removeContactGroupTitle": "Ta bort ärendets kontaktgrupp?",
+    "changeContactGroup": "Ändra grupp",
+    "removeContactGroup": "Ta bort grupp",
+    "changeContactAndGroupTitle": "Uppdatera ärendets kontakt och grupp?",
+    "changeContactAndGroup": "Uppdatera kontakt och grupp"
   },
   "properties": {
     "timeEntry": "Tidpost",
@@ -1316,7 +1325,9 @@
     "unnamedUser": "Användare utan namn",
     "billingProfile": "Faktureringsprofil",
     "billingProfileUnassigned": "Använd standardprofilen",
-    "billingProfileHint": "Används endast när inget avtal tilldelar arbetet till en profil."
+    "billingProfileHint": "Används endast när inget avtal tilldelar arbetet till en profil.",
+    "contactGroup": "Kontaktgrupp",
+    "contactGroupAssigned": "Grupp tilldelad"
   },
   "settings": {
     "categories": {
@@ -2260,6 +2271,7 @@
       "editContact": "Redigera kontakt",
       "selectOrChangeContact": "Välj eller ändra kontakt",
       "clearContact": "Rensa kontakt",
+      "clearContactGroup": "Rensa kontaktgrupp",
       "cancel": "Avbryt",
       "save": "Spara",
       "addContact": "Lägg till kontakt",
@@ -2286,7 +2298,9 @@
       "projectTasks": "Projektuppgifter",
       "timeAndBilling": "Tid och fakturering",
       "useContactLocation": "Använd kontaktens plats",
-      "remote": "Distans"
+      "remote": "Distans",
+      "contactGroup": "Kontaktgrupp",
+      "contactGroupAssigned": "Grupp tilldelad"
     },
     "timeline": {
       "subtitle": "Svar, tid och systemändringar på ett ställe",

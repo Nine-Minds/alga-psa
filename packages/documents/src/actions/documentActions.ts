@@ -116,7 +116,7 @@ type SafeDocumentSortField = NonNullable<DocumentFilters['sortBy']>;
 type SafeSortOrder = 'asc' | 'desc';
 type SearchableDocumentAssociationEntityType = Extract<
   DocumentAssociationEntityType,
-  'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'quote' | 'opportunity'
+  'client' | 'contact' | 'contact_group' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'quote' | 'opportunity'
 >;
 
 interface DocumentAssociationEntitySearchOption {
@@ -136,6 +136,7 @@ interface DocumentAssociationEntitySearchResponse {
 const SEARCHABLE_ASSOCIATION_ENTITY_TYPES = new Set<SearchableDocumentAssociationEntityType>([
   'client',
   'contact',
+  'contact_group',
   'ticket',
   'asset',
   'project_task',
@@ -145,7 +146,7 @@ const SEARCHABLE_ASSOCIATION_ENTITY_TYPES = new Set<SearchableDocumentAssociatio
 ]);
 
 const DOCUMENT_ASSOCIATION_ENTITY_TYPES = new Set<DocumentAssociationEntityType>([
-  'user', 'ticket', 'client', 'contact', 'asset', 'project_task', 'contract', 'tenant',
+  'user', 'ticket', 'client', 'contact', 'contact_group', 'asset', 'project_task', 'contract', 'tenant',
   'quote', 'invoice', 'sales_order', 'document', 'opportunity',
 ]);
 
@@ -2140,6 +2141,28 @@ export const searchDocumentAssociationEntities = withAuth(async (
       return { options: rows, total };
     }
 
+    if (entityType === 'contact_group') {
+      let query = tenantScopedTable(trx, 'contact_groups as g', tenant);
+      db.tenantJoin(query, 'clients as cl', 'g.client_id', 'cl.client_id', { type: 'left' });
+      query = query
+        .select(
+          'g.group_id as value',
+          trx.raw(`
+            CASE
+              WHEN cl.client_name IS NOT NULL AND cl.client_name <> ''
+              THEN CONCAT(g.name, ' - ', cl.client_name)
+              ELSE g.name
+            END as label
+          `)
+        )
+        .orderBy('g.name', 'asc');
+      if (!await scoped(query, 'g')) return { options: [], total: 0 };
+      query = applySearch(query, ['g.name', 'cl.client_name']);
+      const total = await countRows(query, 'g.group_id');
+      const rows = await query.limit(safeLimit).offset(offset);
+      return { options: rows, total };
+    }
+
     if (entityType === 'ticket') {
       let query = tenantScopedTable(trx, 'tickets as t', tenant);
       db.tenantJoin(query, 'clients as cl', 't.client_id', 'cl.client_id', { type: 'left' });
@@ -2590,6 +2613,7 @@ export const uploadDocument = withAuth(async (
     clientId?: string;
     ticketId?: string;
     contactNameId?: string;
+    contactGroupId?: string;
     assetId?: string;
     projectTaskId?: string;
     contractId?: string;

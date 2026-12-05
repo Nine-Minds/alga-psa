@@ -1,4 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Contact group lookups join tables the mock knex below cannot; stub them with
+// an in-memory group registry instead.
+const contactGroupState = vi.hoisted(() => ({
+  groups: new Map<string, { clientId: string; members: Array<{ contact_name_id: string; full_name: string; email: string }> }>(),
+}));
+vi.mock('@alga-psa/shared/models/contactGroups', () => ({
+  contactGroupBelongsToClient: vi.fn(async (_knex: unknown, _tenant: string, groupId: string, clientId: string) =>
+    contactGroupState.groups.get(groupId)?.clientId === clientId),
+  resolveActiveContactGroupRecipients: vi.fn(async (_knex: unknown, _tenant: string, groupId: string) =>
+    contactGroupState.groups.get(groupId)?.members ?? []),
+}));
 
 import { resolveInvoiceBillingRecipient } from '../../../../../packages/billing/src/services/invoiceBillingRecipientService';
 import {
@@ -96,6 +108,7 @@ function clientRow(overrides: Row = {}): Row {
     client_id: CLIENT_ID,
     client_name: 'Northstar Dental Group',
     billing_contact_id: null,
+    billing_contact_group_id: null,
     billing_email: 'it-ops@northstardental.example',
     ...overrides,
   };
@@ -109,6 +122,7 @@ function profileRow(overrides: Row = {}): Row {
     name: '12345',
     bill_to_name: null,
     billing_contact_id: null,
+    billing_contact_group_id: null,
     billing_email: null,
     bill_to_location_id: null,
     ...overrides,
@@ -269,6 +283,95 @@ describe('invoice billing recipient — the profile the invoice bills', () => {
       recipientEmail: '',
       recipientSource: 'none',
     });
+  });
+});
+
+describe('invoice billing recipient — contact groups', () => {
+  beforeEach(() => {
+    contactGroupState.groups.clear();
+    contactGroupState.groups.set('group-ap', {
+      clientId: CLIENT_ID,
+      members: [
+        { contact_name_id: 'c-1', full_name: 'First AP', email: 'first@northstardental.example' },
+        { contact_name_id: 'c-2', full_name: 'Second AP', email: 'second@northstardental.example' },
+        { contact_name_id: 'c-3', full_name: 'No Valid Mail', email: 'not-an-email' },
+      ],
+    });
+    contactGroupState.groups.set('group-empty', { clientId: CLIENT_ID, members: [] });
+    contactGroupState.groups.set('group-site', {
+      clientId: CLIENT_ID,
+      members: [{ contact_name_id: 'c-9', full_name: 'Site AP', email: 'site-ap@12345.example' }],
+    });
+    contactGroupState.groups.set('group-foreign', {
+      clientId: 'client-elsewhere',
+      members: [{ contact_name_id: 'c-x', full_name: 'Foreign', email: 'x@elsewhere.example' }],
+    });
+  });
+
+  const tables = (client: Row, profile?: Row) => createMockKnex({
+    clients: [client],
+    client_billing_profiles: profile ? [profile] : [],
+    contacts: [],
+    client_locations: [],
+  });
+
+  it('sends to every valid group member in order, the first as the primary recipient', async () => {
+    const result = await resolve(tables(clientRow({ billing_email: null, billing_contact_group_id: 'group-ap' })), null);
+
+    expect(result).toMatchObject({
+      recipientEmail: 'first@northstardental.example',
+      recipientName: 'First AP',
+      recipientSource: 'billing_contact_group',
+    });
+    expect(result.recipients).toEqual([
+      { email: 'first@northstardental.example', name: 'First AP' },
+      { email: 'second@northstardental.example', name: 'Second AP' },
+    ]);
+  });
+
+  it('falls through to the next source when the group has no usable member', async () => {
+    const result = await resolve(
+      tables(clientRow({ billing_contact_group_id: 'group-empty' })),
+      null,
+    );
+
+    expect(result).toMatchObject({
+      recipientEmail: 'it-ops@northstardental.example',
+      recipientSource: 'billing_email',
+    });
+    expect(result.recipients).toEqual([
+      { email: 'it-ops@northstardental.example', name: 'Northstar Dental Group' },
+    ]);
+  });
+
+  it('ignores a group that belongs to another client', async () => {
+    const result = await resolve(tables(clientRow({ billing_contact_group_id: 'group-foreign' })), null);
+
+    expect(result.recipientSource).toBe('billing_email');
+    expect(result.recipients.map((recipient) => recipient.email)).toEqual(['it-ops@northstardental.example']);
+  });
+
+  it('prefers the profile group over the client group', async () => {
+    const result = await resolve(
+      tables(
+        clientRow({ billing_email: null, billing_contact_group_id: 'group-ap' }),
+        profileRow({ billing_contact_group_id: 'group-site' }),
+      ),
+      PROFILE_ID,
+    );
+
+    expect(result).toMatchObject({
+      recipientEmail: 'site-ap@12345.example',
+      recipientSource: 'profile_billing_contact_group',
+    });
+    expect(result.recipients).toEqual([{ email: 'site-ap@12345.example', name: 'Site AP' }]);
+  });
+
+  it('returns no recipients when nothing resolves', async () => {
+    const result = await resolve(tables(clientRow({ billing_email: null })), null);
+
+    expect(result.recipientSource).toBe('none');
+    expect(result.recipients).toEqual([]);
   });
 });
 

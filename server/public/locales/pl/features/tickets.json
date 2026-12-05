@@ -488,6 +488,8 @@
     "updateDescriptionFailed": "Nie udało się zaktualizować opisu",
     "prepareTimeEntryFailed": "Wystąpił błąd podczas przygotowywania wpisu czasu. Spróbuj ponownie.",
     "updateContactFailed": "Nie udało się zaktualizować kontaktu",
+    "contactGroupUpdated": "Zaktualizowano grupę kontaktów",
+    "updateContactGroupFailed": "Nie udało się zaktualizować grupy kontaktów",
     "updateClientFailed": "Nie udało się zaktualizować klienta",
     "updateLocationFailed": "Nie udało się zaktualizować lokalizacji",
     "deleteCommentFailed": "Nie udało się usunąć komentarza",
@@ -526,7 +528,8 @@
     "pastedImagesDeleted_few": "Usunięto {{count}} wklejone obrazy.",
     "pastedImagesDeleted_many": "Usunięto {{count}} wklejonych obrazów.",
     "sharedWorkspaceReadOnly": "Widzisz to zgłoszenie, ponieważ dotyczy urządzenia we wspólnym stanowisku. Tylko osoba, która je zgłosiła, może coś dodać.",
-    "loadPartyTagsFailed": "Nie udało się załadować tagów zgłaszającego i klienta"
+    "loadPartyTagsFailed": "Nie udało się załadować tagów zgłaszającego i klienta",
+    "contactGroupsLoadError": "Nie udało się załadować grup kontaktów."
   },
   "conversation": {
     "comments": "Komentarze",
@@ -1381,7 +1384,13 @@
     "removeContactTitle": "Usunąć kontakt zgłoszenia?",
     "changeContactPrompt": "Kontakt, osoba przypisana i obserwujący zostaną powiadomieni o tej zmianie, chyba że wyłączysz ich powiadomienia.",
     "changeContact": "Zmień kontakt",
-    "removeContact": "Usuń kontakt"
+    "removeContact": "Usuń kontakt",
+    "changeContactGroupTitle": "Zmienić grupę kontaktów zgłoszenia?",
+    "removeContactGroupTitle": "Usunąć grupę kontaktów zgłoszenia?",
+    "changeContactGroup": "Zmień grupę",
+    "removeContactGroup": "Usuń grupę",
+    "changeContactAndGroupTitle": "Zaktualizować kontakt i grupę zgłoszenia?",
+    "changeContactAndGroup": "Zaktualizuj kontakt i grupę"
   },
   "properties": {
     "timeEntry": "Wpis czasu",
@@ -1438,7 +1447,9 @@
     "unnamedUser": "Nieznany użytkownik",
     "billingProfile": "Profil rozliczeniowy",
     "billingProfileUnassigned": "Użyj profilu domyślnego",
-    "billingProfileHint": "Używany tylko wtedy, gdy żadna umowa nie przypisuje tej pracy do profilu."
+    "billingProfileHint": "Używany tylko wtedy, gdy żadna umowa nie przypisuje tej pracy do profilu.",
+    "contactGroup": "Grupa kontaktów",
+    "contactGroupAssigned": "Przypisana grupa"
   },
   "settings": {
     "categories": {
@@ -2414,6 +2425,7 @@
       "editContact": "Edytuj kontakt",
       "selectOrChangeContact": "Wybierz lub zmień kontakt",
       "clearContact": "Wyczyść kontakt",
+      "clearContactGroup": "Wyczyść grupę kontaktów",
       "cancel": "Anuluj",
       "save": "Zapisz",
       "addContact": "Dodaj kontakt",
@@ -2442,7 +2454,9 @@
       "projectTasks": "Zadania projektu",
       "timeAndBilling": "Czas i rozliczenia",
       "useContactLocation": "Użyj lokalizacji kontaktu",
-      "remote": "Zdalny"
+      "remote": "Zdalny",
+      "contactGroup": "Grupa kontaktów",
+      "contactGroupAssigned": "Przypisana grupa"
     },
     "timeline": {
       "subtitle": "Odpowiedzi, czas i zmiany systemowe w jednym miejscu",

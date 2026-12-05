@@ -334,7 +334,8 @@ it.each(['new', 'reply', 'no-defaults', 'ack-failure', 'attachment-failure', 're
   initializeWorkflowRuntimeV2();
   const ticketContext = { ticketDefaults: scenario === 'no-defaults' ? null : { board_id: 'board-email', status_id: 'status-email' },
     matchedClient: { contact_id: 'contact-email', client_id: 'client-email', name: 'Synthetic Contact', email: 'sender@example.invalid' },
-    targetClientId: 'client-email', targetContactId: 'contact-email', targetAuthorUserId: null, targetLocationId: 'location-email' };
+    targetClientId: 'client-email', targetContactId: 'contact-email', targetContactGroupId: null,
+    targetAuthorUserId: null, targetLocationId: 'location-email' };
   const handlers: Record<string, ReturnType<typeof vi.spyOn>> = {};
   const outputs = {
     resolve_existing_ticket_from_email: { success: scenario === 'reply', ticket: scenario === 'reply' ? { ticketId: 'ticket-existing' } : null, source: scenario === 'reply' ? 'replyToken' : null },

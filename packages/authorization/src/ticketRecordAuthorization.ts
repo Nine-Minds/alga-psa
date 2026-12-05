@@ -173,6 +173,7 @@ export interface TicketRecordRow {
   board_id: string | null;
   assigned_team_id: string | null;
   contact_name_id?: string | null;
+  contact_group_id?: string | null;
   billing_profile_id?: string | null;
   attributes?: Record<string, unknown> | null;
 }
@@ -192,6 +193,7 @@ async function resolveTicketRecord(
       'board_id',
       'assigned_team_id',
       'contact_name_id',
+      'contact_group_id',
       'billing_profile_id',
       'attributes',
     )) as TicketRecordRow | undefined;
@@ -209,7 +211,7 @@ async function resolveTicketRecord(
  * The columns of a ticket that decide where it sits (its client, its board and the contact it is for) and which
  * invoice its charges land on (its billing profile).
  */
-export type TicketProposedPlacement = Pick<Partial<ITicket>, 'client_id' | 'board_id' | 'contact_name_id' | 'billing_profile_id'>;
+export type TicketProposedPlacement = Pick<Partial<ITicket>, 'client_id' | 'board_id' | 'contact_name_id' | 'contact_group_id' | 'billing_profile_id'>;
 
 async function assertProposedPlacementAllowed(
   trx: Conn,
@@ -221,7 +223,7 @@ async function assertProposedPlacementAllowed(
   proposed: TicketProposedPlacement,
 ): Promise<void> {
   const next: TicketRecordRow = { ...current };
-  for (const key of ['client_id', 'board_id', 'contact_name_id', 'billing_profile_id'] as const) {
+  for (const key of ['client_id', 'board_id', 'contact_name_id', 'contact_group_id', 'billing_profile_id'] as const) {
     if (proposed[key] !== undefined) next[key] = proposed[key] as never;
   }
   const record = toTicketAuthorizationRecord(next as Partial<ITicket>);
@@ -235,6 +237,15 @@ async function assertProposedPlacementAllowed(
     const contact = await tenantScopedTable(trx, tenant, 'contacts')
       .where({ contact_name_id: proposed.contact_name_id }).first('client_id');
     allowed = Boolean(contact && record.clientId && contact.client_id === record.clientId);
+  }
+  // A contact group decides who the ticket's notifications fan out to, so a
+  // governed subject may only point a ticket at their own client's group.
+  const groupSet = proposed.contact_group_id !== undefined && proposed.contact_group_id !== null
+    && proposed.contact_group_id !== current.contact_group_id;
+  if (allowed && groupSet) {
+    const group = await tenantScopedTable(trx, tenant, 'contact_groups')
+      .where({ group_id: proposed.contact_group_id }).first('client_id');
+    allowed = Boolean(group && record.clientId && group.client_id === record.clientId);
   }
   if (!allowed) throw new Error('Permission denied: Cannot access ticket');
 

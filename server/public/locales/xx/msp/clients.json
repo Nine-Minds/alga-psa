@@ -331,6 +331,8 @@
       "retry": "⟦Řḗŧřẏ⟧"
     },
     "audits": "⟦Ȧŭḓīŧş⟧",
+    "individuals": "⟦Īƞḓīṽīḓŭȧŀş⟧",
+    "groups": "⟦Ɠřȯŭƥş⟧",
     "submitServiceRequest": "⟦Şŭƀḿīŧ şḗřṽīƈḗ řḗʠŭḗşŧ⟧"
   },
   "clientCommandCenter": {
@@ -1043,6 +1045,7 @@
   "clientQuickView": {
     "notFound": "⟦Ƈŀīḗƞŧ ƞȯŧ ƒȯŭƞḓ⟧",
     "loadError": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ƈŀīḗƞŧ ḓḗŧȧīŀş⟧",
+    "contactsLoadError": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ƈŀīḗƞŧ ƈȯƞŧȧƈŧş⟧",
     "unknownError": "⟦Şȯḿḗŧħīƞɠ ẇḗƞŧ ẇřȯƞɠ⟧"
   },
   "clientServiceOverlapMatrix": {
@@ -1959,7 +1962,8 @@
     "cardExpiry": "⟦, ḗẋƥ {{month}}/{{year}}⟧",
     "legacyPaymentTerms": "⟦\"{{value}}\" īş ƞȯŧ ȧ řḗƈȯɠƞīẑḗḓ ƥȧẏḿḗƞŧ ŧḗřḿ ȧƞḓ ẇȧş ƞḗṽḗř ȧƥƥŀīḗḓ. Şȧṽīƞɠ ƈŀḗȧřş īŧ.⟧",
     "cardOnFile": "⟦{{type}} ḗƞḓīƞɠ īƞ {{last4}}{{expiry}}⟧",
-    "tenantDefaultValue": "⟦Ŧḗƞȧƞŧ ḓḗƒȧŭŀŧ: {{value}}⟧"
+    "tenantDefaultValue": "⟦Ŧḗƞȧƞŧ ḓḗƒȧŭŀŧ: {{value}}⟧",
+    "billingContact": "⟦Ɓīŀŀīƞɠ ƈȯƞŧȧƈŧ⟧"
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "⟦Ƥřḗƥȧīḓ Ɓȧŀȧƞƈḗ Ȧŀḗřŧş⟧",
@@ -2115,7 +2119,9 @@
       "archived": "⟦Ŧħȧŧ ƀīŀŀīƞɠ ƥřȯƒīŀḗ īş ȧřƈħīṽḗḓ.⟧",
       "selectionNotThisClient": "⟦Ȯƞḗ ȯƒ ŧħḗ şḗŀḗƈŧḗḓ ƀīŀŀīƞɠ ƥřȯƒīŀḗş ḓȯḗş ƞȯŧ ƀḗŀȯƞɠ ŧȯ ŧħīş ƈŀīḗƞŧ.⟧",
       "invalidPaymentTerms": "⟦Ƈħȯȯşḗ ȯƞḗ ȯƒ ŧħḗ ŀīşŧḗḓ ƥȧẏḿḗƞŧ ŧḗřḿş.⟧",
-      "invalidPaymentMethod": "⟦Ƈħȯȯşḗ ȯƞḗ ȯƒ ŧħḗ ŀīşŧḗḓ ƥȧẏḿḗƞŧ ḿḗŧħȯḓş.⟧"
+      "invalidPaymentMethod": "⟦Ƈħȯȯşḗ ȯƞḗ ȯƒ ŧħḗ ŀīşŧḗḓ ƥȧẏḿḗƞŧ ḿḗŧħȯḓş.⟧",
+      "contactGroupNotThisClient": "⟦Ŧħȧŧ ƈȯƞŧȧƈŧ ɠřȯŭƥ ḓȯḗş ƞȯŧ ƀḗŀȯƞɠ ŧȯ ŧħīş ƈŀīḗƞŧ.⟧",
+      "contactGroupExclusive": "⟦Ȧ ƀīŀŀīƞɠ ƈȯƞŧȧƈŧ ɠřȯŭƥ ƈȧƞƞȯŧ ƀḗ ƈȯḿƀīƞḗḓ ẇīŧħ ȧ ƀīŀŀīƞɠ ƈȯƞŧȧƈŧ ȯř ƀīŀŀīƞɠ ḗḿȧīŀ.⟧"
     },
     "clientMerge": {
       "blocked": "⟦Ŧħīş ḿḗřɠḗ ƈȧƞƞȯŧ ƀḗ ƈȯḿƥŀḗŧḗḓ.⟧",

@@ -31,6 +31,12 @@ const ids = {
   orphanSubcategory: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc2',
   otherBoard: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
   otherBoardCategory: 'eeeeeeee-dddd-4ddd-8ddd-dddddddddddd',
+  contact: 'f0f0f0f0-f0f0-4f0f-8f0f-f0f0f0f0f0f0',
+  defaultContact: 'f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1',
+  otherClientContact: 'f2f2f2f2-f2f2-4f2f-8f2f-f2f2f2f2f2f2',
+  group: 'f3f3f3f3-f3f3-4f3f-8f3f-f3f3f3f3f3f3',
+  defaultGroup: 'f4f4f4f4-f4f4-4f4f-8f4f-f4f4f4f4f4f4',
+  otherClientGroup: 'f5f5f5f5-f5f5-4f5f-8f5f-f5f5f5f5f5f5',
 };
 
 vi.mock('@alga-psa/db', () => ({
@@ -180,6 +186,17 @@ describe('asset maintenance workflow actions and shared lifecycle', () => {
         { category_id: ids.orphanSubcategory, category_name: 'Orphan', board_id: ids.board, parent_category: 'ffffffff-bbbb-4bbb-8bbb-bbbbbbbbbbbb' },
         { category_id: ids.otherBoardCategory, category_name: 'Other board', board_id: ids.otherBoard, parent_category: null },
       ]),
+      clients: scoped([{ client_id: ids.client, properties: { primary_contact_id: ids.defaultContact } }]),
+      contacts: scoped([
+        { contact_name_id: ids.contact, client_id: ids.client, is_inactive: false },
+        { contact_name_id: ids.defaultContact, client_id: ids.client, is_inactive: false },
+        { contact_name_id: ids.otherClientContact, client_id: ids.otherBoard, is_inactive: false },
+      ]),
+      contact_groups: scoped([
+        { group_id: ids.group, client_id: ids.client, is_inactive: false },
+        { group_id: ids.defaultGroup, client_id: ids.client, is_inactive: false },
+        { group_id: ids.otherClientGroup, client_id: ids.otherBoard, is_inactive: false },
+      ]),
       tickets: [], asset_associations: [], user_roles: [], team_members: [],
     };
   });
@@ -283,6 +300,81 @@ describe('asset maintenance workflow actions and shared lifecycle', () => {
     expect(await execute('create_maintenance_ticket', ticketInput)).toMatchObject({ ticket_id: ids.ticket, already_linked: true });
     expect(createTicketWithSideEffects).toHaveBeenCalledTimes(1);
     expect(writeRunAudit).toHaveBeenCalledTimes(1);
+  });
+
+  it('creates the ticket without a contact and without a customer notification by default', async () => {
+    await execute('create_maintenance_ticket', ticketInput);
+    expect(createTicketWithSideEffects).toHaveBeenCalledWith(expect.anything(), state.tenant, expect.objectContaining({
+      ticket: expect.objectContaining({ contact_id: undefined }),
+      notificationSuppression: { suppressContactNotifications: true, suppressInternalNotifications: false },
+    }));
+  });
+
+  it("uses the client's default contact only when asked and no contact is chosen", async () => {
+    await execute('create_maintenance_ticket', { ...ticketInput, use_client_default_contact: true });
+    expect(createTicketWithSideEffects).toHaveBeenLastCalledWith(expect.anything(), state.tenant, expect.objectContaining({
+      ticket: expect.objectContaining({ contact_id: ids.defaultContact }),
+    }));
+
+    occurrence().ticket_id = null;
+    await execute('create_maintenance_ticket', { ...ticketInput, contact_id: ids.contact, use_client_default_contact: true });
+    expect(createTicketWithSideEffects).toHaveBeenLastCalledWith(expect.anything(), state.tenant, expect.objectContaining({
+      ticket: expect.objectContaining({ contact_id: ids.contact }),
+    }));
+
+    occurrence().ticket_id = null;
+    state.tables.contacts.find((row) => row.contact_name_id === ids.defaultContact)!.is_inactive = true;
+    await execute('create_maintenance_ticket', { ...ticketInput, use_client_default_contact: true });
+    expect(createTicketWithSideEffects).toHaveBeenLastCalledWith(expect.anything(), state.tenant, expect.objectContaining({
+      ticket: expect.objectContaining({ contact_id: undefined }),
+    }));
+  });
+
+  it("uses the client's serialized default contact for a maintenance ticket", async () => {
+    state.tables.clients[0].properties = JSON.stringify({ primary_contact_id: ids.defaultContact });
+    await execute('create_maintenance_ticket', { ...ticketInput, use_client_default_contact: true });
+    expect(createTicketWithSideEffects).toHaveBeenLastCalledWith(expect.anything(), state.tenant, expect.objectContaining({
+      ticket: expect.objectContaining({ contact_id: ids.defaultContact }),
+    }));
+  });
+
+  it("rejects a contact that is not an active contact of the asset's client", async () => {
+    await expect(execute('create_maintenance_ticket', { ...ticketInput, contact_id: ids.otherClientContact }))
+      .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(createTicketWithSideEffects).not.toHaveBeenCalled();
+  });
+
+  it("addresses the ticket to an active contact group of the asset's client", async () => {
+    await execute('create_maintenance_ticket', { ...ticketInput, contact_group_id: ids.group, use_client_default_contact: true });
+    expect(createTicketWithSideEffects).toHaveBeenCalledWith(expect.anything(), state.tenant, expect.objectContaining({
+      ticket: expect.objectContaining({ contact_id: undefined, contact_group_id: ids.group }),
+    }));
+  });
+
+  it('rejects a contact and a group together, and a group the asset client cannot use', async () => {
+    await expect(execute('create_maintenance_ticket', { ...ticketInput, contact_id: ids.contact, contact_group_id: ids.group }))
+      .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(execute('create_maintenance_ticket', { ...ticketInput, contact_group_id: ids.otherClientGroup }))
+      .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    state.tables.contact_groups.find((row) => row.group_id === ids.group)!.is_inactive = true;
+    await expect(execute('create_maintenance_ticket', { ...ticketInput, contact_group_id: ids.group }))
+      .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(createTicketWithSideEffects).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the client's default contact group when that is its default", async () => {
+    state.tables.clients[0].properties = { primary_contact_group_id: ids.defaultGroup };
+    await execute('create_maintenance_ticket', { ...ticketInput, use_client_default_contact: true });
+    expect(createTicketWithSideEffects).toHaveBeenCalledWith(expect.anything(), state.tenant, expect.objectContaining({
+      ticket: expect.objectContaining({ contact_id: undefined, contact_group_id: ids.defaultGroup }),
+    }));
+  });
+
+  it('notifies the customer and skips internal notifications when the workflow asks', async () => {
+    await execute('create_maintenance_ticket', { ...ticketInput, notify: { contact: true, internal: false } });
+    expect(createTicketWithSideEffects).toHaveBeenCalledWith(expect.anything(), state.tenant, expect.objectContaining({
+      notificationSuppression: { suppressContactNotifications: false, suppressInternalNotifications: true },
+    }));
   });
 
   it('passes an optional category on to the created ticket', async () => {
