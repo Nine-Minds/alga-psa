@@ -3982,6 +3982,8 @@
             "package": "Generieren Sie das Teams-App-Paket, bevor Sie die End-to-End-Validierung ausführen.",
             "baseUrl": "Generieren Sie das Teams-Paket mit einer erreichbaren Basis-URL neu.",
             "botEnv": "Konfigurieren Sie TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID und TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Wählen Sie unter Einstellungen -> Integrationen -> Microsoft ein Microsoft-Profil mit Client-ID, Verzeichnis-ID (Mandanten-ID) und Clientgeheimnis für Teams aus.",
+            "botProfileManifest": "Generieren Sie das Teams-App-Paket neu, damit seine Bot-ID zum für Teams ausgewählten Microsoft-Profil passt.",
             "userLinkage": "Verknüpfen Sie Ihr Microsoft-Konto in Ihren Profileinstellungen.",
             "conversationReference": "Öffnen Sie den AlgaPSA-Bot in Teams und senden Sie ihm zuerst eine beliebige Nachricht, und versuchen Sie es dann erneut.",
             "deliveryFailure": "Überprüfen Sie den letzten Fehler bei der Teams-Zustellung und versuchen Sie es nach Behebung der Ursache erneut."

@@ -297,6 +297,10 @@ function getDiagnosticsRecommendationText(recommendation: string, t: TranslateFn
       return t('integrations.teams.settings.diagnostics.recommendation.baseUrl', { defaultValue: recommendation });
     case 'Configure TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID, and TEAMS_BOT_APP_PASSWORD.':
       return t('integrations.teams.settings.diagnostics.recommendation.botEnv', { defaultValue: recommendation });
+    case 'Select a Microsoft profile with a client ID, directory (tenant) ID and client secret for Teams under Settings -> Integrations -> Microsoft.':
+      return t('integrations.teams.settings.diagnostics.recommendation.botProfile', { defaultValue: recommendation });
+    case 'Regenerate the Teams app package so its bot id matches the Microsoft profile selected for Teams.':
+      return t('integrations.teams.settings.diagnostics.recommendation.botProfileManifest', { defaultValue: recommendation });
     case 'Link your Microsoft account in your profile settings.':
       return t('integrations.teams.settings.diagnostics.recommendation.userLinkage', { defaultValue: recommendation });
     case 'Open the AlgaPSA bot in Teams and send it any message first, then retry.':

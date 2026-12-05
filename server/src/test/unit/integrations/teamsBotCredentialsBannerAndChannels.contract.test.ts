@@ -67,6 +67,39 @@ describe('Teams bot credentials banner and notification channel contracts', () =
     }
   });
 
+  it('T018: profile-mode diagnostics guidance is translated, not raw English', () => {
+    const uiSource = readRepoFile('packages/integrations/src/components/settings/integrations/TeamsIntegrationSettings.tsx');
+    const credentialsSource = readRepoFile('ee/packages/microsoft-teams/src/lib/teams/bot/teamsBotCredentials.ts');
+    const diagnosticsSource = readRepoFile('ee/packages/microsoft-teams/src/lib/actions/integrations/teamsDiagnosticsActions.ts');
+
+    function literalOf(source: string, constantName: string): string {
+      const match = new RegExp(`${constantName}\\s*=\\s*\\n?\\s*'([^']+)'`).exec(source);
+      expect(match, `${constantName} literal`).toBeTruthy();
+      return match![1];
+    }
+
+    // Every recommendation this branch can emit in profile mode has to reach the
+    // panel through t(), or an appliance admin on a non-English UI reads English
+    // in a list where every other recommendation is localized.
+    const wired: Array<[string, string]> = [
+      [literalOf(credentialsSource, 'BOT_PROFILE_CREDENTIAL_GUIDANCE'), 'botProfile'],
+      [literalOf(credentialsSource, 'BOT_ENV_CREDENTIAL_GUIDANCE'), 'botEnv'],
+      [literalOf(diagnosticsSource, 'BOT_PROFILE_MANIFEST_RECOMMENDATION'), 'botProfileManifest'],
+    ];
+
+    for (const [recommendation, key] of wired) {
+      expect(uiSource, `switch case for ${key}`).toContain(`case '${recommendation}':`);
+      expect(uiSource).toContain(`integrations.teams.settings.diagnostics.recommendation.${key}`);
+      for (const locale of LOCALES) {
+        const settings = JSON.parse(readLocale(locale)).integrations.teams.settings;
+        expect(
+          typeof settings.diagnostics.recommendation[key],
+          `${locale} diagnostics.recommendation.${key}`
+        ).toBe('string');
+      }
+    }
+  });
+
   it('F045: renders a per-category channel picker with kebab-case ids for every notification category', () => {
     const uiSource = readRepoFile('packages/integrations/src/components/settings/integrations/TeamsIntegrationSettings.tsx');
 

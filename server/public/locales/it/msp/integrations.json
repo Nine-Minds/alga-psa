@@ -3982,6 +3982,8 @@
             "package": "Genera il pacchetto dell'app Teams prima di eseguire la convalida end-to-end.",
             "baseUrl": "Rigenera il pacchetto Teams con un URL di base raggiungibile.",
             "botEnv": "Configura TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID e TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Seleziona un profilo Microsoft con ID client, ID directory (tenant) e segreto client per Teams in Impostazioni -> Integrazioni -> Microsoft.",
+            "botProfileManifest": "Rigenera il pacchetto dell'app Teams in modo che il suo ID bot corrisponda al profilo Microsoft selezionato per Teams.",
             "userLinkage": "Collega il tuo account Microsoft nelle impostazioni del tuo profilo.",
             "conversationReference": "Apri il bot AlgaPSA in Teams e inviagli prima un messaggio qualsiasi, quindi riprova.",
             "deliveryFailure": "Esamina l'errore di consegna di Teams più recente e riprova dopo aver corretto la causa."
