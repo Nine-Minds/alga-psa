@@ -6,6 +6,11 @@ vi.mock('@shared/models/contactGroups', () => ({
   resolveActiveContactGroupRecipients: (...args: unknown[]) => resolveActiveContactGroupRecipients(...args),
 }));
 
+vi.mock('../../../lib/notifications/sendEventEmail', () => ({
+  sendEventEmail: vi.fn(),
+  resolveEventEmailLocale: vi.fn(),
+}));
+
 import { ticketEmailSubscriberTestHarness } from '../../../lib/eventBus/subscribers/ticketEmailSubscriber';
 
 const { sendContactGroupEmailCopies } = ticketEmailSubscriberTestHarness;
