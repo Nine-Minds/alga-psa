@@ -160,6 +160,51 @@ const countContractLineServiceDeps = async (
   return Number(result?.count ?? 0);
 };
 
+const MAX_NAMED_DEPENDENCIES = 5;
+
+// Names the lines counted above and the contract each sits in, so the user
+// knows where to go; a line with no contract is reachable from no screen.
+const describeContractLineServiceDeps = async (
+  trx: Knex | Knex.Transaction,
+  options: { tenant: string; entityId: string }
+): Promise<string | undefined> => {
+  const rows: Array<{
+    contract_line_name: string | null;
+    contract_id: string | null;
+    contract_name: string | null;
+    status: string | null;
+  }> = await trx('contract_line_services as cls')
+    .where('cls.tenant', options.tenant)
+    .join('contract_lines as cl', function () {
+      this.on('cl.contract_line_id', '=', 'cls.contract_line_id')
+        .andOn('cl.tenant', '=', 'cls.tenant');
+    })
+    .leftJoin('contracts as c', function () {
+      this.on('c.contract_id', '=', 'cl.contract_id')
+        .andOn('c.tenant', '=', 'cl.tenant');
+    })
+    .where({ 'cls.service_id': options.entityId })
+    .select('cl.contract_line_name', 'cl.contract_id', 'c.contract_name', 'c.status')
+    .orderBy('cl.contract_line_name');
+
+  if (rows.length === 0) {
+    return undefined;
+  }
+
+  const names = rows.slice(0, MAX_NAMED_DEPENDENCIES).map((row) => {
+    const lineName = row.contract_line_name || 'Unnamed contract line';
+    if (!row.contract_id || !row.contract_name) {
+      return `${lineName} (not attached to any contract)`;
+    }
+    const status = row.status ? `, ${row.status}` : '';
+    return `${lineName} (contract "${row.contract_name}"${status})`;
+  });
+  const remaining = rows.length - names.length;
+  const suffix = remaining > 0 ? ` and ${remaining} more` : '';
+
+  return `Contract lines: ${names.join(', ')}${suffix}`;
+};
+
 // composite_tax_mappings has no `tenant` column of its own (verified against the
 // live schema; @alga-psa/db registers it as scope 'tenantViaParent' through
 // tax_rates.composite_tax_id). So both sides are tenant-scoped through their
@@ -630,8 +675,10 @@ export const DELETION_CONFIGS: Record<string, EntityDeletionConfig> = {
         table: 'contract_line_services',
         foreignKey: 'service_id',
         countQuery: countContractLineServiceDeps,
+        describe: describeContractLineServiceDeps,
         label: 'contract line configuration',
-        viewUrlTemplate: '/msp/billing?tab=contract-lines'
+        // Contract lines live inside contracts; the contract-lines tab lists presets.
+        viewUrlTemplate: '/msp/billing?tab=client-contracts'
       },
       { type: 'contract_template_line_default', table: 'contract_template_line_defaults', foreignKey: 'service_id', label: 'contract template default' },
       { type: 'contract_template_line_service', table: 'contract_template_line_services', foreignKey: 'service_id', label: 'contract template service' },
