@@ -97,6 +97,8 @@ Example:
 
 This is the best choice when you want multiple recurring items to naturally line up on the same invoice.
 
+Under **Client schedule** the client's billing cycle is the line's billing frequency. The line bills its full rate once per client billing period, and the line has no frequency of its own to choose. Enter the rate as the price for one client period: a 900.00 line on a monthly client bills 900.00 every month. To bill on a different frequency, use **Contract anniversary**.
+
 ### 2. Contract Anniversary
 
 Use **Contract anniversary** when the recurring line should bill based on the contract's own start date rather than the client's standard billing cycle.
@@ -109,6 +111,8 @@ Example:
   - April 15 to May 15
 
 This is useful when a particular agreement must follow its own commercial cadence.
+
+**Contract anniversary** lines can bill monthly, quarterly, semi-annually or annually. Weekly and bi-weekly billing is only available on **Client schedule**, for a client whose billing cycle is weekly or bi-weekly.
 
 ## Billing Timing: Advance vs Arrears
 
@@ -301,6 +305,8 @@ For example:
 - moving it back the other way
 - changing from **Arrears** to **Advance**
 
+Once a line has been invoiced, its cadence owner cannot change: moving it between **Client schedule** and **Contract anniversary** would change how its future periods bill. Add a replacement line for future periods instead.
+
 When you do that, the important business expectation is:
 
 - the line should move onto the new live recurring schedule
@@ -401,8 +407,8 @@ Result:
 If a line is missing from Automatic Invoicing, check:
 
 1. Is the contract line active and saved?
-2. Does it have a billing frequency?
-3. Does it have a cadence owner?
+2. Does it have a cadence owner?
+3. For a **Contract anniversary** line, does it have a supported billing frequency? (A **Client schedule** line takes its period from the client's billing cycle.)
 4. Does it have a billing timing?
 5. Does the current invoice window actually make it due yet?
 6. Does Service Periods show a live recurring row for it?
