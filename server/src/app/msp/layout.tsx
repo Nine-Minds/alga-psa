@@ -120,63 +120,89 @@ export default async function MspLayout({
     if (pathname) assertPrincipalRouteOpen(principal, pathname);
   }
 
+  // Everything below is independent once the guard has passed, so it all starts now and is
+  // awaited together: each read keeps its own auth, tenant scope and fallback.
   // Only a customer workspace has a relationship notice; psa and algadesk read nothing.
   // A failed or gated read is no notice: the shell must never block on it.
-  const workspaceNotice: CoManagedWorkspaceNoticeState = productCode === 'co_managed'
-    ? await getCoManagedWorkspaceState()
+  const workspaceNoticeRequest: Promise<CoManagedWorkspaceNoticeState> = productCode === 'co_managed'
+    ? getCoManagedWorkspaceState()
         .then((state) => (state.kind === 'ended' ? { kind: 'ended' as const, endedAt: state.endedAt, sponsorName: state.sponsorName } : null))
         .catch(() => null)
-    : null;
+    : Promise.resolve(null);
 
   const cookieStore = await cookies();
   const sidebarCookie = cookieStore.get('sidebar_collapsed')?.value;
   const initialSidebarCollapsed = sidebarCookie === 'true';
-  let needsOnboarding = false;
-  let onboardingResolvedServerSide = false;
-  try {
-    if (!productUsesWorkspaceOnboarding(productCode)) {
-      onboardingResolvedServerSide = true;
-    } else if (!(await getWorkspaceSetupAccess().then(access => access.canRun).catch(() => false))) {
-      // Users who cannot run setup (e.g. co-managed seats without settings
-      // permission) are never sent to onboarding; don't read tenant settings.
-      onboardingResolvedServerSide = true;
-    } else {
-      const tenantSettings = await getTenantSettings();
-      if (tenantSettings) {
-        needsOnboarding = !tenantSettings.onboarding_completed && !tenantSettings.onboarding_skipped;
+
+  // One setup-access read answers both "may this user be sent to onboarding" and the tenant-settings gate.
+  // Only an administrator is sent to workspace setup; other users work in the workspace as configured so far
+  // instead of being stuck on a wizard they cannot complete.
+  const canRunOnboardingRequest = productUsesWorkspaceOnboarding(productCode)
+    ? getWorkspaceSetupAccess().then(access => access.canRun).catch(() => false)
+    : Promise.resolve(false);
+  const onboardingRequest = (async () => {
+    let needsOnboarding = false;
+    let onboardingResolvedServerSide = false;
+    try {
+      if (!productUsesWorkspaceOnboarding(productCode)) {
         onboardingResolvedServerSide = true;
+      } else if (!(await canRunOnboardingRequest)) {
+        // Users who cannot run setup (e.g. co-managed seats without settings
+        // permission) are never sent to onboarding; don't read tenant settings.
+        onboardingResolvedServerSide = true;
+      } else {
+        const tenantSettings = await getTenantSettings();
+        if (tenantSettings) {
+          needsOnboarding = !tenantSettings.onboarding_completed && !tenantSettings.onboarding_skipped;
+          onboardingResolvedServerSide = true;
+        }
       }
+    } catch (error) {
+      console.error('Failed to load tenant settings for onboarding check:', error);
     }
-  } catch (error) {
-    console.error('Failed to load tenant settings for onboarding check:', error);
-  }
-  // Only an administrator is sent to workspace setup; other users work in the
-  // workspace as configured so far instead of being stuck on a wizard they
-  // cannot complete.
-  const canRunOnboarding = productUsesWorkspaceOnboarding(productCode) && await getWorkspaceSetupAccess().then(access => access.canRun).catch(() => false);
-  needsOnboarding = needsOnboarding && canRunOnboarding;
+    return { needsOnboarding, onboardingResolvedServerSide };
+  })();
 
   const selfHostRequest = isSelfHostLicensing();
   const directoryShell = pathname && isDirectoryListRoute(pathname) &&
     productCode !== 'algadesk' && productCode !== 'co_managed' && session.user.id && session.user.tenant
       ? (await import('@/lib/loadDirectoryShell')).loadDirectoryShell(session.user.id, session.user.tenant, selfHostRequest)
       : undefined;
-  const locale = await getHierarchicalLocaleAction();
-  const preloadedLocaleResources = await preloadLocaleResources(locale).catch(() => undefined);
-  // Only self-host installs carry a license_state row; gate the trial/expiry
-  // banner here so it never mounts (or calls getLicenseStatus) on hosted/SaaS.
-  const selfHostLicensing = await selfHostRequest;
-  const currencyCode = await getTenantDefaultCurrencyCode().catch(() => 'USD');
-  // Digit order / separator / clock follow the tenant's country, never the language.
-  const dateFormat = await getDateFormatPreference().catch(() => SYSTEM_DATE_FORMAT);
-  // Seeds every "Don't notify the customer" checkbox in the MSP portal. A
-  // failed read falls back to the unticked default rather than blocking the shell.
-  const dontNotifyCustomerDefault = await getDontNotifyCustomerDefaultAction().catch(() => false);
-
+  const localeRequest = getHierarchicalLocaleAction().then(async (locale) => ({
+    locale,
+    preloadedLocaleResources: await preloadLocaleResources(locale).catch(() => undefined),
+  }));
   const tenantId = session.user.tenant;
-  const { mspWhiteLabel, tenantBranding } = tenantId
-    ? await loadMspWhiteLabel(tenantId)
-    : { mspWhiteLabel: false, tenantBranding: null };
+  const [
+    workspaceNotice,
+    canRunOnboardingResolved,
+    { needsOnboarding: needsOnboardingRaw, onboardingResolvedServerSide },
+    { locale, preloadedLocaleResources },
+    // Only self-host installs carry a license_state row; gate the trial/expiry
+    // banner here so it never mounts (or calls getLicenseStatus) on hosted/SaaS.
+    selfHostLicensing,
+    currencyCode,
+    // Digit order / separator / clock follow the tenant's country, never the language.
+    dateFormat,
+    // Seeds every "Don't notify the customer" checkbox in the MSP portal. A
+    // failed read falls back to the unticked default rather than blocking the shell.
+    dontNotifyCustomerDefault,
+    { mspWhiteLabel, tenantBranding },
+  ] = await Promise.all([
+    workspaceNoticeRequest,
+    canRunOnboardingRequest,
+    onboardingRequest,
+    localeRequest,
+    selfHostRequest,
+    getTenantDefaultCurrencyCode().catch(() => 'USD'),
+    getDateFormatPreference().catch(() => SYSTEM_DATE_FORMAT),
+    getDontNotifyCustomerDefaultAction().catch(() => false),
+    tenantId
+      ? loadMspWhiteLabel(tenantId)
+      : Promise.resolve({ mspWhiteLabel: false, tenantBranding: null }),
+  ]);
+  const canRunOnboarding = productUsesWorkspaceOnboarding(productCode) && canRunOnboardingResolved;
+  const needsOnboarding = needsOnboardingRaw && canRunOnboarding;
   const mspBranding = resolveMspBranding(tenantBranding, { isEnterprise, mspWhiteLabel });
 
   // The time-entry dialog's mode comes from the principal resolved above, exactly as `surfaceKind` does. It wraps
