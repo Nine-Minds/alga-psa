@@ -20,6 +20,10 @@ export function loadDirectoryShell(userId: string, tenant: string, selfHost: Pro
     DATA_TABLE_PAGE_SIZES_PREFERENCE_KEY,
   ]).catch((): Record<string, unknown> => ({}));
 
+  const licenseStatus = selfHost
+    .then(async (isSelfHost) => (isSelfHost ? await getLicenseStatus() : null))
+    .catch(() => null);
+
   return {
     inbox: {
       tenant,
@@ -42,11 +46,11 @@ export function loadDirectoryShell(userId: string, tenant: string, selfHost: Pro
     })).catch(() => null),
     canManageAccount: checkAccountManagementPermission().catch(() => false),
     permissions: getCurrentUserPermissions().catch(() => []),
-    selfHostMode: selfHost.then(async (isSelfHost) => {
-      if (!isSelfHost) return false;
-      const status = await getLicenseStatus();
-      return !isActionPermissionError(status) && status.selfHostMode;
-    }).catch(() => false),
+    // One status read serves the sidebar flag and seeds the license banner, which would otherwise
+    // fetch the same status from the browser after hydration.
+    licenseStatus,
+    selfHostMode: licenseStatus.then((status) => !!status && !isActionPermissionError(status) && status.selfHostMode)
+      .catch(() => false),
     aiAssistant: isExperimentalFeatureEnabled('aiAssistant').catch(() => false),
     shortcuts: preferences.then((values) => {
       const value = values[KEYBOARD_SHORTCUTS_PREFERENCE_KEY];

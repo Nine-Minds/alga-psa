@@ -222,7 +222,7 @@ export function MspLayoutClient({
   const isAlgaDesk = productCode === 'algadesk';
   // Rendered by the shell inside its flex column: the shell root is `fixed inset-0`
   // and would paint over a banner placed beside it.
-  const licenseBanner = canShowLicenseBanner ? <LicenseBanner /> : null;
+  const licenseBanner = canShowLicenseBanner ? <LicenseBanner initialStatus={directoryShell?.licenseStatus} /> : null;
 
   const content = shouldForceOnboarding && !isOnboardingPage ? (
     <OnboardingRedirectFallback />

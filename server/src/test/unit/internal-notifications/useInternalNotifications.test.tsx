@@ -196,3 +196,23 @@ it('delivers a telephony ring to the card over the same authenticated signal cha
   await ring('ringing', new Date(Date.now() - 120_000).toISOString());
   expect(result.current.incomingCall).toBeNull();
 });
+
+it('shares one token request and one socket between the bell and the ring-only instance, and closes it with the last subscriber', async () => {
+  const bell = renderHook(() => useInternalNotifications({ tenant, userId }));
+  const ring = renderHook(() => useInternalNotifications({ tenant, userId, limit: 1, enablePolling: false, enableInbox: false }));
+  await waitFor(() => expect(bell.result.current.isConnected).toBe(true));
+  await waitFor(() => expect(ring.result.current.isConnected).toBe(true));
+  expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  expect(mocks.providers).toHaveLength(1);
+
+  // A signal reaches both; only the bell reads the inbox.
+  const call = { callId: 'call-1', participantId: 'p-1', dn: '101', contact: null };
+  await act(async () => { mocks.providers[0].options.onStateless({ payload: JSON.stringify({ type: 'telephony.incoming_call', entry: { event: 'ringing', call, receivedAt: new Date().toISOString() } }) }); });
+  expect(ring.result.current.incomingCall).toMatchObject({ event: 'ringing', call });
+
+  const socket = mocks.providers[0].configuration.websocketProvider.destroy;
+  bell.unmount();
+  expect(socket).not.toHaveBeenCalled();
+  ring.unmount();
+  expect(socket).toHaveBeenCalledOnce();
+});

@@ -4,8 +4,6 @@
 	
 	
 	import { useState, useEffect, useCallback, useRef } from 'react';
-	import * as Y from 'yjs';
-	import { HocuspocusProvider } from '@hocuspocus/provider';
 import { useActionPolling } from '@alga-psa/ui/hooks';
 import type {
   InternalNotification,
@@ -17,6 +15,7 @@ import {
   markAllAsReadAction,
 	} from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
 import { reduceIncomingCall, type IncomingCallEntry } from './incomingCall';
+import { subscribeNotificationSignals } from './notificationSignalTransport';
 	
 	// Choose the Hocuspocus URL from the build environment, never the hostname,
 	// so a dev server reached over a LAN/tailnet address still targets the
@@ -45,11 +44,6 @@ import { reduceIncomingCall, type IncomingCallEntry } from './incomingCall';
 	  return `${protocol}//${window.location.host}/hocuspocus`;
 	};
 	const POLLING_INTERVAL = 30000;
-	const MAX_RECONNECT_DELAY = 30000;
-	const INITIAL_RECONNECT_DELAY = 1000;
-	// Tokens live 300s (hocuspocus caps exp - iat at 300). Reconnect with a fresh
-	// one shortly before expiry: ~285s, not the 55s a 60s token would force.
-	const TOKEN_ROTATION_LEAD_MS = 15000;
 
 export interface InternalNotificationsSeed {
   tenant: string;
@@ -185,130 +179,28 @@ export function useInternalNotifications(
     setIncomingCall(null);
     if (!url || !tenant || !userId) return undefined;
 
-    let disposed = false;
-    let generation = 0;
-    let delay = INITIAL_RECONNECT_DELAY;
-    let provider: HocuspocusProvider | undefined;
-    let ydoc: Y.Doc | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    const destroy = () => {
-      const old = provider;
-      provider = undefined;
-      old?.destroy();
-      // This provider owns its socket. Hocuspocus v2 detaches the document but
-      // leaves the socket's connection-check interval alive after destroy().
-      old?.configuration.websocketProvider.destroy();
-      ydoc?.destroy();
-      ydoc = undefined;
-    };
-
-    const schedule = (wait: number) => {
-      if (disposed) return;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        void connect();
-      }, wait);
-    };
-
-    const backoff = () => {
-      schedule(delay);
-      delay = Math.min(MAX_RECONNECT_DELAY, delay * 2);
-    };
-
-    const connect = async () => {
-      const attempt = ++generation;
-      destroy();
-      setIsConnected(false);
-      try {
-        // A fresh token per connection: the signer only mints for a live session.
-        const response = await fetch('/api/notifications/live-token', {
-          credentials: 'include',
-          cache: 'no-store',
-        });
-        if (!response.ok) throw new Error('Notification stream authentication failed');
-        const access = (await response.json()) as {
-          token: string;
-          tenant: string;
-          userId: string;
-          expiresAt: number;
-          expiresInMs: number;
-        };
-        const receivedAt = Date.now();
-        if (disposed || attempt !== generation) return;
-        if (
-          !access.token ||
-          access.tenant !== tenant ||
-          access.userId !== userId ||
-          // Relative to the server's clock; expiresAt is never compared with the browser's.
-          !Number.isFinite(access.expiresInMs) ||
-          access.expiresInMs <= 0
-        ) {
-          throw new Error('Invalid notification stream identity');
-        }
-
-        ydoc = new Y.Doc();
-        const next: HocuspocusProvider = new HocuspocusProvider({
-          url,
-          name: `notification-signals:${tenant}:${userId}`,
-          document: ydoc,
-          // The server's onAuthenticate hook makes it wait for an Auth protocol
-          // message, which the provider only sends when `token` is set. The URL
-          // parameter stays: the signal validator re-checks ?token= per room.
-          token: access.token,
-          parameters: { token: access.token },
-          connect: false,
-          onConnect: () => {
-            if (disposed || provider !== next) return;
-            setIsConnected(true);
-            delay = INITIAL_RECONNECT_DELAY;
-            void refreshNow();
-          },
-          onDisconnect: () => {
-            if (disposed || provider !== next) return;
-            setIsConnected(false);
-            backoff();
-          },
-          onStateless: ({ payload }) => {
-            if (disposed || provider !== next) return;
-            let signal: { type?: string; entry?: unknown } | null = null;
-            try {
-              signal = JSON.parse(payload);
-            } catch {
-              return; // Ignore malformed hints.
-            }
-            if (signal?.type === 'notifications.changed') {
-              void refreshNow();
-              return;
-            }
-            // The ring is transient UI state on the same per-connection filtered
-            // stateless channel. It is never merged into the inbox nor read back
-            // from a document, so no later connection can replay it.
-            if (signal?.type === 'telephony.incoming_call') {
-              setIncomingCall((current) => reduceIncomingCall(current, signal!.entry));
-            }
-          },
-        });
-        provider = next;
-        // Nothing in the Yjs document is trusted or read: the socket carries
-        // only a request to refresh (inbox) or the transient ring.
-        next.connect();
-        schedule(Math.max(1000, receivedAt + access.expiresInMs - TOKEN_ROTATION_LEAD_MS - Date.now()));
-      } catch {
-        if (!disposed && attempt === generation) {
-          backoff();
+    // The socket is shared by every hook instance for this identity (bell and incoming-call surface).
+    return subscribeNotificationSignals({ url, tenant, userId }, {
+      onConnectionChange: (connected) => {
+        setIsConnected(connected);
+        if (connected) void refreshNow();
+      },
+      onAttemptFailed: () => {
+        void refreshNow();
+      },
+      onSignal: (signal) => {
+        if (signal.type === 'notifications.changed') {
           void refreshNow();
+          return;
         }
-      }
-    };
-
-    void connect();
-    return () => {
-      disposed = true;
-      generation++;
-      if (timer) clearTimeout(timer);
-      destroy();
-    };
+        // The ring is transient UI state on the same per-connection filtered
+        // stateless channel. It is never merged into the inbox nor read back
+        // from a document, so no later connection can replay it.
+        if (signal.type === 'telephony.incoming_call') {
+          setIncomingCall((current) => reduceIncomingCall(current, signal.entry));
+        }
+      },
+    });
   }, [tenant, userId, refreshNow]);
 
   const markAsRead = useCallback(
