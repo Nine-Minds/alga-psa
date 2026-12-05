@@ -6,7 +6,7 @@
  * containers (steps, repeatable groups). Both are new rows in this table, nothing more.
  */
 import type { FieldTypeKey } from '@alga-psa/ui/form-fields';
-import type { BasicFormField } from '@alga-psa/forms';
+import { normalizeRatingConfig, type BasicFormField } from '@alga-psa/forms';
 
 /** Palette categories, in the order the pane shows them. */
 export const FORM_PALETTE_CATEGORY_ORDER = [
@@ -38,6 +38,7 @@ export const FORM_PALETTE_ENTRIES: readonly FormPaletteEntry[] = [
   { id: 'radio', category: 'choices', icon: 'CircleDot', sortOrder: 2 },
   { id: 'multi-select', category: 'choices', icon: 'ListChecks', sortOrder: 3 },
   { id: 'checkbox', category: 'choices', icon: 'CheckSquare', sortOrder: 4 },
+  { id: 'rating', category: 'choices', icon: 'Star', sortOrder: 5 },
 
   { id: 'number', category: 'datesAndNumbers', icon: 'Hash', sortOrder: 1 },
   { id: 'date', category: 'datesAndNumbers', icon: 'Calendar', sortOrder: 2 },
@@ -72,6 +73,11 @@ export function buildPaletteElement(
   }
   if (type === 'callout') {
     element.display = { tone: 'info' };
+  }
+  if (type === 'rating') {
+    // A rating always arrives complete: the renderer, the survey email and the
+    // submit validation all read its scale.
+    element.rating = normalizeRatingConfig(undefined);
   }
   return element;
 }

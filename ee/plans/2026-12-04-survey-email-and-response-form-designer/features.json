@@ -211,8 +211,8 @@
     "prdRefs": [
       "B2"
     ],
-    "implemented": false,
-    "description": "A 'rating' field type in @alga-psa/ui/form-fields: kind input, number value, control rendering the tiles from ratingMarks.ts, configuration on field.rating { type, scale, labels }; normalization and validation in @alga-psa/forms; an inspector that edits type (stars/numbers/emojis), scale (3/5/10), labels and the question text"
+    "implemented": true,
+    "description": "A 'rating' field type in @alga-psa/ui/form-fields: kind input, number value, control rendering the tiles from ratingMarks.ts, configuration on field.rating { type, scale, labels }; normalization and validation in @alga-psa/forms; an inspector that edits type (stars/numbers/emojis), scale (3/5/10), labels and the question text Reached from the palette's Choices group; the question text is the element's label, as for every other input. `ratingChoices` in `@alga-psa/ui/form-fields` is what both the control and the inspector's label editor iterate."
   },
   {
     "id": "F024",
@@ -220,8 +220,8 @@
     "prdRefs": [
       "B2"
     ],
-    "implemented": false,
-    "description": "Survey rating invariants enforced twice: validateSurveyFormSchema (exactly one rating element, required, no visibleWhen, not hideable, reorderable to any position) and the builder host constraints (not deletable, not hideable, not conditional in the UI)"
+    "implemented": true,
+    "description": "Survey rating invariants enforced twice: validateSurveyFormSchema (exactly one rating element, required, no visibleWhen, not hideable, reorderable to any position) and the builder host constraints (not deletable, not hideable, not conditional in the UI) `validateSurveyFormSchema` + `enforceSurveyRatingInvariants` + `surveyElementConstraints` live in `packages/surveys/src/lib/surveyFormSchema.ts`; the builder honours the constraints through `FormBuilderHost.constraintsFor` (the survey host that supplies them arrives with the designer route, F028)."
   },
   {
     "id": "F025",

@@ -104,7 +104,8 @@
         "section": "Sectie",
         "text": "Toelichting",
         "callout": "Uitgelichte notitie",
-        "divider": "Scheidingslijn"
+        "divider": "Scheidingslijn",
+        "rating": "Beoordeling"
       },
       "visibility": {
         "title": "Tonen wanneer…",
@@ -650,6 +651,9 @@
       },
       "divider": {
         "description": "Een lijn tussen elementen"
+      },
+      "rating": {
+        "description": "Een score op een schaal, als emoji, sterren of cijfers"
       }
     },
     "inspector": {
@@ -753,7 +757,19 @@
       "legacyRuleOutsideBuilder": "Dit element heeft ook een regel buiten de bouwer, die blijft gelden.",
       "renameBreaksTemplates": "Het ticketonderwerp of de omschrijving verwijst nog naar ‘{{key}}’. Werk dat bij op de aanvraagpagina.",
       "renameKeyEmpty": "Een antwoordsleutel mag niet leeg zijn. De vorige sleutel blijft in gebruik.",
-      "renameKeyTaken": "Een andere vraag gebruikt de antwoordsleutel ‘{{key}}’ al. De vorige sleutel blijft in gebruik."
+      "renameKeyTaken": "Een andere vraag gebruikt de antwoordsleutel ‘{{key}}’ al. De vorige sleutel blijft in gebruik.",
+      "rating": {
+        "title": "Beoordeling",
+        "description": "De schaal waarop deze vraag wordt beantwoord. De tekens en teksten zijn ook die van de uitnodigingsmail.",
+        "marks": "Tekens",
+        "marksOptions": {
+          "stars": "Sterren",
+          "numbers": "Cijfers",
+          "emojis": "Emoji's"
+        },
+        "scale": "Schaal",
+        "scaleOption": "1 tot {{scale}}"
+      }
     },
     "tryIt": {
       "banner": "Antwoorden op dit scherm worden nergens bewaard. Regels en controles werken precies zoals bij een klant.",

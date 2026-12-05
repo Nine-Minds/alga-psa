@@ -104,7 +104,8 @@
         "section": "Section",
         "text": "Instructions",
         "callout": "Highlighted note",
-        "divider": "Divider"
+        "divider": "Divider",
+        "rating": "Rating"
       },
       "visibility": {
         "title": "Show when…",
@@ -650,6 +651,9 @@
       },
       "divider": {
         "description": "A line between elements"
+      },
+      "rating": {
+        "description": "A score on a scale, shown as emoji, stars or numbers"
       }
     },
     "inspector": {
@@ -753,7 +757,19 @@
       "legacyRuleOutsideBuilder": "This element also has a rule set outside the builder, which keeps applying.",
       "renameBreaksTemplates": "The ticket subject or description still refers to \"{{key}}\". Update it on the request page.",
       "renameKeyEmpty": "An answer key cannot be blank. The previous key is still in use.",
-      "renameKeyTaken": "Another question already uses the answer key \"{{key}}\". The previous key is still in use."
+      "renameKeyTaken": "Another question already uses the answer key \"{{key}}\". The previous key is still in use.",
+      "rating": {
+        "title": "Rating",
+        "description": "The scale this question is answered on. Its marks and wording are also what the invitation email shows.",
+        "marks": "Marks",
+        "marksOptions": {
+          "stars": "Stars",
+          "numbers": "Numbers",
+          "emojis": "Emoji"
+        },
+        "scale": "Scale",
+        "scaleOption": "1 to {{scale}}"
+      }
     },
     "tryIt": {
       "banner": "Answers on this screen go nowhere. Rules and checks behave exactly as they will for a client.",

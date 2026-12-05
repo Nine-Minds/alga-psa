@@ -1,9 +1,13 @@
 import {
+  DEFAULT_RATING_LABELS,
   FIELD_TYPE_REGISTRY,
+  RATING_SCALES,
+  RATING_TYPES,
   getFieldElementKind,
   getFieldType,
   normalizeFieldValidationRules,
   type FieldElementKind,
+  type FieldRatingConfig,
   type FieldTypeKey,
   type FieldValidationRules,
 } from '@alga-psa/ui/form-fields';
@@ -80,6 +84,8 @@ export interface BasicFormField {
    * answer, so it is never a rule *source*.
    */
   visibleWhen?: ElementVisibilityRule[];
+  /** A rating element's marks, scale and per-score wording. Absent on every other type. */
+  rating?: FieldRatingConfig;
   /** Phase 2: where a choice field's options come from. Carried through, never written here. */
   optionSource?: Record<string, unknown>;
   /** Later phase: the record field an answer lands in. Carried through, never written here. */
@@ -246,6 +252,37 @@ function normalizeFormSettings(raw: unknown): BasicFormSettings | undefined {
   return Object.keys(settings).length > 0 ? settings : undefined;
 }
 
+export const DEFAULT_RATING_TYPE = 'emojis';
+export const DEFAULT_RATING_SCALE = 5;
+
+/**
+ * A rating element's settings, always complete: the renderer, the survey email
+ * and the submit validation all read the scale, so it is never left to a
+ * caller's own default. An unshipped scale or an unknown mark falls back
+ * rather than throwing — a stored form must keep rendering.
+ */
+export function normalizeRatingConfig(raw: unknown): FieldRatingConfig {
+  const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const type = RATING_TYPES.includes(source.type as never) ? (source.type as string) : DEFAULT_RATING_TYPE;
+  const scaleNumber = Number(source.scale);
+  const scale = RATING_SCALES.includes(scaleNumber as never) ? scaleNumber : DEFAULT_RATING_SCALE;
+  const labels: Record<string, string> = {};
+  const rawLabels =
+    source.labels && typeof source.labels === 'object' && !Array.isArray(source.labels)
+      ? (source.labels as Record<string, unknown>)
+      : {};
+  for (let score = 1; score <= scale; score += 1) {
+    const key = String(score);
+    const authored = rawLabels[key];
+    const label =
+      typeof authored === 'string' && authored.trim().length > 0
+        ? authored.trim()
+        : (DEFAULT_RATING_LABELS[scale]?.[key] ?? key);
+    labels[key] = label;
+  }
+  return { type, scale, labels };
+}
+
 export function normalizeBasicFormSchema(schema: unknown): BasicFormSchema {
   if (!schema || typeof schema !== 'object' || !Array.isArray((schema as any).fields)) {
     return { fields: [] };
@@ -343,6 +380,10 @@ export function normalizeBasicFormSchema(schema: unknown): BasicFormSchema {
     const visibleWhen = parseElementVisibilityRules((raw as any).visibleWhen);
     if (visibleWhen.length > 0) {
       field.visibleWhen = visibleWhen;
+    }
+
+    if (type === 'rating') {
+      field.rating = normalizeRatingConfig((raw as any).rating);
     }
 
     // Phase 2 / later extension points: preserved verbatim, never interpreted here.

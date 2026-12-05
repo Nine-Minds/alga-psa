@@ -126,7 +126,7 @@
       "F023",
       "F024"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "Rating-block invariants: a survey schema with zero or two rating elements is refused, one with the rating element optional, hidden or carrying visibleWhen is refused, the same schema with the rating element moved to the last position is accepted, and the builder host reports the element as not deletable / not hideable / not conditional"
   },
   {

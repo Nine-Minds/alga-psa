@@ -104,7 +104,8 @@
         "section": "Seção",
         "text": "Instruções",
         "callout": "Nota em destaque",
-        "divider": "Separador"
+        "divider": "Separador",
+        "rating": "Avaliação"
       },
       "visibility": {
         "title": "Mostrar quando…",
@@ -650,6 +651,9 @@
       },
       "divider": {
         "description": "Uma linha entre elementos"
+      },
+      "rating": {
+        "description": "Uma nota em uma escala, em emojis, estrelas ou números"
       }
     },
     "inspector": {
@@ -753,7 +757,19 @@
       "legacyRuleOutsideBuilder": "Este elemento também tem uma regra definida fora do construtor, que continua a aplicar-se.",
       "renameBreaksTemplates": "O assunto ou a descrição do ticket ainda faz referência a «{{key}}». Atualize-o na página do pedido.",
       "renameKeyEmpty": "A chave de resposta não pode estar vazia. A chave anterior continua em uso.",
-      "renameKeyTaken": "Outra pergunta já usa a chave de resposta «{{key}}». A chave anterior continua em uso."
+      "renameKeyTaken": "Outra pergunta já usa a chave de resposta «{{key}}». A chave anterior continua em uso.",
+      "rating": {
+        "title": "Avaliação",
+        "description": "A escala usada para responder a esta pergunta. Seus símbolos e textos também aparecem no e-mail de convite.",
+        "marks": "Símbolos",
+        "marksOptions": {
+          "stars": "Estrelas",
+          "numbers": "Números",
+          "emojis": "Emojis"
+        },
+        "scale": "Escala",
+        "scaleOption": "1 a {{scale}}"
+      }
     },
     "tryIt": {
       "banner": "As respostas desta tela não são guardadas. Regras e verificações funcionam como para um cliente.",

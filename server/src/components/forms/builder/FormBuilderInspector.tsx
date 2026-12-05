@@ -15,7 +15,10 @@ import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomS
 import { useFormBuilderTranslation } from './i18n';
 import {
   FieldInputControl,
+  RATING_SCALES,
+  RATING_TYPES,
   getFieldType,
+  ratingChoices,
   validateFieldValue,
   type FieldValidationRuleKey,
 } from '@alga-psa/ui/form-fields';
@@ -24,6 +27,7 @@ import {
   collectFormAppearanceWarnings,
   isBasicFormWidth,
   normalizeHexColor,
+  normalizeRatingConfig,
   type BasicFormField,
   type BasicFormFieldOption,
   type BasicFormSettings,
@@ -283,6 +287,7 @@ export function FormBuilderInspector({
 
   const definition = getFieldType(element.type);
   const isDisplay = definition?.kind === 'display';
+  const rating = element.type === 'rating' ? normalizeRatingConfig(element.rating) : {};
   const typeLabel = t(`editor.form.types.${element.type}`, { defaultValue: element.type });
   const validation = element.validation ?? {};
   const validationRules = definition?.validationRules ?? [];
@@ -434,6 +439,58 @@ export function FormBuilderInspector({
           />
         ) : null}
       </InspectorGroup>
+
+      {element.type === 'rating' ? (
+        <InspectorGroup
+          title={t('formBuilder.inspector.rating.title')}
+          description={t('formBuilder.inspector.rating.description')}
+        >
+          <CustomSelect
+            id="service-request-form-builder-rating-type"
+            label={t('formBuilder.inspector.rating.marks')}
+            value={rating.type ?? 'emojis'}
+            options={RATING_TYPES.map((type) => ({
+              value: type,
+              label: t(`formBuilder.inspector.rating.marksOptions.${type}`),
+            }))}
+            onValueChange={(value) => onChange({ rating: normalizeRatingConfig({ ...rating, type: value }) })}
+          />
+          <CustomSelect
+            id="service-request-form-builder-rating-scale"
+            label={t('formBuilder.inspector.rating.scale')}
+            value={String(rating.scale ?? 5)}
+            options={RATING_SCALES.map((scale) => ({
+              value: String(scale),
+              label: t('formBuilder.inspector.rating.scaleOption', { scale }),
+            }))}
+            onValueChange={(value) =>
+              // Changing the scale keeps the wording the author typed for the
+              // scores that still exist and fills the rest from the defaults.
+              onChange({ rating: normalizeRatingConfig({ ...rating, scale: Number(value) }) })
+            }
+          />
+          {ratingChoices(rating).map((choice) => (
+            <Input
+              key={choice.score}
+              id={`service-request-form-builder-rating-label-${choice.score}`}
+              label={`${choice.mark} ${choice.score}`}
+              containerClassName="mb-0"
+              value={rating.labels?.[String(choice.score)] ?? ''}
+              onChange={(event) =>
+                onChange(
+                  {
+                    rating: normalizeRatingConfig({
+                      ...rating,
+                      labels: { ...rating.labels, [String(choice.score)]: event.target.value },
+                    }),
+                  },
+                  { coalesceId: `rating.${element.key}.${choice.score}` }
+                )
+              }
+            />
+          ))}
+        </InspectorGroup>
+      ) : null}
 
       {!isDisplay ? (
         <InspectorGroup title={t('formBuilder.inspector.asking')}>

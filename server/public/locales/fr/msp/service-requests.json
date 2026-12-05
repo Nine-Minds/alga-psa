@@ -104,7 +104,8 @@
         "section": "Section",
         "text": "Consignes",
         "callout": "Encadré",
-        "divider": "Séparateur"
+        "divider": "Séparateur",
+        "rating": "Évaluation"
       },
       "visibility": {
         "title": "Afficher quand…",
@@ -650,6 +651,9 @@
       },
       "divider": {
         "description": "Une ligne entre les éléments"
+      },
+      "rating": {
+        "description": "Une note sur une échelle, en émojis, étoiles ou chiffres"
       }
     },
     "inspector": {
@@ -753,7 +757,19 @@
       "legacyRuleOutsideBuilder": "Cet élément a aussi une règle définie hors du générateur, qui continue de s’appliquer.",
       "renameBreaksTemplates": "L’objet ou la description du ticket fait encore référence à « {{key}} ». Mettez-le à jour sur la page de la demande.",
       "renameKeyEmpty": "Une clé de réponse ne peut pas être vide. La clé précédente reste en place.",
-      "renameKeyTaken": "Une autre question utilise déjà la clé de réponse « {{key}} ». La clé précédente reste en place."
+      "renameKeyTaken": "Une autre question utilise déjà la clé de réponse « {{key}} ». La clé précédente reste en place.",
+      "rating": {
+        "title": "Évaluation",
+        "description": "L'échelle sur laquelle cette question est notée. Ses symboles et son libellé sont aussi ceux de l'e-mail d'invitation.",
+        "marks": "Symboles",
+        "marksOptions": {
+          "stars": "Étoiles",
+          "numbers": "Chiffres",
+          "emojis": "Émojis"
+        },
+        "scale": "Échelle",
+        "scaleOption": "1 à {{scale}}"
+      }
     },
     "tryIt": {
       "banner": "Les réponses saisies ici ne sont enregistrées nulle part. Les règles et vérifications se comportent comme pour un client.",

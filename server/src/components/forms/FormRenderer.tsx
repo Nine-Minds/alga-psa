@@ -200,6 +200,7 @@ export function FormRenderer({
           value={values[key]}
           onChange={(next) => onValueChange(key, next)}
           options={element.options}
+          rating={element.rating}
           placeholder={element.placeholder}
           required={Boolean(element.required)}
           disabled={disabled}

@@ -104,7 +104,8 @@
         "section": "Abschnitt",
         "text": "Hinweistext",
         "callout": "Hervorgehobener Hinweis",
-        "divider": "Trennlinie"
+        "divider": "Trennlinie",
+        "rating": "Bewertung"
       },
       "visibility": {
         "title": "Anzeigen, wenn…",
@@ -650,6 +651,9 @@
       },
       "divider": {
         "description": "Eine Linie zwischen Elementen"
+      },
+      "rating": {
+        "description": "Eine Note auf einer Skala, als Emoji, Sterne oder Zahlen"
       }
     },
     "inspector": {
@@ -753,7 +757,19 @@
       "legacyRuleOutsideBuilder": "Für dieses Element gibt es außerdem eine Regel außerhalb des Builders, die weiterhin gilt.",
       "renameBreaksTemplates": "Der Ticket-Betreff oder die Beschreibung verweist weiterhin auf „{{key}}“. Bitte auf der Anfrageseite anpassen.",
       "renameKeyEmpty": "Ein Antwortschlüssel darf nicht leer sein. Der bisherige Schlüssel bleibt bestehen.",
-      "renameKeyTaken": "Eine andere Frage verwendet den Antwortschlüssel „{{key}}“ bereits. Der bisherige Schlüssel bleibt bestehen."
+      "renameKeyTaken": "Eine andere Frage verwendet den Antwortschlüssel „{{key}}“ bereits. Der bisherige Schlüssel bleibt bestehen.",
+      "rating": {
+        "title": "Bewertung",
+        "description": "Die Skala, auf der diese Frage beantwortet wird. Ihre Zeichen und Texte erscheinen auch in der Einladungs-E-Mail.",
+        "marks": "Zeichen",
+        "marksOptions": {
+          "stars": "Sterne",
+          "numbers": "Zahlen",
+          "emojis": "Emojis"
+        },
+        "scale": "Skala",
+        "scaleOption": "1 bis {{scale}}"
+      }
     },
     "tryIt": {
       "banner": "Antworten auf diesem Bildschirm werden nirgends gespeichert. Regeln und Prüfungen verhalten sich genau wie beim Kunden.",

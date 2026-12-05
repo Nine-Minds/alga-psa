@@ -1,0 +1,100 @@
+/**
+ * The rating block is the one element of a survey form the author cannot
+ * remove, hide, make optional or make conditional — and the one they can move
+ * anywhere, including the bottom.
+ */
+import { normalizeBasicFormSchema } from '@alga-psa/forms';
+import { describe, expect, it } from 'vitest';
+
+import {
+  enforceSurveyRatingInvariants,
+  getSurveyRatingElement,
+  surveyElementConstraints,
+  validateSurveyFormSchema,
+} from './surveyFormSchema';
+
+const rating = (overrides: Record<string, unknown> = {}) => ({
+  key: 'rating',
+  type: 'rating',
+  label: 'How did we do?',
+  required: true,
+  rating: { type: 'emojis', scale: 5 },
+  ...overrides,
+});
+
+const comment = { key: 'comment', type: 'long-text', label: 'Anything else?' };
+
+const schemaOf = (fields: unknown[]) => normalizeBasicFormSchema({ fields });
+
+describe('survey form invariants', () => {
+  it('accepts exactly one required, unconditional rating block', () => {
+    expect(validateSurveyFormSchema(schemaOf([rating(), comment]))).toEqual([]);
+  });
+
+  it('accepts the rating block at the bottom of the form', () => {
+    const schema = schemaOf([comment, { key: 'note', type: 'text', label: 'Thanks' }, rating()]);
+    expect(validateSurveyFormSchema(schema)).toEqual([]);
+    expect(schema.fields.at(-1)?.key).toBe('rating');
+    expect(getSurveyRatingElement(schema.fields)?.key).toBe('rating');
+  });
+
+  it('refuses a form with no rating block', () => {
+    expect(validateSurveyFormSchema(schemaOf([comment]))).toEqual([{ code: 'rating-missing' }]);
+    expect(getSurveyRatingElement(schemaOf([comment]).fields)).toBeNull();
+  });
+
+  it('refuses two rating blocks', () => {
+    expect(
+      validateSurveyFormSchema(schemaOf([rating(), rating({ key: 'rating_two' })])),
+    ).toEqual([{ code: 'rating-duplicated', keys: ['rating', 'rating_two'] }]);
+  });
+
+  it('refuses an optional or conditional rating block', () => {
+    expect(validateSurveyFormSchema(schemaOf([rating({ required: false })]))).toEqual([
+      { code: 'rating-optional', key: 'rating' },
+    ]);
+    expect(
+      validateSurveyFormSchema(
+        schemaOf([comment, rating({ visibleWhen: [{ source: 'comment', operator: 'has-value' }] })]),
+      ),
+    ).toEqual([{ code: 'rating-conditional', key: 'rating' }]);
+  });
+
+  it('repairs a schema that arrived by another road, keeping the block where it sits', () => {
+    const repaired = enforceSurveyRatingInvariants(
+      schemaOf([
+        comment,
+        rating({
+          required: false,
+          visibleWhen: [{ source: 'comment', operator: 'has-value' }],
+          rating: { type: 'nonsense', scale: 7 },
+        }),
+        rating({ key: 'rating_two' }),
+      ]),
+    );
+    expect(repaired.fields.map((field) => field.key)).toEqual(['comment', 'rating']);
+    const block = getSurveyRatingElement(repaired.fields)!;
+    expect(block.required).toBe(true);
+    expect(block.visibleWhen).toBeUndefined();
+    // An unshipped scale and an unknown mark fall back rather than throwing.
+    expect(block.rating).toEqual({
+      type: 'emojis',
+      scale: 5,
+      labels: { '1': 'Very Poor', '2': 'Poor', '3': 'Average', '4': 'Good', '5': 'Excellent' },
+    });
+    expect(validateSurveyFormSchema(repaired)).toEqual([]);
+  });
+
+  it('pins the rating block in the builder and leaves every other element free', () => {
+    expect(surveyElementConstraints(schemaOf([rating()]).fields[0])).toEqual({
+      canDelete: false,
+      canCondition: false,
+      canMakeOptional: false,
+    });
+    expect(surveyElementConstraints(schemaOf([comment]).fields[0])).toEqual({
+      canDelete: true,
+      canCondition: true,
+      canMakeOptional: true,
+    });
+  });
+});

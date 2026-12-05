@@ -104,7 +104,8 @@
         "section": "Sezione",
         "text": "Istruzioni",
         "callout": "Nota in evidenza",
-        "divider": "Separatore"
+        "divider": "Separatore",
+        "rating": "Valutazione"
       },
       "visibility": {
         "title": "Mostra quando…",
@@ -650,6 +651,9 @@
       },
       "divider": {
         "description": "Una linea tra gli elementi"
+      },
+      "rating": {
+        "description": "Un punteggio su una scala, con emoji, stelle o numeri"
       }
     },
     "inspector": {
@@ -753,7 +757,19 @@
       "legacyRuleOutsideBuilder": "Questo elemento ha anche una regola impostata fuori dal generatore, che continua a valere.",
       "renameBreaksTemplates": "L'oggetto o la descrizione del ticket fa ancora riferimento a «{{key}}». Aggiornalo nella pagina della richiesta.",
       "renameKeyEmpty": "La chiave di risposta non può essere vuota. Resta in uso la chiave precedente.",
-      "renameKeyTaken": "Un’altra domanda usa già la chiave di risposta «{{key}}». Resta in uso la chiave precedente."
+      "renameKeyTaken": "Un’altra domanda usa già la chiave di risposta «{{key}}». Resta in uso la chiave precedente.",
+      "rating": {
+        "title": "Valutazione",
+        "description": "La scala con cui si risponde a questa domanda. I suoi simboli e i suoi testi sono anche quelli dell'e-mail di invito.",
+        "marks": "Simboli",
+        "marksOptions": {
+          "stars": "Stelle",
+          "numbers": "Numeri",
+          "emojis": "Emoticon"
+        },
+        "scale": "Scala",
+        "scaleOption": "da 1 a {{scale}}"
+      }
     },
     "tryIt": {
       "banner": "Le risposte su questa schermata non vengono salvate. Regole e controlli si comportano come per un cliente.",

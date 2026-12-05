@@ -166,6 +166,27 @@ describe('ServiceRequestFormRenderer layout', () => {
     expect(container.firstElementChild!.className).toContain('max-w-4xl');
   });
 
+  it('renders a rating element as its own marks and records the score', async () => {
+    const { onValueChange } = renderForm([
+      {
+        key: 'score',
+        type: 'rating',
+        label: 'How did we do?',
+        required: true,
+        rating: { type: 'emojis', scale: 3, labels: { '1': 'Poor', '2': 'Good', '3': 'Excellent' } },
+      },
+    ]);
+
+    const group = document.getElementById('request-service-field-score')!;
+    expect(group).toHaveAttribute('role', 'radiogroup');
+    expect(group.querySelectorAll('[role="radio"]')).toHaveLength(3);
+    expect(group).toHaveTextContent('😞');
+    expect(group).toHaveTextContent('Excellent');
+
+    await userEvent.click(screen.getByRole('radio', { name: '2 Good' }));
+    expect(onValueChange).toHaveBeenCalledWith('score', 2);
+  });
+
   it('leaves the host theming alone when the author set no colors', () => {
     // A6: an unstyled form must emit no inline color at all, or a dark-mode
     // host would end up with a light card it never asked for.
