@@ -3711,6 +3711,8 @@
         },
         "graceMinutes": "Karenzzeit (Minuten)",
         "saveAlerts": "Alarmsignale speichern",
+        "checkAlerts": "Zustände jetzt prüfen",
+        "alertsChecked": "Zustandsprüfung abgeschlossen: {{opened}} geöffnet, {{resolved}} geschlossen.",
         "alertsSaved": "Alarmsignale gespeichert.",
         "alertsHelp": "Die Signale für Updates und Schwachstellen benötigen die von Action1 gemeldeten Zählwerte, die die Endpunktliste nur bei aktivierten Patch-Zählwerten erfasst.",
         "capabilitiesHelp": "Endpunkte zugeordneter Organisationen werden mit ihrer installierten Software synchronisiert, pro Durchlauf eine Teilmenge der Endpunkte. Remote Desktop öffnet eine Action1-Browsersitzung für Windows-Endpunkte.",

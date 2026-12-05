@@ -3711,6 +3711,8 @@
         },
         "graceMinutes": "Periodo de gracia (minutos)",
         "saveAlerts": "Guardar señales de alerta",
+        "checkAlerts": "Comprobar estados ahora",
+        "alertsChecked": "Comprobación de estados finalizada: {{opened}} abiertos, {{resolved}} resueltos.",
         "alertsSaved": "Señales de alerta guardadas.",
         "alertsHelp": "Las señales de actualizaciones y vulnerabilidades necesitan que Action1 informe sus recuentos, que el listado de endpoints solo recoge cuando los recuentos de parches están activados.",
         "capabilitiesHelp": "Los endpoints de las organizaciones asignadas se sincronizan con su software instalado, un lote de endpoints por ejecución. Escritorio remoto abre una sesión de navegador de Action1 para los endpoints Windows.",

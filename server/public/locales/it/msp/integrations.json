@@ -3711,6 +3711,8 @@
         },
         "graceMinutes": "Periodo di tolleranza (minuti)",
         "saveAlerts": "Salva segnali di avviso",
+        "checkAlerts": "Controlla ora gli stati",
+        "alertsChecked": "Controllo degli stati completato: {{opened}} aperti, {{resolved}} risolti.",
         "alertsSaved": "Segnali di avviso salvati.",
         "alertsHelp": "I segnali relativi ad aggiornamenti e vulnerabilità richiedono i conteggi comunicati da Action1, che l’elenco degli endpoint raccoglie solo quando i conteggi delle patch sono attivi.",
         "capabilitiesHelp": "Gli endpoint delle organizzazioni mappate vengono sincronizzati con il software installato, un gruppo di endpoint per esecuzione. Desktop remoto apre una sessione Action1 nel browser per gli endpoint Windows.",

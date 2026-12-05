@@ -803,5 +803,48 @@
       "F070",
       "F073"
     ]
+  },
+  {
+    "id": "T096",
+    "description": "updateAction1AlertSettings turns settings.alertPolling.enabled on with the first signal, keeps it on while another signal is enabled, and retires it when the last one is cleared, merging rather than replacing intervalMinutes and lastPolledAt",
+    "implemented": true,
+    "featureIds": [
+      "F074"
+    ]
+  },
+  {
+    "id": "T097",
+    "description": "Against the emulator and a real database: with every signal off reconcileRmmPollingSchedules creates no rmm-alert-reconciliation schedule; saving one signal creates it for this tenant and integration, and rmmAlertReconciliationHandler then opens an ENDPOINT_OFFLINE ticket with no manual reconciliation call",
+    "implemented": true,
+    "featureIds": [
+      "F074",
+      "F059",
+      "F065"
+    ]
+  },
+  {
+    "id": "T098",
+    "description": "A mapping whose Action1 organization was deleted (404 on the fallback listing) leaves the sync completed and the device-sync strategy resolving, while a live organization that refuses its listing still fails the run",
+    "implemented": true,
+    "featureIds": [
+      "F075"
+    ]
+  },
+  {
+    "id": "T099",
+    "description": "runAction1AlertCheck runs one reconciliation cycle and reports opened/resolved counts, refuses before the connection test, refuses while every signal is off, and sanitizes a provider failure; the settings card renders the button and shows the cycle result",
+    "implemented": true,
+    "featureIds": [
+      "F076"
+    ]
+  },
+  {
+    "id": "T100",
+    "description": "Against the emulator: Check conditions now opens the ENDPOINT_OFFLINE ticket immediately, and the scheduled rmmAlertReconciliationHandler then resolves it on recovery",
+    "implemented": true,
+    "featureIds": [
+      "F076",
+      "F074"
+    ]
   }
 ]

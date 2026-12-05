@@ -53,20 +53,45 @@ export const getAction1Settings = action('read', async (_user, tenant) => {
 });
 
 /**
+ * Converge the recurring rmm-alert-reconciliation / rmm-device-sync jobs right
+ * after the desired state changes, instead of waiting for the 15-minute
+ * maintenance tick. Best effort: the periodic reconciler is the authority.
+ */
+// LEVERAGE: pattern rmm-provider-registration — each provider's connect/disconnect action re-invokes the schedule reconciler by hand
+async function convergePollingSchedulesBestEffort(): Promise<void> {
+  try {
+    const { reconcileRmmPollingSchedules } = await import('@alga-psa/jobs/handlers/rmmAlertPollingHandlers');
+    const { initializeJobRunner } = await import('server/src/lib/jobs/initializeJobRunner');
+    await reconcileRmmPollingSchedules(await initializeJobRunner());
+  } catch {
+    // The periodic reconciler converges schedules on its next tick.
+  }
+}
+
+/**
  * The four condition signals are opt-in per integration, each with its own
  * grace period. They are stored under `settings.action1.alerts` and merged in
- * place so the device-sync and alert-polling schedule blocks are untouched.
+ * place so the device-sync schedule block is untouched.
+ *
+ * `settings.alertPolling.enabled` is derived from them rather than being a
+ * second control: it is the flag both `reconcileRmmPollingSchedules` and
+ * `rmmAlertReconciliationHandler` gate on, and for Action1 there is nothing to
+ * reconcile unless at least one signal is on. Turning the last signal off
+ * retires the schedule instead of leaving an empty poll behind.
  */
 export const updateAction1AlertSettings = action('update', async (_user, tenant, input: {
   signals: Partial<Record<Action1AlertSignalId, { enabled: boolean; graceMinutes: number }>>;
 }) => {
+  const signal = z.object({ enabled: z.boolean(), graceMinutes: z.number().int().min(0).max(7 * 24 * 60) });
+  // One optional entry per known signal: the write merges, so a caller may send
+  // a single signal. (A z.record keyed by the enum would demand all four.)
   const parsed = z.object({
-    signals: z.record(
-      z.enum(ACTION1_ALERT_SIGNAL_IDS as [Action1AlertSignalId, ...Action1AlertSignalId[]]),
-      z.object({ enabled: z.boolean(), graceMinutes: z.number().int().min(0).max(7 * 24 * 60) }),
-    ),
+    signals: z.strictObject(Object.fromEntries(ACTION1_ALERT_SIGNAL_IDS.map(id => [id, signal.optional()]))),
   }).safeParse(input);
   if (!parsed.success) throw new Action1Error('Invalid Action1 alert settings.');
+  const changed = Object.fromEntries(
+    Object.entries(parsed.data.signals).filter(([, value]) => value !== undefined),
+  );
   const { knex } = await createTenantKnex();
   await knex.transaction(async trx => {
     await trx.raw('SELECT pg_advisory_xact_lock(hashtext(?))', [`${tenant}:action1:configuration`]);
@@ -75,12 +100,50 @@ export const updateAction1AlertSettings = action('update', async (_user, tenant,
     if (!row) throw new Action1Error('Action1 is not configured.');
     const settings = (typeof row.settings === 'string' ? JSON.parse(row.settings) : row.settings ?? {}) as Record<string, unknown>;
     const own = (settings.action1 ?? {}) as Record<string, unknown>;
-    const alerts = { ...((own.alerts ?? {}) as Record<string, unknown>), ...parsed.data.signals };
-    const next = { ...settings, action1: { ...own, alerts } };
+    const alerts = { ...((own.alerts ?? {}) as Record<string, unknown>), ...changed };
+    const anySignalEnabled = ACTION1_ALERT_SIGNAL_IDS.some(
+      id => (alerts[id] as { enabled?: unknown } | undefined)?.enabled === true,
+    );
+    // Merge, never replace: intervalMinutes and lastPolledAt belong to the
+    // shared polling block and must survive a signal change.
+    const alertPolling = { ...((settings.alertPolling ?? {}) as Record<string, unknown>), enabled: anySignalEnabled };
+    const next = { ...settings, alertPolling, action1: { ...own, alerts } };
     await db.table('rmm_integrations').where({ integration_id: row.integration_id })
       .update({ settings: JSON.stringify(next), updated_at: trx.fn.now() });
   });
+  await convergePollingSchedulesBestEffort();
   return { saved: true };
+});
+
+/**
+ * One reconciliation cycle on demand. The derived schedule runs every fifteen
+ * minutes, which is right for steady state and useless as feedback: an admin
+ * who has just enabled a signal needs to see whether it finds anything. Same
+ * cycle the job runs, so it opens and resolves exactly what the schedule would.
+ */
+export const runAction1AlertCheck = action('update', async (_user, tenant) => {
+  const { knex } = await createTenantKnex();
+  const integration = await tenantDb(knex, tenant).table('rmm_integrations')
+    .where({ provider: ACTION1_PROVIDER }).first('integration_id', 'is_active', 'settings');
+  if (!integration) throw new Action1Error('Action1 is not configured.');
+  if (!integration.is_active) throw new Action1Error('Test the Action1 connection before checking conditions.');
+  const settings = parseAction1Settings(integration.settings);
+  if (!ACTION1_ALERT_SIGNAL_IDS.some(id => settings.alerts[id].enabled)) {
+    throw new Action1Error('Enable and save at least one condition signal first.');
+  }
+  const [alerts, { buildRmmAlertPipelineDeps }, { action1AlertFetcher }] = await Promise.all([
+    import('@alga-psa/shared/rmm/alerts'),
+    import('@alga-psa/integrations/lib/rmm/alerts/pipelineDeps'),
+    import('../../integrations/action1/alerts/reconciliationFetcher'),
+  ]);
+  // The job registers this through a guarded @enterprise import; reached from
+  // here the module is already the EE one, so register it directly.
+  alerts.registerRmmAlertFetcher(ACTION1_PROVIDER, action1AlertFetcher);
+  const result = await alerts.runRmmAlertReconciliation(
+    { knex, deps: buildRmmAlertPipelineDeps() },
+    { tenantId: tenant, integrationId: integration.integration_id, provider: ACTION1_PROVIDER },
+  );
+  return { opened: result.ingested, resolved: result.resetsSynthesized, warnings: result.warnings.length };
 });
 
 export const saveAction1Configuration = action('update', async (_user, tenant, input: { region: string; clientId?: string; clientSecret?: string }) => {
@@ -139,6 +202,8 @@ export const testAction1Connection = action('update', async (_user, tenant) => {
     .where({ integration_id: integration.integration_id, instance_url: integration.instance_url, updated_at: integration.configuration_version })
     .update({ is_active: true, connected_at: knex.fn.now(), updated_at: knex.fn.now() });
   if (!activated) throw new Action1Error('The Action1 configuration changed during the connection test. Please test again.');
+  // Activation is what makes any Action1 schedule eligible.
+  await convergePollingSchedulesBestEffort();
   return { reachable: true, organizations: organizations.length };
 });
 
@@ -213,5 +278,7 @@ export const disconnectAction1 = action('update', async (_user, tenant) => {
   const secrets = await getSecretProviderInstance();
   await secrets.setTenantSecret(tenant, ACTION1_CLIENT_ID_SECRET, null);
   await secrets.setTenantSecret(tenant, ACTION1_CLIENT_SECRET_SECRET, null);
+  // Retire the schedules now rather than letting them fail for 15 minutes.
+  await convergePollingSchedulesBestEffort();
   return { disconnected: true };
 });

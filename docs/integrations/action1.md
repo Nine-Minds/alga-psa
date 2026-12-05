@@ -67,8 +67,9 @@ endpoint data belongs in this repository or its fixtures.
 5. **Sync Organizations**, then map each organization to an Alga client.
 6. **Sync endpoints now** for a first pass, then enable the device-sync
    schedule in the shared Device Sync panel.
-7. Optionally turn on the condition signals under **Condition Alerts**, set
-   their grace periods, and configure what they do in the shared alert
+7. Optionally turn on the condition signals under **Condition Alerts** and set
+   their grace periods — saving them is what puts Action1 on the shared alert
+   reconciliation schedule — then configure what they do in the alert
    automation panel below them.
 
 ### Recommended Action1 role
@@ -138,7 +139,10 @@ it.
 A per-organization listing that fails is reported and the remaining
 organizations still sync, but the run is recorded as failed so the scheduler
 does not advance its cursor past the organization it missed. A run where no
-listing at all succeeds writes nothing.
+listing at all succeeds writes nothing. The one exception is an organization
+that no longer exists in Action1: its mapping is kept (its assets are still the
+client's) and its permanent `404` contributes no endpoints without failing the
+run, which would otherwise wedge every scheduled sync.
 
 ## Rate limiting
 
@@ -191,6 +195,15 @@ Rules that hold for all four:
 
 - Every signal is **off by default**: workstation-offline tickets are noise for
   most MSPs.
+- The signals are the only control: there is no separate "alert polling"
+  switch for Action1. Saving the signals with at least one enabled puts the
+  integration on the shared `rmm-alert-reconciliation` schedule (15 minutes
+  unless `settings.alertPolling.intervalMinutes` says otherwise), and turning
+  the last one off retires that schedule again rather than leaving an empty
+  poll running.
+- **Check conditions now** runs one cycle immediately — the same cycle the
+  schedule runs — so you can see what a signal finds without waiting a quarter
+  of an hour. It reports how many conditions it opened and resolved.
 - Only mapped organizations are a scope. An endpoint in an unmapped
   organization never produces an observation, so it can never open or close
   anything.

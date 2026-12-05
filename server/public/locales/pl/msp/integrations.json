@@ -3733,6 +3733,8 @@
         },
         "graceMinutes": "Okres karencji (minuty)",
         "saveAlerts": "Zapisz sygnały alertów",
+        "checkAlerts": "Sprawdź stany teraz",
+        "alertsChecked": "Sprawdzanie stanów zakończone: otwarto {{opened}}, rozwiązano {{resolved}}.",
         "alertsSaved": "Zapisano sygnały alertów.",
         "alertsHelp": "Sygnały aktualizacji i podatności wymagają liczników raportowanych przez Action1, które lista punktów końcowych zbiera tylko przy włączonych licznikach poprawek.",
         "capabilitiesHelp": "Punkty końcowe zmapowanych organizacji są synchronizowane wraz z zainstalowanym oprogramowaniem, po partii punktów końcowych na przebieg. Pulpit zdalny otwiera sesję Action1 w przeglądarce dla punktów końcowych Windows.",

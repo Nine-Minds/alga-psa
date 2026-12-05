@@ -3734,6 +3734,8 @@
         },
         "graceMinutes": "Respitperiod (minuter)",
         "saveAlerts": "Spara larmsignaler",
+        "checkAlerts": "Kontrollera tillstånd nu",
+        "alertsChecked": "Tillståndskontroll klar: {{opened}} öppnade, {{resolved}} lösta.",
         "alertsSaved": "Larmsignalerna har sparats.",
         "alertsHelp": "Signalerna för uppdateringar och sårbarheter kräver de antal som Action1 rapporterar, vilka slutpunktslistan bara samlar in när antal för korrigeringar är aktiverat.",
         "capabilitiesHelp": "Slutpunkter i mappade organisationer synkroniseras med sin installerade programvara, en omgång slutpunkter per körning. Fjärrskrivbord öppnar en Action1-webbsession för Windows-slutpunkter.",

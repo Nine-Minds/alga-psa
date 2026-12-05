@@ -606,5 +606,29 @@
     "prdRefs": [
       "Acceptance criteria"
     ]
+  },
+  {
+    "id": "F074",
+    "description": "Saving the condition signals derives settings.alertPolling.enabled (on while any signal is enabled, off when the last one is cleared) and converges the shared schedules, so enabling a signal is the only step needed for the rmm-alert-reconciliation job to run",
+    "implemented": true,
+    "prdRefs": [
+      "Alert tickets (phase 3)"
+    ]
+  },
+  {
+    "id": "F075",
+    "description": "A mapped organization deleted in Action1 answers 404 on the per-organization fallback listing; it contributes no endpoints without failing the run, so the scheduled sync keeps advancing",
+    "implemented": true,
+    "prdRefs": [
+      "Device sync"
+    ]
+  },
+  {
+    "id": "F076",
+    "description": "A Check conditions now button in the Action1 settings card runs one reconciliation cycle on demand (permission- and tier-gated, refused while inactive or with every signal off) and reports how many conditions it opened and resolved",
+    "implemented": true,
+    "prdRefs": [
+      "Alert tickets (phase 3)"
+    ]
   }
 ]

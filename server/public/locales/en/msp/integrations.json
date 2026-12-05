@@ -3734,6 +3734,8 @@
         },
         "graceMinutes": "Grace (minutes)",
         "saveAlerts": "Save alert signals",
+        "checkAlerts": "Check conditions now",
+        "alertsChecked": "Condition check complete: {{opened}} opened, {{resolved}} resolved.",
         "alertsSaved": "Alert signals saved.",
         "alertsHelp": "Update and vulnerability signals need Action1 to report their counts, which the endpoint listing only collects when patch counts are enabled.",
         "capabilitiesHelp": "Endpoints of mapped organizations are synced with their installed software, a batch of endpoints per run. Remote Desktop opens an Action1 browser session for Windows endpoints.",

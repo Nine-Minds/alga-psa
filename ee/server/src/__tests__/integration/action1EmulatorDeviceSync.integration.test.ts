@@ -31,6 +31,9 @@ const CLIENT_SECRET = 'algasim-action1-secret';
 const h = vi.hoisted(() => ({
   db: null as unknown as Knex,
   secrets: new Map<string, string>(),
+  /** What the real schedule control loop asked the job runner to do. */
+  scheduled: [] as Array<{ name: string; data: any; cron: string }>,
+  cancelled: [] as string[],
 }));
 
 vi.mock('@alga-psa/db', async () => {
@@ -59,6 +62,18 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
 vi.mock('@alga-psa/authorization/assetReadAuthorization', () => ({
   createAssetReadContext: async () => ({}),
   isAssetClientActionAllowed: async () => true,
+}));
+// Only the pg-boss/Temporal runner itself is stubbed: reconcileRmmPollingSchedules,
+// its eligibility gate and the handler all stay real, so a schedule that the
+// product would never create cannot appear here either.
+vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({
+  initializeJobRunner: async () => ({
+    scheduleRecurringJob: async (name: string, data: any, cron: string) => {
+      h.scheduled.push({ name, data, cron });
+      return `job-${h.scheduled.length}`;
+    },
+    cancelJob: async (jobId: string) => { h.cancelled.push(jobId); return true; },
+  }),
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishEvent: vi.fn(async () => undefined),
@@ -631,6 +646,62 @@ describe('Action1 against the emulator', { shuffle: false, concurrent: false }, 
       .select('alert_id', 'activity_type', 'external_device_id');
     expect(stillActive, JSON.stringify({ stillActive, events: snapshot.events.map((event: any) => `${event.kind}:${event.activityType}:${event.deviceName}`) }))
       .toHaveLength(0);
+  });
+
+  it('acquires the reconciliation schedule from the signals and runs through the job handler', { timeout: TEST_TIMEOUT }, async () => {
+    const id = await integrationId();
+    const jobs = await import('@alga-psa/jobs/handlers/rmmAlertPollingHandlers');
+    const runner = await (await import('server/src/lib/jobs/initializeJobRunner')).initializeJobRunner();
+    const allOff = Object.fromEntries(
+      (['ENDPOINT_OFFLINE', 'REBOOT_REQUIRED', 'MISSING_CRITICAL_UPDATES', 'CRITICAL_VULNERABILITIES'] as const)
+        .map(signal => [signal, { enabled: false, graceMinutes: 0 }]),
+    );
+    const alertJobs = () => h.scheduled.filter(job => job.name === jobs.RMM_ALERT_RECONCILIATION_JOB);
+
+    // Every signal off: the control loop must not create a poll, and a
+    // hand-triggered run must refuse.
+    unwrap(await actions.updateAction1AlertSettings(user, ctx, { signals: allOff }));
+    h.scheduled.length = 0;
+    await jobs.reconcileRmmPollingSchedules(runner as never);
+    expect(alertJobs()).toHaveLength(0);
+
+    // One signal on: saving it is all an admin does, and that alone has to
+    // leave a schedule behind — this is the gate the fetcher scenarios bypass
+    // by calling runRmmAlertReconciliation directly.
+    h.scheduled.length = 0;
+    unwrap(await actions.updateAction1AlertSettings(user, ctx, {
+      signals: { ENDPOINT_OFFLINE: { enabled: true, graceMinutes: 0 } },
+    }));
+    expect(alertJobs()[0]).toMatchObject({
+      data: { tenantId, integrationId: id, provider: 'action1' },
+    });
+    // Idempotent: a converged schedule is not recreated on the next pass.
+    h.scheduled.length = 0;
+    await jobs.reconcileRmmPollingSchedules(runner as never);
+
+    // The settings card's own "Check conditions now" opens the ticket at once,
+    // which is the only feedback an admin gets before the schedule fires.
+    const northwind = organizationIds['Northwind Traders'];
+    const subject = (await seed('endpoint', {
+      organization_id: northwind, name: 'HANDLER-OFFLINE', platform: 'Windows',
+      status: 'Disconnected', lastSeenMinutesAgo: 5 * 24 * 60,
+    })).endpoint;
+    expect(unwrap(await actions.runAction1AlertCheck(user, ctx)).opened).toBeGreaterThanOrEqual(1);
+    const opened = await tenantTable('rmm_alerts')
+      .where({ status: 'active', external_device_id: subject.id, activity_type: 'ENDPOINT_OFFLINE' })
+      .first('alert_id', 'ticket_id');
+    expect(opened, 'the on-demand check should have opened an ENDPOINT_OFFLINE alert').toBeTruthy();
+    expect(opened.ticket_id).toBeTruthy();
+
+    // And the scheduled job's own gate lets a run through — the step that was
+    // unreachable while alertPolling.enabled was stuck at false.
+    await emulatorAction('endpoint-online', { endpointId: subject.id });
+    await jobs.rmmAlertReconciliationHandler('job-handler-test', { tenantId, integrationId: id, provider: 'action1' });
+    expect(await tenantTable('rmm_alerts').where({ status: 'active', external_device_id: subject.id }).select('alert_id'))
+      .toHaveLength(0);
+
+    await emulatorAction('remove-endpoint', { endpointId: subject.id });
+    unwrap(await actions.updateAction1AlertSettings(user, ctx, { signals: allOff }));
   });
 
   it('moves a mapping to another client through the shared confirmation path', { timeout: TEST_TIMEOUT }, async () => {

@@ -3711,6 +3711,8 @@
         },
         "graceMinutes": "Respijtperiode (minuten)",
         "saveAlerts": "Waarschuwingssignalen opslaan",
+        "checkAlerts": "Statussen nu controleren",
+        "alertsChecked": "Statuscontrole voltooid: {{opened}} geopend, {{resolved}} opgelost.",
         "alertsSaved": "Waarschuwingssignalen opgeslagen.",
         "alertsHelp": "De signalen voor updates en kwetsbaarheden hebben de door Action1 gemelde aantallen nodig, die de endpointlijst alleen verzamelt als patchaantallen zijn ingeschakeld.",
         "capabilitiesHelp": "Endpoints van gekoppelde organisaties worden gesynchroniseerd met hun geïnstalleerde software, per uitvoering een deel van de endpoints. Extern bureaublad opent een Action1-browsersessie voor Windows-endpoints.",

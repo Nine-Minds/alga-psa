@@ -3711,6 +3711,8 @@
         },
         "graceMinutes": "Délai de grâce (minutes)",
         "saveAlerts": "Enregistrer les signaux d’alerte",
+        "checkAlerts": "Vérifier les états maintenant",
+        "alertsChecked": "Vérification des états terminée : {{opened}} ouverts, {{resolved}} résolus.",
         "alertsSaved": "Signaux d’alerte enregistrés.",
         "alertsHelp": "Les signaux de mises à jour et de vulnérabilités nécessitent les décomptes communiqués par Action1, que la liste des endpoints ne collecte que si les décomptes de correctifs sont activés.",
         "capabilitiesHelp": "Les endpoints des organisations associées sont synchronisés avec leurs logiciels installés, par lots d’endpoints à chaque exécution. Bureau à distance ouvre une session Action1 dans le navigateur pour les endpoints Windows.",

@@ -20,7 +20,7 @@ import { RmmOrganizationClientChangeDialog } from '@alga-psa/integrations/compon
 import { RmmDeviceSyncSettings } from '@alga-psa/integrations/components/settings/integrations/RmmDeviceSyncSettings';
 import { RmmAlertAutomationSettings } from '@alga-psa/integrations/components/settings/integrations/RmmAlertAutomationSettings';
 import { getAction1Settings, saveAction1Configuration, testAction1Connection, syncAction1Organizations,
-  updateAction1Mapping, syncAction1Devices, disconnectAction1,
+  updateAction1Mapping, syncAction1Devices, disconnectAction1, runAction1AlertCheck,
   updateAction1AlertSettings } from '../../../lib/actions/integrations/action1Actions';
 
 type SettingsResult = Awaited<ReturnType<typeof getAction1Settings>>;
@@ -293,11 +293,23 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
               </div>;
             })}
           </div>
-          <Button id="action1-save-alerts" size="sm" disabled={busy || !alertDraft || !settings?.isActive}
-            onClick={() => void perform(() => updateAction1AlertSettings({ signals: alertDraft ?? {} }),
-              () => t('integrations.rmm.action1.alertsSaved', { defaultValue: 'Alert signals saved.' }))}>
-            <Save className="h-4 w-4 mr-2" aria-hidden="true" />{t('integrations.rmm.action1.saveAlerts', { defaultValue: 'Save alert signals' })}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button id="action1-save-alerts" size="sm" disabled={busy || !alertDraft || !settings?.isActive}
+              onClick={() => void perform(() => updateAction1AlertSettings({ signals: alertDraft ?? {} }),
+                () => t('integrations.rmm.action1.alertsSaved', { defaultValue: 'Alert signals saved.' }))}>
+              <Save className="h-4 w-4 mr-2" aria-hidden="true" />{t('integrations.rmm.action1.saveAlerts', { defaultValue: 'Save alert signals' })}
+            </Button>
+            {/* The schedule is fifteen minutes; this is how an admin sees a
+                signal work the moment they save it. */}
+            <Button id="action1-check-alerts" size="sm" variant="outline" disabled={busy || !settings?.isActive}
+              onClick={() => void perform(runAction1AlertCheck,
+                data => t('integrations.rmm.action1.alertsChecked', {
+                  defaultValue: 'Condition check complete: {{opened}} opened, {{resolved}} resolved.',
+                  opened: data.opened, resolved: data.resolved,
+                }))}>
+              <RefreshCw className="h-4 w-4 mr-2" aria-hidden="true" />{t('integrations.rmm.action1.checkAlerts', { defaultValue: 'Check conditions now' })}
+            </Button>
+          </div>
           <p className="text-xs text-muted-foreground">{t('integrations.rmm.action1.alertsHelp', { defaultValue: 'Update and vulnerability signals need Action1 to report their counts, which the endpoint listing only collects when patch counts are enabled.' })}</p>
         </div>
         <p className="text-xs text-muted-foreground">{t('integrations.rmm.action1.capabilitiesHelp', { defaultValue: 'Endpoints of mapped organizations are synced with their installed software, a batch of endpoints per run. Remote Desktop opens an Action1 browser session for Windows endpoints.' })}</p>

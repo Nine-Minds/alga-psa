@@ -289,6 +289,15 @@ mapped organizations produce observations. A failed or partial listing yields
 `uncertain` evidence, never `healthy`. Signals are opt-in per integration
 because workstation-offline tickets are noise for most MSPs.
 
+The signals are also the only switch. Action1 gets no separate "alert polling"
+card: `updateAction1AlertSettings` derives `settings.alertPolling.enabled` from
+whether any signal is on and asks `reconcileRmmPollingSchedules` to converge,
+so enabling a signal is all an admin does and clearing the last one retires the
+schedule instead of leaving an empty poll behind. Both the schedule reconciler
+and `rmmAlertReconciliationHandler` gate on that flag, so seeding it `false` at
+connect (the Xcitium shape, correct there because Xcitium has no fetcher) would
+otherwise make every signal permanently inert.
+
 Failed automations and per-CVE tickets need extra fan-out calls and are left
 out of the first cut.
 

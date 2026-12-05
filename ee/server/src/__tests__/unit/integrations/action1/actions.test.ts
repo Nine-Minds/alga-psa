@@ -6,7 +6,8 @@ const h = vi.hoisted(() => ({
   version: '2026-12-01 09:00:00.123456+00', updateCount: 1,
   writes: [] as any[], filters: [] as any[], locks: [] as unknown[][],
   tier: vi.fn(), query: vi.fn(), getSecret: vi.fn(), setSecret: vi.fn(),
-  build: vi.fn(), discover: vi.fn(), sync: vi.fn(), move: vi.fn(),
+  build: vi.fn(), discover: vi.fn(), sync: vi.fn(), move: vi.fn(), reconcile: vi.fn(),
+  registerFetcher: vi.fn(), reconcileAlerts: vi.fn(),
 }));
 
 vi.mock('@alga-psa/auth', () => ({ withAuth: (handler: any) => handler }));
@@ -25,6 +26,17 @@ vi.mock('@alga-psa/authorization/assetReadAuthorization', () => ({
   isAssetClientReadAllowed: async () => h.allowed,
   isAssetClientActionAllowed: async () => h.allowed,
 }));
+// The schedule reconciler is the shared control loop; these tests only assert
+// that the actions that change desired state ask it to converge.
+vi.mock('@alga-psa/jobs/handlers/rmmAlertPollingHandlers', () => ({ reconcileRmmPollingSchedules: h.reconcile }));
+vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: async () => ({}) }));
+// The shared condition pipeline has its own suite; here only the on-demand
+// action's guards and the one cycle it asks for are under test.
+vi.mock('@alga-psa/shared/rmm/alerts', () => ({
+  registerRmmAlertFetcher: h.registerFetcher, runRmmAlertReconciliation: h.reconcileAlerts,
+}));
+vi.mock('@alga-psa/integrations/lib/rmm/alerts/pipelineDeps', () => ({ buildRmmAlertPipelineDeps: () => ({}) }));
+vi.mock('../../../../lib/integrations/action1/alerts/reconciliationFetcher', () => ({ action1AlertFetcher: { fetchActiveAlerts: vi.fn() } }));
 vi.mock('../../../../lib/integrations/action1/service', () => ({
   ACTION1_PROVIDER: 'action1',
   buildAction1Client: h.build,
@@ -69,7 +81,8 @@ vi.mock('@alga-psa/db', () => {
 
 import {
   disconnectAction1, getAction1Settings, saveAction1Configuration, syncAction1Devices,
-  syncAction1Organizations, testAction1Connection, updateAction1Mapping,
+  runAction1AlertCheck, syncAction1Organizations, testAction1Connection, updateAction1AlertSettings,
+  updateAction1Mapping,
 } from '../../../../lib/actions/integrations/action1Actions';
 
 const user = { user_id: 'actor' };
@@ -99,7 +112,8 @@ beforeEach(() => {
 
 describe('Action1 settings actions', () => {
   it.each([getAction1Settings, saveAction1Configuration, testAction1Connection, syncAction1Organizations,
-    syncAction1Devices, updateAction1Mapping, disconnectAction1])('denies an unauthorized caller before any database, secret or API access', async action => {
+    syncAction1Devices, updateAction1Mapping, updateAction1AlertSettings, runAction1AlertCheck,
+    disconnectAction1])('denies an unauthorized caller before any database, secret or API access', async action => {
     h.allowed = false;
     expect(await invoke(action)).toEqual({ success: false, error: 'Forbidden' });
     expect(h.query).not.toHaveBeenCalled();
@@ -112,7 +126,8 @@ describe('Action1 settings actions', () => {
     expect(h.tier).toHaveBeenCalled();
   });
   it.each([getAction1Settings, saveAction1Configuration, testAction1Connection, syncAction1Organizations,
-    syncAction1Devices, updateAction1Mapping, disconnectAction1])('asserts the ADVANCED_ASSETS tier', async action => {
+    syncAction1Devices, updateAction1Mapping, updateAction1AlertSettings, runAction1AlertCheck,
+    disconnectAction1])('asserts the ADVANCED_ASSETS tier', async action => {
     h.tier.mockRejectedValueOnce(new Error('Tier required'));
     await expect(invoke(action)).rejects.toThrow('Tier required');
   });
@@ -247,6 +262,83 @@ describe('Action1 organization mapping and sync', () => {
     expect(await invoke(updateAction1Mapping, { mappingId: UUID_A, clientId: UUID_C, assignByUser: false, expectedClientId: UUID_B }))
       .toMatchObject({ success: false, error: expect.stringContaining('Cannot move assets') });
     expect(h.move).not.toHaveBeenCalled();
+  });
+});
+
+describe('Action1 condition alert signals', () => {
+  const ON = { enabled: true, graceMinutes: 60 };
+  const OFF = { enabled: false, graceMinutes: 60 };
+
+  it('turns the shared alert polling on so the reconciliation job can run at all', async () => {
+    h.existing = { integration_id: 'integration-1', settings: { deviceSync: { enabled: true, intervalMinutes: 60 }, alertPolling: { enabled: false } } };
+    expect((await invoke(updateAction1AlertSettings, { signals: { ENDPOINT_OFFLINE: ON } })).success).toBe(true);
+    const settings = JSON.parse(h.writes[0].patch.settings);
+    // Both the schedule reconciler and the job handler gate on this flag; the
+    // seeded `false` would otherwise make every signal permanently inert.
+    expect(settings.alertPolling.enabled).toBe(true);
+    expect(settings.action1.alerts.ENDPOINT_OFFLINE).toEqual(ON);
+    // The device-sync block is the other owner of this column and is untouched.
+    expect(settings.deviceSync).toEqual({ enabled: true, intervalMinutes: 60 });
+    expect(h.locks).toContainEqual(['tenant-a:action1:configuration']);
+    expect(h.reconcile).toHaveBeenCalled();
+  });
+  it('keeps polling on while any other signal is still enabled', async () => {
+    h.existing = { integration_id: 'integration-1', settings: { action1: { alerts: { REBOOT_REQUIRED: ON } } } };
+    await invoke(updateAction1AlertSettings, { signals: { ENDPOINT_OFFLINE: OFF } });
+    expect(JSON.parse(h.writes[0].patch.settings).alertPolling.enabled).toBe(true);
+  });
+  it('retires polling when the last signal is switched off', async () => {
+    h.existing = { integration_id: 'integration-1', settings: { alertPolling: { enabled: true, intervalMinutes: 20, lastPolledAt: '2026-12-01T00:00:00.000Z' }, action1: { alerts: { ENDPOINT_OFFLINE: ON } } } };
+    await invoke(updateAction1AlertSettings, { signals: { ENDPOINT_OFFLINE: OFF } });
+    const polling = JSON.parse(h.writes[0].patch.settings).alertPolling;
+    expect(polling.enabled).toBe(false);
+    // Merged, not replaced: the cadence and last-run marker survive.
+    expect(polling).toMatchObject({ intervalMinutes: 20, lastPolledAt: '2026-12-01T00:00:00.000Z' });
+  });
+  it('refuses a grace period outside the supported range before writing', async () => {
+    h.existing = { integration_id: 'integration-1', settings: {} };
+    expect(await invoke(updateAction1AlertSettings, { signals: { ENDPOINT_OFFLINE: { enabled: true, graceMinutes: 99999 } } }))
+      .toMatchObject({ success: false });
+    expect(h.writes).toEqual([]);
+  });
+  it('fails when Action1 is not configured', async () => {
+    expect(await invoke(updateAction1AlertSettings, { signals: { ENDPOINT_OFFLINE: ON } }))
+      .toMatchObject({ success: false, error: expect.stringContaining('not configured') });
+  });
+});
+
+describe('Action1 on-demand condition check', () => {
+  const withSignal = (enabled: boolean) => ({
+    integration_id: 'integration-1', is_active: true,
+    settings: { action1: { alerts: { ENDPOINT_OFFLINE: { enabled, graceMinutes: 0 } } } },
+  });
+
+  it('runs one reconciliation cycle and reports what it opened and resolved', async () => {
+    h.existing = withSignal(true);
+    h.reconcileAlerts.mockResolvedValue({ ingested: 2, resetsSynthesized: 1, warnings: [], remoteActive: 2 });
+    expect(await invoke(runAction1AlertCheck)).toEqual({ success: true, data: { opened: 2, resolved: 1, warnings: 0 } });
+    expect(h.registerFetcher).toHaveBeenCalledWith('action1', expect.anything());
+    expect(h.reconcileAlerts).toHaveBeenCalledWith(expect.anything(), {
+      tenantId: 'tenant-a', integrationId: 'integration-1', provider: 'action1',
+    });
+  });
+  it('refuses before the connection has been tested', async () => {
+    h.existing = { ...withSignal(true), is_active: false };
+    expect(await invoke(runAction1AlertCheck)).toMatchObject({ success: false, error: expect.stringContaining('Test the Action1 connection') });
+    expect(h.reconcileAlerts).not.toHaveBeenCalled();
+  });
+  it('refuses while every signal is off rather than polling for nothing', async () => {
+    h.existing = withSignal(false);
+    expect(await invoke(runAction1AlertCheck)).toMatchObject({ success: false, error: expect.stringContaining('at least one condition signal') });
+    expect(h.reconcileAlerts).not.toHaveBeenCalled();
+  });
+  it('fails when Action1 is not configured', async () => {
+    expect(await invoke(runAction1AlertCheck)).toMatchObject({ success: false, error: expect.stringContaining('not configured') });
+  });
+  it('sanitizes a provider failure', async () => {
+    h.existing = withSignal(true);
+    h.reconcileAlerts.mockRejectedValue(new Error('STORED-CLIENT-SECRET leaked through a stack'));
+    expect(await invoke(runAction1AlertCheck)).toEqual({ success: false, error: 'The Action1 operation failed. Please try again.' });
   });
 });
 

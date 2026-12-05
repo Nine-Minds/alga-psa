@@ -5,12 +5,13 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const h = vi.hoisted(() => ({
   get: vi.fn(), save: vi.fn(), test: vi.fn(), discover: vi.fn(), sync: vi.fn(), update: vi.fn(), disconnect: vi.fn(),
-  saveAlerts: vi.fn(),
+  saveAlerts: vi.fn(), checkAlerts: vi.fn(),
 }));
 vi.mock('../../../../lib/actions/integrations/action1Actions', () => ({
   getAction1Settings: h.get, saveAction1Configuration: h.save, testAction1Connection: h.test,
   syncAction1Organizations: h.discover, syncAction1Devices: h.sync, updateAction1Mapping: h.update,
   disconnectAction1: h.disconnect, updateAction1AlertSettings: h.saveAlerts,
+  runAction1AlertCheck: h.checkAlerts,
 }));
 vi.mock('@alga-psa/ui/components/Card', () => ({ Card: ({ children }: any) => <div>{children}</div>,
   CardContent: ({ children }: any) => <div>{children}</div>, CardHeader: ({ children }: any) => <div>{children}</div>,
@@ -64,6 +65,7 @@ beforeEach(() => {
   h.save.mockResolvedValue({ success: true, data: { saved: true } });
   h.update.mockResolvedValue({ success: true, data: { saved: true } });
   h.saveAlerts.mockResolvedValue({ success: true, data: { saved: true } });
+  h.checkAlerts.mockResolvedValue({ success: true, data: { opened: 2, resolved: 1, warnings: 0 } });
 });
 
 describe('Action1 settings', () => {
@@ -166,6 +168,13 @@ describe('Action1 settings', () => {
         CRITICAL_VULNERABILITIES: { enabled: true, graceMinutes: 0 },
       },
     }));
+  });
+  it('runs a condition check on demand and reports what the cycle did', async () => {
+    render(<Action1IntegrationSettings />);
+    await screen.findByText('Condition Alerts');
+    fireEvent.click(screen.getByRole('button', { name: 'Check conditions now' }));
+    await waitFor(() => expect(h.checkAlerts).toHaveBeenCalled());
+    expect(await screen.findByText('Condition check complete: 2 opened, 1 resolved.')).toBeInTheDocument();
   });
   it('mounts the shared alert rules panel only for an active, configured integration', async () => {
     render(<Action1IntegrationSettings />);
