@@ -29,29 +29,59 @@ import {
   type ScheduleRecurrenceEntry,
 } from '../utils/recurrenceUtils';
 
-interface ScheduleOccurrenceIdentity {
+interface ScheduleDeliveryRange {
+  /** Inclusive UTC epoch milliseconds. Null covers times before the first boundary. */
+  startsAt: number | null;
+  entryId: string;
+}
+
+export interface ScheduleOccurrenceIdentity {
   entry_id: string;
   recurrence_series_id?: string | null;
   recurrence_occurrence_start?: Date | string | null;
+  recurrence_delivery_ranges?: ScheduleDeliveryRange[] | null;
 }
 
-/** Use the series identity for recurring slots and unchanged Single extracts. */
+/** Resolve the key for a recurring slot or an unchanged Single extract. */
 export function getScheduleOccurrenceDeliveryEntryId(entry: ScheduleOccurrenceIdentity, start: Date): string {
+  const timestamp = start.getTime();
+  const ranges = entry.recurrence_delivery_ranges ?? [];
+  for (let index = ranges.length - 1; index >= 0; index--) {
+    const { startsAt, entryId } = ranges[index];
+    if (startsAt === null || startsAt <= timestamp) return entryId;
+  }
   const originalSlot = entry.recurrence_occurrence_start;
-  if (originalSlot != null && new Date(originalSlot).getTime() !== start.getTime()) return entry.entry_id;
+  if (originalSlot != null && new Date(originalSlot).getTime() !== timestamp) return entry.entry_id;
   return entry.recurrence_series_id ?? entry.entry_id;
 }
 
-function scheduleSeriesIdAfterStartEdit(
+function splitScheduleDeliveryRanges(entry: ScheduleOccurrenceIdentity, start: Date) {
+  const startsAt = start.getTime();
+  const ranges = entry.recurrence_delivery_ranges ?? [];
+  // Each half keeps the old keys inside its portion of the timeline.
+  // If the rules later expand across the split, each half uses its own keys there.
+  return {
+    before: [
+      ...ranges.filter((range) => range.startsAt === null || range.startsAt < startsAt),
+      { startsAt, entryId: uuidv4() },
+    ],
+    after: [
+      { startsAt, entryId: getScheduleOccurrenceDeliveryEntryId(entry, start) },
+      ...ranges.filter((range) => range.startsAt !== null && range.startsAt > startsAt),
+    ],
+  };
+}
+
+function scheduleDeliveryIdentityAfterStartEdit(
   entry: ScheduleOccurrenceIdentity & { scheduled_start: Date | string | null },
   start: Date | string | null,
-): string | null {
+): { recurrence_series_id?: string; recurrence_occurrence_start?: null; recurrence_delivery_ranges?: null } {
   if (start == null || (entry.scheduled_start != null && new Date(entry.scheduled_start).getTime() === new Date(start).getTime())) {
-    return entry.recurrence_series_id ?? null;
+    return {};
   }
   // A split segment may still use this row's ID or its inherited identity.
   // Allocate a new identity when moving the existing row so neither can collide.
-  return uuidv4();
+  return { recurrence_series_id: uuidv4(), recurrence_occurrence_start: null, recurrence_delivery_ranges: null };
 }
 
 /** All-day dates use UTC-midnight boundaries and an exclusive end date. */
@@ -573,7 +603,6 @@ const ScheduleEntry = {
       const originalPattern = ScheduleEntry.parseRecurrencePattern(originalEntry.recurrence_pattern);
 
       if (originalPattern) {
-        const seriesId = originalEntry.recurrence_series_id ?? masterEntryId;
         switch (updateType) {
           case 'single': {
             // SINGLE: Create a standalone concrete entry and add exception to master
@@ -597,8 +626,9 @@ const ScheduleEntry = {
               tenant,
               is_recurring: false,
               original_entry_id: null,
-              recurrence_series_id: seriesId,
+              recurrence_series_id: getScheduleOccurrenceDeliveryEntryId(originalEntry, occurrenceStart),
               recurrence_occurrence_start: occurrenceStart,
+              recurrence_delivery_ranges: null,
               recurrence_pattern: null,
               is_private: entry.is_private !== undefined ? entry.is_private : originalEntry.is_private,
               is_all_day: entry.is_all_day ?? originalEntry.is_all_day,
@@ -649,6 +679,11 @@ const ScheduleEntry = {
               : updatedPattern.count;
             if (count === 0) throw new Error('Cannot split a schedule series after its last occurrence');
 
+            const newStartDate = editedOccurrenceStart!;
+            const deliveryRanges = new Date(newStartDate).getTime() === virtualTimestamp.getTime()
+              ? splitScheduleDeliveryRanges(originalEntry, virtualTimestamp)
+              : undefined;
+
             // Truncate original master to end before the current instance
             const futureOriginalPattern = {
               ...originalPattern,
@@ -661,13 +696,10 @@ const ScheduleEntry = {
               .where('entry_id', masterEntryId)
               .update({
                 recurrence_pattern: JSON.stringify(futureOriginalPattern),
+                ...(deliveryRanges ? { recurrence_delivery_ranges: JSON.stringify(deliveryRanges.before) } : {}),
               });
 
             // Create new master starting at the current instance
-            const newStartDate = editedOccurrenceStart!;
-            // Keeping the start preserves the delivered slot. A moved segment
-            // can overlap the original, so it uses its own master for delivery.
-            const reminderSeriesId = new Date(newStartDate).getTime() === virtualTimestamp.getTime() ? seriesId : null;
             const newPattern = rescheduleScheduleExceptions(
               { ...originalEntry, recurrence_pattern: { ...originalPattern, ...exceptions.after } },
               virtualTimestamp,
@@ -696,7 +728,7 @@ const ScheduleEntry = {
               recurrence_pattern: JSON.stringify(newPattern),
               is_recurring: true,
               original_entry_id: null,
-              recurrence_series_id: reminderSeriesId,
+              recurrence_delivery_ranges: deliveryRanges ? JSON.stringify(deliveryRanges.after) : null,
               is_private: entry.is_private !== undefined ? entry.is_private : originalEntry.is_private,
               is_all_day: entry.is_all_day ?? originalEntry.is_all_day,
               calendar_id: entry.calendar_id !== undefined ? entry.calendar_id : (originalEntry.calendar_id ?? null),
@@ -762,7 +794,7 @@ const ScheduleEntry = {
                 status: entry.status || originalEntry.status,
                 work_item_id: entry.work_item_id || originalEntry.work_item_id,
                 work_item_type: entry.work_item_type || originalEntry.work_item_type,
-                recurrence_series_id: scheduleSeriesIdAfterStartEdit(originalEntry, series.scheduled_start),
+                ...scheduleDeliveryIdentityAfterStartEdit(originalEntry, series.scheduled_start),
                 recurrence_pattern: JSON.stringify(series.recurrence_pattern),
                 is_recurring: true,
                 is_all_day: allDay,
@@ -814,7 +846,7 @@ const ScheduleEntry = {
     if (entry.scheduled_start !== undefined) {
       updateData.scheduled_start = entry.scheduled_start;
       if (originalEntry.is_recurring) {
-        updateData.recurrence_series_id = scheduleSeriesIdAfterStartEdit(originalEntry, entry.scheduled_start);
+        Object.assign(updateData, scheduleDeliveryIdentityAfterStartEdit(originalEntry, entry.scheduled_start));
       }
     }
     if (entry.scheduled_end !== undefined) updateData.scheduled_end = entry.scheduled_end;
@@ -965,6 +997,8 @@ const ScheduleEntry = {
                   recurrence_pattern: JSON.stringify(newPattern),
                   is_recurring: true,
                   recurrence_series_id: originalEntry.recurrence_series_id ?? masterEntryId,
+                  recurrence_delivery_ranges: originalEntry.recurrence_delivery_ranges
+                    ? JSON.stringify(originalEntry.recurrence_delivery_ranges) : null,
                   is_private: originalEntry.is_private,
                   calendar_id: originalEntry.calendar_id ?? null,
                   is_all_day: originalEntry.is_all_day,

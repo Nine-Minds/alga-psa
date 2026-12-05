@@ -410,6 +410,63 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     expect(await ledgers()).toHaveLength(2);
   });
 
+  it.each([false, true])('delivers both overlapping occurrences after extending a split segment (prior delivery: %s)', async (priorDelivery) => {
+    const second = shift(START, 1440);
+    const third = shift(second, 1440);
+    const pattern: IRecurrencePattern = { startDate: START, frequency: 'daily', interval: 1, timeZone: 'UTC' };
+    const master = await entry({ pattern });
+    const future = await ScheduleEntry.update(db, tenant, `${master}_${third.getTime()}`,
+      { title: 'Future segment' }, IEditScope.FUTURE);
+    const due = shift(third, -15);
+    await scan(shift(second, -15));
+    if (priorDelivery) await scan(due);
+    const previousClaims = await ledgers();
+    expect(previousClaims).toHaveLength(priorDelivery ? 2 : 1);
+
+    const extended = await ScheduleEntry.update(db, tenant, `${master}_${second.getTime()}`, {
+      scheduled_start: second,
+      scheduled_end: shift(second, 60),
+      recurrence_pattern: { ...pattern, endDate: shift(third, 1440), endDateKind: 'instant' },
+    }, IEditScope.ALL);
+    expect(extended?.scheduled_start).toEqual(START);
+    const segmentIds = [master, future!.entry_id];
+    const overlapping = await ScheduleEntry.getAll(db, tenant, third, third);
+    expect(overlapping.map(({ original_entry_id }) => original_entry_id).sort()).toEqual([...segmentIds].sort());
+
+    await scan(shift(second, -14));
+    await scan(due);
+    await scan(shift(due, 1));
+    await scan(shift(due, 2));
+
+    const rows = await notifications();
+    expect(rows.filter((row) => row.metadata.occurrenceStart === second.toISOString())).toHaveLength(1);
+    const overlappingRows = rows.filter((row) => row.metadata.occurrenceStart === third.toISOString());
+    expect(overlappingRows).toHaveLength(2);
+    const claims = await ledgers();
+    expect(claims).toHaveLength(3);
+    expect(claims).toEqual(expect.arrayContaining(previousClaims));
+    const overlappingClaims = claims.filter((claim) => claim.occurrence_start.getTime() === third.getTime());
+    expect(new Set(overlappingClaims.map((claim) => claim.entry_id)).size).toBe(2);
+    for (const entryId of segmentIds) {
+      const notification = overlappingRows.find((row) => row.metadata.entryId === entryId);
+      expect(notification).toMatchObject({
+        user_id: user, link: buildScheduleEntryLink(entryId, third), metadata: { leadMinutes: 15 },
+      });
+      expect(overlappingClaims.find((claim) => claim.notification_id === notification!.internal_notification_id))
+        .toMatchObject({ user_id: user, lead_minutes: 15, state: 'sent' });
+    }
+
+    await ScheduleEntry.update(db, tenant, `${master}_${third.getTime()}`,
+      { title: 'Split again' }, IEditScope.FUTURE);
+    await ScheduleEntry.update(db, tenant, `${future!.entry_id}_${third.getTime()}`,
+      { title: 'Extracted occurrence' }, IEditScope.SINGLE);
+    await scan(shift(due, 3));
+    const finalClaims = await ledgers();
+    expect(finalClaims).toHaveLength(claims.length);
+    expect(finalClaims).toEqual(expect.arrayContaining(claims));
+    expect(await notifications()).toHaveLength(3);
+  });
+
   it('T006 expands the first and later weekly starts once, honoring schedule exceptions and holidays', async () => {
     const week = (offset: number) => shift(START, offset * 7 * 1440);
     const entryId = await entry({

@@ -1,0 +1,43 @@
+const { randomUUID } = require('node:crypto');
+const { tenantDb } = require('./utils/tenantDb.cjs');
+
+exports.up = async function up(knex) {
+  await knex.schema.alterTable('schedule_entries', (table) => {
+    table.jsonb('recurrence_delivery_ranges');
+  });
+
+  // Existing unchanged splits shared a single series key. Their stored starts
+  // mark the partition boundaries, including where an earlier rule was extended.
+  const bySeries = `PARTITION BY tenant, COALESCE(recurrence_series_id, entry_id) ORDER BY scheduled_start, entry_id`;
+  const segments = tenantDb(knex, 'schedule-delivery-range-backfill')
+    .unscoped('schedule_entries', 'find existing split schedule series across tenants')
+    .where('is_recurring', true)
+    .whereNotNull('scheduled_start')
+    .whereNull('recurrence_occurrence_start')
+    .select('tenant', 'entry_id', 'scheduled_start', knex.raw(`
+      COALESCE(recurrence_series_id, entry_id) AS series_id,
+      lag(scheduled_start) OVER (${bySeries}) AS previous_start,
+      lead(scheduled_start) OVER (${bySeries}) AS next_start
+    `));
+  const rows = await knex.from(segments.as('segments')).whereNotNull('previous_start').orWhereNotNull('next_start');
+
+  for (const segment of rows) {
+    const ranges = [];
+    if (segment.previous_start) {
+      ranges.push({ startsAt: null, entryId: randomUUID() });
+      ranges.push({ startsAt: new Date(segment.scheduled_start).getTime(), entryId: segment.series_id });
+    }
+    if (segment.next_start) {
+      ranges.push({ startsAt: new Date(segment.next_start).getTime(), entryId: randomUUID() });
+    }
+    await tenantDb(knex, segment.tenant).table('schedule_entries')
+      .where('entry_id', segment.entry_id)
+      .update({ recurrence_delivery_ranges: JSON.stringify(ranges) });
+  }
+};
+
+exports.down = function down(knex) {
+  return knex.schema.alterTable('schedule_entries', (table) => {
+    table.dropColumn('recurrence_delivery_ranges');
+  });
+};

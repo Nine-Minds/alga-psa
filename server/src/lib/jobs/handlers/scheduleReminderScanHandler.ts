@@ -28,6 +28,7 @@ import {
   getScheduleOccurrenceDeliveryEntryId,
   getScheduleRecurrenceHolidays,
   scheduleSeriesHasRemainingOccurrence,
+  type ScheduleOccurrenceIdentity,
 } from '@alga-psa/shared/models/scheduleEntry';
 import { SCHEDULE_REMINDER_SCAN_SCHEDULE, type IScheduleEntry } from '@alga-psa/types';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
@@ -97,10 +98,7 @@ export async function purgeExpiredScheduleReminderDeliveries(knex: Knex, discove
   }
 }
 
-interface ReminderScheduleEntry extends IScheduleEntry {
-  recurrence_series_id: string | null;
-  recurrence_occurrence_start: Date | null;
-}
+type ReminderScheduleEntry = IScheduleEntry & ScheduleOccurrenceIdentity;
 
 interface Occurrence {
   entry: ReminderScheduleEntry;

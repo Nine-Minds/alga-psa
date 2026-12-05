@@ -156,8 +156,8 @@ export const CO_MANAGED_LEDGER: DeliveryLedger = {
 
 /**
  * Schedule entry reminders: one delivery per (entry, occurrence start, user, lead).
- * An unchanged recurring slot retains its delivery identity across edits.
- * A rescheduled segment has an independent identity and can overlap another segment.
+ * Split segments keep existing keys in their assigned time ranges and use
+ * separate keys if their rules later overlap.
  * `scheduleReminderKey` normalizes the timestamp and lead for ledger queries.
  */
 export const SCHEDULE_REMINDER_LEDGER: DeliveryLedger = {
