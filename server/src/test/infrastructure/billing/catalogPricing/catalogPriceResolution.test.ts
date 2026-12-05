@@ -661,30 +661,36 @@ describe('Catalog price resolution – fixed path', () => {
     return { contractLineId, memberServiceId };
   }
 
+  async function recordHistoricalPriceBookCreatedService(serviceId: string): Promise<{ priceBookId: string; migrationJobId: string }> {
+    const tenant = context.tenantId;
+    await context.db('service_catalog').where({ tenant, service_id: serviceId }).update({ default_rate: 0 });
+    const priceBookId = await makeBook(`Historical blank-price import ${uuidv4()}`, '2022-12-01');
+    await context.db('catalog_price_books').where({ tenant, price_book_id: priceBookId }).update({ status: 'draft' });
+    const migrationJobId = uuidv4();
+    const migration_staged_record_id = uuidv4();
+    await context.db('migration_jobs').insert({
+      tenant, price_book_id: priceBookId, migration_job_id: migrationJobId, owner_user_id: context.userId,
+      source_file_name: 'historical.csv', package_sha256: 'a'.repeat(64), state: 'completed', created_at: '2022-12-01',
+    });
+    await context.db('migration_staged_records').insert({
+      tenant, migration_job_id: migrationJobId, migration_staged_record_id, entity_type: 'services',
+      package_record_id: 'p1', source_record_id: 'row-1', namespace: 'legacy-import', payload: '{}',
+    });
+    await context.db('migration_record_outcomes').insert({
+      tenant, migration_job_id: migrationJobId, migration_staged_record_id, action: 'created', attempt: 1,
+      target_entity_type: 'service', target_entity_id: serviceId, created_at: '2022-12-01',
+    });
+    return { priceBookId, migrationJobId };
+  }
+
   it.each([null, 0, 1700])('pricebook-created historical service uses only a published CAD rate (%s)', async (rate) => {
     const { memberServiceId, contractLineId } = await seedCadOverrideMemberLine(false, 'unit-service', { includeCadCatalogPrice: false });
     const tenant = context.tenantId;
     await setLineProvenance(context, contractLineId, 'inherited');
     await context.db('default_billing_settings').insert({ tenant, default_currency_code: 'CAD' });
-    await context.db('service_catalog').where({ tenant, service_id: memberServiceId }).update({ default_rate: 0 });
+    await recordHistoricalPriceBookCreatedService(memberServiceId);
     expect(await context.db('service_prices').where({ tenant, service_id: memberServiceId })).toHaveLength(0);
 
-    const price_book_id = await makeBook('Historical blank-price import', '2022-12-01');
-    await context.db('catalog_price_books').where({ tenant, price_book_id }).update({ status: 'draft' });
-    const migration_job_id = uuidv4();
-    const migration_staged_record_id = uuidv4();
-    await context.db('migration_jobs').insert({
-      tenant, price_book_id, migration_job_id, owner_user_id: context.userId,
-      source_file_name: 'historical.csv', package_sha256: 'a'.repeat(64), state: 'completed', created_at: '2022-12-01',
-    });
-    await context.db('migration_staged_records').insert({
-      tenant, migration_job_id, migration_staged_record_id, entity_type: 'services',
-      package_record_id: 'p1', source_record_id: 'row-1', namespace: 'legacy-import', payload: '{}',
-    });
-    await context.db('migration_record_outcomes').insert({
-      tenant, migration_job_id, migration_staged_record_id, action: 'created', attempt: 1,
-      target_entity_type: 'service', target_entity_id: memberServiceId, created_at: '2022-12-01',
-    });
     const { priceBookCreatedCatalogItemIds } = await import('@alga-psa/billing/lib/catalog/publishedPriceBookRows');
     expect(await priceBookCreatedCatalogItemIds(context.db, tenant, [memberServiceId])).toContain(memberServiceId);
 
@@ -705,6 +711,63 @@ describe('Catalog price resolution – fixed path', () => {
       const invoice = await invoiceCycle('2023-01-01', '2023-02-01');
       expect(invoice).toMatchObject({ subtotal: 2 * rate, currencyCode: 'CAD' });
     }
+  });
+
+  it.each(['catalog editor', 'price book publication'] as const)(
+    'does not backdate a historical provisional zero when the first CAD rate is written by %s',
+    async (writer) => {
+      const { memberServiceId, contractLineId } = await seedCadOverrideMemberLine(false, 'unit-service', { includeCadCatalogPrice: false });
+      const tenant = context.tenantId;
+      await setLineProvenance(context, contractLineId, 'inherited');
+      await context.db('default_billing_settings').insert({ tenant, default_currency_code: 'CAD' });
+      await recordHistoricalPriceBookCreatedService(memberServiceId);
+      const config = await context.db('contract_line_service_configuration')
+        .where({ tenant, contract_line_id: contractLineId, service_id: memberServiceId }).first('config_id');
+      await context.db('contract_line_unit_pricing_revisions').insert({
+        tenant, contract_line_id: contractLineId, service_id: memberServiceId, config_id: config.config_id,
+        revision_id: uuidv4(), quantity: 2, effective_period_start: '2023-01-01',
+        unit_rate_cents: null, price_policy: 'catalog',
+      });
+
+      if (writer === 'catalog editor') {
+        const { writeServiceCatalogPricing } = await import('@alga-psa/billing/lib/catalog/serviceCatalogPricing');
+        await context.db.transaction((trx) => writeServiceCatalogPricing(trx, tenant, memberServiceId, {
+          today: '2023-02-01', current: [{ currency_code: 'CAD', rate: 1700 }],
+        }));
+      } else {
+        const { publishStagedPriceBookRates } = await import('@alga-psa/billing/lib/catalog/priceBooks');
+        const priceBookId = await makeBook('First priced import', '2023-02-01');
+        const migrationJobId = uuidv4();
+        await context.db('migration_jobs').insert({
+          tenant, price_book_id: priceBookId, migration_job_id: migrationJobId, owner_user_id: context.userId,
+          source_file_name: 'priced.csv', package_sha256: 'b'.repeat(64), state: 'applying',
+        });
+        await context.db('catalog_price_book_staged_prices').insert({
+          tenant, migration_job_id: migrationJobId, price_book_id: priceBookId, service_id: memberServiceId,
+          price_id: uuidv4(), currency_code: 'CAD', rate: 1700, primary_currency_code: 'CAD',
+          effective_date: '2023-02-01', created_by: context.userId,
+        });
+        await context.db.transaction((trx) => publishStagedPriceBookRates(trx, tenant, migrationJobId, priceBookId, '2023-02-01'));
+      }
+
+      const prices = await context.db('service_prices').where({ tenant, service_id: memberServiceId }).orderBy('effective_date');
+      expect(prices.map((price: any) => ({ date: String(price.effective_date).slice(0, 10), rate: Number(price.rate) })))
+        .toEqual([{ date: '2023-02-01', rate: 1700 }]);
+      await expect(invoiceCycle('2023-01-01', '2023-02-01'))
+        .rejects.toThrow(/no.*CAD.*unit price|unresolved|missing pricing/i);
+      const february = await invoiceCycle('2023-02-01', '2023-03-01');
+      expect(february).toMatchObject({ subtotal: 3400, currencyCode: 'CAD' });
+    },
+  );
+
+  it('refuses a fixed catalog-following service with historical provisional zero when no unit revision exists', async () => {
+    const { memberServiceId, contractLineId } = await seedCadOverrideMemberLine(false, 'unit-service', { includeCadCatalogPrice: false });
+    const tenant = context.tenantId;
+    await setLineProvenance(context, contractLineId, 'inherited');
+    await context.db('default_billing_settings').insert({ tenant, default_currency_code: 'CAD' });
+    await recordHistoricalPriceBookCreatedService(memberServiceId);
+    await expect(invoiceCycle('2023-01-01', '2023-02-01'))
+      .rejects.toThrow(/no.*CAD.*unit price|unresolved|missing pricing/i);
   });
 
   it('previews and bills a unit-only CAD line at the catalog unit price despite a line override', async () => {

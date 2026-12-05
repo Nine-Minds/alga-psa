@@ -39,6 +39,10 @@ export interface FixedPlanServiceRow {
    * own catalog price (correction #5).
    */
   currency_rate?: number | string | null;
+  /** False when persisted pricebook creation provenance marks default_rate as provisional. */
+  legacy_catalog_rate_eligible?: boolean;
+  /** Query-form provenance flag used by the engine's direct fixed-service loader. */
+  price_book_created_catalog_item?: boolean;
   tax_rate_id: string | null;
   config_id: string;
   service_quantity?: number | string | null;
@@ -729,7 +733,10 @@ export function computeFixedCharges(
           ? Number(service.configuration_custom_rate)
           : undefined) ??
         service.currency_rate ??
-        service.default_rate;
+        (service.legacy_catalog_rate_eligible === false ||
+        service.price_book_created_catalog_item === true
+          ? undefined
+          : service.default_rate);
       const unitRate = rawUnitRate == null ? null : Number(rawUnitRate);
       if (
         unitRate === null ||
@@ -739,6 +746,7 @@ export function computeFixedCharges(
         console.error(
           `[BillingEngine] Unit-priced service ${service.service_id} on contract line ${clientContractLine.contract_line_id} has no valid unit rate; skipping seat charge.`,
         );
+        blockers.push(unresolvedRateBlocker());
         continue;
       }
       const rate = Math.ceil(unitRate);

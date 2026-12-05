@@ -188,8 +188,7 @@ import { reconcileAutomaticInvoiceAdjustments } from "./reconcileAutomaticInvoic
 
 
 /** A pricebook-created item's default_rate is a provisional mirror, not a legacy price. */
-function priceBookCreatedCatalogItemFlag(knex: Knex): Knex.Raw {
-  return knex.raw(`exists (
+const priceBookCreatedCatalogItemPredicate = `exists (
     select 1 from migration_record_outcomes outcome
     join migration_jobs job on job.tenant = outcome.tenant and job.migration_job_id = outcome.migration_job_id
     where outcome.tenant = sc.tenant
@@ -197,7 +196,10 @@ function priceBookCreatedCatalogItemFlag(knex: Knex): Knex.Raw {
       and outcome.target_entity_type = 'service'
       and outcome.target_entity_id = sc.service_id
       and job.price_book_id is not null
-  ) as price_book_created_catalog_item`);
+  )`;
+
+function priceBookCreatedCatalogItemFlag(knex: Knex): Knex.Raw {
+  return knex.raw(`(${priceBookCreatedCatalogItemPredicate}) as price_book_created_catalog_item`);
 }
 
 type ResolvedRecurringChargeTiming = {
@@ -1772,6 +1774,62 @@ export class BillingEngine {
             cycle,
           )
         : {};
+
+    // Fixed unit services created by a pricebook can predate their first
+    // published rate. The catalog resolver handles that state for scheduled
+    // unit revisions, but legacy fixed lines without a revision pass through
+    // the recurring due-work amount path. Refuse those lines here so the
+    // provisional default_rate mirror cannot be converted into a zero charge.
+    // Published zero and explicit overrides remain resolved values; zero
+    // quantity does not need a unit rate.
+    const unresolvedImportedUnitLines = new Map<string, { lineName: string; currency: string; serviceName: string }>();
+    for (const line of clientContractLines) {
+      if (line.contract_line_type?.toLowerCase() !== "fixed") continue;
+      const timing = recurringTimingSelections[line.client_contract_line_id]?.line;
+      const servicePeriodStart = timing?.servicePeriodStart ?? billingPeriod.startDate;
+      const { planServices } = await this.queryFixedChargeLineServices(line, servicePeriodStart);
+      for (const service of planServices) {
+        const quantity = Number(
+          service.configuration_quantity ?? service.service_quantity ?? service.quantity ?? 1,
+        );
+        if (
+          service.price_book_created_catalog_item !== true ||
+          service.pricing_basis !== "unit" ||
+          !Number.isFinite(quantity) || quantity <= 0 ||
+          service.service_base_rate != null ||
+          service.configuration_custom_rate != null ||
+          service.currency_rate != null ||
+          service.default_rate != null
+        ) continue;
+
+        const revision = await tenantDb(this.knex, this.tenant!).table("contract_line_unit_pricing_revisions")
+          .where({
+            tenant: this.tenant,
+            contract_line_id: line.contract_line_id,
+            service_id: service.service_id,
+          })
+          .where("effective_period_start", "<=", servicePeriodStart)
+          .orderBy("effective_period_start", "desc")
+          .first("revision_id");
+        if (!revision) {
+          unresolvedImportedUnitLines.set(line.contract_line_id, {
+            lineName: line.contract_line_name || line.contract_line_id,
+            currency: line.currency_code || billingCurrency,
+            serviceName: service.service_name,
+          });
+        }
+      }
+    }
+    if (unresolvedImportedUnitLines.size > 0) {
+      const unresolved = unresolvedImportedUnitLines.values().next().value as {
+        lineName: string;
+        currency: string;
+        serviceName: string;
+      };
+      throw new Error(
+        `Fixed fee line ${unresolved.lineName} has no ${unresolved.currency} unit price${unresolved.serviceName ? ` for ${unresolved.serviceName}` : ""}. Add a catalog price or set an explicit override.`,
+      );
+    }
     const nonContractSelection = options.nonContractSelection;
 
     const materialCharges = projectBillingContext
@@ -4189,7 +4247,7 @@ export class BillingEngine {
         "sc.service_id",
         "sc.service_name",
         this.knex.raw(
-          "case when esp_foreign_primary.currency_code is null and not coalesce(esp.is_retired, false) and ? = ? then sc.default_rate else null end as default_rate",
+          `case when not (${priceBookCreatedCatalogItemPredicate}) and esp_foreign_primary.currency_code is null and not coalesce(esp.is_retired, false) and ? = ? then sc.default_rate else null end as default_rate`,
           [currency, tenantDefaultCurrency],
         ),
         this.knex.raw("case when esp.is_retired then null else esp.rate end as currency_rate"),
@@ -4398,7 +4456,7 @@ export class BillingEngine {
         "sc.service_id",
         "sc.service_name",
         this.knex.raw(
-          "case when esp_foreign_primary.currency_code is null and not coalesce(esp.is_retired, false) and ? = ? then sc.default_rate else null end as default_rate",
+          `case when not (${priceBookCreatedCatalogItemPredicate}) and esp_foreign_primary.currency_code is null and not coalesce(esp.is_retired, false) and ? = ? then sc.default_rate else null end as default_rate`,
           [clientContractLine.currency_code || tenantDefaultCurrency || "", tenantDefaultCurrency],
         ),
         this.knex.raw("case when esp.is_retired then null else esp.rate end as currency_rate"),

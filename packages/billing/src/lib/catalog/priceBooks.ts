@@ -13,7 +13,7 @@ import { tenantDb } from '@alga-psa/db';
 import { lockTenantBilling } from '../billing/billingMutationLock';
 import { calendarDateFromSqlDate } from '../billing/dateOnly';
 import { EPOCH_EFFECTIVE_DATE, ServiceCatalogPricingError, todayCalendarDate } from './serviceCatalogPricing';
-import { latestEffectivePriceRowsByCurrency, latestEffectivePriceRowsIncludingRetiredByCurrency, onlyPublishedPriceBookRows, primaryCurrencyFromEffectiveRows } from './publishedPriceBookRows';
+import { latestEffectivePriceRowsByCurrency, latestEffectivePriceRowsIncludingRetiredByCurrency, onlyPublishedPriceBookRows, priceBookCreatedCatalogItemIds, primaryCurrencyFromEffectiveRows } from './publishedPriceBookRows';
 
 export { onlyPublishedPriceBookRows } from './publishedPriceBookRows';
 
@@ -343,6 +343,8 @@ export async function publishStagedPriceBookRates(
     .whereIn('staged.entity_type', ['products', 'services'])
     .distinct('outcome.target_entity_id');
   const createdItemIds = new Set(createdItems.map((row: any) => String(row.target_entity_id)));
+  const stagedServiceIds = [...new Set((staged as Array<{ service_id: string }>).map((row) => String(row.service_id)))];
+  const priceBookCreatedItemIds = await priceBookCreatedCatalogItemIds(trx, tenant, stagedServiceIds);
   const tenantPrimary = await db.table('default_billing_settings').first('default_currency_code');
 
   const book = await getPriceBook(trx, tenant, priceBookId);
@@ -376,7 +378,7 @@ export async function publishStagedPriceBookRates(
     // the first explicit price for that currency. This keeps previously
     // started service periods resolvable after a later-dated price is added.
     if (
-      legacyPrimaryCurrency && service?.default_rate !== null && service?.default_rate !== undefined &&
+      legacyPrimaryCurrency && !priceBookCreatedItemIds.has(serviceId) && service?.default_rate !== null && service?.default_rate !== undefined &&
       rows.some((row: any) => row.currency_code === legacyPrimaryCurrency) &&
       !(await db.table('service_prices').where({ service_id: serviceId, currency_code: legacyPrimaryCurrency }).first('price_id'))
     ) {

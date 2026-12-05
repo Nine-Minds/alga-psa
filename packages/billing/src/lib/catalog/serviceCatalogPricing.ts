@@ -34,7 +34,7 @@ import { tenantDb } from '@alga-psa/db';
 import type { IServicePrice } from '@alga-psa/types';
 import { lockTenantBilling } from '../billing/billingMutationLock';
 import { calendarDateFromSqlDate } from '../billing/dateOnly';
-import { latestEffectivePriceRowsByCurrency, latestEffectivePriceRowsIncludingRetiredByCurrency, onlyPublishedPriceBookRows, primaryCurrencyFromEffectiveRows, publishedServicePriceRows } from './publishedPriceBookRows';
+import { latestEffectivePriceRowsByCurrency, latestEffectivePriceRowsIncludingRetiredByCurrency, onlyPublishedPriceBookRows, priceBookCreatedCatalogItemIds, primaryCurrencyFromEffectiveRows, publishedServicePriceRows } from './publishedPriceBookRows';
 import { getTenantDefaultCurrency } from './tenantDefaultCurrency';
 
 export const EPOCH_EFFECTIVE_DATE = '1970-01-01';
@@ -339,11 +339,14 @@ export async function writeServiceCatalogPricing(
   // Preserve a true legacy default_rate as a dated-history opening value
   // before an ordinary catalog edit changes the mirror. An untagged mirror
   // belongs to the tenant currency only when no explicit foreign primary is
-  // already established.
+  // already established. Pricebook-created items carry a provisional mirror
+  // until their first published price, so their persisted creation provenance
+  // excludes that mirror from opening history.
   if (current !== undefined && !input.newCatalogItem && !removal) {
     const service = await db.table('service_catalog').where({ service_id: serviceId }).first('default_rate');
+    const priceBookCreated = (await priceBookCreatedCatalogItemIds(trx, tenant, [serviceId])).has(serviceId);
     const tenantCurrency = await getTenantDefaultCurrency(trx, tenant);
-    if (service?.default_rate != null && tenantCurrency) {
+    if (!priceBookCreated && service?.default_rate != null && tenantCurrency) {
       const history = await db.table<PriceRow>('service_prices')
         .where({ service_id: serviceId }).where('effective_date', '<=', today)
         .orderBy('effective_date', 'desc')
