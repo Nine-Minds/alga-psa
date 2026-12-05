@@ -192,11 +192,13 @@ export class CalendarSyncService {
   /** Recover weekly boundaries that older Outlook imports omitted. */
   async resolveOutlookWeekStarts(db: Knex, tenant: string, entryIds: string[], signal?: AbortSignal): Promise<Map<string, number | null>> {
     const resolved = new Map<string, number | null>();
-    const mappings = await tenantDb(db, tenant).table('calendar_event_mappings')
+    const owner = tenantDb(db, tenant);
+    const mappings = await owner.table('calendar_event_mappings')
       .whereIn('schedule_entry_id', entryIds)
       .orderByRaw("CASE WHEN sync_direction = 'from_external' THEN 0 ELSE 1 END")
       .orderBy('id')
-      .select('schedule_entry_id', 'calendar_provider_id', 'external_event_id');
+      .select('id', 'schedule_entry_id', 'calendar_provider_id', 'external_event_id', 'sync_direction',
+        db.raw('updated_at::text as updated_at'));
     if (!mappings.length) return resolved;
     const providerService = new CalendarProviderService(db);
     const providers = await providerService.getProviders({ tenant, providerType: 'microsoft', isActive: true });
@@ -215,7 +217,19 @@ export class CalendarSyncService {
           await adapter.connect();
           adapters.set(provider.id, adapter);
         }
-        const master = await adapter.getEvent(mapping.external_event_id);
+        const master = await adapter.getEvent(mapping.external_event_id).catch((error) => {
+          if (error?.status === 404 && error.code === 'ErrorItemNotFound') return null;
+          throw error;
+        });
+        if (master === null) {
+          if (mapping.sync_direction === 'to_external') {
+            // Remove only the outbound copy we confirmed was gone. Matching
+            // the snapshot protects a copy that was synced again during the
+            // read. Other active mappings can still supply the native week.
+            await owner.table('calendar_event_mappings').where(mapping).delete();
+          }
+          continue;
+        }
         const pattern = convertRecurrenceLinesToPattern(master.recurrence, new Date());
         if (pattern && !pattern.unsupported && pattern.pattern.frequency === 'weekly') {
           // The adapter supplies WKST for native Outlook weeks. A weekly

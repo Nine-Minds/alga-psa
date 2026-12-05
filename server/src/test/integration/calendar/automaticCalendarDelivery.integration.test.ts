@@ -532,6 +532,25 @@ it.each([IEditScope.SINGLE, IEditScope.FUTURE])('keeps the mapped Google month-d
   expect(await instances()).toEqual(expected);
 });
 
+async function seedOutlookMaster(entry: IScheduleEntry, headers: HeadersInit, recurrence: object) {
+  const seeded = await fetch(`${graphBase}/v1.0/me/calendar/events`, {
+    method: 'POST', headers,
+    body: JSON.stringify({
+      subject: entry.title,
+      start: { dateTime: new Date(entry.scheduled_start).toISOString(), timeZone: 'UTC' },
+      end: { dateTime: new Date(entry.scheduled_end).toISOString(), timeZone: 'UTC' },
+      recurrence,
+      singleValueExtendedProperties: [{
+        id: 'String {66f5a359-4659-4830-9070-00047ec6ac6e} Name AlgaRRULE',
+        value: 'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO;COUNT=6',
+      }],
+    }),
+  });
+  expect(seeded.status).toBe(201);
+  const { id } = await seeded.json() as { id: string };
+  return id;
+}
+
 async function seedMappedOutlookSeries(ownerTenant: string, recipient: string, recurrence: object) {
   const start = new Date('2027-03-07T14:15:00Z');
   const through = new Date('2027-05-03T00:00:00Z');
@@ -544,21 +563,7 @@ async function seedMappedOutlookSeries(ownerTenant: string, recipient: string, r
   const headers = {
     authorization: `Bearer ${microsoft.provider_config.accessToken}`, 'content-type': 'application/json',
   };
-  const seeded = await fetch(`${graphBase}/v1.0/me/calendar/events`, {
-    method: 'POST', headers,
-    body: JSON.stringify({
-      subject: entry.title,
-      start: { dateTime: start.toISOString(), timeZone: 'UTC' },
-      end: { dateTime: new Date(+start + 3_600_000).toISOString(), timeZone: 'UTC' },
-      recurrence,
-      singleValueExtendedProperties: [{
-        id: 'String {66f5a359-4659-4830-9070-00047ec6ac6e} Name AlgaRRULE',
-        value: 'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO;COUNT=6',
-      }],
-    }),
-  });
-  expect(seeded.status).toBe(201);
-  const { id: masterId } = await seeded.json();
+  const masterId = await seedOutlookMaster(entry, headers, recurrence);
   const mappingId = randomUUID();
   const owner = tenantDb(db, ownerTenant);
   await owner.table('calendar_providers').insert({
@@ -692,6 +697,97 @@ it.each(['active', 'inactive'] as const)('delivers the stored Alga weekly recurr
     state: 'sent', attempts: 1, occurrence_start: start, notification_id: delivered[0].internal_notification_id,
   }]);
   expect(masterReads()).toHaveLength(connection === 'active' ? 1 : 0);
+});
+
+it('keeps reminders for an Alga-owned series when Graph confirms its outbound copy is gone', async () => {
+  const ownerTenant = await createTenant(db, 'Alga series with a deleted Outlook copy');
+  const recipient = await createUser(db, ownerTenant);
+  await grantReminderRead(ownerTenant, recipient);
+  const { entry, masterId, mappingId, owner, headers } = await seedMappedOutlookSeries(ownerTenant, recipient, {
+    pattern: { type: 'daily', interval: 1 },
+    range: { type: 'noEnd', startDate: '2027-03-07T14:15:00.000Z' },
+  });
+  const start = new Date('2027-03-15T14:15:00.000Z');
+  const now = reminderDue(start);
+  const { notifications, claims } = reminderDeliveries(ownerTenant, entry.entry_id);
+  const mapping = () => owner.table('calendar_event_mappings').where('id', mappingId).first();
+
+  failGraphReadFor = masterId;
+  try {
+    await recoverOutlookWeekStartBatch(db);
+    expect(await mapping()).toMatchObject({ external_event_id: masterId });
+    expect(await selectScheduleReminderTenants(owner, now)).not.toContainEqual({ tenant: ownerTenant });
+    await scanScheduleReminders(db, ownerTenant, now);
+    expect(await notifications()).toEqual([]);
+    expect(await claims()).toEqual([]);
+  } finally {
+    failGraphReadFor = undefined;
+  }
+
+  const remoteUrl = `${graphBase}/v1.0/me/calendar/events/${masterId}`;
+  expect((await fetch(remoteUrl, { method: 'DELETE', headers })).status).toBe(204);
+  expect((await fetch(remoteUrl, { headers })).status).toBe(404);
+  await recoverOutlookWeekStartBatch(db);
+  expect(await selectScheduleReminderTenants(owner, now)).toContainEqual({ tenant: ownerTenant });
+  expect(await mapping()).toBeUndefined();
+
+  await recoverOutlookWeekStartBatch(db);
+  await scanScheduleReminders(db, ownerTenant, now);
+  await scanScheduleReminders(db, ownerTenant, now);
+  const delivered = await notifications();
+  expect(delivered).toMatchObject([{ user_id: recipient, metadata: { occurrenceStart: start.toISOString(), leadMinutes: 15 } }]);
+  expect(await claims()).toMatchObject([{
+    state: 'sent', attempts: 1, occurrence_start: start, notification_id: delivered[0].internal_notification_id,
+  }]);
+});
+
+it('recovers a replacement native Outlook week when the old Graph read returns 404', async () => {
+  const ownerTenant = await createTenant(db, 'Alga series with a replaced Outlook copy');
+  const recipient = await createUser(db, ownerTenant);
+  await grantReminderRead(ownerTenant, recipient);
+  const { entry, masterId, mappingId, owner, headers } = await seedMappedOutlookSeries(ownerTenant, recipient, {
+    pattern: { type: 'daily', interval: 1 },
+    range: { type: 'noEnd', startDate: '2027-03-07T14:15:00.000Z' },
+  });
+  const replacementId = await seedOutlookMaster(entry, headers, {
+    pattern: { type: 'weekly', interval: 2, daysOfWeek: ['sunday', 'monday'], firstDayOfWeek: 'sunday' },
+    range: { type: 'numbered', numberOfOccurrences: 6, startDate: '2027-03-07', recurrenceTimeZone: 'UTC' },
+  });
+  expect((await fetch(`${graphBase}/v1.0/me/calendar/events/${masterId}`, { method: 'DELETE', headers })).status).toBe(204);
+
+  const request = Promise.withResolvers<() => boolean>();
+  const release = Promise.withResolvers<void>();
+  holdGraphMasterRead = { id: masterId, opened: request.resolve, release: release.promise };
+  const recovery = recoverOutlookWeekStartBatch(db);
+  const mapping = () => owner.table('calendar_event_mappings').where('id', mappingId);
+  try {
+    const isOpen = await Promise.race([
+      request.promise, recovery.then(() => { throw new Error('Recovery did not read the old master'); }),
+    ]);
+    expect(isOpen()).toBe(true);
+    await mapping().update({ external_event_id: replacementId, updated_at: db.fn.now() });
+  } finally {
+    holdGraphMasterRead = undefined;
+    release.resolve();
+    await recovery;
+  }
+  expect(await mapping().first()).toMatchObject({ external_event_id: replacementId });
+  expect((await ScheduleEntry.get(db, ownerTenant, entry.entry_id))?.recurrence_pattern?.weekStartsOn).toBeUndefined();
+
+  await recoverOutlookWeekStartBatch(db);
+  expect((await ScheduleEntry.get(db, ownerTenant, entry.entry_id))?.recurrence_pattern?.weekStartsOn).toBe(6);
+  const nativeStart = new Date('2027-03-22T14:15:00.000Z');
+  const { notifications, claims } = reminderDeliveries(ownerTenant, entry.entry_id);
+  expect(await selectScheduleReminderTenants(owner, reminderDue(nativeStart))).toContainEqual({ tenant: ownerTenant });
+  await scanScheduleReminders(db, ownerTenant, reminderDue(new Date('2027-03-15T14:15:00.000Z')));
+  expect(await notifications()).toEqual([]);
+  await scanScheduleReminders(db, ownerTenant, reminderDue(nativeStart));
+  await scanScheduleReminders(db, ownerTenant, reminderDue(nativeStart));
+  const delivered = await notifications();
+  expect(delivered).toMatchObject([{ user_id: recipient, metadata: { occurrenceStart: nativeStart.toISOString() } }]);
+  expect(await claims()).toMatchObject([{
+    state: 'sent', occurrence_start: nativeStart, notification_id: delivered[0].internal_notification_id,
+  }]);
 });
 
 it('discovers and delivers healthy reminders while Outlook recovery waits for Graph', async () => {
