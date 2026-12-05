@@ -111,3 +111,22 @@ export async function getPortalDomainByHostname(knex: Knex, domain: string): Pro
 
   return record ? mapRow(record) : null;
 }
+
+/**
+ * The active domain whose canonical host is `<prefix>.portal.*` (the platform-issued
+ * `<tenant>.portal.<root>` form, which is not stored in `domain`). `%` and `_` in the
+ * prefix are literal: it comes from a request Host header.
+ */
+export async function getActivePortalDomainByCanonicalSubdomain(
+  knex: Knex,
+  prefix: string
+): Promise<PortalDomain | null> {
+  const escaped = normalizeHostname(prefix).replace(/[\\%_]/g, '\\$&');
+  const record = await tenantDb(knex, PORTAL_DOMAIN_HOSTNAME_DISCOVERY_TENANT)
+    .unscoped<PortalDomainRecord>(PORTAL_DOMAIN_TABLE, PORTAL_DOMAIN_HOSTNAME_DISCOVERY_REASON)
+    .where('canonical_host', 'like', `${escaped}.portal.%`)
+    .andWhere({ status: 'active' })
+    .first();
+
+  return record ? mapRow(record) : null;
+}

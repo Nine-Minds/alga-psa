@@ -49,11 +49,9 @@ export function clearCustomAuthHostCache(): void {
 // LEVERAGE: pattern portal-domain-host-lookup — same "active portal domain by hostname" lookup as
 // server/src/lib/portal-domains/hostSurface.ts (resolveHostSurface); two copies (Edge via HTTP, Node via DB).
 async function defaultLookupSurface(hostname: string): Promise<CustomHostLookupResult | null> {
-  const { getAdminConnection } = await import('@alga-psa/db/admin');
-  const { getPortalDomainByHostname } = await import('../lib/PortalDomainModel');
-  const knex = await getAdminConnection();
-  const record = await getPortalDomainByHostname(knex, hostname);
-  return record && record.status === 'active' && record.tenant
+  const { resolveActivePortalDomain } = await import('../lib/portalDomainTenant');
+  const record = await resolveActivePortalDomain(hostname);
+  return record && record.tenant
     ? { surface: record.surface, tenant: record.tenant }
     : null;
 }

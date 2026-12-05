@@ -82,6 +82,10 @@
       "import": "./src/types/next-auth.ts",
       "types": "./src/types/next-auth.ts"
     },
+    "./portalDomainTenant": {
+      "import": "./src/lib/portalDomainTenant.ts",
+      "types": "./src/lib/portalDomainTenant.ts"
+    },
     "./nextauth/auth": {
       "import": "./src/nextauth/auth.ts",
       "types": "./src/nextauth/auth.ts"

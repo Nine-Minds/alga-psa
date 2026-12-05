@@ -66,7 +66,8 @@ import { getClientIp } from "./ipAddress";
 import { generateDeviceFingerprint, getDeviceInfo } from "./deviceFingerprint";
 import { getLocationFromIp } from "./geolocation";
 import { getConnection, tenantDb } from "@alga-psa/db";
-import { getPortalDomain, getPortalDomainByHostname } from "./PortalDomainModel";
+import { getPortalDomain } from "./PortalDomainModel";
+import { resolveActivePortalDomain } from "./portalDomainTenant";
 import { portalDomainServes } from "@alga-psa/shared/core/portalDomainSurface";
 import { resolveMicrosoftConsumerProfileConfig } from "./microsoftConsumerProfileResolution";
 
@@ -119,25 +120,8 @@ async function isKnownClientPortalHandoffRedirect(url: string, baseUrl: string):
         return true;
     }
 
-    try {
-        const { getAdminConnection } = await import('@alga-psa/db/admin');
-        const knex = await getAdminConnection();
-        const candidates = [target.hostname];
-        if (target.port && target.port.length > 0 && target.port !== '80' && target.port !== '443') {
-            candidates.unshift(`${target.hostname}:${target.port}`);
-        }
-
-        for (const candidate of candidates) {
-            const portalDomain = await getPortalDomainByHostname(knex, candidate);
-            if (portalDomain?.status === 'active') {
-                return true;
-            }
-        }
-    } catch (error) {
-        console.warn('[auth-redirect] failed to validate client portal handoff host', { error });
-    }
-
-    return false;
+    // `URL.host` already omits a default port.
+    return (await resolveActivePortalDomain(target.host)) !== null;
 }
 
 const SESSION_MAX_AGE = getSessionMaxAge();
@@ -593,31 +577,17 @@ async function computeVanityRedirect({
             return portalDomain;
         };
 
-        const fetchPortalDomainForHost = async (hostname: string, port?: string) => {
-            const candidates = [hostname];
-            if (port && port.length > 0 && port !== '80' && port !== '443') {
-                candidates.unshift(`${hostname}:${port}`);
-            }
-
-            for (const candidate of candidates) {
-                const portalDomain = await getPortalDomainByHostname(knex, candidate);
-                if (!portalDomain || !isClientPortalHandoffDomain(portalDomain)) {
-                    continue;
-                }
-                if (portalDomain.tenant !== tenantId) {
-                    continue;
-                }
-                return portalDomain;
-            }
-
-            return null;
-        };
+        const fetchPortalDomainForHost = (host: string) =>
+            resolveActivePortalDomain(
+                host,
+                (portalDomain) => isClientPortalHandoffDomain(portalDomain) && portalDomain.tenant === tenantId
+            );
 
         const returnPath = `${target.pathname}${target.search ?? ''}`;
         const protocol = isSameOrigin ? base.protocol : target.protocol;
         const portalDomain = isSameOrigin
             ? await fetchPortalDomainForTenant()
-            : await fetchPortalDomainForHost(target.hostname, target.port);
+            : await fetchPortalDomainForHost(target.host);
 
         if (!portalDomain) {
             console.log('[computeVanityRedirect] portal domain not found', {
