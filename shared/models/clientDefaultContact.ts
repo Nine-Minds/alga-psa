@@ -16,7 +16,15 @@ export async function findValidClientDefaultContactId(
     .select('properties')
     .where({ client_id: clientId })
     .first<{ properties?: unknown } | undefined>();
-  const properties = client?.properties;
+  let properties = client?.properties;
+  if (typeof properties === 'string') {
+    try {
+      properties = JSON.parse(properties);
+    } catch {
+      console.warn('[clientDefaultContact] Invalid JSON in client properties; ignoring default contact.');
+      return null;
+    }
+  }
   const defaultContactId = properties && typeof properties === 'object'
     ? (properties as { primary_contact_id?: unknown }).primary_contact_id
     : undefined;
