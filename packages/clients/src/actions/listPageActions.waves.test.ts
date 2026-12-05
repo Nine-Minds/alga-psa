@@ -144,6 +144,33 @@ describe('page bootstrap waves (modelled, not observed latency)', () => {
     expect(m.result.query.pageSize).toBe(50);
   });
 
+  it('loadContactsPage: with no usable preference the default page starts without waiting for a slow identity lookup', async () => {
+    delete prefValues.contacts_page_size;
+    userDelay = RTT_MS * 4;
+    try {
+      const { loadContactsPage } = await import('./contactListPageActions');
+      const m = await measure(() => loadContactsPage());
+      const pageCall = calls.find((c) => c.name === 'page')!;
+      const userCall = calls.find((c) => c.name === 'user')!;
+      expect(pageCall.end).toBeLessThan(userCall.end);
+      expect(calls.filter((c) => c.name === 'page')).toHaveLength(1);
+      expect(m.result.query.pageSize).toBe(10);
+      expect(m.result.pageSize).toBeNull();
+      expect(m.result.userId).toBe('user-1');
+    } finally {
+      prefValues.contacts_page_size = 25;
+    }
+  });
+
+  it('loadContactsPage: a usable preference still waits for identity before the page query', async () => {
+    userDelay = RTT_MS * 2;
+    const { loadContactsPage } = await import('./contactListPageActions');
+    await measure(() => loadContactsPage());
+    const pageCall = calls.find((c) => c.name === 'page')!;
+    const userCall = calls.find((c) => c.name === 'user')!;
+    expect(pageCall.start).toBeGreaterThanOrEqual(userCall.end - TOLERANCE_MS);
+  });
+
   it('loadContactsPage: without a saved view the preference sets the page size, else null', async () => {
     const { loadContactsPage } = await import('./contactListPageActions');
     expect((await loadContactsPage()).pageSize).toBe(25);

@@ -61,15 +61,22 @@ export async function loadContactsPage(requestedView?: string) {
     query = queryFor(pageSize);
     [user, page] = await Promise.all([userRequest, getContactsListPage(query)]);
   } else {
-    // Otherwise the user's preference, else null so the client keeps its own default.
-    user = await userRequest;
-    const preference = user ? await preferenceRequest : null;
-    pageSize = user && typeof preference === 'number' && Number.isSafeInteger(preference) && preference > 0
-      ? Math.min(preference, 100)
-      : null;
-    query = queryFor(pageSize);
-    // Wave 2: the page query (which carries the row tags). Tag permissions stream behind it as a promise.
-    page = await getContactsListPage(query);
+    // Otherwise the user's preference, else null so the client keeps its own default. The preference read
+    // does not depend on identity, so when it holds no usable size the default-size page starts at once
+    // and only joins the identity lookup; a usable size still waits for identity, as before.
+    const preference = await preferenceRequest;
+    const usable = typeof preference === 'number' && Number.isSafeInteger(preference) && preference > 0;
+    if (!usable) {
+      pageSize = null;
+      query = queryFor(pageSize);
+      [user, page] = await Promise.all([userRequest, getContactsListPage(query)]);
+    } else {
+      user = await userRequest;
+      pageSize = user ? Math.min(preference, 100) : null;
+      query = queryFor(pageSize);
+      // Wave 2: the page query (which carries the row tags). Tag permissions stream behind it as a promise.
+      page = await getContactsListPage(query);
+    }
   }
 
   return {
