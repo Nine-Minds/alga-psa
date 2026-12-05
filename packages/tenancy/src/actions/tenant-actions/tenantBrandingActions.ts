@@ -103,9 +103,10 @@ const tenantSettingsQuery = (knex: Knex, tenant: string) =>
  * record.
  *
  * `includeAdminFields` is what keeps the opt-in honest. This action is granted
- * to any session in the tenant, client portal contacts included, so the ticks
- * and the unpublished company fallback are attached only for internal users —
- * the portal gets the published lines and nothing else.
+ * to any session in the tenant, client portal contacts included, so the ticks,
+ * the unpublished company fallback and the raw support fields the admin typed
+ * are attached only for internal users — the portal gets the published lines
+ * and nothing else.
  */
 async function projectBrandingWithSupportContact(
   knex: Knex,
@@ -115,11 +116,15 @@ async function projectBrandingWithSupportContact(
 ): Promise<TenantBranding | null> {
   const branding = settings?.branding
     ? scopeBrandingToEdition(
-        sanitizePortalBranding({
-          ...settings.branding,
-          supportEmail: settings.supportEmail ?? '',
-          supportPhone: settings.supportPhone ?? '',
-        }),
+        sanitizePortalBranding(
+          includeAdminFields
+            ? {
+                ...settings.branding,
+                supportEmail: settings.supportEmail ?? '',
+                supportPhone: settings.supportPhone ?? '',
+              }
+            : settings.branding,
+        ),
         isEnterprise,
       )
     : null;
@@ -138,8 +143,13 @@ async function projectBrandingWithSupportContact(
         })
     : null;
   const supportContact = selectPublishedSupportLines(settings ?? {}, companyContact);
+  const adminFallback = includeAdminFields ? companyContact : null;
 
-  if (!branding && !supportContact) {
+  // A tenant that never saved branding still has a settings form to serve: the
+  // ticks and the fallback are exactly what its portal preview needs before
+  // anything is published, so null here would leave the form unable to answer
+  // "what would ticking Address print?".
+  if (!branding && !supportContact && !adminFallback) {
     return null;
   }
 
@@ -149,7 +159,7 @@ async function projectBrandingWithSupportContact(
       ? {
           // The admin's own choice, so the settings form can tick the right boxes.
           supportContactDisplay: display,
-          ...(companyContact ? { supportContactFallback: companyContact } : {}),
+          ...(adminFallback ? { supportContactFallback: adminFallback } : {}),
         }
       : {}),
     ...(supportContact ? { supportContact } : {}),

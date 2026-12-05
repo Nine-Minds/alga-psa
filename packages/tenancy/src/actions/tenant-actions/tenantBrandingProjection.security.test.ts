@@ -133,7 +133,34 @@ describe('tenant branding response projection', () => {
     await expect(getTenantBrandingByIdAction('tenant-a')).resolves.not.toHaveProperty('supportContactFallback');
   });
 
-  it('withholds the ticks and the unpublished fallback from a client portal session', async () => {
+  it('serves the settings form even when the tenant never saved branding', async () => {
+    // First run: no settings.branding key at all. The form still needs the ticks
+    // and the company fallback, or its portal preview cannot answer what ticking
+    // Address would print.
+    (state.settings as { branding?: unknown }).branding = undefined;
+    state.settings.supportContactDisplay = { phone: false, email: false, address: false };
+    state.tenantCompanyRow = {
+      phone: '+1 206 555 0100',
+      email: 'office@example.test',
+      address_line1: '1 Main Street',
+      city: 'Seattle',
+    };
+
+    await expect(getTenantBrandingAction()).resolves.toMatchObject({
+      supportContactDisplay: { phone: false, email: false, address: false },
+      supportContactFallback: {
+        phone: '+1 206 555 0100',
+        email: 'office@example.test',
+        address: expect.stringContaining('1 Main Street'),
+      },
+    });
+
+    // A portal session in that same tenant still has nothing to render.
+    state.userType = 'client';
+    await expect(getTenantBrandingAction()).resolves.toBeNull();
+  });
+
+  it('withholds the ticks, the fallback and the raw fields from a client portal session', async () => {
     state.tenantCompanyRow = {
       phone: '+1 206 555 0100',
       email: 'office@example.test',
@@ -151,5 +178,9 @@ describe('tenant branding response projection', () => {
     });
     expect(portalRead).not.toHaveProperty('supportContactFallback');
     expect(portalRead).not.toHaveProperty('supportContactDisplay');
+    // The admin may have typed an email and left it unticked; the published
+    // lines are the only contact a portal session is told about.
+    expect(portalRead).not.toHaveProperty('supportEmail');
+    expect(portalRead).not.toHaveProperty('supportPhone');
   });
 });
