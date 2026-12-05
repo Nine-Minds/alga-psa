@@ -600,7 +600,8 @@
       "ticket": "Ticket",
       "client": "Kunde",
       "priority": "Priorität",
-      "breached": "Verletzt"
+      "breached": "Verletzt",
+      "truncatedNotice": "Es werden die {{count}} neuesten Verletzungen angezeigt — die Ticketanzahl neben der Quote deckt weiterhin das gesamte Zeitfenster ab. Grenzen Sie den Datumsbereich ein, um alle zu sehen."
     },
     "empty": {
       "noRows": "In diesem Zeitraum wurden keine SLA-Ergebnisse erfasst.",

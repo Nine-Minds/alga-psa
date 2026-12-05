@@ -92,6 +92,17 @@ export interface SlaBreachedTicketRow {
   breachedAt: string | null;
 }
 
+export interface SlaBreachedTickets {
+  rows: SlaBreachedTicketRow[];
+  /**
+   * True when the row cap cut the list short. Said out loud on the screen: the
+   * count beside the rate is the real one, and a reader who sees 100 rows under
+   * a count of 412 with nothing explaining the gap has to assume one of the two
+   * numbers is a bug.
+   */
+  truncated: boolean;
+}
+
 const DimensionSchema = z.enum(['technician', 'client']);
 
 const RangeSchema = z.union([
@@ -308,7 +319,7 @@ export const getSlaBreachedTickets = withAuth(
     user,
     { tenant },
     input: GetSlaBreachedTicketsInput,
-  ): Promise<SlaBreachedTicketRow[] | ReportingActionError> => {
+  ): Promise<SlaBreachedTickets | ReportingActionError> => {
     const parsed = DrillInputSchema.safeParse(input);
     if (!parsed.success) return reportingActionErrorFrom(parsed.error)!;
     const { dimension, dimensionId, rowScope = 'all', limit = 100 } = parsed.data;
@@ -356,9 +367,12 @@ export const getSlaBreachedTickets = withAuth(
             trx.raw('COALESCE(t.sla_resolution_at, t.sla_response_at, t.updated_at) as breached_at'),
           )
           .orderBy('breached_at', 'desc')
-          .limit(limit)) as Array<Record<string, unknown>>;
+          // One more than the cap, so "there are more" is a fact rather than a
+          // guess from a full page.
+          .limit(limit + 1)) as Array<Record<string, unknown>>;
 
-        return rows.map((row): SlaBreachedTicketRow => ({
+        const truncated = rows.length > limit;
+        const mapped = rows.slice(0, limit).map((row): SlaBreachedTicketRow => ({
           ticketId: String(row.ticket_id),
           ticketNumber: (row.ticket_number as string | null) ?? null,
           title: (row.title as string | null) ?? null,
@@ -372,6 +386,8 @@ export const getSlaBreachedTickets = withAuth(
               ? row.breached_at.toISOString()
               : ((row.breached_at as string | null) ?? null),
         }));
+
+        return { rows: mapped, truncated };
       });
     } catch (error) {
       const expected = reportingActionErrorFrom(error);

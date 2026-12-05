@@ -23,7 +23,7 @@ import {
   getSlaBreachedTickets,
   getSlaBreachRateReport,
   type SlaBreachDimension,
-  type SlaBreachedTicketRow,
+  type SlaBreachedTickets,
   type SlaBreachOutcome,
   type SlaBreachRateReport as SlaBreachRateReportPayload,
 } from '../../actions/slaBreachReportActions';
@@ -75,12 +75,12 @@ function BreachDrill({
   range: ReportRangeInput;
   t: Translate;
 }) {
-  const [rows, setRows] = useState<SlaBreachedTicketRow[] | null>(null);
+  const [result, setResult] = useState<SlaBreachedTickets | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setRows(null);
+    setResult(null);
     setError(null);
     getSlaBreachedTickets({ dimension, dimensionId, range })
       .then((data) => {
@@ -88,7 +88,7 @@ function BreachDrill({
           if (!cancelled) setError(getErrorMessage(data));
           return;
         }
-        if (!cancelled) setRows(data as SlaBreachedTicketRow[]);
+        if (!cancelled) setResult(data as SlaBreachedTickets);
       })
       .catch((err) => {
         console.error('Failed to load breached tickets:', err);
@@ -100,7 +100,8 @@ function BreachDrill({
   }, [dimension, dimensionId, range, t]);
 
   if (error) return <p className="px-4 py-3 text-sm text-[rgb(var(--color-destructive))]">{error}</p>;
-  if (!rows) return <Skeleton className="m-3 h-16" />;
+  if (!result) return <Skeleton className="m-3 h-16" />;
+  const rows = result.rows;
   if (rows.length === 0) {
     return (
       <p className="px-4 py-3 text-sm text-[rgb(var(--color-text-500))]">
@@ -110,6 +111,16 @@ function BreachDrill({
   }
 
   return (
+    <>
+    {result.truncated && (
+      <p className="px-4 pt-3 text-xs text-[rgb(var(--color-text-500))]" id="sla-breach-drill-truncated">
+        {t('slaBreach.detail.truncatedNotice', {
+          defaultValue:
+            'Showing the {{count}} most recent breaches — the ticket count beside the rate still covers the whole window. Narrow the date range to see them all.',
+          count: rows.length,
+        })}
+      </p>
+    )}
     <table className="min-w-full text-sm">
       <thead>
         <tr>
@@ -154,6 +165,7 @@ function BreachDrill({
         ))}
       </tbody>
     </table>
+    </>
   );
 }
 

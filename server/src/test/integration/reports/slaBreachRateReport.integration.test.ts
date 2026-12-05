@@ -354,18 +354,43 @@ describe('SLA breach rate report (real DB)', () => {
   });
 
   it('drills to the breached tickets behind a row, in the same window', async () => {
-    const tickets = await getSlaBreachedTickets({ dimension: 'technician', dimensionId: techOne, range: 7 });
-    expect(tickets).toHaveLength(3);
-    for (const ticket of tickets) {
+    const drill = await getSlaBreachedTickets({ dimension: 'technician', dimensionId: techOne, range: 7 });
+    expect(drill.rows).toHaveLength(3);
+    // Nothing was cut, so the screen must not claim it was.
+    expect(drill.truncated).toBe(false);
+    for (const ticket of drill.rows) {
       expect(ticket.responseBreached || ticket.resolutionBreached).toBe(true);
       expect(ticket.ticketId).toBeTruthy();
     }
     // The older breached ticket is outside the window and is not listed.
-    const titles = tickets.map((ticket: any) => ticket.ticketNumber);
+    const titles = drill.rows.map((ticket: any) => ticket.ticketNumber);
     expect(titles).not.toContain('SLA-8');
 
     const wider = await getSlaBreachedTickets({ dimension: 'technician', dimensionId: techOne, range: 90 });
-    expect(wider.map((ticket: any) => ticket.ticketNumber)).toContain('SLA-8');
+    expect(wider.rows.map((ticket: any) => ticket.ticketNumber)).toContain('SLA-8');
+  });
+
+  it('says so when the row cap cut the drill short', async () => {
+    // Three breaches behind this row, asked for one: the reader has to be told
+    // the list is partial, because the count beside the rate still says three.
+    const capped = await getSlaBreachedTickets({
+      dimension: 'technician',
+      dimensionId: techOne,
+      range: 7,
+      limit: 1,
+    });
+    expect(capped.rows).toHaveLength(1);
+    expect(capped.truncated).toBe(true);
+
+    // Asked for exactly as many as exist: complete, and not flagged as cut.
+    const exact = await getSlaBreachedTickets({
+      dimension: 'technician',
+      dimensionId: techOne,
+      range: 7,
+      limit: 3,
+    });
+    expect(exact.rows).toHaveLength(3);
+    expect(exact.truncated).toBe(false);
   });
 
   it('refuses a reader without reports:read, without ticket:read, a portal user, or a below-floor tier', async () => {
@@ -410,13 +435,13 @@ describe('SLA breach rate report (real DB)', () => {
     expect(report.totals.ticketCount).toBe(7);
 
     const tickets = await getSlaBreachedTickets({ dimension: 'technician', dimensionId: techOne, range: 7 });
-    expect(tickets).toHaveLength(2);
-    expect(tickets.map((ticket: any) => ticket.ticketNumber)).not.toContain('SLA-10');
+    expect(tickets.rows).toHaveLength(2);
+    expect(tickets.rows.map((ticket: any) => ticket.ticketNumber)).not.toContain('SLA-10');
 
     // The same reader unrestricted would see it — the row is real, just not theirs.
     currentUser = { user_id: readerId, tenant: tenantId, user_type: 'internal', roles: [] };
     const unrestricted = await getSlaBreachedTickets({ dimension: 'technician', dimensionId: techOne, range: 7 });
-    expect(unrestricted.map((ticket: any) => ticket.ticketNumber)).toContain('SLA-10');
+    expect(unrestricted.rows.map((ticket: any) => ticket.ticketNumber)).toContain('SLA-10');
   });
 
   it('shows a client-restricted reader only their own clients', async () => {
@@ -435,7 +460,7 @@ describe('SLA breach rate report (real DB)', () => {
 
     // And the drill cannot name a client Two ticket either.
     const tickets = await getSlaBreachedTickets({ dimension: 'client', dimensionId: clientTwo, range: 7 });
-    expect(tickets).toHaveLength(0);
+    expect(tickets.rows).toHaveLength(0);
   });
 
   it('counts only the reader\'s own tickets when the row scope says so', async () => {

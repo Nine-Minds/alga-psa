@@ -600,7 +600,8 @@
       "ticket": "Ticket",
       "client": "Client",
       "priority": "Priority",
-      "breached": "Breached"
+      "breached": "Breached",
+      "truncatedNotice": "Showing the {{count}} most recent breaches — the ticket count beside the rate still covers the whole window. Narrow the date range to see them all."
     },
     "empty": {
       "noRows": "No SLA outcomes recorded in this window.",

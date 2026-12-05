@@ -600,7 +600,8 @@
       "ticket": "Ärende",
       "client": "Kund",
       "priority": "Prioritet",
-      "breached": "Brutet"
+      "breached": "Brutet",
+      "truncatedNotice": "Visar de {{count}} senaste överträdelserna — antalet ärenden vid sidan av andelen täcker fortfarande hela fönstret. Begränsa datumintervallet för att se alla."
     },
     "empty": {
       "noRows": "Inga SLA-utfall registrerade under perioden.",

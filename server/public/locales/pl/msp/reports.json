@@ -600,7 +600,8 @@
       "ticket": "Zgłoszenie",
       "client": "Klient",
       "priority": "Priorytet",
-      "breached": "Naruszone"
+      "breached": "Naruszone",
+      "truncatedNotice": "Wyświetlanie {{count}} najnowszych naruszeń — liczba zgłoszeń obok wskaźnika nadal obejmuje całe okno. Zawęź zakres dat, aby zobaczyć wszystkie."
     },
     "empty": {
       "noRows": "W tym okresie nie zarejestrowano wyników SLA.",

@@ -600,7 +600,8 @@
       "ticket": "Ticket",
       "client": "Klant",
       "priority": "Prioriteit",
-      "breached": "Overtreden"
+      "breached": "Overtreden",
+      "truncatedNotice": "De {{count}} meest recente overtredingen worden weergegeven — het aantal tickets naast het percentage dekt nog steeds het hele venster. Beperk het datumbereik om ze allemaal te zien."
     },
     "empty": {
       "noRows": "Geen SLA-uitkomsten vastgelegd in deze periode.",

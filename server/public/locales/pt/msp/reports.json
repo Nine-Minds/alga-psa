@@ -600,7 +600,8 @@
       "ticket": "Ticket",
       "client": "Cliente",
       "priority": "Prioridade",
-      "breached": "Violado"
+      "breached": "Violado",
+      "truncatedNotice": "A mostrar as {{count}} violações mais recentes — a contagem de tickets ao lado da taxa ainda cobre toda a janela. Reduza o intervalo de datas para ver todas."
     },
     "empty": {
       "noRows": "Nenhum resultado de SLA registrado neste período.",

@@ -42,6 +42,13 @@ describe('SLA breach report access and visibility contract', () => {
     expect(report).not.toMatch(/\.limit\(10\)/);
   });
 
+  it('reports the drill cap instead of silently dropping rows', () => {
+    // One row past the cap is read so "there are more" is a fact, not a guess.
+    expect(report).toContain('.limit(limit + 1)');
+    expect(report).toContain('const truncated = rows.length > limit;');
+    expect(report).toContain('return { rows: mapped, truncated };');
+  });
+
   it('keeps the per-employee row scope expressible as one predicate', () => {
     expect(report).toContain("if (rowScope === 'own') query.where('t.assigned_to', user.user_id)");
   });
