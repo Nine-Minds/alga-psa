@@ -23,6 +23,12 @@ export interface SlaBreachCsvLabels {
   totalsRow: string;
   /** Shown instead of a rate when nothing was measured. */
   notMeasured: string;
+  /**
+   * Label for the row that has no technician or no client ("Unassigned" / "No
+   * client"). The same label the screen shows: using the column heading here
+   * instead made the export look as though it carried a second header row.
+   */
+  unnamedRow: string;
 }
 
 const FIELDS = [
@@ -40,7 +46,7 @@ export function buildSlaBreachCsv(report: SlaBreachRateReport, labels: SlaBreach
   const rate = (value: number | null): string => (value === null ? labels.notMeasured : value.toFixed(1));
 
   const rows: Array<Record<string, string>> = report.rows.map((row) => ({
-    dimension: row.dimensionName || labels.dimension,
+    dimension: row.dimensionName || labels.unnamedRow,
     tickets: String(row.ticketCount),
     responseMeasured: String(row.response.total),
     responseBreached: String(row.response.breached),

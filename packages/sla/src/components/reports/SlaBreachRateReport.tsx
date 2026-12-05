@@ -232,8 +232,9 @@ export default function SlaBreachRateReport() {
       resolutionRate: t('slaBreach.csv.resolutionRate', { defaultValue: 'Resolution breach %' }),
       totalsRow: t('slaBreach.csv.totalsRow', { defaultValue: 'Total' }),
       notMeasured: t('slaBreach.notMeasured', { defaultValue: 'Not measured' }),
+      unnamedRow,
     }),
-    [dimension, t],
+    [dimension, t, unnamedRow],
   );
 
   const handleCsvDownload = useCallback(() => {

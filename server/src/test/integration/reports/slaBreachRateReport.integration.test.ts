@@ -15,6 +15,12 @@ import { randomUUID } from 'node:crypto';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
 import { tenantDb } from '@alga-psa/db';
+import {
+  createAuthorizationBundle,
+  createBundleAssignment,
+  publishBundleRevision,
+  upsertBundleRule,
+} from '@alga-psa/authorization/bundles/service';
 
 vi.mock('server/src/lib/utils/getSecret', () => ({
   getSecret: vi.fn(async (_key: string, envVar?: string, fallback?: string) =>
@@ -87,8 +93,14 @@ describe('SLA breach rate report (real DB)', () => {
   let clientOne: string;
   let clientTwo: string;
   let boardId: string;
+  /** A second board the board-restricted reader's bundle does not select. */
+  let hiddenBoardId: string;
   let statusId: string;
   let policyId: string;
+  /** A reader a published bundle limits to `boardId` only. */
+  let boardRestrictedId: string;
+  /** A reader a published bundle limits to client One only. */
+  let clientRestrictedId: string;
   let getSlaBreachRateReport: any;
   let getSlaBreachedTickets: any;
 
@@ -100,6 +112,7 @@ describe('SLA breach rate report (real DB)', () => {
     enteredDaysAgo: number;
     responseMet: boolean | null;
     resolutionMet: boolean | null;
+    boardId?: string;
   }): Promise<string> {
     const ticketId = randomUUID();
     ticketNumber += 1;
@@ -110,7 +123,7 @@ describe('SLA breach rate report (real DB)', () => {
       title: `SLA ticket ${ticketNumber}`,
       client_id: options.clientId,
       status_id: statusId,
-      board_id: boardId,
+      board_id: options.boardId ?? boardId,
       entered_by: readerId,
       entered_at: daysAgo(options.enteredDaysAgo),
       updated_at: daysAgo(options.enteredDaysAgo),
@@ -159,12 +172,21 @@ describe('SLA breach rate report (real DB)', () => {
     ]);
 
     boardId = randomUUID();
-    await scopedDb.table('boards').insert({
-      tenant: tenantId,
-      board_id: boardId,
-      board_name: `SLA board ${randomUUID().slice(0, 6)}`,
-      is_inactive: false,
-    });
+    hiddenBoardId = randomUUID();
+    await scopedDb.table('boards').insert([
+      {
+        tenant: tenantId,
+        board_id: boardId,
+        board_name: `SLA board ${randomUUID().slice(0, 6)}`,
+        is_inactive: false,
+      },
+      {
+        tenant: tenantId,
+        board_id: hiddenBoardId,
+        board_name: `SLA hidden board ${randomUUID().slice(0, 6)}`,
+        is_inactive: false,
+      },
+    ]);
     statusId = randomUUID();
     await scopedDb.table('statuses').insert({
       tenant: tenantId,
@@ -197,6 +219,71 @@ describe('SLA breach rate report (real DB)', () => {
     // Outside the 7-day window, and a ticket with no outcome at all.
     await seedTicket({ assignedTo: techOne, clientId: clientOne, enteredDaysAgo: 40, responseMet: false, resolutionMet: false });
     await seedTicket({ assignedTo: techOne, clientId: clientOne, enteredDaysAgo: 1, responseMet: null, resolutionMet: null });
+    // SLA-10: breached on both clocks, on a board the restricted reader's bundle
+    // does not select. Inside the window and assigned to Tech One, so an
+    // unrestricted reader counts it and the restricted reader must not.
+    await seedTicket({
+      assignedTo: techOne,
+      clientId: clientOne,
+      enteredDaysAgo: 3,
+      responseMet: false,
+      resolutionMet: false,
+      boardId: hiddenBoardId,
+    });
+
+    boardRestrictedId = await createUser(db, tenantId, {
+      email: `sla-board-restricted-${randomUUID().slice(0, 8)}@example.com`,
+      first_name: 'Bea',
+      last_name: 'Boarded',
+      user_type: 'internal',
+    });
+    clientRestrictedId = await createUser(db, tenantId, {
+      email: `sla-client-restricted-${randomUUID().slice(0, 8)}@example.com`,
+      first_name: 'Cleo',
+      last_name: 'Clienty',
+      user_type: 'internal',
+    });
+
+    async function publishRuleFor(
+      targetId: string,
+      resourceType: string,
+      templateKey: string,
+      config: Record<string, unknown>,
+    ) {
+      const bundle = await createAuthorizationBundle(db, {
+        tenant: tenantId,
+        name: `sla-${templateKey}-${randomUUID().slice(0, 6)}`,
+        actorUserId: readerId,
+      });
+      await upsertBundleRule(db, {
+        tenant: tenantId,
+        bundleId: bundle.bundleId,
+        revisionId: bundle.revisionId,
+        resourceType,
+        action: 'read',
+        templateKey,
+        config,
+        actorUserId: readerId,
+      });
+      await publishBundleRevision(db as any, {
+        tenant: tenantId,
+        bundleId: bundle.bundleId,
+        revisionId: bundle.revisionId,
+        actorUserId: readerId,
+      });
+      await createBundleAssignment(db, {
+        tenant: tenantId,
+        bundleId: bundle.bundleId,
+        targetType: 'user',
+        targetId,
+        actorUserId: readerId,
+      });
+    }
+
+    // Ticket visibility (board restriction) and client scope are two different
+    // rules on two different resources, so each gets its own subject.
+    await publishRuleFor(boardRestrictedId, 'ticket', 'selected_boards', { selectedBoardIds: [boardId] });
+    await publishRuleFor(clientRestrictedId, 'client', 'selected_clients', { selectedClientIds: [clientOne] });
 
     ({ getSlaBreachRateReport, getSlaBreachedTickets } = await import('@alga-psa/sla/actions/slaBreachReportActions'));
   }, 240_000);
@@ -218,11 +305,11 @@ describe('SLA breach rate report (real DB)', () => {
     const report = await getSlaBreachRateReport({ dimension: 'technician', range: 7 });
 
     const one = row(report, techOne);
-    expect(one.ticketCount).toBe(4);
-    // 4 response outcomes, 1 breached → 25%
-    expect(one.response).toEqual({ total: 4, met: 3, breached: 1, breachRate: 25 });
-    // only 2 resolution outcomes, both breached → 100%, not 50% of all four
-    expect(one.resolution).toEqual({ total: 2, met: 0, breached: 2, breachRate: 100 });
+    expect(one.ticketCount).toBe(5);
+    // 5 response outcomes, 2 breached → 40%
+    expect(one.response).toEqual({ total: 5, met: 3, breached: 2, breachRate: 40 });
+    // only 3 resolution outcomes, all breached → 100%, not 60% of all five
+    expect(one.resolution).toEqual({ total: 3, met: 0, breached: 3, breachRate: 100 });
 
     const two = row(report, techTwo);
     expect(two.ticketCount).toBe(2);
@@ -235,9 +322,9 @@ describe('SLA breach rate report (real DB)', () => {
     expect(unassigned.resolution.breachRate).toBeNull();
 
     // Tenant totals add the same way.
-    expect(report.totals.response).toEqual({ total: 6, met: 4, breached: 2, breachRate: 33.3 });
-    expect(report.totals.resolution).toEqual({ total: 4, met: 1, breached: 3, breachRate: 75 });
-    expect(report.totals.ticketCount).toBe(7);
+    expect(report.totals.response).toEqual({ total: 7, met: 4, breached: 3, breachRate: 42.9 });
+    expect(report.totals.resolution).toEqual({ total: 5, met: 1, breached: 4, breachRate: 80 });
+    expect(report.totals.ticketCount).toBe(8);
   });
 
   it('groups by client with the same maths, and never truncates the rows', async () => {
@@ -246,7 +333,7 @@ describe('SLA breach rate report (real DB)', () => {
     expect(report.rows.map((entry: any) => entry.dimensionName).sort()).toEqual(['SLA Client One', 'SLA Client Two']);
 
     const one = row(report, clientOne);
-    expect(one.response).toEqual({ total: 4, met: 3, breached: 1, breachRate: 25 });
+    expect(one.response).toEqual({ total: 5, met: 3, breached: 2, breachRate: 40 });
     const two = row(report, clientTwo);
     expect(two.response).toEqual({ total: 2, met: 1, breached: 1, breachRate: 50 });
     expect(two.resolution).toEqual({ total: 3, met: 1, breached: 2, breachRate: 66.7 });
@@ -255,8 +342,8 @@ describe('SLA breach rate report (real DB)', () => {
   it('honours the window: a wider range picks up the older ticket', async () => {
     const week = await getSlaBreachRateReport({ dimension: 'technician', range: 7 });
     const quarter = await getSlaBreachRateReport({ dimension: 'technician', range: 90 });
-    expect(row(week, techOne).ticketCount).toBe(4);
-    expect(row(quarter, techOne).ticketCount).toBe(5);
+    expect(row(week, techOne).ticketCount).toBe(5);
+    expect(row(quarter, techOne).ticketCount).toBe(6);
     expect(quarter.rangeDays).toBe(90);
   });
 
@@ -268,7 +355,7 @@ describe('SLA breach rate report (real DB)', () => {
 
   it('drills to the breached tickets behind a row, in the same window', async () => {
     const tickets = await getSlaBreachedTickets({ dimension: 'technician', dimensionId: techOne, range: 7 });
-    expect(tickets).toHaveLength(2);
+    expect(tickets).toHaveLength(3);
     for (const ticket of tickets) {
       expect(ticket.responseBreached || ticket.resolutionBreached).toBe(true);
       expect(ticket.ticketId).toBeTruthy();
@@ -303,11 +390,59 @@ describe('SLA breach rate report (real DB)', () => {
       .toMatchObject({ permissionError: expect.any(String) });
   });
 
+  /**
+   * A per-technician breach rate must not be computed over tickets the reader
+   * could not open: the aggregate and the drill both run through the same
+   * narrowing the ticket list uses, so the count behind a rate and the rows
+   * listed under it are one set. SLA-10 is breached on both clocks and sits on
+   * a board this reader's bundle does not select.
+   */
+  it('excludes a ticket outside the reader\'s ticket visibility from both the counts and the drill', async () => {
+    currentUser = { user_id: boardRestrictedId, tenant: tenantId, user_type: 'internal', roles: [] };
+
+    const report = await getSlaBreachRateReport({ dimension: 'technician', range: 7 });
+    const one = row(report, techOne);
+    // Four visible tickets, not five: the hidden-board breach is not counted.
+    expect(one.ticketCount).toBe(4);
+    expect(one.response).toEqual({ total: 4, met: 3, breached: 1, breachRate: 25 });
+    expect(one.resolution).toEqual({ total: 2, met: 0, breached: 2, breachRate: 100 });
+    expect(report.totals.response).toEqual({ total: 6, met: 4, breached: 2, breachRate: 33.3 });
+    expect(report.totals.ticketCount).toBe(7);
+
+    const tickets = await getSlaBreachedTickets({ dimension: 'technician', dimensionId: techOne, range: 7 });
+    expect(tickets).toHaveLength(2);
+    expect(tickets.map((ticket: any) => ticket.ticketNumber)).not.toContain('SLA-10');
+
+    // The same reader unrestricted would see it — the row is real, just not theirs.
+    currentUser = { user_id: readerId, tenant: tenantId, user_type: 'internal', roles: [] };
+    const unrestricted = await getSlaBreachedTickets({ dimension: 'technician', dimensionId: techOne, range: 7 });
+    expect(unrestricted.map((ticket: any) => ticket.ticketNumber)).toContain('SLA-10');
+  });
+
+  it('shows a client-restricted reader only their own clients', async () => {
+    currentUser = { user_id: clientRestrictedId, tenant: tenantId, user_type: 'internal', roles: [] };
+
+    const byClient = await getSlaBreachRateReport({ dimension: 'client', range: 7 });
+    expect(byClient.rows.map((entry: any) => entry.dimensionId)).toEqual([clientOne]);
+    expect(row(byClient, clientOne).ticketCount).toBe(5);
+
+    // The technician view is narrowed by the same rule: Tech Two worked only
+    // client Two's tickets, so they have no row at all for this reader.
+    const byTech = await getSlaBreachRateReport({ dimension: 'technician', range: 7 });
+    expect(byTech.rows.map((entry: any) => entry.dimensionId)).not.toContain(techTwo);
+    expect(row(byTech, techOne).ticketCount).toBe(4);
+    expect(byTech.totals.ticketCount).toBe(5);
+
+    // And the drill cannot name a client Two ticket either.
+    const tickets = await getSlaBreachedTickets({ dimension: 'client', dimensionId: clientTwo, range: 7 });
+    expect(tickets).toHaveLength(0);
+  });
+
   it('counts only the reader\'s own tickets when the row scope says so', async () => {
     currentUser = { user_id: techOne, tenant: tenantId, user_type: 'internal', roles: [] };
     const report = await getSlaBreachRateReport({ dimension: 'technician', range: 7, rowScope: 'own' });
     expect(report.rows).toHaveLength(1);
     expect(report.rows[0].dimensionId).toBe(techOne);
-    expect(report.rows[0].ticketCount).toBe(4);
+    expect(report.rows[0].ticketCount).toBe(5);
   });
 });

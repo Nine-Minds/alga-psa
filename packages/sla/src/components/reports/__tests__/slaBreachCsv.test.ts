@@ -13,6 +13,7 @@ const LABELS: SlaBreachCsvLabels = {
   resolutionRate: 'Resolution breach %',
   totalsRow: 'Total',
   notMeasured: 'Not measured',
+  unnamedRow: 'Unassigned',
 };
 
 const report = (overrides: Partial<SlaBreachRateReport> = {}): SlaBreachRateReport => ({
@@ -56,7 +57,18 @@ describe('buildSlaBreachCsv', () => {
 
   it('writes "not measured" rather than 0% when a clock never ran', () => {
     const lines = buildSlaBreachCsv(report(), LABELS).split('\n');
-    expect(lines[2]).toBe('Technician,1,1,1,100.0,0,0,Not measured');
+    expect(lines[2]).toBe('Unassigned,1,1,1,100.0,0,0,Not measured');
+  });
+
+  /**
+   * The nameless row is the no-technician / no-client bucket. Labelling it with
+   * the column heading ("Technician") made the export read as though a second
+   * header row had been pasted into the middle of the data.
+   */
+  it('labels the nameless row the way the screen does, not with the column heading', () => {
+    const lines = buildSlaBreachCsv(report(), LABELS).split('\n');
+    expect(lines[2].startsWith('Unassigned,')).toBe(true);
+    expect(lines[2].startsWith(`${LABELS.dimension},`)).toBe(false);
   });
 
   it('neutralises a name a spreadsheet would execute', () => {
