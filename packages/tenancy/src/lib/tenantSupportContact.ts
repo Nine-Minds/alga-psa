@@ -96,10 +96,53 @@ export {
 } from './supportContactDisplay';
 
 /**
- * The contact a client should reach the MSP on, resolved field by field: what
- * the admin typed under Settings -> Client Portal -> Branding wins, and each
- * field left blank falls back to the tenant's own company location. There is no
- * support-address field, so the address always comes from that location.
+ * The contact details on the tenant's own company location: what a support
+ * field left blank falls back to, and the only source of the address line
+ * (there is no support-address field). Null when that company, its location or
+ * every one of its contact fields is missing.
+ */
+export async function fetchTenantCompanyContact(
+  knexOrTrx: Knex | Knex.Transaction,
+  tenant: string,
+): Promise<TenantSupportContact | null> {
+  const location = await fetchTenantDefaultCompanyLocationRow(knexOrTrx, tenant, 'default');
+
+  const contact: TenantSupportContact = {
+    phone: asTrimmedString(location?.phone) || null,
+    email: asTrimmedString(location?.email) || null,
+    address: buildLocationAddress(location),
+  };
+
+  return contact.phone || contact.email || contact.address ? contact : null;
+}
+
+/**
+ * Which lines the portal may print, field by field: what the admin typed under
+ * Settings -> Client Portal -> Branding wins, anything blank falls back to the
+ * company contact above, and an unticked line is left out entirely. Pure, so
+ * one company lookup can serve both this and the settings form's preview.
+ */
+export function selectPublishedSupportLines(
+  support: { supportEmail?: unknown; supportPhone?: unknown; supportContactDisplay?: unknown },
+  company: TenantSupportContact | null,
+): TenantSupportContact | null {
+  const display = parseSupportContactDisplay(support.supportContactDisplay);
+
+  const contact: TenantSupportContact = {
+    phone: display.phone
+      ? asTrimmedString(support.supportPhone) || company?.phone || null
+      : null,
+    email: display.email
+      ? asTrimmedString(support.supportEmail) || company?.email || null
+      : null,
+    address: display.address ? company?.address ?? null : null,
+  };
+
+  return contact.phone || contact.email || contact.address ? contact : null;
+}
+
+/**
+ * The contact a client should reach the MSP on, resolved as above.
  *
  * Only the lines the admin ticked are resolved at all, so an unpublished field
  * never reaches a portal client. Null when nothing is ticked or nothing
@@ -118,17 +161,5 @@ export async function resolveTenantSupportContact(
     return null;
   }
 
-  const location = await fetchTenantDefaultCompanyLocationRow(knexOrTrx, tenant, 'default');
-
-  const contact: TenantSupportContact = {
-    phone: display.phone
-      ? asTrimmedString(support.supportPhone) || asTrimmedString(location?.phone) || null
-      : null,
-    email: display.email
-      ? asTrimmedString(support.supportEmail) || asTrimmedString(location?.email) || null
-      : null,
-    address: display.address ? buildLocationAddress(location) : null,
-  };
-
-  return contact.phone || contact.email || contact.address ? contact : null;
+  return selectPublishedSupportLines(support, await fetchTenantCompanyContact(knexOrTrx, tenant));
 }

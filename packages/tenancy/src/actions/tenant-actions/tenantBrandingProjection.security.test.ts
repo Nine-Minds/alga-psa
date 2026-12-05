@@ -56,6 +56,7 @@ describe('tenant branding response projection', () => {
       unexpected: ['private'],
     };
     state.settings.supportContactDisplay = { phone: true, email: true, address: true };
+    state.tenantCompanyRow = undefined;
   });
 
   it('projects authenticated and public branding responses using the same allow-list', async () => {
@@ -99,5 +100,30 @@ describe('tenant branding response projection', () => {
     expect(unpublished).toMatchObject({
       supportContactDisplay: { phone: false, email: false, address: false },
     });
+  });
+
+  it('hands the settings form the company contact a blank line would fall back to', async () => {
+    state.tenantCompanyRow = {
+      phone: '+1 206 555 0100',
+      email: 'office@example.test',
+      address_line1: '1 Main Street',
+      city: 'Seattle',
+    };
+    // Nothing published yet: the form still needs the fallback so its portal
+    // preview can show what ticking a box would print.
+    state.settings.supportContactDisplay = { phone: false, email: false, address: false };
+
+    const branding = await getTenantBrandingAction();
+    expect(branding).not.toHaveProperty('supportContact');
+    expect(branding).toMatchObject({
+      supportContactFallback: {
+        phone: '+1 206 555 0100',
+        email: 'office@example.test',
+        address: expect.stringContaining('1 Main Street'),
+      },
+    });
+
+    // Unauthenticated read keeps the branding allow-list only.
+    await expect(getTenantBrandingByIdAction('tenant-a')).resolves.not.toHaveProperty('supportContactFallback');
   });
 });

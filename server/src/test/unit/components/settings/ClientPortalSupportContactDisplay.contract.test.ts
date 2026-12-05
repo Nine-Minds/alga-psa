@@ -32,18 +32,35 @@ describe('client portal support contact display choice', () => {
     );
   });
 
+  it('shows the ticked lines in the dashboard preview sidebar footer', () => {
+    // The preview answers "how much room does the address take?", so it has to
+    // model the panel the portal renders under the nav.
+    expect(settingsSource).toMatch(
+      /<\/ul>[\s\S]*supportContactPreviewLines\.length > 0[\s\S]*id="dashboard-preview-support-contact"[\s\S]*<\/aside>/,
+    );
+    expect(settingsSource).toContain("t('clientPortal.dashboardPreview.needHelp'");
+    // Typed values win per field, the rest comes from the company location the
+    // server resolved, and unticked or empty lines are left out.
+    expect(settingsSource).toContain("phone: supportPhone.trim() || supportContactFallback?.phone?.trim() || ''");
+    expect(settingsSource).toContain("email: supportEmail.trim() || supportContactFallback?.email?.trim() || ''");
+    expect(settingsSource).toContain("address: supportContactFallback?.address?.trim() || ''");
+    expect(settingsSource).toContain('.filter(({ key }) => supportContactDisplay[key] && resolved[key].length > 0)');
+  });
+
   it('keeps the display translations in every MSP locale', () => {
     const localeRoot = path.resolve(process.cwd(), 'public/locales');
 
     for (const locale of fs.readdirSync(localeRoot)) {
       const localeFile = path.join(localeRoot, locale, 'msp/settings.json');
       if (!fs.existsSync(localeFile)) continue;
-      const branding = JSON.parse(fs.readFileSync(localeFile, 'utf8')).clientPortal.branding;
+      const clientPortal = JSON.parse(fs.readFileSync(localeFile, 'utf8')).clientPortal;
+      const branding = clientPortal.branding;
       expect(branding.fields.supportContactDisplay, locale).toBeTruthy();
       expect(branding.help.supportContactDisplay, locale).toBeTruthy();
       expect(branding.supportContactDisplay.phone, locale).toBeTruthy();
       expect(branding.supportContactDisplay.email, locale).toBeTruthy();
       expect(branding.supportContactDisplay.address, locale).toBeTruthy();
+      expect(clientPortal.dashboardPreview.needHelp, locale).toBeTruthy();
     }
   });
 });

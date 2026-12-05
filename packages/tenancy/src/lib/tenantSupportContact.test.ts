@@ -24,9 +24,11 @@ vi.mock('@alga-psa/db', () => ({
 }));
 
 import {
+  fetchTenantCompanyContact,
   fetchTenantDefaultCompanyLocationRow,
   parseSupportContactDisplay,
   resolveTenantSupportContact,
+  selectPublishedSupportLines,
   SUPPORT_CONTACT_DISPLAY_NONE,
 } from './tenantSupportContact';
 
@@ -207,6 +209,53 @@ describe('resolveTenantSupportContact', () => {
       email: null,
       address: expect.stringContaining('Seattle'),
     });
+  });
+
+  // The settings form's portal preview has to show what a box would publish
+  // before it is ticked and saved, so the company lookup and the per-line
+  // choice are separable.
+  it('reads the company contact whatever the ticks say, for the settings preview', async () => {
+    await expect(fetchTenantCompanyContact(knex, 'tenant-1')).resolves.toEqual({
+      phone: '+1 206 555 0100',
+      email: 'office@managednerds.test',
+      address: expect.stringContaining('1 Main Street'),
+    });
+
+    expect(state.orderByRaw).toEqual([
+      'cl.is_default DESC NULLS LAST, cl.is_billing_address DESC NULLS LAST',
+    ]);
+  });
+
+  it('has no company contact when the tenant never named its own company', async () => {
+    state.rows = {};
+
+    await expect(fetchTenantCompanyContact(knex, 'tenant-1')).resolves.toBeNull();
+  });
+
+  it('picks the published lines from a company contact without touching the database', async () => {
+    const company = {
+      phone: '+1 206 555 0100',
+      email: 'office@managednerds.test',
+      address: '1 Main Street, Seattle',
+    };
+
+    expect(selectPublishedSupportLines(
+      { supportPhone: '+1 800 555 0199', supportContactDisplay: everyLine },
+      company,
+    )).toEqual({
+      phone: '+1 800 555 0199',
+      email: 'office@managednerds.test',
+      address: '1 Main Street, Seattle',
+    });
+
+    expect(selectPublishedSupportLines(
+      { supportPhone: '+1 800 555 0199', supportContactDisplay: { phone: true, email: false, address: false } },
+      company,
+    )).toEqual({ phone: '+1 800 555 0199', email: null, address: null });
+
+    expect(selectPublishedSupportLines({ supportContactDisplay: everyLine }, null)).toBeNull();
+    expect(selectPublishedSupportLines({ supportPhone: '+1 800 555 0199' }, company)).toBeNull();
+    expect(state.orderByRaw).toEqual([]);
   });
 
   it('only accepts a literal true from the stored settings bag', async () => {

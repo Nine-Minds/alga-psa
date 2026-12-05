@@ -156,6 +156,14 @@ const ClientPortalSettings = () => {
   const [supportContactDisplay, setSupportContactDisplay] = useState<TenantSupportContactDisplay>(
     SUPPORT_CONTACT_DISPLAY_NONE,
   );
+  // The tenant's own company location, as resolved server-side: what a blank
+  // support field falls back to, so the dashboard preview below prints the same
+  // lines the portal will.
+  const [supportContactFallback, setSupportContactFallback] = useState<{
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+  } | null>(null);
   const [tenantId, setTenantId] = useState<string>('');
   const [previewMode, setPreviewMode] = useState<'dashboard' | 'signin' | null>(null);
   const [previewTheme, setPreviewTheme] = useState<'light' | 'dark'>('light');
@@ -221,6 +229,22 @@ const ClientPortalSettings = () => {
     }));
   }, [invitationValidityDays, t]);
 
+  // What the portal's "Need help?" panel prints, resolved the same way the
+  // server does: the ticked lines only, what is typed here winning over the
+  // tenant's own company location. Unsaved edits show up right away, so the
+  // preview answers "how much room does the address take?" before a save.
+  const supportContactPreviewLines = useMemo(() => {
+    const resolved: Record<keyof TenantSupportContactDisplay, string> = {
+      phone: supportPhone.trim() || supportContactFallback?.phone?.trim() || '',
+      email: supportEmail.trim() || supportContactFallback?.email?.trim() || '',
+      address: supportContactFallback?.address?.trim() || '',
+    };
+
+    return SUPPORT_CONTACT_DISPLAY_LINES
+      .filter(({ key }) => supportContactDisplay[key] && resolved[key].length > 0)
+      .map(({ key }) => ({ key, value: resolved[key] }));
+  }, [supportContactDisplay, supportContactFallback, supportEmail, supportPhone]);
+
   const checkCustomDomain = useCallback(async () => {
     const status = await getPortalDomainStatusAction();
     // Enable preview if there's a domain value (regardless of status)
@@ -266,6 +290,7 @@ const ClientPortalSettings = () => {
           setSupportEmail(brandingSettings.supportEmail || '');
           setSupportPhone(brandingSettings.supportPhone || '');
           setSupportContactDisplay(parseSupportContactDisplay(brandingSettings.supportContactDisplay));
+          setSupportContactFallback(brandingSettings.supportContactFallback ?? null);
         }
 
         if (orgLocaleSettings?.defaultLocale) {
@@ -1334,6 +1359,26 @@ const ClientPortalSettings = () => {
                             </li>
                           ))}
                         </ul>
+
+                        {/* Need help? footer, exactly where the live portal puts
+                            it: under the nav, only the ticked lines, gone when
+                            nothing resolves. */}
+                        {supportContactPreviewLines.length > 0 && (
+                          <div id="dashboard-preview-support-contact" className="mt-4 px-3">
+                            <div className="h-px bg-white/20 mb-2" aria-hidden />
+                            <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                              {t('clientPortal.dashboardPreview.needHelp', { defaultValue: 'Need help?' })}
+                            </div>
+                            <div
+                              className="mt-1 space-y-0.5 text-[10px] leading-snug break-words"
+                              style={{ color: sidebarInactiveText }}
+                            >
+                              {supportContactPreviewLines.map(({ key, value }) => (
+                                <div key={key}>{value}</div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </aside>
 
                       {/* Right column */}

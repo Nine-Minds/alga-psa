@@ -10,8 +10,9 @@ import type { Knex } from 'knex';
 import { requireTenantSettingsUpdate } from './tenantSettingsAuthorization';
 import { sanitizePortalBranding } from '../../lib/sanitizePortalBranding';
 import {
+  fetchTenantCompanyContact,
   parseSupportContactDisplay,
-  resolveTenantSupportContact,
+  selectPublishedSupportLines,
   type TenantSupportContactDisplay,
 } from '../../lib/tenantSupportContact';
 
@@ -77,6 +78,18 @@ export interface TenantBranding {
     email: string | null;
     address: string | null;
   };
+  /**
+   * The tenant's own company location, whatever the ticks say: what a blank
+   * support field falls back to, and the address the panel would print. Set
+   * only by the authenticated own-tenant read, so the settings form's portal
+   * preview can show what a box publishes before it is saved. The client
+   * portal never receives it.
+   */
+  supportContactFallback?: {
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+  };
   computedStyles?: string; // Cached CSS styles
 }
 
@@ -105,11 +118,14 @@ async function projectBrandingWithSupportContact(
       )
     : null;
 
-  const supportContact = await resolveTenantSupportContact(knex, tenant, settings ?? {})
+  // One lookup serves both the published lines and the settings form's preview
+  // of the lines nobody ticked yet.
+  const companyContact = await fetchTenantCompanyContact(knex, tenant)
     .catch((error) => {
       console.error('[tenantBranding] Failed to resolve support contact:', error);
       return null;
     });
+  const supportContact = selectPublishedSupportLines(settings ?? {}, companyContact);
 
   if (!branding && !supportContact) {
     return null;
@@ -120,6 +136,7 @@ async function projectBrandingWithSupportContact(
     // The admin's own choice, so the settings form can tick the right boxes.
     supportContactDisplay: parseSupportContactDisplay(settings?.supportContactDisplay),
     ...(supportContact ? { supportContact } : {}),
+    ...(companyContact ? { supportContactFallback: companyContact } : {}),
   } as TenantBranding;
 }
 
