@@ -182,6 +182,18 @@
       "projectHours": {
         "title": "Heures de projet vs estimations",
         "description": "Heures suivies par rapport aux estimations des tâches et aux budgets des projets, avec les phases qui débordent."
+      },
+      "arAging": {
+        "title": "Balance âgée clients",
+        "description": "Soldes de factures impayées par client, répartis en courant, 1–30, 31–60, 61–90 et 90+ jours."
+      },
+      "slaBreach": {
+        "title": "Taux de non-respect des SLA",
+        "description": "Taux de non-respect de la prise en charge et de la résolution par technicien et par client, avec les tickets concernés derrière chaque taux."
+      },
+      "inventoryValue": {
+        "title": "Valeur du stock",
+        "description": "Stock disponible valorisé au coût, par produit et par emplacement, totalisé par devise."
       }
     },
     "table": {
@@ -522,6 +534,90 @@
         "tooLong": "Une période personnalisée peut couvrir au maximum {{maxDays}} jours.",
         "startsInFuture": "La période personnalisée commence après aujourd’hui, il n’y a donc encore rien à afficher."
       }
+    }
+  },
+  "arAging": {
+    "title": "Balance âgée clients",
+    "description": "Soldes de factures impayées par client, âgés à partir de la date d’échéance, nets des avoirs appliqués et des paiements encaissés.",
+    "asOf": "À la date du",
+    "asOfNote": "Soldes au {{date}}.",
+    "empty": "Aucun solde impayé à cette date.",
+    "printTable": "Soldes impayés par client",
+    "actions": {
+      "csv": "Télécharger le CSV"
+    },
+    "errors": {
+      "load": "Le chargement de la balance âgée a échoué."
+    },
+    "table": {
+      "client": "Client",
+      "currencyHeading": "Devise",
+      "total": "Total impayé",
+      "totalsRow": "Total en {{currency}}",
+      "invoices": "Factures ouvertes"
+    },
+    "buckets": {
+      "current": "Courant",
+      "d1To30": "1–30 jours",
+      "d31To60": "31–60 jours",
+      "d61To90": "61–90 jours",
+      "d90Plus": "90+ jours"
+    },
+    "detail": {
+      "invoice": "Facture",
+      "dueDate": "Échéance",
+      "bucket": "Ancienneté",
+      "balance": "Solde",
+      "noDueDate": "Sans date d’échéance"
+    },
+    "csv": {
+      "totalsRow": "Total"
+    }
+  },
+  "slaBreach": {
+    "title": "Taux de non-respect des SLA",
+    "description": "Taux de non-respect de la prise en charge et de la résolution par technicien et par client, chacun rapporté aux tickets dont le compteur a réellement tourné.",
+    "notMeasured": "Non mesuré",
+    "ratePercent": "{{rate}} %",
+    "ofTickets": "({{breached}} sur {{total}})",
+    "rangeDays": "{{count}} j",
+    "unassigned": "Non assigné",
+    "noClient": "Aucun client",
+    "printTable": "Taux de non-respect par {{dimension}}",
+    "actions": {
+      "csv": "Télécharger le CSV"
+    },
+    "columns": {
+      "technician": "Technicien",
+      "client": "Client",
+      "tickets": "Tickets",
+      "response": "Prise en charge",
+      "resolution": "Résolution",
+      "responseBreachRate": "Taux de non-respect de la prise en charge",
+      "resolutionBreachRate": "Taux de non-respect de la résolution"
+    },
+    "detail": {
+      "ticket": "Ticket",
+      "client": "Client",
+      "priority": "Priorité",
+      "breached": "Non respecté"
+    },
+    "empty": {
+      "noRows": "Aucun résultat SLA enregistré sur cette période.",
+      "noBreachedTickets": "Aucun ticket en non-respect sur cette période."
+    },
+    "errors": {
+      "load": "Le chargement du rapport de non-respect des SLA a échoué.",
+      "drill": "Le chargement des tickets en non-respect a échoué."
+    },
+    "csv": {
+      "responseMeasured": "Prise en charge mesurée",
+      "responseBreached": "Prise en charge non respectée",
+      "responseRate": "% de non-respect de la prise en charge",
+      "resolutionMeasured": "Résolution mesurée",
+      "resolutionBreached": "Résolution non respectée",
+      "resolutionRate": "% de non-respect de la résolution",
+      "totalsRow": "Total"
     }
   }
 }

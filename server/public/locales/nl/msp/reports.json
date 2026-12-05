@@ -182,6 +182,18 @@
       "projectHours": {
         "title": "Projecturen versus schattingen",
         "description": "Geregistreerde uren ten opzichte van taakschattingen en projectbegrotingen, met de fasen die uitlopen."
+      },
+      "arAging": {
+        "title": "Ouderdomsanalyse debiteuren",
+        "description": "Openstaande factuursaldi per klant, verdeeld over actueel, 1–30, 31–60, 61–90 en 90+ dagen."
+      },
+      "slaBreach": {
+        "title": "SLA-overtredingspercentage",
+        "description": "Overtredingspercentages voor reactie en oplossing per technicus en per klant, met de overtreden tickets achter elk percentage."
+      },
+      "inventoryValue": {
+        "title": "Voorraadwaarde",
+        "description": "Voorraad gewaardeerd tegen kostprijs, per product en locatie, per valuta getotaliseerd."
       }
     },
     "table": {
@@ -522,6 +534,90 @@
         "tooLong": "Een aangepast datumbereik kan maximaal {{maxDays}} dagen beslaan.",
         "startsInFuture": "Het aangepaste datumbereik begint na vandaag, dus er is nog niets te rapporteren."
       }
+    }
+  },
+  "arAging": {
+    "title": "Ouderdomsanalyse debiteuren",
+    "description": "Openstaande factuursaldi per klant, geteld vanaf de vervaldatum, na aftrek van toegepast krediet en voltooide betalingen.",
+    "asOf": "Peildatum",
+    "asOfNote": "Saldi per {{date}}.",
+    "empty": "Geen openstaande saldi op deze datum.",
+    "printTable": "Openstaande saldi per klant",
+    "actions": {
+      "csv": "CSV downloaden"
+    },
+    "errors": {
+      "load": "Het laden van de ouderdomsanalyse is mislukt."
+    },
+    "table": {
+      "client": "Klant",
+      "currencyHeading": "Valuta",
+      "total": "Totaal openstaand",
+      "totalsRow": "Totaal ({{currency}})",
+      "invoices": "Open facturen"
+    },
+    "buckets": {
+      "current": "Actueel",
+      "d1To30": "1–30 dagen",
+      "d31To60": "31–60 dagen",
+      "d61To90": "61–90 dagen",
+      "d90Plus": "90+ dagen"
+    },
+    "detail": {
+      "invoice": "Factuur",
+      "dueDate": "Vervaldatum",
+      "bucket": "Ouderdom",
+      "balance": "Saldo",
+      "noDueDate": "Geen vervaldatum"
+    },
+    "csv": {
+      "totalsRow": "Totaal"
+    }
+  },
+  "slaBreach": {
+    "title": "SLA-overtredingspercentage",
+    "description": "Overtredingspercentages voor reactie en oplossing per technicus en per klant, elk ten opzichte van de tickets waarvan de klok echt liep.",
+    "notMeasured": "Niet gemeten",
+    "ratePercent": "{{rate}} %",
+    "ofTickets": "({{breached}} van {{total}})",
+    "rangeDays": "{{count}} d",
+    "unassigned": "Niet toegewezen",
+    "noClient": "Geen klant",
+    "printTable": "Overtredingspercentage per {{dimension}}",
+    "actions": {
+      "csv": "CSV downloaden"
+    },
+    "columns": {
+      "technician": "Technicus",
+      "client": "Klant",
+      "tickets": "Tickets",
+      "response": "Reactie",
+      "resolution": "Oplossing",
+      "responseBreachRate": "Overtredingspercentage reactie",
+      "resolutionBreachRate": "Overtredingspercentage oplossing"
+    },
+    "detail": {
+      "ticket": "Ticket",
+      "client": "Klant",
+      "priority": "Prioriteit",
+      "breached": "Overtreden"
+    },
+    "empty": {
+      "noRows": "Geen SLA-uitkomsten vastgelegd in deze periode.",
+      "noBreachedTickets": "Geen overtreden tickets in deze periode."
+    },
+    "errors": {
+      "load": "Het laden van het SLA-overtredingsrapport is mislukt.",
+      "drill": "Het laden van de overtreden tickets is mislukt."
+    },
+    "csv": {
+      "responseMeasured": "Reactie gemeten",
+      "responseBreached": "Reactie overtreden",
+      "responseRate": "% reactie overtreden",
+      "resolutionMeasured": "Oplossing gemeten",
+      "resolutionBreached": "Oplossing overtreden",
+      "resolutionRate": "% oplossing overtreden",
+      "totalsRow": "Totaal"
     }
   }
 }

@@ -2128,5 +2128,32 @@
       "writtenOff": "Baixado: "
     },
     "truncatedNotice": "Exibindo os {{count}} eventos mais recentes — os totais acima ainda cobrem todo o período. Restrinja o intervalo de datas para ver tudo detalhado."
+  },
+  "inventoryValue": {
+    "title": "Valor do estoque",
+    "subtitle": "Estoque disponível valorizado ao custo, por produto e local.",
+    "empty": "Nenhum estoque disponível.",
+    "loading": "Carregando o valor do estoque…",
+    "runFailed": "Não foi possível executar o relatório de valor do estoque.",
+    "totalsRow": "Total",
+    "perUnitCost": "Por unidade",
+    "unassignedLocation": "Sem local",
+    "totalForCurrency": "Valor do estoque ({{currency}})",
+    "unitsOnHand": "{{count}} em estoque",
+    "serializedYes": "Sim",
+    "serializedNo": "Não",
+    "actions": {
+      "csv": "Baixar CSV"
+    },
+    "columns": {
+      "product": "Produto",
+      "sku": "SKU",
+      "location": "Local",
+      "serialized": "Serializado",
+      "quantity": "Em estoque",
+      "unitCost": "Custo unitário",
+      "value": "Valor ao custo",
+      "currency": "Moeda"
+    }
   }
 }

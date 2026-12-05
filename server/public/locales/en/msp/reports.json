@@ -182,6 +182,18 @@
       "projectHours": {
         "title": "Project Hours vs Estimates",
         "description": "Tracked hours against task estimates and project budgets, with the phases running long."
+      },
+      "arAging": {
+        "title": "AR Aging",
+        "description": "Outstanding invoice balances per client, aged into current, 1–30, 31–60, 61–90 and 90+ days."
+      },
+      "slaBreach": {
+        "title": "SLA Breach Rate",
+        "description": "Response and resolution breach rates per technician and per client, with the breached tickets behind each rate."
+      },
+      "inventoryValue": {
+        "title": "Inventory Value",
+        "description": "Stock on hand valued at cost, by product and location, totalled per currency."
       }
     },
     "table": {
@@ -522,6 +534,90 @@
         "tooLong": "A custom date range can cover at most {{maxDays}} days.",
         "startsInFuture": "The custom date range starts after today, so there is nothing to report yet."
       }
+    }
+  },
+  "arAging": {
+    "title": "AR aging",
+    "description": "Outstanding invoice balances per client, aged from each invoice’s due date, net of applied credit and completed payments.",
+    "asOf": "As of",
+    "asOfNote": "Balances as of {{date}}.",
+    "empty": "No outstanding balances as of this date.",
+    "printTable": "Outstanding balances by client",
+    "actions": {
+      "csv": "Download CSV"
+    },
+    "errors": {
+      "load": "Failed to load the AR aging report."
+    },
+    "table": {
+      "client": "Client",
+      "currencyHeading": "Currency",
+      "total": "Total outstanding",
+      "totalsRow": "Total ({{currency}})",
+      "invoices": "Open invoices"
+    },
+    "buckets": {
+      "current": "Current",
+      "d1To30": "1–30 days",
+      "d31To60": "31–60 days",
+      "d61To90": "61–90 days",
+      "d90Plus": "90+ days"
+    },
+    "detail": {
+      "invoice": "Invoice",
+      "dueDate": "Due",
+      "bucket": "Age",
+      "balance": "Balance",
+      "noDueDate": "No due date"
+    },
+    "csv": {
+      "totalsRow": "Total"
+    }
+  },
+  "slaBreach": {
+    "title": "SLA breach rate",
+    "description": "Response and resolution breach rates per technician and per client, each against the tickets whose clock actually ran.",
+    "notMeasured": "Not measured",
+    "ratePercent": "{{rate}}%",
+    "ofTickets": "({{breached}} of {{total}})",
+    "rangeDays": "{{count}}d",
+    "unassigned": "Unassigned",
+    "noClient": "No client",
+    "printTable": "Breach rate by {{dimension}}",
+    "actions": {
+      "csv": "Download CSV"
+    },
+    "columns": {
+      "technician": "Technician",
+      "client": "Client",
+      "tickets": "Tickets",
+      "response": "Response",
+      "resolution": "Resolution",
+      "responseBreachRate": "Response breach rate",
+      "resolutionBreachRate": "Resolution breach rate"
+    },
+    "detail": {
+      "ticket": "Ticket",
+      "client": "Client",
+      "priority": "Priority",
+      "breached": "Breached"
+    },
+    "empty": {
+      "noRows": "No SLA outcomes recorded in this window.",
+      "noBreachedTickets": "No breached tickets in this window."
+    },
+    "errors": {
+      "load": "Failed to load the SLA breach report.",
+      "drill": "Failed to load the breached tickets."
+    },
+    "csv": {
+      "responseMeasured": "Response measured",
+      "responseBreached": "Response breached",
+      "responseRate": "Response breach %",
+      "resolutionMeasured": "Resolution measured",
+      "resolutionBreached": "Resolution breached",
+      "resolutionRate": "Resolution breach %",
+      "totalsRow": "Total"
     }
   }
 }

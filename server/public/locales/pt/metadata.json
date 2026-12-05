@@ -194,6 +194,9 @@
       "title": "Inventário",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Valor do estoque"
       }
     },
     "jobs": {
@@ -239,6 +242,12 @@
       "title": "Relatórios",
       "deferredRevenue": {
         "title": "Receita diferida"
+      },
+      "arAging": {
+        "title": "Idade de contas a receber"
+      },
+      "slaBreach": {
+        "title": "Taxa de violação de SLA"
       }
     },
     "schedule": {

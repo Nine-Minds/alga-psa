@@ -2128,5 +2128,32 @@
       "writtenOff": "Radié : "
     },
     "truncatedNotice": "Affichage des {{count}} événements les plus récents — les totaux ci-dessus couvrent toujours l'ensemble de la période. Réduisez la plage de dates pour tout voir en détail."
+  },
+  "inventoryValue": {
+    "title": "Valeur du stock",
+    "subtitle": "Stock disponible valorisé au coût, par produit et par emplacement.",
+    "empty": "Aucun stock disponible.",
+    "loading": "Chargement de la valeur du stock…",
+    "runFailed": "L’exécution du rapport de valeur du stock a échoué.",
+    "totalsRow": "Total",
+    "perUnitCost": "Par unité",
+    "unassignedLocation": "Aucun emplacement",
+    "totalForCurrency": "Valeur du stock ({{currency}})",
+    "unitsOnHand": "{{count}} en stock",
+    "serializedYes": "Oui",
+    "serializedNo": "Non",
+    "actions": {
+      "csv": "Télécharger le CSV"
+    },
+    "columns": {
+      "product": "Produit",
+      "sku": "Référence",
+      "location": "Emplacement",
+      "serialized": "Sérialisé",
+      "quantity": "En stock",
+      "unitCost": "Coût unitaire",
+      "value": "Valeur au coût",
+      "currency": "Devise"
+    }
   }
 }

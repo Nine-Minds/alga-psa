@@ -188,6 +188,9 @@
       "title": "Lagerbestand",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Lagerwert"
       }
     },
     "knowledgeBase": {
@@ -230,6 +233,12 @@
       "title": "Berichte",
       "deferredRevenue": {
         "title": "Abgegrenzte Umsatzerlöse"
+      },
+      "arAging": {
+        "title": "Offene Posten nach Alter"
+      },
+      "slaBreach": {
+        "title": "SLA-Verletzungsquote"
       }
     },
     "securitySettings": {

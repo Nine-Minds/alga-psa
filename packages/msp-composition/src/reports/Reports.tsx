@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   BarChart3,
+  Boxes,
   Clock3,
   FileBarChart,
   Gauge,
@@ -15,6 +16,8 @@ import {
   Mail,
   Package,
   Percent,
+  Receipt,
+  ShieldAlert,
   Target,
   Timer,
   Users,
@@ -67,7 +70,13 @@ import { checkReportDateRange, REPORT_RANGE_PROBLEMS } from '@alga-psa/reporting
 type ReportCategory = 'helpdesk' | 'operations' | 'billing' | 'inventory';
 type ReportKind = 'embedded' | 'link' | 'planned';
 type EmbeddedReportId = 'ticket-workload' | 'ticket-aging' | 'email-channel-health' | 'time-utilization' | 'team-performance' | 'employee-utilization' | 'project-hours';
-type LinkReportId = 'contract-reports' | 'deferred-revenue' | 'inventory-margin' | 'inventory-write-offs' | 'inventory-ghost-usage';
+type LinkReportId = 'contract-reports' | 'deferred-revenue' | 'inventory-margin' | 'inventory-write-offs' | 'inventory-ghost-usage' | 'ar-aging' | 'sla-breach' | 'inventory-value';
+
+/** One RBAC rule a report needs. ALL of a report's rules must be granted. */
+interface ReportPermission {
+  resource: string;
+  action: string;
+}
 
 interface ReportDefinition {
   id: EmbeddedReportId | LinkReportId;
@@ -83,12 +92,32 @@ interface ReportDefinition {
   /** Label for a 'link' report's open button; defaults to the billing label. */
   openLabelKey?: string;
   openLabelDefault?: string;
+  /**
+   * Permissions the report needs, all of them. A report the viewer lacks one of
+   * is not listed at all rather than shown locked: a locked tier badge tells a
+   * buyer what to upgrade to, while "you may not see this" is an answer about
+   * someone else's data that the catalog has no reason to give.
+   */
+  permissions?: ReportPermission[];
   icon: LucideIcon;
 }
+
+/** Granted permissions, keyed `resource.action`; resolved on the server for the whole catalog. */
+export type ReportPermissionGrants = Record<string, boolean>;
+
+/**
+ * The grant key for one rule. Kept in step with the server page that fills the
+ * map: this module is a client boundary, so the page cannot call it and builds
+ * the same `resource.action` key itself (asserted by a wiring test).
+ */
+const reportPermissionKey = (permission: ReportPermission): string =>
+  `${permission.resource}.${permission.action}`;
 
 interface ReportsProps {
   productCode?: ProductCode;
   tier?: TenantTier;
+  /** Omitted keys are not granted, so a report is never listed on an unanswered check. */
+  permissions?: ReportPermissionGrants;
 }
 
 const REPORTS: ReportDefinition[] = [
@@ -205,6 +234,63 @@ const REPORTS: ReportDefinition[] = [
     icon: HandCoins,
   },
   {
+    id: 'ar-aging',
+    titleKey: 'reportsPage.reportCatalog.arAging.title',
+    titleDefault: 'AR Aging',
+    descriptionKey: 'reportsPage.reportCatalog.arAging.description',
+    descriptionDefault: 'Outstanding invoice balances per client, aged into current, 1–30, 31–60, 61–90 and 90+ days.',
+    category: 'billing',
+    products: ['psa'],
+    minimumTier: 'pro',
+    kind: 'link',
+    href: '/msp/reports/ar-aging',
+    openLabelKey: 'reportsPage.actions.openReport',
+    openLabelDefault: 'Open report',
+    permissions: [
+      { resource: 'reports', action: 'read' },
+      { resource: 'billing', action: 'read' },
+    ],
+    icon: Receipt,
+  },
+  {
+    id: 'sla-breach',
+    titleKey: 'reportsPage.reportCatalog.slaBreach.title',
+    titleDefault: 'SLA Breach Rate',
+    descriptionKey: 'reportsPage.reportCatalog.slaBreach.description',
+    descriptionDefault: 'Response and resolution breach rates per technician and per client, with the breached tickets behind each rate.',
+    category: 'helpdesk',
+    products: ['psa', 'algadesk'],
+    minimumTier: 'pro',
+    kind: 'link',
+    href: '/msp/reports/sla-breach',
+    openLabelKey: 'reportsPage.actions.openReport',
+    openLabelDefault: 'Open report',
+    permissions: [
+      { resource: 'reports', action: 'read' },
+      { resource: 'ticket', action: 'read' },
+    ],
+    icon: ShieldAlert,
+  },
+  {
+    id: 'inventory-value',
+    titleKey: 'reportsPage.reportCatalog.inventoryValue.title',
+    titleDefault: 'Inventory Value',
+    descriptionKey: 'reportsPage.reportCatalog.inventoryValue.description',
+    descriptionDefault: 'Stock on hand valued at cost, by product and location, totalled per currency.',
+    category: 'inventory',
+    products: ['psa'],
+    minimumTier: 'solo',
+    kind: 'link',
+    href: '/msp/inventory/value',
+    openLabelKey: 'reportsPage.actions.openReport',
+    openLabelDefault: 'Open report',
+    permissions: [
+      { resource: 'reports', action: 'read' },
+      { resource: 'inventory', action: 'read' },
+    ],
+    icon: Boxes,
+  },
+  {
     id: 'inventory-margin',
     titleKey: 'reportsPage.reportCatalog.inventoryMargin.title',
     titleDefault: 'Margin Report',
@@ -260,6 +346,11 @@ const CATEGORY_LABELS: Record<ReportCategory, { key: string; defaultValue: strin
 
 function canAccessReport(report: ReportDefinition, productCode: ProductCode, tier: TenantTier): boolean {
   return report.products.includes(productCode) && tierAtLeast(tier, report.minimumTier);
+}
+
+/** Every permission the report declares must be granted; a report declaring none is listed as before. */
+function hasReportPermissions(report: ReportDefinition, grants: ReportPermissionGrants): boolean {
+  return (report.permissions ?? []).every((permission) => grants[reportPermissionKey(permission)] === true);
 }
 
 type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
@@ -1167,7 +1258,7 @@ function TicketAgingView({ range, onWindowLoaded }: { range: ReportRangeInput; o
   );
 }
 
-export default function Reports({ productCode = 'psa', tier = 'pro' }: ReportsProps) {
+export default function Reports({ productCode = 'psa', tier = 'pro', permissions = {} }: ReportsProps) {
   const { t } = useTranslation('msp/reports');
   const [selectedReportId, setSelectedReportId] = useState<EmbeddedReportId>('ticket-workload');
   const [rangeDays, setRangeDays] = useState<ReportRangeDays>(30);
@@ -1198,8 +1289,8 @@ export default function Reports({ productCode = 'psa', tier = 'pro' }: ReportsPr
   const rangeApplies = selectedReportId !== 'project-hours';
   const customProblem = customPick?.problem ? REPORT_RANGE_PROBLEMS[customPick.problem] : null;
   const visibleReports = useMemo(
-    () => REPORTS.filter((report) => report.products.includes(productCode)),
-    [productCode],
+    () => REPORTS.filter((report) => report.products.includes(productCode) && hasReportPermissions(report, permissions)),
+    [permissions, productCode],
   );
 
   const selectedReport = visibleReports.find((report) => report.id === selectedReportId);

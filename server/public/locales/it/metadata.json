@@ -182,6 +182,9 @@
       "title": "Inventario",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Valore di magazzino"
       }
     },
     "invoices": {
@@ -452,6 +455,12 @@
       "title": "Report",
       "deferredRevenue": {
         "title": "Ricavi differiti"
+      },
+      "arAging": {
+        "title": "Scadenzario crediti"
+      },
+      "slaBreach": {
+        "title": "Tasso di violazione SLA"
       }
     },
     "schedule": {

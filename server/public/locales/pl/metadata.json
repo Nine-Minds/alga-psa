@@ -191,6 +191,9 @@
       "title": "Magazyn",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Wartość zapasów"
       }
     },
     "jobs": {
@@ -233,6 +236,12 @@
       "title": "Raporty",
       "deferredRevenue": {
         "title": "Przychód rozliczany w czasie"
+      },
+      "arAging": {
+        "title": "Wiekowanie należności"
+      },
+      "slaBreach": {
+        "title": "Wskaźnik naruszeń SLA"
       }
     },
     "securitySettings": {

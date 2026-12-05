@@ -182,6 +182,18 @@
       "projectHours": {
         "title": "Projekttimmar jämfört med uppskattningar",
         "description": "Registrerade timmar i förhållande till uppgifternas uppskattningar och projektbudgetar, med de faser som tar längre tid än planerat."
+      },
+      "arAging": {
+        "title": "Åldersanalys kundfordringar",
+        "description": "Utestående fakturasaldon per kund, fördelade på aktuellt, 1–30, 31–60, 61–90 och 90+ dagar."
+      },
+      "slaBreach": {
+        "title": "SLA-brottsandel",
+        "description": "Andel brutna svars- och lösningstider per tekniker och per kund, med de brutna ärendena bakom varje andel."
+      },
+      "inventoryValue": {
+        "title": "Lagervärde",
+        "description": "Lager i hand värderat till anskaffningsvärde, per produkt och lagerplats, summerat per valuta."
       }
     },
     "table": {
@@ -522,6 +534,90 @@
         "tooLong": "Ett anpassat datumintervall kan omfatta högst {{maxDays}} dagar.",
         "startsInFuture": "Det anpassade datumintervallet börjar efter i dag, så det finns inget att rapportera än."
       }
+    }
+  },
+  "arAging": {
+    "title": "Åldersanalys kundfordringar",
+    "description": "Utestående fakturasaldon per kund, räknade från förfallodatum, efter avdrag för använd kredit och genomförda betalningar.",
+    "asOf": "Per datum",
+    "asOfNote": "Saldon per {{date}}.",
+    "empty": "Inga utestående saldon detta datum.",
+    "printTable": "Utestående saldon per kund",
+    "actions": {
+      "csv": "Ladda ner CSV"
+    },
+    "errors": {
+      "load": "Kunde inte läsa in åldersanalysen."
+    },
+    "table": {
+      "client": "Kund",
+      "currencyHeading": "Valuta",
+      "total": "Totalt utestående",
+      "totalsRow": "Totalt ({{currency}})",
+      "invoices": "Öppna fakturor"
+    },
+    "buckets": {
+      "current": "Aktuellt",
+      "d1To30": "1–30 dagar",
+      "d31To60": "31–60 dagar",
+      "d61To90": "61–90 dagar",
+      "d90Plus": "90+ dagar"
+    },
+    "detail": {
+      "invoice": "Faktura",
+      "dueDate": "Förfaller",
+      "bucket": "Ålder",
+      "balance": "Saldo",
+      "noDueDate": "Inget förfallodatum"
+    },
+    "csv": {
+      "totalsRow": "Totalt"
+    }
+  },
+  "slaBreach": {
+    "title": "SLA-brottsandel",
+    "description": "Andel brutna svars- och lösningstider per tekniker och per kund, var och en mot de ärenden vars klocka faktiskt gick.",
+    "notMeasured": "Ej mätt",
+    "ratePercent": "{{rate}} %",
+    "ofTickets": "({{breached}} av {{total}})",
+    "rangeDays": "{{count}} d",
+    "unassigned": "Ej tilldelad",
+    "noClient": "Ingen kund",
+    "printTable": "Brottsandel per {{dimension}}",
+    "actions": {
+      "csv": "Ladda ner CSV"
+    },
+    "columns": {
+      "technician": "Tekniker",
+      "client": "Kund",
+      "tickets": "Ärenden",
+      "response": "Svar",
+      "resolution": "Lösning",
+      "responseBreachRate": "Brottsandel svar",
+      "resolutionBreachRate": "Brottsandel lösning"
+    },
+    "detail": {
+      "ticket": "Ärende",
+      "client": "Kund",
+      "priority": "Prioritet",
+      "breached": "Brutet"
+    },
+    "empty": {
+      "noRows": "Inga SLA-utfall registrerade under perioden.",
+      "noBreachedTickets": "Inga brutna ärenden under perioden."
+    },
+    "errors": {
+      "load": "Kunde inte läsa in SLA-brottsrapporten.",
+      "drill": "Kunde inte läsa in de brutna ärendena."
+    },
+    "csv": {
+      "responseMeasured": "Svar mätt",
+      "responseBreached": "Svar brutet",
+      "responseRate": "% brutna svar",
+      "resolutionMeasured": "Lösning mätt",
+      "resolutionBreached": "Lösning bruten",
+      "resolutionRate": "% brutna lösningar",
+      "totalsRow": "Totalt"
     }
   }
 }

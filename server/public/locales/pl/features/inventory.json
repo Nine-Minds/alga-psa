@@ -2128,5 +2128,32 @@
       "writtenOff": "Odpisane: "
     },
     "truncatedNotice": "Wyświetlanie {{count}} najnowszych zdarzeń — powyższe sumy nadal obejmują cały okres. Zawęź zakres dat, aby zobaczyć wszystko wyszczególnione."
+  },
+  "inventoryValue": {
+    "title": "Wartość zapasów",
+    "subtitle": "Stan magazynowy wyceniony według kosztu, według produktu i lokalizacji.",
+    "empty": "Brak stanu magazynowego.",
+    "loading": "Wczytywanie wartości zapasów…",
+    "runFailed": "Nie udało się uruchomić raportu wartości zapasów.",
+    "totalsRow": "Razem",
+    "perUnitCost": "Za sztukę",
+    "unassignedLocation": "Brak lokalizacji",
+    "totalForCurrency": "Wartość zapasów ({{currency}})",
+    "unitsOnHand": "{{count}} w magazynie",
+    "serializedYes": "Tak",
+    "serializedNo": "Nie",
+    "actions": {
+      "csv": "Pobierz CSV"
+    },
+    "columns": {
+      "product": "Produkt",
+      "sku": "SKU",
+      "location": "Lokalizacja",
+      "serialized": "Serializowany",
+      "quantity": "W magazynie",
+      "unitCost": "Koszt jednostkowy",
+      "value": "Wartość w koszcie",
+      "currency": "Waluta"
+    }
   }
 }

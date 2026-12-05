@@ -182,6 +182,18 @@
       "projectHours": {
         "title": "Horas de proyecto frente a estimaciones",
         "description": "Horas registradas frente a las estimaciones de tareas y los presupuestos de proyecto, con las fases que se alargan."
+      },
+      "arAging": {
+        "title": "Antigüedad de cuentas por cobrar",
+        "description": "Saldos de facturas pendientes por cliente, clasificados en corriente, 1–30, 31–60, 61–90 y 90+ días."
+      },
+      "slaBreach": {
+        "title": "Tasa de incumplimiento de SLA",
+        "description": "Tasas de incumplimiento de respuesta y resolución por técnico y por cliente, con los tickets incumplidos detrás de cada tasa."
+      },
+      "inventoryValue": {
+        "title": "Valor del inventario",
+        "description": "Existencias disponibles valoradas al costo, por producto y ubicación, totalizadas por moneda."
       }
     },
     "table": {
@@ -522,6 +534,90 @@
         "tooLong": "Un rango de fechas personalizado puede abarcar como máximo {{maxDays}} días.",
         "startsInFuture": "El rango de fechas personalizado empieza después de hoy, así que aún no hay nada que informar."
       }
+    }
+  },
+  "arAging": {
+    "title": "Antigüedad de cuentas por cobrar",
+    "description": "Saldos de facturas pendientes por cliente, clasificados desde la fecha de vencimiento de cada factura, netos de crédito aplicado y pagos completados.",
+    "asOf": "A la fecha",
+    "asOfNote": "Saldos al {{date}}.",
+    "empty": "No hay saldos pendientes a esta fecha.",
+    "printTable": "Saldos pendientes por cliente",
+    "actions": {
+      "csv": "Descargar CSV"
+    },
+    "errors": {
+      "load": "No se pudo cargar el informe de antigüedad de cuentas por cobrar."
+    },
+    "table": {
+      "client": "Cliente",
+      "currencyHeading": "Moneda",
+      "total": "Total pendiente",
+      "totalsRow": "Total en {{currency}}",
+      "invoices": "Facturas abiertas"
+    },
+    "buckets": {
+      "current": "Corriente",
+      "d1To30": "1–30 días",
+      "d31To60": "31–60 días",
+      "d61To90": "61–90 días",
+      "d90Plus": "90+ días"
+    },
+    "detail": {
+      "invoice": "Factura",
+      "dueDate": "Vencimiento",
+      "bucket": "Antigüedad",
+      "balance": "Saldo",
+      "noDueDate": "Sin fecha de vencimiento"
+    },
+    "csv": {
+      "totalsRow": "Total"
+    }
+  },
+  "slaBreach": {
+    "title": "Tasa de incumplimiento de SLA",
+    "description": "Tasas de incumplimiento de respuesta y resolución por técnico y por cliente, cada una sobre los tickets cuyo reloj realmente corrió.",
+    "notMeasured": "Sin medición",
+    "ratePercent": "{{rate}} %",
+    "ofTickets": "({{breached}} de {{total}})",
+    "rangeDays": "{{count}} d",
+    "unassigned": "Sin asignar",
+    "noClient": "Sin cliente",
+    "printTable": "Tasa de incumplimiento por {{dimension}}",
+    "actions": {
+      "csv": "Descargar CSV"
+    },
+    "columns": {
+      "technician": "Técnico",
+      "client": "Cliente",
+      "tickets": "Tickets",
+      "response": "Respuesta",
+      "resolution": "Resolución",
+      "responseBreachRate": "Tasa de incumplimiento de respuesta",
+      "resolutionBreachRate": "Tasa de incumplimiento de resolución"
+    },
+    "detail": {
+      "ticket": "Ticket",
+      "client": "Cliente",
+      "priority": "Prioridad",
+      "breached": "Incumplido"
+    },
+    "empty": {
+      "noRows": "No se registraron resultados de SLA en este periodo.",
+      "noBreachedTickets": "No hay tickets incumplidos en este periodo."
+    },
+    "errors": {
+      "load": "No se pudo cargar el informe de incumplimiento de SLA.",
+      "drill": "No se pudieron cargar los tickets incumplidos."
+    },
+    "csv": {
+      "responseMeasured": "Respuesta medida",
+      "responseBreached": "Respuesta incumplida",
+      "responseRate": "% de incumplimiento de respuesta",
+      "resolutionMeasured": "Resolución medida",
+      "resolutionBreached": "Resolución incumplida",
+      "resolutionRate": "% de incumplimiento de resolución",
+      "totalsRow": "Total"
     }
   }
 }

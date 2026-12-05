@@ -188,6 +188,9 @@
       },
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Valor del inventario"
       }
     },
     "jobs": {
@@ -227,6 +230,12 @@
       "title": "Informes",
       "deferredRevenue": {
         "title": "Ingresos diferidos"
+      },
+      "arAging": {
+        "title": "Antigüedad de cuentas por cobrar"
+      },
+      "slaBreach": {
+        "title": "Tasa de incumplimiento de SLA"
       }
     },
     "search": {

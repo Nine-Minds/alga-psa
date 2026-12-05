@@ -178,6 +178,9 @@
       "title": "Inventaris",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Voorraadwaarde"
       }
     },
     "jobs": {
@@ -220,6 +223,12 @@
       "title": "Rapporten",
       "deferredRevenue": {
         "title": "Uitgestelde omzet"
+      },
+      "arAging": {
+        "title": "Ouderdomsanalyse debiteuren"
+      },
+      "slaBreach": {
+        "title": "SLA-overtredingspercentage"
       }
     },
     "securitySettings": {

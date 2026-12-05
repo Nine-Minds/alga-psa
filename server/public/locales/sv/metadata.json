@@ -348,6 +348,9 @@
       },
       "writeOffs": {
         "title": "Nedskrivningar"
+      },
+      "value": {
+        "title": "Lagervärde"
       }
     },
     "invoices": {
@@ -437,6 +440,12 @@
       "title": "Rapporter",
       "deferredRevenue": {
         "title": "Förutbetalda intäkter"
+      },
+      "arAging": {
+        "title": "Åldersanalys kundfordringar"
+      },
+      "slaBreach": {
+        "title": "SLA-brottsandel"
       }
     },
     "schedule": {

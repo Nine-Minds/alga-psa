@@ -2128,5 +2128,32 @@
       "writtenOff": "Svalutato: "
     },
     "truncatedNotice": "Vengono mostrati i {{count}} eventi più recenti — i totali sopra coprono comunque l'intero periodo. Restringi l'intervallo di date per vedere tutto in dettaglio."
+  },
+  "inventoryValue": {
+    "title": "Valore di magazzino",
+    "subtitle": "Giacenze valorizzate al costo, per prodotto e ubicazione.",
+    "empty": "Nessuna giacenza.",
+    "loading": "Caricamento del valore di magazzino…",
+    "runFailed": "Impossibile eseguire il report sul valore di magazzino.",
+    "totalsRow": "Totale",
+    "perUnitCost": "Per unità",
+    "unassignedLocation": "Nessuna ubicazione",
+    "totalForCurrency": "Valore di magazzino ({{currency}})",
+    "unitsOnHand": "{{count}} in giacenza",
+    "serializedYes": "Sì",
+    "serializedNo": "No",
+    "actions": {
+      "csv": "Scarica CSV"
+    },
+    "columns": {
+      "product": "Prodotto",
+      "sku": "SKU",
+      "location": "Ubicazione",
+      "serialized": "Serializzato",
+      "quantity": "In giacenza",
+      "unitCost": "Costo unitario",
+      "value": "Valore al costo",
+      "currency": "Valuta"
+    }
   }
 }

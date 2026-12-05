@@ -182,6 +182,18 @@
       "projectHours": {
         "title": "Projektstunden vs. Schätzungen",
         "description": "Erfasste Stunden im Verhältnis zu Aufgabenschätzungen und Projektbudgets, samt der Phasen, die überziehen."
+      },
+      "arAging": {
+        "title": "Offene Posten nach Alter",
+        "description": "Offene Rechnungssalden pro Kunde, gestaffelt nach aktuell, 1–30, 31–60, 61–90 und 90+ Tagen."
+      },
+      "slaBreach": {
+        "title": "SLA-Verletzungsquote",
+        "description": "Verletzungsquoten für Reaktion und Lösung pro Bearbeiter und pro Kunde, mit den verletzten Tickets hinter jeder Quote."
+      },
+      "inventoryValue": {
+        "title": "Lagerwert",
+        "description": "Lagerbestand zu Kosten bewertet, nach Produkt und Standort, je Währung summiert."
       }
     },
     "table": {
@@ -522,6 +534,90 @@
         "tooLong": "Ein benutzerdefinierter Zeitraum darf höchstens {{maxDays}} Tage umfassen.",
         "startsInFuture": "Der benutzerdefinierte Zeitraum beginnt nach heute, daher gibt es noch nichts auszuwerten."
       }
+    }
+  },
+  "arAging": {
+    "title": "Offene Posten nach Alter",
+    "description": "Offene Rechnungssalden pro Kunde, gestaffelt ab Fälligkeitsdatum, abzüglich verrechneter Gutschriften und abgeschlossener Zahlungen.",
+    "asOf": "Stichtag",
+    "asOfNote": "Salden zum {{date}}.",
+    "empty": "Zu diesem Stichtag keine offenen Salden.",
+    "printTable": "Offene Salden nach Kunde",
+    "actions": {
+      "csv": "CSV herunterladen"
+    },
+    "errors": {
+      "load": "Die Liste der offenen Posten konnte nicht geladen werden."
+    },
+    "table": {
+      "client": "Kunde",
+      "currencyHeading": "Währung",
+      "total": "Offener Betrag gesamt",
+      "totalsRow": "Summe ({{currency}})",
+      "invoices": "Offene Rechnungen"
+    },
+    "buckets": {
+      "current": "Aktuell",
+      "d1To30": "1–30 Tage",
+      "d31To60": "31–60 Tage",
+      "d61To90": "61–90 Tage",
+      "d90Plus": "90+ Tage"
+    },
+    "detail": {
+      "invoice": "Rechnung",
+      "dueDate": "Fällig",
+      "bucket": "Alter",
+      "balance": "Saldo",
+      "noDueDate": "Kein Fälligkeitsdatum"
+    },
+    "csv": {
+      "totalsRow": "Summe"
+    }
+  },
+  "slaBreach": {
+    "title": "SLA-Verletzungsquote",
+    "description": "Verletzungsquoten für Reaktion und Lösung pro Bearbeiter und pro Kunde, jeweils bezogen auf die Tickets, deren Uhr tatsächlich lief.",
+    "notMeasured": "Nicht gemessen",
+    "ratePercent": "{{rate}} %",
+    "ofTickets": "({{breached}} von {{total}})",
+    "rangeDays": "{{count}} T",
+    "unassigned": "Nicht zugewiesen",
+    "noClient": "Kein Kunde",
+    "printTable": "Verletzungsquote nach {{dimension}}",
+    "actions": {
+      "csv": "CSV herunterladen"
+    },
+    "columns": {
+      "technician": "Bearbeiter",
+      "client": "Kunde",
+      "tickets": "Tickets",
+      "response": "Reaktion",
+      "resolution": "Lösung",
+      "responseBreachRate": "Verletzungsquote Reaktion",
+      "resolutionBreachRate": "Verletzungsquote Lösung"
+    },
+    "detail": {
+      "ticket": "Ticket",
+      "client": "Kunde",
+      "priority": "Priorität",
+      "breached": "Verletzt"
+    },
+    "empty": {
+      "noRows": "In diesem Zeitraum wurden keine SLA-Ergebnisse erfasst.",
+      "noBreachedTickets": "In diesem Zeitraum keine verletzten Tickets."
+    },
+    "errors": {
+      "load": "Der SLA-Verletzungsbericht konnte nicht geladen werden.",
+      "drill": "Die verletzten Tickets konnten nicht geladen werden."
+    },
+    "csv": {
+      "responseMeasured": "Reaktion gemessen",
+      "responseBreached": "Reaktion verletzt",
+      "responseRate": "Verletzungsquote Reaktion %",
+      "resolutionMeasured": "Lösung gemessen",
+      "resolutionBreached": "Lösung verletzt",
+      "resolutionRate": "Verletzungsquote Lösung %",
+      "totalsRow": "Summe"
     }
   }
 }

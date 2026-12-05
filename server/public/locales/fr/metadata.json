@@ -160,6 +160,9 @@
       "title": "Inventaire",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Valeur du stock"
       }
     },
     "jobs": {
@@ -205,6 +208,12 @@
       "title": "Rapports",
       "deferredRevenue": {
         "title": "Produits différés"
+      },
+      "arAging": {
+        "title": "Balance âgée clients"
+      },
+      "slaBreach": {
+        "title": "Taux de non-respect des SLA"
       }
     },
     "securitySettings": {

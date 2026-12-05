@@ -348,6 +348,9 @@
       },
       "writeOffs": {
         "title": "⟦Ẇřīŧḗ-ȯƒƒş⟧"
+      },
+      "value": {
+        "title": "⟦Īƞṽḗƞŧȯřẏ Ṽȧŀŭḗ⟧"
       }
     },
     "invoices": {
@@ -437,6 +440,12 @@
       "title": "⟦Řḗƥȯřŧş⟧",
       "deferredRevenue": {
         "title": "⟦Ḓḗƒḗřřḗḓ Řḗṽḗƞŭḗ⟧"
+      },
+      "arAging": {
+        "title": "⟦ȦŘ ȧɠīƞɠ⟧"
+      },
+      "slaBreach": {
+        "title": "⟦ŞĿȦ ƀřḗȧƈħ řȧŧḗ⟧"
       }
     },
     "schedule": {

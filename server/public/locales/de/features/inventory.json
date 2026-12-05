@@ -2128,5 +2128,32 @@
       "writtenOff": "Abgeschrieben: "
     },
     "truncatedNotice": "Es werden die neuesten {{count}} Ereignisse angezeigt — die Summen oben decken weiterhin den gesamten Zeitraum ab. Grenzen Sie den Datumsbereich ein, um alles einzeln aufgeführt zu sehen."
+  },
+  "inventoryValue": {
+    "title": "Lagerwert",
+    "subtitle": "Lagerbestand zu Kosten bewertet, nach Produkt und Standort.",
+    "empty": "Kein Lagerbestand vorhanden.",
+    "loading": "Lagerwert wird geladen…",
+    "runFailed": "Der Lagerwertbericht konnte nicht ausgeführt werden.",
+    "totalsRow": "Summe",
+    "perUnitCost": "Pro Einheit",
+    "unassignedLocation": "Kein Standort",
+    "totalForCurrency": "Lagerwert ({{currency}})",
+    "unitsOnHand": "{{count}} auf Lager",
+    "serializedYes": "Ja",
+    "serializedNo": "Nein",
+    "actions": {
+      "csv": "CSV herunterladen"
+    },
+    "columns": {
+      "product": "Produkt",
+      "sku": "SKU",
+      "location": "Standort",
+      "serialized": "Serialisiert",
+      "quantity": "Auf Lager",
+      "unitCost": "Stückkosten",
+      "value": "Wert zu Kosten",
+      "currency": "Währung"
+    }
   }
 }

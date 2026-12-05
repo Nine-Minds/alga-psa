@@ -348,6 +348,9 @@
       },
       "writeOffs": {
         "title": "Write-offs"
+      },
+      "value": {
+        "title": "Inventory Value"
       }
     },
     "invoices": {
@@ -437,6 +440,12 @@
       "title": "Reports",
       "deferredRevenue": {
         "title": "Deferred Revenue"
+      },
+      "arAging": {
+        "title": "AR aging"
+      },
+      "slaBreach": {
+        "title": "SLA breach rate"
       }
     },
     "schedule": {

@@ -2128,5 +2128,32 @@
       "writtenOff": "Afgeschreven: "
     },
     "truncatedNotice": "De meest recente {{count}} gebeurtenissen worden getoond — de totalen hierboven dekken nog steeds de hele periode. Verklein het datumbereik om alles gespecificeerd te zien."
+  },
+  "inventoryValue": {
+    "title": "Voorraadwaarde",
+    "subtitle": "Voorraad gewaardeerd tegen kostprijs, per product en locatie.",
+    "empty": "Geen voorraad aanwezig.",
+    "loading": "Voorraadwaarde laden…",
+    "runFailed": "Het voorraadwaarderapport kon niet worden uitgevoerd.",
+    "totalsRow": "Totaal",
+    "perUnitCost": "Per stuk",
+    "unassignedLocation": "Geen locatie",
+    "totalForCurrency": "Voorraadwaarde ({{currency}})",
+    "unitsOnHand": "{{count}} op voorraad",
+    "serializedYes": "Ja",
+    "serializedNo": "Nee",
+    "actions": {
+      "csv": "CSV downloaden"
+    },
+    "columns": {
+      "product": "Product",
+      "sku": "SKU",
+      "location": "Locatie",
+      "serialized": "Geserialiseerd",
+      "quantity": "Op voorraad",
+      "unitCost": "Kostprijs per stuk",
+      "value": "Waarde tegen kostprijs",
+      "currency": "Valuta"
+    }
   }
 }
