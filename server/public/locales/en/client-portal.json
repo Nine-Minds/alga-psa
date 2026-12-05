@@ -1203,7 +1203,13 @@
     "range": {
       "lastDays": "Last {{count}} days",
       "from": "From date",
-      "to": "To date"
+      "to": "To date",
+      "errors": {
+        "malformed": "The custom date range could not be read. Pick both dates again.",
+        "backwards": "The end date is before the start date.",
+        "tooLong": "A custom date range can cover at most {{maxDays}} days.",
+        "startsInFuture": "The custom date range starts after today, so there is nothing to report yet."
+      }
     },
     "serviceSummary": {
       "title": "Service summary",
@@ -1238,7 +1244,10 @@
         "noBuckets": "You have no prepaid hour pools.",
         "noProjects": "No projects in this period."
       },
-      "omitted": "{{section}} is not included in this report."
+      "omitted": "{{section}} is not included in this report.",
+      "hours": {
+        "noService": "Other work"
+      }
     }
   }
 }

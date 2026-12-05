@@ -275,7 +275,8 @@
         "used": "Gebruikt",
         "rollover": "Overgedragen",
         "remaining": "Resterend",
-        "service": "Dienst"
+        "service": "Dienst",
+        "noService": "Overig werk"
       },
       "empty": {
         "noBuckets": "Deze klant heeft geen vooruitbetaalde urenpools."

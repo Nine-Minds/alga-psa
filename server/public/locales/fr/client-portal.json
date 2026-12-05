@@ -1203,7 +1203,13 @@
     "range": {
       "lastDays": "{{count}} derniers jours",
       "from": "Date de début",
-      "to": "Date de fin"
+      "to": "Date de fin",
+      "errors": {
+        "malformed": "La période personnalisée n’a pas pu être lue. Choisissez à nouveau les deux dates.",
+        "backwards": "La date de fin est antérieure à la date de début.",
+        "tooLong": "Une période personnalisée peut couvrir au maximum {{maxDays}} jours.",
+        "startsInFuture": "La période personnalisée commence après aujourd’hui, il n’y a donc encore rien à afficher."
+      }
     },
     "serviceSummary": {
       "title": "Synthèse de service",
@@ -1238,7 +1244,10 @@
         "noBuckets": "Vous n’avez aucune réserve d’heures prépayées.",
         "noProjects": "Aucun projet sur cette période."
       },
-      "omitted": "{{section}} n’est pas inclus dans ce rapport."
+      "omitted": "{{section}} n’est pas inclus dans ce rapport.",
+      "hours": {
+        "noService": "Autres travaux"
+      }
     }
   }
 }

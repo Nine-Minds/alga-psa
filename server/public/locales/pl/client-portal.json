@@ -1207,7 +1207,13 @@
     "range": {
       "lastDays": "Ostatnie {{count}} dni",
       "from": "Data od",
-      "to": "Data do"
+      "to": "Data do",
+      "errors": {
+        "malformed": "Nie udało się odczytać niestandardowego zakresu dat. Wybierz ponownie obie daty.",
+        "backwards": "Data końcowa jest wcześniejsza niż data początkowa.",
+        "tooLong": "Niestandardowy zakres dat może obejmować maksymalnie {{maxDays}} dni.",
+        "startsInFuture": "Niestandardowy zakres dat zaczyna się po dzisiejszym dniu, więc nie ma jeszcze danych do raportu."
+      }
     },
     "serviceSummary": {
       "title": "Podsumowanie usług",
@@ -1242,7 +1248,10 @@
         "noBuckets": "Nie masz przedpłaconych pakietów godzin.",
         "noProjects": "Brak projektów w tym okresie."
       },
-      "omitted": "{{section}} nie jest ujęte w tym raporcie."
+      "omitted": "{{section}} nie jest ujęte w tym raporcie.",
+      "hours": {
+        "noService": "Inne prace"
+      }
     }
   }
 }

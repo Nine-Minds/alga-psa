@@ -275,7 +275,8 @@
         "used": "Consommées",
         "rollover": "Reportées",
         "remaining": "Restantes",
-        "service": "Service"
+        "service": "Service",
+        "noService": "Autres travaux"
       },
       "empty": {
         "noBuckets": "Ce client n’a aucune réserve d’heures prépayées."

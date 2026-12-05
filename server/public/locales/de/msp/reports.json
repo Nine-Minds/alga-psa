@@ -275,7 +275,8 @@
         "used": "Verbraucht",
         "rollover": "Übertragen",
         "remaining": "Verbleibend",
-        "service": "Leistung"
+        "service": "Leistung",
+        "noService": "Sonstige Arbeiten"
       },
       "empty": {
         "noBuckets": "Dieser Kunde hat keine vorausbezahlten Stundenkontingente."

@@ -14,10 +14,13 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getClientPortalServiceSummary = vi.fn();
+/** Every key this screen asked for, so a key from the wrong namespace shows. */
+const requestedKeys: string[] = [];
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, any>) => {
+      requestedKeys.push(key);
       const template = options?.defaultValue ?? key;
       if (typeof template !== 'string' || !options) return template;
       return template.replace(/\{\{(\w+)\}\}/g, (match, token) =>
@@ -28,7 +31,14 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/DateRangePicker', () => ({
-  DateRangePicker: () => null,
+  DateRangePicker: ({ onChange }: { onChange: (range: unknown) => void }) => (
+    <button
+      type="button"
+      onClick={() => onChange({ from: new Date('2026-11-30'), to: new Date('2026-09-01') })}
+    >
+      pick a backwards range
+    </button>
+  ),
   formatLocalYMD: (date: Date) => date.toISOString().slice(0, 10),
 }));
 
@@ -112,6 +122,7 @@ function summary(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   getClientPortalServiceSummary.mockReset();
+  requestedKeys.length = 0;
 });
 
 afterEach(() => {
@@ -185,6 +196,40 @@ describe('client portal ServiceSummaryReport', () => {
 
     expect(await screen.findByText('This report is not available in your portal')).toBeTruthy();
     expect(screen.queryByText('Support requests')).toBeNull();
+  });
+
+  it('names time logged without a service instead of leaving a blank line', async () => {
+    getClientPortalServiceSummary.mockResolvedValue(
+      summary({
+        hours: {
+          totalHours: 10,
+          billableHours: 8,
+          byService: [
+            { serviceId: 's1', serviceName: 'Remote support', hours: 8 },
+            { serviceId: '', serviceName: '', hours: 2 },
+          ],
+        },
+      }),
+    );
+
+    render(<ServiceSummaryReport />);
+
+    expect(await screen.findByText('Remote support')).toBeTruthy();
+    expect(screen.getByText('Other work')).toBeTruthy();
+  });
+
+  it('reads the custom-range complaint from the portal namespace', async () => {
+    getClientPortalServiceSummary.mockResolvedValue(summary());
+
+    const { container } = render(<ServiceSummaryReport />);
+    await screen.findByText('Support requests');
+    screen.getByRole('button', { name: 'pick a backwards range' }).click();
+
+    await waitFor(() => expect(container.querySelector('#client-portal-report-range-error')).toBeTruthy());
+    // The problem catalogue's own keys live in msp/reports, a namespace this
+    // screen never loads: asking for them left the message English everywhere.
+    expect(requestedKeys).toContain('reports.range.errors.backwards');
+    expect(requestedKeys.some((key) => key.startsWith('errors.report.range.'))).toBe(false);
   });
 
   it('never renders hours-vs-estimate or ticket detail for a client', async () => {

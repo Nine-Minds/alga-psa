@@ -1203,7 +1203,13 @@
     "range": {
       "lastDays": "Senaste {{count}} dagarna",
       "from": "Från datum",
-      "to": "Till datum"
+      "to": "Till datum",
+      "errors": {
+        "malformed": "Det anpassade datumintervallet kunde inte läsas. Välj båda datumen igen.",
+        "backwards": "Slutdatumet ligger före startdatumet.",
+        "tooLong": "Ett anpassat datumintervall kan omfatta högst {{maxDays}} dagar.",
+        "startsInFuture": "Det anpassade datumintervallet börjar efter i dag, så det finns inget att rapportera än."
+      }
     },
     "serviceSummary": {
       "title": "Serviceöversikt",
@@ -1238,7 +1244,10 @@
         "noBuckets": "Du har inga förbetalda timpotter.",
         "noProjects": "Inga projekt under perioden."
       },
-      "omitted": "{{section}} ingår inte i den här rapporten."
+      "omitted": "{{section}} ingår inte i den här rapporten.",
+      "hours": {
+        "noService": "Övrigt arbete"
+      }
     }
   }
 }

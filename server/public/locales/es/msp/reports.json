@@ -275,7 +275,8 @@
         "used": "Consumidas",
         "rollover": "Trasladadas",
         "remaining": "Restantes",
-        "service": "Servicio"
+        "service": "Servicio",
+        "noService": "Otros trabajos"
       },
       "empty": {
         "noBuckets": "Este cliente no tiene bolsas de horas prepagadas."

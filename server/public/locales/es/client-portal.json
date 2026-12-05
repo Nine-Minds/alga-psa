@@ -1203,7 +1203,13 @@
     "range": {
       "lastDays": "Últimos {{count}} días",
       "from": "Fecha desde",
-      "to": "Fecha hasta"
+      "to": "Fecha hasta",
+      "errors": {
+        "malformed": "No se pudo leer el rango de fechas personalizado. Vuelva a elegir ambas fechas.",
+        "backwards": "La fecha de fin es anterior a la fecha de inicio.",
+        "tooLong": "Un rango de fechas personalizado puede abarcar como máximo {{maxDays}} días.",
+        "startsInFuture": "El rango de fechas personalizado empieza después de hoy, así que aún no hay nada que informar."
+      }
     },
     "serviceSummary": {
       "title": "Resumen de servicio",
@@ -1238,7 +1244,10 @@
         "noBuckets": "No tiene bolsas de horas prepagadas.",
         "noProjects": "No hay proyectos en este período."
       },
-      "omitted": "{{section}} no se incluye en este informe."
+      "omitted": "{{section}} no se incluye en este informe.",
+      "hours": {
+        "noService": "Otros trabajos"
+      }
     }
   }
 }

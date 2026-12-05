@@ -275,7 +275,8 @@
         "used": "Used",
         "rollover": "Rolled over",
         "remaining": "Remaining",
-        "service": "Service"
+        "service": "Service",
+        "noService": "Other work"
       },
       "empty": {
         "noBuckets": "This client has no prepaid hour pools."

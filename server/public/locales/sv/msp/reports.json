@@ -275,7 +275,8 @@
         "used": "Använda",
         "rollover": "Överförda",
         "remaining": "Återstående",
-        "service": "Tjänst"
+        "service": "Tjänst",
+        "noService": "Övrigt arbete"
       },
       "empty": {
         "noBuckets": "Den här kunden har inga förbetalda timpotter."

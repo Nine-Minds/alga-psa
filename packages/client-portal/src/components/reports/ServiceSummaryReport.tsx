@@ -89,7 +89,15 @@ export function ServiceSummaryReport() {
     () => (customPick && !customPick.problem ? customPick.range : rangeDays),
     [customPick, rangeDays],
   );
-  const customProblem = customPick?.problem ? REPORT_RANGE_PROBLEMS[customPick.problem] : null;
+  // The problem catalogue's own keys live in the MSP reports namespace, which
+  // this screen does not load, so the portal has its own copy of the four
+  // sentences under `reports.range.errors`.
+  const customProblem = customPick?.problem
+    ? {
+        ...REPORT_RANGE_PROBLEMS[customPick.problem],
+        key: `reports.range.errors.${customPick.problem}`,
+      }
+    : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -221,8 +229,11 @@ export function ServiceSummaryReport() {
                   </li>
                 ) : (
                   report.hours.byService.map((row) => (
-                    <li key={row.serviceId} className="flex justify-between gap-3 text-sm">
-                      <span className="truncate text-[rgb(var(--color-text-700))]">{row.serviceName}</span>
+                    <li key={row.serviceId || 'unassigned'} className="flex justify-between gap-3 text-sm">
+                      <span className="truncate text-[rgb(var(--color-text-700))]">
+                        {row.serviceName
+                          || t('reports.serviceSummary.hours.noService', { defaultValue: 'Other work' })}
+                      </span>
                       <span className="font-medium text-[rgb(var(--color-text-900))]">{formatHours(row.hours, t)}</span>
                     </li>
                   ))

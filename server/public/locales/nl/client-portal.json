@@ -1203,7 +1203,13 @@
     "range": {
       "lastDays": "Laatste {{count}} dagen",
       "from": "Vanaf datum",
-      "to": "Tot datum"
+      "to": "Tot datum",
+      "errors": {
+        "malformed": "Het aangepaste datumbereik kon niet worden gelezen. Kies beide datums opnieuw.",
+        "backwards": "De einddatum ligt vóór de begindatum.",
+        "tooLong": "Een aangepast datumbereik kan maximaal {{maxDays}} dagen beslaan.",
+        "startsInFuture": "Het aangepaste datumbereik begint na vandaag, dus er is nog niets te rapporteren."
+      }
     },
     "serviceSummary": {
       "title": "Serviceoverzicht",
@@ -1238,7 +1244,10 @@
         "noBuckets": "U heeft geen vooruitbetaalde urenpools.",
         "noProjects": "Geen projecten in deze periode."
       },
-      "omitted": "{{section}} is niet opgenomen in dit rapport."
+      "omitted": "{{section}} is niet opgenomen in dit rapport.",
+      "hours": {
+        "noService": "Overig werk"
+      }
     }
   }
 }

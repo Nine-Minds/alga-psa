@@ -1203,7 +1203,13 @@
     "range": {
       "lastDays": "Ultimi {{count}} giorni",
       "from": "Data di inizio",
-      "to": "Data di fine"
+      "to": "Data di fine",
+      "errors": {
+        "malformed": "Impossibile leggere l'intervallo di date personalizzato. Scegli di nuovo entrambe le date.",
+        "backwards": "La data di fine è precedente alla data di inizio.",
+        "tooLong": "Un intervallo di date personalizzato può coprire al massimo {{maxDays}} giorni.",
+        "startsInFuture": "L'intervallo di date personalizzato inizia dopo oggi, quindi non c'è ancora nulla da riportare."
+      }
     },
     "serviceSummary": {
       "title": "Riepilogo servizio",
@@ -1238,7 +1244,10 @@
         "noBuckets": "Non hai pacchetti di ore prepagate.",
         "noProjects": "Nessun progetto in questo periodo."
       },
-      "omitted": "{{section}} non è incluso in questo report."
+      "omitted": "{{section}} non è incluso in questo report.",
+      "hours": {
+        "noService": "Altri lavori"
+      }
     }
   }
 }

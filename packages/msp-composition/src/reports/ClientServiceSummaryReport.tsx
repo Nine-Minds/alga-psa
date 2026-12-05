@@ -186,8 +186,11 @@ function SummaryBody({
   ];
 
   type ServiceRow = NonNullable<ClientServiceSummary['hours']>['byService'][number];
+  // Time logged without a service comes back with an empty name; it is counted
+  // in the total, so it is named here rather than left blank on a printed page.
+  const noService = t('reportsPage.serviceSummary.table.noService', { defaultValue: 'Other work' });
   const serviceColumns: PrintableTableColumn<ServiceRow>[] = [
-    { key: 'service', header: t('reportsPage.serviceSummary.table.service', { defaultValue: 'Service' }), render: (row) => row.serviceName },
+    { key: 'service', header: t('reportsPage.serviceSummary.table.service', { defaultValue: 'Service' }), render: (row) => row.serviceName || noService },
     { key: 'hours', header: t('reportsPage.metrics.totalHours', { defaultValue: 'Total hours' }), render: (row) => formatHours(row.hours) },
   ];
 
@@ -236,8 +239,8 @@ function SummaryBody({
                 <li className="text-sm text-[rgb(var(--color-text-500))]">{emptyText}</li>
               ) : (
                 report.hours.byService.map((row) => (
-                  <li key={row.serviceId} className="flex justify-between gap-3 text-sm">
-                    <span className="truncate text-[rgb(var(--color-text-700))]">{row.serviceName}</span>
+                  <li key={row.serviceId || 'unassigned'} className="flex justify-between gap-3 text-sm">
+                    <span className="truncate text-[rgb(var(--color-text-700))]">{row.serviceName || noService}</span>
                     <span className="font-medium text-[rgb(var(--color-text-900))]">{formatHours(row.hours)}</span>
                   </li>
                 ))
@@ -346,7 +349,7 @@ function SummaryBody({
             title={t('reportsPage.serviceSummary.sections.hours', { defaultValue: 'Work delivered' })}
             rows={report.hours.byService}
             columns={serviceColumns}
-            getRowKey={(row) => row.serviceId}
+            getRowKey={(row) => row.serviceId || 'unassigned'}
             emptyMessage={emptyText}
           />
         ) : null}

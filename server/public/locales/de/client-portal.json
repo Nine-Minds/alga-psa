@@ -1199,7 +1199,13 @@
     "range": {
       "lastDays": "Letzte {{count}} Tage",
       "from": "Von Datum",
-      "to": "Bis Datum"
+      "to": "Bis Datum",
+      "errors": {
+        "malformed": "Der benutzerdefinierte Zeitraum konnte nicht gelesen werden. Wählen Sie beide Daten erneut aus.",
+        "backwards": "Das Enddatum liegt vor dem Startdatum.",
+        "tooLong": "Ein benutzerdefinierter Zeitraum darf höchstens {{maxDays}} Tage umfassen.",
+        "startsInFuture": "Der benutzerdefinierte Zeitraum beginnt nach heute, daher gibt es noch nichts auszuwerten."
+      }
     },
     "serviceSummary": {
       "title": "Leistungsübersicht",
@@ -1234,7 +1240,10 @@
         "noBuckets": "Sie haben keine vorausbezahlten Stundenkontingente.",
         "noProjects": "Keine Projekte in diesem Zeitraum."
       },
-      "omitted": "{{section}} ist in diesem Bericht nicht enthalten."
+      "omitted": "{{section}} ist in diesem Bericht nicht enthalten.",
+      "hours": {
+        "noService": "Sonstige Arbeiten"
+      }
     }
   }
 }

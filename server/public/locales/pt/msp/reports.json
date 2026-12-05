@@ -275,7 +275,8 @@
         "used": "Utilizadas",
         "rollover": "Transferidas",
         "remaining": "Restantes",
-        "service": "Serviço"
+        "service": "Serviço",
+        "noService": "Outros trabalhos"
       },
       "empty": {
         "noBuckets": "Este cliente não tem pacotes de horas pré-pagas."

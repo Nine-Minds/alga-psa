@@ -160,6 +160,26 @@ describe('Client Service Summary (MSP) rendering', () => {
     expect(screen.queryByTestId('client-picker')).toBeNull();
   });
 
+  it('names time logged without a service on screen and in print', async () => {
+    getClientServiceSummaryReport.mockResolvedValue(
+      summary({
+        hours: {
+          totalHours: 128.5,
+          billableHours: 110,
+          byService: [
+            { serviceId: 's1', serviceName: 'Remote support', hours: 90 },
+            { serviceId: '', serviceName: '', hours: 38.5 },
+          ],
+        },
+      }),
+    );
+
+    render(<ClientServiceSummaryReport range={90} clientId="client-a" />);
+
+    // Once in the on-screen list, once in the printable table.
+    await waitFor(() => expect(screen.getAllByText('Other work').length).toBeGreaterThan(1));
+  });
+
   it('names an omitted section instead of rendering it empty', async () => {
     getClientServiceSummaryReport.mockResolvedValue(
       summary({

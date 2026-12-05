@@ -1203,7 +1203,13 @@
     "range": {
       "lastDays": "Últimos {{count}} dias",
       "from": "Data inicial",
-      "to": "Data final"
+      "to": "Data final",
+      "errors": {
+        "malformed": "Não foi possível ler o intervalo de datas personalizado. Escolha as duas datas novamente.",
+        "backwards": "A data final é anterior à data inicial.",
+        "tooLong": "Um intervalo de datas personalizado pode abranger no máximo {{maxDays}} dias.",
+        "startsInFuture": "O intervalo de datas personalizado começa depois de hoje, portanto ainda não há nada para relatar."
+      }
     },
     "serviceSummary": {
       "title": "Resumo de serviço",
@@ -1238,7 +1244,10 @@
         "noBuckets": "Não tem pacotes de horas pré-pagas.",
         "noProjects": "Sem projetos neste período."
       },
-      "omitted": "{{section}} não está incluído neste relatório."
+      "omitted": "{{section}} não está incluído neste relatório.",
+      "hours": {
+        "noService": "Outros trabalhos"
+      }
     }
   }
 }
