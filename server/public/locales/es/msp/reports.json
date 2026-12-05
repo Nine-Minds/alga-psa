@@ -105,7 +105,7 @@
       "bucketOverageHours": "Exceso de bolsa",
       "openAssigned": "Abiertos asignados",
       "activeAssignees": "Asignados activos",
-      "avgResolutionTime": "Tiempo medio de resolucion",
+      "avgResolutionTime": "Tiempo medio de resolución",
       "workedHours": "Horas trabajadas",
       "capacityHours": "Horas de capacidad",
       "utilization": "Utilización",
@@ -135,7 +135,7 @@
       "billableHoursByService": "Horas facturables por servicio",
       "entriesByWorkType": "Entradas por tipo de trabajo",
       "contractRevenue": "Ingresos de contratos",
-      "upcomingRenewals": "Renovaciones proximas",
+      "upcomingRenewals": "Renovaciones próximas",
       "bucketUsage": "Uso de bolsa",
       "performanceByAssignee": "Rendimiento por asignado",
       "closedByAssignee": "Cerrados por asignado",
@@ -163,7 +163,7 @@
       },
       "emailChannelHealth": {
         "title": "Estado de canales de correo",
-        "description": "Volumen de correo entrante, velocidad de creacion de tickets y estado de conexion de los buzones."
+        "description": "Volumen de correo entrante, velocidad de creación de tickets y estado de conexión de los buzones."
       },
       "timeUtilization": {
         "title": "Utilización de tiempo",
@@ -181,6 +181,10 @@
         "title": "Informes de contratos",
         "description": "Ingresos de contratos, renovaciones pendientes, uso de bolsas y consumo de bloques de horas."
       },
+      "deferredRevenue": {
+        "title": "Ingresos diferidos",
+        "description": "Pasivo prepagado entre clientes: saldos de crédito y horas de bolsa no consumidas por mes."
+      },
       "inventoryMargin": {
         "title": "Informe de margen",
         "description": "Ingresos, costo de los bienes vendidos y margen por producto de las órdenes de venta cumplidas."
@@ -192,10 +196,6 @@
       "inventoryGhostUsage": {
         "title": "Uso fantasma",
         "description": "Tickets de hardware cerrados sin piezas registradas — costos que el taller pudo haber absorbido."
-      },
-      "deferredRevenue": {
-        "title": "Ingresos diferidos",
-        "description": "Pasivo prepagado entre clientes: saldos de crédito y horas de bolsa no consumidas por mes."
       },
       "projectHours": {
         "title": "Horas de proyecto frente a estimaciones",
@@ -222,8 +222,8 @@
         "description": "Lo que se cobró a cada perfil de facturación y los cargos que componen el total."
       },
       "opportunityPipeline": {
-        "title": "Cartera de oportunidades",
-        "description": "Cartera ponderada y previsión por etapa y moneda, con las operaciones que componen cada total."
+        "title": "Embudo de ventas de oportunidades",
+        "description": "Embudo de ventas ponderado y previsión por etapa y moneda, con las operaciones que componen cada total."
       }
     },
     "table": {
@@ -236,14 +236,14 @@
       "created": "Creados",
       "closed": "Cerrados",
       "open": "Abiertos",
-      "avgResolution": "Resolucion media",
+      "avgResolution": "Resolución media",
       "user": "Usuario",
       "totalHours": "Horas totales",
       "billableHours": "Horas facturables",
       "entries": "Entradas",
       "ticket": "Ticket",
       "entered": "Ingresado",
-      "age": "Antiguedad",
+      "age": "Antigüedad",
       "workedHours": "Horas trabajadas",
       "capacityHours": "Horas de capacidad",
       "utilization": "Utilización",
@@ -343,7 +343,7 @@
     "tabs": {
       "revenue": "Ingresos por contrato",
       "expiration": "Vencimiento",
-      "bucketUsage": "Horas de paquete",
+      "bucketUsage": "Horas de bolsa",
       "profitability": "Rentabilidad"
     },
     "sections": {
@@ -358,9 +358,9 @@
         "empty": "No hay vencimientos de contratos ni decisiones de renovación a corto plazo"
       },
       "bucketUsage": {
-        "title": "Utilización de horas de paquete",
-        "description": "Supervise el uso de horas en bloque e identifique situaciones de sobrepago. Los bloques de horas prepago (de contrato y puntuales) se listan con su consumo.",
-        "empty": "No se encontraron contratos basados en paquetes"
+        "title": "Utilización de horas de bolsa",
+        "description": "Supervise el uso de horas de bolsa e identifique situaciones de exceso. Los bloques de horas prepagadas (de contrato y puntuales) se listan con su consumo.",
+        "empty": "No se encontraron contratos basados en bolsas de horas"
       },
       "profitability": {
         "title": "Informe de rentabilidad",
@@ -468,6 +468,14 @@
         "tickets": "No hay datos de rentabilidad por ticket disponibles para esta selección.",
         "agreements": "No hay datos de rentabilidad por acuerdo disponibles para esta selección."
       },
+      "print": {
+        "dateRange": "{{start}} a {{end}}",
+        "client": "Cliente",
+        "allClients": "Todos los clientes",
+        "agreement": "Acuerdo",
+        "allAgreements": "Todos los acuerdos",
+        "currency": "Moneda"
+      },
       "warnings": {
         "title": "Advertencias del informe",
         "uncostedMinutes": "{{hours}} horas sin costear",
@@ -498,14 +506,6 @@
       },
       "fallbacks": {
         "untitledTicket": "Ticket sin título"
-      },
-      "print": {
-        "dateRange": "{{start}} a {{end}}",
-        "client": "Cliente",
-        "allClients": "Todos los clientes",
-        "agreement": "Acuerdo",
-        "allAgreements": "Todos los acuerdos",
-        "currency": "Moneda"
       }
     },
     "columnsMenu": {
