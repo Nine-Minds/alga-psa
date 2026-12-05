@@ -102,7 +102,7 @@ function applyPortToVanityUrl(url: URL, portCandidate: string | undefined, proto
     url.port = portCandidate;
 }
 
-async function isKnownClientPortalHandoffRedirect(url: string, baseUrl: string): Promise<boolean> {
+export async function isKnownClientPortalHandoffRedirect(url: string, baseUrl: string): Promise<boolean> {
     let target: URL;
     let base: URL;
     try {

@@ -40,10 +40,12 @@ function isDevPortalHost(normalizedDomain: string): boolean {
   return DEV_HOSTS.has(normalizedDomain) || normalizedDomain.endsWith('.localhost');
 }
 
-async function lookupTenantSettingsByDomain(domain: string) {
-  const tenantId = await resolveTenantFromPortalDomain(domain);
+// `normalizedDomain` comes from normalizePortalHost, which strips `www.`; that is a
+// branding/slug convenience, not something the shared resolver does.
+async function lookupTenantSettingsByDomain(normalizedDomain: string) {
+  const tenantId = await resolveTenantFromPortalDomain(normalizedDomain);
   if (!tenantId) {
-    console.log('[getTenantBrandingByDomain] No active portal domain found for:', domain);
+    console.log('[getTenantBrandingByDomain] No active portal domain found for:', normalizedDomain);
     return { tenantSettings: null, tenantId: null };
   }
 
@@ -64,7 +66,7 @@ async function fetchTenantPortalConfig(domain: string): Promise<TenantPortalConf
       return { branding: null, locale: null, theme: DEFAULT_TENANT_THEME };
     }
 
-    const { tenantSettings, tenantId } = await lookupTenantSettingsByDomain(domain);
+    const { tenantSettings, tenantId } = await lookupTenantSettingsByDomain(normalizedDomain);
     if (!tenantSettings) {
       if (tenantId) {
         console.log('[getTenantBrandingByDomain] No tenant settings found for tenant:', tenantId);
@@ -113,7 +115,7 @@ async function fetchTenantSlugByDomain(domain: string): Promise<string | null> {
       return null;
     }
 
-    const tenantId = await resolveTenantFromPortalDomain(domain);
+    const tenantId = await resolveTenantFromPortalDomain(normalizedDomain);
     if (!tenantId) {
       console.log('[getTenantSlugByDomain] No active portal domain for:', normalizedDomain);
       return null;

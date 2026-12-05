@@ -27,10 +27,10 @@ beforeEach(() => {
 });
 
 describe('getTenantSlugByDomain', () => {
-  it('slugs the tenant the shared resolver finds, passing the host through untouched', async () => {
+  it('slugs the tenant the shared resolver finds, handing it the normalized host (scheme, port, www. stripped)', async () => {
     resolveTenantFromPortalDomainMock.mockResolvedValue('tenant-a');
-    await expect(getTenantSlugByDomain('https://Portal.Acme.test:3000/x')).resolves.toBe('slug-tenant-a');
-    expect(resolveTenantFromPortalDomainMock).toHaveBeenCalledWith('https://Portal.Acme.test:3000/x');
+    await expect(getTenantSlugByDomain('https://www.Portal.Acme.test:3000')).resolves.toBe('slug-tenant-a');
+    expect(resolveTenantFromPortalDomainMock).toHaveBeenCalledWith('portal.acme.test');
   });
 
   it('is null when no active portal domain claims the host', async () => {
@@ -55,7 +55,7 @@ describe('getTenantBrandingByDomain', () => {
   it('reads the settings of the tenant owning the active host', async () => {
     resolveTenantFromPortalDomainMock.mockResolvedValue('tenant-a');
     const branding = await getTenantBrandingByDomain('www.portal.acme.test');
-    expect(resolveTenantFromPortalDomainMock).toHaveBeenCalledWith('www.portal.acme.test');
+    expect(resolveTenantFromPortalDomainMock).toHaveBeenCalledWith('portal.acme.test');
     expect(readSettingsMock).toHaveBeenCalledWith('tenant-a');
     expect(branding?.clientName).toBe('Acme');
   });

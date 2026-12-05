@@ -30,7 +30,7 @@ describe('Client portal vanity-domain tenant scoping contract', () => {
     expect(source).toContain('buildTenantPortalSlug(tenantId)');
     // Sign-in scoping hangs off the shared active-only host -> tenant helper; no private lookup.
     expect(source).toContain("from '@alga-psa/auth/portalDomainTenant'");
-    expect(source).toContain('resolveTenantFromPortalDomain(domain)');
+    expect(source).toContain('resolveTenantFromPortalDomain(normalizedDomain)');
     expect(source).not.toContain('portal_domains');
     expect(source).toContain("tags: ['tenant-portal-config']");
   });

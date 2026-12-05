@@ -6,20 +6,16 @@ function hostCandidates(normalized: string): string[] {
   return normalized.includes(':') ? [normalized, normalized.replace(/:\d+$/, '')] : [normalized];
 }
 
-/** Platform-issued `<prefix>.portal.<root>` hosts resolve through `canonical_host`, not `domain`. */
-function canonicalSubdomainPrefix(host: string): string | null {
-  if (!host.includes('.algapsa.com') && !host.includes('.9minds.ai')) {
-    return null;
-  }
+/** `<prefix>.portal.<base>`: the shape of a platform-issued canonical host. */
+function isCanonicalHostShape(host: string): boolean {
   const parts = host.split('.');
-  return parts.length >= 3 && parts[1] === 'portal' ? parts[0] : null;
+  return parts.length >= 3 && parts[1] === 'portal';
 }
 
 /**
  * Every form a portal host arrives in, reduced to the `domain` values to try, in
- * order: scheme, path/query, case and trailing dots are dropped; `host:port` is
- * tried before `host`; a leading `www.` is tried last, so a domain registered
- * with a literal `www.` still wins.
+ * order: scheme, path/query, case and trailing dots are dropped, and `host:port`
+ * is tried before `host`. Nothing else is guessed: `www.` is not stripped here.
  */
 export function portalDomainCandidates(input: string): string[] {
   const authority = input
@@ -33,8 +29,7 @@ export function portalDomainCandidates(input: string): string[] {
     return [];
   }
 
-  const hosts = host.startsWith('www.') && host.length > 4 ? [host, host.slice(4)] : [host];
-  return hosts.flatMap((candidate) => (port ? [`${candidate}:${port}`, candidate] : [candidate]));
+  return port ? [`${host}:${port}`, host] : [host];
 }
 
 /**
@@ -57,7 +52,7 @@ export async function resolveActivePortalDomain(
 
   try {
     const { getAdminConnection } = await import('@alga-psa/db/admin');
-    const { getPortalDomainByHostname, getActivePortalDomainByCanonicalSubdomain } = await import(
+    const { getPortalDomainByHostname, getActivePortalDomainByCanonicalHost } = await import(
       './PortalDomainModel'
     );
     const knex = await getAdminConnection();
@@ -69,13 +64,11 @@ export async function resolveActivePortalDomain(
       }
     }
 
-    const prefixes = new Set(
-      candidates
-        .map((candidate) => canonicalSubdomainPrefix(candidate.replace(/:\d+$/, '')))
-        .filter((prefix): prefix is string => prefix !== null)
-    );
-    for (const prefix of prefixes) {
-      const record = await getActivePortalDomainByCanonicalSubdomain(knex, prefix);
+    // The platform-issued canonical host: exact equality on the stored host, so a
+    // lookalike such as `acme.portal.algapsa.com.evil.net` never resolves.
+    const host = candidates[candidates.length - 1];
+    if (isCanonicalHostShape(host)) {
+      const record = await getActivePortalDomainByCanonicalHost(knex, host);
       if (record && accept(record)) {
         return record;
       }

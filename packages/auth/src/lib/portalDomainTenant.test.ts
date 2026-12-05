@@ -11,7 +11,7 @@ vi.mock('@alga-psa/db/admin', () => ({
 
 vi.mock('./PortalDomainModel', () => ({
   getPortalDomainByHostname: (...args: unknown[]) => getPortalDomainByHostnameMock(...args),
-  getActivePortalDomainByCanonicalSubdomain: (...args: unknown[]) => getByCanonicalMock(...args),
+  getActivePortalDomainByCanonicalHost: (...args: unknown[]) => getByCanonicalMock(...args),
 }));
 
 vi.mock('@alga-psa/core/logger', () => ({
@@ -59,8 +59,8 @@ describe('portalDomainCandidates', () => {
     ['https://portal.acme.test/client-portal/dashboard?x=1#y', ['portal.acme.test']],
     ['HTTP://portal.acme.test:8080/path', ['portal.acme.test:8080', 'portal.acme.test']],
     ['portal.acme.test.', ['portal.acme.test']],
-    ['www.acme.test', ['www.acme.test', 'acme.test']],
-    ['www.acme.test:3000', ['www.acme.test:3000', 'www.acme.test', 'acme.test:3000', 'acme.test']],
+    ['www.acme.test', ['www.acme.test']],
+    ['www.acme.test:3000', ['www.acme.test:3000', 'www.acme.test']],
     ['', []],
     ['   ', []],
     ['https:///path', []],
@@ -100,30 +100,43 @@ describe('resolveActivePortalDomain', () => {
     });
   });
 
-  it('falls back to the host without www., but prefers a domain registered with it', async () => {
+  it('does not strip www.: only the domain as registered resolves', async () => {
     seed({ 'acme.test': record({ tenant: 'bare' }) });
-    await expect(resolveActivePortalDomain('www.acme.test')).resolves.toMatchObject({ tenant: 'bare' });
+    await expect(resolveActivePortalDomain('www.acme.test')).resolves.toBeNull();
 
-    seed({ 'www.acme.test': record({ tenant: 'literal-www' }), 'acme.test': record({ tenant: 'bare' }) });
+    seed({ 'www.acme.test': record({ tenant: 'literal-www' }) });
     await expect(resolveActivePortalDomain('www.acme.test')).resolves.toMatchObject({ tenant: 'literal-www' });
   });
 
-  it('resolves <prefix>.portal.<root> through canonical_host', async () => {
-    getByCanonicalMock.mockResolvedValue(record({ tenant: 'canon' }));
+  /** Canonical lookup with the semantics the model has: exact equality on the stored host. */
+  function seedCanonical(rows: Record<string, ReturnType<typeof record>>) {
+    getByCanonicalMock.mockImplementation(async (_knex: unknown, host: string) => rows[host] ?? null);
+  }
+
+  it('resolves a platform-issued canonical host by exact match, port and case aside', async () => {
+    seedCanonical({ 'acme.portal.algapsa.com': record({ tenant: 'canon' }) });
     await expect(resolveActivePortalDomain('Acme.portal.algapsa.com:443')).resolves.toMatchObject({
       tenant: 'canon',
     });
-    expect(getByCanonicalMock).toHaveBeenCalledWith(KNEX, 'acme');
-
-    getByCanonicalMock.mockClear();
-    await resolveActivePortalDomain('acme.portal.9minds.ai');
-    expect(getByCanonicalMock).toHaveBeenCalledWith(KNEX, 'acme');
+    expect(getByCanonicalMock).toHaveBeenCalledWith(KNEX, 'acme.portal.algapsa.com');
   });
 
-  it('does not use canonical_host for other hosts', async () => {
-    await expect(resolveActivePortalDomain('acme.portal.example.test')).resolves.toBeNull();
-    await expect(resolveActivePortalDomain('acme.algapsa.com')).resolves.toBeNull();
-    await expect(resolveActivePortalDomain('portal.acme.test')).resolves.toBeNull();
+  it.each([
+    'acme.portal.9minds.ai.evil.com',
+    'acme.portal.algapsa.com.evil.net',
+    'https://acme.portal.algapsa.com.evil.net/x',
+    'evil.portal.algapsa.com',
+    'acme.portal.algapsa.com.',
+  ])('does not resolve lookalike or unknown canonical host %s to a tenant', async (host) => {
+    seedCanonical({ 'acme.portal.algapsa.com': record({ tenant: 'canon' }), 'acme.portal.9minds.ai': record() });
+    const result = await resolveTenantFromPortalDomain(host);
+    // Only the trailing-dot form is the same host; every lookalike must miss.
+    expect(result).toBe(host === 'acme.portal.algapsa.com.' ? 'canon' : null);
+  });
+
+  it('never queries the canonical form for hosts that are not <prefix>.portal.<base>', async () => {
+    await resolveActivePortalDomain('portal.acme.test');
+    await resolveActivePortalDomain('acme.algapsa.com');
     expect(getByCanonicalMock).not.toHaveBeenCalled();
   });
 
