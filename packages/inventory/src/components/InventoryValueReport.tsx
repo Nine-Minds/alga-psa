@@ -111,7 +111,7 @@ export function InventoryValueReport() {
         render: (value: any, record: InventoryValueDetailRow) => (
           <div className="flex items-center gap-2">
             <span>{value || t('common.emptyValue', '—')}</span>
-            {record.sku ? <span className="font-mono text-xs text-gray-500">{record.sku}</span> : null}
+            {record.sku ? <span className="font-mono text-xs text-[rgb(var(--color-text-500))]">{record.sku}</span> : null}
           </div>
         ),
       },
@@ -181,7 +181,7 @@ export function InventoryValueReport() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">{t('inventoryValue.title', 'Inventory Value')}</h1>
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-[rgb(var(--color-text-500))]">
             {t('inventoryValue.subtitle', 'Stock on hand valued at cost, by product and location.')}
           </p>
         </div>
@@ -206,11 +206,11 @@ export function InventoryValueReport() {
         <>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3" id="inventory-value-totals">
             {report.totals.length === 0 ? (
-              <div className="rounded border p-3 text-sm text-gray-500">{emptyMessage}</div>
+              <div className="rounded border border-[rgb(var(--color-border-200))] p-3 text-sm text-[rgb(var(--color-text-500))]">{emptyMessage}</div>
             ) : (
               report.totals.map((total) => (
-                <div className="rounded border p-3" key={total.currency_code}>
-                  <div className="text-xs text-gray-500">
+                <div className="rounded border border-[rgb(var(--color-border-200))] p-3" key={total.currency_code}>
+                  <div className="text-xs text-[rgb(var(--color-text-500))]">
                     {t('inventoryValue.totalForCurrency', 'Stock value ({{currency}})', {
                       currency: total.currency_code,
                     })}
@@ -218,7 +218,7 @@ export function InventoryValueReport() {
                   <div className="text-xl font-semibold tabular-nums">
                     {money(total.value_cents, total.currency_code)}
                   </div>
-                  <div className="text-xs text-gray-500">
+                  <div className="text-xs text-[rgb(var(--color-text-500))]">
                     {t('inventoryValue.unitsOnHand', '{{count}} on hand', { count: total.quantity })}
                   </div>
                 </div>
@@ -227,15 +227,15 @@ export function InventoryValueReport() {
           </div>
 
           {rows.length === 0 ? (
-            <p className="text-sm text-gray-500">{emptyMessage}</p>
+            <p className="text-sm text-[rgb(var(--color-text-500))]">{emptyMessage}</p>
           ) : (
             <DataTable id="inventory-value-table" data={rows} columns={columns} />
           )}
         </>
       ) : loading ? (
-        <p className="text-sm text-gray-500">{t('inventoryValue.loading', 'Loading inventory value…')}</p>
+        <p className="text-sm text-[rgb(var(--color-text-500))]">{t('inventoryValue.loading', 'Loading inventory value…')}</p>
       ) : (
-        <p className="text-sm text-gray-500">{emptyMessage}</p>
+        <p className="text-sm text-[rgb(var(--color-text-500))]">{emptyMessage}</p>
       )}
 
       <div className="app-print-root app-print-only" id="inventory-value-print-root">
