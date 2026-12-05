@@ -374,6 +374,12 @@ const accountingSource: IntegrationHealthSource = async ({ user, tenant, knex })
  * reply is not something an admin visits that page to discover.
  */
 const teamsBotSource: IntegrationHealthSource = async ({ user, tenant, knex }) => {
+  // A configured connector suppresses this alert for everyone: a plain env check, so it goes first and
+  // spares the availability and permission lookups.
+  if (isBotConnectorConfiguredFromEnv()) {
+    return [];
+  }
+
   const availability = await getTeamsAvailability({ tenantId: tenant, userId: user.user_id });
   if (availability.enabled === false) {
     return [];
@@ -383,10 +389,6 @@ const teamsBotSource: IntegrationHealthSource = async ({ user, tenant, knex }) =
   // actions use — should be told the server config is incomplete.
   const permitted = await hasPermission(user, 'system_settings', 'update', knex);
   if (!permitted) {
-    return [];
-  }
-
-  if (isBotConnectorConfiguredFromEnv()) {
     return [];
   }
 

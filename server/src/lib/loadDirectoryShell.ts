@@ -15,6 +15,7 @@ import { getQueueMetricsAction } from '@alga-psa/jobs/actions/job-actions';
 import { getCoManagedPurchaseDiscoveryAction } from '@enterprise/lib/actions/coManagedPurchaseDiscoveryActions';
 import { getActivePlatformNotifications } from '@enterprise/lib/platformNotifications/actions';
 import { getIntegrationHealthAlerts } from '@alga-psa/integrations/actions';
+import { INBOX_SEED_FIELDS, type InboxSeedNotification } from '@alga-psa/notifications/hooks/inboxSeed';
 import { getNotificationsAction } from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
 
 // LEVERAGE: pattern shell-seed-once — licenseStatus, userAvatar, callLinkState, themePreference, inbox and stopwatch are each a shell promise a client consumer reads once, falling back to its own fetch; a seeded-read hook/registry would replace the per-consumer ref+fallback
@@ -42,8 +43,15 @@ export function loadDirectoryShell(userId: string, tenant: string, selfHost: Pro
     inbox: {
       tenant,
       userId,
+      // Only what the bell renders crosses to the browser, not the delivery bookkeeping or repeated ids.
       response: getNotificationsAction({ tenant, user_id: userId, limit: 20 })
-        .catch(() => ({ notifications: [], unread_count: 0, unread_high: 0 })),
+        .then((response) => ({
+          notifications: response.notifications.map((notification) =>
+            Object.fromEntries(INBOX_SEED_FIELDS.map((field) => [field, notification[field]])) as InboxSeedNotification),
+          unread_count: response.unread_count,
+          unread_high: response.unread_high,
+        }))
+        .catch(() => ({ notifications: [] as InboxSeedNotification[], unread_count: 0, unread_high: 0 })),
     },
     stopwatch: getMyStopwatch().catch(() => null),
     jobMetrics: getQueueMetricsAction().catch(() => null),

@@ -14,6 +14,7 @@ import {
   markAsReadAction,
   markAllAsReadAction,
 	} from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
+import type { InboxSeedNotification } from './inboxSeed';
 import { reduceIncomingCall, type IncomingCallEntry } from './incomingCall';
 import { subscribeNotificationSignals } from './notificationSignalTransport';
 	
@@ -48,7 +49,15 @@ import { subscribeNotificationSignals } from './notificationSignalTransport';
 export interface InternalNotificationsSeed {
   tenant: string;
   userId: string;
-  response: PromiseLike<Pick<InternalNotificationListResponse, 'notifications' | 'unread_count' | 'unread_high'>>;
+  /**
+   * The shell sends only the fields the bell and dropdown render (see InboxSeedNotification); a later
+   * refresh replaces the list with full records from the action.
+   */
+  response: PromiseLike<{
+    notifications: InboxSeedNotification[];
+    unread_count: number;
+    unread_high?: number;
+  }>;
 }
 
 interface UseInternalNotificationsOptions {
