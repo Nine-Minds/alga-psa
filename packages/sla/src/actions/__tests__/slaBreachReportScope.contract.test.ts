@@ -70,4 +70,20 @@ describe('SLA breach report access and visibility contract', () => {
       expect(body, `${action} checks the reporting permissions`).toContain('await assertCanReadSlaReports(user, db);');
     }
   });
+
+  /**
+   * The dashboard's refusal has to cross the Server Action boundary as data.
+   * Next redacts a thrown error's message in production, so a page that reads
+   * `error.message` tells a technician without `reports:read` that the
+   * dashboard "could not load" — which sends them to support instead of to
+   * their administrator.
+   */
+  it('exposes the dashboard rule as a returned boolean, from the same single rule', () => {
+    expect(dashboard).toContain('export const canReadSlaReports = withAuth(');
+    expect(dashboard).toContain('return (await slaReportRefusal(user, knex)) === null;');
+    // One rule, used by both the assert and the predicate — they cannot drift.
+    expect(dashboard).toContain('const refusal = await slaReportRefusal(user, knex);');
+    // The predicate must not swallow real failures as refusals.
+    expect(dashboard).not.toMatch(/canReadSlaReports[\s\S]{0,400}catch/);
+  });
 });

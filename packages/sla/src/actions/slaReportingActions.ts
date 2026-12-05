@@ -36,17 +36,46 @@ import {
  * the one the SLA reports use: an internal user holding both `reports:read` and
  * `ticket:read`, because these numbers are derived from tickets.
  */
+type SlaReportRefusal = 'notInternal' | 'noReportsRead' | 'noTicketRead';
+
+const SLA_REFUSAL_MESSAGES: Record<SlaReportRefusal, string> = {
+  notInternal: 'Permission denied: SLA reporting is for internal users only',
+  noReportsRead: 'Permission denied: Cannot read reports',
+  noTicketRead: 'Permission denied: Cannot read tickets',
+};
+
+/** The rule itself, written once: why this user may not read, or null if they may. */
+async function slaReportRefusal(
+  user: IUserWithRoles,
+  knex?: Knex,
+): Promise<SlaReportRefusal | null> {
+  if (user.user_type !== 'internal') return 'notInternal';
+  if (!(await hasPermission(user, 'reports', 'read', knex))) return 'noReportsRead';
+  if (!(await hasPermission(user, 'ticket', 'read', knex))) return 'noTicketRead';
+  return null;
+}
+
 async function assertCanReadSlaReports(user: IUserWithRoles, knex?: Knex): Promise<void> {
-  if (user.user_type !== 'internal') {
-    throw new Error('Permission denied: SLA reporting is for internal users only');
-  }
-  if (!(await hasPermission(user, 'reports', 'read', knex))) {
-    throw new Error('Permission denied: Cannot read reports');
-  }
-  if (!(await hasPermission(user, 'ticket', 'read', knex))) {
-    throw new Error('Permission denied: Cannot read tickets');
+  const refusal = await slaReportRefusal(user, knex);
+  if (refusal) {
+    throw new Error(SLA_REFUSAL_MESSAGES[refusal]);
   }
 }
+
+/**
+ * Whether the caller may read tenant-wide SLA statistics.
+ *
+ * The dashboard needs this as a returned VALUE, not as a thrown error: Next
+ * redacts a Server Action's error message in production, so a page that reads
+ * `error.message` sees an opaque digest and cannot tell "you are not allowed"
+ * from "the query failed". A boolean crosses the boundary intact, so the
+ * dashboard can name the real reason. A genuine failure (no DB, say) still
+ * throws from here and is still reported as a failure.
+ */
+export const canReadSlaReports = withAuth(async (user): Promise<boolean> => {
+  const { knex } = await createTenantKnex();
+  return (await slaReportRefusal(user, knex)) === null;
+});
 
 /**
  * Apply common filters to a query builder.

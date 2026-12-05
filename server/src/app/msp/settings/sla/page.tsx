@@ -15,6 +15,7 @@ import { SlaBreachChart } from '@alga-psa/sla/components/dashboard/SlaBreachChar
 import { SlaBreachesTable } from '@alga-psa/sla/components/dashboard/SlaBreachesTable';
 import { SlaTicketsAtRisk } from '@alga-psa/sla/components/dashboard/SlaTicketsAtRisk';
 import {
+  canReadSlaReports,
   getSlaOverview,
   getSlaTrend,
   getBreachRateByPriority,
@@ -156,6 +157,19 @@ export default function SlaSettingsPage() {
       setDashboardError(null);
       const filters = getFilters();
       const days = parseInt(dateRange.replace('d', ''));
+
+      // Asked as a value first: the actions below throw on refusal, and Next
+      // redacts a Server Action's message in production, so catching them would
+      // only ever let us say "could not load" to a reader whose actual problem
+      // is that they are not allowed to see this.
+      if (!(await canReadSlaReports())) {
+        setDashboardError(
+          t('pages.sla.dashboardPermissionDenied', {
+            defaultValue: 'You do not have permission to view SLA statistics.',
+          }),
+        );
+        return;
+      }
 
       const [
         overviewData,
