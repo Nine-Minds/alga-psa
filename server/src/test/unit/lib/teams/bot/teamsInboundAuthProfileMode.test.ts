@@ -236,14 +236,19 @@ describe('Teams inbound verification in Microsoft-profile mode', () => {
     }
   });
 
-  it('T012: a case-different audience still matches the selected profile client id', async () => {
+  it('T023: a case-different audience matches the profile and verifies against the token\'s own audience', async () => {
     const result = await verifyTeamsInboundActivity({
       authorizationHeader: `Bearer ${await mintToken({ audience: CLIENT_A.toUpperCase() })}`,
       activity: buildActivity(),
     });
-    // Audience verification pins the stored casing, so an uppercase token is
-    // rejected by jose rather than silently accepted.
-    expect(result.status).toBe('rejected');
+    // App ids are case-insensitive GUIDs and the identity match treats them so.
+    // jose compares the audience exactly, so the signature is verified against
+    // the token's own claim — otherwise a client id stored in a different
+    // casing would give green diagnostics and a bot that rejects everything.
+    expect(result.status).toBe('verified');
+    if (result.status === 'verified') {
+      expect(result.identity.allowedPsaTenants).toEqual([TENANT_A]);
+    }
   });
 
   it('rejects a request with no bearer token before any audience lookup', async () => {

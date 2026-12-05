@@ -218,9 +218,15 @@ export async function verifyTeamsBotRequest(
     return { status: 'rejected', reason: 'bot_audience_not_recognized' };
   }
 
+  // The audience the signature is checked against is the token's own claim, not
+  // the stored client id: app ids are case-insensitive GUIDs, the match above
+  // treats them that way, but jose compares the audience exactly. Verifying
+  // against the stored casing would reject every activity for a profile whose
+  // client id an admin pasted in uppercase — while the diagnostics, which
+  // compare case-insensitively too, reported the bot as healthy.
   return verifyAgainstAudience(
     token,
-    matched[0].clientId,
+    audience,
     matched.map((identity) => identity.tenant)
   );
 }
