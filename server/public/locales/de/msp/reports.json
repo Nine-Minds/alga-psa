@@ -182,6 +182,10 @@
       "projectHours": {
         "title": "Projektstunden vs. Schätzungen",
         "description": "Erfasste Stunden im Verhältnis zu Aufgabenschätzungen und Projektbudgets, samt der Phasen, die überziehen."
+      },
+      "clientServiceSummary": {
+        "title": "Kundenleistungsübersicht",
+        "description": "Ein Kunde, ein Zeitraum: Tickets, Service-Level, Stunden, Guthaben, Projekte und Zufriedenheit – druckfertig für ein Review-Gespräch."
       }
     },
     "table": {
@@ -227,6 +231,60 @@
       "failed": "Fehlgeschlagen",
       "partial": "Teilweise",
       "processing": "In Verarbeitung"
+    },
+    "serviceSummary": {
+      "printTitle": "Leistungsübersicht – {{client}}",
+      "pickClient": "Kunde auswählen",
+      "pickClientHint": "Wählen Sie einen Kunden, um dessen Leistungsübersicht zu erstellen.",
+      "bucketLine": "{{used}} von {{purchased}} verbraucht, {{remaining}} übrig",
+      "sections": {
+        "tickets": "Tickets",
+        "sla": "Service-Level",
+        "hours": "Geleistete Arbeit",
+        "buckets": "Vorausbezahlte Stunden",
+        "projects": "Projekte",
+        "csat": "Zufriedenheit"
+      },
+      "metrics": {
+        "ticketsOpened": "Eröffnete Tickets",
+        "ticketsClosed": "Geschlossene Tickets",
+        "ticketsOpenAtEnd": "Am Periodenende offen",
+        "responseMet": "Reaktionszeit erfüllt",
+        "resolutionMet": "Lösungszeit erfüllt",
+        "avgResponse": "Ø Reaktionszeit",
+        "avgResolution": "Ø Lösungszeit",
+        "projectsOpen": "Offene Projekte",
+        "projectsCompleted": "Im Zeitraum abgeschlossen",
+        "csatPeriod": "Zufriedenheit",
+        "csatResponses": "Antworten",
+        "csatAllTime": "Durchschnitt insgesamt"
+      },
+      "table": {
+        "ticketNumber": "Ticket",
+        "title": "Titel",
+        "priority": "Priorität",
+        "status": "Status",
+        "opened": "Eröffnet",
+        "closed": "Geschlossen",
+        "project": "Projekt",
+        "start": "Beginn",
+        "end": "Ende",
+        "hoursVsBudget": "Stunden / Budget",
+        "pool": "Stundenkontingent",
+        "purchased": "Gekauft",
+        "used": "Verbraucht",
+        "rollover": "Übertragen",
+        "remaining": "Verbleibend",
+        "service": "Leistung"
+      },
+      "empty": {
+        "noBuckets": "Dieser Kunde hat keine vorausbezahlten Stundenkontingente."
+      },
+      "omitted": {
+        "permission": "{{section}} wird nicht angezeigt: Ihre Rolle umfasst diese Daten nicht.",
+        "setting": "{{section}} wird nicht angezeigt: Es ist für diesen Bericht deaktiviert.",
+        "scope": "{{section}} wird nicht angezeigt: Sie sehen nur einen Teil der Datensätze dieses Kunden."
+      }
     }
   },
   "contractReports": {

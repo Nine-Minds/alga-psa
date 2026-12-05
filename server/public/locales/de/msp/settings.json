@@ -1476,7 +1476,15 @@
       "invitationValidityOption_one": "{{count}} Tag",
       "invitationValidityOption_other": "{{count}} Tage",
       "invitationValidityUpdated_one": "Neue Einladungen bleiben {{count}} Tag gültig",
-      "invitationValidityUpdated_other": "Neue Einladungen bleiben {{count}} Tage gültig"
+      "invitationValidityUpdated_other": "Neue Einladungen bleiben {{count}} Tage gültig",
+      "serviceSummaryLabel": "Leistungsübersichtsbericht",
+      "serviceSummaryHelp": "Zeigt Kunden einen Berichtsbereich mit ihrer eigenen Leistungsübersicht: Tickets, Service-Level, Stunden, Guthaben, Projekte und Zufriedenheit für einen von ihnen gewählten Zeitraum.",
+      "serviceSummaryPermissionHint": "Eine Portalrolle benötigt außerdem die Berechtigung „Kundenberichte“ (Sicherheit → Berechtigungen, Ansicht Kundenportal), damit der Bereich erscheint.",
+      "serviceSummarySlaLabel": "Service-Level einbeziehen",
+      "serviceSummarySlaHelp": "Zeigt Reaktions- und Lösungszeiten gegenüber den Zielwerten, einschließlich der verfehlten. Deaktivieren Sie dies, um SLA-Ergebnisse aus der Kundenansicht herauszuhalten.",
+      "serviceSummaryHoursLabel": "Stunden und Guthaben einbeziehen",
+      "serviceSummaryHoursHelp": "Zeigt die nach Leistung erfassten Stunden sowie gekaufte Stundenkontingente im Verhältnis zum Rest. Portalrollen benötigen weiterhin Abrechnungszugriff, um beides zu sehen.",
+      "serviceSummaryUpdated": "Berichtseinstellungen des Kundenportals aktualisiert"
     },
     "branding": {
       "title": "Branding & Erscheinungsbild",

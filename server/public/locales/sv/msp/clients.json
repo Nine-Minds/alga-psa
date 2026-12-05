@@ -331,7 +331,8 @@
       "retry": "Försök igen"
     },
     "audits": "Inventeringar",
-    "submitServiceRequest": "Skicka in servicebegäran"
+    "submitServiceRequest": "Skicka in servicebegäran",
+    "serviceSummary": "Serviceöversikt"
   },
   "clientCommandCenter": {
     "cards": {

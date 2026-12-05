@@ -181,6 +181,9 @@
     "layout": {
       "titleTemplate": "%s | Client Portal",
       "defaultTitle": "Dashboard | Client Portal"
+    },
+    "reports": {
+      "title": "Reports"
     }
   },
   "msp": {

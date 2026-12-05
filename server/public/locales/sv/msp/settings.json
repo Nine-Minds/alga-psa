@@ -1476,7 +1476,15 @@
       "invitationValidityOption_one": "{{count}} dag",
       "invitationValidityOption_other": "{{count}} dagar",
       "invitationValidityUpdated_one": "Nya inbjudningar är giltiga i {{count}} dag",
-      "invitationValidityUpdated_other": "Nya inbjudningar är giltiga i {{count}} dagar"
+      "invitationValidityUpdated_other": "Nya inbjudningar är giltiga i {{count}} dagar",
+      "serviceSummaryLabel": "Rapport med serviceöversikt",
+      "serviceSummaryHelp": "Visar kunderna ett avsnitt Rapporter med deras egen serviceöversikt: ärenden, servicenivåer, timmar, förbetalt saldo, projekt och nöjdhet för en period de väljer.",
+      "serviceSummaryPermissionHint": "En portalroll behöver även behörigheten Kundrapporter (Säkerhet → Behörigheter, vyn Kundportal) innan avsnittet visas.",
+      "serviceSummarySlaLabel": "Inkludera servicenivåer",
+      "serviceSummarySlaHelp": "Visar svars- och lösningsresultat mot målen, inklusive de som missades. Stäng av för att hålla SLA-resultat utanför kundens kopia.",
+      "serviceSummaryHoursLabel": "Inkludera timmar och förbetalt saldo",
+      "serviceSummaryHoursHelp": "Visar rapporterade timmar per tjänst och köpta förbetalda potter mot vad som återstår. Portalroller behöver fortfarande faktureringsåtkomst.",
+      "serviceSummaryUpdated": "Rapportinställningarna för kundportalen uppdaterades"
     },
     "branding": {
       "title": "Varumärkesprofil och utseende",

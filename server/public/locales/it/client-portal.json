@@ -40,7 +40,8 @@
       "more": "Altro",
       "apps": "App"
     },
-    "licenses": "Licenze"
+    "licenses": "Licenze",
+    "reports": "Report"
   },
   "sidebar": {
     "goToDashboard": "Vai al dashboard",
@@ -1152,7 +1153,9 @@
       "invoiceData": "Accesso non autorizzato ai dati della fattura",
       "billingData": "Accesso non autorizzato ai dati di fatturazione",
       "settingsUpdate": "Non ha l’autorizzazione per modificare queste impostazioni.",
-      "billingSegment": "Accesso non autorizzato a questo segmento di fatturazione"
+      "billingSegment": "Accesso non autorizzato a questo segmento di fatturazione",
+      "reports": "Non autorizzato a visualizzare i report del portale clienti",
+      "reportDisabled": "Questo report non è disponibile nel tuo portale"
     },
     "billing": {
       "quoteNotFound": "Preventivo non trovato o accesso negato",
@@ -1187,6 +1190,55 @@
     "roles": {
       "lastMspAdmin": "Un tenant deve mantenere almeno un utente MSP Admin attivo.",
       "lastRole": "Un utente deve mantenere almeno un ruolo. Assegnare prima un altro ruolo, quindi rimuovere questo."
+    }
+  },
+  "reports": {
+    "units": {
+      "hours": "{{value}} h",
+      "dash": "—"
+    },
+    "errors": {
+      "load": "Non è stato possibile caricare questo report."
+    },
+    "range": {
+      "lastDays": "Ultimi {{count}} giorni",
+      "from": "Data di inizio",
+      "to": "Data di fine"
+    },
+    "serviceSummary": {
+      "title": "Riepilogo servizio",
+      "period": "Dal {{start}} al {{end}}",
+      "sections": {
+        "tickets": "Richieste di assistenza",
+        "sla": "Livelli di servizio",
+        "hours": "Ore per servizio",
+        "buckets": "Ore prepagate",
+        "projects": "Progetti",
+        "csat": "I tuoi riscontri"
+      },
+      "metrics": {
+        "opened": "Aperti",
+        "closed": "Chiusi",
+        "openAtEnd": "Ancora aperti",
+        "responseRate": "Risposta nei tempi",
+        "resolutionRate": "Risoluzione nei tempi",
+        "avgResponse": "Risposta media",
+        "avgResolution": "Risoluzione media",
+        "totalHours": "Ore totali",
+        "billableHours": "Ore fatturabili",
+        "projectsOpen": "Progetti aperti",
+        "projectsCompleted": "Completati nel periodo",
+        "csatPeriod": "Valutazione media",
+        "csatResponses": "Risposte",
+        "csatAllTime": "Media storica"
+      },
+      "bucketLine": "{{used}} utilizzate su {{purchased}} — {{remaining}} rimanenti",
+      "empty": {
+        "noHours": "Nessuna ora registrata in questo periodo.",
+        "noBuckets": "Non hai pacchetti di ore prepagate.",
+        "noProjects": "Nessun progetto in questo periodo."
+      },
+      "omitted": "{{section}} non è incluso in questo report."
     }
   }
 }

@@ -1476,7 +1476,15 @@
       "invitationValidityOption_one": "{{count}} giorno",
       "invitationValidityOption_other": "{{count}} giorni",
       "invitationValidityUpdated_one": "I nuovi inviti rimarranno validi per {{count}} giorno",
-      "invitationValidityUpdated_other": "I nuovi inviti rimarranno validi per {{count}} giorni"
+      "invitationValidityUpdated_other": "I nuovi inviti rimarranno validi per {{count}} giorni",
+      "serviceSummaryLabel": "Report riepilogo servizio",
+      "serviceSummaryHelp": "Mostra ai clienti una sezione Report con il proprio riepilogo servizio: ticket, livelli di servizio, ore, saldo prepagato, progetti e soddisfazione per il periodo che scelgono.",
+      "serviceSummaryPermissionHint": "Un ruolo del portale deve anche avere l’autorizzazione Report cliente (Sicurezza → Autorizzazioni, vista Portale clienti) perché la sezione appaia.",
+      "serviceSummarySlaLabel": "Includi i livelli di servizio",
+      "serviceSummarySlaHelp": "Mostra le prestazioni di risposta e risoluzione rispetto agli obiettivi, incluse quelle mancate. Disattiva per tenere i risultati SLA fuori dalla copia del cliente.",
+      "serviceSummaryHoursLabel": "Includi ore e saldo prepagato",
+      "serviceSummaryHoursHelp": "Mostra le ore registrate per servizio e i pacchetti prepagati acquistati rispetto a quanto resta. I ruoli del portale necessitano comunque dell’accesso alla fatturazione.",
+      "serviceSummaryUpdated": "Impostazioni dei report del portale clienti aggiornate"
     },
     "branding": {
       "title": "Branding e aspetto",

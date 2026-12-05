@@ -50,6 +50,7 @@ function LayoutShell({
     hasAccountAccess: false,
     hasProjectAccess: false,
     hasDocumentAccess: false,
+    hasReportAccess: false,
     isLicenseDistributor: false,
   });
   const [permissionsLoaded, setPermissionsLoaded] = useState(false);
@@ -90,6 +91,7 @@ function LayoutShell({
             hasAccountAccess: perms.hasAccountAccess,
             hasProjectAccess: perms.hasProjectAccess,
             hasDocumentAccess: perms.hasDocumentAccess,
+            hasReportAccess: perms.hasReportAccess,
             isLicenseDistributor: perms.isLicenseDistributor,
           });
         }
@@ -122,6 +124,7 @@ function LayoutShell({
           hasVisibilityGroupAccess: permissions.hasVisibilityGroupAccess,
           hasProjectAccess: permissions.hasProjectAccess,
           hasDocumentAccess: permissions.hasDocumentAccess,
+          hasReportAccess: permissions.hasReportAccess,
           isLicenseDistributor: permissions.isLicenseDistributor,
         }}
         permissionsLoaded={permissionsLoaded}

@@ -331,7 +331,8 @@
       "retry": "Riprova"
     },
     "audits": "Audit",
-    "submitServiceRequest": "Invia richiesta di servizio"
+    "submitServiceRequest": "Invia richiesta di servizio",
+    "serviceSummary": "Riepilogo servizio"
   },
   "clientCommandCenter": {
     "cards": {

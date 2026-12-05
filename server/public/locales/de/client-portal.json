@@ -40,7 +40,8 @@
       "more": "Mehr",
       "apps": "Anwendungen"
     },
-    "licenses": "Lizenzen"
+    "licenses": "Lizenzen",
+    "reports": "Berichte"
   },
   "sidebar": {
     "goToDashboard": "Zum Dashboard",
@@ -1148,7 +1149,9 @@
       "invoiceData": "Kein Zugriff auf Rechnungsdaten",
       "billingData": "Kein Zugriff auf Abrechnungsdaten",
       "settingsUpdate": "Sie haben keine Berechtigung, diese Einstellungen zu ändern.",
-      "billingSegment": "Kein Zugriff auf dieses Abrechnungssegment"
+      "billingSegment": "Kein Zugriff auf dieses Abrechnungssegment",
+      "reports": "Keine Berechtigung zum Anzeigen von Kundenportal-Berichten",
+      "reportDisabled": "Dieser Bericht ist in Ihrem Portal nicht verfügbar"
     },
     "billing": {
       "quoteNotFound": "Angebot nicht gefunden oder Zugriff verweigert",
@@ -1183,6 +1186,55 @@
     "roles": {
       "lastMspAdmin": "Ein Mandant muss mindestens einen aktiven MSP-Admin-Benutzer behalten.",
       "lastRole": "Ein Benutzer muss mindestens eine Rolle behalten. Weisen Sie zuerst eine andere Rolle zu und entfernen Sie dann diese."
+    }
+  },
+  "reports": {
+    "units": {
+      "hours": "{{value}} Std.",
+      "dash": "—"
+    },
+    "errors": {
+      "load": "Dieser Bericht konnte nicht geladen werden."
+    },
+    "range": {
+      "lastDays": "Letzte {{count}} Tage",
+      "from": "Von Datum",
+      "to": "Bis Datum"
+    },
+    "serviceSummary": {
+      "title": "Leistungsübersicht",
+      "period": "{{start}} bis {{end}}",
+      "sections": {
+        "tickets": "Supportanfragen",
+        "sla": "Service-Level",
+        "hours": "Stunden nach Leistung",
+        "buckets": "Vorausbezahlte Stunden",
+        "projects": "Projekte",
+        "csat": "Ihr Feedback"
+      },
+      "metrics": {
+        "opened": "Eröffnet",
+        "closed": "Geschlossen",
+        "openAtEnd": "Noch offen",
+        "responseRate": "Reaktion fristgerecht",
+        "resolutionRate": "Lösung fristgerecht",
+        "avgResponse": "Ø Reaktionszeit",
+        "avgResolution": "Ø Lösungszeit",
+        "totalHours": "Gesamtstunden",
+        "billableHours": "Abrechenbare Stunden",
+        "projectsOpen": "Offene Projekte",
+        "projectsCompleted": "Im Zeitraum abgeschlossen",
+        "csatPeriod": "Ø Bewertung",
+        "csatResponses": "Antworten",
+        "csatAllTime": "Durchschnitt insgesamt"
+      },
+      "bucketLine": "{{used}} von {{purchased}} verbraucht – {{remaining}} verbleibend",
+      "empty": {
+        "noHours": "In diesem Zeitraum wurden keine Stunden erfasst.",
+        "noBuckets": "Sie haben keine vorausbezahlten Stundenkontingente.",
+        "noProjects": "Keine Projekte in diesem Zeitraum."
+      },
+      "omitted": "{{section}} ist in diesem Bericht nicht enthalten."
     }
   }
 }

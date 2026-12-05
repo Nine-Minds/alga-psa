@@ -182,6 +182,10 @@
       "projectHours": {
         "title": "Ore di progetto rispetto alle stime",
         "description": "Ore registrate rispetto alle stime delle attività e ai budget di progetto, con le fasi che sforano."
+      },
+      "clientServiceSummary": {
+        "title": "Riepilogo servizio cliente",
+        "description": "Un cliente, un periodo: ticket, livelli di servizio, ore, saldo prepagato, progetti e soddisfazione, stampabile per una riunione di revisione."
       }
     },
     "table": {
@@ -227,6 +231,60 @@
       "failed": "Non riuscito",
       "partial": "Parziale",
       "processing": "In elaborazione"
+    },
+    "serviceSummary": {
+      "printTitle": "Riepilogo servizio — {{client}}",
+      "pickClient": "Seleziona un cliente",
+      "pickClientHint": "Scegli un cliente per generare il suo riepilogo servizio.",
+      "bucketLine": "{{used}} di {{purchased}} utilizzate, {{remaining}} rimaste",
+      "sections": {
+        "tickets": "Ticket",
+        "sla": "Livelli di servizio",
+        "hours": "Lavoro erogato",
+        "buckets": "Ore prepagate",
+        "projects": "Progetti",
+        "csat": "Soddisfazione"
+      },
+      "metrics": {
+        "ticketsOpened": "Ticket aperti",
+        "ticketsClosed": "Ticket chiusi",
+        "ticketsOpenAtEnd": "Aperti a fine periodo",
+        "responseMet": "Risposta rispettata",
+        "resolutionMet": "Risoluzione rispettata",
+        "avgResponse": "Risposta media",
+        "avgResolution": "Risoluzione media",
+        "projectsOpen": "Progetti aperti",
+        "projectsCompleted": "Completati nel periodo",
+        "csatPeriod": "Soddisfazione",
+        "csatResponses": "Risposte",
+        "csatAllTime": "Media storica"
+      },
+      "table": {
+        "ticketNumber": "Ticket",
+        "title": "Titolo",
+        "priority": "Priorità",
+        "status": "Stato",
+        "opened": "Aperto",
+        "closed": "Chiuso",
+        "project": "Progetto",
+        "start": "Inizio",
+        "end": "Fine",
+        "hoursVsBudget": "Ore / budget",
+        "pool": "Pacchetto prepagato",
+        "purchased": "Acquistate",
+        "used": "Utilizzate",
+        "rollover": "Riportate",
+        "remaining": "Rimanenti",
+        "service": "Servizio"
+      },
+      "empty": {
+        "noBuckets": "Questo cliente non ha pacchetti di ore prepagate."
+      },
+      "omitted": {
+        "permission": "{{section}} non è mostrato: il tuo ruolo non include questi dati.",
+        "setting": "{{section}} non è mostrato: è disattivato per questo report.",
+        "scope": "{{section}} non è mostrato: vedi solo una parte dei record di questo cliente."
+      }
     }
   },
   "contractReports": {

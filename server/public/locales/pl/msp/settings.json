@@ -1484,7 +1484,15 @@
       "invitationValidityUpdated_one": "Nowe zaproszenia będą ważne {{count}} dzień",
       "invitationValidityUpdated_few": "Nowe zaproszenia będą ważne {{count}} dni",
       "invitationValidityUpdated_many": "Nowe zaproszenia będą ważne {{count}} dni",
-      "invitationValidityUpdated_other": "Nowe zaproszenia będą ważne {{count}} dnia"
+      "invitationValidityUpdated_other": "Nowe zaproszenia będą ważne {{count}} dnia",
+      "serviceSummaryLabel": "Raport podsumowania usług",
+      "serviceSummaryHelp": "Pokazuje klientom sekcję Raporty z własnym podsumowaniem usług: zgłoszenia, poziomy usług, godziny, saldo przedpłat, projekty i satysfakcja za wybrany okres.",
+      "serviceSummaryPermissionHint": "Rola w portalu musi też mieć uprawnienie Raporty klienta (Bezpieczeństwo → Uprawnienia, widok Portal klienta), aby sekcja się pojawiła.",
+      "serviceSummarySlaLabel": "Uwzględnij poziomy usług",
+      "serviceSummarySlaHelp": "Pokazuje wyniki reakcji i rozwiązania wobec celów, w tym te niedotrzymane. Wyłącz, aby wyniki SLA nie trafiały do wersji dla klienta.",
+      "serviceSummaryHoursLabel": "Uwzględnij godziny i saldo przedpłat",
+      "serviceSummaryHoursHelp": "Pokazuje godziny zarejestrowane według usługi oraz zakupione pakiety przedpłacone wobec pozostałych. Role w portalu nadal potrzebują dostępu do rozliczeń.",
+      "serviceSummaryUpdated": "Zaktualizowano ustawienia raportów portalu klienta"
     },
     "branding": {
       "title": "Branding i wygląd",

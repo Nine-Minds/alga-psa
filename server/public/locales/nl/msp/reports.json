@@ -182,6 +182,10 @@
       "projectHours": {
         "title": "Projecturen versus schattingen",
         "description": "Geregistreerde uren ten opzichte van taakschattingen en projectbegrotingen, met de fasen die uitlopen."
+      },
+      "clientServiceSummary": {
+        "title": "Serviceoverzicht klant",
+        "description": "Één klant, één periode: tickets, serviceniveaus, uren, vooruitbetaald saldo, projecten en tevredenheid — afdrukbaar voor een evaluatiegesprek."
       }
     },
     "table": {
@@ -227,6 +231,60 @@
       "failed": "Mislukt",
       "partial": "Gedeeltelijk",
       "processing": "Wordt verwerkt"
+    },
+    "serviceSummary": {
+      "printTitle": "Serviceoverzicht — {{client}}",
+      "pickClient": "Selecteer een klant",
+      "pickClientHint": "Kies een klant om het serviceoverzicht op te bouwen.",
+      "bucketLine": "{{used}} van {{purchased}} gebruikt, {{remaining}} over",
+      "sections": {
+        "tickets": "Tickets",
+        "sla": "Serviceniveaus",
+        "hours": "Geleverd werk",
+        "buckets": "Vooruitbetaalde uren",
+        "projects": "Projecten",
+        "csat": "Tevredenheid"
+      },
+      "metrics": {
+        "ticketsOpened": "Geopende tickets",
+        "ticketsClosed": "Gesloten tickets",
+        "ticketsOpenAtEnd": "Open aan het eind van de periode",
+        "responseMet": "Reactietijd gehaald",
+        "resolutionMet": "Oplostijd gehaald",
+        "avgResponse": "Gem. reactietijd",
+        "avgResolution": "Gem. oplostijd",
+        "projectsOpen": "Open projecten",
+        "projectsCompleted": "Afgerond in de periode",
+        "csatPeriod": "Tevredenheid",
+        "csatResponses": "Reacties",
+        "csatAllTime": "Gemiddelde aller tijden"
+      },
+      "table": {
+        "ticketNumber": "Ticket",
+        "title": "Titel",
+        "priority": "Prioriteit",
+        "status": "Status",
+        "opened": "Geopend",
+        "closed": "Gesloten",
+        "project": "Project",
+        "start": "Start",
+        "end": "Einde",
+        "hoursVsBudget": "Uren / budget",
+        "pool": "Vooruitbetaalde pool",
+        "purchased": "Gekocht",
+        "used": "Gebruikt",
+        "rollover": "Overgedragen",
+        "remaining": "Resterend",
+        "service": "Dienst"
+      },
+      "empty": {
+        "noBuckets": "Deze klant heeft geen vooruitbetaalde urenpools."
+      },
+      "omitted": {
+        "permission": "{{section}} wordt niet weergegeven: uw rol omvat deze gegevens niet.",
+        "setting": "{{section}} wordt niet weergegeven: het is uitgeschakeld voor dit rapport.",
+        "scope": "{{section}} wordt niet weergegeven: u ziet slechts een deel van de gegevens van deze klant."
+      }
     }
   },
   "contractReports": {

@@ -1,0 +1,200 @@
+/**
+ * @vitest-environment jsdom
+ */
+
+/**
+ * The portal report renders exactly the sections the server echoed — and names
+ * the ones it left out. The point of the test is the second half: a client must
+ * never be shown a section heading with nothing under it, and must never see a
+ * section the MSP switched off or their visibility scope excludes.
+ */
+
+import React from 'react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const getClientPortalServiceSummary = vi.fn();
+
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useTranslation: () => ({
+    t: (key: string, options?: Record<string, any>) => {
+      const template = options?.defaultValue ?? key;
+      if (typeof template !== 'string' || !options) return template;
+      return template.replace(/\{\{(\w+)\}\}/g, (match, token) =>
+        options[token] === undefined ? match : String(options[token]),
+      );
+    },
+  }),
+}));
+
+vi.mock('@alga-psa/ui/components/DateRangePicker', () => ({
+  DateRangePicker: () => null,
+  formatLocalYMD: (date: Date) => date.toISOString().slice(0, 10),
+}));
+
+vi.mock('@alga-psa/ui/components/PrintButton', () => ({
+  PrintButton: () => <button type="button">Print</button>,
+}));
+
+vi.mock('../../actions/client-portal-actions/client-reports', () => ({
+  getClientPortalServiceSummary: (...args: unknown[]) => getClientPortalServiceSummary(...args),
+}));
+
+const { ServiceSummaryReport } = await import('./ServiceSummaryReport');
+
+function summary(overrides: Record<string, unknown> = {}) {
+  return {
+    rangeDays: 90,
+    range: { from: '2026-09-01', to: '2026-11-30' },
+    clientId: 'client-a',
+    clientName: 'Emerald City IT',
+    period: { from: '2026-09-01', to: '2026-11-30' },
+    includedSections: ['tickets', 'sla', 'hours', 'buckets', 'projects', 'csat'],
+    omittedSections: [],
+    tickets: {
+      openedInPeriod: 42,
+      closedInPeriod: 39,
+      openAtPeriodEnd: 7,
+      byStatus: [{ label: 'In progress', count: 5 }],
+      rows: [],
+    },
+    sla: {
+      responseMet: 40,
+      responseMissed: 2,
+      resolutionMet: 36,
+      resolutionMissed: 3,
+      responseRate: 95.2,
+      resolutionRate: 92.3,
+      avgResponseMinutes: 18,
+      avgResolutionMinutes: 275,
+      targetResponseMinutes: 30,
+      targetResolutionMinutes: 480,
+    },
+    hours: {
+      totalHours: 128.5,
+      billableHours: 110,
+      byService: [{ serviceId: 's1', serviceName: 'Remote support', hours: 90 }],
+    },
+    buckets: [
+      {
+        label: 'Managed block',
+        serviceName: 'Remote support',
+        purchasedHours: 100,
+        usedHours: 64,
+        rolloverHours: 0,
+        remainingHours: 36,
+        periodStart: '2026-11-01',
+        periodEnd: '2026-12-01',
+      },
+    ],
+    projects: {
+      open: 2,
+      completedInPeriod: 1,
+      rows: [
+        {
+          projectId: 'p1',
+          projectNumber: 'PRJ-1',
+          projectName: 'Yellow Brick Road',
+          statusName: 'In progress',
+          startDate: '2026-09-15',
+          endDate: null,
+          completedInPeriod: false,
+          actualHours: null,
+          budgetedHours: null,
+          estimatedHours: null,
+        },
+      ],
+    },
+    csat: { periodAverage: 4.6, responseCount: 12, responseRate: 48, allTimeAverage: 4.4 },
+    ...overrides,
+  } as any;
+}
+
+beforeEach(() => {
+  getClientPortalServiceSummary.mockReset();
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('client portal ServiceSummaryReport', () => {
+  it('asks for its own client with the default 90-day window', async () => {
+    getClientPortalServiceSummary.mockResolvedValue(summary());
+
+    render(<ServiceSummaryReport />);
+
+    await waitFor(() => expect(getClientPortalServiceSummary).toHaveBeenCalledTimes(1));
+    // No client id is ever sent: the action resolves the signed-in contact's client.
+    expect(getClientPortalServiceSummary).toHaveBeenCalledWith(90);
+  });
+
+  it('renders every included section', async () => {
+    getClientPortalServiceSummary.mockResolvedValue(summary());
+
+    render(<ServiceSummaryReport />);
+
+    expect(await screen.findByText('Support requests')).toBeTruthy();
+    expect(screen.getByText('Service levels')).toBeTruthy();
+    expect(screen.getByText('Hours by service')).toBeTruthy();
+    expect(screen.getByText('Prepaid hours')).toBeTruthy();
+    expect(screen.getByText('Projects')).toBeTruthy();
+    expect(screen.getByText('Your feedback')).toBeTruthy();
+    expect(screen.getByText('2026-09-01 to 2026-11-30')).toBeTruthy();
+    expect(screen.getByText('Remote support')).toBeTruthy();
+    expect(screen.getByText('64 h used of 100 h — 36 h remaining')).toBeTruthy();
+    expect(screen.getByText('4.6 / 5')).toBeTruthy();
+  });
+
+  it('hides omitted sections and names them instead', async () => {
+    getClientPortalServiceSummary.mockResolvedValue(
+      summary({
+        includedSections: ['hours', 'buckets', 'projects'],
+        omittedSections: [
+          { section: 'tickets', reason: 'scope' },
+          { section: 'sla', reason: 'setting' },
+          { section: 'csat', reason: 'scope' },
+        ],
+        tickets: null,
+        sla: null,
+        csat: null,
+      }),
+    );
+
+    const { container } = render(<ServiceSummaryReport />);
+
+    await waitFor(() => expect(container.querySelector('#client-portal-report-omitted')).toBeTruthy());
+    expect(screen.queryByText('Support requests')).toBeNull();
+    expect(screen.queryByText('Service levels')).toBeNull();
+    expect(screen.queryByText('Your feedback')).toBeNull();
+    const notes = container.querySelector('#client-portal-report-omitted')!.textContent ?? '';
+    expect(notes).toContain('tickets is not included in this report.');
+    expect(notes).toContain('sla is not included in this report.');
+    expect(notes).toContain('csat is not included in this report.');
+    // What is left still renders.
+    expect(screen.getByText('Hours by service')).toBeTruthy();
+  });
+
+  it('shows the refusal message when the report is not available', async () => {
+    getClientPortalServiceSummary.mockResolvedValue({
+      permissionError: 'This report is not available in your portal',
+      messageKey: 'client-portal:errors.access.reportDisabled',
+    });
+
+    render(<ServiceSummaryReport />);
+
+    expect(await screen.findByText('This report is not available in your portal')).toBeTruthy();
+    expect(screen.queryByText('Support requests')).toBeNull();
+  });
+
+  it('never renders hours-vs-estimate or ticket detail for a client', async () => {
+    getClientPortalServiceSummary.mockResolvedValue(summary());
+
+    render(<ServiceSummaryReport />);
+
+    await screen.findByText('Projects');
+    // Portal project rows carry only the fields the projects list already shows.
+    expect(screen.queryByText(/budget/i)).toBeNull();
+    expect(screen.queryByText(/estimate/i)).toBeNull();
+  });
+});

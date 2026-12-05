@@ -34,7 +34,8 @@
       "more": "Meer",
       "apps": "Apps"
     },
-    "licenses": "Licenties"
+    "licenses": "Licenties",
+    "reports": "Rapporten"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -1146,7 +1147,9 @@
       "invoiceData": "Geen toegang tot factuurgegevens",
       "billingData": "Geen toegang tot facturatiegegevens",
       "settingsUpdate": "U hebt geen rechten om deze instellingen te wijzigen.",
-      "billingSegment": "Geen toegang tot dat facturatiesegment"
+      "billingSegment": "Geen toegang tot dat facturatiesegment",
+      "reports": "Geen toegang tot rapporten in het klantportaal",
+      "reportDisabled": "Dit rapport is niet beschikbaar in uw portaal"
     },
     "billing": {
       "quoteNotFound": "Offerte niet gevonden of toegang geweigerd",
@@ -1188,5 +1191,54 @@
   },
   "invoice": {
     "autopayWillCharge": "Wordt op {{date}} afgeschreven van {{brand}} •••• {{last4}}"
+  },
+  "reports": {
+    "units": {
+      "hours": "{{value}} u",
+      "dash": "—"
+    },
+    "errors": {
+      "load": "Dit rapport kon niet worden geladen."
+    },
+    "range": {
+      "lastDays": "Laatste {{count}} dagen",
+      "from": "Vanaf datum",
+      "to": "Tot datum"
+    },
+    "serviceSummary": {
+      "title": "Serviceoverzicht",
+      "period": "{{start}} tot {{end}}",
+      "sections": {
+        "tickets": "Supportverzoeken",
+        "sla": "Serviceniveaus",
+        "hours": "Uren per dienst",
+        "buckets": "Vooruitbetaalde uren",
+        "projects": "Projecten",
+        "csat": "Uw feedback"
+      },
+      "metrics": {
+        "opened": "Geopend",
+        "closed": "Gesloten",
+        "openAtEnd": "Nog open",
+        "responseRate": "Reactie op tijd",
+        "resolutionRate": "Opgelost op tijd",
+        "avgResponse": "Gemiddelde reactietijd",
+        "avgResolution": "Gemiddelde oplostijd",
+        "totalHours": "Totaal aantal uren",
+        "billableHours": "Factureerbare uren",
+        "projectsOpen": "Open projecten",
+        "projectsCompleted": "Afgerond in de periode",
+        "csatPeriod": "Gemiddelde beoordeling",
+        "csatResponses": "Reacties",
+        "csatAllTime": "Gemiddelde aller tijden"
+      },
+      "bucketLine": "{{used}} gebruikt van {{purchased}} — {{remaining}} resterend",
+      "empty": {
+        "noHours": "Er zijn in deze periode geen uren geboekt.",
+        "noBuckets": "U heeft geen vooruitbetaalde urenpools.",
+        "noProjects": "Geen projecten in deze periode."
+      },
+      "omitted": "{{section}} is niet opgenomen in dit rapport."
+    }
   }
 }

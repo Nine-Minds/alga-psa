@@ -1476,7 +1476,15 @@
       "invitationValidityOption_one": "{{count}} dag",
       "invitationValidityOption_other": "{{count}} dagen",
       "invitationValidityUpdated_one": "Nieuwe uitnodigingen blijven {{count}} dag geldig",
-      "invitationValidityUpdated_other": "Nieuwe uitnodigingen blijven {{count}} dagen geldig"
+      "invitationValidityUpdated_other": "Nieuwe uitnodigingen blijven {{count}} dagen geldig",
+      "serviceSummaryLabel": "Serviceoverzichtsrapport",
+      "serviceSummaryHelp": "Toont klanten een sectie Rapporten met hun eigen serviceoverzicht: tickets, serviceniveaus, uren, vooruitbetaald saldo, projecten en tevredenheid voor een zelfgekozen periode.",
+      "serviceSummaryPermissionHint": "Een portaalrol heeft daarnaast de permissie Klantrapporten nodig (Beveiliging → Permissies, weergave Klantportaal) voordat de sectie verschijnt.",
+      "serviceSummarySlaLabel": "Serviceniveaus opnemen",
+      "serviceSummarySlaHelp": "Toont reactie- en oplosprestaties ten opzichte van de doelen, inclusief de gemiste. Zet dit uit om SLA-resultaten buiten de klantversie te houden.",
+      "serviceSummaryHoursLabel": "Uren en vooruitbetaald saldo opnemen",
+      "serviceSummaryHoursHelp": "Toont geboekte uren per dienst en de gekochte vooruitbetaalde pools tegenover wat er over is. Portaalrollen hebben nog steeds facturatietoegang nodig.",
+      "serviceSummaryUpdated": "Rapportinstellingen van het klantportaal bijgewerkt"
     },
     "branding": {
       "title": "Huisstijl en uiterlijk",

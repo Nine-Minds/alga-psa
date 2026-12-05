@@ -182,6 +182,10 @@
       "projectHours": {
         "title": "Project Hours vs Estimates",
         "description": "Tracked hours against task estimates and project budgets, with the phases running long."
+      },
+      "clientServiceSummary": {
+        "title": "Client Service Summary",
+        "description": "One client, one period: tickets, service levels, hours, prepaid balance, projects and satisfaction — printable for a review meeting."
       }
     },
     "table": {
@@ -227,6 +231,60 @@
       "failed": "Failed",
       "partial": "Partial",
       "processing": "Processing"
+    },
+    "serviceSummary": {
+      "printTitle": "Service summary — {{client}}",
+      "pickClient": "Select a client",
+      "pickClientHint": "Choose a client to build their service summary.",
+      "bucketLine": "{{used}} of {{purchased}} used, {{remaining}} left",
+      "sections": {
+        "tickets": "Tickets",
+        "sla": "Service levels",
+        "hours": "Work delivered",
+        "buckets": "Prepaid hours",
+        "projects": "Projects",
+        "csat": "Satisfaction"
+      },
+      "metrics": {
+        "ticketsOpened": "Tickets opened",
+        "ticketsClosed": "Tickets closed",
+        "ticketsOpenAtEnd": "Open at period end",
+        "responseMet": "Response met",
+        "resolutionMet": "Resolution met",
+        "avgResponse": "Avg response",
+        "avgResolution": "Avg resolution",
+        "projectsOpen": "Open projects",
+        "projectsCompleted": "Completed in period",
+        "csatPeriod": "Satisfaction",
+        "csatResponses": "Responses",
+        "csatAllTime": "All-time average"
+      },
+      "table": {
+        "ticketNumber": "Ticket",
+        "title": "Title",
+        "priority": "Priority",
+        "status": "Status",
+        "opened": "Opened",
+        "closed": "Closed",
+        "project": "Project",
+        "start": "Start",
+        "end": "End",
+        "hoursVsBudget": "Hours / budget",
+        "pool": "Prepaid pool",
+        "purchased": "Purchased",
+        "used": "Used",
+        "rollover": "Rolled over",
+        "remaining": "Remaining",
+        "service": "Service"
+      },
+      "empty": {
+        "noBuckets": "This client has no prepaid hour pools."
+      },
+      "omitted": {
+        "permission": "{{section}} is not shown: your role does not include this data.",
+        "setting": "{{section}} is not shown: it is switched off for this report.",
+        "scope": "{{section}} is not shown: you only see part of this client’s records."
+      }
     }
   },
   "contractReports": {

@@ -182,6 +182,10 @@
       "projectHours": {
         "title": "Heures de projet vs estimations",
         "description": "Heures suivies par rapport aux estimations des tâches et aux budgets des projets, avec les phases qui débordent."
+      },
+      "clientServiceSummary": {
+        "title": "Synthèse de service client",
+        "description": "Un client, une période : tickets, niveaux de service, heures, solde prépayé, projets et satisfaction — imprimable pour une réunion de bilan."
       }
     },
     "table": {
@@ -227,6 +231,60 @@
       "failed": "Echec",
       "partial": "Partiel",
       "processing": "En traitement"
+    },
+    "serviceSummary": {
+      "printTitle": "Synthèse de service — {{client}}",
+      "pickClient": "Sélectionner un client",
+      "pickClientHint": "Choisissez un client pour générer sa synthèse de service.",
+      "bucketLine": "{{used}} sur {{purchased}} consommées, {{remaining}} restantes",
+      "sections": {
+        "tickets": "Tickets",
+        "sla": "Niveaux de service",
+        "hours": "Travail réalisé",
+        "buckets": "Heures prépayées",
+        "projects": "Projets",
+        "csat": "Satisfaction"
+      },
+      "metrics": {
+        "ticketsOpened": "Tickets ouverts",
+        "ticketsClosed": "Tickets clôturés",
+        "ticketsOpenAtEnd": "Ouverts en fin de période",
+        "responseMet": "Délai de réponse respecté",
+        "resolutionMet": "Délai de résolution respecté",
+        "avgResponse": "Réponse moyenne",
+        "avgResolution": "Résolution moyenne",
+        "projectsOpen": "Projets ouverts",
+        "projectsCompleted": "Terminés sur la période",
+        "csatPeriod": "Satisfaction",
+        "csatResponses": "Réponses",
+        "csatAllTime": "Moyenne globale"
+      },
+      "table": {
+        "ticketNumber": "Ticket",
+        "title": "Titre",
+        "priority": "Priorité",
+        "status": "Statut",
+        "opened": "Ouvert",
+        "closed": "Clôturé",
+        "project": "Projet",
+        "start": "Début",
+        "end": "Fin",
+        "hoursVsBudget": "Heures / budget",
+        "pool": "Réserve prépayée",
+        "purchased": "Achetées",
+        "used": "Consommées",
+        "rollover": "Reportées",
+        "remaining": "Restantes",
+        "service": "Service"
+      },
+      "empty": {
+        "noBuckets": "Ce client n’a aucune réserve d’heures prépayées."
+      },
+      "omitted": {
+        "permission": "{{section}} n’est pas affiché : votre rôle ne couvre pas ces données.",
+        "setting": "{{section}} n’est pas affiché : la section est désactivée pour ce rapport.",
+        "scope": "{{section}} n’est pas affiché : vous ne voyez qu’une partie des enregistrements de ce client."
+      }
     }
   },
   "contractReports": {

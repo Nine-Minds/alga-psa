@@ -130,6 +130,11 @@ const ClientPortalSettings = () => {
   const [localeLoading, setLocaleLoading] = useState<boolean>(true);
   const [localeSaving, setLocaleSaving] = useState<boolean>(false);
   const [appointmentsEnabled, setAppointmentsEnabled] = useState(true);
+  // The client service summary report: off until the MSP turns it on, with the
+  // two sections an MSP may not want a client reading switchable on their own.
+  const [serviceSummaryEnabled, setServiceSummaryEnabled] = useState(false);
+  const [serviceSummarySlaEnabled, setServiceSummarySlaEnabled] = useState(true);
+  const [serviceSummaryHoursEnabled, setServiceSummaryHoursEnabled] = useState(true);
   const [invitationValidityDays, setInvitationValidityDays] = useState(
     DEFAULT_PORTAL_INVITATION_VALIDITY_DAYS,
   );
@@ -236,6 +241,9 @@ const ClientPortalSettings = () => {
 
         setClientPortalLocale(clientPortalLocaleSettings?.defaultLocale ?? null);
         setAppointmentsEnabled(portalFeatureSettings.appointmentsEnabled);
+        setServiceSummaryEnabled(portalFeatureSettings.serviceSummaryEnabled);
+        setServiceSummarySlaEnabled(portalFeatureSettings.serviceSummarySlaEnabled);
+        setServiceSummaryHoursEnabled(portalFeatureSettings.serviceSummaryHoursEnabled);
         setInvitationValidityDays(portalFeatureSettings.invitationValidityDays);
       } catch (error) {
         console.error('Failed to load tenant settings:', error);
@@ -336,6 +344,57 @@ const ClientPortalSettings = () => {
       );
     } catch (error) {
       setAppointmentsEnabled(previous);
+      handleError(
+        error,
+        t('clientPortal.features.updateFailed', {
+          defaultValue: 'Failed to update client portal features',
+        }),
+      );
+    } finally {
+      setPortalFeaturesSaving(false);
+    }
+  };
+
+  /**
+   * One handler for the three service-summary switches: each is its own key in
+   * tenant_settings.clientPortal, so flipping one never moves another.
+   */
+  const handleServiceSummaryFlagChange = async (
+    key: 'serviceSummaryEnabled' | 'serviceSummarySlaEnabled' | 'serviceSummaryHoursEnabled',
+    enabled: boolean,
+  ) => {
+    const setters = {
+      serviceSummaryEnabled: setServiceSummaryEnabled,
+      serviceSummarySlaEnabled: setServiceSummarySlaEnabled,
+      serviceSummaryHoursEnabled: setServiceSummaryHoursEnabled,
+    } as const;
+    const previous = {
+      serviceSummaryEnabled,
+      serviceSummarySlaEnabled,
+      serviceSummaryHoursEnabled,
+    }[key];
+
+    setters[key](enabled);
+    setPortalFeaturesSaving(true);
+
+    try {
+      const result = await updateClientPortalFeatureSettings({ [key]: enabled });
+      if (isActionPermissionError(result)) {
+        setters[key](previous);
+        handleError(result);
+        return;
+      }
+
+      setServiceSummaryEnabled(result.serviceSummaryEnabled);
+      setServiceSummarySlaEnabled(result.serviceSummarySlaEnabled);
+      setServiceSummaryHoursEnabled(result.serviceSummaryHoursEnabled);
+      toast.success(
+        t('clientPortal.features.serviceSummaryUpdated', {
+          defaultValue: 'Client portal report settings updated',
+        }),
+      );
+    } catch (error) {
+      setters[key](previous);
       handleError(
         error,
         t('clientPortal.features.updateFailed', {
@@ -581,6 +640,84 @@ const ClientPortalSettings = () => {
               disabled={portalFeaturesLoading || portalFeaturesSaving}
               aria-label={t('clientPortal.features.appointmentsLabel', {
                 defaultValue: 'Appointments',
+              })}
+            />
+          </div>
+          <div className="mt-6 flex items-start justify-between gap-6 border-t border-[rgb(var(--color-border-100))] pt-6">
+            <div>
+              <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
+                {t('clientPortal.features.serviceSummaryLabel', {
+                  defaultValue: 'Service summary report',
+                })}
+              </div>
+              <p className="mt-1 text-sm text-[rgb(var(--color-text-600))]">
+                {t('clientPortal.features.serviceSummaryHelp', {
+                  defaultValue:
+                    'Show clients a Reports section with their own service summary: tickets, service levels, hours, prepaid balance, projects and satisfaction for a period they choose.',
+                })}
+              </p>
+              <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+                {t('clientPortal.features.serviceSummaryPermissionHint', {
+                  defaultValue:
+                    'A portal role also needs the Client Reports permission (Security → Permissions, Client Portal view) before the section appears.',
+                })}
+              </p>
+            </div>
+            <Switch
+              id="client-portal-service-summary-enabled"
+              checked={serviceSummaryEnabled}
+              onCheckedChange={(enabled) => handleServiceSummaryFlagChange('serviceSummaryEnabled', enabled)}
+              disabled={portalFeaturesLoading || portalFeaturesSaving}
+              aria-label={t('clientPortal.features.serviceSummaryLabel', {
+                defaultValue: 'Service summary report',
+              })}
+            />
+          </div>
+          <div className="mt-6 flex items-start justify-between gap-6 border-t border-[rgb(var(--color-border-100))] pt-6">
+            <div>
+              <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
+                {t('clientPortal.features.serviceSummarySlaLabel', {
+                  defaultValue: 'Include service levels',
+                })}
+              </div>
+              <p className="mt-1 text-sm text-[rgb(var(--color-text-600))]">
+                {t('clientPortal.features.serviceSummarySlaHelp', {
+                  defaultValue:
+                    'Show response and resolution performance against targets, including the ones that were missed. Turn this off to keep SLA results out of the client’s copy.',
+                })}
+              </p>
+            </div>
+            <Switch
+              id="client-portal-service-summary-sla-enabled"
+              checked={serviceSummarySlaEnabled}
+              onCheckedChange={(enabled) => handleServiceSummaryFlagChange('serviceSummarySlaEnabled', enabled)}
+              disabled={portalFeaturesLoading || portalFeaturesSaving || !serviceSummaryEnabled}
+              aria-label={t('clientPortal.features.serviceSummarySlaLabel', {
+                defaultValue: 'Include service levels',
+              })}
+            />
+          </div>
+          <div className="mt-6 flex items-start justify-between gap-6 border-t border-[rgb(var(--color-border-100))] pt-6">
+            <div>
+              <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
+                {t('clientPortal.features.serviceSummaryHoursLabel', {
+                  defaultValue: 'Include hours and prepaid balance',
+                })}
+              </div>
+              <p className="mt-1 text-sm text-[rgb(var(--color-text-600))]">
+                {t('clientPortal.features.serviceSummaryHoursHelp', {
+                  defaultValue:
+                    'Show hours logged by service and the prepaid pools bought against what is left. Portal roles still need billing access to see either.',
+                })}
+              </p>
+            </div>
+            <Switch
+              id="client-portal-service-summary-hours-enabled"
+              checked={serviceSummaryHoursEnabled}
+              onCheckedChange={(enabled) => handleServiceSummaryFlagChange('serviceSummaryHoursEnabled', enabled)}
+              disabled={portalFeaturesLoading || portalFeaturesSaving || !serviceSummaryEnabled}
+              aria-label={t('clientPortal.features.serviceSummaryHoursLabel', {
+                defaultValue: 'Include hours and prepaid balance',
               })}
             />
           </div>

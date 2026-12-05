@@ -182,6 +182,10 @@
       "projectHours": {
         "title": "Projekttimmar jämfört med uppskattningar",
         "description": "Registrerade timmar i förhållande till uppgifternas uppskattningar och projektbudgetar, med de faser som tar längre tid än planerat."
+      },
+      "clientServiceSummary": {
+        "title": "Serviceöversikt för kund",
+        "description": "En kund, en period: ärenden, servicenivåer, timmar, förbetalt saldo, projekt och nöjdhet — utskriftsklart för ett uppföljningsmöte."
       }
     },
     "table": {
@@ -227,6 +231,60 @@
       "failed": "Misslyckades",
       "partial": "Delvis",
       "processing": "Bearbetas"
+    },
+    "serviceSummary": {
+      "printTitle": "Serviceöversikt — {{client}}",
+      "pickClient": "Välj en kund",
+      "pickClientHint": "Välj en kund för att bygga deras serviceöversikt.",
+      "bucketLine": "{{used}} av {{purchased}} använda, {{remaining}} kvar",
+      "sections": {
+        "tickets": "Ärenden",
+        "sla": "Servicenivåer",
+        "hours": "Utfört arbete",
+        "buckets": "Förbetalda timmar",
+        "projects": "Projekt",
+        "csat": "Nöjdhet"
+      },
+      "metrics": {
+        "ticketsOpened": "Öppnade ärenden",
+        "ticketsClosed": "Avslutade ärenden",
+        "ticketsOpenAtEnd": "Öppna vid periodens slut",
+        "responseMet": "Svarstid uppfylld",
+        "resolutionMet": "Lösningstid uppfylld",
+        "avgResponse": "Genomsnittlig svarstid",
+        "avgResolution": "Genomsnittlig lösningstid",
+        "projectsOpen": "Öppna projekt",
+        "projectsCompleted": "Avslutade under perioden",
+        "csatPeriod": "Nöjdhet",
+        "csatResponses": "Svar",
+        "csatAllTime": "Genomsnitt totalt"
+      },
+      "table": {
+        "ticketNumber": "Ärende",
+        "title": "Titel",
+        "priority": "Prioritet",
+        "status": "Status",
+        "opened": "Öppnat",
+        "closed": "Avslutat",
+        "project": "Projekt",
+        "start": "Start",
+        "end": "Slut",
+        "hoursVsBudget": "Timmar / budget",
+        "pool": "Förbetald pott",
+        "purchased": "Köpta",
+        "used": "Använda",
+        "rollover": "Överförda",
+        "remaining": "Återstående",
+        "service": "Tjänst"
+      },
+      "empty": {
+        "noBuckets": "Den här kunden har inga förbetalda timpotter."
+      },
+      "omitted": {
+        "permission": "{{section}} visas inte: din roll omfattar inte dessa uppgifter.",
+        "setting": "{{section}} visas inte: det är avstängt för den här rapporten.",
+        "scope": "{{section}} visas inte: du ser bara en del av den här kundens poster."
+      }
     }
   },
   "contractReports": {

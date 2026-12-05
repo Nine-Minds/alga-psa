@@ -21,6 +21,8 @@ export { PaymentRedirect } from './billing/PaymentRedirect';
 export { default as PaymentSuccessContent } from './billing/PaymentSuccessContent';
 export { PaymentUnavailable } from './billing/PaymentUnavailable';
 
+export { default as ServiceSummaryReport } from './reports/ServiceSummaryReport';
+
 export { default as ProjectsOverviewPage } from './projects/ProjectsOverviewPage';
 export { default as ProjectDetailView } from './projects/ProjectDetailView';
 export { default as ProjectDetailsContainer } from './projects/ProjectDetailsContainer';

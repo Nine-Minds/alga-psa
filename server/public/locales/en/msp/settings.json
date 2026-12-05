@@ -1476,7 +1476,15 @@
       "invitationValidityOption_one": "{{count}} day",
       "invitationValidityOption_other": "{{count}} days",
       "invitationValidityUpdated_one": "New invitations will stay valid for {{count}} day",
-      "invitationValidityUpdated_other": "New invitations will stay valid for {{count}} days"
+      "invitationValidityUpdated_other": "New invitations will stay valid for {{count}} days",
+      "serviceSummaryLabel": "Service summary report",
+      "serviceSummaryHelp": "Show clients a Reports section with their own service summary: tickets, service levels, hours, prepaid balance, projects and satisfaction for a period they choose.",
+      "serviceSummaryPermissionHint": "A portal role also needs the Client Reports permission (Security → Permissions, Client Portal view) before the section appears.",
+      "serviceSummarySlaLabel": "Include service levels",
+      "serviceSummarySlaHelp": "Show response and resolution performance against targets, including the ones that were missed. Turn this off to keep SLA results out of the client’s copy.",
+      "serviceSummaryHoursLabel": "Include hours and prepaid balance",
+      "serviceSummaryHoursHelp": "Show hours logged by service and the prepaid pools bought against what is left. Portal roles still need billing access to see either.",
+      "serviceSummaryUpdated": "Client portal report settings updated"
     },
     "branding": {
       "title": "Branding & Appearance",

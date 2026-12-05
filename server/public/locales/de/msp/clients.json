@@ -331,7 +331,8 @@
       "retry": "Erneut versuchen"
     },
     "audits": "Inventuren",
-    "submitServiceRequest": "Serviceanfrage einreichen"
+    "submitServiceRequest": "Serviceanfrage einreichen",
+    "serviceSummary": "Leistungsübersicht"
   },
   "clientCommandCenter": {
     "cards": {

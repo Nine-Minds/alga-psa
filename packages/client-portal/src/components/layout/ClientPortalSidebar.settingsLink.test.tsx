@@ -30,6 +30,7 @@ const base = {
   hasVisibilityGroupAccess: false,
   hasProjectAccess: false,
   hasDocumentAccess: false,
+  hasReportAccess: false,
   isLicenseDistributor: false,
 };
 const link = (c: HTMLElement) => c.querySelector('a[href="/client-portal/client-settings"]');

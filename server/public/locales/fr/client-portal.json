@@ -40,7 +40,8 @@
       "more": "Plus",
       "apps": "Applications"
     },
-    "licenses": "Licences"
+    "licenses": "Licences",
+    "reports": "Rapports"
   },
   "sidebar": {
     "goToDashboard": "Aller au tableau de bord",
@@ -1152,7 +1153,9 @@
       "invoiceData": "Accès non autorisé aux données de facture",
       "billingData": "Accès non autorisé aux données de facturation",
       "settingsUpdate": "Vous n’avez pas l’autorisation de modifier ces paramètres.",
-      "billingSegment": "Accès non autorisé à ce segment de facturation"
+      "billingSegment": "Accès non autorisé à ce segment de facturation",
+      "reports": "Non autorisé à consulter les rapports du portail client",
+      "reportDisabled": "Ce rapport n’est pas disponible dans votre portail"
     },
     "billing": {
       "quoteNotFound": "Devis introuvable ou accès refusé",
@@ -1187,6 +1190,55 @@
     "roles": {
       "lastMspAdmin": "Un locataire doit conserver au moins un utilisateur MSP Admin actif.",
       "lastRole": "Un utilisateur doit conserver au moins un rôle. Affectez d’abord un autre rôle, puis supprimez celui-ci."
+    }
+  },
+  "reports": {
+    "units": {
+      "hours": "{{value}} h",
+      "dash": "—"
+    },
+    "errors": {
+      "load": "Ce rapport n’a pas pu être chargé."
+    },
+    "range": {
+      "lastDays": "{{count}} derniers jours",
+      "from": "Date de début",
+      "to": "Date de fin"
+    },
+    "serviceSummary": {
+      "title": "Synthèse de service",
+      "period": "Du {{start}} au {{end}}",
+      "sections": {
+        "tickets": "Demandes d’assistance",
+        "sla": "Niveaux de service",
+        "hours": "Heures par service",
+        "buckets": "Heures prépayées",
+        "projects": "Projets",
+        "csat": "Vos retours"
+      },
+      "metrics": {
+        "opened": "Ouverts",
+        "closed": "Clôturés",
+        "openAtEnd": "Encore ouverts",
+        "responseRate": "Réponse dans les délais",
+        "resolutionRate": "Résolution dans les délais",
+        "avgResponse": "Réponse moyenne",
+        "avgResolution": "Résolution moyenne",
+        "totalHours": "Heures totales",
+        "billableHours": "Heures facturables",
+        "projectsOpen": "Projets ouverts",
+        "projectsCompleted": "Terminés sur la période",
+        "csatPeriod": "Note moyenne",
+        "csatResponses": "Réponses",
+        "csatAllTime": "Moyenne globale"
+      },
+      "bucketLine": "{{used}} consommées sur {{purchased}} — {{remaining}} restantes",
+      "empty": {
+        "noHours": "Aucune heure n’a été enregistrée sur cette période.",
+        "noBuckets": "Vous n’avez aucune réserve d’heures prépayées.",
+        "noProjects": "Aucun projet sur cette période."
+      },
+      "omitted": "{{section}} n’est pas inclus dans ce rapport."
     }
   }
 }

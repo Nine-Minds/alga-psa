@@ -68,6 +68,15 @@ describe('ClientPortalSidebar persistence + skeleton contract', () => {
     );
   });
 
+  it('gates the reports link on the portal report permission and switch', () => {
+    // hasReportAccess is client_report:read AND a report the MSP switched on;
+    // /client-portal/reports enforces both again server-side.
+    expect(sidebarSource).toContain('hasReportAccess: boolean;');
+    expect(sidebarSource).toMatch(
+      /permissions\.hasReportAccess[\s\S]{0,160}'\/client-portal\/reports'/,
+    );
+  });
+
   it('falls back to the icon rail on a phone-sized viewport', () => {
     // A 16rem panel on a 390px screen leaves a request form field a few characters
     // wide, so below the breakpoint the rail is the only shape on offer.

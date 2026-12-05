@@ -1476,7 +1476,15 @@
       "invitationValidityOption_one": "{{count}} dia",
       "invitationValidityOption_other": "{{count}} dias",
       "invitationValidityUpdated_one": "Os novos convites serão válidos durante {{count}} dia",
-      "invitationValidityUpdated_other": "Os novos convites serão válidos durante {{count}} dias"
+      "invitationValidityUpdated_other": "Os novos convites serão válidos durante {{count}} dias",
+      "serviceSummaryLabel": "Relatório de resumo de serviço",
+      "serviceSummaryHelp": "Mostra aos clientes uma secção Relatórios com o seu próprio resumo de serviço: tickets, níveis de serviço, horas, saldo pré-pago, projetos e satisfação no período que escolherem.",
+      "serviceSummaryPermissionHint": "Um perfil do portal também precisa da permissão Relatórios do cliente (Segurança → Permissões, vista Portal do cliente) para a secção aparecer.",
+      "serviceSummarySlaLabel": "Incluir níveis de serviço",
+      "serviceSummarySlaHelp": "Mostra o desempenho de resposta e resolução em relação às metas, incluindo as que falharam. Desative para manter os resultados de SLA fora da cópia do cliente.",
+      "serviceSummaryHoursLabel": "Incluir horas e saldo pré-pago",
+      "serviceSummaryHoursHelp": "Mostra as horas registadas por serviço e os pacotes pré-pagos comprados face ao que resta. Os perfis do portal continuam a precisar de acesso à faturação.",
+      "serviceSummaryUpdated": "Configurações de relatórios do portal do cliente atualizadas"
     },
     "branding": {
       "title": "Marca e aparência",

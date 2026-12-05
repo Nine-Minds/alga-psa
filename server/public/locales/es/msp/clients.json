@@ -331,7 +331,8 @@
       "retry": "Reintentar"
     },
     "audits": "Auditorías",
-    "submitServiceRequest": "Enviar solicitud de servicio"
+    "submitServiceRequest": "Enviar solicitud de servicio",
+    "serviceSummary": "Resumen de servicio"
   },
   "clientCommandCenter": {
     "cards": {

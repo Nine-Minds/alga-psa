@@ -34,7 +34,8 @@
       "more": "Mais",
       "apps": "Aplicativos"
     },
-    "licenses": "Licenças"
+    "licenses": "Licenças",
+    "reports": "Relatórios"
   },
   "sidebar": {
     "goToDashboard": "Vá para o painel",
@@ -1146,7 +1147,9 @@
       "invoiceData": "Sem autorização para acessar os dados da fatura",
       "billingData": "Sem autorização para acessar os dados de faturamento",
       "settingsUpdate": "Você não tem permissão para alterar estas configurações.",
-      "billingSegment": "Sem autorização para acessar esse segmento de faturamento"
+      "billingSegment": "Sem autorização para acessar esse segmento de faturamento",
+      "reports": "Sem autorização para ver os relatórios do portal do cliente",
+      "reportDisabled": "Este relatório não está disponível no seu portal"
     },
     "billing": {
       "quoteNotFound": "Cotação não encontrada ou acesso negado",
@@ -1188,5 +1191,54 @@
   },
   "invoice": {
     "autopayWillCharge": "Será cobrado em {{date}} no {{brand}} •••• {{last4}}"
+  },
+  "reports": {
+    "units": {
+      "hours": "{{value}} h",
+      "dash": "—"
+    },
+    "errors": {
+      "load": "Não foi possível carregar este relatório."
+    },
+    "range": {
+      "lastDays": "Últimos {{count}} dias",
+      "from": "Data inicial",
+      "to": "Data final"
+    },
+    "serviceSummary": {
+      "title": "Resumo de serviço",
+      "period": "De {{start}} a {{end}}",
+      "sections": {
+        "tickets": "Pedidos de suporte",
+        "sla": "Níveis de serviço",
+        "hours": "Horas por serviço",
+        "buckets": "Horas pré-pagas",
+        "projects": "Projetos",
+        "csat": "O seu feedback"
+      },
+      "metrics": {
+        "opened": "Abertos",
+        "closed": "Fechados",
+        "openAtEnd": "Ainda abertos",
+        "responseRate": "Resposta no prazo",
+        "resolutionRate": "Resolvido no prazo",
+        "avgResponse": "Resposta média",
+        "avgResolution": "Resolução média",
+        "totalHours": "Horas totais",
+        "billableHours": "Horas faturáveis",
+        "projectsOpen": "Projetos abertos",
+        "projectsCompleted": "Concluídos no período",
+        "csatPeriod": "Avaliação média",
+        "csatResponses": "Respostas",
+        "csatAllTime": "Média histórica"
+      },
+      "bucketLine": "{{used}} utilizadas de {{purchased}} — restam {{remaining}}",
+      "empty": {
+        "noHours": "Não foram registadas horas neste período.",
+        "noBuckets": "Não tem pacotes de horas pré-pagas.",
+        "noProjects": "Sem projetos neste período."
+      },
+      "omitted": "{{section}} não está incluído neste relatório."
+    }
   }
 }

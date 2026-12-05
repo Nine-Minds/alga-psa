@@ -99,6 +99,9 @@
     "layout": {
       "titleTemplate": "%s | Portale clienti",
       "defaultTitle": "Dashboard | Portale clienti"
+    },
+    "reports": {
+      "title": "Report"
     }
   },
   "msp": {

@@ -40,7 +40,8 @@
       "more": "Mer",
       "apps": "Appar"
     },
-    "licenses": "Licenser"
+    "licenses": "Licenser",
+    "reports": "Rapporter"
   },
   "sidebar": {
     "goToDashboard": "Gå till översikten",
@@ -1152,7 +1153,9 @@
       "invoiceData": "Du har inte behörighet att komma åt fakturauppgifterna",
       "billingData": "Du har inte behörighet att komma åt faktureringsuppgifterna",
       "settingsUpdate": "Du har inte behörighet att uppdatera de här inställningarna.",
-      "billingSegment": "Du har inte behörighet att komma åt det faktureringssegmentet"
+      "billingSegment": "Du har inte behörighet att komma åt det faktureringssegmentet",
+      "reports": "Saknar behörighet att visa rapporter i kundportalen",
+      "reportDisabled": "Rapporten är inte tillgänglig i din portal"
     },
     "billing": {
       "quoteNotFound": "Offerten hittades inte eller åtkomst nekades",
@@ -1187,6 +1190,55 @@
     "roles": {
       "lastMspAdmin": "En organisation måste behålla minst en aktiv användare med rollen MSP Admin.",
       "lastRole": "En användare måste behålla minst en roll. Tilldela en annan roll först och ta sedan bort den här."
+    }
+  },
+  "reports": {
+    "units": {
+      "hours": "{{value}} tim",
+      "dash": "—"
+    },
+    "errors": {
+      "load": "Rapporten kunde inte läsas in."
+    },
+    "range": {
+      "lastDays": "Senaste {{count}} dagarna",
+      "from": "Från datum",
+      "to": "Till datum"
+    },
+    "serviceSummary": {
+      "title": "Serviceöversikt",
+      "period": "{{start}} till {{end}}",
+      "sections": {
+        "tickets": "Supportärenden",
+        "sla": "Servicenivåer",
+        "hours": "Timmar per tjänst",
+        "buckets": "Förbetalda timmar",
+        "projects": "Projekt",
+        "csat": "Din återkoppling"
+      },
+      "metrics": {
+        "opened": "Öppnade",
+        "closed": "Avslutade",
+        "openAtEnd": "Fortfarande öppna",
+        "responseRate": "Svar i tid",
+        "resolutionRate": "Löst i tid",
+        "avgResponse": "Genomsnittlig svarstid",
+        "avgResolution": "Genomsnittlig lösningstid",
+        "totalHours": "Totalt antal timmar",
+        "billableHours": "Fakturerbara timmar",
+        "projectsOpen": "Öppna projekt",
+        "projectsCompleted": "Avslutade under perioden",
+        "csatPeriod": "Genomsnittligt betyg",
+        "csatResponses": "Svar",
+        "csatAllTime": "Genomsnitt totalt"
+      },
+      "bucketLine": "{{used}} använda av {{purchased}} — {{remaining}} återstår",
+      "empty": {
+        "noHours": "Inga timmar rapporterades under perioden.",
+        "noBuckets": "Du har inga förbetalda timpotter.",
+        "noProjects": "Inga projekt under perioden."
+      },
+      "omitted": "{{section}} ingår inte i den här rapporten."
     }
   }
 }

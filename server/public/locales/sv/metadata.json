@@ -181,6 +181,9 @@
     "layout": {
       "titleTemplate": "%s | Kundportal",
       "defaultTitle": "Översikt | Kundportal"
+    },
+    "reports": {
+      "title": "Rapporter"
     }
   },
   "msp": {

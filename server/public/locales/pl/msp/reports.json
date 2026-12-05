@@ -182,6 +182,10 @@
       "projectHours": {
         "title": "Godziny projektu a szacunki",
         "description": "Zarejestrowane godziny w stosunku do szacunków zadań i budżetów projektów, wraz z fazami, które się przeciągają."
+      },
+      "clientServiceSummary": {
+        "title": "Podsumowanie usług klienta",
+        "description": "Jeden klient, jeden okres: zgłoszenia, poziomy usług, godziny, saldo przedpłat, projekty i satysfakcja — gotowe do druku na spotkanie przeglądowe."
       }
     },
     "table": {
@@ -227,6 +231,60 @@
       "failed": "Niepowodzenie",
       "partial": "Czesciowo",
       "processing": "Przetwarzanie"
+    },
+    "serviceSummary": {
+      "printTitle": "Podsumowanie usług — {{client}}",
+      "pickClient": "Wybierz klienta",
+      "pickClientHint": "Wybierz klienta, aby zbudować jego podsumowanie usług.",
+      "bucketLine": "Wykorzystano {{used}} z {{purchased}}, pozostało {{remaining}}",
+      "sections": {
+        "tickets": "Zgłoszenia",
+        "sla": "Poziomy usług",
+        "hours": "Wykonana praca",
+        "buckets": "Godziny przedpłacone",
+        "projects": "Projekty",
+        "csat": "Satysfakcja"
+      },
+      "metrics": {
+        "ticketsOpened": "Otwarte zgłoszenia",
+        "ticketsClosed": "Zamknięte zgłoszenia",
+        "ticketsOpenAtEnd": "Otwarte na koniec okresu",
+        "responseMet": "Czas reakcji dotrzymany",
+        "resolutionMet": "Czas rozwiązania dotrzymany",
+        "avgResponse": "Średni czas reakcji",
+        "avgResolution": "Średni czas rozwiązania",
+        "projectsOpen": "Otwarte projekty",
+        "projectsCompleted": "Zakończone w okresie",
+        "csatPeriod": "Satysfakcja",
+        "csatResponses": "Odpowiedzi",
+        "csatAllTime": "Średnia ogółem"
+      },
+      "table": {
+        "ticketNumber": "Zgłoszenie",
+        "title": "Tytuł",
+        "priority": "Priorytet",
+        "status": "Status",
+        "opened": "Otwarte",
+        "closed": "Zamknięte",
+        "project": "Projekt",
+        "start": "Początek",
+        "end": "Koniec",
+        "hoursVsBudget": "Godziny / budżet",
+        "pool": "Pakiet przedpłacony",
+        "purchased": "Zakupione",
+        "used": "Wykorzystane",
+        "rollover": "Przeniesione",
+        "remaining": "Pozostałe",
+        "service": "Usługa"
+      },
+      "empty": {
+        "noBuckets": "Ten klient nie ma przedpłaconych pakietów godzin."
+      },
+      "omitted": {
+        "permission": "{{section}} nie jest wyświetlane: Twoja rola nie obejmuje tych danych.",
+        "setting": "{{section}} nie jest wyświetlane: wyłączono je dla tego raportu.",
+        "scope": "{{section}} nie jest wyświetlane: widzisz tylko część rekordów tego klienta."
+      }
     }
   },
   "contractReports": {

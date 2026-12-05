@@ -331,7 +331,8 @@
       "retry": "Retry"
     },
     "audits": "Audits",
-    "submitServiceRequest": "Submit service request"
+    "submitServiceRequest": "Submit service request",
+    "serviceSummary": "Service summary"
   },
   "clientCommandCenter": {
     "cards": {

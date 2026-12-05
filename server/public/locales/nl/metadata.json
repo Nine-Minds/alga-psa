@@ -99,6 +99,9 @@
     "layout": {
       "titleTemplate": "%s | Klantenportaal",
       "defaultTitle": "Dashboard | Klantenportaal"
+    },
+    "reports": {
+      "title": "Rapporten"
     }
   },
   "msp": {

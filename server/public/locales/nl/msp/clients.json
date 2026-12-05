@@ -331,7 +331,8 @@
       "retry": "Opnieuw proberen"
     },
     "audits": "Audits",
-    "submitServiceRequest": "Serviceaanvraag indienen"
+    "submitServiceRequest": "Serviceaanvraag indienen",
+    "serviceSummary": "Serviceoverzicht"
   },
   "clientCommandCenter": {
     "cards": {

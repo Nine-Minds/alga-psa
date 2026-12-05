@@ -182,6 +182,10 @@
       "projectHours": {
         "title": "Horas do projeto x estimativas",
         "description": "Horas registradas em relação às estimativas das tarefas e aos orçamentos do projeto, com as fases que estão atrasando."
+      },
+      "clientServiceSummary": {
+        "title": "Resumo de serviço do cliente",
+        "description": "Um cliente, um período: tickets, níveis de serviço, horas, saldo pré-pago, projetos e satisfação — pronto para imprimir para uma reunião de revisão."
       }
     },
     "table": {
@@ -227,6 +231,60 @@
       "failed": "Fracassado",
       "partial": "Parcial",
       "processing": "Processamento"
+    },
+    "serviceSummary": {
+      "printTitle": "Resumo de serviço — {{client}}",
+      "pickClient": "Selecione um cliente",
+      "pickClientHint": "Escolha um cliente para gerar o resumo de serviço.",
+      "bucketLine": "{{used}} de {{purchased}} utilizadas, restam {{remaining}}",
+      "sections": {
+        "tickets": "Tickets",
+        "sla": "Níveis de serviço",
+        "hours": "Trabalho realizado",
+        "buckets": "Horas pré-pagas",
+        "projects": "Projetos",
+        "csat": "Satisfação"
+      },
+      "metrics": {
+        "ticketsOpened": "Tickets abertos",
+        "ticketsClosed": "Tickets fechados",
+        "ticketsOpenAtEnd": "Abertos no fim do período",
+        "responseMet": "Resposta cumprida",
+        "resolutionMet": "Resolução cumprida",
+        "avgResponse": "Resposta média",
+        "avgResolution": "Resolução média",
+        "projectsOpen": "Projetos abertos",
+        "projectsCompleted": "Concluídos no período",
+        "csatPeriod": "Satisfação",
+        "csatResponses": "Respostas",
+        "csatAllTime": "Média histórica"
+      },
+      "table": {
+        "ticketNumber": "Ticket",
+        "title": "Título",
+        "priority": "Prioridade",
+        "status": "Estado",
+        "opened": "Aberto",
+        "closed": "Fechado",
+        "project": "Projeto",
+        "start": "Início",
+        "end": "Fim",
+        "hoursVsBudget": "Horas / orçamento",
+        "pool": "Pacote pré-pago",
+        "purchased": "Contratadas",
+        "used": "Utilizadas",
+        "rollover": "Transferidas",
+        "remaining": "Restantes",
+        "service": "Serviço"
+      },
+      "empty": {
+        "noBuckets": "Este cliente não tem pacotes de horas pré-pagas."
+      },
+      "omitted": {
+        "permission": "{{section}} não é exibido: o seu perfil não inclui estes dados.",
+        "setting": "{{section}} não é exibido: está desativado para este relatório.",
+        "scope": "{{section}} não é exibido: vê apenas parte dos registos deste cliente."
+      }
     }
   },
   "contractReports": {

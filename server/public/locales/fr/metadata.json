@@ -99,6 +99,9 @@
     "layout": {
       "titleTemplate": "%s | Portail client",
       "defaultTitle": "Tableau de bord | Portail client"
+    },
+    "reports": {
+      "title": "Rapports"
     }
   },
   "msp": {

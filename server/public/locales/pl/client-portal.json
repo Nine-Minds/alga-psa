@@ -40,7 +40,8 @@
       "more": "Więcej",
       "apps": "Aplikacje"
     },
-    "licenses": "Licencje"
+    "licenses": "Licencje",
+    "reports": "Raporty"
   },
   "sidebar": {
     "goToDashboard": "Przejdź do panelu",
@@ -1156,7 +1157,9 @@
       "invoiceData": "Brak uprawnień dostępu do danych faktury",
       "billingData": "Brak uprawnień dostępu do danych rozliczeniowych",
       "settingsUpdate": "Nie masz uprawnień do zmiany tych ustawień.",
-      "billingSegment": "Brak uprawnień dostępu do tego segmentu rozliczeniowego"
+      "billingSegment": "Brak uprawnień dostępu do tego segmentu rozliczeniowego",
+      "reports": "Brak uprawnień do przeglądania raportów portalu klienta",
+      "reportDisabled": "Ten raport nie jest dostępny w Twoim portalu"
     },
     "billing": {
       "quoteNotFound": "Nie znaleziono oferty lub odmowa dostępu",
@@ -1191,6 +1194,55 @@
     "roles": {
       "lastMspAdmin": "Organizacja musi zachować co najmniej jednego aktywnego użytkownika z rolą MSP Admin.",
       "lastRole": "Użytkownik musi zachować co najmniej jedną rolę. Najpierw przypisz inną rolę, a potem usuń tę."
+    }
+  },
+  "reports": {
+    "units": {
+      "hours": "{{value}} godz.",
+      "dash": "—"
+    },
+    "errors": {
+      "load": "Nie udało się wczytać tego raportu."
+    },
+    "range": {
+      "lastDays": "Ostatnie {{count}} dni",
+      "from": "Data od",
+      "to": "Data do"
+    },
+    "serviceSummary": {
+      "title": "Podsumowanie usług",
+      "period": "Od {{start}} do {{end}}",
+      "sections": {
+        "tickets": "Zgłoszenia serwisowe",
+        "sla": "Poziomy usług",
+        "hours": "Godziny według usługi",
+        "buckets": "Godziny przedpłacone",
+        "projects": "Projekty",
+        "csat": "Twoja opinia"
+      },
+      "metrics": {
+        "opened": "Otwarte",
+        "closed": "Zamknięte",
+        "openAtEnd": "Nadal otwarte",
+        "responseRate": "Reakcja w terminie",
+        "resolutionRate": "Rozwiązane w terminie",
+        "avgResponse": "Średni czas reakcji",
+        "avgResolution": "Średni czas rozwiązania",
+        "totalHours": "Łączna liczba godzin",
+        "billableHours": "Godziny rozliczalne",
+        "projectsOpen": "Otwarte projekty",
+        "projectsCompleted": "Zakończone w okresie",
+        "csatPeriod": "Średnia ocena",
+        "csatResponses": "Odpowiedzi",
+        "csatAllTime": "Średnia ogółem"
+      },
+      "bucketLine": "Wykorzystano {{used}} z {{purchased}} — pozostało {{remaining}}",
+      "empty": {
+        "noHours": "W tym okresie nie zarejestrowano godzin.",
+        "noBuckets": "Nie masz przedpłaconych pakietów godzin.",
+        "noProjects": "Brak projektów w tym okresie."
+      },
+      "omitted": "{{section}} nie jest ujęte w tym raporcie."
     }
   }
 }

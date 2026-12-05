@@ -182,6 +182,10 @@
       "projectHours": {
         "title": "Horas de proyecto frente a estimaciones",
         "description": "Horas registradas frente a las estimaciones de tareas y los presupuestos de proyecto, con las fases que se alargan."
+      },
+      "clientServiceSummary": {
+        "title": "Resumen de servicio del cliente",
+        "description": "Un cliente, un período: tickets, niveles de servicio, horas, bolsa de horas, proyectos y satisfacción, listo para imprimir para una reunión de revisión."
       }
     },
     "table": {
@@ -227,6 +231,60 @@
       "failed": "Fallido",
       "partial": "Parcial",
       "processing": "Procesando"
+    },
+    "serviceSummary": {
+      "printTitle": "Resumen de servicio: {{client}}",
+      "pickClient": "Seleccione un cliente",
+      "pickClientHint": "Elija un cliente para generar su resumen de servicio.",
+      "bucketLine": "{{used}} de {{purchased}} consumidas, quedan {{remaining}}",
+      "sections": {
+        "tickets": "Tickets",
+        "sla": "Niveles de servicio",
+        "hours": "Trabajo realizado",
+        "buckets": "Bolsa de horas",
+        "projects": "Proyectos",
+        "csat": "Satisfacción"
+      },
+      "metrics": {
+        "ticketsOpened": "Tickets abiertos",
+        "ticketsClosed": "Tickets cerrados",
+        "ticketsOpenAtEnd": "Abiertos al cierre del período",
+        "responseMet": "Respuesta cumplida",
+        "resolutionMet": "Resolución cumplida",
+        "avgResponse": "Respuesta promedio",
+        "avgResolution": "Resolución promedio",
+        "projectsOpen": "Proyectos abiertos",
+        "projectsCompleted": "Completados en el período",
+        "csatPeriod": "Satisfacción",
+        "csatResponses": "Respuestas",
+        "csatAllTime": "Promedio histórico"
+      },
+      "table": {
+        "ticketNumber": "Ticket",
+        "title": "Título",
+        "priority": "Prioridad",
+        "status": "Estado",
+        "opened": "Abierto",
+        "closed": "Cerrado",
+        "project": "Proyecto",
+        "start": "Inicio",
+        "end": "Fin",
+        "hoursVsBudget": "Horas / presupuesto",
+        "pool": "Bolsa de horas",
+        "purchased": "Contratadas",
+        "used": "Consumidas",
+        "rollover": "Trasladadas",
+        "remaining": "Restantes",
+        "service": "Servicio"
+      },
+      "empty": {
+        "noBuckets": "Este cliente no tiene bolsas de horas prepagadas."
+      },
+      "omitted": {
+        "permission": "{{section}} no se muestra: su rol no incluye estos datos.",
+        "setting": "{{section}} no se muestra: está desactivado para este informe.",
+        "scope": "{{section}} no se muestra: usted solo ve parte de los registros de este cliente."
+      }
     }
   },
   "contractReports": {

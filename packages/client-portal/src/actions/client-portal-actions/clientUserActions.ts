@@ -22,6 +22,7 @@ import { IUser, IRole } from '@shared/interfaces/user.interfaces';
 import type { ContactWorkArrangement, IContactLocation, IUserWithRoles } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
 import { canManageContactAvatar } from '@alga-psa/user-composition/lib/contactAvatarAuthorization';
+import { getClientPortalFeatureSettingsForTenant } from '../../lib/clientPortalFeatureSettingsDb';
 
 /**
  * A portal user plus the read-only facts about where their contact works. These live on
@@ -829,6 +830,7 @@ export const checkClientPortalPermissions = withAuth(async (
   hasVisibilityGroupAccess: boolean;
   hasProjectAccess: boolean;
   hasDocumentAccess: boolean;
+  hasReportAccess: boolean;
   isLicenseDistributor: boolean;
 }> => {
   try {
@@ -843,14 +845,22 @@ export const checkClientPortalPermissions = withAuth(async (
       .catch(() => false);
 
     // Check permissions using the hasPermission function from rbac
-    const [hasBilling, hasUser, hasClient, hasSettings, hasProject, hasDocument] = await Promise.all([
+    const [hasBilling, hasUser, hasClient, hasSettings, hasProject, hasDocument, hasClientReport] = await Promise.all([
       hasPermission(currentUser, 'billing', 'read'),
       hasPermission(currentUser, 'user', 'read'),
       hasPermission(currentUser, 'client', 'read'),
       hasPermission(currentUser, 'settings', 'read'),
       hasPermission(currentUser, 'project', 'read'),
-      hasPermission(currentUser, 'document', 'read')
+      hasPermission(currentUser, 'document', 'read'),
+      // Portal-only report permission; `reports:read` is MSP-only by design.
+      hasPermission(currentUser, 'client_report', 'read')
     ]);
+
+    // The Reports section needs the grant AND at least one report switched on
+    // for the portal, so a tenant that granted the role but never enabled a
+    // report does not get an empty section.
+    const portalFeatureSettings = await getClientPortalFeatureSettingsForTenant(knex, tenant);
+    const hasReportAccess = hasClientReport && portalFeatureSettings.serviceSummaryEnabled;
 
     let hasVisibilityGroupAccess = false;
     if (currentUser.user_type === 'client' && currentUser.contact_id) {
@@ -878,6 +888,7 @@ export const checkClientPortalPermissions = withAuth(async (
       // permissions server-side.
       hasProjectAccess: hasProject,
       hasDocumentAccess: hasDocument,
+      hasReportAccess,
       // Only the Nine Minds distribution tenant (with distribution enabled) sees
       // the appliance-license surface.
       isLicenseDistributor: isLicenseDistributionTenant(tenant)
@@ -892,6 +903,7 @@ export const checkClientPortalPermissions = withAuth(async (
       hasVisibilityGroupAccess: false,
       hasProjectAccess: false,
       hasDocumentAccess: false,
+      hasReportAccess: false,
       isLicenseDistributor: false
     };
   }
