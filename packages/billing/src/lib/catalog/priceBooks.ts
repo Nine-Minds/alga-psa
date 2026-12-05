@@ -370,9 +370,16 @@ export async function publishStagedPriceBookRates(
     ).select('*');
     const latestBeforeLegacyPrice = latestEffectivePriceRowsIncludingRetiredByCurrency(existing as any[], effectiveDate);
     const establishedPrimary = primaryCurrencyFromEffectiveRows(latestBeforeLegacyPrice.values(), serviceId);
+    const priceBookCreatedItem = priceBookCreatedItemIds.has(serviceId);
+    // An item introduced by a price-book import carries a provisional
+    // `default_rate` mirror, not a genuine legacy rate. When that item is
+    // matched by a replacement import after its own future rows were
+    // withdrawn, only its effective price history may decide the primary
+    // currency; otherwise the import currency becomes primary. Genuine legacy
+    // rates (an established effective primary) are preserved either way.
     const legacyPrimaryCurrency = createdItemIds.has(serviceId)
       ? null
-      : establishedPrimary ?? tenantPrimary?.default_currency_code;
+      : establishedPrimary ?? (priceBookCreatedItem ? null : tenantPrimary?.default_currency_code);
     // A legacy default_rate is already a real catalog price in the tenant's
     // primary currency. Preserve it as the opening history row before adding
     // the first explicit price for that currency. This keeps previously
@@ -449,7 +456,8 @@ export async function publishStagedPriceBookRates(
         ?? undefined;
     const primaryCurrency = createdItemIds.has(serviceId)
       ? createdItemPrimary
-      : primaryCurrencyFromEffectiveRows(latestExistingByCurrency.values(), serviceId) ?? tenantPrimary?.default_currency_code;
+      : primaryCurrencyFromEffectiveRows(latestExistingByCurrency.values(), serviceId)
+        ?? (priceBookCreatedItem ? createdItemPrimary : tenantPrimary?.default_currency_code);
     const hasEarlierPrimaryPrice = existing.some((row: any) =>
       row.currency_code === primaryCurrency && dateOf(row.effective_date) < effectiveDate,
     );

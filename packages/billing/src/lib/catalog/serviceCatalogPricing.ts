@@ -533,9 +533,10 @@ export async function writeServiceCatalogPricing(
       }
       const currentPrimary = effectiveByCurrency.get(`${serviceId}|${currency}`);
       await upsertAtToday(currency, input.defaultRate, currentPrimary?.display_order ?? 0);
-    } else if (!input.newCatalogItem && Number(service?.default_rate) !== input.defaultRate) {
-      throw new ServiceCatalogPricingError(['Set a tenant billing currency or supply a currency with the catalog rate before changing it.']);
     }
+    // With no tenant currency and no price rows there is nowhere to record a
+    // `service_prices` row, so the mirror alone is updated. Never invent a
+    // currency or materialize the provisional mirror as an epoch price.
   }
 
   if (scheduled !== undefined) {

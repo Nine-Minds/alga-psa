@@ -2666,6 +2666,39 @@ describe('AMP migration pipeline integration', () => {
       expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ service_id: product.service_id }).first()).toMatchObject({ is_active: true, available_from_price_book_id: null });
     }, HOOK_TIMEOUT);
 
+    it('makes the sole replacement currency primary for a price-book-created item in another tenant currency', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const csv = 'Type,SKU,Name,Price,Currency,Active\nproduct,REPLACED-EUR,Future product,14.00,EUR,true\n';
+      const original = await stageImport(fixture, csv, { name: 'Withdrawn EUR activation', date: FUTURE_DATE, serviceTypeId: typeId });
+      await preflight(fixture, original.migrationJobId);
+      await apply(fixture, original.migrationJobId);
+      const product = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'REPLACED-EUR' }).first();
+      expect(product).toMatchObject({ is_active: false, available_from_price_book_id: original.priceBookId, available_requested_active: true });
+
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      try {
+        const { withdrawPriceBookAction } = await import('@alga-psa/billing/actions/priceBookActions');
+        expect(await withdrawPriceBookAction(original.priceBookId)).toMatchObject({ removedPrices: 1 });
+      } finally {
+        sessionUser.value = null;
+      }
+
+      const replacement = await stageImport(fixture, csv, { name: 'Replacement EUR activation', date: FUTURE_DATE, serviceTypeId: typeId });
+      await preflight(fixture, replacement.migrationJobId);
+      expect((await planOf(fixture, replacement.migrationJobId)).rows[0]).toMatchObject({ outcome: 'create', itemAction: 'match', matchedItemId: product.service_id });
+      await apply(fixture, replacement.migrationJobId);
+      await db.transaction((trx) => activateDuePriceBookItems(trx, fixture.tenantId, FUTURE_DATE));
+
+      const item = await tenantTable(fixture.tenantId, 'service_catalog').where({ service_id: product.service_id }).first();
+      const rates = await tenantTable(fixture.tenantId, 'service_prices').where({ service_id: product.service_id });
+      expect({
+        active: item.is_active,
+        defaultRate: Number(item.default_rate),
+        rates: rates.map((row: any) => [row.currency_code, Number(row.rate), Number(row.display_order)]),
+      }).toEqual({ active: true, defaultRate: 1400, rates: [['EUR', 1400, 0]] });
+    }, HOOK_TIMEOUT);
+
     it('applies retained activation requests immediately on a same-day replacement and preserves inactive intent', async () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');
