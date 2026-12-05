@@ -181,6 +181,10 @@
         "title": "Contractrapporten",
         "description": "Contractomzet, aanstaande verlengingen, bundelgebruik en verbruik van urenblokken."
       },
+      "deferredRevenue": {
+        "title": "Uitgestelde omzet",
+        "description": "Vooruitbetaalde verplichting over klanten: kredietsaldi en niet-verbruikte urenbundeluren per maand."
+      },
       "inventoryMargin": {
         "title": "Margerapport",
         "description": "Omzet, kostprijs van verkochte goederen en marge per product uit uitgevoerde verkooporders."
@@ -192,10 +196,6 @@
       "inventoryGhostUsage": {
         "title": "Ghost-verbruik",
         "description": "Gesloten hardware-tickets zonder geregistreerde onderdelen — kosten die de werkplaats mogelijk heeft opgeslokt."
-      },
-      "deferredRevenue": {
-        "title": "Uitgestelde omzet",
-        "description": "Vooruitbetaalde verplichting over klanten: kredietsaldi en niet-verbruikte urenbundeluren per maand."
       },
       "projectHours": {
         "title": "Projecturen versus schattingen",
@@ -222,8 +222,8 @@
         "description": "Wat elk facturatieprofiel in rekening is gebracht, en de posten achter het totaal."
       },
       "opportunityPipeline": {
-        "title": "Opportunitypijplijn",
-        "description": "Gewogen pijplijn en prognose per fase en valuta, met de deals achter elk totaal."
+        "title": "Salesfunnel",
+        "description": "Gewogen salesfunnel en prognose per fase en valuta, met de deals achter elk totaal."
       }
     },
     "table": {
@@ -267,7 +267,7 @@
       "scope": "Bereik",
       "total": "Totaal",
       "date": "Datum",
-      "provider": "Provider",
+      "provider": "Aanbieder",
       "failed": "Mislukt",
       "lastSync": "Laatste synchronisatie",
       "ticketsCreated": "Aangemaakte tickets",
@@ -468,6 +468,14 @@
         "tickets": "Geen winstgevendheidsgegevens per ticket beschikbaar voor deze selectie.",
         "agreements": "Geen winstgevendheidsgegevens per contract beschikbaar voor deze selectie."
       },
+      "print": {
+        "dateRange": "{{start}} tot {{end}}",
+        "client": "Klant",
+        "allClients": "Alle klanten",
+        "agreement": "Contract",
+        "allAgreements": "Alle contracten",
+        "currency": "Valuta"
+      },
       "warnings": {
         "title": "Rapportwaarschuwingen",
         "uncostedMinutes": "{{hours}} uur zonder kostentarief",
@@ -498,14 +506,6 @@
       },
       "fallbacks": {
         "untitledTicket": "Ticket zonder titel"
-      },
-      "print": {
-        "dateRange": "{{start}} tot {{end}}",
-        "client": "Klant",
-        "allClients": "Alle klanten",
-        "agreement": "Contract",
-        "allAgreements": "Alle contracten",
-        "currency": "Valuta"
       }
     },
     "columnsMenu": {
