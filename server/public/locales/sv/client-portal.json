@@ -1153,7 +1153,9 @@
       "invoiceData": "Du har inte behörighet att komma åt fakturauppgifterna",
       "billingData": "Du har inte behörighet att komma åt faktureringsuppgifterna",
       "settingsUpdate": "Du har inte behörighet att uppdatera de här inställningarna.",
-      "billingSegment": "Du har inte behörighet att komma åt det faktureringssegmentet"
+      "billingSegment": "Du har inte behörighet att komma åt det faktureringssegmentet",
+      "warrantyReport": "Åtkomst nekad: rapporten om garantins slut är inte aktiverad för ditt konto",
+      "auditReport": "Åtkomst nekad: rapporten om inventeringar på plats är inte aktiverad för ditt konto"
     },
     "billing": {
       "quoteNotFound": "Offerten hittades inte eller åtkomst nekades",

@@ -25,6 +25,7 @@ import { Knex } from 'knex';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { hasPermission, withAuth, type AuthContext } from '@alga-psa/auth';
 import { tenantDb } from '@alga-psa/db';
+import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
   bucketFor,
   WARRANTY_AGING_BUCKETS,
@@ -135,16 +136,20 @@ export interface ListClientSharedAuditsResponse {
  * a separate resource so the MSP can share warranty expiry without sharing site
  * audits, and neither is granted to any role by default.
  */
-async function requireWarrantyReport(user: IUserWithRoles): Promise<void> {
-  if (!(await hasPermission(user, 'warranty_report', 'read'))) {
-    throw new Error('Permission denied: The warranty report is not enabled for your account');
-  }
+async function requireWarrantyReport(user: IUserWithRoles): Promise<ClientPortalActionError | null> {
+  if (await hasPermission(user, 'warranty_report', 'read')) return null;
+  return permissionError(
+    'Permission denied: The warranty report is not enabled for your account',
+    'client-portal:errors.access.warrantyReport',
+  );
 }
 
-async function requireAuditReport(user: IUserWithRoles): Promise<void> {
-  if (!(await hasPermission(user, 'audit_report', 'read'))) {
-    throw new Error('Permission denied: The site audit report is not enabled for your account');
-  }
+async function requireAuditReport(user: IUserWithRoles): Promise<ClientPortalActionError | null> {
+  if (await hasPermission(user, 'audit_report', 'read')) return null;
+  return permissionError(
+    'Permission denied: The site audit report is not enabled for your account',
+    'client-portal:errors.access.auditReport',
+  );
 }
 
 /**
@@ -244,7 +249,8 @@ export const getClientWarrantyReport = withAuth(async (
   { tenant }: AuthContext,
 ): Promise<ClientWarrantyReportData | ClientPortalActionError> => {
   try {
-    await requireWarrantyReport(user);
+    const refused = await requireWarrantyReport(user);
+    if (refused) return refused;
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const visibility = await resolveAssetVisibility(trx, user, tenant);
@@ -323,7 +329,8 @@ export const listClientSharedAudits = withAuth(async (
   params: ListClientSharedAuditsParams = {},
 ): Promise<ListClientSharedAuditsResponse | ClientPortalActionError> => {
   try {
-    await requireAuditReport(user);
+    const refused = await requireAuditReport(user);
+    if (refused) return refused;
     const { knex } = await createTenantKnex();
     const page = Math.max(1, params.page ?? 1);
     const limit = Math.min(MAX_AUDIT_LIMIT, Math.max(1, params.limit ?? DEFAULT_AUDIT_LIMIT));
@@ -388,7 +395,8 @@ export const getClientSharedAudit = withAuth(async (
   auditId: string,
 ): Promise<ClientSharedAuditDetail | null | ClientPortalActionError> => {
   try {
-    await requireAuditReport(user);
+    const refused = await requireAuditReport(user);
+    if (refused) return refused;
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const visibility = await resolveAssetVisibility(trx, user, tenant);

@@ -1157,7 +1157,9 @@
       "invoiceData": "Brak uprawnień dostępu do danych faktury",
       "billingData": "Brak uprawnień dostępu do danych rozliczeniowych",
       "settingsUpdate": "Nie masz uprawnień do zmiany tych ustawień.",
-      "billingSegment": "Brak uprawnień dostępu do tego segmentu rozliczeniowego"
+      "billingSegment": "Brak uprawnień dostępu do tego segmentu rozliczeniowego",
+      "warrantyReport": "Brak uprawnień: raport wygaśnięcia gwarancji nie jest włączony dla tego konta",
+      "auditReport": "Brak uprawnień: raport audytów lokalizacji nie jest włączony dla tego konta"
     },
     "billing": {
       "quoteNotFound": "Nie znaleziono oferty lub odmowa dostępu",

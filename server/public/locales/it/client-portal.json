@@ -1153,7 +1153,9 @@
       "invoiceData": "Accesso non autorizzato ai dati della fattura",
       "billingData": "Accesso non autorizzato ai dati di fatturazione",
       "settingsUpdate": "Non ha l’autorizzazione per modificare queste impostazioni.",
-      "billingSegment": "Accesso non autorizzato a questo segmento di fatturazione"
+      "billingSegment": "Accesso non autorizzato a questo segmento di fatturazione",
+      "warrantyReport": "Permesso negato: il report sulla scadenza della garanzia non è attivo per il tuo account",
+      "auditReport": "Permesso negato: il report sugli audit di sede non è attivo per il tuo account"
     },
     "billing": {
       "quoteNotFound": "Preventivo non trovato o accesso negato",

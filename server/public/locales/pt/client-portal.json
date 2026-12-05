@@ -1147,7 +1147,9 @@
       "invoiceData": "Sem autorização para acessar os dados da fatura",
       "billingData": "Sem autorização para acessar os dados de faturamento",
       "settingsUpdate": "Você não tem permissão para alterar estas configurações.",
-      "billingSegment": "Sem autorização para acessar esse segmento de faturamento"
+      "billingSegment": "Sem autorização para acessar esse segmento de faturamento",
+      "warrantyReport": "Permissão negada: o relatório de vencimento da garantia não está habilitado para sua conta",
+      "auditReport": "Permissão negada: o relatório de auditorias no local não está habilitado para sua conta"
     },
     "billing": {
       "quoteNotFound": "Cotação não encontrada ou acesso negado",

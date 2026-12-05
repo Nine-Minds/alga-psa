@@ -1153,7 +1153,9 @@
       "invoiceData": "Unauthorized to access invoice data",
       "billingData": "Unauthorized to access billing data",
       "settingsUpdate": "You do not have permission to update these settings.",
-      "billingSegment": "Unauthorized to access that billing segment"
+      "billingSegment": "Unauthorized to access that billing segment",
+      "warrantyReport": "Permission denied: The warranty report is not enabled for your account",
+      "auditReport": "Permission denied: The site audit report is not enabled for your account"
     },
     "billing": {
       "quoteNotFound": "Quote not found or access denied",

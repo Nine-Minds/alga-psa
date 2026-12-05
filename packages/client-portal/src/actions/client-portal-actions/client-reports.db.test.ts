@@ -273,8 +273,10 @@ describe('client portal warranty report', () => {
     holder.permissions = new Set(['audit_report:read']);
     await addAsset({ clientId: clientA, name: 'Ours', warrantyDays: 10 });
 
-    const result = await getClientWarrantyReport() as { permissionError?: string };
+    const result = await getClientWarrantyReport() as { permissionError?: string; messageKey?: string };
     expect(result.permissionError).toContain('warranty report is not enabled');
+    // Keyed, so a portal in German reads the refusal in German.
+    expect(result.messageKey).toBe('client-portal:errors.access.warrantyReport');
   });
 
   it('is refused for an internal user, who has the MSP report instead', async () => {
@@ -404,10 +406,12 @@ describe('client portal site audit report', () => {
     holder.permissions = new Set(['warranty_report:read']);
     const auditId = await addAudit({ clientId: clientA, shared: true });
 
-    const list = await listClientSharedAudits() as { permissionError?: string };
-    const detail = await getClientSharedAudit(auditId) as { permissionError?: string };
+    const list = await listClientSharedAudits() as { permissionError?: string; messageKey?: string };
+    const detail = await getClientSharedAudit(auditId) as { permissionError?: string; messageKey?: string };
     expect(list.permissionError).toContain('site audit report is not enabled');
     expect(detail.permissionError).toContain('site audit report is not enabled');
+    expect(list.messageKey).toBe('client-portal:errors.access.auditReport');
+    expect(detail.messageKey).toBe('client-portal:errors.access.auditReport');
   });
 
   it('is refused for an internal user', async () => {

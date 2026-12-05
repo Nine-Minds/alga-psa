@@ -1147,7 +1147,9 @@
       "invoiceData": "Geen toegang tot factuurgegevens",
       "billingData": "Geen toegang tot facturatiegegevens",
       "settingsUpdate": "U hebt geen rechten om deze instellingen te wijzigen.",
-      "billingSegment": "Geen toegang tot dat facturatiesegment"
+      "billingSegment": "Geen toegang tot dat facturatiesegment",
+      "warrantyReport": "Geen toegang: het rapport over het einde van de garantie is niet ingeschakeld voor uw account",
+      "auditReport": "Geen toegang: het rapport over controles op locatie is niet ingeschakeld voor uw account"
     },
     "billing": {
       "quoteNotFound": "Offerte niet gevonden of toegang geweigerd",
