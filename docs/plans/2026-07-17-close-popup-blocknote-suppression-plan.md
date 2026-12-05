@@ -144,12 +144,13 @@ Decisions made in the design session:
 
 ## Review mitigation: resolution-comment event suppression
 
-The close operation writes its resolution comment and status in separate transactions.
-The original implementation applied suppression only to the status write, so the
-resolution comment's `TICKET_COMMENT_ADDED` event remained loud. The mitigation:
+The single-ticket close operation now writes its resolution comment and status in one
+transaction, as bulk close does. A blocked, cancelled, or failed close does not save
+the resolution. The original implementation applied suppression only to the status
+write, so the resolution comment's `TICKET_COMMENT_ADDED` event remained loud. The
+mitigation:
 
-- passes the selected suppression value into `addTicketCommentWithCache` when the close
-  popup persists its resolution;
+- passes the selected suppression value to both the resolution comment and the close;
 - publishes both suppression flags on that comment event (defaulting to false for all
   existing callers and enforcing the existing contact-before-internal invariant);
 - applies contact suppression to contact/portal recipients and external watchers in

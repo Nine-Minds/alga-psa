@@ -100,6 +100,7 @@ export const ticketClosedEventPayloadSchema = BaseDomainEventPayloadSchema.exten
   ticketId: ticketIdSchema,
   closedByUserId: userIdSchema.optional().describe('User who closed the ticket'),
   closedAt: z.string().optional().describe('Closed timestamp (ISO 8601)'),
+  resolutionCommentId: uuidSchema('Resolution comment paired with this close').optional(),
   reason: z.string().optional().describe('Optional close reason'),
   updatedFields: updatedFieldsSchema,
   changes: changesSchema,

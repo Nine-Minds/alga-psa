@@ -128,7 +128,6 @@ import { hasChecklistTemplateApplyAccess, hasWorkflowManageAccess, type TicketSc
 import { buildTicketAssignmentKey } from '../../lib/ticketAssignmentKey';
 import { normalizeTicketLiveField, type TicketLiveConflictState } from './ticketLiveFields';
 import TicketResolutionDialog from './TicketResolutionDialog';
-import { persistResolutionComment } from './resolutionCommentPersistence';
 import {
     useAddTicketComment,
     type AddTicketCommentHandler,
@@ -408,7 +407,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     } = dataSource.ticket;
     const {
         findCommentsByTicketId, findCommentById, createComment, updateComment, deleteComment,
-        addTicketCommentWithCache, deleteDraftClipboardImages,
+        resolveTicketWithComment, deleteDraftClipboardImages,
     } = dataSource.comments;
     const { getAllActiveContacts, getContactByContactNameId, getContactsByClient, getClientById, getClientLocations, getContactEffectiveLocation } = dataSource.people;
     const { addTicketResource, getTicketResources, removeTicketResource, assignTeamToTicket, removeTeamFromTicket, getTeamById, getTeams } = dataSource.resources;
@@ -528,11 +527,33 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         failures: CloseRuleFailure[];
         canOverride: boolean;
         suppression: TicketNotificationSuppressionValue | null;
+        pendingResolution?: {
+            content: string;
+            isInternal: boolean;
+            emailRecipients?: CommentEmailRecipientsPayload;
+            audienceId?: NativeComposerAudience | null;
+            fromComposer: boolean;
+        };
     }>({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
     const [closeOverrideReason, setCloseOverrideReason] = useState('');
     const [isSubmittingCloseOverride, setIsSubmittingCloseOverride] = useState(false);
     const [isResolutionCloseDialogOpen, setIsResolutionCloseDialogOpen] = useState(false);
+    const [preserveResolutionDraft, setPreserveResolutionDraft] = useState(false);
     const [isSubmittingResolutionClose, setIsSubmittingResolutionClose] = useState(false);
+    const pendingResolutionDecisionRef = useRef<((result: 'closed' | 'cancelled') => void) | null>(null);
+    // Unmounting with the blocked dialog still open must settle the staged
+    // decision, or the awaiting close attempt never resumes and its submit
+    // flag stays true for the next mount of this screen.
+    useEffect(() => () => {
+        const resolve = pendingResolutionDecisionRef.current;
+        pendingResolutionDecisionRef.current = null;
+        resolve?.('cancelled');
+    }, []);
+    const finishPendingResolution = (result: 'closed' | 'cancelled') => {
+        const resolve = pendingResolutionDecisionRef.current;
+        pendingResolutionDecisionRef.current = null;
+        resolve?.(result);
+    };
     // Flagging an existing comment as the resolution while editing it offers the
     // close the composer's resolution toggle would have done inline. Declining
     // leaves the comment flagged and the status untouched.
@@ -679,7 +700,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 return;
             }
             setIsSubmittingBundlePropagation(true);
-            const result = await updateTicketWithCache(ticket.ticket_id, { status_id: closeBlockedDialog.statusId }, {
+            const options = {
                 overrideCloseRules: true,
                 overrideCloseRulesReason: closeOverrideReason.trim() || null,
                 propagateToChildren: propagationDecision.propagateToChildren,
@@ -689,15 +710,22 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                         suppressInternalNotifications: closeBlockedDialog.suppression.suppressInternalNotifications,
                     }
                     : {}),
-            });
+            };
+            const result = closeBlockedDialog.pendingResolution
+                ? await commitResolutionClose(closeBlockedDialog.statusId, closeBlockedDialog.pendingResolution, options)
+                : await updateTicketWithCache(ticket.ticket_id, { status_id: closeBlockedDialog.statusId }, options);
             if (isReturnedActionError(result)) {
                 throw result;
             }
-            setTicket((prev: any) => ({ ...prev, status_id: closeBlockedDialog.statusId, response_state: null }));
+            if (!closeBlockedDialog.pendingResolution) {
+                setTicket((prev: any) => ({ ...prev, status_id: closeBlockedDialog.statusId, response_state: null }));
+                onSaved?.();
+                setIsResolutionCloseDialogOpen(false);
+            }
             setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
             setCloseOverrideReason('');
             toast.success(t('messages.ticketClosed', 'Ticket closed'));
-            onSaved?.();
+            if (closeBlockedDialog.pendingResolution) finishPendingResolution('closed');
         } catch (error) {
             handleTicketActionError(error, t('messages.closeFailed', 'Failed to close ticket'));
         } finally {
@@ -765,60 +793,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         () => statusOptions.some((option) => option.value === ticket.status_id && option.is_closed),
         [statusOptions, ticket.status_id],
     );
-
-    const addResolutionComment = useCallback(async (
-        resolution: string,
-        suppression: TicketNotificationSuppressionValue,
-        isInternal: boolean = false,
-        emailRecipients?: CommentEmailRecipientsPayload,
-        audienceId?: NativeComposerAudience | null,
-    ): Promise<boolean> => {
-        const ticketId = ticket.ticket_id;
-        if (!ticketId) {
-            toast.error(t('messages.closeFailed', 'Failed to close ticket'));
-            return false;
-        }
-
-        try {
-            return await persistResolutionComment({
-                persistComment: async () => {
-                    const result = await addTicketCommentWithCache(
-                        ticketId,
-                        resolution,
-                        isInternal,
-                        true,
-                        true,
-                        suppression,
-                        null,
-                        // The close email carries these; see the email
-                        // subscriber's closes_ticket handling.
-                        emailRecipients,
-                        audienceId,
-                    );
-                    if (isReturnedActionError(result)) {
-                        throw result;
-                    }
-                },
-                refreshComments: async () => {
-                    const updatedComments = await findCommentsByTicketId(ticketId);
-                    if (isReturnedActionError(updatedComments)) {
-                        throw updatedComments;
-                    }
-                    return updatedComments;
-                },
-                onCommentsRefreshed: (updatedComments) => {
-                    setConversations(updatedComments);
-                    setActivityLogRefreshKey((value) => value + 1);
-                },
-                onRefreshError: (error) => {
-                    handleTicketActionError(error, t('messages.loadCommentsFailed', 'Failed to load comments'));
-                },
-            });
-        } catch (error) {
-            handleTicketActionError(error, t('messages.addCommentFailed', 'Failed to add comment'));
-            return false;
-        }
-    }, [t, ticket.ticket_id]);
 
     // An app layer may signal that comments changed outside this screen's composer; re-read through the same path.
     // Native sources provide no signal, so nothing subscribes.
@@ -2166,6 +2140,91 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         setIsDeletingComment(false);
     }, []);
 
+    const resetCommentComposer = () => {
+        setNewCommentContent([{
+            type: 'paragraph',
+            props: { textAlignment: 'left', backgroundColor: 'default', textColor: 'default' },
+            content: [{ type: 'text', text: '', styles: {} }],
+        }]);
+        setEditorKey((key) => key + 1);
+    };
+
+    const commitResolutionClose = async (
+        statusId: string,
+        pending: NonNullable<typeof closeBlockedDialog.pendingResolution>,
+        options?: Parameters<typeof resolveTicketWithComment>[3],
+    ) => {
+        if (!ticket.ticket_id) throw new Error('Ticket ID is required to close a ticket');
+        const { fromComposer, ...resolution } = pending;
+        const result = await runWithPendingLiveFields(['status_id', 'response_state'], () =>
+            resolveTicketWithComment(ticket.ticket_id!, statusId, resolution, options));
+        if (isReturnedActionError(result)) throw result;
+        setTicket(previous => ({
+            ...previous,
+            status_id: statusId,
+            response_state: null,
+            updated_at: new Date().toISOString(),
+        }));
+        setUpdatedByUser(localActor);
+        setActivityLogRefreshKey(value => value + 1);
+        if (fromComposer) resetCommentComposer();
+        onSaved?.();
+        try {
+            const comments = await findCommentsByTicketId(ticket.ticket_id);
+            if (isReturnedActionError(comments)) throw comments;
+            setConversations(comments);
+            await refreshTicketDocuments();
+        } catch (error) {
+            handleTicketActionError(error, t('messages.loadCommentsFailed', 'Failed to load comments'));
+        }
+        return result;
+    };
+
+    const attemptResolutionClose = async (
+        statusId: string,
+        pending: NonNullable<typeof closeBlockedDialog.pendingResolution>,
+        suppression?: TicketNotificationSuppressionValue,
+    ): Promise<'closed' | 'cancelled'> => {
+        if (!ticket.ticket_id) throw new Error('Ticket ID is required to close a ticket');
+        try {
+            const check = await checkTicketClosure(ticket.ticket_id, statusId);
+            // The staged resolution will satisfy this rule inside the transaction.
+            const failures = check.failures.filter(failure => failure.rule !== 'resolution_comment');
+            if (check.wouldClose && !check.allowed && failures.length) {
+                setCloseOverrideReason('');
+                return await new Promise<'closed' | 'cancelled'>((resolve) => {
+                    // A second blocked attempt while the first dialog is still open
+                    // must settle the first promise ('cancelled') rather than strand it.
+                    finishPendingResolution('cancelled');
+                    pendingResolutionDecisionRef.current = resolve;
+                    setCloseBlockedDialog({
+                        isOpen: true,
+                        statusId,
+                        failures,
+                        canOverride: check.canOverride,
+                        suppression: suppression?.suppressContactNotifications ? suppression : null,
+                        pendingResolution: pending,
+                    });
+                });
+            }
+        } catch (error) {
+            console.error('Close rules pre-check failed:', error);
+        }
+        const decision = await confirmBundlePropagation(statusId);
+        if (!decision.proceed) return 'cancelled';
+        setIsSubmittingBundlePropagation(true);
+        try {
+            await commitResolutionClose(statusId, pending, {
+                ...(suppression?.suppressContactNotifications ? suppression : {}),
+                propagateToChildren: decision.propagateToChildren,
+            });
+        } finally {
+            setIsSubmittingBundlePropagation(false);
+        }
+        toast.success(t('messages.ticketClosed', 'Ticket closed'));
+        return 'closed';
+    };
+
     // Publishing a comment is one server call — the comment and any status it
     // carries on the same transaction — for every host of this screen. A host
     // that supplies no `onAddComment` (all of the drawers) gets the identical
@@ -2249,9 +2308,22 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             // status. Surface that intent to the server so the email
             // subscriber can suppress the duplicate comment email — the
             // close email will carry the resolution body.
-            const willCloseTicket = Boolean(
-                isResolution && closeStatusId && ticket.status_id !== closeStatusId
+            const shouldUpdateResolutionStatus = Boolean(
+                !schedule && isResolution && closeStatusId && ticket.status_id !== closeStatusId
             );
+            const willCloseTicket = shouldUpdateResolutionStatus && !currentStatusIsClosed;
+
+            if (willCloseTicket && closeStatusId) {
+                if (audienceId === 'shared_it') throw new Error('Shared comments cannot close a ticket');
+                const outcome = await attemptResolutionClose(closeStatusId, {
+                    content: JSON.stringify(newCommentContent),
+                    isInternal,
+                    emailRecipients,
+                    audienceId,
+                    fromComposer: true,
+                }, options);
+                return outcome === 'closed';
+            }
 
             // A non-closing status change rides with the comment in one submit.
             // Confirm it the same way a direct status-select change would —
@@ -3087,7 +3159,7 @@ const handleClose = () => {
     // Handler for batch save changes from TicketInfo
     const handleBatchSaveChanges = useCallback(async (
         changes: Record<string, unknown>,
-        options?: TicketNotificationSuppressionValue,
+        options?: Partial<TicketNotificationSuppressionValue>,
     ): Promise<boolean> => {
         const targetStatusId = typeof changes.status_id === 'string' ? changes.status_id : null;
 
@@ -3107,7 +3179,9 @@ const handleClose = () => {
                         statusId: targetStatusId,
                         failures: check.failures,
                         canOverride: check.canOverride,
-                        suppression: options ?? null,
+                        suppression: options?.suppressContactNotifications
+                            ? { suppressContactNotifications: true, suppressInternalNotifications: options.suppressInternalNotifications === true }
+                            : null,
                     });
                     return false;
                 }
@@ -3237,7 +3311,7 @@ const handleClose = () => {
                             statusId: closeStatusId,
                             failures: check.failures,
                             canOverride: check.canOverride,
-                            suppression: options,
+                            suppression: options?.suppressContactNotifications ? options : null,
                         });
                     }
                 } catch (checkError) {
@@ -3260,7 +3334,7 @@ const handleClose = () => {
         }
     }, [handleBatchSaveChanges, handleSelectChange, t, ticket.ticket_id]);
 
-    const handleResolveAndClose = useCallback(async (
+    const handleResolveAndClose = async (
         statusId: string,
         contentBlocks: PartialBlock[],
         suppression: TicketNotificationSuppressionValue,
@@ -3274,32 +3348,22 @@ const handleClose = () => {
         }
 
         setIsSubmittingResolutionClose(true);
-        let resolutionSaved = false;
-        // Fires onSaved: the resolution comment is durable, or the status write
-        // landed on the no-comment path. Either way the list row is stale.
-        let ticketChanged = false;
         try {
-            // A resolution is optional; an empty editor must not insert a blank
-            // comment, so the close runs on its own.
             if (hasEditorContent(contentBlocks)) {
-                const resolutionAdded = await addResolutionComment(
-                    JSON.stringify(contentBlocks),
-                    suppression,
+                const outcome = await attemptResolutionClose(statusId, {
+                    content: JSON.stringify(contentBlocks),
                     isInternal,
                     emailRecipients,
                     audienceId,
-                );
-                if (!resolutionAdded) {
-                    return false;
+                    fromComposer: false,
+                }, suppression);
+                if (outcome === 'closed') {
+                    setIsResolutionCloseDialogOpen(false);
+                    setPreserveResolutionDraft(false);
+                    return true;
                 }
-                resolutionSaved = true;
-                ticketChanged = true;
+                return false;
             }
-
-            // Any comment is already durable at this point. Close this dialog
-            // so a failed or blocked status write cannot accidentally create a
-            // duplicate resolution on resubmit.
-            setIsResolutionCloseDialogOpen(false);
 
             try {
                 const check = await checkTicketClosure(ticket.ticket_id, statusId);
@@ -3312,19 +3376,16 @@ const handleClose = () => {
                         canOverride: check.canOverride,
                         suppression: suppression.suppressContactNotifications ? suppression : null,
                     });
-                    return true;
+                    return false;
                 }
             } catch (checkError) {
                 // Fall through to the write; the server still enforces.
                 console.error('Close rules check failed after adding resolution:', checkError);
             }
 
-            // Any resolution comment is durable; ask about bundle propagation
-            // before the status write. Cancelling leaves the ticket open (the
-            // comment stays, as before).
             const propagationDecision = await confirmBundlePropagation(statusId);
             if (!propagationDecision.proceed) {
-                return resolutionSaved;
+                return false;
             }
             setIsSubmittingBundlePropagation(true);
 
@@ -3342,8 +3403,6 @@ const handleClose = () => {
             if (isReturnedActionError(result)) {
                 throw result;
             }
-            ticketChanged = true;
-
             setTicket((previousTicket) => ({
                 ...previousTicket,
                 status_id: statusId,
@@ -3352,22 +3411,19 @@ const handleClose = () => {
             }));
             setUpdatedByUser(localActor);
             setActivityLogRefreshKey((value) => value + 1);
+            setIsResolutionCloseDialogOpen(false);
+            setPreserveResolutionDraft(false);
+            onSaved?.();
             toast.success(t('messages.ticketClosed', 'Ticket closed'));
             return true;
         } catch (error) {
             handleTicketActionError(error, t('messages.closeFailed', 'Failed to close ticket'));
-            return resolutionSaved;
+            return false;
         } finally {
-            // The resolution comment is durable once saved, even when the status
-            // write was blocked, cancelled or failed, so the list row is stale
-            // in every such case. Single call covers all exits.
-            if (ticketChanged) {
-                onSaved?.();
-            }
             setIsSubmittingResolutionClose(false);
             setIsSubmittingBundlePropagation(false);
         }
-    }, [addResolutionComment, closedStatusOptions, confirmBundlePropagation, localActor, onSaved, runWithPendingLiveFields, t, ticket.ticket_id]);
+    };
 
     const handleClientChange = async (newClientId: string) => {
         try {
@@ -4411,6 +4467,7 @@ const handleClose = () => {
                 <TicketResolutionDialog
                     id={`${id}-resolution-close`}
                     isOpen={isResolutionCloseDialogOpen}
+                    preserveDraftOnReopen={preserveResolutionDraft}
                     ticketId={ticket.ticket_id!}
                     currentUserId={userId}
                     statusOptions={closedStatusOptions}
@@ -4420,6 +4477,7 @@ const handleClose = () => {
                     onClose={() => {
                         if (!isSubmittingResolutionClose) {
                             setIsResolutionCloseDialogOpen(false);
+                            setPreserveResolutionDraft(false);
                         }
                     }}
                     onConfirm={handleResolveAndClose}
@@ -4563,10 +4621,45 @@ const handleClose = () => {
                     id={`${id}-close-blocked-dialog`}
                     isOpen={closeBlockedDialog.isOpen}
                     onClose={() => {
+                        if (isSubmittingCloseOverride) return;
                         setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
                         setCloseOverrideReason('');
+                        finishPendingResolution('cancelled');
                     }}
+                    hideCloseButton={isSubmittingCloseOverride}
                     title={t('info.cannotCloseYet', "This ticket can't be closed yet")}
+                    footer={(
+                        <div className="flex justify-end gap-2">
+                            <Button
+                                id={`${id}-close-blocked-cancel`}
+                                type="button"
+                                variant="outline"
+                                disabled={isSubmittingCloseOverride}
+                                onClick={() => {
+                                    if (closeBlockedDialog.pendingResolution && !closeBlockedDialog.pendingResolution.fromComposer) {
+                                        setPreserveResolutionDraft(true);
+                                        setIsResolutionCloseDialogOpen(false);
+                                    }
+                                    setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
+                                    setCloseOverrideReason('');
+                                    finishPendingResolution('cancelled');
+                                }}
+                            >
+                                {t('actions.cancel', 'Cancel')}
+                            </Button>
+                            {closeBlockedDialog.canOverride && (
+                                <Button
+                                    id={`${id}-close-blocked-close-anyway`}
+                                    type="button"
+                                    variant="destructive"
+                                    onClick={submitCloseOverride}
+                                    disabled={isSubmittingCloseOverride}
+                                >
+                                    {isSubmittingCloseOverride ? t('info.closing', 'Closing…') : t('info.closeAnyway', 'Close anyway')}
+                                </Button>
+                            )}
+                        </div>
+                    )}
                 >
                     <DialogContent>
                         <p className="text-sm text-gray-600 dark:text-gray-300 mb-3">
@@ -4585,8 +4678,14 @@ const handleClose = () => {
                                             type="button"
                                             variant="outline"
                                             size="sm"
+                                            disabled={isSubmittingCloseOverride}
                                             onClick={() => {
+                                                if (closeBlockedDialog.pendingResolution && !closeBlockedDialog.pendingResolution.fromComposer) {
+                                                    setPreserveResolutionDraft(true);
+                                                    setIsResolutionCloseDialogOpen(false);
+                                                }
                                                 setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
+                                                finishPendingResolution('cancelled');
                                                 document
                                                     .getElementById(`${id}-checklist-section`)
                                                     ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -4601,8 +4700,10 @@ const handleClose = () => {
                                             type="button"
                                             variant="outline"
                                             size="sm"
+                                            disabled={isSubmittingCloseOverride}
                                             onClick={() => {
                                                 setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
+                                                finishPendingResolution('cancelled');
                                                 document
                                                     .getElementById(`${id}-conversation`)
                                                     ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -4625,30 +4726,6 @@ const handleClose = () => {
                                 />
                             </div>
                         )}
-                        <DialogFooter>
-                            <Button
-                                id={`${id}-close-blocked-cancel`}
-                                type="button"
-                                variant="outline"
-                                onClick={() => {
-                                    setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
-                                    setCloseOverrideReason('');
-                                }}
-                            >
-                                {t('actions.cancel', 'Cancel')}
-                            </Button>
-                            {closeBlockedDialog.canOverride && (
-                                <Button
-                                    id={`${id}-close-blocked-close-anyway`}
-                                    type="button"
-                                    variant="destructive"
-                                    onClick={submitCloseOverride}
-                                    disabled={isSubmittingCloseOverride}
-                                >
-                                    {isSubmittingCloseOverride ? t('info.closing', 'Closing…') : t('info.closeAnyway', 'Close anyway')}
-                                </Button>
-                            )}
-                        </DialogFooter>
                     </DialogContent>
                 </Dialog>
 
