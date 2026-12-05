@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { loadClientLogoThumbnailStreams } from '@/lib/loadClientLogoThumbnails';
 import { loadDirectoryClientPage } from './loadDirectoryClientPage';
+import { withoutInlineLogos } from './projectDirectoryClientRows';
 import { loadClientsPage } from '@alga-psa/clients/actions';
 import { Clients } from '@alga-psa/clients';
 import type { Metadata } from 'next';
@@ -26,6 +27,7 @@ async function ClientsContent({ view }: { view?: string }) {
     ...initial,
     page: {
       ...initialPage,
+      clients: withoutInlineLogos(initialPage.clients),
       logoThumbnails: loadClientLogoThumbnailStreams(initialPage.clients.map((client) => client.client_id)).catch(() => ({})),
     },
   } : initial;
