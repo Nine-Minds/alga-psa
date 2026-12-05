@@ -15,6 +15,7 @@ import {
   Mail,
   Package,
   Percent,
+  ShieldCheck,
   Target,
   Timer,
   Users,
@@ -24,6 +25,7 @@ import {
   type TenantTier,
   TIER_LABELS,
   tierAtLeast,
+  WARRANTY_AGING_MINIMUM_TIER,
 } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -34,6 +36,7 @@ import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/componen
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import ProjectHoursView from './ProjectHoursReport';
+import WarrantyAgingView from './WarrantyAgingReport';
 import {
   formatHours,
   isReportActionError,
@@ -64,9 +67,9 @@ import {
 } from '@alga-psa/reporting/actions/helpdeskReportActions';
 import { checkReportDateRange, REPORT_RANGE_PROBLEMS } from '@alga-psa/reporting/actions/reportRange';
 
-type ReportCategory = 'helpdesk' | 'operations' | 'billing' | 'inventory';
+type ReportCategory = 'helpdesk' | 'operations' | 'billing' | 'inventory' | 'assets';
 type ReportKind = 'embedded' | 'link' | 'planned';
-type EmbeddedReportId = 'ticket-workload' | 'ticket-aging' | 'email-channel-health' | 'time-utilization' | 'team-performance' | 'employee-utilization' | 'project-hours';
+type EmbeddedReportId = 'ticket-workload' | 'ticket-aging' | 'email-channel-health' | 'time-utilization' | 'team-performance' | 'employee-utilization' | 'project-hours' | 'warranty-aging';
 type LinkReportId = 'contract-reports' | 'deferred-revenue' | 'inventory-margin' | 'inventory-write-offs' | 'inventory-ghost-usage';
 
 interface ReportDefinition {
@@ -177,6 +180,19 @@ const REPORTS: ReportDefinition[] = [
     icon: Target,
   },
   {
+    id: 'warranty-aging',
+    titleKey: 'reportsPage.reportCatalog.warrantyAging.title',
+    titleDefault: 'Warranty Aging',
+    descriptionKey: 'reportsPage.reportCatalog.warrantyAging.description',
+    descriptionDefault: 'Managed devices grouped by the warranty cover they have left, from already expired to 18 months out.',
+    category: 'assets',
+    products: ['psa'],
+    // The one constant the action enforces, so the card and the server agree.
+    minimumTier: WARRANTY_AGING_MINIMUM_TIER,
+    kind: 'embedded',
+    icon: ShieldCheck,
+  },
+  {
     id: 'contract-reports',
     titleKey: 'reportsPage.reportCatalog.contractReports.title',
     titleDefault: 'Contract Reports',
@@ -256,6 +272,7 @@ const CATEGORY_LABELS: Record<ReportCategory, { key: string; defaultValue: strin
   operations: { key: 'reportsPage.categories.operations', defaultValue: 'Operations' },
   billing: { key: 'reportsPage.categories.billing', defaultValue: 'Billing' },
   inventory: { key: 'reportsPage.categories.inventory', defaultValue: 'Inventory' },
+  assets: { key: 'reportsPage.categories.assets', defaultValue: 'Assets' },
 };
 
 function canAccessReport(report: ReportDefinition, productCode: ProductCode, tier: TenantTier): boolean {
@@ -1195,7 +1212,9 @@ export default function Reports({ productCode = 'psa', tier = 'pro' }: ReportsPr
   useEffect(() => {
     setLoadedWindow(null);
   }, [range, selectedReportId]);
-  const rangeApplies = selectedReportId !== 'project-hours';
+  // Project hours are life-to-date and warranty aging is measured from today,
+  // so neither is narrowed by the range selector.
+  const rangeApplies = selectedReportId !== 'project-hours' && selectedReportId !== 'warranty-aging';
   const customProblem = customPick?.problem ? REPORT_RANGE_PROBLEMS[customPick.problem] : null;
   const visibleReports = useMemo(
     () => REPORTS.filter((report) => report.products.includes(productCode)),
@@ -1356,6 +1375,10 @@ export default function Reports({ productCode = 'psa', tier = 'pro' }: ReportsPr
                       ? t('reportsPage.dateRange.allActiveProjects', {
                           defaultValue: 'All active projects, life-to-date',
                         })
+                      : selectedReportId === 'warranty-aging'
+                      ? t('reportsPage.dateRange.warrantyAsOfToday', {
+                          defaultValue: 'Every managed device with a warranty date, measured from today',
+                        })
                       : rangeSubtitle(
                           loadedWindow ??
                             (typeof range === 'number' ? { rangeDays: range, range: null } : { rangeDays: 0, range }),
@@ -1385,6 +1408,8 @@ export default function Reports({ productCode = 'psa', tier = 'pro' }: ReportsPr
               <EmployeeUtilizationView range={range} onWindowLoaded={setLoadedWindow} />
             ) : selectedReportId === 'project-hours' ? (
               <ProjectHoursView />
+            ) : selectedReportId === 'warranty-aging' ? (
+              <WarrantyAgingView />
             ) : (
               <TicketWorkloadView range={range} onWindowLoaded={setLoadedWindow} />
             )}
