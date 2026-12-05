@@ -1,0 +1,201 @@
+// @vitest-environment jsdom
+
+/**
+ * What the MSP summary actually puts on screen: the sections the server
+ * returned, and a named reason for each one it left out.
+ */
+
+import React from 'react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const getClientServiceSummaryReport = vi.fn();
+
+vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({
+  useAutomationIdAndRegister: (params?: { id?: string }) => ({
+    automationIdProps: params?.id ? { id: params.id, 'data-automation-id': params.id } : {},
+    updateMetadata: vi.fn(),
+  }),
+}));
+
+const stubT = (key: string, options?: Record<string, any>) => {
+  const template = options?.defaultValue ?? key;
+  if (typeof template !== 'string' || !options) return template;
+  return template.replace(/\{\{(\w+)\}\}/g, (match, token) =>
+    options[token] === undefined ? match : String(options[token]),
+  );
+};
+const stubTranslation = { t: stubT };
+
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useTranslation: () => stubTranslation,
+  useFormatters: () => ({ formatCalendarDate: (day: string) => day }),
+}));
+
+vi.mock('@alga-psa/ui/components/DateRangePicker', () => ({
+  DateRangePicker: () => null,
+  formatLocalYMD: (date: Date) => date.toISOString().slice(0, 10),
+}));
+
+vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
+  ClientPicker: () => <div data-testid="client-picker" />,
+}));
+
+vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({
+  searchClientsForPicker: vi.fn(async () => ({ clients: [], total: 0 })),
+}));
+
+vi.mock('@alga-psa/reporting/actions/clientServiceSummaryActions', () => ({
+  getClientServiceSummaryReport: (...args: unknown[]) => getClientServiceSummaryReport(...args),
+}));
+
+const { default: ClientServiceSummaryReport } = await import('./ClientServiceSummaryReport');
+
+function summary(overrides: Record<string, unknown> = {}) {
+  return {
+    rangeDays: 90,
+    range: { from: '2026-09-01', to: '2026-11-30' },
+    clientId: 'client-a',
+    clientName: 'Emerald City IT',
+    period: { from: '2026-09-01', to: '2026-11-30' },
+    includedSections: ['tickets', 'sla', 'hours', 'buckets', 'projects', 'csat'],
+    omittedSections: [],
+    tickets: {
+      openedInPeriod: 42,
+      closedInPeriod: 39,
+      openAtPeriodEnd: 7,
+      byStatus: [{ label: 'In progress', count: 5 }],
+      rows: [
+        {
+          ticketId: 't1',
+          ticketNumber: 'TK-1001',
+          title: 'Scarecrow cannot print',
+          priority: 'High',
+          status: 'Closed',
+          openedAt: '2026-10-01T09:00:00.000Z',
+          closedAt: '2026-10-01T15:00:00.000Z',
+        },
+      ],
+    },
+    sla: {
+      responseMet: 40,
+      responseMissed: 2,
+      resolutionMet: 36,
+      resolutionMissed: 3,
+      responseRate: 95.2,
+      resolutionRate: 92.3,
+      avgResponseMinutes: 18,
+      avgResolutionMinutes: 275,
+      targetResponseMinutes: 30,
+      targetResolutionMinutes: 480,
+    },
+    hours: {
+      totalHours: 128.5,
+      billableHours: 110,
+      byService: [{ serviceId: 's1', serviceName: 'Remote support', hours: 90 }],
+    },
+    buckets: [
+      {
+        label: 'Managed block',
+        serviceName: 'Remote support',
+        purchasedHours: 100,
+        usedHours: 64,
+        rolloverHours: 0,
+        remainingHours: 36,
+        periodStart: '2026-11-01',
+        periodEnd: '2026-12-01',
+      },
+    ],
+    projects: {
+      open: 2,
+      completedInPeriod: 1,
+      rows: [
+        {
+          projectId: 'p1',
+          projectNumber: 'PRJ-1',
+          projectName: 'Yellow Brick Road',
+          statusName: 'In progress',
+          startDate: '2026-09-15',
+          endDate: null,
+          completedInPeriod: false,
+          actualHours: 22,
+          budgetedHours: 40,
+          estimatedHours: 30,
+        },
+      ],
+    },
+    csat: { periodAverage: 4.6, responseCount: 12, responseRate: 48, allTimeAverage: 4.4 },
+    ...overrides,
+  } as any;
+}
+
+afterEach(() => {
+  cleanup();
+  getClientServiceSummaryReport.mockReset();
+});
+
+describe('Client Service Summary (MSP) rendering', () => {
+  it('asks for nothing until a client is picked', async () => {
+    render(<ClientServiceSummaryReport range={90} />);
+
+    expect(screen.getByTestId('client-picker')).toBeTruthy();
+    expect(screen.getByText('Choose a client to build their service summary.')).toBeTruthy();
+    expect(getClientServiceSummaryReport).not.toHaveBeenCalled();
+  });
+
+  it('renders every section for a fixed client', async () => {
+    getClientServiceSummaryReport.mockResolvedValue(summary());
+
+    render(<ClientServiceSummaryReport range={90} clientId="client-a" />);
+
+    expect(await screen.findAllByText('42')).not.toHaveLength(0);
+    expect(screen.getAllByText('Remote support').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Managed block').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Yellow Brick Road').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('4.6 / 5').length).toBeGreaterThan(0);
+    // The ticket detail table only exists in the print variant.
+    expect(screen.getAllByText('Scarecrow cannot print').length).toBeGreaterThan(0);
+    expect(getClientServiceSummaryReport).toHaveBeenCalledWith('client-a', 90);
+    // No picker when the client is fixed.
+    expect(screen.queryByTestId('client-picker')).toBeNull();
+  });
+
+  it('names an omitted section instead of rendering it empty', async () => {
+    getClientServiceSummaryReport.mockResolvedValue(
+      summary({
+        includedSections: ['tickets', 'projects'],
+        omittedSections: [
+          { section: 'hours', reason: 'permission' },
+          { section: 'buckets', reason: 'permission' },
+          { section: 'sla', reason: 'setting' },
+          { section: 'csat', reason: 'scope' },
+        ],
+        hours: null,
+        buckets: null,
+        sla: null,
+        csat: null,
+      }),
+    );
+
+    const { container } = render(<ClientServiceSummaryReport range={90} clientId="client-a" />);
+
+    await waitFor(() => expect(container.querySelector('#client-service-summary-omitted')).toBeTruthy());
+    const notes = container.querySelector('#client-service-summary-omitted')!.textContent ?? '';
+    expect(notes).toContain('Work delivered is not shown: your role does not include this data.');
+    expect(notes).toContain('Prepaid hours is not shown: your role does not include this data.');
+    expect(notes).toContain('Service levels is not shown: it is switched off for this report.');
+    expect(notes).toContain('Satisfaction is not shown: you only see part of this client’s records.');
+    // Nothing from the omitted sections leaks onto the page.
+    expect(screen.queryByText('Managed block')).toBeNull();
+  });
+
+  it('shows the action error rather than a blank report', async () => {
+    getClientServiceSummaryReport.mockResolvedValue({
+      permissionError: 'You do not have access to this client.',
+    });
+
+    render(<ClientServiceSummaryReport range={90} clientId="client-b" />);
+
+    expect(await screen.findByText('You do not have access to this client.')).toBeTruthy();
+  });
+});

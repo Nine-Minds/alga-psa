@@ -17,6 +17,7 @@ import {
   Percent,
   Target,
   Timer,
+  UserCheck,
   Users,
 } from 'lucide-react';
 import {
@@ -34,6 +35,7 @@ import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/componen
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import ProjectHoursView from './ProjectHoursReport';
+import ClientServiceSummaryReport from './ClientServiceSummaryReport';
 import {
   formatHours,
   isReportActionError,
@@ -66,7 +68,7 @@ import { checkReportDateRange, REPORT_RANGE_PROBLEMS } from '@alga-psa/reporting
 
 type ReportCategory = 'helpdesk' | 'operations' | 'billing' | 'inventory';
 type ReportKind = 'embedded' | 'link' | 'planned';
-type EmbeddedReportId = 'ticket-workload' | 'ticket-aging' | 'email-channel-health' | 'time-utilization' | 'team-performance' | 'employee-utilization' | 'project-hours';
+type EmbeddedReportId = 'ticket-workload' | 'ticket-aging' | 'email-channel-health' | 'time-utilization' | 'team-performance' | 'employee-utilization' | 'project-hours' | 'client-service-summary';
 type LinkReportId = 'contract-reports' | 'deferred-revenue' | 'inventory-margin' | 'inventory-write-offs' | 'inventory-ghost-usage';
 
 interface ReportDefinition {
@@ -175,6 +177,18 @@ const REPORTS: ReportDefinition[] = [
     minimumTier: 'pro',
     kind: 'embedded',
     icon: Target,
+  },
+  {
+    id: 'client-service-summary',
+    titleKey: 'reportsPage.reportCatalog.clientServiceSummary.title',
+    titleDefault: 'Client Service Summary',
+    descriptionKey: 'reportsPage.reportCatalog.clientServiceSummary.description',
+    descriptionDefault: 'One client, one period: tickets, service levels, hours, prepaid balance, projects and satisfaction — printable for a review meeting.',
+    category: 'operations',
+    products: ['psa'],
+    minimumTier: 'pro',
+    kind: 'embedded',
+    icon: UserCheck,
   },
   {
     id: 'contract-reports',
@@ -1385,6 +1399,8 @@ export default function Reports({ productCode = 'psa', tier = 'pro' }: ReportsPr
               <EmployeeUtilizationView range={range} onWindowLoaded={setLoadedWindow} />
             ) : selectedReportId === 'project-hours' ? (
               <ProjectHoursView />
+            ) : selectedReportId === 'client-service-summary' ? (
+              <ClientServiceSummaryReport range={range} onWindowLoaded={setLoadedWindow} />
             ) : (
               <TicketWorkloadView range={range} onWindowLoaded={setLoadedWindow} />
             )}
