@@ -13,7 +13,10 @@ export type TenantLocationPreference = 'billing' | 'default';
 
 const LOCATION_ORDER: Record<TenantLocationPreference, string> = {
   billing: 'cl.is_billing_address DESC NULLS LAST, cl.is_default DESC NULLS LAST',
-  default: 'cl.is_default DESC NULLS LAST, cl.is_billing_address DESC NULLS LAST',
+  // A support block is published to clients, so a location the admin
+  // deactivated sorts last — behind any office still in use. is_active is
+  // nullable, and a null there has always meant active.
+  default: '(cl.is_active IS NOT FALSE) DESC, cl.is_default DESC NULLS LAST, cl.is_billing_address DESC NULLS LAST',
 };
 
 const asTrimmedString = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
@@ -41,7 +44,8 @@ export async function fetchTenantDefaultCompanyLocationRow(
       'cl.city',
       'cl.state_province',
       'cl.postal_code',
-      'cl.country_name'
+      'cl.country_name',
+      'cl.is_active'
     )
     .where({ 'tc.is_default': true })
     .whereNull('tc.deleted_at')
@@ -100,12 +104,17 @@ export {
  * field left blank falls back to, and the only source of the address line
  * (there is no support-address field). Null when that company, its location or
  * every one of its contact fields is missing.
+ *
+ * A location the admin deactivated is not an address to send clients to, so it
+ * is dropped: the query sorts active locations first, and if the only match is
+ * a retired one there is no contact at all. Invoices keep their own rule.
  */
 export async function fetchTenantCompanyContact(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
 ): Promise<TenantSupportContact | null> {
-  const location = await fetchTenantDefaultCompanyLocationRow(knexOrTrx, tenant, 'default');
+  const row = await fetchTenantDefaultCompanyLocationRow(knexOrTrx, tenant, 'default');
+  const location = row?.is_active === false ? undefined : row;
 
   const contact: TenantSupportContact = {
     phone: asTrimmedString(location?.phone) || null,

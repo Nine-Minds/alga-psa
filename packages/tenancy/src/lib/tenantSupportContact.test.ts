@@ -64,7 +64,7 @@ describe('fetchTenantDefaultCompanyLocationRow', () => {
     await fetchTenantDefaultCompanyLocationRow(knex, 'tenant-1', 'default');
 
     expect(state.orderByRaw).toEqual([
-      'cl.is_default DESC NULLS LAST, cl.is_billing_address DESC NULLS LAST',
+      '(cl.is_active IS NOT FALSE) DESC, cl.is_default DESC NULLS LAST, cl.is_billing_address DESC NULLS LAST',
     ]);
   });
 });
@@ -126,7 +126,7 @@ describe('resolveTenantSupportContact', () => {
     await resolveTenantSupportContact(knex, 'tenant-1', { supportContactDisplay: everyLine });
 
     expect(state.orderByRaw).toEqual([
-      'cl.is_default DESC NULLS LAST, cl.is_billing_address DESC NULLS LAST',
+      '(cl.is_active IS NOT FALSE) DESC, cl.is_default DESC NULLS LAST, cl.is_billing_address DESC NULLS LAST',
     ]);
   });
 
@@ -222,7 +222,7 @@ describe('resolveTenantSupportContact', () => {
     });
 
     expect(state.orderByRaw).toEqual([
-      'cl.is_default DESC NULLS LAST, cl.is_billing_address DESC NULLS LAST',
+      '(cl.is_active IS NOT FALSE) DESC, cl.is_default DESC NULLS LAST, cl.is_billing_address DESC NULLS LAST',
     ]);
   });
 
@@ -230,6 +230,32 @@ describe('resolveTenantSupportContact', () => {
     state.rows = {};
 
     await expect(fetchTenantCompanyContact(knex, 'tenant-1')).resolves.toBeNull();
+  });
+
+  // Clients are told to call this number, so a retired office is no answer:
+  // active locations sort first, and a deactivated one on its own publishes
+  // nothing. Invoices keep printing whatever location they find.
+  it('never publishes a location the admin deactivated', async () => {
+    state.rows = { tenant_companies: { ...office, is_active: false } };
+
+    await expect(fetchTenantCompanyContact(knex, 'tenant-1')).resolves.toBeNull();
+    await expect(
+      resolveTenantSupportContact(knex, 'tenant-1', {
+        supportPhone: '+1 800 555 0199',
+        supportContactDisplay: everyLine,
+      }),
+    ).resolves.toEqual({ phone: '+1 800 555 0199', email: null, address: null });
+
+    expect(state.orderByRaw[0]).toMatch(/^\(cl\.is_active IS NOT FALSE\) DESC/);
+  });
+
+  it('keeps a location that never said whether it is active', async () => {
+    state.rows = { tenant_companies: { ...office, is_active: null } };
+
+    await expect(fetchTenantCompanyContact(knex, 'tenant-1')).resolves.toMatchObject({
+      phone: '+1 206 555 0100',
+      email: 'office@managednerds.test',
+    });
   });
 
   it('picks the published lines from a company contact without touching the database', async () => {
