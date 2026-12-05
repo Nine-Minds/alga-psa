@@ -351,7 +351,7 @@
       "stalled": "Vastgelopen",
       "subtitle": "Open salesfunnel en vervolgwerkzaamheden die aandacht behoeven.",
       "title": "Momentopname van kansen",
-      "unavailable": "Totalen voor kansen zijn tijdelijk niet beschikbaar. Open Kansen om verder te werken."
+      "unavailable": "Totalen voor kansen zijn tijdelijk niet beschikbaar. Ga naar Kansen om verder te werken."
     },
     "stage": {
       "assessment": "Beoordeling",
@@ -515,7 +515,7 @@
       "assetAging": {
         "age_one": "{{count}} asset van meer dan {{oldestYears}} jaar oud",
         "age_other": "{{count}} assets van meer dan {{oldestYears}} jaar oud",
-        "quoteRefresh": " bij {{clientName}}. Maak een offerte voor de vernieuwing voordat deze een storingsticket wordt."
+        "quoteRefresh": " bij {{clientName}}. Maak een offerte voor de vernieuwing voordat het een storingsticket wordt."
       },
       "forClient": " voor {{clientName}}.",
       "goingQuiet": {
@@ -601,7 +601,7 @@
       "openOneTime": "Open eenmalig",
       "weightedMrr": "Gewogen MRR",
       "weightedOneTime": "Gewogen eenmalig",
-      "closing30dCount": "Sluiten binnen 30 dagen",
+      "closing30dCount": "Sluit binnen 30 dagen",
       "wonQuarterCount": "Gewonnen dit kwartaal",
       "wonQuarterMrr": "Gewonnen MRR dit kwartaal"
     }
