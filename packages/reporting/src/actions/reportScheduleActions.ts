@@ -179,7 +179,6 @@ async function visibleSchedules(knex: Knex, tenant: string, user: IUserWithRoles
   const rows = await listScheduleRows(knex, tenant);
   if (rows.length === 0) return [];
   const entitlement = await resolveTenantEntitlement(knex, tenant);
-  const warnings = await latestRunWarnings(knex, tenant, rows.map((row) => row.schedule_id));
   // One cache for the whole page: the same viewer is asked about every row.
   const caches = createReportAccessCaches();
   // Management also needs the update verb; without it the list would offer
@@ -205,8 +204,19 @@ async function visibleSchedules(knex: Knex, tenant: string, user: IUserWithRoles
       canManage: canChange && (await canManageSchedule(knex, tenant, row, user)),
     });
   }
+  // Run data is manage-only, exactly like `listReportScheduleRuns`: a skipped
+  // recipient carries their email address, so a viewer who may only see the
+  // schedule is told nothing about who it reached.
+  const warnings = await latestRunWarnings(
+    knex,
+    tenant,
+    visible.filter(({ canManage }) => canManage).map(({ row }) => row.schedule_id),
+  );
   return visible.map(({ row, canManage }) =>
-    mapScheduleRow(row, { canManage, lastRunWarnings: warnings.get(row.schedule_id) ?? [] }),
+    mapScheduleRow(row, {
+      canManage,
+      lastRunWarnings: canManage ? warnings.get(row.schedule_id) ?? [] : [],
+    }),
   );
 }
 

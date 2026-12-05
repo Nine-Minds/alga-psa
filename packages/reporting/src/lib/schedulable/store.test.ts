@@ -221,6 +221,44 @@ describe('mapScheduleRow', () => {
     expect(parsed.recipients.userIds).toEqual(['u-2']);
     expect(parsed.lastRunWarnings).toEqual([]);
   });
+
+  it('withholds run data from a viewer who cannot manage the schedule', () => {
+    // A skipped recipient carries their email address, so the list must not
+    // hand the last run's recipients to everyone with reports:read.
+    const warning = {
+      kind: 'user' as const,
+      id: 'u-9',
+      email: 'left@b.test',
+      status: 'skipped' as const,
+      reason: 'no longer permitted',
+      reasonCode: 'missing_permission' as const,
+    };
+    const row = {
+      tenant: TENANT,
+      schedule_id: 's-1',
+      report_id: 'ticket-workload',
+      name: 'Weekly workload',
+      parameters: { rangeToken: 'previousWeek', filters: {} },
+      recurrence: { frequency: 'weekly', weekday: 3 },
+      send_time: '07:00',
+      formats: { pdf: true, csv: false },
+      include_link: true,
+      recipients: { userIds: ['u-2'], contactIds: [] },
+      owner_user_id: 'u-1',
+      created_by: 'u-1',
+      is_paused: false,
+      paused_reason: null,
+      next_run_at: null,
+      last_run_at: null,
+      last_error: null,
+      consecutive_failures: 0,
+    } as never;
+
+    expect(mapScheduleRow(row, { canManage: true, lastRunWarnings: [warning] }).lastRunWarnings).toEqual([
+      warning,
+    ]);
+    expect(mapScheduleRow(row, { canManage: false, lastRunWarnings: [warning] }).lastRunWarnings).toEqual([]);
+  });
 });
 
 describe('latestRunWarnings', () => {

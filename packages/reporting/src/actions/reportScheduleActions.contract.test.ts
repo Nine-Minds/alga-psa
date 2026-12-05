@@ -144,6 +144,16 @@ describe('the management gate', () => {
     // The single read reuses the filtered set rather than reading the row raw.
     expect(actionBody('getReportSchedule')).toContain('await visibleSchedules(knex, tenant, user)');
   });
+
+  it('reads run data only for the schedules the caller may manage', () => {
+    // The latest run's recipient results carry email addresses, so they follow
+    // the same manage rule as listReportScheduleRuns; mapScheduleRow drops them
+    // as well (store.test.ts), this pins that they are never even read.
+    const visible = source.slice(source.indexOf('async function visibleSchedules'));
+    const warnings = visible.slice(visible.indexOf('latestRunWarnings'));
+    expect(warnings).toContain('visible.filter(({ canManage }) => canManage)');
+    expect(warnings).toContain('lastRunWarnings: canManage ? warnings.get(row.schedule_id) ?? [] : []');
+  });
 });
 
 describe('what an edit may not change', () => {

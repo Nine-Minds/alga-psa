@@ -60,7 +60,14 @@ function iso(value: Date | string | null | undefined): string | null {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
-/** A stored row as the UI reads it. `canManage` and the run warnings come from the caller. */
+/**
+ * A stored row as the UI reads it. `canManage` and the run warnings come from
+ * the caller.
+ *
+ * Run data is manage-only — a skipped recipient carries their email address —
+ * so a viewer who may see the schedule but not manage it gets none, whatever
+ * the caller passed. The same rule `listReportScheduleRuns` enforces.
+ */
 export function mapScheduleRow(
   row: ReportScheduleRow & { owner_name?: string | null },
   extras: { canManage: boolean; lastRunWarnings?: RecipientResult[] },
@@ -85,7 +92,7 @@ export function mapScheduleRow(
     lastError: row.last_error,
     consecutiveFailures: Number(row.consecutive_failures ?? 0),
     canManage: extras.canManage,
-    lastRunWarnings: extras.lastRunWarnings ?? [],
+    lastRunWarnings: extras.canManage ? extras.lastRunWarnings ?? [] : [],
   };
 }
 
