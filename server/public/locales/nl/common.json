@@ -1581,6 +1581,10 @@
       "documentEditor": "Documenteditor",
       "accountManagement": "Accountbeheer"
     },
+    "sla": {
+      "dashboardPermissionDenied": "U hebt geen rechten om SLA-statistieken te bekijken.",
+      "dashboardLoadFailed": "Het SLA-dashboard kon niet worden geladen."
+    },
     "teamsTab": {
       "signedInAs": "Aangemeld als {{name}}",
       "openInFullPsa": "Openen in volledige PSA",

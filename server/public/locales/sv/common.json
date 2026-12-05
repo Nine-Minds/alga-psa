@@ -1581,6 +1581,10 @@
       "documentEditor": "Dokumentredigerare",
       "accountManagement": "Kontohantering"
     },
+    "sla": {
+      "dashboardPermissionDenied": "Du har inte behörighet att visa SLA-statistik.",
+      "dashboardLoadFailed": "Det gick inte att läsa in SLA-panelen."
+    },
     "teamsTab": {
       "signedInAs": "Inloggad som {{name}}",
       "openInFullPsa": "Öppna i AlgaPSA",

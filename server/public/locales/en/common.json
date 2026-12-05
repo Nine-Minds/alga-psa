@@ -1581,6 +1581,10 @@
       "documentEditor": "Document Editor",
       "accountManagement": "Account Management"
     },
+    "sla": {
+      "dashboardPermissionDenied": "You do not have permission to view SLA statistics.",
+      "dashboardLoadFailed": "Could not load the SLA dashboard."
+    },
     "teamsTab": {
       "signedInAs": "Signed in as {{name}}",
       "openInFullPsa": "Open in full PSA",

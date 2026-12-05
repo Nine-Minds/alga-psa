@@ -1581,6 +1581,10 @@
       "documentEditor": "Dokumenten-Editor",
       "accountManagement": "Kontoverwaltung"
     },
+    "sla": {
+      "dashboardPermissionDenied": "Sie haben keine Berechtigung, SLA-Statistiken anzuzeigen.",
+      "dashboardLoadFailed": "Das SLA-Dashboard konnte nicht geladen werden."
+    },
     "teamsTab": {
       "signedInAs": "Angemeldet als {{name}}",
       "openInFullPsa": "In vollständiger PSA öffnen",

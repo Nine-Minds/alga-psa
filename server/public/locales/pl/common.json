@@ -1583,6 +1583,10 @@
       "documentEditor": "Edytor dokumentów",
       "accountManagement": "Zarządzanie kontem"
     },
+    "sla": {
+      "dashboardPermissionDenied": "Nie masz uprawnień do przeglądania statystyk SLA.",
+      "dashboardLoadFailed": "Nie udało się wczytać pulpitu SLA."
+    },
     "teamsTab": {
       "signedInAs": "Zalogowany jako {{name}}",
       "openInFullPsa": "Otwórz w pełnym PSA",
