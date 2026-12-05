@@ -1165,9 +1165,10 @@ export const deleteScheduleEntry = withAuth(async (
     }
 
     try {
-      await publishWorkflowEvent({ eventType: 'SCHEDULE_ENTRY_DELETED', payload: buildScheduleEntryDeletedPayload({ userId: user.user_id, entryId: entry_id, changes: {
+      await publishWorkflowEvent({ eventType: 'SCHEDULE_ENTRY_DELETED', payload: buildScheduleEntryDeletedPayload({ userId: user.user_id, entryId: masterEntryId, changes: {
             before: sanitizeScheduleEntryForEvent(existingEntry),
             deleteType,
+            ...(isVirtualId ? { occurrenceId: entry_id } : {}),
           } }), ctx: { tenantId: tenant, actor: { actorType: 'USER', actorUserId: user.user_id } } });
     } catch (eventError) {
       console.error('[ScheduleActions] Failed to publish SCHEDULE_ENTRY_DELETED event', eventError);

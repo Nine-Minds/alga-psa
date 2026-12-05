@@ -26,7 +26,7 @@ import {
   convertRecurrenceLinesToPattern,
   isUnsupportedRecurrence,
 } from '../../utils/calendar/recurrenceConverter';
-import ScheduleEntry from '@alga-psa/shared/models/scheduleEntry';
+import ScheduleEntry, { scheduleSeriesHasRemainingOccurrence } from '@alga-psa/shared/models/scheduleEntry';
 import { addScheduleOccurrenceException, isScheduleOccurrenceExcepted } from '@alga-psa/shared/utils/recurrenceUtils';
 import { v4 as uuidv4 } from 'uuid';
 import { publishEvent } from '../../eventBus/publishers';
@@ -230,6 +230,12 @@ export class CalendarSyncService {
       const authError = this.providerAuthorizationError(provider);
       if (authError) {
         return { success: false, error: authError };
+      }
+
+      if (entry.is_recurring && entry.recurrence_pattern
+        && !scheduleSeriesHasRemainingOccurrence(entry, new Date(entry.scheduled_start))) {
+        await this.removeProviderCopy(entryId, calendarProviderId);
+        return { success: true, skipped: true, reason: 'Schedule series has no occurrences' };
       }
 
       // Get or create adapter

@@ -5,9 +5,12 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { EmulatorHost } from '@alga-psa/emulator-host';
 import msgraph from '@alga-psa/emulator-msgraph';
 import type { Knex } from 'knex';
-import type { CalendarProviderConfig } from '@alga-psa/types';
+import { IEditScope, type CalendarProviderConfig, type IUserWithRoles } from '@alga-psa/types';
+import { runWithApiKeyUser } from '@alga-psa/auth';
+import { runWithTenant, tenantDb } from '@alga-psa/db';
+import { deleteScheduleEntry } from '@alga-psa/scheduling/actions/scheduleActions';
 import { createTestDbConnection, dropCalendarDeliveryTestDatabase } from '../../../../test-utils/dbConfig';
-import ScheduleEntry from '@alga-psa/shared/models/scheduleEntry';
+import ScheduleEntry, { expandScheduleEntryOccurrences } from '@alga-psa/shared/models/scheduleEntry';
 
 const fixture = vi.hoisted(() => ({
   db: null as Knex | null,
@@ -29,8 +32,12 @@ vi.mock('@alga-psa/ee-calendar/lib/services/calendar/CalendarProviderService', (
 vi.mock('@alga-psa/core/logger', () => ({ default: { info() {}, warn() {}, debug() {}, error() {} } }));
 
 import { getEventBus } from '@alga-psa/event-bus';
-import { CalendarSyncService } from '@alga-psa/ee-calendar/lib/services/calendar/CalendarSyncService';
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { buildScheduleEntryCreatedPayload } from '@alga-psa/workflow-streams';
+import { registerSearchIndexSubscriber, unregisterSearchIndexSubscriber } from '../../../lib/eventBus/subscribers/searchIndexSubscriber';
 import { registerCalendarSyncSubscriber, unregisterCalendarSyncSubscriber } from '@alga-psa/ee-calendar/lib/eventBus/subscribers/calendarSyncSubscriber';
+import { GoogleCalendarAdapter } from '@alga-psa/ee-calendar/lib/services/calendar/providers/GoogleCalendarAdapter';
+import { mapExternalEventToScheduleEntry } from '@alga-psa/ee-calendar/lib/utils/calendar/eventMapping';
 import { generateMicrosoftCalendarAuthUrl } from '@alga-psa/ee-calendar/lib/utils/calendar/oauthHelpers';
 
 let db: Knex;
@@ -40,6 +47,7 @@ let graphHost: EmulatorHost;
 let graphBase: string;
 let graphControl: string;
 const googleEvents = new Map<string, any>();
+const googleWrites: Array<{ method: string; eventId: string }> = [];
 const tenant = randomUUID();
 const userId = randomUUID();
 const calendarId = randomUUID();
@@ -76,10 +84,24 @@ beforeAll(async () => {
   google.all(['/calendar/v3/calendars/:calendarId/events', '/calendar/v3/calendars/:calendarId/events/:eventId'], (req, res) => {
     if (req.method === 'POST') {
       const event = { ...req.body, id: randomUUID(), calendarId: req.params.calendarId, status: 'confirmed', updated: new Date().toISOString() };
-      googleEvents.set(event.id, event); return res.json(event);
+      googleEvents.set(event.id, event);
+      googleWrites.push({ method: req.method, eventId: event.id });
+      return res.json(event);
     }
-    const event = googleEvents.get(String(req.params.eventId));
+    const eventId = String(req.params.eventId);
+    const event = googleEvents.get(eventId);
     if (!event) return res.status(404).json({ error: { message: 'Not found' } });
+    if (req.method === 'PUT') {
+      const updated = { ...event, ...req.body, id: eventId, updated: new Date().toISOString() };
+      googleEvents.set(eventId, updated);
+      googleWrites.push({ method: req.method, eventId });
+      return res.json(updated);
+    }
+    if (req.method === 'DELETE') {
+      googleEvents.delete(eventId);
+      googleWrites.push({ method: req.method, eventId });
+      return res.status(204).end();
+    }
     return res.json(event);
   });
   googleServer = await new Promise<Server>(resolve => {
@@ -125,10 +147,16 @@ beforeAll(async () => {
       provider_config: { clientId: 'delivery-client', clientSecret: 'delivery-secret', accessToken: graphTokens.access_token, refreshToken: graphTokens.refresh_token, tokenExpiresAt: new Date(Date.now() + Number(graphTokens.expires_in) * 1000).toISOString() },
     } as any,
   ];
+  vi.stubEnv('REDIS_PREFIX', routePrefix);
+  vi.stubEnv('REDIS_STREAM_BLOCKING_TIMEOUT', '100');
+  vi.stubEnv('SEARCH_INDEX_LIVE', 'true');
+  await registerCalendarSyncSubscriber();
+  await registerSearchIndexSubscriber();
 });
 
 afterAll(async () => {
   await unregisterCalendarSyncSubscriber();
+  await unregisterSearchIndexSubscriber();
   await getEventBus().close();
   vi.unstubAllEnvs();
   if (googleServer) await new Promise<void>(resolve => googleServer.close(() => resolve()));
@@ -138,8 +166,6 @@ afterAll(async () => {
 });
 
 it('delivers an EventBus schedule event through the real subscriber and sync service to both providers', async () => {
-  vi.stubEnv('REDIS_PREFIX', routePrefix);
-  vi.stubEnv('REDIS_STREAM_BLOCKING_TIMEOUT', '100');
   const bus = getEventBus();
   await registerCalendarSyncSubscriber(channel);
   const entryId = (globalThis as any).__calendarDeliveryEntryId as string;
@@ -148,15 +174,100 @@ it('delivers an EventBus schedule event through the real subscriber and sync ser
   await expect.poll(async () => db('calendar_event_mappings').where({ tenant, schedule_entry_id: entryId }).count('* as count').first().then(row => Number(row?.count)), { timeout: 15000 }).toBe(2);
   const mappings = await db('calendar_event_mappings').where({ tenant, schedule_entry_id: entryId });
   expect(mappings).toHaveLength(2);
-  const googleEvent = [...googleEvents.values()][0];
+  const googleMapping = mappings.find(mapping => mapping.calendar_provider_id === fixture.providers[0].id);
+  const graphMapping = mappings.find(mapping => mapping.calendar_provider_id === fixture.providers[1].id);
+  const googleEvent = googleEvents.get(googleMapping!.external_event_id);
   expect(googleEvent).toMatchObject({ summary: entryTitle, description: expect.stringContaining(`[Alga calendar: ${calendarName}]`) });
   expect(googleEvent.description).toContain('Bring the replacement router.');
   const graphResponse = await fetch(`${graphControl}/control/msgraph/state/calendar-events`);
   expect(graphResponse.ok).toBe(true);
   const graphEvents = (await graphResponse.json()).result;
-  expect(graphEvents).toHaveLength(1);
-  expect(graphEvents[0]).toMatchObject({ subject: entryTitle, categories: [`Alga calendar: ${calendarName}`] });
-  expect(graphEvents[0].body.content).toContain(`[Alga calendar: ${calendarName}]`);
-  expect(graphEvents[0].body.content).toContain('Bring the replacement router.');
+  const graphEvent = graphEvents.find((event: { id: string }) => event.id === graphMapping!.external_event_id);
+  expect(graphEvent).toMatchObject({ subject: entryTitle, categories: [`Alga calendar: ${calendarName}`] });
+  expect(graphEvent.body.content).toContain(`[Alga calendar: ${calendarName}]`);
+  expect(graphEvent.body.content).toContain('Bring the replacement router.');
   expect(new Set(mappings.map(row => row.calendar_provider_id))).toEqual(new Set(fixture.providers.map(provider => provider.id)));
+});
+
+it.each([
+  {
+    scope: IEditScope.SINGLE, count: 4, removed: 14, retained: [13, 15, 16],
+    recurrence: ['RRULE:FREQ=DAILY;COUNT=4', 'EXDATE;VALUE=DATE:20270314'],
+  },
+  {
+    scope: IEditScope.SINGLE, count: 4, removed: 13, retained: [14, 15, 16],
+    recurrence: ['RRULE:FREQ=DAILY;COUNT=4', 'EXDATE;VALUE=DATE:20270313'],
+  },
+  {
+    scope: IEditScope.FUTURE, count: 4, removed: 15, retained: [13, 14],
+    recurrence: ['RRULE:FREQ=DAILY;UNTIL=20270314'],
+  },
+  { scope: IEditScope.FUTURE, count: 4, removed: 13, retained: [], recurrence: null },
+  { scope: IEditScope.SINGLE, count: 1, removed: 13, retained: [], recurrence: null },
+  { scope: IEditScope.ALL, count: 4, removed: 14, retained: null, recurrence: null },
+])('syncs the existing Google event after $scope deletion from day $removed of a $count-slot series', async ({
+  scope, count, removed, retained, recurrence,
+}) => {
+  const day = (date: number) => new Date(Date.UTC(2027, 2, date));
+  const start = day(13);
+  const through = day(20);
+  const entry = await ScheduleEntry.create(db, tenant, {
+    title: 'All-day maintenance', scheduled_start: start, scheduled_end: day(14),
+    status: 'scheduled', work_item_type: 'ad_hoc', is_all_day: true, is_recurring: true,
+    recurrence_pattern: { startDate: start, frequency: 'daily', interval: 1, count, timeZone: 'America/New_York' },
+  }, { assignedUserIds: [userId] });
+  const mappings = () => tenantDb(db, tenant).table('calendar_event_mappings').where('schedule_entry_id', entry.entry_id);
+  const searchDoc = () => tenantDb(db, tenant).table('app_search_index')
+    .where({ object_id: entry.entry_id, object_type: 'schedule_entry' }).first('indexed_at');
+  const google = fixture.providers[0];
+  await publishWorkflowEvent({
+    eventType: 'SCHEDULE_ENTRY_CREATED',
+    payload: buildScheduleEntryCreatedPayload({ entryId: entry.entry_id, userId, changes: { assignedUserIds: [userId] } }),
+    ctx: { tenantId: tenant, actor: { actorType: 'USER', actorUserId: userId } },
+  }, { strict: true });
+  await expect.poll(async () => (await mappings()).length, { timeout: 10000 }).toBe(fixture.providers.length);
+  await expect.poll(searchDoc, { timeout: 10000 }).toBeDefined();
+  const indexedBefore = (await searchDoc()).indexed_at.getTime();
+  const googleMapping = await mappings().where('calendar_provider_id', google.id).first();
+  const eventId = googleMapping.external_event_id;
+  expect(googleEvents.get(eventId).recurrence).toEqual([`RRULE:FREQ=DAILY;COUNT=${count}`]);
+
+  const actor = await tenantDb(db, tenant).table<IUserWithRoles>('users').where('user_id', userId).first();
+  const writesBefore = googleWrites.length;
+  const occurrenceId = `${entry.entry_id}_${day(removed).getTime()}`;
+  const deleted = await runWithTenant(tenant, () => runWithApiKeyUser({ ...actor!, roles: [] },
+    () => deleteScheduleEntry(occurrenceId, scope)));
+  expect(deleted).toMatchObject({ success: true, deleted: true });
+
+  const saved = await ScheduleEntry.get(db, tenant, entry.entry_id);
+  const expected = retained?.map(day);
+  if (retained === null) {
+    expect(saved).toBeUndefined();
+    await expect.poll(searchDoc, { timeout: 10000 }).toBeUndefined();
+  } else {
+    expect(saved).toBeDefined();
+    expect(expandScheduleEntryOccurrences(saved!, start, through, [])).toEqual(expected);
+    await expect.poll(async () => (await searchDoc())?.indexed_at.getTime(), { timeout: 10000 })
+      .toBeGreaterThan(indexedBefore);
+  }
+
+  if (recurrence) {
+    await expect.poll(() => googleEvents.get(eventId)?.recurrence, { timeout: 10000 }).toEqual(recurrence);
+    const providerEvent = await new GoogleCalendarAdapter(google).getEvent(eventId);
+    expect(providerEvent).toMatchObject({ start: { date: '2027-03-13' }, end: { date: '2027-03-14' } });
+    const imported = await mapExternalEventToScheduleEntry(providerEvent, tenant, 'google');
+    expect(imported.is_all_day).toBe(true);
+    expect(expandScheduleEntryOccurrences({
+      scheduled_start: new Date(imported.scheduled_start!),
+      is_all_day: imported.is_all_day,
+      recurrence_pattern: imported.recurrence_pattern,
+    }, start, through, [])).toEqual(expected);
+    expect(await mappings().where('calendar_provider_id', google.id)).toMatchObject([{
+      id: googleMapping.id, external_event_id: eventId, sync_status: 'synced',
+    }]);
+  } else {
+    await expect.poll(async () => await mappings(), { timeout: 10000 }).toEqual([]);
+    expect(googleEvents.has(eventId)).toBe(false);
+  }
+  expect(googleWrites.slice(writesBefore)).toEqual([{ method: recurrence ? 'PUT' : 'DELETE', eventId }]);
 });

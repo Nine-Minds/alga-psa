@@ -289,6 +289,8 @@ async function handleScheduleEntryDeleted(event: ScheduleEntryDeletedEvent): Pro
     return;
   }
 
+  // LEVERAGE: pattern virtual-schedule-entry-id — older occurrence events carry the master UUID with an epoch suffix.
+  const masterEntryId = entryId.split('_', 1)[0];
   try {
     await runWithTenant(tenantId, async () => {
       logger.info('[CalendarSyncSubscriber] Handling SCHEDULE_ENTRY_DELETED event', {
@@ -316,6 +318,11 @@ async function handleScheduleEntryDeleted(event: ScheduleEntryDeletedEvent): Pro
       if (!syncService) {
         syncService = new CalendarSyncService();
       }
+
+      const { knex } = await createTenantKnex();
+      const master = await tenantDb(knex, tenantId).table('schedule_entries')
+        .where('entry_id', masterEntryId)
+        .first('entry_id');
 
       for (const provider of providers) {
         if (provider.tenant !== tenantId) {
@@ -351,23 +358,32 @@ async function handleScheduleEntryDeleted(event: ScheduleEntryDeletedEvent): Pro
         }
 
         try {
-          const result = await syncService.deleteScheduleEntry(entryId, provider.id, 'all');
+          if (!master) {
+            await syncService.removeProviderCopy(masterEntryId, provider.id);
+            logger.info('[CalendarSyncSubscriber] Removed deleted schedule entry from calendar provider', {
+              entryId: masterEntryId,
+              calendarProviderId: provider.id
+            });
+            continue;
+          }
+
+          const result = await syncService.syncScheduleEntryToExternal(masterEntryId, provider.id);
 
           if (result.success) {
-            logger.info('[CalendarSyncSubscriber] Deleted schedule entry from calendar provider', {
-              entryId,
+            logger.info('[CalendarSyncSubscriber] Reconciled schedule series after deletion', {
+              entryId: masterEntryId,
               calendarProviderId: provider.id
             });
           } else {
-            logger.warn('[CalendarSyncSubscriber] Failed to delete schedule entry from calendar provider', {
-              entryId,
+            logger.warn('[CalendarSyncSubscriber] Failed to reconcile schedule series after deletion', {
+              entryId: masterEntryId,
               calendarProviderId: provider.id,
               error: result.error
             });
           }
         } catch (error: any) {
-          logger.error('[CalendarSyncSubscriber] Error deleting schedule entry from calendar provider', {
-            entryId,
+          logger.error('[CalendarSyncSubscriber] Error syncing schedule entry deletion to calendar provider', {
+            entryId: masterEntryId,
             calendarProviderId: provider.id,
             error: error.message || error
           });
