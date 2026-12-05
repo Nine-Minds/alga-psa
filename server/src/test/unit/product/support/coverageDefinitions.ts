@@ -233,15 +233,24 @@ export interface AnalyzedEntry { entry: Entry; summary: Summary }
 export const OPAQUE_PATH = /(^|\/)(packages\/(auth|authorization|db)|shared\/(db|core)|server\/src\/lib\/(auth|db)|server\/src\/lib\/api\/middleware)\//;
 
 /**
- * Recipient-authorization modules: they decide what a notification's RECIPIENT may be told and return
- * only that decision (a recipient classification, an audience, an admission), never a covered row. Their
- * own reads (the S33 boundary reads `tickets.client_id`/`board_id`, `comments`, `comment_threads` to
- * place a seat technician) are therefore not what the caller does with tenant data, exactly as for
- * `OPAQUE_PATH`. Opaque, NOT an authorization entry point: reaching one gates nothing for the caller,
- * so an action's own covered reads stay visible and still need a real entry point.
- * Each file listed here must export no function that returns a covered table's rows.
+ * Modules whose own reads answer a question *about* the caller's request rather than returning any of
+ * the caller's data, exactly as for `OPAQUE_PATH`. Opaque, NOT an authorization entry point: reaching
+ * one gates nothing for the caller, so an action's own covered reads stay visible and still need a real
+ * entry point. Each file listed here must export no function that returns a covered table's rows.
+ *
+ *   `shared/lib/notificationAudience.ts` — recipient authorization: it decides what a notification's
+ *   RECIPIENT may be told and returns only that decision (a recipient classification, an audience, an
+ *   admission). Its own reads (the S33 boundary reads `tickets.client_id`/`board_id`, `comments`,
+ *   `comment_threads` to place a seat technician) are not what the caller does with tenant data.
+ *
+ *   `packages/ui/src/lib/i18n/serverOnly.ts` — localization: `getServerTranslation` resolves which
+ *   language to answer in and returns a `t`. Its chain reads `user_preferences`, then `clients` for
+ *   `properties.defaultLocale`, then `tenant_settings` — one column of one row, by an id the caller
+ *   already holds, and the only thing it can return is a locale string. Every server action that words
+ *   a message is otherwise charged with a `clients` read it never makes.
  */
 export const OPAQUE_FILES: ReadonlySet<string> = new Set([
+  'packages/ui/src/lib/i18n/serverOnly.ts',
   'shared/lib/notificationAudience.ts',
 ]);
 
