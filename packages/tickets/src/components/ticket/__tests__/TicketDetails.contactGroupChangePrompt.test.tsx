@@ -299,6 +299,12 @@ vi.mock('../TicketProperties', () => ({
       <button type="button" onClick={() => onChangeContactGroup?.('group-1')}>
         set-group
       </button>
+      <button type="button" onClick={() => onChangeContactGroup?.(null)}>
+        clear-group
+      </button>
+      <button type="button" onClick={() => onChangeContact(null)}>
+        clear-contact
+      </button>
       <button
         type="button"
         onClick={() => {
@@ -375,12 +381,12 @@ const statusOptions = [
 const board = { board_id: 'board-1', board_name: 'Board', enable_live_ticket_timer: false };
 const noSuppression = { suppressContactNotifications: false, suppressInternalNotifications: false };
 
-function renderDetails(dontNotifyCustomer = false) {
+function renderDetails(dontNotifyCustomer = false, initialTicket = baseTicket) {
   render(
     <TicketNotificationDefaultsProvider dontNotifyCustomer={dontNotifyCustomer}>
       <TicketDetails
         bootstrap={entryLayoutBootstrap}
-        initialTicket={baseTicket}
+        initialTicket={initialTicket}
         initialBoard={board}
         initialComments={[]}
         statusOptions={statusOptions}
@@ -477,6 +483,29 @@ describe('TicketDetails contact group change notification prompt', () => {
         undefined,
       ),
     );
+    expect(updateTicketMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('group clearing asks before writing null and leaves the contact untouched', async () => {
+    renderDetails(false, { ...baseTicket, contact_name_id: 'contact-1', contact_group_id: 'group-1' });
+    fireEvent.click(await screen.findByRole('button', { name: 'clear-group' }));
+    await waitFor(() => expect(promptElement('-confirm')).not.toBeNull());
+    expect(updateTicketMock).not.toHaveBeenCalled();
+    fireEvent.click(promptElement('-confirm')!);
+    await waitFor(() =>
+      expect(updateTicketMock).toHaveBeenCalledWith('ticket-1', { contact_group_id: null }, undefined),
+    );
+  });
+
+  it('updates local contact state after clearing so clearing again is a no-op', async () => {
+    renderDetails(false, { ...baseTicket, contact_name_id: 'contact-1', contact_group_id: 'group-1' });
+    fireEvent.click(await screen.findByRole('button', { name: 'clear-contact' }));
+    await waitFor(() => expect(promptElement('-confirm')).not.toBeNull());
+    fireEvent.click(promptElement('-confirm')!);
+    await waitFor(() => expect(promptElement('-confirm')).toBeNull());
+    expect(updateTicketMock).toHaveBeenCalledWith('ticket-1', { contact_name_id: null }, undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'clear-contact' }));
+    expect(promptElement('-confirm')).toBeNull();
     expect(updateTicketMock).toHaveBeenCalledTimes(1);
   });
 });
