@@ -59,9 +59,33 @@ export function getScheduleOccurrenceDeliveryEntryId(entry: ScheduleOccurrenceId
   return entry.recurrence_series_id ?? entry.entry_id;
 }
 
+/** Materialize the fallback identity and any extracted slot before replacing a master. */
+function materializeScheduleDeliveryRanges(entry: ScheduleOccurrenceIdentity): ScheduleDeliveryRange[] {
+  const ranges = entry.recurrence_delivery_ranges ?? [];
+  const firstBoundary = ranges[0]?.startsAt;
+  if (firstBoundary === null) return ranges;
+
+  const originalSlot = entry.recurrence_occurrence_start;
+  const inheritedId = entry.recurrence_series_id;
+  const defaultId = originalSlot == null ? inheritedId ?? entry.entry_id : entry.entry_id;
+  const prefix: ScheduleDeliveryRange[] = [{ startsAt: null, entryId: defaultId }];
+
+  if (originalSlot != null && inheritedId) {
+    const startsAt = new Date(originalSlot).getTime();
+    if (startsAt < (firstBoundary ?? Infinity)) {
+      // Occurrence starts use integer milliseconds, so the inherited key covers one start.
+      prefix.push({ startsAt, entryId: inheritedId });
+      if (startsAt + 1 !== firstBoundary) {
+        prefix.push({ startsAt: startsAt + 1, entryId: defaultId });
+      }
+    }
+  }
+  return [...prefix, ...ranges];
+}
+
 function splitScheduleDeliveryRanges(entry: ScheduleOccurrenceIdentity, start: Date) {
   const startsAt = start.getTime();
-  const ranges = entry.recurrence_delivery_ranges ?? [];
+  const ranges = materializeScheduleDeliveryRanges(entry);
   // Each half keeps the old keys inside its portion of the timeline.
   // If the rules later expand across the split, each half uses its own keys there.
   return {
@@ -687,6 +711,8 @@ const ScheduleEntry = {
               .where('entry_id', masterEntryId)
               .update({
                 recurrence_pattern: JSON.stringify(futureOriginalPattern),
+                recurrence_series_id: null,
+                recurrence_occurrence_start: null,
                 recurrence_delivery_ranges: JSON.stringify(deliveryRanges.before),
               });
 
@@ -980,9 +1006,7 @@ const ScheduleEntry = {
                   tenant,
                   recurrence_pattern: JSON.stringify(newPattern),
                   is_recurring: true,
-                  recurrence_series_id: originalEntry.recurrence_series_id ?? masterEntryId,
-                  recurrence_delivery_ranges: originalEntry.recurrence_delivery_ranges
-                    ? JSON.stringify(originalEntry.recurrence_delivery_ranges) : null,
+                  recurrence_delivery_ranges: JSON.stringify(materializeScheduleDeliveryRanges(originalEntry)),
                   is_private: originalEntry.is_private,
                   calendar_id: originalEntry.calendar_id ?? null,
                   is_all_day: originalEntry.is_all_day,

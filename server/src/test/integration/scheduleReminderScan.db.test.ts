@@ -361,6 +361,57 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
       .toEqual([user, added].sort());
   });
 
+  it.each(['Edit Future', 'delete by master ID'])('keeps converted recurring reminders independent after %s', async (replacement) => {
+    const extractedStart = shift(START, 1440);
+    const nextStart = shift(extractedStart, 1440);
+    const pattern: IRecurrencePattern = { startDate: START, frequency: 'daily', interval: 1, timeZone: 'UTC', count: 4 };
+    const master = await entry({ pattern });
+    await scan(shift(extractedStart, -15));
+    const [originalClaim] = await ledgers();
+
+    const extracted = await ScheduleEntry.update(db, tenant, `${master}_${extractedStart.getTime()}`,
+      { title: 'Extracted appointment' }, IEditScope.SINGLE);
+    const extractedId = extracted!.entry_id;
+    await ScheduleEntry.update(db, tenant, extractedId, {
+      recurrence_pattern: { ...pattern, startDate: extractedStart },
+    });
+    await scan(shift(extractedStart, -14));
+    expect(await ledgers()).toEqual([originalClaim]);
+
+    if (replacement === 'Edit Future') {
+      await ScheduleEntry.update(db, tenant, `${extractedId}_${extractedStart.getTime()}`,
+        { title: 'Future appointment' }, IEditScope.FUTURE);
+    } else {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(extractedStart);
+      await expect(ScheduleEntry.delete(db, tenant, extractedId, IEditScope.SINGLE)).resolves.toBe(true);
+      vi.useRealTimers();
+    }
+    await scan(shift(extractedStart, -13));
+    expect(await ledgers()).toEqual([originalClaim]);
+
+    const calendar = await ScheduleEntry.getAll(db, tenant, nextStart, nextStart);
+    expect(calendar).toHaveLength(2);
+    const replacementId = calendar.find((row) => row.original_entry_id !== master)?.original_entry_id;
+    expect(replacementId).toBeTruthy();
+    expect(replacementId).not.toBe(extractedId);
+
+    const due = shift(nextStart, -15);
+    for (const delay of [0, 1, 2]) await scan(shift(due, delay));
+    const rows = await notifications();
+    expect(rows).toHaveLength(3);
+    const claims = await ledgers();
+    expect(claims).toHaveLength(3);
+    expect(claims).toContainEqual(originalClaim);
+    for (const [entryId, deliveryId] of [[master, master], [replacementId!, extractedId]]) {
+      const notification = rows.find((row) => row.metadata.entryId === entryId && row.metadata.occurrenceStart === nextStart.toISOString());
+      expect(notification).toMatchObject({ user_id: user, link: buildScheduleEntryLink(entryId, nextStart) });
+      expect(claims.find((claim) => claim.notification_id === notification!.internal_notification_id)).toMatchObject({
+        entry_id: deliveryId, occurrence_start: nextStart, user_id: user, lead_minutes: 15, state: 'sent',
+      });
+    }
+  });
+
   it.each([4, 3])('keeps sent keys and applies a Future split with requested COUNT %i', async (requestedCount) => {
     const day = (offset: number) => shift(START, offset * 1440);
     const pattern: IRecurrencePattern = { startDate: START, frequency: 'daily', interval: 1, timeZone: 'UTC', count: 4, exceptions: [day(1)] };
