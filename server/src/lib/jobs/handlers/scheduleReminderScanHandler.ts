@@ -107,7 +107,7 @@ export async function purgeExpiredScheduleReminderDeliveries(knex: Knex, discove
   }
 }
 
-type ReminderScheduleEntry = IScheduleEntry & ScheduleOccurrenceIdentity;
+type ReminderScheduleEntry = IScheduleEntry & ScheduleOccurrenceIdentity & { tenant: string };
 
 interface ReminderCandidate {
   source: Pick<IScheduleEntry, 'entry_id' | 'work_item_type' | 'work_item_id'>;
