@@ -11,14 +11,21 @@
  * Boundaries are counted in whole calendar days and are inclusive on the upper
  * edge: a warranty ending exactly 30 days from today is in `d30`, one ending in
  * 31 days is in `d60`. A warranty whose end date has passed is `expired`; one
- * ending today has not, which is the reading `classifyWarrantyEnd` already uses
- * on the asset screens, so one device cannot be "expiring" there and "expired"
- * here on the same day.
+ * ending today has not — the same reading `classifyWarrantyEnd` uses on the
+ * asset screens, so the two agree on where the edge falls.
  *
  * `warranty_end_date` is a timestamptz written at UTC midnight, so a `Date`
  * handed over by pg is read through its UTC calendar parts — the repo's
  * utc-calendar-date pattern. Reading local parts would move a device a day on
  * every host west of Greenwich.
+ *
+ * Which day counts as "today" is the one thing these reports and the asset
+ * screens do not share: the reports measure from the UTC calendar day, while
+ * `classifyWarrantyEnd` measures from `getCurrentDateInUserTimeZone()`. For a
+ * tenant far from UTC, a device on the last day of its cover can therefore read
+ * `expired` on a report and "expiring" on its asset page, and the report's
+ * stated "as of" date can be the viewer's yesterday or tomorrow. The report
+ * prints the date it measured from so the reading is at least self-describing.
  */
 
 import type { TenantTier } from '../constants/tenantTiers';
