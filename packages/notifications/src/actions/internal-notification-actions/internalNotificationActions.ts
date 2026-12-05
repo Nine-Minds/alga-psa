@@ -316,36 +316,48 @@ export const getNotificationsAction = withAuth(async (
       query = query.where({ category: request.category });
     }
 
-    // One aggregate answers the filtered total, the unread badge and the unread-high badge (the
-    // latter so the bell can render high-only without another round trip). The badges ignore the
+    // The page rows are read first. An unfiltered first page that is not full holds every visible row, so its
+    // total and both badges come from the rows and the aggregate is skipped; a full page, a later page or a
+    // filtered request asks one aggregate for the filtered total, the unread badge and the unread-high badge
+    // (the latter so the bell can render high-only without another round trip). The badges ignore the
     // request filters; only the total honours them.
-    const totalFilter: string[] = [];
-    const totalBindings: unknown[] = [];
-    if (request.is_read !== undefined) {
-      totalFilter.push('is_read = ?');
-      totalBindings.push(request.is_read);
-    }
-    if (request.category) {
-      totalFilter.push('category = ?');
-      totalBindings.push(request.category);
-    }
-    const [counts] = await tenantScopedTable(trx, 'internal_notifications', tenant)
-      .where({ user_id: userId })
-      .whereNull('deleted_at')
-      .select(
-        trx.raw(`count(*) filter (where ${totalFilter.length ? totalFilter.join(' and ') : 'true'}) as total_count`, totalBindings as any),
-        trx.raw('count(*) filter (where is_read = false) as unread_count'),
-        trx.raw("count(*) filter (where is_read = false and priority = 'high') as unread_high_count"),
-      );
-    const totalCount = counts?.total_count ?? 0;
-    const unreadCount = counts?.unread_count ?? 0;
-    const unreadHighCount = counts?.unread_high_count ?? 0;
-
-    // Get notifications
     const notifications = await query
       .orderBy('created_at', 'desc')
       .limit(limit)
       .offset(offset);
+
+    let totalCount: number | string;
+    let unreadCount: number | string;
+    let unreadHighCount: number | string;
+    const unfiltered = request.is_read === undefined && !request.category;
+    if (unfiltered && offset === 0 && notifications.length < limit) {
+      totalCount = notifications.length;
+      unreadCount = notifications.filter((row: { is_read: boolean | null }) => row.is_read === false).length;
+      unreadHighCount = notifications.filter((row: { is_read: boolean | null; priority: string }) =>
+        row.is_read === false && row.priority === 'high').length;
+    } else {
+      const totalFilter: string[] = [];
+      const totalBindings: unknown[] = [];
+      if (request.is_read !== undefined) {
+        totalFilter.push('is_read = ?');
+        totalBindings.push(request.is_read);
+      }
+      if (request.category) {
+        totalFilter.push('category = ?');
+        totalBindings.push(request.category);
+      }
+      const [counts] = await tenantScopedTable(trx, 'internal_notifications', tenant)
+        .where({ user_id: userId })
+        .whereNull('deleted_at')
+        .select(
+          trx.raw(`count(*) filter (where ${totalFilter.length ? totalFilter.join(' and ') : 'true'}) as total_count`, totalBindings as any),
+          trx.raw('count(*) filter (where is_read = false) as unread_count'),
+          trx.raw("count(*) filter (where is_read = false and priority = 'high') as unread_high_count"),
+        );
+      totalCount = counts?.total_count ?? 0;
+      unreadCount = counts?.unread_count ?? 0;
+      unreadHighCount = counts?.unread_high_count ?? 0;
+    }
 
     return {
       notifications,

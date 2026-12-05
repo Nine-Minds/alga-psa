@@ -116,6 +116,9 @@ export default async function MspLayout({
 
   // One read answers the tenant's product and the user's principal kind: the route guard, the menu and the
   // action guards all decide from this principal.
+  // The date format needs only the session, so it starts beside the principal lookup rather than after it.
+  // Its fallback is built in, and the route guard below still runs before anything is rendered.
+  const dateFormatRequest = getDateFormatPreference().catch(() => SYSTEM_DATE_FORMAT);
   const principal = await getCurrentProductPrincipal();
   const productCode = principal.productCode;
 
@@ -201,7 +204,7 @@ export default async function MspLayout({
     localeRequest,
     selfHostRequest,
     getTenantDefaultCurrencyCode().catch(() => 'USD'),
-    getDateFormatPreference().catch(() => SYSTEM_DATE_FORMAT),
+    dateFormatRequest,
     getDontNotifyCustomerDefaultAction().catch(() => false),
     tenantId
       ? loadMspWhiteLabel(tenantId)

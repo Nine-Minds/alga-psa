@@ -287,6 +287,29 @@ describe('Internal notification CRUD (integration)', () => {
     expect(typeof unreadIntegration.unread_high).toBe('number');
   });
 
+  it('derives the badges from a short unfiltered first page and counts for full or later pages', async () => {
+    const empty = await getNotificationsAction({ tenant: testTenantId, user_id: testUserId, limit: 5 });
+    expect(empty).toMatchObject({ total: 0, unread_count: 0, unread_high: 0, has_more: false });
+
+    const first = await createNotification({ category: 'integration' });
+    await createNotification({ category: 'other' });
+    await createNotification({ category: 'other' });
+    await markAsReadAction(testTenantId, testUserId, first!.internal_notification_id);
+
+    const short = await getNotificationsAction({ tenant: testTenantId, user_id: testUserId, limit: 5 });
+    expect(short.notifications).toHaveLength(3);
+    expect(short).toMatchObject({ total: 3, unread_count: 2, has_more: false });
+
+    // Exactly full: the aggregate answers, and has_more reflects nothing beyond.
+    const full = await getNotificationsAction({ tenant: testTenantId, user_id: testUserId, limit: 3 });
+    expect(full).toMatchObject({ total: 3, unread_count: 2, has_more: false });
+
+    // A later page past the end still reports the badges.
+    const later = await getNotificationsAction({ tenant: testTenantId, user_id: testUserId, limit: 3, offset: 3 });
+    expect(later.notifications).toHaveLength(0);
+    expect(later).toMatchObject({ total: 3, unread_count: 2 });
+  });
+
   it('returns unread counts with category breakdown', async () => {
     await createNotification({ category: 'integration' });
     const readNotification = await createNotification({ category: 'integration' });
