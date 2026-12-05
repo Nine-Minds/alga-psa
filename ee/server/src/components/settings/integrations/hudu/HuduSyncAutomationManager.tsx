@@ -148,11 +148,17 @@ export default function HuduSyncAutomationManager() {
     }
   };
 
-  const lastRunText = () => {
+  const lastRunText = (hasPhaseLines: boolean) => {
     const last = status?.lastSync;
     const at = status?.lastFullSyncAt;
     if (!last || !at) {
-      return t('integrations.hudu.settings.sync.neverRun', { defaultValue: 'No tenant-wide run yet.' });
+      // A contact/KB-only run leaves the asset phase (and last_full_sync_at)
+      // untouched, so there is nothing to say about assets yet — the phase
+      // lines below carry what did run. Claiming "no run yet" over them would
+      // be false.
+      return hasPhaseLines
+        ? null
+        : t('integrations.hudu.settings.sync.neverRun', { defaultValue: 'No tenant-wide run yet.' });
     }
     // These counters are the ASSET phase only. The contact and KB phases keep
     // their own counters (see lastPhaseText) so a run that created 40 contacts
@@ -201,6 +207,9 @@ export default function HuduSyncAutomationManager() {
     return lines.length > 0 ? lines : null;
   };
 
+  const phaseLines = lastPhaseText();
+  const assetLine = lastRunText(Boolean(phaseLines));
+
   return (
     <Card id="hudu-sync-automation">
       <CardHeader>
@@ -226,10 +235,12 @@ export default function HuduSyncAutomationManager() {
           </Alert>
         )}
 
-        <p id="hudu-sync-last-run" className="text-sm text-muted-foreground">
-          {lastRunText()}
-        </p>
-        {lastPhaseText()?.map((line, index) => (
+        {assetLine && (
+          <p id="hudu-sync-last-run" className="text-sm text-muted-foreground">
+            {assetLine}
+          </p>
+        )}
+        {phaseLines?.map((line, index) => (
           <p
             key={line}
             id={`hudu-sync-last-run-phase-${index}`}

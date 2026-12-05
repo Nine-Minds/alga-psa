@@ -47,6 +47,12 @@ export interface HuduKbSyncCounts {
   failed: number;
 }
 
+export interface HuduTenantSyncPhaseFlags {
+  assets: boolean;
+  contacts: boolean;
+  kb: boolean;
+}
+
 export interface HuduTenantSyncSummary {
   sync_type: 'import' | 'sync';
   started_at: string;
@@ -60,6 +66,7 @@ export interface HuduTenantSyncSummary {
   errors: string[];
   contacts?: HuduContactSyncCounts;
   kb?: HuduKbSyncCounts;
+  phases?: HuduTenantSyncPhaseFlags;
 }
 
 export interface RunHuduTenantSyncOptions {
@@ -84,5 +91,10 @@ export async function runHuduTenantSync(
     items_failed: 0,
     stale: 0,
     errors: [],
+    phases: {
+      assets: options.phases?.assets ?? true,
+      contacts: options.phases?.contacts ?? true,
+      kb: options.phases?.kb ?? true,
+    },
   };
 }

@@ -26,6 +26,8 @@ import {
   huduFieldsChanged,
   writeHuduAssetAttributes,
 } from './assetAttributes';
+import { contactDesignatedLayoutIds, parseAssetLayoutTypeMap } from './assetLayoutMapShared';
+import { getHuduIntegration } from './huduIntegrationRepository';
 
 export type HuduAssetSyncResult =
   | { state: 'ok'; updated: number; unchanged: number; stale: number; rmmSkipped: number; syncedAt: string }
@@ -58,6 +60,50 @@ function huduSyncUserMessage(error: unknown, errorKind?: HuduErrorKind): { error
       return { error: 'Unable to sync Hudu assets. Check the Hudu connection and try again.', errorKind: kind };
     default:
       return { error: 'Unable to sync Hudu assets. Check the Hudu connection and try again.' };
+  }
+}
+
+/**
+ * Report assets that were imported from a layout now designated "contacts".
+ *
+ * The import path refuses those layouts (`layout_contacts`), but a tenant that
+ * imported People assets as devices BEFORE designating the layout still has
+ * them, and the contact sync now also keeps a contact for each of those people
+ * — two records for one person. Nothing here is destructive, and deciding
+ * which copy to keep is the tenant's call, so this only names them in the log
+ * instead of silently refreshing both halves with no trace.
+ */
+async function warnOnContactLayoutAssets(
+  knex: Knex,
+  tenant: string,
+  clientId: string,
+  mappingRows: Array<{ alga_entity_id: string; external_entity_id: string }>,
+  huduAssetById: Map<string, HuduAsset>
+): Promise<void> {
+  try {
+    const row = await getHuduIntegration(knex, tenant);
+    const designated = new Set(contactDesignatedLayoutIds(parseAssetLayoutTypeMap(row?.settings)));
+    if (designated.size === 0) return;
+
+    const overlapping = mappingRows.filter((mapping) => {
+      const layoutId = huduAssetById.get(mapping.external_entity_id)?.asset_layout_id;
+      return layoutId !== undefined && layoutId !== null && designated.has(Number(layoutId));
+    });
+    if (overlapping.length === 0) return;
+
+    logger.warn('[HuduAssetSyncCore] mapped assets come from a contact-designated layout', {
+      tenant,
+      clientId,
+      assets: overlapping.length,
+      assetIds: overlapping.slice(0, 10).map((mapping) => mapping.alga_entity_id),
+      hint: 'These people are also synced as contacts; clear the asset mappings so each person exists once.',
+    });
+  } catch (error) {
+    logger.warn('[HuduAssetSyncCore] could not check the contact-layout overlap', {
+      tenant,
+      clientId,
+      error: toErrorMessage(error),
+    });
   }
 }
 
@@ -192,6 +238,8 @@ export async function syncHuduClientAssetsCore(
     }
 
     await touchHuduAssetMappingsSynced(knex, tenant, mappingRows.map((m) => m.id), syncedAt);
+
+    await warnOnContactLayoutAssets(knex, tenant, clientId, mappingRows, huduAssetById);
 
     logger.info('[HuduAssetSyncCore] sync completed', {
       tenant,

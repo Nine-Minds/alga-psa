@@ -16,6 +16,7 @@ const getHuduCompanyMappingRowsMock = vi.fn();
 const importUnmatchedCoreMock = vi.fn();
 const syncCoreMock = vi.fn();
 const setSyncRunStateMock = vi.fn();
+const getIntegrationMock = vi.fn();
 const resolveContactConfigMock = vi.fn();
 const contactCoreMock = vi.fn();
 const resolveKbConfigMock = vi.fn();
@@ -71,6 +72,7 @@ vi.mock('@ee/lib/integrations/hudu/kbSyncCore', async (importOriginal) => ({
 vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   setHuduSyncRunState: setSyncRunStateMock,
+  getHuduIntegration: getIntegrationMock,
 }));
 
 async function loadTenantSync() {
@@ -92,6 +94,7 @@ beforeEach(() => {
   });
   syncCoreMock.mockResolvedValue({ state: 'ok', updated: 1, unchanged: 0, stale: 0, rmmSkipped: 0, syncedAt: 'x' });
   setSyncRunStateMock.mockResolvedValue(undefined);
+  getIntegrationMock.mockResolvedValue({ tenant: TENANT, settings: {} });
   resolveContactConfigMock.mockResolvedValue(disabledContactConfig);
   resolveKbConfigMock.mockResolvedValue(disabledKbConfig);
   contactCoreMock.mockResolvedValue({
@@ -328,5 +331,83 @@ describe('runHuduTenantSync: Phase 3 contact + KB phases', () => {
     expect(contactCoreMock).toHaveBeenCalledTimes(2);
     // The KB config is not even read when the phase is switched off.
     expect(resolveKbConfigMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('runHuduTenantSync: a phase-scoped run never rewrites another phase', () => {
+  /** What the last full (asset) run left in settings.last_sync. */
+  const storedAssetRun = {
+    sync_type: 'import' as const,
+    started_at: '2026-12-04T09:00:00.000Z',
+    completed_at: '2026-12-04T09:05:00.000Z',
+    clients: 2,
+    items_created: 31,
+    items_updated: 7,
+    items_skipped: 4,
+    items_failed: 1,
+    stale: 2,
+    errors: [],
+    kb: {
+      created: 9,
+      updated: 1,
+      pushedCreated: 0,
+      pushedUpdated: 0,
+      skipped: 0,
+      stale: 0,
+      conflicts: 0,
+      failed: 0,
+    },
+  };
+
+  beforeEach(() => {
+    getIntegrationMock.mockResolvedValue({ tenant: TENANT, settings: { last_sync: storedAssetRun } });
+    resolveContactConfigMock.mockResolvedValue({
+      settings: { ...disabledContactConfig.settings, enabled: true, layout_ids: [21] },
+      layoutIds: [21],
+      baseUrl: null,
+    });
+  });
+
+  it('keeps the asset counters (and last_full_sync_at) of the last asset run', async () => {
+    const { runHuduTenantSync } = await loadTenantSync();
+
+    const summary = await runHuduTenantSync(TENANT, {
+      importNew: false,
+      actorUserId: 'clicker',
+      phases: { assets: false, contacts: true, kb: false },
+    });
+
+    // The asset phase did not run, so its numbers are the stored ones — not the
+    // zeroes this run produced, which is what the automation card used to show.
+    expect(summary).toMatchObject({
+      items_created: 31,
+      items_updated: 7,
+      items_skipped: 4,
+      items_failed: 1,
+      phases: { assets: false, contacts: true, kb: false },
+    });
+    expect(summary.contacts).toMatchObject({ created: 2 });
+    // ...and the KB phase, also scoped out, keeps its own last numbers.
+    expect(summary.kb).toMatchObject({ created: 9 });
+
+    // last_full_sync_at is the ASSET run's timestamp: a contacts-only run must
+    // not move it.
+    const last = setSyncRunStateMock.mock.calls.at(-1)?.[2];
+    expect(last.status).toBe('completed');
+    expect(last.lastFullSyncAt).toBeUndefined();
+  });
+
+  it('a full run stamps last_full_sync_at and reports every phase it ran', async () => {
+    const { runHuduTenantSync } = await loadTenantSync();
+
+    const summary = await runHuduTenantSync(TENANT, { importNew: true, actorUserId: 'clicker' });
+
+    expect(summary).toMatchObject({
+      items_created: 4,
+      phases: { assets: true, contacts: true, kb: false },
+    });
+    // A full run has nothing to carry forward, so the stored blob is not read.
+    expect(getIntegrationMock).not.toHaveBeenCalled();
+    expect(setSyncRunStateMock.mock.calls.at(-1)?.[2].lastFullSyncAt).toEqual(expect.any(String));
   });
 });

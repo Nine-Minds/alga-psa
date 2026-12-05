@@ -73,6 +73,40 @@ Two more rules in the same spirit:
   set, so the pull merges instead: a number already on the contact writes
   nothing, a new one is added as the default with every existing row kept
   (demoted to non-default). An office DID is never lost to a cell number.
+- **A dangling link is not a failure.** When the AlgaPSA contact (or document) a
+  link names has been deleted by hand, the row is flagged
+  `stale` + `alga_missing` once and skipped from then on. Counting it `failed`
+  reported a permanent failure on every later run, and re-creating the record
+  from Hudu would resurrect something the tenant deleted. The mirror case —
+  the Hudu person/article is gone — is skipped by the push (writing to the dead
+  id 404s on every run) and flagged by the end-of-run sweep.
+
+## 2b. The FIRST link decides by newest-wins, like every later run
+
+`two_way` resolves each record with `resolveSyncWinner`, which compares both
+sides' live `updated_at` against the pair recorded at the last sync. The run
+that *establishes* a link has no such pair, and that case has to be handled
+explicitly (`recordedSyncTimestamps`):
+
+- a link with **no fingerprint** in either direction has never synced, so both
+  recorded timestamps are reported as unknown and the decision falls back to
+  plain newest-wins on the live pair;
+- the recorded timestamps are only treated as history once `last_pull_hash` or
+  `last_push_hash` is there to say a sync really happened.
+
+Without that rule the half-stamped creation metadata (the pull writes Hudu's
+`updated_at` and no AlgaPSA one) made `algaChanged` true and `huduChanged`
+false for *any* live pair: the first `two_way` run pushed AlgaPSA's older
+values over the Hudu person it had just linked, with no conflict flag and no
+copy of what Hudu held. A contact the pull **creates** from a Hudu person is a
+second case of the same thing — it IS the projection, so both fingerprints are
+stamped immediately instead of letting the push write it straight back.
+
+The same run must also not fight itself: both cores keep their mapping caches
+coherent (`stamp` merges each metadata patch into the in-run maps), and the
+push reads the contact row as the pull left it. Handing the push the pre-pull
+copy defeated echo suppression entirely — for KB articles that meant
+re-asserting the lossy HTML round trip of an article nobody had edited.
 
 ## 3. People-layout designation
 
@@ -103,6 +137,13 @@ Consequences:
   reads; when it is empty the designated layouts from the layout map are used.
   Explicit ids win so an admin can narrow the sync without un-designating a
   layout.
+- Designating a layout does **not** retire assets a tenant already imported
+  from it (before the designation existed, that import was allowed). Those
+  people then exist twice: an asset AND a contact. Deleting one copy is the
+  tenant's call, not ours, so the asset sync keeps them fresh and names them in
+  a warning log (`mapped assets come from a contact-designated layout`,
+  with the asset ids and the hint to clear those asset mappings). Silently
+  refreshing both halves with no trace is what we are avoiding.
 
 ## 4. Field map + fingerprints
 
@@ -186,9 +227,26 @@ Accepted limits, stated up front:
 ## 6. Scope of the KB sync
 
 - `pull`: per mapped client, Hudu company articles → in-app documents, filed
-  under a `Hudu KB` folder path and associated to the client via
+  under the `/Hudu KB` folder path and associated to the client via
   `document_associations`. Optionally the central (no-company) KB as
   tenant-level documents, behind `kb_sync.include_central`.
+  - The folder path is **rooted**, like every other folder path in the
+    documents system (`/Contracts`, `/Assets/<id>`). The folder tree splits on
+    `/` and re-joins with a leading slash, and the list filters
+    `folder_path = '<path>' OR folder_path LIKE '<path>/%'`, so an unrooted
+    `Hudu KB` produced a `/Hudu KB` folder that matched none of the documents
+    stored in it: a folder that always read "0 documents" and showed nothing
+    when opened.
+  - An article whose link names **another** realm (it moved between Hudu
+    companies, or the client was re-mapped) is recognised and re-aligned, not
+    imported again. The realm-scoped mapping query alone could not see that
+    row, so the pull looks rows up by the fetched article ids as well; without
+    it the pull created a second document and then failed the link — one orphan
+    document per run, for ever.
+  - A pull that rewrites a document publishes `DOCUMENT_UPDATED`, drops the
+    cached preview (it is rendered from the block content) and, on create,
+    publishes `DOCUMENT_ASSOCIATED` like every other writer of
+    `document_associations` — workflows subscribe to it.
 - `push`: documents that already carry a Hudu mapping **in this realm**, plus
   (when `push_unmapped` is on) documents in the designated folder that belong
   to this realm. "Belong" is the whole safety rule:
@@ -218,6 +276,21 @@ Every reader of that summary reports the phases separately: the "Sync &
 automation" card labels the asset counters as assets and adds a line per phase
 (a run that created 40 contacts must not read "0 created"), and the job handler
 logs the phase counters too, since an unattended run is the one nobody watches.
+
+**A phase-scoped run never rewrites another phase's report.** `settings.last_sync`
+is one blob read by one card, so "sync contacts now" (`phases.assets = false`)
+would otherwise store a fresh blob whose asset counters are this run's zeroes —
+wiping what the last real asset run found and dating it now. Instead:
+
+- the summary records `phases: { assets, contacts, kb }` — what this run
+  actually covered;
+- a phase that was **scoped out** keeps the stored numbers (asset counters,
+  `contacts`, `kb`). A phase that is **disabled in settings** is a different
+  thing and stays absent;
+- `last_full_sync_at` moves only when the asset phase ran, so the card's
+  "Last run <at> — assets: …" line stays the asset run's own timestamp. When no
+  asset run has happened at all, the card says nothing about assets rather than
+  reporting zeroes or "no run yet" over a contact phase that did run.
 
 Pulled KB documents publish `DOCUMENT_UPDATED` so the search index picks them
 up. `Document.insert` and the block-content writes fire no events of their own
