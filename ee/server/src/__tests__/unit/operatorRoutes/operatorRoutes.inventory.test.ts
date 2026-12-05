@@ -91,7 +91,7 @@ const SAFE = new Set([
   '../../../../services/provisioning/types/tenant.schema',
   '../tenantManagementRouteErrors',
   '../../../tenantManagementRouteErrors',
-  'server/src/lib/reports/core/types', // type-only import
+  '@alga-psa/reporting/lib/reports/core/types', // type-only import
 ]);
 
 describe('operator route inventory', () => {
