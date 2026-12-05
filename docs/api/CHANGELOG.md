@@ -2,6 +2,51 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-04 — Ticket materials carry a billing mode, covering contract and asset ownership
+
+**Affected endpoints:** `GET /api/v1/tickets/{id}/materials`, `POST /api/v1/tickets/{id}/materials`
+
+A ticket material can now be recorded without being invoiced. Each row has a billing mode, and only `billable` rows are ever picked up by invoicing (the billing engine, quick ticket invoices, charge claims and manual invoice links all skip the others). Non-billable and contract-covered rows still consume stock and keep their cost and history.
+
+**Changes:**
+
+- `POST` accepts optional `billing_mode` (`billable` (default), `non_billable`, `contract_covered`), `contract_id` and `asset_ownership` (`client` or `msp`).
+- `non_billable` and `contract_covered` rows require `rate` 0; a positive rate is refused with `400` on `rate`. A billable row with `rate` 0 is still invoiced.
+- `contract_id` is only accepted with `contract_covered`, and must be an active contract assigned to the ticket's client; otherwise `400` on `contract_id`. A `contract_covered` row may omit the contract. Deleting the contract later clears `contract_id` and keeps the row's billing mode.
+- `asset_ownership` applies only to serial-numbered products that create an asset on delivery. It sets who owns the delivered asset; when omitted, the product's default asset ownership is used, and `client` when the product has none.
+- Material validation failures (billing combination, insufficient or reserved stock on `quantity`) now return `400` with the field path.
+- `GET` and the `POST` response include `billing_mode`, `contract_id`, `contract_name` and `asset_ownership`. `asset_ownership` is read from the delivered asset and is `null` for non-serialized materials or when no asset exists. The asset is created after the write commits, so the `POST` response can show `null` while a later `GET` returns the resolved value.
+- Ticket material responses no longer include `catalog_unit_cost` or `catalog_cost_currency`, matching project materials.
+
+## 2026-12-04 — Submit a service request on behalf of a client contact
+
+**New endpoints:** `GET /api/v1/service-requests/catalog`, `POST /api/v1/service-requests/{definitionId}/submissions`
+
+Technicians and integrations can now file a published service request for a client contact, as the MSP-side "Submit on behalf of" flow does in the web app. The contact is the requester, so the catalog and the request's audience rules are evaluated for the contact, not for the caller.
+
+**Changes:**
+
+- `GET /api/v1/service-requests/catalog?clientId=&contactId=` returns the published catalog exactly as that contact would see it in the client portal (`definitionId`, `title`, `description`, `icon`, `categoryId`, `categoryName`, `sortOrder`). Use it to find the `definitionId` to submit.
+- `POST /api/v1/service-requests/{definitionId}/submissions` takes `clientId`, `contactId`, `payload` (answers keyed by the form's field keys) and an optional `clientSubmissionKey` (UUID). It returns `201` with `{ submissionId, executionStatus, ticketId }`. Repeating a `clientSubmissionKey` returns the original submission with `200` instead of creating a second one.
+- The contact does not need a portal login. When they have an active portal user, that user is recorded as the requester. The API-key user is recorded as the submitter, the created ticket is entered by the API-key user, and its origin is internal (source `msp`) rather than `client_portal`.
+- Both endpoints require `client:read` and `contact:read`; submitting also requires `ticket:create`. `service:*` permissions (catalog authoring) are not needed. Client-type users are refused with `403`.
+- `404` is returned when the contact does not belong to the client or is outside the caller's read scope, or when the definition is not visible to the contact. Missing required answers return `400`.
+- In the chat and MCP registries the `POST` is marked as requiring approval, like `POST /api/v1/tickets`.
+
+## 2026-12-03 — Webhook event filters: conditions, tags and entity types are enforced
+
+**Affected endpoints:** `POST /api/v1/webhooks`, `PUT /api/v1/webhooks/{id}`, and all webhook deliveries
+
+`event_filter.conditions` and `event_filter.tags` used to be accepted and stored but never evaluated, so a webhook configured with them received every event for its subscribed types. They are now enforced at delivery, together with the new `entity_types` part. The full rules are in `docs/api/api-rate-limiting-and-webhooks.md` under "Event Filters".
+
+**Changes:**
+
+- **Behavior change:** existing webhooks that stored `conditions` or `tags` now receive only the events that match them.
+- The four parts of `event_filter` (`entity_types`, `entity_ids`, `conditions`, `tags`) are AND-ed. Filters run on the full payload, before `payload_fields` trims it.
+- Conditions support `equals`, `not_equals`, `contains`, `not_contains`, `greater_than`, `less_than`, `in` and `not_in`, never coerce types, and fail when the field is absent from the event.
+- A filter that could never match is refused with `400` at create and update (unknown entity or condition field, a value type the operator cannot use, or `tags` with nothing taggable subscribed). Changing `event_types` re-runs the check against the stored filter.
+- Saving a webhook in Settings → Security → Webhooks keeps the API-only filter parts unchanged.
+
 ## 2026-12-01 — Ticket team assignment follows one rule on every write path
 
 **Affected endpoints:** `POST /api/v1/tickets`, `PUT /api/v1/tickets/{id}`
