@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { getSession, getSessionWithRevocationCheck } from "@alga-psa/auth";
 import { ClientPortalLayoutClient } from "./ClientPortalLayoutClient";
-import { getClientPortalBrandingByTenantId } from "@alga-psa/tenancy/actions";
+import { getClientPortalBrandingByTenantId } from "@alga-psa/tenancy/server/clientPortalBranding";
 import { getHierarchicalLocaleAction } from "@alga-psa/tenancy/actions";
 import { getCurrentTenantProduct } from "@/lib/productAccess";
 import { getTenantDefaultCurrencyCode } from "@alga-psa/billing/actions/billingCurrencyActions";

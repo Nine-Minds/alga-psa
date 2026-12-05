@@ -20,6 +20,10 @@
       "types": "./src/server/tenantSettingsStore.ts",
       "import": "./src/server/tenantSettingsStore.ts"
     },
+    "./server/clientPortalBranding": {
+      "types": "./src/server/clientPortalBranding.ts",
+      "import": "./src/server/clientPortalBranding.ts"
+    },
     "./server": {
       "types": "./dist/server.d.ts",
       "import": "./dist/server.mjs",
