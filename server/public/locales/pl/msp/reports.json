@@ -538,7 +538,7 @@
   },
   "arAging": {
     "title": "Wiekowanie należności",
-    "description": "Nierozliczone salda faktur według klienta, liczone od terminu płatności, po odjęciu zastosowanych kredytów i zrealizowanych płatności.",
+    "description": "Nierozliczone salda faktur według klienta, liczone od terminu płatności, po odjęciu zastosowanych kredytów i otrzymanych płatności. Zwroty i korekty ponownie zwiększają saldo.",
     "asOf": "Na dzień",
     "asOfNote": "Salda na {{date}}.",
     "empty": "Brak nierozliczonych sald na ten dzień.",

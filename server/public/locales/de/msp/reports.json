@@ -538,7 +538,7 @@
   },
   "arAging": {
     "title": "Offene Posten nach Alter",
-    "description": "Offene Rechnungssalden pro Kunde, gestaffelt ab Fälligkeitsdatum, abzüglich verrechneter Gutschriften und abgeschlossener Zahlungen.",
+    "description": "Offene Rechnungssalden pro Kunde, gestaffelt ab Fälligkeitsdatum, abzüglich verrechneter Gutschriften und eingegangener Zahlungen. Rückerstattungen und Storni erhöhen den Saldo wieder.",
     "asOf": "Stichtag",
     "asOfNote": "Salden zum {{date}}.",
     "empty": "Zu diesem Stichtag keine offenen Salden.",

@@ -538,7 +538,7 @@
   },
   "arAging": {
     "title": "Scadenzario crediti",
-    "description": "Saldi delle fatture non incassate per cliente, calcolati dalla data di scadenza, al netto dei crediti applicati e dei pagamenti incassati.",
+    "description": "Saldi delle fatture non incassate per cliente, calcolati dalla data di scadenza, al netto dei crediti applicati e dei pagamenti ricevuti. Rimborsi e storni riportano l’importo nel saldo.",
     "asOf": "Alla data",
     "asOfNote": "Saldi al {{date}}.",
     "empty": "Nessun saldo aperto a questa data.",

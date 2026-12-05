@@ -1366,9 +1366,10 @@ export class FinancialService extends BaseService<ITransaction> {
    * Generate aging report for outstanding invoices.
    *
    * "Outstanding" is the one definition the whole product ages on (see
-   * `shared/billingClients/billingProfileAr.ts`): a finalized, non-prepayment
-   * invoice whose total, less applied credit and less completed payments, is
-   * still above zero, and which has not been voided. Reading
+   * `shared/billingClients/arAgingReport.ts`): a finalized, non-prepayment
+   * invoice whose total, less applied credit and less net payments (refunds and
+   * reversals included, since they are negative rows), is still above zero, and
+   * which has not been voided. Reading
    * `status IN ('sent','overdue')` and ignoring payments reported money as owed
    * that had already been paid, which is not a number a collector can act on;
    * dropping the status gate entirely would admit voided invoices, which keep
@@ -1426,7 +1427,7 @@ export class FinancialService extends BaseService<ITransaction> {
       'c.client_name'
     );
 
-    const paidByInvoice = await this.completedPaymentsByInvoice(
+    const paidByInvoice = await this.netPaymentsByInvoice(
       knex,
       tenant,
       invoices.map((invoice: any) => invoice.invoice_id)
@@ -1519,11 +1520,18 @@ export class FinancialService extends BaseService<ITransaction> {
   }
 
   /**
-   * Completed payments per invoice, in cents. Read keyed by the invoice ids the
+   * Net payments per invoice, in cents. Read keyed by the invoice ids the
    * caller's (already client-narrowed) query admitted, so no payment row is
    * read for an invoice the caller may not see.
+   *
+   * Every row counts, whatever its status: a refund or a reversal is stored as
+   * a NEGATIVE row stamped 'refunded' / 'reversed' beside the original
+   * 'completed' one, so a status filter would report refunded money as still
+   * paid and drop the invoice off the aging report the refund put back on it.
+   * This is the definition the invoice's own status is derived from
+   * (`sumPayments`), which is what keeps the report and the invoice agreeing.
    */
-  private async completedPaymentsByInvoice(
+  private async netPaymentsByInvoice(
     knex: Knex,
     tenant: string,
     invoiceIds: string[]
@@ -1537,7 +1545,6 @@ export class FinancialService extends BaseService<ITransaction> {
       const rows = await tenantDb(knex, tenant)
         .table('invoice_payments')
         .whereIn('invoice_id', ids.slice(index, index + CHUNK))
-        .where('status', 'completed')
         .groupBy('invoice_id')
         .select('invoice_id')
         .sum({ paid_amount: 'amount' }) as Array<{ invoice_id: string; paid_amount: string | number | null }>;

@@ -538,7 +538,7 @@
   },
   "arAging": {
     "title": "AR aging",
-    "description": "Outstanding invoice balances per client, aged from each invoice’s due date, net of applied credit and completed payments.",
+    "description": "Outstanding invoice balances per client, aged from each invoice’s due date, net of applied credit and payments received. Refunds and reversals put the money back on the balance.",
     "asOf": "As of",
     "asOfNote": "Balances as of {{date}}.",
     "empty": "No outstanding balances as of this date.",

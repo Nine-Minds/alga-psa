@@ -199,8 +199,22 @@ describe('AR aging report (real DB)', () => {
     await seedInvoice({ key: 'b-settled', clientId: clientB, daysPastDue: 40, total: 5000 });
     await seedPayment('b-settled', 5000, '2026-06-02T00:00:00Z');
     await seedInvoice({ key: 'b-credited', clientId: clientB, daysPastDue: 40, total: 5000, credit: 4000 });
-    await seedInvoice({ key: 'b-pending-payment', clientId: clientB, daysPastDue: 70, total: 3000 });
-    await seedPayment('b-pending-payment', 3000, '2026-06-03T00:00:00Z', 'pending');
+    // Paid, then refunded in full: the refund is a NEGATIVE row stamped
+    // 'refunded' beside the original 'completed' one, so the money is owed
+    // again. The product derives the invoice's own status the same way, which is
+    // why this invoice reads `sent`/`overdue` again on the invoice screen.
+    await seedInvoice({ key: 'b-refunded', clientId: clientB, daysPastDue: 70, total: 3000 });
+    await seedPayment('b-refunded', 3000, '2026-06-03T00:00:00Z');
+    await seedPayment('b-refunded', -3000, '2026-06-04T00:00:00Z', 'refunded');
+    // Paid, then PARTLY reversed by the accounting sync: 4000 taken, 1500 handed
+    // back, so 1500 is owed — not 0, and not the full 4000.
+    await seedInvoice({ key: 'b-reversed-part', clientId: clientB, daysPastDue: 20, total: 4000 });
+    await seedPayment('b-reversed-part', 4000, '2026-06-05T00:00:00Z');
+    await seedPayment('b-reversed-part', -1500, '2026-06-06T00:00:00Z', 'reversed');
+    // Refunded AFTER the as-of date: settled as of AS_OF, owed again later.
+    await seedInvoice({ key: 'b-refunded-later', clientId: clientB, daysPastDue: 25, total: 6000 });
+    await seedPayment('b-refunded-later', 6000, '2026-06-07T00:00:00Z');
+    await seedPayment('b-refunded-later', -6000, '2026-07-20T00:00:00Z', 'refunded');
     await seedInvoice({ key: 'b-paid-later', clientId: clientB, daysPastDue: 15, total: 2000 });
     // Settled AFTER the as-of date: still outstanding as of AS_OF.
     await seedPayment('b-paid-later', 2000, '2026-07-05T00:00:00Z');
@@ -299,20 +313,32 @@ describe('AR aging report (real DB)', () => {
     expect(Object.values(rowA.buckets).reduce((sum: number, value: any) => sum + value, 0)).toBe(rowA.total);
   });
 
-  it('nets applied credit and completed payments, and ignores pending ones', async () => {
+  it('nets applied credit and payments, and puts refunded money back on the balance', async () => {
     const report = await getArAgingReport({ asOf: AS_OF });
     const rowB = clientRow(report, 'USD', clientB);
 
-    // partial 10000 - 2500 paid = 7500 (1-30); credited 5000 - 4000 = 1000 (31-60);
-    // pending payment leaves 3000 owed (61-90); paid-later still owed 2000 (1-30).
+    // 1-30:  partial 10000 - 2500 paid = 7500
+    //      + reversed-part 4000 - (4000 paid - 1500 reversed) = 1500
+    //      + paid-later 2000 (its payment lands after the as-of date) = 11000
+    // 31-60: credited 5000 - 4000 = 1000
+    // 61-90: refunded 3000 - (3000 paid - 3000 refunded) = 3000
+    // refunded-later is settled as of this date: its refund is dated in July.
     expect(rowB.buckets).toEqual({
       current: 0,
-      d1To30: 9500,
+      d1To30: 11000,
       d31To60: 1000,
       d61To90: 3000,
       d90Plus: 0,
     });
-    expect(rowB.total).toBe(13500);
+    expect(rowB.total).toBe(15000);
+
+    // The full refund did not merely reduce the credit taken — it restored the
+    // whole balance, which is what a status filter on the payment rows hid.
+    const refunded = rowB.invoices.find((invoice: any) => invoice.invoiceNumber === 'AR-b-refunded');
+    expect(refunded.balance).toBe(3000);
+    const partlyReversed = rowB.invoices.find((invoice: any) => invoice.invoiceNumber === 'AR-b-reversed-part');
+    expect(partlyReversed.balance).toBe(1500);
+    expect(rowB.invoices.map((invoice: any) => invoice.invoiceNumber)).not.toContain('AR-b-refunded-later');
 
     const numbers = rowB.invoices.map((invoice: any) => invoice.invoiceNumber);
     // Fully settled, draft, prepayment and not-yet-finalized invoices are not receivables.
@@ -332,7 +358,7 @@ describe('AR aging report (real DB)', () => {
     expect(eur.clients).toHaveLength(1);
     expect(clientRow(report, 'USD', clientC).total).toBe(2500);
     // The USD section total is the sum of its own clients only.
-    expect(usdSection(report).total).toBe(28500 + 13500 + 2500);
+    expect(usdSection(report).total).toBe(28500 + 15000 + 2500);
   });
 
   it('moves an invoice between buckets as the as-of date moves, and excludes later payments', async () => {
@@ -358,6 +384,16 @@ describe('AR aging report (real DB)', () => {
     const afterPayment = await getArAgingReport({ asOf: '2026-07-31' });
     const rowBAfter = clientRow(afterPayment, 'USD', clientB);
     expect(rowBAfter.invoices.map((invoice: any) => invoice.invoiceNumber)).not.toContain('AR-b-paid-later');
+
+    // The as-of date cuts refunds the same way it cuts payments. This invoice
+    // was paid on 7 June and refunded on 20 July, so it is absent from the
+    // as-of-30-June report (asserted above) and owed in full again on the July
+    // one — in 31–60 by then, because the clock never stopped running on the
+    // original due date.
+    const refundedLater = rowBAfter.invoices.find(
+      (invoice: any) => invoice.invoiceNumber === 'AR-b-refunded-later');
+    expect(refundedLater.balance).toBe(6000);
+    expect(refundedLater.bucket).toBe('d31To60');
   });
 
   it('lists the open invoices behind a client row, oldest first, each in its own bucket', async () => {
@@ -421,7 +457,7 @@ describe('AR aging report (real DB)', () => {
     // And the per-currency totals are of the narrowed rows only: client C held
     // the tenant's only EUR invoice, so that section is gone entirely.
     expect(report.sections.map((section: any) => section.currencyCode)).toEqual(['USD']);
-    expect(usdSection(report).total).toBe(28500 + 13500);
+    expect(usdSection(report).total).toBe(28500 + 15000);
   });
 
   it('never ages a future as-of date past today', async () => {
@@ -432,7 +468,7 @@ describe('AR aging report (real DB)', () => {
   });
 
   describe('REST aging endpoint reads the same definition of outstanding', () => {
-    it('subtracts completed payments and skips settled, draft and prepayment invoices', async () => {
+    it('subtracts net payments and skips settled, draft and prepayment invoices', async () => {
       const service = new FinancialService();
       const context = { userId, tenant: tenantId, user: currentUser };
       // BaseService resolves its own connection through the tenant context
@@ -441,12 +477,14 @@ describe('AR aging report (real DB)', () => {
       const response = await runWithTenant(tenantId, () => service.getAgingReport(clientB, context));
       const row = response.data.clients.find((entry: any) => entry.client_id === clientB);
 
-      // The endpoint has no as-of date: it answers for today. Client B owes the
-      // partially paid 7500, the credited 1000, the one whose payment is still
-      // pending (3000), and the invoice finalized in July (7777). The settled,
-      // draft and prepayment invoices are not receivables, and the invoice paid
-      // in July no longer is — all four used to be counted at their gross total.
-      expect(row.total_outstanding).toBe(7500 + 1000 + 3000 + 7777);
+      // The endpoint has no as-of date: it answers for today, which is past
+      // every seeded payment AND every seeded refund. Client B owes the
+      // partially paid 7500, the credited 1000, the fully refunded 3000, the
+      // partly reversed 1500, the later-refunded 6000, and the invoice
+      // finalized in July (7777). The settled, draft and prepayment invoices
+      // are not receivables, and neither is the one paid in July — all four
+      // used to be counted at their gross total.
+      expect(row.total_outstanding).toBe(7500 + 1000 + 3000 + 1500 + 6000 + 7777);
       const buckets = row.current + row.days_30 + row.days_60 + row.days_90 + row.days_over_90;
       expect(buckets).toBe(row.total_outstanding);
 

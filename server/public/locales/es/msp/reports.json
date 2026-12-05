@@ -538,7 +538,7 @@
   },
   "arAging": {
     "title": "Antigüedad de cuentas por cobrar",
-    "description": "Saldos de facturas pendientes por cliente, clasificados desde la fecha de vencimiento de cada factura, netos de crédito aplicado y pagos completados.",
+    "description": "Saldos de facturas pendientes por cliente, clasificados desde la fecha de vencimiento de cada factura, netos de crédito aplicado y pagos recibidos. Los reembolsos y las reversiones vuelven a sumarse al saldo.",
     "asOf": "A la fecha",
     "asOfNote": "Saldos al {{date}}.",
     "empty": "No hay saldos pendientes a esta fecha.",

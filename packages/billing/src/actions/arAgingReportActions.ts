@@ -33,8 +33,9 @@ export type {
  *
  * The screen this feeds is the one a collector works from, so two properties
  * matter more than anything else here. Balances are net of everything that has
- * actually reduced them (applied credit and completed payments), and a
- * currency is never added to another currency — a "total outstanding" mixing
+ * actually reduced them — applied credit and payments, with refunds and
+ * reversals adding the money back as the negative rows they are stored as — and
+ * a currency is never added to another currency: a "total outstanding" mixing
  * USD and EUR is a number that is true nowhere.
  */
 
@@ -140,7 +141,13 @@ async function loadAgeableInvoices(
     const payments = (await tenantDb(knex, tenant)
       .table('invoice_payments')
       .whereIn('invoice_id', invoiceIds.slice(index, index + CHUNK))
-      .where('status', 'completed')
+      // Every row, whatever its status — the same definition of net paid the
+      // invoice's own status is derived from (`sumPayments` in
+      // recordExternalPayment). A refund or a reversal is stored as a NEGATIVE
+      // row stamped 'refunded' / 'reversed' while the original stays
+      // 'completed', so filtering to 'completed' would keep the money as paid
+      // after it was handed back: the invoice would flip to overdue while this
+      // report showed the client owing nothing.
       // A payment recorded after the as-of date had not reduced the balance then.
       .whereRaw('payment_date < ((?::date + 1)::timestamp AT TIME ZONE ?)', [asOf, timeZone])
       .groupBy('invoice_id')

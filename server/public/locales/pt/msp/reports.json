@@ -538,7 +538,7 @@
   },
   "arAging": {
     "title": "Idade de contas a receber",
-    "description": "Saldos de faturas em aberto por cliente, contados a partir da data de vencimento, líquidos de crédito aplicado e pagamentos concluídos.",
+    "description": "Saldos de faturas em aberto por cliente, contados a partir da data de vencimento, líquidos de crédito aplicado e pagamentos recebidos. Reembolsos e estornos devolvem o valor ao saldo.",
     "asOf": "Na data",
     "asOfNote": "Saldos em {{date}}.",
     "empty": "Nenhum saldo em aberto nesta data.",

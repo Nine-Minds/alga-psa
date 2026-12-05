@@ -538,7 +538,7 @@
   },
   "arAging": {
     "title": "Åldersanalys kundfordringar",
-    "description": "Utestående fakturasaldon per kund, räknade från förfallodatum, efter avdrag för använd kredit och genomförda betalningar.",
+    "description": "Utestående fakturasaldon per kund, räknade från förfallodatum, efter avdrag för använd kredit och mottagna betalningar. Återbetalningar och återföringar lägger tillbaka beloppet på saldot.",
     "asOf": "Per datum",
     "asOfNote": "Saldon per {{date}}.",
     "empty": "Inga utestående saldon detta datum.",

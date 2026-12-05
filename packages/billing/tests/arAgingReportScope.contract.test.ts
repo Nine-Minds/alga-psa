@@ -36,7 +36,11 @@ describe('AR aging report access and scope contract', () => {
     // A voided invoice keeps finalized_at and its gross total, so the net-of-
     // payments formula alone would dun the customer for it.
     expect(source).toContain("whereInvoiceIsReceivable(query, 'i')");
-    expect(source).toContain("where('status', 'completed')");
+    // Payments are summed with NO status filter. A refund or a reversal is a
+    // negative row stamped 'refunded' / 'reversed' beside the original
+    // 'completed' one, so filtering to 'completed' keeps refunded money as paid
+    // and drops the invoice off the report the refund put back on it.
+    expect(source).not.toMatch(/where\(\s*'status'/);
     expect(source).toContain('i.finalized_at < ((?::date + 1)::timestamp AT TIME ZONE ?)');
     expect(source).toContain('payment_date < ((?::date + 1)::timestamp AT TIME ZONE ?)');
     // The due date is read as the calendar day it is, not as a driver-parsed Date.

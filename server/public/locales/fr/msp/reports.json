@@ -538,7 +538,7 @@
   },
   "arAging": {
     "title": "Balance âgée clients",
-    "description": "Soldes de factures impayées par client, âgés à partir de la date d’échéance, nets des avoirs appliqués et des paiements encaissés.",
+    "description": "Soldes de factures impayées par client, âgés à partir de la date d’échéance, nets des avoirs appliqués et des paiements reçus. Les remboursements et les annulations remettent le montant au solde.",
     "asOf": "À la date du",
     "asOfNote": "Soldes au {{date}}.",
     "empty": "Aucun solde impayé à cette date.",

@@ -538,7 +538,7 @@
   },
   "arAging": {
     "title": "Ouderdomsanalyse debiteuren",
-    "description": "Openstaande factuursaldi per klant, geteld vanaf de vervaldatum, na aftrek van toegepast krediet en voltooide betalingen.",
+    "description": "Openstaande factuursaldi per klant, geteld vanaf de vervaldatum, na aftrek van toegepast krediet en ontvangen betalingen. Terugbetalingen en terugboekingen tellen weer mee in het saldo.",
     "asOf": "Peildatum",
     "asOfNote": "Saldi per {{date}}.",
     "empty": "Geen openstaande saldi op deze datum.",

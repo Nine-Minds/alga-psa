@@ -143,6 +143,35 @@ describe('buildArAgingSections', () => {
     expect(section.clients[0].clientName).toBe('client-1');
   });
 
+  /**
+   * `paidAmount` is the NET of every payment row, because a refund or a
+   * reversal is stored as a negative row beside the original. The caller sums
+   * them without a status filter, so refunded money arrives here as a smaller
+   * `paidAmount` and has to come back onto the balance.
+   */
+  it('puts refunded and reversed money back on the balance', () => {
+    const [section] = buildArAgingSections(
+      [
+        // 1000 charged, 1000 taken, 1000 handed back: owed in full again.
+        invoice({ invoiceId: 'refunded', dueDate: day(70), totalAmount: 1000, paidAmount: 0 }),
+        // 4000 charged, 4000 taken, 1500 handed back: 1500 owed, not 0 or 4000.
+        invoice({ invoiceId: 'part-reversed', dueDate: day(20), totalAmount: 4000, paidAmount: 2500 }),
+      ],
+      AS_OF,
+    );
+
+    expect(section.totals).toEqual({
+      current: 0,
+      d1To30: 1500,
+      d31To60: 0,
+      d61To90: 1000,
+      d90Plus: 0,
+    });
+    expect(section.total).toBe(2500);
+    const refunded = section.clients[0].invoices.find((row) => row.invoiceId === 'refunded');
+    expect(refunded?.balance).toBe(1000);
+    expect(refunded?.bucket).toBe('d61To90');
+  });
 });
 
 /**
