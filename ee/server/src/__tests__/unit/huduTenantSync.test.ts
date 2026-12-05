@@ -236,9 +236,105 @@ describe('runHuduTenantSync: Phase 3 contact + KB phases', () => {
       pushedCreated: 6,
       entraSkipped: 2,
       conflicts: 2,
+      // Contact staleness is counted in the CONTACT phase and nowhere else.
+      stale: 2,
     });
-    // Contact staleness rolls into the run-wide stale count too.
-    expect(summary.stale).toBe(2);
+    // `stale` at the top level is the ASSET phase's own number. Adding the
+    // contact (and KB) phases into it made one field a cross-phase total that
+    // whichever phase ran last silently overwrote.
+    expect(summary.stale).toBe(0);
+  });
+
+  it('keeps the asset stale count when only the contact phase runs', async () => {
+    resolveContactConfigMock.mockResolvedValue({
+      settings: { ...disabledContactConfig.settings, enabled: true, layout_ids: [21] },
+      layoutIds: [21],
+      baseUrl: null,
+    });
+    // What the last full asset run left behind.
+    getIntegrationMock.mockResolvedValue({
+      tenant: TENANT,
+      settings: {
+        last_sync: {
+          sync_type: 'sync',
+          items_created: 7,
+          items_updated: 9,
+          items_skipped: 3,
+          items_failed: 1,
+          stale: 12,
+        },
+      },
+    });
+    const { runHuduTenantSync } = await loadTenantSync();
+
+    const summary = await runHuduTenantSync(TENANT, {
+      importNew: false,
+      actorUserId: 'clicker',
+      phases: { assets: false, contacts: true, kb: false },
+    });
+
+    expect(summary.items_created).toBe(7);
+    expect(summary.stale).toBe(12);
+  });
+
+  it('reports the per-record problems the contact phase found', async () => {
+    resolveContactConfigMock.mockResolvedValue({
+      settings: { ...disabledContactConfig.settings, enabled: true, layout_ids: [21] },
+      layoutIds: [21],
+      baseUrl: null,
+    });
+    contactCoreMock.mockResolvedValue({
+      state: 'ok',
+      syncedAt: 'x',
+      created: 0,
+      updated: 0,
+      pushedCreated: 0,
+      pushedUpdated: 0,
+      skipped: 0,
+      entraSkipped: 0,
+      stale: 0,
+      conflicts: 0,
+      failed: 1,
+      issues: ['Hudu person "Sarah Chen" (sarah@example.com): that email already belongs to …'],
+    });
+    const { runHuduTenantSync } = await loadTenantSync();
+
+    const summary = await runHuduTenantSync(TENANT, { importNew: false, actorUserId: 'clicker' });
+
+    // "1 failed" on its own is not a diagnosis: the admin needs the record.
+    expect(summary.errors).toEqual([
+      `${CLIENT_A} contacts: Hudu person "Sarah Chen" (sarah@example.com): that email already belongs to …`,
+      `${CLIENT_B} contacts: Hudu person "Sarah Chen" (sarah@example.com): that email already belongs to …`,
+    ]);
+  });
+
+  it('caps the per-record problems one run writes into the stored summary', async () => {
+    resolveContactConfigMock.mockResolvedValue({
+      settings: { ...disabledContactConfig.settings, enabled: true, layout_ids: [21] },
+      layoutIds: [21],
+      baseUrl: null,
+    });
+    contactCoreMock.mockResolvedValue({
+      state: 'ok',
+      syncedAt: 'x',
+      created: 0,
+      updated: 0,
+      pushedCreated: 0,
+      pushedUpdated: 0,
+      skipped: 0,
+      entraSkipped: 0,
+      stale: 0,
+      conflicts: 0,
+      failed: 15,
+      issues: Array.from({ length: 15 }, (_unused, index) => `problem ${index}`),
+    });
+    const { runHuduTenantSync } = await loadTenantSync();
+
+    const summary = await runHuduTenantSync(TENANT, { importNew: false, actorUserId: 'clicker' });
+
+    // 15 per client × 2 clients, budget 20: the blob stays a readable size.
+    expect(summary.errors).toHaveLength(20);
+    expect(summary.errors.at(-1)).toContain('further record problems are in the server log');
   });
 
   it('skips the contact phase when it is enabled but no layout is designated', async () => {

@@ -32,6 +32,9 @@ import type { HuduContactSyncCounts } from './contactSyncCore';
 import { emptyKbSyncCounts, resolveKbSyncConfig, syncHuduKbRealmCore } from './kbSyncCore';
 import type { HuduKbSyncCounts } from './kbSyncCore';
 
+/** How many per-record explanations one tenant run records in its summary. */
+const TENANT_RUN_ISSUE_LIMIT = 20;
+
 export interface HuduAutoSyncDesiredState {
   isActive: boolean;
   autoSyncEnabled: boolean;
@@ -69,6 +72,7 @@ export interface HuduTenantSyncSummary {
   items_updated: number;
   items_skipped: number;
   items_failed: number;
+  /** ASSET mappings flagged stale. The contact/KB phases keep their own count. */
   stale: number;
   errors: string[];
   /** Phase 3: present only when the contact phase ran (settings.contact_sync.enabled). */
@@ -192,6 +196,8 @@ function carryForwardSkippedPhases(
     summary.items_updated = previous.items_updated ?? 0;
     summary.items_skipped = previous.items_skipped ?? 0;
     summary.items_failed = previous.items_failed ?? 0;
+    // `stale` belongs to the asset phase like the counters above it.
+    summary.stale = previous.stale ?? 0;
   }
   if (!phases.contacts && previous.contacts) {
     summary.contacts = previous.contacts;
@@ -259,6 +265,21 @@ export async function runHuduTenantSync(
     if (runContacts) summary.contacts = emptyContactSyncCounts();
     if (runKb) summary.kb = emptyKbSyncCounts();
 
+    // The summary is stored jsonb read by one card: a 200-client tenant with a
+    // misconfigured field map must not write thousands of lines into it.
+    let issueBudget = TENANT_RUN_ISSUE_LIMIT;
+    const noteIssues = (clientId: string, phase: string, lines: string[]): void => {
+      for (const line of lines) {
+        if (issueBudget <= 0) return;
+        issueBudget -= 1;
+        summary.errors.push(
+          issueBudget === 0
+            ? `${clientId} ${phase}: ${line} (further record problems are in the server log)`
+            : `${clientId} ${phase}: ${line}`
+        );
+      }
+    };
+
     for (const mapping of mappingRows) {
       const clientId = mapping.alga_entity_id;
 
@@ -299,8 +320,13 @@ export async function runHuduTenantSync(
           config: contactConfig,
         });
         if (contactRun.state === 'ok') {
+          // `stale` stays inside summary.contacts: adding it to the asset-facing
+          // total made one blob's `stale` a cross-phase number that whichever
+          // phase ran last overwrote.
           accumulate(summary.contacts, contactRun);
-          summary.stale += contactRun.stale;
+          // Per-record explanations (which person, and why) — a bare "1 failed"
+          // on every run told the admin nothing they could act on.
+          noteIssues(clientId, 'contacts', contactRun.issues ?? []);
         } else if (contactRun.state === 'error') {
           summary.errors.push(`${clientId} contacts: ${contactRun.error}`);
         }
@@ -310,7 +336,6 @@ export async function runHuduTenantSync(
         const kbRun = await syncHuduKbRealmCore(tenant, actorUserId, clientId, { config: kbConfig });
         if (kbRun.state === 'ok') {
           accumulate(summary.kb, kbRun);
-          summary.stale += kbRun.stale;
         } else if (kbRun.state === 'error') {
           summary.errors.push(`${clientId} kb: ${kbRun.error}`);
         }
@@ -323,7 +348,6 @@ export async function runHuduTenantSync(
       const centralRun = await syncHuduKbRealmCore(tenant, actorUserId, null, { config: kbConfig });
       if (centralRun.state === 'ok') {
         accumulate(summary.kb, centralRun);
-        summary.stale += centralRun.stale;
       } else if (centralRun.state === 'error') {
         summary.errors.push(`central kb: ${centralRun.error}`);
       }
