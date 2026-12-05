@@ -211,7 +211,10 @@ Rules that hold for all four:
   per-organization fallback — contributes no evidence for that scope. Nothing
   opens and nothing resolves on a failed or partial poll.
 - Recovery is the next listing reporting the endpoint healthy; there is no
-  outbound reset call, because there is nothing at Action1 to reset.
+  outbound reset call, because there is nothing at Action1 to reset. The alert
+  rule editor therefore hides its "Reset alert when ticket is closed" switch
+  for Action1, as it does for UniFi, rather than offer a control that would do
+  nothing.
 - Only `ENDPOINT_OFFLINE` has a provider-side start time (`last_seen`). The
   other three measure their grace from Alga's first observation, so lowering a
   grace period takes effect on the next poll while raising one does not

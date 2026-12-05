@@ -66,6 +66,20 @@ describe('Action1 provider lists', () => {
     expect(handlers).toContain("registerRmmAlertFetcher('action1', mod.action1AlertFetcher)");
     expect(handlers).toMatch(/RMM_ALERT_POLLING_PROVIDERS = \[[^\]]*'action1'/);
   });
+  /**
+   * No outbound adapter resolves for Action1 (resolveAdapter in
+   * rmmAlertTicketClosedSubscriber knows ninjaone, levelio and datto only), so
+   * the rule editor must hide the reset-on-close switch and store it false
+   * instead of offering a control that resets nothing.
+   */
+  it('lists Action1 among the providers with no outbound alert reset', () => {
+    const editor = read('packages/integrations/src/components/settings/integrations/RmmAlertAutomationSettings.tsx');
+    expect(editor).toMatch(/PROVIDERS_WITHOUT_ALERT_RESET = new Set\(\[[^\]]*"action1"/);
+    expect(editor).toContain('hideResetOnClose={PROVIDERS_WITHOUT_ALERT_RESET.has(provider)}');
+    expect(editor).toContain('if (PROVIDERS_WITHOUT_ALERT_RESET.has(provider)) {');
+    const subscriber = read('server/src/lib/eventBus/subscribers/rmmAlertTicketClosedSubscriber.ts');
+    expect(subscriber).not.toContain("provider === 'action1'");
+  });
   it('flips the registry events capability now that the conditions ship', () => {
     const registry = read('packages/integrations/src/lib/rmm/providerRegistry.ts');
     const entry = registry.slice(registry.indexOf("id: 'action1'"));

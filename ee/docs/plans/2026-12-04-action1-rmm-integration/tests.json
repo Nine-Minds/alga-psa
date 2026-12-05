@@ -846,5 +846,13 @@
       "F076",
       "F074"
     ]
+  },
+  {
+    "id": "T101",
+    "description": "The shared alert rule editor lists action1 among the providers with no outbound reset, so the switch is hidden and saved as false rather than offered dead",
+    "implemented": true,
+    "featureIds": [
+      "F077"
+    ]
   }
 ]

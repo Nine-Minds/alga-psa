@@ -630,5 +630,14 @@
     "prdRefs": [
       "Alert tickets (phase 3)"
     ]
+  },
+  {
+    "id": "F077",
+    "description": "The alert rule editor hides its reset-alert-when-ticket-closes switch for Action1, and stores it false, because Action1's conditions are derived and no outbound reset adapter exists — the same treatment UniFi gets",
+    "implemented": true,
+    "prdRefs": [
+      "Alert tickets (phase 3)",
+      "Provider registration checklist"
+    ]
   }
 ]

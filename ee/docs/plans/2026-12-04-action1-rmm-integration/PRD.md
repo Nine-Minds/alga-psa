@@ -275,7 +275,9 @@ An `action1AlertFetcher` registered with the shared reconciliation job. It lists
 endpoints, builds one `ConditionObservation` per endpoint per enabled signal,
 and hands them to `reconcileConditionObservations`, which owns trigger and
 recovery transitions durably. No outbound reset adapter is registered; these
-conditions clear themselves.
+conditions clear themselves, so the shared rule editor lists `action1` in
+`PROVIDERS_WITHOUT_ALERT_RESET` and hides its reset-alert-when-ticket-closes
+switch — the treatment UniFi, the other derived-condition provider, gets.
 
 | Condition key | Failing when | Default |
 |---|---|---|
