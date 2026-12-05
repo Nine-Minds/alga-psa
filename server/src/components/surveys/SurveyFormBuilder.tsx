@@ -26,6 +26,7 @@ import { isActionMessageError, isActionPermissionError, getErrorMessage } from '
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 import { FormBuilder } from '../forms/builder/FormBuilder';
+import { DESIGNER_I18N_NAMESPACE } from '../forms/builder/i18n';
 import { FORM_PALETTE_ENTRIES } from '../forms/builder/formBuilderPalette';
 import type { FormBuilderDocument } from '../forms/builder/formBuilderState';
 import type { FormBuilderHost } from '../forms/builder/host';
@@ -77,7 +78,9 @@ export function SurveyFormBuilder({
 
   const host = useMemo<FormBuilderHost>(
     () => ({
-      i18nNamespace: 'msp/service-requests',
+      // The designer's copy ships in its own namespace, which this route
+      // preloads through ROUTE_NAMESPACES['/msp/surveys/settings'].
+      i18nNamespace: DESIGNER_I18N_NAMESPACE,
       storageNamespace: 'surveyFormBuilder',
       backHref,
       persist,

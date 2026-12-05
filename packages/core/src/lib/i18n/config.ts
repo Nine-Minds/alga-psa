@@ -212,6 +212,10 @@ export const ROUTE_NAMESPACES = {
   '/msp': ['common', 'msp/core', 'msp/dashboard', 'msp/keyboard-shortcuts'],
   '/msp/dashboard': ['common', 'msp/core', 'msp/dashboard'],
   '/msp/surveys': ['common', 'msp/core', 'msp/surveys'],
+  // The survey response form is designed in the shared form builder, whose own
+  // copy ships in msp/service-requests; without it preloaded the designer's
+  // first paint shows raw keys for every call site that has no defaultValue.
+  '/msp/surveys/settings': ['common', 'msp/core', 'msp/surveys', 'msp/service-requests'],
   '/msp/schedule': ['common', 'msp/core', 'msp/schedule', 'features/tickets', 'msp/time-entry', 'features/documents'],
   '/msp/knowledge-base': ['common', 'msp/core', 'features/documents', 'msp/knowledge-base'],
   '/msp/documents': ['common', 'msp/core', 'features/documents'],

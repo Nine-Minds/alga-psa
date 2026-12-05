@@ -8,9 +8,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { getNamespacesForRoute } from '@alga-psa/core/i18n/config';
 import { RATING_SCALES } from '@alga-psa/ui/form-fields';
 import { normalizeRatingConfig } from '@alga-psa/forms';
 
+import { DESIGNER_I18N_NAMESPACE } from './i18n';
 import { ratingDefaultLabelFrom } from './ratingDefaultLabels';
 
 const SHIPPED_LOCALES = ['en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv'] as const;
@@ -60,5 +62,21 @@ describe('rating default labels in the designer', () => {
 
     const spanish = normalizeRatingConfig({ scale: 3 }, ratingDefaultLabelFrom(translatorFor('es')));
     expect(Object.values(spanish.labels ?? {}).join(' ')).not.toMatch(/Poor|Excellent/);
+  });
+});
+
+/**
+ * Those defaults only ever reach the author's language if the pack is in memory
+ * by the designer's first paint. `I18nProvider` awaits exactly the namespaces
+ * `getNamespacesForRoute` names, and the server embeds the same set in the HTML;
+ * a route that mounts the builder without naming the designer's namespace shows
+ * raw keys until a fetch lands and, in that window, stores English score labels.
+ */
+describe('routes that mount the form builder', () => {
+  it.each([
+    '/msp/service-requests/form-builder',
+    '/msp/surveys/settings/11111111-1111-1111-1111-111111111111/form',
+  ])('preload the designer namespace: %s', (route) => {
+    expect(getNamespacesForRoute(route)).toContain(DESIGNER_I18N_NAMESPACE);
   });
 });
