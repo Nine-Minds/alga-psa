@@ -8,6 +8,8 @@ import logger from '@alga-psa/core/logger';
 import { createTenantKnex, runWithTenant } from '../lib/db';
 import { issueSurveyToken } from '@alga-psa/surveys/actions/surveyTokenService';
 import { projectSurveyTemplateColumns } from '@alga-psa/surveys/lib/surveyFormSchema';
+import { ratingDefaultLabelForLocale } from '@alga-psa/surveys/lib/ratingLabelLocale';
+import { normalizeRatingConfig } from '@alga-psa/forms';
 import {
   loadPublishedSurveyForm,
   templateProjection,
@@ -218,10 +220,6 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
     const projected = form
       ? projectSurveyTemplateColumns(form.schema, templateProjection(template))
       : templateProjection(template);
-    const ratingLabels = projected.ratingLabels;
-    const ratingOptions = buildRatingOptions(surveyUrl, projected.ratingScale, projected.ratingType, ratingLabels);
-    const ratingButtonsHtml = buildRatingButtonsHtml(ratingOptions, projected.ratingScale);
-    const ratingLinksText = buildRatingLinksText(ratingOptions);
     const technicianName = formatFullName(subject.technician_first_name, subject.technician_last_name);
     const tenantDisplayName = tenant?.client_name || tenant?.name || 'Your Team';
     // Resolve contact locale when caller didn't pass one — surveys always go to
@@ -242,11 +240,33 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
     // with an English-only copy must not get "12 mai 2026" in an English body.
     const closedAtTimeZone = await resolveEffectiveTimeZone(knex, params.tenantId);
     const closedAtKey = isProject ? 'project_closed_at' : 'ticket_closed_at';
-    const closedAtFor = (templateLanguage: string): Record<string, string> => ({
-      [closedAtKey]: subject.closed_at
-        ? formatClosedDate(subject.closed_at, templateLanguage, closedAtTimeZone)
-        : '',
-    });
+    // Everything that depends on the language the body is written in, derived
+    // once the lookup has picked the row. The score labels belong here: a label
+    // the author never worded is still OUR English wording, and it is now
+    // printed under the tile, so it is translated into the row's language
+    // rather than handing "Very Poor" to a German MSP's clients.
+    const languageData = async (templateLanguage: string): Promise<Record<string, unknown>> => {
+      const labels = normalizeRatingConfig(
+        {
+          type: projected.ratingType,
+          scale: projected.ratingScale,
+          labels: projected.ratingLabels,
+        },
+        await ratingDefaultLabelForLocale(templateLanguage),
+      ).labels ?? {};
+      const options = buildRatingOptions(surveyUrl, projected.ratingScale, projected.ratingType, labels);
+      return {
+        [closedAtKey]: subject.closed_at
+          ? formatClosedDate(subject.closed_at, templateLanguage, closedAtTimeZone)
+          : '',
+        rating_labels: labels,
+        rating_options: options,
+        rating_low_label: options[0]?.label ?? '',
+        rating_high_label: options[options.length - 1]?.label ?? '',
+        rating_buttons_html: buildRatingButtonsHtml(options, projected.ratingScale),
+        rating_links_text: buildRatingLinksText(options),
+      };
+    };
 
     const templateData = {
       tenant_name: tenantDisplayName,
@@ -256,20 +276,14 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
       survey_url: surveyUrl,
       rating_scale: projected.ratingScale,
       rating_type: projected.ratingType,
-      rating_labels: ratingLabels,
-      rating_options: ratingOptions,
       rating_compact: isCompactRatingScale(projected.ratingScale),
-      rating_low_label: ratingOptions[0]?.label ?? '',
-      rating_high_label: ratingOptions[ratingOptions.length - 1]?.label ?? '',
-      rating_buttons_html: ratingButtonsHtml,
-      rating_links_text: ratingLinksText,
       prompt_text: projected.promptText,
       comment_prompt: projected.commentPrompt,
       thank_you_text: projected.thankYouText,
       contact_name: contact.full_name ?? '',
       company_name: subject.client_name ?? '',
       expires_at: expiresAt.toISOString(),
-      ...closedAtFor(locale ?? 'en'),
+      ...(await languageData(locale ?? 'en')),
     };
 
     if (!contact.email) {
@@ -288,7 +302,7 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
       const processor = new LanguageAwareTemplateProcessor(
         knex,
         isProject ? 'SURVEY_PROJECT_CLOSED' : SURVEY_EMAIL_TEMPLATE_CODE,
-        closedAtFor,
+        languageData,
       );
       const emailService = TenantEmailService.getInstance(params.tenantId);
 

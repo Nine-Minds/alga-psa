@@ -6,7 +6,11 @@ import {
   resolveSurveyFormPlaceholders,
   surveyPlaceholderValues,
 } from '@alga-psa/surveys/lib/surveyFormPlaceholders';
-import { getSurveyRatingElement } from '@alga-psa/surveys/lib/surveyFormSchema';
+import {
+  getSurveyRatingElement,
+  localizeSurveyRatingLabels,
+} from '@alga-psa/surveys/lib/surveyFormSchema';
+import { ratingDefaultLabelForLocale } from '@alga-psa/surveys/lib/ratingLabelLocale';
 import { formPageStyle } from '@alga-psa/forms';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 
@@ -57,8 +61,14 @@ export default async function Page({ params, searchParams }: PageParams) {
     // chrome of ours. Placeholders in display blocks are filled here, as plain
     // text, so a subject carrying angle brackets can never become markup (A8).
     if (schema && getSurveyRatingElement(schema.fields)) {
-      const resolved = resolveSurveyFormPlaceholders(
+      // A score the author never worded still carries our English wording, so
+      // it is re-worded in the language this page is answering in.
+      const localized = localizeSurveyRatingLabels(
         schema,
+        await ratingDefaultLabelForLocale()
+      );
+      const resolved = resolveSurveyFormPlaceholders(
+        localized,
         surveyPlaceholderValues({
           isProject: Boolean(invitation.projectId),
           number: invitation.subject?.number ?? null,

@@ -102,6 +102,26 @@ export function enforceSurveyRatingInvariants(schema: BasicFormSchema): BasicFor
   return schema.settings ? { fields, settings: schema.settings } : { fields };
 }
 
+/**
+ * The published form with its score wording in the reader's language.
+ *
+ * Only wording that is still ours gets replaced: a label the author typed is
+ * their text and stands (`isStockRatingLabel`). Used where a client reads the
+ * form — the respond page — so a tenant that never worded its scores does not
+ * show "Very Poor / Average" inside an otherwise translated page.
+ */
+export function localizeSurveyRatingLabels(
+  schema: BasicFormSchema,
+  defaultLabel: RatingDefaultLabelResolver,
+): BasicFormSchema {
+  const fields = schema.fields.map((field) =>
+    field.type === SURVEY_RATING_TYPE
+      ? { ...field, rating: normalizeRatingConfig(field.rating, defaultLabel) }
+      : field,
+  );
+  return schema.settings ? { fields, settings: schema.settings } : { fields };
+}
+
 /** The element whose answer also lands in `survey_responses.comment`, if the author kept one. */
 export function getSurveyCommentElement(
   fields: ReadonlyArray<BasicFormField>,

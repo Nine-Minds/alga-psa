@@ -60,7 +60,12 @@ export function getRatingMark(rating: number, type: string, scale: number): stri
   return String(rating);
 }
 
-/** English defaults; the UI runs each through t() with these as fallbacks. */
+/**
+ * Our own English wording for a score, as shipped. It is also what the seeded
+ * "Default CSAT Survey" and the form migration stored, so a label that still
+ * reads exactly like one of these is OUR word, not the author's — see
+ * `isStockRatingLabel`.
+ */
 export const DEFAULT_RATING_LABELS: Readonly<Record<number, Readonly<Record<string, string>>>> = {
   3: {
     '1': 'Poor',
@@ -87,3 +92,21 @@ export const DEFAULT_RATING_LABELS: Readonly<Record<number, Readonly<Record<stri
     '10': 'Perfect',
   },
 };
+
+/**
+ * Whether a stored label is still our own English wording for that score.
+ *
+ * Score labels are stored text, and before the designer arrived they were
+ * stored in English for everybody: the seeded "Default CSAT Survey" wrote
+ * "Very Poor … Excellent" into every tenant, and the form migration carried
+ * the same table over for any score the author never worded. Those labels are
+ * now *visible* — under the emoji tiles in the invitation email and on the
+ * respond page — so a reader that can word a score in the recipient's language
+ * must be allowed to re-word ours, and only ours. Anything the author actually
+ * typed is their wording and is never touched.
+ */
+export function isStockRatingLabel(label: string, score: number, scale: number): boolean {
+  const stock = DEFAULT_RATING_LABELS[scale]?.[String(score)];
+  if (!stock) return false;
+  return label.trim().toLowerCase() === stock.toLowerCase();
+}

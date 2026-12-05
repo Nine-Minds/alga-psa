@@ -4,7 +4,7 @@
  * submit validation checks an answer against it. So it is always complete,
  * and a stored form with nonsense in it still renders.
  */
-import { FIELD_TYPE_REGISTRY, getRatingMark } from '@alga-psa/ui/form-fields';
+import { DEFAULT_RATING_LABELS, FIELD_TYPE_REGISTRY, getRatingMark } from '@alga-psa/ui/form-fields';
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_RATING_SCALE, normalizeBasicFormSchema, normalizeRatingConfig } from './formSchema';
@@ -68,6 +68,41 @@ describe('the rating field type', () => {
       '1': 'Poor',
       '2': 'Good',
       '3': 'Excellent',
+    });
+  });
+
+  it('re-words our own English score wording, never the author\'s', () => {
+    const german = (score: number, scale: number) =>
+      scale === 5 ? ['Sehr schlecht', 'Schlecht', 'Durchschnittlich', 'Gut', 'Ausgezeichnet'][score - 1] : undefined;
+
+    // What every tenant was seeded with and what the form migration carried
+    // over: our English table, stored verbatim. It is printed under the tiles
+    // in the invitation email now, so a reader that can word a score in the
+    // recipient's language replaces it.
+    expect(
+      normalizeRatingConfig({ scale: 5, labels: { ...DEFAULT_RATING_LABELS[5] } }, german).labels,
+    ).toEqual({
+      '1': 'Sehr schlecht',
+      '2': 'Schlecht',
+      '3': 'Durchschnittlich',
+      '4': 'Gut',
+      '5': 'Ausgezeichnet',
+    });
+    // Wording the author typed is theirs, even next to scores they left alone.
+    expect(
+      normalizeRatingConfig(
+        { scale: 5, labels: { ...DEFAULT_RATING_LABELS[5], '5': 'Weltklasse' } },
+        german,
+      ).labels,
+    ).toMatchObject({ '1': 'Sehr schlecht', '5': 'Weltklasse' });
+    // Our wording is only ours where it belongs: "Poor" reads as score 2 of
+    // five, so an author who put it on score 4 meant it.
+    expect(
+      normalizeRatingConfig({ scale: 5, labels: { '4': 'Poor' } }, german).labels,
+    ).toMatchObject({ '4': 'Poor' });
+    // With nobody to ask, stored text is stored text.
+    expect(normalizeRatingConfig({ scale: 5, labels: { ...DEFAULT_RATING_LABELS[5] } }).labels).toEqual({
+      ...DEFAULT_RATING_LABELS[5],
     });
   });
 

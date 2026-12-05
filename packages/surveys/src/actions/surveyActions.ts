@@ -23,6 +23,10 @@ import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { partialWithoutDefaults } from '@alga-psa/validation/lib/partialWithoutDefaults';
 import type { RatingDefaultLabelResolver } from '@alga-psa/forms';
 import {
+  RATING_DEFAULT_LABEL_NAMESPACE,
+  ratingDefaultLabelFromT,
+} from '../lib/ratingLabelLocale';
+import {
   applySurveyTemplateSettingsToForm,
   buildDefaultSurveyFormSchema,
   projectSurveyTemplateColumns,
@@ -168,7 +172,7 @@ const ENGLISH_TEMPLATE_DEFAULTS = {
  */
 async function surveyTemplateDefaults(): Promise<SurveyTemplateDefaults> {
   try {
-    const { t } = await getServerTranslation(undefined, 'msp/surveys');
+    const { t } = await getServerTranslation(undefined, RATING_DEFAULT_LABEL_NAMESPACE);
     const read = (key: string, fallback: string): string => {
       const value = t(key, { defaultValue: fallback });
       return typeof value === 'string' && value.trim() ? value.trim() : fallback;
@@ -177,10 +181,7 @@ async function surveyTemplateDefaults(): Promise<SurveyTemplateDefaults> {
       promptText: read('settings.form.defaults.promptText', ENGLISH_TEMPLATE_DEFAULTS.promptText),
       commentPrompt: read('settings.form.defaults.commentPrompt', ENGLISH_TEMPLATE_DEFAULTS.commentPrompt),
       thankYouText: read('settings.form.defaults.thankYouText', ENGLISH_TEMPLATE_DEFAULTS.thankYouText),
-      ratingDefaultLabel: (score, scale) => {
-        const value = t(`rating.defaults.${scale}.${score}`, { defaultValue: '' });
-        return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-      },
+      ratingDefaultLabel: ratingDefaultLabelFromT(t as never),
     };
   } catch {
     return { ...ENGLISH_TEMPLATE_DEFAULTS, ratingDefaultLabel: () => undefined };

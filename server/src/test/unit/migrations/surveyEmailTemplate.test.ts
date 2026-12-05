@@ -19,6 +19,8 @@ import {
   buildRatingButtonsHtml,
   buildRatingOptions,
 } from '../../../services/surveyRatingTiles';
+import { normalizeRatingConfig } from '../../../../../packages/forms/src/formSchema';
+import { DEFAULT_RATING_LABELS } from '../../../../../packages/ui/src/form-fields/ratingMarks';
 
 const require = createRequire(import.meta.url);
 const migrationsDir = path.resolve(__dirname, '../../../../migrations');
@@ -289,11 +291,60 @@ describe('survey email templates', () => {
   });
 });
 
+describe('score wording under the tiles', () => {
+  const variant = VARIANTS[0];
+  const german = (score: number, scale: number) =>
+    scale === 5 ? ['Sehr schlecht', 'Schlecht', 'Durchschnittlich', 'Gut', 'Ausgezeichnet'][score - 1] : undefined;
+
+  /** What the send path hands the template, for one language of the stored row. */
+  const dataFor = (labels: Record<string, string>, resolver?: typeof german) => {
+    const config = normalizeRatingConfig({ type: 'emojis', scale: 5, labels }, resolver);
+    const options = buildRatingOptions(SURVEY_URL, 5, 'emojis', config.labels!);
+    return {
+      ...templateData(variant, { scale: 5, ratingType: 'emojis' }),
+      rating_options: options,
+      rating_low_label: options[0].label,
+      rating_high_label: options[options.length - 1].label,
+      rating_buttons_html: buildRatingButtonsHtml(options, 5),
+    };
+  };
+
+  it('prints a score the tenant never worded in the language of the body', () => {
+    // Every tenant was seeded with our English table and the form migration
+    // carried it over, so the label under the tile would otherwise read
+    // "Very Poor" inside an otherwise German email.
+    const { html } = renderEn(variant, dataFor({ ...DEFAULT_RATING_LABELS[5] }, german));
+
+    expect(html).toContain('Sehr schlecht');
+    expect(html).toContain('Ausgezeichnet');
+    expect(html).not.toContain('Very Poor');
+  });
+
+  it('prints the wording the author typed, whatever language the body is in', () => {
+    const { html } = renderEn(
+      variant,
+      dataFor({ ...DEFAULT_RATING_LABELS[5], '1': 'Ganz übel' }, german),
+    );
+
+    expect(html).toContain('Ganz übel');
+    expect(html).not.toContain('Sehr schlecht');
+  });
+});
+
 describe('survey send path', () => {
   const source = fs.readFileSync(
     path.resolve(__dirname, '../../../services/surveyService.ts'),
     'utf-8',
   );
+
+  it('words the score labels for the language of the row it renders', () => {
+    // The labels, the marks and the pre-built HTML are all derived inside the
+    // per-language callback, not once from the requested locale: a tenant with
+    // an English-only copy of the template must not get German labels.
+    expect(source).toContain('ratingDefaultLabelForLocale(templateLanguage)');
+    expect(source).toMatch(/rating_options: options/);
+    expect(source).not.toMatch(/rating_options: ratingOptions/);
+  });
 
   it('keeps no local debug log of who was emailed', () => {
     // Every send used to append the contact's email address to a

@@ -4,6 +4,7 @@
  * anywhere, including the bottom.
  */
 import { normalizeBasicFormSchema, normalizeRatingConfig } from '@alga-psa/forms';
+import { DEFAULT_RATING_LABELS } from '@alga-psa/ui/form-fields';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -12,6 +13,7 @@ import {
   enforceSurveyRatingInvariants,
   projectSurveyTemplateColumns,
   getSurveyRatingElement,
+  localizeSurveyRatingLabels,
   surveyElementConstraints,
   surveyPaletteEntryAvailable,
   validateSurveyFormSchema,
@@ -203,5 +205,46 @@ describe('a template as a form, and back again', () => {
       commentPrompt: 'Anything else?',
       thankYouText: 'Thanks.',
     });
+  });
+});
+
+describe('score wording for the reader', () => {
+  const german = (score: number, scale: number) =>
+    scale === 5 ? ['Sehr schlecht', 'Schlecht', 'Durchschnittlich', 'Gut', 'Ausgezeichnet'][score - 1] : undefined;
+
+  const stock = schemaOf([
+    rating({ rating: { type: 'emojis', scale: 5, labels: { ...DEFAULT_RATING_LABELS[5] } } }),
+    comment,
+  ]);
+
+  it('speaks the language of the page it is read on', () => {
+    const localized = localizeSurveyRatingLabels(stock, german);
+    expect(getSurveyRatingElement(localized.fields)?.rating?.labels).toEqual({
+      '1': 'Sehr schlecht',
+      '2': 'Schlecht',
+      '3': 'Durchschnittlich',
+      '4': 'Gut',
+      '5': 'Ausgezeichnet',
+    });
+    // Only the score wording: every other element is handed back untouched.
+    expect(localized.fields.map((field) => field.label)).toEqual(
+      stock.fields.map((field) => field.label),
+    );
+  });
+
+  it('leaves the wording the author typed alone', () => {
+    const authored = schemaOf([
+      rating({ rating: { type: 'emojis', scale: 5, labels: { '1': 'Katastrofal', '5': 'Fantastiskt' } } }),
+    ]);
+    expect(getSurveyRatingElement(localizeSurveyRatingLabels(authored, german).fields)?.rating?.labels)
+      .toMatchObject({ '1': 'Katastrofal', '5': 'Fantastiskt' });
+  });
+
+  it('keeps the form\'s own settings', () => {
+    const withSettings = normalizeBasicFormSchema({
+      fields: stock.fields,
+      settings: { successMessage: 'Danke!' },
+    });
+    expect(localizeSurveyRatingLabels(withSettings, german).settings?.successMessage).toBe('Danke!');
   });
 });

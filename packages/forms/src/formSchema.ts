@@ -5,6 +5,7 @@ import {
   RATING_TYPES,
   getFieldElementKind,
   getFieldType,
+  isStockRatingLabel,
   normalizeFieldValidationRules,
   type FieldElementKind,
   type FieldRatingConfig,
@@ -271,6 +272,11 @@ export type RatingDefaultLabelResolver = (score: number, scale: number) => strin
  * language, not English: a German MSP must not hand "Very Poor" to its clients.
  * Every writing caller (the inspector, the palette) passes a resolver; readers
  * that only need the shape fall back to the English defaults.
+ *
+ * A label that is still OUR English wording for that score (`isStockRatingLabel`
+ * — what the seeded template and the form migration wrote for every tenant) is
+ * re-worded by the resolver too. Only wording the author typed themselves is
+ * left exactly as it is.
  */
 export function normalizeRatingConfig(
   raw: unknown,
@@ -288,8 +294,9 @@ export function normalizeRatingConfig(
   for (let score = 1; score <= scale; score += 1) {
     const key = String(score);
     const authored = rawLabels[key];
-    if (typeof authored === 'string' && authored.trim().length > 0) {
-      labels[key] = authored.trim();
+    const stored = typeof authored === 'string' && authored.trim().length > 0 ? authored.trim() : null;
+    if (stored && !(defaultLabel && isStockRatingLabel(stored, score, scale))) {
+      labels[key] = stored;
       continue;
     }
     const translated = defaultLabel?.(score, scale);
