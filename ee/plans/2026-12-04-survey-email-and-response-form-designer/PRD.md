@@ -269,6 +269,12 @@ In the service-request manner:
 - Invitations sent before the migration have no `form_version_id` and resolve to version 1 (A1).
 - Citus rules: tenant in every key and WHERE, composite FKs, per-row literal updates, no RLS, no
   `@alga-psa/db` import in migrations.
+- A new tenant table is not usable until it is declared: `tenantTableMetadata`,
+  `server/migrations/utils/tenantDb.cjs`, the deletion manifest and the deletion-order literal all
+  name `survey_form_versions`. Without the first two, `tenantDb(...).table(...)` refuses the table
+  and every send and every respond-page load fails; without the last two, tenant deletion leaves
+  rows behind that block the final `tenants` delete. It is cleared before `survey_templates`, the
+  table it snapshots.
 
 ### B8 — migrating existing templates
 

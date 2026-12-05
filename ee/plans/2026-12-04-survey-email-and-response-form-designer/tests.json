@@ -176,5 +176,14 @@
     ],
     "implemented": true,
     "description": "Response detail and export list every answer against the version answered and fall back to rating + comment when answers is null; per-question distribution counts group choice answers per option across a template's versions"
+  },
+  {
+    "id": "T019",
+    "commitGroup": "rating-element-storage",
+    "featureIds": [
+      "F025"
+    ],
+    "implemented": true,
+    "description": "survey_form_versions is a registered tenant table: tenantTableMetadata and the migration metadata both scope it to the tenant (unregistered, every tenantDb().table('survey_form_versions') throws, so every survey send and every respond-page load dies), the deletion manifest carries it and the computed order clears it before survey_templates, and it is in the literal the deletion workflow runs (server/src/test/unit/temporal/surveyFormVersionsTenantDeletionOrder.test.ts)"
   }
 ]

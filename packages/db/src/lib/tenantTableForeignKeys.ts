@@ -950,6 +950,8 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'stripe_subscriptions', parent: 'stripe_prices', column: 'stripe_price_id', deleteRule: 'NO ACTION', name: 'stripe_subscriptions_stripe_price_id_foreign' },
   { child: 'stripe_subscriptions', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'stripe_subscriptions_tenant_foreign' },
   { child: 'stripe_webhook_events', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'stripe_webhook_events_tenant_foreign' },
+  { child: 'survey_form_versions', parent: 'survey_templates', column: 'template_id', deleteRule: 'CASCADE', name: 'survey_form_versions_template_id_tenant_foreign' },
+  { child: 'survey_form_versions', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'survey_form_versions_tenant_foreign' },
   { child: 'survey_invitations', parent: 'clients', column: 'client_id', deleteRule: 'NO ACTION', name: 'survey_invitations_tenant_client_id_foreign' },
   { child: 'survey_invitations', parent: 'contacts', column: 'contact_id', deleteRule: 'NO ACTION', name: 'survey_invitations_tenant_contact_id_foreign' },
   { child: 'survey_invitations', parent: 'projects', column: 'project_id', deleteRule: 'CASCADE', name: 'survey_invitations_project_tenant_fk' },

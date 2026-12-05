@@ -736,6 +736,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'survey_responses', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'survey_invitations', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'survey_triggers', deletion: 'ordered' },
+  { table: 'survey_form_versions', deletion: 'ordered' },
   { table: 'survey_templates', deletion: 'ordered' },
   { table: 'online_meeting_artifacts', deletion: 'ordered' },
   { table: 'online_meetings', deletion: 'ordered' },

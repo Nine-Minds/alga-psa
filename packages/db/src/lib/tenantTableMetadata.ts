@@ -594,6 +594,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   stripe_products: { scope: 'tenant' },
   stripe_subscriptions: { scope: 'tenant' },
   stripe_webhook_events: { scope: 'tenant' },
+  survey_form_versions: { scope: 'tenant' },
   survey_invitations: { scope: 'tenant' },
   survey_responses: { scope: 'tenant' },
   survey_templates: { scope: 'tenant' },

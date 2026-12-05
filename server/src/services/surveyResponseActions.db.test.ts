@@ -79,7 +79,7 @@ beforeEach(async () => {
   await trx.raw('SET LOCAL search_path TO ??, public', [schema]);
   // Clone the migrated column/default/check definitions. Fixtures and all writes
   // remain in a transaction-owned schema; the shared baseline stays untouched.
-  for (const table of ['projects', 'tickets', 'clients', 'contacts', 'users', 'tenants', 'survey_templates', 'survey_invitations', 'survey_responses', 'notification_categories', 'notification_subtypes', 'system_email_templates', 'tenant_email_templates']) {
+  for (const table of ['projects', 'tickets', 'clients', 'contacts', 'users', 'tenants', 'survey_templates', 'survey_form_versions', 'survey_invitations', 'survey_responses', 'notification_categories', 'notification_subtypes', 'system_email_templates', 'tenant_email_templates']) {
     await trx.raw('CREATE TABLE ?? (LIKE ?? INCLUDING ALL)', [table, `public.${table}`]);
   }
   if (!(await trx.schema.hasColumn('survey_invitations', 'project_id'))) await migration.up(trx);

@@ -179,6 +179,14 @@ export async function resolveSurveyTenantFromToken(token: string): Promise<Resol
       return { row: undefined, form: null, subject: null };
     }
 
+    // An expired or already-answered invitation is refused below and never
+    // rendered, so its form and subject are never read. Skipping them keeps the
+    // refusal honest: a failure while reading them cannot stand in for
+    // "Survey token has expired."
+    if (isTokenExpired(row) || row.responded) {
+      return { row, form: null, subject: null };
+    }
+
     const form = await resolveInvitationSurveyForm(knex, tenantId, {
       formVersionId: row.form_version_id,
       templateId: row.template_id,
@@ -196,7 +204,7 @@ export async function resolveSurveyTenantFromToken(token: string): Promise<Resol
 
   const tokenExpiresAt = toDate(invitationRow.token_expires_at);
 
-  if (Number.isNaN(tokenExpiresAt.getTime()) || tokenExpiresAt.getTime() <= Date.now()) {
+  if (isTokenExpired(invitationRow)) {
     try {
       const expiredAt = tokenExpiresAt.toISOString();
       const recipientId = invitationRow.contact_id ?? invitationRow.ticket_id ?? invitationRow.project_id ?? invitationRow.invitation_id;
@@ -352,4 +360,10 @@ function mapInvitation(
 
 function toDate(input: Date | string): Date {
   return input instanceof Date ? input : new Date(input);
+}
+
+/** An unreadable expiry counts as expired, as it always has. */
+function isTokenExpired(row: Pick<InvitationDetailRow, 'token_expires_at'>): boolean {
+  const expiresAt = toDate(row.token_expires_at).getTime();
+  return Number.isNaN(expiresAt) || expiresAt <= Date.now();
 }

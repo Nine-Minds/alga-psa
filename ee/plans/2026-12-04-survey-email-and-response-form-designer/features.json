@@ -231,7 +231,7 @@
       "A1"
     ],
     "implemented": true,
-    "description": "Storage in the service-request manner: survey_templates.form_schema (draft) and current-published pointer, survey_form_versions ((tenant, version_id) composite PK, composite FK to the template, version_number, form_schema_snapshot, published_at/by), survey_invitations.form_version_id pinning the version live at send (A1), survey_responses.answers jsonb + form_version_id; rating and comment stay real columns. Citus rules: tenant in every key and WHERE, composite FKs, literal-value updates, no RLS, no @alga-psa/db import in the migration"
+    "description": "Storage in the service-request manner: survey_templates.form_schema (draft) and current-published pointer, survey_form_versions ((tenant, version_id) composite PK, composite FK to the template, version_number, form_schema_snapshot, published_at/by), survey_invitations.form_version_id pinning the version live at send (A1), survey_responses.answers jsonb + form_version_id; rating and comment stay real columns. Citus rules: tenant in every key and WHERE, composite FKs, literal-value updates, no RLS, no @alga-psa/db import in the migration. The new table is registered in the tenant-table lists it must be in - tenantTableMetadata, the migration metadata, the deletion manifest and the deletion-order literal - so tenantDb can reach it and tenant deletion clears it before the template it snapshots"
   },
   {
     "id": "F026",
