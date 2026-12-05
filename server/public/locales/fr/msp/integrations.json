@@ -1490,6 +1490,7 @@
         "serial": "Numéro de série",
         "archivedLabel": "Archivé",
         "excludedHint": "Non importé (modèle exclu)",
+        "contactsHint": "Synchronisé en tant que contact, pas en tant qu’actif",
         "buttons": {
           "importAll": "Importer tous les actifs sans correspondance",
           "importingAll": "Importation...",
@@ -1765,7 +1766,9 @@
           "autoSyncLabel": "Synchronisation automatique quotidienne",
           "autoSyncHint": "Importe automatiquement les nouveaux actifs et actualise les actifs existants une fois par jour pour chaque client associé.",
           "neverRun": "Aucune exécution à l'échelle du locataire pour l'instant.",
-          "lastRun": "Dernière exécution {{at}} : {{created}} créés · {{updated}} mis à jour · {{skipped}} ignorés · {{failed}} en échec",
+          "lastRunAssets": "Dernière exécution {{at}} — actifs : {{created}} créés · {{updated}} mis à jour · {{skipped}} ignorés · {{failed}} en échec",
+          "lastRunContacts": "Contacts : {{created}} créés · {{updated}} mis à jour · {{pushed}} envoyés vers Hudu · {{review}} à vérifier · {{failed}} en échec",
+          "lastRunKb": "Base de connaissances : {{created}} importés · {{updated}} mis à jour · {{pushed}} envoyés vers Hudu · {{failed}} en échec",
           "status": {
             "syncing": "En cours…",
             "completed": "Terminée",
@@ -1787,6 +1790,7 @@
         "fieldPlaceholder": "Libellé du champ Hudu",
         "conflictBadge": "Conflit",
         "staleBadge": "Obsolète",
+        "reviewBadge": "À vérifier",
         "syncedBadge": "Synchronisé",
         "direction": {
           "pull": "De Hudu vers AlgaPSA",
@@ -1814,7 +1818,8 @@
           "saving": "Enregistrement...",
           "run": "Synchroniser les contacts maintenant",
           "running": "Synchronisation...",
-          "clear": "Dissocier"
+          "clear": "Dissocier",
+          "confirm": "Confirmer l’association"
         },
         "table": {
           "contact": "Contact",
@@ -1824,7 +1829,7 @@
         "success": {
           "saved": "Paramètres de synchronisation des contacts enregistrés.",
           "suggested": "Correspondance des champs proposée à partir du modèle Hudu.",
-          "ran": "{{created}} contacts créés · {{updated}} mis à jour · {{pushed}} envoyés vers Hudu · {{conflicts}} conflits · {{failed}} en échec",
+          "ran": "{{created}} contacts créés · {{updated}} mis à jour · {{pushed}} envoyés vers Hudu · {{conflicts}} conflits · {{review}} à vérifier · {{failed}} en échec",
           "ranDisabled": "Rien à synchroniser : activez d’abord la synchronisation des contacts et désignez un modèle People."
         },
         "errors": {
@@ -1833,6 +1838,7 @@
           "suggest": "Impossible de lire les champs du modèle Hudu.",
           "run": "Impossible d’exécuter la synchronisation des contacts Hudu.",
           "clear": "Impossible de dissocier le contact Hudu.",
+          "confirm": "Impossible de confirmer l’association du contact Hudu.",
           "noLayout": "Choisissez d’abord un modèle People de Hudu."
         }
       },

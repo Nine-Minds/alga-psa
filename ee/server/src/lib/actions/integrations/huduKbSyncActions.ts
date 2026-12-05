@@ -21,7 +21,9 @@ import {
   clearHuduKbMappingRow,
   getHuduKbMappingRows,
   listMappedHuduArticleIds,
+  setHuduKbMappingRow,
 } from '../../integrations/hudu/kbMapping';
+import { resolveHuduCompanyIdForClient } from '../../integrations/hudu/companyMapping';
 import { syncHuduKbRealmCore } from '../../integrations/hudu/kbSyncCore';
 import type { HuduKbSyncResult } from '../../integrations/hudu/kbSyncCore';
 import { runHuduTenantSync } from '../../integrations/hudu/tenantSync';
@@ -59,6 +61,31 @@ function withHuduSettingsAccess<TArgs extends unknown[], TResult>(
     const allowed = await hasPermission(user, 'system_settings', requiredPermission);
     if (!allowed) {
       throw new Error(`Forbidden: insufficient permissions (${requiredPermission})`);
+    }
+
+    await assertTierAccess(TIER_FEATURES.INTEGRATIONS);
+
+    return handler(user, context as { tenant: string }, ...args);
+  });
+}
+
+/**
+ * Technician-flow gate (`client` read), matching huduGlobalDocsActions: the
+ * Documents page "Hudu" tab is browsable by any technician, so its "Imported"
+ * badge cannot be gated on settings administration or it silently never
+ * renders for the people reading the tab.
+ */
+function withHuduClientReadAccess<TArgs extends unknown[], TResult>(
+  handler: (user: IUserWithRoles, context: { tenant: string }, ...args: TArgs) => Promise<TResult>
+) {
+  return withAuth(async (user, context, ...args: TArgs): Promise<TResult> => {
+    if (user.user_type === 'client') {
+      throw new Error('Forbidden');
+    }
+
+    const allowed = await hasPermission(user, 'client', 'read');
+    if (!allowed) {
+      throw new Error('Forbidden: insufficient permissions (read)');
     }
 
     await assertTierAccess(TIER_FEATURES.INTEGRATIONS);
@@ -122,8 +149,7 @@ export const setHuduKbSync = withHuduSettingsAccess(
 );
 
 /** Hudu article ids already imported — drives the Documents tab "Imported" badge. */
-export const listImportedHuduArticleIds = withHuduSettingsAccess(
-  'read',
+export const listImportedHuduArticleIds = withHuduClientReadAccess(
   async (_user, { tenant }): Promise<HuduKbSyncActionResult<{ articleIds: string[] }>> => {
     try {
       const { knex } = await createTenantKnex(tenant);
@@ -166,6 +192,53 @@ export const listHuduKbMappings = withHuduSettingsAccess(
       return {
         success: false,
         error: huduActionErrorMessage(error, 'Unable to load the Hudu knowledge base links. Please try again.'),
+      };
+    }
+  }
+);
+
+/**
+ * Link one in-app document to one Hudu article by hand — the counterpart to
+ * clearHuduKbMapping, so a link cleared (or never made) can be re-established
+ * without waiting for a pull to create a second document.
+ *
+ * `clientId` decides the realm: its mapped Hudu company, or the central KB when
+ * omitted. The realm is what keeps a client's documentation out of the shared
+ * central KB, so it is recorded here rather than guessed later.
+ */
+export const setHuduKbMapping = withHuduSettingsAccess(
+  'update',
+  async (
+    _user,
+    { tenant },
+    input: { documentId: string; huduArticleId: string | number; clientId?: string | null }
+  ): Promise<HuduKbSyncActionResult<{ mappingId: string }>> => {
+    try {
+      if (!input?.documentId || input?.huduArticleId === undefined || input?.huduArticleId === null) {
+        return { success: false, error: 'A document id and a Hudu article id are required.' };
+      }
+      const { knex } = await createTenantKnex(tenant);
+      let huduCompanyId: string | null = null;
+      if (input.clientId) {
+        huduCompanyId = await resolveHuduCompanyIdForClient(knex, tenant, input.clientId);
+        if (!huduCompanyId) {
+          return { success: false, error: 'That client is not mapped to a Hudu company yet.' };
+        }
+      }
+      const write = await setHuduKbMappingRow(knex, tenant, {
+        documentId: input.documentId,
+        huduArticleId: input.huduArticleId,
+        huduCompanyId,
+      });
+      if (!write.ok) {
+        return { success: false, error: write.message };
+      }
+      return { success: true, data: { mappingId: write.mapping.id } };
+    } catch (error) {
+      logger.error('[HuduKbSyncActions] setHuduKbMapping failed', { tenant, error: toErrorMessage(error) });
+      return {
+        success: false,
+        error: huduActionErrorMessage(error, 'Unable to link the Hudu article. Please try again.'),
       };
     }
   }

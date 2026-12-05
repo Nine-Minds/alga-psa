@@ -1490,6 +1490,7 @@
         "serial": "Serienummer",
         "archivedLabel": "Gearchiveerd",
         "excludedHint": "Niet geïmporteerd (layout uitgesloten)",
+        "contactsHint": "Gesynchroniseerd als contact, niet als asset",
         "buttons": {
           "importAll": "Alle assets zonder match importeren",
           "importingAll": "Bezig met importeren...",
@@ -1765,7 +1766,9 @@
           "autoSyncLabel": "Dagelijkse automatische synchronisatie",
           "autoSyncHint": "Importeert automatisch nieuwe assets en vernieuwt bestaande één keer per dag voor elke gekoppelde klant.",
           "neverRun": "Nog geen tenant-brede uitvoering.",
-          "lastRun": "Laatste uitvoering {{at}}: {{created}} aangemaakt · {{updated}} bijgewerkt · {{skipped}} overgeslagen · {{failed}} mislukt",
+          "lastRunAssets": "Laatste uitvoering {{at}} — assets: {{created}} aangemaakt · {{updated}} bijgewerkt · {{skipped}} overgeslagen · {{failed}} mislukt",
+          "lastRunContacts": "Contacten: {{created}} aangemaakt · {{updated}} bijgewerkt · {{pushed}} naar Hudu gestuurd · {{review}} te controleren · {{failed}} mislukt",
+          "lastRunKb": "Kennisbank: {{created}} geïmporteerd · {{updated}} bijgewerkt · {{pushed}} naar Hudu gestuurd · {{failed}} mislukt",
           "status": {
             "syncing": "Bezig…",
             "completed": "Voltooid",
@@ -1787,6 +1790,7 @@
         "fieldPlaceholder": "Hudu-veldlabel",
         "conflictBadge": "Conflict",
         "staleBadge": "Verouderd",
+        "reviewBadge": "Controle nodig",
         "syncedBadge": "Gesynchroniseerd",
         "direction": {
           "pull": "Van Hudu naar AlgaPSA",
@@ -1814,7 +1818,8 @@
           "saving": "Opslaan...",
           "run": "Contacten nu synchroniseren",
           "running": "Synchroniseren...",
-          "clear": "Ontkoppelen"
+          "clear": "Ontkoppelen",
+          "confirm": "Koppeling bevestigen"
         },
         "table": {
           "contact": "Contact",
@@ -1824,7 +1829,7 @@
         "success": {
           "saved": "Instellingen voor contactsynchronisatie opgeslagen.",
           "suggested": "Veldtoewijzing voorgesteld op basis van de Hudu-layout.",
-          "ran": "{{created}} contacten aangemaakt · {{updated}} bijgewerkt · {{pushed}} naar Hudu gestuurd · {{conflicts}} conflicten · {{failed}} mislukt",
+          "ran": "{{created}} contacten aangemaakt · {{updated}} bijgewerkt · {{pushed}} naar Hudu gestuurd · {{conflicts}} conflicten · {{review}} te controleren · {{failed}} mislukt",
           "ranDisabled": "Niets om te synchroniseren: schakel eerst de contactsynchronisatie in en wijs een People-layout aan."
         },
         "errors": {
@@ -1833,6 +1838,7 @@
           "suggest": "De velden van de Hudu-layout konden niet worden gelezen.",
           "run": "De Hudu-contactsynchronisatie kon niet worden uitgevoerd.",
           "clear": "De koppeling met het Hudu-contact kon niet worden verwijderd.",
+          "confirm": "De Hudu-contactkoppeling kon niet worden bevestigd.",
           "noLayout": "Kies eerst een Hudu People-layout."
         }
       },

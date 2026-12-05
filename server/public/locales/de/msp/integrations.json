@@ -1490,6 +1490,7 @@
         "serial": "Seriennummer",
         "archivedLabel": "Archiviert",
         "excludedHint": "Nicht importiert (Layout ausgeschlossen)",
+        "contactsHint": "Wird als Kontakt synchronisiert, nicht als Asset",
         "buttons": {
           "importAll": "Alle nicht zugeordneten importieren",
           "importingAll": "Wird importiert...",
@@ -1765,7 +1766,9 @@
           "autoSyncLabel": "Tägliche automatische Synchronisierung",
           "autoSyncHint": "Importiert täglich automatisch neue Assets und aktualisiert bestehende für jeden zugeordneten Kunden.",
           "neverRun": "Noch kein mandantenweiter Lauf.",
-          "lastRun": "Letzter Lauf {{at}}: {{created}} erstellt · {{updated}} aktualisiert · {{skipped}} übersprungen · {{failed}} fehlgeschlagen",
+          "lastRunAssets": "Letzter Lauf {{at}} — Assets: {{created}} erstellt · {{updated}} aktualisiert · {{skipped}} übersprungen · {{failed}} fehlgeschlagen",
+          "lastRunContacts": "Kontakte: {{created}} erstellt · {{updated}} aktualisiert · {{pushed}} an Hudu gesendet · {{review}} zu prüfen · {{failed}} fehlgeschlagen",
+          "lastRunKb": "Wissensdatenbank: {{created}} importiert · {{updated}} aktualisiert · {{pushed}} an Hudu gesendet · {{failed}} fehlgeschlagen",
           "status": {
             "syncing": "Läuft…",
             "completed": "Abgeschlossen",
@@ -1787,6 +1790,7 @@
         "fieldPlaceholder": "Hudu-Feldbezeichnung",
         "conflictBadge": "Konflikt",
         "staleBadge": "Veraltet",
+        "reviewBadge": "Prüfung nötig",
         "syncedBadge": "Synchronisiert",
         "direction": {
           "pull": "Hudu zu AlgaPSA",
@@ -1814,7 +1818,8 @@
           "saving": "Wird gespeichert...",
           "run": "Kontakte jetzt synchronisieren",
           "running": "Wird synchronisiert...",
-          "clear": "Verknüpfung lösen"
+          "clear": "Verknüpfung lösen",
+          "confirm": "Verknüpfung bestätigen"
         },
         "table": {
           "contact": "Kontakt",
@@ -1824,7 +1829,7 @@
         "success": {
           "saved": "Einstellungen der Kontaktsynchronisierung gespeichert.",
           "suggested": "Feldzuordnung aus dem Hudu-Layout vorgeschlagen.",
-          "ran": "{{created}} Kontakte erstellt · {{updated}} aktualisiert · {{pushed}} an Hudu gesendet · {{conflicts}} Konflikte · {{failed}} fehlgeschlagen",
+          "ran": "{{created}} Kontakte erstellt · {{updated}} aktualisiert · {{pushed}} an Hudu gesendet · {{conflicts}} Konflikte · {{review}} zu prüfen · {{failed}} fehlgeschlagen",
           "ranDisabled": "Nichts zu synchronisieren: Aktivieren Sie zuerst die Kontaktsynchronisierung und legen Sie ein People-Layout fest."
         },
         "errors": {
@@ -1833,6 +1838,7 @@
           "suggest": "Die Hudu-Layout-Felder konnten nicht gelesen werden.",
           "run": "Die Hudu-Kontaktsynchronisierung konnte nicht ausgeführt werden.",
           "clear": "Die Hudu-Kontaktverknüpfung konnte nicht gelöst werden.",
+          "confirm": "Die Hudu-Kontaktverknüpfung konnte nicht bestätigt werden.",
           "noLayout": "Wählen Sie zuerst ein Hudu-People-Layout."
         }
       },

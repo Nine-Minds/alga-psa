@@ -27,21 +27,26 @@ export const HUDU_LAYOUT_EXCLUDED = 'excluded' as const;
 
 /**
  * Phase 3: "Import as contacts" sentinel — the layout holds Hudu *People*
- * assets, which the contact sync owns. Sibling of HUDU_LAYOUT_EXCLUDED: it is
- * slug-shaped, so the resolver has to special-case it or a tenant that happens
- * to register a custom asset type named "Contacts" would start importing people
- * as devices.
+ * assets, which the contact sync owns.
+ *
+ * Deliberately NOT slug-shaped. generateAssetTypeSlug produces
+ * ASSET_TYPE_SLUG_PATTERN strings, so a tenant who had already used the
+ * one-click "create asset type from this layout" on a layout named "Contacts"
+ * holds the slug `contacts` in this very map. Had the sentinel been that
+ * string, this release would have silently re-read their device layout as a
+ * People layout: their assets would stop importing and their devices would
+ * start feeding the contact sync. A leading underscore cannot collide.
  */
-export const HUDU_LAYOUT_CONTACTS = 'contacts' as const;
+export const HUDU_LAYOUT_CONTACTS = '__contacts__' as const;
 
 /** Sentinels that are never an asset-type target. */
 const LAYOUT_SENTINELS: ReadonlySet<string> = new Set([HUDU_LAYOUT_EXCLUDED, HUDU_LAYOUT_CONTACTS]);
 
 /**
  * F315: assignments are any registry slug (built-in or custom), 'excluded' or
- * 'contacts'. Storage keeps every slug-shaped string; registry membership is
- * enforced at import time by resolveAssetTypeForLayout (a stale custom slug →
- * 'unknown').
+ * the contacts sentinel. Storage keeps every slug-shaped string; registry
+ * membership is enforced at import time by resolveAssetTypeForLayout (a stale
+ * custom slug → 'unknown').
  */
 export type HuduLayoutAssignment =
   | AlgaAssetType
@@ -135,9 +140,9 @@ export function contactDesignatedLayoutIds(
  * F208/F315: configured type for a layout, falling back to 'unknown' (FR12).
  * Built-ins always resolve; a custom slug resolves only when it is in the
  * caller-supplied registry slug set (the import action passes the tenant's
- * live registry — this module stays knex-free). An 'excluded' or 'contacts'
- * entry resolves to 'unknown', so importing callers must check
- * isLayoutExcluded / isLayoutContactDesignated first (F256, Phase 3).
+ * live registry — this module stays knex-free). A sentinel entry resolves to
+ * 'unknown', so importing callers must check isLayoutExcluded /
+ * isLayoutContactDesignated first (F256, Phase 3).
  */
 export function resolveAssetTypeForLayout(
   map: HuduAssetLayoutTypeMap | null | undefined,

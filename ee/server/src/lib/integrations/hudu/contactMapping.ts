@@ -53,7 +53,7 @@ export interface HuduContactMappingMetadata {
   /** Last known archived flag on the Hudu person (drives the archived→live transition). */
   hudu_archived?: boolean;
   /** How the link was established, for the review table. */
-  match_source?: HuduContactSuggestionSource | null;
+  match_source?: HuduContactSuggestionSource | 'manual' | null;
   match_confidence?: number | null;
   /** Hash of the last payload applied FROM Hudu into AlgaPSA. */
   last_pull_hash?: string | null;

@@ -1490,6 +1490,7 @@
         "serial": "Serial",
         "archivedLabel": "Archived",
         "excludedHint": "Not imported (layout excluded)",
+        "contactsHint": "Synced as a contact, not an asset",
         "buttons": {
           "importAll": "Import all unmatched",
           "importingAll": "Importing...",
@@ -1765,7 +1766,9 @@
           "autoSyncLabel": "Daily auto-sync",
           "autoSyncHint": "Automatically import new assets and refresh existing ones once a day for every mapped client.",
           "neverRun": "No tenant-wide run yet.",
-          "lastRun": "Last run {{at}}: {{created}} created · {{updated}} updated · {{skipped}} skipped · {{failed}} failed",
+          "lastRunAssets": "Last run {{at}} — assets: {{created}} created · {{updated}} updated · {{skipped}} skipped · {{failed}} failed",
+          "lastRunContacts": "Contacts: {{created}} created · {{updated}} updated · {{pushed}} sent to Hudu · {{review}} to review · {{failed}} failed",
+          "lastRunKb": "Knowledge base: {{created}} imported · {{updated}} updated · {{pushed}} sent to Hudu · {{failed}} failed",
           "status": {
             "syncing": "Running…",
             "completed": "Completed",
@@ -1787,6 +1790,7 @@
         "fieldPlaceholder": "Hudu field label",
         "conflictBadge": "Conflict",
         "staleBadge": "Stale",
+        "reviewBadge": "Needs review",
         "syncedBadge": "Synced",
         "direction": {
           "pull": "Hudu to AlgaPSA",
@@ -1814,7 +1818,8 @@
           "saving": "Saving...",
           "run": "Sync contacts now",
           "running": "Syncing...",
-          "clear": "Unlink"
+          "clear": "Unlink",
+          "confirm": "Confirm link"
         },
         "table": {
           "contact": "Contact",
@@ -1824,7 +1829,7 @@
         "success": {
           "saved": "Contact sync settings saved.",
           "suggested": "Field map suggested from the Hudu layout.",
-          "ran": "{{created}} contacts created · {{updated}} updated · {{pushed}} sent to Hudu · {{conflicts}} conflicts · {{failed}} failed",
+          "ran": "{{created}} contacts created · {{updated}} updated · {{pushed}} sent to Hudu · {{conflicts}} conflicts · {{review}} to review · {{failed}} failed",
           "ranDisabled": "Nothing to sync: enable contact sync and designate a People layout first."
         },
         "errors": {
@@ -1833,6 +1838,7 @@
           "suggest": "Failed to read the Hudu layout fields.",
           "run": "Failed to run the Hudu contact sync.",
           "clear": "Failed to clear the Hudu contact link.",
+          "confirm": "Failed to confirm the Hudu contact link.",
           "noLayout": "Choose a Hudu People layout first."
         }
       },

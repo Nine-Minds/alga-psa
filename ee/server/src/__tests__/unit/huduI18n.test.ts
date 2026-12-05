@@ -62,6 +62,8 @@ import huduContactSyncManagerSource from '@ee/components/settings/integrations/h
 // @ts-expect-error Vite raw import (static source scan).
 import huduKbSyncManagerSource from '@ee/components/settings/integrations/hudu/HuduKbSyncManager.tsx?raw';
 // @ts-expect-error Vite raw import (static source scan).
+import huduSyncAutomationManagerSource from '@ee/components/settings/integrations/hudu/HuduSyncAutomationManager.tsx?raw';
+// @ts-expect-error Vite raw import (static source scan).
 import assetTypesManagerSource from '@alga-psa/assets/components/settings/AssetTypesManager.tsx?raw';
 // @ts-expect-error Vite raw import (static source scan).
 import assetTypeSchemaEditorSource from '@alga-psa/assets/components/settings/AssetTypeSchemaEditor.tsx?raw';
@@ -245,6 +247,14 @@ const keySources: ScannedSource[] = [
     source: huduKbSyncManagerSource as string,
     namespace: 'msp/integrations',
     minKeys: 28,
+    sweep: true,
+  },
+  {
+    // Phase 3 added the contact/KB phase lines to this card's run summary.
+    label: 'HuduSyncAutomationManager.tsx',
+    source: huduSyncAutomationManagerSource as string,
+    namespace: 'msp/integrations',
+    minKeys: 15,
     sweep: true,
   },
   // --- T321 (F318): Custom Asset Types surfaces -------------------------

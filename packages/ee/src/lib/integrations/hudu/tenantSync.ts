@@ -32,6 +32,7 @@ export interface HuduContactSyncCounts {
   entraSkipped: number;
   stale: number;
   conflicts: number;
+  needsReview: number;
   failed: number;
 }
 

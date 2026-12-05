@@ -216,9 +216,13 @@ export {
 
 export {
   HUDU_CONTACT_MAPPING_ENTITY_TYPE,
+  HUDU_CONTACT_MAPPING_PENDING_STATUS,
   HUDU_CONTACT_FUZZY_THRESHOLD,
   setHuduContactMappingRow,
   clearHuduContactMappingRow,
+  confirmHuduContactMappingRow,
+  isPendingHuduContactMapping,
+  realignHuduContactMappingRealm,
   getHuduContactMappingRows,
   updateHuduContactMappingMetadata,
   resolveContactIdForHuduAsset,
@@ -241,6 +245,7 @@ export {
   setHuduKbMappingRow,
   clearHuduKbMappingRow,
   getHuduKbMappingRows,
+  getHuduKbMappingRealmsForDocuments,
   updateHuduKbMappingMetadata,
   listMappedHuduArticleIds,
   resolveDocumentIdForHuduArticle,
@@ -265,6 +270,7 @@ export {
   projectHuduPerson,
   buildContactPushPayload,
   contactPullPatch,
+  mergeHuduPhoneNumbers,
   emptyContactSyncCounts,
 } from './contactSyncCore';
 export type {

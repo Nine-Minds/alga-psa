@@ -34,8 +34,13 @@ import {
 import { getHuduIntegration } from '../../integrations/hudu/huduIntegrationRepository';
 import {
   clearHuduContactMappingRow,
+  confirmHuduContactMappingRow,
   getHuduContactMappingRows,
+  isPendingHuduContactMapping,
+  setHuduContactMappingRow,
+  type HuduContactMappingErrorCode,
 } from '../../integrations/hudu/contactMapping';
+import { resolveHuduCompanyIdForClient } from '../../integrations/hudu/companyMapping';
 import { syncHuduClientContactsCore } from '../../integrations/hudu/contactSyncCore';
 import type { HuduContactSyncResult } from '../../integrations/hudu/contactSyncCore';
 import { runHuduTenantSync } from '../../integrations/hudu/tenantSync';
@@ -72,6 +77,10 @@ export interface HuduContactMappingView {
   url: string | null;
   stale: boolean;
   conflict: boolean;
+  /** A fuzzy-name candidate the sync parked: inert until an admin confirms it. */
+  pending: boolean;
+  /** 'email' | 'fuzzy_name' | 'manual' | null — how the link came to be. */
+  match_source: string | null;
   last_synced_at: string | null;
 }
 
@@ -234,6 +243,8 @@ export const listHuduContactMappings = withHuduSettingsAccess(
         url: row.metadata?.url ?? null,
         stale: row.metadata?.stale === true,
         conflict: row.metadata?.conflict === true,
+        pending: isPendingHuduContactMapping(row),
+        match_source: row.metadata?.match_source ?? null,
         last_synced_at: row.last_synced_at ? new Date(row.last_synced_at).toISOString() : null,
       }));
       return { success: true, data: { mappings } };
@@ -245,6 +256,95 @@ export const listHuduContactMappings = withHuduSettingsAccess(
       return {
         success: false,
         error: huduActionErrorMessage(error, 'Unable to load the Hudu contact mappings. Please try again.'),
+      };
+    }
+  }
+);
+
+/**
+ * Link one AlgaPSA contact to one Hudu People asset by hand.
+ *
+ * The unattended sync only auto-links on an exact email match, so this is how
+ * an admin establishes (or re-establishes, after a clear) the link the matcher
+ * would not make on its own — including confirming a parked fuzzy suggestion
+ * via `confirmHuduContactMapping` below.
+ */
+export const setHuduContactMapping = withHuduSettingsAccess(
+  'update',
+  async (
+    _user,
+    { tenant },
+    input: { contactId: string; huduAssetId: string | number; huduCompanyId?: string | number }
+  ): Promise<
+    HuduContactSyncActionResult<{ mappingId: string }> & { code?: HuduContactMappingErrorCode }
+  > => {
+    try {
+      if (!input?.contactId || input?.huduAssetId === undefined || input?.huduAssetId === null) {
+        return { success: false, error: 'A contact id and a Hudu asset id are required.' };
+      }
+      const { knex } = await createTenantKnex(tenant);
+      // The realm is the client's own Hudu company unless the caller names one.
+      let huduCompanyId = input.huduCompanyId;
+      if (huduCompanyId === undefined || huduCompanyId === null || huduCompanyId === '') {
+        const contact = await knex('contacts')
+          .where({ tenant, contact_name_id: input.contactId })
+          .first('client_id');
+        if (!contact?.client_id) {
+          return { success: false, error: 'That contact is not attached to a client.' };
+        }
+        const resolved = await resolveHuduCompanyIdForClient(knex, tenant, String(contact.client_id));
+        if (!resolved) {
+          return { success: false, error: 'That contact’s client is not mapped to a Hudu company yet.' };
+        }
+        huduCompanyId = resolved;
+      }
+
+      const write = await setHuduContactMappingRow(knex, tenant, {
+        contactId: input.contactId,
+        huduAssetId: input.huduAssetId,
+        huduCompanyId,
+        metadata: { match_source: 'manual', match_confidence: 1 },
+      });
+      if (!write.ok) {
+        return { success: false, error: write.message, code: write.code };
+      }
+      return { success: true, data: { mappingId: write.mapping.id } };
+    } catch (error) {
+      logger.error('[HuduContactSyncActions] setHuduContactMapping failed', {
+        tenant,
+        error: toErrorMessage(error),
+      });
+      return {
+        success: false,
+        error: huduActionErrorMessage(error, 'Unable to link the Hudu contact. Please try again.'),
+      };
+    }
+  }
+);
+
+/** Promote a parked fuzzy suggestion to a confirmed link (it then syncs). */
+export const confirmHuduContactMapping = withHuduSettingsAccess(
+  'update',
+  async (
+    _user,
+    { tenant },
+    input: { mappingId: string }
+  ): Promise<HuduContactSyncActionResult<{ confirmed: number }>> => {
+    try {
+      if (!input?.mappingId) {
+        return { success: false, error: 'A mapping id is required.' };
+      }
+      const { knex } = await createTenantKnex(tenant);
+      const confirmed = await confirmHuduContactMappingRow(knex, tenant, input.mappingId);
+      return { success: true, data: { confirmed } };
+    } catch (error) {
+      logger.error('[HuduContactSyncActions] confirmHuduContactMapping failed', {
+        tenant,
+        error: toErrorMessage(error),
+      });
+      return {
+        success: false,
+        error: huduActionErrorMessage(error, 'Unable to confirm the Hudu contact link. Please try again.'),
       };
     }
   }

@@ -18,6 +18,7 @@ const {
   suggestHuduContactFieldsMock,
   listHuduContactMappingsMock,
   clearHuduContactMappingMock,
+  confirmHuduContactMappingMock,
   syncAllHuduContactsMock,
 } = vi.hoisted(() => ({
   getHuduContactSyncMock: vi.fn(),
@@ -25,6 +26,7 @@ const {
   suggestHuduContactFieldsMock: vi.fn(),
   listHuduContactMappingsMock: vi.fn(),
   clearHuduContactMappingMock: vi.fn(),
+  confirmHuduContactMappingMock: vi.fn(),
   syncAllHuduContactsMock: vi.fn(),
 }));
 
@@ -34,6 +36,7 @@ vi.mock('@ee/lib/actions/integrations/huduContactSyncActions', () => ({
   suggestHuduContactFields: suggestHuduContactFieldsMock,
   listHuduContactMappings: listHuduContactMappingsMock,
   clearHuduContactMapping: clearHuduContactMappingMock,
+  confirmHuduContactMapping: confirmHuduContactMappingMock,
   syncAllHuduContacts: syncAllHuduContactsMock,
 }));
 
@@ -175,6 +178,8 @@ const mapping = {
   url: 'https://hudu.example.com/a/abc',
   stale: false,
   conflict: false,
+  pending: false,
+  match_source: 'email',
   last_synced_at: '2026-12-04T10:00:00.000Z',
 };
 
@@ -292,6 +297,7 @@ describe('HuduContactSyncManager', () => {
           entraSkipped: 1,
           stale: 0,
           conflicts: 1,
+          needsReview: 2,
           failed: 0,
         },
       },
@@ -303,7 +309,7 @@ describe('HuduContactSyncManager', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sync contacts now' }));
 
     await screen.findByText(
-      '2 contacts created · 1 updated · 4 sent to Hudu · 1 conflicts · 0 failed'
+      '2 contacts created · 1 updated · 4 sent to Hudu · 1 conflicts · 2 to review · 0 failed'
     );
   });
 
@@ -357,6 +363,33 @@ describe('HuduContactSyncManager', () => {
     await waitFor(() => {
       expect(document.getElementById('hudu-contact-mapping-map-1')).toBeNull();
     });
+  });
+
+  it('marks a parked fuzzy link "Needs review" and confirms it on request', async () => {
+    listHuduContactMappingsMock.mockResolvedValue({
+      success: true,
+      data: {
+        mappings: [{ ...mapping, mapping_id: 'map-3', pending: true, match_source: 'fuzzy_name' }],
+      },
+    });
+    confirmHuduContactMappingMock.mockResolvedValue({ success: true, data: { confirmed: 1 } });
+
+    render(<HuduContactSyncManager />);
+    await waitFor(() => {
+      expect(document.getElementById('hudu-contact-review-map-3')?.textContent).toBe('Needs review');
+    });
+    // A parked link is not reported as synced.
+    expect(document.getElementById('hudu-contact-synced-map-3')).toBeNull();
+
+    fireEvent.click(document.getElementById('hudu-contact-confirm-map-3') as HTMLButtonElement);
+
+    await waitFor(() => {
+      expect(confirmHuduContactMappingMock).toHaveBeenCalledWith({ mappingId: 'map-3' });
+    });
+    await waitFor(() => {
+      expect(document.getElementById('hudu-contact-review-map-3')).toBeNull();
+    });
+    expect(document.getElementById('hudu-contact-synced-map-3')?.textContent).toBe('Synced');
   });
 
   it('surfaces a load failure as an error alert', async () => {

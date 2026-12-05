@@ -148,18 +148,24 @@ describe('HuduAssetLayoutMapManager', () => {
   });
 
   it('Phase 3: a stored contacts designation prefills the select', async () => {
+    // The sentinel is NOT slug-shaped on purpose: a tenant can already own a
+    // custom asset type whose slug is 'contacts'.
     getHuduAssetLayoutMapMock.mockResolvedValue({
       success: true,
       data: {
-        layouts: [{ id: 21, name: 'People', suggestedType: 'unknown', configuredType: 'contacts' }],
-        map: { '21': 'contacts' },
+        layouts: [
+          { id: 21, name: 'People', suggestedType: 'unknown', configuredType: '__contacts__' },
+        ],
+        map: { '21': '__contacts__' },
       },
     });
 
     render(<HuduAssetLayoutMapManager />);
     await screen.findByText('People');
 
-    expect((screen.getByTestId('hudu-layout-type-select-21') as HTMLSelectElement).value).toBe('contacts');
+    expect((screen.getByTestId('hudu-layout-type-select-21') as HTMLSelectElement).value).toBe(
+      '__contacts__'
+    );
   });
 
   it("T258: every row's select offers Don't import and Save persists 'excluded'", async () => {
@@ -247,7 +253,7 @@ describe('HuduAssetLayoutMapManager', () => {
       { value: 'unknown', label: 'Unknown' },
       { value: 'firewall_rules', label: 'Firewall Rules' },
       // Phase 3: the People-layout designation sits with the other sentinel.
-      { value: 'contacts', label: 'Import as contacts' },
+      { value: '__contacts__', label: 'Import as contacts' },
       { value: 'excluded', label: "Don't import" },
     ]);
   });

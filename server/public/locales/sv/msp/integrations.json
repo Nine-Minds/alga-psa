@@ -1490,6 +1490,7 @@
         "serial": "Serienummer",
         "archivedLabel": "Arkiverad",
         "excludedHint": "Inte importerad (layouten är undantagen)",
+        "contactsHint": "Synkas som kontakt, inte som tillgång",
         "buttons": {
           "importAll": "Importera alla utan matchning",
           "importingAll": "Importerar…",
@@ -1765,7 +1766,9 @@
           "autoSyncLabel": "Daglig automatisk synkronisering",
           "autoSyncHint": "Importera automatiskt nya tillgångar och uppdatera befintliga en gång om dagen för varje mappad kund.",
           "neverRun": "Ingen körning för hela organisationen ännu.",
-          "lastRun": "Senaste körning {{at}}: {{created}} skapade · {{updated}} uppdaterade · {{skipped}} överhoppade · {{failed}} misslyckade",
+          "lastRunAssets": "Senaste körning {{at}} — tillgångar: {{created}} skapade · {{updated}} uppdaterade · {{skipped}} överhoppade · {{failed}} misslyckade",
+          "lastRunContacts": "Kontakter: {{created}} skapade · {{updated}} uppdaterade · {{pushed}} skickade till Hudu · {{review}} att granska · {{failed}} misslyckade",
+          "lastRunKb": "Kunskapsbas: {{created}} importerade · {{updated}} uppdaterade · {{pushed}} skickade till Hudu · {{failed}} misslyckade",
           "status": {
             "syncing": "Körs…",
             "completed": "Slutförd",
@@ -1787,6 +1790,7 @@
         "fieldPlaceholder": "Hudus fältetikett",
         "conflictBadge": "Konflikt",
         "staleBadge": "Föråldrad",
+        "reviewBadge": "Behöver granskas",
         "syncedBadge": "Synkroniserad",
         "direction": {
           "pull": "Från Hudu till AlgaPSA",
@@ -1814,7 +1818,8 @@
           "saving": "Sparar...",
           "run": "Synkronisera kontakter nu",
           "running": "Synkroniserar...",
-          "clear": "Koppla bort"
+          "clear": "Koppla bort",
+          "confirm": "Bekräfta koppling"
         },
         "table": {
           "contact": "Kontakt",
@@ -1824,7 +1829,7 @@
         "success": {
           "saved": "Inställningarna för kontaktsynkronisering har sparats.",
           "suggested": "Fältmappning föreslagen utifrån Hudu-layouten.",
-          "ran": "{{created}} kontakter skapade · {{updated}} uppdaterade · {{pushed}} skickade till Hudu · {{conflicts}} konflikter · {{failed}} misslyckade",
+          "ran": "{{created}} kontakter skapade · {{updated}} uppdaterade · {{pushed}} skickade till Hudu · {{conflicts}} konflikter · {{review}} att granska · {{failed}} misslyckade",
           "ranDisabled": "Inget att synkronisera: aktivera kontaktsynkroniseringen och ange en People-layout först."
         },
         "errors": {
@@ -1833,6 +1838,7 @@
           "suggest": "Fälten i Hudu-layouten kunde inte läsas.",
           "run": "Hudus kontaktsynkronisering kunde inte köras.",
           "clear": "Kopplingen till Hudu-kontakten kunde inte tas bort.",
+          "confirm": "Kunde inte bekräfta Hudu-kontaktkopplingen.",
           "noLayout": "Välj en People-layout i Hudu först."
         }
       },

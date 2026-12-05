@@ -182,6 +182,7 @@ describe('T216: getHuduAssetMappings', () => {
           url: 'https://hudu.example.com/a/1',
           archived: false,
           layout_excluded: false,
+          layout_contacts: false,
           mapping: { mapping_id: 'am-1', asset_id: ASSET_1, asset_name: 'Mapped Asset', stale: true },
           suggestion: null,
         },
@@ -194,6 +195,7 @@ describe('T216: getHuduAssetMappings', () => {
           url: 'https://hudu.example.com/a/2',
           archived: false,
           layout_excluded: false,
+          layout_contacts: false,
           mapping: null,
           // Near-name fuzzy match against the unmapped Alga asset.
           suggestion: { asset_id: ASSET_2, asset_name: 'EC-SRV-1', source: 'fuzzy_name', confidence: 0.8889 },
@@ -207,11 +209,27 @@ describe('T216: getHuduAssetMappings', () => {
           url: null,
           archived: true,
           layout_excluded: false,
+          layout_contacts: false,
           mapping: null,
           suggestion: null,
         },
       ],
     });
+  });
+
+  it('Phase 3: rows on a contacts-designated layout carry layout_contacts (the contact sync owns them)', async () => {
+    const { HUDU_LAYOUT_CONTACTS } = await import('@ee/lib/integrations/hudu/assetLayoutMapShared');
+    getHuduAssetLayoutTypeMapMock.mockResolvedValue({ '7': HUDU_LAYOUT_CONTACTS });
+    const { getHuduAssetMappings } = await importActions();
+
+    const result = await getHuduAssetMappings(CLIENT_1);
+
+    if (result.state !== 'ok') throw new Error(`expected ok state, got ${result.state}`);
+    expect(result.assets.map((a) => [a.hudu_asset_id, a.layout_contacts, a.layout_excluded])).toEqual([
+      [1, true, false],
+      [2, true, false],
+      [3, false, false], // no asset_layout_id → never designated
+    ]);
   });
 
   it("T261/F259: rows whose layout is marked 'excluded' carry layout_excluded (layout-less rows do not)", async () => {

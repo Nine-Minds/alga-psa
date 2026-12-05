@@ -1490,6 +1490,7 @@
         "serial": "Seriale",
         "archivedLabel": "Archiviato",
         "excludedHint": "Non importato (layout escluso)",
+        "contactsHint": "Sincronizzato come contatto, non come asset",
         "buttons": {
           "importAll": "Importa tutti quelli senza corrispondenza",
           "importingAll": "Importazione in corso...",
@@ -1765,7 +1766,9 @@
           "autoSyncLabel": "Sincronizzazione automatica giornaliera",
           "autoSyncHint": "Importa automaticamente i nuovi asset e aggiorna quelli esistenti una volta al giorno per ogni cliente associato.",
           "neverRun": "Nessuna esecuzione a livello di tenant per ora.",
-          "lastRun": "Ultima esecuzione {{at}}: {{created}} create · {{updated}} aggiornate · {{skipped}} ignorate · {{failed}} non riuscite",
+          "lastRunAssets": "Ultima esecuzione {{at}} — asset: {{created}} creati · {{updated}} aggiornati · {{skipped}} ignorati · {{failed}} non riusciti",
+          "lastRunContacts": "Contatti: {{created}} creati · {{updated}} aggiornati · {{pushed}} inviati a Hudu · {{review}} da verificare · {{failed}} non riusciti",
+          "lastRunKb": "Base di conoscenza: {{created}} importati · {{updated}} aggiornati · {{pushed}} inviati a Hudu · {{failed}} non riusciti",
           "status": {
             "syncing": "In corso…",
             "completed": "Completata",
@@ -1787,6 +1790,7 @@
         "fieldPlaceholder": "Etichetta del campo Hudu",
         "conflictBadge": "Conflitto",
         "staleBadge": "Obsoleto",
+        "reviewBadge": "Da verificare",
         "syncedBadge": "Sincronizzato",
         "direction": {
           "pull": "Da Hudu ad AlgaPSA",
@@ -1814,7 +1818,8 @@
           "saving": "Salvataggio...",
           "run": "Sincronizza i contatti ora",
           "running": "Sincronizzazione...",
-          "clear": "Scollega"
+          "clear": "Scollega",
+          "confirm": "Conferma collegamento"
         },
         "table": {
           "contact": "Contatto",
@@ -1824,7 +1829,7 @@
         "success": {
           "saved": "Impostazioni di sincronizzazione dei contatti salvate.",
           "suggested": "Mappatura dei campi suggerita dal layout Hudu.",
-          "ran": "{{created}} contatti creati · {{updated}} aggiornati · {{pushed}} inviati a Hudu · {{conflicts}} conflitti · {{failed}} non riusciti",
+          "ran": "{{created}} contatti creati · {{updated}} aggiornati · {{pushed}} inviati a Hudu · {{conflicts}} conflitti · {{review}} da verificare · {{failed}} non riusciti",
           "ranDisabled": "Nulla da sincronizzare: attiva prima la sincronizzazione dei contatti e indica un layout People."
         },
         "errors": {
@@ -1833,6 +1838,7 @@
           "suggest": "Impossibile leggere i campi del layout Hudu.",
           "run": "Impossibile eseguire la sincronizzazione dei contatti Hudu.",
           "clear": "Impossibile scollegare il contatto Hudu.",
+          "confirm": "Non è stato possibile confermare il collegamento del contatto Hudu.",
           "noLayout": "Scegli prima un layout People di Hudu."
         }
       },

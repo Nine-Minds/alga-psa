@@ -1498,6 +1498,7 @@
         "serial": "Numer seryjny",
         "archivedLabel": "Zarchiwizowany",
         "excludedHint": "Nie zaimportowano (układ wykluczony)",
+        "contactsHint": "Synchronizowane jako kontakt, nie jako zasób",
         "buttons": {
           "importAll": "Importuj wszystkie niedopasowane",
           "importingAll": "Importowanie...",
@@ -1773,7 +1774,9 @@
           "autoSyncLabel": "Codzienna automatyczna synchronizacja",
           "autoSyncHint": "Automatycznie importuje nowe zasoby i odświeża istniejące raz dziennie dla każdego powiązanego klienta.",
           "neverRun": "Brak dotychczasowego uruchomienia obejmującego całą organizację.",
-          "lastRun": "Ostatnie uruchomienie {{at}}: {{created}} utworzono · {{updated}} zaktualizowano · {{skipped}} pominięto · {{failed}} nieudanych",
+          "lastRunAssets": "Ostatnie uruchomienie {{at}} — zasoby: {{created}} utworzono · {{updated}} zaktualizowano · {{skipped}} pominięto · {{failed}} nieudanych",
+          "lastRunContacts": "Kontakty: utworzono {{created}} · zaktualizowano {{updated}} · wysłano do Hudu {{pushed}} · do weryfikacji: {{review}} · niepowodzenia: {{failed}}",
+          "lastRunKb": "Baza wiedzy: zaimportowano {{created}} · zaktualizowano {{updated}} · wysłano do Hudu {{pushed}} · niepowodzenia: {{failed}}",
           "status": {
             "syncing": "W toku…",
             "completed": "Zakończono",
@@ -1795,6 +1798,7 @@
         "fieldPlaceholder": "Etykieta pola Hudu",
         "conflictBadge": "Konflikt",
         "staleBadge": "Nieaktualne",
+        "reviewBadge": "Do weryfikacji",
         "syncedBadge": "Zsynchronizowane",
         "direction": {
           "pull": "Z Hudu do AlgaPSA",
@@ -1822,7 +1826,8 @@
           "saving": "Zapisywanie...",
           "run": "Synchronizuj kontakty teraz",
           "running": "Synchronizowanie...",
-          "clear": "Odłącz"
+          "clear": "Odłącz",
+          "confirm": "Potwierdź powiązanie"
         },
         "table": {
           "contact": "Kontakt",
@@ -1832,7 +1837,7 @@
         "success": {
           "saved": "Ustawienia synchronizacji kontaktów zapisane.",
           "suggested": "Mapowanie pól zaproponowane na podstawie układu Hudu.",
-          "ran": "Utworzono {{created}} kontaktów · zaktualizowano {{updated}} · wysłano do Hudu {{pushed}} · konflikty: {{conflicts}} · niepowodzenia: {{failed}}",
+          "ran": "Utworzono {{created}} kontaktów · zaktualizowano {{updated}} · wysłano do Hudu {{pushed}} · konflikty: {{conflicts}} · do weryfikacji: {{review}} · niepowodzenia: {{failed}}",
           "ranDisabled": "Brak danych do synchronizacji: najpierw włącz synchronizację kontaktów i wskaż układ People."
         },
         "errors": {
@@ -1841,6 +1846,7 @@
           "suggest": "Nie udało się odczytać pól układu Hudu.",
           "run": "Nie udało się uruchomić synchronizacji kontaktów Hudu.",
           "clear": "Nie udało się usunąć powiązania kontaktu Hudu.",
+          "confirm": "Nie udało się potwierdzić powiązania kontaktu Hudu.",
           "noLayout": "Najpierw wybierz układ People w Hudu."
         }
       },

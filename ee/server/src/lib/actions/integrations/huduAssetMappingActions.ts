@@ -25,7 +25,11 @@ import type { HuduCompanyFetchOptions, HuduLinkedItem } from '../../integrations
 import type { HuduErrorKind } from '../../integrations/hudu/huduClient';
 import type { HuduAsset } from '../../integrations/hudu/contracts';
 import { resolveHuduCompanyIdForClient as resolveHuduCompanyIdForClientRow } from '../../integrations/hudu/companyMapping';
-import { getHuduAssetLayoutTypeMap, isLayoutExcluded } from '../../integrations/hudu/assetLayoutMap';
+import {
+  getHuduAssetLayoutTypeMap,
+  isLayoutContactDesignated,
+  isLayoutExcluded,
+} from '../../integrations/hudu/assetLayoutMap';
 import { getCachedHuduList } from '../../integrations/hudu/referenceData';
 import { suggestHuduAssetMappings } from '../../integrations/hudu/assetMatching';
 import type { AlgaMatcherAsset, HuduAssetMappingSuggestion } from '../../integrations/hudu/assetMatching';
@@ -55,6 +59,13 @@ export interface HuduAssetMappingView {
   archived: boolean;
   /** F259: the asset's layout is marked "Don't import" — not importable, still mappable. */
   layout_excluded: boolean;
+  /**
+   * Phase 3: the asset's layout is designated "Import as contacts", so this row
+   * is a PERSON the contact sync owns. Importing it would return the typed
+   * `layout_contacts` failure, so the UI has to withhold the import instead of
+   * rendering the server's (untranslated) sentence.
+   */
+  layout_contacts: boolean;
   mapping: { mapping_id: string; asset_id: string; asset_name: string | null; stale: boolean } | null;
   suggestion: HuduAssetMappingSuggestion | null;
 }
@@ -170,6 +181,8 @@ export const getHuduAssetMappings = withHuduAssetAccess(
           url: asset.hudu_url ?? asset.url ?? null,
           archived: asset.archived === true,
           layout_excluded: asset.asset_layout_id != null && isLayoutExcluded(layoutMap, asset.asset_layout_id),
+          layout_contacts:
+            asset.asset_layout_id != null && isLayoutContactDesignated(layoutMap, asset.asset_layout_id),
           mapping: mapping
             ? {
                 mapping_id: mapping.id,

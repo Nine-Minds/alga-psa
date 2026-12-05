@@ -21,6 +21,7 @@ import { ExternalLink, RefreshCw, Save, Users, Wand2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   clearHuduContactMapping,
+  confirmHuduContactMapping,
   getHuduContactSync,
   listHuduContactMappings,
   setHuduContactSync,
@@ -238,11 +239,12 @@ export default function HuduContactSyncManager() {
         counts
           ? t('integrations.hudu.contactSync.success.ran', {
               defaultValue:
-                '{{created}} contacts created · {{updated}} updated · {{pushed}} sent to Hudu · {{conflicts}} conflicts · {{failed}} failed',
+                '{{created}} contacts created · {{updated}} updated · {{pushed}} sent to Hudu · {{conflicts}} conflicts · {{review}} to review · {{failed}} failed',
               created: counts.created,
               updated: counts.updated,
               pushed: counts.pushedCreated + counts.pushedUpdated,
               conflicts: counts.conflicts,
+              review: counts.needsReview ?? 0,
               failed: counts.failed,
             })
           : t('integrations.hudu.contactSync.success.ranDisabled', {
@@ -250,6 +252,27 @@ export default function HuduContactSyncManager() {
             })
       );
       await load();
+    });
+  };
+
+  const handleConfirm = (mappingId: string) => {
+    startSaving(async () => {
+      setError(null);
+      const result = await confirmHuduContactMapping({ mappingId });
+      if (isFailure(result)) {
+        setError(
+          result.error ||
+            t('integrations.hudu.contactSync.errors.confirm', {
+              defaultValue: 'Failed to confirm the Hudu contact link.',
+            })
+        );
+        return;
+      }
+      setMappings((prev) =>
+        prev.map((mapping) =>
+          mapping.mapping_id === mappingId ? { ...mapping, pending: false } : mapping
+        )
+      );
     });
   };
 
@@ -507,6 +530,13 @@ export default function HuduContactSyncManager() {
                     </td>
                     <td className="px-4 py-2">
                       <div className="flex flex-wrap gap-1">
+                        {mapping.pending && (
+                          <Badge id={`hudu-contact-review-${mapping.mapping_id}`} variant="warning">
+                            {t('integrations.hudu.contactSync.reviewBadge', {
+                              defaultValue: 'Needs review',
+                            })}
+                          </Badge>
+                        )}
                         {mapping.conflict && (
                           <Badge id={`hudu-contact-conflict-${mapping.mapping_id}`} variant="warning">
                             {t('integrations.hudu.contactSync.conflictBadge', { defaultValue: 'Conflict' })}
@@ -517,7 +547,7 @@ export default function HuduContactSyncManager() {
                             {t('integrations.hudu.contactSync.staleBadge', { defaultValue: 'Stale' })}
                           </Badge>
                         )}
-                        {!mapping.conflict && !mapping.stale && (
+                        {!mapping.conflict && !mapping.stale && !mapping.pending && (
                           <Badge id={`hudu-contact-synced-${mapping.mapping_id}`} variant="success">
                             {t('integrations.hudu.contactSync.syncedBadge', { defaultValue: 'Synced' })}
                           </Badge>
@@ -525,15 +555,29 @@ export default function HuduContactSyncManager() {
                       </div>
                     </td>
                     <td className="px-4 py-2 text-right">
-                      <Button
-                        id={`hudu-contact-clear-${mapping.mapping_id}`}
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleClear(mapping.mapping_id)}
-                        disabled={busy}
-                      >
-                        {t('integrations.hudu.contactSync.buttons.clear', { defaultValue: 'Unlink' })}
-                      </Button>
+                      <div className="flex justify-end gap-2">
+                        {mapping.pending && (
+                          <Button
+                            id={`hudu-contact-confirm-${mapping.mapping_id}`}
+                            size="sm"
+                            onClick={() => handleConfirm(mapping.mapping_id)}
+                            disabled={busy}
+                          >
+                            {t('integrations.hudu.contactSync.buttons.confirm', {
+                              defaultValue: 'Confirm link',
+                            })}
+                          </Button>
+                        )}
+                        <Button
+                          id={`hudu-contact-clear-${mapping.mapping_id}`}
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleClear(mapping.mapping_id)}
+                          disabled={busy}
+                        >
+                          {t('integrations.hudu.contactSync.buttons.clear', { defaultValue: 'Unlink' })}
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}

@@ -154,14 +154,51 @@ export default function HuduSyncAutomationManager() {
     if (!last || !at) {
       return t('integrations.hudu.settings.sync.neverRun', { defaultValue: 'No tenant-wide run yet.' });
     }
-    return t('integrations.hudu.settings.sync.lastRun', {
-      defaultValue: 'Last run {{at}}: {{created}} created · {{updated}} updated · {{skipped}} skipped · {{failed}} failed',
+    // These counters are the ASSET phase only. The contact and KB phases keep
+    // their own counters (see lastPhaseText) so a run that created 40 contacts
+    // is not reported as "0 created".
+    return t('integrations.hudu.settings.sync.lastRunAssets', {
+      defaultValue:
+        'Last run {{at}} — assets: {{created}} created · {{updated}} updated · {{skipped}} skipped · {{failed}} failed',
       at: new Date(at).toLocaleString(),
       created: last.items_created,
       updated: last.items_updated,
       skipped: last.items_skipped,
       failed: last.items_failed,
     });
+  };
+
+  /** The Phase 3 phases, each present only when it actually ran. */
+  const lastPhaseText = () => {
+    const last = status?.lastSync;
+    if (!last) return null;
+    const lines: string[] = [];
+    if (last.contacts) {
+      lines.push(
+        t('integrations.hudu.settings.sync.lastRunContacts', {
+          defaultValue:
+            'Contacts: {{created}} created · {{updated}} updated · {{pushed}} sent to Hudu · {{review}} to review · {{failed}} failed',
+          created: last.contacts.created,
+          updated: last.contacts.updated,
+          pushed: last.contacts.pushedCreated + last.contacts.pushedUpdated,
+          review: last.contacts.needsReview ?? 0,
+          failed: last.contacts.failed,
+        })
+      );
+    }
+    if (last.kb) {
+      lines.push(
+        t('integrations.hudu.settings.sync.lastRunKb', {
+          defaultValue:
+            'Knowledge base: {{created}} imported · {{updated}} updated · {{pushed}} sent to Hudu · {{failed}} failed',
+          created: last.kb.created,
+          updated: last.kb.updated,
+          pushed: last.kb.pushedCreated + last.kb.pushedUpdated,
+          failed: last.kb.failed,
+        })
+      );
+    }
+    return lines.length > 0 ? lines : null;
   };
 
   return (
@@ -192,6 +229,15 @@ export default function HuduSyncAutomationManager() {
         <p id="hudu-sync-last-run" className="text-sm text-muted-foreground">
           {lastRunText()}
         </p>
+        {lastPhaseText()?.map((line, index) => (
+          <p
+            key={line}
+            id={`hudu-sync-last-run-phase-${index}`}
+            className="text-sm text-muted-foreground"
+          >
+            {line}
+          </p>
+        ))}
 
         <div className="flex flex-wrap gap-2">
           <Button id="hudu-import-all-button" onClick={handleImportAll} disabled={busy || runInFlight}>
