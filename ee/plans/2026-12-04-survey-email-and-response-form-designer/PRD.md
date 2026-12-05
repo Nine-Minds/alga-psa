@@ -346,3 +346,43 @@ Five groups, each green on its own:
 - Repo changes only. Migrations run on deploy; nothing here is a production action. Tenants with an
   applied email palette keep their rewritten copy, which still renders, until branding is re-applied
   — at which point the superseded-stock rule rebuilds it.
+
+## As built — decisions taken during implementation
+
+These are the places where the shipped code is more specific than the plan above, or where the
+plan's wording had to be resolved one way or the other. Nothing here reopens a confirmed decision.
+
+- **The accent colour now lands (review finding).** `settings.appearance.accent` was offered by the
+  service-request host but honoured by nothing. The client portal's submit button wears it, with its
+  label flipped to black or white by relative luminance; a form with no accent still emits no style
+  at all, so A6 holds. The survey respond page honours it the same way.
+- **Rating default labels are written in the author's language (review finding).** A rating
+  element's labels are stored text, so `normalizeRatingConfig` takes an optional resolver and both
+  writing paths in the designer (the palette's new element, the inspector's edits) pass one backed by
+  `formBuilder.inspector.rating.defaultLabels.<scale>.<score>`, present in all nine shipped locales.
+  The English table is only the fallback for a missing key.
+- **Version 1 is written by a frozen builder.** `20261204130100_seed_survey_default_forms.cjs` builds
+  the default form from its own literal rather than importing `buildDefaultSurveyFormSchema`: a
+  migration must keep producing the same rows after the runtime builder moves on.
+  `surveyDefaultFormMigration.test.ts` holds the two against each other so they cannot drift.
+- **Both schema migrations are forward-only.** The repo's blue/green contract forbids a migration at
+  or after `20261128120000_amp_workspace_import.cjs` from dropping a table, including in `down()`, so
+  `create_survey_form_versions` throws from `down()` and the data migration's `down()` is a no-op.
+- **The legacy card is the fallback, not dead code.** A template with no published form (one that
+  predates the designer and has never been published) still answers its invitations through the
+  original `SurveyResponsePage`, which keeps the B.8/D.3 comment-prompt fix meaningful.
+  `SurveyPreviewPanel` is gone: the designer's own canvas is the real-renderer preview.
+- **A public page's palette.** The survey builder host drops the file-upload entry, and
+  `validateSurveyFormSchema` refuses both a file upload and a dynamic `optionSource` on save and on
+  publish — the respond page has no session to serve either with.
+- **A scale change starts the wording over.** `applySurveyTemplateSettingsToForm` (the path the old
+  `updateSurveyTemplate` inputs take) drops the previous labels when the scale changes, because
+  "Poor" from the 10-point map would otherwise read as the top of a 3-point scale. Within one scale
+  the stored wording stands.
+- **Answers in the export means the printed report.** `ExportOptions`' CSV button has no handler
+  anywhere in the product (`onExportCsv` is optional and nothing passes it), so the answers landed in
+  `SurveyPrintReport`, which is what the dashboard and analytics pages actually print.
+- **Distributions are counted in JS over a bounded sample.** `collectSurveyQuestionDistributions` is
+  a pure function over (schema, answers) pairs and the service reads the most recent 2 000 matching
+  responses for it: the answer keys are the author's and the option lists live in the versions, so a
+  jsonb query would have to join a schema to its own answers for no gain in a dashboard panel.
