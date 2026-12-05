@@ -63,6 +63,25 @@ Writing Hudu's email/role/notes/phone onto a same-ish name is unrecoverable,
 and creating a second contact for a near-identical name is just as wrong, so
 the sync does neither.
 
+**The matcher runs for the whole run, not for the pull.** It is what stops the
+push creating a record that already exists, so a push-only direction consults
+it exactly as the pull does: an exact email match adopts the existing Hudu
+person (recorded as `match_source: 'email'`), a fuzzy name is parked for
+review, and only a contact with no candidate at all is created in Hudu. Scoped
+to the pull branch it left the DEFAULT direction duplicating every contact
+already in the designated layout on the very first run — and §9 gives AlgaPSA
+no way to delete a Hudu person again. When the adopting link cannot be written
+(someone else just claimed that person) the contact is counted `failed` and
+waits for the next run; creating the person anyway is the duplicate the link
+exists to prevent.
+
+**A shared mailbox is not a person.** `contact_kind = 'shared_mailbox'`
+(support@, billing@) is a routing address that ClientContactsList, the portal
+tab and the bulk invitation dialog all treat as not-a-person; the push agrees
+and never creates or links one. Shared mailboxes are still READ, so a Hudu
+person sharing the address links to the mailbox contact instead of failing the
+tenant-wide email uniqueness, and a link made by hand keeps being maintained.
+
 Two more rules in the same spirit:
 
 - **No resurrections.** The pull never sets `is_inactive: false` just because
@@ -171,9 +190,14 @@ normalization is what we want.
 Hudu **raises** on a label the layout does not define
 (`422 Invalid field names: …`, verified live — see SMOKE-2026-12-05.md §1),
 which fails the write for every contact of that client, not just that field.
-The push therefore reads `GET /asset_layouts/{id}` once per run and drops
-unknown labels, logging them once. The push fingerprint is computed from the
-UNFILTERED AlgaPSA payload so it stays comparable whatever the layout
+The push therefore reads `GET /asset_layouts/{id}` and drops unknown labels,
+logging them once. It reads the layout **the target person actually lives in**
+(`asset.asset_layout_id`), cached per layout for the run, not the first
+designated layout: with two People layouts designated, filtering a layout-22
+person against layout 21's labels dropped fields that layout really has and
+sent one it does not — a 422 on that contact on every run. New people are
+created in the first designated layout. The push fingerprint is computed from
+the UNFILTERED AlgaPSA payload so it stays comparable whatever the layout
 currently defines.
 
 Suggestions come from `GET /asset_layouts/{id}` and are label-first,
@@ -314,7 +338,28 @@ wiping what the last real asset run found and dating it now. Instead:
 - `last_full_sync_at` moves only when the asset phase ran, so the card's
   "Last run <at> — assets: …" line stays the asset run's own timestamp. When no
   asset run has happened at all, the card says nothing about assets rather than
-  reporting zeroes or "no run yet" over a contact phase that did run.
+  reporting zeroes or "no run yet" over a contact phase that did run;
+- `summary.stale` belongs to the **asset** phase alone and is carried forward
+  with the rest of the asset counters. The contact and KB phases count their
+  own stale links inside `summary.contacts` / `summary.kb`; adding them to the
+  top-level field made one number a cross-phase total that whichever phase ran
+  last overwrote.
+
+**A failure count is not a diagnosis.** The contact phase returns `issues[]` —
+one line per record it could not sync, naming the record and the reason — which
+the engine prefixes with the client id into `summary.errors` (budgeted at 20
+lines per run, 10 per client, since the summary is stored jsonb). The contact
+card renders them under "Some records could not be synced". The case that makes
+this worth having is a Hudu person whose email already belongs to a DIFFERENT
+client's contact: emails are unique per tenant, so `ContactModel.createContact`
+refuses it on every single run, and the only account of it used to be one
+server-log line nobody reads. The message names the owning contact and its
+client, read on the failure path only.
+
+The run buttons' own copy says what they do: "Import all"/"Sync all" run every
+phase that is switched on — contacts and KB included — and a phase whose
+direction sends to Hudu writes records there. Copy promising an assets-only
+import had an admin pressing a button that creates records in their Hudu.
 
 Pulled KB documents publish `DOCUMENT_UPDATED` so the search index picks them
 up. `Document.insert` and the block-content writes fire no events of their own

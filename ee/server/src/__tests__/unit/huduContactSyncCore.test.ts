@@ -56,6 +56,8 @@ const trackContactUpdatesMock = vi.fn(
 let contactRows: Array<Record<string, unknown>> = [];
 let phoneRows: Array<Record<string, unknown>> = [];
 let entraLinkRows: Array<Record<string, unknown>> = [];
+/** Only read to name the client holding a clashing contact email. */
+let clientRows: Array<Record<string, unknown>> = [];
 
 function queryBuilder(table: string) {
   const state: { ids?: string[]; filter: Record<string, unknown> } = { filter: {} };
@@ -68,6 +70,11 @@ function queryBuilder(table: string) {
     }
     if (table === 'contact_phone_numbers') {
       return phoneRows.filter((row) => !state.ids || state.ids.includes(String(row.contact_name_id)));
+    }
+    if (table === 'clients') {
+      return clientRows.filter((row) =>
+        Object.entries(state.filter).every(([key, value]) => row[key] === value)
+      );
     }
     if (table === 'entra_contact_links') {
       return entraLinkRows.filter(
@@ -217,6 +224,7 @@ beforeEach(() => {
   contactRows = [];
   phoneRows = [];
   entraLinkRows = [];
+  clientRows = [];
   createTenantKnexMock.mockResolvedValue({ knex: knexMock, tenant: TENANT });
   resolveHuduCompanyIdForClientMock.mockResolvedValue(HUDU_COMPANY);
   getAssetsMock.mockResolvedValue([]);
@@ -236,6 +244,8 @@ beforeEach(() => {
       id: 'map-new',
       alga_entity_id: input.contactId,
       external_entity_id: String(input.huduAssetId),
+      // A parked row comes back parked, as the real writer stores it.
+      sync_status: input.pending ? 'suggested' : 'manual_link',
       metadata: input.metadata ?? {},
     }),
   }));
@@ -792,6 +802,43 @@ describe('pull', () => {
     );
   });
 
+  /**
+   * The one failure a correctly configured sync still hits. Contact emails are
+   * unique per TENANT, so a Hudu person whose address belongs to another
+   * client's contact cannot be created — and "1 failed", repeated on every
+   * run, told the admin neither which record nor why.
+   */
+  it('explains a cross-client email clash instead of only counting a failure', async () => {
+    getAssetsMock.mockResolvedValue([huduPerson()]);
+    contactRows = [
+      {
+        contact_name_id: 'contact-9',
+        // Another client's contact already holds the address.
+        client_id: 'other-client',
+        full_name: 'Sarah Chen',
+        email: 'sarah.chen@example.com',
+        role: null,
+        notes: null,
+        is_inactive: false,
+        updated_at: '2026-11-01T10:00:00.000Z',
+      },
+    ];
+    clientRows = [{ client_id: 'other-client', client_name: 'Beta Corp' }];
+    createContactMock.mockRejectedValue(
+      new Error('EMAIL_EXISTS: A contact with email sarah.chen@example.com already exists')
+    );
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    expect(result).toMatchObject({ state: 'ok', failed: 1, created: 0 });
+    const [issue] = (result as { issues: string[] }).issues;
+    expect(issue).toContain('Sarah Chen');
+    expect(issue).toContain('sarah.chen@example.com');
+    expect(issue).toContain('Beta Corp');
+    expect(issue).toContain('unique per tenant');
+  });
+
   it('skips a Hudu person with no name rather than creating a nameless contact', async () => {
     getAssetsMock.mockResolvedValue([huduPerson({ name: '   ' })]);
 
@@ -967,6 +1014,139 @@ describe('push', () => {
     expect(result).toMatchObject({ state: 'ok', skipped: 1, stale: 1, failed: 0, pushedUpdated: 0 });
     expect(updateAssetMock).not.toHaveBeenCalled();
     expect(createAssetMock).not.toHaveBeenCalled();
+  });
+
+  /**
+   * LINK BEFORE CREATE. The matcher used to run inside the pull branch only,
+   * so a push-direction sync consulted nothing: every contact already present
+   * in the Hudu layout was created a SECOND time, on the very first run, and
+   * nothing in AlgaPSA can delete a Hudu person again.
+   */
+  it('adopts the Hudu person with the same email instead of duplicating it', async () => {
+    contactRows = [liveContact];
+    // Already in the designated layout under the same address, unmapped.
+    getAssetsMock.mockResolvedValue([huduPerson()]);
+    getHuduContactMappingRowsMock.mockResolvedValue([]);
+    updateAssetMock.mockResolvedValue({
+      id: 23,
+      name: 'Sarah Chen',
+      updated_at: '2026-12-03T11:00:00.000Z',
+    });
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    expect(createAssetMock).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ state: 'ok', pushedCreated: 0, pushedUpdated: 1 });
+    expect(updateAssetMock).toHaveBeenCalledWith(1, 23, expect.objectContaining({ name: 'Sarah Chen' }));
+    expect(setHuduContactMappingRowMock).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      expect.objectContaining({
+        contactId: 'contact-1',
+        huduAssetId: 23,
+        metadata: expect.objectContaining({ match_source: 'email' }),
+      })
+    );
+  });
+
+  it('parks a push-side NAME match for review rather than creating a second person', async () => {
+    contactRows = [{ ...liveContact, email: null }];
+    getAssetsMock.mockResolvedValue([huduPerson({ id: 31, name: 'Sarah Chenn', fields: [] })]);
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    expect(result).toMatchObject({ state: 'ok', needsReview: 1, pushedCreated: 0, pushedUpdated: 0 });
+    expect(createAssetMock).not.toHaveBeenCalled();
+    expect(updateAssetMock).not.toHaveBeenCalled();
+    expect(setHuduContactMappingRowMock).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      expect.objectContaining({ huduAssetId: 31, pending: true })
+    );
+  });
+
+  it('waits for the next run when the adopting link cannot be written', async () => {
+    contactRows = [liveContact];
+    getAssetsMock.mockResolvedValue([huduPerson()]);
+    setHuduContactMappingRowMock.mockResolvedValue({
+      ok: false,
+      code: 'hudu_asset_already_mapped',
+      message: 'Hudu asset 23 is already mapped to another contact. Clear that mapping first.',
+    });
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    // Creating the person anyway is the duplicate the link exists to prevent.
+    expect(createAssetMock).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ state: 'ok', failed: 1, pushedCreated: 0 });
+    expect((result as { issues: string[] }).issues[0]).toContain('already mapped');
+  });
+
+  it('filters fields against the layout the mapped person actually lives in', async () => {
+    const STAFF_LAYOUT = 22;
+    contactRows = [liveContact];
+    getAssetsMock.mockImplementation(async (_companyId: number, params: Record<string, number>) =>
+      params.asset_layout_id === STAFF_LAYOUT
+        ? [huduPerson({ id: 44, asset_layout_id: STAFF_LAYOUT })]
+        : []
+    );
+    getHuduContactMappingRowsMock.mockResolvedValue([mappingRow({ external_entity_id: '44' })]);
+    getAssetLayoutMock.mockImplementation(async (layoutId: number) =>
+      layoutId === STAFF_LAYOUT
+        ? {
+            id: STAFF_LAYOUT,
+            name: 'Staff',
+            fields: [
+              { label: 'Email Address', position: 0 },
+              { label: 'Notes', position: 1 },
+            ],
+          }
+        : { id: LAYOUT, name: 'People', fields: [{ label: 'Title', position: 0 }] }
+    );
+    updateAssetMock.mockResolvedValue({ id: 44, name: 'Sarah Chen', updated_at: 'x' });
+
+    const twoLayouts = config('push', { layout_ids: [LAYOUT, STAFF_LAYOUT] });
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, {
+      config: { ...twoLayouts, layoutIds: [LAYOUT, STAFF_LAYOUT] },
+    });
+
+    // Layout 21's labels would have dropped the email this person's layout DOES
+    // define and sent a Title it does not — a 422 on every single run.
+    expect(result).toMatchObject({ state: 'ok', pushedUpdated: 1, failed: 0 });
+    expect(updateAssetMock).toHaveBeenCalledWith(1, 44, {
+      name: 'Sarah Chen',
+      custom_fields: {
+        'Email Address': 'sarah.chen@example.com',
+        Notes: 'Primary billing contact.',
+      },
+    });
+    expect(getAssetLayoutMock).toHaveBeenCalledWith(STAFF_LAYOUT);
+  });
+
+  it('never pushes a shared mailbox as a Hudu person', async () => {
+    contactRows = [
+      {
+        ...liveContact,
+        contact_name_id: 'contact-mbx',
+        full_name: 'Support Mailbox',
+        email: 'support@example.com',
+        contact_kind: 'shared_mailbox',
+      },
+      { ...liveContact, contact_kind: 'person' },
+    ];
+    createAssetMock.mockResolvedValue({ id: 77, name: 'Sarah Chen', updated_at: 'x' });
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    // The person is mirrored; the routing address is not a person at all.
+    expect(result).toMatchObject({ state: 'ok', pushedCreated: 1, skipped: 1 });
+    expect(createAssetMock).toHaveBeenCalledTimes(1);
+    expect(createAssetMock).toHaveBeenCalledWith(1, expect.objectContaining({ name: 'Sarah Chen' }));
   });
 
   it('isolates a per-record Hudu failure and keeps going', async () => {

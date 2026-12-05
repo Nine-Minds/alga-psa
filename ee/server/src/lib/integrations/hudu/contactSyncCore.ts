@@ -29,6 +29,11 @@
  *   match only. A fuzzy-name candidate is parked as a `suggested` mapping row
  *   (inert in both directions, counted as needsReview) for a human to confirm,
  *   because writing Hudu's fields onto a same-ish name is unrecoverable.
+ * - LINK BEFORE CREATE, BOTH WAYS: the suggestion matcher runs for the whole
+ *   run, not just the pull. A push that consulted no matcher created a second
+ *   Hudu person for every contact already in the designated layout — one
+ *   duplicate per contact on the first run, and there is no delete path to take
+ *   them back.
  */
 
 import logger from '@alga-psa/core/logger';
@@ -63,6 +68,7 @@ import {
   type AlgaMatcherContact,
   type HuduContactMappingMetadata,
   type HuduContactMappingRow,
+  type HuduContactSuggestionSource,
 } from './contactMapping';
 import { huduPayloadHash, recordedSyncTimestamps, resolveSyncWinner } from './syncFingerprint';
 import type { HuduAsset } from './contracts';
@@ -90,8 +96,15 @@ export interface HuduContactSyncCounts {
   failed: number;
 }
 
+/**
+ * How many per-record explanations one client's run reports. The run summary is
+ * stored as jsonb and read by a settings card, so the list is capped and the
+ * overflow is counted in a closing line.
+ */
+export const HUDU_CONTACT_ISSUE_LIMIT = 10;
+
 export type HuduContactSyncResult =
-  | ({ state: 'ok'; syncedAt: string } & HuduContactSyncCounts)
+  | ({ state: 'ok'; syncedAt: string; issues: string[] } & HuduContactSyncCounts)
   | { state: 'unmapped' }
   | { state: 'disabled' }
   | { state: 'no_layouts' }
@@ -199,8 +212,20 @@ interface AlgaContactRow {
   notes: string | null;
   is_inactive: boolean | null;
   updated_at: Date | string | null;
+  /** 'person' | 'shared_mailbox' — a shared mailbox is not a Hudu person. */
+  contact_kind?: string | null;
   default_phone_number?: string | null;
   phone_rows?: AlgaContactPhoneRow[];
+}
+
+/**
+ * A shared mailbox (support@, billing@) is a routing address the app itself
+ * treats as not-a-person — ClientContactsList, the portal tab and the bulk
+ * invitation dialog all exclude the kind. The mirror has to agree: pushing one
+ * would plant a "Support Mailbox" person in the customer's Hudu People layout.
+ */
+function isSharedMailboxContact(contact: AlgaContactRow): boolean {
+  return contact.contact_kind === 'shared_mailbox';
 }
 
 /**
@@ -351,6 +376,20 @@ export async function syncHuduClientContactsCore(
     const { direction, field_map: fieldMap, deactivation, conflict_winner } = config.settings;
     const counts = emptyContactSyncCounts();
     const syncedAt = new Date().toISOString();
+    /**
+     * What went wrong, per record, in words an admin can act on. `failed` on
+     * its own told nobody WHICH person could not sync or why — the only account
+     * of a cross-client email clash was a server log line.
+     */
+    const issues: string[] = [];
+    let issuesOmitted = 0;
+    const noteIssue = (message: string): void => {
+      if (issues.length >= HUDU_CONTACT_ISSUE_LIMIT) {
+        issuesOmitted += 1;
+        return;
+      }
+      issues.push(message);
+    };
     // Parked fuzzy links are counted once per record, not once per direction.
     const reviewed = new Set<string>();
     const countReview = (mappingId: string): void => {
@@ -417,24 +456,44 @@ export async function syncHuduClientContactsCore(
       return merged;
     };
 
+    /**
+     * One matcher for the whole run. BOTH directions read it: the pull to link
+     * (or park) a person it would otherwise create a contact for, the push to
+     * link a contact to the person already in the layout instead of creating a
+     * duplicate of it.
+     */
+    const suggestions = suggestHuduContactMappings(
+      people.map((person) => ({
+        id: person.id,
+        name: person.name,
+        email: projectHuduPerson(person, fieldMap).email,
+      })),
+      contacts.map(
+        (contact): AlgaMatcherContact => ({
+          contact_name_id: contact.contact_name_id,
+          full_name: contact.full_name,
+          email: contact.email,
+        })
+      ),
+      mappingRows.map((row) => ({ contact_id: row.alga_entity_id, hudu_asset_id: row.external_entity_id }))
+    );
+    // The same suggestions keyed from the contact's side, for the push. Source
+    // 'mapping' is dropped: those contacts already hold a real link.
+    const suggestionByContactId = new Map<
+      string,
+      { personId: number; source: HuduContactSuggestionSource; confidence: number }
+    >();
+    for (const [personId, suggestion] of suggestions) {
+      if (suggestion.source === 'mapping') continue;
+      suggestionByContactId.set(suggestion.contact_id, {
+        personId,
+        source: suggestion.source,
+        confidence: suggestion.confidence,
+      });
+    }
+
     // ---- Pull: Hudu person → contact (create/link, then fields) ----
     if (directionPulls(direction)) {
-      const suggestions = suggestHuduContactMappings(
-        people.map((person) => ({
-          id: person.id,
-          name: person.name,
-          email: projectHuduPerson(person, fieldMap).email,
-        })),
-        contacts.map(
-          (contact): AlgaMatcherContact => ({
-            contact_name_id: contact.contact_name_id,
-            full_name: contact.full_name,
-            email: contact.email,
-          })
-        ),
-        mappingRows.map((row) => ({ contact_id: row.alga_entity_id, hudu_asset_id: row.external_entity_id }))
-      );
-
       for (const person of people) {
         try {
           const mapping = await alignRealm(
@@ -661,6 +720,7 @@ export async function syncHuduClientContactsCore(
           });
         } catch (error) {
           counts.failed += 1;
+          noteIssue(await describePullFailure(knex, tenant, person, fieldMap, error));
           logger.warn('[HuduContactSyncCore] pull failed for one person', {
             tenant,
             clientId,
@@ -673,33 +733,108 @@ export async function syncHuduClientContactsCore(
 
     // ---- Push: contact → Hudu person (create/update) ----
     if (directionPushes(direction)) {
-      const pushLayoutId = config.layoutIds[0];
+      // New people are created in the FIRST designated layout; a person we
+      // already link keeps the layout it lives in (see targetLayoutId).
+      const createLayoutId = config.layoutIds[0];
       // Hudu RAISES on a custom-field label the layout does not define, which
-      // would fail every push for this client. Read the layout once and drop
-      // unknown labels instead (reported in the log, counted as a failure only
-      // when the write itself fails).
-      const allowedLabels = await allowedPushLabels(client, pushLayoutId, tenant);
-      const droppedReport = new Set<string>();
+      // would fail every push for this client. Read each layout we actually
+      // write to (once) and drop unknown labels instead — reported in the log,
+      // counted as a failure only when the write itself fails. Per layout, not
+      // once per run: a tenant may designate several People layouts, and
+      // filtering a layout-22 person against layout 21's labels dropped fields
+      // that exist and sent fields that do not (a 422 on every run).
+      const labelCache = new Map<number, Set<string> | undefined>();
+      const labelsFor = async (layoutId: number): Promise<Set<string> | undefined> => {
+        if (!labelCache.has(layoutId)) {
+          labelCache.set(layoutId, await allowedPushLabels(client, layoutId, tenant));
+        }
+        return labelCache.get(layoutId);
+      };
+      const droppedReport = new Map<number, Set<string>>();
+      const noteDropped = (layoutId: number, labels: string[]): void => {
+        if (labels.length === 0) return;
+        const seen = droppedReport.get(layoutId) ?? new Set<string>();
+        for (const label of labels) seen.add(label);
+        droppedReport.set(layoutId, seen);
+      };
+
+      /**
+       * LINK BEFORE CREATE. Adopt the Hudu person this contact already is,
+       * instead of creating a second one: exact email auto-links (the pull's
+       * rule), a fuzzy NAME match is parked for review (same rule again — a
+       * duplicate person is as unrecoverable as a wrong overwrite, and nothing
+       * in AlgaPSA can delete either).
+       */
+      const linkBeforeCreate = async (
+        contact: AlgaContactRow
+      ): Promise<
+        { kind: 'none' } | { kind: 'linked'; mapping: HuduContactMappingRow } | { kind: 'failed' }
+      > => {
+        const suggestion = suggestionByContactId.get(contact.contact_name_id);
+        if (!suggestion) return { kind: 'none' };
+        const person = personById.get(String(suggestion.personId));
+        // Claimed by another contact during this very run ⇒ not ours to take.
+        if (!person || mappingByPersonId.has(String(person.id))) return { kind: 'none' };
+        const parked = suggestion.source === 'fuzzy_name';
+        const write = await setHuduContactMappingRow(knex, tenant, {
+          contactId: contact.contact_name_id,
+          huduAssetId: person.id,
+          huduCompanyId,
+          pending: parked,
+          metadata: {
+            hudu_name: person.name,
+            hudu_email: projectHuduPerson(person, fieldMap).email,
+            asset_layout_id: person.asset_layout_id ?? null,
+            url: buildHuduRecordUrl(person, config.baseUrl),
+            hudu_updated_at: isoOrNull(person.updated_at),
+            match_source: suggestion.source,
+            match_confidence: suggestion.confidence,
+          },
+        });
+        if (!write.ok) {
+          // Creating the person anyway is exactly the duplicate this guard
+          // exists to prevent, so the record waits for the next run instead.
+          // (The EE tsconfig does not narrow this union on `!ok`.)
+          const refusal = (write as { message?: string }).message ?? 'the link could not be written';
+          noteIssue(`Contact "${contact.full_name}": ${refusal}`);
+          return { kind: 'failed' };
+        }
+        mappingByPersonId.set(String(person.id), write.mapping);
+        mappingByContactId.set(contact.contact_name_id, write.mapping);
+        return { kind: 'linked', mapping: write.mapping };
+      };
 
       for (const listed of contacts) {
         // The pull may have just rewritten this contact; push what the row
         // HOLDS now, not the values read before the pull phase ran.
         const contact = contactById.get(listed.contact_name_id) ?? listed;
         try {
-          const mapping = await alignRealm(
+          let mapping = await alignRealm(
             knex,
             tenant,
             mappingByContactId.get(contact.contact_name_id) ?? null,
             huduCompanyId
           );
+          if (!mapping) {
+            // A shared mailbox is not a person: never linked, never created.
+            // An existing link (made by hand) is still maintained below.
+            if (isSharedMailboxContact(contact)) {
+              counts.skipped += 1;
+              continue;
+            }
+            const linked = await linkBeforeCreate(contact);
+            if (linked.kind === 'failed') {
+              counts.failed += 1;
+              continue;
+            }
+            if (linked.kind === 'linked') mapping = linked.mapping;
+          }
           // A parked fuzzy link is inert until a human confirms it.
           if (isPendingHuduContactMapping(mapping)) {
             countReview(mapping!.id);
             continue;
           }
-          const payload = buildContactPushPayload(contact, fieldMap, allowedLabels);
-          for (const label of payload.droppedLabels) droppedReport.add(label);
-          if (!payload.name) {
+          if (!contact.full_name) {
             counts.skipped += 1;
             continue;
           }
@@ -713,9 +848,15 @@ export async function syncHuduClientContactsCore(
               counts.skipped += 1;
               continue;
             }
+            const payload = buildContactPushPayload(
+              contact,
+              fieldMap,
+              await labelsFor(createLayoutId)
+            );
+            noteDropped(createLayoutId, payload.droppedLabels);
             const created = await client.createAsset(Number(huduCompanyId), {
               name: payload.name,
-              asset_layout_id: pushLayoutId,
+              asset_layout_id: createLayoutId,
               custom_fields: payload.custom_fields,
             });
             const write = await setHuduContactMappingRow(knex, tenant, {
@@ -725,7 +866,7 @@ export async function syncHuduClientContactsCore(
               metadata: {
                 hudu_name: created.name,
                 hudu_email: payload.custom_fields[fieldMap.email ?? ''] as string | null,
-                asset_layout_id: pushLayoutId,
+                asset_layout_id: createLayoutId,
                 url: buildHuduRecordUrl(created, config.baseUrl),
                 last_push_hash: pushHash,
                 last_pull_hash: huduPayloadHash(projectHuduPerson(created, fieldMap)),
@@ -794,6 +935,17 @@ export async function syncHuduClientContactsCore(
             }
           }
 
+          // Filter against the layout THIS person lives in, not the layout new
+          // people are created in: they are the same layout for most tenants
+          // and different labels for a tenant with two People layouts.
+          const targetLayoutId = Number(person.asset_layout_id ?? createLayoutId);
+          const payload = buildContactPushPayload(
+            contact,
+            fieldMap,
+            await labelsFor(targetLayoutId)
+          );
+          noteDropped(targetLayoutId, payload.droppedLabels);
+
           const updated = await client.updateAsset(
             Number(huduCompanyId),
             Number(mapping.external_entity_id),
@@ -814,6 +966,7 @@ export async function syncHuduClientContactsCore(
           });
         } catch (error) {
           counts.failed += 1;
+          noteIssue(`Contact "${contact.full_name}": ${toErrorMessage(error)}`);
           logger.warn('[HuduContactSyncCore] push failed for one contact', {
             tenant,
             clientId,
@@ -823,12 +976,12 @@ export async function syncHuduClientContactsCore(
         }
       }
 
-      if (droppedReport.size > 0) {
+      for (const [layoutId, labels] of droppedReport) {
         logger.warn('[HuduContactSyncCore] field-map labels are not on the Hudu layout', {
           tenant,
           clientId,
-          layoutId: pushLayoutId,
-          labels: [...droppedReport],
+          layoutId,
+          labels: [...labels],
         });
       }
     }
@@ -844,6 +997,10 @@ export async function syncHuduClientContactsCore(
       await stamp(mapping, { stale: true });
     }
 
+    if (issuesOmitted > 0) {
+      issues.push(`…and ${issuesOmitted} more records with problems (see the server log).`);
+    }
+
     logger.info('[HuduContactSyncCore] sync completed', {
       tenant,
       clientId,
@@ -852,7 +1009,7 @@ export async function syncHuduClientContactsCore(
       ...counts,
     });
 
-    return { state: 'ok', syncedAt, ...counts };
+    return { state: 'ok', syncedAt, issues, ...counts };
   } catch (error) {
     logger.error('[HuduContactSyncCore] syncHuduClientContacts failed', {
       tenant,
@@ -872,9 +1029,21 @@ async function listClientContacts(
   tenant: string,
   clientId: string
 ): Promise<AlgaAlgaContactRows> {
+  // Shared mailboxes are READ (so a Hudu person sharing the address links to
+  // one instead of failing the tenant-wide email uniqueness) but never pushed
+  // as people — see isSharedMailboxContact.
   const rows = await tenantDb(knex, tenant).table('contacts')
     .where({ client_id: clientId })
-    .select('contact_name_id', 'full_name', 'email', 'role', 'notes', 'is_inactive', 'updated_at');
+    .select(
+      'contact_name_id',
+      'full_name',
+      'email',
+      'role',
+      'notes',
+      'is_inactive',
+      'contact_kind',
+      'updated_at'
+    );
   return withDefaultPhones(knex, tenant, rows as AlgaAlgaContactRows);
 }
 
@@ -883,9 +1052,20 @@ async function readContact(
   tenant: string,
   contactId: string
 ): Promise<AlgaContactRow | null> {
+  // contact_kind included: this row replaces the listed one in the push's
+  // cache, and a row without the kind would read as a person.
   const row = await tenantDb(knex, tenant).table('contacts')
     .where({ contact_name_id: contactId })
-    .first('contact_name_id', 'full_name', 'email', 'role', 'notes', 'is_inactive', 'updated_at');
+    .first(
+      'contact_name_id',
+      'full_name',
+      'email',
+      'role',
+      'notes',
+      'is_inactive',
+      'contact_kind',
+      'updated_at'
+    );
   if (!row) return null;
   const [hydrated] = await withDefaultPhones(knex, tenant, [row as AlgaContactRow]);
   return hydrated;
@@ -1057,6 +1237,65 @@ async function applyContactPatch(
       { actorUserId }
     );
   });
+}
+
+// ============ Failure explanations ============
+
+/**
+ * Name the record and say what actually stopped it.
+ *
+ * The one failure a correctly configured sync still hits is a contact email
+ * that already belongs to a DIFFERENT client's contact: emails are unique
+ * per tenant (plus a primary-email trigger), so ContactModel refuses the
+ * create. That repeated on every run as a bare "1 failed" with the reason only
+ * in the server log, which no admin reads.
+ */
+async function describePullFailure(
+  knex: Knex,
+  tenant: string,
+  person: HuduAsset,
+  fieldMap: HuduContactFieldMap,
+  error: unknown
+): Promise<string> {
+  const message = toErrorMessage(error);
+  const name = String(person.name ?? '').trim() || `#${person.id}`;
+  const email = projectHuduPerson(person, fieldMap).email;
+  if (!/EMAIL_EXISTS/i.test(message) || !email) {
+    return `Hudu person "${name}": ${message}`;
+  }
+  const owner = await findContactByEmail(knex, tenant, email);
+  const held = owner
+    ? `the contact "${owner.full_name}"${owner.client_name ? ` at ${owner.client_name}` : ''}`
+    : 'another contact in this tenant';
+  return (
+    `Hudu person "${name}" (${email}): that email already belongs to ${held}. ` +
+    'Contact emails are unique per tenant — link the two records by hand, or change one of the addresses.'
+  );
+}
+
+/** The contact holding an email address, with its client's name when readable. */
+async function findContactByEmail(
+  knex: Knex,
+  tenant: string,
+  email: string
+): Promise<{ full_name: string; client_name: string | null } | null> {
+  try {
+    const db = tenantDb(knex, tenant);
+    const contact = await db.table('contacts')
+      .where({ email: email.trim().toLowerCase() })
+      .first('full_name', 'client_id');
+    if (!contact) return null;
+    const client = contact.client_id
+      ? await db.table('clients').where({ client_id: contact.client_id }).first('client_name')
+      : null;
+    return {
+      full_name: String(contact.full_name ?? '').trim(),
+      client_name: client?.client_name ? String(client.client_name) : null,
+    };
+  } catch {
+    // Diagnostics must never turn into a second failure.
+    return null;
+  }
 }
 
 // ============ Mapping bookkeeping ============
