@@ -1857,7 +1857,9 @@
       "makeActiveAgain": "Volver a activar",
       "menu": "Acciones de la lista de precios",
       "newFromCsv": "Nueva lista de precios desde CSV",
-      "withdraw": "Retirar"
+      "withdraw": "Retirar",
+      "importReport": "Ver informe de importación",
+      "importRevisionReport": "Ver informe de importación (revisión {{revision}})"
     },
     "columns": {
       "appliedAt": "Aplicada",
@@ -2005,7 +2007,31 @@
       "help": "Esto crea una nueva lista de precios con las tarifas de «{{name}}». La original no se modifica.",
       "impact": "{{willChange}} líneas de contrato cambiarán, {{custom}} mantienen un precio personalizado y {{unreviewed}} aún no se han revisado.",
       "name": "Nombre de la nueva lista de precios",
-      "title": "Volver a activar la lista de precios"
+      "title": "Volver a activar la lista de precios",
+      "columns": {
+        "client": "Cliente",
+        "contract": "Contrato",
+        "line": "Línea de contrato",
+        "period": "Periodo de servicio",
+        "currency": "Moneda",
+        "rate": "Actual → restaurado",
+        "rateDetails": "Tarifas por hora y por uso"
+      },
+      "monthlyImpact": "Impacto mensual ({{currency}}): {{amount}}",
+      "previewPending": "Actualizando la vista previa del impacto…",
+      "previewFailed": "La vista previa del impacto no está disponible. Cambie la fecha para volver a intentarlo.",
+      "rateLine": "{{current}} → {{next}} / {{unit}} · {{source}}",
+      "userTypeRate": "{{userType}}: {{rate}} / hora",
+      "tierRate": "{{min}}–{{max}}: {{rate}} / unidad",
+      "rateUnit": {
+        "hour": "hora",
+        "unit": "unidad"
+      },
+      "rateSource": {
+        "catalog": "tarifa de catálogo",
+        "contractOverride": "tarifa fijada en el contrato",
+        "usageTiers": "tramos de uso configurados"
+      }
     },
     "status": {
       "active": "Activa",

@@ -97,6 +97,14 @@ describe('billing action tenant facade migration contract', () => {
       await connection.destroy();
     }
 
+    // The catalog picker reads currency prices through the tenant facade and
+    // resolves import provenance through the tenant-scoped join compiled above.
+    expect(serviceActions).toContain("facade.table('service_prices')");
+    expect(serviceActions).toContain('priceBookCreatedCatalogItemIds(trx, tenant, serviceIds)');
+    expect(serviceActions).not.toMatch(/\b(FROM|JOIN)\s+service_prices\s+(sp\w*|AS\b|WHERE\b|ON\b)/i);
+    expect(serviceActions).not.toContain("trx('service_prices')");
+    expect(serviceActions).not.toContain("trx.table('service_prices')");
+
     expect(invoiceQueries).toContain("db.subquery('invoice_charges as ic')");
     expect(invoiceQueries).toContain("db.tenantJoin(subquery, 'invoice_charge_details as iid'");
     expect(invoiceQueries).toContain("db.tenantWhereColumn(subquery, 'ic.tenant', `${outerInvoiceAlias}.tenant`)");

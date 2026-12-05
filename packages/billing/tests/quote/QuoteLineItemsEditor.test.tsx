@@ -248,6 +248,44 @@ describe('QuoteLineItemsEditor quote-currency price commit', () => {
   });
 });
 
+describe('QuoteLineItemsEditor fixed discount in the quote currency', () => {
+  afterEach(cleanup);
+
+  const addFixedDiscount = (currencyCode: string, value: string) => {
+    const onChange = vi.fn();
+    const screen = render(
+      <QuoteLineItemsEditor items={[draftItem('priced', 'Priced item', '')]} currencyCode={currencyCode} onChange={onChange} />,
+    );
+    fireEvent.click(document.getElementById('quote-line-toggle-discount') as HTMLButtonElement);
+    fireEvent.change(document.getElementById('quote-discount-type') as HTMLSelectElement, { target: { value: 'fixed' } });
+    const amount = screen.container.querySelector('input[type="number"][min="0"]') as HTMLInputElement;
+    return { onChange, amount, commit: () => {
+      fireEvent.change(amount, { target: { value } });
+      fireEvent.click(document.getElementById('quote-line-add-discount') as HTMLButtonElement);
+    } };
+  };
+
+  it('commits a JPY 1700 fixed discount as 1700 yen with whole-yen input', () => {
+    const { onChange, amount, commit } = addFixedDiscount('JPY', '1700');
+    expect(amount.getAttribute('step')).toBe('1');
+    commit();
+    expect(onChange.mock.calls.at(-1)?.[0].at(-1)).toMatchObject({ is_discount: true, discount_type: 'fixed', unit_price: 1700 });
+  });
+
+  it.each(['CAD', 'USD'])('keeps cent precision for a %s fixed discount', (currency) => {
+    const { onChange, amount, commit } = addFixedDiscount(currency, '17.25');
+    expect(amount.getAttribute('step')).toBe('0.01');
+    commit();
+    expect(onChange.mock.calls.at(-1)?.[0].at(-1)).toMatchObject({ is_discount: true, discount_type: 'fixed', unit_price: 1725 });
+  });
+
+  it('refuses a JPY fixed discount with fractional yen instead of rounding it', () => {
+    const { onChange, commit } = addFixedDiscount('JPY', '1700.5');
+    commit();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
 describe('QuoteLineItemsEditor missing quote price', () => {
   afterEach(() => cleanup());
 

@@ -51,6 +51,16 @@ export default function PriceBooksTab(): React.JSX.Element {
   const reactivateRequestId = React.useRef(0);
   const [reactivatePending, setReactivatePending] = React.useState(false);
   const [reactivatePreviewKey, setReactivatePreviewKey] = React.useState<string | null>(null);
+  // The impact calculation names which rule governs a metered rate; show that
+  // rule in the reader's language.
+  const rateSourceLabel = (source: string | undefined): string => {
+    switch (source ?? 'catalog rate') {
+      case 'catalog rate': return t('priceBooks.reactivate.rateSource.catalog', { defaultValue: 'catalog rate' });
+      case 'contract override': return t('priceBooks.reactivate.rateSource.contractOverride', { defaultValue: 'contract override' });
+      case 'configured usage tiers': return t('priceBooks.reactivate.rateSource.usageTiers', { defaultValue: 'configured usage tiers' });
+      default: return source as string;
+    }
+  };
   const reactivationImpactColumns: ColumnDefinition<MakeActiveAgainPreview['impact']['willChange'][number]>[] = [
     { title: t('priceBooks.reactivate.columns.client', { defaultValue: 'Client' }), dataIndex: 'clientName', render: (value: string | null) => value ?? '—' },
     { title: t('priceBooks.reactivate.columns.contract', { defaultValue: 'Contract' }), dataIndex: 'contractName', render: (value: string | null) => value ?? '—' },
@@ -59,9 +69,17 @@ export default function PriceBooksTab(): React.JSX.Element {
     { title: t('priceBooks.reactivate.columns.currency', { defaultValue: 'Currency' }), dataIndex: 'currency' },
     { title: t('priceBooks.reactivate.columns.rate', { defaultValue: 'Current → restored' }), dataIndex: 'currentRateCents', render: (_: number | null, row) => `${row.currentRateCents === null ? '—' : format.money(row.currentRateCents, row.currency)} → ${row.newRateCents === null ? '—' : format.money(row.newRateCents, row.currency)}${row.currentRateCents === null && row.newRateCents === null ? ` (${row.reason ?? '—'})` : ''}` },
     { title: t('priceBooks.reactivate.columns.rateDetails', { defaultValue: 'Hourly and usage rates' }), dataIndex: 'rateImpacts', render: (_: unknown, row) => row.rateImpacts?.length ? <div className="space-y-1">{row.rateImpacts.map((impact) => <div key={`${impact.serviceId}-${impact.rateUnit}-${impact.rateSource ?? ''}`}>
-      <div>{impact.currentRateCents === null ? '—' : format.money(impact.currentRateCents, row.currency)} → {impact.newRateCents === null ? '—' : format.money(impact.newRateCents, row.currency)} / {impact.rateUnit} · {impact.rateSource ?? 'catalog rate'}</div>
-      {impact.userTypeRates?.map((rate) => <div key={rate.userType} className="text-xs text-muted-foreground">{rate.userType}: {format.money(rate.rateCents, row.currency)} / hour</div>)}
-      {impact.tierRates?.map((tier) => <div key={`${tier.minQuantity}-${tier.maxQuantity ?? 'open'}`} className="text-xs text-muted-foreground">{tier.minQuantity}–{tier.maxQuantity ?? '∞'}: {format.money(tier.rateCents, row.currency)} / unit</div>)}
+      <div>{t('priceBooks.reactivate.rateLine', {
+        defaultValue: '{{current}} → {{next}} / {{unit}} · {{source}}',
+        current: impact.currentRateCents === null ? '—' : format.money(impact.currentRateCents, row.currency),
+        next: impact.newRateCents === null ? '—' : format.money(impact.newRateCents, row.currency),
+        unit: impact.rateUnit === 'hour'
+          ? t('priceBooks.reactivate.rateUnit.hour', { defaultValue: 'hour' })
+          : t('priceBooks.reactivate.rateUnit.unit', { defaultValue: 'unit' }),
+        source: rateSourceLabel(impact.rateSource),
+      })}</div>
+      {impact.userTypeRates?.map((rate) => <div key={rate.userType} className="text-xs text-muted-foreground">{t('priceBooks.reactivate.userTypeRate', { defaultValue: '{{userType}}: {{rate}} / hour', userType: rate.userType, rate: format.money(rate.rateCents, row.currency) })}</div>)}
+      {impact.tierRates?.map((tier) => <div key={`${tier.minQuantity}-${tier.maxQuantity ?? 'open'}`} className="text-xs text-muted-foreground">{t('priceBooks.reactivate.tierRate', { defaultValue: '{{min}}–{{max}}: {{rate}} / unit', min: tier.minQuantity, max: tier.maxQuantity ?? '∞', rate: format.money(tier.rateCents, row.currency) })}</div>)}
     </div>)}</div> : '—' },
   ];
 

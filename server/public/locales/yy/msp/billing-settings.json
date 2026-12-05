@@ -940,8 +940,8 @@
     "emptySearch": "〖Ƞȯ şḗřṽīƈḗş ḿȧŧƈħ ẏȯŭř şḗȧřƈħ. ············〗",
     "clearFilters": "〖Ƈŀḗȧř ƒīŀŧḗřş ······〗",
     "removePrices": {
-      "title": "〖Řḗŧīřḗ ƈŭřřḗƞŧ ƥřīƈḗş ···········〗",
-      "message": "This retires {{retired}} current price row(s), retains {{history}} earlier historical row(s), clears {{cleared}} ordinary future price row(s), and preserves {{bookRows}} future published price book row(s){{books}}.",
+      "title": "〖Řḗŧīřḗ ƈŭřřḗƞŧ ƥřīƈḗş ·········〗",
+      "message": "〖Ŧħīş řḗŧīřḗş {{retired}} ƈŭřřḗƞŧ ƥřīƈḗ řȯẇ(ş), řḗŧȧīƞş {{history}} ḗȧřŀīḗř ħīşŧȯřīƈȧŀ řȯẇ(ş), ƈŀḗȧřş {{cleared}} ȯřḓīƞȧřẏ ƒŭŧŭřḗ ƥřīƈḗ řȯẇ(ş), ȧƞḓ ƥřḗşḗřṽḗş {{bookRows}} ƒŭŧŭřḗ ƥŭƀŀīşħḗḓ ƥřīƈḗ ƀȯȯķ řȯẇ(ş){{books}}. ······················································································〗",
       "confirm": "〖Řḗḿȯṽḗ ƥřīƈḗş ······〗"
     }
   },
@@ -1857,7 +1857,9 @@
       "makeActiveAgain": "〖Ḿȧķḗ ȧƈŧīṽḗ ȧɠȧīƞ ·······〗",
       "menu": "〖Ƥřīƈḗ ƀȯȯķ ȧƈŧīȯƞş ········〗",
       "newFromCsv": "〖Ƞḗẇ ƥřīƈḗ ƀȯȯķ ƒřȯḿ ƇŞṼ ··········〗",
-      "withdraw": "〖Ẇīŧħḓřȧẇ ····〗"
+      "withdraw": "〖Ẇīŧħḓřȧẇ ····〗",
+      "importReport": "〖Ṽīḗẇ īḿƥȯřŧ řḗƥȯřŧ ········〗",
+      "importRevisionReport": "〖Ṽīḗẇ īḿƥȯřŧ řḗƥȯřŧ (řḗṽīşīȯƞ {{revision}}) ·················〗"
     },
     "columns": {
       "appliedAt": "〖Ȧƥƥŀīḗḓ ···〗",
@@ -1904,10 +1906,10 @@
       "errors": {
         "slow": "〖Ŧħḗ īḿƥȯřŧ īş şŧīŀŀ řŭƞƞīƞɠ. Ƈħḗƈķ ŧħḗ ƥřīƈḗ ƀȯȯķ ŀīşŧ īƞ ȧ ḿȯḿḗƞŧ. ···························〗",
         "unreadable": "〖Ŧħȧŧ ƒīŀḗ ƈȯŭŀḓ ƞȯŧ ƀḗ řḗȧḓ. Ƈħḗƈķ ŧħȧŧ īŧ īş ȧ ƇŞṼ ȯř ẊĿŞẊ ƒīŀḗ ẇīŧħ ȧ ħḗȧḓḗř řȯẇ. ··································〗",
-        "applyFailed": "〖The request did not return a final status. The import may have been şȧṽḗḓ. Use Check şȧṽḗḓ import status to reopen this job and see its persisted result. ·····〗",
-        "recoveryState": "〖Saved job state: {{jobState}}; price book state: {{bookStatus}}. Resume the şȧṽḗḓ import when ready. ·····〗",
-        "recoveryPending": "〖The şȧṽḗḓ import is still queued or applying. Check its status again shortly. ·····〗",
-        "recoveryUnavailable": "〖The şȧṽḗḓ import status could not be reached. Check again shortly; do not upload the same file as a new book. ·····〗"
+        "applyFailed": "〖Ŧħḗ řḗʠŭḗşŧ ḓīḓ ƞȯŧ řḗŧŭřƞ ȧ ƒīƞȧŀ şŧȧŧŭş. Ŧħḗ īḿƥȯřŧ ḿȧẏ ħȧṽḗ ƀḗḗƞ şȧṽḗḓ. Ŭşḗ Ƈħḗƈķ şȧṽḗḓ īḿƥȯřŧ şŧȧŧŭş ŧȯ řḗȯƥḗƞ ŧħīş ĵȯƀ ȧƞḓ şḗḗ īŧş ƥḗřşīşŧḗḓ řḗşŭŀŧ. ······························································〗",
+        "recoveryState": "〖Şȧṽḗḓ ĵȯƀ şŧȧŧḗ: {{jobState}}; ƥřīƈḗ ƀȯȯķ şŧȧŧḗ: {{bookStatus}}. Řḗşŭḿḗ ŧħḗ şȧṽḗḓ īḿƥȯřŧ ẇħḗƞ řḗȧḓẏ. ········································〗",
+        "recoveryPending": "〖Ŧħḗ şȧṽḗḓ īḿƥȯřŧ īş şŧīŀŀ ʠŭḗŭḗḓ ȯř ȧƥƥŀẏīƞɠ. Ƈħḗƈķ īŧş şŧȧŧŭş ȧɠȧīƞ şħȯřŧŀẏ. ·······························〗",
+        "recoveryUnavailable": "〖Ŧħḗ şȧṽḗḓ īḿƥȯřŧ şŧȧŧŭş ƈȯŭŀḓ ƞȯŧ ƀḗ řḗȧƈħḗḓ. Ƈħḗƈķ ȧɠȧīƞ şħȯřŧŀẏ; ḓȯ ƞȯŧ ŭƥŀȯȧḓ ŧħḗ şȧḿḗ ƒīŀḗ ȧş ȧ ƞḗẇ ƀȯȯķ. ············································〗"
       },
       "impact": {
         "columns": {
@@ -1996,7 +1998,7 @@
         "namePlaceholder": "〖ḗ.ɠ. 2025 ····〗"
       },
       "recovery": {
-        "checkStatus": "〖Check şȧṽḗḓ import status ·····〗"
+        "checkStatus": "〖Ƈħḗƈķ şȧṽḗḓ īḿƥȯřŧ şŧȧŧŭş ··········〗"
       }
     },
     "reactivate": {
@@ -2005,7 +2007,31 @@
       "help": "〖Ŧħīş ƈřḗȧŧḗş ȧ ƞḗẇ ƥřīƈḗ ƀȯȯķ ẇīŧħ ŧħḗ řȧŧḗş ȯƒ \"{{name}}\". Ŧħḗ ȯřīɠīƞȧŀ īş ƞȯŧ ƈħȧƞɠḗḓ. ····································〗",
       "impact": "〖{{willChange}} ƈȯƞŧřȧƈŧ ŀīƞḗş ẇīŀŀ ƈħȧƞɠḗ, {{custom}} ķḗḗƥ ȧ ƈŭşŧȯḿ ƥřīƈḗ, {{unreviewed}} ȧřḗ ƞȯŧ ẏḗŧ řḗṽīḗẇḗḓ. ·············································〗",
       "name": "〖Ƞḗẇ ƥřīƈḗ ƀȯȯķ ƞȧḿḗ ········〗",
-      "title": "〖Ḿȧķḗ ƥřīƈḗ ƀȯȯķ ȧƈŧīṽḗ ȧɠȧīƞ ············〗"
+      "title": "〖Ḿȧķḗ ƥřīƈḗ ƀȯȯķ ȧƈŧīṽḗ ȧɠȧīƞ ············〗",
+      "columns": {
+        "client": "〖Ƈŀīḗƞŧ ···〗",
+        "contract": "〖Ƈȯƞŧřȧƈŧ ····〗",
+        "line": "〖Ƈȯƞŧřȧƈŧ ŀīƞḗ ······〗",
+        "period": "〖Şḗřṽīƈḗ ƥḗřīȯḓ ······〗",
+        "currency": "〖Ƈŭřřḗƞƈẏ ····〗",
+        "rate": "〖Ƈŭřřḗƞŧ → řḗşŧȯřḗḓ ········〗",
+        "rateDetails": "〖Ħȯŭřŀẏ ȧƞḓ ŭşȧɠḗ řȧŧḗş ·········〗"
+      },
+      "monthlyImpact": "〖Ḿȯƞŧħŀẏ īḿƥȧƈŧ ({{currency}}): {{amount}} ·················〗",
+      "previewPending": "〖Ŭƥḓȧŧīƞɠ īḿƥȧƈŧ ƥřḗṽīḗẇ… ··········〗",
+      "previewFailed": "〖Īḿƥȧƈŧ ƥřḗṽīḗẇ īş ŭƞȧṽȧīŀȧƀŀḗ. Ƈħȧƞɠḗ ŧħḗ ḓȧŧḗ ŧȯ ŧřẏ ȧɠȧīƞ. ························〗",
+      "rateLine": "〖{{current}} → {{next}} / {{unit}} · {{source}} ···················〗",
+      "userTypeRate": "〖{{userType}}: {{rate}} / ħȯŭř ············〗",
+      "tierRate": "〖{{min}}–{{max}}: {{rate}} / ŭƞīŧ ·············〗",
+      "rateUnit": {
+        "hour": "〖ħȯŭř ··〗",
+        "unit": "〖ŭƞīŧ ··〗"
+      },
+      "rateSource": {
+        "catalog": "〖ƈȧŧȧŀȯɠ řȧŧḗ ·····〗",
+        "contractOverride": "〖ƈȯƞŧřȧƈŧ ȯṽḗřřīḓḗ ·······〗",
+        "usageTiers": "〖ƈȯƞƒīɠŭřḗḓ ŭşȧɠḗ ŧīḗřş ·········〗"
+      }
     },
     "status": {
       "active": "〖Ȧƈŧīṽḗ ···〗",

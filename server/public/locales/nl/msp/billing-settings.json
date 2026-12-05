@@ -1857,7 +1857,9 @@
       "makeActiveAgain": "Opnieuw activeren",
       "menu": "Acties voor prijslijst",
       "newFromCsv": "Nieuwe prijslijst uit CSV",
-      "withdraw": "Intrekken"
+      "withdraw": "Intrekken",
+      "importReport": "Importrapport bekijken",
+      "importRevisionReport": "Importrapport bekijken (revisie {{revision}})"
     },
     "columns": {
       "appliedAt": "Toegepast",
@@ -2005,7 +2007,31 @@
       "help": "Hiermee maakt u een nieuwe prijslijst met de tarieven van \"{{name}}\". Het origineel wordt niet gewijzigd.",
       "impact": "{{willChange}} contractregels worden gewijzigd, {{custom}} behouden een eigen prijs en {{unreviewed}} zijn nog niet beoordeeld.",
       "name": "Naam van de nieuwe prijslijst",
-      "title": "Prijslijst opnieuw activeren"
+      "title": "Prijslijst opnieuw activeren",
+      "columns": {
+        "client": "Klant",
+        "contract": "Contract",
+        "line": "Contractregel",
+        "period": "Serviceperiode",
+        "currency": "Valuta",
+        "rate": "Huidig → hersteld",
+        "rateDetails": "Uur- en verbruikstarieven"
+      },
+      "monthlyImpact": "Maandelijkse impact ({{currency}}): {{amount}}",
+      "previewPending": "Impactvoorbeeld wordt bijgewerkt…",
+      "previewFailed": "Het impactvoorbeeld is niet beschikbaar. Wijzig de datum om het opnieuw te proberen.",
+      "rateLine": "{{current}} → {{next}} / {{unit}} · {{source}}",
+      "userTypeRate": "{{userType}}: {{rate}} / uur",
+      "tierRate": "{{min}}–{{max}}: {{rate}} / eenheid",
+      "rateUnit": {
+        "hour": "uur",
+        "unit": "eenheid"
+      },
+      "rateSource": {
+        "catalog": "catalogustarief",
+        "contractOverride": "contractueel vastgelegd tarief",
+        "usageTiers": "geconfigureerde verbruiksschijven"
+      }
     },
     "status": {
       "active": "Actief",

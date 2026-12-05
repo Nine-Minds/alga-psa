@@ -2211,16 +2211,26 @@ describe('AMP migration pipeline integration', () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');
       const duplicate = await stageImport(fixture,
-        'SKU,Name,Price CAD,Price EUR\nDUP-1,Duplicate proposal,,\nDUP-1,Duplicate proposal,,9.00\nOK-1,Valid proposal,12.00,\n',
+        // Both duplicate rows carry a usable price in a different currency, so
+        // only the cross-row identity rule can block them.
+        'SKU,Name,Price CAD,Price EUR\nDUP-1,Duplicate proposal,10.00,\nDUP-1,Duplicate proposal,,9.00\nOK-1,Valid proposal,12.00,\n',
         { name: 'Duplicate new item proposals', serviceTypeId: typeId });
       await preflight(fixture, duplicate.migrationJobId);
-      expect((await planOf(fixture, duplicate.migrationJobId)).rows.map((row) => [row.sourceRow, row.outcome, row.code])).toEqual([
-        [1, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
-        [2, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
-        [3, 'create', null],
+      const duplicatePlan = await planOf(fixture, duplicate.migrationJobId);
+      expect(duplicatePlan.rows.map((row) => [row.sourceRow, row.currency, row.outcome, row.code])).toEqual([
+        [1, 'CAD', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [2, 'EUR', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [3, 'CAD', 'create', null],
       ]);
+      expect(duplicatePlan.rows[0].message).toMatch(/Rows 1, 2 propose the same new catalog item/);
       await apply(fixture, duplicate.migrationJobId);
       expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'DUP-1' })).toHaveLength(0);
+      const duplicateReport = await new MigrationReportService(db, fixture.tenantId).getPriceReport(duplicate.migrationJobId);
+      expect(duplicateReport.map((row) => [row.sourceRow, row.result.startsWith('blocked:') ? row.result : 'not blocked', row.published])).toEqual([
+        [1, 'blocked:CATALOG_PRICE_DUPLICATE_ROW', false],
+        [2, 'blocked:CATALOG_PRICE_DUPLICATE_ROW', false],
+        [3, 'not blocked', true],
+      ]);
       const valid = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'OK-1' }).first();
       expect(valid).toBeDefined();
       expect((await pricesOf(fixture, valid.service_id)).map((row: any) => [row.currency_code, Number(row.rate)])).toContainEqual(['CAD', 1200]);
@@ -2754,8 +2764,8 @@ describe('AMP migration pipeline integration', () => {
       const typeId = await tenantWith(fixture, 'CAD');
       const matchedId = await seedProduct(fixture, typeId, 'ITEM-ONLY-MATCH', 'Existing item only', 1400);
       const before = await pricesOf(fixture, matchedId).select('currency_code', 'rate', 'effective_date', 'is_retired');
-      const { migrationJobId } = await stageImport(
-        fixture, 'Type,SKU,Name,Price\nproduct,ITEM-ONLY-MATCH,Existing item only,\n', { serviceTypeId: typeId },
+      const { migrationJobId, priceBookId } = await stageImport(
+        fixture, 'Type,SKU,Name,Price\nproduct,ITEM-ONLY-MATCH,Existing item only,\n', { name: 'Match only', date: FUTURE_DATE, serviceTypeId: typeId },
       );
       const preview = await preflight(fixture, migrationJobId);
       expect(preview.state).toBe('ready');
@@ -2767,6 +2777,30 @@ describe('AMP migration pipeline integration', () => {
       expect(after).toEqual(before);
       const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
       expect(report).toMatchObject([{ itemAction: 'match', message: 'Item matched; no price written.' }]);
+
+      // A file that publishes zero rates never schedules its book or reserves its date.
+      const job = await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first();
+      expect(job.price_book_published_at).toBeNull();
+      expect(job.error).toMatch(/contained no prices\. No price revision was published/);
+      expect((await tenantTable(fixture.tenantId, 'catalog_price_books').where({ price_book_id: priceBookId }).first()).status).toBe('draft');
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      try {
+        const { getPriceBookImportReport } = await import('../../lib/migrations/priceBookImportActions');
+        expect(await getPriceBookImportReport(migrationJobId)).toMatchObject({
+          revisionPublished: false,
+          publicationMessage: expect.stringMatching(/contained no prices/),
+        });
+      } finally {
+        sessionUser.value = null;
+      }
+      const priced = await stageImport(fixture, 'SKU,Name,Price\nITEM-ONLY-MATCH,Existing item only,16.00\n', {
+        name: 'Priced after match only', date: FUTURE_DATE, serviceTypeId: typeId,
+      });
+      await preflight(fixture, priced.migrationJobId);
+      await apply(fixture, priced.migrationJobId);
+      expect((await tenantTable(fixture.tenantId, 'catalog_price_books').where({ price_book_id: priced.priceBookId }).first()).status)
+        .toBe('scheduled');
+      expect((await pricesOf(fixture, matchedId).where({ price_book_id: priced.priceBookId })).map((row: any) => Number(row.rate))).toEqual([1600]);
     }, HOOK_TIMEOUT);
 
     it('withdrawal before effect keeps a future priced creation unavailable and removes its revision price', async () => {

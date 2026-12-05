@@ -436,19 +436,25 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
     if (Number.isNaN(numericValue) || numericValue <= 0) {
       return;
     }
+    // A fixed discount is money in the quote currency: parse it at that
+    // currency's exponent so zero-decimal currencies are not scaled by 100.
+    const fixedAmountMinor = discountType === 'fixed' ? parseRateTextToMinorUnits(discountValue, currencyCode) : 0;
+    if (fixedAmountMinor === null || (discountType === 'fixed' && fixedAmountMinor <= 0)) {
+      return;
+    }
 
     const discountItem = createDraftDiscountQuoteItem({
       description: discountType === 'percentage' ? `Discount (${numericValue}%)` : 'Discount',
       discount_type: discountType,
       discount_percentage: discountType === 'percentage' ? Math.round(numericValue) : null,
-      fixed_amount: discountType === 'fixed' ? Math.round(numericValue * 100) : 0,
+      fixed_amount: fixedAmountMinor,
       applies_to_item_id: discountTargetType === 'item' ? discountTargetValue || null : null,
       applies_to_service_id: discountTargetType === 'service' ? discountTargetValue || null : null,
     });
 
     onChange([...items, discountItem]);
 
-    setDiscountValue(discountType === 'percentage' ? '10' : '0.00');
+    setDiscountValue(discountType === 'percentage' ? '10' : minorUnitsToRateText(0, currencyCode));
     setDiscountTargetType('quote');
     setDiscountTargetValue('');
   };
@@ -984,11 +990,11 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
           <Input
             type="number"
             min="0"
-            step={discountType === 'percentage' ? '1' : '0.01'}
+            step={discountType === 'percentage' ? '1' : rateInputStep(currencyCode)}
             value={discountValue}
             onChange={(event) => setDiscountValue(event.target.value)}
             disabled={disabled}
-            placeholder={discountType === 'percentage' ? '10' : '0.00'}
+            placeholder={discountType === 'percentage' ? '10' : minorUnitsToRateText(0, currencyCode)}
           />
           <CustomSelect
             id="quote-discount-target-type"

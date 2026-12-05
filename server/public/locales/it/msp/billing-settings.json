@@ -1857,7 +1857,9 @@
       "makeActiveAgain": "Riattiva",
       "menu": "Azioni del listino",
       "newFromCsv": "Nuovo listino da CSV",
-      "withdraw": "Ritira"
+      "withdraw": "Ritira",
+      "importReport": "Visualizza report di importazione",
+      "importRevisionReport": "Visualizza report di importazione (revisione {{revision}})"
     },
     "columns": {
       "appliedAt": "Applicato",
@@ -2005,7 +2007,31 @@
       "help": "Questa operazione crea un nuovo listino con le tariffe di \"{{name}}\". L'originale non viene modificato.",
       "impact": "{{willChange}} righe di contratto cambieranno, {{custom}} mantengono un prezzo personalizzato e {{unreviewed}} non sono ancora state riviste.",
       "name": "Nome del nuovo listino",
-      "title": "Riattiva listino"
+      "title": "Riattiva listino",
+      "columns": {
+        "client": "Cliente",
+        "contract": "Contratto",
+        "line": "Riga di contratto",
+        "period": "Periodo di servizio",
+        "currency": "Valuta",
+        "rate": "Attuale → ripristinato",
+        "rateDetails": "Tariffe orarie e a consumo"
+      },
+      "monthlyImpact": "Impatto mensile ({{currency}}): {{amount}}",
+      "previewPending": "Aggiornamento dell'anteprima dell'impatto…",
+      "previewFailed": "L'anteprima dell'impatto non è disponibile. Modifica la data per riprovare.",
+      "rateLine": "{{current}} → {{next}} / {{unit}} · {{source}}",
+      "userTypeRate": "{{userType}}: {{rate}} / ora",
+      "tierRate": "{{min}}–{{max}}: {{rate}} / unità",
+      "rateUnit": {
+        "hour": "ora",
+        "unit": "unità"
+      },
+      "rateSource": {
+        "catalog": "tariffa di catalogo",
+        "contractOverride": "tariffa fissata dal contratto",
+        "usageTiers": "fasce di consumo configurate"
+      }
     },
     "status": {
       "active": "Attivo",

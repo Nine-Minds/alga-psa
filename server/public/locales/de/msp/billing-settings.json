@@ -1857,7 +1857,9 @@
       "makeActiveAgain": "Wieder aktivieren",
       "menu": "Preislisten-Aktionen",
       "newFromCsv": "Neue Preisliste aus CSV",
-      "withdraw": "Zurückziehen"
+      "withdraw": "Zurückziehen",
+      "importReport": "Importbericht anzeigen",
+      "importRevisionReport": "Importbericht anzeigen (Revision {{revision}})"
     },
     "columns": {
       "appliedAt": "Angewendet",
@@ -2005,7 +2007,31 @@
       "help": "Dies erstellt eine neue Preisliste mit den Preisen von „{{name}}“. Das Original bleibt unverändert.",
       "impact": "{{willChange}} Vertragszeilen ändern sich, {{custom}} behalten einen eigenen Preis, {{unreviewed}} sind noch nicht geprüft.",
       "name": "Name der neuen Preisliste",
-      "title": "Preisliste wieder aktivieren"
+      "title": "Preisliste wieder aktivieren",
+      "columns": {
+        "client": "Kunde",
+        "contract": "Vertrag",
+        "line": "Vertragsposition",
+        "period": "Leistungszeitraum",
+        "currency": "Währung",
+        "rate": "Aktuell → wiederhergestellt",
+        "rateDetails": "Stunden- und Nutzungssätze"
+      },
+      "monthlyImpact": "Monatliche Auswirkung ({{currency}}): {{amount}}",
+      "previewPending": "Auswirkungsvorschau wird aktualisiert…",
+      "previewFailed": "Die Auswirkungsvorschau ist nicht verfügbar. Ändern Sie das Datum, um es erneut zu versuchen.",
+      "rateLine": "{{current}} → {{next}} / {{unit}} · {{source}}",
+      "userTypeRate": "{{userType}}: {{rate}} / Stunde",
+      "tierRate": "{{min}}–{{max}}: {{rate}} / Einheit",
+      "rateUnit": {
+        "hour": "Stunde",
+        "unit": "Einheit"
+      },
+      "rateSource": {
+        "catalog": "Katalogpreis",
+        "contractOverride": "Vertragliche Preisvorgabe",
+        "usageTiers": "konfigurierte Nutzungsstaffeln"
+      }
     },
     "status": {
       "active": "Aktiv",

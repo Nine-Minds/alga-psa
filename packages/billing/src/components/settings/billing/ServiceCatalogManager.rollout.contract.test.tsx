@@ -11,7 +11,7 @@
  *     so legacy `unreviewed` lines had no route to reclassification.
  */
 import React from 'react';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -500,6 +500,52 @@ describe('ServiceCatalogManager currency retirement confirmation', () => {
     expect(document.body.textContent).toContain('conserve 2 ancienne(s)');
     expect(document.body.textContent).toContain('supprime 1 ligne(s)');
     expect(document.body.textContent).toContain('préserve 1 ligne(s)');
+  });
+
+  const localesDir = path.resolve(process.cwd(), '../../server/public/locales');
+  const removalLocales = readdirSync(localesDir).filter((locale) =>
+    existsSync(path.join(localesDir, locale, 'msp/billing-settings.json')));
+
+  it('ships the removal confirmation in every locale', () => {
+    expect(removalLocales).toEqual(expect.arrayContaining(['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv']));
+  });
+
+  it.each(removalLocales)('renders every distinct writer count and the preserved book in %s', async (locale) => {
+    const resources = JSON.parse(readFileSync(path.join(localesDir, locale, 'msp/billing-settings.json'), 'utf8'));
+    const removePrices = resources.serviceCatalog.removePrices as Record<string, string>;
+    // Each writer outcome is a separate placeholder, so a translation cannot
+    // drop or merge one of the counts the save actually applies.
+    for (const token of ['retired', 'history', 'cleared', 'bookRows', 'books']) {
+      expect(removePrices.message.split(`{{${token}}}`)).toHaveLength(2);
+    }
+    removalLocaleState.values = removePrices;
+    getServicesMock.mockResolvedValue({
+      services: [{ ...service, prices: [
+        { ...service.prices[0], currency_code: 'USD', rate: 10000 },
+        { ...service.prices[0], price_id: 'price-cad', currency_code: 'CAD', rate: 17000 },
+      ] }],
+      totalCount: 1, page: 1, pageSize: 10,
+    });
+    previewServicePriceRemovalMock.mockResolvedValue({
+      removedCount: 4,
+      currentRetiredCount: 1,
+      preservedHistoricalCount: 2,
+      ordinaryFutureClearedCount: 3,
+      preservedPublishedBookCount: 4,
+      currencies: ['CAD'],
+      priceBookNames: ['North Valley future book'],
+    });
+    await openEditDialog();
+    fireEvent.click(document.getElementById('remove-price-1') as HTMLButtonElement);
+    fireEvent.click(document.getElementById('save-button') as HTMLButtonElement);
+
+    await waitFor(() => expect(document.body.textContent).toContain(removePrices.title));
+    const expected = removePrices.message
+      .replace('{{retired}}', '1').replace('{{history}}', '2')
+      .replace('{{cleared}}', '3').replace('{{bookRows}}', '4')
+      .replace('{{books}}', ' (North Valley future book)');
+    expect(document.body.textContent).toContain(expected);
+    expect(updateServicePricingMock).not.toHaveBeenCalled();
   });
 });
 

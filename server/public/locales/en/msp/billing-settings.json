@@ -1857,7 +1857,9 @@
       "makeActiveAgain": "Make active again",
       "menu": "Price book actions",
       "newFromCsv": "New price book from CSV",
-      "withdraw": "Withdraw"
+      "withdraw": "Withdraw",
+      "importReport": "View import report",
+      "importRevisionReport": "View import report (revision {{revision}})"
     },
     "columns": {
       "appliedAt": "Applied",
@@ -2005,7 +2007,31 @@
       "help": "This creates a new price book with the rates of \"{{name}}\". The original is not changed.",
       "impact": "{{willChange}} contract lines will change, {{custom}} keep a custom price, {{unreviewed}} are not yet reviewed.",
       "name": "New price book name",
-      "title": "Make price book active again"
+      "title": "Make price book active again",
+      "columns": {
+        "client": "Client",
+        "contract": "Contract",
+        "line": "Contract line",
+        "period": "Service period",
+        "currency": "Currency",
+        "rate": "Current → restored",
+        "rateDetails": "Hourly and usage rates"
+      },
+      "monthlyImpact": "Monthly impact ({{currency}}): {{amount}}",
+      "previewPending": "Updating impact preview…",
+      "previewFailed": "Impact preview is unavailable. Change the date to try again.",
+      "rateLine": "{{current}} → {{next}} / {{unit}} · {{source}}",
+      "userTypeRate": "{{userType}}: {{rate}} / hour",
+      "tierRate": "{{min}}–{{max}}: {{rate}} / unit",
+      "rateUnit": {
+        "hour": "hour",
+        "unit": "unit"
+      },
+      "rateSource": {
+        "catalog": "catalog rate",
+        "contractOverride": "contract override",
+        "usageTiers": "configured usage tiers"
+      }
     },
     "status": {
       "active": "Active",

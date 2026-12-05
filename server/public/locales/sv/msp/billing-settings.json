@@ -1857,7 +1857,9 @@
       "makeActiveAgain": "Gör aktiv igen",
       "menu": "Åtgärder för prislista",
       "newFromCsv": "Ny prislista från CSV",
-      "withdraw": "Dra tillbaka"
+      "withdraw": "Dra tillbaka",
+      "importReport": "Visa importrapport",
+      "importRevisionReport": "Visa importrapport (revision {{revision}})"
     },
     "columns": {
       "appliedAt": "Tillämpad",
@@ -2005,7 +2007,31 @@
       "help": "Detta skapar en ny prislista med priserna från \"{{name}}\". Originalet ändras inte.",
       "impact": "{{willChange}} avtalsrader kommer att ändras, {{custom}} behåller ett anpassat pris, {{unreviewed}} är inte granskade ännu.",
       "name": "Ny prislistas namn",
-      "title": "Gör prislista aktiv igen"
+      "title": "Gör prislista aktiv igen",
+      "columns": {
+        "client": "Kund",
+        "contract": "Avtal",
+        "line": "Avtalsrad",
+        "period": "Serviceperiod",
+        "currency": "Valuta",
+        "rate": "Aktuell → återställd",
+        "rateDetails": "Tim- och användningspriser"
+      },
+      "monthlyImpact": "Månadsvis påverkan ({{currency}}): {{amount}}",
+      "previewPending": "Uppdaterar förhandsvisningen av påverkan…",
+      "previewFailed": "Förhandsvisningen av påverkan är inte tillgänglig. Ändra datumet för att försöka igen.",
+      "rateLine": "{{current}} → {{next}} / {{unit}} · {{source}}",
+      "userTypeRate": "{{userType}}: {{rate}} / timme",
+      "tierRate": "{{min}}–{{max}}: {{rate}} / enhet",
+      "rateUnit": {
+        "hour": "timme",
+        "unit": "enhet"
+      },
+      "rateSource": {
+        "catalog": "katalogpris",
+        "contractOverride": "avtalsfast pris",
+        "usageTiers": "konfigurerade användningsnivåer"
+      }
     },
     "status": {
       "active": "Aktiv",

@@ -1859,7 +1859,9 @@
       "makeActiveAgain": "Aktywuj ponownie",
       "menu": "Akcje cennika",
       "newFromCsv": "Nowy cennik z pliku CSV",
-      "withdraw": "Wycofaj"
+      "withdraw": "Wycofaj",
+      "importReport": "Wyświetl raport importu",
+      "importRevisionReport": "Wyświetl raport importu (wersja {{revision}})"
     },
     "columns": {
       "appliedAt": "Zastosowano",
@@ -2007,7 +2009,31 @@
       "help": "Spowoduje to utworzenie nowego cennika ze stawkami z „{{name}}”. Oryginał nie zostanie zmieniony.",
       "impact": "Linie umów do zmiany: {{willChange}}, z ceną niestandardową: {{custom}}, jeszcze nieprzejrzane: {{unreviewed}}.",
       "name": "Nazwa nowego cennika",
-      "title": "Aktywuj cennik ponownie"
+      "title": "Aktywuj cennik ponownie",
+      "columns": {
+        "client": "Klient",
+        "contract": "Umowa",
+        "line": "Pozycja umowy",
+        "period": "Okres usługi",
+        "currency": "Waluta",
+        "rate": "Bieżąca → przywrócona",
+        "rateDetails": "Stawki godzinowe i za użycie"
+      },
+      "monthlyImpact": "Wpływ miesięczny ({{currency}}): {{amount}}",
+      "previewPending": "Aktualizowanie podglądu wpływu…",
+      "previewFailed": "Podgląd wpływu jest niedostępny. Zmień datę, aby spróbować ponownie.",
+      "rateLine": "{{current}} → {{next}} / {{unit}} · {{source}}",
+      "userTypeRate": "{{userType}}: {{rate}} / godz.",
+      "tierRate": "{{min}}–{{max}}: {{rate}} / jedn.",
+      "rateUnit": {
+        "hour": "godz.",
+        "unit": "jedn."
+      },
+      "rateSource": {
+        "catalog": "stawka katalogowa",
+        "contractOverride": "stawka ustalona w umowie",
+        "usageTiers": "skonfigurowane progi użycia"
+      }
     },
     "status": {
       "active": "Aktywny",
