@@ -47,7 +47,10 @@ export function loadDirectoryShell(userId: string, tenant: string, selfHost: Pro
     },
     stopwatch: getMyStopwatch().catch(() => null),
     jobMetrics: getQueueMetricsAction().catch(() => null),
-    platformNotices: getActivePlatformNotifications().catch(() => []),
+    // Only what the banner renders crosses to the browser; the detail page reads the full notice itself.
+    platformNotices: getActivePlatformNotifications()
+      .then((notices) => notices.map(({ notification_id, banner_content, variant }) => ({ notification_id, banner_content, variant })))
+      .catch(() => []),
     integrationHealth: getIntegrationHealthAlerts().catch(() => []),
     identity,
     // The header's avatar. The MSP layout only builds this shell for a licensed session, so it can start
