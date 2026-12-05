@@ -9,6 +9,7 @@ import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { requireTenantSettingsUpdate } from './tenantSettingsAuthorization';
 import { sanitizePortalBranding } from '../../lib/sanitizePortalBranding';
+import { resolveTenantSupportContact } from '../../lib/tenantSupportContact';
 
 export type PortalHeroGradient = 'primary-shades' | 'primary-secondary';
 export type PortalSidebarStyle = 'default' | 'primary' | 'secondary' | 'custom';
@@ -54,11 +55,60 @@ export interface TenantBranding {
   portalFollowsTheme?: boolean;
   supportEmail?: string;
   supportPhone?: string;
+  /**
+   * The support contact the client portal prints under "Need help?", already
+   * resolved: what the admin typed wins per field, anything left blank falls
+   * back to the tenant's default company location. Kept apart from the raw
+   * supportEmail/supportPhone above so the settings form still shows exactly
+   * what was typed. Never stored — resolved on read.
+   */
+  supportContact?: {
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+  };
   computedStyles?: string; // Cached CSS styles
 }
 
 const tenantSettingsQuery = (knex: Knex, tenant: string) =>
   tenantDb(knex, tenant).table('tenant_settings');
+
+/**
+ * Branding as every reader sees it: the stored allow-list plus the resolved
+ * support contact. A tenant that never saved branding still gets the contact,
+ * so the portal's "Need help?" block does not depend on a branding record.
+ */
+async function projectBrandingWithSupportContact(
+  knex: Knex,
+  tenant: string,
+  settings: Record<string, any> | undefined,
+): Promise<TenantBranding | null> {
+  const branding = settings?.branding
+    ? scopeBrandingToEdition(
+        sanitizePortalBranding({
+          ...settings.branding,
+          supportEmail: settings.supportEmail ?? '',
+          supportPhone: settings.supportPhone ?? '',
+        }),
+        isEnterprise,
+      )
+    : null;
+
+  const supportContact = await resolveTenantSupportContact(knex, tenant, settings ?? {})
+    .catch((error) => {
+      console.error('[tenantBranding] Failed to resolve support contact:', error);
+      return null;
+    });
+
+  if (!branding && !supportContact) {
+    return null;
+  }
+
+  return {
+    ...(branding ?? {}),
+    ...(supportContact ? { supportContact } : {}),
+  } as TenantBranding;
+}
 
 /**
  * Update tenant's branding settings
@@ -167,16 +217,7 @@ export const getTenantBrandingAction = withOptionalAuth(async (user: IUserWithRo
   const tenantSettings = await tenantSettingsQuery(knex, tenant)
     .first();
 
-  if (!tenantSettings?.settings?.branding) {
-    return null;
-  }
-
-  const branding = sanitizePortalBranding({
-    ...tenantSettings.settings.branding,
-    supportEmail: tenantSettings.settings.supportEmail ?? '',
-    supportPhone: tenantSettings.settings.supportPhone ?? '',
-  });
-  return scopeBrandingToEdition(branding, isEnterprise);
+  return projectBrandingWithSupportContact(knex, tenant, tenantSettings?.settings);
 });
 
 /**
@@ -188,14 +229,5 @@ export async function getTenantBrandingByIdAction(tenantId: string): Promise<Ten
   const tenantSettings = await tenantSettingsQuery(knex, tenantId)
     .first();
 
-  if (!tenantSettings?.settings?.branding) {
-    return null;
-  }
-
-  const branding = sanitizePortalBranding({
-    ...tenantSettings.settings.branding,
-    supportEmail: tenantSettings.settings.supportEmail ?? '',
-    supportPhone: tenantSettings.settings.supportPhone ?? '',
-  });
-  return scopeBrandingToEdition(branding, isEnterprise);
+  return projectBrandingWithSupportContact(knex, tenantId, tenantSettings?.settings);
 }

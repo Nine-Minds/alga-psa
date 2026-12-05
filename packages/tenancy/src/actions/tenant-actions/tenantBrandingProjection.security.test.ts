@@ -14,12 +14,26 @@ const state = vi.hoisted(() => ({
     supportEmail: 'help@example.test',
     supportPhone: '+15551234567',
   },
+  // The support contact lookup reads the tenant's own company, so the table
+  // mock has to answer per table rather than hand back settings every time.
+  tenantCompanyRow: undefined as Record<string, unknown> | undefined,
 }));
 
 vi.mock('next/cache', () => ({ revalidateTag: vi.fn() }));
 vi.mock('@alga-psa/db', () => ({
-  getConnection: async () => ({}),
-  tenantDb: () => ({ table: () => ({ first: async () => ({ settings: state.settings }) }) }),
+  getConnection: async () => ({ raw: (value: string) => value }),
+  tenantDb: () => ({
+    table: (name: string) => {
+      const query: any = {};
+      for (const method of ['select', 'where', 'whereNull', 'orderByRaw']) {
+        query[method] = () => query;
+      }
+      query.first = async () =>
+        (name.split(' ')[0] === 'tenant_settings' ? { settings: state.settings } : state.tenantCompanyRow);
+      return query;
+    },
+    tenantJoin: () => {},
+  }),
 }));
 vi.mock('@alga-psa/core/features', () => ({ isEnterprise: true }));
 vi.mock('@alga-psa/auth', () => ({
@@ -55,6 +69,12 @@ describe('tenant branding response projection', () => {
       expect(response).not.toHaveProperty('logoMarkSource');
       expect(response).not.toHaveProperty('nested');
       expect(response).not.toHaveProperty('unexpected');
+      // Resolved on read, never from the stored bag.
+      expect(response?.supportContact).toEqual({
+        phone: '+15551234567',
+        email: 'help@example.test',
+        address: null,
+      });
     }
   });
 });
