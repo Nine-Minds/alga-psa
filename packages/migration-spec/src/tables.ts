@@ -109,6 +109,10 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
     'priority_name',
     'category_name',
     'closed_at',
+    // Additive in 2.1: the source system's human ticket number (never Alga's
+    // own `ticket_number`, which stays under model control). Carried so a tech
+    // or client quoting the old number still finds the ticket.
+    'source_ticket_number',
   ],
   ticket_comments: [
     ...AMP_ENTITY_IDENTITY_COLUMNS,

@@ -1,6 +1,7 @@
 import { rewriteAmpContent } from './content';
 import { existsSync, openSync, readSync, closeSync, statSync } from 'node:fs';
 import {
+  AMP_ADDITIVE_COLUMNS,
   AMP_ALLOWLISTED_TABLES,
   AMP_AUXILIARY_TABLES,
   AMP_DIAGNOSTIC_SEVERITIES,
@@ -174,11 +175,16 @@ export function validateAmpPackage(
         continue;
       }
       const actual = [...reader.columnNames(table)].sort();
-      const expected = [...AMP_TABLE_COLUMNS[table]].sort();
+      // A column added by a later minor version is legitimately absent from a
+      // package an older producer wrote; everything else must match exactly.
+      const additive = new Set(AMP_ADDITIVE_COLUMNS[table] ?? []);
+      const expected = [...AMP_TABLE_COLUMNS[table]]
+        .filter((column) => !additive.has(column) || actual.includes(column))
+        .sort();
       if (JSON.stringify(actual) !== JSON.stringify(expected)) {
         diagnostics.push({
           code: 'AMP_SCHEMA_MISMATCH',
-          message: `Table "${table}" columns [${actual.join(', ')}] do not match the AMP 2.0 column set.`,
+          message: `Table "${table}" columns [${actual.join(', ')}] do not match the AMP 2 column set.`,
           table,
         });
       }

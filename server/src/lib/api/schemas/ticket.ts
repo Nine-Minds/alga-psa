@@ -649,6 +649,8 @@ export const ticketCommentResponseSchema = z.object({
 
   // Joined fields
   created_by_name: z.string().nullable().optional(),
+  actor_display_name: z.string().nullable().optional(),
+  actor_organization_name: z.string().nullable().optional(),
   author_contact_id: uuidSchema.nullable().optional(),
   author_contact_name: z.string().nullable().optional(),
   author_contact_email: z.string().nullable().optional(),

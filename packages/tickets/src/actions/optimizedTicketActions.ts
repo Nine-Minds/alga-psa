@@ -1,5 +1,7 @@
 'use server';
 
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
+import { restrictTicketOriginSearch } from '@alga-psa/shared/lib/tickets/restrictTicketOriginSearch';
 import { contactCommentEmailEnabled } from '@alga-psa/shared/lib/tickets/ticketEmailNotificationGate';
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
 import { dropTicketTeamOnUnassignment, applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
@@ -1487,7 +1489,10 @@ async function buildTicketListBaseQuery(
       baseQuery = baseQuery.whereRaw(compiled.sql, compiled.bindings as Knex.RawBinding[]);
     }
 
-    baseQuery = applyTicketListIndexedSearchFilter(trx, baseQuery, tenant, user, validatedFilters);
+    const canReadOrigins = validatedFilters.searchQuery?.trim()
+      ? await canSearchTicketOrigins(trx, tenant, user)
+      : false;
+    baseQuery = applyTicketListIndexedSearchFilter(trx, baseQuery, tenant, user, validatedFilters, canReadOrigins);
 
     // Wrap in object to prevent Promise thenable unwrapping.
     // Knex query builders have .then(), so returning one from an async function
@@ -1649,7 +1654,8 @@ function applyTicketListIndexedSearchFilter(
   baseQuery: Knex.QueryBuilder,
   tenant: string,
   user: { user_id: string; user_type?: string; clientId?: string | null },
-  validatedFilters: ITicketListFilters
+  validatedFilters: ITicketListFilters,
+  canReadOrigins: boolean,
 ): Knex.QueryBuilder {
   const rawSearch = validatedFilters.searchQuery?.replace(/\s+/g, ' ').trim();
   if (!rawSearch) {
@@ -1667,7 +1673,8 @@ function applyTicketListIndexedSearchFilter(
       : 'si.client_scope_id IS NULL';
   const clientScopeBindings = isInternalUser || !user.clientId ? [] : [user.clientId];
   const ilikePattern = `%${rawSearch}%`;
-  const searchIndex = tenantScopedDerivedTableSql(trx, tenant, 'app_search_index', 'si');
+  const searchIndex = restrictTicketOriginSearch(
+    tenantScopedDerivedTableSql(trx, tenant, 'app_search_index', 'si'), canReadOrigins, 'si');
   const titleSearchTickets = tenantScopedDerivedTableSql(trx, tenant, 'tickets', 't2');
 
   // Citus cannot push down an OR that mixes correlated EXISTS against two different
@@ -1739,7 +1746,8 @@ function applyTicketListIndexedSearchFilter(
   let legD = '';
   const legDBindings: Knex.RawBinding[] = [];
   if (includeBundledChildren) {
-    const bundledSearchIndex = tenantScopedDerivedTableSql(trx, tenant, 'app_search_index', 'si');
+    const bundledSearchIndex = restrictTicketOriginSearch(
+      tenantScopedDerivedTableSql(trx, tenant, 'app_search_index', 'si'), canReadOrigins, 'si');
     const childTickets = tenantScopedDerivedTableSql(trx, tenant, 'tickets', 'child');
     const titleSearchChildTickets = tenantScopedDerivedTableSql(trx, tenant, 'tickets', 'tc');
     const childSearchIndexTenantPredicate = tenantWhereColumnSql(trx, tenant, 'child.tenant', 'si.tenant');

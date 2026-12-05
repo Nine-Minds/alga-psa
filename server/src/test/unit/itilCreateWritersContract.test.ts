@@ -155,8 +155,9 @@ describe('ITIL create writers wiring', () => {
       ['packages/tickets/src/actions/inboundActions.ts', 'const created = await TicketModel.createTicketWithRetry(input,'],
       // Service request provider.
       ['server/src/lib/service-requests/providers/builtins/ticketOnlyExecutionProvider.ts', 'const ticket = await TicketModel.createTicketWithRetry('],
-      // Data-migration import.
-      ['server/src/lib/migrations/appliers/entityAppliers.ts', 'const created = await TicketModel.createTicket('],
+      // Data-migration import: one call, reused by the backdated attempt and by its
+      // fall-back when the source dates break the model's historical invariants.
+      ['server/src/lib/migrations/appliers/entityAppliers.ts', 'TicketModel.createTicket('],
       // Workflow tickets.create (D7) and the contract renewal ticket, through the side-effects service.
       ['shared/workflow/runtime/actions/businessOperations/tickets.ts', 'created = await createTicketWithSideEffects(tx.trx, tx.tenantId, {'],
       ['shared/billingClients/renewalTicket.ts', 'return createTicketWithSideEffects(trx, tenant, {'],
@@ -166,6 +167,13 @@ describe('ITIL create writers wiring', () => {
         "boardFieldPolicy: 'fallback'"
       );
     }
+    // The import funnels both attempts through that one call, so the anchor above only speaks
+    // for the whole applier while it stays the file's only create.
+    expect(
+      (source('server/src/lib/migrations/appliers/entityAppliers.ts').match(/TicketModel\.createTicket\(/g) ?? [])
+        .length,
+      'the data-migration import creates through a single call'
+    ).toBe(1);
 
     const refuseWriters: Array<[string, string]> = [
       // MSP create and the batch duplicate.
