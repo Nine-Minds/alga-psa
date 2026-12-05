@@ -1,7 +1,5 @@
 'use client';
 
-import { MIGRATION_MESSAGE_CODES, translateMigrationMessage } from './migrationMessages';
-
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -347,9 +345,9 @@ const IssueList = ({
               )}
             </div>
             <p className="mt-1 break-words text-sm text-foreground">
-              {/* Ticket-history issues carry a message-code constant (e.g. TICKET_SOURCE_DATES_UNUSABLE)
-                  rather than the structured code+field shape migrationDiagnosticMessage expects. */}
-              {(MIGRATION_MESSAGE_CODES as string[]).includes(issue.code) ? translateMigrationMessage(issue.message, t) : migrationDiagnosticMessage(issue, t)}
+              {/* Diagnostics with no copy of their own fall back to the message
+                  code the server sent (TICKET_SOURCE_DATES_UNUSABLE, BOARD_*). */}
+              {migrationDiagnosticMessage(issue, t)}
             </p>
             {issue.sampleRecordIds && issue.sampleRecordIds.length > 0 && (
               <p className="mt-1 break-all text-xs text-muted-foreground">

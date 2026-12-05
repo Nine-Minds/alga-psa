@@ -271,6 +271,19 @@ it('renders structured preflight diagnostics in the selected language', async ()
   expect(screen.getByText(/SOURCE-ID/)).toBeTruthy();
 });
 
+it('renders a board mismatch by its message code, never the raw token', async () => {
+  actions.preflight.mockResolvedValue({ issues: [
+    { code: 'CONFIG_TICKET_BOARD_MISMATCH', severity: 'blocking', message: 'BOARD_STATUS_INVALID', entityType: 'tickets' },
+    { code: 'CONFIG_TICKET_BOARD_MISMATCH', severity: 'blocking', message: 'BOARD_CATEGORY_INVALID BOARD_SUBCATEGORY_INVALID', entityType: 'tickets' },
+  ], plan: [] });
+  render(<MigrationPreflightPanel details={{ ...details, state: 'blocked' }} onStateChanged={vi.fn()} />);
+  const messages = copy().messages;
+  expect(await screen.findByText(messages.BOARD_STATUS_INVALID)).toBeTruthy();
+  expect(screen.getByText(`${messages.BOARD_CATEGORY_INVALID} ${messages.BOARD_SUBCATEGORY_INVALID}`)).toBeTruthy();
+  expect(screen.queryByText('BOARD_STATUS_INVALID')).toBeNull();
+  expect(screen.queryByText(/BOARD_CATEGORY_INVALID/)).toBeNull();
+});
+
 it('keeps the presentation target map aligned with native workspace targets', () => {
   const mappingSource = readFileSync(`${process.cwd()}/src/lib/migrations/workspaceMapping.ts`, 'utf8');
   for (const [, entity, table] of mappingSource.matchAll(/  (\w+): \{ table: '(\w+)'/g)) {

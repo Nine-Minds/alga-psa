@@ -1,5 +1,6 @@
 import type { AssetTypeFieldKind } from '@alga-psa/types';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
+import { translateMigrationMessage } from './migrationMessages';
 import {
   MIGRATION_UPLOAD_ERROR_CODES,
   type MigrationUploadErrorCode,
@@ -748,7 +749,12 @@ export function migrationDiagnosticMessage(
   if (!Object.hasOwn(MIGRATION_DIAGNOSTIC_COPY, diagnostic.code) ||
       (COUNTED_DIAGNOSTICS.has(diagnostic.code) && diagnostic.recordCount === undefined) ||
       (diagnostic.code === 'ORPHAN_NO_DEFAULT_CLIENT' && !diagnostic.entityType) ||
-      (diagnostic.code === 'AMP_UNKNOWN_TABLE' && !diagnostic.table)) return diagnostic.message;
+      (diagnostic.code === 'AMP_UNKNOWN_TABLE' && !diagnostic.table)) {
+    // A diagnostic without copy of its own may still carry a message code of
+    // its own (CONFIG_TICKET_BOARD_MISMATCH carries BOARD_STATUS_INVALID and
+    // friends); anything else is prose and passes through unchanged.
+    return translateMigrationMessage(diagnostic.message, translate);
+  }
   return translate(`importExport.migration.diagnostics.${diagnostic.code}`, {
     defaultValue: MIGRATION_DIAGNOSTIC_COPY[diagnostic.code as keyof typeof MIGRATION_DIAGNOSTIC_COPY],
     count: diagnostic.recordCount,
