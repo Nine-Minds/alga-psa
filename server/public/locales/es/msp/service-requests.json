@@ -131,7 +131,9 @@
           "is-true": "está marcado / verdadero",
           "is-false": "está desmarcado / falso",
           "has-value": "tiene un valor",
-          "is-empty": "está vacío"
+          "is-empty": "está vacío",
+          "at-most": "es como máximo",
+          "at-least": "es como mínimo"
         },
         "advancedJson": "Avanzado (JSON)",
         "advancedJsonHelp": "La configuración guardada completa, incluidos los valores de contexto predeterminados. Las reglas de visibilidad se cambian más fácilmente con «Mostrar cuando…» en cada campo. Los cambios sin guardar aquí se descartan si se modifica una regla allí."
@@ -714,7 +716,9 @@
         "is-true": "marcada",
         "is-false": "sin marcar",
         "has-value": "respondida",
-        "is-empty": "en blanco"
+        "is-empty": "en blanco",
+        "at-most": "como máximo",
+        "at-least": "como mínimo"
       },
       "addVisibilityRule": "Añadir una condición",
       "formSettings": {
@@ -728,7 +732,17 @@
         "submitLabel": "Texto del botón de envío",
         "submitLabelPlaceholder": "Enviar la solicitud",
         "successMessage": "Qué decir tras el envío",
-        "successMessagePlaceholder": "Gracias: hemos recibido su solicitud y le responderemos."
+        "successMessagePlaceholder": "Gracias: hemos recibido su solicitud y le responderemos.",
+        "appearance": "Colores",
+        "appearanceHelp": "Deje un color sin definir para conservar los colores de la página donde se muestra el formulario.",
+        "appearanceClear": "Borrar",
+        "appearanceContrastWarning": "{{first}} sobre {{second}} tiene un contraste de {{ratio}}:1, difícil de leer.",
+        "appearanceColors": {
+          "accent": "Botones",
+          "pageBackground": "Fondo de la página",
+          "cardBackground": "Fondo del formulario",
+          "text": "Texto"
+        }
       },
       "startWithThisAnswer": "Empezar con esta respuesta",
       "startWithThisAnswerHelp": "El formulario se abre con esto rellenado. Se puede cambiar.",

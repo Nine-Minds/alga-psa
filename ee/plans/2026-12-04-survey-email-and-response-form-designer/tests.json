@@ -98,7 +98,7 @@
       "F019",
       "F020"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "Every existing service-request form schema, visibility, validation, renderer and builder suite passes unchanged after the extraction, importing through the shims as before; a dependency assertion proves @alga-psa/forms does not import @alga-psa/tickets (A5)"
   },
   {
@@ -107,7 +107,7 @@
     "featureIds": [
       "F021"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "Appearance settings normalize and validate: #rgb and #rrggbb accepted and lowercased, anything else rejected, unknown keys dropped; with no appearance set the renderer emits no color style at all (A6) so a dark-mode host is untouched, pageBackground is ignored where the form does not own the page, and the contrast guard flips button text by luminance and warns under 4.5:1"
   },
   {
@@ -116,7 +116,7 @@
     "featureIds": [
       "F022"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "at-most / at-least parse, validate and evaluate over numeric values, are offered by the builder rules UI, and reject a non-numeric comparand"
   },
   {

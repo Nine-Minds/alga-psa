@@ -155,7 +155,7 @@
     "prdRefs": [
       "B1"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "New package packages/forms (@alga-psa/forms) holding formSchema.ts, formVisibility.ts, formValidation.ts and the pure submission-validation helpers moved out of server/src/lib/service-requests; the three server files become re-export shims so every existing import and test stands unchanged"
   },
   {
@@ -165,8 +165,8 @@
       "B1",
       "A5"
     ],
-    "implemented": false,
-    "description": "A5: formatCalendarDate, isCalendarDate and resolveLocale move from packages/tickets/src/lib/titleTokens down to @alga-psa/core and tickets re-exports them, so @alga-psa/forms never depends on @alga-psa/tickets"
+    "implemented": true,
+    "description": "A5: formatCalendarDate, isCalendarDate and resolveLocale move from packages/tickets/src/lib/titleTokens down to @alga-psa/core and tickets re-exports them, so @alga-psa/forms never depends on @alga-psa/tickets A5: the helpers now live in `@alga-psa/core/calendarDate` beside `formatLocalizedCalendarDate`, not in the package index, because the index already exports a different `formatCalendarDate` from `lib/dateTimeUtils`; `@alga-psa/tickets/lib/titleTokens` re-exports them so every existing import stands."
   },
   {
     "id": "F019",
@@ -174,7 +174,7 @@
     "prdRefs": [
       "B1"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "The renderer moves to server/src/components/forms/FormRenderer.tsx; ServiceRequestFormRenderer.tsx stays as a thin wrapper keeping its exact name and props so service-request callers and tests are untouched"
   },
   {
@@ -183,8 +183,8 @@
     "prdRefs": [
       "B1"
     ],
-    "implemented": false,
-    "description": "The builder moves to server/src/components/forms/builder/* behind a FormBuilderHost adapter (persist / validate / publish callbacks, palette entries, per-element constraints, token catalog, inspector extensions); the files under msp/service-requests/form-builder/ become wrappers wiring the existing service-request actions, and the existing builder tests pass unchanged"
+    "implemented": true,
+    "description": "The builder moves to server/src/components/forms/builder/* behind a FormBuilderHost adapter (persist / validate / publish callbacks, palette entries, per-element constraints, token catalog, inspector extensions); the files under msp/service-requests/form-builder/ become wrappers wiring the existing service-request actions, and the existing builder tests pass unchanged The namespace the designer reads its copy from travels in a small React context (`builder/i18n.ts`) rather than through every pane's props, and the host's `adoptElements`/`externalVisibilityConfig` keep the EE form-behavior config out of the shared layer."
   },
   {
     "id": "F021",
@@ -193,7 +193,7 @@
       "B4",
       "A6"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "settings.appearance { accent, pageBackground, cardBackground, text } in the shared schema: optional #rgb/#rrggbb, validated and lowercased in normalizeFormSettings. A6: absent values emit no color styles at all so the host's theming (client-portal dark mode included) is untouched; pageBackground is honoured only where the form owns the page; the builder host declares which appearance controls it shows, so service requests do not offer one that does nothing. Button text is chosen by relative luminance and the builder warns under 4.5:1 for accent-on-card"
   },
   {
@@ -202,7 +202,7 @@
     "prdRefs": [
       "B2"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "Numeric visibility operators at-most / at-least added through one exported operator table shared by parse, validate, the evaluator and the builder rules UI (folds the LEVERAGE visibility-operator-list marker), so a rating value can gate follow-up questions"
   },
   {

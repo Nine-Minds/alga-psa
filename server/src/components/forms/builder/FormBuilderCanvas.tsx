@@ -9,12 +9,12 @@ import React from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { Eye, GripVertical, Plus, ShieldCheck } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormBuilderTranslation } from './i18n';
 import type {
   BasicFormField,
   BasicFormSettings,
-} from '../../../../lib/service-requests/formSchema';
-import { ServiceRequestFormRenderer } from '../../../../components/service-requests/ServiceRequestFormRenderer';
+} from '@alga-psa/forms';
+import { FormRenderer } from '../FormRenderer';
 import { InlineRenameLabel } from './InlineRenameLabel';
 
 export interface FormBuilderCanvasProps {
@@ -93,7 +93,7 @@ export function FormBuilderCanvas({
   labels,
   onShowTemplates,
 }: FormBuilderCanvasProps): React.ReactElement {
-  const { t } = useTranslation('msp/service-requests');
+  const { t } = useFormBuilderTranslation();
 
   const renderLabelText = (element: BasicFormField, defaultText: string) => (
     <InlineRenameLabel
@@ -149,7 +149,7 @@ export function FormBuilderCanvas({
         onInsertIndexChange(null);
       }}
     >
-      <ServiceRequestFormRenderer
+      <FormRenderer
         fields={elements}
         settings={settings}
         values={{}}
@@ -187,7 +187,7 @@ export function FormBuilderCanvas({
           }
           label={t('formBuilder.canvas.insertAtEnd')}
         />
-      </ServiceRequestFormRenderer>
+      </FormRenderer>
     </div>
   );
 }
@@ -211,7 +211,7 @@ function CanvasElement({
   onStartRename: () => void;
   children: React.ReactNode;
 }) {
-  const { t } = useTranslation('msp/service-requests');
+  const { t } = useFormBuilderTranslation();
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `canvas:${element.key}`,
     data: { kind: 'element', elementKey: element.key },

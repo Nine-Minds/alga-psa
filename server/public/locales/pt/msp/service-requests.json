@@ -131,7 +131,9 @@
           "is-true": "está marcado / verdadeiro",
           "is-false": "está desmarcado / falso",
           "has-value": "tem um valor",
-          "is-empty": "está vazio"
+          "is-empty": "está vazio",
+          "at-most": "é no máximo",
+          "at-least": "é no mínimo"
         },
         "advancedJson": "Avançado (JSON)",
         "advancedJsonHelp": "A configuração salva completa, incluindo os padrões de contexto. As regras de visibilidade são mais fáceis de alterar com “Mostrar quando…” em cada campo. Edições não salvas aqui são descartadas se uma regra for alterada lá."
@@ -714,7 +716,9 @@
         "is-true": "marcada",
         "is-false": "não marcada",
         "has-value": "respondida",
-        "is-empty": "deixada em branco"
+        "is-empty": "deixada em branco",
+        "at-most": "no máximo",
+        "at-least": "no mínimo"
       },
       "addVisibilityRule": "Adicionar uma condição",
       "formSettings": {
@@ -728,7 +732,17 @@
         "submitLabel": "Texto do botão de envio",
         "submitLabelPlaceholder": "Enviar a solicitação",
         "successMessage": "O que dizer depois do envio",
-        "successMessagePlaceholder": "Obrigado — recebemos a solicitação e entraremos em contato."
+        "successMessagePlaceholder": "Obrigado — recebemos a solicitação e entraremos em contato.",
+        "appearance": "Cores",
+        "appearanceHelp": "Deixe uma cor sem definir para manter as cores da página onde o formulário aparece.",
+        "appearanceClear": "Limpar",
+        "appearanceContrastWarning": "{{first}} sobre {{second}} tem contraste de {{ratio}}:1, difícil de ler.",
+        "appearanceColors": {
+          "accent": "Botões",
+          "pageBackground": "Fundo da página",
+          "cardBackground": "Fundo do formulário",
+          "text": "Texto"
+        }
       },
       "startWithThisAnswer": "Começar com esta resposta",
       "startWithThisAnswerHelp": "O formulário abre com isto preenchido. Pode ser alterado.",

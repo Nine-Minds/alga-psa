@@ -131,7 +131,9 @@
           "is-true": "è selezionato / vero",
           "is-false": "non è selezionato / falso",
           "has-value": "ha un valore",
-          "is-empty": "è vuoto"
+          "is-empty": "è vuoto",
+          "at-most": "è al massimo",
+          "at-least": "è almeno"
         },
         "advancedJson": "Avanzate (JSON)",
         "advancedJsonHelp": "La configurazione salvata completa, inclusi i valori predefiniti di contesto. Le regole di visibilità si modificano più facilmente con «Mostra quando…» su ogni campo. Le modifiche non salvate qui vengono scartate se lì si modifica una regola."
@@ -714,7 +716,9 @@
         "is-true": "selezionata",
         "is-false": "non selezionata",
         "has-value": "compilata",
-        "is-empty": "lasciata vuota"
+        "is-empty": "lasciata vuota",
+        "at-most": "al massimo",
+        "at-least": "almeno"
       },
       "addVisibilityRule": "Aggiungi una condizione",
       "formSettings": {
@@ -728,7 +732,17 @@
         "submitLabel": "Testo del pulsante di invio",
         "submitLabelPlaceholder": "Invia la richiesta",
         "successMessage": "Messaggio dopo l'invio",
-        "successMessagePlaceholder": "Grazie: abbiamo ricevuto la richiesta e Le risponderemo."
+        "successMessagePlaceholder": "Grazie: abbiamo ricevuto la richiesta e Le risponderemo.",
+        "appearance": "Colori",
+        "appearanceHelp": "Lascia un colore non impostato per mantenere i colori della pagina in cui compare il modulo.",
+        "appearanceClear": "Cancella",
+        "appearanceContrastWarning": "{{first}} su {{second}} ha un contrasto di {{ratio}}:1, difficile da leggere.",
+        "appearanceColors": {
+          "accent": "Pulsanti",
+          "pageBackground": "Sfondo della pagina",
+          "cardBackground": "Sfondo del modulo",
+          "text": "Testo"
+        }
       },
       "startWithThisAnswer": "Inizia con questa risposta",
       "startWithThisAnswerHelp": "Il modulo si apre con questo già compilato. Si può cambiare.",

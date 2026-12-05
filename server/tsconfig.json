@@ -131,6 +131,12 @@
       "@alga-psa/formatting/*": [
         "../packages/formatting/src/*"
       ],
+      "@alga-psa/forms": [
+        "../packages/forms/src"
+      ],
+      "@alga-psa/forms/*": [
+        "../packages/forms/src/*"
+      ],
       "@alga-psa/core": [
         "../packages/core/src"
       ],

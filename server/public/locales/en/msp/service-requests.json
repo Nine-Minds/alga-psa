@@ -131,7 +131,9 @@
           "is-true": "is checked / true",
           "is-false": "is unchecked / false",
           "has-value": "has a value",
-          "is-empty": "is empty"
+          "is-empty": "is empty",
+          "at-most": "is at most",
+          "at-least": "is at least"
         },
         "advancedJson": "Advanced (JSON)",
         "advancedJsonHelp": "The full saved configuration, including context defaults. Visibility rules are easier to change with “Show when…” on each field. Unsaved edits here are discarded if a rule is changed there."
@@ -714,7 +716,9 @@
         "is-true": "ticked",
         "is-false": "not ticked",
         "has-value": "answered",
-        "is-empty": "left blank"
+        "is-empty": "left blank",
+        "at-most": "at most",
+        "at-least": "at least"
       },
       "addVisibilityRule": "Add a condition",
       "formSettings": {
@@ -728,7 +732,17 @@
         "submitLabel": "Send button wording",
         "submitLabelPlaceholder": "Submit request",
         "successMessage": "What to say after it is sent",
-        "successMessagePlaceholder": "Thanks — we have your request and will be in touch."
+        "successMessagePlaceholder": "Thanks — we have your request and will be in touch.",
+        "appearance": "Colors",
+        "appearanceHelp": "Leave a color unset to keep the colors of the page the form is shown on.",
+        "appearanceClear": "Clear",
+        "appearanceContrastWarning": "{{first}} on {{second}} has a contrast of {{ratio}}:1, which is hard to read.",
+        "appearanceColors": {
+          "accent": "Buttons",
+          "pageBackground": "Page background",
+          "cardBackground": "Form background",
+          "text": "Text"
+        }
       },
       "startWithThisAnswer": "Start with this answer",
       "startWithThisAnswerHelp": "The form opens with this filled in. People can change it.",

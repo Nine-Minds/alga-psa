@@ -131,7 +131,9 @@
           "is-true": "jest zaznaczone / prawda",
           "is-false": "jest niezaznaczone / fałsz",
           "has-value": "ma wartość",
-          "is-empty": "jest puste"
+          "is-empty": "jest puste",
+          "at-most": "jest nie więcej niż",
+          "at-least": "jest co najmniej"
         },
         "advancedJson": "Zaawansowane (JSON)",
         "advancedJsonHelp": "Pełna zapisana konfiguracja, w tym wartości domyślne kontekstu. Reguły widoczności łatwiej zmieniać w edytorze „Pokaż, gdy…” przy każdym polu. Niezapisane zmiany w tym miejscu zostaną odrzucone, jeśli zmienisz tam regułę."
@@ -716,7 +718,9 @@
         "is-true": "zaznaczone",
         "is-false": "niezaznaczone",
         "has-value": "wypełnione",
-        "is-empty": "pozostawione puste"
+        "is-empty": "pozostawione puste",
+        "at-most": "nie więcej niż",
+        "at-least": "co najmniej"
       },
       "addVisibilityRule": "Dodaj warunek",
       "formSettings": {
@@ -730,7 +734,17 @@
         "submitLabel": "Napis na przycisku wysyłania",
         "submitLabelPlaceholder": "Wyślij zgłoszenie",
         "successMessage": "Co pokazać po wysłaniu",
-        "successMessagePlaceholder": "Dziękujemy — zgłoszenie dotarło, wkrótce się odezwiemy."
+        "successMessagePlaceholder": "Dziękujemy — zgłoszenie dotarło, wkrótce się odezwiemy.",
+        "appearance": "Kolory",
+        "appearanceHelp": "Pozostaw kolor nieustawiony, aby zachować kolory strony, na której pojawia się formularz.",
+        "appearanceClear": "Wyczyść",
+        "appearanceContrastWarning": "{{first}} na {{second}} ma kontrast {{ratio}}:1, co utrudnia czytanie.",
+        "appearanceColors": {
+          "accent": "Przyciski",
+          "pageBackground": "Tło strony",
+          "cardBackground": "Tło formularza",
+          "text": "Tekst"
+        }
       },
       "startWithThisAnswer": "Zacznij od tej odpowiedzi",
       "startWithThisAnswerHelp": "Formularz otworzy się z tym wypełnionym. Można to zmienić.",

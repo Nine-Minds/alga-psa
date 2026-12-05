@@ -131,7 +131,9 @@
           "is-true": "est coché / vrai",
           "is-false": "est décoché / faux",
           "has-value": "a une valeur",
-          "is-empty": "est vide"
+          "is-empty": "est vide",
+          "at-most": "est au plus",
+          "at-least": "est au moins"
         },
         "advancedJson": "Avancé (JSON)",
         "advancedJsonHelp": "La configuration enregistrée complète, y compris les valeurs par défaut du contexte. Les règles de visibilité se modifient plus facilement avec « Afficher quand… » sur chaque champ. Les modifications non enregistrées ici sont abandonnées si une règle y est modifiée."
@@ -714,7 +716,9 @@
         "is-true": "cochée",
         "is-false": "non cochée",
         "has-value": "renseignée",
-        "is-empty": "laissée vide"
+        "is-empty": "laissée vide",
+        "at-most": "au plus",
+        "at-least": "au moins"
       },
       "addVisibilityRule": "Ajouter une condition",
       "formSettings": {
@@ -728,7 +732,17 @@
         "submitLabel": "Libellé du bouton d'envoi",
         "submitLabelPlaceholder": "Envoyer la demande",
         "successMessage": "Message après l'envoi",
-        "successMessagePlaceholder": "Merci : votre demande est bien reçue, nous reviendrons vers vous."
+        "successMessagePlaceholder": "Merci : votre demande est bien reçue, nous reviendrons vers vous.",
+        "appearance": "Couleurs",
+        "appearanceHelp": "Laissez une couleur vide pour conserver les couleurs de la page où le formulaire s'affiche.",
+        "appearanceClear": "Effacer",
+        "appearanceContrastWarning": "{{first}} sur {{second}} a un contraste de {{ratio}}:1, difficile à lire.",
+        "appearanceColors": {
+          "accent": "Boutons",
+          "pageBackground": "Arrière-plan de la page",
+          "cardBackground": "Arrière-plan du formulaire",
+          "text": "Texte"
+        }
       },
       "startWithThisAnswer": "Commencer avec cette réponse",
       "startWithThisAnswerHelp": "Le formulaire s’ouvre avec ceci prérempli. On peut le modifier.",

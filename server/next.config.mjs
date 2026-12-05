@@ -331,6 +331,8 @@ const nextConfig = {
       '@alga-psa/predicates/': '../packages/predicates/src/',
       '@alga-psa/formatting': '../packages/formatting/src',
       '@alga-psa/formatting/': '../packages/formatting/src/',
+      '@alga-psa/forms': '../packages/forms/src',
+      '@alga-psa/forms/': '../packages/forms/src/',
       '@alga-psa/agent-tooling': '../packages/agent-tooling/src',
       '@alga-psa/agent-tooling/': '../packages/agent-tooling/src/',
       // Documents package
@@ -557,6 +559,7 @@ const nextConfig = {
     '@alga-psa/list-views',
     '@alga-psa/surveys',
     '@alga-psa/tickets',
+    '@alga-psa/forms',
     // Product feature packages (only those needed in this app)
     '@product/extensions',
     '@product/settings-extensions',
@@ -707,6 +710,10 @@ const nextConfig = {
       '@alga-psa/jobs/handler-utils': path.join(__dirname, '../packages/jobs/src/lib/handler-utils'),
       '@alga-psa/jobs/runners': path.join(__dirname, '../packages/jobs/src/lib/jobs/runners'),
       '@alga-psa/search': path.join(__dirname, '../packages/search/src'),
+      // @alga-psa/forms is pure TS (schema, visibility, validation, appearance);
+      // source-transpiled so it needs no prebuilt dist.
+      '@alga-psa/forms': path.join(__dirname, '../packages/forms/src'),
+      '@alga-psa/forms/': `${path.join(__dirname, '../packages/forms/src')}/`,
       '@alga-psa/agent-tooling': path.join(__dirname, '../packages/agent-tooling/src'),
       '@alga-psa/agent-tooling/': `${path.join(__dirname, '../packages/agent-tooling/src')}/`,
       '@alga-psa/ee-calendar': path.join(__dirname, '../ee/packages/calendar/src'),

@@ -6,7 +6,7 @@
  * containers (steps, repeatable groups). Both are new rows in this table, nothing more.
  */
 import type { FieldTypeKey } from '@alga-psa/ui/form-fields';
-import type { BasicFormField } from '../../../../lib/service-requests/formSchema';
+import type { BasicFormField } from '@alga-psa/forms';
 
 /** Palette categories, in the order the pane shows them. */
 export const FORM_PALETTE_CATEGORY_ORDER = [

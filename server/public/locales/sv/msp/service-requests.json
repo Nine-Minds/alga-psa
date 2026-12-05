@@ -131,7 +131,9 @@
           "is-true": "är markerad / sant",
           "is-false": "är avmarkerad / falskt",
           "has-value": "har ett värde",
-          "is-empty": "är tomt"
+          "is-empty": "är tomt",
+          "at-most": "är högst",
+          "at-least": "är minst"
         },
         "advancedJson": "Avancerat (JSON)",
         "advancedJsonHelp": "Hela den sparade konfigurationen, inklusive kontextstandarder. Synlighetsregler ändras enklast med ”Visa när…” på varje fält. Osparade ändringar här förkastas om en regel ändras där."
@@ -714,7 +716,9 @@
         "is-true": "ikryssad",
         "is-false": "inte ikryssad",
         "has-value": "besvarad",
-        "is-empty": "lämnad tom"
+        "is-empty": "lämnad tom",
+        "at-most": "högst",
+        "at-least": "minst"
       },
       "addVisibilityRule": "Lägg till ett villkor",
       "formSettings": {
@@ -728,7 +732,17 @@
         "submitLabel": "Text på skicka-knappen",
         "submitLabelPlaceholder": "Skicka förfrågan",
         "successMessage": "Vad som visas efter att det skickats",
-        "successMessagePlaceholder": "Tack — förfrågan har kommit fram och vi hör av oss."
+        "successMessagePlaceholder": "Tack — förfrågan har kommit fram och vi hör av oss.",
+        "appearance": "Färger",
+        "appearanceHelp": "Lämna en färg oinställd för att behålla färgerna på sidan där formuläret visas.",
+        "appearanceClear": "Rensa",
+        "appearanceContrastWarning": "{{first}} på {{second}} har kontrasten {{ratio}}:1, vilket är svårt att läsa.",
+        "appearanceColors": {
+          "accent": "Knappar",
+          "pageBackground": "Sidbakgrund",
+          "cardBackground": "Formulärbakgrund",
+          "text": "Text"
+        }
       },
       "startWithThisAnswer": "Börja med det här svaret",
       "startWithThisAnswerHelp": "Formuläret öppnas med detta ifyllt. Det går att ändra.",

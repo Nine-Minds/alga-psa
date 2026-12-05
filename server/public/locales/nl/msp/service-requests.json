@@ -131,7 +131,9 @@
           "is-true": "is aangevinkt / waar",
           "is-false": "is niet aangevinkt / onwaar",
           "has-value": "heeft een waarde",
-          "is-empty": "is leeg"
+          "is-empty": "is leeg",
+          "at-most": "is maximaal",
+          "at-least": "is minimaal"
         },
         "advancedJson": "Geavanceerd (JSON)",
         "advancedJsonHelp": "De volledige opgeslagen configuratie, inclusief contextstandaarden. Zichtbaarheidsregels wijzigt u makkelijker met „Tonen wanneer…” bij elk veld. Niet-opgeslagen wijzigingen hier worden verworpen als daar een regel wordt gewijzigd."
@@ -714,7 +716,9 @@
         "is-true": "aangevinkt",
         "is-false": "niet aangevinkt",
         "has-value": "beantwoord",
-        "is-empty": "leeg gelaten"
+        "is-empty": "leeg gelaten",
+        "at-most": "maximaal",
+        "at-least": "minimaal"
       },
       "addVisibilityRule": "Een voorwaarde toevoegen",
       "formSettings": {
@@ -728,7 +732,17 @@
         "submitLabel": "Tekst op de verzendknop",
         "submitLabelPlaceholder": "Aanvraag versturen",
         "successMessage": "Wat te tonen na verzending",
-        "successMessagePlaceholder": "Bedankt — de aanvraag is ontvangen en wij nemen contact op."
+        "successMessagePlaceholder": "Bedankt — de aanvraag is ontvangen en wij nemen contact op.",
+        "appearance": "Kleuren",
+        "appearanceHelp": "Laat een kleur leeg om de kleuren van de pagina waarop het formulier staat te behouden.",
+        "appearanceClear": "Wissen",
+        "appearanceContrastWarning": "{{first}} op {{second}} heeft een contrast van {{ratio}}:1 en is moeilijk te lezen.",
+        "appearanceColors": {
+          "accent": "Knoppen",
+          "pageBackground": "Paginaachtergrond",
+          "cardBackground": "Formulierachtergrond",
+          "text": "Tekst"
+        }
       },
       "startWithThisAnswer": "Begin met dit antwoord",
       "startWithThisAnswerHelp": "Het formulier opent met dit ingevuld. Het kan worden gewijzigd.",
