@@ -1,6 +1,7 @@
 import type { IService } from '@/interfaces/billing.interfaces';
 import { normalizeGtin } from '@alga-psa/core';
 import { BaseService, ServiceContext, ListResult, tenantDb, withTransaction } from '@alga-psa/db';
+import { onlyPublishedPriceBookRows } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { splitServicePricesByEffectiveDate } from '@alga-psa/billing/models/service';
 import {
   createProductCore,
@@ -150,7 +151,7 @@ export class ProductCatalogService extends BaseService<IService> {
     // Fetch prices for returned products
     const serviceIds = productsData.map((s: any) => s.service_id);
     const allPrices = serviceIds.length > 0
-      ? await db.table('service_prices')
+      ? await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices')
           .whereIn('service_id', serviceIds)
           .select('*')
           .orderBy([{ column: 'display_order' }, { column: 'currency_code' }])
@@ -205,7 +206,7 @@ export class ProductCatalogService extends BaseService<IService> {
     if (!product) return null;
     if (product.item_kind !== 'product') return null;
 
-    const prices = await db.table('service_prices')
+    const prices = await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices')
       .where('service_id', id)
       .select('*')
       .orderBy([{ column: 'display_order' }, { column: 'currency_code' }]);

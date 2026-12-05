@@ -227,9 +227,12 @@ describe('Catalog price provenance — clone, wizard, constraints and schedule o
     }
 
     await updateCatalogPrice(context, serviceId, { rateCents: 12000, effectiveDate: '2023-02-01' });
-    const preview = await previewServicePriceChange(serviceId, 12000, '2023-02-01');
+    const preview = await previewServicePriceChange(serviceId, 15000, '2023-03-01');
     if (!('willChange' in preview)) throw new Error('preview failed');
-    expect(preview.willChange.some((row) => row.contractLineId === liveLineId)).toBe(true);
+    expect(preview.willChange.find((row) => row.contractLineId === liveLineId)).toMatchObject({
+      currentRateCents: 12000,
+      newRateCents: 15000,
+    });
   });
 
   it('T12: a custom template line clones to custom, and a later template edit does not move it', async () => {

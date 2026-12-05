@@ -34,7 +34,7 @@ import { tenantDb } from '@alga-psa/db';
 import type { IServicePrice } from '@alga-psa/types';
 import { lockTenantBilling } from '../billing/billingMutationLock';
 import { calendarDateFromSqlDate } from '../billing/dateOnly';
-import { latestEffectivePriceRowsByCurrency, latestEffectivePriceRowsIncludingRetiredByCurrency, onlyPublishedPriceBookRows, primaryCurrencyFromEffectiveRows } from './publishedPriceBookRows';
+import { latestEffectivePriceRowsByCurrency, latestEffectivePriceRowsIncludingRetiredByCurrency, onlyPublishedPriceBookRows, primaryCurrencyFromEffectiveRows, publishedServicePriceRows } from './publishedPriceBookRows';
 import { getTenantDefaultCurrency } from './tenantDefaultCurrency';
 
 export const EPOCH_EFFECTIVE_DATE = '1970-01-01';
@@ -79,6 +79,7 @@ export const minorUnitRateSchema = z.preprocess(
 /** Read-only fields a GET response carries; accepted and ignored on write. */
 const echoShape = {
   price_id: z.unknown().optional(),
+  is_retired: z.literal(false).optional(),
   service_id: z.unknown().optional(),
   tenant: z.unknown().optional(),
   created_at: z.unknown().optional(),
@@ -204,7 +205,7 @@ export interface WriteServiceCatalogPricingInput {
    * missing from the list receives a dated retirement marker, preserving prices
    * for earlier periods. `[]` retires the current currency set. Omit to leave it alone.
    */
-  current?: ServicePriceInput[];
+  current?: ServicePriceInput[] | { removeCurrency: string };
   /** Replaces the future window. `[]` cancels all scheduled changes. Omit to leave it alone. */
   scheduled?: ScheduledServicePriceInput[];
   /** Merges the given currencies at one future date (rollout dialog). Other rows are untouched. */
@@ -226,6 +227,8 @@ export interface WriteServiceCatalogPricingInput {
 }
 
 export interface WriteServiceCatalogPricingResult {
+  /** Current rates retired and ordinary future rows removed. */
+  removedCount: number;
   /** Rows inserted/updated by this call, plus rows an `appendAt` found already in place. */
   prices: IServicePrice[];
   /** The subset of `prices` that `appendAt` found already present (no write happened). */
@@ -269,7 +272,9 @@ export async function writeServiceCatalogPricing(
   const today = input.today ?? todayCalendarDate();
 
   // Validate before taking the lock or touching rows.
-  const current = input.current === undefined
+  const removal = input.current && !Array.isArray(input.current)
+    ? parseOrThrow(currencyCodeSchema, input.current.removeCurrency, 'removeCurrency') : null;
+  let current = input.current === undefined || removal !== null
     ? undefined
     : parseOrThrow(servicePricesInputSchema, input.current, 'prices');
   const scheduled = input.scheduled === undefined
@@ -316,11 +321,26 @@ export async function writeServiceCatalogPricing(
   const servicePatch: { default_rate?: number } = {};
   const actor = input.actorUserId ?? null;
 
+  let removedCount = 0;
+  if (removal) {
+    const rows = await publishedServicePriceRows(trx, tenant).where({ service_id: serviceId })
+      .where('effective_date', '<=', today).orderBy(['display_order', 'currency_code']);
+    const latest = latestEffectivePriceRowsByCurrency(rows.map(row => ({ ...row, effective_date: row.effective_date })), today);
+    if (!latest.has(`${serviceId}|${removal}`)) {
+      const future = await db.table('service_prices').where({ service_id: serviceId, currency_code: removal })
+        .whereNull('price_book_id').where('effective_date', '>', today).first('price_id');
+      if (!future) return { prices: [], unchangedPrices: [], removedCount: 0, servicePatch: {} };
+    }
+    current = [...latest.values()].filter(row => row.currency_code !== removal)
+      .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0) || a.currency_code.localeCompare(b.currency_code))
+      .map(row => ({ currency_code: row.currency_code, rate: Number(row.rate) }));
+  }
+
   // Preserve a true legacy default_rate as a dated-history opening value
   // before an ordinary catalog edit changes the mirror. An untagged mirror
   // belongs to the tenant currency only when no explicit foreign primary is
   // already established.
-  if (current !== undefined && !input.newCatalogItem) {
+  if (current !== undefined && !input.newCatalogItem && !removal) {
     const service = await db.table('service_catalog').where({ service_id: serviceId }).first('default_rate');
     const tenantCurrency = await getTenantDefaultCurrency(trx, tenant);
     if (service?.default_rate != null && tenantCurrency) {
@@ -423,13 +443,13 @@ export async function writeServiceCatalogPricing(
 
   if (current !== undefined) {
     const keep = new Set(current.map((price) => price.currency_code));
-    const existingCurrencies = await db.table<PriceRow>('service_prices')
+    const existingCurrencies = removal ? [{ currency_code: removal }] : await db.table<PriceRow>('service_prices')
       .where({ service_id: serviceId }).distinct('currency_code');
     for (const { currency_code: currency } of existingCurrencies as Array<{ currency_code: string }>) {
       if (keep.has(currency)) continue;
       // Withdrawal of published book prices is a separate operation. Clear
       // ordinary future prices and date the retirement for new periods.
-      await db.table<PriceRow>('service_prices')
+      removedCount += await db.table<PriceRow>('service_prices')
         .where({ service_id: serviceId, currency_code: currency })
         .where('effective_date', '>', today)
         .whereNull('price_book_id')
@@ -438,6 +458,7 @@ export async function writeServiceCatalogPricing(
         .where({ service_id: serviceId, currency_code: currency })
         .where('effective_date', '<=', today).orderBy('effective_date', 'desc').first();
       if (!latest || latest.is_retired) continue;
+      removedCount++;
       if (dateOf(latest.effective_date) === today) {
         await db.table<PriceRow>('service_prices').where({ price_id: latest.price_id }).update({
           is_retired: true, price_book_id: null, updated_at: trx.fn.now(),
@@ -678,7 +699,7 @@ export async function writeServiceCatalogPricing(
     await appendRows(appendAt.effectiveDate, appendAt.priceBookId, appendAt.prices, 'catalog', appendAt.primaryCurrency);
   }
 
-  return { prices: [...written, ...unchanged], unchangedPrices: unchanged, servicePatch };
+  return { prices: [...written, ...unchanged], unchangedPrices: unchanged, servicePatch, removedCount };
 }
 
 /**

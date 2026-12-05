@@ -1,6 +1,7 @@
 import type { IService } from '@/interfaces/billing.interfaces';
 import { BaseService, ServiceContext, ListResult, tenantDb, withTransaction } from '@alga-psa/db';
 import { resolveCatalogUnitForCreate, resolveCatalogUnitForUpdate } from '@alga-psa/shared/billingClients/tenantUnitsOfMeasure';
+import { onlyPublishedPriceBookRows } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { splitServicePricesByEffectiveDate } from '@alga-psa/billing/models/service';
 import { resolveCatalogTaxRateIdForCreate } from '@alga-psa/shared/billingClients/defaultTaxRate';
 import {
@@ -208,7 +209,7 @@ export class ServiceCatalogService extends BaseService<IService> {
     // Fetch prices for returned services
     const serviceIds = servicesData.map((s: any) => s.service_id);
     const allPrices = serviceIds.length > 0
-      ? await db.table('service_prices')
+      ? await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices')
           .whereIn('service_id', serviceIds)
           .select('*')
           .orderBy([{ column: 'display_order' }, { column: 'currency_code' }])
@@ -254,7 +255,7 @@ export class ServiceCatalogService extends BaseService<IService> {
 
     if (!service) return null;
 
-    const prices = await db.table('service_prices')
+    const prices = await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices')
       .where('service_id', id)
       .select('*')
       .orderBy([{ column: 'display_order' }, { column: 'currency_code' }]);

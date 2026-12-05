@@ -1,4 +1,6 @@
 import type { Knex } from 'knex';
+import { tenantDb } from '@alga-psa/db';
+import type { IServicePrice } from '@alga-psa/types';
 import { calendarDateFromSqlDate } from '../billing/dateOnly';
 
 /**
@@ -14,6 +16,11 @@ export function onlyPublishedPriceBookRows(query: Knex.QueryBuilder, alias: stri
         AND published_book.status IN ('scheduled', 'superseded')
     ))`,
   );
+}
+
+export function publishedServicePriceRows(conn: Knex | Knex.Transaction, tenant: string): Knex.QueryBuilder<IServicePrice, IServicePrice[]> {
+  return tenantDb(conn, tenant).table<IServicePrice>('service_prices')
+    .modify((query) => onlyPublishedPriceBookRows(query, 'service_prices'));
 }
 
 export interface EffectivePriceRow {
@@ -64,8 +71,11 @@ export function primaryCurrencyFromEffectiveRows<T extends EffectivePriceRow>(
   rows: Iterable<T>,
   serviceId: string,
 ): string | null {
+  let retiredOwner: string | null = null;
   for (const row of rows) {
-    if (row.service_id === serviceId && Number(row.display_order ?? 0) === 0) return row.currency_code;
+    if (row.service_id !== serviceId || Number(row.display_order ?? 0) !== 0) continue;
+    if (!row.is_retired) return row.currency_code;
+    retiredOwner ??= row.currency_code;
   }
-  return null;
+  return retiredOwner;
 }

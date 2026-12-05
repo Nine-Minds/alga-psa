@@ -25,7 +25,6 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { writeServiceCatalogPricing } from '../lib/catalog/serviceCatalogPricing';
 import { getTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
-import { onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
 import {
   normalizeProvenance,
   type RateProvenance,
@@ -209,14 +208,8 @@ export const previewServicePriceChange = withAuth(
 
         // The service's own price row names its currency; failing that, the
         // tenant default. Never a literal currency code.
-        const priceCurrency =
-          currency ||
-          (
-            await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices')
-              .where({ service_id: serviceId })
-              .first('currency_code')
-          )?.currency_code ||
-          (await getTenantDefaultCurrency(trx, tenant));
+        const currentPrices = await Service.getPrices(trx, serviceId);
+        const priceCurrency = currency || currentPrices[0]?.currency_code || await getTenantDefaultCurrency(trx, tenant);
         if (!priceCurrency) {
           return actionError(
             'This service has no price and the tenant has no default currency. Set a default currency in billing settings.',
@@ -224,14 +217,7 @@ export const previewServicePriceChange = withAuth(
           );
         }
 
-        const currentPrice = await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices')
-          .where({ service_id: serviceId, currency_code: priceCurrency })
-          // The dialog header shows this as the "old" rate. Without the date
-          // filter a scheduled future row would be reported as the current
-          // price. Same fix as `quoteItem.ts` and `Service.setPrice`.
-          .where('effective_date', '<=', calendarDate(new Date()))
-          .orderBy('effective_date', 'desc')
-          .first('rate');
+        const currentPrice = currentPrices.find(row => row.currency_code === priceCurrency);
 
         const preview = await previewCatalogPriceChanges(
           trx,

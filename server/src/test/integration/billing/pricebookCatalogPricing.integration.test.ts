@@ -36,7 +36,7 @@ const { beforeAll: setupContext, beforeEach: resetContext, afterEach: rollbackCo
 
 import { writeServiceCatalogPricing } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { markPriceBookApplied, publishStagedPriceBookRates } from '@alga-psa/billing/lib/catalog/priceBooks';
-import { previewServicePriceRemoval } from '@alga-psa/billing/actions/serviceActions';
+import { getServicePrice, getServicePrices, previewServicePriceRemoval, removeServicePrice, validateServiceCurrencyPrices } from '@alga-psa/billing/actions/serviceActions';
 import { applyServicePriceChange, previewServicePriceChange } from '@alga-psa/billing/actions/servicePriceRolloutActions';
 import { previewCatalogPriceChanges } from '@alga-psa/billing/lib/catalog/previewCatalogPriceChanges';
 import { loadFixedLineRateInputs, toResolverInput } from '@alga-psa/billing/lib/billing/pricing/loadFixedLineRateInputs';
@@ -69,7 +69,7 @@ describe('pricebook catalog pricing: the single writer', () => {
     });
     return id;
   }
-  async function stamp(serviceId: string, rate: number, date: string, bookId: string, currency = 'USD') {
+  async function stamp(serviceId: string, rate: number, date: string, bookId: string | null, currency = 'USD') {
     await context.db('service_prices').insert({
       price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: currency,
       rate, effective_date: date, display_order: 0, price_book_id: bookId,
@@ -133,6 +133,31 @@ describe('pricebook catalog pricing: the single writer', () => {
       expect(rows.filter((r: any) => r.currency_code === 'CAD')).toHaveLength(2);
       expect(rows.find((r: any) => r.currency_code === 'CAD' && String(new Date(r.effective_date).toISOString().slice(0, 10)) === TODAY)?.is_retired).toBe(true);
       expect(rows.filter((r: any) => r.currency_code === 'USD')).toHaveLength(4);
+    });
+
+    it('retires one currency across catalog, rollout and material price reads while preserving other schedules', async () => {
+      const { serviceId } = await seedWithTwoBooks();
+      const book = await makeBook('Future CAD', FUTURE);
+      await stamp(serviceId, 190, '2024-01-01', null, 'CAD');
+      await stamp(serviceId, 220, FUTURE, book, 'CAD');
+      await stamp(serviceId, 310, FUTURE, null, 'EUR');
+      await stamp(serviceId, 200, FUTURE_2, null, 'CAD');
+      const kept = (await tenantRows(serviceId)).filter(row => row.price_book_id === book || row.currency_code === 'EUR'
+        || (row.currency_code === 'CAD' && row.effective_date === '2024-01-01'));
+      expect(await removeServicePrice(serviceId, 'CAD')).toBe(true);
+      expect(await removeServicePrice(serviceId, 'CAD')).toBe(false);
+      expect(await getServicePrice(serviceId, 'CAD')).toBeNull();
+      const prices = await getServicePrices(serviceId);
+      expect(Array.isArray(prices) && prices.map(row => row.currency_code)).toEqual(['USD']);
+      expect(await validateServiceCurrencyPrices([serviceId], 'CAD')).toMatchObject({ valid: false, missingServices: [{ service_id: serviceId }] });
+      expect(await previewServicePriceChange(serviceId, 250, FUTURE, 'CAD')).toMatchObject({ currency: 'CAD', oldRateCents: null });
+      const { ServiceCatalogService } = await import('../../../lib/api/services/ServiceCatalogService');
+      const api = new ServiceCatalogService();
+      vi.spyOn(api as any, 'getKnex').mockResolvedValue({ knex: context.db, tenant: context.tenantId });
+      const catalog = await api.getById(serviceId, { tenant: context.tenantId, userId: context.userId });
+      expect(catalog?.prices?.map(row => row.currency_code)).toEqual(['USD']);
+      expect(catalog?.scheduled_prices?.map(row => row.currency_code).sort()).toEqual(['CAD', 'EUR']);
+      expect((await tenantRows(serviceId)).map(row => row.price_id)).toEqual(expect.arrayContaining(kept.map(row => row.price_id)));
     });
 
     it('writer: a same-day edit merges into the pricebook row, detaches it and is audited', async () => {
