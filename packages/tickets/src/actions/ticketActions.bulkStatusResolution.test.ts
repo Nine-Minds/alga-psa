@@ -151,11 +151,18 @@ vi.mock('@alga-psa/sla/services', () => ({
   SlaBackendFactory: {},
 }));
 
-function createKnexWithStatus(status: Record<string, any> | undefined) {
+function createKnexWithStatus(status: Record<string, any> | undefined, currentStatusId = 'status-open') {
   return ((table: string) => {
+    let statusId: string | undefined;
     const api: any = {
-      where: () => api,
-      first: async () => (table === 'statuses' ? status : undefined),
+      where: (where: { status_id?: string }) => {
+        statusId = where.status_id;
+        return api;
+      },
+      forUpdate: () => api,
+      first: async () => table === 'tickets'
+        ? { status_id: currentStatusId }
+        : statusId === 'status-open' ? { is_closed: false } : status,
     };
     return api;
   }) as any;
@@ -176,7 +183,23 @@ describe('ticketActions bulk status resolution comment', () => {
     updateTicketInTransactionMock.mockResolvedValue('success');
     addTicketCommentInTransactionMock.mockResolvedValue({ comment_id: 'comment-1' });
     // A distinct trx per withTransaction call, like the real per-ticket transactions.
-    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback({ trxId: Symbol('trx') }));
+    withTransactionMock.mockImplementation(async (db: any, callback: (trx: any) => Promise<any>) =>
+      callback((table: string) => db(table)));
+  });
+
+  it('does not suppress the resolution comment when the ticket is already closed', async () => {
+    createTenantKnexMock.mockResolvedValue({
+      knex: createKnexWithStatus({ status_id: 'status-closed', is_closed: true }, 'status-closed'),
+    });
+
+    const { bulkUpdateTicketStatus } = await import('./ticketActions');
+    await expect(bulkUpdateTicketStatus(['ticket-1'], 'status-closed', {
+      resolutionComment: { text: 'Follow-up resolution.' },
+    })).resolves.toEqual({ updatedIds: ['ticket-1'], failed: [] });
+    expect(addTicketCommentInTransactionMock).toHaveBeenCalledWith(
+      expect.anything(), expect.anything(), 'tenant-1', expect.objectContaining({ closesTicket: false }),
+    );
+    expect(updateTicketInTransactionMock.mock.calls[0][5]).not.toHaveProperty('closingCommentIds');
   });
 
   it('writes the resolution on each ticket before the closing status change', async () => {
