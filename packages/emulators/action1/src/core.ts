@@ -51,6 +51,9 @@ export const ACTION1_DEFAULT_CLIENT_SECRET = 'algasim-action1-secret';
 export const ACTION1_DEFAULT_REQUESTS_PER_MINUTE = 0; // 0 = no ceiling until configured
 export const ACTION1_DEFAULT_RETRY_AFTER_SECONDS = 30;
 
+/** `expires_in` from the documented token response. */
+export const ACTION1_TOKEN_TTL_SECONDS = 3600;
+
 /** The maximum `limit` the emulator serves. Undocumented upstream; PSAction1
  * caps at 200 and Action1's own Halo connector asks for 100. */
 export const ACTION1_MAX_LIMIT = 200;
@@ -188,6 +191,9 @@ export interface Action1Config {
   /** Requests per minute before a 429; 0 disables the ceiling. */
   requestsPerMinute: number;
   retryAfterSeconds: number;
+  /** Documented bearer lifetime. Shorten it to exercise a consumer's
+   * refresh-before-expiry margin without moving the clock. */
+  tokenTtlSeconds: number;
 }
 
 export interface Action1Snapshot {
@@ -219,6 +225,7 @@ function defaultConfig(): Action1Config {
     enterpriseId: 'algasim-enterprise',
     requestsPerMinute: ACTION1_DEFAULT_REQUESTS_PER_MINUTE,
     retryAfterSeconds: ACTION1_DEFAULT_RETRY_AFTER_SECONDS,
+    tokenTtlSeconds: ACTION1_TOKEN_TTL_SECONDS,
   };
 }
 
@@ -424,12 +431,14 @@ export class Action1EmulatorCore implements EmulatorCore {
     enterpriseId?: string;
     requestsPerMinute?: number;
     retryAfterSeconds?: number;
+    tokenTtlSeconds?: number;
   }): Action1Config {
     if (patch.clientId !== undefined) this.config.clientId = patch.clientId;
     if (patch.clientSecret !== undefined) this.config.clientSecret = patch.clientSecret;
     if (patch.enterpriseId !== undefined) this.config.enterpriseId = patch.enterpriseId;
     if (patch.requestsPerMinute !== undefined) this.config.requestsPerMinute = patch.requestsPerMinute;
     if (patch.retryAfterSeconds !== undefined) this.config.retryAfterSeconds = patch.retryAfterSeconds;
+    if (patch.tokenTtlSeconds !== undefined) this.config.tokenTtlSeconds = patch.tokenTtlSeconds;
     return this.config;
   }
 
@@ -447,7 +456,7 @@ export class Action1EmulatorCore implements EmulatorCore {
       access_token: `a1-access-${serial}-${Math.floor(this.env.rng() * 1_000_000)}`,
       refresh_token: `a1-refresh-${serial}`,
       client_id: clientId,
-      expiresAt: this.now().getTime() + 3600_000,
+      expiresAt: this.now().getTime() + this.config.tokenTtlSeconds * 1000,
       revoked: false,
     };
     this.tokens.set(record.access_token, record);

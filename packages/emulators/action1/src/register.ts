@@ -54,13 +54,14 @@ export function register(reg: ControlRegistry, core: Action1EmulatorCore): void 
   reg.action({
     name: 'configure',
     description:
-      'Set the accepted client id/secret, the enterprise id used in remote-session URLs, and the requests-per-minute ceiling (0 disables it) with its retry_after',
+      'Set the accepted client id/secret, the enterprise id used in remote-session URLs, the requests-per-minute ceiling (0 disables it) with its retry_after, and the bearer lifetime in seconds',
     params: z.object({
       clientId: z.string().min(1).optional(),
       clientSecret: z.string().min(1).optional(),
       enterpriseId: z.string().min(1).optional(),
       requestsPerMinute: z.number().int().min(0).max(1000).optional(),
       retryAfterSeconds: z.number().int().min(0).max(3600).optional(),
+      tokenTtlSeconds: z.number().int().min(1).max(86_400).optional(),
     }),
     run: (patch) => {
       const config = core.configure(patch as ConfigurePatch);

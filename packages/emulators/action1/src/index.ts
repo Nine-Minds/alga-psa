@@ -25,6 +25,7 @@ export {
   ACTION1_MAX_LIMIT,
   ACTION1_ONLINE_STATUSES,
   ACTION1_PLATFORMS,
+  ACTION1_TOKEN_TTL_SECONDS,
   Action1EmulatorCore,
   Action1WireError,
   action1Timestamp,

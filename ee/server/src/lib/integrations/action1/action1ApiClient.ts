@@ -316,7 +316,9 @@ export class Action1ApiClient {
       },
     ];
     let lastStatus: number | undefined;
-    for (const [index, attempt] of attempts.entries()) {
+    let rateLimited = 0;
+    for (let index = 0; index < attempts.length; index++) {
+      const attempt = attempts[index];
       await this.throttle.acquire(priority);
       try {
         const response = await this.http.request({ method: 'post', url: '/oauth2/token', ...attempt });
@@ -332,6 +334,13 @@ export class Action1ApiClient {
       } catch (error) {
         if (error instanceof Action1Error) throw error;
         lastStatus = axios.isAxiosError(error) ? error.response?.status : undefined;
+        // The rate limit counts every path, the token grant included, so a 429
+        // here must be waited out rather than failing the whole run.
+        if (lastStatus === 429 && rateLimited < RATE_LIMIT_RETRIES) {
+          await delay(this.retryAfterMs(error, rateLimited++));
+          index--;
+          continue;
+        }
         const encodingRejected = lastStatus === 400 || lastStatus === 415 || lastStatus === 422;
         if (index === attempts.length - 1 || !encodingRejected) break;
       }

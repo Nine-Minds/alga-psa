@@ -119,6 +119,22 @@ export function evaluateAction1Signal(
 }
 
 /**
+ * Each signal carries its own grace period, so each is reconciled in its own
+ * round — and each round needs its own instant. The shared lifecycle stamps
+ * every condition row of a successful scope that the round did not observe as
+ * "missing" at the round's instant; with one shared instant, round 1 would
+ * stamp rounds 2–4's rows at exactly the time those rounds then observe them
+ * at, and an equal-instant observation is treated as unorderable and dropped.
+ * One millisecond apart is enough to keep the rounds strictly ordered.
+ */
+export function action1ObservationTimes(now: Date): Record<Action1AlertSignalId, string> {
+  const base = now.getTime();
+  return Object.fromEntries(
+    ACTION1_ALERT_SIGNALS.map((signal, index) => [signal.id, new Date(base + index).toISOString()]),
+  ) as Record<Action1AlertSignalId, string>;
+}
+
+/**
  * Builds the observations one listing produces. Exported so the signal matrix
  * can be tested without a database: the caller supplies the endpoints it
  * managed to read, grouped by the organization they belong to.
@@ -128,7 +144,7 @@ export function buildAction1Observations(input: {
   integrationId: string;
   settings: Action1Settings;
   endpointsByOrganization: Map<string, Action1Endpoint[]>;
-  observedAt: string;
+  observedAtBySignal: Record<Action1AlertSignalId, string>;
 }): ConditionObservation[] {
   const observations: ConditionObservation[] = [];
   for (const [organizationId, endpoints] of input.endpointsByOrganization) {
@@ -146,7 +162,7 @@ export function buildAction1Observations(input: {
           subjectKey: endpoint.id,
           conditionKey: signal.conditionKey,
           evidence: evaluation.failing ? 'failing' : 'healthy',
-          observedAt: input.observedAt,
+          observedAt: input.observedAtBySignal[signal.id],
           failingSince: evaluation.failingSince,
           event: {
             tenantId: input.tenantId,
@@ -210,10 +226,8 @@ export function createAction1AlertFetcher(overrides: Partial<Action1AlertFetcher
 
     const successfulScopes: string[] = [];
     const failedScopes: string[] = [];
-    const scopeObservationTimes: Record<string, string> = {};
     const endpointsByOrganization = new Map<string, Action1Endpoint[]>();
-    const observedAt = deps.now().toISOString();
-    for (const scope of scopes) scopeObservationTimes[scope.scopeKey] = observedAt;
+    const observedAtBySignal = action1ObservationTimes(deps.now());
 
     let client: Awaited<ReturnType<typeof buildAction1Client>>['client'] | null = null;
     try {
@@ -263,7 +277,7 @@ export function createAction1AlertFetcher(overrides: Partial<Action1AlertFetcher
       integrationId,
       settings,
       endpointsByOrganization,
-      observedAt,
+      observedAtBySignal,
     });
     // Each signal carries its own grace period, so reconcile one signal at a
     // time rather than averaging four very different thresholds.
@@ -274,6 +288,10 @@ export function createAction1AlertFetcher(overrides: Partial<Action1AlertFetcher
       const configured = settings.alerts[signal.id];
       if (!configured.enabled) continue;
       const signalGraceMs = configured.graceMinutes * 60_000;
+      const observedAt = observedAtBySignal[signal.id];
+      const scopeObservationTimes = Object.fromEntries(
+        [...successfulScopes, ...failedScopes].map(scopeKey => [scopeKey, observedAt]),
+      );
       const lifecycle = await reconcileConditionObservations({
         knex,
         tenantId,
@@ -284,12 +302,23 @@ export function createAction1AlertFetcher(overrides: Partial<Action1AlertFetcher
         scopeObservationTimes,
         graceMs: signalGraceMs,
         maxEvidenceGapMs: Math.max(MIN_EVIDENCE_GAP_MS, signalGraceMs * 2, settings.alertPollingIntervalMinutes * 120_000),
-        now: deps.now(),
+        now: new Date(observedAt),
       });
       events.push(...lifecycle.events);
       heldExternalAlertIds.push(...lifecycle.heldExternalAlertIds);
     }
-    return { events, heldExternalAlertIds };
+    // The lifecycle drains the whole integration's pending transition outbox on
+    // every call, so reconciling four signals in turn re-offers the earlier
+    // signals' transitions. Collapse them: the pipeline would skip the repeats
+    // anyway, and a duplicated event only makes the run report look wrong.
+    const seen = new Set<string>();
+    const unique = events.filter(event => {
+      const key = `${event.kind}:${event.externalAlertId}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return { events: unique, heldExternalAlertIds: [...new Set(heldExternalAlertIds)] };
   };
 
   return {

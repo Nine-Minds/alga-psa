@@ -3,10 +3,11 @@ import {
   ACTION1_ALERT_SIGNALS, parseAction1Settings, type Action1Endpoint, type Action1Settings,
 } from '../../../../lib/integrations/action1/contracts';
 import {
-  buildAction1Observations, evaluateAction1Signal,
+  action1ObservationTimes, buildAction1Observations, evaluateAction1Signal,
 } from '../../../../lib/integrations/action1/alerts/reconciliationFetcher';
 
 const OBSERVED_AT = '2026-12-04T12:00:00.000Z';
+const OBSERVED_AT_BY_SIGNAL = action1ObservationTimes(new Date(OBSERVED_AT));
 
 function endpoint(overrides: Partial<Action1Endpoint> = {}): Action1Endpoint {
   return {
@@ -83,8 +84,15 @@ describe('Action1 condition evaluation', () => {
 });
 
 describe('Action1 observation building', () => {
+  it('gives each signal its own instant, so one round cannot swallow the next', () => {
+    const times = Object.values(action1ObservationTimes(new Date(OBSERVED_AT)));
+    expect(new Set(times).size).toBe(times.length);
+    expect(times).toEqual([...times].sort());
+    expect(times[0]).toBe(OBSERVED_AT);
+  });
+
   const base = {
-    tenantId: 'tenant-a', integrationId: 'integration-a', observedAt: OBSERVED_AT,
+    tenantId: 'tenant-a', integrationId: 'integration-a', observedAtBySignal: OBSERVED_AT_BY_SIGNAL,
     endpointsByOrganization: new Map([['org-1', [endpoint({ status: 'Disconnected', last_seen: '2026-12-01_09-30-00', reboot_required: true, missing_updates: { critical: 3, other: 0 }, vulnerabilities: { critical: 1, other: 0 } })]]]),
   };
 
@@ -113,7 +121,7 @@ describe('Action1 observation building', () => {
 
   it('reports a healthy endpoint as healthy, with no severity', () => {
     const observations = buildAction1Observations({
-      tenantId: 'tenant-a', integrationId: 'integration-a', observedAt: OBSERVED_AT,
+      tenantId: 'tenant-a', integrationId: 'integration-a', observedAtBySignal: OBSERVED_AT_BY_SIGNAL,
       endpointsByOrganization: new Map([['org-1', [endpoint()]]]),
       settings: settings({ alerts: allSignalsOn() }),
     });
@@ -133,7 +141,7 @@ describe('Action1 observation building', () => {
 
   it('only produces observations for the organizations it was given', () => {
     const observations = buildAction1Observations({
-      tenantId: 'tenant-a', integrationId: 'integration-a', observedAt: OBSERVED_AT,
+      tenantId: 'tenant-a', integrationId: 'integration-a', observedAtBySignal: OBSERVED_AT_BY_SIGNAL,
       endpointsByOrganization: new Map(),
       settings: settings({ alerts: allSignalsOn() }),
     });
