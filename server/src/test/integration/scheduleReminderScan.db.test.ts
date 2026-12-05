@@ -355,6 +355,46 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     expect((await ledgers()).map(({ occurrence_start }) => occurrence_start)).toEqual(expectedStarts);
   });
 
+  it.each([false, true])('reminds for both overlapping Future segments with an earlier delivery %s', async (earlierDelivery) => {
+    const second = shift(START, 1440);
+    const third = shift(second, 1440);
+    const due = shift(second, -15);
+    const master = await entry({ pattern: { startDate: START, frequency: 'daily', interval: 1, timeZone: 'UTC' } });
+    if (earlierDelivery) await scan(due);
+
+    const future = await ScheduleEntry.update(db, tenant, `${master}_${third.getTime()}`, {
+      scheduled_start: second, scheduled_end: shift(second, 60),
+    }, IEditScope.FUTURE);
+    const segmentIds = [master, future!.entry_id];
+    const overlapping = await ScheduleEntry.getAll(db, tenant, second, second);
+    expect(overlapping.map(({ original_entry_id }) => original_entry_id).sort()).toEqual([...segmentIds].sort());
+
+    await scan(due);
+    await scan(shift(due, 1));
+    const rows = await notifications();
+    expect(rows).toHaveLength(2);
+    const claims = await ledgers();
+    expect(claims).toHaveLength(2);
+    for (const entryId of segmentIds) {
+      const notification = rows.find((row) => row.metadata.entryId === entryId);
+      expect(notification).toMatchObject({
+        user_id: user, link: buildScheduleEntryLink(entryId, second),
+        metadata: { occurrenceStart: second.toISOString(), leadMinutes: 15 },
+      });
+      expect(claims.find((row) => row.entry_id === entryId)).toMatchObject({
+        occurrence_start: second, user_id: user, lead_minutes: 15, state: 'sent',
+        notification_id: notification!.internal_notification_id,
+      });
+    }
+
+    await ScheduleEntry.update(db, tenant, `${future!.entry_id}_${second.getTime()}`, {
+      title: 'Renamed future segment',
+    }, IEditScope.FUTURE);
+    await scan(shift(due, 2));
+    expect(await notifications()).toHaveLength(2);
+    expect(await ledgers()).toHaveLength(2);
+  });
+
   it('T006 expands the first and later weekly starts once, honoring schedule exceptions and holidays', async () => {
     const week = (offset: number) => shift(START, offset * 7 * 1440);
     const entryId = await entry({
@@ -391,7 +431,7 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     // The editor sends its recurrence pattern even when only the start time moved.
     const split = scope === IEditScope.FUTURE;
     const edited = split ? second : last;
-    await ScheduleEntry.update(db, tenant, `${entryId}_${edited.getTime()}`, {
+    const moved = await ScheduleEntry.update(db, tenant, `${entryId}_${edited.getTime()}`, {
       scheduled_start: shift(edited, 60), scheduled_end: shift(edited, 120), recurrence_pattern: pattern,
     }, scope);
     const expected = [split ? first : shift(first, 60), shift(second, 60), shift(last, 60)];
@@ -401,8 +441,8 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
       await scan(start);
       await scan(shift(start, 60));
     }
-    expect(await ledgers()).toMatchObject(expected.map((start) => ({
-      entry_id: entryId, occurrence_start: start, state: 'sent',
+    expect(await ledgers()).toMatchObject(expected.map((start, index) => ({
+      entry_id: split && index > 0 ? moved!.entry_id : entryId, occurrence_start: start, state: 'sent',
     })));
     expect(await notifications()).toHaveLength(3);
     expect(broadcast).toHaveBeenCalledTimes(3);

@@ -640,6 +640,9 @@ const ScheduleEntry = {
 
             // Create new master starting at the current instance
             const newStartDate = editedOccurrenceStart!;
+            // Keeping the start preserves the delivered slot. A moved segment
+            // can overlap the original, so it uses its own master for delivery.
+            const reminderSeriesId = new Date(newStartDate).getTime() === virtualTimestamp.getTime() ? seriesId : null;
             const newPattern = rescheduleScheduleExceptions(
               { ...originalEntry, recurrence_pattern: { ...originalPattern, ...exceptions.after } },
               virtualTimestamp,
@@ -668,7 +671,7 @@ const ScheduleEntry = {
               recurrence_pattern: JSON.stringify(newPattern),
               is_recurring: true,
               original_entry_id: null,
-              recurrence_series_id: seriesId,
+              recurrence_series_id: reminderSeriesId,
               is_private: entry.is_private !== undefined ? entry.is_private : originalEntry.is_private,
               is_all_day: entry.is_all_day ?? originalEntry.is_all_day,
               calendar_id: entry.calendar_id !== undefined ? entry.calendar_id : (originalEntry.calendar_id ?? null),

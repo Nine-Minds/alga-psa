@@ -155,10 +155,10 @@ export const CO_MANAGED_LEDGER: DeliveryLedger = {
 };
 
 /**
- * Schedule entry reminders: one delivery per (entry, occurrence start, user, lead). `entry_id` identifies the
- * original master for a recurring slot, even when the schedule row has changed. `occurrence_start` is timestamptz
- * and `lead_minutes` an integer; build keys with
- * `scheduleReminderKey` so both are canonical (ISO-8601 UTC, decimal).
+ * Schedule entry reminders: one delivery per (entry, occurrence start, user, lead).
+ * An unchanged recurring slot retains its delivery master across edits. A moved
+ * Future segment uses its own master, so it can overlap the original segment.
+ * `scheduleReminderKey` normalizes the timestamp and lead for ledger queries.
  */
 export const SCHEDULE_REMINDER_LEDGER: DeliveryLedger = {
   table: 'schedule_entry_reminder_deliveries',
