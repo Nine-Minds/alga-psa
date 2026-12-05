@@ -107,6 +107,14 @@ describe("email template variable registry", () => {
     }
   });
 
+  it("types the mention comment body as raw HTML for template insertion", () => {
+    expect(
+      templateVariableRegistry["user-mentioned"].variables.find(
+        variable => variable.path === "comment.contentHtml",
+      )?.type,
+    ).toBe("raw-html");
+  });
+
   it("strictly renders every locale using registry examples", () => {
     const templates = inventory.categories.flatMap(
       (category) => category.templates,
