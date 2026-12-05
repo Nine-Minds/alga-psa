@@ -14,6 +14,20 @@ export const getCurrentTenant = withOptionalAuth(async (_user, ctx): Promise<str
 const tenantScopedTable = (trx: Knex.Transaction, table: string, tenant: string) =>
   tenantDb(trx, tenant).table(table);
 
+/**
+ * The tenant's own company answers "who is the MSP" for every surface that
+ * prints its name, address, phone or email — including the client portal's
+ * "Need help?" panel, which falls back to that company's location. Changing
+ * which client holds the flag is therefore as much a branding change as editing
+ * the branding settings, and has to drop the same caches, or a portal that read
+ * the old answer keeps serving it.
+ */
+async function invalidateTenantIdentityCaches(): Promise<void> {
+  const { revalidateTag } = await import('next/cache');
+  revalidateTag('tenant-branding', 'max');
+  revalidateTag('tenant-portal-config', 'max');
+}
+
 export const getTenantDetails = withAuth(async (_user, { tenant }): Promise<Tenant & { clients: TenantCompany[] }> => {
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
@@ -50,7 +64,7 @@ export const updateTenantName = withAuth(async (_user, { tenant }, name: string)
 
 export const addClientToTenant = withAuth(async (_user, { tenant }, clientId: string): Promise<void> => {
   const { knex: db } = await createTenantKnex();
-  return withTransaction(db, async (trx: Knex.Transaction) => {
+  await withTransaction(db, async (trx: Knex.Transaction) => {
     // Re-adding a client that was previously removed hits the (tenant, client_id)
     // primary key, so revive the soft-deleted row instead of failing.
     await tenantScopedTable(trx, 'tenant_companies', tenant)
@@ -63,20 +77,26 @@ export const addClientToTenant = withAuth(async (_user, { tenant }, clientId: st
       .onConflict(['tenant', 'client_id'])
       .merge(['deleted_at']);
   });
+  await invalidateTenantIdentityCaches();
 });
 
 export const removeClientFromTenant = withAuth(async (_user, { tenant }, clientId: string): Promise<void> => {
   const { knex: db } = await createTenantKnex();
-  return withTransaction(db, async (trx: Knex.Transaction) => {
+  await withTransaction(db, async (trx: Knex.Transaction) => {
+    // Drop the default flag with the row. A soft-deleted row that keeps
+    // is_default blocks every "who is the MSP" lookup (they all require
+    // deleted_at IS NULL) while still looking like the answer, so re-adding the
+    // client later would quietly restore a default nobody chose.
     await tenantScopedTable(trx, 'tenant_companies', tenant)
       .where('client_id', clientId)
-      .update({ deleted_at: trx.fn.now() });
+      .update({ deleted_at: trx.fn.now(), is_default: false });
   });
+  await invalidateTenantIdentityCaches();
 });
 
 export const setDefaultClient = withAuth(async (_user, { tenant }, clientId: string): Promise<void> => {
   const { knex: db } = await createTenantKnex();
-  return withTransaction(db, async (trx: Knex.Transaction) => {
+  await withTransaction(db, async (trx: Knex.Transaction) => {
     // Clear existing default
     await tenantScopedTable(trx, 'tenant_companies', tenant)
       .where('is_default', true)
@@ -87,4 +107,5 @@ export const setDefaultClient = withAuth(async (_user, { tenant }, clientId: str
       .where('client_id', clientId)
       .update({ is_default: true });
   });
+  await invalidateTenantIdentityCaches();
 });
