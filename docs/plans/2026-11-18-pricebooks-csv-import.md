@@ -632,8 +632,13 @@ REAL_REDIS=1 AMP_PACKAGED_TEMPORAL_WORKER=1 TEST_DB_PORT=5474 TEST_DB_NAME=test_
 
 The connector tests passed 13/13, unresolved-currency invoice/tax tests passed
 5/5, and route/dialog/dispatch/recovery unit tests passed 31/31. The billing
-package build and packaged Temporal worker build succeeded. The first server
-typecheck exceeded the default heap; `npm run typecheck` passed with
-`NODE_OPTIONS=--max-old-space-size=16384`. The production server build's final
-exit status is recorded in the builder handoff. These results are builder
-evidence, separate from earlier recordings and external CI.
+package build and packaged Temporal worker build succeeded. The added ordinary
+AMP dispatch retry regression passed 4/4 dispatch tests. Billing typecheck
+passed with `NODE_OPTIONS=--max-old-space-size=8192 npm run typecheck`; server
+typecheck passed with `NODE_OPTIONS=--max-old-space-size=16384 npm run typecheck`.
+The 20 GB server production build on the pushed code compiled successfully and
+generated all 75 pages, then exited 1 during trace finalization with Next.js
+`SecurityFatalError` recommending a Next.js security upgrade. Dependency
+upgrades are outside this repair. The exit is a failed build, despite successful
+compilation and page generation. These results are builder evidence, separate
+from earlier recordings and external CI.
