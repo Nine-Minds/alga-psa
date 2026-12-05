@@ -467,6 +467,62 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     expect(await notifications()).toHaveLength(3);
   });
 
+  it('delivers both overlapping slots after a moved Future split vacates a previously reminded slot', async () => {
+    const second = shift(START, 1440);
+    const third = shift(second, 1440);
+    const fourth = shift(third, 1440);
+    const due = shift(fourth, -15);
+    const pattern: IRecurrencePattern = { startDate: START, frequency: 'daily', interval: 1, timeZone: 'UTC' };
+    const master = await entry({ pattern });
+    await scan(due);
+    const [originalClaim] = await ledgers();
+
+    const future = await ScheduleEntry.update(db, tenant, `${master}_${third.getTime()}`, {
+      scheduled_start: fourth, scheduled_end: shift(fourth, 60),
+    }, IEditScope.FUTURE);
+    await ScheduleEntry.update(db, tenant, `${master}_${second.getTime()}`, {
+      recurrence_pattern: { ...pattern, endDate: fourth, endDateKind: 'instant' },
+    }, IEditScope.ALL);
+    const segmentIds = [master, future!.entry_id].sort();
+    expect((await ScheduleEntry.getAll(db, tenant, fourth, fourth))
+      .map(({ original_entry_id }) => original_entry_id).sort()).toEqual(segmentIds);
+
+    await scan(shift(due, 1));
+    await scan(shift(due, 2));
+    const claims = await ledgers();
+    expect(claims).toContainEqual(originalClaim);
+    expect(new Set(claims.map(({ entry_id }) => entry_id)).size).toBe(3);
+    const newNotifications = (await notifications()).filter((row) => row.internal_notification_id !== originalClaim.notification_id);
+    expect(newNotifications.map((row) => row.metadata.entryId).sort()).toEqual(segmentIds);
+    for (const notification of newNotifications) {
+      expect(notification.link).toBe(buildScheduleEntryLink(notification.metadata.entryId, fourth));
+      expect(claims.find(({ notification_id }) => notification_id === notification.internal_notification_id))
+        .toMatchObject({ state: 'sent', occurrence_start: fourth, user_id: user, lead_minutes: 15 });
+    }
+  });
+
+  it('keeps ordinal slots and their sent keys through an Edit All metadata change', async () => {
+    const first = new Date('2027-01-07T15:00:00Z');
+    const offRule = new Date('2027-01-14T15:00:00Z');
+    const second = new Date('2027-02-04T15:00:00Z');
+    const pattern = await importNewYorkRecurrence('FREQ=MONTHLY;BYDAY=1TH', first);
+    const master = await entry({ start: first, pattern });
+    const due = shift(first, -15);
+    await scan(due);
+    const claims = await ledgers();
+
+    await ScheduleEntry.update(db, tenant, `${master}_${first.getTime()}`, {
+      title: 'Renamed first-Thursday series', recurrence_pattern: pattern,
+    }, IEditScope.ALL);
+    await scan(shift(due, 1));
+    await scan(shift(offRule, -15));
+    await scan(shift(second, -15));
+
+    expect((await ledgers()).map(({ occurrence_start }) => occurrence_start)).toEqual([first, second]);
+    expect(await ledgers()).toContainEqual(claims[0]);
+    expect(await notifications()).toHaveLength(2);
+  });
+
   it('T006 expands the first and later weekly starts once, honoring schedule exceptions and holidays', async () => {
     const week = (offset: number) => shift(START, offset * 7 * 1440);
     const entryId = await entry({

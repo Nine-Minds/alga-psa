@@ -680,9 +680,8 @@ const ScheduleEntry = {
             if (count === 0) throw new Error('Cannot split a schedule series after its last occurrence');
 
             const newStartDate = editedOccurrenceStart!;
-            const deliveryRanges = new Date(newStartDate).getTime() === virtualTimestamp.getTime()
-              ? splitScheduleDeliveryRanges(originalEntry, virtualTimestamp)
-              : undefined;
+            const deliveryRanges = splitScheduleDeliveryRanges(originalEntry, virtualTimestamp);
+            const keepsStart = new Date(newStartDate).getTime() === virtualTimestamp.getTime();
 
             // Truncate original master to end before the current instance
             const futureOriginalPattern = {
@@ -696,7 +695,7 @@ const ScheduleEntry = {
               .where('entry_id', masterEntryId)
               .update({
                 recurrence_pattern: JSON.stringify(futureOriginalPattern),
-                ...(deliveryRanges ? { recurrence_delivery_ranges: JSON.stringify(deliveryRanges.before) } : {}),
+                recurrence_delivery_ranges: JSON.stringify(deliveryRanges.before),
               });
 
             // Create new master starting at the current instance
@@ -728,7 +727,7 @@ const ScheduleEntry = {
               recurrence_pattern: JSON.stringify(newPattern),
               is_recurring: true,
               original_entry_id: null,
-              recurrence_delivery_ranges: deliveryRanges ? JSON.stringify(deliveryRanges.after) : null,
+              recurrence_delivery_ranges: keepsStart ? JSON.stringify(deliveryRanges.after) : null,
               is_private: entry.is_private !== undefined ? entry.is_private : originalEntry.is_private,
               is_all_day: entry.is_all_day ?? originalEntry.is_all_day,
               calendar_id: entry.calendar_id !== undefined ? entry.calendar_id : (originalEntry.calendar_id ?? null),
@@ -761,8 +760,7 @@ const ScheduleEntry = {
             const allDay = entry.is_all_day ?? originalEntry.is_all_day;
             const allUpdatePattern = entry.recurrence_pattern
               ? {
-                  frequency: entry.recurrence_pattern.frequency,
-                  interval: entry.recurrence_pattern.interval,
+                  ...entry.recurrence_pattern,
                   startDate: originalPattern.startDate,
                   endDate: entry.recurrence_pattern.endDate || originalPattern.endDate,
                   endDateKind: entry.recurrence_pattern.endDate
