@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -14,6 +14,9 @@ import type { ColumnDefinition } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
+import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
+import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { marginReport, type MarginReport as MarginReportData, type MarginReportRow } from '../actions';
 import { CurrencyFormatProvider, useCurrencyFormat } from './dashboard/shared';
 
@@ -128,12 +131,63 @@ function MarginReportBody({
   );
 }
 
-export function MarginReport() {
+/** The window's margin as CSV: the four totals, then a row per product. Cents and percents, not money text. */
+export function buildMarginCsv(
+  report: MarginReportData,
+  window: { from: string; to: string },
+  t: InventoryTranslator,
+): CsvDocument {
+  return {
+    filename: csvFilename(['margin-report', window.from, window.to]),
+    sections: [
+      {
+        title: t('margin.title', 'Margin Report'),
+        headers: [
+          t('margin.metrics.revenue', 'Revenue'),
+          t('margin.metrics.cogs', 'COGS'),
+          t('margin.metrics.margin', 'Margin'),
+          t('margin.metrics.marginPct', 'Margin %'),
+        ],
+        rows: [[
+          report.total_revenue_cents,
+          report.total_cogs_cents,
+          report.total_margin_cents,
+          report.total_margin_pct ?? '',
+        ]],
+      },
+      {
+        // Same columns the print layout uses, so the file and the paper agree.
+        headers: [
+          t('margin.columns.product', 'Product'),
+          t('margin.columns.qtySold', 'Qty sold'),
+          t('margin.columns.revenue', 'Revenue'),
+          t('margin.columns.cogs', 'COGS'),
+          t('margin.columns.margin', 'Margin'),
+          t('margin.columns.marginPct', 'Margin %'),
+        ],
+        rows: (report.rows ?? []).map((row) => [
+          [row.service_name, row.sku].filter(Boolean).join(' · '),
+          Number(row.qty_sold ?? 0),
+          row.revenue_cents,
+          row.cogs_cents,
+          row.margin_cents,
+          row.margin_pct ?? '',
+        ]),
+      },
+    ],
+  };
+}
+
+export function MarginReport({ hostedRange }: HostedReportProps = {}) {
   const { t, i18n } = useTranslation('features/inventory');
   const [report, setReport] = useState<MarginReportData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [ownFrom, setOwnFrom] = useState('');
+  const [ownTo, setOwnTo] = useState('');
+  // The reports hub owns the window (and the heading, and the export buttons) when it hosts this.
+  const hosted = hostedRange !== undefined;
+  const from = hostedRange ? hostedRange.from : ownFrom;
+  const to = hostedRange ? hostedRange.to : ownTo;
 
   const run = async () => {
     setLoading(true);
@@ -152,13 +206,23 @@ export function MarginReport() {
     }
   };
 
+  // Mount, then whenever the host changes the window. Standalone the bounds are this screen's own state
+  // and "Run report" applies them, exactly as before.
   useEffect(() => {
     void run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [hostedRange?.from, hostedRange?.to]);
+
+  useRegisterReportCsv(
+    useMemo(
+      () => (report ? () => buildMarginCsv(report, { from, to }, t) : null),
+      [report, from, to, t],
+    ),
+  );
 
   return (
-    <div className="p-6 space-y-5" id="margin-report-page">
+    <div className={hosted ? 'space-y-5' : 'p-6 space-y-5'} id="margin-report-page">
+      {hosted ? null : (
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-semibold">{t('margin.title', 'Margin Report')}</h1>
@@ -173,20 +237,23 @@ export function MarginReport() {
           </Button>
         </div>
       </div>
+      )}
 
+      {hosted ? null : (
       <div className="flex items-end gap-3 flex-wrap">
         <div>
           <Label className="block mb-1" htmlFor="margin-report-from">{t('common.from', 'From')}</Label>
-          <DatePicker id="margin-report-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(from)} onChange={(date) => setFrom(dateToString(date))} />
+          <DatePicker id="margin-report-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
         </div>
         <div>
           <Label className="block mb-1" htmlFor="margin-report-to">{t('common.to', 'To')}</Label>
-          <DatePicker id="margin-report-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(to)} onChange={(date) => setTo(dateToString(date))} />
+          <DatePicker id="margin-report-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
         </div>
         <Button id="margin-report-run" onClick={run} disabled={loading}>
           {loading ? t('common.running', 'Running…') : t('common.runReport', 'Run report')}
         </Button>
       </div>
+      )}
 
       {report ? (
         <CurrencyFormatProvider

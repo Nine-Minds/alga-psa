@@ -27,6 +27,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 
 type DateRange = {
   startDate: string;
@@ -126,12 +127,19 @@ function attributionLabel(value: TicketProfitabilityRow['attribution'], t: Trans
   return t('contractReports.profitability.attribution.none', { defaultValue: 'None' });
 }
 
-const ProfitabilityReport: React.FC = () => {
+const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const { t } = useTranslation('msp/reports');
   const { formatCurrency, formatDate } = useFormatters();
   const defaultRange = useMemo(() => getLastCompleteMonthRange(), []);
-  const [dateRange, setDateRange] = useState<DateRange>(defaultRange);
+  // Hosted in the reports hub the window is the hub's, so the Start/End/Apply form steps aside: one
+  // range control on screen, and it is the one the URL carries.
+  const hosted = hostedRange !== undefined;
+  const [ownRange, setOwnRange] = useState<DateRange>(defaultRange);
   const [draftRange, setDraftRange] = useState<DateRange>(defaultRange);
+  const dateRange = useMemo<DateRange>(
+    () => (hostedRange ? { startDate: hostedRange.from, endDate: hostedRange.to } : ownRange),
+    [hostedRange?.from, hostedRange?.to, ownRange],
+  );
   const [summary, setSummary] = useState<ProfitabilitySummary | null>(null);
   const [clients, setClients] = useState<ClientProfitabilityRow[]>([]);
   const [agreements, setAgreements] = useState<AgreementProfitabilityRow[]>([]);
@@ -494,7 +502,7 @@ const ProfitabilityReport: React.FC = () => {
     event.preventDefault();
     setSelectedClient(null);
     setSelectedAgreement(null);
-    setDateRange(draftRange);
+    setOwnRange(draftRange);
   };
 
   if (loading) {
@@ -547,6 +555,7 @@ const ProfitabilityReport: React.FC = () => {
           </p>
         </div>
 
+        {hosted ? null : (
         <form className="flex flex-wrap items-end gap-2" onSubmit={applyDateRange}>
           <div className="space-y-1">
             <Label htmlFor="profitability-start-date">{t('contractReports.profitability.filters.startDate', { defaultValue: 'Start Date' })}</Label>
@@ -578,6 +587,7 @@ const ProfitabilityReport: React.FC = () => {
           </Button>
           <PrintButton id="profitability-print" type="button" variant="outline" />
         </form>
+        )}
       </div>
 
       {summary && !summary.costRatesConfigured && (

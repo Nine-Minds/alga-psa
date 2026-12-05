@@ -8,6 +8,8 @@ import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
+import { inclusiveDayCount } from '@alga-psa/reporting/actions/reportRange';
+import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import type {
   ISlaBreachRateByDimension,
@@ -52,13 +54,20 @@ export interface SlaDashboardData {
 export function SlaDashboardView({
   onData,
   defaultRange = '30d',
+  hostedRange,
 }: {
   /** Lets a host (the hub) build a CSV of whatever is loaded. */
   onData?: (data: SlaDashboardData | null) => void;
   defaultRange?: SlaDashboardRangeOption;
-}) {
+} & HostedReportProps) {
   const { t } = useTranslation('msp/reports');
   const [range, setRange] = useState<SlaDashboardRangeOption>(defaultRange);
+  // In the hub the window comes from the header (and the URL), so the select below steps aside rather
+  // than offering a second, disagreeing answer to "which window am I looking at?". The bounds are read
+  // off as strings, so a host passing a fresh object each render cannot send this into a refetch loop.
+  const hosted = hostedRange !== undefined;
+  const hostedFrom = hostedRange?.from;
+  const hostedTo = hostedRange?.to;
   const [loading, setLoading] = useState(true);
   const [noAccess, setNoAccess] = useState<string | null>(null);
   const [data, setData] = useState<SlaDashboardData | null>(null);
@@ -74,10 +83,12 @@ export function SlaDashboardView({
   );
 
   const fetchData = useCallback(async () => {
-    const days = parseInt(range.replace('d', ''), 10);
-    const filters: ISlaReportingFilters = {
-      dateFrom: new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    };
+    const days = hostedFrom && hostedTo
+      ? Math.max(1, inclusiveDayCount(hostedFrom, hostedTo))
+      : parseInt(range.replace('d', ''), 10);
+    const filters: ISlaReportingFilters = hostedFrom && hostedTo
+      ? { dateFrom: hostedFrom, dateTo: hostedTo }
+      : { dateFrom: new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().split('T')[0] };
 
     setLoading(true);
     try {
@@ -112,7 +123,7 @@ export function SlaDashboardView({
     } finally {
       setLoading(false);
     }
-  }, [range, onData, t]);
+  }, [hostedFrom, hostedTo, range, onData, t]);
 
   useEffect(() => {
     void fetchData();
@@ -120,7 +131,13 @@ export function SlaDashboardView({
 
   // Export what is on screen: the compliance headline, the breach split, and both tables.
   useRegisterReportCsv(
-    useMemo(() => (data ? () => buildSlaCsv(data, range, t) : null), [data, range, t]),
+    useMemo(
+      () =>
+        data
+          ? () => buildSlaCsv(data, hostedFrom && hostedTo ? `${hostedFrom}-${hostedTo}` : range, t)
+          : null,
+      [data, hostedFrom, hostedTo, range, t],
+    ),
   );
 
   if (noAccess) {
@@ -147,14 +164,18 @@ export function SlaDashboardView({
     <div className="space-y-6 pt-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Calendar className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-          <CustomSelect
-            id="sla-dashboard-range"
-            options={rangeOptions}
-            value={range}
-            onValueChange={(value: string) => setRange(value as SlaDashboardRangeOption)}
-            placeholder={t('reportsPage.dateRange.selectRange', { defaultValue: 'Select date range' })}
-          />
+          {hosted ? null : (
+            <>
+              <Calendar className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
+              <CustomSelect
+                id="sla-dashboard-range"
+                options={rangeOptions}
+                value={range}
+                onValueChange={(value: string) => setRange(value as SlaDashboardRangeOption)}
+                placeholder={t('reportsPage.dateRange.selectRange', { defaultValue: 'Select date range' })}
+              />
+            </>
+          )}
         </div>
         <Button
           id="refresh-sla-dashboard"
@@ -194,7 +215,8 @@ export function SlaDashboardView({
 /** The dashboard's figures as CSV: headline compliance, breaches by priority, at-risk and recent breaches. */
 export function buildSlaCsv(
   data: SlaDashboardData,
-  range: SlaDashboardRangeOption,
+  /** The window, for the filename: a preset when this view owns the range, the bounds when a host does. */
+  range: string,
   t: (key: string, options?: Record<string, unknown>) => string,
 ): CsvDocument {
   const compliance = data.overview?.compliance;

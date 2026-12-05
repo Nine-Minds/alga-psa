@@ -13,7 +13,9 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { csvFilename, downloadCsv } from '@alga-psa/ui/lib/csv';
+import { csvFilename, downloadCsv, type CsvDocument } from '@alga-psa/ui/lib/csv';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
+import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import type { ColumnDefinition } from '@alga-psa/types';
 import {
   getErrorMessage,
@@ -49,7 +51,7 @@ const isReturnedActionError = (value: unknown) =>
 
 const loadBillingProfiles = (clientId: string) => getClientBillingProfilesForBilling(clientId);
 
-interface SpendByBillingProfileReportProps {
+interface SpendByBillingProfileReportProps extends HostedReportProps {
   clientId: string;
 }
 
@@ -65,6 +67,13 @@ function lastCompleteMonth(today = new Date()): { start: string; end: string } {
   };
 }
 
+/** The day after a calendar day, for turning an inclusive end bound into the action's exclusive one. */
+function dayAfter(day: string): string {
+  const next = new Date(`${day}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
 /** The equally long window immediately before `range` — the natural comparison. */
 function precedingWindow(range: { start: string; end: string }): { start: string; end: string } {
   const start = new Date(`${range.start}T00:00:00Z`);
@@ -76,7 +85,7 @@ function precedingWindow(range: { start: string; end: string }): { start: string
   };
 }
 
-export function SpendByBillingProfileReport({ clientId }: SpendByBillingProfileReportProps) {
+export function SpendByBillingProfileReport({ clientId, hostedRange }: SpendByBillingProfileReportProps) {
   const { t } = useTranslation('msp/billing');
   const { formatCurrency } = useFormatters();
   const { isSegmented, isLoading: profilesLoading } = useClientBillingProfiles(
@@ -84,7 +93,16 @@ export function SpendByBillingProfileReport({ clientId }: SpendByBillingProfileR
     loadBillingProfiles,
   );
 
-  const [range, setRange] = useState(() => lastCompleteMonth());
+  // Hosted in the reports hub the window is the hub's (and the URL's); standalone this report keeps
+  // its own from/to pickers and defaults to the last complete month.
+  const hosted = hostedRange !== undefined;
+  const [ownRange, setOwnRange] = useState(() => lastCompleteMonth());
+  const range = useMemo(
+    // The action's end bound is exclusive, so the hub's inclusive last day is pushed one day out.
+    () => (hostedRange ? { start: hostedRange.from, end: dayAfter(hostedRange.to) } : ownRange),
+    [hostedRange?.from, hostedRange?.to, ownRange],
+  );
+  const setRange = setOwnRange;
   const [compare, setCompare] = useState(false);
   const [result, setResult] = useState<SpendByProfileResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -156,8 +174,8 @@ export function SpendByBillingProfileReport({ clientId }: SpendByBillingProfileR
 
   const grandTotal = (result?.rows ?? []).reduce((sum, row) => sum + row.total, 0);
 
-  const handleExport = () => {
-    if (!result) return;
+  const csvDocument = (): CsvDocument | null => {
+    if (!result) return null;
     const header = [
       t('spendByProfile.columns.profile', { defaultValue: 'Billing profile' }),
       t('spendByProfile.columns.charges', { defaultValue: 'Charges' }),
@@ -184,11 +202,25 @@ export function SpendByBillingProfileReport({ clientId }: SpendByBillingProfileR
       return cells;
     });
 
-    downloadCsv({
+    return {
       filename: csvFilename(['spend-by-billing-profile', range.start, 'to', range.end]),
       sections: [{ headers: header, rows: body }],
-    });
+    };
   };
+
+  const handleExport = () => {
+    const document = csvDocument();
+    if (document) downloadCsv(document);
+  };
+
+  // The hub's Export CSV button exports exactly what this screen's own Export button does.
+  useRegisterReportCsv(
+    useMemo(
+      () => (result ? () => csvDocument() as CsvDocument : null),
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [result, range.start, range.end, t],
+    ),
+  );
 
   const columns: ColumnDefinition<SpendByProfileRow>[] = [
     {
@@ -295,8 +327,9 @@ export function SpendByBillingProfileReport({ clientId }: SpendByBillingProfileR
   }
 
   return (
-    <Card className="p-6">
+    <Card className={hosted ? 'border-0 p-0 shadow-none' : 'p-6'}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        {hosted ? null : (
         <div>
           <h3 className="text-lg font-semibold">
             {t('spendByProfile.title', { defaultValue: 'Spend by billing profile' })}
@@ -308,7 +341,10 @@ export function SpendByBillingProfileReport({ clientId }: SpendByBillingProfileR
             })}
           </p>
         </div>
+        )}
         <div className="flex flex-wrap items-end gap-3">
+          {hosted ? null : (
+          <>
           <div>
             <Label htmlFor="spend-by-profile-start">
               {t('spendByProfile.from', { defaultValue: 'From' })}
@@ -333,6 +369,8 @@ export function SpendByBillingProfileReport({ clientId }: SpendByBillingProfileR
               }
             />
           </div>
+          </>
+          )}
           <SwitchWithLabel
             label={t('spendByProfile.comparePrevious', { defaultValue: 'Compare to previous period' })}
             checked={compare}
@@ -342,15 +380,17 @@ export function SpendByBillingProfileReport({ clientId }: SpendByBillingProfileR
             <RefreshCw className="mr-1 h-4 w-4" />
             {t('common.refresh', { defaultValue: 'Refresh' })}
           </Button>
-          <Button
-            id="export-spend-by-profile"
-            variant="outline"
-            disabled={!result || result.rows.length === 0}
-            onClick={handleExport}
-          >
-            <Download className="mr-1 h-4 w-4" />
-            {t('common.export', { defaultValue: 'Export' })}
-          </Button>
+          {hosted ? null : (
+            <Button
+              id="export-spend-by-profile"
+              variant="outline"
+              disabled={!result || result.rows.length === 0}
+              onClick={handleExport}
+            >
+              <Download className="mr-1 h-4 w-4" />
+              {t('common.export', { defaultValue: 'Export' })}
+            </Button>
+          )}
         </div>
       </div>
 

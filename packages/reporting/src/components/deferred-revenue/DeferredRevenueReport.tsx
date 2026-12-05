@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Download } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { MonthSelect } from '@alga-psa/ui/components/MonthSelect';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
@@ -628,14 +629,14 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
         {/* The hub header already carries the month, CSV and print, so they are not repeated inside it. */}
         {hosted ? null : (
           <div className="flex flex-wrap items-center gap-2">
-            <input
+            {/* The app's month select, not the browser's month input: same control family as every
+                other picker, and a month that cannot be cleared out from under the report. */}
+            <MonthSelect
               id="deferred-revenue-month"
-              type="month"
               value={month}
-              onChange={(event) => {
-                if (event.target.value) setMonth(event.target.value);
-              }}
-              className="h-9 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-900))]"
+              onChange={setMonth}
+              className="w-[170px]"
+              label={t('deferredRevenue.month', { defaultValue: 'Month' })}
             />
             <Button id="deferred-revenue-csv" size="sm" variant="outline" onClick={handleCsvDownload} disabled={!buildCsv}>
               <Download className="mr-2 h-4 w-4" />
