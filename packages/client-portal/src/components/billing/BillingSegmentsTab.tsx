@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Download } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
@@ -82,8 +82,16 @@ export function BillingSegmentsTab({ formatCurrency, formatDate, clientName }: B
     };
   }, [period]);
 
+  // An invoice line shown under the wrong billing entity is the one mistake a
+  // per-segment export must not make, so the previous segment's lines are
+  // dropped before the next fetch starts, and a reply a newer selection has
+  // already overtaken is ignored rather than written over it.
+  const chargesRequestRef = useRef<string | null>(null);
+
   const loadCharges = useCallback(
     async (billingProfileId: string) => {
+      chargesRequestRef.current = billingProfileId;
+      setCharges([]);
       setChargesLoading(true);
       try {
         const result = await getPortalChargesForBillingProfile({
@@ -91,9 +99,12 @@ export function BillingSegmentsTab({ formatCurrency, formatDate, clientName }: B
           periodStart: period.start,
           periodEnd: period.end,
         });
+        if (chargesRequestRef.current !== billingProfileId) return;
         setCharges(Array.isArray(result) ? result : []);
       } finally {
-        setChargesLoading(false);
+        if (chargesRequestRef.current === billingProfileId) {
+          setChargesLoading(false);
+        }
       }
     },
     [period],
@@ -101,6 +112,7 @@ export function BillingSegmentsTab({ formatCurrency, formatDate, clientName }: B
 
   useEffect(() => {
     if (selectedSegment === ALL_SEGMENTS) {
+      chargesRequestRef.current = null;
       setCharges([]);
       return;
     }
@@ -131,8 +143,11 @@ export function BillingSegmentsTab({ formatCurrency, formatDate, clientName }: B
   }, [spend, selectedSegment]);
 
   // Only the drill-down the reader has open belongs in the export; the closed
-  // segments are rows on screen, not charge lists.
-  const openCharges = selectedSegment === ALL_SEGMENTS ? [] : charges;
+  // segments are rows on screen, not charge lists. While the lines are still
+  // loading the card shows a skeleton, so the export carries no charge section
+  // either — and the buttons below wait, so the reader gets the whole
+  // drill-down rather than a file that silently omits it.
+  const openCharges = selectedSegment === ALL_SEGMENTS || chargesLoading ? [] : charges;
 
   const handleExportCsv = useCallback(() => {
     downloadCsv(
@@ -237,13 +252,13 @@ export function BillingSegmentsTab({ formatCurrency, formatDate, clientName }: B
             <Button
               id="export-segments-csv-button"
               variant="outline"
-              disabled={visibleRows.length === 0}
+              disabled={visibleRows.length === 0 || chargesLoading}
               onClick={handleExportCsv}
             >
               <Download className="h-4 w-4 mr-2" />
               {t('billing.export.csv', { defaultValue: 'Export CSV' })}
             </Button>
-            <PrintButton id="print-segments-button" variant="outline" />
+            <PrintButton id="print-segments-button" variant="outline" disabled={chargesLoading} />
           </div>
         </div>
 
