@@ -61,6 +61,7 @@ import {
 import { FormRenderer } from '../FormRenderer';
 import { hostConstraintsFor, type FormBuilderHost } from './host';
 import { FormBuilderNamespaceContext } from './i18n';
+import { ratingDefaultLabelFrom } from './ratingDefaultLabels';
 import { FormBuilderCanvas } from './FormBuilderCanvas';
 import { FormBuilderInspector } from './FormBuilderInspector';
 import { FormBuilderOutline } from './FormBuilderOutline';
@@ -386,6 +387,10 @@ export function FormBuilder({
     return selectedIndex >= 0 ? selectedIndex + 1 : document.elements.length;
   }, [document, insertIndex, state.selectedKey]);
 
+  // A new rating element arrives with its scores already worded in the
+  // author's language; English is only the fallback for a missing key.
+  const ratingDefaultLabel = useMemo(() => ratingDefaultLabelFrom(t), [t]);
+
   const addElement = useCallback(
     (type: FieldTypeKey, at?: number) => {
       const element = buildPaletteElement(
@@ -394,13 +399,14 @@ export function FormBuilder({
         {
           optionOne: t('formBuilder.inspector.newChoice', { index: 1 }),
           optionTwo: t('formBuilder.inspector.newChoice', { index: 2 }),
+          ratingDefaultLabel,
         }
       );
       setState((previous) => insertElement(previous, element, at ?? resolveInsertIndex()));
       setInsertIndex(null);
       setShowFormSettings(false);
     },
-    [resolveInsertIndex, t]
+    [ratingDefaultLabel, resolveInsertIndex, t]
   );
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));

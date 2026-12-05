@@ -48,6 +48,29 @@ describe('the rating field type', () => {
     ).toEqual(['1', '2', '3']);
   });
 
+  it('words a blank score in the author\'s language when one is offered', () => {
+    const german = (score: number, scale: number) =>
+      scale === 3 ? ['Schlecht', 'Gut', 'Ausgezeichnet'][score - 1] : undefined;
+
+    // What fills a blank is stored text the client later reads, so it must not
+    // be English in an otherwise German form.
+    expect(normalizeRatingConfig({ scale: 3 }, german).labels).toEqual({
+      '1': 'Schlecht',
+      '2': 'Gut',
+      '3': 'Ausgezeichnet',
+    });
+    // The author's own wording still wins over the default.
+    expect(normalizeRatingConfig({ scale: 3, labels: { '2': 'Passabel' } }, german).labels).toMatchObject({
+      '2': 'Passabel',
+    });
+    // A resolver with nothing to say leaves the English fallback in place.
+    expect(normalizeRatingConfig({ scale: 3 }, () => '   ').labels).toEqual({
+      '1': 'Poor',
+      '2': 'Good',
+      '3': 'Excellent',
+    });
+  });
+
   it('falls back rather than throwing on an unshipped scale or unknown mark', () => {
     expect(normalizeRatingConfig({ type: 'thumbs', scale: 7 })).toMatchObject({
       type: 'emojis',

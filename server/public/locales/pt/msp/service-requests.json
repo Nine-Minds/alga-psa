@@ -768,7 +768,33 @@
           "emojis": "Emojis"
         },
         "scale": "Escala",
-        "scaleOption": "1 a {{scale}}"
+        "scaleOption": "1 a {{scale}}",
+        "defaultLabels": {
+          "3": {
+            "1": "Pobre",
+            "2": "Bom",
+            "3": "Excelente"
+          },
+          "5": {
+            "1": "Muito pobre",
+            "2": "Pobre",
+            "3": "Média",
+            "4": "Bom",
+            "5": "Excelente"
+          },
+          "10": {
+            "1": "Terrível",
+            "2": "Muito pobre",
+            "3": "Pobre",
+            "4": "Abaixo da média",
+            "5": "Média",
+            "6": "Acima da média",
+            "7": "Bom",
+            "8": "Muito bom",
+            "9": "Excelente",
+            "10": "Perfeito"
+          }
+        }
       }
     },
     "tryIt": {

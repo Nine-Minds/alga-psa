@@ -256,12 +256,26 @@ export const DEFAULT_RATING_TYPE = 'emojis';
 export const DEFAULT_RATING_SCALE = 5;
 
 /**
+ * Wording for a score the author has not named yet. The builder passes the
+ * reader's language in; given nothing, the English defaults stand in.
+ */
+export type RatingDefaultLabelResolver = (score: number, scale: number) => string | undefined;
+
+/**
  * A rating element's settings, always complete: the renderer, the survey email
  * and the submit validation all read the scale, so it is never left to a
  * caller's own default. An unshipped scale or an unknown mark falls back
  * rather than throwing — a stored form must keep rendering.
+ *
+ * The labels are stored text, so what fills a blank one is the *author's*
+ * language, not English: a German MSP must not hand "Very Poor" to its clients.
+ * Every writing caller (the inspector, the palette) passes a resolver; readers
+ * that only need the shape fall back to the English defaults.
  */
-export function normalizeRatingConfig(raw: unknown): FieldRatingConfig {
+export function normalizeRatingConfig(
+  raw: unknown,
+  defaultLabel?: RatingDefaultLabelResolver
+): FieldRatingConfig {
   const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const type = RATING_TYPES.includes(source.type as never) ? (source.type as string) : DEFAULT_RATING_TYPE;
   const scaleNumber = Number(source.scale);
@@ -274,11 +288,15 @@ export function normalizeRatingConfig(raw: unknown): FieldRatingConfig {
   for (let score = 1; score <= scale; score += 1) {
     const key = String(score);
     const authored = rawLabels[key];
-    const label =
-      typeof authored === 'string' && authored.trim().length > 0
-        ? authored.trim()
+    if (typeof authored === 'string' && authored.trim().length > 0) {
+      labels[key] = authored.trim();
+      continue;
+    }
+    const translated = defaultLabel?.(score, scale);
+    labels[key] =
+      typeof translated === 'string' && translated.trim().length > 0
+        ? translated.trim()
         : (DEFAULT_RATING_LABELS[scale]?.[key] ?? key);
-    labels[key] = label;
   }
   return { type, scale, labels };
 }

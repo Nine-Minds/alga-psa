@@ -6,7 +6,11 @@
  * containers (steps, repeatable groups). Both are new rows in this table, nothing more.
  */
 import type { FieldTypeKey } from '@alga-psa/ui/form-fields';
-import { normalizeRatingConfig, type BasicFormField } from '@alga-psa/forms';
+import {
+  normalizeRatingConfig,
+  type BasicFormField,
+  type RatingDefaultLabelResolver,
+} from '@alga-psa/forms';
 
 /** Palette categories, in the order the pane shows them. */
 export const FORM_PALETTE_CATEGORY_ORDER = [
@@ -56,7 +60,12 @@ export const FORM_PALETTE_ENTRIES: readonly FormPaletteEntry[] = [
 export function buildPaletteElement(
   type: FieldTypeKey,
   label: string,
-  optionLabels?: { optionOne: string; optionTwo: string }
+  optionLabels?: {
+    optionOne: string;
+    optionTwo: string;
+    /** Default rating wording in the author's language; English without it. */
+    ratingDefaultLabel?: RatingDefaultLabelResolver;
+  }
 ): Omit<BasicFormField, 'key'> & { key?: string } {
   const element: Omit<BasicFormField, 'key'> & { key?: string } = {
     type,
@@ -77,7 +86,7 @@ export function buildPaletteElement(
   if (type === 'rating') {
     // A rating always arrives complete: the renderer, the survey email and the
     // submit validation all read its scale.
-    element.rating = normalizeRatingConfig(undefined);
+    element.rating = normalizeRatingConfig(undefined, optionLabels?.ratingDefaultLabel);
   }
   return element;
 }

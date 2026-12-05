@@ -768,7 +768,33 @@
           "emojis": "Emoji's"
         },
         "scale": "Schaal",
-        "scaleOption": "1 tot {{scale}}"
+        "scaleOption": "1 tot {{scale}}",
+        "defaultLabels": {
+          "3": {
+            "1": "Slecht",
+            "2": "Goed",
+            "3": "Uitstekend"
+          },
+          "5": {
+            "1": "Zeer slecht",
+            "2": "Slecht",
+            "3": "Gemiddeld",
+            "4": "Goed",
+            "5": "Uitstekend"
+          },
+          "10": {
+            "1": "Verschrikkelijk",
+            "2": "Zeer slecht",
+            "3": "Slecht",
+            "4": "Onder gemiddeld",
+            "5": "Gemiddeld",
+            "6": "Boven gemiddeld",
+            "7": "Goed",
+            "8": "Zeer goed",
+            "9": "Uitstekend",
+            "10": "Perfect"
+          }
+        }
       }
     },
     "tryIt": {

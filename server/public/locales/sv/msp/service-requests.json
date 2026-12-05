@@ -768,7 +768,33 @@
           "emojis": "Emojier"
         },
         "scale": "Skala",
-        "scaleOption": "1 till {{scale}}"
+        "scaleOption": "1 till {{scale}}",
+        "defaultLabels": {
+          "3": {
+            "1": "Dåligt",
+            "2": "Bra",
+            "3": "Utmärkt"
+          },
+          "5": {
+            "1": "Mycket dåligt",
+            "2": "Dåligt",
+            "3": "Genomsnittligt",
+            "4": "Bra",
+            "5": "Utmärkt"
+          },
+          "10": {
+            "1": "Uselt",
+            "2": "Mycket dåligt",
+            "3": "Dåligt",
+            "4": "Under genomsnittet",
+            "5": "Genomsnittligt",
+            "6": "Över genomsnittet",
+            "7": "Bra",
+            "8": "Mycket bra",
+            "9": "Utmärkt",
+            "10": "Perfekt"
+          }
+        }
       }
     },
     "tryIt": {

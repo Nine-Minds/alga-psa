@@ -34,6 +34,7 @@ import {
   type FormAppearanceKey,
 } from '@alga-psa/forms';
 import { FormBuilderVisibilityRules } from './FormBuilderVisibilityRules';
+import { useRatingDefaultLabel } from './ratingDefaultLabels';
 import { UNCONSTRAINED_ELEMENT, type FormElementConstraints } from './host';
 import { slugifyElementKey, uniqueOptionValue } from './formBuilderState';
 
@@ -140,6 +141,7 @@ export function FormBuilderInspector({
   appearanceControls,
 }: FormBuilderInspectorProps): React.ReactElement {
   const { t } = useFormBuilderTranslation();
+  const ratingDefaultLabel = useRatingDefaultLabel();
   const [keyDraft, setKeyDraft] = React.useState(element?.key ?? '');
 
   React.useEffect(() => {
@@ -287,7 +289,8 @@ export function FormBuilderInspector({
 
   const definition = getFieldType(element.type);
   const isDisplay = definition?.kind === 'display';
-  const rating = element.type === 'rating' ? normalizeRatingConfig(element.rating) : {};
+  // Blank scores are filled in the author's language, never in English.
+  const rating = element.type === 'rating' ? normalizeRatingConfig(element.rating, ratingDefaultLabel) : {};
   const typeLabel = t(`editor.form.types.${element.type}`, { defaultValue: element.type });
   const validation = element.validation ?? {};
   const validationRules = definition?.validationRules ?? [];
@@ -453,7 +456,9 @@ export function FormBuilderInspector({
               value: type,
               label: t(`formBuilder.inspector.rating.marksOptions.${type}`),
             }))}
-            onValueChange={(value) => onChange({ rating: normalizeRatingConfig({ ...rating, type: value }) })}
+            onValueChange={(value) =>
+              onChange({ rating: normalizeRatingConfig({ ...rating, type: value }, ratingDefaultLabel) })
+            }
           />
           <CustomSelect
             id="service-request-form-builder-rating-scale"
@@ -466,7 +471,9 @@ export function FormBuilderInspector({
             onValueChange={(value) =>
               // Changing the scale keeps the wording the author typed for the
               // scores that still exist and fills the rest from the defaults.
-              onChange({ rating: normalizeRatingConfig({ ...rating, scale: Number(value) }) })
+              onChange({
+                rating: normalizeRatingConfig({ ...rating, scale: Number(value) }, ratingDefaultLabel),
+              })
             }
           />
           {ratingChoices(rating).map((choice) => (
@@ -479,10 +486,13 @@ export function FormBuilderInspector({
               onChange={(event) =>
                 onChange(
                   {
-                    rating: normalizeRatingConfig({
-                      ...rating,
-                      labels: { ...rating.labels, [String(choice.score)]: event.target.value },
-                    }),
+                    rating: normalizeRatingConfig(
+                      {
+                        ...rating,
+                        labels: { ...rating.labels, [String(choice.score)]: event.target.value },
+                      },
+                      ratingDefaultLabel
+                    ),
                   },
                   { coalesceId: `rating.${element.key}.${choice.score}` }
                 )
