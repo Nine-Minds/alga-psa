@@ -25,7 +25,14 @@ query builder under `server/src/lib/reports` is deleted.
 Reports that lived elsewhere are now in the catalog too: SLA attainment, CSAT dashboard and analytics,
 Contract reports, Profitability, Spend by billing profile, Opportunity pipeline and the inventory trio.
 Their existing locations keep working. The dashboard's "Reporting & Analytics" card now links to the hub
-instead of raising a "coming soon" toast. Every report in the hub has a CSV button next to Print.
+instead of raising a "coming soon" toast.
+
+Every one of the 12 reports the hub **mounts** has a CSV button next to Print, exporting the loaded summary
+and tables for the current window and filters; the button stays disabled until an authorised payload has
+loaded, so there is no export path around the gate. The six `link`-kind entries — CSAT dashboard and
+analytics, Spend by billing profile and the inventory trio — open the screen that owns them, and that
+screen's export is unchanged by this card: Spend has its own CSV, while CSAT and the inventory trio still
+have Print only. Giving those four a CSV means working on the screens that own them, which is its own card.
 
 ## Access changes — please read before deploying
 
@@ -67,6 +74,11 @@ session no longer do.
    like the rest. And the opportunities **dashboard** pipeline snapshot read `opportunities` unnarrowed while
    its sibling Reports tab was narrowed, so a client-restricted viewer saw every client's pipeline on one
    screen and only their own on the other; both now read through the same scoped handle.
+
+9. **SLA and CSAT are PSA-only entries.** `/msp/surveys` is an upgrade boundary for AlgaDesk and
+   `/msp/settings/sla` does not exist there, so listing those reports for AlgaDesk would have sent the
+   viewer from the side list into an upgrade wall. A contract test now pins every entry's `products`
+   against the product-surface registry and the capability its feature belongs to.
 
 ## Operator notes
 
