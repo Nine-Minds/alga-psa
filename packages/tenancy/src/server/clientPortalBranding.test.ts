@@ -42,8 +42,14 @@ describe('client portal branding', () => {
 
     const branding = await getClientPortalBrandingByTenantId('tenant-a');
 
-    expect(branding).toMatchObject({ clientName: 'Example', supportEmail: 'help@example.test' });
+    expect(branding).toMatchObject({ clientName: 'Example' });
     expect(branding).not.toHaveProperty('nested');
+    // Only the resolved lines reach the portal: the raw settings values and the
+    // admin's ticks stay server-side, so an unticked field is never serialized.
+    expect(branding).not.toHaveProperty('supportEmail');
+    expect(branding).not.toHaveProperty('supportPhone');
+    expect(branding).not.toHaveProperty('supportContactDisplay');
+    expect(branding).not.toHaveProperty('supportContactFallback');
     // Typed values win per field; the address only ever comes from the location.
     expect(branding?.supportContact).toEqual({
       phone: '+15551234567',

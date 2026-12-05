@@ -30,16 +30,11 @@ export async function getClientPortalBrandingByTenantId(tenantId: string): Promi
       return null;
     }
 
+    // Only the resolved lines travel to the portal browser: the raw
+    // supportEmail/supportPhone stay behind, so a value the admin has not
+    // ticked is never serialized to a client.
     const branding = scopeBrandingToEdition(
-      sanitizePortalBranding(
-        tenantSettings.branding
-          ? {
-              ...(tenantSettings.branding as Record<string, unknown>),
-              supportEmail: tenantSettings.supportEmail ?? '',
-              supportPhone: tenantSettings.supportPhone ?? '',
-            }
-          : null,
-      ),
+      sanitizePortalBranding((tenantSettings.branding as Record<string, unknown> | undefined) ?? null),
       isEnterprise,
     );
 

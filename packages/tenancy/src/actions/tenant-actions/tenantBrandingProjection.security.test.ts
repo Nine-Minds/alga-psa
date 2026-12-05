@@ -18,6 +18,9 @@ const state = vi.hoisted(() => ({
   // The support contact lookup reads the tenant's own company, so the table
   // mock has to answer per table rather than hand back settings every time.
   tenantCompanyRow: undefined as Record<string, unknown> | undefined,
+  // Branding reads are open to every session in the tenant, so who is asking
+  // decides whether the admin-only fields come back.
+  userType: 'internal' as 'internal' | 'client',
 }));
 
 vi.mock('next/cache', () => ({ revalidateTag: vi.fn() }));
@@ -38,8 +41,10 @@ vi.mock('@alga-psa/db', () => ({
 }));
 vi.mock('@alga-psa/core/features', () => ({ isEnterprise: true }));
 vi.mock('@alga-psa/auth', () => ({
-  withOptionalAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'user-a' }, { tenant: 'tenant-a' }, ...args),
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'user-a' }, { tenant: 'tenant-a' }, ...args),
+  withOptionalAuth: (fn: any) => (...args: any[]) =>
+    fn({ user_id: 'user-a', user_type: state.userType }, { tenant: 'tenant-a' }, ...args),
+  withAuth: (fn: any) => (...args: any[]) =>
+    fn({ user_id: 'user-a', user_type: state.userType }, { tenant: 'tenant-a' }, ...args),
 }));
 
 import { getTenantBrandingAction, getTenantBrandingByIdAction } from './tenantBrandingActions';
@@ -57,6 +62,7 @@ describe('tenant branding response projection', () => {
     };
     state.settings.supportContactDisplay = { phone: true, email: true, address: true };
     state.tenantCompanyRow = undefined;
+    state.userType = 'internal';
   });
 
   it('projects authenticated and public branding responses using the same allow-list', async () => {
@@ -125,5 +131,25 @@ describe('tenant branding response projection', () => {
 
     // Unauthenticated read keeps the branding allow-list only.
     await expect(getTenantBrandingByIdAction('tenant-a')).resolves.not.toHaveProperty('supportContactFallback');
+  });
+
+  it('withholds the ticks and the unpublished fallback from a client portal session', async () => {
+    state.tenantCompanyRow = {
+      phone: '+1 206 555 0100',
+      email: 'office@example.test',
+      address_line1: '1 Main Street',
+      city: 'Seattle',
+    };
+    // This action is granted to any session in the tenant, so a portal contact
+    // may call it: they get the lines the admin published and nothing else.
+    state.userType = 'client';
+    state.settings.supportContactDisplay = { phone: true, email: false, address: false };
+
+    const portalRead = await getTenantBrandingAction();
+    expect(portalRead).toMatchObject({
+      supportContact: { phone: '+15551234567', email: null, address: null },
+    });
+    expect(portalRead).not.toHaveProperty('supportContactFallback');
+    expect(portalRead).not.toHaveProperty('supportContactDisplay');
   });
 });

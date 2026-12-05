@@ -81,9 +81,9 @@ export interface TenantBranding {
   /**
    * The tenant's own company location, whatever the ticks say: what a blank
    * support field falls back to, and the address the panel would print. Set
-   * only by the authenticated own-tenant read, so the settings form's portal
-   * preview can show what a box publishes before it is saved. The client
-   * portal never receives it.
+   * only for an internal user reading their own tenant, so the settings form's
+   * portal preview can show what a box publishes before it is saved. A client
+   * portal session never receives it, published or not.
    */
   supportContactFallback?: {
     phone: string | null;
@@ -101,11 +101,17 @@ const tenantSettingsQuery = (knex: Knex, tenant: string) =>
  * resolved support contact. A tenant that never saved branding still gets the
  * contact, so the portal's "Need help?" block does not depend on a branding
  * record.
+ *
+ * `includeAdminFields` is what keeps the opt-in honest. This action is granted
+ * to any session in the tenant, client portal contacts included, so the ticks
+ * and the unpublished company fallback are attached only for internal users —
+ * the portal gets the published lines and nothing else.
  */
 async function projectBrandingWithSupportContact(
   knex: Knex,
   tenant: string,
   settings: Record<string, any> | undefined,
+  { includeAdminFields }: { includeAdminFields: boolean },
 ): Promise<TenantBranding | null> {
   const branding = settings?.branding
     ? scopeBrandingToEdition(
@@ -118,13 +124,19 @@ async function projectBrandingWithSupportContact(
       )
     : null;
 
+  const display = parseSupportContactDisplay(settings?.supportContactDisplay);
+  const publishesAnyLine = display.phone || display.email || display.address;
+
   // One lookup serves both the published lines and the settings form's preview
-  // of the lines nobody ticked yet.
-  const companyContact = await fetchTenantCompanyContact(knex, tenant)
-    .catch((error) => {
-      console.error('[tenantBranding] Failed to resolve support contact:', error);
-      return null;
-    });
+  // of the lines nobody ticked yet. A portal session with nothing published
+  // needs neither, so it costs no query.
+  const companyContact = includeAdminFields || publishesAnyLine
+    ? await fetchTenantCompanyContact(knex, tenant)
+        .catch((error) => {
+          console.error('[tenantBranding] Failed to resolve support contact:', error);
+          return null;
+        })
+    : null;
   const supportContact = selectPublishedSupportLines(settings ?? {}, companyContact);
 
   if (!branding && !supportContact) {
@@ -133,10 +145,14 @@ async function projectBrandingWithSupportContact(
 
   return {
     ...(branding ?? {}),
-    // The admin's own choice, so the settings form can tick the right boxes.
-    supportContactDisplay: parseSupportContactDisplay(settings?.supportContactDisplay),
+    ...(includeAdminFields
+      ? {
+          // The admin's own choice, so the settings form can tick the right boxes.
+          supportContactDisplay: display,
+          ...(companyContact ? { supportContactFallback: companyContact } : {}),
+        }
+      : {}),
     ...(supportContact ? { supportContact } : {}),
-    ...(companyContact ? { supportContactFallback: companyContact } : {}),
   } as TenantBranding;
 }
 
@@ -252,7 +268,11 @@ export const getTenantBrandingAction = withOptionalAuth(async (user: IUserWithRo
   const tenantSettings = await tenantSettingsQuery(knex, tenant)
     .first();
 
-  return projectBrandingWithSupportContact(knex, tenant, tenantSettings?.settings);
+  return projectBrandingWithSupportContact(knex, tenant, tenantSettings?.settings, {
+    // Any session in the tenant may read branding, portal contacts included, so
+    // only an internal user is handed the ticks and the unpublished fallback.
+    includeAdminFields: user.user_type === 'internal',
+  });
 });
 
 /**
