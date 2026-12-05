@@ -16,14 +16,14 @@ type Call = { name: string; start: number; end: number };
 let calls: Call[] = [];
 let t0 = 0;
 
-function dep<T>(name: string, value: T | (() => T)): Promise<T> {
+function dep<T>(name: string, value: T | (() => T), delay = RTT_MS): Promise<T> {
   const start = performance.now() - t0;
   const log = calls; // a late call from an earlier run must not pollute this run
   return new Promise<T>((resolve) => {
     setTimeout(() => {
       log.push({ name, start, end: performance.now() - t0 });
       resolve(typeof value === 'function' ? (value as () => T)() : value);
-    }, RTT_MS);
+    }, delay);
   });
 }
 
@@ -47,18 +47,21 @@ const clientRows = Array.from({ length: 12 }, (_, i) => ({
 }));
 
 const prefValues: Record<string, unknown> = { contacts_page_size: 25 };
+// Test knobs: a saved view that sets the page size, and a preference read that is much slower than a round trip.
+let savedView: unknown = null;
+let preferenceDelay = RTT_MS;
 
 vi.mock('@alga-psa/auth', () => ({ getCurrentUser: () => dep('user', user) }));
 vi.mock('../lib/usersHelpers', () => ({ getCurrentUserAsync: () => dep('user', user) }));
 vi.mock('@alga-psa/user-composition/actions', () => ({
   getCurrentUser: () => dep('user', user),
   getUserPreference: (_id: string, name: string) => dep('preference', prefValues[name] ?? null),
-  getCurrentUserPreference: (name: string) => dep('preference', prefValues[name] ?? null),
+  getCurrentUserPreference: (name: string) => dep('preference', prefValues[name] ?? null, preferenceDelay),
   getCurrentUserPreferencesBatch: () => dep('preferences', { company_view_mode: 'grid' }),
   getUserPreferencesBatch: () => dep('preferences', { company_view_mode: 'grid' }),
 }));
 vi.mock('../lib/loadInitialListView', () => ({
-  loadInitialListView: () => dep('listViews', { collection: { views: [], defaultViewId: null, canShare: false }, view: null, invalidView: false }),
+  loadInitialListView: () => dep('listViews', { collection: { views: [], defaultViewId: null, canShare: false }, view: savedView, invalidView: false }),
 }));
 vi.mock('../lib/listTagSeed', () => ({
   loadListTagPermissions: () => dep('tagPermissions', { canAdd: true }),
@@ -103,7 +106,11 @@ async function measure<T>(run: () => Promise<T>) {
 }
 
 describe('page bootstrap waves (modelled, not observed latency)', () => {
-  beforeEach(() => vi.resetModules());
+  beforeEach(() => {
+    vi.resetModules();
+    savedView = null;
+    preferenceDelay = RTT_MS;
+  });
 
   it('loadContactsPage', async () => {
     const { loadContactsPage } = await import('./contactListPageActions');
@@ -111,6 +118,25 @@ describe('page bootstrap waves (modelled, not observed latency)', () => {
     expect(m.waves).toBeLessThanOrEqual(2);
     expect(m.wallMs).toBeLessThan(RTT_MS * 2 + 150);
     expect(m.result.query.pageSize).toBe(25);
+  });
+
+  it('loadContactsPage: a saved view sets the page size and never waits on the preference read', async () => {
+    savedView = { view_id: 'v1', list_key: 'contacts', settings: { pageSize: 50 } };
+    preferenceDelay = RTT_MS * 5;
+    const { loadContactsPage } = await import('./contactListPageActions');
+    const m = await measure(() => loadContactsPage());
+    expect(m.wallMs).toBeLessThan(RTT_MS * 2 + 150);
+    expect(m.result.query.pageSize).toBe(50);
+  });
+
+  it('loadContactsPage: without a saved view the preference sets the page size, else null', async () => {
+    const { loadContactsPage } = await import('./contactListPageActions');
+    expect((await loadContactsPage()).pageSize).toBe(25);
+    delete prefValues.contacts_page_size;
+    const none = await loadContactsPage();
+    prefValues.contacts_page_size = 25;
+    expect(none.pageSize).toBeNull();
+    expect(none.query.pageSize).toBe(10);
   });
 
   it('loadClientsPage: ticket counts are off the critical path', async () => {

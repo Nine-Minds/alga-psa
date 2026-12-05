@@ -26,10 +26,9 @@ export async function loadContactsPage(requestedView?: string) {
       console.error('Error loading Contacts page size:', error);
       return null;
     });
-  const [user, listViews, preference] = await Promise.all([
+  const [user, listViews] = await Promise.all([
     getCurrentUser(),
     loadInitialListView<ContactListViewFilters>('contacts', requestedView),
-    preferenceRequest,
   ]);
   const adapter = createContactListViewAdapter({ defaultPageSize: DEFAULT_CONTACTS_PAGE_SIZE });
   const baseline = {
@@ -41,7 +40,9 @@ export async function loadContactsPage(requestedView?: string) {
     ? adapter.apply(adapter.sanitize(listViews.view.settings).settings, baseline)
     : baseline;
   const status = live.filters.status ?? 'active';
-  // A saved view wins; otherwise the user's preference; otherwise null so the client keeps its own default.
+  // A saved view wins and never waits on the preference read; otherwise the user's preference;
+  // otherwise null so the client keeps its own default.
+  const preference = listViews.view || !user ? null : await preferenceRequest;
   const pageSize = listViews.view
     ? Math.min(live.pageSize, 100)
     : user && typeof preference === 'number' && Number.isSafeInteger(preference) && preference > 0
