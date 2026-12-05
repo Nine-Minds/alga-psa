@@ -27,6 +27,10 @@ vi.mock('@alga-psa/users/actions/user-actions/userActions', () => ({ addUser: vi
 vi.mock('@alga-psa/users/actions/user-actions/userInvitationActions', () => ({
   sendUserInvitation: vi.fn(), getUserInvitations: vi.fn(async () => []), revokeUserInvitation: vi.fn(),
 }));
+vi.mock('@alga-psa/users/actions/user-actions/userInvitationSettingsActions', () => ({
+  getUserInvitationSettings: vi.fn(async () => ({ invitationValidityDays: 7 })),
+  updateUserInvitationSettings: vi.fn(),
+}));
 vi.mock('@alga-psa/clients/actions/queryActions', () => ({ getContactsByClient: vi.fn(), getAllContacts: vi.fn() }));
 vi.mock('@alga-psa/clients/actions/contact-actions/contactActions', () => ({ addContact: vi.fn(), getContactsEligibleForInvitation: vi.fn() }));
 vi.mock('@alga-psa/client-portal/actions/portal-actions/portalInvitationActions', () => ({ sendPortalInvitation: vi.fn(), createClientPortalUser: vi.fn() }));
@@ -53,6 +57,14 @@ import UserManagement from '@/components/settings/general/UserManagement';
 
 const person = (id: string, first: string) => ({ user_id: id, first_name: first, last_name: '', email: `${first}@x.io`, user_type: 'internal', is_inactive: false });
 
+const waitForInvitationSettings = async (): Promise<void> => {
+  await waitFor(() => {
+    const select = document.querySelector<HTMLElement>('[data-automation-id="user-invitation-validity-days-select"]');
+    expect(select).toBeInTheDocument();
+    expect(select).toBeEnabled();
+  });
+};
+
 beforeEach(() => {
   capability.open = false;
   actions.users.mockReset().mockResolvedValue([person('u1', 'Alice'), person('u2', 'Dana')]);
@@ -64,6 +76,7 @@ afterEach(cleanup);
 describe('user administration and seat technicians', () => {
   it('capability closed: one staff list, no seat section, and the seat read is never made', async () => {
     render(<UserManagement />);
+    await waitForInvitationSettings();
     await waitFor(() => expect(screen.getByLabelText('staff')).toBeInTheDocument());
     expect(screen.getByText('Alice')).toBeInTheDocument();
     expect(screen.getByText('Dana')).toBeInTheDocument();
@@ -74,6 +87,7 @@ describe('user administration and seat technicians', () => {
   it('capability open: the seat technician leaves the staff list and appears in their own section with the client name', async () => {
     capability.open = true;
     render(<UserManagement />);
+    await waitForInvitationSettings();
     await waitFor(() => expect(screen.getByLabelText('seat technicians')).toBeInTheDocument());
     expect(screen.getByText('Dana / Acme Co')).toBeInTheDocument();
     const staff = screen.getByLabelText('staff');
@@ -84,6 +98,7 @@ describe('user administration and seat technicians', () => {
   it('licence usage comes from the shared licence action either way, never a count of the lists', async () => {
     capability.open = true;
     render(<UserManagement />);
+    await waitForInvitationSettings();
     // The banner is rendered from the shared licence action's figure (the mock translator shows the key).
     await waitFor(() => expect(screen.getByText('users.license.usage')).toBeInTheDocument());
     expect(actions.usage).toHaveBeenCalled();
