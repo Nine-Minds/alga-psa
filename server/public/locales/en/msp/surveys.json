@@ -376,7 +376,10 @@
     "questionDistributions": {
       "title": "Answers by question",
       "empty": "No answers yet to a question with a list of choices. Add one in the form designer and they will be counted here.",
-      "answerCount": "{{count}} answers"
+      "answerCount_one": "{{count}} answer",
+      "answerCount_other": "{{count}} answers",
+      "answerCount_few": "{{count}} answers",
+      "answerCount_many": "{{count}} answers"
     }
   },
   "analytics": {

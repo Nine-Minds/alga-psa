@@ -376,7 +376,10 @@
     "questionDistributions": {
       "title": "Risposte per domanda",
       "empty": "Nessuna risposta ancora a una domanda con elenco di scelte. Aggiungine una nel designer dei moduli e verranno conteggiate qui.",
-      "answerCount": "{{count}} risposte"
+      "answerCount_one": "{{count}} risposta",
+      "answerCount_other": "{{count}} risposte",
+      "answerCount_few": "{{count}} risposte",
+      "answerCount_many": "{{count}} risposte"
     }
   },
   "analytics": {

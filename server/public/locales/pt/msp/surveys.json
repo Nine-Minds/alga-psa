@@ -376,7 +376,10 @@
     "questionDistributions": {
       "title": "Respostas por pergunta",
       "empty": "Ainda não há respostas a uma pergunta com lista de opções. Adicione uma no designer de formulários e serão contadas aqui.",
-      "answerCount": "{{count}} respostas"
+      "answerCount_one": "{{count}} resposta",
+      "answerCount_other": "{{count}} respostas",
+      "answerCount_few": "{{count}} respostas",
+      "answerCount_many": "{{count}} respostas"
     }
   },
   "analytics": {

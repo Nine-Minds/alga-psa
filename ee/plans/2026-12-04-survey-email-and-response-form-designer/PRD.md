@@ -447,3 +447,37 @@ plan's wording had to be resolved one way or the other. Nothing here reopens a c
   action translated nothing and the designer's generic headline told a survey author to "Fix what the
   definition page reports" — service-request wording on a screen with no definition page. The action
   localizes its list; the host supplies the headline (B11).
+- **A conditional comment block could never be submitted (review finding).** The submit path folded
+  the bound comment in from its own input whenever the page had not sent one, so a form whose comment
+  block carried a visibility condition ("tell us more" only for a low score — the plan's own example)
+  refused every submission where the condition was false: the injected empty answer belonged to a
+  hidden element, which is a refusal. The fold now asks the schema first
+  (`visibleFieldKeysForAnswers`), and a comment that arrived for a hidden block is still refused, so
+  a page that disagrees with the published schema is not quietly trimmed. The rules moved into
+  `resolveSubmittedSurveyAnswers` (pure) so they are unit-tested rather than only exercised through a
+  DB-backed send.
+- **Our own English score wording is ours to replace (review finding).** Labels are stored text, and
+  for every tenant that never worded its scores that text was English: `seed_default_survey_template`
+  wrote "Very Poor … Excellent" into every tenant in 2025 and the form migration carried the same
+  table over for any score left blank. The change made those labels *visible* (under the email's
+  tiles and on the respond page), so a German tenant's localized email read "Very Poor / Average".
+  A label that still matches our shipped table for its score (`isStockRatingLabel`) is therefore
+  treated as ours: `normalizeRatingConfig` lets a resolver replace it, and the two client-facing
+  readers pass one — the email per *template-row language* (so a tenant with an English-only copy
+  still gets English), the respond page per page language. Anything the author typed is untouched,
+  and with no resolver nothing changes, which is what keeps the migration's frozen literal and
+  `buildDefaultSurveyFormSchema` equal. `LanguageAwareTemplateProcessor.deriveData` may now be async,
+  because the labels have to be read out of the locale files for the row's language.
+- **Localization is not the caller's read (review finding).** `getServerTranslation` resolves which
+  language to answer in by reading `user_preferences`, then `clients.properties.defaultLocale`, then
+  `tenant_settings`, and can only return a `t`. The read-coverage analyzer charged every action that
+  words a message with a `clients` read it never makes — three of this card's actions among them, and
+  the contract forbids pinning a new one. `packages/ui/src/lib/i18n/serverOnly.ts` joins
+  `OPAQUE_FILES`, which is what `OPAQUE_PATH` already does for auth and db infrastructure; the 13
+  read-coverage and 4 permission-coverage pins whose stated reason was exactly that chain ("reads
+  clients (client) via getServerTranslation / contactText / pageStrings / genericFailure") are
+  deleted, which makes the contract stricter for them, not looser.
+- **The designer's element ids still read `service-request-*`.** They are automation handles that the
+  existing service-request suites and e2e selectors address by name, so renaming ~60 of them inside
+  the shared builder is a change of its own rather than part of this card. Noted as debt: nothing a
+  user sees, and the shared builder is one component with one id vocabulary.

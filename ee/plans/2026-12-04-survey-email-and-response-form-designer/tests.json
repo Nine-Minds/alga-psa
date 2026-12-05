@@ -205,5 +205,32 @@
     ],
     "implemented": true,
     "description": "Nothing the designer stores or says reaches a client in the wrong language (server/src/test/unit/surveyDesignerLanguage.test.ts): a new template created under a German translator stores German prompts and German score labels in its form, a caller's own wording still wins, the publish pre-flight reports a broken form in German, and all three degrade to English rather than throwing when no translator is in scope. server/src/components/surveys/SurveyFormBuilder.test.tsx pins the survey publish-blocked wording so no service-request definition page is named on a survey screen"
+  },
+  {
+    "id": "T022",
+    "commitGroup": "designer-response-page",
+    "featureIds": [
+      "F037"
+    ],
+    "implemented": true,
+    "description": "packages/surveys/src/lib/surveyAnswers.test.ts: a form whose comment block is shown only at a low score accepts a high score with no comment, asks for the comment again once the condition is met, refuses a comment it never asked for, refuses an answer to a question the published form does not have, and still records an empty answer for a comment box the form actually showed"
+  },
+  {
+    "id": "T023",
+    "commitGroup": "email-rules-defects",
+    "featureIds": [
+      "F038"
+    ],
+    "implemented": true,
+    "description": "packages/forms/src/formRating.test.ts: our shipped English wording is replaced by the reader's language, the author's own wording is not, our wording is only ours on the score it belongs to, and nothing changes without a resolver. packages/surveys/src/lib/surveyFormSchema.test.ts: localizeSurveyRatingLabels re-words only the rating element and keeps the form's settings. server/src/test/unit/migrations/surveyEmailTemplate.test.ts: the tile labels render in the body's language for a tenant that never worded its scores, an authored label still renders verbatim, and the send path derives the labels inside the per-language callback"
+  },
+  {
+    "id": "T024",
+    "commitGroup": "forms-extraction",
+    "featureIds": [
+      "F039"
+    ],
+    "implemented": true,
+    "description": "server/src/test/unit/product/{readAuthorizationCoverage,permissionCoverage}.contract.test.ts pass with no new pinned entry and no stale one, and packages/user-composition/src/hooks/useDesignerFocusPreference.test.tsx pins the designer key list including survey_response_form"
   }
 ]

@@ -376,7 +376,10 @@
     "questionDistributions": {
       "title": "Svar per fråga",
       "empty": "Inga svar ännu på en fråga med en lista av alternativ. Lägg till en i formulärdesignern, så räknas de här.",
-      "answerCount": "{{count}} svar"
+      "answerCount_one": "{{count}} svar",
+      "answerCount_other": "{{count}} svar",
+      "answerCount_few": "{{count}} svar",
+      "answerCount_many": "{{count}} svar"
     }
   },
   "analytics": {

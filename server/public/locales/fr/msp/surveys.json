@@ -376,7 +376,10 @@
     "questionDistributions": {
       "title": "Réponses par question",
       "empty": "Aucune réponse pour l'instant à une question à choix. Ajoutez-en une dans le concepteur de formulaire et elles seront comptées ici.",
-      "answerCount": "{{count}} réponses"
+      "answerCount_one": "{{count}} réponse",
+      "answerCount_other": "{{count}} réponses",
+      "answerCount_few": "{{count}} réponses",
+      "answerCount_many": "{{count}} réponses"
     }
   },
   "analytics": {

@@ -49,6 +49,7 @@ export default function QuestionDistributions({ questions }: QuestionDistributio
                 <p className="text-sm font-medium text-text-800">{question.label}</p>
                 <p className="text-xs text-text-500">
                   {t('dashboard.questionDistributions.answerCount', {
+                    defaultValue_one: '{{count}} answer',
                     defaultValue: '{{count}} answers',
                     count: question.totalAnswers,
                   })}

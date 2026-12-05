@@ -376,7 +376,10 @@
     "questionDistributions": {
       "title": "⟦Ȧƞşẇḗřş ƀẏ ʠŭḗşŧīȯƞ⟧",
       "empty": "⟦Ƞȯ ȧƞşẇḗřş ẏḗŧ ŧȯ ȧ ʠŭḗşŧīȯƞ ẇīŧħ ȧ ŀīşŧ ȯƒ ƈħȯīƈḗş. Ȧḓḓ ȯƞḗ īƞ ŧħḗ ƒȯřḿ ḓḗşīɠƞḗř ȧƞḓ ŧħḗẏ ẇīŀŀ ƀḗ ƈȯŭƞŧḗḓ ħḗřḗ.⟧",
-      "answerCount": "⟦{{count}} ȧƞşẇḗřş⟧"
+      "answerCount_one": "⟦{{count}} ȧƞşẇḗř⟧",
+      "answerCount_other": "⟦{{count}} ȧƞşẇḗřş⟧",
+      "answerCount_few": "⟦{{count}} ȧƞşẇḗřş⟧",
+      "answerCount_many": "⟦{{count}} ȧƞşẇḗřş⟧"
     }
   },
   "analytics": {

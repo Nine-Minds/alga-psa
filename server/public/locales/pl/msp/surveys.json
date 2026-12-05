@@ -376,7 +376,10 @@
     "questionDistributions": {
       "title": "Odpowiedzi według pytania",
       "empty": "Brak jeszcze odpowiedzi na pytanie z listą wyborów. Dodaj je w projektancie formularzy, a zostaną tu policzone.",
-      "answerCount": "{{count}} odpowiedzi"
+      "answerCount_one": "{{count}} odpowiedź",
+      "answerCount_other": "{{count}} odpowiedzi",
+      "answerCount_few": "{{count}} odpowiedzi",
+      "answerCount_many": "{{count}} odpowiedzi"
     }
   },
   "analytics": {

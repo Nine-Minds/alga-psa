@@ -376,7 +376,10 @@
     "questionDistributions": {
       "title": "Antwoorden per vraag",
       "empty": "Nog geen antwoorden op een vraag met keuzelijst. Voeg er een toe in de formulierontwerper en ze worden hier geteld.",
-      "answerCount": "{{count}} antwoorden"
+      "answerCount_one": "{{count}} antwoord",
+      "answerCount_other": "{{count}} antwoorden",
+      "answerCount_few": "{{count}} antwoorden",
+      "answerCount_many": "{{count}} antwoorden"
     }
   },
   "analytics": {

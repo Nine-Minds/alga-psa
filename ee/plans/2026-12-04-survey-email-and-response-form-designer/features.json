@@ -338,5 +338,34 @@
     ],
     "implemented": true,
     "description": "FormBuilderPublishHost.blockedMessage lets a host word its own publish refusal; the survey host supplies settings.form.publishBlocked (\"Fix the questions below, then publish.\", 9 locales plus both pseudo-locales) instead of the designer's default sentence, which sends the author to a service-request definition page a survey template does not have"
+  },
+  {
+    "id": "F037",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B9",
+      "B2"
+    ],
+    "implemented": true,
+    "description": "Submitting a form whose bound comment block carries a visibility condition works: resolveSubmittedSurveyAnswers (packages/surveys/src/lib/surveyAnswers.ts, pure) folds the comment in from its own input only when the schema's own conditions ask for it (visibleFieldKeysForAnswers, @alga-psa/forms), so an empty answer is never injected into an element a condition hid; a comment that arrived for a hidden block is still refused rather than trimmed"
+  },
+  {
+    "id": "F038",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "A5",
+      "B11"
+    ],
+    "implemented": true,
+    "description": "A score the tenant never worded is read in the reader's language, not in ours: isStockRatingLabel (packages/ui/src/form-fields/ratingMarks.ts) recognizes our own shipped English wording, normalizeRatingConfig lets a resolver replace it, and both client-facing readers supply one — the invitation email per template-row language through an async LanguageAwareTemplateProcessor.deriveData (ratingDefaultLabelForLocale in packages/surveys/src/lib/ratingLabelLocale.ts), the respond page per page language (localizeSurveyRatingLabels). Author-typed wording and resolver-less reads are unchanged, which keeps the migration's frozen literal equal to buildDefaultSurveyFormSchema"
+  },
+  {
+    "id": "F039",
+    "commitGroup": "forms-extraction",
+    "prdRefs": [
+      "B11"
+    ],
+    "implemented": true,
+    "description": "Localization is not the caller's data read: packages/ui/src/lib/i18n/serverOnly.ts joins OPAQUE_FILES in the read/permission coverage contracts (its chain reads user_preferences, clients.properties.defaultLocale and tenant_settings only to pick a language and can return nothing but a t), and the 13 read-coverage plus 4 permission-coverage pins whose only violation was that chain are deleted. Also: the designer's left-tab preference survives the engine move (legacy storage key read as a fallback), the question-distribution count has plural forms in all 9 locales, and seed.ts no longer calls rating_scale available-unused now that the compact legend prints it"
   }
 ]

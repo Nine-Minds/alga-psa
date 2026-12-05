@@ -108,6 +108,8 @@ const PALETTE_AUTO_COLLAPSE_WIDTH = 1100;
 /** Shorter than the save, so an interrupted edit is on disk before the save would clear it. */
 const BACKUP_DEBOUNCE_MS = 500;
 const LEFT_TAB_STORAGE_KEY = 'alga.formBuilder.leftTab';
+/** Where the service-request builder kept it before the engine was shared. */
+const LEGACY_LEFT_TAB_STORAGE_KEY = 'alga.serviceRequestFormBuilder.leftTab';
 /** How long a success notice stays before it clears itself. Errors wait for the author. */
 const NOTICE_DISMISS_MS = 6000;
 
@@ -216,7 +218,9 @@ export function FormBuilder({
       return;
     }
     try {
-      const stored = window.localStorage.getItem(LEFT_TAB_STORAGE_KEY);
+      const stored =
+        window.localStorage.getItem(LEFT_TAB_STORAGE_KEY)
+        ?? window.localStorage.getItem(LEGACY_LEFT_TAB_STORAGE_KEY);
       if (stored === 'add' || stored === 'outline') setLeftTab(stored);
     } catch {
       // Storage unavailable: the default tab is fine.

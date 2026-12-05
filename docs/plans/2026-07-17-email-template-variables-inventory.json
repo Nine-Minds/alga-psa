@@ -2769,8 +2769,8 @@
        "type": "number",
        "description": "The maximum rating value on the survey scale (e.g. 5 for a 1-5 scale).",
        "example": "5",
-       "availability": "available-unused",
-       "notes": "Assembled into templateData from template.rating_scale (typed number in TemplateRow) but not referenced in the shipped template markup - only used internally to build the button/link HTML."
+       "availability": "used",
+       "notes": "Printed as the top of the scale in the compact (over-five) rating row's legend, and used to build the tiles and the plain-text links."
       },
       {
        "path": "rating_type",
@@ -2994,8 +2994,8 @@
        "type": "number",
        "description": "The maximum rating value on the survey scale (e.g. 5 for a 1-5 scale).",
        "example": "5",
-       "availability": "available-unused",
-       "notes": "Assembled into templateData from template.rating_scale (typed number in TemplateRow) but not referenced in the shipped template markup - only used internally to build the button/link HTML."
+       "availability": "used",
+       "notes": "Printed as the top of the scale in the compact (over-five) rating row's legend, and used to build the tiles and the plain-text links."
       },
       {
        "path": "rating_type",
