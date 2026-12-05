@@ -699,7 +699,7 @@ const ClientPortalSettings = () => {
               />
               <p className="text-sm text-gray-500">
                 {t('clientPortal.branding.help.supportEmail', {
-                  defaultValue: 'Shown to clients in appointment confirmations and other outbound emails as the address to contact for help.'
+                  defaultValue: 'Shown to clients in the client portal’s Need help? panel and in outbound emails such as appointment confirmations. Left empty, the portal falls back to the email on your own company’s location.'
                 })}
               </p>
             </div>
@@ -718,7 +718,7 @@ const ClientPortalSettings = () => {
               />
               <p className="text-sm text-gray-500">
                 {t('clientPortal.branding.help.supportPhone', {
-                  defaultValue: 'Optional. Shown alongside the support email in client-facing emails.'
+                  defaultValue: 'Optional. Shown beside the support email in the client portal’s Need help? panel and in client-facing emails. Left empty, the portal falls back to the phone on your own company’s location.'
                 })}
               </p>
             </div>
