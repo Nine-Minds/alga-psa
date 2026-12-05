@@ -15,6 +15,10 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import {
+  applyTicketVisibilityFilter,
+  type TicketVisibilityScope,
+} from '@alga-psa/authorization/portal/visibility';
+import {
   getAverageTimesMetrics,
   getSlaComplianceRate,
 } from '@alga-psa/sla/actions/slaReportingActions';
@@ -87,6 +91,11 @@ export interface ClientServiceSummarySla {
 export interface ClientServiceSummaryHours {
   totalHours: number;
   billableHours: number;
+  /**
+   * Hours per service. Time logged without a service is its own row with an
+   * empty `serviceId`/`serviceName`, which each surface labels in the viewer's
+   * language; dropping it would make the lines disagree with the total.
+   */
   byService: Array<{ serviceId: string; serviceName: string; hours: number }>;
 }
 
@@ -152,6 +161,14 @@ export interface BuildClientServiceSummaryOptions {
    * portal page today.
    */
   detail: boolean;
+  /**
+   * The portal caller's resolved visibility context. Given, every ticket-derived
+   * figure (ticket counts, SLA, satisfaction) is restricted to what that contact
+   * may read — boards their visibility group exposes included, which is why the
+   * client-wide `client_id` filter alone is not enough. Omitted for MSP staff,
+   * who read the whole client.
+   */
+  ticketVisibility?: TicketVisibilityScope;
 }
 
 /** How many rows the per-ticket and per-project tables carry. */
@@ -267,7 +284,22 @@ export async function buildClientServiceSummary(
 ): Promise<ClientServiceSummary> {
   const scopedDb = tenantDb(conn, tenant);
   const wanted = new Set(options.sections);
+  const omitted = [...options.omitted];
   const bounds = windowBounds(reportWindow, timeZone);
+  const visibility = options.ticketVisibility;
+
+  // Boards the viewer may read, or null for "every board". The ticket queries
+  // get the whole visibility predicate; the SLA and satisfaction figures are
+  // aggregates with no contact predicate available, so they take the board
+  // restriction and are dropped outright for a viewer who only sees part of
+  // the client's tickets — a client-wide rate would tell them more than they
+  // may know.
+  const visibleBoardIds = visibility ? visibility.visibleBoardIds : null;
+  if (visibility && visibility.effectiveTicketScope !== 'client') {
+    for (const section of ['sla', 'csat'] as const) {
+      if (wanted.delete(section)) omitted.push({ section, reason: 'scope' });
+    }
+  }
 
   const clientRow = await scopedDb.table('clients')
     .where({ client_id: clientId })
@@ -276,15 +308,17 @@ export async function buildClientServiceSummary(
 
   const [tickets, sla, hours, buckets, projects, csat] = await Promise.all([
     wanted.has('tickets')
-      ? buildTickets(conn, scopedDb, reportWindow, timeZone, clientId, options.detail)
+      ? buildTickets(conn, scopedDb, reportWindow, timeZone, clientId, options.detail, visibility)
       : Promise.resolve(null),
-    wanted.has('sla') ? buildSla(clientId, bounds) : Promise.resolve(null),
+    wanted.has('sla') ? buildSla(clientId, bounds, visibleBoardIds) : Promise.resolve(null),
     wanted.has('hours') ? buildHours(conn, tenant, clientId, bounds) : Promise.resolve(null),
     wanted.has('buckets') ? buildBuckets(conn, tenant, clientId, bounds) : Promise.resolve(null),
     wanted.has('projects')
       ? buildProjects(conn, scopedDb, clientId, bounds, options.detail)
       : Promise.resolve(null),
-    wanted.has('csat') ? buildCsat(conn, tenant, clientId, bounds) : Promise.resolve(null),
+    wanted.has('csat')
+      ? buildCsat(conn, tenant, clientId, bounds, visibleBoardIds)
+      : Promise.resolve(null),
   ]);
 
   return {
@@ -294,7 +328,7 @@ export async function buildClientServiceSummary(
     clientName: (clientRow as any)?.client_name ?? '',
     period: { from: bounds.fromDay, to: bounds.toDay },
     includedSections: CLIENT_SERVICE_SUMMARY_SECTIONS.filter((section) => wanted.has(section)),
-    omittedSections: [...options.omitted],
+    omittedSections: omitted,
     tickets,
     sla,
     hours,
@@ -311,6 +345,7 @@ async function buildTickets(
   timeZone: string,
   clientId: string,
   detail: boolean,
+  visibility?: TicketVisibilityScope,
 ): Promise<ClientServiceSummaryTickets> {
   const entered = rangeConditionSql('t.entered_at', reportWindow, timeZone);
   const closed = rangeConditionSql('t.closed_at', reportWindow, timeZone);
@@ -321,7 +356,21 @@ async function buildTickets(
     ? { sql: '((?::date + 1)::timestamp AT TIME ZONE ?)', bindings: [reportWindow.range.to, timeZone] }
     : { sql: 'NOW()', bindings: [] as Array<string | number> };
 
-  const byClient = () => scopedDb.table('tickets as t').where('t.client_id', clientId);
+  // One client, and — for a portal viewer — only the tickets their visibility
+  // group exposes. The shared predicate is used rather than a board `whereIn`
+  // so every grant it already understands (and every one it learns) rides along.
+  const byClient = () => {
+    const query = scopedDb.table('tickets as t').where('t.client_id', clientId);
+    if (visibility) {
+      applyTicketVisibilityFilter(query, visibility, {
+        boardColumn: 't.board_id',
+        contactColumn: 't.contact_name_id',
+        billingProfileColumn: 't.billing_profile_id',
+        watchListColumn: 't.attributes',
+      });
+    }
+    return query;
+  };
 
   const [openedRow, closedRow, openAtEndRow, statusRows, rows] = await Promise.all([
     byClient().whereRaw(entered.sql, entered.bindings).count<{ count: string }[]>('* as count').first(),
@@ -391,6 +440,7 @@ async function buildTickets(
 async function buildSla(
   clientId: string,
   bounds: ClientServiceSummaryWindowBounds,
+  visibleBoardIds: string[] | null,
 ): Promise<ClientServiceSummarySla> {
   // The SLA package already answers both questions for a client and window;
   // re-deriving them here would be a second definition of "met".
@@ -398,6 +448,7 @@ async function buildSla(
     clientId,
     dateFrom: bounds.from.toISOString(),
     dateTo: bounds.to.toISOString(),
+    ...(visibleBoardIds ? { boardIds: visibleBoardIds } : {}),
   };
   const [compliance, averages] = await Promise.all([
     getSlaComplianceRate(filters),
@@ -428,6 +479,10 @@ async function buildHours(
     startDate: bounds.from.toISOString(),
     endDate: bounds.to.toISOString(),
     billableOnly: false,
+    // "Hours logged" has to be every hour logged. Time entered without a
+    // service comes back as its own row so it is counted in the total and
+    // visible in the breakdown instead of quietly disappearing.
+    includeUnassigned: true,
   });
 
   const totalMinutes = rows.reduce((total, row) => total + row.worked_minutes, 0);
@@ -438,8 +493,10 @@ async function buildHours(
     billableHours: minutesToHours(billableMinutes),
     byService: rows
       .map((row) => ({
-        serviceId: row.service_id,
-        serviceName: row.service_name || 'No service',
+        // Empty = time with no service on it; the surfaces name it in the
+        // viewer's language rather than carry an English label from here.
+        serviceId: row.service_id ?? '',
+        serviceName: row.service_name ?? '',
         hours: minutesToHours(row.worked_minutes),
       }))
       .sort((left, right) => right.hours - left.hours),
@@ -475,9 +532,23 @@ async function buildProjects(
   bounds: ClientServiceSummaryWindowBounds,
   detail: boolean,
 ): Promise<ClientServiceSummaryProjects> {
-  const query = scopedDb.table('projects as p')
-    .where('p.client_id', clientId)
-    .where('p.is_inactive', false)
+  const activeProjects = () => {
+    const query = scopedDb.table('projects as p')
+      .where('p.client_id', clientId)
+      .where('p.is_inactive', false);
+    scopedDb.tenantJoin(query, 'statuses as s', 'p.status', 's.status_id', { type: 'left' });
+    return query;
+  };
+
+  // The headline counts are taken over every active project, never over the
+  // capped row list: a client with more projects than the cap would otherwise
+  // be reported as having exactly the cap's worth of open work.
+  const countsQuery = activeProjects().select(
+    'p.end_date',
+    conn.raw('COALESCE(s.is_closed, false) as is_closed'),
+  );
+
+  const rowsQuery = activeProjects()
     .select(
       'p.project_id',
       'p.project_number',
@@ -490,16 +561,21 @@ async function buildProjects(
     )
     .orderBy('p.project_name', 'asc')
     .limit(PROJECT_ROW_LIMIT);
-  scopedDb.tenantJoin(query, 'statuses as s', 'p.status', 's.status_id', { type: 'left' });
 
-  const projectRows = (await query) as any[];
+  const [countRows, projectRows] = (await Promise.all([countsQuery, rowsQuery])) as [any[], any[]];
 
   // A project counts as finished inside the window when its status is a closed
   // one and the end date it carries falls in the window. Projects have no
   // completed_at column, so the end date is the only date that can say when.
+  const isClosedRow = (row: any): boolean => row.is_closed === true || row.is_closed === 'true';
+  const completedInWindow = (row: any): boolean => {
+    const endDay = toDayString(row.end_date);
+    return Boolean(isClosedRow(row) && endDay && endDay >= bounds.fromDay && endDay <= bounds.toDay);
+  };
+
   const rows: ClientServiceSummaryProjectRow[] = projectRows.map((row) => {
     const endDay = toDayString(row.end_date);
-    const isClosed = row.is_closed === true || row.is_closed === 'true';
+    const isClosed = isClosedRow(row);
     return {
       projectId: row.project_id,
       projectNumber: row.project_number || '',
@@ -507,7 +583,7 @@ async function buildProjects(
       statusName: row.status_name || '',
       startDate: toDayString(row.start_date),
       endDate: endDay,
-      completedInPeriod: Boolean(isClosed && endDay && endDay >= bounds.fromDay && endDay <= bounds.toDay),
+      completedInPeriod: completedInWindow(row),
       actualHours: null,
       budgetedHours: detail ? minutesToHours(row.budgeted_minutes) : null,
       estimatedHours: null,
@@ -560,8 +636,8 @@ async function buildProjects(
   }
 
   return {
-    open: projectRows.filter((row) => !(row.is_closed === true || row.is_closed === 'true')).length,
-    completedInPeriod: rows.filter((row) => row.completedInPeriod).length,
+    open: countRows.filter((row) => !isClosedRow(row)).length,
+    completedInPeriod: countRows.filter((row) => completedInWindow(row)).length,
     rows,
   };
 }
@@ -571,11 +647,17 @@ async function buildCsat(
   tenant: string,
   clientId: string,
   bounds: ClientServiceSummaryWindowBounds,
+  visibleBoardIds: string[] | null,
 ): Promise<ClientServiceSummaryCsat> {
-  const summary = await SurveyAnalyticsService.getClientPeriodSummary(conn as Knex, tenant, clientId, {
-    from: bounds.from,
-    to: bounds.to,
-  });
+  // Every rating hangs off a ticket, so a portal viewer's satisfaction figure
+  // covers the boards they may read and nothing else.
+  const summary = await SurveyAnalyticsService.getClientPeriodSummary(
+    conn as Knex,
+    tenant,
+    clientId,
+    { from: bounds.from, to: bounds.to },
+    { boardIds: visibleBoardIds },
+  );
 
   return {
     periodAverage: toNullableNumber(summary.periodAverageRating),

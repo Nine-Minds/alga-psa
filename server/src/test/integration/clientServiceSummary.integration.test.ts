@@ -11,6 +11,8 @@
  *  - the portal action reports the signed-in contact's own client and nothing
  *    else, is refused when the MSP's per-report switch is off, and is refused
  *    without the portal-only `client_report:read` grant,
+ *  - the portal's ticket, SLA and satisfaction figures cover only the boards
+ *    the portal exposes, while the MSP's cover the whole client,
  *  - every MSP reporting action refuses a portal user, including one whose role
  *    holds the new portal report permission.
  *
@@ -114,7 +116,10 @@ describe('client service summary (real DB)', () => {
   let portalContactId: string;
   let clientA: string;
   let clientB: string;
+  /** A client with more projects than the report's row cap. */
+  let clientC: string;
   let serviceId: string;
+  let hiddenBoardId: string;
   let getClientServiceSummaryReport: any;
   let getClientPortalServiceSummary: any;
   let getTicketWorkloadReport: any;
@@ -180,6 +185,8 @@ describe('client service summary (real DB)', () => {
     workedMinutes: number;
     billableMinutes: number;
     at: Date;
+    /** Omitted = the catalogue service; null = time logged with no service. */
+    serviceId?: string | null;
   }): Promise<void> {
     await scoped().table('time_entries').insert({
       tenant: tenantId,
@@ -190,7 +197,7 @@ describe('client service summary (real DB)', () => {
       start_time: new Date(params.at.getTime() - params.workedMinutes * 60_000),
       end_time: params.at,
       billable_duration: params.billableMinutes,
-      service_id: serviceId,
+      service_id: params.serviceId === undefined ? serviceId : params.serviceId,
       work_date: dayOf(params.at),
       work_timezone: 'UTC',
     });
@@ -264,15 +271,27 @@ describe('client service summary (real DB)', () => {
 
     clientA = await seedClient(`css-client-a-${randomUUID().slice(0, 6)}`);
     clientB = await seedClient(`css-client-b-${randomUUID().slice(0, 6)}`);
+    clientC = await seedClient(`css-client-c-${randomUUID().slice(0, 6)}`);
 
-    // Board, statuses, priority.
+    // Board, statuses, priority. The second board is hidden from the client
+    // portal, which is how an MSP keeps an internal queue off the portal.
     const boardId = randomUUID();
-    await scoped().table('boards').insert({
-      tenant: tenantId,
-      board_id: boardId,
-      board_name: 'Service summary board',
-      description: 'Seeded by clientServiceSummary.integration.test',
-    });
+    hiddenBoardId = randomUUID();
+    await scoped().table('boards').insert([
+      {
+        tenant: tenantId,
+        board_id: boardId,
+        board_name: 'Service summary board',
+        description: 'Seeded by clientServiceSummary.integration.test',
+      },
+      {
+        tenant: tenantId,
+        board_id: hiddenBoardId,
+        board_name: 'Service summary internal board',
+        description: 'Seeded by clientServiceSummary.integration.test',
+        client_portal_visible: false,
+      },
+    ]);
     const openStatusId = randomUUID();
     const closedStatusId = randomUUID();
     await scoped().table('statuses').insert([
@@ -430,6 +449,13 @@ describe('client service summary (real DB)', () => {
       clientId: clientA, statusId: closedStatusId, priorityId, boardId,
       slaPolicyId: null, enteredAt: daysAgo(200), closedAt: daysAgo(199),
     });
+    // On the board the portal does not expose: the MSP counts it, the client
+    // must not see it in any ticket, SLA or satisfaction figure.
+    const hiddenBoardTicket = await insertTicket({
+      clientId: clientA, statusId: openStatusId, priorityId, boardId: hiddenBoardId,
+      slaPolicyId, enteredAt: daysAgo(5), closedAt: null,
+      responseMet: true, resolutionMet: null,
+    });
 
     // Client B contamination: its own tickets, hours, project and rating.
     const bTicket = await insertTicket({
@@ -438,9 +464,14 @@ describe('client service summary (real DB)', () => {
       responseMet: false, resolutionMet: false,
     });
 
-    // Hours on client A: 120 worked / 90 billable, plus 60/60 — 180/150 total.
+    // Hours on client A: 120 worked / 90 billable, plus 60/60 — 180/150 — plus
+    // 30 worked minutes logged with no service at all, which still happened and
+    // so still belongs in "hours logged": 210/150 in total.
     await insertTimeEntry({ ticketId: closedInWindow, workedMinutes: 120, billableMinutes: 90, at: daysAgo(19) });
     await insertTimeEntry({ ticketId: openInWindow, workedMinutes: 60, billableMinutes: 60, at: daysAgo(9) });
+    await insertTimeEntry({
+      ticketId: openInWindow, workedMinutes: 30, billableMinutes: 0, at: daysAgo(8), serviceId: null,
+    });
     // Client B's hours, inside the same window, must never be counted for A.
     await insertTimeEntry({ ticketId: bTicket, workedMinutes: 300, billableMinutes: 300, at: daysAgo(11) });
 
@@ -463,6 +494,19 @@ describe('client service summary (real DB)', () => {
       clientId: clientB, name: 'Winkie Country Migration', statusId: projectOpenStatusId,
       startDate: dayOf(daysAgo(60)), endDate: null,
     });
+    // Client C has more projects than the report's row cap, so its headline
+    // counts can only be right if they are counted rather than tallied from
+    // the rows that fit.
+    for (let index = 0; index < 51; index += 1) {
+      await insertProject({
+        clientId: clientC, name: `Munchkin rollout ${String(index).padStart(3, '0')}`,
+        statusId: projectOpenStatusId, startDate: dayOf(daysAgo(60)), endDate: null,
+      });
+    }
+    await insertProject({
+      clientId: clientC, name: 'Munchkin handover', statusId: projectClosedStatusId,
+      startDate: dayOf(daysAgo(80)), endDate: dayOf(daysAgo(10)),
+    });
 
     // Satisfaction. Client A: 5 and 3 inside the window (avg 4), plus a 1
     // outside it that only moves the all-time figure. Client B: a 2.
@@ -476,6 +520,11 @@ describe('client service summary (real DB)', () => {
     await insertRating({ clientId: clientA, ticketId: openInWindow, templateId, rating: 3, submittedAt: daysAgo(9) });
     await insertRating({ clientId: clientA, ticketId: closedInWindow, templateId, rating: 1, submittedAt: daysAgo(200) });
     await insertRating({ clientId: clientB, ticketId: bTicket, templateId, rating: 2, submittedAt: daysAgo(11) });
+    // A 1 on the hidden board's ticket: in the MSP's average, out of the
+    // client's, because the ticket it rates is not theirs to see.
+    await insertRating({
+      clientId: clientA, ticketId: hiddenBoardTicket, templateId, rating: 1, submittedAt: daysAgo(5),
+    });
 
     // A portal user on client A, with the real role rows the portal billing
     // check reads (it queries role_permissions directly, not hasPermission).
@@ -567,28 +616,33 @@ describe('client service summary (real DB)', () => {
       expect(report.includedSections).toEqual(['tickets', 'sla', 'hours', 'buckets', 'projects', 'csat']);
       expect(report.omittedSections).toEqual([]);
 
-      // Two raised inside the window, one of those closed inside it. Open when
-      // the window ended: the one still open from inside it, plus the
-      // 90-day-old one that was never closed — the 200-day-old closed ticket
-      // and the one closed inside the window are both out.
-      expect(report.tickets.openedInPeriod).toBe(2);
+      // Three raised inside the window (one of them on the board the portal
+      // does not expose, which the MSP still sees), one of those closed inside
+      // it. Open when the window ended: the two still open from inside it, plus
+      // the 90-day-old one that was never closed — the 200-day-old closed
+      // ticket and the one closed inside the window are both out.
+      expect(report.tickets.openedInPeriod).toBe(3);
       expect(report.tickets.closedInPeriod).toBe(1);
-      expect(report.tickets.openAtPeriodEnd).toBe(2);
-      expect(report.tickets.rows).toHaveLength(2);
+      expect(report.tickets.openAtPeriodEnd).toBe(3);
+      expect(report.tickets.rows).toHaveLength(3);
 
-      expect(report.sla.responseMet).toBe(1);
+      expect(report.sla.responseMet).toBe(2);
       expect(report.sla.responseMissed).toBe(1);
       expect(report.sla.resolutionMet).toBe(1);
       expect(report.sla.resolutionMissed).toBe(0);
       expect(report.sla.targetResponseMinutes).toBe(30);
       expect(report.sla.targetResolutionMinutes).toBe(240);
 
-      // 120 + 60 worked minutes, 90 + 60 billable.
-      expect(report.hours.totalHours).toBe(3);
+      // 120 + 60 + 30 worked minutes, 90 + 60 billable. The 30 minutes carry
+      // no service, so they are their own unnamed line rather than missing.
+      expect(report.hours.totalHours).toBe(3.5);
       expect(report.hours.billableHours).toBe(2.5);
-      expect(report.hours.byService).toHaveLength(1);
+      expect(report.hours.byService).toHaveLength(2);
       expect(report.hours.byService[0].serviceName).toBe('Remote support');
       expect(report.hours.byService[0].hours).toBe(3);
+      expect(report.hours.byService[1].serviceId).toBe('');
+      expect(report.hours.byService[1].serviceName).toBe('');
+      expect(report.hours.byService[1].hours).toBe(0.5);
 
       // 600 bought + 60 rolled over, 180 used, 480 left.
       expect(report.buckets).toHaveLength(1);
@@ -603,10 +657,11 @@ describe('client service summary (real DB)', () => {
       expect(report.projects.rows.map((row: any) => row.projectName).sort())
         .toEqual(['Emerald Rollout', 'Yellow Brick Road']);
 
-      // 5 and 3 inside the window; the 1 from 200 days ago only moves all-time.
-      expect(report.csat.periodAverage).toBe(4);
-      expect(report.csat.responseCount).toBe(2);
-      expect(report.csat.allTimeAverage).toBeCloseTo(3, 5);
+      // 5, 3 and the hidden board's 1 inside the window; the 1 from 200 days
+      // ago only moves all-time.
+      expect(report.csat.periodAverage).toBe(3);
+      expect(report.csat.responseCount).toBe(3);
+      expect(report.csat.allTimeAverage).toBeCloseTo(2.5, 5);
     });
 
     it('never includes another client’s tickets, hours, pools, projects or ratings', async () => {
@@ -618,9 +673,9 @@ describe('client service summary (real DB)', () => {
       expect(serialized).not.toContain(clientB);
       expect(serialized).not.toContain('Winkie Country Migration');
       // Client B's 300 billable minutes would have shown up as 5 extra hours.
-      expect(report.hours.totalHours).toBe(3);
-      // And its rating of 2 would have pulled the period average off 4.
-      expect(report.csat.periodAverage).toBe(4);
+      expect(report.hours.totalHours).toBe(3.5);
+      // And its rating of 2 would have pulled the period average off 3.
+      expect(report.csat.periodAverage).toBe(3);
 
       const reportB = await getClientServiceSummaryReport(clientB, RANGE);
       expect(reportB.clientId).toBe(clientB);
@@ -628,6 +683,18 @@ describe('client service summary (real DB)', () => {
       expect(reportB.hours.totalHours).toBe(5);
       expect(reportB.buckets).toEqual([]);
       expect(reportB.projects.rows.map((row: any) => row.projectName)).toEqual(['Winkie Country Migration']);
+    });
+
+    it('counts every project of a client with more than the row cap', async () => {
+      asMsp();
+
+      const report = await getClientServiceSummaryReport(clientC, RANGE);
+
+      // 51 open and one delivered inside the window. The table is capped, the
+      // counts are not: a client with 51 open projects is not "50 open".
+      expect(report.projects.open).toBe(51);
+      expect(report.projects.completedInPeriod).toBe(1);
+      expect(report.projects.rows).toHaveLength(50);
     });
   });
 
@@ -644,8 +711,25 @@ describe('client service summary (real DB)', () => {
       // Portal copies carry no per-ticket rows and no hours-vs-estimate.
       expect(report.tickets.rows).toEqual([]);
       expect(report.projects.rows.every((row: any) => row.actualHours === null)).toBe(true);
-      expect(report.hours.totalHours).toBe(3);
+      expect(report.hours.totalHours).toBe(3.5);
       expect(report.buckets[0].remainingHours).toBe(8);
+    });
+
+    it('leaves out the boards the portal does not expose', async () => {
+      await setServiceSummaryEnabled(true);
+      asPortalUser();
+
+      const report = await getClientPortalServiceSummary(RANGE);
+
+      // The MSP's copy of the same window counts 3 opened, 3 open at the end,
+      // 2 responses met and an average of 3; the hidden board's ticket and its
+      // rating are the difference.
+      expect(report.tickets.openedInPeriod).toBe(2);
+      expect(report.tickets.openAtPeriodEnd).toBe(2);
+      expect(report.sla.responseMet).toBe(1);
+      expect(report.sla.responseMissed).toBe(1);
+      expect(report.csat.periodAverage).toBe(4);
+      expect(report.csat.responseCount).toBe(2);
     });
 
     it('is refused when the MSP switch is off, even with the role grant', async () => {

@@ -103,8 +103,11 @@ export const getClientHoursByService = withAuth(async (
       });
 
       const results: ClientHoursByServiceResult[] = rows.map(row => ({
-        service_id: row.service_id,
-        service_name: row.service_name,
+        // This card is a per-service breakdown, so every row it asks for has a
+        // service; the shared row type allows a null because the summary report
+        // also asks for the time logged without one.
+        service_id: row.service_id ?? '',
+        service_name: row.service_name ?? '',
         service_type_id: row.service_type_id,
         service_type_name: row.service_type_name,
         total_duration: row.billable_minutes,

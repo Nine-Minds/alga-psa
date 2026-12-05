@@ -42,6 +42,10 @@ function applyFilters(
   if (filters.boardId) {
     query.where(`${tableAlias}.board_id`, filters.boardId);
   }
+  if (filters.boardIds) {
+    // Empty list = nothing visible, which knex renders as a false predicate.
+    query.whereIn(`${tableAlias}.board_id`, filters.boardIds);
+  }
   if (filters.clientId) {
     query.where(`${tableAlias}.client_id`, filters.clientId);
   }

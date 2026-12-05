@@ -12,6 +12,9 @@
  *   3. the tenant's tier includes the feature.
  * Beyond that each section carries its own gate, and a contact who only sees
  * their own tickets gets no client-wide ticket, SLA or satisfaction figures.
+ * The figures that are returned are built through the contact's visibility
+ * context, so a board their visibility group hides is absent from the counts
+ * exactly as it is absent from the portal's ticket list.
  */
 
 import { createTenantKnex, resolveEffectiveTimeZone, localDateForInstant, tenantDb, withTransaction } from '@alga-psa/db';
@@ -85,7 +88,11 @@ export const getClientPortalServiceSummary = withAuth(async (
       ? clampReportRangeToToday(requestedWindow, localDateForInstant(new Date(), timeZone).toString())
       : requestedWindow;
 
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+    // Who the caller is and what they may read is resolved in one transaction;
+    // the report itself is then built on the pool, because the SLA package's
+    // actions open their own connection and nesting one inside an open
+    // transaction is how a connection pool deadlocks under load.
+    const access = await withTransaction(knex, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
       const contact = await scopedDb.table('contacts')
         .where({ contact_name_id: user.contact_id })
@@ -94,66 +101,79 @@ export const getClientPortalServiceSummary = withAuth(async (
       if (!contact?.client_id) {
         throw new Error('Unauthorized: Client information not found');
       }
-      const clientId = contact.client_id as string;
 
       const visibility = await getClientContactVisibilityContext(trx, tenant, user.contact_id as string);
-      const seesWholeClientTickets = visibility.effectiveTicketScope === 'client';
-      const seesWholeClientProjects = visibility.effectiveProjectScope === 'client';
-
       const [canReadTickets, canReadBilling, canReadProjects] = await Promise.all([
         hasPermission(user, 'ticket', 'read', trx),
         hasClientBillingReadPermission(trx, user, tenant),
         hasClientProjectReadPermission(trx, user, tenant),
       ]);
 
-      const sections: ClientServiceSummarySection[] = [];
-      const omitted: ClientServiceSummaryOmission[] = [];
-      const include = (
-        section: ClientServiceSummarySection,
-        allowed: boolean,
-        reason: ClientServiceSummaryOmission['reason'],
-      ) => {
-        if (allowed) sections.push(section);
-        else omitted.push({ section, reason });
+      return {
+        clientId: contact.client_id as string,
+        visibility,
+        canReadTickets,
+        canReadBilling,
+        canReadProjects,
       };
+    });
 
-      // A contact scoped to their own tickets must not read client-wide ticket
-      // counts through a report; the permission gate comes first so the reason
-      // the surface shows is the honest one.
-      if (!canReadTickets) {
-        omitted.push({ section: 'tickets', reason: 'permission' });
-        omitted.push({ section: 'sla', reason: 'permission' });
-        omitted.push({ section: 'csat', reason: 'permission' });
-      } else if (!seesWholeClientTickets) {
-        omitted.push({ section: 'tickets', reason: 'scope' });
-        omitted.push({ section: 'sla', reason: 'scope' });
-        omitted.push({ section: 'csat', reason: 'scope' });
-      } else {
-        sections.push('tickets');
-        include('sla', featureSettings.serviceSummarySlaEnabled, 'setting');
-        // Every rating is attached to a ticket, so satisfaction follows exactly
-        // the gate the ticket figures do.
-        sections.push('csat');
-      }
+    const { clientId, visibility, canReadTickets, canReadBilling, canReadProjects } = access;
+    const seesWholeClientTickets = visibility.effectiveTicketScope === 'client';
+    const seesWholeClientProjects = visibility.effectiveProjectScope === 'client';
 
-      const hoursExposed = canReadBilling && featureSettings.serviceSummaryHoursEnabled;
-      const hoursReason: ClientServiceSummaryOmission['reason'] = canReadBilling ? 'setting' : 'permission';
-      include('hours', hoursExposed, hoursReason);
-      include('buckets', hoursExposed, hoursReason);
+    const sections: ClientServiceSummarySection[] = [];
+    const omitted: ClientServiceSummaryOmission[] = [];
+    const include = (
+      section: ClientServiceSummarySection,
+      allowed: boolean,
+      reason: ClientServiceSummaryOmission['reason'],
+    ) => {
+      if (allowed) sections.push(section);
+      else omitted.push({ section, reason });
+    };
 
-      include(
-        'projects',
-        canReadProjects && seesWholeClientProjects,
-        canReadProjects ? 'scope' : 'permission',
-      );
+    // A contact scoped to their own tickets must not read client-wide ticket
+    // counts through a report; the permission gate comes first so the reason
+    // the surface shows is the honest one.
+    if (!canReadTickets) {
+      omitted.push({ section: 'tickets', reason: 'permission' });
+      omitted.push({ section: 'sla', reason: 'permission' });
+      omitted.push({ section: 'csat', reason: 'permission' });
+    } else if (!seesWholeClientTickets) {
+      omitted.push({ section: 'tickets', reason: 'scope' });
+      omitted.push({ section: 'sla', reason: 'scope' });
+      omitted.push({ section: 'csat', reason: 'scope' });
+    } else {
+      sections.push('tickets');
+      include('sla', featureSettings.serviceSummarySlaEnabled, 'setting');
+      // Every rating is attached to a ticket, so satisfaction follows exactly
+      // the gate the ticket figures do.
+      sections.push('csat');
+    }
 
-      return await buildClientServiceSummary(trx, tenant, clientId, reportWindow, timeZone, {
-        sections,
-        omitted,
-        // Portal surfaces carry aggregates and the fields portal pages already
-        // show; no per-ticket rows, no hours-vs-estimate, no internal detail.
-        detail: false,
-      });
+    const hoursExposed = canReadBilling && featureSettings.serviceSummaryHoursEnabled;
+    const hoursReason: ClientServiceSummaryOmission['reason'] = canReadBilling ? 'setting' : 'permission';
+    include('hours', hoursExposed, hoursReason);
+    include('buckets', hoursExposed, hoursReason);
+
+    include(
+      'projects',
+      canReadProjects && seesWholeClientProjects,
+      canReadProjects ? 'scope' : 'permission',
+    );
+
+    return await buildClientServiceSummary(knex, tenant, clientId, reportWindow, timeZone, {
+      sections,
+      omitted,
+      // Portal surfaces carry aggregates and the fields portal pages already
+      // show; no per-ticket rows, no hours-vs-estimate, no internal detail.
+      detail: false,
+      // Client scope is not the whole rule: a visibility group also decides
+      // which boards the portal exposes, so the ticket, SLA and satisfaction
+      // figures are built through the same predicate the portal's ticket list
+      // uses rather than from `client_id` alone.
+      ticketVisibility: visibility,
     });
   } catch (error) {
     if (error instanceof ReportRangeError) {

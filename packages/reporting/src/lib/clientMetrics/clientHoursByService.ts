@@ -11,8 +11,9 @@ import { tenantDb } from '@alga-psa/db';
  * so the two can never drift apart.
  */
 export interface ClientHoursByServiceRow {
-  service_id: string;
-  service_name: string;
+  /** Null for time logged without a service (the column is nullable). */
+  service_id: string | null;
+  service_name: string | null;
   service_type_id?: string | null;
   service_type_name?: string | null;
   /** Billable minutes in the window. */
@@ -31,6 +32,15 @@ export interface ClientHoursByServiceOptions {
    * with the billable share broken out beside it.
    */
   billableOnly?: boolean;
+  /**
+   * `time_entries.service_id` is nullable, so an inner join to the catalogue
+   * silently drops time that was logged without a service. The portal's
+   * "Hours by Service" card has always been a per-service breakdown and keeps
+   * that behaviour; the summary report asks for the unattached time too (as a
+   * row with a null service) so its "hours logged" total is all the hours
+   * worked, not just the catalogued ones.
+   */
+  includeUnassigned?: boolean;
 }
 
 function toMinutes(value: unknown): number {
@@ -44,7 +54,13 @@ export async function queryClientHoursByService(
   clientId: string,
   options: ClientHoursByServiceOptions,
 ): Promise<ClientHoursByServiceRow[]> {
-  const { startDate, endDate, groupByServiceType = false, billableOnly = true } = options;
+  const {
+    startDate,
+    endDate,
+    groupByServiceType = false,
+    billableOnly = true,
+    includeUnassigned = false,
+  } = options;
   const scopedDb = tenantDb(conn, tenant);
 
   const timeEntriesQuery = scopedDb.table('time_entries')
@@ -77,7 +93,9 @@ export async function queryClientHoursByService(
     });
   });
 
-  scopedDb.tenantJoin(timeEntriesQuery, 'service_catalog as sc', 'time_entries.service_id', 'sc.service_id');
+  scopedDb.tenantJoin(timeEntriesQuery, 'service_catalog as sc', 'time_entries.service_id', 'sc.service_id', {
+    type: includeUnassigned ? 'left' : 'inner',
+  });
   scopedDb.tenantJoin(timeEntriesQuery, 'service_types as st', 'sc.custom_service_type_id', 'st.id', { type: 'left' });
 
   const groupByColumn = groupByServiceType ? 'st.name' : 'sc.service_name';

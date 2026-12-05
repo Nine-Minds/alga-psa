@@ -16,7 +16,7 @@ let billingGranted: boolean;
 let projectGranted: boolean;
 let tierAllowed: boolean;
 let featureSettings: Record<string, boolean>;
-let visibility: Record<string, string>;
+let visibility: Record<string, unknown>;
 let buildCalls: any[];
 
 const BUILD_RESULT = { marker: 'portal-summary' } as any;
@@ -28,11 +28,15 @@ vi.mock('@alga-psa/auth', () => ({
     granted.has(`${resource}:${action}`),
 }));
 
+/** Told apart so the test can see which connection the report is built on. */
+const POOLED_KNEX = { connection: 'pool' } as any;
+const TRANSACTION = { connection: 'transaction' } as any;
+
 vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: async () => ({ knex: {} as any, tenant: currentUser.tenant }),
+  createTenantKnex: async () => ({ knex: POOLED_KNEX, tenant: currentUser.tenant }),
   resolveEffectiveTimeZone: async () => 'UTC',
   localDateForInstant: () => ({ toString: () => '2026-12-31' }),
-  withTransaction: async (_db: any, callback: (trx: any) => Promise<any>) => callback({} as any),
+  withTransaction: async (_db: any, callback: (trx: any) => Promise<any>) => callback(TRANSACTION),
   tenantDb: () => ({
     table: (table: string) => {
       if (table !== 'contacts') throw new Error(`Unexpected table: ${table}`);
@@ -112,7 +116,14 @@ describe('getClientPortalServiceSummary access gates', () => {
       serviceSummarySlaEnabled: true,
       serviceSummaryHoursEnabled: true,
     };
-    visibility = { effectiveTicketScope: 'client', effectiveProjectScope: 'client' };
+    visibility = {
+      effectiveTicketScope: 'client',
+      effectiveProjectScope: 'client',
+      contactId: 'contact-1',
+      clientId: 'client-a',
+      // A visibility group that exposes one board of several.
+      visibleBoardIds: ['board-visible'],
+    };
     buildCalls = [];
   });
 
@@ -128,6 +139,29 @@ describe('getClientPortalServiceSummary access gates', () => {
     expect(sectionsOf()).toEqual(['tickets', 'sla', 'csat', 'hours', 'buckets', 'projects']);
     // Portal copies never carry the internal detail.
     expect(lastOptions()?.detail).toBe(false);
+  });
+
+  it('hands the contact’s visibility context to the builder', async () => {
+    const { getClientPortalServiceSummary } = await import('./client-reports');
+
+    await getClientPortalServiceSummary(90);
+
+    // Client scope is not the whole rule: the boards the visibility group
+    // exposes have to reach the ticket, SLA and satisfaction figures, or the
+    // report hands a client counts for boards their portal hides.
+    expect(lastOptions()?.ticketVisibility).toBe(visibility);
+    expect((lastOptions()?.ticketVisibility as any).visibleBoardIds).toEqual(['board-visible']);
+  });
+
+  it('builds the report on the pool, not inside the open transaction', async () => {
+    const { getClientPortalServiceSummary } = await import('./client-reports');
+
+    await getClientPortalServiceSummary(90);
+
+    // The SLA package's actions take their own connection; holding this
+    // request's transaction open across them is how the pool deadlocks.
+    expect(buildCalls.at(-1)?.[0]).toBe(POOLED_KNEX);
+    expect(buildCalls.at(-1)?.[0]).not.toBe(TRANSACTION);
   });
 
   it('refuses a portal role without client_report:read', async () => {

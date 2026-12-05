@@ -379,32 +379,56 @@ const SurveyAnalyticsService = {
    * `submitted_at` bounds the responses (when the client answered), while the
    * response rate counts the invitations *sent* in the same window, matching
    * the dashboard's invitation-based rate.
+   *
+   * `boardIds` narrows every figure to ratings given on tickets of those
+   * boards. The client portal passes the boards a contact's visibility group
+   * exposes, so the satisfaction number a client reads covers exactly the
+   * tickets they may see; omit it (or pass null) for the MSP's client-wide view.
    */
   async getClientPeriodSummary(
     knex: Knex,
     tenantId: string,
     clientId: string,
-    period: { from: Date; to: Date }
+    period: { from: Date; to: Date },
+    options: { boardIds?: string[] | null } = {}
   ): Promise<SurveyClientPeriodSummary> {
     const db = tenantDb(knex, tenantId);
+    const { boardIds } = options;
+    // Every rating and invitation hangs off a ticket (both columns are NOT
+    // NULL), so restricting the ticket is enough to restrict the rating.
+    const onVisibleBoards = (query: Knex.QueryBuilder, ticketColumn: string): Knex.QueryBuilder => {
+      if (!boardIds) return query;
+      return query.whereIn(
+        ticketColumn,
+        db.table<any>(`${TICKETS_TABLE} as bt`).select('bt.ticket_id').whereIn('bt.board_id', boardIds)
+      );
+    };
     const [periodAverageRow, periodInvitationsRow, allTimeAverageRow] = await Promise.all([
-      db.table<any>(`${RESPONSES_TABLE} as sr`)
-        .where({ 'sr.client_id': clientId })
-        .andWhere('sr.submitted_at', '>=', period.from)
-        .andWhere('sr.submitted_at', '<=', period.to)
+      onVisibleBoards(
+        db.table<any>(`${RESPONSES_TABLE} as sr`)
+          .where({ 'sr.client_id': clientId })
+          .andWhere('sr.submitted_at', '>=', period.from)
+          .andWhere('sr.submitted_at', '<=', period.to),
+        'sr.ticket_id'
+      )
         .select(
           knex.raw('AVG(sr.rating)::numeric as average_rating'),
           knex.raw('COUNT(sr.response_id) as response_count')
         )
         .first(),
-      db.table<any>(`${INVITATIONS_TABLE} as si`)
-        .where({ 'si.client_id': clientId })
-        .andWhere('si.sent_at', '>=', period.from)
-        .andWhere('si.sent_at', '<=', period.to)
+      onVisibleBoards(
+        db.table<any>(`${INVITATIONS_TABLE} as si`)
+          .where({ 'si.client_id': clientId })
+          .andWhere('si.sent_at', '>=', period.from)
+          .andWhere('si.sent_at', '<=', period.to),
+        'si.ticket_id'
+      )
         .count<{ count: string }>('si.invitation_id as count')
         .first(),
-      db.table<any>(`${RESPONSES_TABLE} as sr`)
-        .where({ 'sr.client_id': clientId })
+      onVisibleBoards(
+        db.table<any>(`${RESPONSES_TABLE} as sr`).where({ 'sr.client_id': clientId }),
+        'sr.ticket_id'
+      )
         .select(
           knex.raw('AVG(sr.rating)::numeric as average_rating'),
           knex.raw('COUNT(sr.response_id) as response_count')
