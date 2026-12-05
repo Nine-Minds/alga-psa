@@ -22,7 +22,7 @@ import { preloadLocaleResources } from "@/lib/i18n/preloadLocaleResources";
 import { isSelfHostLicensing } from "@alga-psa/licensing";
 import { isEnterprise } from "@alga-psa/core/features";
 import { getTenantBrandingByTenantId } from "@alga-psa/tenancy/actions/tenant-actions/getTenantBrandingByDomain";
-import { getTenantThemeByTenantId } from "@alga-psa/tenancy/actions/tenant-actions/tenantThemeActions";
+import { getRenderTenantTheme } from "@/lib/getRenderTenantTheme";
 import { resolveMspBranding } from "@/components/layout/mspBranding";
 import type { Metadata } from 'next';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
@@ -37,7 +37,7 @@ import { getDontNotifyCustomerDefaultAction } from '@alga-psa/notifications/acti
  */
 const loadMspWhiteLabel = cache(async (tenantId: string) => {
   const tenantTheme = isEnterprise
-    ? await getTenantThemeByTenantId(tenantId).catch(() => null)
+    ? await getRenderTenantTheme(tenantId).catch(() => null)
     : null;
   const mspWhiteLabel = tenantTheme?.mspWhiteLabel === true;
   const tenantBranding = mspWhiteLabel

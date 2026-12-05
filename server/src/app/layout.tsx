@@ -10,7 +10,7 @@ import {
   getTenantPortalConfigBySlug,
   getTenantThemeByDomain,
 } from '@alga-psa/tenancy/actions/tenant-actions/getTenantBrandingByDomain';
-import { getTenantThemeByTenantId } from '@alga-psa/tenancy/actions/tenant-actions/tenantThemeActions';
+import { getRenderTenantTheme } from '@/lib/getRenderTenantTheme';
 import { DEFAULT_TENANT_THEME } from '@alga-psa/tenancy/lib/tenantTheme';
 import { generateCustomThemeStyles } from '@alga-psa/tenancy/lib/customTheme';
 import { isEnterprise } from '@alga-psa/core/features';
@@ -177,7 +177,7 @@ export default async function RootLayout({
   // (same vanity-domain lookup portal branding already uses).
   const themeRequest = isEnterprise
     ? tenant
-      ? getTenantThemeByTenantId(tenant)
+      ? getRenderTenantTheme(tenant)
       : Promise.resolve(isClientPortal ? anonymousPortalTheme : DEFAULT_TENANT_THEME)
     : Promise.resolve(DEFAULT_TENANT_THEME);
   // Drives screen-reader pronunciation, browser translation prompts and CSS
