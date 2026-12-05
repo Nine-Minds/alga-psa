@@ -115,6 +115,31 @@ describe('client portal feature settings actions', () => {
     expect(storedSettings).toEqual({ clientPortal: { invitationValidityDays: 30 } });
   });
 
+  it('refuses a client portal admin, who holds settings:update by default', async () => {
+    // The portal report switches are the MSP's decision: a client:Admin must
+    // not be able to turn the report, or a section the MSP suppressed, back on.
+    currentUser = {
+      user_id: 'portal-admin-1',
+      user_type: 'client',
+      tenant: 'tenant-1',
+      contact_id: 'contact-1',
+    };
+    const { updateClientPortalFeatureSettings } = await import(
+      './clientPortalFeatureSettingsActions'
+    );
+
+    await expect(updateClientPortalFeatureSettings({
+      serviceSummaryEnabled: true,
+      serviceSummarySlaEnabled: true,
+      serviceSummaryHoursEnabled: true,
+    })).resolves.toEqual({
+      permissionError: 'Permission denied: client portal settings are managed by the MSP',
+      messageKey: 'client-portal:errors.access.settingsUpdate',
+    });
+    expect(mergeMock).not.toHaveBeenCalled();
+    expect(storedSettings).toEqual({});
+  });
+
   it('requires settings:update permission', async () => {
     hasPermissionMock.mockResolvedValue(false);
     const { updateClientPortalFeatureSettings } = await import(

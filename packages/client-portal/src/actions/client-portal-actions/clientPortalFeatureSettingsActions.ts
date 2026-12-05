@@ -29,6 +29,19 @@ export const updateClientPortalFeatureSettings = withAuth(async (
 ): Promise<ClientPortalFeatureSettings | ActionPermissionError> => {
   const { knex } = await createTenantKnex();
 
+  // These switches decide what the MSP exposes to its clients — which portal
+  // features exist, and which sections of the service summary a client reads.
+  // `settings:update` is a client-grantable permission (client:Admin holds it
+  // by default), so user_type is what keeps the decision on the MSP side: a
+  // portal admin must not be able to re-enable a report, or a section of one,
+  // that the MSP deliberately left off.
+  if (user.user_type !== 'internal') {
+    return permissionError(
+      'Permission denied: client portal settings are managed by the MSP',
+      'client-portal:errors.access.settingsUpdate',
+    );
+  }
+
   if (!(await hasPermission(user, 'settings', 'update', knex))) {
     return permissionError('Permission denied: settings:update required', 'client-portal:errors.access.settingsUpdate');
   }
