@@ -940,7 +940,7 @@
     "emptySearch": "Ningún servicio coincide con su búsqueda.",
     "clearFilters": "Borrar filtros",
     "removePrices": {
-      "title": "Eliminar precios históricos",
+      "title": "Retirar los precios actuales",
       "message": "Esto retira {{retired}} fila(s) de precio actual, conserva {{history}} fila(s) histórica(s) anterior(es), elimina {{cleared}} fila(s) de precio futuro ordinario y conserva {{bookRows}} fila(s) futura(s) de libros de precios publicados{{books}}.",
       "confirm": "Eliminar precios"
     }

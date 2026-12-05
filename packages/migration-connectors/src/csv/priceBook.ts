@@ -193,6 +193,22 @@ export function expandPriceBookSheet(
       })));
     }
 
+    const cellsByCurrency = new Map<string, Array<(typeof cells)[number]>>();
+    for (const priceCell of cells) {
+      if (!priceCell.currency) continue;
+      cellsByCurrency.set(priceCell.currency, [...(cellsByCurrency.get(priceCell.currency) ?? []), priceCell]);
+    }
+    for (const currencyCells of cellsByCurrency.values()) {
+      if (currencyCells.length > 1) {
+        for (const priceCell of currencyCells) priceCell.error = 'price_columns_conflict';
+      }
+    }
+    const usedSuffixes = new Set<string>();
+    for (const [index, priceCell] of cells.entries()) {
+      if (usedSuffixes.has(priceCell.suffix)) priceCell.suffix = `${priceCell.suffix}-COLUMN-${index + 1}`;
+      usedSuffixes.add(priceCell.suffix);
+    }
+
     if (cells.length === 0 && (itemRef || sku || name)) {
       // Keep an item-only row visible in the report. The worker creates or
       // matches the item but deliberately does not write a price.
@@ -204,10 +220,10 @@ export function expandPriceBookSheet(
     for (const priceCell of cells) {
       let error = priceCell.error;
       let amount: string | undefined;
-      if (!error && priceCell.currency) {
+      if (priceCell.currency) {
         const parsed = parseMoneyToMinorUnits(priceCell.text, priceCell.currency);
         if (parsed.ok) amount = priceCell.text;
-        else error = parsed.reason;
+        else if (!error) error = parsed.reason;
       }
       if (error && error !== 'price_missing' && error !== 'price_columns_conflict') {
         warn(n, 'CSV_INVALID_PRICE', `price "${priceCell.text}" could not be read (${error}); the row will be reported as invalid.`);

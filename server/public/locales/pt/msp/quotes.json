@@ -267,7 +267,8 @@
     "readOnlyNotice": "Esta cotação é somente leitura. Para fazer alterações, crie uma nova revisão.",
     "validation": {
       "clientRequired": "O cliente é obrigatório",
-      "titleRequired": "O título é obrigatório, a menos que seja criado a partir do modelo"
+      "titleRequired": "O título é obrigatório, a menos que seja criado a partir do modelo",
+      "priceRequired": "Introduza um preço explícito para {{item}} na moeda da proposta antes de guardar. Introduza 0 se zero for intencional."
     },
     "header": {
       "editTemplate": "Editar modelo de cotação",

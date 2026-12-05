@@ -2231,6 +2231,8 @@ describe('AMP migration pipeline integration', () => {
       ]);
       expect(plan.rows[0].message).toMatch(/SKU|name|different/i);
       expect(plan.rows[1].message).toMatch(/Multiple populated CSV columns/);
+      expect(plan.rows[1].message).toContain('8.00 / 12.00');
+      expect(plan.rows[2].message).toContain('8.00 / 12.00');
 
       await apply(fixture, migrationJobId);
       expect((await pricesOf(fixture, one)).map((row: any) => Number(row.rate))).toEqual([1000]);
@@ -2239,6 +2241,37 @@ describe('AMP migration pipeline integration', () => {
       expect(report.map((row) => row.result)).toEqual([
         'blocked:CATALOG_ITEM_CONFLICT',
         'blocked:CATALOG_PRICE_COLUMN_CONFLICT', 'blocked:CATALOG_PRICE_COLUMN_CONFLICT',
+      ]);
+    }, HOOK_TIMEOUT);
+
+    it('preserves inferred conflicting amounts, blocks same-currency columns, and publishes an unrelated row', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const inferred = await stageImport(fixture,
+        'SKU,Name,Price,Unit Price\nINF-1,Inferred collision,10.00,12.00\nGOOD-1,Valid inferred row,8.00,\n',
+        { name: 'Inferred competing prices', serviceTypeId: typeId });
+      await preflight(fixture, inferred.migrationJobId);
+      const inferredPlan = await planOf(fixture, inferred.migrationJobId);
+      expect(inferredPlan.rows.map((row) => [row.sourceRow, row.outcome, row.code])).toEqual([
+        [1, 'conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
+        [1, 'conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
+        [2, 'create', null],
+      ]);
+      expect(inferredPlan.rows[0].message).toContain('10.00 / 12.00');
+      expect(inferredPlan.rows[1].message).toContain('10.00 / 12.00');
+      await apply(fixture, inferred.migrationJobId);
+      expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'INF-1' })).toHaveLength(0);
+      const valid = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'GOOD-1' }).first();
+      expect(valid).toBeDefined();
+      expect((await pricesOf(fixture, valid.service_id)).map((row: any) => [row.currency_code, Number(row.rate)])).toContainEqual(['CAD', 800]);
+
+      const sameRowCollision = await stageImport(fixture,
+        'SKU,Name,Price,Price CAD,Currency\nSAME-1,Same currency collision,10.00,12.00,CAD\n',
+        { name: 'Same row same currency collision', date: addDays(FUTURE_DATE, 1), serviceTypeId: typeId });
+      await preflight(fixture, sameRowCollision.migrationJobId);
+      expect((await planOf(fixture, sameRowCollision.migrationJobId)).rows.map((row) => [row.outcome, row.code])).toEqual([
+        ['conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
+        ['conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
       ]);
     }, HOOK_TIMEOUT);
 
@@ -2446,6 +2479,56 @@ describe('AMP migration pipeline integration', () => {
       expect(republished).toMatchObject({ is_active: false, available_from_price_book_id: replacement.priceBookId, available_from: FUTURE_DATE, available_requested_active: true });
       await db.transaction((trx) => activateDuePriceBookItems(trx, fixture.tenantId, FUTURE_DATE));
       expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ service_id: product.service_id }).first()).toMatchObject({ is_active: true, available_from_price_book_id: null });
+    }, HOOK_TIMEOUT);
+
+    it('applies retained activation requests immediately on a same-day replacement and preserves inactive intent', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const csv = 'Type,SKU,Name,Price,Active\nproduct,REPLACE-NOW-ON,Replacement active,14.00,true\nproduct,REPLACE-NOW-OFF,Replacement inactive,15.00,false\n';
+      const original = await stageImport(fixture, csv, { name: 'Withdrawn same-day activation', date: FUTURE_DATE, serviceTypeId: typeId });
+      await preflight(fixture, original.migrationJobId);
+      await apply(fixture, original.migrationJobId);
+      const originalItems = await tenantTable(fixture.tenantId, 'service_catalog').whereIn('sku', ['REPLACE-NOW-ON', 'REPLACE-NOW-OFF']);
+      expect(originalItems).toHaveLength(2);
+
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      try {
+        const { withdrawPriceBookAction } = await import('@alga-psa/billing/actions/priceBookActions');
+        expect(await withdrawPriceBookAction(original.priceBookId)).toMatchObject({ removedPrices: 2 });
+      } finally {
+        sessionUser.value = null;
+      }
+
+      const today = new Date().toISOString().slice(0, 10);
+      const replacement = await stageImport(fixture, csv, { name: 'Same-day replacement activation', date: today, serviceTypeId: typeId });
+      await preflight(fixture, replacement.migrationJobId);
+      await apply(fixture, replacement.migrationJobId);
+      const republished = await tenantTable(fixture.tenantId, 'service_catalog').whereIn('sku', ['REPLACE-NOW-ON', 'REPLACE-NOW-OFF']);
+      expect(republished.find((item: any) => item.sku === 'REPLACE-NOW-ON')).toMatchObject({
+        is_active: true, available_from: null, available_from_price_book_id: null, available_requested_active: null,
+      });
+      expect(republished.find((item: any) => item.sku === 'REPLACE-NOW-OFF')).toMatchObject({
+        is_active: false, available_from: null, available_from_price_book_id: null, available_requested_active: null,
+      });
+      expect(republished.map((item: any) => item.service_id).sort()).toEqual(originalItems.map((item: any) => item.service_id).sort());
+    }, HOOK_TIMEOUT);
+
+    it('rejects an item-only finalization when a competing writer changes the reviewed SKU identity', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const { migrationJobId } = await stageImport(fixture,
+        'Type,SKU,Name,Price\nproduct,ITEM-ONLY-RACE,Item-only race,\n',
+        { name: 'Item-only reviewed race', date: FUTURE_DATE, serviceTypeId: typeId });
+      await preflight(fixture, migrationJobId);
+      await reviewForWorker(fixture, migrationJobId);
+      const competing = await seedProduct(fixture, typeId, 'ITEM-ONLY-RACE', 'Item-only race', 1700);
+
+      await expect(new MigrationDomainApplier(db, fixture.tenantId).applyJob(migrationJobId, fixture.ownerUserId))
+        .rejects.toThrow(/different match after review/i);
+      expect(await pricesOf(fixture, competing)).toMatchObject([
+        expect.objectContaining({ currency_code: 'CAD', rate: 1700, price_book_id: null }),
+      ]);
+      expect((await tenantTable(fixture.tenantId, 'catalog_price_books').where({ price_book_id: (await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first()).price_book_id }).first()).status).toBe('draft');
     }, HOOK_TIMEOUT);
 
     it('matches a named item-only row without writing or retiring any price', async () => {

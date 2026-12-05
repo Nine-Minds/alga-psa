@@ -267,7 +267,8 @@
     "readOnlyNotice": "Questo preventivo è di sola lettura. Per apportare modifiche, crea una nuova revisione.",
     "validation": {
       "clientRequired": "Il cliente è obbligatorio",
-      "titleRequired": "Il titolo è obbligatorio a meno che non si crei da un modello"
+      "titleRequired": "Il titolo è obbligatorio a meno che non si crei da un modello",
+      "priceRequired": "Inserisci un prezzo esplicito per {{item}} nella valuta del preventivo prima di salvare. Inserisci 0 se lo zero è intenzionale."
     },
     "header": {
       "editTemplate": "Modifica modello preventivo",

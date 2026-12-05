@@ -106,10 +106,18 @@ export async function activateDuePriceBookItems(
     .whereIn('book.status', ['scheduled', 'superseded'])
     .select('sc.service_id', 'sc.available_requested_active');
   for (const item of due as Array<{ service_id: string; available_requested_active: boolean | null }>) {
+    const effectiveRows = await onlyPublishedPriceBookRows(
+      db.table('service_prices').where({ service_id: item.service_id }),
+      'service_prices',
+    ).where('effective_date', '<=', today).select('*');
+    const latestByCurrency = latestEffectivePriceRowsIncludingRetiredByCurrency(effectiveRows, today);
+    const primaryCurrency = primaryCurrencyFromEffectiveRows(latestByCurrency.values(), item.service_id);
+    const primary = primaryCurrency ? latestByCurrency.get(`${item.service_id}|${primaryCurrency}`) : undefined;
     await db.table('service_catalog').where({ service_id: item.service_id, tenant })
       .whereNotNull('available_from_price_book_id')
       .update({
         is_active: item.available_requested_active === true,
+        ...(primary && !primary.is_retired ? { default_rate: Number((primary as unknown as { rate: number }).rate) } : {}),
         available_from_price_book_id: null,
         available_from: null,
         available_requested_active: null,
@@ -660,7 +668,7 @@ export async function loadCatalogAsOf(
     // A same-day catalog retirement cannot coexist with the published row at
     // the unique item/currency/date key. The row remains book-owned and its
     // original amount is still the price book's historical snapshot.
-    if (row.is_retired && row.price_book_id !== priceBookId) continue;
+    if (row.is_retired && (!priceBookId || row.price_book_id !== priceBookId)) continue;
     result.push({
       serviceId: String(row.service_id),
       itemKind: row.item_kind,

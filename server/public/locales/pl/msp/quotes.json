@@ -267,7 +267,8 @@
     "readOnlyNotice": "Ta wycena jest tylko do odczytu. Aby wprowadzić zmiany, utwórz nową wersję.",
     "validation": {
       "clientRequired": "Klient jest wymagany",
-      "titleRequired": "Tytuł jest wymagany, chyba że tworzysz z szablonu"
+      "titleRequired": "Tytuł jest wymagany, chyba że tworzysz z szablonu",
+      "priceRequired": "Przed zapisaniem podaj jawną cenę dla {{item}} w walucie oferty. Wpisz 0, jeśli zero jest zamierzone."
     },
     "header": {
       "editTemplate": "Edytuj szablon oferty",

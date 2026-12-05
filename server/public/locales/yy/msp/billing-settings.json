@@ -940,7 +940,7 @@
     "emptySearch": "〖Ƞȯ şḗřṽīƈḗş ḿȧŧƈħ ẏȯŭř şḗȧřƈħ. ············〗",
     "clearFilters": "〖Ƈŀḗȧř ƒīŀŧḗřş ······〗",
     "removePrices": {
-      "title": "〖Řḗḿȯṽḗ ħīşŧȯřīƈȧŀ ƥřīƈḗş ··········〗",
+      "title": "〖Řḗŧīřḗ ƈŭřřḗƞŧ ƥřīƈḗş ···········〗",
       "message": "This retires {{retired}} current price row(s), retains {{history}} earlier historical row(s), clears {{cleared}} ordinary future price row(s), and preserves {{bookRows}} future published price book row(s){{books}}.",
       "confirm": "〖Řḗḿȯṽḗ ƥřīƈḗş ······〗"
     }

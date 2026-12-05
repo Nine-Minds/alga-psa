@@ -267,7 +267,8 @@
     "readOnlyNotice": "Deze offerte is alleen-lezen. Als u wijzigingen wilt aanbrengen, maakt u een nieuwe revisie.",
     "validation": {
       "clientRequired": "Klant is vereist",
-      "titleRequired": "Titel is vereist, tenzij u op basis van een sjabloon maakt"
+      "titleRequired": "Titel is vereist, tenzij u op basis van een sjabloon maakt",
+      "priceRequired": "Voer vóór het opslaan een expliciete prijs in voor {{item}} in de offertevaluta. Voer 0 in als nul bedoeld is."
     },
     "header": {
       "editTemplate": "Offertesjabloon bewerken",

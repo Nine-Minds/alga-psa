@@ -215,12 +215,17 @@ const QuoteItem = {
         const primary = primaryCurrencyFromEffectiveRows(latestByCurrency.values(), item.service_id);
         // A retired exact row is an explicit "no rate". The untagged legacy
         // mirror is safe only while no effective primary row assigns it to a
-        // different currency.
-        resolvedUnitPrice = exact
-          ? (exact.is_retired ? 0 : Number(exact.rate))
-          : !currencyCode || currencyCode !== tenantCurrency || (primary && primary !== currencyCode)
-            ? 0
-            : Number(service.default_rate ?? 0);
+        // different currency. Missing applicability stays missing: zero is a
+        // valid quote price only when the caller supplied it explicitly.
+        if (exact && !exact.is_retired) {
+          resolvedUnitPrice = Number(exact.rate);
+        } else if (!exact && currencyCode && currencyCode === tenantCurrency
+          && (!primary || primary === currencyCode) && service.default_rate != null) {
+          resolvedUnitPrice = Number(service.default_rate);
+        }
+        if (resolvedUnitPrice == null) {
+          throw new Error('Set an explicit price in the quote currency when no applicable catalog rate exists. Enter 0 if zero is intentional.');
+        }
       }
 
       const resolvedItemKind = resolvedItem.service_item_kind ?? service.item_kind ?? 'service';

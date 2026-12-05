@@ -267,7 +267,8 @@
     "readOnlyNotice": "Ce devis est en lecture seule. Pour apporter des modifications, créez une nouvelle révision.",
     "validation": {
       "clientRequired": "Le client est requis",
-      "titleRequired": "Le titre est requis sauf si vous créez à partir d'un modèle"
+      "titleRequired": "Le titre est requis sauf si vous créez à partir d'un modèle",
+      "priceRequired": "Saisissez un prix explicite pour {{item}} dans la devise du devis avant l’enregistrement. Saisissez 0 si zéro est intentionnel."
     },
     "header": {
       "editTemplate": "Modifier le modèle de devis",

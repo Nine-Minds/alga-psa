@@ -1242,7 +1242,7 @@ const ServiceCatalogManager: React.FC = () => {
           setPendingRemoval(null);
           await handleUpdateService();
         }}
-        title={t('serviceCatalog.removePrices.title', { defaultValue: 'Remove historical prices' })}
+        title={t('serviceCatalog.removePrices.title', { defaultValue: 'Retire current prices' })}
         message={t('serviceCatalog.removePrices.message', {
           defaultValue: 'This retires {{retired}} current price row(s), retains {{history}} earlier historical row(s), clears {{cleared}} ordinary future price row(s), and preserves {{bookRows}} future published price book row(s){{books}}.',
           retired: pendingRemoval?.retired ?? 0,

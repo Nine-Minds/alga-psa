@@ -940,7 +940,7 @@
     "emptySearch": "Keine Dienste entsprechen Ihrer Suche.",
     "clearFilters": "Filter zurücksetzen",
     "removePrices": {
-      "title": "Historische Preise entfernen",
+      "title": "Aktuelle Preise zurückziehen",
       "message": "Dadurch werden {{retired}} aktuell gültige Preiszeile(n) stillgelegt, {{history}} frühere historische Preiszeile(n) bleiben erhalten, {{cleared}} gewöhnliche zukünftige Preiszeile(n) werden gelöscht und {{bookRows}} zukünftige veröffentlichte Preisbuchzeile(n){{books}} bleiben erhalten.",
       "confirm": "Preise entfernen"
     }

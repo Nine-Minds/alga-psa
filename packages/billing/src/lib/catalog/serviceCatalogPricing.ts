@@ -599,6 +599,7 @@ export async function writeServiceCatalogPricing(
     prices: ServicePriceInput[],
     order: 'submitted' | 'catalog',
     primaryCurrency: string | null = null,
+    submittedOrderByCurrency?: ReadonlyMap<string, number>,
   ): Promise<void> => {
     if (prices.length === 0) return;
     const existing = await db.table<PriceRow>('service_prices')
@@ -635,7 +636,9 @@ export async function writeServiceCatalogPricing(
           `cannot add ${price.currency_code} price ${price.rate} at ${effectiveDate}: the catalog already has ${describeRow(clash)}`,
         ]);
       }
-      let displayOrder = order === 'submitted' ? index : orderOf.get(price.currency_code);
+      let displayOrder = order === 'submitted'
+        ? (submittedOrderByCurrency?.get(price.currency_code) ?? index)
+        : orderOf.get(price.currency_code);
       if (displayOrder === undefined) {
         displayOrder = orderRows.length === 0 ? index : nextOrder++;
         orderOf.set(price.currency_code, displayOrder);
@@ -706,11 +709,16 @@ export async function writeServiceCatalogPricing(
     const mergedCurrencies = new Set(
       written.filter((row) => dateOf(row.effective_date) === scheduledAt.effectiveDate).map((row) => row.currency_code),
     );
+    const submittedOrderByCurrency = new Map(
+      scheduledAt.prices.map((price, index) => [price.currency_code, index]),
+    );
     await appendRows(
       scheduledAt.effectiveDate,
       null,
       scheduledAt.prices.filter((price) => !mergedCurrencies.has(price.currency_code)),
       'submitted',
+      null,
+      submittedOrderByCurrency,
     );
   }
 

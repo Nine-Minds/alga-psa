@@ -942,7 +942,7 @@
     "emptySearch": "Żadna usługa nie pasuje do wyszukiwania.",
     "clearFilters": "Wyczyść filtry",
     "removePrices": {
-      "title": "Usuń historyczne ceny",
+      "title": "Wycofaj bieżące ceny",
       "message": "Ta operacja wycofuje {{retired}} bieżący(ch) wiersz(e) ceny, zachowuje {{history}} wcześniejszy(ch) historyczny(ch) wiersz(e), usuwa {{cleared}} zwykły(ch) przyszły(ch) wiersz(e) ceny i zachowuje {{bookRows}} przyszły(ch) opublikowany(ch) wiersz(e) cennika{{books}}.",
       "confirm": "Usuń ceny"
     }

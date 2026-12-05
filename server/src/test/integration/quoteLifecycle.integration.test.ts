@@ -301,6 +301,40 @@ describe('quote lifecycle operational paths', () => {
     expect(Number(persisted.net_amount)).toBe(0);
   });
 
+  it('refuses omitted catalog prices when the quote currency has no applicable rate', async () => {
+    const serviceType = await db('service_types').where({ tenant }).first();
+    const typeId = serviceType?.id ?? randomUUID();
+    if (!serviceType) {
+      const template = await db('service_types').first();
+      await db('service_types').insert({ ...template, id: typeId, tenant });
+    }
+    const quoteId = await seedQuote('draft');
+    const foreignOnlyId = randomUUID();
+    const retiredId = randomUUID();
+    await db('service_catalog').insert([
+      { tenant, service_id: foreignOnlyId, custom_service_type_id: typeId, service_name: 'Foreign only', item_kind: 'product', billing_method: 'fixed', default_rate: 1700, unit_of_measure: 'each' },
+      { tenant, service_id: retiredId, custom_service_type_id: typeId, service_name: 'Retired USD', item_kind: 'product', billing_method: 'fixed', default_rate: 2200, unit_of_measure: 'each' },
+    ]);
+    await db('service_prices').insert([
+      { tenant, price_id: randomUUID(), service_id: foreignOnlyId, currency_code: 'CAD', rate: 1700, effective_date: '2025-01-01', display_order: 0, is_retired: false },
+      { tenant, price_id: randomUUID(), service_id: retiredId, currency_code: 'USD', rate: 2200, effective_date: '2025-01-01', display_order: 0, is_retired: true },
+    ]);
+
+    for (const serviceId of [foreignOnlyId, retiredId]) {
+      await expect(QuoteItem.create(db, tenant, {
+        quote_id: quoteId,
+        service_id: serviceId,
+        description: 'Missing applicable price',
+        quantity: 1,
+        is_optional: false,
+        is_selected: true,
+        is_recurring: false,
+        is_taxable: false,
+      } as any)).rejects.toThrow(/explicit price in the quote currency/i);
+    }
+    expect(await db('quote_items').where({ tenant, quote_id: quoteId })).toHaveLength(0);
+  });
+
   it('portal first view is recorded once under concurrency and acceptance uses the contact actor', async () => {
     const { getClientQuoteById, acceptClientQuote } =
       await import('../../../../packages/client-portal/src/actions/client-portal-actions/client-billing');

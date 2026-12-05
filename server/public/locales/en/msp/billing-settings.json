@@ -940,7 +940,7 @@
     "emptySearch": "No services match your search.",
     "clearFilters": "Clear filters",
     "removePrices": {
-      "title": "Remove historical prices",
+      "title": "Retire current prices",
       "message": "This retires {{retired}} current price row(s), retains {{history}} earlier historical row(s), clears {{cleared}} ordinary future price row(s), and preserves {{bookRows}} future published price book row(s){{books}}.",
       "confirm": "Remove prices"
     }

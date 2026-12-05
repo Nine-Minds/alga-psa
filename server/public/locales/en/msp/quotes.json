@@ -267,7 +267,8 @@
     "readOnlyNotice": "This quote is read-only. To make changes, create a new revision.",
     "validation": {
       "clientRequired": "Client is required",
-      "titleRequired": "Title is required unless creating from template"
+      "titleRequired": "Title is required unless creating from template",
+      "priceRequired": "Set an explicit price for {{item}} in the quote currency before saving. Enter 0 if zero is intentional."
     },
     "header": {
       "editTemplate": "Edit Quote Template",

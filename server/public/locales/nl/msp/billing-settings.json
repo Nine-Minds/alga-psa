@@ -940,7 +940,7 @@
     "emptySearch": "Geen services komen overeen met uw zoekopdracht.",
     "clearFilters": "Filters wissen",
     "removePrices": {
-      "title": "Historische prijzen verwijderen",
+      "title": "Huidige prijzen intrekken",
       "message": "Hiermee worden {{retired}} huidige prijsregel(s) ingetrokken, blijven {{history}} eerdere historische prijsregel(s) behouden, worden {{cleared}} gewone toekomstige prijsregel(s) verwijderd en blijven {{bookRows}} toekomstige gepubliceerde prijslijstregel(s) behouden{{books}}.",
       "confirm": "Prijzen verwijderen"
     }

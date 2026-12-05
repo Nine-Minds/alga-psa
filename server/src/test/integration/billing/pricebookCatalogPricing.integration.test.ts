@@ -214,6 +214,28 @@ describe('pricebook catalog pricing: the single writer', () => {
       expect(rows).toContainEqual(['USD', 160, TODAY, null]);
     });
 
+    it('caller: rollout preserves the full submitted currency order when it updates USD and inserts CAD', async () => {
+      const serviceId = await createTestService(context, { service_name: 'Scheduled rollout order', billing_method: 'fixed', default_rate: 100 });
+      await stamp(serviceId, 120, FUTURE, null, 'USD');
+      const input = {
+        serviceId,
+        effectiveDate: FUTURE,
+        prices: [{ currency_code: 'USD', rate: 130 }, { currency_code: 'CAD', rate: 210 }],
+      };
+
+      expect(await applyServicePriceChange(input)).toEqual({ success: true });
+      const readOrder = async () => (await context.db('service_prices')
+        .where({ tenant: context.tenantId, service_id: serviceId })
+        .where({ effective_date: FUTURE })
+        .orderBy('display_order')
+        .select('currency_code', 'display_order', 'rate'))
+        .map((row: any) => [row.currency_code, Number(row.display_order), Number(row.rate)]);
+      expect(await readOrder()).toEqual([['USD', 0, 130], ['CAD', 1, 210]]);
+
+      expect(await applyServicePriceChange(input)).toEqual({ success: true });
+      expect(await readOrder()).toEqual([['USD', 0, 130], ['CAD', 1, 210]]);
+    });
+
     it('caller: ServiceCatalogService.update (REST) keeps history', async () => {
       const { ServiceCatalogService } = await import('@/lib/api/services/ServiceCatalogService');
       const { serviceId, b2024, b2025 } = await seedWithTwoBooks();
@@ -239,6 +261,25 @@ describe('pricebook catalog pricing: the single writer', () => {
       expect(rows).toContainEqual(['USD', 120, '2025-01-01', book]);
       expect(rows).toContainEqual(['USD', 175, TODAY, null]);
     });
+  });
+
+  it('recovers a retired price only when its owning book is explicitly requested', async () => {
+    const serviceId = await createTestService(context, { service_name: 'Retired snapshot owner', billing_method: 'fixed', default_rate: 100 });
+    const bookId = await makeBook('Retired owner book', TODAY);
+    const ordinary = await createTestService(context, { service_name: 'Retired ordinary', billing_method: 'fixed', default_rate: 100 });
+    await context.db('service_prices').insert([
+      { price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD', rate: 1700, effective_date: TODAY, display_order: 0, price_book_id: bookId, is_retired: true },
+      { price_id: uuidv4(), tenant: context.tenantId, service_id: ordinary, currency_code: 'CAD', rate: 1700, effective_date: TODAY, display_order: 0, price_book_id: null, is_retired: true },
+    ]);
+
+    expect(await loadCatalogAsOf(context.db, context.tenantId, TODAY, null, [serviceId, ordinary]))
+      .not.toContainEqual(expect.objectContaining({ currency: 'CAD', rateMinor: 1700 }));
+    expect(await loadCatalogAsOf(context.db, context.tenantId, TODAY, uuidv4(), [serviceId]))
+      .not.toContainEqual(expect.objectContaining({ currency: 'CAD', rateMinor: 1700 }));
+    expect((await loadCatalogAsOf(context.db, context.tenantId, TODAY, bookId, [serviceId]))
+      .find((row) => row.currency === 'CAD')).toMatchObject(
+        { serviceId, currency: 'CAD', rateMinor: 1700, priceBookId: bookId, fromThisPriceBook: true, provenance: 'this price book' },
+      );
   });
 
   describe('scheduled window never deletes price book rows', () => {

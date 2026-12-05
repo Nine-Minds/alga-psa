@@ -225,5 +225,41 @@ describe('catalog API reads split current from scheduled prices', () => {
     const result = await serviceFor(ProductCatalogService).getById(productId, { tenant: tenantId, userId } as never);
     expect(result).toMatchObject({ service_id: productId, is_active: true, default_rate: 1875 });
     expect(result!.prices?.some((price: any) => price.currency_code === 'USD' && Number(price.rate) === 1875)).toBe(true);
+    const persisted = await table('service_catalog').where({ service_id: productId }).first('default_rate');
+    expect(Number(persisted.default_rate)).toBe(1875);
+  }, HOOK_TIMEOUT);
+
+  it('activates future products and refreshes stored mirrors before sorting the first product list', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const existingBook = await table('catalog_price_books').where({ tenant: tenantId, effective_date: today }).first('price_book_id');
+    const bookId = existingBook?.price_book_id ?? uuidv4();
+    if (!existingBook) await table('catalog_price_books').insert({
+      tenant: tenantId, price_book_id: bookId, name: `Sorted due book ${bookId.slice(0, 8)}`,
+      effective_date: today, status: 'scheduled',
+    });
+    const higherRateId = await seedCatalogEntry({ itemKind: 'product', serviceName: 'Due higher-rate product' });
+    const lowerRateId = await seedCatalogEntry({ itemKind: 'product', serviceName: 'Due lower-rate product' });
+    await table('service_catalog').where({ service_id: higherRateId }).update({
+      default_rate: 0, is_active: false, available_from_price_book_id: bookId,
+      available_from: today, available_requested_active: true,
+    });
+    await table('service_catalog').where({ service_id: lowerRateId }).update({
+      default_rate: 5000, is_active: false, available_from_price_book_id: bookId,
+      available_from: today, available_requested_active: true,
+    });
+    await table('service_prices').insert([
+      { price_id: uuidv4(), tenant: tenantId, service_id: higherRateId, currency_code: 'USD', rate: 2800, effective_date: today, display_order: 0, price_book_id: bookId },
+      { price_id: uuidv4(), tenant: tenantId, service_id: lowerRateId, currency_code: 'USD', rate: 1200, effective_date: today, display_order: 0, price_book_id: bookId },
+    ]);
+
+    const result = await serviceFor(ProductCatalogService).list({ sort: 'default_rate', order: 'asc', page: 1, limit: 25 }, { tenant: tenantId, userId } as never);
+    const dueProducts = result.data.filter((row: any) => [higherRateId, lowerRateId].includes(row.service_id));
+    expect(dueProducts.map((row: any) => [row.service_id, Number(row.default_rate)])).toEqual([
+      [lowerRateId, 1200], [higherRateId, 2800],
+    ]);
+    const stored = await table('service_catalog').whereIn('service_id', [higherRateId, lowerRateId]).select('service_id', 'default_rate', 'is_active');
+    expect(stored.map((row: any) => [row.service_id, Number(row.default_rate), row.is_active]).sort((a: any, b: any) => String(a[0]).localeCompare(String(b[0])))).toEqual([
+      [higherRateId, 2800, true], [lowerRateId, 1200, true],
+    ].sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
   }, HOOK_TIMEOUT);
 });

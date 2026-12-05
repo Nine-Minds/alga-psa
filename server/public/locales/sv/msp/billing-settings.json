@@ -940,7 +940,7 @@
     "emptySearch": "Inga tjänster matchar din sökning.",
     "clearFilters": "Rensa filter",
     "removePrices": {
-      "title": "Ta bort historiska priser",
+      "title": "Dra tillbaka aktuella priser",
       "message": "Detta pensionerar {{retired}} aktuell(a) prisrad(er), behåller {{history}} tidigare historisk(a) prisrad(er), rensar {{cleared}} vanlig(a) framtida prisrad(er) och bevarar {{bookRows}} framtida publicerad(e) prisbokspost(er){{books}}.",
       "confirm": "Ta bort priser"
     }

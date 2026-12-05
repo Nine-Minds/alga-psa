@@ -1445,6 +1445,11 @@ export const createQuoteFromTemplate = withAuth(async (
 
   const { knex } = await createTenantKnex();
 
+  const unresolvedPrice = input.items?.find((item) => item.needs_price === true);
+  if (unresolvedPrice) {
+    throw new Error(`Set an explicit ${unresolvedPrice.service_name ?? 'item'} price in the quote currency before saving. Enter 0 if zero is intentional.`);
+  }
+
   return await withTransaction(knex, async (trx) => {
     const template = await assertQuoteReadAllowedForMutation(
       trx,

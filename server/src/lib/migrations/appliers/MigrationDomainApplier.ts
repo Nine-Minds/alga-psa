@@ -125,64 +125,11 @@ export class MigrationDomainApplier {
   private async finalizePriceBook(migrationJobId: string, context: ApplierContext): Promise<boolean> {
     const priceBook = context.configuration.priceBook;
     if (!priceBook) return false;
-    const db = tenantDb(this.knex, this.tenant);
-    const stagedRateCount = await db.table('catalog_price_book_staged_prices')
-      .where({ migration_job_id: migrationJobId, price_book_id: priceBook.priceBookId })
-      .count<{ count: string }>({ count: '*' }).first();
-    if (Number(stagedRateCount?.count ?? 0) === 0) {
-      const validPriceRows = await db.table('migration_staged_records')
-        .where({ migration_job_id: migrationJobId, entity_type: 'catalog_prices', validation_state: 'valid' })
-        .select('payload');
-      const itemOnly = validPriceRows.length > 0 && validPriceRows.every((row: any) => {
-        const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
-        return payload?.rate_minor == null;
-      });
-      if (itemOnly) {
-        const createdItems = await db.table('migration_record_outcomes as outcome')
-          .join('migration_staged_records as staged', 'staged.migration_staged_record_id', 'outcome.migration_staged_record_id')
-          .where('outcome.migration_job_id', migrationJobId)
-          .where('outcome.tenant', this.tenant)
-          .where('staged.tenant', this.tenant)
-          .where('outcome.action', 'created')
-          .whereIn('staged.entity_type', ['products', 'services'])
-          .select('outcome.target_entity_id', 'staged.payload');
-        for (const row of createdItems as Array<{ target_entity_id: string; payload: unknown }>) {
-          const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload as Record<string, unknown>;
-          const active = payload.is_active;
-          const requestedActive = active === undefined || active === null ? true : ![false, 0, '0', 'false'].includes(active as any);
-          await db.table('service_catalog').where({ tenant: this.tenant, service_id: row.target_entity_id }).update({
-            is_active: requestedActive,
-            available_from_price_book_id: null,
-            available_from: null,
-            available_requested_active: null,
-          });
-        }
-      }
-      await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
-        error: itemOnly
-          ? 'This file created or matched catalog items but contained no prices. No price revision was published; the active price book is unchanged.'
-          : 'No catalog prices could be applied from this revision.',
-        updated_at: this.knex.fn.now(),
-      });
-      return false;
-    }
-    const pending = await db
-      .table('migration_staged_records as s')
-      .where({ 's.migration_job_id': migrationJobId, 's.entity_type': 'catalog_prices', 's.validation_state': 'valid' })
-      .whereNotExists(function applied() {
-        this.select(1)
-          .from('migration_record_outcomes as o')
-          .whereRaw('o.tenant = s.tenant')
-          .whereRaw('o.migration_staged_record_id = s.migration_staged_record_id')
-          .whereIn('o.action', ['created', 'skipped']);
-      })
-      .first();
-    if (pending) return false;
+
     return withTransaction(this.knex, async (trx) => {
-      // The tenant billing lock and book transition serialize same-date
-      // publishers. Canonical rows and default_rate mirrors join that same
-      // transaction, so another connection observes either the old book or
-      // the complete new set.
+      // Item-only and priced imports share the same serialization, cancellation,
+      // and reviewed-identity boundary. The no-price path must not finalize from
+      // stale batch outcomes observed before a competing catalog writer.
       await lockTenantBilling(trx, this.tenant);
       const tx = tenantDb(trx, this.tenant);
       const latestJob = await tx.table('migration_jobs')
@@ -190,12 +137,67 @@ export class MigrationDomainApplier {
         .forUpdate()
         .first('cancel_requested_at', 'reviewed_preview_fingerprint', 'reviewed_catalog_snapshot', 'reviewed_impact_snapshot');
       if (latestJob?.cancel_requested_at) return true;
+
+      const pending = await tx.table('migration_staged_records as s')
+        .where({ 's.migration_job_id': migrationJobId, 's.entity_type': 'catalog_prices', 's.validation_state': 'valid' })
+        .whereNotExists(function applied() {
+          this.select(1)
+            .from('migration_record_outcomes as o')
+            .whereRaw('o.tenant = s.tenant')
+            .whereRaw('o.migration_staged_record_id = s.migration_staged_record_id')
+            .whereIn('o.action', ['created', 'skipped']);
+        })
+        .first();
+      if (pending) return false;
+
+      const staged = await tx.table('catalog_price_book_staged_prices')
+        .where({ migration_job_id: migrationJobId, price_book_id: priceBook.priceBookId })
+        .select('service_id');
+      if (staged.length === 0) {
+        const validPriceRows = await tx.table('migration_staged_records')
+          .where({ migration_job_id: migrationJobId, entity_type: 'catalog_prices', validation_state: 'valid' })
+          .select('payload');
+        const itemOnly = validPriceRows.length > 0 && validPriceRows.every((row: any) => {
+          const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+          return payload?.rate_minor == null;
+        });
+
+        if (itemOnly) {
+          const itemOnlyIds = await this.assertReviewedPriceBookOutcome(trx, migrationJobId, latestJob, context.configuration);
+          const createdItems = await tx.table('migration_record_outcomes as outcome')
+            .join('migration_staged_records as staged', 'staged.migration_staged_record_id', 'outcome.migration_staged_record_id')
+            .where('outcome.migration_job_id', migrationJobId)
+            .where('outcome.tenant', this.tenant)
+            .where('staged.tenant', this.tenant)
+            .where('outcome.action', 'created')
+            .whereIn('staged.entity_type', ['products', 'services'])
+            .select('outcome.target_entity_id', 'staged.payload');
+          for (const row of createdItems as Array<{ target_entity_id: string; payload: unknown }>) {
+            if (!itemOnlyIds.has(String(row.target_entity_id))) continue;
+            const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload as Record<string, unknown>;
+            const active = payload.is_active;
+            const requestedActive = active === undefined || active === null ? true : ![false, 0, '0', 'false'].includes(active as any);
+            await tx.table('service_catalog').where({ tenant: this.tenant, service_id: row.target_entity_id }).update({
+              is_active: requestedActive,
+              available_from_price_book_id: null,
+              available_from: null,
+              available_requested_active: null,
+            });
+          }
+        }
+
+        await tx.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
+          error: itemOnly
+            ? 'This file created or matched catalog items but contained no prices. No price revision was published; the active price book is unchanged.'
+            : 'No catalog prices could be applied from this revision.',
+          updated_at: trx.fn.now(),
+        });
+        return false;
+      }
+
       const itemOnlyIds = await this.assertReviewedPriceBookOutcome(trx, migrationJobId, latestJob, context.configuration);
       // Capture the complete staged item set before publication consumes it.
-      // This is also the set whose prices commit atomically with activation.
-      const pricedItems = new Set((await tx.table('catalog_price_book_staged_prices')
-        .where({ migration_job_id: migrationJobId, price_book_id: priceBook.priceBookId })
-        .distinct('service_id')).map((row: any) => String(row.service_id)));
+      const pricedItems = new Set(staged.map((row: any) => String(row.service_id)));
       await markPriceBookApplied(trx, this.tenant, priceBook.priceBookId, context.actorUserId);
       await publishStagedPriceBookRates(trx, this.tenant, migrationJobId, priceBook.priceBookId);
       const created = await tx.table('migration_record_outcomes as outcome')
@@ -206,35 +208,47 @@ export class MigrationDomainApplier {
         .where('outcome.action', 'created')
         .whereIn('staged.entity_type', ['products', 'services'])
         .select('outcome.target_entity_id', 'staged.payload');
+      const effectiveDate = calendarDateFromSqlDate(priceBook.effectiveDate);
+      const future = effectiveDate > todayCalendarDate();
       for (const row of created as Array<{ target_entity_id: string; payload: unknown }>) {
-        if (!pricedItems.has(row.target_entity_id) && !itemOnlyIds.has(row.target_entity_id)) continue;
+        const serviceId = String(row.target_entity_id);
+        if (!pricedItems.has(serviceId) && !itemOnlyIds.has(serviceId)) continue;
         const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload as Record<string, unknown>;
-        const active = (payload as Record<string, unknown>)?.is_active;
+        const active = payload.is_active;
         const requestedActive = active === undefined || active === null ? true : ![false, 0, '0', 'false'].includes(active as any);
-        const effectiveDate = calendarDateFromSqlDate(priceBook.effectiveDate);
-        const deferred = pricedItems.has(row.target_entity_id) && effectiveDate > todayCalendarDate();
-        await tx.table('service_catalog').where({ service_id: row.target_entity_id }).update({
+        const deferred = pricedItems.has(serviceId) && future;
+        await tx.table('service_catalog').where({ tenant: this.tenant, service_id: serviceId }).update({
           is_active: deferred ? false : requestedActive,
           available_from_price_book_id: deferred ? priceBook.priceBookId : null,
           available_from: deferred ? effectiveDate : null,
           available_requested_active: deferred ? requestedActive : null,
         });
       }
-      const effectiveDate = calendarDateFromSqlDate(priceBook.effectiveDate);
-      if (effectiveDate > todayCalendarDate() && pricedItems.size > 0) {
-        // A withdrawn future book leaves matched products inactive while
-        // retaining their original requested activation. A replacement price
-        // row carries that request forward without creating a duplicate item.
-        await tx.table('service_catalog').where({ tenant: this.tenant })
-          .whereIn('service_id', [...pricedItems])
-          .whereNull('available_from_price_book_id')
-          .whereNotNull('available_requested_active')
-          .update({
+
+      // A withdrawn future publication leaves its matched item inactive and
+      // carries the original requested state. Replacement books can start now
+      // or later; apply that state immediately or bind it to the new date.
+      const retainedRequests = await tx.table('service_catalog')
+        .where({ tenant: this.tenant })
+        .whereIn('service_id', [...pricedItems])
+        .whereNull('available_from_price_book_id')
+        .whereNotNull('available_requested_active')
+        .select('service_id', 'available_requested_active');
+      for (const item of retainedRequests as Array<{ service_id: string; available_requested_active: boolean | null }>) {
+        await tx.table('service_catalog').where({ tenant: this.tenant, service_id: item.service_id }).update(future
+          ? {
             is_active: false,
             available_from_price_book_id: priceBook.priceBookId,
             available_from: effectiveDate,
+          }
+          : {
+            is_active: item.available_requested_active === true,
+            available_from_price_book_id: null,
+            available_from: null,
+            available_requested_active: null,
           });
       }
+
       await tx.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
         price_book_published_at: trx.fn.now(),
         updated_at: trx.fn.now(),

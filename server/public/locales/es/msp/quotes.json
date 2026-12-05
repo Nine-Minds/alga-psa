@@ -267,7 +267,8 @@
     "readOnlyNotice": "Esta cita es de sólo lectura. Para realizar cambios, cree una nueva revisión.",
     "validation": {
       "clientRequired": "Se requiere cliente",
-      "titleRequired": "El título es obligatorio a menos que se cree a partir de una plantilla."
+      "titleRequired": "El título es obligatorio a menos que se cree a partir de una plantilla.",
+      "priceRequired": "Introduzca un precio explícito para {{item}} en la moneda del presupuesto antes de guardar. Introduzca 0 si el cero es intencional."
     },
     "header": {
       "editTemplate": "Editar plantilla de cotización",

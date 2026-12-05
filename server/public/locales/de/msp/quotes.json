@@ -267,7 +267,8 @@
     "readOnlyNotice": "Dieses Angebot ist schreibgeschützt. Um Änderungen vorzunehmen, erstellen Sie eine neue Revision.",
     "validation": {
       "clientRequired": "Kunde ist erforderlich",
-      "titleRequired": "Der Titel ist erforderlich, es sei denn, es wird aus einer Vorlage erstellt"
+      "titleRequired": "Der Titel ist erforderlich, es sei denn, es wird aus einer Vorlage erstellt",
+      "priceRequired": "Geben Sie vor dem Speichern einen expliziten Preis in der Angebotswährung ein. Geben Sie 0 ein, wenn null beabsichtigt ist."
     },
     "header": {
       "editTemplate": "Angebotsvorlage bearbeiten",

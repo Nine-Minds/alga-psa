@@ -260,23 +260,38 @@ export async function planCatalogPrices(
       : 'not set';
     return `${description} · Current ${currency} price: ${formatted}`;
   });
-  const groups = new Map<string, string[]>();
+  const groups = new Map<string, Array<{ packageRecordId: string; sourceRow: number; currency: string }>>();
   for (const row of pendingPrices) {
     const currency = resolvedCurrency(row);
     const resolution = resolutions.get(row.packageRecordId);
     if (!currency || !resolution) continue;
     const key = catalogPriceRowKey(resolution, resolution.outcome === 'create' ? '' : currency);
     if (!key) continue;
-    groups.set(key, [...(groups.get(key) ?? []), row.packageRecordId]);
+    groups.set(key, [...(groups.get(key) ?? []), {
+      packageRecordId: row.packageRecordId,
+      sourceRow: sourceRowOf(row.sourceRecordId),
+      currency,
+    }]);
   }
   const duplicateRows = new Map<string, number[]>();
   for (const members of groups.values()) {
-    const rowNumbers = members.map((id) => sourceRowOf(prices.find((row) => row.packageRecordId === id)!.sourceRecordId));
+    const rowNumbers = members.map((member) => member.sourceRow);
     // A single source row may deliberately carry one new item's prices in
-    // several currencies. Distinct source rows proposing the same new item
-    // would instead create competing identities, regardless of currency.
-    if (new Set(rowNumbers).size < 2) continue;
-    for (const id of members) duplicateRows.set(id, rowNumbers);
+    // several currencies. Distinct source rows propose competing identities
+    // regardless of currency; same-row duplicates only collide per currency.
+    const duplicateMembers = new Set<string>();
+    if (new Set(rowNumbers).size > 1) {
+      for (const member of members) duplicateMembers.add(member.packageRecordId);
+    } else {
+      const byCurrency = new Map<string, typeof members>();
+      for (const member of members) byCurrency.set(member.currency, [...(byCurrency.get(member.currency) ?? []), member]);
+      for (const sameCurrency of byCurrency.values()) {
+        if (sameCurrency.length > 1) sameCurrency.forEach((member) => duplicateMembers.add(member.packageRecordId));
+      }
+    }
+    for (const member of members) {
+      if (duplicateMembers.has(member.packageRecordId)) duplicateRows.set(member.packageRecordId, rowNumbers);
+    }
   }
 
   // ---- one plan row per staged price row
@@ -322,7 +337,15 @@ export async function planCatalogPrices(
       continue;
     }
     if (priceError.error === 'price_columns_conflict') {
-      const message = PRICE_ERROR_MESSAGES.price_columns_conflict;
+      const conflictingAmounts = prices
+        .filter((candidate) => sourceRowOf(candidate.sourceRecordId) === base.sourceRow)
+        .map((candidate) => readPriceExtension(candidate.payload.extension_json))
+        .filter((extension) => extension.error === 'price_columns_conflict' && extension.text !== null)
+        .map((extension) => extension.text as string);
+      const amountDetail = conflictingAmounts.length > 0
+        ? ` Conflicting source amounts: ${[...new Set(conflictingAmounts)].join(' / ')}.`
+        : '';
+      const message = `${PRICE_ERROR_MESSAGES.price_columns_conflict}${amountDetail}`;
       rows.push({ ...base, outcome: 'conflict', code: 'CATALOG_PRICE_COLUMN_CONFLICT', message });
       addBlock(row, 'CATALOG_PRICE_COLUMN_CONFLICT', message);
       continue;

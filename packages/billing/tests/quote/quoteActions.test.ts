@@ -625,7 +625,8 @@ describe('quoteActions', () => {
       ...base,
       items: [{ local_id: 'explicit-zero', description: 'Foreign-only item', quantity: 1, unit_price: 0, service_name: 'Foreign-only item', needs_price: false }],
     } as any);
-    expect(explicitResult).toMatchObject({ quote_id: QUOTE_ID });
+    expect(explicitResult).toHaveProperty('quote_id');
+    expect(explicitResult).not.toHaveProperty('actionError');
     expect(QuoteItem.create).toHaveBeenCalledWith(
       mockTrx, TENANT_ID, expect.objectContaining({ unit_price: 0 }),
     );
