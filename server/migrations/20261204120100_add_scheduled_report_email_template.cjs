@@ -14,6 +14,7 @@ const { getTemplate, SUBTYPE_NAME, TEMPLATE_NAME } = require('./utils/templates/
 const CATEGORY_NAME = 'Reports';
 
 exports.up = async function up(knex) {
+  // migration-lint: allow 5 - inserts exactly one global notification category and one subtype by name (upsert on the natural key); the row count is a literal 1, not a function of table size, so there is nothing to batch
   const [category] = await knex('notification_categories')
     .insert({
       name: CATEGORY_NAME,
@@ -25,6 +26,7 @@ exports.up = async function up(knex) {
     .merge({ description: knex.raw('excluded.description') })
     .returning('*');
 
+  // migration-lint: allow 5 - the single subtype row for this template, upserted on (category_id, name); bounded by that one literal, not by table size
   await knex('notification_subtypes')
     .insert({
       category_id: category.id,
