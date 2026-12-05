@@ -2,7 +2,7 @@ import 'server-only';
 
 import { checkAccountManagementPermission } from '@alga-psa/auth/actions/permission-actions';
 import { isExperimentalFeatureEnabled } from '@alga-psa/tenancy/actions/tenant-settings-actions/tenantSettingsActions';
-import { getCurrentUser, getCurrentUserPermissions, getUserPreferencesBatch } from '@alga-psa/user-composition/actions';
+import { getCurrentUser, getCurrentUserPermissions, getUserAvatarUrlAction, getUserPreferencesBatch } from '@alga-psa/user-composition/actions';
 import { KEYBOARD_SHORTCUTS_PREFERENCE_KEY, migrateShortcutPreferences } from '@alga-psa/ui/keyboard-shortcuts';
 import { DATA_TABLE_PAGE_SIZES_PREFERENCE_KEY, type DataTablePageSizes } from '@alga-psa/ui/components/DataTablePreferences';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -20,6 +20,16 @@ export function loadDirectoryShell(userId: string, tenant: string, selfHost: Pro
     DATA_TABLE_PAGE_SIZES_PREFERENCE_KEY,
   ]).catch((): Record<string, unknown> => ({}));
 
+  const identity = getCurrentUser().then((user) => user && ({
+      user_id: user.user_id,
+      user_type: user.user_type,
+      tenant: user.tenant,
+      contact_id: user.contact_id,
+      email: user.email,
+      first_name: user.first_name,
+      last_name: user.last_name,
+    })).catch(() => null);
+
   const licenseStatus = selfHost
     .then(async (isSelfHost) => (isSelfHost ? await getLicenseStatus() : null))
     .catch(() => null);
@@ -35,15 +45,12 @@ export function loadDirectoryShell(userId: string, tenant: string, selfHost: Pro
     jobMetrics: getQueueMetricsAction().catch(() => null),
     platformNotices: getActivePlatformNotifications().catch(() => []),
     integrationHealth: getIntegrationHealthAlerts().catch(() => []),
-    identity: getCurrentUser().then((user) => user && ({
-      user_id: user.user_id,
-      user_type: user.user_type,
-      tenant: user.tenant,
-      contact_id: user.contact_id,
-      email: user.email,
-      first_name: user.first_name,
-      last_name: user.last_name,
-    })).catch(() => null),
+    identity,
+    // The header's avatar. The MSP layout only builds this shell for a licensed session, so it can start
+    // now rather than behind the identity; the hook uses it only when it names the same user and tenant.
+    userAvatar: getUserAvatarUrlAction(userId, tenant)
+      .then((url) => ({ userId, tenant, url }))
+      .catch(() => null),
     canManageAccount: checkAccountManagementPermission().catch(() => false),
     permissions: getCurrentUserPermissions().catch(() => []),
     // One status read serves the sidebar flag and seeds the license banner, which would otherwise

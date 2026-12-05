@@ -543,7 +543,8 @@ export default function Header({
   // Use SWR hooks for avatar - only one will be active based on user type
   const { avatarUrl: userAvatarUrl } = useUserAvatar(
     isLicensedUserType(userData?.user_type) ? userData?.user_id : undefined,
-    isLicensedUserType(userData?.user_type) ? userData?.tenant : undefined
+    isLicensedUserType(userData?.user_type) ? userData?.tenant : undefined,
+    directoryShell?.userAvatar,
   );
   const { avatarUrl: contactAvatarUrl } = useContactAvatar(
     userData?.user_type === 'client' ? userData?.contact_id ?? undefined : undefined,
