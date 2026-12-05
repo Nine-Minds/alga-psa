@@ -4,7 +4,7 @@ import {
   isArNonReceivableStatus,
   reportAgingBucketFor,
   type ArAgingReportInvoice,
-} from '@alga-psa/shared/billingClients/billingProfileAr';
+} from '@alga-psa/shared/billingClients/arAgingReport';
 
 /**
  * The five-bucket ager the AR aging report runs on.
@@ -142,6 +142,7 @@ describe('buildArAgingSections', () => {
     );
     expect(section.clients[0].clientName).toBe('client-1');
   });
+
 });
 
 /**

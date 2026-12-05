@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildArAgingCsv, type ArAgingCsvLabels } from '../src/components/reports/arAgingCsv';
-import type { ArAgingCurrencySection } from '@alga-psa/shared/billingClients/billingProfileAr';
+import type { ArAgingCurrencySection } from '@alga-psa/shared/billingClients/arAgingReport';
 
 const LABELS: ArAgingCsvLabels = {
   client: 'Client',

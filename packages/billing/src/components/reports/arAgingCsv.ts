@@ -1,5 +1,5 @@
 import { unparseCSV } from '@alga-psa/core';
-import type { ArAgingCurrencySection } from '@alga-psa/shared/billingClients/billingProfileAr';
+import type { ArAgingCurrencySection } from '@alga-psa/shared/billingClients/arAgingReport';
 
 /**
  * The AR aging report as CSV: one row per client × currency plus a totals row

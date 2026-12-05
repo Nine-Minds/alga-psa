@@ -15,12 +15,15 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+// The import-free sibling, never `billingProfileAr` itself: that module imports
+// @alga-psa/db, and a value import from a 'use client' file puts knex (and `fs`)
+// in the browser bundle, which fails the build for every /msp page.
 import {
   AR_AGING_BUCKET_KEYS,
   type ArAgingBucketKey,
   type ArAgingClientRow,
   type ArAgingCurrencySection,
-} from '@alga-psa/shared/billingClients/billingProfileAr';
+} from '@alga-psa/shared/billingClients/arAgingReport';
 import { getArAgingReport, type ArAgingReport as ArAgingReportPayload } from '../../actions/arAgingReportActions';
 import { buildArAgingCsv, type ArAgingCsvLabels } from './arAgingCsv';
 
@@ -364,7 +367,7 @@ export default function ArAgingReport() {
           <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
             {t('arAging.description', {
               defaultValue:
-                'Outstanding invoice balances per client, aged from each invoice’s due date, net of applied credit and completed payments.',
+                'Outstanding invoice balances per client, aged from each invoice’s due date, net of applied credit and payments received. Refunds and reversals put the money back on the balance.',
             })}
           </p>
         </div>

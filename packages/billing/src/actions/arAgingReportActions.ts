@@ -12,12 +12,12 @@ import {
   reportingActionErrorFrom,
   type ReportingActionError,
 } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
+import { whereInvoiceIsReceivable } from '@alga-psa/shared/billingClients/billingProfileAr';
 import {
   buildArAgingSections,
-  whereInvoiceIsReceivable,
   type ArAgingCurrencySection,
   type ArAgingReportInvoice,
-} from '@alga-psa/shared/billingClients/billingProfileAr';
+} from '@alga-psa/shared/billingClients/arAgingReport';
 
 export type {
   ArAgingBucketKey,
@@ -25,7 +25,7 @@ export type {
   ArAgingClientRow,
   ArAgingCurrencySection,
   ArAgingInvoiceRow,
-} from '@alga-psa/shared/billingClients/billingProfileAr';
+} from '@alga-psa/shared/billingClients/arAgingReport';
 
 /**
  * Accounts receivable aging per client: what each client owes, split by how
