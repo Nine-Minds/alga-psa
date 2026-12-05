@@ -1754,7 +1754,7 @@
         "sync": {
           "title": "Sincronización y automatización",
           "description": "Importe activos de todos los clientes asignados a la vez y manténgalos actualizados automáticamente. Asignar una empresa o un diseño solo configura la integración: los activos aparecen únicamente tras una importación.",
-          "summary": "{{created}} creados · {{updated}} actualizados · {{skipped}} omitidos · {{failed}} con error",
+          "summaryAssets": "Activos: {{created}} creados · {{updated}} actualizados · {{skipped}} omitidos · {{failed}} con error",
           "toastErrorTitle": "Error de sincronización de Hudu",
           "importDoneTitle": "Importación de Hudu finalizada",
           "syncDoneTitle": "Sincronización de Hudu finalizada",

@@ -296,6 +296,10 @@ Every reader of that summary reports the phases separately: the "Sync &
 automation" card labels the asset counters as assets and adds a line per phase
 (a run that created 40 contacts must not read "0 created"), and the job handler
 logs the phase counters too, since an unattended run is the one nobody watches.
+**Every** reader means the finish toast as well — it prints the same per-phase
+sentences the card does, because "Sync all" runs the contact and KB phases and
+an asset-only toast claimed "0 created" over a run that had just created 40
+contacts, contradicting the card it sat on top of.
 
 **A phase-scoped run never rewrites another phase's report.** `settings.last_sync`
 is one blob read by one card, so "sync contacts now" (`phases.assets = false`)

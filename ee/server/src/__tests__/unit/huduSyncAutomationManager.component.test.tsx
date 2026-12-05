@@ -9,11 +9,15 @@
  * an asset run with zeroes.
  */
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import HuduSyncAutomationManager from '@ee/components/settings/integrations/hudu/HuduSyncAutomationManager';
 
-const { getStatusMock } = vi.hoisted(() => ({ getStatusMock: vi.fn() }));
+const { getStatusMock, syncAllMock, toastMock } = vi.hoisted(() => ({
+  getStatusMock: vi.fn(),
+  syncAllMock: vi.fn(),
+  toastMock: vi.fn(),
+}));
 
 vi.mock('@ee/lib/actions/integrations/huduActions', () => ({
   getHuduConnectionStatus: getStatusMock,
@@ -22,10 +26,10 @@ vi.mock('@ee/lib/actions/integrations/huduActions', () => ({
 vi.mock('@ee/lib/actions/integrations/huduTenantSyncActions', () => ({
   importAllHuduClients: vi.fn(),
   setHuduAutoSync: vi.fn(),
-  syncAllHuduClients: vi.fn(),
+  syncAllHuduClients: syncAllMock,
 }));
 
-vi.mock('@alga-psa/ui/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
+vi.mock('@alga-psa/ui/hooks/use-toast', () => ({ useToast: () => ({ toast: toastMock }) }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: Record<string, unknown>) => {
@@ -94,6 +98,17 @@ const contactCounts = {
   stale: 0,
   conflicts: 0,
   needsReview: 1,
+  failed: 0,
+};
+
+const kbCounts = {
+  created: 5,
+  updated: 2,
+  pushedCreated: 1,
+  pushedUpdated: 0,
+  skipped: 3,
+  stale: 0,
+  conflicts: 0,
   failed: 0,
 };
 
@@ -179,5 +194,30 @@ describe('HuduSyncAutomationManager last-run report', () => {
     render(<HuduSyncAutomationManager />);
 
     expect(await screen.findByText('No tenant-wide run yet.')).toBeTruthy();
+  });
+
+  it('the finish toast reports every phase the run covered', async () => {
+    getStatusMock.mockResolvedValue({ success: true, data: status({}) });
+    syncAllMock.mockResolvedValue({
+      success: true,
+      data: {
+        ...assetRun,
+        contacts: contactCounts,
+        kb: kbCounts,
+        phases: { assets: true, contacts: true, kb: true },
+      },
+    });
+
+    render(<HuduSyncAutomationManager />);
+    fireEvent.click(await screen.findByText('Sync all'));
+
+    await waitFor(() => expect(toastMock).toHaveBeenCalled());
+    const { description } = toastMock.mock.calls.at(-1)?.[0] as { description: string };
+    // "Sync all" runs the contact and KB phases too. A toast carrying only the
+    // asset counters claimed "0 created" over a run that had just created 12
+    // contacts, and disagreed with the card underneath it.
+    expect(description).toContain('Assets: 31 created');
+    expect(description).toContain('Contacts: 12 created');
+    expect(description).toContain('Knowledge base: 5 imported');
   });
 });

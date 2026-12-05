@@ -1754,7 +1754,7 @@
         "sync": {
           "title": "Synkronisering och automatisering",
           "description": "Importera tillgångar för alla mappade kunder samtidigt och håll dem automatiskt uppdaterade. Mappning av ett företag eller en layout konfigurerar bara integrationen – tillgångar visas först efter en import.",
-          "summary": "{{created}} skapade · {{updated}} uppdaterade · {{skipped}} överhoppade · {{failed}} misslyckade",
+          "summaryAssets": "Tillgångar: {{created}} skapade · {{updated}} uppdaterade · {{skipped}} överhoppade · {{failed}} misslyckade",
           "toastErrorTitle": "Hudu-synkroniseringsfel",
           "importDoneTitle": "Hudu-importen är klar",
           "syncDoneTitle": "Hudu-synkroniseringen är klar",

@@ -20,6 +20,11 @@ import type { HuduTenantSyncActionResult } from '../../../../lib/actions/integra
 
 const SYNCING_POLL_MS = 4000;
 
+/** The run summary both the toast and the card report, and its phase counters. */
+type HuduRunSummary = NonNullable<HuduConnectionStatusData['lastSync']>;
+type HuduContactCounts = NonNullable<HuduRunSummary['contacts']>;
+type HuduKbCounts = NonNullable<HuduRunSummary['kb']>;
+
 // The EE tsconfig is non-strict, so `!result.success` alone does not narrow.
 function isSyncFailure(
   result: HuduTenantSyncActionResult
@@ -58,16 +63,56 @@ export default function HuduSyncAutomationManager() {
     return () => clearInterval(timer);
   }, [runInFlight, loadStatus]);
 
-  const summaryText = useCallback(
-    (data: NonNullable<HuduTenantSyncActionResult & { success: true }>['data']) =>
-      t('integrations.hudu.settings.sync.summary', {
-        defaultValue: '{{created}} created · {{updated}} updated · {{skipped}} skipped · {{failed}} failed',
-        created: data.items_created,
-        updated: data.items_updated,
-        skipped: data.items_skipped,
-        failed: data.items_failed,
+  const contactLine = useCallback(
+    (contacts: HuduContactCounts) =>
+      t('integrations.hudu.settings.sync.lastRunContacts', {
+        defaultValue:
+          'Contacts: {{created}} created · {{updated}} updated · {{pushed}} sent to Hudu · {{review}} to review · {{failed}} failed',
+        created: contacts.created,
+        updated: contacts.updated,
+        pushed: contacts.pushedCreated + contacts.pushedUpdated,
+        review: contacts.needsReview ?? 0,
+        failed: contacts.failed,
       }),
     [t]
+  );
+
+  const kbLine = useCallback(
+    (kb: HuduKbCounts) =>
+      t('integrations.hudu.settings.sync.lastRunKb', {
+        defaultValue:
+          'Knowledge base: {{created}} imported · {{updated}} updated · {{pushed}} sent to Hudu · {{failed}} failed',
+        created: kb.created,
+        updated: kb.updated,
+        pushed: kb.pushedCreated + kb.pushedUpdated,
+        failed: kb.failed,
+      }),
+    [t]
+  );
+
+  /**
+   * What the run did, phase by phase — the same sentences the card below
+   * prints. "Sync all" runs the contact and KB phases too, so a toast carrying
+   * only the asset counters claimed "0 created" over a run that had just
+   * created 40 contacts, and disagreed with the card it sat on top of.
+   */
+  const summaryText = useCallback(
+    (data: NonNullable<HuduTenantSyncActionResult & { success: true }>['data']) => {
+      const lines = [
+        t('integrations.hudu.settings.sync.summaryAssets', {
+          defaultValue:
+            'Assets: {{created}} created · {{updated}} updated · {{skipped}} skipped · {{failed}} failed',
+          created: data.items_created,
+          updated: data.items_updated,
+          skipped: data.items_skipped,
+          failed: data.items_failed,
+        }),
+      ];
+      if (data.contacts) lines.push(contactLine(data.contacts));
+      if (data.kb) lines.push(kbLine(data.kb));
+      return lines.join(' — ');
+    },
+    [t, contactLine, kbLine]
   );
 
   const handleImportAll = () => {
@@ -179,31 +224,8 @@ export default function HuduSyncAutomationManager() {
     const last = status?.lastSync;
     if (!last) return null;
     const lines: string[] = [];
-    if (last.contacts) {
-      lines.push(
-        t('integrations.hudu.settings.sync.lastRunContacts', {
-          defaultValue:
-            'Contacts: {{created}} created · {{updated}} updated · {{pushed}} sent to Hudu · {{review}} to review · {{failed}} failed',
-          created: last.contacts.created,
-          updated: last.contacts.updated,
-          pushed: last.contacts.pushedCreated + last.contacts.pushedUpdated,
-          review: last.contacts.needsReview ?? 0,
-          failed: last.contacts.failed,
-        })
-      );
-    }
-    if (last.kb) {
-      lines.push(
-        t('integrations.hudu.settings.sync.lastRunKb', {
-          defaultValue:
-            'Knowledge base: {{created}} imported · {{updated}} updated · {{pushed}} sent to Hudu · {{failed}} failed',
-          created: last.kb.created,
-          updated: last.kb.updated,
-          pushed: last.kb.pushedCreated + last.kb.pushedUpdated,
-          failed: last.kb.failed,
-        })
-      );
-    }
+    if (last.contacts) lines.push(contactLine(last.contacts));
+    if (last.kb) lines.push(kbLine(last.kb));
     return lines.length > 0 ? lines : null;
   };
 

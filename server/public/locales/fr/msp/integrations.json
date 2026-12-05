@@ -1754,7 +1754,7 @@
         "sync": {
           "title": "Synchronisation et automatisation",
           "description": "Importez les actifs de tous les clients associés en une seule fois et maintenez-les à jour automatiquement. Associer une entreprise ou une mise en page configure uniquement l'intégration — les actifs n'apparaissent qu'après un import.",
-          "summary": "{{created}} créés · {{updated}} mis à jour · {{skipped}} ignorés · {{failed}} en échec",
+          "summaryAssets": "Actifs : {{created}} créés · {{updated}} mis à jour · {{skipped}} ignorés · {{failed}} en échec",
           "toastErrorTitle": "Erreur de synchronisation Hudu",
           "importDoneTitle": "Import Hudu terminé",
           "syncDoneTitle": "Synchronisation Hudu terminée",

@@ -1754,7 +1754,7 @@
         "sync": {
           "title": "Synchronisatie en automatisering",
           "description": "Importeer assets voor alle gekoppelde klanten in één keer en houd ze automatisch up-to-date. Het koppelen van een bedrijf of lay-out configureert alleen de integratie — assets verschijnen pas na een import.",
-          "summary": "{{created}} aangemaakt · {{updated}} bijgewerkt · {{skipped}} overgeslagen · {{failed}} mislukt",
+          "summaryAssets": "Assets: {{created}} aangemaakt · {{updated}} bijgewerkt · {{skipped}} overgeslagen · {{failed}} mislukt",
           "toastErrorTitle": "Hudu-synchronisatiefout",
           "importDoneTitle": "Hudu-import voltooid",
           "syncDoneTitle": "Hudu-synchronisatie voltooid",

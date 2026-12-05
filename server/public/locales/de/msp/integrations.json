@@ -1754,7 +1754,7 @@
         "sync": {
           "title": "Synchronisierung & Automatisierung",
           "description": "Importieren Sie Assets für alle zugeordneten Kunden auf einmal und halten Sie sie automatisch aktuell. Das Zuordnen eines Unternehmens oder Layouts konfiguriert nur die Integration – Assets erscheinen erst nach einem Import.",
-          "summary": "{{created}} erstellt · {{updated}} aktualisiert · {{skipped}} übersprungen · {{failed}} fehlgeschlagen",
+          "summaryAssets": "Assets: {{created}} erstellt · {{updated}} aktualisiert · {{skipped}} übersprungen · {{failed}} fehlgeschlagen",
           "toastErrorTitle": "Hudu-Synchronisierungsfehler",
           "importDoneTitle": "Hudu-Import abgeschlossen",
           "syncDoneTitle": "Hudu-Synchronisierung abgeschlossen",

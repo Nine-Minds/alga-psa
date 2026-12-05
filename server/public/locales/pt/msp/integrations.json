@@ -1754,7 +1754,7 @@
         "sync": {
           "title": "Sincronização e automação",
           "description": "Importe ativos de todos os clientes mapeados de uma só vez e mantenha-os atualizados automaticamente. Mapear uma empresa ou layout apenas configura a integração — os ativos só aparecem após uma importação.",
-          "summary": "{{created}} criados · {{updated}} atualizados · {{skipped}} ignorados · {{failed}} com falha",
+          "summaryAssets": "Ativos: {{created}} criados · {{updated}} atualizados · {{skipped}} ignorados · {{failed}} com falha",
           "toastErrorTitle": "Erro de sincronização do Hudu",
           "importDoneTitle": "Importação do Hudu concluída",
           "syncDoneTitle": "Sincronização do Hudu concluída",
