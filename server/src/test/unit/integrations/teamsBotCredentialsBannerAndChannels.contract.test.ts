@@ -12,7 +12,7 @@ function readLocale(locale: string): string {
   return readRepoFile(`server/public/locales/${locale}/msp/integrations.json`);
 }
 
-const LOCALES = ['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'xx', 'yy'];
+const LOCALES = ['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy'];
 
 describe('Teams bot credentials banner and notification channel contracts', () => {
   it('T081: shows the missing bot-connector-credentials banner only while active and unconfigured, wired to diagnostics guidance', () => {
@@ -30,11 +30,21 @@ describe('Teams bot credentials banner and notification channel contracts', () =
     expect(uiSource).toContain('integrations.teams.settings.botCredentialsBanner.hint');
     expect(uiSource).toContain('TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD');
 
-    // The flag flows from the settings actions through the shared contract.
+    // Profile-mode copy points at the selected Microsoft profile instead of the
+    // environment variables an appliance admin cannot set.
+    expect(uiSource).toContain("currentIntegration?.botCredentialSource === 'env_then_profile'");
+    expect(uiSource).toContain('integrations.teams.settings.botCredentialsBanner.profileMessage');
+
+    // The flag and the source flow from both settings-action mirrors through the
+    // shared contract, each computed by the same rules as the runtime resolver.
     expect(contractsSource).toContain('botConnectorConfigured: boolean');
-    expect(sharedActionsSource).toContain('botConnectorConfigured: isBotConnectorConfiguredFromEnv()');
-    expect(eeActionsSource).toContain("import { isBotConnectorConfigured } from '../../teams/bot/teamsBotConnector'");
-    expect(eeActionsSource).toContain('botConnectorConfigured: isBotConnectorConfigured()');
+    expect(contractsSource).toContain('botCredentialSource: TeamsBotCredentialSourceMode');
+    for (const source of [sharedActionsSource, eeActionsSource]) {
+      expect(source).toContain('botConnectorConfigured: botConnector.configured');
+      expect(source).toContain('resolveTeamsBotConnectorStatus');
+    }
+    expect(sharedActionsSource).toContain('botCredentialSource: botConnector.source');
+    expect(eeActionsSource).toContain('botCredentialSource: botConnector.credentialSource');
   });
 
   it('T081: banner and channel translations exist in every locale', () => {
@@ -44,6 +54,10 @@ describe('Teams bot credentials banner and notification channel contracts', () =
       expect(settings.botCredentialsBanner, `${locale} botCredentialsBanner`).toBeTruthy();
       expect(typeof settings.botCredentialsBanner.message, `${locale} banner message`).toBe('string');
       expect(typeof settings.botCredentialsBanner.hint, `${locale} banner hint`).toBe('string');
+      expect(
+        typeof settings.botCredentialsBanner.profileMessage,
+        `${locale} banner profileMessage`
+      ).toBe('string');
 
       const channel = settings.notifications.channel;
       expect(channel, `${locale} notifications channel`).toBeTruthy();

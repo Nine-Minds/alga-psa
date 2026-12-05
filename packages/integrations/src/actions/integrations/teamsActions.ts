@@ -5,7 +5,10 @@ import { withAuth } from '@alga-psa/auth/withAuth';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { getTeamsAvailability } from '../../lib/teamsAvailability';
-import { isBotConnectorConfiguredFromEnv } from '../../lib/teamsBotConnector';
+import {
+  resolveTeamsBotConnectorStatus,
+  type TeamsBotConnectorStatus,
+} from '../../lib/teamsBotConnector';
 import { DEFAULT_MICROSOFT_GRAPH_BASE_URL, DEFAULT_MICROSOFT_LOGIN_BASE_URL,
   getMicrosoftGraphBaseUrl, getMicrosoftTokenUrl } from '@alga-psa/shared/services/email/microsoftGraphEndpoints';
 import { getMicrosoftProfileReadiness } from './providerReadiness';
@@ -223,7 +226,7 @@ async function fetchMicrosoftGraphAppToken(params: {
 // a conscious admin decision. Mirrors the EE teamsActions list.
 const TEAMS_CAPABILITIES_OPT_IN: readonly TeamsCapability[] = ['group_chat_bot', 'channel_bot', 'guest_ticket_submission'];
 
-function defaultTeamsIntegrationState() {
+function defaultTeamsIntegrationState(botConnector: TeamsBotConnectorStatus) {
   return {
     selectedProfileId: null,
     installStatus: 'not_configured' as TeamsInstallStatus,
@@ -242,15 +245,17 @@ function defaultTeamsIntegrationState() {
     sendMeetingInvites: true,
     downloadRecordings: false,
     exposeRecordingsInPortal: false,
-    botConnectorConfigured: isBotConnectorConfiguredFromEnv(),
+    botConnectorConfigured: botConnector.configured,
+    botCredentialSource: botConnector.source,
   };
 }
 
 function mapTeamsIntegrationRow(
-  row?: TeamsIntegrationRow | null
+  row: TeamsIntegrationRow | null | undefined,
+  botConnector: TeamsBotConnectorStatus
 ): NonNullable<TeamsIntegrationStatusResponse['integration']> {
   if (!row) {
-    return defaultTeamsIntegrationState();
+    return defaultTeamsIntegrationState(botConnector);
   }
 
   return {
@@ -275,7 +280,8 @@ function mapTeamsIntegrationRow(
     sendMeetingInvites: row.send_meeting_invites !== false,
     downloadRecordings: Boolean(row.download_recordings),
     exposeRecordingsInPortal: Boolean(row.expose_recordings_in_portal),
-    botConnectorConfigured: isBotConnectorConfiguredFromEnv(),
+    botConnectorConfigured: botConnector.configured,
+    botCredentialSource: botConnector.source,
   };
 }
 
@@ -392,7 +398,7 @@ async function getTeamsIntegrationStatusImpl(
     const row = await getTeamsIntegrationRow(knex, tenant);
     return {
       success: true,
-      integration: mapTeamsIntegrationRow(row),
+      integration: mapTeamsIntegrationRow(row, await resolveTeamsBotConnectorStatus({ knex, tenant })),
     };
   } catch (err: any) {
     return { success: false, error: teamsActionErrorMessage(err, 'Failed to load Teams integration settings') };
@@ -409,7 +415,10 @@ async function getTeamsIntegrationExecutionStateImpl(
 
   const { knex } = await createTenantKnex();
   const row = await getTeamsIntegrationRow(knex, tenant);
-  const integration = mapTeamsIntegrationRow(row);
+  const integration = mapTeamsIntegrationRow(
+    row,
+    await resolveTeamsBotConnectorStatus({ knex, tenant })
+  );
 
   return {
     selectedProfileId: integration.selectedProfileId,
@@ -448,9 +457,10 @@ async function saveTeamsIntegrationSettingsImpl(
     const db = tenantDb(knex, tenant);
 
     const existing = await getTeamsIntegrationRow(knex, tenant);
+    const botConnector = await resolveTeamsBotConnectorStatus({ knex, tenant });
     const next = {
-      ...defaultTeamsIntegrationState(),
-      ...mapTeamsIntegrationRow(existing),
+      ...defaultTeamsIntegrationState(botConnector),
+      ...mapTeamsIntegrationRow(existing, botConnector),
     };
 
     const selectedProfileId =
@@ -569,7 +579,9 @@ async function saveTeamsIntegrationSettingsImpl(
 
     return {
       success: true,
-      integration: mapTeamsIntegrationRow(row),
+      // Re-resolved: the save may have changed which profile supplies the
+      // credentials, so the banner must reflect the row just written.
+      integration: mapTeamsIntegrationRow(row, await resolveTeamsBotConnectorStatus({ knex, tenant })),
     };
   } catch (err: any) {
     return { success: false, error: teamsActionErrorMessage(err, 'Failed to save Teams integration settings') };

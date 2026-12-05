@@ -4011,7 +4011,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Führen Sie unten die Diagnose aus, um Details zu erhalten.",
-          "message": "Der Teams-Bot kann nicht antworten: Die Bot-Connector-Anmeldedaten (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) sind auf dem Server nicht konfiguriert."
+          "message": "Der Teams-Bot kann nicht antworten: Die Bot-Connector-Anmeldedaten (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) sind auf dem Server nicht konfiguriert.",
+          "profileMessage": "Der Teams-Bot kann nicht antworten: Das für Teams ausgewählte Microsoft-Profil liefert keine Bot-Anmeldedaten. Wählen Sie ein Profil mit Client-ID, Verzeichnis-ID (Mandanten-ID) und Clientgeheimnis aus."
         },
         "wizard": {
           "title": "Geführte Teams-Einrichtung",

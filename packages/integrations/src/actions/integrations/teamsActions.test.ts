@@ -313,6 +313,7 @@ describe('Teams integration actions', () => {
 	        lastError: null,
 	        ...DEFAULT_MEETING_SETTINGS,
 	        botConnectorConfigured: false,
+	        botCredentialSource: 'env',
 	      },
 	    });
 
@@ -352,6 +353,7 @@ describe('Teams integration actions', () => {
 	        lastError: null,
 	        ...DEFAULT_MEETING_SETTINGS,
 	        botConnectorConfigured: false,
+	        botCredentialSource: 'env',
 	      },
 	    });
 
@@ -651,6 +653,7 @@ describe('Teams integration actions', () => {
 	        lastError: null,
 	        ...DEFAULT_MEETING_SETTINGS,
 	        botConnectorConfigured: false,
+	        botCredentialSource: 'env',
 	      },
 	    });
   });
@@ -801,6 +804,7 @@ describe('Teams integration actions', () => {
 	        lastError: null,
 	        ...DEFAULT_MEETING_SETTINGS,
 	        botConnectorConfigured: false,
+	        botCredentialSource: 'env',
 	      },
 	    });
     expect(microsoftConsumerBindings).toEqual([

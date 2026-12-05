@@ -958,10 +958,15 @@ export function TeamsIntegrationSettings() {
       {isActive && currentIntegration?.botConnectorConfigured === false ? (
         <Alert id="teams-bot-credentials-banner" variant="warning">
           <AlertDescription>
-            {t('integrations.teams.settings.botCredentialsBanner.message', {
-              defaultValue:
-                'The Teams bot cannot reply: bot connector credentials (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) are not configured on the server.',
-            })}{' '}
+            {currentIntegration?.botCredentialSource === 'env_then_profile'
+              ? t('integrations.teams.settings.botCredentialsBanner.profileMessage', {
+                  defaultValue:
+                    'The Teams bot cannot reply: the Microsoft profile selected for Teams does not supply bot credentials. Select a profile with a client ID, directory (tenant) ID and client secret.',
+                })
+              : t('integrations.teams.settings.botCredentialsBanner.message', {
+                  defaultValue:
+                    'The Teams bot cannot reply: bot connector credentials (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) are not configured on the server.',
+                })}{' '}
             {t('integrations.teams.settings.botCredentialsBanner.hint', {
               defaultValue: 'Run diagnostics below for details.',
             })}

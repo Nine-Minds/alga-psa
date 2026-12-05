@@ -4011,7 +4011,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Exécutez les diagnostics ci-dessous pour plus de détails.",
-          "message": "Le bot Teams ne peut pas répondre : les identifiants du connecteur de bot (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) ne sont pas configurés sur le serveur."
+          "message": "Le bot Teams ne peut pas répondre : les identifiants du connecteur de bot (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) ne sont pas configurés sur le serveur.",
+          "profileMessage": "Le bot Teams ne peut pas répondre : le profil Microsoft sélectionné pour Teams ne fournit pas d'identifiants de bot. Sélectionnez un profil doté d'un ID client, d'un ID d'annuaire (locataire) et d'un secret client."
         },
         "wizard": {
           "title": "Configuration guidée de Teams",

@@ -4031,7 +4031,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Uruchom poniżej diagnostykę, aby poznać szczegóły.",
-          "message": "Bot Teams nie może odpowiadać: dane uwierzytelniające łącznika bota (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) nie są skonfigurowane na serwerze."
+          "message": "Bot Teams nie może odpowiadać: dane uwierzytelniające łącznika bota (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) nie są skonfigurowane na serwerze.",
+          "profileMessage": "Bot Teams nie może odpowiadać: profil Microsoft wybrany dla Teams nie dostarcza danych uwierzytelniających bota. Wybierz profil z identyfikatorem klienta, identyfikatorem katalogu (tenant) i wpisem tajnym klienta."
         },
         "wizard": {
           "title": "Konfiguracja Teams z przewodnikiem",

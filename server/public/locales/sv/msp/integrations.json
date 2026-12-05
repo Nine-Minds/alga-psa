@@ -4034,7 +4034,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Kör diagnostiken nedan för detaljer.",
-          "message": "Teams-roboten kan inte svara: robotanslutningens autentiseringsuppgifter (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) är inte konfigurerade på servern."
+          "message": "Teams-roboten kan inte svara: robotanslutningens autentiseringsuppgifter (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) är inte konfigurerade på servern.",
+          "profileMessage": "Teams-roboten kan inte svara: Microsoft-profilen som valts för Teams tillhandahåller inga robotuppgifter. Välj en profil med klient-ID, katalog-ID (tenant) och klienthemlighet."
         },
         "wizard": {
           "title": "Guidad Teams-konfiguration",
