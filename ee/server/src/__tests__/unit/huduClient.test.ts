@@ -470,3 +470,125 @@ describe('T203/T204: listAllArticles', () => {
     expect(requestMock).toHaveBeenCalledTimes(2);
   });
 });
+
+// ============ Phase 3: asset + article writes (two-way sync) ============
+
+describe('asset writes', () => {
+  it('creates an asset under the company with custom_fields as a ONE-ELEMENT ARRAY', async () => {
+    const { HuduClient } = await importClient();
+    requestMock.mockResolvedValueOnce({ data: { asset: { id: 77, name: 'Sarah Chen' } } });
+
+    const client = new HuduClient({ credentials: VALID_CREDS, sleep: noopSleep });
+    const asset = await client.createAsset(1, {
+      name: 'Sarah Chen',
+      asset_layout_id: 21,
+      custom_fields: { 'Email Address': 'sarah.chen@example.com' },
+    });
+
+    expect(asset).toMatchObject({ id: 77 });
+    expect(requestMock.mock.calls[0][0]).toMatchObject({
+      method: 'post',
+      url: '/companies/1/assets',
+    });
+    // Hudu rejects a bare object here ("use [ ] not { }"); the array is the contract.
+    expect(requestMock.mock.calls[0][0].data).toEqual({
+      asset: {
+        name: 'Sarah Chen',
+        asset_layout_id: 21,
+        custom_fields: [{ 'Email Address': 'sarah.chen@example.com' }],
+      },
+    });
+  });
+
+  it('omits custom_fields entirely when the map is empty, so a rename never clears fields', async () => {
+    const { HuduClient } = await importClient();
+    requestMock.mockResolvedValueOnce({ data: { asset: { id: 77 } } });
+
+    const client = new HuduClient({ credentials: VALID_CREDS, sleep: noopSleep });
+    await client.updateAsset(1, 77, { name: 'Renamed', custom_fields: {} });
+
+    expect(requestMock.mock.calls[0][0]).toMatchObject({ method: 'put', url: '/companies/1/assets/77' });
+    expect(requestMock.mock.calls[0][0].data).toEqual({ asset: { name: 'Renamed' } });
+  });
+
+  it('archives an asset through the company-scoped archive route', async () => {
+    const { HuduClient } = await importClient();
+    requestMock.mockResolvedValueOnce({ data: { asset: { id: 77, archived: true } } });
+
+    const client = new HuduClient({ credentials: VALID_CREDS, sleep: noopSleep });
+    const asset = await client.archiveAsset(1, 77);
+
+    expect(asset).toMatchObject({ archived: true });
+    expect(requestMock.mock.calls[0][0]).toMatchObject({
+      method: 'put',
+      url: '/companies/1/assets/77/archive',
+    });
+  });
+
+  it('retries a 429 on create but NEVER retries a 5xx (duplicate risk)', async () => {
+    const { HuduClient, HuduRequestError } = await importClient();
+    const client = new HuduClient({
+      credentials: VALID_CREDS,
+      sleep: noopSleep,
+      retryOptions: { maxAttempts: 3, maxJitterMs: 0 },
+    });
+
+    requestMock
+      .mockRejectedValueOnce(axiosError(429))
+      .mockResolvedValueOnce({ data: { asset: { id: 77 } } });
+    await expect(client.createAsset(1, { name: 'x', asset_layout_id: 21 })).resolves.toMatchObject({ id: 77 });
+    expect(requestMock).toHaveBeenCalledTimes(2);
+
+    requestMock.mockReset();
+    requestMock.mockRejectedValue(axiosError(500));
+    const error = await client
+      .createAsset(1, { name: 'x', asset_layout_id: 21 })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(HuduRequestError);
+    expect((error as Error).message).toMatch(/NOT retried to avoid a duplicate/);
+    expect(requestMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('article writes', () => {
+  it('creates an article with a company_id', async () => {
+    const { HuduClient } = await importClient();
+    requestMock.mockResolvedValueOnce({ data: { article: { id: 9, name: 'Runbook' } } });
+
+    const client = new HuduClient({ credentials: VALID_CREDS, sleep: noopSleep });
+    const created = await client.createArticle({ name: 'Runbook', content: '<p>Hi</p>', company_id: 1 });
+
+    expect(created).toMatchObject({ id: 9 });
+    expect(requestMock.mock.calls[0][0]).toMatchObject({ method: 'post', url: '/articles' });
+    expect(requestMock.mock.calls[0][0].data).toEqual({
+      article: { name: 'Runbook', content: '<p>Hi</p>', company_id: 1 },
+    });
+  });
+
+  it('updates and archives an article, and reads one WITH its body', async () => {
+    const { HuduClient } = await importClient();
+    const client = new HuduClient({ credentials: VALID_CREDS, sleep: noopSleep });
+
+    requestMock.mockResolvedValueOnce({ data: { article: { id: 9, content: '<p>Body</p>' } } });
+    await expect(client.getArticle(9)).resolves.toMatchObject({ content: '<p>Body</p>' });
+    expect(requestMock.mock.calls[0][0]).toMatchObject({ method: 'get', url: '/articles/9' });
+
+    requestMock.mockResolvedValueOnce({ data: { article: { id: 9, name: 'Renamed' } } });
+    await client.updateArticle(9, { name: 'Renamed' });
+    expect(requestMock.mock.calls[1][0]).toMatchObject({ method: 'put', url: '/articles/9' });
+
+    requestMock.mockResolvedValueOnce({ data: { article: { id: 9, archived: true } } });
+    await expect(client.archiveArticle(9)).resolves.toMatchObject({ archived: true });
+    expect(requestMock.mock.calls[2][0]).toMatchObject({ method: 'put', url: '/articles/9/archive' });
+  });
+
+  it('maps a 422 on an article write to the validation kind', async () => {
+    const { HuduClient } = await importClient();
+    requestMock.mockRejectedValue(axiosError(422));
+
+    const client = new HuduClient({ credentials: VALID_CREDS, sleep: noopSleep });
+    await expect(client.updateArticle(9, { name: '' })).rejects.toMatchObject({
+      hudu: { kind: 'validation', status: 422 },
+    });
+  });
+});
