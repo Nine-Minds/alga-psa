@@ -196,6 +196,7 @@ function emailTemplateDefs() {
   defs.push(require(path.join(migrationsDir, 'utils/templates/email/billing/prepaidBucketThresholdReached.cjs')).getTemplate());
   defs.push(require(path.join(migrationsDir, 'utils/templates/email/tickets/ticketCommentAddedClient.cjs')).getTemplate());
   defs.push(require(path.join(migrationsDir, 'utils/templates/email/tickets/ticketClosedClient.cjs')).getTemplate());
+  defs.push(require(path.join(migrationsDir, 'utils/templates/email/reports/scheduledReport.cjs')).getTemplate());
   return defs;
 }
 
@@ -221,6 +222,7 @@ async function seedFeatureSubtypes(knex: any) {
     '20260612090200_add_rmm_alert_notifications.cjs',
     '20260701091000_inventory_low_stock_notification.cjs',
     '20260702151000_inventory_po_received_notification.cjs',
+    '20261204120100_add_scheduled_report_email_template.cjs',
   ]) {
     await require(path.join(migrationsDir, migration)).up(knex);
   }
