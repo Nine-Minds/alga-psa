@@ -229,6 +229,14 @@ describe('QuoteLineItemsEditor quote-currency price commit', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['JPY', '0.4'],
+    ['CAD', '0x10'],
+  ])('keeps an unresolved item for invalid %s decimal input %j', (currency, value) => {
+    const onChange = enterPrice(currency, value);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('does not resolve a price on an untouched blur', () => {
     const untouchedChange = vi.fn();
     const untouched = render(

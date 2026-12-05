@@ -310,8 +310,7 @@ export class MigrationDomainApplier {
     const expectedPriceIds = new Set<string>();
     const itemOnlyIds = new Set<string>();
     for (const reviewed of catalog.rows ?? []) {
-      if (reviewed.code === 'CATALOG_PRICE_REQUIRED' ||
-          (reviewed.outcome === 'invalid' && reviewed.newRateMinor == null && reviewed.itemAction === 'create')) {
+      if (reviewed.outcome === 'invalid' && reviewed.newRateMinor == null && reviewed.itemAction === 'create') {
         const record = priceRecordByPackageId.get(String(reviewed.packageRecordId)) as any;
         if (!record) throw new Error('A reviewed import row is missing. Re-preview before publishing.');
         const payload = typeof record.payload === 'string' ? JSON.parse(record.payload) : record.payload;
@@ -320,7 +319,22 @@ export class MigrationDomainApplier {
         const entityType = payload?.product_package_record_id ? 'products' : 'services';
         const itemRecord = await tx.table('migration_staged_records')
           .where({ migration_job_id: migrationJobId, entity_type: entityType, package_record_id: itemRef })
-          .first('migration_staged_record_id');
+          .first('migration_staged_record_id', 'validation_state', 'validation_errors');
+        const itemValidationErrors = typeof itemRecord?.validation_errors === 'string'
+          ? JSON.parse(itemRecord.validation_errors)
+          : itemRecord?.validation_errors;
+        const rejectedBlankProposal = itemRecord?.validation_state === 'blocked'
+          && Array.isArray(itemValidationErrors)
+          && itemValidationErrors.some((error: any) => error?.code === 'CATALOG_PRICE_REQUIRED');
+        if (rejectedBlankProposal) {
+          const priorCreation = await tx.table('migration_record_outcomes')
+            .where({ migration_job_id: migrationJobId, migration_staged_record_id: itemRecord.migration_staged_record_id, action: 'created' })
+            .first('target_entity_id');
+          if (priorCreation) {
+            throw new Error('A blank-price catalog row was created after being blocked. Re-preview and repair the import before publishing.');
+          }
+          continue;
+        }
         const itemOutcomes = itemRecord ? await tx.table('migration_record_outcomes')
           .where({ migration_job_id: migrationJobId, migration_staged_record_id: itemRecord.migration_staged_record_id })
           .orderBy('attempt', 'desc').select('action', 'target_entity_id') : [];

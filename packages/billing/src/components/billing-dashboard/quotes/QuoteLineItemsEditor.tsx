@@ -35,7 +35,7 @@ import {
   type DraftQuoteItem,
 } from './quoteLineItemDraft';
 import { isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
-import { minorUnitsToRateText, rateInputStep, rateTextToMinorUnits } from '../../../lib/currency/rateInput';
+import { minorUnitsToRateText, parseRateTextToMinorUnits, rateInputStep } from '../../../lib/currency/rateInput';
 
 interface InlineEditableValueProps {
   displayValue: string;
@@ -685,9 +685,9 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                 highlight={item.needs_price}
                 onCommit={(value, edited) => {
                   if (!edited) return;
-                  const parsed = Number(value.trim());
-                  if (!value.trim() || !Number.isFinite(parsed) || parsed < 0) return;
-                  updateItem(item.local_id, { unit_price: rateTextToMinorUnits(value.trim(), currencyCode), needs_price: false });
+                  const unitPrice = parseRateTextToMinorUnits(value, currencyCode);
+                  if (unitPrice == null || unitPrice < 0) return;
+                  updateItem(item.local_id, { unit_price: unitPrice, needs_price: false });
                 }}
               />
               {item.needs_price && (

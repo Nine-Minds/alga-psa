@@ -1977,10 +1977,31 @@ describe('AMP migration pipeline integration', () => {
       const { migrationJobId, priceBookId } = await stageImport(fixture,
         'Type,SKU,Name,Is Active\nproduct,COMPLETE-A,Completed active,yes\nproduct,COMPLETE-I,Completed inactive,no\n',
         { name: 'Completed item-only creations', date: today, serviceTypeId: typeId });
-      expect((await preflight(fixture, migrationJobId)).state).toBe('ready');
-      expect(await apply(fixture, migrationJobId)).toMatchObject({ cancelled: false });
-      // The direct domain-applier helper exercises item persistence; represent
-      // its successful worker finalization before testing completed-job cleanup.
+      const stagedProducts = await tenantTable(fixture.tenantId, 'migration_staged_records')
+        .where({ migration_job_id: migrationJobId, entity_type: 'products' })
+        .orderBy('package_record_id').select('migration_staged_record_id');
+      const committedProducts = await Promise.all([
+        db.transaction((trx) => createProductCore(trx, fixture.tenantId, {
+          service_name: 'Completed active', custom_service_type_id: typeId, sku: 'COMPLETE-A',
+          cost_currency: 'CAD', default_rate: 0, prices: [], is_active: true,
+        })),
+        db.transaction((trx) => createProductCore(trx, fixture.tenantId, {
+          service_name: 'Completed inactive', custom_service_type_id: typeId, sku: 'COMPLETE-I',
+          cost_currency: 'CAD', default_rate: 0, prices: [], is_active: false,
+        })),
+      ]);
+      for (const [index, product] of committedProducts.entries()) {
+        await tenantTable(fixture.tenantId, 'migration_record_outcomes').insert({
+          tenant: fixture.tenantId,
+          migration_job_id: migrationJobId,
+          migration_staged_record_id: stagedProducts[index].migration_staged_record_id,
+          attempt: 1,
+          action: 'created',
+          target_entity_type: 'product',
+          target_entity_id: product.serviceId,
+        });
+      }
+      // These outcomes model item-only records committed by the earlier behavior.
       await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).update({ state: 'completed' });
 
       const completed = await tenantTable(fixture.tenantId, 'service_catalog')
@@ -2325,24 +2346,30 @@ describe('AMP migration pipeline integration', () => {
       expect((await pricesOf(fixture, goodId)).map((row: any) => Number(row.rate))).toEqual([1000, 1500]);
     }, HOOK_TIMEOUT);
 
-    it('an all-blocked import dated today leaves a draft and explains that no prices were applied', async () => {
+    it('an all-blocked blank-price file leaves no items and does not reserve today\'s book date', async () => {
       const fixture = await createFixture();
-      await tenantWith(fixture, 'CAD');
+      const typeId = await tenantWith(fixture, 'CAD');
       const today = new Date().toISOString().slice(0, 10);
       const { migrationJobId, priceBookId } = await stageImport(
         fixture,
-        'Item ref,Type,Name,Price\nnot-a-real-item-ref,product,Missing item,9.00\n',
-        { name: 'Empty blocked book', date: today },
+        'Type,SKU,Name,Price\nproduct,EMPTY-PRODUCT,Empty product,\nservice,,Empty service,\n',
+        { name: 'Empty blocked book', date: today, serviceTypeId: typeId },
       );
       const before = await countPrices(fixture);
       await preflight(fixture, migrationJobId);
-      expect((await planOf(fixture, migrationJobId)).rows[0]).toMatchObject({ outcome: 'unmatched' });
+      expect((await planOf(fixture, migrationJobId)).rows).toMatchObject([
+        { outcome: 'invalid', code: 'CATALOG_PRICE_REQUIRED', itemAction: 'create' },
+        { outcome: 'invalid', code: 'CATALOG_PRICE_REQUIRED', itemAction: 'create' },
+      ]);
       await apply(fixture, migrationJobId);
       const book = await tenantTable(fixture.tenantId, 'catalog_price_books').where({ price_book_id: priceBookId }).first();
       expect(book.status).toBe('draft');
       expect(await countPrices(fixture)).toBe(before);
+      expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'EMPTY-PRODUCT' })).toHaveLength(0);
+      expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ service_name: 'Empty service' })).toHaveLength(0);
       const job = await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first();
       expect(job.error).toMatch(/No catalog prices could be applied/);
+      expect(job.price_book_published_at).toBeNull();
       sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
       try {
         const { getPriceBookImportReport } = await import('../../lib/migrations/priceBookImportActions');
@@ -2351,6 +2378,18 @@ describe('AMP migration pipeline integration', () => {
       } finally {
         sessionUser.value = null;
       }
+
+      const validId = await seedProduct(fixture, typeId, 'VALID-SAME-DATE', 'Valid same-date item', 500);
+      await tenantTable(fixture.tenantId, 'service_prices').where({ service_id: validId }).update({ effective_date: '2020-01-01' });
+      const validSameDate = await stageImport(fixture, 'SKU,Name,Price\nVALID-SAME-DATE,Valid same-date item,7.50\n', {
+        name: 'Valid same-date book', date: today, serviceTypeId: typeId,
+      });
+      await preflight(fixture, validSameDate.migrationJobId);
+      await apply(fixture, validSameDate.migrationJobId);
+      expect((await tenantTable(fixture.tenantId, 'catalog_price_books').where({ price_book_id: validSameDate.priceBookId }).first()).status)
+        .toBe('scheduled');
+      expect((await pricesOf(fixture, validId).where({ currency_code: 'CAD', price_book_id: validSameDate.priceBookId })).map((row: any) => Number(row.rate)))
+        .toContain(750);
     }, HOOK_TIMEOUT);
 
     it('reports the publication of each revision and each CSV row independently', async () => {
@@ -2431,15 +2470,14 @@ describe('AMP migration pipeline integration', () => {
 
       await apply(fixture, migrationJobId);
       const created = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'NO-PRICE-1' }).first();
-      expect(created).toMatchObject({ is_active: true });
-      expect(await pricesOf(fixture, created.service_id)).toHaveLength(0);
+      expect(created).toBeUndefined();
       const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
       expect(report).toMatchObject([
         { itemName: 'No price item', result: 'blocked:CATALOG_PRICE_REQUIRED', itemAction: 'create', message: expect.stringMatching(/needs at least one price/i) },
       ]);
     }, HOOK_TIMEOUT);
 
-    it('does not publish an empty revision and preserves linked item-only creations for blank-price rows', async () => {
+    it('rejects new blank-price items without publishing or reserving the book date', async () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');
       const priorItem = await seedProduct(fixture, typeId, 'PRIOR-BOOK', 'Prior active book item', 1000);
@@ -2469,12 +2507,8 @@ describe('AMP migration pipeline integration', () => {
       expect((await tenantTable(fixture.tenantId, 'catalog_price_books').where({ price_book_id: priorBookId }).first()).status).toBe(priorBookStatus.status);
       const createdProduct = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'ITEM-ONLY-P' }).first();
       const createdService = await tenantTable(fixture.tenantId, 'service_catalog').where({ service_name: 'Service without price' }).first();
-      expect(createdProduct).toBeDefined();
-      expect(createdService).toBeDefined();
-      expect(Number(createdProduct.default_rate)).toBe(0);
-      expect(Number(createdService.default_rate)).toBe(0);
-      expect(await pricesOf(fixture, createdProduct.service_id)).toHaveLength(0);
-      expect(await pricesOf(fixture, createdService.service_id)).toHaveLength(0);
+      expect(createdProduct).toBeUndefined();
+      expect(createdService).toBeUndefined();
 
       const priced = await stageImport(fixture, 'SKU,Name,Price\nPRIOR-BOOK,Prior active book item,12.00\n', {
         name: 'Priced same date', date: FUTURE_DATE, serviceTypeId: typeId,
@@ -2549,6 +2583,59 @@ describe('AMP migration pipeline integration', () => {
       await tenantTable(fixture.tenantId, 'quotes').where({ quote_id: quote.quote_id }).del();
     }, HOOK_TIMEOUT);
 
+    it('scopes picker currency_rate and has_currency_prices to the caller tenant for overlapping service IDs', async () => {
+      const caller = await createFixture();
+      const otherTenant = await createFixture();
+      const callerType = await tenantWith(caller, 'CAD');
+      const otherType = await tenantWith(otherTenant, 'CAD');
+      const sharedServiceId = uuidv4();
+      const callerRate = 1425;
+
+      await db.transaction((trx) => createProductCore(trx, caller.tenantId, {
+        service_id: sharedServiceId,
+        service_name: 'Overlapping tenant price item',
+        custom_service_type_id: callerType,
+        sku: 'OVERLAP-CALLER',
+        cost_currency: 'CAD',
+        default_rate: callerRate,
+        prices: [{ currency_code: 'CAD', rate: callerRate }],
+      }));
+      await db.transaction((trx) => createProductCore(trx, otherTenant.tenantId, {
+        service_id: sharedServiceId,
+        service_name: 'Overlapping tenant price item',
+        custom_service_type_id: otherType,
+        sku: 'OVERLAP-OTHER',
+        cost_currency: 'CAD',
+        default_rate: 0,
+        prices: [],
+      }));
+      await tenantTable(otherTenant.tenantId, 'service_catalog')
+        .where({ service_id: sharedServiceId }).update({ default_rate: null });
+
+      const { searchServiceCatalogForPicker } = await import('@alga-psa/billing/actions/serviceActions');
+      sessionUser.value = { user_id: caller.ownerUserId, tenant: caller.tenantId };
+      let callerItems;
+      try {
+        callerItems = (await searchServiceCatalogForPicker({ search: 'Overlapping tenant price', currency_code: 'CAD' })).items;
+      } finally {
+        sessionUser.value = null;
+      }
+      sessionUser.value = { user_id: otherTenant.ownerUserId, tenant: otherTenant.tenantId };
+      let otherItems;
+      try {
+        otherItems = (await searchServiceCatalogForPicker({ search: 'Overlapping tenant price', currency_code: 'CAD' })).items;
+      } finally {
+        sessionUser.value = null;
+      }
+
+      expect(callerItems).toMatchObject([
+        { service_id: sharedServiceId, currency_rate: callerRate, has_currency_prices: true },
+      ]);
+      expect(otherItems).toMatchObject([
+        { service_id: sharedServiceId, currency_rate: null, has_currency_prices: false },
+      ]);
+    }, HOOK_TIMEOUT);
+
     it('carries requested product activation into a replacement import after a future book is withdrawn', async () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');
@@ -2611,7 +2698,7 @@ describe('AMP migration pipeline integration', () => {
       expect(republished.map((item: any) => item.service_id).sort()).toEqual(originalItems.map((item: any) => item.service_id).sort());
     }, HOOK_TIMEOUT);
 
-    it('rejects an item-only finalization when a competing writer changes the reviewed SKU identity', async () => {
+    it('keeps a blocked blank-price proposal from creating an item after a competing writer adds its SKU', async () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');
       const { migrationJobId } = await stageImport(fixture,
@@ -2622,7 +2709,7 @@ describe('AMP migration pipeline integration', () => {
       const competing = await seedProduct(fixture, typeId, 'ITEM-ONLY-RACE', 'Item-only race', 1700);
 
       await expect(new MigrationDomainApplier(db, fixture.tenantId).applyJob(migrationJobId, fixture.ownerUserId))
-        .rejects.toThrow(/different match after review/i);
+        .resolves.toMatchObject({ cancelled: false, created: 0, failed: 0 });
       expect(await pricesOf(fixture, competing)).toMatchObject([
         expect.objectContaining({ currency_code: 'CAD', rate: 1700, price_book_id: null }),
       ]);
@@ -2683,8 +2770,8 @@ describe('AMP migration pipeline integration', () => {
 
       await apply(fixture, migrationJobId);
       const catalog = await tenantTable(fixture.tenantId, 'service_catalog').select('service_id', 'sku', 'service_name');
-      expect(catalog.some((row: any) => row.sku === 'BLANK-P')).toBe(true);
-      expect(catalog.some((row: any) => row.service_name === 'Blank service')).toBe(true);
+      expect(catalog.some((row: any) => row.sku === 'BLANK-P')).toBe(false);
+      expect(catalog.some((row: any) => row.service_name === 'Blank service')).toBe(false);
       expect((await pricesOf(fixture, existingProductId).where({ currency_code: 'CAD' })).some((row: any) => Number(row.rate) === 1500)).toBe(true);
       const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
       expect(report.map((row) => [row.itemName, row.result])).toEqual([

@@ -371,10 +371,10 @@ export async function planCatalogPrices(
         } else {
           const message = 'A new catalog item needs at least one price to be imported. Add a price, or import the item separately before adding its price.';
           rows.push({ ...base, outcome: 'invalid', code: 'CATALOG_PRICE_REQUIRED', itemAction: 'create', message });
-          // Reject this price proposal while leaving the linked catalog-item
-          // record actionable. This preserves the import's item-only behavior;
-          // its provisional default_rate is not a published price.
-          blocks.push({ entityType: 'catalog_prices', packageRecordId: row.packageRecordId, code: 'CATALOG_PRICE_REQUIRED', message });
+          // A blank-price proposal is one CSV row with linked catalog and price
+          // records. Block all of them so Apply cannot create an item that the
+          // preview reports as rejected.
+          addBlock(row, 'CATALOG_PRICE_REQUIRED', message);
         }
       } else {
         const message = resolution.outcome === 'ambiguous'
