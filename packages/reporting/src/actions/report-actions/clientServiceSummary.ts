@@ -19,9 +19,9 @@ import {
   type TicketVisibilityScope,
 } from '@alga-psa/authorization/portal/visibility';
 import {
-  getAverageTimesMetrics,
-  getSlaComplianceRate,
-} from '@alga-psa/sla/actions/slaReportingActions';
+  querySlaAverageTimes,
+  querySlaComplianceRate,
+} from '@alga-psa/shared/lib/sla/slaMetricsQueries';
 import SurveyAnalyticsService from '@alga-psa/surveys/services/SurveyAnalyticsService';
 import {
   queryClientBucketUsage,
@@ -315,7 +315,7 @@ export async function buildClientServiceSummary(
     wanted.has('tickets')
       ? buildTickets(conn, scopedDb, reportWindow, timeZone, clientId, options.detail, visibility)
       : Promise.resolve(null),
-    wanted.has('sla') ? buildSla(clientId, bounds, visibleBoardIds) : Promise.resolve(null),
+    wanted.has('sla') ? buildSla(conn, tenant, clientId, bounds, visibleBoardIds) : Promise.resolve(null),
     wanted.has('hours') ? buildHours(conn, tenant, clientId, bounds) : Promise.resolve(null),
     wanted.has('buckets') ? buildBuckets(conn, tenant, clientId, bounds) : Promise.resolve(null),
     wanted.has('projects')
@@ -443,12 +443,14 @@ async function buildTickets(
 }
 
 async function buildSla(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
   clientId: string,
   bounds: ClientServiceSummaryWindowBounds,
   visibleBoardIds: string[] | null,
 ): Promise<ClientServiceSummarySla> {
-  // The SLA package already answers both questions for a client and window;
-  // re-deriving them here would be a second definition of "met".
+  // The same two queries the SLA dashboard runs (they live in shared/ so both
+  // read them); re-deriving them here would be a second definition of "met".
   const filters = {
     clientId,
     dateFrom: bounds.from.toISOString(),
@@ -456,8 +458,8 @@ async function buildSla(
     ...(visibleBoardIds ? { boardIds: visibleBoardIds } : {}),
   };
   const [compliance, averages] = await Promise.all([
-    getSlaComplianceRate(filters),
-    getAverageTimesMetrics(filters),
+    querySlaComplianceRate(conn, tenant, filters),
+    querySlaAverageTimes(conn, tenant, filters),
   ]);
 
   return {

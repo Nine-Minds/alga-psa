@@ -165,6 +165,7 @@ export default defineConfig({
     'lib/sla/slaPauseConditions': 'lib/sla/slaPauseConditions.ts',
     'lib/sla/slaDeadlineExplanation': 'lib/sla/slaDeadlineExplanation.ts',
     'lib/sla/itilSlaDefaults': 'lib/sla/itilSlaDefaults.ts',
+    'lib/sla/slaMetricsQueries': 'lib/sla/slaMetricsQueries.ts',
   },
   format: ['esm'],
   dts: false,

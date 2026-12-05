@@ -11,6 +11,11 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { Knex } from 'knex';
 import {
+  applySlaMetricsFilters,
+  querySlaAverageTimes,
+  querySlaComplianceRate,
+} from '@alga-psa/shared/lib/sla/slaMetricsQueries';
+import {
   ISlaReportingFilters,
   ISlaComplianceRate,
   ISlaAverageTimeMetrics,
@@ -26,40 +31,16 @@ import {
 // ============================================================================
 
 /**
- * Apply common filters to a query builder.
+ * Apply common filters to a query builder. The predicate itself is shared with
+ * the client service summary (@alga-psa/shared/lib/sla/slaMetricsQueries), so
+ * both read the same rows for the same filters.
  */
 function applyFilters(
   query: Knex.QueryBuilder,
   filters: ISlaReportingFilters,
   tableAlias: string = 't'
 ): Knex.QueryBuilder {
-  if (filters.dateFrom) {
-    query.where(`${tableAlias}.entered_at`, '>=', filters.dateFrom);
-  }
-  if (filters.dateTo) {
-    query.where(`${tableAlias}.entered_at`, '<=', filters.dateTo);
-  }
-  if (filters.boardId) {
-    query.where(`${tableAlias}.board_id`, filters.boardId);
-  }
-  if (filters.boardIds) {
-    // Empty list = nothing visible, which knex renders as a false predicate.
-    query.whereIn(`${tableAlias}.board_id`, filters.boardIds);
-  }
-  if (filters.clientId) {
-    query.where(`${tableAlias}.client_id`, filters.clientId);
-  }
-  if (filters.priorityId) {
-    query.where(`${tableAlias}.priority_id`, filters.priorityId);
-  }
-  if (filters.technicianId) {
-    query.where(`${tableAlias}.assigned_to`, filters.technicianId);
-  }
-  if (filters.slaPolicyId) {
-    query.where(`${tableAlias}.sla_policy_id`, filters.slaPolicyId);
-  }
-
-  return query;
+  return applySlaMetricsFilters(query, filters, tableAlias);
 }
 
 // ============================================================================
@@ -76,55 +57,9 @@ export const getSlaComplianceRate = withAuth(async (
 ): Promise<ISlaComplianceRate> => {
   const { knex: db } = await createTenantKnex();
 
-  return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
-
-    // Get tickets with SLA tracking that have been closed/resolved
-    let query = scopedDb.table<any>('tickets as t')
-      .whereNotNull('t.sla_policy_id')
-      .where(function() {
-        this.whereNotNull('t.sla_response_met')
-          .orWhereNotNull('t.sla_resolution_met');
-      });
-
-    query = applyFilters(query, filters);
-
-    const tickets = await query.select(
-      't.sla_response_met',
-      't.sla_resolution_met'
-    );
-
-    const totalTickets = tickets.length;
-    let responseMetCount = 0;
-    let responseBreachedCount = 0;
-    let resolutionMetCount = 0;
-    let resolutionBreachedCount = 0;
-
-    for (const ticket of tickets) {
-      if (ticket.sla_response_met === true) responseMetCount++;
-      if (ticket.sla_response_met === false) responseBreachedCount++;
-      if (ticket.sla_resolution_met === true) resolutionMetCount++;
-      if (ticket.sla_resolution_met === false) resolutionBreachedCount++;
-    }
-
-    const responseTotal = responseMetCount + responseBreachedCount;
-    const resolutionTotal = resolutionMetCount + resolutionBreachedCount;
-
-    const responseRate = responseTotal > 0 ? (responseMetCount / responseTotal) * 100 : 100;
-    const resolutionRate = resolutionTotal > 0 ? (resolutionMetCount / resolutionTotal) * 100 : 100;
-    const overallRate = (responseRate + resolutionRate) / 2;
-
-    return {
-      overallRate: Math.round(overallRate * 10) / 10,
-      responseRate: Math.round(responseRate * 10) / 10,
-      resolutionRate: Math.round(resolutionRate * 10) / 10,
-      totalTickets,
-      responseMetCount,
-      responseBreachedCount,
-      resolutionMetCount,
-      resolutionBreachedCount
-    };
-  });
+  return withTransaction(db, async (trx: Knex.Transaction) =>
+    querySlaComplianceRate(trx, tenant, filters)
+  );
 });
 
 // ============================================================================
@@ -141,51 +76,9 @@ export const getAverageTimesMetrics = withAuth(async (
 ): Promise<ISlaAverageTimeMetrics> => {
   const { knex: db } = await createTenantKnex();
 
-  return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
-
-    // Get average actual times
-    let query = scopedDb.table<any>('tickets as t')
-      .whereNotNull('t.sla_policy_id');
-
-    query = applyFilters(query, filters);
-
-    const avgTimes = await query
-      .select(
-        trx.raw(`
-          AVG(EXTRACT(EPOCH FROM (t.sla_response_at - t.sla_started_at)) / 60) as avg_response_minutes,
-          AVG(EXTRACT(EPOCH FROM (t.sla_resolution_at - t.sla_started_at)) / 60) as avg_resolution_minutes
-        `)
-      )
-      .first() as unknown as { avg_response_minutes: number; avg_resolution_minutes: number } | undefined;
-
-    // Get average target times from policy targets
-    let targetQuery = scopedDb.table<any>('tickets as t')
-      .whereNotNull('t.sla_policy_id');
-    scopedDb.tenantJoin(targetQuery, 'sla_policy_targets as spt', 't.sla_policy_id', 'spt.sla_policy_id', {
-      on: (join) => {
-        join.andOn('t.priority_id', 'spt.priority_id');
-      },
-    });
-
-    targetQuery = applyFilters(targetQuery, filters);
-
-    const avgTargets = await targetQuery
-      .select(
-        trx.raw(`
-          AVG(spt.response_time_minutes) as avg_target_response_minutes,
-          AVG(spt.resolution_time_minutes) as avg_target_resolution_minutes
-        `)
-      )
-      .first() as unknown as { avg_target_response_minutes: number; avg_target_resolution_minutes: number } | undefined;
-
-    return {
-      avgResponseMinutes: Math.round(avgTimes?.avg_response_minutes || 0),
-      avgResolutionMinutes: Math.round(avgTimes?.avg_resolution_minutes || 0),
-      avgTargetResponseMinutes: Math.round(avgTargets?.avg_target_response_minutes || 0),
-      avgTargetResolutionMinutes: Math.round(avgTargets?.avg_target_resolution_minutes || 0)
-    };
-  });
+  return withTransaction(db, async (trx: Knex.Transaction) =>
+    querySlaAverageTimes(trx, tenant, filters)
+  );
 });
 
 // ============================================================================
