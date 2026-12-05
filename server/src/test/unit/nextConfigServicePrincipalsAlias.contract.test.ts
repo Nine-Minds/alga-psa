@@ -47,7 +47,9 @@ function copyPackageIntoFixture(packageName: string, fixtureRoot: string): void 
 }
 
 function createFixture(): { fixtureRoot: string; fixtureServer: string } {
-  const fixtureRoot = fs.mkdtempSync(path.join(serverDir, '.next', 'service-principals-turbo-'));
+  const fixtureParent = path.join(serverDir, '.next');
+  fs.mkdirSync(fixtureParent, { recursive: true });
+  const fixtureRoot = fs.mkdtempSync(path.join(fixtureParent, 'service-principals-turbo-'));
   const fixtureServer = path.join(fixtureRoot, 'server');
   fs.mkdirSync(path.join(fixtureServer, 'app'), { recursive: true });
   fs.mkdirSync(path.join(fixtureRoot, 'node_modules'), { recursive: true });
