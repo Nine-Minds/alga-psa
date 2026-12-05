@@ -1,0 +1,348 @@
+# Survey email on the shared layout + designable survey response form
+
+Date: 2026-12-04
+Branch: `feature/survey_email_form_design`
+
+## Goals
+
+The customer-satisfaction survey email is the only system email that builds its own HTML.
+It carries off-palette colors, prints the plain-text fallback list inside the HTML body, shows an
+empty "Technician:" line, prints a raw ISO timestamp, and draws its rating pills from code with a
+hardcoded amber that neither the tenant palette rewrite nor the template editor can reach. The page
+it links to is a fixed card: one rating row and one comment box, with no way for an MSP to ask
+anything else.
+
+Two outcomes:
+
+1. The survey email joins the standard branded layout (gradient header, shared footer, palette
+   tokens) with emoji kept as the rating marks, and the rating row moves into the stored template
+   so branding and the template editor can reach it.
+2. The response form becomes fully designable in the existing service-request forms designer, with
+   an obligatory rating block, designable appearance, and answers stored against a published form
+   version.
+
+Plus a scale-aware negative-response rule and four defects found on the way.
+
+## Confirmed decisions (operator, 2026-12-04 — not reopened here)
+
+1. The survey email keeps the house style: gradient header, shared layout, palette tokens, standard
+   footer. The email is **not** designed in the forms designer.
+2. Emoji stay as the rating marks. The 10-point emoji map changes.
+3. Clicking a rating in the email only pre-selects it on the page. Nothing is saved until Submit.
+4. A submitted response is final. No "change my answers".
+5. The whole response form is designable. The rating block is obligatory: exactly one per survey
+   form, not deletable, not hideable, not optional, not conditional — but movable anywhere.
+6. The response page shows the designed form and nothing else. No automatic tenant logo/name row.
+7. The negative-response threshold becomes scale-aware.
+8. The survey email stays separate from the ticket-closed email. Triggers are unchanged.
+9. Reuse the existing service-request form builder. No second designer.
+
+## Operator amendments (2026-12-05 01:58 — these refine the decisions above)
+
+- **A1 One version end to end.** The template's rating columns are projected from the form on
+  PUBLISH only, never on a draft save. An invitation's email and its respond page come from the
+  same pinned form version. From group 3 on, submit validation, the `rating_scale` written on the
+  response, and the negative rule all use the **pinned** version's scale, not the template's current
+  one. Invitations sent before the migration (no `form_version_id`) resolve to version 1.
+- **A2 Other writers.** `createSurveyTemplate` / `updateSurveyTemplate` still accept rating type,
+  scale, labels and prompts. After group 3 they change the form (or drop those inputs); nothing
+  writes the projected columns directly.
+- **A3 Tenants with branded email copies.** Re-upsert migrations never touch
+  `tenant_email_templates`, so a tenant that applied an email palette keeps a rewritten copy of the
+  OLD survey email. It must not be classified as tenant-customized and skipped forever.
+- **A4 Threshold arithmetic.** Integer math on both sides: `floor(scale * 2 / 5)` in JS,
+  `(sr.rating_scale * 2) / 5` (integer division) in SQL. `rating_scale` is never null where the SQL
+  reads it. Backfill one update per (tenant, template), not per response.
+- **A5 Layering.** `@alga-psa/forms` must not depend on `@alga-psa/tickets`; the calendar-date
+  helpers move down a layer and tickets re-exports them.
+- **A6 Appearance outside surveys.** With no appearance values set a form leaves the host's theming
+  untouched, dark mode included. Page background applies only where the form owns the page; the
+  builder host decides which appearance controls it shows.
+- **A7 Ten-point row on small screens.** ~296px of body column at a 360px viewport, ~256px at 320px.
+  Drop cell spacing and padding before shrinking the emoji; cover 320px in the rendering test.
+- **A8 Placeholders in display blocks** are inserted as escaped plain text, never HTML. The Closed
+  date in the email is date-only, in the tenant's timezone if one is configured, otherwise UTC.
+
+## Part A — email template
+
+### Current state
+
+- `server/migrations/utils/templates/email/surveys/surveyTicketClosed.cjs` builds its own document
+  and never calls `wrapEmailLayout`. Off-palette `#f8fafc` / `#f1f5f9` / `#2563eb`, radius 12, no
+  standard footer. `surveyProjectClosed.cjs` reuses its `COPY` / `buildBodyHtml` / `buildText`, so it
+  inherits every problem.
+- Line 150 prints `{{rating_links_text}}` — the plain-text fallback, one raw URL per rating — inside
+  the HTML body, right under a grey box that already prints the raw `{{survey_url}}`.
+- Line 133 prints "Technician: {{technician_name}}" even when the name is empty
+  (`surveyService.ts:254` sends `''` for an unassigned ticket).
+- Line 153 prints `{{ticket_closed_at}}`, a raw ISO string (`surveyService.ts:268`).
+- The heading repeats the subject and the ticket number appears three times.
+- The rating buttons come from `buildRatingButtonsHtml` (`surveyService.ts:531`): inline-block `<a>`
+  pills with a hardcoded amber `#fbbf24`. Neither `applyEmailPalette` (a literal rewrite over stored
+  template rows) nor the template editor can reach them; ten of them wrap into a ragged second row;
+  inline-block padding/radius is unreliable in Outlook.
+
+### Target
+
+Sibling to match: `server/migrations/utils/templates/email/tickets/ticketClosedClient.cjs`, per
+`server/migrations/utils/templates/README.md`.
+
+1. Both survey templates call `wrapEmailLayout` with a localized `headerLabel` ("Feedback Request"),
+   `headerTitle` = the ticket/project subject, `headerMeta` = "Ticket #<number>" (project wording for
+   the project variant), and the standard localized footer ("Powered by AlgaPSA · Keeping teams
+   aligned" and its shipped translations). Colors: only tokens from `_shared/constants.cjs` plus the
+   neutral text colors the sibling templates already use (`#0f172a`, `#1f2933`, `#475467`, `#eef2ff`).
+2. Subject in the house pattern: `How did we do? • {{ticket_subject}}`.
+3. Body, top to bottom:
+   - intro paragraph "Hi {{contact_name}}, your ticket has been resolved and closed.";
+   - the prompt (`{{prompt_text}}`) in bold;
+   - the rating row;
+   - the help line "Pick a rating, then confirm it on the next page.";
+   - detail rows in the sibling's table style — Closed (date formatted for the recipient locale),
+     and Assigned To only when a technician exists, via `{{#if technician_name}}`;
+   - one fallback line "Buttons not working? **Open the survey**" linking to `{{survey_url}}`.
+   The HTML body must not contain `rating_links_text`; the text part keeps it.
+4. **The rating row is rendered by the stored template**, not by code. A new array variable
+   `rating_options` (`{ rating, label, display, url }`) is iterated with `{{#each}}` (the processor is
+   Handlebars — `packages/email/src/templateProcessors.ts`). It is a table of cells, no flex, no grid,
+   no inline-block. Each cell is a light tile: background `INFO_BOX_BG`, 1px border
+   `INFO_BOX_BORDER`, radius 10, text `BRAND_DARK` — palette tokens, so tenant branding rewrites them
+   and the emoji stay readable whatever the tenant's primary color is.
+   - 3- and 5-point: ~30px mark with the rating label under it.
+   - 10-point: ~22px mark with the number under it, all ten in one row at 600px, and
+     "1 = {{rating_low_label}}" / "10 = {{rating_high_label}}" under the row.
+   - Rating types `stars` and `numbers` use the same tile with their own mark (`N ★`, `N`).
+   - **Narrow screens (A7):** the outer table is `width:100%;max-width:600px` and each of the ten
+     cells is `width:10%`, `cellspacing=0`, with no horizontal cell padding on the 10-point variant.
+     The ten equal cells therefore compress proportionally instead of wrapping into a ragged second
+     row: ~29px per tile at a 360px viewport, ~25.6px at 320px, which still clears a 22px emoji
+     (emoji advance ≈ 1em). No media queries — Outlook ignores them. The fallback "Open the survey"
+     line below the row covers the worst clients.
+5. **Emoji maps.** Today there are two copies: `EMAIL_EMOJI_MAP` (`surveyService.ts:501`) and
+   `EMOJI_MAP` (`packages/surveys/src/components/shared/RatingDisplay.tsx:18`). One shared pure module
+   replaces both, keyed by scale:
+   - 5-point: 😞 😕 😐 🙂 😀 (unchanged)
+   - 10-point: 😡 😞 🙁 😕 😐 🙂 😊 😀 😍 🤩 (today 5 = 😀 while its label is "Average")
+   - 3-point: 😞 🙂 😀, matching the default labels Poor / Good / Excellent (today 2 = 😐)
+   - any other scale interpolates into the 10-point map, as the current code does.
+6. **Every existing variable name keeps working** (`ticket_number`, `contact_name`, `ticket_subject`,
+   `technician_name`, `prompt_text`, `thank_you_text`, `rating_buttons_html`, `survey_url`,
+   `rating_links_text`, `tenant_name`, `ticket_closed_at`, …): tenants may hold customized copies in
+   `tenant_email_templates`. `rating_buttons_html` stays populated and takes the new tile look, so a
+   customized copy that still uses it renders in the new style. New variables are registered in
+   `packages/notifications/src/lib/templateVariables`.
+7. Shipped as edited `.cjs` modules plus a new re-upsert migration, with copy for all 9 locales
+   (en, fr, es, de, nl, it, pl, pt, sv). `templateLocaleParity.test.ts` enforces the set; `es` is
+   usted-only and the i18n glossary checks apply.
+
+### A3 — what happens to a tenant's branded copy of the old survey email
+
+`upsertEmailTemplate` writes `system_email_templates` only. A tenant who ran "Apply branding" holds
+a row in `tenant_email_templates` that is the OLD survey stock with its palette substituted. After
+this change `classifyTenantTemplate` compares that row against the NEW stock, finds it different,
+sees it still carries the applied palette tokens, and returns `customized` — which the apply flow
+skips unless the name is explicitly ticked. The tenant would keep the old broken email forever.
+
+Chosen fix: **teach the classifier the superseded stock.** `ClassifyTenantTemplateInput` gains
+`supersededSystemRows`: stock rows this template used to ship, same language. A tenant row that
+equals any of them — raw or with the applied palette substituted, subject included, through the same
+`equalsBrandedStock` comparison the split-source case uses — is `branded`, so the next apply rebuilds
+it from the new stock in the tenant's colors. A row the tenant actually edited still fails every
+comparison and stays `customized`, untouched.
+
+The superseded rows live in `packages/email/src/branding/supersededSurveyStock.ts`: a frozen port of
+the pre-redesign `surveyTicketClosed.cjs` / `surveyProjectClosed.cjs` builders (subjects + COPY +
+`buildBodyHtml`), producing the 18 rows the old migration wrote. It is a snapshot: it is never
+edited again, only appended to if these templates are redesigned a second time.
+
+Rejected alternative: rebuilding the rows inside the migration. It would need each tenant's applied
+palette inside a `.cjs` migration and would rewrite rows at deploy time rather than when the tenant
+next applies branding — more blast radius for the same outcome.
+
+## Part B — response form designer
+
+### What exists
+
+- Schema v2 `BasicFormSchema { fields, settings }` in `server/src/lib/service-requests/formSchema.ts`
+  (pure, client-safe). Settings today: `layout.width`, `submitLabel`, `successMessage`
+  (lines 126-134); `normalizeFormSettings` (~line 220) drops anything else.
+- Field vocabulary in `@alga-psa/ui/form-fields` — inputs plus display blocks (section / text /
+  callout / divider). There is no rating type.
+- Visibility rules in `formVisibility.ts`; renderer
+  `server/src/components/service-requests/ServiceRequestFormRenderer.tsx` (depends only on
+  form-fields + formSchema).
+- Builder UI in `server/src/app/msp/service-requests/form-builder/`
+  (`ServiceRequestFormBuilder.tsx`, Canvas, Inspector, Outline, VisibilityRules, TemplateGallery,
+  `formBuilderPalette.ts`, `formBuilderState.ts`), wired to service-request actions and props
+  (`definitionId`, `ticketTextTemplates`, …). Designer chrome comes from
+  `@alga-psa/ui/components/designer`.
+- Service requests publish a versioned `form_schema_snapshot`.
+- Survey side: `survey_templates` (`rating_type`, `rating_scale`, `rating_labels`, `prompt_text`,
+  `comment_prompt`, `thank_you_text`); settings UI
+  `packages/surveys/src/components/templates/TemplateForm.tsx` with `SurveyPreviewPanel.tsx`; public
+  page `server/src/app/surveys/respond/[token]/page.tsx` rendering
+  `packages/surveys/src/components/public/SurveyResponsePage.tsx`; submit in
+  `packages/surveys/src/actions/surveyResponseActions.ts` (rating + comment only).
+
+### B1 — extraction
+
+A second consumer has arrived, so the engine changes to fit rather than growing flags bent around
+service-request assumptions (the repo's "Leverage & Layering" case).
+
+- New package `packages/forms` (`@alga-psa/forms`) holds `formSchema.ts`, `formVisibility.ts`,
+  `formValidation.ts` and the pure submission-validation helpers.
+  `server/src/lib/service-requests/{formSchema,formVisibility,formValidation}.ts` become re-export
+  shims, so every existing import and test stands unchanged.
+- **A5:** `@alga-psa/forms` must not depend on `@alga-psa/tickets`. `formatCalendarDate`,
+  `isCalendarDate` and `resolveLocale` move from `packages/tickets/src/lib/titleTokens` down to
+  `@alga-psa/core`; tickets re-exports them so its own callers do not move.
+- The renderer moves to `server/src/components/forms/FormRenderer.tsx`;
+  `ServiceRequestFormRenderer.tsx` stays as a thin wrapper with its exact name and props.
+- The builder moves to `server/src/components/forms/builder/*` behind a `FormBuilderHost` adapter:
+  persist / validate / publish callbacks, palette entries, per-element constraints, token catalog,
+  inspector extensions. The files under `msp/service-requests/form-builder/` become wrappers wiring
+  the existing service-request actions. Service-request behaviour and its tests stay unchanged.
+
+### B2 — rating element
+
+A `rating` field type in `@alga-psa/ui/form-fields` (kind `input`, number value; the control renders
+the tiles from `ratingMarks.ts`; config on `field.rating { type, scale, labels }`), normalized and
+validated in `@alga-psa/forms`. Its inspector edits rating type (stars / numbers / emojis), scale
+(3 / 5 / 10), labels and the question text. Other elements' visibility rules can depend on its value
+(follow-up questions only for low scores).
+
+In a survey form: exactly one, required, not deletable, not hideable, not conditional — movable to
+any position, bottom included. Enforced twice: `validateSurveyFormSchema` in the package (so a
+hand-posted schema cannot violate it) and the builder host constraints (so the UI never offers it).
+
+### B3 — one source of truth for the rating configuration
+
+The **rating element in the published form version** is canonical. `survey_templates.rating_type`,
+`rating_scale`, `rating_labels`, `prompt_text`, `comment_prompt` and `thank_you_text` become a
+**projection** of the form, rewritten in the same transaction as a publish — **never on a draft save
+(A1)** — so `surveyService`, the token service, submit validation and analytics keep reading exactly
+what they read today. **A2:** `createSurveyTemplate` / `updateSurveyTemplate` keep their inputs but
+route them through the form (rating element + bound comment field + `successMessage`); nothing writes
+the projected columns directly any more.
+
+### B4 — appearance in the designer
+
+`settings.appearance { accent, pageBackground, cardBackground, text }` — all optional, `#rgb` /
+`#rrggbb`, validated and lowercased in `normalizeFormSettings`. **A6:** with no values set the
+renderer emits no color styles at all, so the host's theming (including the client portal's dark
+mode) is untouched; `pageBackground` is only honoured where the form owns the page (the survey
+respond page), and the builder host declares which controls it shows, so service requests do not
+offer a control that does nothing. A contrast guard picks button text by relative luminance and the
+builder warns below 4.5:1 for accent-on-card. The settings live in the shared schema, so
+service-request forms get the same fields (minus the controls their host does not show).
+
+### B5 — the public response page
+
+Renders the **pinned published schema** with the shared renderer, using the form's own width and
+colors. No page chrome, no tenant logo/name row. If the page should say which ticket the survey is
+about, the MSP puts a text block in the designer with placeholders (`{{ticket_number}}`,
+`{{ticket_subject}}`, `{{project_number}}`, `{{project_name}}`, `{{client_name}}`, `{{contact_name}}`,
+`{{technician_name}}`) resolved server-side from the invitation's subject. **A8:** placeholders are
+substituted as escaped plain text, never HTML.
+
+### B6 — prefill
+
+`?rating=N` pre-selects the rating element wherever it sits. When prefilled the block shows a notice
+in the info style: "You picked <emoji> <label>. It is not sent yet: press <submit label> to send it."
+The page scrolls the rating block into view on load when prefilled, so a rating block placed low in
+the form is not missed. Nothing is saved until Submit.
+
+### B7 — storage
+
+In the service-request manner:
+
+- `survey_templates.form_schema` — the draft.
+- `survey_form_versions` — `(tenant, version_id)` composite PK, composite FK to the template,
+  `version_number`, `form_schema_snapshot`, `published_at` / `published_by`; plus a current-published
+  pointer on the template.
+- `survey_invitations.form_version_id` **pins** the version live at send (A1), so the email and the
+  respond page agree even after the MSP republishes.
+- `survey_responses.answers` jsonb + `form_version_id` (the version actually answered).
+  `survey_responses.rating` and `comment` stay real columns, so every existing reader — responses
+  list and detail, ticket and client summary cards, analytics, `SURVEY_RESPONSE_SUBMITTED` /
+  `SURVEY_NEGATIVE_RESPONSE` and the workflow events — keeps working.
+- Invitations sent before the migration have no `form_version_id` and resolve to version 1 (A1).
+- Citus rules: tenant in every key and WHERE, composite FKs, per-row literal updates, no RLS, no
+  `@alga-psa/db` import in migrations.
+
+### B8 — migrating existing templates
+
+Every existing template becomes a default form: a rating block (question = `prompt_text`, type /
+scale / labels as stored — saved custom labels survive) plus one optional long-text field (label =
+`comment_prompt`, bound to the `comment` column), `successMessage` = `thank_you_text`. Published as
+version 1. New templates start from the same default.
+
+### B9 — submission validation
+
+Answers are validated server-side against the **pinned** schema, reusing the service-request
+submission validation from `@alga-psa/forms` (required, visibility, option membership). The page is
+public and unauthenticated, so the survey palette leaves out element types that need a signed-in
+user or tenant data lookups: file upload and dynamic option sources.
+
+### B10 — MSP UI
+
+The survey template screen opens the designer for its form; the preview uses the real renderer.
+Response detail shows every answer; export / print includes them. Analytics over choice answers is
+the last group.
+
+### B11 — strings
+
+All MSP and public UI strings go through `t()` with translations; interactive elements carry
+kebab-case ids.
+
+## Part C — scale-aware negative threshold
+
+Today `NEGATIVE_RATING_THRESHOLD = 2` regardless of scale, in two places:
+`packages/surveys/src/actions/surveyResponseActions.ts:30` (used at 310 and 355-362, including the
+event payload's `threshold`) and `packages/surveys/src/services/SurveyAnalyticsService.ts:22` (SQL at
+68 and 173). "Good" (2 of 3) is flagged; 3-4 of 10 is not. The dashboard label at
+`ResponseMetrics.tsx:112` says "Negative Responses (<= 2 stars)".
+
+Target: one shared rule — negative when `rating <= floor(scale * 2 / 5)`: 1 of 3, 1-2 of 5, 1-4 of 10.
+**A4:** integer math on both sides so JS and SQL cannot disagree — `Math.floor(scale * 2 / 5)` in JS,
+`(sr.rating_scale * 2) / 5` (Postgres integer division) in SQL.
+
+The analytics SQL needs the scale each response was given on, so `survey_responses.rating_scale` is
+added, backfilled from each response's template with **one update per (tenant, template)** (literal
+values only — Citus), then defaulted and made NOT NULL. Submit writes it from the invitation's
+template today, and from the pinned form version from group 3 on (A1). The dashboard label becomes
+"Negative Responses (bottom 40% of scale)" in all 9 locales.
+
+## Part D — defects fixed in the same card
+
+1. `surveyService.ts:102` `appendDebug` appends to a local `survey-debug.log` on every send,
+   including the contact's email address. Removed, with every call site.
+2. `TemplateForm.tsx:150`: an effect keyed on rating type/scale resets the labels text to the
+   defaults and runs on mount, overwriting saved custom labels when a template is opened. It now
+   resets only on an actual change of type or scale (previous-value ref).
+3. `SurveyResponsePage.tsx:185` ignores the template's `comment_prompt` and shows a fixed label. It
+   reads `invitation.template.commentPrompt`, which the token service already delivers. (The B8
+   migration carries the stored prompt into the form, so the designer keeps it too.)
+
+## Order of work
+
+Five groups, each green on its own:
+
+1. **email-rules-defects** — email templates, shared emoji map, scale-aware threshold, the four
+   defects, the branding classifier's superseded-stock rule.
+2. **forms-extraction** — builder/renderer extraction with service requests unchanged, appearance
+   settings, numeric visibility operators, the layering move (A5).
+3. **rating-element-storage** — rating element, survey form storage and version pinning, projection
+   on publish, migration of existing templates.
+4. **designer-response-page** — designer entry, public response page, prefill, submission validation.
+5. **answers-analytics** — answers in response detail / export, per-question distribution analytics.
+
+## Boundaries
+
+- Do not merge the survey into the ticket-closed email; do not change survey triggers or who
+  receives surveys.
+- No save-on-click, no editable responses, no tenant-branding row on the response page.
+- Do not restyle other email templates and do not change the shared layout.
+- Repo changes only. Migrations run on deploy; nothing here is a production action. Tenants with an
+  applied email palette keep their rewritten copy, which still renders, until branding is re-applied
+  — at which point the superseded-stock rule rebuilds it.
