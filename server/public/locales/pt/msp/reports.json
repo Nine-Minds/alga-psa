@@ -3,10 +3,10 @@
     "title": "Relatórios"
   },
   "units": {
-    "hoursShort": "horas",
+    "hoursShort": "h",
     "days": "dias",
     "percent": "%",
-    "dash": "-"
+    "dash": "—"
   },
   "reportsPage": {
     "cards": {
@@ -15,7 +15,7 @@
         "placeholder": "[Espaço reservado para gráfico de utilização de tempo]"
       },
       "projectProgress": {
-        "title": "Progresso do Projeto",
+        "title": "Progresso do projeto",
         "placeholder": "[Espaço reservado para gráfico de progresso do projeto]"
       },
       "revenueByClient": {
@@ -27,7 +27,7 @@
         "placeholder": "[Espaço reservado para gráfico de desempenho da equipe]"
       }
     },
-    "description": "Todos os relatórios do espaço de trabalho num só lugar. Cada um tem o seu próprio link para guardar ou partilhar.",
+    "description": "Todos os relatórios do espaço de trabalho num só lugar. Cada um tem o seu próprio link para guardar ou compartilhar.",
     "categories": {
       "helpdesk": "Suporte técnico",
       "operations": "Operações",
@@ -41,7 +41,7 @@
     },
     "actions": {
       "viewReport": "Ver relatório",
-      "openInBilling": "Aberto no faturamento",
+      "openInBilling": "Abrir no faturamento",
       "openReport": "Abrir relatório",
       "requiresTier": "Requer {{tier}}",
       "comingSoon": "Em breve",
@@ -55,7 +55,7 @@
       "noData": "Não há dados para este relatório.",
       "noOpenTicketsInRange": "Não há tickets abertos nesta faixa.",
       "noDate": "Sem data",
-      "notAvailable": "n / D",
+      "notAvailable": "n/d",
       "noEmailChannels": "Nenhum canal de e-mail está configurado.",
       "noCapacity": "n/d — sem capacidade definida",
       "noEstimate": "n/d — sem estimativa definida",
@@ -64,7 +64,7 @@
     },
     "fallbackTitle": "Relatório",
     "dateRange": {
-      "lastDays": "Últimos dias {{count}}",
+      "lastDays": "Últimos {{count}} dias",
       "allActiveProjects": "Todos os projetos ativos, desde o início",
       "customRange": "{{start}} a {{end}}",
       "customFrom": "Data de início",
@@ -76,9 +76,9 @@
       "daysWithCount": "{{count}} dias"
     },
     "metrics": {
-      "created": "Criado",
-      "closed": "Fechado",
-      "openNow": "Abra agora",
+      "created": "Criados",
+      "closed": "Fechados",
+      "openNow": "Abertos agora",
       "awaitingCustomer": "Aguardando cliente",
       "awaitingInternal": "Aguardando interno",
       "under2Days": "Menos de 2 dias",
@@ -91,21 +91,21 @@
       "emailsProcessed": "E-mails processados",
       "ticketsFromEmail": "Tickets por e-mail",
       "failedEmails": "E-mails com falha",
-      "avgProcessingTime": "Média tempo de processamento",
-      "avgTicketCreationTime": "Média tempo de e-mail para ticket",
+      "avgProcessingTime": "Tempo médio de processamento",
+      "avgTicketCreationTime": "Tempo médio de e-mail para ticket",
       "totalHours": "Total de horas",
       "billableHours": "Horas faturáveis",
       "nonBillableHours": "Horas não faturáveis",
       "billablePercent": "% faturável",
-      "timeEntries": "Entradas de tempo",
+      "timeEntries": "Lançamentos de horas",
       "activeContracts": "Contratos ativos",
-      "monthlyRecurring": "Recorrente mensalmente",
+      "monthlyRecurring": "Recorrente mensal",
       "renewalsDue": "Renovações vencidas",
       "bucketUsedHours": "Horas de intervalo usadas",
       "bucketOverageHours": "Excedente do intervalo",
-      "openAssigned": "Aberto atribuído",
-      "activeAssignees": "Responsáveis ​​ativos",
-      "avgResolutionTime": "Média tempo de resolução",
+      "openAssigned": "Abertos atribuídos",
+      "activeAssignees": "Responsáveis ativos",
+      "avgResolutionTime": "Tempo médio de resolução",
       "workedHours": "Horas trabalhadas",
       "capacityHours": "Horas de capacidade",
       "utilization": "Utilização",
@@ -120,25 +120,25 @@
       "slaOverallRate": "Cumprimento global %",
       "slaResponseRate": "Cumprimento de resposta %",
       "slaResolutionRate": "Cumprimento de resolução %",
-      "slaTrackedTickets": "Tickets monitorizados"
+      "slaTrackedTickets": "Tickets monitorados"
     },
     "sections": {
-      "openByStatus": "Aberto por status",
-      "openByPriority": "Aberto por prioridade",
-      "openByAssignee": "Aberto pelo responsável",
-      "ageDistribution": "Distribuição etária",
-      "responseOwnership": "Propriedade da resposta",
+      "openByStatus": "Abertos por status",
+      "openByPriority": "Abertos por prioridade",
+      "openByAssignee": "Abertos por responsável",
+      "ageDistribution": "Distribuição por idade",
+      "responseOwnership": "Responsável pela resposta",
       "oldestOpenTickets": "Tickets abertos mais antigos",
       "emailProcessingStatus": "Status de processamento",
       "emailChannels": "Canais de e-mail",
       "timeByUser": "Tempo por usuário",
-      "billableHoursByService": "Horas faturáveis ​​por serviço",
-      "entriesByWorkType": "Inscrições por tipo de trabalho",
+      "billableHoursByService": "Horas faturáveis por serviço",
+      "entriesByWorkType": "Lançamentos por tipo de trabalho",
       "contractRevenue": "Receita do contrato",
       "upcomingRenewals": "Próximas renovações",
-      "bucketUsage": "Uso de balde",
+      "bucketUsage": "Uso do intervalo",
       "performanceByAssignee": "Desempenho por responsável",
-      "closedByAssignee": "Fechado pelo responsável",
+      "closedByAssignee": "Fechados por responsável",
       "utilizationByUser": "Utilização por usuário",
       "hoursByProject": "Horas por projeto",
       "hoursByPhase": "Horas por fase",
@@ -146,7 +146,7 @@
       "projects": "Projetos",
       "hourBlockUsage": "Utilização de blocos de horas",
       "profitabilityByClient": "Rentabilidade por cliente",
-      "profitabilityByAgreement": "Rentabilidade por acordo",
+      "profitabilityByAgreement": "Rentabilidade por contrato",
       "slaBreachByPriority": "Taxa de incumprimento por prioridade",
       "slaTrend": "Tendência de cumprimento",
       "slaTicketsAtRisk": "Tickets em risco",
@@ -159,7 +159,7 @@
       },
       "ticketAging": {
         "title": "Envelhecimento do ticket",
-        "description": "Intervalos de idade de tickets abertos, propriedade de respostas e tickets ativos mais antigos."
+        "description": "Intervalos de idade de tickets abertos, responsável pela resposta e tickets ativos mais antigos."
       },
       "emailChannelHealth": {
         "title": "Integridade do canal de e-mail",
@@ -171,7 +171,7 @@
       },
       "teamPerformance": {
         "title": "Desempenho da equipe",
-        "description": "Taxa de transferência e propriedade de resposta em nível de equipe para espaços de trabalho multiusuários."
+        "description": "Produtividade e responsável pela resposta em nível de equipe para espaços de trabalho multiusuários."
       },
       "employeeUtilization": {
         "title": "Utilização de funcionários",
@@ -181,8 +181,12 @@
         "title": "Relatórios de contrato",
         "description": "Receita de contratos, renovações a vencer, utilização de pacotes e consumo de blocos de horas."
       },
+      "deferredRevenue": {
+        "title": "Receita diferida",
+        "description": "Passivo pré-pago entre clientes: saldos de crédito e horas não consumidas do banco de horas por mês."
+      },
       "inventoryMargin": {
-        "title": "Relatório de Margem",
+        "title": "Relatório de margem",
         "description": "Receita, custo das mercadorias vendidas e margem por produto a partir de pedidos de venda atendidos."
       },
       "inventoryWriteOffs": {
@@ -190,12 +194,8 @@
         "description": "Perdas de estoque e ajustes baixados, por motivo e período."
       },
       "inventoryGhostUsage": {
-        "title": "Uso Fantasma",
+        "title": "Uso fantasma",
         "description": "Chamados de hardware fechados sem peças registradas — custos que a oficina pode ter absorvido."
-      },
-      "deferredRevenue": {
-        "title": "Receita diferida",
-        "description": "Passivo pré-pago entre clientes: saldos de crédito e horas não consumidas do banco de horas por mês."
       },
       "projectHours": {
         "title": "Horas do projeto x estimativas",
@@ -207,36 +207,36 @@
       },
       "csatDashboard": {
         "title": "Painel de CSAT",
-        "description": "Taxa de resposta aos inquéritos, distribuição da satisfação e os problemas que os clientes mais levantam."
+        "description": "Taxa de resposta às pesquisas, distribuição da satisfação e os problemas que os clientes mais levantam."
       },
       "csatAnalytics": {
         "title": "Análise de CSAT",
-        "description": "Tendência das respostas, distribuição das avaliações e o registo completo de respostas com filtros."
+        "description": "Tendência das respostas, distribuição das avaliações e o registro completo de respostas com filtros."
       },
       "profitability": {
         "title": "Rentabilidade",
-        "description": "Receita, custo e margem por cliente, acordo e ticket."
+        "description": "Receita, custo e margem por cliente, contrato e ticket."
       },
       "spendByBillingProfile": {
-        "title": "Despesa por perfil de faturação",
-        "description": "O que foi cobrado a cada perfil de faturação e os encargos por trás do total."
+        "title": "Despesa por perfil de faturamento",
+        "description": "O que foi cobrado a cada perfil de faturamento e os encargos por trás do total."
       },
       "opportunityPipeline": {
-        "title": "Pipeline de oportunidades",
-        "description": "Pipeline ponderado e previsão por fase e moeda, com os negócios por trás de cada total."
+        "title": "Funil de vendas de oportunidades",
+        "description": "Funil de vendas ponderado e previsão por fase e moeda, com os negócios por trás de cada total."
       }
     },
     "table": {
       "channel": "Canal",
       "status": "Status",
-      "processed": "Processado",
+      "processed": "Processados",
       "tickets": "Tickets",
-      "avgEmailToTicket": "Média de email para ticket",
+      "avgEmailToTicket": "Média de e-mail para ticket",
       "assignee": "Responsável",
-      "created": "Criado",
-      "closed": "Fechado",
-      "open": "Abrir",
-      "avgResolution": "Média resolução",
+      "created": "Criados",
+      "closed": "Fechados",
+      "open": "Abertos",
+      "avgResolution": "Resolução média",
       "user": "Usuário",
       "totalHours": "Total de horas",
       "billableHours": "Horas faturáveis",
@@ -268,7 +268,7 @@
       "total": "Total",
       "date": "Data",
       "provider": "Fornecedor",
-      "failed": "Falhadas",
+      "failed": "Falhados",
       "lastSync": "Última sincronização",
       "ticketsCreated": "Tickets criados",
       "openTasks": "Tarefas abertas",
@@ -301,7 +301,7 @@
       "configuring": "Configurando",
       "unknown": "Desconhecido",
       "success": "Sucesso",
-      "failed": "Fracassado",
+      "failed": "Com falha",
       "partial": "Parcial",
       "processing": "Processamento"
     },
@@ -310,9 +310,9 @@
       "noMatches": "Nenhum relatório corresponde a essa pesquisa."
     },
     "loading": {
-      "slaDashboard": "A carregar o painel de SLA…"
+      "slaDashboard": "Carregando o painel de SLA…"
     },
-    "selfOnly": "A mostrar apenas o seu próprio trabalho. Ver toda a equipa requer permissão para ler todas as folhas de horas."
+    "selfOnly": "Mostrando apenas o seu próprio trabalho. Ver toda a equipe requer permissão para ler todas as planilhas de horas."
   },
   "contractReports": {
     "title": "Relatórios de contrato",
@@ -332,8 +332,8 @@
         "subtitle": "Acumulado no ano por período de serviço faturado"
       },
       "activeContracts": {
-        "title": "Contratos Ativos",
-        "subtitle": "Tarefas ativas"
+        "title": "Contratos ativos",
+        "subtitle": "Atribuições ativas"
       },
       "renewalDecisions": {
         "title": "Decisões de renovação vencidas",
@@ -341,7 +341,7 @@
       }
     },
     "tabs": {
-      "revenue": "Receita do Contrato",
+      "revenue": "Receita do contrato",
       "expiration": "Expiração",
       "bucketUsage": "Horas de intervalo",
       "profitability": "Rentabilidade"
@@ -359,8 +359,8 @@
       },
       "bucketUsage": {
         "title": "Utilização de horas de intervalo",
-        "description": "Monitore o uso de horas em bloco e identifique situações de excedente. Os blocos de horas pré-pagas (contratuais e avulsos) são listados com seu consumo.",
-        "empty": "Nenhum contrato baseado em bucket encontrado"
+        "description": "Monitore o uso de horas de intervalo e identifique situações de excedente. Os blocos de horas pré-pagas (contratuais e avulsos) são listados com seu consumo.",
+        "empty": "Nenhum contrato baseado em horas de intervalo encontrado"
       },
       "profitability": {
         "title": "Relatório de rentabilidade",
@@ -371,12 +371,12 @@
     "table": {
       "contract": "Contrato",
       "client": "Cliente",
-      "monthlyRecurring": "Mensalmente Recorrente",
+      "monthlyRecurring": "Recorrente mensal",
       "totalBilledYtd": "Total faturado (acumulado no ano)",
       "status": "Status",
       "endDate": "Data de término",
       "daysUntilExpiration": "Dias até a expiração",
-      "monthlyValue": "Valor Mensal",
+      "monthlyValue": "Valor mensal",
       "autoRenew": "Renovação automática",
       "totalHours": "Total de horas",
       "usedHours": "Horas usadas",
@@ -428,7 +428,7 @@
         "margin": "Margem",
         "marginPct": "Margem %",
         "hours": "Horas",
-        "ehr": "EHR",
+        "ehr": "Taxa ef.",
         "client": "Cliente",
         "agreement": "Contrato",
         "ticket": "Ticket",
@@ -468,6 +468,14 @@
         "tickets": "Não há dados de rentabilidade por ticket disponíveis para esta seleção.",
         "agreements": "Não há dados de rentabilidade por contrato disponíveis para esta seleção."
       },
+      "print": {
+        "dateRange": "{{start}} a {{end}}",
+        "client": "Cliente",
+        "allClients": "Todos os clientes",
+        "agreement": "Contrato",
+        "allAgreements": "Todos os contratos",
+        "currency": "Moeda"
+      },
       "warnings": {
         "title": "Avisos do relatório",
         "uncostedMinutes": "{{hours}} horas sem custo definido",
@@ -498,14 +506,6 @@
       },
       "fallbacks": {
         "untitledTicket": "Ticket sem título"
-      },
-      "print": {
-        "dateRange": "{{start}} a {{end}}",
-        "client": "Cliente",
-        "allClients": "Todos os clientes",
-        "agreement": "Contrato",
-        "allAgreements": "Todos os contratos",
-        "currency": "Moeda"
       }
     },
     "columnsMenu": {
@@ -538,10 +538,10 @@
       "hours": "Horas pré-pagas",
       "total": "Saldo final total",
       "opening": "Saldo inicial",
-      "issued": "Emitido",
-      "applied": "Aplicado",
-      "expired": "Expirado",
-      "adjustments": "Ajs.",
+      "issued": "Emitidos",
+      "applied": "Aplicados",
+      "expired": "Expirados",
+      "adjustments": "Ajust.",
       "closing": "Saldo final",
       "currencyHeading": "Moeda",
       "noClients": "Nenhum cliente com saldos pré-pagos neste mês.",
