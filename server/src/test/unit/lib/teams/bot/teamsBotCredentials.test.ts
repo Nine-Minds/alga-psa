@@ -274,6 +274,54 @@ describe('teamsBotCredentials resolver', () => {
     await expect(resolveBotCredentials(TENANT_A)).resolves.toBeNull();
   });
 
+  it('T022: an unresolved profile is never cached, so a supplied secret resolves on the next read', async () => {
+    vi.stubEnv('DEPLOYMENT_PROFILE', 'appliance');
+    seedReadyProfileTenant(TENANT_A);
+    hoisted.state.secrets.delete(`${TENANT_A}:secret-ref-${TENANT_A}`);
+
+    await expect(resolveBotCredentials(TENANT_A)).resolves.toBeNull();
+
+    // The admin supplies the missing client secret. Editing a Microsoft profile
+    // evicts nothing, so the banner and the senders would stay wrong for the
+    // whole TTL if "nothing resolved" were cached.
+    hoisted.state.secrets.set(`${TENANT_A}:secret-ref-${TENANT_A}`, `secret-${TENANT_A}`);
+    await expect(resolveBotCredentials(TENANT_A)).resolves.toMatchObject({
+      password: `secret-${TENANT_A}`,
+      source: 'profile',
+    });
+  });
+
+  it('T022: fresh reads bypass a cached profile and refresh it for later cached reads', async () => {
+    vi.stubEnv('DEPLOYMENT_PROFILE', 'appliance');
+    seedReadyProfileTenant(TENANT_A);
+
+    await expect(resolveBotCredentials(TENANT_A)).resolves.toMatchObject({
+      password: `secret-${TENANT_A}`,
+    });
+    const afterFirst = readCounts();
+
+    // Secret rotated in the profile, nothing evicted: this is exactly the state
+    // an admin is in when they click Validate seconds after the edit.
+    hoisted.state.secrets.set(`${TENANT_A}:secret-ref-${TENANT_A}`, 'rotated-secret');
+    await expect(resolveBotCredentials(TENANT_A)).resolves.toMatchObject({
+      password: `secret-${TENANT_A}`,
+    });
+    expect(readCounts()).toEqual(afterFirst);
+
+    await expect(resolveBotCredentials(TENANT_A, { fresh: true })).resolves.toMatchObject({
+      password: 'rotated-secret',
+      source: 'profile',
+    });
+    expect(readCounts().secretReads).toBeGreaterThan(afterFirst.secretReads);
+
+    // The fresh read refreshed the cache, so the send path stops serving the
+    // secret Microsoft has already rejected.
+    await expect(resolveBotCredentials(TENANT_A)).resolves.toMatchObject({
+      password: 'rotated-secret',
+    });
+    await expect(isBotConnectorConfigured(TENANT_A, { fresh: true })).resolves.toBe(true);
+  });
+
   it("T006: install_pending still resolves, so setup validation works before activation", async () => {
     vi.stubEnv('DEPLOYMENT_PROFILE', 'appliance');
     seedReadyProfileTenant(TENANT_A, { integration: { install_status: 'install_pending' } });

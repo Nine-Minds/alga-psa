@@ -17,6 +17,9 @@ const hoisted = vi.hoisted(() => {
     profileCredentials: null as
       | { appId: string; tenantId: string; password: string; source: 'profile' }
       | null,
+    // How the action asked for the credentials, and which tenants it evicted.
+    resolveCalls: [] as Array<{ tenant: string | null; fresh: boolean }>,
+    evictions: [] as Array<string | null>,
   };
 
   return {
@@ -55,8 +58,14 @@ vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsBotCredentials', async 
   >();
   return {
     ...original,
-    resolveBotCredentials: async () =>
-      original.readBotCredentialsFromEnv() ?? hoisted.state.profileCredentials,
+    resolveBotCredentials: async (tenant?: string | null, options?: { fresh?: boolean }) => {
+      hoisted.state.resolveCalls.push({ tenant: tenant ?? null, fresh: Boolean(options?.fresh) });
+      return original.readBotCredentialsFromEnv() ?? hoisted.state.profileCredentials;
+    },
+    evictProfileBotCredentials: (tenant?: string | null) => {
+      hoisted.state.evictions.push(tenant ?? null);
+      original.evictProfileBotCredentials(tenant);
+    },
   };
 });
 
@@ -129,6 +138,8 @@ function stubBotEnv(overrides: Record<string, string> = {}) {
 beforeEach(() => {
   hoisted.state.hasPermission = true;
   hoisted.state.profileCredentials = null;
+  hoisted.state.resolveCalls = [];
+  hoisted.state.evictions = [];
   hoisted.state.availability = { enabled: true, reason: 'enabled', message: undefined };
   readyResolution();
   hoisted.hasPermissionMock.mockClear();
@@ -455,6 +466,40 @@ describe('validateTeamsBotConnector (T093)', () => {
     expect(message).toContain('AADSTS7000215');
     expect(message).toContain('Microsoft profile selected for Teams');
     expect(message).not.toContain('TEAMS_BOT_APP_PASSWORD');
+  });
+
+  it('T022: validates the credentials the profile holds now and drops a rejected one', async () => {
+    hoisted.state.profileCredentials = {
+      appId: 'client-1',
+      tenantId: 'aad-tenant-1',
+      password: 'stale-secret',
+      source: 'profile',
+    };
+    fetchMock.mockResolvedValueOnce(
+      aadErrorResponse('AADSTS7000215', 'Invalid client secret provided.')
+    );
+
+    await validateTeamsBotConnectorImpl(USER, { tenant: TENANT });
+
+    // Clicking Validate seconds after editing the profile must judge the new
+    // secret, not one cached by an inbound activity.
+    expect(hoisted.state.resolveCalls).toEqual([{ tenant: TENANT, fresh: true }]);
+    // Microsoft rejected what we just read, so no other reader keeps serving it.
+    expect(hoisted.state.evictions).toEqual([TENANT]);
+  });
+
+  it('T022: a network failure is not treated as a rejected credential', async () => {
+    hoisted.state.profileCredentials = {
+      appId: 'client-1',
+      tenantId: 'aad-tenant-1',
+      password: 'profile-secret',
+      source: 'profile',
+    };
+    fetchMock.mockRejectedValueOnce(new Error('getaddrinfo ENOTFOUND'));
+
+    const result = await validateTeamsBotConnectorImpl(USER, { tenant: TENANT });
+    expect(result).toMatchObject({ status: 'failed', reason: 'network_error' });
+    expect(hoisted.state.evictions).toEqual([]);
   });
 
   it('T015: names the Microsoft profile in the not_configured guidance on an appliance', async () => {

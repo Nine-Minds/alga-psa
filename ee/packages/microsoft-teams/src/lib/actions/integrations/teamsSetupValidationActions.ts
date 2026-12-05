@@ -6,6 +6,7 @@ import { withAuth } from '@alga-psa/auth/withAuth';
 import { resolveTeamsMicrosoftProviderConfigImpl } from '../../auth/teamsMicrosoftProviderResolution';
 import { fetchMicrosoftGraphAppToken } from '../../graphAuth';
 import {
+  evictProfileBotCredentials,
   resolveBotCredentials,
   teamsBotCredentialGuidance,
   type BotCredentialSource,
@@ -406,13 +407,21 @@ export async function validateTeamsBotConnectorImpl(
     return { status: 'failed', reason: 'feature_disabled', message: feature.message };
   }
 
-  const credentials = await resolveBotCredentials(tenant);
+  // Validate what the profile holds right now: the admin typically clicks
+  // Validate seconds after editing the profile, and a profile edit evicts
+  // nothing, so a cached read would judge the previous secret.
+  const credentials = await resolveBotCredentials(tenant, { fresh: true });
   if (!credentials) {
     return { status: 'failed', reason: 'not_configured', message: teamsBotCredentialGuidance() };
   }
 
   const tokenResult = await requestBotFrameworkToken(credentials);
   if (isBotTokenFailure(tokenResult)) {
+    if (credentials.source === 'profile' && tokenResult.reason !== 'network_error') {
+      // Microsoft rejected the credentials we just read, so no other reader
+      // should keep serving them from the cache either.
+      evictProfileBotCredentials(tenant);
+    }
     return { status: 'failed', reason: tokenResult.reason, message: tokenResult.message };
   }
 

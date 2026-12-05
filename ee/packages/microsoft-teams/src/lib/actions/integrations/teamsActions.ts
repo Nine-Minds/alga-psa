@@ -341,7 +341,13 @@ export async function getTeamsIntegrationStatusImpl(
     const row = await getTeamsIntegrationRow(knex, tenant);
     return {
       success: true,
-      integration: mapTeamsIntegrationRow(row, await resolveTeamsBotConnectorStatus(tenant)),
+      // Read fresh: the admin may have just supplied the profile's client
+      // secret, and editing a Microsoft profile evicts nothing, so a cached
+      // "not configured" would keep the cannot-reply banner up for a minute.
+      integration: mapTeamsIntegrationRow(
+        row,
+        await resolveTeamsBotConnectorStatus(tenant, { fresh: true })
+      ),
     };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to load Teams integration settings' };
@@ -576,7 +582,10 @@ export async function saveTeamsIntegrationSettingsImpl(
       success: true,
       // Re-resolved: saving may have changed which profile supplies the
       // credentials, so the banner must reflect the row just written.
-      integration: mapTeamsIntegrationRow(row, await resolveTeamsBotConnectorStatus(tenant)),
+      integration: mapTeamsIntegrationRow(
+        row,
+        await resolveTeamsBotConnectorStatus(tenant, { fresh: true })
+      ),
     };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to save Teams integration settings' };

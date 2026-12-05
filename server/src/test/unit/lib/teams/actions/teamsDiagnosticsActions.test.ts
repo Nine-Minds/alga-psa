@@ -388,6 +388,9 @@ describe('Teams diagnostics test message action', () => {
       reason: 'bot_not_configured',
     });
     expect(hoisted.sendBotActivityMock).not.toHaveBeenCalled();
+    // T022: read fresh, so a secret added since the last inbound activity is
+    // not skipped over for the rest of the cache TTL.
+    expect(hoisted.resolveBotCredentialsMock).toHaveBeenCalledWith(TENANT, { fresh: true });
   });
 
   it('returns missing_user_linkage when the admin has no Microsoft account link', async () => {
@@ -689,6 +692,19 @@ describe('Teams diagnostics report action', () => {
       report.recommendations.some((entry) => entry.includes('TEAMS_BOT_APP_ID'))
     ).toBe(false);
     vi.unstubAllEnvs();
+  });
+
+  it('T022: every diagnostics credential read bypasses the resolver cache', async () => {
+    healthyTenant();
+    hoisted.state.botCredentialSource = 'profile';
+
+    await diagnose();
+
+    expect(hoisted.resolveBotCredentialsMock).toHaveBeenCalled();
+    for (const call of hoisted.resolveBotCredentialsMock.mock.calls) {
+      expect(call[0]).toBe(TENANT);
+      expect(call[1]).toMatchObject({ fresh: true });
+    }
   });
 
   it('T014: passes bot_id_consistency in profile mode when the manifest matches the selected profile', async () => {

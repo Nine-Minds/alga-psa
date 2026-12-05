@@ -29,7 +29,7 @@ export interface ResolvedBotCredentials {
 }
 
 interface CachedCredentials {
-  credentials: ResolvedBotCredentials | null;
+  credentials: ResolvedBotCredentials;
   expiresAt: number;
 }
 
@@ -37,7 +37,8 @@ interface CachedCredentials {
  * Short enough that a rotated profile secret is picked up without a restart
  * even if nothing evicts the entry, long enough that a burst of activities
  * costs one profile read. Rejections also evict explicitly (see
- * `evictProfileBotCredentials`), so this is only the backstop.
+ * `evictProfileBotCredentials`), and every admin-facing surface reads with
+ * `{ fresh: true }`, so this is only the backstop for the send/inbound paths.
  */
 const PROFILE_CACHE_TTL_MS = 60_000;
 
@@ -160,12 +161,24 @@ async function readProfileBotCredentials(tenant: string): Promise<ResolvedBotCre
   return { appId, tenantId: directoryId, password, source: 'profile' };
 }
 
+export interface ResolveBotCredentialsOptions {
+  /**
+   * Skip the cache, read the profile and the secret store now, and refresh the
+   * cache with what comes back. Admin-facing surfaces — the settings status,
+   * setup validation and diagnostics — always pass this: an admin who just
+   * added or rotated the profile's client secret must be told what the profile
+   * holds now, not what an inbound activity cached up to a minute ago.
+   */
+  fresh?: boolean;
+}
+
 /**
  * Resolve the credentials the deployment should act with for `tenant`.
  * Returns null when nothing can be resolved; every caller fails closed on that.
  */
 export async function resolveBotCredentials(
-  tenant?: string | null
+  tenant?: string | null,
+  options: ResolveBotCredentialsOptions = {}
 ): Promise<ResolvedBotCredentials | null> {
   const envCredentials = readBotCredentialsFromEnv();
   if (envCredentials) {
@@ -181,9 +194,11 @@ export async function resolveBotCredentials(
     return null;
   }
 
-  const cached = profileCredentialsCache.get(psaTenant);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.credentials;
+  if (!options.fresh) {
+    const cached = profileCredentialsCache.get(psaTenant);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.credentials;
+    }
   }
 
   let credentials: ResolvedBotCredentials | null = null;
@@ -194,6 +209,18 @@ export async function resolveBotCredentials(
       tenant: psaTenant,
       error: error instanceof Error ? error.message : String(error),
     });
+    // A transient database or secret-store failure is not evidence about the
+    // profile, so a previously resolved entry is left in place for the send
+    // path; this call still fails closed.
+    return null;
+  }
+
+  // "Nothing resolved" is never cached. It is the state an admin fixes by
+  // editing the Microsoft profile, and no profile edit evicts this cache, so
+  // caching it would keep the "cannot reply" banner and the diagnostics
+  // failure up for another minute after the secret was supplied.
+  if (!credentials) {
+    profileCredentialsCache.delete(psaTenant);
     return null;
   }
 
@@ -204,8 +231,11 @@ export async function resolveBotCredentials(
   return credentials;
 }
 
-export async function isBotConnectorConfigured(tenant?: string | null): Promise<boolean> {
-  return (await resolveBotCredentials(tenant)) !== null;
+export async function isBotConnectorConfigured(
+  tenant?: string | null,
+  options: ResolveBotCredentialsOptions = {}
+): Promise<boolean> {
+  return (await resolveBotCredentials(tenant, options)) !== null;
 }
 
 export interface TeamsBotConnectorStatus {
@@ -215,10 +245,11 @@ export interface TeamsBotConnectorStatus {
 }
 
 export async function resolveTeamsBotConnectorStatus(
-  tenant?: string | null
+  tenant?: string | null,
+  options: ResolveBotCredentialsOptions = {}
 ): Promise<TeamsBotConnectorStatus> {
   return {
-    configured: await isBotConnectorConfigured(tenant),
+    configured: await isBotConnectorConfigured(tenant, options),
     credentialSource: teamsBotCredentialSource(),
   };
 }

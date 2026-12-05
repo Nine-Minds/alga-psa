@@ -394,7 +394,9 @@ export async function sendTeamsTestMessageImpl(
     return skippedResult('capability_disabled', 'Enable the Teams personal bot capability before sending a test message.', delivery.deliveryId);
   }
 
-  if (!(await resolveBotCredentials(tenant))) {
+  // Fresh, like every admin-facing read: a profile edit evicts nothing, so a
+  // cached "nothing resolved" would skip a send the tenant can now make.
+  if (!(await resolveBotCredentials(tenant, { fresh: true }))) {
     const delivery = await recordTeamsTestDelivery({
       tenant,
       userId,
@@ -681,7 +683,9 @@ export async function runTeamsDiagnosticsImpl(
   });
 
   defineStep('bot_connector', 'Bot connector credentials', async () => {
-    const credentials = await resolveBotCredentials(tenant);
+    // Diagnostics exist to report the current state, so they never read the
+    // resolver's cache — nothing evicts it when the profile is edited.
+    const credentials = await resolveBotCredentials(tenant, { fresh: true });
     if (!credentials) {
       return {
         status: 'fail',
@@ -714,7 +718,7 @@ export async function runTeamsDiagnosticsImpl(
       };
     }
 
-    const credentials = await resolveBotCredentials(tenant);
+    const credentials = await resolveBotCredentials(tenant, { fresh: true });
     if (!credentials) {
       return {
         status: 'skip',
