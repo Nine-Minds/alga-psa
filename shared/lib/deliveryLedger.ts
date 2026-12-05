@@ -155,8 +155,9 @@ export const CO_MANAGED_LEDGER: DeliveryLedger = {
 };
 
 /**
- * Schedule entry reminders: one delivery per (entry, occurrence start, user, lead). `entry_id` is the master entry
- * for recurring series. `occurrence_start` is timestamptz and `lead_minutes` an integer; build keys with
+ * Schedule entry reminders: one delivery per (entry, occurrence start, user, lead). `entry_id` identifies the
+ * original master for a recurring slot, even when the schedule row has changed. `occurrence_start` is timestamptz
+ * and `lead_minutes` an integer; build keys with
  * `scheduleReminderKey` so both are canonical (ISO-8601 UTC, decimal).
  */
 export const SCHEDULE_REMINDER_LEDGER: DeliveryLedger = {

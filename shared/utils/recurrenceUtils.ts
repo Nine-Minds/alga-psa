@@ -223,6 +223,14 @@ function recurrenceStartDay(pattern: IRecurrencePattern, dayOf: (instant: Date) 
   return isCalendarDate(pattern.startDate) ? new Date(pattern.startDate + 'T00:00:00Z') : dayOf(new Date(pattern.startDate));
 }
 
+export function scheduleRecurrenceEndsBeforeStart(entry: ScheduleRecurrenceEntry & { recurrence_pattern: IRecurrencePattern }): boolean {
+  const { recurrence_pattern: pattern } = entry;
+  const { dayOf } = scheduleCalendar(entry);
+  const end = recurrenceEnd(pattern, dayOf);
+  if (end.instant) return end.instant < new Date(pattern.startDate);
+  return end.day !== undefined && end.day < recurrenceStartDay(pattern, dayOf);
+}
+
 function compileExceptionMatcher(pattern: IRecurrencePattern) {
   const legacyValues = Array.isArray(pattern.exceptions) ? pattern.exceptions : [];
   const legacyDays = new Set(legacyValues.flatMap((value) => {
@@ -384,6 +392,7 @@ function compileScheduleRecurrence(entry: ScheduleRecurrenceEntry) {
   const isExcepted = compileExceptionMatcher(pattern);
 
   return {
+    dtstart,
     until,
     bounded: until !== undefined || pattern.count != null,
     rule,
@@ -397,6 +406,17 @@ function compileScheduleRecurrence(entry: ScheduleRecurrenceEntry) {
       return isExcepted(start, day) ? null : start;
     },
   };
+}
+
+/** COUNT includes rule slots excluded by exceptions or holidays. */
+export function remainingScheduleOccurrenceCount(entry: ScheduleRecurrenceEntry, from: Date): number | undefined {
+  const count = entry.recurrence_pattern?.count;
+  if (count == null) return undefined;
+
+  const series = compileScheduleRecurrence(entry);
+  if (!series) throw new Error('Cannot count occurrences in an invalid schedule recurrence');
+  const previousDay = new Date(series.dayOf(from).getTime() - DAY_MS);
+  return count - series.rule.between(series.dtstart, previousDay, true).length;
 }
 
 /** Whether the series still has a rule occurrence at or after the supplied instant. */

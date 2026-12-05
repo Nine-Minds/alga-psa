@@ -301,6 +301,60 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     expect(await notifications()).toHaveLength(2);
   });
 
+  it.each([false, true])('keeps the delivered key when extracting an occurrence with explicit times %s', async (withTimes) => {
+    const start = shift(START, 1440);
+    const master = await entry({ pattern: { startDate: START, frequency: 'daily', interval: 1, timeZone: 'UTC' } });
+    await scan(shift(start, -15));
+
+    const extracted = await ScheduleEntry.update(db, tenant, `${master}_${start.getTime()}`, {
+      title: 'Renamed', ...(withTimes ? { scheduled_start: start, scheduled_end: shift(start, 60) } : {}),
+    }, IEditScope.SINGLE);
+    expect(extracted?.scheduled_start).toEqual(start);
+    await scan(shift(start, -14));
+    expect(await notifications()).toMatchObject([{ metadata: { entryId: master, occurrenceStart: start.toISOString() } }]);
+
+    const added = await recipient();
+    await ScheduleEntry.update(db, tenant, extracted!.entry_id, { assigned_user_ids: [user, added] });
+    await scan(shift(start, -13));
+    expect(await notifications()).toHaveLength(2);
+    expect(await notifications()).toContainEqual(expect.objectContaining({
+      user_id: added, metadata: expect.objectContaining({ entryId: extracted!.entry_id, occurrenceStart: start.toISOString() }),
+    }));
+
+    const moved = shift(start, 30);
+    await ScheduleEntry.update(db, tenant, extracted!.entry_id, { scheduled_start: moved, scheduled_end: shift(moved, 60) });
+    await scan(shift(moved, -15));
+    expect(await notifications()).toHaveLength(4);
+    expect((await ledgers()).filter((row) => row.occurrence_start.getTime() === moved.getTime()).map((row) => row.user_id).sort())
+      .toEqual([user, added].sort());
+  });
+
+  it.each([4, 3])('keeps sent keys and applies a Future split with requested COUNT %i', async (requestedCount) => {
+    const day = (offset: number) => shift(START, offset * 1440);
+    const pattern: IRecurrencePattern = { startDate: START, frequency: 'daily', interval: 1, timeZone: 'UTC', count: 4, exceptions: [day(1)] };
+    const master = await entry({ pattern });
+    const added = await recipient();
+    await scan(shift(day(2), -15));
+
+    const future = await ScheduleEntry.update(db, tenant, `${master}_${day(2).getTime()}`, {
+      title: 'Renamed future', recurrence_pattern: { ...pattern, count: requestedCount }, assigned_user_ids: [user, added],
+    }, IEditScope.FUTURE);
+    await scan(shift(day(2), -14));
+    await scan(shift(day(3), -15));
+    await scan(shift(day(4), -15));
+    await scan(shift(day(5), -15));
+
+    const rows = await notifications();
+    const expectedStarts = requestedCount === pattern.count
+      ? [day(2), day(2), day(3), day(3)] : [day(2), day(2), day(3), day(3), day(4), day(4)];
+    expect(rows).toHaveLength(expectedStarts.length);
+    expect(rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ user_id: user, metadata: expect.objectContaining({ entryId: master, occurrenceStart: day(2).toISOString() }) }),
+      expect.objectContaining({ user_id: added, metadata: expect.objectContaining({ entryId: future!.entry_id, occurrenceStart: day(2).toISOString() }) }),
+    ]));
+    expect((await ledgers()).map(({ occurrence_start }) => occurrence_start)).toEqual(expectedStarts);
+  });
+
   it('T006 expands the first and later weekly starts once, honoring schedule exceptions and holidays', async () => {
     const week = (offset: number) => shift(START, offset * 7 * 1440);
     const entryId = await entry({
@@ -337,7 +391,7 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     // The editor sends its recurrence pattern even when only the start time moved.
     const split = scope === IEditScope.FUTURE;
     const edited = split ? second : last;
-    const moved = await ScheduleEntry.update(db, tenant, `${entryId}_${edited.getTime()}`, {
+    await ScheduleEntry.update(db, tenant, `${entryId}_${edited.getTime()}`, {
       scheduled_start: shift(edited, 60), scheduled_end: shift(edited, 120), recurrence_pattern: pattern,
     }, scope);
     const expected = [split ? first : shift(first, 60), shift(second, 60), shift(last, 60)];
@@ -347,8 +401,8 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
       await scan(start);
       await scan(shift(start, 60));
     }
-    expect(await ledgers()).toMatchObject(expected.map((start, index) => ({
-      entry_id: split && index === 0 ? entryId : moved!.entry_id, occurrence_start: start, state: 'sent',
+    expect(await ledgers()).toMatchObject(expected.map((start) => ({
+      entry_id: entryId, occurrence_start: start, state: 'sent',
     })));
     expect(await notifications()).toHaveLength(3);
     expect(broadcast).toHaveBeenCalledTimes(3);
@@ -398,6 +452,17 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
       metadata: { entryId, occurrenceStart: finalStart.toISOString(), leadMinutes: 0 },
     }]);
     expect(await selector(shift(finalStart, 6))).not.toContainEqual({ tenant });
+  });
+
+  it('delivers the occurrence at a floating New York UNTIL and stops at that instant', async () => {
+    const first = new Date('2027-01-04T23:30:00Z');
+    const last = new Date('2027-01-05T23:30:00Z');
+    const beyond = new Date('2027-01-06T23:30:00Z');
+    const pattern = await importNewYorkRecurrence('FREQ=DAILY;UNTIL=20270105T183000', first);
+    await entry({ start: first, pattern });
+    await scan(shift(last, -15));
+    await scan(shift(beyond, -15));
+    expect(await notifications()).toMatchObject([{ metadata: { occurrenceStart: last.toISOString() } }]);
   });
 
   it.each([

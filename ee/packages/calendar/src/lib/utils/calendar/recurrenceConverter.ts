@@ -194,7 +194,7 @@ export function convertRecurrenceLinesToPattern(
   const exceptions: ScheduleOccurrenceException[] = [];
   for (const line of exceptionLines) {
     for (const part of line.values.split(',')) {
-      const exception = parseOccurrenceException(part.trim(), line.timeZone);
+      const exception = parseRecurrenceDate(part.trim(), line.timeZone);
       if (!exception) return { unsupported: true, reason: `Invalid EXDATE value "${part.trim()}"` };
       exceptions.push(exception);
     }
@@ -328,11 +328,10 @@ function parseRRULEBody(
 
   const until = rruleMap['UNTIL'];
   if (until) {
-    const untilDate = parseRRULEDate(until);
-    if (untilDate) {
-      pattern.endDate = untilDate;
-      pattern.endDateKind = /^(?:\d{8}|\d{4}-\d{2}-\d{2})$/.test(until) ? 'date' : 'instant';
-    }
+    const bound = parseRecurrenceDate(until, timeZone);
+    if (!bound) return { unsupported: true, reason: `Invalid UNTIL value "${until}"` };
+    pattern.endDate = new Date(bound.value);
+    pattern.endDateKind = bound.kind;
   }
 
   if (
@@ -362,7 +361,7 @@ function parseRRULEBody(
   return { pattern };
 }
 
-function parseOccurrenceException(value: string, timeZone?: string): ScheduleOccurrenceException | null {
+function parseRecurrenceDate(value: string, timeZone?: string): ScheduleOccurrenceException | null {
   const iso = value
     .replace(/^(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')
     .replace(/T(\d{2})(\d{2})(\d{2})/, 'T$1:$2:$3');

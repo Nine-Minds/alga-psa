@@ -65,6 +65,17 @@ describe('convertRecurrenceLinesToPattern', () => {
     expect(convertRecurrencePatternToRRULE(JSON.parse(JSON.stringify(parsed)))).toBe(rule);
   });
 
+  it.each([
+    ['20270105T183000', '2027-01-05T23:30:00.000Z', '20270105T233000Z'],
+    ['20270705T183000', '2027-07-05T22:30:00.000Z', '20270705T223000Z'],
+    ['2027-01-05T18:30:00-06:00', '2027-01-06T00:30:00.000Z', '20270106T003000Z'],
+  ])('resolves UNTIL=%s to its exact instant', (until, isoDate, serialized) => {
+    const parsed = pattern(`FREQ=DAILY;UNTIL=${until}`, 'America/New_York');
+    expect(parsed.endDateKind).toBe('instant');
+    expect(parsed.endDate?.toISOString()).toBe(isoDate);
+    expect(convertRecurrencePatternToRRULE(parsed)).toBe(`FREQ=DAILY;UNTIL=${serialized}`);
+  });
+
   it('parses BYMONTHDAY', () => {
     const parsed = pattern(['RRULE:FREQ=MONTHLY;BYMONTHDAY=15']);
     expect(parsed.dayOfMonth).toBe(15);

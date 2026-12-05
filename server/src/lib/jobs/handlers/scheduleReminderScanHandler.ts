@@ -95,8 +95,13 @@ export async function purgeExpiredScheduleReminderDeliveries(knex: Knex, discove
   }
 }
 
+interface ReminderScheduleEntry extends IScheduleEntry {
+  recurrence_series_id: string | null;
+  recurrence_occurrence_start: Date | null;
+}
+
 interface Occurrence {
-  entry: IScheduleEntry;
+  entry: ReminderScheduleEntry;
   start: Date;
   ref: ScheduleWorkItemRef;
   due: Array<{ userId: string; leadMinutes: number }>;
@@ -105,7 +110,7 @@ interface Occurrence {
 export async function scanScheduleReminders(knex: Knex, tenant: string, now = new Date()): Promise<void> {
   const { from, through } = scanWindow(now);
   const db = tenantDb(knex, tenant);
-  const rows: Array<IScheduleEntry & { assignee_id: string }> = await eligibleAssignments(db, db.table('schedule_entries as e'))
+  const rows: Array<ReminderScheduleEntry & { assignee_id: string }> = await eligibleAssignments(db, db.table('schedule_entries as e'))
     .andWhere(function () {
       this.where((query) => constrainStandaloneEntries(query, from, through))
         .orWhere((query) => constrainScheduleRecurrenceMasters(query, 'e', from, through));
@@ -113,7 +118,7 @@ export async function scanScheduleReminders(knex: Knex, tenant: string, now = ne
     .select('e.*', { assignee_id: 'a.user_id' });
   if (rows.length === 0) return;
 
-  const entries = new Map<string, { entry: IScheduleEntry; assignees: string[] }>();
+  const entries = new Map<string, { entry: ReminderScheduleEntry; assignees: string[] }>();
   for (const row of rows) {
     const assigned = entries.get(row.entry_id);
     if (assigned) assigned.assignees.push(row.assignee_id);
@@ -191,7 +196,12 @@ async function deliverReminder(
 ): Promise<void> {
   const entryId = entry.entry_id;
   const occurrenceStart = start.toISOString();
-  const key = scheduleReminderKey({ entryId, occurrenceStart, userId, leadMinutes });
+  // An extracted entry shares the original slot's key until moved to another start.
+  // At a different start it can coexist with another occurrence of its series.
+  const originalSlot = entry.recurrence_occurrence_start;
+  const deliveryEntryId = !originalSlot || new Date(originalSlot).getTime() === start.getTime()
+    ? entry.recurrence_series_id ?? entryId : entryId;
+  const key = scheduleReminderKey({ entryId: deliveryEntryId, occurrenceStart, userId, leadMinutes });
   await runWithTenant(tenant, () => withTransaction(knex, async (trx) => {
     if (!await claimDelivery(trx, SCHEDULE_REMINDER_LEDGER, tenant, key)) return;
     if (!await canReadReminderEntry(trx, tenant, userId, entry)) throw SUPPRESSED;
