@@ -12,6 +12,7 @@ import { getLicenseStatus } from '@/lib/actions/licenseManagementActions';
 
 import { getMyStopwatch } from '@alga-psa/scheduling/actions';
 import { getQueueMetricsAction } from '@alga-psa/jobs/actions/job-actions';
+import { getCoManagedPurchaseDiscoveryAction } from '@enterprise/lib/actions/coManagedPurchaseDiscoveryActions';
 import { getActivePlatformNotifications } from '@enterprise/lib/platformNotifications/actions';
 import { getIntegrationHealthAlerts } from '@alga-psa/integrations/actions';
 import { getNotificationsAction } from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
@@ -58,6 +59,8 @@ export function loadDirectoryShell(userId: string, tenant: string, selfHost: Pro
     callLinkState: isEnterprise ? getTelephonyCallLinkState().catch(() => null) : null,
     // The caller's saved theme: `undefined` when the read failed, so the client asks again.
     themePreference: getThemePreferenceAction().then((preference) => ({ preference })).catch(() => null),
+    // First-purchase discovery for the sidebar (EE; the community stub answers false). `null` = ask again.
+    coManagedPurchase: getCoManagedPurchaseDiscoveryAction().catch(() => null),
     canManageAccount: checkAccountManagementPermission().catch(() => false),
     permissions: getCurrentUserPermissions().catch(() => []),
     // One status read serves the sidebar flag and seeds the license banner, which would otherwise

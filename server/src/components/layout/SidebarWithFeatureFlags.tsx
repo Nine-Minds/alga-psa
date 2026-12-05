@@ -189,7 +189,7 @@ export default function SidebarWithFeatureFlags({ directoryShell, ...props }: Si
   const { enabled: coManagedServed } = useCapability('co-managed');
   const servedCapabilities = useServedCapabilities();
   // Server-authoritative commercial eligibility (EE only; the community stub is always null).
-  const purchaseNavigation = useCoManagedPurchaseNavigation();
+  const purchaseNavigation = useCoManagedPurchaseNavigation(directoryShell?.coManagedPurchase);
   const marketingFlag = useFeatureFlag('marketing-module', { defaultValue: false });
   const marketingEnabled =
     typeof marketingFlag === 'boolean' ? marketingFlag : marketingFlag?.enabled ?? false;
