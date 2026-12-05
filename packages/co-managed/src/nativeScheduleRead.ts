@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import type { AuthorizationRecord, AuthorizationSubject } from '@alga-psa/authorization';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { generateOccurrences } from '@alga-psa/shared/utils/recurrenceUtils';
+import { resolveScheduleWeekStarts } from '@alga-psa/shared/utils/scheduleWeekStart';
 import { retainCoManagedWorkspace } from './nativeWorkspace';
 import { lockCoManagedLocalAuthentication, snapshotCoManagedAuthenticatedActor, type CoManagedAuthenticatedActor } from './localAuthentication';
 import { authorizeCoManagedLocalRecord, CoManagedSharedWorkError, isCoManagedUuid, type CoManagedHomeActor } from './sharedWorkIdentity';
@@ -150,8 +151,9 @@ export async function readCoManagedNativeSchedules(db: Knex, tenant: string, ide
       .where(query => query.where('is_recurring', true).orWhere('scheduled_end', '>', new Date(calendarStart!)));
     const hints = await query.select('entry_id', 'work_item_id', 'work_item_type'), entries: any[] = [];
     let holidays: any[] | undefined;
-    const calendarRows = async (row: any) => {
-      if (!options.calendar || !row.is_recurring || !row.recurrence_pattern) return [row];
+    const calendarRows = async (entry: any) => {
+      if (!options.calendar || !entry.is_recurring || !entry.recurrence_pattern) return [entry];
+      const [row] = await resolveScheduleWeekStarts(trx, tenant, [entry]);
       const pattern = typeof row.recurrence_pattern === 'string' ? JSON.parse(row.recurrence_pattern) : row.recurrence_pattern;
       const duration = new Date(row.scheduled_end).getTime() - new Date(row.scheduled_start).getTime();
       if (!Number.isFinite(duration) || duration <= 0) throw new CoManagedSharedWorkError();

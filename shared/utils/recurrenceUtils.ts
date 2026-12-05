@@ -363,13 +363,17 @@ export function rescheduleScheduleSeries(
 export function rezoneScheduleRecurrence(
   entry: ScheduleRecurrenceEntry & { recurrence_pattern: IRecurrencePattern },
   timeZone: string,
+  mappedPattern?: IRecurrencePattern,
 ): IRecurrencePattern {
   const anchor = new Date(entry.scheduled_start);
-  const updated = { ...entry, recurrence_pattern: { ...entry.recurrence_pattern, timeZone } };
+  const { count, endDate, endDateKind } = entry.recurrence_pattern;
+  const updated = { ...entry, recurrence_pattern: {
+    ...(mappedPattern ?? entry.recurrence_pattern), timeZone, count, endDate, endDateKind,
+  } };
   const previous = scheduleCalendar(entry);
   const next = scheduleCalendar(updated);
   const dayShift = next.dayOf(anchor).getTime() - previous.dayOf(anchor).getTime();
-  if (dayShift && updated.recurrence_pattern.frequency === 'weekly') {
+  if (!mappedPattern && dayShift && updated.recurrence_pattern.frequency === 'weekly') {
     const weekdayShift = dayShift / DAY_MS;
     const shiftWeekday = (weekday: number) => ((weekday + weekdayShift) % 7 + 7) % 7;
     const { daysOfWeek, weekStartsOn } = updated.recurrence_pattern;
@@ -381,6 +385,12 @@ export function rezoneScheduleRecurrence(
     }
   }
   const { recurrence_pattern } = rescheduleScheduleSeries(entry, anchor, updated);
+  if (mappedPattern?.occurrenceExceptions?.length) {
+    recurrence_pattern.occurrenceExceptions = [
+      ...mappedPattern.occurrenceExceptions,
+      ...(recurrence_pattern.occurrenceExceptions ?? []),
+    ];
+  }
   const { day, instant } = recurrenceEnd(entry.recurrence_pattern, previous.dayOf);
   if (!day) return recurrence_pattern;
   const lastDay = instant && previous.startOn(day) > instant ? day.getTime() - DAY_MS : day.getTime();

@@ -17,6 +17,7 @@ import logger from '@alga-psa/core/logger';
 import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import type { CalendarProviderConfig, IScheduleEntry } from '@alga-psa/types';
 import { isValidEmail } from '@alga-psa/core';
+import { registerScheduleWeekStartResolver } from '@alga-psa/shared/utils/scheduleWeekStart';
 
 let syncService: CalendarSyncService;
 let providerService: CalendarProviderService;
@@ -554,6 +555,10 @@ export async function registerCalendarSyncSubscriber(channel?: string): Promise<
     await eventBus.subscribe('SCHEDULE_ENTRY_DELETED', handleScheduleEntryDeleted, { subscriberId: 'calendar-sync:deleted', ...(channel ? { channel } : {}) });
     // @ts-ignore - Calendar events are extensions to the core EventType
     await eventBus.subscribe('CALENDAR_CONFLICT_DETECTED', handleCalendarConflictDetected, { subscriberId: 'calendar-sync:conflict', ...(channel ? { channel } : {}) });
+    registerScheduleWeekStartResolver((db, tenant, entryIds) => {
+      syncService ??= new CalendarSyncService();
+      return syncService.resolveOutlookWeekStarts(db, tenant, entryIds);
+    });
 
     logger.info('[CalendarSyncSubscriber] Successfully registered all calendar sync event handlers');
   } catch (error: any) {
@@ -568,6 +573,7 @@ export async function registerCalendarSyncSubscriber(channel?: string): Promise<
  * Unregister calendar sync subscriber
  */
 export async function unregisterCalendarSyncSubscriber(): Promise<void> {
+  registerScheduleWeekStartResolver();
   try {
     logger.info('[CalendarSyncSubscriber] Unregistering calendar sync subscriber');
     

@@ -3,6 +3,7 @@
  * Handles bidirectional synchronization between Alga schedule entries and external calendars
  */
 
+import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type {
   CalendarProviderConfig,
@@ -187,6 +188,43 @@ export class CalendarSyncService {
     this.providerService = new CalendarProviderService();
   }
 
+  /** Recover weekly boundaries that older Outlook imports omitted. */
+  async resolveOutlookWeekStarts(db: Knex, tenant: string, entryIds: string[]): Promise<Map<string, number>> {
+    const resolved = new Map<string, number>();
+    const mappings = await tenantDb(db, tenant).table('calendar_event_mappings')
+      .whereIn('schedule_entry_id', entryIds)
+      .orderByRaw("CASE WHEN sync_direction = 'from_external' THEN 0 ELSE 1 END")
+      .orderBy('id')
+      .select('schedule_entry_id', 'calendar_provider_id', 'external_event_id');
+    if (!mappings.length) return resolved;
+    const providerService = new CalendarProviderService(db);
+    const providers = await providerService.getProviders({ tenant, providerType: 'microsoft', isActive: true });
+    const outlookIds = new Set(providers.filter(({ provider_type }) => provider_type === 'microsoft').map(({ id }) => id));
+    const adapters = new Map<string, BaseCalendarAdapter>();
+
+    for (const mapping of mappings) {
+      if (resolved.has(mapping.schedule_entry_id) || !outlookIds.has(mapping.calendar_provider_id)) continue;
+      try {
+        let adapter = adapters.get(mapping.calendar_provider_id);
+        if (!adapter) {
+          const provider = await providerService.getProvider(mapping.calendar_provider_id, tenant);
+          if (!provider) continue;
+          adapter = await this.createAdapter(provider);
+          await adapter.connect();
+          adapters.set(provider.id, adapter);
+        }
+        const master = await adapter.getEvent(mapping.external_event_id);
+        const pattern = convertRecurrenceLinesToPattern(master.recurrence, new Date());
+        if (pattern && !pattern.unsupported && pattern.pattern.weekStartsOn !== undefined) {
+          resolved.set(mapping.schedule_entry_id, pattern.pattern.weekStartsOn);
+        }
+      } catch (error) {
+        if (!isProviderEventGone(error)) throw error;
+      }
+    }
+    return resolved;
+  }
+
   /**
    * Sync a schedule entry to an external calendar
    */
@@ -284,9 +322,17 @@ export class CalendarSyncService {
             const mappedEvent = await adapter.getEvent(existingMapping.external_event_id);
             const timeZone = mappedEvent.recurrenceTimeZone ?? mappedEvent.start.timeZone;
             if (mappedEvent.instanceType === 'master' && timeZone) {
+              const mapped = provider.provider_type === 'google'
+                ? convertRecurrenceLinesToPattern(mappedEvent.recurrence, new Date(entry.scheduled_start), timeZone)
+                : undefined;
+              // Calendar selectors such as BYMONTHDAY belong to the mapped
+              // calendar. Only the stored bounds and exceptions need rebasing.
+              const mappedPattern = mapped && !mapped.unsupported &&
+                mapped.pattern.frequency === entry.recurrence_pattern.frequency &&
+                mapped.pattern.interval === entry.recurrence_pattern.interval ? mapped.pattern : undefined;
               exportEntry = {
                 ...entry,
-                recurrence_pattern: rezoneScheduleRecurrence({ ...entry, recurrence_pattern: entry.recurrence_pattern }, timeZone),
+                recurrence_pattern: rezoneScheduleRecurrence({ ...entry, recurrence_pattern: entry.recurrence_pattern }, timeZone, mappedPattern),
               };
             }
           } catch (error) {

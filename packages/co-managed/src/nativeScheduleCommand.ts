@@ -6,6 +6,7 @@ import { createAuthorizationKernel, BuiltinAuthorizationKernelProvider, BundleAu
   type AuthorizationRecord, type AuthorizationSubject } from '@alga-psa/authorization';
 import ScheduleEntry, { validateAllDayInterval } from '@alga-psa/shared/models/scheduleEntry';
 import { generateOccurrences, scheduleRecurrenceEndsBeforeStart } from '@alga-psa/shared/utils/recurrenceUtils';
+import { resolveScheduleWeekStarts } from '@alga-psa/shared/utils/scheduleWeekStart';
 import type { IEditScope, IRecurrencePattern, ScheduleOccurrenceException } from '@alga-psa/types';
 import { retainCoManagedWorkspace } from './nativeWorkspace';
 import { hasNativeTimeReferences } from './nativeTimeReferences';
@@ -149,13 +150,18 @@ export async function commandCoManagedNativeSchedule(db: Knex, tenant: string, i
     if (occurrence !== null || recurring && scope && scope !== 'all') {
       if (!recurring) throw new NativeScheduleError('SCHEDULE_OCCURRENCE_NOT_FOUND');
       occurrence ??= new Date(row.scheduled_start).getTime();
-      const pattern = recurrence(row.recurrence_pattern, row.is_all_day);
+      const [resolved] = await resolveScheduleWeekStarts(trx, tenant, [row]);
+      const pattern = recurrence(resolved.recurrence_pattern, row.is_all_day);
       const holidays = (await owner.table('holidays').whereNull('schedule_id').orderBy('holiday_id').forShare().select('*')).map(holiday => ({
         ...holiday, holiday_date: holiday.holiday_date instanceof Date ? holiday.holiday_date.toISOString().slice(0, 10) : holiday.holiday_date,
       }));
       const candidates = generateOccurrences({ ...row, recurrence_pattern: pattern }, new Date(occurrence), new Date(occurrence), { includeMaster: true, holidays });
       if (!candidates.some(date => date.getTime() === occurrence)) throw new NativeScheduleError('SCHEDULE_OCCURRENCE_NOT_FOUND');
       if (isScheduleFieldHidden([...fields, ...(previous?.fields ?? [])], ['recurrence_pattern', 'is_recurring', 'original_entry_id'])) throw new CoManagedSharedWorkError();
+      if (resolved !== row) {
+        await owner.table('schedule_entries').where('entry_id', row.entry_id).update({ recurrence_pattern: JSON.stringify(pattern) });
+        row.recurrence_pattern = pattern;
+      }
       if (scope === 'future' && occurrence === new Date(row.scheduled_start).getTime()) scope = 'all';
       effectiveId = scope === 'all' ? masterId : `${masterId}_${occurrence}`;
     }

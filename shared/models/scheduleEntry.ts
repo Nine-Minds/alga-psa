@@ -23,11 +23,27 @@ import type {
 } from '@alga-psa/types';
 import { v4 as uuidv4, validate as isUuid } from 'uuid';
 import { toCalendarDateString } from '@alga-psa/core';
+import { resolveScheduleWeekStarts } from '../utils/scheduleWeekStart';
 import {
   addScheduleOccurrenceException, generateOccurrences, hasRemainingScheduleOccurrence,
   partitionScheduleExceptions, remainingScheduleOccurrenceCount, rescheduleScheduleExceptions, rescheduleScheduleSeries,
   type ScheduleRecurrenceEntry,
 } from '../utils/recurrenceUtils';
+
+export class ScheduleOccurrenceChangedError extends Error {
+  constructor() {
+    super('The selected occurrence is no longer on the schedule. Refresh the schedule and try again.');
+    this.name = 'ScheduleOccurrenceChangedError';
+  }
+}
+
+function assertScheduleOccurrence(entry: IScheduleEntry, pattern: IRecurrencePattern, start?: Date): void {
+  if (!start || pattern.weekStartsOn == null) return;
+  const cadence = { ...pattern, exceptions: undefined, occurrenceExceptions: undefined };
+  if (!generateOccurrences({ ...entry, recurrence_pattern: cadence }, start, start, { includeMaster: true }).length) {
+    throw new ScheduleOccurrenceChangedError();
+  }
+}
 
 interface ScheduleDeliveryRange {
   /** Inclusive UTC epoch milliseconds. Null covers times before the first boundary. */
@@ -352,7 +368,7 @@ const ScheduleEntry = {
     const entryIds = entries.map((e): string => e.entry_id);
     const assignedUserIds = await ScheduleEntry.getAssignedUserIds(knexOrTrx, tenant, entryIds);
 
-    for (const entry of entries) {
+    for (const entry of await resolveScheduleWeekStarts(knexOrTrx, tenant, entries)) {
       if (!entry.recurrence_pattern) continue;
 
       try {
@@ -619,9 +635,11 @@ const ScheduleEntry = {
 
     // Handle recurring entries with scope
     if (originalEntry.recurrence_pattern && updateType) {
-      const originalPattern = ScheduleEntry.parseRecurrencePattern(originalEntry.recurrence_pattern);
+      const [resolved] = await resolveScheduleWeekStarts(knexOrTrx, tenant, [originalEntry]);
+      const originalPattern = ScheduleEntry.parseRecurrencePattern(resolved.recurrence_pattern);
 
       if (originalPattern) {
+        if (occurrenceEdit) assertScheduleOccurrence(originalEntry, originalPattern, virtualTimestamp);
         switch (updateType) {
           case 'single': {
             // SINGLE: Create a standalone concrete entry and add exception to master
@@ -949,11 +967,13 @@ const ScheduleEntry = {
 
     // Handle recurring entries with scope
     if (originalEntry.recurrence_pattern && deleteType) {
-      const originalPattern = ScheduleEntry.parseRecurrencePattern(
-        originalEntry.recurrence_pattern
-      );
+      const [resolved] = deleteType === 'single' || deleteType === 'future'
+        ? await resolveScheduleWeekStarts(knexOrTrx, tenant, [originalEntry])
+        : [originalEntry];
+      const originalPattern = ScheduleEntry.parseRecurrencePattern(resolved.recurrence_pattern);
 
       if (originalPattern) {
+        if (deleteType === 'single' || deleteType === 'future') assertScheduleOccurrence(originalEntry, originalPattern, virtualTimestamp);
         switch (deleteType) {
           case 'single': {
             if (virtualTimestamp) {

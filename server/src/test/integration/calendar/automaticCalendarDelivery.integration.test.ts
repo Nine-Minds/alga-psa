@@ -11,7 +11,7 @@ import { IEditScope, type CalendarProviderConfig, type IScheduleEntry, type IUse
 import { runWithApiKeyUser } from '@alga-psa/auth';
 import { parseCalendarDateTime } from '@alga-psa/core';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
-import { deleteScheduleEntry } from '@alga-psa/scheduling/actions/scheduleActions';
+import { deleteScheduleEntry, getScheduleEntries } from '@alga-psa/scheduling/actions/scheduleActions';
 import { createTestDbConnection, dropCalendarDeliveryTestDatabase } from '../../../../test-utils/dbConfig';
 import ScheduleEntry, { expandScheduleEntryOccurrences } from '@alga-psa/shared/models/scheduleEntry';
 
@@ -339,10 +339,13 @@ it.each([
 });
 
 async function deleteSlot(entryId: string, slot: Date, scope: IEditScope) {
-  const actor = await tenantDb(db, tenant).table<IUserWithRoles>('users').where('user_id', userId).first();
-  const result = await runWithTenant(tenant, () => runWithApiKeyUser({ ...actor!, roles: [] },
-    () => deleteScheduleEntry(`${entryId}_${slot.getTime()}`, scope)));
+  const result = await actOnSchedule(() => deleteScheduleEntry(`${entryId}_${slot.getTime()}`, scope));
   expect(result).toMatchObject({ success: true, deleted: true });
+}
+
+async function actOnSchedule<T>(action: () => Promise<T>): Promise<T> {
+  const actor = await tenantDb(db, tenant).table<IUserWithRoles>('users').where('user_id', userId).first();
+  return runWithTenant(tenant, () => runWithApiKeyUser({ ...actor!, roles: [] }, action));
 }
 
 async function reimportMappedSeries(provider: CalendarProviderConfig, mappingId: string, eventId: string, entryId: string) {
@@ -478,7 +481,40 @@ it.each([IEditScope.SINGLE, IEditScope.FUTURE])('keeps the mapped Sunday Google 
     .toEqual(expected.map(({ instant }) => instant));
 });
 
-it.each([IEditScope.SINGLE, IEditScope.FUTURE])('retains the native Sunday Graph week after a %s deletion', async (scope) => {
+it.each([IEditScope.SINGLE, IEditScope.FUTURE])('keeps the mapped Google month-day across midnight after a legacy %s deletion', async (scope) => {
+  const timeZone = 'America/New_York';
+  const wallStarts = ['01-15', '02-15', '03-15', '04-15', '05-15'].map((day) => `2027-${day}T23:15:00`);
+  const original = wallStarts.map((wall) => parseCalendarDateTime(wall, timeZone));
+  const [start] = original;
+  const through = new Date('2027-06-01T00:00:00Z');
+  const entry = await ScheduleEntry.create(db, tenant, {
+    title: 'Legacy monthly Google series', scheduled_start: start, scheduled_end: new Date(+start + 3_600_000),
+    status: 'scheduled', work_item_type: 'ad_hoc', is_recurring: true,
+    recurrence_pattern: { startDate: start, frequency: 'monthly', interval: 1, dayOfMonth: start.getDate(), count: original.length },
+  }, { assignedUserIds: [userId] });
+  const { google, eventId, mappingId, mappings, instances } =
+    await seedGoogleTimedMapping(entry, timeZone, ['RRULE:FREQ=MONTHLY;BYMONTHDAY=15;COUNT=5'], through);
+  const before = await instances();
+  expect(before).toEqual(original.map((instant, index) => ({ instant: instant.toISOString(), local: wallStarts[index] })));
+
+  const selectedIndex = 2;
+  const selected = new Date(start);
+  selected.setMonth(selected.getMonth() + selectedIndex);
+  const expected = scope === IEditScope.SINGLE ? before.filter((_, index) => index !== selectedIndex) : before.slice(0, selectedIndex);
+  await deleteSlot(entry.entry_id, selected, scope);
+  await expect.poll(instances).toEqual(expected);
+  const master = await new GoogleCalendarAdapter(google).getEvent(eventId);
+  expect(master).toMatchObject({ id: eventId, start: { timeZone } });
+  expect(master.recurrence?.[0]).toContain('BYMONTHDAY=15');
+  await expect.poll(mappings).toMatchObject([{ id: mappingId, external_event_id: eventId, sync_status: 'synced' }]);
+  const reimported = await reimportMappedSeries(google, mappingId, eventId, entry.entry_id);
+  expect(reimported.recurrence_pattern).toMatchObject({ timeZone, dayOfMonth: 15 });
+  expect(expandScheduleEntryOccurrences(reimported, start, through, []).map((date) => date.toISOString()))
+    .toEqual(expected.map(({ instant }) => instant));
+  expect(await instances()).toEqual(expected);
+});
+
+it.each([IEditScope.SINGLE, IEditScope.FUTURE])('shows the native Outlook Mondays before a legacy %s deletion', async (scope) => {
   const isSingle = scope === IEditScope.SINGLE;
   const start = new Date('2027-03-07T14:15:00Z');
   const original = [0, 1, 14, 15, 28, 29].map((days) => new Date(+start + days * 86_400_000));
@@ -529,11 +565,23 @@ it.each([IEditScope.SINGLE, IEditScope.FUTURE])('retains the native Sunday Graph
     return value.map((instance: { start: { dateTime: string } }) => instance.start.dateTime);
   };
   const before = original.map((date) => date.toISOString());
-  const selectedIndex = isSingle ? 2 : 4;
+  const selectedIndex = 3;
   const expected = isSingle
     ? original.filter((_, index) => index !== selectedIndex)
     : original.slice(0, selectedIndex);
   expect(await instanceStarts()).toEqual(before);
+  const staleMonday = new Date('2027-03-15T14:15:00Z');
+  expect(expandScheduleEntryOccurrences(entry, start, through, [])).toContainEqual(staleMonday);
+  expect(await actOnSchedule(() => deleteScheduleEntry(`${entry.entry_id}_${+staleMonday}`, scope)))
+    .toMatchObject({ success: false, error: expect.stringContaining('Refresh the schedule') });
+  expect(await instanceStarts()).toEqual(before);
+  expect((await ScheduleEntry.get(db, tenant, entry.entry_id))?.recurrence_pattern?.weekStartsOn).toBeUndefined();
+  const listing = await actOnSchedule(() => getScheduleEntries(start, through));
+  expect(listing.success).toBe(true);
+  const shown = listing.entries?.filter(({ original_entry_id }) => original_entry_id === entry.entry_id);
+  expect(shown?.map(({ scheduled_start }) => new Date(scheduled_start).toISOString())).toEqual(before);
+  const selected = shown?.find(({ scheduled_start }) => +new Date(scheduled_start) === +original[selectedIndex]);
+  if (!selected) throw new Error('Expected Alga to show the native Outlook Monday');
   const adapter = new MicrosoftCalendarAdapter(microsoft);
   const initialImport = await mapExternalEventToScheduleEntry(await adapter.getEvent(masterId), tenant, 'microsoft');
   expect(initialImport.recurrence_pattern?.weekStartsOn).toBe(6);
@@ -542,7 +590,10 @@ it.each([IEditScope.SINGLE, IEditScope.FUTURE])('retains the native Sunday Graph
   }, start, through, [])).toEqual(original);
   if (isSingle) failGraphDeleteFor = masterId;
   try {
-    await deleteSlot(entry.entry_id, original[selectedIndex], scope);
+    expect(await actOnSchedule(() => deleteScheduleEntry(selected.entry_id, scope))).toMatchObject({ success: true, deleted: true });
+    const saved = await ScheduleEntry.get(db, tenant, entry.entry_id);
+    expect(saved?.recurrence_pattern?.weekStartsOn).toBe(6);
+    expect(expandScheduleEntryOccurrences(saved!, start, through, [])).toEqual(expected);
     if (isSingle) {
       await expect.poll(async () => (await mapping())?.sync_status).toBe('error');
       expect(await instanceStarts()).toEqual(before);
