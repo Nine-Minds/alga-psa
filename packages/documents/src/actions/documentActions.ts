@@ -23,6 +23,7 @@ import { writeFile, unlink, mkdir } from 'fs/promises';
 import { join } from 'path';
 import { CacheFactory } from '../cache/CacheFactory';
 import { createDocumentDownloadResponse } from '../lib/documentDownloadResponse';
+import { assertEntityAssociationAllowed, hasEntityAssociationPermission } from '../lib/entityAssociationPolicy';
 
 import DocumentAssociation from '@alga-psa/documents/models/documentAssociation';
 import {
@@ -1091,7 +1092,7 @@ export const associateDocumentWithClient = withAuth(async (user, { tenant }, inp
       return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
     }
 
-    if (!await hasPermission(user, 'client', 'update')) {
+    if (!await hasEntityAssociationPermission(user, 'client')) {
       return permissionError('Permission denied: Cannot modify client documents', 'documents:errors.permissions.modifyClientDocuments');
     }
 
@@ -1103,6 +1104,7 @@ export const associateDocumentWithClient = withAuth(async (user, { tenant }, inp
         return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
       }
 
+      await assertEntityAssociationAllowed(trx, tenant, user, 'client', input.entity_id);
       if (!await isDocumentAssociationCreateAllowed(trx, {
         tenant,
         user,
@@ -1250,7 +1252,7 @@ export const associateDocumentWithContract = withAuth(async (user, { tenant }, i
     }
 
     // Check billing permission (required for contract documents)
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasEntityAssociationPermission(user, 'contract')) {
       return permissionError('Permission denied: Cannot modify contract documents', 'documents:errors.permissions.modifyContractDocuments');
     }
 
@@ -1262,6 +1264,7 @@ export const associateDocumentWithContract = withAuth(async (user, { tenant }, i
         return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
       }
 
+      await assertEntityAssociationAllowed(trx, tenant, user, 'contract', input.entity_id);
       if (!await isDocumentAssociationCreateAllowed(trx, {
         tenant,
         user,

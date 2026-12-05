@@ -10,6 +10,9 @@ const SERVICE_ID = '44444444-4444-4444-8444-444444444444';
 const QUOTE_ITEM_ID = '55555555-5555-4555-8555-555555555555';
 const CLIENT_ID = '66666666-6666-4666-8666-666666666666';
 
+const convertQuoteMock = vi.fn();
+
+
 const currentUser = {
   id: USER_ID,
   user_id: USER_ID,
@@ -140,7 +143,7 @@ vi.mock('../../src/services/quoteDecisionService', () => ({
 
 vi.mock('../../src/services', () => ({
   buildQuoteConversionPreview: vi.fn(),
-  convertQuoteToDraftContract: vi.fn(),
+  convertQuoteToDraftContract: (...args: any[]) => convertQuoteMock(...args),
   convertQuoteToDraftContractAndInvoice: vi.fn(),
   convertQuoteToDraftInvoice: vi.fn(),
   createPDFGenerationService: vi.fn(() => ({
@@ -335,6 +338,24 @@ describe('quoteActions', () => {
     }) as any);
     vi.spyOn(QuoteItem, 'delete').mockResolvedValue(true);
     vi.spyOn(QuoteItem, 'reorder').mockResolvedValue([] as any);
+  });
+
+  it('returns typed quote frequency refusals through the localized action-error channel', async () => {
+    const { ClientCadenceFrequencyNotAllowedError } = await import('../../../../shared/billingClients/clientCadenceFrequencyRule');
+    convertQuoteMock.mockRejectedValue(new ClientCadenceFrequencyNotAllowedError({
+      authoredFrequency: 'weekly', clientBillingCycle: 'monthly',
+    }));
+    vi.mocked(Quote.getById).mockResolvedValue({ quote_id: QUOTE_ID, tenant: TENANT_ID, client_id: CLIENT_ID } as any);
+    const { convertQuoteToContract } = await import('../../src/actions/quoteActions');
+    const result = await convertQuoteToContract(QUOTE_ID);
+    expect(convertQuoteMock, JSON.stringify(result)).toHaveBeenCalled();
+    expect(result).toMatchObject({
+      messageKey: 'msp/contract-lines:errors.line.clientCadenceFrequencyUnsupported',
+      messageParams: {
+        cycle: { messageKey: 'features/billing:enums.billingFrequency.monthly' },
+        frequency: { messageKey: 'features/billing:enums.billingFrequency.weekly' },
+      },
+    });
   });
 
   it('T042: createQuote requires billing:create permission', async () => {

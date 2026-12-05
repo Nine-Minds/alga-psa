@@ -3,7 +3,7 @@ import type { Knex } from 'knex';
 import { hashPassword } from '@alga-psa/core/encryption';
 import { tenantDb } from '@alga-psa/db';
 import User from '@alga-psa/db/models/user';
-import { lockCoManagedSponsorPool, readCoManagedSeatAllocationState, type CountCoManagedSeatCommitments } from '@alga-psa/licensing';
+import { drawCoManagedSeatFromPool, lockCoManagedSponsorPool, readCoManagedSeatAllocationState, type CountCoManagedSeatCommitments } from '@alga-psa/licensing';
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject/resolverSubjects';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from './seatAuthority';
 import { admitCoManagedSeatRole } from './seatRole';
@@ -43,7 +43,7 @@ export class CoManagedSeatInvitationError extends Error {
       ENTITLEMENT_LAPSED: 'Restore the co-managed pool before inviting a technician.',
       EMAIL_IN_USE: 'This email address already belongs to a user account. Use a different address.',
       EMAIL_INVITED: 'This email address already has a pending invitation.',
-      SEAT_LIMIT: 'Every seat in this arrangement is in use. Add seats before inviting another technician.',
+      SEAT_LIMIT: 'Every seat is in use and the pool has none free. Buy more co-managed seats before inviting another technician.',
       INVALID_ACCEPTANCE: 'Provide the invitation link and a password.',
       INVITATION_NOT_FOUND: 'This invitation is not valid.',
       INVITATION_EXPIRED: 'This invitation has expired. Ask for a new one.',
@@ -240,7 +240,12 @@ export async function inviteCoManagedSeatTechnician(
     const allocation = await sponsor.table('co_managed_allocations')
       .where({ allocation_id: arrangement.allocation_id, allocation_kind: 'seat' }).first('seats');
     const committed = await count(liveAssignments(trx, input.sponsorTenant).where('arrangement_id', input.arrangementId));
-    if (committed >= Number(allocation?.seats ?? 0)) throw new CoManagedSeatInvitationError('SEAT_LIMIT');
+    // A full paid allocation takes one more seat from the pool when the pool has one free: the overview's
+    // "available" seats are what an MSP expects to invite with. A trial-funded allocation never grows.
+    if (committed >= Number(allocation?.seats ?? 0) &&
+        (trialBinding || !await drawCoManagedSeatFromPool(trx, input.sponsorTenant, arrangement.allocation_id))) {
+      throw new CoManagedSeatInvitationError('SEAT_LIMIT');
+    }
 
     const assignmentId = randomUUID();
     // No role: the seat role is given at acceptance. Until then the team setup path refuses this

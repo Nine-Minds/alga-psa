@@ -173,7 +173,9 @@
       "emailPlaceholder": "Voer uw e-mailadres in",
       "sendResetButton": "Verstuur resetlink",
       "backToLogin": "← Terug naar inloggen",
-      "resetLinkSent": "Als er een account met dit e-mailadres bestaat, is er een link verzonden waarmee u uw wachtwoord opnieuw kunt instellen."
+      "resetLinkSent": "Als er een account met dit e-mailadres bestaat, is er een link verzonden waarmee u uw wachtwoord opnieuw kunt instellen.",
+      "rateLimited_one": "Te veel verzoeken om opnieuw in te stellen voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuut en probeer het opnieuw.",
+      "rateLimited_other": "Te veel verzoeken om opnieuw in te stellen voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuten en probeer het opnieuw."
     },
     "resetPassword": "Wachtwoord opnieuw instellen",
     "backToSignIn": "Terug naar aanmelden",
@@ -302,6 +304,8 @@
       "submitting": "Bezig met verzenden...",
       "invalidEmail": "Voer een geldig e-mailadres in",
       "linksSent": "Controleer uw e-mail voor de aanmeldlinks",
+      "rateLimited_one": "Te veel verzoeken voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuut en probeer het opnieuw.",
+      "rateLimited_other": "Te veel verzoeken voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuten en probeer het opnieuw.",
       "sent": {
         "title": "Controleer uw e-mail",
         "description": "Als er een account bestaat met dat e-mailadres, hebben wij u aanmeldlinks gestuurd voor elke organisatie waartoe u toegang heeft.",

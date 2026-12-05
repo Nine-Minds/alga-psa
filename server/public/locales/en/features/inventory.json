@@ -1277,7 +1277,12 @@
     "title": "Purchase Orders",
     "unnamedProduct": "Unnamed product",
     "vendorRequired": "Vendor is required",
-    "vendorsLoadError": "Couldn't load vendors."
+    "vendorsLoadError": "Couldn't load vendors.",
+    "labels": {
+      "offer": "Received {{quantity}} × {{product}}. Print labels for it?",
+      "printProduct": "Print product labels",
+      "printUnits": "Print unit labels ({{count}})"
+    }
   },
   "rma": {
     "caseOpened": "RMA case opened.",
@@ -1498,7 +1503,8 @@
       "reopening": "Reopening…",
       "cancelSalesOrder": "Cancel sales order",
       "moreActions": "More actions",
-      "orderPdfs": "Order PDFs"
+      "orderPdfs": "Order PDFs",
+      "printLabel": "Print label"
     },
     "addSalesOrder": "Add Sales Order",
     "allocationMode": {
@@ -1696,10 +1702,16 @@
   },
   "stock": {
     "actions": {
+      "printLabel": "Print label",
       "receive": "Receive"
     },
     "badge": {
       "serial": "Serial"
+    },
+    "bulk": {
+      "printLabels": "Print labels",
+      "selectAll": "Select all products",
+      "selectedCount": "{{count}} selected"
     },
     "clearFilters": "Clear filters",
     "columns": {
@@ -1728,6 +1740,7 @@
     },
     "loadLocationsFailed": "Couldn't load locations.",
     "loadProductsFailed": "Couldn't load products.",
+    "linkedProductNotTracked": "That product does not track stock, so there is nothing to show here. Turn on inventory tracking for it in Billing → Products.",
     "needsAttention": "Needs attention",
     "rebuild": {
       "button": "Rebuild stock caches",
@@ -1947,6 +1960,10 @@
       "dispatched": "Dispatched",
       "received": "Received",
       "cancelled": "Cancelled"
+    },
+    "printLabels": "Print labels",
+    "labels": {
+      "noLines": "This transfer has no lines to label."
     }
   },
   "vendorBills": {

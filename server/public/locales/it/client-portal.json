@@ -225,7 +225,9 @@
       "emailPlaceholder": "Inserisci la tua email",
       "sendResetButton": "Invia link di reset",
       "backToLogin": "← Torna al login",
-      "resetLinkSent": "Se esiste un account con questa email, ti invieremo un link per reimpostare la password."
+      "resetLinkSent": "Se esiste un account con questa email, ti invieremo un link per reimpostare la password.",
+      "rateLimited_one": "Troppe richieste di reimpostazione per questo indirizzo. Questa volta non è stato inviato nulla. Attendi {{count}} minuto e riprova.",
+      "rateLimited_other": "Troppe richieste di reimpostazione per questo indirizzo. Questa volta non è stato inviato nulla. Attendi {{count}} minuti e riprova."
     },
     "resetPassword": "Reimposta password",
     "backToSignIn": "Torna all'accesso",
@@ -354,6 +356,8 @@
       "submitting": "Invio in corso...",
       "invalidEmail": "Inserisci un indirizzo email valido",
       "linksSent": "Controlla la tua email per i link di accesso",
+      "rateLimited_one": "Troppe richieste per questo indirizzo. Questa volta non è stato inviato nulla. Attendi {{count}} minuto e riprova.",
+      "rateLimited_other": "Troppe richieste per questo indirizzo. Questa volta non è stato inviato nulla. Attendi {{count}} minuti e riprova.",
       "sent": {
         "title": "Controlla la tua email",
         "description": "Se esiste un account con quell’indirizzo email, ti abbiamo inviato i link di accesso per ogni organizzazione a cui hai accesso.",

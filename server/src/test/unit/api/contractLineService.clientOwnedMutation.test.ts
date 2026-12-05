@@ -1,6 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const withTransaction = vi.fn();
+const syncLinePeriods = vi.fn();
+const syncLineIssuances = vi.fn();
+vi.mock('@alga-psa/billing/actions/recurringServicePeriodSync', () => ({
+  syncRecurringServicePeriodsForContract: vi.fn(),
+  syncRecurringServicePeriodsForContractLine: (...args: any[]) => syncLinePeriods(...args),
+}));
+vi.mock('@alga-psa/billing/services/prepaidBlockIssuanceSync', () => ({
+  syncPrepaidBlockIssuancesForContract: vi.fn(),
+  syncPrepaidBlockIssuancesForContractLine: (...args: any[]) => syncLineIssuances(...args),
+}));
 const repositoryAddContractLine = vi.fn();
 const cloneTemplateContractLine = vi.fn();
 
@@ -82,6 +92,7 @@ vi.mock('server/src/lib/repositories/contractLineRepository', () => ({
 function attachmentTransaction(liveContractLineId?: string) {
   return (table: string) => ({
     where: (column: string, id: string) => ({
+      select: async () => [],
       async first() {
         if (table === 'contracts' && column === 'contract_id' && id === 'cloned-contract-1') {
           return { contract_id: id };
@@ -137,9 +148,15 @@ describe('ContractLineService client-owned mutation paths', () => {
       'tenant-1',
       'cloned-contract-1',
       'template-line-1',
-      149.5
+      149.5,
+      // No divergent-frequency resolution: this copy does not need one.
+      undefined
     );
     expect(result).toEqual(mapping);
+    expect(syncLinePeriods).toHaveBeenCalledExactlyOnceWith(trx, {
+      tenant: 'tenant-1', contractLineId: mapping.contract_line_id, sourceRunPrefix: 'api_contract_line_attach',
+    });
+    expect(syncLineIssuances).toHaveBeenCalledExactlyOnceWith(trx, 'tenant-1', mapping.contract_line_id);
   });
 
   it.each([
@@ -289,6 +306,7 @@ describe('ContractLineService client-owned mutation paths', () => {
           custom_rate: 175,
         },
         'client-contract-1',
+        { billing_frequency: 'monthly', billing_timing: 'arrears', cadence_owner: 'client' },
         { tenant: 'tenant-1', userId: 'user-1' },
         trx,
       ),
@@ -301,6 +319,60 @@ describe('ContractLineService client-owned mutation paths', () => {
     expect(observedWhereClauses).toContainEqual(['billing_timing', 'arrears']);
     expect(observedWhereClauses).toContainEqual(['cadence_owner', 'client']);
     expect(observedWhereClauses).toContainEqual(['custom_rate', 175]);
+  });
+
+  it('matches the duplicate guard against the cadence columns a divergent clone actually writes', async () => {
+    const observedWhereClauses: Array<[string, unknown]> = [];
+    const trx = ((table: string) => {
+      if (table !== 'contract_lines') {
+        throw new Error(`Unexpected table ${table}`);
+      }
+
+      const builder = {
+        where(column: string, value: unknown) {
+          observedWhereClauses.push([column, value]);
+          return builder;
+        },
+        async first() {
+          return undefined;
+        },
+      };
+
+      return builder;
+    }) as any;
+
+    const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
+    const service = new ContractLineService();
+
+    // A quarterly client-cadence template line resolved to "bill that rate every
+    // client period" stores the client's monthly cycle, so the guard has to look
+    // for 'monthly'. Looking for the template's 'quarterly' would never match the
+    // first clone and a second identical clone would slip through.
+    await (service as any).validateNoOverlappingAssignments(
+      {
+        client_id: 'client-1',
+        contract_line_id: 'template-line-1',
+        start_date: '2026-03-19T00:00:00.000Z',
+        service_category: 'managed-services',
+      },
+      {
+        contract_line_name: 'Managed Support',
+        description: 'Primary recurring support',
+        billing_frequency: 'quarterly',
+        contract_line_type: 'Fixed',
+        service_category: 'managed-services',
+        billing_timing: 'arrears',
+        cadence_owner: 'client',
+        custom_rate: 900,
+      },
+      'client-contract-1',
+      { billing_frequency: 'monthly', billing_timing: 'arrears', cadence_owner: 'client' },
+      { tenant: 'tenant-1', userId: 'user-1' },
+      trx,
+    );
+
+    expect(observedWhereClauses).toContainEqual(['billing_frequency', 'monthly']);
+    expect(observedWhereClauses).not.toContainEqual(['billing_frequency', 'quarterly']);
   });
 
   it('T113: assignPlanToClient fails closed when template provenance is missing instead of falling back to contract_id', async () => {
@@ -426,6 +498,21 @@ describe('ContractLineService client-owned mutation paths', () => {
         return builder;
       }
 
+      // The copy reads the owning client's billing cycle: a client-cadence line
+      // bills once per client period, so the template frequency has to agree
+      // with it (monthly here, as the template line states).
+      if (table === 'contracts as ct') {
+        const builder = {
+          where() {
+            return builder;
+          },
+          async first() {
+            return { billing_cycle: 'monthly' };
+          },
+        };
+        return builder;
+      }
+
       throw new Error(`Unexpected table ${table}`);
     }) as any;
 
@@ -513,6 +600,20 @@ describe('ContractLineService client-owned mutation paths', () => {
           },
           async returning() {
             return [{ contract_line_id: 'new-line-1', contract_id: 'live-contract-1' }];
+          },
+        };
+        return builder;
+      }
+
+      // The cadence policy reads the destination cycle before copying the
+      // hourly terms, just as it does in the fixed-line case above.
+      if (table === 'contracts as ct') {
+        const builder = {
+          where() {
+            return builder;
+          },
+          async first() {
+            return { billing_cycle: 'monthly' };
           },
         };
         return builder;

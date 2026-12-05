@@ -360,7 +360,8 @@
       "loadFailed": "Nie udało się wczytać szablonów list kontrolnych",
       "retry": "Ponów"
     },
-    "audits": "Audyty"
+    "audits": "Audyty",
+    "submitServiceRequest": "Prześlij zgłoszenie usługi"
   },
   "clientCommandCenter": {
     "cards": {
@@ -807,7 +808,9 @@
       "periods": "{{count}} nadchodzących okresów rozliczeniowych w {{lines}} pozycjach umowy zostanie przebudowanych zgodnie z nowym harmonogramem.",
       "from": "Przebudowano od {{date}}.",
       "billedPreserved": "Już zafakturowane opłaty są zachowane i nie ulegną zmianie.",
-      "confirmHint": "Wybierz „Potwierdź i zapisz”, aby zastosować."
+      "confirmHint": "Wybierz „Potwierdź i zapisz”, aby zastosować.",
+      "perPeriodRates": "{{count}} pozycj(i) umowy jest rozliczanych za okres rozliczeniowy klienta. Ich stawka nie jest przeliczana: każda będzie teraz naliczać pełną kwotę w każdym okresie {{cycle}}.",
+      "perPeriodExample": "Na przykład pozycja o wartości {{amount}} naliczy {{amount}} w każdym okresie {{cycle}}."
     }
   },
   "clientContractAssignment": {

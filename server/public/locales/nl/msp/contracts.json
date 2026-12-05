@@ -325,7 +325,8 @@
       "terminated": "Beëindigd"
     },
     "values": {
-      "ongoing": "Lopend"
+      "ongoing": "Lopend",
+      "mixedFrequency": "Gemengd"
     }
   },
   "contractOverview": {
@@ -505,7 +506,8 @@
       "useTenantDefaultsLabel": "Standaardverlengingswaarden tenant gebruiken",
       "billingProfileLabel": "Facturatieprofiel",
       "billingProfileNone": "Standaardprofiel van de klant gebruiken",
-      "billingProfileHint": "Kosten uit dit contract worden aan dit profiel toegerekend."
+      "billingProfileHint": "Kosten uit dit contract worden aan dit profiel toegerekend.",
+      "contractCadencePresetsKeepFrequency": "Geselecteerde regels op het eigen schema van het contract ({{lineCount}}) houden hun eigen frequentie."
     },
     "po": {
       "amountLabel": "PO-bedrag (optioneel)",
@@ -658,7 +660,8 @@
       "endDate": "Einddatum",
       "inheritsContract": "Contractstart",
       "inheritsContractEnd": "Contracteinde",
-      "billedEditExplanation": "Na facturering blijven factuurtekst en regeldatums bewerkbaar. Datums mogen al gefactureerde of geclaimde serviceperioden niet uitsluiten; tarieven en aantallen worden prospectief gewijzigd."
+      "billedEditExplanation": "Na facturering blijven factuurtekst en regeldatums bewerkbaar. Datums mogen al gefactureerde of geclaimde serviceperioden niet uitsluiten; tarieven en aantallen worden prospectief gewijzigd.",
+      "billingFrequency": "Facturatiefrequentie"
     },
     "customRate": "Aangepast",
     "description": {
@@ -682,6 +685,7 @@
       "failedToResetRate": "Kan het regeltarief niet opnieuw instellen",
       "protectedStartDate": "De startdatum moet op of vóór {{boundary}} liggen om beschermde servicehistorie mee te nemen.",
       "protectedEndDate": "De einddatum moet op of na {{boundary}} liggen om beschermde servicehistorie mee te nemen.",
+      "protectedCadenceOwner": "Deze contractregel is al gefactureerd of vastgezet, dus het schema waarop deze factureert kan niet wijzigen. De facturatiefrequentie kan nog wel worden bevestigd als de facturatieperiode van de klant.",
       "cannotEditWithInvoices": "Kan contractregel niet bewerken: dit contract heeft bijbehorende facturen. Contractregels kunnen niet worden bewerkt zodra facturen zijn gegenereerd.",
       "reloadLatest": "Laatste versie laden"
     },
@@ -803,7 +807,8 @@
     },
     "invoiceText": {
       "subtitleLabel": "Factuurondertitel"
-    }
+    },
+    "frequencyMismatch": "Ingevoerd als {{frequency}} — factureert per {{cycle}} periode"
   },
   "contractLineEdit": {
     "actions": {
@@ -1343,6 +1348,9 @@
         "next90": "Volgende 90 dagen"
       },
       "windowPlaceholder": "Selecteer verlengingsvenster"
+    },
+    "values": {
+      "mixedFrequency": "Gemengd"
     }
   },
   "templatesTab": {
@@ -2127,7 +2135,7 @@
         "one": "{{count}} dienst",
         "other": "{{count}} diensten"
       },
-      "monthlyBaseRate": "Maandelijks basistarief:",
+      "baseRate": "Terugkerend basistarief:",
       "partialPeriodAdjustment": "Aanpassing gedeeltelijke periode:",
       "recurringUnitRow": "{{serviceName}}: {{quantity}} × {{rate}} = {{amount}}"
     },
@@ -2311,7 +2319,9 @@
       "templateName": "Gebruik een beschrijvende naam zodat teams snel het juiste sjabloon kunnen identificeren.",
       "internalNotes": "Deze notities blijven bij het sjabloon om context te bieden wanneer teamleden het gebruiken.",
       "billingFrequency": "Bepaalt de standaardcadans wanneer het sjabloon wordt toegepast. Deze kan per klant nog worden aangepast.",
-      "currency": "Tarieven die in deze wizard worden ingevoerd, zijn in deze valuta. Prijzen in andere valuta kunt u daarna aan de sjabloon toevoegen. Bedragen worden nooit omgerekend."
+      "currency": "Tarieven die in deze wizard worden ingevoerd, zijn in deze valuta. Prijzen in andere valuta kunt u daarna aan de sjabloon toevoegen. Bedragen worden nooit omgerekend.",
+      "billingFrequencyFollowsClient": "Regels die op het facturatieschema van de klant worden gefactureerd, volgen in plaats daarvan de facturatiecyclus van die klant; hun tarief wordt eenmaal per facturatieperiode van de klant in rekening gebracht.",
+      "billingFrequencyContractCadence": "Geldt wanneer regels op de eigen cadans van het contract worden gefactureerd."
     }
   },
   "templateFixed": {
@@ -2554,7 +2564,8 @@
       },
       "client": {
         "label": "Facturatieschema klant",
-        "summary": "Serviceperioden en factuurvensters blijven afgestemd op het facturatieschema van de klant."
+        "summary": "Serviceperioden en factuurvensters blijven afgestemd op het facturatieschema van de klant.",
+        "summaryWithCycle": "Serviceperioden en factuurvensters volgen het facturatieschema van de klant ({{cycle}}); het tarief wordt eenmaal per {{cycle}} periode in rekening gebracht."
       }
     },
     "billingTiming": {
@@ -2677,7 +2688,13 @@
       "subtotal": "Subtotaal",
       "tax": "Btw",
       "title": "Gesimuleerde factuur {{period}}",
-      "total": "Totaal"
+      "total": "Totaal",
+      "quantityPeriod": {
+        "month_one": "{{count}} maand",
+        "month_other": "{{count}} maanden",
+        "week_one": "{{count}} week",
+        "week_other": "{{count}} weken"
+      }
     },
     "loadFailed": "Het contractscenario kon niet worden geladen.",
     "loadingSnapshot": "Scenario laden…",
@@ -2922,6 +2939,7 @@
       "missingField": "Er ontbreekt een verplicht contractveld.",
       "missingFieldNamed": "Er ontbreekt een verplicht contractveld: {{field}}.",
       "deleteFailed": "Er is iets misgegaan bij het verwijderen van dit contract. Vermeld referentie {{ref}} als u contact opneemt met support.",
+      "lineClientScopeDenied": "Toegang geweigerd: De contractregel valt buiten uw klantbereik.",
       "clientScopeDenied": "Toegang geweigerd: contracten van deze klant kunnen niet worden bijgewerkt"
     },
     "wizard": {
@@ -3006,7 +3024,7 @@
     },
     "client": {
       "arrears": "Achteraf gefactureerd volgens het factureringsschema van de klant: de eerste factuur is beschikbaar op {{date}}, wanneer de factureringsperiode van de klant die de startdatum bevat eindigt.",
-      "arrearsPartial": "Achteraf gefactureerd volgens het factureringsschema van de klant: de eerste factuur is beschikbaar op {{date}}, wanneer de factureringsperiode van de klant die de startdatum bevat eindigt. Omdat de startdatum midden in die periode valt, dekt deze {{periodStart}} – {{periodEnd}}.",
+      "arrearsPartial": "Achteraf gefactureerd volgens het factureringsschema van de klant: de eerste factuur is beschikbaar op {{date}}, wanneer de factureringsperiode van de klant die de startdatum bevat ({{cycleStart}} – {{cycleEnd}}) eindigt. Omdat de startdatum midden in die periode valt, dekt de eerste factuur alleen {{periodStart}} – {{periodEnd}}.",
       "advance": "Vooraf gefactureerd volgens het factureringsschema van de klant: de eerste factuur is beschikbaar vanaf {{date}}, het begin van de factureringsperiode van de klant waarin de contractstartdatum valt."
     }
   },
@@ -3242,5 +3260,49 @@
   "arrearsFirstInvoiceHint": {
     "message": "Eerste factuur: de factuur van {{invoiceDate}} dekt {{periodStart}} – {{periodEnd}} (achteraf gefactureerd). Kies Vooraf om het te factureren op de factuur voor de periode die begint op {{advanceInvoiceDate}}.",
     "billInAdvance": "Vooraf factureren"
+  },
+  "clientCadenceFrequency": {
+    "scheduleUnavailableEditing": "Het facturatieschema van de klant is niet beschikbaar. Dit schema is nodig om de facturatiecadans te wijzigen en frequentieverschillen te controleren; u kunt andere velden nog steeds bewerken.",
+    "scheduleUnavailable": "Facturatieschema van de klant niet beschikbaar",
+    "followsClientSchedule": "Regels volgen het facturatieschema van de klant ({{cycle}}).",
+    "pointer": "Kies hieronder \"Factureren op contractverjaardag\" om op een andere frequentie te factureren.",
+    "pointerCadenceAbove": "Stel hierboven \"Cadanseigenaar\" in op \"Contractverjaardag\" om op een andere frequentie te factureren.",
+    "pointerCadenceField": "Stel \"{{field}}\" in op \"{{option}}\" om op een andere frequentie te factureren.",
+    "pointerContractLines": "Om met een andere frequentie te factureren, opent u het tabblad Contractregels, zet u de regel op \"Contractverjaardag\" en kiest u daar de frequentie.",
+    "pointerContractWizard": "Maak het contract aan in de contractwizard en kies \"Factureren op contractverjaardag\" om op een andere frequentie te factureren.",
+    "unknownCycle": "het facturatieschema van de klant",
+    "cycleUnavailable": "Het facturatieschema van deze klant kon niet worden gelezen, waardoor regels die het volgen hier niet kunnen worden opgeslagen. Hiervoor zijn leesrechten voor de facturatie van deze klant nodig — vraag een beheerder hierom en probeer het daarna opnieuw.",
+    "clientUnassigned": "Deze regel volgt het facturatieschema van de klant, maar er is nog geen klant aan dit contract toegewezen, dus er is geen schema om op te factureren. Wijs een klant toe of stel \"Cadanseigenaar\" in op \"Contractverjaardag\" om een factuurfrequentie voor deze regel te kiezen.",
+    "perClientPeriodWithCycle": "per facturatieperiode van de klant ({{cycle}})",
+    "perClientPeriod": "per facturatieperiode van de klant",
+    "billedPerClientPeriod": "Wordt eenmaal per facturatieperiode van de klant ({{cycle}}) gefactureerd.",
+    "confirmOnlyOption": "Bevestig het tarief per klantperiode om deze markering te verwijderen.",
+    "contractCadenceLockedByHistory": "Deze regel is al gefactureerd en kan daarom niet overgaan naar het eigen schema van het contract — dat zou veranderen hoe toekomstige periodes worden gefactureerd.",
+    "confirmPerClientPeriod": "Bevestigen dat het tarief per facturatieperiode van de klant ({{cycle}}) geldt",
+    "intent": {
+      "choiceRequired": "Deze regel wordt gefactureerd volgens het factuurschema van de klant ({{cycle}}), dus het tarief wordt eenmaal per {{cycle}} periode in rekening gebracht en een frequentie van {{frequency}} zou worden genegeerd. Prijs de regel per {{cycle}} periode of zet hem op het eigen schema van het contract om {{frequency}} te factureren.",
+      "unsupported": "Een frequentie van {{frequency}} kan hier niet worden gefactureerd: het factuurschema van de klant is {{cycle}} en het eigen schema van het contract ondersteunt alleen {{supported}}. Prijs de regel per {{cycle}} periode of wijzig het factuurschema van de klant."
+    },
+    "contractCadenceFrequencyHint": "De regel wordt met deze frequentie gefactureerd volgens het eigen schema van het contract.",
+    "draftFrequencyPrompt": "Dit concept is opgeslagen met {{frequency}} regels, maar {{client}} factureert {{cycle}}. Kies wat deze regels factureren voordat u afrondt.",
+    "draftFollowClientSchedule": "Elke {{cycle}} periode factureren volgens het factuurschema van de klant",
+    "draftKeepOwnFrequency": "{{frequency}} facturering volgens het eigen schema van het contract behouden",
+    "draftFrequencyUnanswered": "Kies wat de {{frequency}} regels factureren op het factuurschema van de klant ({{cycle}}).",
+    "draftClientFallback": "deze klant",
+    "followsClientScheduleUnknownCycle": "Regels volgen het facturatieschema van de klant.",
+    "selectFrequencyPlaceholder": "Selecteer de factuurfrequentie",
+    "contractCadenceFrequencyRequired": "Kies de frequentie waarmee deze regel op het eigen schema van het contract wordt gefactureerd.",
+    "contractCadenceFrequencyUnsupported": "Het eigen schema van het contract kan {{frequency}} niet factureren. Kies een ondersteunde frequentie voordat u opslaat, of zet Cadanse-eigenaar terug op het schema van de klant.",
+    "contractCadenceNotSchedulable": "Het eigen schema van het contract kan {{frequency}} niet factureren; het ondersteunt alleen {{supported}}. Kies een ondersteunde frequentie voor deze regel.",
+    "contractCadenceLinesBill": "Regels worden {{frequency}} gefactureerd volgens het eigen schema van het contract.",
+    "contractCadenceLinesMixed": "Regels worden gefactureerd volgens hun eigen schema's, die per regel worden ingesteld.",
+    "pointerContractLineFrequency": "Om dit te wijzigen, opent u het tabblad Contractregels en stelt u de frequentie op de regel in."
+  },
+  "divergentPresetFrequency": {
+    "contractCadenceWithRate": "Factureer het pakket van {{rate}} {{frequency}} volgens het eigen contractschema",
+    "contractCadence": "{{frequency}} factureren op het eigen schema van het contract",
+    "clientPeriodWithRate": "Factureer het pakket van {{rate}} elke {{cycle}} (klantschema)",
+    "clientPeriod": "Per {{cycle}} periode factureren (klantschema)",
+    "bundleRateScope": "Pakkettarieven zijn exclusief diensten met een eenheidsprijs. Deze diensten worden afzonderlijk gefactureerd volgens het gekozen schema."
   }
 }

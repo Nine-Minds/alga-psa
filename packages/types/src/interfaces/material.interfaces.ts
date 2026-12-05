@@ -1,5 +1,6 @@
 import type { ISO8601String } from '../lib/temporal';
 import { TenantEntity } from './index';
+import type { AssetOwnership } from './assetCustody.interfaces';
 
 export type ProjectMaterialBillingDestination =
   | 'next_project_invoice'
@@ -33,6 +34,8 @@ export interface ITicketMaterial extends TenantEntity {
   contract_id?: string | null;
   /** Read-only: display name of contract_id. */
   contract_name?: string | null;
+  /** Read-only: ownership of the asset created by this material's delivery; null when none was created. */
+  asset_ownership?: AssetOwnership | null;
   /** Read-only: true when this material is tied to a serialized stock unit. */
   quantity_locked?: boolean;
   billed_invoice_id?: string | null;

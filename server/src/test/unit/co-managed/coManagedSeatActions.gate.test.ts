@@ -111,7 +111,7 @@ describe('seat administration gate', () => {
     gate.admits = false;
     domain.panel.mockResolvedValue({ arrangementId: 'a' });
     const actions = await load();
-    await expect(actions.getCoManagedSeatClientState('c')).resolves.toEqual({ panel: { arrangementId: 'a' }, enable: null, canManage: false });
+    await expect(actions.getCoManagedSeatClientState('c')).resolves.toEqual({ panel: { arrangementId: 'a' }, enable: null, canManage: false, poolAvailable: 0 });
     await expect(actions.enableCoManagedSeatArrangementAction(enableInput)).rejects.toThrow('CAPABILITY_UNAVAILABLE');
     await expect(actions.setCoManagedSeatProjectGrantsAction({ arrangementId: 'a', projectIds: [] })).rejects.toThrow('CAPABILITY_UNAVAILABLE');
     expect(domain.create).not.toHaveBeenCalled();

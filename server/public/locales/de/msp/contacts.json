@@ -932,7 +932,8 @@
       "cancel": "Abbrechen",
       "empty": "Noch keine Notizen",
       "add": "Notizen hinzufügen"
-    }
+    },
+    "submitServiceRequest": "Serviceanfrage einreichen"
   },
   "errors": {
     "contact": {

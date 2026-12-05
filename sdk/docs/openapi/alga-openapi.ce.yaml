@@ -58,6 +58,7 @@ tags:
   - name: Search
   - name: Service Catalog
   - name: Service Categories
+  - name: Service Requests
   - name: Service Types
   - name: Services
   - name: Software
@@ -6218,6 +6219,11 @@ components:
         client_contract_id:
           type: string
           format: uuid
+        divergent_frequency_resolution:
+          type: string
+          enum:
+            - contract-cadence
+            - client-period
       required:
         - client_id
         - contract_line_id
@@ -8685,6 +8691,11 @@ components:
               type: number
             fixed_adjustment:
               type: number
+        divergent_frequency_resolution:
+          type: string
+          enum:
+            - contract-cadence
+            - client-period
       required:
         - source_contract_line_id
         - new_contract_line_name
@@ -11462,6 +11473,11 @@ components:
           format: uuid
         custom_rate:
           type: number
+        divergent_frequency_resolution:
+          type: string
+          enum:
+            - contract-cadence
+            - client-period
       required:
         - client_id
         - contract_line_id
@@ -13495,6 +13511,115 @@ components:
           format: uuid
       additionalProperties: false
       description: Payload for updating a board. All fields are optional.
+    ServiceRequestCatalogQuery:
+      type: object
+      properties:
+        clientId:
+          type: string
+          format: uuid
+        contactId:
+          type: string
+          format: uuid
+      required:
+        - clientId
+        - contactId
+    ServiceRequestSubmissionParams:
+      type: object
+      properties:
+        definitionId:
+          type: string
+          format: uuid
+      required:
+        - definitionId
+    ServiceRequestSubmissionRequest:
+      type: object
+      properties:
+        clientId:
+          type: string
+          format: uuid
+        contactId:
+          type: string
+          format: uuid
+        payload:
+          type: object
+          additionalProperties: {}
+        clientSubmissionKey:
+          type: string
+          format: uuid
+      required:
+        - clientId
+        - contactId
+        - payload
+    ServiceRequestCatalogItem:
+      type: object
+      properties:
+        definitionId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+        icon:
+          type:
+            - string
+            - "null"
+        categoryId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        categoryName:
+          type:
+            - string
+            - "null"
+        sortOrder:
+          type: number
+      required:
+        - definitionId
+        - title
+        - description
+        - icon
+        - categoryId
+        - categoryName
+        - sortOrder
+    ServiceRequestCatalogEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServiceRequestCatalogItem"
+      required:
+        - data
+    ServiceRequestSubmissionEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            submissionId:
+              type: string
+              format: uuid
+            executionStatus:
+              type: string
+              enum:
+                - pending
+                - succeeded
+                - failed
+            ticketId:
+              type:
+                - string
+                - "null"
+              format: uuid
+          required:
+            - submissionId
+            - executionStatus
+            - ticketId
+      required:
+        - data
     StatusIdParams:
       type: object
       properties:
@@ -20282,11 +20407,156 @@ components:
             - string
             - "null"
           maxLength: 1000
+        unit_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Stock unit to deliver; required for serial-numbered products.
+        billing_mode:
+          type: string
+          enum:
+            - billable
+            - non_billable
+            - contract_covered
+          description: Defaults to 'billable'. non_billable and contract_covered rows keep
+            stock/COGS/history but are never invoiced and require rate 0.
+        contract_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Covering contract; only for billing_mode 'contract_covered'. Must
+            be an active contract assigned to the ticket's client.
+        asset_ownership:
+          type:
+            - string
+            - "null"
+          enum:
+            - client
+            - msp
+            - null
+          description: Ownership ('client' or 'msp') of the asset created on delivery;
+            omit to use the product default.
       required:
         - service_id
         - quantity
         - rate
         - currency_code
+      description: Material to add to a ticket. rate is integer minor units.
+        billing_mode defaults to billable; asset_ownership applies only to
+        serialized products that create an asset on delivery.
+    WorkV1TicketMaterialResource:
+      type: object
+      properties:
+        ticket_material_id:
+          type: string
+          format: uuid
+        ticket_id:
+          type: string
+          format: uuid
+        client_id:
+          type: string
+          format: uuid
+        service_id:
+          type: string
+          format: uuid
+        service_name:
+          type:
+            - string
+            - "null"
+        sku:
+          type:
+            - string
+            - "null"
+        is_serialized:
+          type: boolean
+        quantity:
+          type: number
+        rate:
+          type: number
+          description: Integer minor units (cents).
+        currency_code:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+        is_billed:
+          type: boolean
+        billed_invoice_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        billed_at:
+          type:
+            - string
+            - "null"
+        billing_mode:
+          type: string
+          enum:
+            - billable
+            - non_billable
+            - contract_covered
+          description: billable rows invoice; non_billable and contract_covered never do.
+        contract_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        contract_name:
+          type:
+            - string
+            - "null"
+        asset_ownership:
+          type:
+            - string
+            - "null"
+          enum:
+            - client
+            - msp
+            - null
+          description: Ownership of the asset created by this material's delivery; null
+            when no asset was created. The asset is created after the
+            transaction commits, so the POST response can return null here; a
+            later GET returns the resolved value.
+        quantity_locked:
+          type: boolean
+        created_at:
+          type:
+            - string
+            - "null"
+        updated_at:
+          type:
+            - string
+            - "null"
+      required:
+        - ticket_material_id
+        - ticket_id
+        - client_id
+        - service_id
+        - quantity
+        - rate
+        - currency_code
+        - is_billed
+        - billing_mode
+    WorkV1TicketMaterialEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/WorkV1TicketMaterialResource"
+      required:
+        - data
+    WorkV1TicketMaterialListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkV1TicketMaterialResource"
+      required:
+        - data
     WorkV1TicketChecklistItemParams:
       type: object
       properties:
@@ -38561,7 +38831,11 @@ paths:
       summary: Assign contract line to client
       description: Assigns one contract line to a client by cloning a template line
         into the client contract, using createClientContractLineSchema
-        validation. Authenticated and tenant-scoped via withApiKeyRouteAuth.
+        validation. A template line that invoices on the client billing schedule
+        at a frequency other than the client billing cycle requires
+        divergent_frequency_resolution; without it the request is refused (400)
+        and nothing is written. Authenticated and tenant-scoped via
+        withApiKeyRouteAuth.
       tags:
         - Client Contract Lines
       security:
@@ -39218,7 +39492,16 @@ paths:
     put:
       summary: Update contract line
       description: Updates a contract line by contract_line_id using
-        updateContractLineSchema validation.
+        updateContractLineSchema validation. A line that invoices on the client
+        billing schedule (cadence_owner `client`) is billed once per client
+        billing cycle and its billing_frequency is never read, so a request that
+        SETS a billing_frequency other than the owning client billing cycle — or
+        switches cadence_owner to `client` while a divergent frequency is stored
+        — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously
+        such a value was accepted and silently ignored by the billing engine. A
+        request that repeats the stored values of an existing divergent line, or
+        that changes unrelated fields, still succeeds and leaves
+        billing_frequency untouched.
       tags:
         - Contract Lines
       security:
@@ -39253,7 +39536,14 @@ paths:
               schema:
                 $ref: "#/components/schemas/ContractLineApiSuccess"
         "400":
-          description: Invalid request payload.
+          description: 'Invalid request payload, or
+            `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`: error.code is that value,
+            error.message names the client billing cycle and the requested
+            frequency, and error.details carries authoredFrequency,
+            clientBillingCycle, contractCadenceSupported, choiceRequired and
+            resolutions (`["contract-cadence","client-period"]`, or
+            `["client-period"]` alone when the contract cadence cannot bill the
+            requested frequency). Nothing is written.'
           content:
             application/json:
               schema:
@@ -39929,7 +40219,10 @@ paths:
       summary: Copy contract line
       description: Copies an existing contract line. Current implementation validates
         and uses `source_contract_line_id` from body, while path `{id}` is not
-        consumed by service logic.
+        consumed by service logic. A source line that invoices on the client
+        billing schedule at a frequency other than the client billing cycle
+        requires divergent_frequency_resolution; without it the request is
+        refused (400).
       tags:
         - Contract Lines
       security:
@@ -39965,7 +40258,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/ContractLineApiSuccess"
         "400":
-          description: Invalid request payload.
+          description: "Invalid request payload, or `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`
+            when the copy would bill a divergent frequency on the client
+            schedule: error.details.resolutions lists the accepted
+            divergent_frequency_resolution values. Raised before anything is
+            written."
           content:
             application/json:
               schema:
@@ -48574,8 +48871,11 @@ paths:
     post:
       summary: Assign contract line to client (deprecated)
       description: "Assigns a contract line to a client by cloning a template line
-        into the client contract. Deprecated: use /api/v1/client-contract-lines.
-        This path is an alias kept for backwards compatibility."
+        into the client contract. A template line that invoices on the client
+        billing schedule at a frequency other than the client billing cycle
+        requires divergent_frequency_resolution; without it the request is
+        refused (400). Deprecated: use /api/v1/client-contract-lines. This path
+        is an alias kept for backwards compatibility."
       tags:
         - Contract Lines
       security:
@@ -59536,6 +59836,134 @@ paths:
             email routing, an outbound sender route, a template, a live
             schedule, a checklist apply rule, a canned response, a live
             co-managed relationship, or tickets still on it."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/service-requests/catalog:
+    get:
+      summary: List the service requests a client contact can see
+      description: Returns the published service-request catalog exactly as the
+        contact would see it in the client portal (visibility provider and
+        audience applied). Use it to discover definitionId values for the
+        submissions endpoint. Requires client:read and contact:read.
+      tags:
+        - Service Requests
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-rbac-resource: client
+        x-rbac-action: read
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: clientId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: contactId
+          in: query
+      responses:
+        "200":
+          description: Catalog returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceRequestCatalogEnvelope"
+        "401":
+          description: Authentication failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Authenticated user lacks client:read or contact:read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: The contact does not exist or does not belong to the client.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/service-requests/{definitionId}/submissions:
+    post:
+      summary: Submit a service request on behalf of a client contact
+      description: "Files a published service request for a client contact. The
+        contact is the requester (their active portal user, when one exists) and
+        the API-key user is recorded as the submitter; the ticket is entered by
+        the API-key user with origin internal/source msp. Send
+        clientSubmissionKey to make retries idempotent: a repeated key returns
+        the original submission with 200. Requires ticket:create, client:read
+        and contact:read (not service:*, which controls catalog authoring)."
+      tags:
+        - Service Requests
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-rbac-resource: ticket
+        x-rbac-action: create
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: definitionId
+          in: path
+      requestBody:
+        description: Client, contact and answers keyed by form field key.
+        required: true
+        content:
+          application/json:
+            description: Client, contact and answers keyed by form field key.
+            schema:
+              $ref: "#/components/schemas/ServiceRequestSubmissionRequest"
+      responses:
+        "200":
+          description: Replay of an earlier submission with the same clientSubmissionKey.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceRequestSubmissionEnvelope"
+        "201":
+          description: Submission created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceRequestSubmissionEnvelope"
+        "400":
+          description: Validation failed (body or required answers).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Authenticated user lacks ticket:create, client:read or contact:read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Contact not in the client, or the definition is not visible to the
+            contact.
           content:
             application/json:
               schema:
@@ -79948,11 +80376,12 @@ paths:
           in: path
       responses:
         "200":
-          description: Ticket materials.
+          description: Ticket materials, newest first, with billing_mode, contract_id,
+            contract_name and asset_ownership.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/WorkV1ApiSuccess"
+                $ref: "#/components/schemas/WorkV1TicketMaterialListEnvelope"
         "400":
           description: Validation or request parsing failure.
           content:
@@ -79985,8 +80414,16 @@ paths:
                 $ref: "#/components/schemas/WorkV1ApiError"
     post:
       summary: Add a ticket material
-      description: Associates a service item (material/supply) with a ticket,
-        specifying quantity, rate, and currency. Returns the created material.
+      description: "Associates a service item (material/supply) with a ticket,
+        specifying quantity, rate, and currency. Optional billing_mode
+        (billable, non_billable, contract_covered), contract_id and
+        asset_ownership are validated by the materials core: non-billable and
+        contract-covered rows require rate 0, contract_id requires
+        contract_covered and an active contract of the ticket client. The
+        delivered asset for a serialized product is created after the
+        transaction commits, so the returned material can show asset_ownership
+        null; a later GET returns the resolved value. Returns the created
+        material."
       tags:
         - Work Management v1
       security:
@@ -80018,9 +80455,11 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/WorkV1ApiSuccess"
+                $ref: "#/components/schemas/WorkV1TicketMaterialEnvelope"
         "400":
-          description: Validation or request parsing failure.
+          description: "Invalid body or billing combination (field path reported, e.g.
+            contract_id or rate); insufficient or reserved stock (path:
+            quantity)."
           content:
             application/json:
               schema:
@@ -83110,7 +83549,10 @@ paths:
     post:
       summary: Attach contract line
       description: Attaches contract line to contract via addContractLine() using body
-        contract_line_id/custom_rate.
+        contract_line_id/custom_rate. A template line that invoices on the
+        client billing schedule at a frequency other than the client billing
+        cycle requires divergent_frequency_resolution; without it the request is
+        refused (400).
       tags:
         - Quotes & Contracts v1
       security:
@@ -83148,6 +83590,11 @@ paths:
                   format: uuid
                 custom_rate:
                   type: number
+                divergent_frequency_resolution:
+                  type: string
+                  enum:
+                    - contract-cadence
+                    - client-period
               required:
                 - contract_line_id
       responses:

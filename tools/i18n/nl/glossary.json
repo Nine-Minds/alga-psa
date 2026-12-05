@@ -2218,6 +2218,7 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "{{count}} week",
       "true",
       "Urgent",
       "Ticket {{number}}",
@@ -2227,6 +2228,7 @@
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
       "RMA {{id}}",
+      "{{width}} × {{height}} mm",
       "({{count}} ticket)",
       "({{count}} tickets)",
       ",",
@@ -2598,7 +2600,9 @@
       "· {{count}} items",
       "MacBook Air 13\"",
       "Dell Latitude 5450",
-      "Lenovo ThinkPad T14"
+      "Lenovo ThinkPad T14",
+      "Xcitium",
+      "{{devices}}; {{contacts}}."
     ],
     "caseInsensitive": [
       "account",

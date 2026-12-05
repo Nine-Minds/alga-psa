@@ -464,7 +464,7 @@
         "contactHasSeat": "Den här kontakten har redan en plats eller en väntande inbjudan.",
         "emailInUse": "Den här e-postadressen tillhör redan ett användarkonto. Använd en annan adress.",
         "emailInvited": "Den här e-postadressen har redan en väntande inbjudan.",
-        "seatLimit": "Alla platser används. Lägg till platser eller dra tillbaka en inbjudan först.",
+        "seatLimit": "Alla platser används och din pool har inga lediga. Köp först fler co-managed-platser eller dra tillbaka en inbjudan.",
         "poolLimit": "Poolen har inte så många platser tillgängliga.",
         "allocationConflict": "Platserna ändrades medan du redigerade. Uppdatera och försök igen.",
         "board": "En vald tavla är inte längre tillgänglig. Uppdatera och välj igen.",
@@ -530,7 +530,10 @@
         "revoke": "Återkalla plats",
         "revokeTitle": "Återkalla plats",
         "revokeMessage": "Återkalla platsen för {{email}}? Personen loggas ut, kontot inaktiveras och platsen går tillbaka till det här avtalet.",
-        "revoked": "Platsen har återkallats."
+        "revoked": "Platsen har återkallats.",
+        "drawsFromPool": "Alla {{count}} platser för den här kunden används. Inbjudan ger kunden en av de {{available}} lediga platserna i din pool.",
+        "trialFull": "Provperioden omfattar en tekniker. Konvertera till en betald plats för att bjuda in fler.",
+        "poolFull": "Alla platser används och din pool har inga lediga. Köp fler co-managed-platser för att bjuda in ytterligare en tekniker."
       },
       "panel": {
         "title": "Platsavtal",

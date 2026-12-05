@@ -325,7 +325,8 @@
       "terminated": "Zakończona"
     },
     "values": {
-      "ongoing": "Ciągła"
+      "ongoing": "Ciągła",
+      "mixedFrequency": "Mieszana"
     }
   },
   "contractOverview": {
@@ -505,7 +506,8 @@
       "useTenantDefaultsLabel": "Użyj domyślnych ustawień odnowień tenanta",
       "billingProfileLabel": "Profil rozliczeniowy",
       "billingProfileNone": "Użyj domyślnego profilu klienta",
-      "billingProfileHint": "Opłaty z tej umowy są rozliczane w tym profilu."
+      "billingProfileHint": "Opłaty z tej umowy są rozliczane w tym profilu.",
+      "contractCadencePresetsKeepFrequency": "Wybrane pozycje we własnym harmonogramie umowy ({{lineCount}}) zachowują własną częstotliwość."
     },
     "po": {
       "amountLabel": "Kwota PO (opcjonalnie)",
@@ -658,7 +660,8 @@
       "endDate": "Data zakończenia",
       "inheritsContract": "Początek kontraktu",
       "inheritsContractEnd": "Koniec kontraktu",
-      "billedEditExplanation": "Po zafakturowaniu pozycji można nadal edytować tekst faktury i daty. Daty nie mogą wykluczać już zafakturowanych ani zarezerwowanych okresów usług; stawki i ilości zmienia się prospektywnie."
+      "billedEditExplanation": "Po zafakturowaniu pozycji można nadal edytować tekst faktury i daty. Daty nie mogą wykluczać już zafakturowanych ani zarezerwowanych okresów usług; stawki i ilości zmienia się prospektywnie.",
+      "billingFrequency": "Częstotliwość rozliczeń"
     },
     "customRate": "Niestandardowy",
     "description": {
@@ -682,6 +685,7 @@
       "failedToResetRate": "Nie udało się przywrócić stawki pozycji",
       "protectedStartDate": "Data rozpoczęcia musi przypadać {{boundary}} lub wcześniej, aby uwzględnić chronioną historię usług.",
       "protectedEndDate": "Data zakończenia musi przypadać {{boundary}} lub później, aby uwzględnić chronioną historię usług.",
+      "protectedCadenceOwner": "Ta linia kontraktowa została już zafakturowana lub zablokowana, więc harmonogram, według którego się rozlicza, nie może się zmienić. Jej częstotliwość rozliczeń można nadal potwierdzić jako okres rozliczeniowy klienta.",
       "cannotEditWithInvoices": "Nie można edytować linii kontraktowej: ta umowa ma powiązane faktury. Linii kontraktowych nie można edytować po wygenerowaniu faktur.",
       "reloadLatest": "Wczytaj najnowszą wersję"
     },
@@ -803,7 +807,8 @@
     },
     "invoiceText": {
       "subtitleLabel": "Podtytuł faktury"
-    }
+    },
+    "frequencyMismatch": "Zapisano jako {{frequency}} — rozlicza w każdym okresie {{cycle}}"
   },
   "contractLineEdit": {
     "actions": {
@@ -1343,6 +1348,9 @@
         "next90": "Następne 90 dni"
       },
       "windowPlaceholder": "Wybierz okno odnowienia"
+    },
+    "values": {
+      "mixedFrequency": "Mieszana"
     }
   },
   "templatesTab": {
@@ -2131,7 +2139,7 @@
         "one": "Liczba usług: {{count}}",
         "other": "Liczba usług: {{count}}"
       },
-      "monthlyBaseRate": "Miesięczna stawka bazowa:",
+      "baseRate": "Cykliczna stawka bazowa:",
       "partialPeriodAdjustment": "Korekta okresu częściowego:",
       "recurringUnitRow": "{{serviceName}}: {{quantity}} × {{rate}} = {{amount}}"
     },
@@ -2321,7 +2329,9 @@
       "templateName": "Użyj opisowej nazwy, aby zespoły mogły szybko zidentyfikować właściwy szablon.",
       "internalNotes": "Te notatki pozostają z szablonem, aby zapewnić kontekst, gdy członkowie zespołu z niego korzystają.",
       "billingFrequency": "Ustawia domyślny rytm po zastosowaniu szablonu. Można go nadal dostosować dla każdego klienta.",
-      "currency": "Stawki wprowadzone w tym kreatorze są w tej walucie. Ceny w innych walutach można później dodać do szablonu. Kwoty nigdy nie są przeliczane."
+      "currency": "Stawki wprowadzone w tym kreatorze są w tej walucie. Ceny w innych walutach można później dodać do szablonu. Kwoty nigdy nie są przeliczane.",
+      "billingFrequencyFollowsClient": "Pozycje fakturowane według harmonogramu rozliczeń klienta podlegają cyklowi rozliczeniowemu tego klienta; ich stawka jest naliczana raz na okres rozliczeniowy klienta.",
+      "billingFrequencyContractCadence": "Dotyczy pozycji rozliczanych we własnym rytmie umowy."
     }
   },
   "templateFixed": {
@@ -2564,7 +2574,8 @@
       },
       "client": {
         "label": "Harmonogram rozliczeń klienta",
-        "summary": "Okresy usług i okna fakturowania pozostają zgodne z kalendarzem rozliczeń klienta."
+        "summary": "Okresy usług i okna fakturowania pozostają zgodne z kalendarzem rozliczeń klienta.",
+        "summaryWithCycle": "Okresy usług i okna fakturowania są zgodne z harmonogramem rozliczeń klienta ({{cycle}}); stawka jest naliczana raz na okres {{cycle}}."
       }
     },
     "billingTiming": {
@@ -2687,7 +2698,17 @@
       "subtotal": "Suma częściowa",
       "tax": "Podatek",
       "title": "Symulowana faktura {{period}}",
-      "total": "Razem"
+      "total": "Razem",
+      "quantityPeriod": {
+        "month_one": "{{count}} miesiąc",
+        "month_few": "{{count}} miesiące",
+        "month_many": "{{count}} miesięcy",
+        "month_other": "{{count}} miesiąca",
+        "week_one": "{{count}} tydzień",
+        "week_few": "{{count}} tygodnie",
+        "week_many": "{{count}} tygodni",
+        "week_other": "{{count}} tygodnia"
+      }
     },
     "loadFailed": "Nie udało się załadować scenariusza umowy.",
     "loadingSnapshot": "Ładowanie scenariusza…",
@@ -2932,6 +2953,7 @@
       "missingField": "Brakuje wymaganego pola umowy.",
       "missingFieldNamed": "Brakuje wymaganego pola umowy: {{field}}.",
       "deleteFailed": "Coś poszło nie tak podczas usuwania tej umowy. Podaj numer referencyjny {{ref}} podczas kontaktu z pomocą techniczną.",
+      "lineClientScopeDenied": "Odmowa dostępu: Pozycja umowy wykracza poza Twój zakres klientów.",
       "clientScopeDenied": "Brak uprawnień: nie można aktualizować umów tego klienta"
     },
     "wizard": {
@@ -3016,7 +3038,7 @@
     },
     "client": {
       "arrears": "Rozliczana z dołu według harmonogramu rozliczeń klienta: pierwsza faktura będzie dostępna {{date}}, gdy zakończy się okres rozliczeniowy klienta zawierający datę rozpoczęcia.",
-      "arrearsPartial": "Rozliczana z dołu według harmonogramu rozliczeń klienta: pierwsza faktura będzie dostępna {{date}}, gdy zakończy się okres rozliczeniowy klienta zawierający datę rozpoczęcia. Ponieważ data rozpoczęcia przypada w trakcie tego okresu, obejmuje ona {{periodStart}} – {{periodEnd}}.",
+      "arrearsPartial": "Rozliczana z dołu według harmonogramu rozliczeń klienta: pierwsza faktura będzie dostępna {{date}}, gdy zakończy się okres rozliczeniowy klienta zawierający datę rozpoczęcia ({{cycleStart}} – {{cycleEnd}}). Ponieważ data rozpoczęcia przypada w trakcie tego okresu, pierwsza faktura obejmuje tylko {{periodStart}} – {{periodEnd}}.",
       "advance": "Rozliczana z góry według harmonogramu rozliczeń klienta: pierwsza faktura jest dostępna od {{date}}, czyli początku okresu rozliczeniowego klienta, w którym przypada data rozpoczęcia umowy."
     }
   },
@@ -3254,5 +3276,49 @@
   "arrearsFirstInvoiceHint": {
     "message": "Pierwsza faktura: faktura z dnia {{invoiceDate}} obejmuje {{periodStart}} – {{periodEnd}} (rozliczane z dołu). Wybierz „Z góry”, aby rozliczyć to na fakturze za okres rozpoczynający się {{advanceInvoiceDate}}.",
     "billInAdvance": "Rozlicz z góry"
+  },
+  "clientCadenceFrequency": {
+    "scheduleUnavailableEditing": "Harmonogram rozliczeń klienta jest niedostępny. Jest potrzebny do zmiany cyklu i sprawdzania rozbieżności częstotliwości; nadal możesz edytować inne pola.",
+    "scheduleUnavailable": "Harmonogram rozliczeń klienta jest niedostępny",
+    "followsClientSchedule": "Pozycje podlegają harmonogramowi rozliczeń klienta ({{cycle}}).",
+    "pointer": "Aby fakturować z inną częstotliwością, wybierz poniżej „Fakturuj w rocznicę umowy”.",
+    "pointerCadenceAbove": "Aby fakturować z inną częstotliwością, ustaw powyżej „Właściciel rytmu” na „Rocznica umowy”.",
+    "pointerCadenceField": "Aby fakturować z inną częstotliwością, ustaw „{{field}}” na „{{option}}”.",
+    "pointerContractLines": "Aby rozliczać z inną częstotliwością, otwórz kartę Pozycje umowy, ustaw pozycję na „Rocznica umowy” i wybierz tam częstotliwość.",
+    "pointerContractWizard": "Aby fakturować z inną częstotliwością, utwórz umowę w kreatorze umów i wybierz „Fakturuj w rocznicę umowy”.",
+    "unknownCycle": "harmonogram rozliczeń klienta",
+    "cycleUnavailable": "Nie udało się odczytać harmonogramu rozliczeń tego klienta, więc pozycje, które mu podlegają, nie mogą zostać tutaj zapisane. Potrzebny jest dostęp do odczytu rozliczeń tego klienta — poproś o niego administratora i spróbuj ponownie.",
+    "clientUnassigned": "Ta pozycja podlega harmonogramowi rozliczeń klienta, ale do tej umowy nie przypisano jeszcze żadnego klienta, więc nie ma harmonogramu, według którego można rozliczać. Przypisz klienta lub ustaw „Właściciel rytmu” na „Rocznica umowy”, aby wybrać częstotliwość rozliczeń dla tej pozycji.",
+    "perClientPeriodWithCycle": "za okres rozliczeniowy klienta ({{cycle}})",
+    "perClientPeriod": "za okres rozliczeniowy klienta",
+    "billedPerClientPeriod": "Rozliczane raz na okres rozliczeniowy klienta ({{cycle}}).",
+    "confirmOnlyOption": "Potwierdź stawkę za okres klienta, aby usunąć to oznaczenie.",
+    "contractCadenceLockedByHistory": "Ta linia została już zafakturowana, więc nie może przejść na własny harmonogram umowy — zmieniłoby to sposób rozliczania jej przyszłych okresów.",
+    "confirmPerClientPeriod": "Potwierdź, że stawka dotyczy okresu rozliczeniowego klienta ({{cycle}})",
+    "intent": {
+      "choiceRequired": "Ta pozycja jest fakturowana według harmonogramu rozliczeń klienta ({{cycle}}), więc jej stawka jest naliczana raz na okres {{cycle}}, a częstotliwość {{frequency}} zostałaby zignorowana. Wyceń pozycję na okres {{cycle}} albo przestaw ją na własny harmonogram umowy, aby rozliczać {{frequency}}.",
+      "unsupported": "Częstotliwość {{frequency}} nie może być tutaj rozliczana: harmonogram rozliczeń klienta to {{cycle}}, a własny harmonogram umowy obsługuje tylko {{supported}}. Wyceń pozycję na okres {{cycle}} albo zmień harmonogram rozliczeń klienta."
+    },
+    "contractCadenceFrequencyHint": "Pozycja jest rozliczana według własnego harmonogramu umowy z tą częstotliwością.",
+    "draftFrequencyPrompt": "Ten szkic zapisano z pozycjami {{frequency}}, ale {{client}} rozlicza {{cycle}}. Wybierz, co rozliczają te pozycje, przed zakończeniem.",
+    "draftFollowClientSchedule": "Rozliczaj co okres {{cycle}} według harmonogramu rozliczeń klienta",
+    "draftKeepOwnFrequency": "Zachowaj rozliczanie {{frequency}} według własnego harmonogramu umowy",
+    "draftFrequencyUnanswered": "Wybierz, co rozliczają pozycje {{frequency}} w harmonogramie rozliczeń klienta ({{cycle}}).",
+    "draftClientFallback": "ten klient",
+    "followsClientScheduleUnknownCycle": "Pozycje są zgodne z harmonogramem rozliczeń klienta.",
+    "selectFrequencyPlaceholder": "Wybierz częstotliwość rozliczeń",
+    "contractCadenceFrequencyRequired": "Wybierz częstotliwość, z jaką ta pozycja jest rozliczana we własnym harmonogramie umowy.",
+    "contractCadenceFrequencyUnsupported": "Własny harmonogram umowy nie może rozliczać {{frequency}}. Wybierz obsługiwaną częstotliwość przed zapisaniem albo przywróć Właściciela cyklu do harmonogramu klienta.",
+    "contractCadenceNotSchedulable": "Własny harmonogram umowy nie może rozliczać {{frequency}}; obsługuje tylko {{supported}}. Wybierz dla tej pozycji obsługiwaną częstotliwość.",
+    "contractCadenceLinesBill": "Pozycje są rozliczane {{frequency}} według własnego harmonogramu umowy.",
+    "contractCadenceLinesMixed": "Pozycje są rozliczane według własnych harmonogramów, ustawianych na każdej pozycji.",
+    "pointerContractLineFrequency": "Aby to zmienić, otwórz kartę Pozycje umowy i ustaw częstotliwość na pozycji."
+  },
+  "divergentPresetFrequency": {
+    "contractCadenceWithRate": "Nalicz opłatę za pakiet {{rate}} {{frequency}} według harmonogramu umowy",
+    "contractCadence": "Fakturuj {{frequency}} według własnego harmonogramu umowy",
+    "clientPeriodWithRate": "Nalicz opłatę za pakiet {{rate}} co {{cycle}} (harmonogram klienta)",
+    "clientPeriod": "Fakturuj w każdym okresie {{cycle}} (harmonogram klienta)",
+    "bundleRateScope": "Stawki pakietowe nie obejmują usług rozliczanych za jednostkę. Te usługi są naliczane oddzielnie według wybranego harmonogramu."
   }
 }

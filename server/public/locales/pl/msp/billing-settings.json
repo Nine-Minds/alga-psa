@@ -951,7 +951,8 @@
       "edit": "Redagować",
       "restore": "Przywrócić",
       "archive": "Archiwum",
-      "delete": "Usuwać"
+      "delete": "Usuwać",
+      "printLabel": "Drukuj etykietę"
     },
     "bulk": {
       "selectedCount": "Zaznaczono {{count}}",
@@ -960,7 +961,8 @@
       "actions": {
         "archive": "Archiwizuj",
         "restore": "Przywróć",
-        "delete": "Usuń"
+        "delete": "Usuń",
+        "printLabels": "Drukuj etykiety"
       },
       "deleteDialog": {
         "title": "Trwale usuń produkty",

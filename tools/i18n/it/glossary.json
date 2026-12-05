@@ -2215,6 +2215,9 @@
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
       "RMA {{id}}",
+      "A4",
+      "{{count}} core",
+      "{{width}} × {{height}} mm",
       "AI",
       "API",
       "Account",
@@ -2387,7 +2390,10 @@
       "Ticket {{number}}",
       "MacBook Air 13\"",
       "Dell Latitude 5450",
-      "Lenovo ThinkPad T14"
+      "Lenovo ThinkPad T14",
+      "Xcitium",
+      "{{devices}}; {{contacts}}.",
+      "Online"
     ],
     "caseInsensitive": [
       "account",

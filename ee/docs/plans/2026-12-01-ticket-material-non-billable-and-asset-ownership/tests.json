@@ -33,7 +33,7 @@
     "id": "T006",
     "description": "REST API & OpenAPI parity: POST and GET /api/v1/tickets/{id}/materials accept, validate, and return billing_mode, contract_id, asset_ownership, and rate >= 0, rejecting invalid mode/rate/contract combinations with 400 and field path, and OpenAPI registry schemas include the new fields",
     "featureIds": ["F005", "F010", "F012"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T007",

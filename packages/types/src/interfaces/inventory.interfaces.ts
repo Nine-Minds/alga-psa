@@ -466,6 +466,8 @@ export interface IStockTransferLine extends TenantEntity {
   quantity: number;
   unit_id?: string | null;
   created_at?: string | Date;
+  /** Denormalized display field populated by transfer reads; a screen never shows the raw service_id. */
+  service_name?: string | null;
 }
 
 export interface IRmaCase extends TenantEntity {

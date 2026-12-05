@@ -20,6 +20,7 @@ export function QuickAddClientProviderWithCallbacks({ children }: { children: Re
   const renderQuickAddClient = useCallback(
     (props: QuickAddClientRenderProps) => (
       <QuickAddClient
+        initialClientName={props.initialClientName}
         open={props.open}
         onOpenChange={props.onOpenChange}
         onClientAdded={props.onClientAdded}

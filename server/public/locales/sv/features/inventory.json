@@ -1277,7 +1277,12 @@
     "title": "Inköpsorder",
     "unnamedProduct": "Namnlös produkt",
     "vendorRequired": "Leverantör krävs",
-    "vendorsLoadError": "Det gick inte att läsa in leverantörer."
+    "vendorsLoadError": "Det gick inte att läsa in leverantörer.",
+    "labels": {
+      "offer": "Tog emot {{quantity}} × {{product}}. Vill du skriva ut etiketter?",
+      "printProduct": "Skriv ut produktetiketter",
+      "printUnits": "Skriv ut enhetsetiketter ({{count}})"
+    }
   },
   "rma": {
     "caseOpened": "Returärendet öppnat.",
@@ -1498,7 +1503,8 @@
       "reopening": "Öppnar igen…",
       "cancelSalesOrder": "Annullera försäljningsorder",
       "moreActions": "Fler åtgärder",
-      "orderPdfs": "Order-PDF:er"
+      "orderPdfs": "Order-PDF:er",
+      "printLabel": "Skriv ut etikett"
     },
     "addSalesOrder": "Lägg till försäljningsorder",
     "allocationMode": {
@@ -1696,10 +1702,16 @@
   },
   "stock": {
     "actions": {
+      "printLabel": "Skriv ut etikett",
       "receive": "Ta emot"
     },
     "badge": {
       "serial": "Serienummer"
+    },
+    "bulk": {
+      "printLabels": "Skriv ut etiketter",
+      "selectAll": "Markera alla produkter",
+      "selectedCount": "{{count}} markerade"
     },
     "clearFilters": "Rensa filter",
     "columns": {
@@ -1728,6 +1740,7 @@
     },
     "loadLocationsFailed": "Det gick inte att läsa in platser.",
     "loadProductsFailed": "Det gick inte att läsa in produkter.",
+    "linkedProductNotTracked": "Produkten har inte lagerspårning, så det finns inget att visa här. Aktivera lagerspårning för den under Fakturering → Produkter.",
     "needsAttention": "Kräver åtgärd",
     "rebuild": {
       "button": "Bygg om lagercache",
@@ -1947,6 +1960,10 @@
       "dispatched": "Skickad",
       "received": "Mottagen",
       "cancelled": "Annullerad"
+    },
+    "printLabels": "Skriv ut etiketter",
+    "labels": {
+      "noLines": "Den här överföringen har inga rader att etikettera."
     }
   },
   "vendorBills": {
