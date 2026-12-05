@@ -7,6 +7,11 @@ import logger from '@alga-psa/core/logger';
 
 import { createTenantKnex, runWithTenant } from '../lib/db';
 import { issueSurveyToken } from '@alga-psa/surveys/actions/surveyTokenService';
+import { projectSurveyTemplateColumns } from '@alga-psa/surveys/lib/surveyFormSchema';
+import {
+  loadPublishedSurveyForm,
+  templateProjection,
+} from '@alga-psa/surveys/lib/surveyFormVersions';
 import { TenantEmailService } from '@alga-psa/email';
 import { AUTO_GENERATED_MAIL_HEADERS } from '@shared/lib/email/automatedMessage';
 import { isValidEmail } from '@alga-psa/core';
@@ -56,6 +61,8 @@ type InvitationRow = {
   client_id: string | null;
   contact_id: string | null;
   template_id: string;
+  /** The form version this invitation was sent against (A1). */
+  form_version_id: string | null;
   survey_token_hash: string;
   token_expires_at: Date | string;
   sent_at?: Date | string | null;
@@ -125,6 +132,7 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
     const {
       invitation,
       template,
+      form,
       contact,
       subject,
       tenant,
@@ -132,6 +140,13 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
     } = await withTransaction(knex, async (trx) => {
 
       const templateRow = await loadTemplate(trx, params.tenantId, params.templateId);
+      // The version live right now; the invitation pins it, so a publish
+      // between send and answer cannot change the question under the visitor.
+      const publishedForm = await loadPublishedSurveyForm(
+        trx,
+        params.tenantId,
+        templateRow.template_id
+      );
 
       const subjectRow = await loadSubject(trx, params.tenantId, subjectId, isProject);
 
@@ -172,6 +187,7 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
           client_id: resolvedClientId,
           contact_id: contactRow.contact_name_id,
           template_id: templateRow.template_id,
+          form_version_id: publishedForm?.versionId ?? null,
           survey_token_hash: hashedToken,
           token_expires_at: expiresAt,
           sent_at: trx.fn.now(),
@@ -186,6 +202,7 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
       return {
         invitation: invitationRow,
         template: templateRow,
+        form: publishedForm,
         contact: contactRow,
         subject: subjectRow,
         tenant: tenantRow,
@@ -194,9 +211,16 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
     });
 
     const surveyUrl = buildSurveyUrl(plainToken);
-    const ratingLabels = normaliseLabels(template.rating_labels);
-    const ratingOptions = buildRatingOptions(surveyUrl, template.rating_scale, template.rating_type, ratingLabels);
-    const ratingButtonsHtml = buildRatingButtonsHtml(ratingOptions, template.rating_scale);
+    // The marks in the email come from the pinned version's rating block, not
+    // from the template's current columns: one version end to end. With no
+    // version (a template that predates the designer and has not published
+    // yet) the columns are the same values, so nothing changes.
+    const projected = form
+      ? projectSurveyTemplateColumns(form.schema, templateProjection(template))
+      : templateProjection(template);
+    const ratingLabels = projected.ratingLabels;
+    const ratingOptions = buildRatingOptions(surveyUrl, projected.ratingScale, projected.ratingType, ratingLabels);
+    const ratingButtonsHtml = buildRatingButtonsHtml(ratingOptions, projected.ratingScale);
     const ratingLinksText = buildRatingLinksText(ratingOptions);
     const technicianName = formatFullName(subject.technician_first_name, subject.technician_last_name);
     const tenantDisplayName = tenant?.client_name || tenant?.name || 'Your Team';
@@ -230,18 +254,18 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
         : { ticket_number: subject.subject_number ?? subject.subject_id, ticket_subject: subject.title ?? '' }),
       technician_name: technicianName ?? '',
       survey_url: surveyUrl,
-      rating_scale: template.rating_scale,
-      rating_type: template.rating_type,
+      rating_scale: projected.ratingScale,
+      rating_type: projected.ratingType,
       rating_labels: ratingLabels,
       rating_options: ratingOptions,
-      rating_compact: isCompactRatingScale(template.rating_scale),
+      rating_compact: isCompactRatingScale(projected.ratingScale),
       rating_low_label: ratingOptions[0]?.label ?? '',
       rating_high_label: ratingOptions[ratingOptions.length - 1]?.label ?? '',
       rating_buttons_html: ratingButtonsHtml,
       rating_links_text: ratingLinksText,
-      prompt_text: template.prompt_text,
-      comment_prompt: template.comment_prompt,
-      thank_you_text: template.thank_you_text,
+      prompt_text: projected.promptText,
+      comment_prompt: projected.commentPrompt,
+      thank_you_text: projected.thankYouText,
       contact_name: contact.full_name ?? '',
       company_name: subject.client_name ?? '',
       expires_at: expiresAt.toISOString(),
@@ -453,26 +477,6 @@ async function removeInvitationSafe(tenantId: string, invitationId: string): Pro
 function buildSurveyUrl(token: string): string {
   const baseUrl = getBaseUrl();
   return `${baseUrl}/surveys/respond/${encodeURIComponent(token)}`;
-}
-
-function normaliseLabels(input: TemplateRow['rating_labels']): Record<string, string> {
-  if (!input) {
-    return {};
-  }
-
-  if (typeof input === 'string') {
-    try {
-      const parsed = JSON.parse(input);
-      return normaliseLabels(parsed);
-    } catch {
-      return {};
-    }
-  }
-
-  return Object.entries(input).reduce<Record<string, string>>((acc, [key, value]) => {
-    acc[String(key)] = typeof value === 'string' ? value : String(value ?? '');
-    return acc;
-  }, {});
 }
 
 function formatFullName(first?: string | null, last?: string | null): string | null {

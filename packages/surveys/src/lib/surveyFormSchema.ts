@@ -11,12 +11,25 @@
  * publish action and the respond page can all run it.
  */
 import {
+  normalizeBasicFormSchema,
   normalizeRatingConfig,
   type BasicFormField,
   type BasicFormSchema,
 } from '@alga-psa/forms';
 
 export const SURVEY_RATING_TYPE = 'rating';
+
+/** The default form's element keys. The comment one is also what the column binds to. */
+export const SURVEY_RATING_ELEMENT_KEY = 'rating';
+export const SURVEY_COMMENT_ELEMENT_KEY = 'comment';
+
+/**
+ * Which response column an answer also lands in. Only two answers have a column
+ * of their own — the score and the comment — and both existed long before the
+ * form did, so every reader of `survey_responses.rating` / `.comment` keeps
+ * working whatever else the author adds.
+ */
+export const SURVEY_RESPONSE_COLUMN_BINDING = 'surveyResponseColumn';
 
 export type SurveyFormIssue =
   | { code: 'rating-missing' }
@@ -69,6 +82,150 @@ export function enforceSurveyRatingInvariants(schema: BasicFormSchema): BasicFor
     return [{ ...rest, required: true, rating: normalizeRatingConfig(field.rating) }];
   });
   return schema.settings ? { fields, settings: schema.settings } : { fields };
+}
+
+/** The element whose answer also lands in `survey_responses.comment`, if the author kept one. */
+export function getSurveyCommentElement(
+  fields: ReadonlyArray<BasicFormField>,
+): BasicFormField | null {
+  return (
+    fields.find(
+      (field) =>
+        (field.binding as Record<string, unknown> | undefined)?.[SURVEY_RESPONSE_COLUMN_BINDING] ===
+        SURVEY_COMMENT_ELEMENT_KEY,
+    ) ?? null
+  );
+}
+
+export interface SurveyTemplateProjection {
+  ratingType: string;
+  ratingScale: number;
+  ratingLabels: Record<string, string>;
+  promptText: string;
+  commentPrompt: string;
+  thankYouText: string;
+}
+
+/**
+ * The form a template has always implied: the score, then an optional comment.
+ * Every existing template migrates to exactly this, and a new one starts from
+ * it, so nothing about a survey's behaviour changes on the day the designer
+ * arrives — the author simply gains the ability to add to it.
+ */
+export function buildDefaultSurveyFormSchema(
+  template: Partial<SurveyTemplateProjection>,
+): BasicFormSchema {
+  const rating = normalizeRatingConfig({
+    type: template.ratingType,
+    scale: template.ratingScale,
+    labels: template.ratingLabels,
+  });
+
+  return {
+    fields: [
+      {
+        key: SURVEY_RATING_ELEMENT_KEY,
+        type: SURVEY_RATING_TYPE,
+        label: template.promptText?.trim() || 'How would you rate your support experience?',
+        helpText: null,
+        required: true,
+        rating,
+      },
+      {
+        key: SURVEY_COMMENT_ELEMENT_KEY,
+        type: 'long-text',
+        label: template.commentPrompt?.trim() || 'Additional comments (optional)',
+        helpText: null,
+        required: false,
+        binding: { [SURVEY_RESPONSE_COLUMN_BINDING]: SURVEY_COMMENT_ELEMENT_KEY },
+      },
+    ],
+    settings: {
+      successMessage: template.thankYouText?.trim() || 'Thank you for your feedback!',
+    },
+  };
+}
+
+/**
+ * The template columns the form decides. They are a *projection*: the form is
+ * canonical, and these are rewritten from it on publish so the invitation
+ * email, the token service and the analytics keep reading the columns they
+ * always read. Anything the form does not say keeps the value it had.
+ */
+export function projectSurveyTemplateColumns(
+  schema: BasicFormSchema,
+  current: SurveyTemplateProjection,
+): SurveyTemplateProjection {
+  const ratingElement = getSurveyRatingElement(schema.fields);
+  const rating = normalizeRatingConfig(ratingElement?.rating ?? {
+    type: current.ratingType,
+    scale: current.ratingScale,
+    labels: current.ratingLabels,
+  });
+  const commentElement = getSurveyCommentElement(schema.fields);
+  const successMessage = schema.settings?.successMessage?.trim();
+
+  return {
+    ratingType: rating.type ?? current.ratingType,
+    ratingScale: rating.scale ?? current.ratingScale,
+    ratingLabels: rating.labels ?? current.ratingLabels,
+    promptText: ratingElement?.label?.trim() || current.promptText,
+    commentPrompt: commentElement?.label?.trim() || current.commentPrompt,
+    thankYouText: successMessage || current.thankYouText,
+  };
+}
+
+/**
+ * The old template settings, applied to the form.
+ *
+ * `createSurveyTemplate` / `updateSurveyTemplate` still take a rating type, a
+ * scale, labels and the three prompts — the API and any script that calls them
+ * keep working — but nothing writes the projected columns directly any more:
+ * the inputs change the form, and the publish projects the columns back (A2).
+ */
+export function applySurveyTemplateSettingsToForm(
+  schema: BasicFormSchema,
+  patch: Partial<SurveyTemplateProjection>,
+): BasicFormSchema {
+  const ratingElement = getSurveyRatingElement(schema.fields);
+  const commentElement = getSurveyCommentElement(schema.fields);
+
+  const fields = schema.fields.map((field) => {
+    if (ratingElement && field === ratingElement) {
+      // Moving to another scale starts the wording over, as the settings form
+      // always did: "Poor" for 3 of 10 would read as the top of a 3-point
+      // scale. Within one scale the stored wording stands and the patch wins.
+      const scaleChanged =
+        typeof patch.ratingScale === 'number' && patch.ratingScale !== field.rating?.scale;
+      const next: BasicFormField = {
+        ...field,
+        rating: normalizeRatingConfig({
+          type: patch.ratingType ?? field.rating?.type,
+          scale: patch.ratingScale ?? field.rating?.scale,
+          labels: scaleChanged
+            ? (patch.ratingLabels ?? {})
+            : { ...field.rating?.labels, ...(patch.ratingLabels ?? {}) },
+        }),
+      };
+      if (patch.promptText?.trim()) next.label = patch.promptText.trim();
+      return next;
+    }
+    if (commentElement && field === commentElement && patch.commentPrompt?.trim()) {
+      return { ...field, label: patch.commentPrompt.trim() };
+    }
+    return field;
+  });
+
+  const settings = patch.thankYouText?.trim()
+    ? { ...schema.settings, successMessage: patch.thankYouText.trim() }
+    : schema.settings;
+
+  return settings ? { fields, settings } : { fields };
+}
+
+/** A stored schema, normalized and with the survey invariants re-applied. */
+export function readSurveyFormSchema(raw: unknown): BasicFormSchema {
+  return enforceSurveyRatingInvariants(normalizeBasicFormSchema(raw));
 }
 
 /** What the builder host must forbid on the rating block, and allow everywhere else. */

@@ -70,6 +70,8 @@ type ResponseRow = {
   /** The scale the rating was given on — what makes the negative rule scale-aware. */
   rating_scale: number;
   comment: string | null;
+  /** The form version answered, so a later publish never re-reads old answers. */
+  form_version_id: string | null;
   survey_token_hash: string;
   token_expires_at: Date | string;
   submitted_at: Date | string;
@@ -79,6 +81,7 @@ type ResponseRow = {
 type InvitationRow = {
   invitation_id: string;
   tenant: string;
+  form_version_id: string | null;
   survey_token_hash: string;
   ticket_id: string | null;
   project_id: string | null;
@@ -247,7 +250,10 @@ async function submitSurveyResponseInternal(input: SubmitSurveyResponseInput): P
           client_id: invitation.clientId ?? invitationRow.client_id,
           contact_id: invitation.contactId ?? invitationRow.contact_id,
           rating: parsed.rating,
+          // The scale of the version this invitation pinned, not the
+          // template's current one (A1).
           rating_scale: invitation.template.ratingScale,
+          form_version_id: invitation.form?.versionId ?? null,
           comment,
           survey_token_hash: hashedToken,
           token_expires_at: invitation.tokenExpiresAt,

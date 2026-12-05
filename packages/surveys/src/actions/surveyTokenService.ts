@@ -6,6 +6,14 @@ import { getAdminConnection } from '@alga-psa/db/admin';
 import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildSurveyExpiredPayload } from '@alga-psa/workflow-streams';
+import type { BasicFormSchema } from '@alga-psa/forms';
+
+import { projectSurveyTemplateColumns } from '../lib/surveyFormSchema';
+import {
+  resolveInvitationSurveyForm,
+  templateProjection,
+  type SurveyFormVersion,
+} from '../lib/surveyFormVersions';
 
 type InvitationLookupRow = {
   tenant: string;
@@ -16,6 +24,7 @@ type InvitationDetailRow = {
   invitation_id: string;
   tenant: string;
   template_id: string;
+  form_version_id: string | null;
   ticket_id: string | null;
   project_id: string | null;
   client_id: string | null;
@@ -36,6 +45,16 @@ export interface SurveyInvitationDetails {
   invitationId: string;
   tenant: string;
   templateId: string;
+  /**
+   * The form version this invitation was sent against, and the schema the
+   * respond page renders and the submit validates. An invitation sent before
+   * the designer pinned nothing and resolves to version 1 (A1).
+   */
+  form: {
+    versionId: string | null;
+    versionNumber: number | null;
+    schema: BasicFormSchema;
+  } | null;
   ticketId?: string;
   projectId?: string;
   clientId: string | null;
@@ -97,7 +116,10 @@ export async function resolveSurveyTenantFromToken(token: string): Promise<Resol
 
   const tenantId = lookup.tenant;
 
-  const invitationRow = await runWithTenant<InvitationDetailRow | undefined>(tenantId, async () => {
+  const resolved = await runWithTenant<{
+    row: InvitationDetailRow | undefined;
+    form: SurveyFormVersion | null;
+  }>(tenantId, async () => {
     const { knex } = await createTenantKnex();
     const db = tenantDb(knex, tenantId);
 
@@ -106,6 +128,7 @@ export async function resolveSurveyTenantFromToken(token: string): Promise<Resol
         `${SURVEY_INVITATIONS_TABLE}.invitation_id`,
         `${SURVEY_INVITATIONS_TABLE}.tenant`,
         `${SURVEY_INVITATIONS_TABLE}.template_id`,
+        `${SURVEY_INVITATIONS_TABLE}.form_version_id`,
         `${SURVEY_INVITATIONS_TABLE}.ticket_id`,
         `${SURVEY_INVITATIONS_TABLE}.project_id`,
         `${SURVEY_INVITATIONS_TABLE}.client_id`,
@@ -129,10 +152,23 @@ export async function resolveSurveyTenantFromToken(token: string): Promise<Resol
       `${SURVEY_INVITATIONS_TABLE}.template_id`
     );
 
-    return query
+    const row = (await query
       .where(`${SURVEY_INVITATIONS_TABLE}.survey_token_hash`, hashedToken)
-      .first() as unknown as InvitationDetailRow | undefined;
+      .first()) as unknown as InvitationDetailRow | undefined;
+
+    if (!row) {
+      return { row: undefined, form: null };
+    }
+
+    const form = await resolveInvitationSurveyForm(knex, tenantId, {
+      formVersionId: row.form_version_id,
+      templateId: row.template_id,
+    });
+
+    return { row, form };
   });
+
+  const invitationRow = resolved.row;
 
   if (!invitationRow) {
     throw new Error('Invalid or expired survey token.');
@@ -178,17 +214,28 @@ export async function resolveSurveyTenantFromToken(token: string): Promise<Resol
 
   return {
     tenant: tenantId,
-    invitation: mapInvitation(invitationRow),
+    invitation: mapInvitation(invitationRow, resolved.form),
   };
 }
 
-function mapInvitation(row: InvitationDetailRow): SurveyInvitationDetails {
+function mapInvitation(
+  row: InvitationDetailRow,
+  form: SurveyFormVersion | null
+): SurveyInvitationDetails {
   const tokenExpiresAt = toDate(row.token_expires_at);
+  // The pinned version is the source of truth for what this invitation asked;
+  // the template's columns stand in only while no version exists.
+  const projected = form
+    ? projectSurveyTemplateColumns(form.schema, templateProjection(row))
+    : templateProjection(row);
 
   return {
     invitationId: row.invitation_id,
     tenant: row.tenant,
     templateId: row.template_id,
+    form: form
+      ? { versionId: form.versionId, versionNumber: form.versionNumber, schema: form.schema }
+      : null,
     ...(row.ticket_id ? { ticketId: row.ticket_id } : {}),
     ...(row.project_id ? { projectId: row.project_id } : {}),
     clientId: row.client_id ?? null,
@@ -198,36 +245,14 @@ function mapInvitation(row: InvitationDetailRow): SurveyInvitationDetails {
     respondedAt: row.responded_at ? toDate(row.responded_at) : null,
     openedAt: row.opened_at ? toDate(row.opened_at) : null,
     template: {
-      promptText: row.prompt_text,
-      commentPrompt: row.comment_prompt,
-      thankYouText: row.thank_you_text,
-      ratingType: row.rating_type,
-      ratingScale: row.rating_scale,
-      ratingLabels: normaliseRatingLabels(row.rating_labels),
+      promptText: projected.promptText,
+      commentPrompt: projected.commentPrompt,
+      thankYouText: projected.thankYouText,
+      ratingType: projected.ratingType,
+      ratingScale: projected.ratingScale,
+      ratingLabels: projected.ratingLabels,
     },
   };
-}
-
-function normaliseRatingLabels(value: InvitationDetailRow['rating_labels']): Record<string, string> {
-  if (!value) {
-    return {};
-  }
-
-  if (typeof value === 'string') {
-    try {
-      const parsed = JSON.parse(value);
-      return typeof parsed === 'object' && parsed ? parsed : {};
-    } catch (error) {
-      logger.warn('Failed to parse rating labels JSON', { error });
-      return {};
-    }
-  }
-
-  if (typeof value === 'object') {
-    return value as Record<string, string>;
-  }
-
-  return {};
 }
 
 function toDate(input: Date | string): Date {

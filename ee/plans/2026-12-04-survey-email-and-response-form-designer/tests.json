@@ -136,7 +136,7 @@
       "F025",
       "F026"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "A1/A2: a draft save leaves the template's projected rating columns untouched, a publish rewrites them in the same transaction, an invitation pins the version that was live at send and keeps rendering that version after a later publish, and createSurveyTemplate / updateSurveyTemplate change the form rather than writing the columns"
   },
   {
@@ -145,7 +145,7 @@
     "featureIds": [
       "F027"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "Migration equivalence: every existing template gains a default form whose rating block carries its stored type, scale and custom labels and whose comment field carries its comment_prompt, successMessage is thank_you_text, the form is published as version 1, old responses still display, and an invitation with no form_version_id resolves to version 1"
   },
   {

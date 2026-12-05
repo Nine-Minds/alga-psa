@@ -3,11 +3,14 @@
  * remove, hide, make optional or make conditional — and the one they can move
  * anywhere, including the bottom.
  */
-import { normalizeBasicFormSchema } from '@alga-psa/forms';
+import { normalizeBasicFormSchema, normalizeRatingConfig } from '@alga-psa/forms';
 import { describe, expect, it } from 'vitest';
 
 import {
+  applySurveyTemplateSettingsToForm,
+  buildDefaultSurveyFormSchema,
   enforceSurveyRatingInvariants,
+  projectSurveyTemplateColumns,
   getSurveyRatingElement,
   surveyElementConstraints,
   validateSurveyFormSchema,
@@ -95,6 +98,90 @@ describe('survey form invariants', () => {
       canDelete: true,
       canCondition: true,
       canMakeOptional: true,
+    });
+  });
+});
+
+describe('a template as a form, and back again', () => {
+  const stored = {
+    ratingType: 'stars',
+    ratingScale: 10,
+    ratingLabels: { '1': 'Hopeless', '10': 'Flawless' },
+    promptText: 'How was the visit?',
+    commentPrompt: 'What could we have done better?',
+    thankYouText: 'Much obliged.',
+  };
+
+  it('says exactly what the template said', () => {
+    const form = buildDefaultSurveyFormSchema(stored);
+
+    expect(form.fields.map((field) => field.type)).toEqual(['rating', 'long-text']);
+    expect(form.fields[0]).toMatchObject({
+      key: 'rating',
+      label: 'How was the visit?',
+      required: true,
+      rating: { type: 'stars', scale: 10 },
+    });
+    // A tenant's custom wording survives verbatim; the rest fills in.
+    expect(form.fields[0]?.rating?.labels?.['1']).toBe('Hopeless');
+    expect(form.fields[0]?.rating?.labels?.['10']).toBe('Flawless');
+    expect(form.fields[0]?.rating?.labels?.['5']).toBe('Average');
+    expect(form.fields[1]).toMatchObject({
+      key: 'comment',
+      label: 'What could we have done better?',
+      required: false,
+      binding: { surveyResponseColumn: 'comment' },
+    });
+    expect(form.settings?.successMessage).toBe('Much obliged.');
+  });
+
+  it('projects back to the same columns it came from', () => {
+    const form = buildDefaultSurveyFormSchema(stored);
+    expect(projectSurveyTemplateColumns(normalizeBasicFormSchema(form), stored)).toEqual({
+      ratingType: 'stars',
+      ratingScale: 10,
+      ratingLabels: normalizeRatingConfig({ scale: 10, type: 'stars', labels: stored.ratingLabels }).labels,
+      promptText: 'How was the visit?',
+      commentPrompt: 'What could we have done better?',
+      thankYouText: 'Much obliged.',
+    });
+  });
+
+  it('keeps a column the form no longer says anything about', () => {
+    const withoutComment = { fields: [buildDefaultSurveyFormSchema(stored).fields[0]!] };
+    const projected = projectSurveyTemplateColumns(normalizeBasicFormSchema(withoutComment), stored);
+    expect(projected.commentPrompt).toBe('What could we have done better?');
+    expect(projected.thankYouText).toBe('Much obliged.');
+  });
+
+  it('takes the old template inputs through the form (A2)', () => {
+    const form = buildDefaultSurveyFormSchema(stored);
+    const changed = applySurveyTemplateSettingsToForm(normalizeBasicFormSchema(form), {
+      ratingScale: 3,
+      ratingLabels: { '2': 'Middling' },
+      promptText: 'Rate the visit',
+      commentPrompt: 'Anything else?',
+      thankYouText: 'Thanks.',
+    });
+
+    expect(changed.fields[0]?.rating).toMatchObject({ type: 'stars', scale: 3 });
+    // A new scale starts the wording over — "Poor" from the 10-point map would
+    // read as the top of a 3-point one — and the patch's own labels stand.
+    expect(changed.fields[0]?.rating?.labels).toEqual({
+      '1': 'Poor',
+      '2': 'Middling',
+      '3': 'Excellent',
+    });
+    expect(changed.fields[0]?.label).toBe('Rate the visit');
+    expect(changed.fields[1]?.label).toBe('Anything else?');
+    expect(changed.settings?.successMessage).toBe('Thanks.');
+
+    // And the projection of that form is what the columns become.
+    expect(projectSurveyTemplateColumns(changed, stored)).toMatchObject({
+      ratingScale: 3,
+      promptText: 'Rate the visit',
+      commentPrompt: 'Anything else?',
+      thankYouText: 'Thanks.',
     });
   });
 });

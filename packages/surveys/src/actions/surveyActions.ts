@@ -20,6 +20,17 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { partialWithoutDefaults } from '@alga-psa/validation/lib/partialWithoutDefaults';
+import {
+  applySurveyTemplateSettingsToForm,
+  buildDefaultSurveyFormSchema,
+  projectSurveyTemplateColumns,
+  type SurveyTemplateProjection,
+} from '../lib/surveyFormSchema';
+import {
+  loadSurveyFormEditorState,
+  publishSurveyForm,
+  templateProjection,
+} from '../lib/surveyFormVersions';
 
 const SURVEY_TEMPLATE_TABLE = 'survey_templates';
 const SURVEY_TRIGGER_TABLE = 'survey_triggers';
@@ -244,7 +255,7 @@ export const getSurveyTemplateById = withAuth(async (_user, { tenant }, template
   }
 });
 
-export const createSurveyTemplate = withAuth(async (_user, { tenant }, input: CreateTemplateInput): Promise<SurveyTemplate | SurveyActionError> => {
+export const createSurveyTemplate = withAuth(async (user, { tenant }, input: CreateTemplateInput): Promise<SurveyTemplate | SurveyActionError> => {
   try {
     const parsed = baseTemplateSchema.parse(input);
     const { knex } = await createTenantKnex();
@@ -255,7 +266,19 @@ export const createSurveyTemplate = withAuth(async (_user, { tenant }, input: Cr
           .update({ is_default: false, updated_at: trx.fn.now() });
       }
 
-      const payload = buildTemplateInsertPayload(trx, tenant, parsed);
+      // A new template starts from the same default form every existing one
+      // migrated to: the score, then an optional comment.
+      const form = buildDefaultSurveyFormSchema(parsed);
+      const projection = projectSurveyTemplateColumns(form, {
+        ratingType: parsed.ratingType,
+        ratingScale: parsed.ratingScale,
+        ratingLabels: parsed.ratingLabels ?? {},
+        promptText: parsed.promptText,
+        commentPrompt: parsed.commentPrompt,
+        thankYouText: parsed.thankYouText,
+      });
+
+      const payload = buildTemplateInsertPayload(trx, tenant, parsed, projection);
       const [row] = await tenantDb(trx, tenant).table<TemplateRow>(SURVEY_TEMPLATE_TABLE)
         .insert(payload)
         .returning('*');
@@ -264,7 +287,15 @@ export const createSurveyTemplate = withAuth(async (_user, { tenant }, input: Cr
         throw new Error('Survey template insert completed without returning a record.');
       }
 
-      return row;
+      // Published as version 1, so an invitation sent a moment later has a
+      // version to pin and the respond page has a form to render.
+      await publishSurveyForm(trx, tenant, row.template_id, form, user.user_id);
+
+      const refreshed = await tenantDb(trx, tenant).table<TemplateRow>(SURVEY_TEMPLATE_TABLE)
+        .where({ template_id: row.template_id })
+        .first();
+
+      return refreshed ?? row;
     });
 
     return mapTemplateRow(inserted);
@@ -275,7 +306,7 @@ export const createSurveyTemplate = withAuth(async (_user, { tenant }, input: Cr
   }
 });
 
-export const updateSurveyTemplate = withAuth(async (_user, { tenant }, templateId: string, input: UpdateTemplateInput): Promise<SurveyTemplate | SurveyActionError> => {
+export const updateSurveyTemplate = withAuth(async (user, { tenant }, templateId: string, input: UpdateTemplateInput): Promise<SurveyTemplate | SurveyActionError> => {
   try {
     const parsed = updateTemplateSchema.parse(input);
     const { knex } = await createTenantKnex();
@@ -299,6 +330,27 @@ export const updateSurveyTemplate = withAuth(async (_user, { tenant }, templateI
       await tenantDb(trx, tenant).table(SURVEY_TEMPLATE_TABLE)
         .where({ template_id: templateId })
         .update(updatePayload);
+
+      // Rating and prompt inputs change the *form*; publishing it projects them
+      // back onto the template's columns, so there is still one source of truth.
+      if (templateSettingsTouched(parsed)) {
+        const editorState = await loadSurveyFormEditorState(trx, tenant, templateId);
+        const base = editorState?.draft ?? buildDefaultSurveyFormSchema(templateProjection(current));
+        await publishSurveyForm(
+          trx,
+          tenant,
+          templateId,
+          applySurveyTemplateSettingsToForm(base, {
+            ...(parsed.ratingType ? { ratingType: parsed.ratingType } : {}),
+            ...(typeof parsed.ratingScale === 'number' ? { ratingScale: parsed.ratingScale } : {}),
+            ...(parsed.ratingLabels ? { ratingLabels: parsed.ratingLabels } : {}),
+            ...(typeof parsed.promptText === 'string' ? { promptText: parsed.promptText } : {}),
+            ...(typeof parsed.commentPrompt === 'string' ? { commentPrompt: parsed.commentPrompt } : {}),
+            ...(typeof parsed.thankYouText === 'string' ? { thankYouText: parsed.thankYouText } : {}),
+          }),
+          user.user_id
+        );
+      }
 
       const refreshed = await tenantDb(trx, tenant).table<TemplateRow>(SURVEY_TEMPLATE_TABLE)
         .where({ template_id: templateId })
@@ -713,25 +765,43 @@ export async function getSurveyTriggerReferenceData(): Promise<SurveyTriggerRefe
   }
 }
 
+/**
+ * The row a new template starts as. Every rating column here is the *projection*
+ * of the default form built from the same inputs — the form is canonical, and
+ * these columns are what the invitation email and the analytics read (A2).
+ */
 function buildTemplateInsertPayload(
   trx: Knex | Knex.Transaction,
   tenantId: string,
-  data: z.output<typeof baseTemplateSchema>
+  data: z.output<typeof baseTemplateSchema>,
+  projection: SurveyTemplateProjection
 ): Record<string, unknown> {
   return {
     tenant: tenantId,
     template_name: data.templateName,
     is_default: data.isDefault ?? false,
-    rating_type: data.ratingType,
-    rating_scale: data.ratingScale,
-    rating_labels: data.ratingLabels ?? {},
-    prompt_text: data.promptText,
-    comment_prompt: data.commentPrompt,
-    thank_you_text: data.thankYouText,
+    rating_type: projection.ratingType,
+    rating_scale: projection.ratingScale,
+    rating_labels: JSON.stringify(projection.ratingLabels),
+    prompt_text: projection.promptText,
+    comment_prompt: projection.commentPrompt,
+    thank_you_text: projection.thankYouText,
     enabled: data.enabled ?? true,
     created_at: trx.fn.now(),
     updated_at: trx.fn.now(),
   };
+}
+
+/** Whether an update carries anything the form owns. */
+function templateSettingsTouched(data: z.output<typeof updateTemplateSchema>): boolean {
+  return (
+    data.ratingType !== undefined ||
+    data.ratingScale !== undefined ||
+    data.ratingLabels !== undefined ||
+    data.promptText !== undefined ||
+    data.commentPrompt !== undefined ||
+    data.thankYouText !== undefined
+  );
 }
 
 function buildTemplateUpdatePayload(
@@ -748,24 +818,9 @@ function buildTemplateUpdatePayload(
   if (typeof data.isDefault === 'boolean') {
     payload.is_default = data.isDefault;
   }
-  if (data.ratingType) {
-    payload.rating_type = data.ratingType;
-  }
-  if (typeof data.ratingScale === 'number') {
-    payload.rating_scale = data.ratingScale;
-  }
-  if (data.ratingLabels) {
-    payload.rating_labels = data.ratingLabels;
-  }
-  if (typeof data.promptText === 'string') {
-    payload.prompt_text = data.promptText;
-  }
-  if (typeof data.commentPrompt === 'string') {
-    payload.comment_prompt = data.commentPrompt;
-  }
-  if (typeof data.thankYouText === 'string') {
-    payload.thank_you_text = data.thankYouText;
-  }
+  // rating_type / rating_scale / rating_labels / prompt_text / comment_prompt /
+  // thank_you_text are deliberately absent: they are projections of the form,
+  // rewritten by the publish below (A2).
   if (typeof data.enabled === 'boolean') {
     payload.enabled = data.enabled;
   }
