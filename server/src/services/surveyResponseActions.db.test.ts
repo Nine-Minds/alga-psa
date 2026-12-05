@@ -153,7 +153,9 @@ describe.each(['ticket', 'project'] as const)('%s survey response persistence', 
     const invitation = await sendSurveyInvitation(params);
     const delivered = state.emails[0];
     expect(delivered.to).toBe('survey@example.test');
-    expect(delivered.subject).toContain(`${kind} ${kind === 'project' ? 'P-123' : 'T-123'}`);
+    // The house subject pattern carries the title; the number rides in the layout header meta.
+    expect(delivered.subject).toBe('How did we do? • Correct tenant');
+    expect(delivered.html).toContain(kind === 'project' ? 'P-123' : 'T-123');
     expect(delivered.text).toContain('Correct tenant');
     expect(delivered.html).toContain(invitation.surveyUrl);
     expect(delivered.html).not.toContain('{{');

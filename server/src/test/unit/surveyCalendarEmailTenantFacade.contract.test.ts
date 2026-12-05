@@ -18,7 +18,9 @@ describe('survey, calendar, and email maintenance tenant facade joins', () => {
   it('routes survey service tenant-aware joins through tenantJoin', () => {
     const source = read('server/src/services/surveyService.ts');
 
-    expect(source).toContain("import { tenantDb, withTransaction } from '@alga-psa/db';");
+    // The import may carry other @alga-psa/db helpers; the facade names are what matters.
+    expect(source).toMatch(/import \{[^}]*\btenantDb\b[^}]*\} from '@alga-psa\/db';/);
+    expect(source).toMatch(/import \{[^}]*\bwithTransaction\b[^}]*\} from '@alga-psa\/db';/);
     expect(source).toContain("db.tenantJoin(query, `${CLIENTS_TABLE} as c`, 't.client_id', 'c.client_id'");
     expect(source).toContain("db.tenantJoin(query, `${USERS_TABLE} as u`, 't.assigned_to', 'u.user_id'");
     expect(source).toContain('tenantDb(knex, tenantId).table<TenantRow>(TENANTS_TABLE)');
