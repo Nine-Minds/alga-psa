@@ -32,7 +32,8 @@
       "helpdesk": "Assistenza tecnica",
       "operations": "Operazioni",
       "billing": "Fatturazione",
-      "inventory": "Inventario"
+      "inventory": "Inventario",
+      "assets": "Asset"
     },
     "badges": {
       "planned": "Pianificato"
@@ -42,7 +43,8 @@
       "openInBilling": "Apri in fatturazione",
       "openReport": "Apri report",
       "requiresTier": "Richiede {{tier}}",
-      "comingSoon": "In arrivo"
+      "comingSoon": "In arrivo",
+      "exportCsv": "Esporta CSV"
     },
     "errors": {
       "loadReport": "Impossibile caricare il report."
@@ -64,7 +66,8 @@
       "customRange": "Dal {{start}} al {{end}}",
       "customFrom": "Dal",
       "customTo": "Al",
-      "agingSnapshotNote": "I conteggi e le fasce di anzianità mostrano i ticket aperti in questo momento. L'intervallo di date filtra solo l'elenco dei ticket aperti più vecchi."
+      "agingSnapshotNote": "I conteggi e le fasce di anzianità mostrano i ticket aperti in questo momento. L'intervallo di date filtra solo l'elenco dei ticket aperti più vecchi.",
+      "warrantyAsOfToday": "Tutti i dispositivi gestiti con una data di garanzia, calcolati da oggi"
     },
     "units": {
       "daysWithCount": "{{count}} giorni"
@@ -182,6 +185,10 @@
       "projectHours": {
         "title": "Ore di progetto rispetto alle stime",
         "description": "Ore registrate rispetto alle stime delle attività e ai budget di progetto, con le fasi che sforano."
+      },
+      "warrantyAging": {
+        "title": "Anzianità delle garanzie",
+        "description": "Dispositivi gestiti raggruppati in base alla garanzia che resta, da già scaduta a 18 mesi."
       }
     },
     "table": {
@@ -227,6 +234,46 @@
       "failed": "Non riuscito",
       "partial": "Parziale",
       "processing": "In elaborazione"
+    },
+    "warrantyAging": {
+      "asOf": "Garanzia residua al {{date}}",
+      "truncated": "Sono mostrate le {{count}} scadenze più vicine; i totali sopra coprono tutti i dispositivi.",
+      "buckets": {
+        "expired": "Scaduta",
+        "d30": "Entro 30 giorni",
+        "d60": "Entro 60 giorni",
+        "d90": "Entro 90 giorni",
+        "y1": "Entro 1 anno",
+        "m18": "Entro 18 mesi",
+        "later": "Più avanti"
+      },
+      "metrics": {
+        "withWarranty": "Dispositivi con garanzia",
+        "expired": "Scaduta",
+        "within90Days": "Scaduta o entro 90 giorni",
+        "clients": "Clienti coperti"
+      },
+      "sections": {
+        "buckets": "Dispositivi per tempo rimanente",
+        "devices": "Dispositivi per fine della garanzia"
+      },
+      "table": {
+        "device": "Dispositivo",
+        "type": "Tipo",
+        "serial": "Numero di serie / tag",
+        "location": "Sede",
+        "expiry": "Fine della garanzia",
+        "daysRemaining": "Giorni rimanenti",
+        "bucket": "Tempo rimanente",
+        "devices": "Dispositivi"
+      },
+      "assetTypes": {
+        "workstation": "Stazione di lavoro",
+        "server": "Server",
+        "network_device": "Dispositivo di rete",
+        "mobile_device": "Dispositivo mobile",
+        "printer": "Stampante"
+      }
     }
   },
   "contractReports": {
@@ -521,7 +568,8 @@
         "backwards": "La data di fine è precedente alla data di inizio.",
         "tooLong": "Un intervallo di date personalizzato può coprire al massimo {{maxDays}} giorni.",
         "startsInFuture": "L'intervallo di date personalizzato inizia dopo oggi, quindi non c'è ancora nulla da riportare."
-      }
+      },
+      "requiresTier": "Questo report richiede il piano {{tier}} o superiore."
     }
   }
 }

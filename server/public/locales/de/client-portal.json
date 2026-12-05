@@ -40,7 +40,8 @@
       "more": "Mehr",
       "apps": "Anwendungen"
     },
-    "licenses": "Lizenzen"
+    "licenses": "Lizenzen",
+    "reports": "Berichte"
   },
   "sidebar": {
     "goToDashboard": "Zum Dashboard",
@@ -1183,6 +1184,77 @@
     "roles": {
       "lastMspAdmin": "Ein Mandant muss mindestens einen aktiven MSP-Admin-Benutzer behalten.",
       "lastRole": "Ein Benutzer muss mindestens eine Rolle behalten. Weisen Sie zuerst eine andere Rolle zu und entfernen Sie dann diese."
+    }
+  },
+  "reports": {
+    "intro": "Berichte, die Ihr Dienstleister für Sie freigegeben hat.",
+    "none": "Für Ihr Konto wurden keine Berichte freigegeben.",
+    "actions": {
+      "open": "Bericht öffnen",
+      "exportCsv": "CSV exportieren",
+      "previous": "Zurück",
+      "next": "Weiter"
+    },
+    "errors": {
+      "load": "Dieser Bericht konnte nicht geladen werden. Bitte versuchen Sie es erneut."
+    },
+    "warranty": {
+      "title": "Garantieablauf",
+      "description": "Ihre Geräte, gruppiert nach der verbleibenden Garantiedauer.",
+      "asOf": "Verbleibende Garantie zum {{date}}",
+      "empty": "Für keines Ihrer Geräte ist bisher ein Garantiedatum hinterlegt.",
+      "bucketEmpty": "Keine Geräte in dieser Gruppe.",
+      "buckets": {
+        "expired": "Abgelaufen",
+        "d30": "Innerhalb von 30 Tagen",
+        "d60": "Innerhalb von 60 Tagen",
+        "d90": "Innerhalb von 90 Tagen",
+        "y1": "Innerhalb von 1 Jahr",
+        "m18": "Innerhalb von 18 Monaten",
+        "later": "Später"
+      },
+      "columns": {
+        "device": "Gerät",
+        "serial": "Seriennummer / Tag",
+        "expiry": "Garantie endet",
+        "timeRemaining": "Verbleibende Zeit"
+      },
+      "metrics": {
+        "total": "Geräte mit Garantie",
+        "within90": "Innerhalb von 90 Tagen",
+        "withoutWarranty": "Kein Garantiedatum hinterlegt"
+      }
+    },
+    "audits": {
+      "title": "Standortinventuren",
+      "description": "Was eine Begehung Ihres Standorts gefunden hat, was nicht, und was dort nicht erwartet wurde.",
+      "detailTitle": "Standortinventur",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Jede Inventur listet die am Standort gefundenen Geräte und die fehlenden auf.",
+      "empty": "Ihr Dienstleister hat bisher keine Standortinventur mit Ihnen geteilt.",
+      "noLocation": "Alle Standorte",
+      "auditedOn": "Geprüft am {{date}}",
+      "backToList": "Zurück zu den Standortinventuren",
+      "unavailable": "Diese Standortinventur ist nicht mehr verfügbar.",
+      "sectionEmpty": "Diese Liste ist leer.",
+      "redactedDevice": "Ein Gerät, das nicht zu Ihrem Bestand gehört",
+      "pageOf": "Seite {{page}} von {{total}}",
+      "counts": {
+        "present": "Gefunden: {{count}}",
+        "missing": "Fehlend: {{count}}",
+        "unexpected": "Unerwartet: {{count}}"
+      },
+      "sections": {
+        "present": "Gefundene Geräte",
+        "missing": "Nicht gefundene Geräte",
+        "unexpected": "Hier nicht erwartete Geräte"
+      },
+      "metrics": {
+        "expected": "Erwartete Geräte"
+      },
+      "columns": {
+        "result": "Ergebnis"
+      }
     }
   }
 }

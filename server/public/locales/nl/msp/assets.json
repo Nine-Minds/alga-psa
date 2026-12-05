@@ -2388,7 +2388,8 @@
       "expected": "Verwacht",
       "present": "Aanwezig",
       "missing": "Ontbrekend",
-      "unexpected": "Onverwacht"
+      "unexpected": "Onverwacht",
+      "portalShared": "Gedeeld"
     },
     "filters": {
       "client": "Klant",
@@ -2471,6 +2472,15 @@
       "createTicket": "Ticket aanmaken",
       "ticketTitle": "Ontbreekt bij controle op locatie: {{asset}}",
       "ticketDescription": "Niet gevonden tijdens de controle op locatie die op {{date}} is gestart."
+    },
+    "portalShare": {
+      "shared": "Gedeeld in het portaal",
+      "listShared": "Ja",
+      "share": "Delen met het klantenportaal",
+      "unshare": "Niet langer delen met de klant",
+      "label": "Klantenportaal",
+      "sharedOn": "Gedeeld op {{date}}",
+      "notShared": "Niet gedeeld"
     }
   },
   "scanLookup": {

@@ -32,7 +32,8 @@
       "helpdesk": "Centrum wsparcia",
       "operations": "Operacje",
       "billing": "Rozliczenia",
-      "inventory": "Zapasy"
+      "inventory": "Zapasy",
+      "assets": "Zasoby"
     },
     "badges": {
       "planned": "Planowane"
@@ -42,7 +43,8 @@
       "openInBilling": "Otwórz w rozliczeniach",
       "openReport": "Otwórz raport",
       "requiresTier": "Wymaga {{tier}}",
-      "comingSoon": "Wkrótce"
+      "comingSoon": "Wkrótce",
+      "exportCsv": "Eksportuj CSV"
     },
     "errors": {
       "loadReport": "Nie udało się załadować raportu."
@@ -64,7 +66,8 @@
       "customRange": "{{start}} do {{end}}",
       "customFrom": "Od",
       "customTo": "Do",
-      "agingSnapshotNote": "Liczby i grupy wiekowe pokazują zgłoszenia otwarte w tej chwili. Zakres dat filtruje tylko listę najstarszych otwartych zgłoszeń."
+      "agingSnapshotNote": "Liczby i grupy wiekowe pokazują zgłoszenia otwarte w tej chwili. Zakres dat filtruje tylko listę najstarszych otwartych zgłoszeń.",
+      "warrantyAsOfToday": "Każde zarządzane urządzenie z datą gwarancji, liczone od dziś"
     },
     "units": {
       "daysWithCount": "{{count}} dni"
@@ -182,6 +185,10 @@
       "projectHours": {
         "title": "Godziny projektu a szacunki",
         "description": "Zarejestrowane godziny w stosunku do szacunków zadań i budżetów projektów, wraz z fazami, które się przeciągają."
+      },
+      "warrantyAging": {
+        "title": "Wiek gwarancji",
+        "description": "Zarządzane urządzenia pogrupowane według pozostałej gwarancji — od już wygasłej do 18 miesięcy."
       }
     },
     "table": {
@@ -227,6 +234,46 @@
       "failed": "Niepowodzenie",
       "partial": "Czesciowo",
       "processing": "Przetwarzanie"
+    },
+    "warrantyAging": {
+      "asOf": "Pozostała gwarancja na dzień {{date}}",
+      "truncated": "Pokazano {{count}} najbliższych terminów; liczby powyżej obejmują wszystkie urządzenia.",
+      "buckets": {
+        "expired": "Wygasła",
+        "d30": "W ciągu 30 dni",
+        "d60": "W ciągu 60 dni",
+        "d90": "W ciągu 90 dni",
+        "y1": "W ciągu 1 roku",
+        "m18": "W ciągu 18 miesięcy",
+        "later": "Później"
+      },
+      "metrics": {
+        "withWarranty": "Urządzenia z gwarancją",
+        "expired": "Wygasła",
+        "within90Days": "Wygasła lub w ciągu 90 dni",
+        "clients": "Objęci klienci"
+      },
+      "sections": {
+        "buckets": "Urządzenia według pozostałego czasu",
+        "devices": "Urządzenia według końca gwarancji"
+      },
+      "table": {
+        "device": "Urządzenie",
+        "type": "Typ",
+        "serial": "Numer seryjny / znacznik",
+        "location": "Lokalizacja",
+        "expiry": "Koniec gwarancji",
+        "daysRemaining": "Pozostałe dni",
+        "bucket": "Pozostały czas",
+        "devices": "Urządzenia"
+      },
+      "assetTypes": {
+        "workstation": "Stacja robocza",
+        "server": "Serwer",
+        "network_device": "Urządzenie sieciowe",
+        "mobile_device": "Urządzenie mobilne",
+        "printer": "Drukarka"
+      }
     }
   },
   "contractReports": {
@@ -521,7 +568,8 @@
         "backwards": "Data końcowa jest wcześniejsza niż data początkowa.",
         "tooLong": "Niestandardowy zakres dat może obejmować maksymalnie {{maxDays}} dni.",
         "startsInFuture": "Niestandardowy zakres dat zaczyna się po dzisiejszym dniu, więc nie ma jeszcze danych do raportu."
-      }
+      },
+      "requiresTier": "Ten raport wymaga planu {{tier}} lub wyższego."
     }
   }
 }

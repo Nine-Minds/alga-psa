@@ -32,7 +32,8 @@
       "helpdesk": "Helpdesk",
       "operations": "Operaties",
       "billing": "Facturatie",
-      "inventory": "Inventaris"
+      "inventory": "Inventaris",
+      "assets": "Assets"
     },
     "badges": {
       "planned": "Gepland"
@@ -42,7 +43,8 @@
       "openInBilling": "Openen in facturatie",
       "openReport": "Rapport openen",
       "requiresTier": "Vereist {{tier}}",
-      "comingSoon": "Binnenkort"
+      "comingSoon": "Binnenkort",
+      "exportCsv": "CSV exporteren"
     },
     "errors": {
       "loadReport": "Rapport kon niet worden geladen."
@@ -64,7 +66,8 @@
       "customRange": "{{start}} tot {{end}}",
       "customFrom": "Van",
       "customTo": "Tot",
-      "agingSnapshotNote": "Aantallen en leeftijdsgroepen tonen de tickets die nu open staan. Het datumbereik filtert alleen de lijst met oudste open tickets."
+      "agingSnapshotNote": "Aantallen en leeftijdsgroepen tonen de tickets die nu open staan. Het datumbereik filtert alleen de lijst met oudste open tickets.",
+      "warrantyAsOfToday": "Elk beheerd apparaat met een garantiedatum, gemeten vanaf vandaag"
     },
     "units": {
       "daysWithCount": "{{count}} dagen"
@@ -182,6 +185,10 @@
       "projectHours": {
         "title": "Projecturen versus schattingen",
         "description": "Geregistreerde uren ten opzichte van taakschattingen en projectbegrotingen, met de fasen die uitlopen."
+      },
+      "warrantyAging": {
+        "title": "Garantieveroudering",
+        "description": "Beheerde apparaten gegroepeerd naar de garantie die ze nog hebben, van al verlopen tot 18 maanden."
       }
     },
     "table": {
@@ -227,6 +234,46 @@
       "failed": "Mislukt",
       "partial": "Gedeeltelijk",
       "processing": "Wordt verwerkt"
+    },
+    "warrantyAging": {
+      "asOf": "Resterende garantie op {{date}}",
+      "truncated": "De {{count}} eerstvolgende einddata worden getoond; de aantallen hierboven dekken alle apparaten.",
+      "buckets": {
+        "expired": "Verlopen",
+        "d30": "Binnen 30 dagen",
+        "d60": "Binnen 60 dagen",
+        "d90": "Binnen 90 dagen",
+        "y1": "Binnen 1 jaar",
+        "m18": "Binnen 18 maanden",
+        "later": "Over meer dan 18 maanden"
+      },
+      "metrics": {
+        "withWarranty": "Apparaten met garantie",
+        "expired": "Verlopen",
+        "within90Days": "Verlopen of binnen 90 dagen",
+        "clients": "Opgenomen klanten"
+      },
+      "sections": {
+        "buckets": "Apparaten per resterende tijd",
+        "devices": "Apparaten per einde van de garantie"
+      },
+      "table": {
+        "device": "Apparaat",
+        "type": "Type",
+        "serial": "Serienummer / tag",
+        "location": "Locatie",
+        "expiry": "Garantie eindigt",
+        "daysRemaining": "Resterende dagen",
+        "bucket": "Resterende tijd",
+        "devices": "Apparaten"
+      },
+      "assetTypes": {
+        "workstation": "Werkstation",
+        "server": "Server",
+        "network_device": "Netwerkapparaat",
+        "mobile_device": "Mobiel apparaat",
+        "printer": "Printer"
+      }
     }
   },
   "contractReports": {
@@ -521,7 +568,8 @@
         "backwards": "De einddatum ligt vóór de begindatum.",
         "tooLong": "Een aangepast datumbereik kan maximaal {{maxDays}} dagen beslaan.",
         "startsInFuture": "Het aangepaste datumbereik begint na vandaag, dus er is nog niets te rapporteren."
-      }
+      },
+      "requiresTier": "Dit rapport vereist minimaal het {{tier}}-plan."
     }
   }
 }

@@ -40,7 +40,8 @@
       "more": "Więcej",
       "apps": "Aplikacje"
     },
-    "licenses": "Licencje"
+    "licenses": "Licencje",
+    "reports": "Raporty"
   },
   "sidebar": {
     "goToDashboard": "Przejdź do panelu",
@@ -1191,6 +1192,77 @@
     "roles": {
       "lastMspAdmin": "Organizacja musi zachować co najmniej jednego aktywnego użytkownika z rolą MSP Admin.",
       "lastRole": "Użytkownik musi zachować co najmniej jedną rolę. Najpierw przypisz inną rolę, a potem usuń tę."
+    }
+  },
+  "reports": {
+    "intro": "Raporty udostępnione przez dostawcę.",
+    "none": "Dla tego konta nie udostępniono żadnych raportów.",
+    "actions": {
+      "open": "Otwórz raport",
+      "exportCsv": "Eksportuj CSV",
+      "previous": "Poprzednia",
+      "next": "Następna"
+    },
+    "errors": {
+      "load": "Nie udało się wczytać tego raportu. Spróbuj ponownie."
+    },
+    "warranty": {
+      "title": "Wygaśnięcie gwarancji",
+      "description": "Urządzenia pogrupowane według pozostałego okresu gwarancji.",
+      "asOf": "Pozostała gwarancja na dzień {{date}}",
+      "empty": "Żadne urządzenie nie ma jeszcze zapisanej daty gwarancji.",
+      "bucketEmpty": "Brak urządzeń w tej grupie.",
+      "buckets": {
+        "expired": "Wygasła",
+        "d30": "W ciągu 30 dni",
+        "d60": "W ciągu 60 dni",
+        "d90": "W ciągu 90 dni",
+        "y1": "W ciągu 1 roku",
+        "m18": "W ciągu 18 miesięcy",
+        "later": "Później"
+      },
+      "columns": {
+        "device": "Urządzenie",
+        "serial": "Numer seryjny / znacznik",
+        "expiry": "Koniec gwarancji",
+        "timeRemaining": "Pozostały czas"
+      },
+      "metrics": {
+        "total": "Urządzenia z gwarancją",
+        "within90": "W ciągu 90 dni",
+        "withoutWarranty": "Brak zapisanej daty gwarancji"
+      }
+    },
+    "audits": {
+      "title": "Audyty lokalizacji",
+      "description": "Co wykazał przegląd lokalizacji, czego nie znaleziono i czego tam nie oczekiwano.",
+      "detailTitle": "Audyt lokalizacji",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Każdy audyt wymienia urządzenia znalezione w lokalizacji oraz te, których nie znaleziono.",
+      "empty": "Dostawca nie udostępnił jeszcze żadnego audytu lokalizacji.",
+      "noLocation": "Wszystkie lokalizacje",
+      "auditedOn": "Audyt z {{date}}",
+      "backToList": "Powrót do audytów lokalizacji",
+      "unavailable": "Ten audyt lokalizacji nie jest już dostępny.",
+      "sectionEmpty": "Ta lista jest pusta.",
+      "redactedDevice": "Urządzenie, które nie należy do tego inwentarza",
+      "pageOf": "Strona {{page}} z {{total}}",
+      "counts": {
+        "present": "Znalezione: {{count}}",
+        "missing": "Brakujące: {{count}}",
+        "unexpected": "Nieoczekiwane: {{count}}"
+      },
+      "sections": {
+        "present": "Znalezione urządzenia",
+        "missing": "Nieznalezione urządzenia",
+        "unexpected": "Urządzenia nieoczekiwane w tym miejscu"
+      },
+      "metrics": {
+        "expected": "Oczekiwane urządzenia"
+      },
+      "columns": {
+        "result": "Wynik"
+      }
     }
   }
 }

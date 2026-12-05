@@ -99,6 +99,17 @@
     "layout": {
       "titleTemplate": "%s | Portale clienti",
       "defaultTitle": "Dashboard | Portale clienti"
+    },
+    "reports": {
+      "title": "Report",
+      "description": "I report che il tuo fornitore ha messo a tua disposizione",
+      "warranty": {
+        "title": "Scadenza della garanzia"
+      },
+      "audits": {
+        "title": "Audit di sede",
+        "detailTitle": "Audit di sede"
+      }
     }
   },
   "msp": {

@@ -40,7 +40,8 @@
       "more": "More",
       "apps": "Apps"
     },
-    "licenses": "Licenses"
+    "licenses": "Licenses",
+    "reports": "Reports"
   },
   "sidebar": {
     "goToDashboard": "Go to dashboard",
@@ -1187,6 +1188,77 @@
     "roles": {
       "lastMspAdmin": "A tenant must keep at least one active MSP Admin user.",
       "lastRole": "A user must keep at least one role. Assign another role first, then remove this one."
+    }
+  },
+  "reports": {
+    "intro": "Reports your provider has made available to you.",
+    "none": "No reports have been shared with your account.",
+    "actions": {
+      "open": "Open report",
+      "exportCsv": "Export CSV",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "errors": {
+      "load": "This report could not be loaded. Please try again."
+    },
+    "warranty": {
+      "title": "Warranty expiry",
+      "description": "Your devices grouped by how much warranty cover they have left.",
+      "asOf": "Warranty cover remaining as of {{date}}",
+      "empty": "None of your devices has a warranty date on file yet.",
+      "bucketEmpty": "No devices in this group.",
+      "buckets": {
+        "expired": "Expired",
+        "d30": "Within 30 days",
+        "d60": "Within 60 days",
+        "d90": "Within 90 days",
+        "y1": "Within 1 year",
+        "m18": "Within 18 months",
+        "later": "Later"
+      },
+      "columns": {
+        "device": "Device",
+        "serial": "Serial / tag",
+        "expiry": "Warranty ends",
+        "timeRemaining": "Time remaining"
+      },
+      "metrics": {
+        "total": "Devices with a warranty",
+        "within90": "Within 90 days",
+        "withoutWarranty": "No warranty date on file"
+      }
+    },
+    "audits": {
+      "title": "Site audits",
+      "description": "What a walk of your site found, what it did not, and what was not expected there.",
+      "detailTitle": "Site audit",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Each audit lists the devices found at a site, and the ones that were not.",
+      "empty": "Your provider has not shared a site audit with you yet.",
+      "noLocation": "All locations",
+      "auditedOn": "Audited {{date}}",
+      "backToList": "Back to site audits",
+      "unavailable": "This site audit is no longer available.",
+      "sectionEmpty": "Nothing in this list.",
+      "redactedDevice": "A device that is not in your inventory",
+      "pageOf": "Page {{page}} of {{total}}",
+      "counts": {
+        "present": "Found: {{count}}",
+        "missing": "Missing: {{count}}",
+        "unexpected": "Unexpected: {{count}}"
+      },
+      "sections": {
+        "present": "Devices found",
+        "missing": "Devices not found",
+        "unexpected": "Devices not expected here"
+      },
+      "metrics": {
+        "expected": "Devices expected"
+      },
+      "columns": {
+        "result": "Result"
+      }
     }
   }
 }

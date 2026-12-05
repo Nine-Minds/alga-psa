@@ -2388,7 +2388,8 @@
       "expected": "⟦Ḗẋƥḗƈŧḗḓ⟧",
       "present": "⟦Ƥřḗşḗƞŧ⟧",
       "missing": "⟦Ḿīşşīƞɠ⟧",
-      "unexpected": "⟦Ŭƞḗẋƥḗƈŧḗḓ⟧"
+      "unexpected": "⟦Ŭƞḗẋƥḗƈŧḗḓ⟧",
+      "portalShared": "⟦Şħȧřḗḓ⟧"
     },
     "filters": {
       "client": "⟦Ƈŀīḗƞŧ⟧",
@@ -2471,6 +2472,15 @@
       "createTicket": "⟦Ƈřḗȧŧḗ ŧīƈķḗŧ⟧",
       "ticketTitle": "⟦Ḿīşşīƞɠ ȧŧ şīŧḗ ȧŭḓīŧ: {{asset}}⟧",
       "ticketDescription": "⟦Ƞȯŧ ƒȯŭƞḓ ḓŭřīƞɠ ŧħḗ şīŧḗ ȧŭḓīŧ şŧȧřŧḗḓ ȯƞ {{date}}.⟧"
+    },
+    "portalShare": {
+      "shared": "⟦Şħȧřḗḓ ŧȯ ƥȯřŧȧŀ⟧",
+      "listShared": "⟦Ẏḗş⟧",
+      "share": "⟦Şħȧřḗ ẇīŧħ ƈŀīḗƞŧ ƥȯřŧȧŀ⟧",
+      "unshare": "⟦Şŧȯƥ şħȧřīƞɠ ẇīŧħ ƈŀīḗƞŧ⟧",
+      "label": "⟦Ƈŀīḗƞŧ ƥȯřŧȧŀ⟧",
+      "sharedOn": "⟦Şħȧřḗḓ ȯƞ {{date}}⟧",
+      "notShared": "⟦Ƞȯŧ şħȧřḗḓ⟧"
     }
   },
   "scanLookup": {

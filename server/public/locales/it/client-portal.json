@@ -40,7 +40,8 @@
       "more": "Altro",
       "apps": "App"
     },
-    "licenses": "Licenze"
+    "licenses": "Licenze",
+    "reports": "Report"
   },
   "sidebar": {
     "goToDashboard": "Vai al dashboard",
@@ -1187,6 +1188,77 @@
     "roles": {
       "lastMspAdmin": "Un tenant deve mantenere almeno un utente MSP Admin attivo.",
       "lastRole": "Un utente deve mantenere almeno un ruolo. Assegnare prima un altro ruolo, quindi rimuovere questo."
+    }
+  },
+  "reports": {
+    "intro": "I report che il tuo fornitore ha messo a tua disposizione.",
+    "none": "Nessun report è stato condiviso con il tuo account.",
+    "actions": {
+      "open": "Apri il report",
+      "exportCsv": "Esporta CSV",
+      "previous": "Precedente",
+      "next": "Successivo"
+    },
+    "errors": {
+      "load": "Non è stato possibile caricare questo report. Riprova."
+    },
+    "warranty": {
+      "title": "Scadenza della garanzia",
+      "description": "I tuoi dispositivi raggruppati in base alla garanzia che resta.",
+      "asOf": "Garanzia residua al {{date}}",
+      "empty": "Nessuno dei tuoi dispositivi ha ancora una data di garanzia registrata.",
+      "bucketEmpty": "Nessun dispositivo in questo gruppo.",
+      "buckets": {
+        "expired": "Scaduta",
+        "d30": "Entro 30 giorni",
+        "d60": "Entro 60 giorni",
+        "d90": "Entro 90 giorni",
+        "y1": "Entro 1 anno",
+        "m18": "Entro 18 mesi",
+        "later": "Più avanti"
+      },
+      "columns": {
+        "device": "Dispositivo",
+        "serial": "Numero di serie / tag",
+        "expiry": "Fine della garanzia",
+        "timeRemaining": "Tempo rimanente"
+      },
+      "metrics": {
+        "total": "Dispositivi con garanzia",
+        "within90": "Entro 90 giorni",
+        "withoutWarranty": "Nessuna data di garanzia registrata"
+      }
+    },
+    "audits": {
+      "title": "Audit di sede",
+      "description": "Che cosa ha trovato un sopralluogo della tua sede, che cosa non ha trovato e che cosa non era previsto.",
+      "detailTitle": "Audit di sede",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Ogni audit elenca i dispositivi trovati in una sede e quelli non trovati.",
+      "empty": "Il tuo fornitore non ha ancora condiviso alcun audit di sede con te.",
+      "noLocation": "Tutte le sedi",
+      "auditedOn": "Verificato il {{date}}",
+      "backToList": "Torna agli audit di sede",
+      "unavailable": "Questo audit di sede non è più disponibile.",
+      "sectionEmpty": "Niente in questo elenco.",
+      "redactedDevice": "Un dispositivo che non fa parte del tuo inventario",
+      "pageOf": "Pagina {{page}} di {{total}}",
+      "counts": {
+        "present": "Trovati: {{count}}",
+        "missing": "Mancanti: {{count}}",
+        "unexpected": "Non previsti: {{count}}"
+      },
+      "sections": {
+        "present": "Dispositivi trovati",
+        "missing": "Dispositivi non trovati",
+        "unexpected": "Dispositivi non previsti qui"
+      },
+      "metrics": {
+        "expected": "Dispositivi previsti"
+      },
+      "columns": {
+        "result": "Risultato"
+      }
     }
   }
 }

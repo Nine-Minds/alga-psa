@@ -2388,7 +2388,8 @@
       "expected": "Previsti",
       "present": "Presenti",
       "missing": "Mancanti",
-      "unexpected": "Non previsti"
+      "unexpected": "Non previsti",
+      "portalShared": "Condiviso"
     },
     "filters": {
       "client": "Cliente",
@@ -2471,6 +2472,15 @@
       "createTicket": "Crea ticket",
       "ticketTitle": "Mancante durante l’audit di sede: {{asset}}",
       "ticketDescription": "Non trovato durante l’audit di sede avviato il {{date}}."
+    },
+    "portalShare": {
+      "shared": "Condiviso nel portale",
+      "listShared": "Sì",
+      "share": "Condividi con il portale clienti",
+      "unshare": "Non condividere più con il cliente",
+      "label": "Portale clienti",
+      "sharedOn": "Condiviso il {{date}}",
+      "notShared": "Non condiviso"
     }
   },
   "scanLookup": {

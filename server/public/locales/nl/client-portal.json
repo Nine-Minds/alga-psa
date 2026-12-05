@@ -34,7 +34,8 @@
       "more": "Meer",
       "apps": "Apps"
     },
-    "licenses": "Licenties"
+    "licenses": "Licenties",
+    "reports": "Rapporten"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -1188,5 +1189,76 @@
   },
   "invoice": {
     "autopayWillCharge": "Wordt op {{date}} afgeschreven van {{brand}} •••• {{last4}}"
+  },
+  "reports": {
+    "intro": "Rapporten die uw provider voor u beschikbaar heeft gesteld.",
+    "none": "Er zijn geen rapporten met uw account gedeeld.",
+    "actions": {
+      "open": "Rapport openen",
+      "exportCsv": "CSV exporteren",
+      "previous": "Vorige",
+      "next": "Volgende"
+    },
+    "errors": {
+      "load": "Dit rapport kon niet worden geladen. Probeer het opnieuw."
+    },
+    "warranty": {
+      "title": "Einde van de garantie",
+      "description": "Uw apparaten gegroepeerd naar de garantie die ze nog hebben.",
+      "asOf": "Resterende garantie op {{date}}",
+      "empty": "Voor geen van uw apparaten is al een garantiedatum vastgelegd.",
+      "bucketEmpty": "Geen apparaten in deze groep.",
+      "buckets": {
+        "expired": "Verlopen",
+        "d30": "Binnen 30 dagen",
+        "d60": "Binnen 60 dagen",
+        "d90": "Binnen 90 dagen",
+        "y1": "Binnen 1 jaar",
+        "m18": "Binnen 18 maanden",
+        "later": "Over meer dan 18 maanden"
+      },
+      "columns": {
+        "device": "Apparaat",
+        "serial": "Serienummer / tag",
+        "expiry": "Garantie eindigt",
+        "timeRemaining": "Resterende tijd"
+      },
+      "metrics": {
+        "total": "Apparaten met garantie",
+        "within90": "Binnen 90 dagen",
+        "withoutWarranty": "Geen garantiedatum vastgelegd"
+      }
+    },
+    "audits": {
+      "title": "Controles op locatie",
+      "description": "Wat een ronde langs uw locatie heeft aangetroffen, wat niet, en wat daar niet werd verwacht.",
+      "detailTitle": "Controle op locatie",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Elke controle noemt de apparaten die op een locatie zijn aangetroffen, en die niet.",
+      "empty": "Uw provider heeft nog geen controle op locatie met u gedeeld.",
+      "noLocation": "Alle locaties",
+      "auditedOn": "Gecontroleerd op {{date}}",
+      "backToList": "Terug naar controles op locatie",
+      "unavailable": "Deze controle op locatie is niet langer beschikbaar.",
+      "sectionEmpty": "Niets in deze lijst.",
+      "redactedDevice": "Een apparaat dat niet in uw inventaris staat",
+      "pageOf": "Pagina {{page}} van {{total}}",
+      "counts": {
+        "present": "Aangetroffen: {{count}}",
+        "missing": "Ontbrekend: {{count}}",
+        "unexpected": "Onverwacht: {{count}}"
+      },
+      "sections": {
+        "present": "Aangetroffen apparaten",
+        "missing": "Niet aangetroffen apparaten",
+        "unexpected": "Hier niet verwachte apparaten"
+      },
+      "metrics": {
+        "expected": "Verwachte apparaten"
+      },
+      "columns": {
+        "result": "Resultaat"
+      }
+    }
   }
 }

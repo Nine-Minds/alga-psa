@@ -32,7 +32,8 @@
       "helpdesk": "Support",
       "operations": "Verksamhet",
       "billing": "Fakturering",
-      "inventory": "Lager"
+      "inventory": "Lager",
+      "assets": "Tillgångar"
     },
     "badges": {
       "planned": "Planerad"
@@ -42,7 +43,8 @@
       "openInBilling": "Öppna i fakturering",
       "openReport": "Öppna rapport",
       "requiresTier": "Kräver {{tier}}",
-      "comingSoon": "Kommer snart"
+      "comingSoon": "Kommer snart",
+      "exportCsv": "Exportera CSV"
     },
     "errors": {
       "loadReport": "Det gick inte att läsa in rapporten."
@@ -64,7 +66,8 @@
       "customRange": "{{start}} till {{end}}",
       "customFrom": "Från datum",
       "customTo": "Till datum",
-      "agingSnapshotNote": "Antal och åldersgrupper visar ärenden som är öppna just nu. Datumintervallet filtrerar bara listan över de äldsta öppna ärendena."
+      "agingSnapshotNote": "Antal och åldersgrupper visar ärenden som är öppna just nu. Datumintervallet filtrerar bara listan över de äldsta öppna ärendena.",
+      "warrantyAsOfToday": "Varje hanterad enhet med ett garantidatum, räknat från i dag"
     },
     "units": {
       "daysWithCount": "{{count}} d"
@@ -182,6 +185,10 @@
       "projectHours": {
         "title": "Projekttimmar jämfört med uppskattningar",
         "description": "Registrerade timmar i förhållande till uppgifternas uppskattningar och projektbudgetar, med de faser som tar längre tid än planerat."
+      },
+      "warrantyAging": {
+        "title": "Garantiålder",
+        "description": "Hanterade enheter grupperade efter hur mycket garanti som återstår, från redan utgången till 18 månader."
       }
     },
     "table": {
@@ -227,6 +234,46 @@
       "failed": "Misslyckades",
       "partial": "Delvis",
       "processing": "Bearbetas"
+    },
+    "warrantyAging": {
+      "asOf": "Återstående garanti per {{date}}",
+      "truncated": "Visar de {{count}} som löper ut först; siffrorna ovan omfattar alla enheter.",
+      "buckets": {
+        "expired": "Utgången",
+        "d30": "Inom 30 dagar",
+        "d60": "Inom 60 dagar",
+        "d90": "Inom 90 dagar",
+        "y1": "Inom 1 år",
+        "m18": "Inom 18 månader",
+        "later": "Senare"
+      },
+      "metrics": {
+        "withWarranty": "Enheter med garanti",
+        "expired": "Utgången",
+        "within90Days": "Utgången eller inom 90 dagar",
+        "clients": "Kunder som ingår"
+      },
+      "sections": {
+        "buckets": "Enheter efter återstående tid",
+        "devices": "Enheter efter garantins slut"
+      },
+      "table": {
+        "device": "Enhet",
+        "type": "Typ",
+        "serial": "Serienummer / inventarienummer",
+        "location": "Plats",
+        "expiry": "Garantin slutar",
+        "daysRemaining": "Återstående dagar",
+        "bucket": "Återstående tid",
+        "devices": "Enheter"
+      },
+      "assetTypes": {
+        "workstation": "Arbetsstation",
+        "server": "Server",
+        "network_device": "Nätverksenhet",
+        "mobile_device": "Mobil enhet",
+        "printer": "Skrivare"
+      }
     }
   },
   "contractReports": {
@@ -521,7 +568,8 @@
         "backwards": "Slutdatumet ligger före startdatumet.",
         "tooLong": "Ett anpassat datumintervall kan omfatta högst {{maxDays}} dagar.",
         "startsInFuture": "Det anpassade datumintervallet börjar efter i dag, så det finns inget att rapportera än."
-      }
+      },
+      "requiresTier": "Den här rapporten kräver minst {{tier}}-planen."
     }
   }
 }

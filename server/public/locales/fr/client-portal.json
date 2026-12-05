@@ -40,7 +40,8 @@
       "more": "Plus",
       "apps": "Applications"
     },
-    "licenses": "Licences"
+    "licenses": "Licences",
+    "reports": "Rapports"
   },
   "sidebar": {
     "goToDashboard": "Aller au tableau de bord",
@@ -1187,6 +1188,77 @@
     "roles": {
       "lastMspAdmin": "Un locataire doit conserver au moins un utilisateur MSP Admin actif.",
       "lastRole": "Un utilisateur doit conserver au moins un rôle. Affectez d’abord un autre rôle, puis supprimez celui-ci."
+    }
+  },
+  "reports": {
+    "intro": "Les rapports que votre prestataire a mis à votre disposition.",
+    "none": "Aucun rapport n’a été partagé avec votre compte.",
+    "actions": {
+      "open": "Ouvrir le rapport",
+      "exportCsv": "Exporter en CSV",
+      "previous": "Précédent",
+      "next": "Suivant"
+    },
+    "errors": {
+      "load": "Ce rapport n’a pas pu être chargé. Veuillez réessayer."
+    },
+    "warranty": {
+      "title": "Expiration de la garantie",
+      "description": "Vos appareils regroupés selon la garantie qui leur reste.",
+      "asOf": "Garantie restante au {{date}}",
+      "empty": "Aucun de vos appareils n’a encore de date de garantie enregistrée.",
+      "bucketEmpty": "Aucun appareil dans ce groupe.",
+      "buckets": {
+        "expired": "Expirée",
+        "d30": "Sous 30 jours",
+        "d60": "Sous 60 jours",
+        "d90": "Sous 90 jours",
+        "y1": "Sous 1 an",
+        "m18": "Sous 18 mois",
+        "later": "Plus tard"
+      },
+      "columns": {
+        "device": "Appareil",
+        "serial": "Numéro de série / étiquette",
+        "expiry": "Fin de garantie",
+        "timeRemaining": "Temps restant"
+      },
+      "metrics": {
+        "total": "Appareils sous garantie",
+        "within90": "Sous 90 jours",
+        "withoutWarranty": "Aucune date de garantie enregistrée"
+      }
+    },
+    "audits": {
+      "title": "Audits sur site",
+      "description": "Ce qu’une visite de votre site a trouvé, ce qu’elle n’a pas trouvé et ce qui n’y était pas attendu.",
+      "detailTitle": "Audit sur site",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Chaque audit liste les appareils trouvés sur un site et ceux qui ne l’ont pas été.",
+      "empty": "Votre prestataire n’a encore partagé aucun audit sur site avec vous.",
+      "noLocation": "Tous les emplacements",
+      "auditedOn": "Audité le {{date}}",
+      "backToList": "Retour aux audits sur site",
+      "unavailable": "Cet audit sur site n’est plus disponible.",
+      "sectionEmpty": "Rien dans cette liste.",
+      "redactedDevice": "Un appareil qui ne fait pas partie de votre parc",
+      "pageOf": "Page {{page}} sur {{total}}",
+      "counts": {
+        "present": "Trouvés : {{count}}",
+        "missing": "Manquants : {{count}}",
+        "unexpected": "Non attendus : {{count}}"
+      },
+      "sections": {
+        "present": "Appareils trouvés",
+        "missing": "Appareils non trouvés",
+        "unexpected": "Appareils non attendus ici"
+      },
+      "metrics": {
+        "expected": "Appareils attendus"
+      },
+      "columns": {
+        "result": "Résultat"
+      }
     }
   }
 }

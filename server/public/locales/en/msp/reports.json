@@ -32,7 +32,8 @@
       "helpdesk": "Help desk",
       "operations": "Operations",
       "billing": "Billing",
-      "inventory": "Inventory"
+      "inventory": "Inventory",
+      "assets": "Assets"
     },
     "badges": {
       "planned": "Planned"
@@ -42,7 +43,8 @@
       "openInBilling": "Open in billing",
       "openReport": "Open report",
       "requiresTier": "Requires {{tier}}",
-      "comingSoon": "Coming soon"
+      "comingSoon": "Coming soon",
+      "exportCsv": "Export CSV"
     },
     "errors": {
       "loadReport": "Failed to load report."
@@ -64,7 +66,8 @@
       "customRange": "{{start}} to {{end}}",
       "customFrom": "From date",
       "customTo": "To date",
-      "agingSnapshotNote": "Counts and age groups show tickets open right now. The date range only filters the oldest open tickets list."
+      "agingSnapshotNote": "Counts and age groups show tickets open right now. The date range only filters the oldest open tickets list.",
+      "warrantyAsOfToday": "Every managed device with a warranty date, measured from today"
     },
     "units": {
       "daysWithCount": "{{count}} days"
@@ -182,6 +185,10 @@
       "projectHours": {
         "title": "Project Hours vs Estimates",
         "description": "Tracked hours against task estimates and project budgets, with the phases running long."
+      },
+      "warrantyAging": {
+        "title": "Warranty Aging",
+        "description": "Managed devices grouped by the warranty cover they have left, from already expired to 18 months out."
       }
     },
     "table": {
@@ -227,6 +234,46 @@
       "failed": "Failed",
       "partial": "Partial",
       "processing": "Processing"
+    },
+    "warrantyAging": {
+      "asOf": "Warranty cover remaining as of {{date}}",
+      "truncated": "Showing the {{count}} soonest to expire; the counts above cover every device.",
+      "buckets": {
+        "expired": "Expired",
+        "d30": "Within 30 days",
+        "d60": "Within 60 days",
+        "d90": "Within 90 days",
+        "y1": "Within 1 year",
+        "m18": "Within 18 months",
+        "later": "Later"
+      },
+      "metrics": {
+        "withWarranty": "Devices with a warranty",
+        "expired": "Expired",
+        "within90Days": "Expired or within 90 days",
+        "clients": "Clients covered"
+      },
+      "sections": {
+        "buckets": "Devices by time remaining",
+        "devices": "Devices by warranty end date"
+      },
+      "table": {
+        "device": "Device",
+        "type": "Type",
+        "serial": "Serial / tag",
+        "location": "Location",
+        "expiry": "Warranty ends",
+        "daysRemaining": "Days remaining",
+        "bucket": "Time remaining",
+        "devices": "Devices"
+      },
+      "assetTypes": {
+        "workstation": "Workstation",
+        "server": "Server",
+        "network_device": "Network Device",
+        "mobile_device": "Mobile Device",
+        "printer": "Printer"
+      }
     }
   },
   "contractReports": {
@@ -521,7 +568,8 @@
         "backwards": "The end date is before the start date.",
         "tooLong": "A custom date range can cover at most {{maxDays}} days.",
         "startsInFuture": "The custom date range starts after today, so there is nothing to report yet."
-      }
+      },
+      "requiresTier": "This report requires the {{tier}} plan or higher."
     }
   }
 }
