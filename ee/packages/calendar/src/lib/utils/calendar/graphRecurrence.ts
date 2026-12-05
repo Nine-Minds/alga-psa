@@ -1,7 +1,7 @@
 import { formatInTimeZone } from 'date-fns-tz';
 import { parseCalendarDateTime, toIanaTimeZone } from '@alga-psa/core';
 import type { ExternalCalendarEvent } from '@alga-psa/types';
-import { convertRecurrenceLinesToPattern, DAY_NAMES } from './recurrenceConverter';
+import { convertRecurrenceLinesToPattern, DAY_NAMES, isUnsupportedRecurrence } from './recurrenceConverter';
 
 const GRAPH_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const GRAPH_INDEX = { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', [-1]: 'last' } as Record<number, string>;
@@ -49,7 +49,7 @@ export function toGraphRecurrence(start: ExternalCalendarEvent['start'], lines: 
   const anchor = start.dateTime ? parseCalendarDateTime(start.dateTime, zone) : new Date(`${start.date}T00:00:00Z`);
   const startDate = start.date ?? formatInTimeZone(anchor, zone, 'yyyy-MM-dd');
   const imported = convertRecurrenceLinesToPattern(lines, anchor, zone);
-  if (!imported || imported.unsupported) throw new Error('Outlook requires a supported schedule recurrence');
+  if (!imported || isUnsupportedRecurrence(imported)) throw new Error('Outlook requires a supported schedule recurrence');
   const { frequency, interval, daysOfWeek, weekStartsOn, weekOfMonth, dayOfMonth, monthOfYear, count, endDate, endDateKind } = imported.pattern;
   const pattern: GraphRecurrence['pattern'] = { type: frequency, interval };
   const days = daysOfWeek?.map((day) => GRAPH_DAYS[day]);

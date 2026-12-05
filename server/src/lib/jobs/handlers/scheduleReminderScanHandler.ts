@@ -206,7 +206,7 @@ async function lockCurrentReminderEntry(trx: Knex.Transaction, tenant: string, c
 async function describeReminderWorkItem(trx: Knex.Transaction, tenant: string, ref: ScheduleWorkItemRef) {
   const descriptors = await describeScheduleWorkItems(trx, tenant, [ref]);
   const work = descriptors.get(scheduleWorkItemKey(ref));
-  return work && !work.missing ? work : undefined;
+  return work?.missing === false ? work : undefined;
 }
 
 async function deliverReminder(

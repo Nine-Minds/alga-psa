@@ -231,7 +231,7 @@ export class CalendarSyncService {
           continue;
         }
         const pattern = convertRecurrenceLinesToPattern(master.recurrence, new Date());
-        if (pattern && !pattern.unsupported && pattern.pattern.frequency === 'weekly') {
+        if (pattern && !isUnsupportedRecurrence(pattern) && pattern.pattern.frequency === 'weekly') {
           // The adapter supplies WKST for native Outlook weeks. A weekly
           // AlgaRRULE paired with the old daily placeholder uses the RRULE
           // default of Monday when WKST is absent.
@@ -351,7 +351,7 @@ export class CalendarSyncService {
                 : undefined;
               // Calendar selectors such as BYMONTHDAY belong to the mapped
               // calendar. Only the stored bounds and exceptions need rebasing.
-              const mappedPattern = mapped && !mapped.unsupported &&
+              const mappedPattern = mapped && !isUnsupportedRecurrence(mapped) &&
                 mapped.pattern.frequency === entry.recurrence_pattern.frequency &&
                 mapped.pattern.interval === entry.recurrence_pattern.interval ? mapped.pattern : undefined;
               exportEntry = {
