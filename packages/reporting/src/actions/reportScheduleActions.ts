@@ -1,0 +1,425 @@
+'use server';
+
+/**
+ * CRUD for scheduled report delivery.
+ *
+ * Three gates stack on every write, and all three have to pass:
+ *   1. the `reports` RBAC verb for the operation (create / update / delete);
+ *   2. `checkScheduledReportAccess` for the caller AND for every internal
+ *      recipient — a recipient is mailed a document rendered with the owner's
+ *      access, so being an active user is not enough;
+ *   3. for anything that touches an existing row, the management rule: its
+ *      owner or an MSP Admin, nobody else. An edit never transfers ownership,
+ *      so a schedule cannot be used to borrow someone's access.
+ *
+ * Reads need `reports:read` and are filtered the same way: a caller who may not
+ * see a report may not list, open or inspect the runs of its schedules either.
+ */
+import { hasPermission, withAuth } from '@alga-psa/auth';
+import { createTenantKnex, resolveEffectiveTimeZone } from '@alga-psa/db';
+import { enqueueImmediateJob } from '@alga-psa/core/jobEnqueue';
+import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
+import type { IUserWithRoles } from '@alga-psa/types';
+import type { Knex } from 'knex';
+import { findSchedulableReport, permitsContactRecipients } from '../lib/schedulable/catalog';
+import { REPORT_SCHEDULE_SEND_JOB } from '../lib/schedulable/jobNames';
+import { resolveTenantEntitlement } from '../lib/schedulable/entitlement';
+import { canManageSchedule } from '../lib/schedulable/manageRights';
+import { computeNextRunAt } from '../lib/schedulable/nextRun';
+import {
+  listClientContactOptions,
+  listEligibleUserRecipients,
+  qualifyRecipients,
+} from '../lib/schedulable/recipients';
+import { checkScheduledReportAccess } from '../lib/schedulable/reportAccess';
+import {
+  deleteScheduleRow,
+  findScheduleRow,
+  insertScheduleRow,
+  latestRunWarnings,
+  listRunsForSchedule,
+  listScheduleRows,
+  mapScheduleRow,
+  setSchedulePaused,
+  updateScheduleRow,
+  type ReportScheduleRow,
+} from '../lib/schedulable/store';
+import { parseScheduleInput, type ReportScheduleInput } from '../lib/schedulable/types';
+import { reportingActionErrorFrom, type ReportingActionError } from './report-actions/reportingActionErrors';
+
+/** Guard: the `reports` verb the operation needs. */
+async function assertReportVerb(
+  user: IUserWithRoles,
+  knex: Knex,
+  action: 'read' | 'create' | 'update' | 'delete',
+): Promise<void> {
+  if (!(await hasPermission(user, 'reports', action, knex))) {
+    throw new Error(`Permission denied: Cannot ${action} reports`);
+  }
+}
+
+/**
+ * Everything a write needs validated: the payload, the report, the caller's own
+ * access to it, and every requested recipient. A refused recipient is fatal
+ * here — the person saving the schedule gets to fix it now rather than discover
+ * a silent skip in a run log later.
+ */
+async function validateWrite(
+  knex: Knex,
+  tenant: string,
+  user: IUserWithRoles,
+  input: unknown,
+): Promise<
+  | { ok: false; error: ReportingActionError }
+  | { ok: true; value: ReportScheduleInput; nextRunAt: Date }
+> {
+  const parsed = parseScheduleInput(input);
+  if (!parsed.ok) return { ok: false, error: actionError(parsed.reason) };
+
+  const { value, report } = parsed;
+  const clientId = value.parameters.clientId ?? null;
+  const entitlement = await resolveTenantEntitlement(knex, tenant);
+
+  const access = await checkScheduledReportAccess(knex, {
+    tenant,
+    user,
+    report,
+    clientId,
+    entitlement,
+  });
+  if (!access.ok) return { ok: false, error: permissionError(access.detail) };
+
+  const recipients = await qualifyRecipients(knex, {
+    tenant,
+    report,
+    clientId,
+    entitlement,
+    userIds: value.recipients.userIds,
+    contactIds: value.recipients.contactIds,
+  });
+  if (recipients.refused.length > 0) {
+    const first = recipients.refused[0];
+    return {
+      ok: false,
+      error: actionError(
+        `This recipient cannot receive ${report.reportId}: ${first.reason}`,
+        'msp/reports:scheduledReports.errors.recipientRefused',
+        { reason: first.reason },
+      ),
+    };
+  }
+
+  // The schedule's clock is the tenant's, not the editor's: a colleague in
+  // another zone must not see "07:00" mean a different instant.
+  const timeZone = await resolveEffectiveTimeZone(knex, tenant);
+  return { ok: true, value, nextRunAt: computeNextRunAt(value.recurrence, value.sendTime, timeZone) };
+}
+
+/** Rows the caller may see, with the manage flag resolved per row. */
+async function visibleSchedules(knex: Knex, tenant: string, user: IUserWithRoles) {
+  const rows = await listScheduleRows(knex, tenant);
+  if (rows.length === 0) return [];
+  const entitlement = await resolveTenantEntitlement(knex, tenant);
+  const warnings = await latestRunWarnings(knex, tenant, rows.map((row) => row.schedule_id));
+
+  const visible: Array<{ row: ReportScheduleRow & { owner_name: string | null }; canManage: boolean }> = [];
+  for (const row of rows) {
+    const report = findSchedulableReport(row.report_id);
+    if (!report) continue;
+    const parameters = typeof row.parameters === 'string' ? JSON.parse(row.parameters) : row.parameters;
+    const access = await checkScheduledReportAccess(knex, {
+      tenant,
+      user,
+      report,
+      clientId: parameters?.clientId ?? null,
+      entitlement,
+    });
+    if (!access.ok) continue;
+    visible.push({ row, canManage: await canManageSchedule(knex, tenant, row, user) });
+  }
+  return visible.map(({ row, canManage }) =>
+    mapScheduleRow(row, { canManage, lastRunWarnings: warnings.get(row.schedule_id) ?? [] }),
+  );
+}
+
+export const listReportSchedules = withAuth(async (user, { tenant }) => {
+  try {
+    const { knex } = await createTenantKnex();
+    await assertReportVerb(user, knex, 'read');
+    return await visibleSchedules(knex, tenant, user);
+  } catch (error) {
+    const expected = reportingActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
+export const getReportSchedule = withAuth(async (user, { tenant }, scheduleId: string) => {
+  try {
+    const { knex } = await createTenantKnex();
+    await assertReportVerb(user, knex, 'read');
+    const schedules = await visibleSchedules(knex, tenant, user);
+    const found = schedules.find((schedule) => schedule.scheduleId === scheduleId);
+    if (!found) return permissionError('That schedule is not available to you.');
+    return found;
+  } catch (error) {
+    const expected = reportingActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
+export const createReportSchedule = withAuth(async (user, { tenant }, input: unknown) => {
+  try {
+    const { knex } = await createTenantKnex();
+    await assertReportVerb(user, knex, 'create');
+    const validated = await validateWrite(knex, tenant, user, input);
+    if (!validated.ok) return validated.error;
+
+    const scheduleId = await insertScheduleRow(knex, tenant, {
+      ...validated.value,
+      ownerUserId: user.user_id,
+      createdBy: user.user_id,
+      nextRunAt: validated.nextRunAt,
+    });
+    return { success: true as const, scheduleId };
+  } catch (error) {
+    const expected = reportingActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
+/** The management gate for everything that touches an existing row. */
+async function loadManageable(
+  knex: Knex,
+  tenant: string,
+  user: IUserWithRoles,
+  scheduleId: string,
+): Promise<{ ok: true; row: ReportScheduleRow } | { ok: false; error: ReportingActionError }> {
+  const row = await findScheduleRow(knex, tenant, scheduleId);
+  if (!row) return { ok: false, error: actionError('That schedule no longer exists.') };
+
+  const report = findSchedulableReport(row.report_id);
+  if (!report) return { ok: false, error: actionError(`Unknown report "${row.report_id}".`) };
+
+  const parameters = typeof row.parameters === 'string' ? JSON.parse(row.parameters) : row.parameters;
+  const entitlement = await resolveTenantEntitlement(knex, tenant);
+  const access = await checkScheduledReportAccess(knex, {
+    tenant,
+    user,
+    report,
+    clientId: parameters?.clientId ?? null,
+    entitlement,
+  });
+  if (!access.ok) return { ok: false, error: permissionError('That schedule is not available to you.') };
+
+  if (!(await canManageSchedule(knex, tenant, row, user))) {
+    return {
+      ok: false,
+      error: permissionError(
+        'Only the schedule owner or an administrator can change it.',
+        'msp/reports:scheduledReports.errors.notOwner',
+      ),
+    };
+  }
+  return { ok: true, row };
+}
+
+export const updateReportSchedule = withAuth(
+  async (user, { tenant }, scheduleId: string, input: unknown) => {
+    try {
+      const { knex } = await createTenantKnex();
+      await assertReportVerb(user, knex, 'update');
+      const existing = await loadManageable(knex, tenant, user, scheduleId);
+      if (!existing.ok) return existing.error;
+
+      const payload = input && typeof input === 'object' ? { ...(input as object) } : input;
+      // The report a schedule names is fixed at creation: an edit that repointed
+      // it would re-run every access decision against a different report.
+      if (payload && typeof payload === 'object') {
+        (payload as { reportId?: string }).reportId = existing.row.report_id;
+      }
+
+      const validated = await validateWrite(knex, tenant, user, payload);
+      if (!validated.ok) return validated.error;
+
+      await updateScheduleRow(knex, tenant, scheduleId, {
+        ...validated.value,
+        nextRunAt: validated.nextRunAt,
+        updatedBy: user.user_id,
+      });
+      return { success: true as const };
+    } catch (error) {
+      const expected = reportingActionErrorFrom(error);
+      if (expected) return expected;
+      throw error;
+    }
+  },
+);
+
+export const setReportSchedulePaused = withAuth(
+  async (user, { tenant }, scheduleId: string, paused: boolean) => {
+    try {
+      const { knex } = await createTenantKnex();
+      await assertReportVerb(user, knex, 'update');
+      const existing = await loadManageable(knex, tenant, user, scheduleId);
+      if (!existing.ok) return existing.error;
+
+      if (paused) {
+        await setSchedulePaused(knex, tenant, scheduleId, {
+          isPaused: true,
+          reason: 'manual',
+          updatedBy: user.user_id,
+        });
+        return { success: true as const };
+      }
+
+      // Resuming re-validates everything, so a schedule the system paused for a
+      // real reason cannot be clicked back to life while that reason holds.
+      const row = existing.row;
+      const parameters = typeof row.parameters === 'string' ? JSON.parse(row.parameters) : row.parameters;
+      const recurrence = typeof row.recurrence === 'string' ? JSON.parse(row.recurrence) : row.recurrence;
+      const validated = await validateWrite(knex, tenant, user, {
+        reportId: row.report_id,
+        name: row.name,
+        parameters,
+        recurrence,
+        sendTime: row.send_time,
+        formats: typeof row.formats === 'string' ? JSON.parse(row.formats) : row.formats,
+        includeLink: row.include_link,
+        recipients: typeof row.recipients === 'string' ? JSON.parse(row.recipients) : row.recipients,
+      });
+      if (!validated.ok) return validated.error;
+
+      await setSchedulePaused(knex, tenant, scheduleId, {
+        isPaused: false,
+        reason: null,
+        nextRunAt: validated.nextRunAt,
+        updatedBy: user.user_id,
+      });
+      return { success: true as const };
+    } catch (error) {
+      const expected = reportingActionErrorFrom(error);
+      if (expected) return expected;
+      throw error;
+    }
+  },
+);
+
+export const deleteReportSchedule = withAuth(async (user, { tenant }, scheduleId: string) => {
+  try {
+    const { knex } = await createTenantKnex();
+    await assertReportVerb(user, knex, 'delete');
+    const existing = await loadManageable(knex, tenant, user, scheduleId);
+    if (!existing.ok) return existing.error;
+    await deleteScheduleRow(knex, tenant, scheduleId);
+    return { success: true as const };
+  } catch (error) {
+    const expected = reportingActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
+export const sendReportScheduleNow = withAuth(async (user, { tenant }, scheduleId: string) => {
+  try {
+    const { knex } = await createTenantKnex();
+    await assertReportVerb(user, knex, 'update');
+    const existing = await loadManageable(knex, tenant, user, scheduleId);
+    if (!existing.ok) return existing.error;
+
+    // Still rendered as the OWNER, not as whoever pressed the button: a
+    // "send now" must deliver the same document the cadence would.
+    await enqueueImmediateJob(REPORT_SCHEDULE_SEND_JOB, {
+      tenantId: tenant,
+      scheduleId,
+      reason: 'manual',
+    });
+    return { success: true as const };
+  } catch (error) {
+    const expected = reportingActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
+export const listReportScheduleRuns = withAuth(async (user, { tenant }, scheduleId: string) => {
+  try {
+    const { knex } = await createTenantKnex();
+    await assertReportVerb(user, knex, 'read');
+    // Run history names recipients, so it follows the manage gate, not the read one.
+    const existing = await loadManageable(knex, tenant, user, scheduleId);
+    if (!existing.ok) return existing.error;
+    return await listRunsForSchedule(knex, tenant, scheduleId);
+  } catch (error) {
+    const expected = reportingActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
+/**
+ * Internal users the recipient picker may offer for `reportId` (and `clientId`
+ * for a per-client report): exactly those the save would accept.
+ */
+export const listReportScheduleRecipientOptions = withAuth(
+  async (user, { tenant }, reportId: string, clientId?: string | null) => {
+    try {
+      const { knex } = await createTenantKnex();
+      await assertReportVerb(user, knex, 'read');
+      const report = findSchedulableReport(reportId);
+      if (!report) return actionError(`Unknown report "${reportId}".`);
+      const entitlement = await resolveTenantEntitlement(knex, tenant);
+      const access = await checkScheduledReportAccess(knex, {
+        tenant,
+        user,
+        report,
+        clientId: clientId ?? null,
+        entitlement,
+      });
+      if (!access.ok) return permissionError(access.detail);
+      return await listEligibleUserRecipients(knex, {
+        tenant,
+        report,
+        clientId: clientId ?? null,
+        entitlement,
+      });
+    } catch (error) {
+      const expected = reportingActionErrorFrom(error);
+      if (expected) return expected;
+      throw error;
+    }
+  },
+);
+
+/**
+ * Contacts the picker may offer: only for a report that opted in to being
+ * client-shareable, is not financial, and only the contacts of the one client
+ * the report is about. Everything else gets an empty list, so the dialog cannot
+ * put a contact in front of someone for a report that may not reach them.
+ */
+export const listReportScheduleContactOptions = withAuth(
+  async (user, { tenant }, reportId: string, clientId: string) => {
+    try {
+      const { knex } = await createTenantKnex();
+      await assertReportVerb(user, knex, 'read');
+      const report = findSchedulableReport(reportId);
+      if (!report || !permitsContactRecipients(report) || !clientId) return [];
+      const entitlement = await resolveTenantEntitlement(knex, tenant);
+      const access = await checkScheduledReportAccess(knex, {
+        tenant,
+        user,
+        report,
+        clientId,
+        entitlement,
+      });
+      if (!access.ok) return permissionError(access.detail);
+      return await listClientContactOptions(knex, tenant, clientId);
+    } catch (error) {
+      const expected = reportingActionErrorFrom(error);
+      if (expected) return expected;
+      throw error;
+    }
+  },
+);
