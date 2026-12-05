@@ -1366,7 +1366,7 @@ const ClientPortalSettings = () => {
                         {supportContactPreviewLines.length > 0 && (
                           <div id="dashboard-preview-support-contact" className="mt-4 px-3">
                             <div className="h-px bg-white/20 mb-2" aria-hidden />
-                            <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                            <div className="text-[10px] uppercase tracking-wider text-white/60">
                               {t('clientPortal.dashboardPreview.needHelp', { defaultValue: 'Need help?' })}
                             </div>
                             <div
