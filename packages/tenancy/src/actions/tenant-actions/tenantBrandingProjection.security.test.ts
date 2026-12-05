@@ -69,12 +69,19 @@ describe('tenant branding response projection', () => {
       expect(response).not.toHaveProperty('logoMarkSource');
       expect(response).not.toHaveProperty('nested');
       expect(response).not.toHaveProperty('unexpected');
-      // Resolved on read, never from the stored bag.
-      expect(response?.supportContact).toEqual({
+    }
+  });
+
+  it('resolves the support contact for the session tenant and withholds it from the public read', async () => {
+    // Resolved on read, never from the stored bag.
+    await expect(getTenantBrandingAction()).resolves.toMatchObject({
+      supportContact: {
         phone: '+15551234567',
         email: 'help@example.test',
         address: null,
-      });
-    }
+      },
+    });
+    // Unauthenticated and caller-supplied tenant id: branding allow-list only.
+    await expect(getTenantBrandingByIdAction('tenant-a')).resolves.not.toHaveProperty('supportContact');
   });
 });

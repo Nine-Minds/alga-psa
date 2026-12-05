@@ -74,9 +74,10 @@ const tenantSettingsQuery = (knex: Knex, tenant: string) =>
   tenantDb(knex, tenant).table('tenant_settings');
 
 /**
- * Branding as every reader sees it: the stored allow-list plus the resolved
- * support contact. A tenant that never saved branding still gets the contact,
- * so the portal's "Need help?" block does not depend on a branding record.
+ * Branding as the session's own tenant sees it: the stored allow-list plus the
+ * resolved support contact. A tenant that never saved branding still gets the
+ * contact, so the portal's "Need help?" block does not depend on a branding
+ * record.
  */
 async function projectBrandingWithSupportContact(
   knex: Knex,
@@ -222,6 +223,10 @@ export const getTenantBrandingAction = withOptionalAuth(async (user: IUserWithRo
 
 /**
  * Get tenant's branding settings by tenant ID (for public access)
+ *
+ * Unauthenticated and answers for any tenant id, so it deliberately stays on
+ * the stored branding allow-list: no support contact, and nothing at all for a
+ * tenant that never saved branding.
  */
 export async function getTenantBrandingByIdAction(tenantId: string): Promise<TenantBranding | null> {
   const knex = await getConnection(tenantId);
@@ -229,5 +234,14 @@ export async function getTenantBrandingByIdAction(tenantId: string): Promise<Ten
   const tenantSettings = await tenantSettingsQuery(knex, tenantId)
     .first();
 
-  return projectBrandingWithSupportContact(knex, tenantId, tenantSettings?.settings);
+  if (!tenantSettings?.settings?.branding) {
+    return null;
+  }
+
+  const branding = sanitizePortalBranding({
+    ...tenantSettings.settings.branding,
+    supportEmail: tenantSettings.settings.supportEmail ?? '',
+    supportPhone: tenantSettings.settings.supportPhone ?? '',
+  });
+  return scopeBrandingToEdition(branding, isEnterprise);
 }
