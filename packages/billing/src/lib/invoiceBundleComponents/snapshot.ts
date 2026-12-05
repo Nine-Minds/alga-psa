@@ -42,6 +42,7 @@ const sumNullable = (values: Array<number | null>): number | null =>
 
 export function buildBundleSnapshot(input: {
   subtitle: string | null;
+  invoiceLineDescription: string | null;
   details: BundleSnapshotDetailInput[];
   /** null when the line has no prior billed period. */
   previousPeriod: BundlePreviousPeriod | null;
@@ -151,6 +152,7 @@ export function buildBundleSnapshot(input: {
   return {
     version: INVOICE_BUNDLE_PRESENTATION_VERSION,
     subtitle: input.subtitle && input.subtitle.trim() ? input.subtitle.trim() : null,
+    hasDescriptionOverride: Boolean(input.invoiceLineDescription?.trim()),
     components,
   };
 }
