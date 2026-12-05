@@ -53,7 +53,7 @@ let preferenceDelay = RTT_MS;
 let userDelay = RTT_MS;
 
 vi.mock('@alga-psa/auth', () => ({ getCurrentUser: () => dep('user', user, userDelay) }));
-vi.mock('../lib/usersHelpers', () => ({ getCurrentUserAsync: () => dep('user', user) }));
+vi.mock('../lib/usersHelpers', () => ({ getCurrentUserAsync: () => dep('user', user, userDelay) }));
 vi.mock('@alga-psa/user-composition/actions', () => ({
   getCurrentUser: () => dep('user', user),
   getUserPreference: (_id: string, name: string) => dep('preference', prefValues[name] ?? null),
@@ -152,6 +152,16 @@ describe('page bootstrap waves (modelled, not observed latency)', () => {
     prefValues.contacts_page_size = 25;
     expect(none.pageSize).toBeNull();
     expect(none.query.pageSize).toBe(10);
+  });
+
+  it('loadClientsPage: the page query starts without waiting for a slow identity lookup', async () => {
+    userDelay = RTT_MS * 4;
+    const { loadClientsPage } = await import('./clientListPageActions');
+    const m = await measure(() => loadClientsPage(undefined, false));
+    const pageCall = calls.find((c) => c.name === 'page')!;
+    const userCall = calls.find((c) => c.name === 'user')!;
+    expect(pageCall.end).toBeLessThan(userCall.end);
+    expect(m.result!.userId).toBe('user-1');
   });
 
   it('loadClientsPage: ticket counts are off the critical path', async () => {

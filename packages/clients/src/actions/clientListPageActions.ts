@@ -25,12 +25,15 @@ export async function loadClientsPage(requestedView?: string, loadLogos = true) 
       CLIENTS_GRID_PAGE_SIZE_SETTING,
       CLIENTS_LIST_PAGE_SIZE_SETTING,
     ]));
-  const [user, preferences, listViews] = await Promise.all([
-    getCurrentUserAsync(),
+  // The identity lookup feeds nothing in the query, so the page read starts as soon as the preferences and
+  // saved view are in and joins identity; the page action authorizes its own read, and no payload is
+  // returned unless identity resolved.
+  const userRequest = getCurrentUserAsync();
+  userRequest.catch(() => undefined); // surfaced where it is awaited below
+  const [preferences, listViews] = await Promise.all([
     preferencesRequest,
     loadInitialListView<ClientListViewFilters>('clients', requestedView),
   ]);
-  if (!user) return undefined;
   const mode = preferences[COMPANY_VIEW_MODE_SETTING];
   const viewMode = mode === 'grid' || mode === 'list' ? mode : null;
   const pageSizePreference = (key: string) => {
@@ -59,10 +62,12 @@ export async function loadClientsPage(requestedView?: string, loadLogos = true) 
     sortBy: live.sort.by,
     sortDirection: live.sort.direction,
   } as const;
-  const page = await loadClientListPage({ ...query, loadLogos }, viewMode !== 'list').catch((error) => {
+  const pageRequest = loadClientListPage({ ...query, loadLogos }, viewMode !== 'list').catch((error) => {
     console.error('Error loading initial clients page:', error);
     return undefined;
   });
+  const [user, page] = await Promise.all([userRequest, pageRequest]);
+  if (!user) return undefined;
   return {
     tagPermissions,
     userId: user.user_id, viewMode, gridPageSize, listPageSize,

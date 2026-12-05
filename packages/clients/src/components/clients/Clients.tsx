@@ -42,7 +42,6 @@ import { TrashIcon, MoreVertical, CloudDownload, Upload, LayoutGrid, List, Searc
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
-import ClientsImportDialog from './ClientsImportDialog';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -474,6 +473,8 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   const [lifecycleFilter, setLifecycleFilter] = useState<'all' | 'prospect' | 'active' | 'former'>(initial?.query.lifecycleFilter ?? 'active');
   const [isMultiDeleteDialogOpen, setIsMultiDeleteDialogOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+  const hasOpenedImportDialog = useRef(false);
+  if (isImportDialogOpen) hasOpenedImportDialog.current = true;
   const [multiDeleteError, setMultiDeleteError] = useState<string | null>(null);
   const [multiDeleteResults, setMultiDeleteResults] = useState<{
     successCount: number;
@@ -1875,11 +1876,15 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
       />
 
       {/* CSV Import Dialog */}
-      <ClientsImportDialog
-        isOpen={isImportDialogOpen}
-        onClose={() => setIsImportDialogOpen(false)}
-        onImportComplete={() => void handleImportComplete()}
-      />
+      {hasOpenedImportDialog.current && (
+        <Suspense fallback={null}>
+          <ClientsImportDialog
+            isOpen={isImportDialogOpen}
+            onClose={() => setIsImportDialogOpen(false)}
+            onImportComplete={() => void handleImportComplete()}
+          />
+        </Suspense>
+      )}
       
       <BulkActionBar
         idPrefix="clients-bulk-action-bar"
@@ -1948,5 +1953,9 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
     </div>
   );
 };
+
+// The CSV wizard is only needed once someone opens it; it is kept mounted afterwards so closing and
+// reopening behave exactly as before.
+const ClientsImportDialog = lazy(() => import('./ClientsImportDialog'));
 
 export default Clients;
