@@ -46,6 +46,9 @@ export function useAppTheme(seed?: PromiseLike<ThemePreferenceSeed>) {
   const [hasLoadedFromDb, setHasLoadedFromDb] = useState(false);
   const lastSyncedTheme = useRef<ThemePreference | null>(null);
   const pendingSeed = useRef(seed);
+  // With a server seed the first save waits for it, and a theme the server already holds is not saved back.
+  const seedUnresolved = useRef(!!seed);
+  const confirmedServerTheme = useRef<ThemePreference | null | undefined>(undefined);
 
   useEffect(() => {
     if (!actions) return;
@@ -59,6 +62,7 @@ export function useAppTheme(seed?: PromiseLike<ThemePreferenceSeed>) {
         pendingSeed.current = undefined;
         const seeded = first ? await Promise.resolve(first).catch(() => null) : null;
         const preference = seeded ? seeded.preference : await actions.getPreference();
+        if (seeded) confirmedServerTheme.current = isThemePreference(seeded.preference) ? seeded.preference : null;
         if (isThemePreference(preference) && preference !== theme) {
           setTheme(preference);
         } else if (preference === null && theme !== 'system') {
@@ -68,6 +72,7 @@ export function useAppTheme(seed?: PromiseLike<ThemePreferenceSeed>) {
       } catch (error) {
         console.error('Failed to load theme preference:', error);
       } finally {
+        seedUnresolved.current = false;
         setHasLoadedFromDb(true);
       }
     };
@@ -85,6 +90,13 @@ export function useAppTheme(seed?: PromiseLike<ThemePreferenceSeed>) {
     if (!isThemePreference(currentTheme) || currentTheme === lastSyncedTheme.current) {
       return;
     }
+    if (seedUnresolved.current) {
+      return; // re-runs when the seeded load finishes
+    }
+    if (confirmedServerTheme.current === currentTheme) {
+      lastSyncedTheme.current = currentTheme; // the server already holds this value
+      return;
+    }
 
     lastSyncedTheme.current = currentTheme;
 
@@ -97,7 +109,7 @@ export function useAppTheme(seed?: PromiseLike<ThemePreferenceSeed>) {
     };
 
     persistPreference();
-  }, [actions, status, theme]);
+  }, [actions, status, theme, hasLoadedFromDb]);
 
   return {
     ...themeApi,

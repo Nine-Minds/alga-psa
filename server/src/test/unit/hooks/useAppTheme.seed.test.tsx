@@ -35,3 +35,30 @@ it('asks the action when the shell could not read it', async () => {
   expect(getPreference).toHaveBeenCalledTimes(1);
   expect(theme.setTheme).toHaveBeenCalledWith('dark');
 });
+
+it('does not save a theme the server already holds, and still saves one it does not', async () => {
+  actions.savePreference.mockClear();
+  theme.current = 'dark';
+  const matching = renderHook(() => useAppTheme(Promise.resolve({ preference: 'dark' as const })), { wrapper });
+  await waitFor(() => expect(matching.result.current.hasLoadedFromDb).toBe(true));
+  expect(actions.savePreference).not.toHaveBeenCalled();
+  matching.unmount();
+
+  theme.current = 'system';
+  const noSavedPreference = renderHook(() => useAppTheme(Promise.resolve({ preference: null })), { wrapper });
+  await waitFor(() => expect(noSavedPreference.result.current.hasLoadedFromDb).toBe(true));
+  await waitFor(() => expect(actions.savePreference).toHaveBeenCalledWith('system'));
+});
+
+it('holds the first save until the seeded load has finished', async () => {
+  actions.savePreference.mockClear();
+  theme.current = 'light';
+  let release: (value: { preference: 'light' }) => void = () => undefined;
+  const seed = new Promise<{ preference: 'light' }>((resolve) => { release = resolve; });
+  const view = renderHook(() => useAppTheme(seed), { wrapper });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(actions.savePreference).not.toHaveBeenCalled();
+  release({ preference: 'light' });
+  await waitFor(() => expect(view.result.current.hasLoadedFromDb).toBe(true));
+  expect(actions.savePreference).not.toHaveBeenCalled();
+});
