@@ -42,7 +42,8 @@
       "openInBilling": "In Abrechnung öffnen",
       "openReport": "Bericht öffnen",
       "requiresTier": "Erfordert {{tier}}",
-      "comingSoon": "Demnächst"
+      "comingSoon": "Demnächst",
+      "scheduleReport": "Planen"
     },
     "errors": {
       "loadReport": "Bericht konnte nicht geladen werden."
@@ -215,7 +216,11 @@
       "actualHours": "Tatsächlich",
       "variance": "Abweichung",
       "estimateUsed": "Schätzung verbraucht",
-      "tasksClosedOfTotal": "{{closed}}/{{total}} Aufgaben erledigt"
+      "tasksClosedOfTotal": "{{closed}}/{{total}} Aufgaben erledigt",
+      "label": "Bezeichnung",
+      "count": "Anzahl",
+      "title": "Titel",
+      "failed": "Fehlgeschlagen"
     },
     "statusValues": {
       "connected": "Verbunden",
@@ -522,6 +527,114 @@
         "tooLong": "Ein benutzerdefinierter Zeitraum darf höchstens {{maxDays}} Tage umfassen.",
         "startsInFuture": "Der benutzerdefinierte Zeitraum beginnt nach heute, daher gibt es noch nichts auszuwerten."
       }
+    }
+  },
+  "scheduledReports": {
+    "title": "Geplante Berichte",
+    "description": "Berichte, die regelmäßig per E-Mail verschickt werden. Jeder läuft mit den Rechten der Person, die ihn eingerichtet hat.",
+    "loading": "Geplante Berichte werden geladen…",
+    "empty": "Noch nichts geplant. Nutzen Sie „Planen“ bei einem Bericht oben.",
+    "never": "—",
+    "nextRun": "Nächster Lauf",
+    "lastRun": "Letzter Lauf",
+    "lastError": "Letzter Fehler",
+    "owner": "Eigentümer",
+    "recipientSkipped": "Ein Empfänger wurde übersprungen: {{reason}}",
+    "sendNowQueued": "Der Bericht wird jetzt verschickt.",
+    "deleteTitle": "Diesen geplanten Bericht löschen?",
+    "deleteMessage": "Er wird nicht mehr verschickt. Sein Verlauf wird mit ihm entfernt.",
+    "defaultName": "{{report}}-Übersicht",
+    "status": {
+      "active": "Aktiv",
+      "paused": "Pausiert"
+    },
+    "cadence": {
+      "weekly": "Wöchentlich",
+      "monthly": "Monatlich"
+    },
+    "cadenceSummary": {
+      "weekly": "Wöchentlich am {{day}} um {{time}}",
+      "monthly": "Monatlich am {{day}}. um {{time}}"
+    },
+    "monthDay": {
+      "last": "Letzter Tag des Monats"
+    },
+    "weekday": {
+      "monday": "Montag",
+      "tuesday": "Dienstag",
+      "wednesday": "Mittwoch",
+      "thursday": "Donnerstag",
+      "friday": "Freitag",
+      "saturday": "Samstag",
+      "sunday": "Sonntag"
+    },
+    "range": {
+      "last7Days": "Letzte 7 Tage",
+      "last30Days": "Letzte 30 Tage",
+      "last90Days": "Letzte 90 Tage",
+      "previousWeek": "Vorwoche",
+      "previousMonth": "Vormonat",
+      "monthToDate": "Laufender Monat"
+    },
+    "window": {
+      "month": "Monat {{month}}"
+    },
+    "formats": {
+      "pdf": "PDF",
+      "csv": "CSV"
+    },
+    "deferredRevenue": {
+      "currencySection": "Entwicklung ({{currency}})",
+      "closingBalance": "Schlussbestand ({{currency}})"
+    },
+    "dialog": {
+      "createTitle": "Diesen Bericht planen",
+      "editTitle": "Geplanten Bericht bearbeiten",
+      "description": "Der Bericht wird als Anhang verschickt und mit Ihren eigenen Rechten erzeugt. Zeiten gelten in der Zeitzone des Arbeitsbereichs."
+    },
+    "fields": {
+      "name": "Name des Zeitplans",
+      "cadence": "Takt",
+      "weekday": "Wochentag",
+      "monthDay": "Tag des Monats",
+      "sendTime": "Sendezeit",
+      "range": "Abgedeckter Zeitraum",
+      "noRange": "Dieser Bericht umfasst alle laufenden Arbeiten und hat keinen Zeitraum.",
+      "client": "Kunde",
+      "internalRecipients": "Interne Empfänger",
+      "internalRecipientsHint": "Nur Benutzer, die diesen Bericht selbst sehen dürfen, können hinzugefügt werden.",
+      "noEligibleUsers": "Kein Benutzer in diesem Arbeitsbereich darf diesen Bericht erhalten.",
+      "contactRecipients": "Kundenkontakte",
+      "noContacts": "Wählen Sie einen Kunden, um Kontakte auszuwählen.",
+      "contactsNotAllowed": "Dieser Bericht kann nicht mit Kundenkontakten geteilt werden.",
+      "formats": "Anhänge",
+      "includeLink": "Link zum Live-Bericht einfügen (nur interne Empfänger)"
+    },
+    "actions": {
+      "cancel": "Abbrechen",
+      "save": "Zeitplan speichern",
+      "sendNow": "Jetzt senden",
+      "pause": "Pausieren",
+      "resume": "Fortsetzen",
+      "edit": "Bearbeiten",
+      "delete": "Löschen"
+    },
+    "pausedReason": {
+      "manual": "Manuell pausiert",
+      "ownerMissing": "Der Eigentümer dieses Zeitplans existiert nicht mehr.",
+      "ownerInactive": "Der Eigentümer dieses Zeitplans wurde deaktiviert.",
+      "ownerLostPermission": "Der Eigentümer darf diesen Bericht nicht mehr lesen.",
+      "ownerLostClientAccess": "Der Eigentümer hat keinen Zugriff mehr auf die Kunden dieses Berichts.",
+      "tierNotIncluded": "Dieser Bericht ist im Tarif des Arbeitsbereichs nicht mehr enthalten.",
+      "productNotIncluded": "Dieser Bericht gehört nicht mehr zum Produkt des Arbeitsbereichs.",
+      "ownerRefusedMidRun": "Der Bericht konnte für seinen Eigentümer nicht laufen, daher wurde nichts verschickt.",
+      "tooManyFailures": "Die Zustellung ist zu oft hintereinander fehlgeschlagen."
+    },
+    "errors": {
+      "loadFailed": "Geplante Berichte konnten nicht geladen werden.",
+      "saveFailed": "Der Zeitplan konnte nicht gespeichert werden.",
+      "recipientRefused": "Ein Empfänger kann diesen Bericht nicht erhalten: {{reason}}",
+      "notOwner": "Nur der Eigentümer des Zeitplans oder ein Administrator kann ihn ändern."
     }
   }
 }

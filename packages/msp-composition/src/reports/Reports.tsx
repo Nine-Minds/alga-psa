@@ -63,6 +63,9 @@ import {
   type TimeUtilizationReport,
 } from '@alga-psa/reporting/actions/helpdeskReportActions';
 import { checkReportDateRange, REPORT_RANGE_PROBLEMS } from '@alga-psa/reporting/actions/reportRange';
+import { isSchedulableReport } from '@alga-psa/reporting/lib/schedulable';
+import ScheduleReportDialog from './ScheduleReportDialog';
+import ScheduledReportsList from './ScheduledReportsList';
 
 type ReportCategory = 'helpdesk' | 'operations' | 'billing' | 'inventory';
 type ReportKind = 'embedded' | 'link' | 'planned';
@@ -1170,6 +1173,10 @@ function TicketAgingView({ range, onWindowLoaded }: { range: ReportRangeInput; o
 export default function Reports({ productCode = 'psa', tier = 'pro' }: ReportsProps) {
   const { t } = useTranslation('msp/reports');
   const [selectedReportId, setSelectedReportId] = useState<EmbeddedReportId>('ticket-workload');
+  // Which report the Schedule dialog is open for, and a counter the list watches
+  // so a saved schedule shows up without reloading the page.
+  const [schedulingReportId, setSchedulingReportId] = useState<string | null>(null);
+  const [schedulesVersion, setSchedulesVersion] = useState(0);
   const [rangeDays, setRangeDays] = useState<ReportRangeDays>(30);
   const [customRange, setCustomRange] = useState<DateRange>({ from: undefined, to: undefined });
   const formatDay = useFormatDay();
@@ -1301,24 +1308,51 @@ export default function Reports({ productCode = 'psa', tier = 'pro' }: ReportsPr
                     {t(report.descriptionKey, { defaultValue: report.descriptionDefault })}
                   </p>
                   {report.kind === 'embedded' ? (
-                    <Button
-                      id={`reports-view-${report.id}`}
-                      variant={isSelected ? 'default' : 'outline'}
-                      size="sm"
-                      disabled={!hasAccess}
-                      onClick={() => setSelectedReportId(report.id as EmbeddedReportId)}
-                    >
-                      {t('reportsPage.actions.viewReport', { defaultValue: 'View report' })}
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        id={`reports-view-${report.id}`}
+                        variant={isSelected ? 'default' : 'outline'}
+                        size="sm"
+                        disabled={!hasAccess}
+                        onClick={() => setSelectedReportId(report.id as EmbeddedReportId)}
+                      >
+                        {t('reportsPage.actions.viewReport', { defaultValue: 'View report' })}
+                      </Button>
+                      {isSchedulableReport(report.id) ? (
+                        <Button
+                          id={`reports-schedule-${report.id}`}
+                          size="sm"
+                          variant="outline"
+                          // The same gate the view button uses: a report the
+                          // workspace cannot open is a report it cannot mail.
+                          disabled={!hasAccess}
+                          onClick={() => setSchedulingReportId(report.id)}
+                        >
+                          {t('reportsPage.actions.scheduleReport', { defaultValue: 'Schedule' })}
+                        </Button>
+                      ) : null}
+                    </div>
                   ) : report.kind === 'link' && report.href ? (
                     hasAccess ? (
-                      <Button id={`reports-open-${report.id}`} asChild size="sm" variant="outline">
-                        <Link href={report.href}>
-                          {t(report.openLabelKey ?? 'reportsPage.actions.openInBilling', {
-                            defaultValue: report.openLabelDefault ?? 'Open in billing',
-                          })}
-                        </Link>
-                      </Button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button id={`reports-open-${report.id}`} asChild size="sm" variant="outline">
+                          <Link href={report.href}>
+                            {t(report.openLabelKey ?? 'reportsPage.actions.openInBilling', {
+                              defaultValue: report.openLabelDefault ?? 'Open in billing',
+                            })}
+                          </Link>
+                        </Button>
+                        {isSchedulableReport(report.id) ? (
+                          <Button
+                            id={`reports-schedule-${report.id}`}
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setSchedulingReportId(report.id)}
+                          >
+                            {t('reportsPage.actions.scheduleReport', { defaultValue: 'Schedule' })}
+                          </Button>
+                        ) : null}
+                      </div>
                     ) : (
                       <Button id={`reports-locked-${report.id}`} size="sm" variant="outline" disabled>
                         {t('reportsPage.actions.requiresTier', {
@@ -1391,6 +1425,16 @@ export default function Reports({ productCode = 'psa', tier = 'pro' }: ReportsPr
           </CardContent>
         </Card>
 
+        <ScheduledReportsList key={schedulesVersion} />
+
+        {schedulingReportId ? (
+          <ScheduleReportDialog
+            isOpen
+            reportId={schedulingReportId}
+            onClose={() => setSchedulingReportId(null)}
+            onSaved={() => setSchedulesVersion((version) => version + 1)}
+          />
+        ) : null}
       </div>
     </div>
   );

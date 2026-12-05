@@ -1,0 +1,480 @@
+'use client';
+
+/**
+ * Schedule a report from the hub, or edit the schedule of one.
+ *
+ * Everything the dialog offers comes from the report's own catalog row: which
+ * relative windows it accepts, whether it needs a client, and whether a client's
+ * own contacts may be added at all. The recipient list is served by an action
+ * that applies the SAME access rule the save applies, so the dialog cannot put
+ * someone in front of you that the save would then refuse.
+ */
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Input } from '@alga-psa/ui/components/Input';
+import { Label } from '@alga-psa/ui/components/Label';
+import { CustomSelect } from '@alga-psa/ui/components/CustomSelect';
+import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
+import { TimePicker } from '@alga-psa/ui/components/TimePicker';
+import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
+import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import {
+  findSchedulableReport,
+  permitsContactRecipients,
+  type ReportSchedule,
+  type ScheduleRecurrence,
+} from '@alga-psa/reporting/lib/schedulable';
+import { RELATIVE_RANGE_LABELS, type RelativeRangeToken } from '@alga-psa/reporting/actions/relativeRange';
+import {
+  createReportSchedule,
+  listReportScheduleContactOptions,
+  listReportScheduleRecipientOptions,
+  updateReportSchedule,
+} from '@alga-psa/reporting/actions/reportScheduleActions';
+
+interface RecipientOption {
+  id: string;
+  name: string;
+  email: string | null;
+}
+
+interface ScheduleReportDialogProps {
+  isOpen: boolean;
+  onClose: () => void;
+  reportId: string;
+  /** Present when editing; absent when creating. */
+  schedule?: ReportSchedule | null;
+  onSaved: () => void;
+}
+
+const WEEKDAY_KEYS = [
+  { value: '1', key: 'scheduledReports.weekday.monday', defaultValue: 'Monday' },
+  { value: '2', key: 'scheduledReports.weekday.tuesday', defaultValue: 'Tuesday' },
+  { value: '3', key: 'scheduledReports.weekday.wednesday', defaultValue: 'Wednesday' },
+  { value: '4', key: 'scheduledReports.weekday.thursday', defaultValue: 'Thursday' },
+  { value: '5', key: 'scheduledReports.weekday.friday', defaultValue: 'Friday' },
+  { value: '6', key: 'scheduledReports.weekday.saturday', defaultValue: 'Saturday' },
+  { value: '7', key: 'scheduledReports.weekday.sunday', defaultValue: 'Sunday' },
+];
+
+function isActionError(value: unknown): boolean {
+  return Boolean(value && typeof value === 'object' && (value as { success?: unknown }).success === false);
+}
+
+export default function ScheduleReportDialog({
+  isOpen,
+  onClose,
+  reportId,
+  schedule,
+  onSaved,
+}: ScheduleReportDialogProps) {
+  const { t } = useTranslation('msp/reports');
+  const report = findSchedulableReport(reportId);
+
+  const [name, setName] = useState('');
+  const [frequency, setFrequency] = useState<'weekly' | 'monthly'>('weekly');
+  const [weekday, setWeekday] = useState('1');
+  const [monthDay, setMonthDay] = useState('1');
+  const [sendTime, setSendTime] = useState('07:00');
+  const [rangeToken, setRangeToken] = useState<RelativeRangeToken | ''>('');
+  const [clientId, setClientId] = useState<string | null>(null);
+  const [userIds, setUserIds] = useState<string[]>([]);
+  const [contactIds, setContactIds] = useState<string[]>([]);
+  const [pdf, setPdf] = useState(true);
+  const [csv, setCsv] = useState(false);
+  const [includeLink, setIncludeLink] = useState(true);
+  const [userOptions, setUserOptions] = useState<RecipientOption[]>([]);
+  const [contactOptions, setContactOptions] = useState<RecipientOption[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const contactsAllowed = report ? permitsContactRecipients(report) : false;
+
+  // Re-seed the form whenever the dialog opens, so an edit never shows the
+  // previous schedule's values and a create never shows the last edit's.
+  useEffect(() => {
+    if (!isOpen || !report) return;
+    setError(null);
+    setName(
+      schedule?.name ??
+        t('scheduledReports.defaultName', {
+          defaultValue: '{{report}} digest',
+          report: t(report.titleKey, { defaultValue: report.titleDefault }),
+        }),
+    );
+    const recurrence = schedule?.recurrence;
+    setFrequency(recurrence?.frequency ?? 'weekly');
+    setWeekday(recurrence?.frequency === 'weekly' ? String(recurrence.weekday) : '1');
+    setMonthDay(recurrence?.frequency === 'monthly' ? String(recurrence.day) : '1');
+    setSendTime(schedule?.sendTime ?? '07:00');
+    setRangeToken((schedule?.parameters.rangeToken ?? report.rangeTokens[0] ?? '') as RelativeRangeToken | '');
+    setClientId(schedule?.parameters.clientId ?? null);
+    setUserIds(schedule?.recipients.userIds ?? []);
+    setContactIds(schedule?.recipients.contactIds ?? []);
+    setPdf(schedule?.formats.pdf ?? true);
+    setCsv(schedule?.formats.csv ?? false);
+    setIncludeLink(schedule?.includeLink ?? true);
+  }, [isOpen, reportId, schedule, report, t]);
+
+  useEffect(() => {
+    if (!isOpen || !report) return;
+    let cancelled = false;
+    listReportScheduleRecipientOptions(reportId, clientId)
+      .then((result) => {
+        if (cancelled) return;
+        if (isActionError(result)) {
+          setUserOptions([]);
+          setError(getErrorMessage(result));
+          return;
+        }
+        setUserOptions(
+          (result as Array<{ userId: string; name: string; email: string | null }>).map((option) => ({
+            id: option.userId,
+            name: option.name,
+            email: option.email,
+          })),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setUserOptions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, reportId, clientId, report]);
+
+  useEffect(() => {
+    if (!isOpen || !contactsAllowed || !clientId) {
+      setContactOptions([]);
+      return;
+    }
+    let cancelled = false;
+    listReportScheduleContactOptions(reportId, clientId)
+      .then((result) => {
+        if (cancelled || isActionError(result)) return;
+        setContactOptions(
+          (result as Array<{ contactId: string; name: string; email: string | null }>).map((option) => ({
+            id: option.contactId,
+            name: option.name,
+            email: option.email,
+          })),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setContactOptions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, contactsAllowed, clientId, reportId]);
+
+  const monthDayOptions = useMemo(
+    () => [
+      ...Array.from({ length: 31 }, (_, index) => ({
+        value: String(index + 1),
+        label: String(index + 1),
+      })),
+      {
+        value: 'last',
+        label: t('scheduledReports.monthDay.last', { defaultValue: 'Last day of the month' }),
+      },
+    ],
+    [t],
+  );
+
+  const toggle = useCallback((values: string[], id: string): string[] => {
+    return values.includes(id) ? values.filter((value) => value !== id) : [...values, id];
+  }, []);
+
+  const handleSave = useCallback(async () => {
+    if (!report) return;
+    setSaving(true);
+    setError(null);
+    const recurrence: ScheduleRecurrence =
+      frequency === 'weekly'
+        ? { frequency: 'weekly', weekday: Number(weekday) }
+        : { frequency: 'monthly', day: monthDay === 'last' ? 'last' : Number(monthDay) };
+
+    const payload = {
+      reportId,
+      name: name.trim(),
+      parameters: {
+        ...(rangeToken ? { rangeToken } : {}),
+        ...(report.perClient && clientId ? { clientId } : {}),
+        filters: {},
+      },
+      recurrence,
+      sendTime,
+      formats: { pdf, csv },
+      includeLink,
+      recipients: { userIds, contactIds },
+    };
+
+    try {
+      const result = schedule
+        ? await updateReportSchedule(schedule.scheduleId, payload)
+        : await createReportSchedule(payload);
+      if (isActionError(result)) {
+        setError(getErrorMessage(result));
+        return;
+      }
+      onSaved();
+      onClose();
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error
+          ? saveError.message
+          : t('scheduledReports.errors.saveFailed', { defaultValue: 'The schedule could not be saved.' }),
+      );
+    } finally {
+      setSaving(false);
+    }
+  }, [
+    report,
+    reportId,
+    schedule,
+    name,
+    frequency,
+    weekday,
+    monthDay,
+    sendTime,
+    rangeToken,
+    clientId,
+    pdf,
+    csv,
+    includeLink,
+    userIds,
+    contactIds,
+    onSaved,
+    onClose,
+    t,
+  ]);
+
+  if (!report) return null;
+
+  const recipientCount = userIds.length + contactIds.length;
+  const canSave =
+    !saving &&
+    name.trim().length > 0 &&
+    recipientCount > 0 &&
+    (pdf || csv) &&
+    (!report.perClient || Boolean(clientId));
+
+  return (
+    <Dialog
+      id="reports-schedule-dialog"
+      isOpen={isOpen}
+      onClose={onClose}
+      title={
+        schedule
+          ? t('scheduledReports.dialog.editTitle', { defaultValue: 'Edit scheduled report' })
+          : t('scheduledReports.dialog.createTitle', { defaultValue: 'Schedule this report' })
+      }
+      allowOverflow
+    >
+      <DialogContent className="space-y-4">
+        <p className="text-sm text-[rgb(var(--color-text-500))]">
+          {t('scheduledReports.dialog.description', {
+            defaultValue:
+              'The report is emailed as an attachment, rendered with your own access to it. Times are in the workspace timezone.',
+          })}
+        </p>
+
+        <div>
+          <Label htmlFor="reports-schedule-name">
+            {t('scheduledReports.fields.name', { defaultValue: 'Schedule name' })}
+          </Label>
+          <Input
+            id="reports-schedule-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={200}
+          />
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-3">
+          <CustomSelect
+            id="reports-schedule-frequency"
+            label={t('scheduledReports.fields.cadence', { defaultValue: 'Cadence' })}
+            value={frequency}
+            onValueChange={(value) => setFrequency(value as 'weekly' | 'monthly')}
+            options={[
+              { value: 'weekly', label: t('scheduledReports.cadence.weekly', { defaultValue: 'Weekly' }) },
+              { value: 'monthly', label: t('scheduledReports.cadence.monthly', { defaultValue: 'Monthly' }) },
+            ]}
+          />
+          {frequency === 'weekly' ? (
+            <CustomSelect
+              id="reports-schedule-weekday"
+              label={t('scheduledReports.fields.weekday', { defaultValue: 'Day of the week' })}
+              value={weekday}
+              onValueChange={setWeekday}
+              options={WEEKDAY_KEYS.map((day) => ({
+                value: day.value,
+                label: t(day.key, { defaultValue: day.defaultValue }),
+              }))}
+            />
+          ) : (
+            <CustomSelect
+              id="reports-schedule-monthday"
+              label={t('scheduledReports.fields.monthDay', { defaultValue: 'Day of the month' })}
+              value={monthDay}
+              onValueChange={setMonthDay}
+              options={monthDayOptions}
+            />
+          )}
+          <div>
+            <Label htmlFor="reports-schedule-time">
+              {t('scheduledReports.fields.sendTime', { defaultValue: 'Send time' })}
+            </Label>
+            <TimePicker id="reports-schedule-time" value={sendTime} onChange={setSendTime} />
+          </div>
+        </div>
+
+        {report.rangeTokens.length > 0 ? (
+          <CustomSelect
+            id="reports-schedule-range"
+            label={t('scheduledReports.fields.range', { defaultValue: 'Period covered' })}
+            value={rangeToken}
+            onValueChange={(value) => setRangeToken(value as RelativeRangeToken)}
+            options={report.rangeTokens.map((token) => ({
+              value: token,
+              label: t(RELATIVE_RANGE_LABELS[token].key, {
+                defaultValue: RELATIVE_RANGE_LABELS[token].defaultValue,
+              }),
+            }))}
+          />
+        ) : (
+          <p className="text-sm text-[rgb(var(--color-text-500))]">
+            {t('scheduledReports.fields.noRange', {
+              defaultValue: 'This report covers all active work and takes no date range.',
+            })}
+          </p>
+        )}
+
+        {report.perClient ? (
+          <div>
+            <Label>{t('scheduledReports.fields.client', { defaultValue: 'Client' })}</Label>
+            <ClientPicker
+              id="reports-schedule-client"
+              selectedClientId={clientId}
+              onSelect={(value) => {
+                setClientId(value);
+                // The recipient sets are per client; keep nobody from the old one.
+                setUserIds([]);
+                setContactIds([]);
+              }}
+            />
+          </div>
+        ) : null}
+
+        <div>
+          <Label>{t('scheduledReports.fields.internalRecipients', { defaultValue: 'Internal recipients' })}</Label>
+          <p className="mb-2 text-xs text-[rgb(var(--color-text-500))]">
+            {t('scheduledReports.fields.internalRecipientsHint', {
+              defaultValue: 'Only users who are allowed to see this report themselves can be added.',
+            })}
+          </p>
+          <div
+            id="reports-schedule-users"
+            className="max-h-44 space-y-1 overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] p-2"
+          >
+            {userOptions.length === 0 ? (
+              <p className="p-1 text-sm text-[rgb(var(--color-text-500))]">
+                {t('scheduledReports.fields.noEligibleUsers', {
+                  defaultValue: 'No user in this workspace is allowed to receive this report.',
+                })}
+              </p>
+            ) : (
+              userOptions.map((option) => (
+                <Checkbox
+                  key={option.id}
+                  id={`reports-schedule-user-${option.id}`}
+                  label={option.email ? `${option.name} (${option.email})` : option.name}
+                  checked={userIds.includes(option.id)}
+                  onChange={() => setUserIds((values) => toggle(values, option.id))}
+                />
+              ))
+            )}
+          </div>
+        </div>
+
+        {contactsAllowed ? (
+          <div>
+            <Label>{t('scheduledReports.fields.contactRecipients', { defaultValue: 'Client contacts' })}</Label>
+            <div
+              id="reports-schedule-contacts"
+              className="max-h-44 space-y-1 overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] p-2"
+            >
+              {contactOptions.length === 0 ? (
+                <p className="p-1 text-sm text-[rgb(var(--color-text-500))]">
+                  {t('scheduledReports.fields.noContacts', {
+                    defaultValue: 'Pick a client to choose contacts.',
+                  })}
+                </p>
+              ) : (
+                contactOptions.map((option) => (
+                  <Checkbox
+                    key={option.id}
+                    id={`reports-schedule-contact-${option.id}`}
+                    label={option.email ? `${option.name} (${option.email})` : option.name}
+                    checked={contactIds.includes(option.id)}
+                    onChange={() => setContactIds((values) => toggle(values, option.id))}
+                  />
+                ))
+              )}
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-[rgb(var(--color-text-500))]">
+            {t('scheduledReports.fields.contactsNotAllowed', {
+              defaultValue: 'This report is not shareable with client contacts.',
+            })}
+          </p>
+        )}
+
+        <div className="space-y-2">
+          <Label>{t('scheduledReports.fields.formats', { defaultValue: 'Attachments' })}</Label>
+          <Checkbox
+            id="reports-schedule-format-pdf"
+            label={t('scheduledReports.formats.pdf', { defaultValue: 'PDF' })}
+            checked={pdf}
+            onChange={() => setPdf((value) => !value)}
+          />
+          <Checkbox
+            id="reports-schedule-format-csv"
+            label={t('scheduledReports.formats.csv', { defaultValue: 'CSV' })}
+            checked={csv}
+            onChange={() => setCsv((value) => !value)}
+          />
+          <SwitchWithLabel
+            id="reports-schedule-include-link"
+            label={t('scheduledReports.fields.includeLink', {
+              defaultValue: 'Include a link to the live report (internal recipients only)',
+            })}
+            checked={includeLink}
+            onCheckedChange={setIncludeLink}
+          />
+        </div>
+
+        {error ? (
+          <p id="reports-schedule-error" role="alert" className="text-sm text-[rgb(var(--color-destructive))]">
+            {error}
+          </p>
+        ) : null}
+      </DialogContent>
+      <DialogFooter>
+        <Button id="reports-schedule-cancel" variant="outline" onClick={onClose} disabled={saving}>
+          {t('scheduledReports.actions.cancel', { defaultValue: 'Cancel' })}
+        </Button>
+        <Button id="reports-schedule-save" onClick={handleSave} disabled={!canSave}>
+          {t('scheduledReports.actions.save', { defaultValue: 'Save schedule' })}
+        </Button>
+      </DialogFooter>
+    </Dialog>
+  );
+}

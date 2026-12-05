@@ -42,7 +42,8 @@
       "openInBilling": "Apri in fatturazione",
       "openReport": "Apri report",
       "requiresTier": "Richiede {{tier}}",
-      "comingSoon": "In arrivo"
+      "comingSoon": "In arrivo",
+      "scheduleReport": "Pianifica"
     },
     "errors": {
       "loadReport": "Impossibile caricare il report."
@@ -215,7 +216,11 @@
       "actualHours": "Effettive",
       "variance": "Scostamento",
       "estimateUsed": "Stima utilizzata",
-      "tasksClosedOfTotal": "{{closed}}/{{total}} attività completate"
+      "tasksClosedOfTotal": "{{closed}}/{{total}} attività completate",
+      "label": "Etichetta",
+      "count": "Conteggio",
+      "title": "Titolo",
+      "failed": "Non riuscite"
     },
     "statusValues": {
       "connected": "Connesso",
@@ -522,6 +527,114 @@
         "tooLong": "Un intervallo di date personalizzato può coprire al massimo {{maxDays}} giorni.",
         "startsInFuture": "L'intervallo di date personalizzato inizia dopo oggi, quindi non c'è ancora nulla da riportare."
       }
+    }
+  },
+  "scheduledReports": {
+    "title": "Report pianificati",
+    "description": "Report inviati per e-mail con una cadenza. Ognuno viene eseguito con i permessi di chi lo ha creato.",
+    "loading": "Caricamento dei report pianificati…",
+    "empty": "Non è ancora pianificato nulla. Usa «Pianifica» su un report qui sopra.",
+    "never": "—",
+    "nextRun": "Prossima esecuzione",
+    "lastRun": "Ultima esecuzione",
+    "lastError": "Ultimo errore",
+    "owner": "Proprietario",
+    "recipientSkipped": "Un destinatario è stato saltato: {{reason}}",
+    "sendNowQueued": "Il report è in invio.",
+    "deleteTitle": "Eliminare questo report pianificato?",
+    "deleteMessage": "Non verrà più inviato. La sua cronologia viene rimossa con esso.",
+    "defaultName": "Riepilogo {{report}}",
+    "status": {
+      "active": "Attivo",
+      "paused": "In pausa"
+    },
+    "cadence": {
+      "weekly": "Settimanale",
+      "monthly": "Mensile"
+    },
+    "cadenceSummary": {
+      "weekly": "Ogni settimana il {{day}} alle {{time}}",
+      "monthly": "Ogni mese il giorno {{day}} alle {{time}}"
+    },
+    "monthDay": {
+      "last": "Ultimo giorno del mese"
+    },
+    "weekday": {
+      "monday": "Lunedì",
+      "tuesday": "Martedì",
+      "wednesday": "Mercoledì",
+      "thursday": "Giovedì",
+      "friday": "Venerdì",
+      "saturday": "Sabato",
+      "sunday": "Domenica"
+    },
+    "range": {
+      "last7Days": "Ultimi 7 giorni",
+      "last30Days": "Ultimi 30 giorni",
+      "last90Days": "Ultimi 90 giorni",
+      "previousWeek": "Settimana precedente",
+      "previousMonth": "Mese precedente",
+      "monthToDate": "Mese in corso"
+    },
+    "window": {
+      "month": "Mese {{month}}"
+    },
+    "formats": {
+      "pdf": "PDF",
+      "csv": "CSV"
+    },
+    "deferredRevenue": {
+      "currencySection": "Andamento ({{currency}})",
+      "closingBalance": "Saldo finale ({{currency}})"
+    },
+    "dialog": {
+      "createTitle": "Pianifica questo report",
+      "editTitle": "Modifica il report pianificato",
+      "description": "Il report viene inviato come allegato e generato con i tuoi permessi. Gli orari sono quelli del fuso dell’area di lavoro."
+    },
+    "fields": {
+      "name": "Nome della pianificazione",
+      "cadence": "Cadenza",
+      "weekday": "Giorno della settimana",
+      "monthDay": "Giorno del mese",
+      "sendTime": "Ora di invio",
+      "range": "Periodo coperto",
+      "noRange": "Questo report copre tutto il lavoro attivo e non prevede un periodo.",
+      "client": "Cliente",
+      "internalRecipients": "Destinatari interni",
+      "internalRecipientsHint": "Possono essere aggiunti solo utenti autorizzati a vedere questo report.",
+      "noEligibleUsers": "Nessun utente di questa area di lavoro può ricevere questo report.",
+      "contactRecipients": "Contatti del cliente",
+      "noContacts": "Scegli un cliente per selezionare i contatti.",
+      "contactsNotAllowed": "Questo report non è condivisibile con i contatti del cliente.",
+      "formats": "Allegati",
+      "includeLink": "Includi un link al report dal vivo (solo destinatari interni)"
+    },
+    "actions": {
+      "cancel": "Annulla",
+      "save": "Salva la pianificazione",
+      "sendNow": "Invia ora",
+      "pause": "Metti in pausa",
+      "resume": "Riprendi",
+      "edit": "Modifica",
+      "delete": "Elimina"
+    },
+    "pausedReason": {
+      "manual": "Messo in pausa manualmente",
+      "ownerMissing": "Il proprietario di questa pianificazione non esiste più.",
+      "ownerInactive": "Il proprietario di questa pianificazione è stato disattivato.",
+      "ownerLostPermission": "Il proprietario non ha più il permesso di leggere questo report.",
+      "ownerLostClientAccess": "Il proprietario non ha più accesso ai clienti coperti da questo report.",
+      "tierNotIncluded": "Questo report non è più incluso nel piano dell’area di lavoro.",
+      "productNotIncluded": "Questo report non fa più parte del prodotto dell’area di lavoro.",
+      "ownerRefusedMidRun": "Il report non è stato eseguito per il proprietario, quindi non è stato inviato nulla.",
+      "tooManyFailures": "La consegna è fallita troppe volte di seguito."
+    },
+    "errors": {
+      "loadFailed": "Non è stato possibile caricare i report pianificati.",
+      "saveFailed": "Non è stato possibile salvare la pianificazione.",
+      "recipientRefused": "Un destinatario non può ricevere questo report: {{reason}}",
+      "notOwner": "Solo il proprietario della pianificazione o un amministratore può modificarla."
     }
   }
 }

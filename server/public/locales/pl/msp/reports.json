@@ -42,7 +42,8 @@
       "openInBilling": "Otwórz w rozliczeniach",
       "openReport": "Otwórz raport",
       "requiresTier": "Wymaga {{tier}}",
-      "comingSoon": "Wkrótce"
+      "comingSoon": "Wkrótce",
+      "scheduleReport": "Zaplanuj"
     },
     "errors": {
       "loadReport": "Nie udało się załadować raportu."
@@ -215,7 +216,11 @@
       "actualHours": "Rzeczywiste",
       "variance": "Odchylenie",
       "estimateUsed": "Wykorzystany szacunek",
-      "tasksClosedOfTotal": "{{closed}}/{{total}} zadań ukończonych"
+      "tasksClosedOfTotal": "{{closed}}/{{total}} zadań ukończonych",
+      "label": "Etykieta",
+      "count": "Liczba",
+      "title": "Tytuł",
+      "failed": "Nieudane"
     },
     "statusValues": {
       "connected": "Polaczony",
@@ -522,6 +527,114 @@
         "tooLong": "Niestandardowy zakres dat może obejmować maksymalnie {{maxDays}} dni.",
         "startsInFuture": "Niestandardowy zakres dat zaczyna się po dzisiejszym dniu, więc nie ma jeszcze danych do raportu."
       }
+    }
+  },
+  "scheduledReports": {
+    "title": "Zaplanowane raporty",
+    "description": "Raporty wysyłane e-mailem w ustalonym rytmie. Każdy działa z uprawnieniami osoby, która go utworzyła.",
+    "loading": "Ładowanie zaplanowanych raportów…",
+    "empty": "Nic jeszcze nie zaplanowano. Użyj „Zaplanuj” przy raporcie powyżej.",
+    "never": "—",
+    "nextRun": "Następne uruchomienie",
+    "lastRun": "Ostatnie uruchomienie",
+    "lastError": "Ostatni błąd",
+    "owner": "Właściciel",
+    "recipientSkipped": "Pominięto odbiorcę: {{reason}}",
+    "sendNowQueued": "Raport jest teraz wysyłany.",
+    "deleteTitle": "Usunąć ten zaplanowany raport?",
+    "deleteMessage": "Przestanie być wysyłany. Jego historia uruchomień zostanie usunięta razem z nim.",
+    "defaultName": "Podsumowanie {{report}}",
+    "status": {
+      "active": "Aktywny",
+      "paused": "Wstrzymany"
+    },
+    "cadence": {
+      "weekly": "Co tydzień",
+      "monthly": "Co miesiąc"
+    },
+    "cadenceSummary": {
+      "weekly": "Co tydzień w {{day}} o {{time}}",
+      "monthly": "Co miesiąc w dniu {{day}} o {{time}}"
+    },
+    "monthDay": {
+      "last": "Ostatni dzień miesiąca"
+    },
+    "weekday": {
+      "monday": "Poniedziałek",
+      "tuesday": "Wtorek",
+      "wednesday": "Środa",
+      "thursday": "Czwartek",
+      "friday": "Piątek",
+      "saturday": "Sobota",
+      "sunday": "Niedziela"
+    },
+    "range": {
+      "last7Days": "Ostatnie 7 dni",
+      "last30Days": "Ostatnie 30 dni",
+      "last90Days": "Ostatnie 90 dni",
+      "previousWeek": "Poprzedni tydzień",
+      "previousMonth": "Poprzedni miesiąc",
+      "monthToDate": "Bieżący miesiąc"
+    },
+    "window": {
+      "month": "Miesiąc {{month}}"
+    },
+    "formats": {
+      "pdf": "PDF",
+      "csv": "CSV"
+    },
+    "deferredRevenue": {
+      "currencySection": "Zmiany ({{currency}})",
+      "closingBalance": "Saldo końcowe ({{currency}})"
+    },
+    "dialog": {
+      "createTitle": "Zaplanuj ten raport",
+      "editTitle": "Edytuj zaplanowany raport",
+      "description": "Raport jest wysyłany jako załącznik i generowany z Twoimi uprawnieniami. Godziny obowiązują w strefie czasowej przestrzeni roboczej."
+    },
+    "fields": {
+      "name": "Nazwa harmonogramu",
+      "cadence": "Rytm",
+      "weekday": "Dzień tygodnia",
+      "monthDay": "Dzień miesiąca",
+      "sendTime": "Godzina wysyłki",
+      "range": "Objęty okres",
+      "noRange": "Ten raport obejmuje całą aktywną pracę i nie przyjmuje okresu.",
+      "client": "Klient",
+      "internalRecipients": "Odbiorcy wewnętrzni",
+      "internalRecipientsHint": "Można dodać tylko użytkowników, którzy sami mogą zobaczyć ten raport.",
+      "noEligibleUsers": "Żaden użytkownik tej przestrzeni roboczej nie może otrzymać tego raportu.",
+      "contactRecipients": "Kontakty klienta",
+      "noContacts": "Wybierz klienta, aby wskazać kontakty.",
+      "contactsNotAllowed": "Tego raportu nie można udostępniać kontaktom klienta.",
+      "formats": "Załączniki",
+      "includeLink": "Dołącz link do raportu na żywo (tylko odbiorcy wewnętrzni)"
+    },
+    "actions": {
+      "cancel": "Anuluj",
+      "save": "Zapisz harmonogram",
+      "sendNow": "Wyślij teraz",
+      "pause": "Wstrzymaj",
+      "resume": "Wznów",
+      "edit": "Edytuj",
+      "delete": "Usuń"
+    },
+    "pausedReason": {
+      "manual": "Wstrzymany ręcznie",
+      "ownerMissing": "Właściciel tego harmonogramu już nie istnieje.",
+      "ownerInactive": "Właściciel tego harmonogramu został dezaktywowany.",
+      "ownerLostPermission": "Właściciel nie ma już uprawnienia do odczytu tego raportu.",
+      "ownerLostClientAccess": "Właściciel nie ma już dostępu do klientów objętych tym raportem.",
+      "tierNotIncluded": "Ten raport nie jest już objęty planem przestrzeni roboczej.",
+      "productNotIncluded": "Ten raport nie należy już do produktu przestrzeni roboczej.",
+      "ownerRefusedMidRun": "Raport nie mógł zostać uruchomiony dla właściciela, więc nic nie wysłano.",
+      "tooManyFailures": "Dostarczanie nie udało się zbyt wiele razy z rzędu."
+    },
+    "errors": {
+      "loadFailed": "Nie udało się wczytać zaplanowanych raportów.",
+      "saveFailed": "Nie udało się zapisać harmonogramu.",
+      "recipientRefused": "Odbiorca nie może otrzymać tego raportu: {{reason}}",
+      "notOwner": "Tylko właściciel harmonogramu lub administrator może go zmienić."
     }
   }
 }

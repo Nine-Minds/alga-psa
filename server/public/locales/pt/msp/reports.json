@@ -42,7 +42,8 @@
       "openInBilling": "Aberto no faturamento",
       "openReport": "Abrir relatório",
       "requiresTier": "Requer {{tier}}",
-      "comingSoon": "Em breve"
+      "comingSoon": "Em breve",
+      "scheduleReport": "Agendar"
     },
     "errors": {
       "loadReport": "Falha ao carregar o relatório."
@@ -215,7 +216,11 @@
       "actualHours": "Reais",
       "variance": "Variação",
       "estimateUsed": "Estimativa utilizada",
-      "tasksClosedOfTotal": "{{closed}}/{{total}} tarefas concluídas"
+      "tasksClosedOfTotal": "{{closed}}/{{total}} tarefas concluídas",
+      "label": "Rótulo",
+      "count": "Contagem",
+      "title": "Título",
+      "failed": "Com falha"
     },
     "statusValues": {
       "connected": "Conectado",
@@ -522,6 +527,114 @@
         "tooLong": "Um intervalo de datas personalizado pode abranger no máximo {{maxDays}} dias.",
         "startsInFuture": "O intervalo de datas personalizado começa depois de hoje, portanto ainda não há nada para relatar."
       }
+    }
+  },
+  "scheduledReports": {
+    "title": "Relatórios agendados",
+    "description": "Relatórios enviados por e-mail em uma cadência. Cada um é executado com o acesso de quem o criou.",
+    "loading": "Carregando relatórios agendados…",
+    "empty": "Ainda não há nada agendado. Use «Agendar» em um relatório acima.",
+    "never": "—",
+    "nextRun": "Próxima execução",
+    "lastRun": "Última execução",
+    "lastError": "Último erro",
+    "owner": "Proprietário",
+    "recipientSkipped": "Um destinatário foi ignorado: {{reason}}",
+    "sendNowQueued": "O relatório está sendo enviado agora.",
+    "deleteTitle": "Excluir este relatório agendado?",
+    "deleteMessage": "Ele deixará de ser enviado. O histórico de execuções é removido junto.",
+    "defaultName": "Resumo de {{report}}",
+    "status": {
+      "active": "Ativo",
+      "paused": "Em pausa"
+    },
+    "cadence": {
+      "weekly": "Semanal",
+      "monthly": "Mensal"
+    },
+    "cadenceSummary": {
+      "weekly": "Semanalmente na {{day}} às {{time}}",
+      "monthly": "Mensalmente no dia {{day}} às {{time}}"
+    },
+    "monthDay": {
+      "last": "Último dia do mês"
+    },
+    "weekday": {
+      "monday": "Segunda-feira",
+      "tuesday": "Terça-feira",
+      "wednesday": "Quarta-feira",
+      "thursday": "Quinta-feira",
+      "friday": "Sexta-feira",
+      "saturday": "Sábado",
+      "sunday": "Domingo"
+    },
+    "range": {
+      "last7Days": "Últimos 7 dias",
+      "last30Days": "Últimos 30 dias",
+      "last90Days": "Últimos 90 dias",
+      "previousWeek": "Semana anterior",
+      "previousMonth": "Mês anterior",
+      "monthToDate": "Mês até a data"
+    },
+    "window": {
+      "month": "Mês {{month}}"
+    },
+    "formats": {
+      "pdf": "PDF",
+      "csv": "CSV"
+    },
+    "deferredRevenue": {
+      "currencySection": "Evolução ({{currency}})",
+      "closingBalance": "Saldo final ({{currency}})"
+    },
+    "dialog": {
+      "createTitle": "Agende este relatório",
+      "editTitle": "Edite o relatório agendado",
+      "description": "O relatório é enviado como anexo e gerado com o seu próprio acesso. Os horários são do fuso do espaço de trabalho."
+    },
+    "fields": {
+      "name": "Nome do agendamento",
+      "cadence": "Cadência",
+      "weekday": "Dia da semana",
+      "monthDay": "Dia do mês",
+      "sendTime": "Horário de envio",
+      "range": "Período abrangido",
+      "noRange": "Este relatório abrange todo o trabalho ativo e não aceita período.",
+      "client": "Cliente",
+      "internalRecipients": "Destinatários internos",
+      "internalRecipientsHint": "Só podem ser adicionados usuários autorizados a ver este relatório.",
+      "noEligibleUsers": "Nenhum usuário deste espaço de trabalho pode receber este relatório.",
+      "contactRecipients": "Contatos do cliente",
+      "noContacts": "Escolha um cliente para selecionar contatos.",
+      "contactsNotAllowed": "Este relatório não pode ser compartilhado com contatos do cliente.",
+      "formats": "Anexos",
+      "includeLink": "Inclua um link para o relatório ao vivo (apenas destinatários internos)"
+    },
+    "actions": {
+      "cancel": "Cancelar",
+      "save": "Salve o agendamento",
+      "sendNow": "Envie agora",
+      "pause": "Pausar",
+      "resume": "Retome",
+      "edit": "Edite",
+      "delete": "Excluir"
+    },
+    "pausedReason": {
+      "manual": "Pausado manualmente",
+      "ownerMissing": "O proprietário deste agendamento não existe mais.",
+      "ownerInactive": "O proprietário deste agendamento foi desativado.",
+      "ownerLostPermission": "O proprietário não tem mais permissão para ler este relatório.",
+      "ownerLostClientAccess": "O proprietário não tem mais acesso aos clientes abrangidos por este relatório.",
+      "tierNotIncluded": "Este relatório não está mais incluído no plano do espaço de trabalho.",
+      "productNotIncluded": "Este relatório não faz mais parte do produto do espaço de trabalho.",
+      "ownerRefusedMidRun": "O relatório não pôde ser executado para o proprietário, então nada foi enviado.",
+      "tooManyFailures": "A entrega falhou muitas vezes seguidas."
+    },
+    "errors": {
+      "loadFailed": "Não foi possível carregar os relatórios agendados.",
+      "saveFailed": "Não foi possível salvar o agendamento.",
+      "recipientRefused": "Um destinatário não pode receber este relatório: {{reason}}",
+      "notOwner": "Só o proprietário do agendamento ou um administrador pode alterá-lo."
     }
   }
 }

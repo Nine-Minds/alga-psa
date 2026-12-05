@@ -42,7 +42,8 @@
       "openInBilling": "Öppna i fakturering",
       "openReport": "Öppna rapport",
       "requiresTier": "Kräver {{tier}}",
-      "comingSoon": "Kommer snart"
+      "comingSoon": "Kommer snart",
+      "scheduleReport": "Schemalägg"
     },
     "errors": {
       "loadReport": "Det gick inte att läsa in rapporten."
@@ -215,7 +216,11 @@
       "actualHours": "Faktiska",
       "variance": "Avvikelse",
       "estimateUsed": "Andel av uppskattad tid",
-      "tasksClosedOfTotal": "{{closed}}/{{total}} uppgifter slutförda"
+      "tasksClosedOfTotal": "{{closed}}/{{total}} uppgifter slutförda",
+      "label": "Etikett",
+      "count": "Antal",
+      "title": "Titel",
+      "failed": "Misslyckade"
     },
     "statusValues": {
       "connected": "Ansluten",
@@ -522,6 +527,114 @@
         "tooLong": "Ett anpassat datumintervall kan omfatta högst {{maxDays}} dagar.",
         "startsInFuture": "Det anpassade datumintervallet börjar efter i dag, så det finns inget att rapportera än."
       }
+    }
+  },
+  "scheduledReports": {
+    "title": "Schemalagda rapporter",
+    "description": "Rapporter som skickas med e-post enligt ett intervall. Varje rapport körs med behörigheten hos den som skapade den.",
+    "loading": "Laddar schemalagda rapporter…",
+    "empty": "Inget är schemalagt än. Använd ”Schemalägg” på en rapport ovan.",
+    "never": "—",
+    "nextRun": "Nästa körning",
+    "lastRun": "Senaste körning",
+    "lastError": "Senaste fel",
+    "owner": "Ägare",
+    "recipientSkipped": "En mottagare hoppades över: {{reason}}",
+    "sendNowQueued": "Rapporten skickas nu.",
+    "deleteTitle": "Ta bort den här schemalagda rapporten?",
+    "deleteMessage": "Den slutar skickas. Dess körhistorik tas bort med den.",
+    "defaultName": "{{report}}-sammanfattning",
+    "status": {
+      "active": "Aktiv",
+      "paused": "Pausad"
+    },
+    "cadence": {
+      "weekly": "Varje vecka",
+      "monthly": "Varje månad"
+    },
+    "cadenceSummary": {
+      "weekly": "Varje vecka på {{day}} kl. {{time}}",
+      "monthly": "Varje månad den {{day}} kl. {{time}}"
+    },
+    "monthDay": {
+      "last": "Månadens sista dag"
+    },
+    "weekday": {
+      "monday": "Måndag",
+      "tuesday": "Tisdag",
+      "wednesday": "Onsdag",
+      "thursday": "Torsdag",
+      "friday": "Fredag",
+      "saturday": "Lördag",
+      "sunday": "Söndag"
+    },
+    "range": {
+      "last7Days": "Senaste 7 dagarna",
+      "last30Days": "Senaste 30 dagarna",
+      "last90Days": "Senaste 90 dagarna",
+      "previousWeek": "Föregående vecka",
+      "previousMonth": "Föregående månad",
+      "monthToDate": "Månaden till dags dato"
+    },
+    "window": {
+      "month": "Månad {{month}}"
+    },
+    "formats": {
+      "pdf": "PDF",
+      "csv": "CSV"
+    },
+    "deferredRevenue": {
+      "currencySection": "Utveckling ({{currency}})",
+      "closingBalance": "Utgående ({{currency}})"
+    },
+    "dialog": {
+      "createTitle": "Schemalägg den här rapporten",
+      "editTitle": "Redigera schemalagd rapport",
+      "description": "Rapporten skickas som bilaga och skapas med din egen behörighet. Tiderna gäller i arbetsytans tidszon."
+    },
+    "fields": {
+      "name": "Schemats namn",
+      "cadence": "Intervall",
+      "weekday": "Veckodag",
+      "monthDay": "Dag i månaden",
+      "sendTime": "Sändningstid",
+      "range": "Omfattad period",
+      "noRange": "Den här rapporten omfattar allt aktivt arbete och tar ingen period.",
+      "client": "Kund",
+      "internalRecipients": "Interna mottagare",
+      "internalRecipientsHint": "Bara användare som själva får se rapporten kan läggas till.",
+      "noEligibleUsers": "Ingen användare i den här arbetsytan får ta emot rapporten.",
+      "contactRecipients": "Kundkontakter",
+      "noContacts": "Välj en kund för att välja kontakter.",
+      "contactsNotAllowed": "Den här rapporten kan inte delas med kundkontakter.",
+      "formats": "Bilagor",
+      "includeLink": "Ta med en länk till den aktuella rapporten (endast interna mottagare)"
+    },
+    "actions": {
+      "cancel": "Avbryt",
+      "save": "Spara schemat",
+      "sendNow": "Skicka nu",
+      "pause": "Pausa",
+      "resume": "Återuppta",
+      "edit": "Redigera",
+      "delete": "Ta bort"
+    },
+    "pausedReason": {
+      "manual": "Pausad manuellt",
+      "ownerMissing": "Ägaren till det här schemat finns inte längre.",
+      "ownerInactive": "Ägaren till det här schemat har inaktiverats.",
+      "ownerLostPermission": "Ägaren har inte längre behörighet att läsa rapporten.",
+      "ownerLostClientAccess": "Ägaren har inte längre åtkomst till kunderna som rapporten omfattar.",
+      "tierNotIncluded": "Rapporten ingår inte längre i arbetsytans plan.",
+      "productNotIncluded": "Rapporten är inte längre en del av arbetsytans produkt.",
+      "ownerRefusedMidRun": "Rapporten kunde inte köras för sin ägare, så inget skickades.",
+      "tooManyFailures": "Leveransen misslyckades för många gånger i rad."
+    },
+    "errors": {
+      "loadFailed": "Schemalagda rapporter kunde inte laddas.",
+      "saveFailed": "Schemat kunde inte sparas.",
+      "recipientRefused": "En mottagare kan inte ta emot rapporten: {{reason}}",
+      "notOwner": "Bara schemats ägare eller en administratör kan ändra det."
     }
   }
 }

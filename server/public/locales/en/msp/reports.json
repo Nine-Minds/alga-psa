@@ -42,7 +42,8 @@
       "openInBilling": "Open in billing",
       "openReport": "Open report",
       "requiresTier": "Requires {{tier}}",
-      "comingSoon": "Coming soon"
+      "comingSoon": "Coming soon",
+      "scheduleReport": "Schedule"
     },
     "errors": {
       "loadReport": "Failed to load report."
@@ -215,7 +216,11 @@
       "actualHours": "Actual",
       "variance": "Variance",
       "estimateUsed": "Estimate used",
-      "tasksClosedOfTotal": "{{closed}}/{{total}} tasks done"
+      "tasksClosedOfTotal": "{{closed}}/{{total}} tasks done",
+      "label": "Label",
+      "count": "Count",
+      "title": "Title",
+      "failed": "Failed"
     },
     "statusValues": {
       "connected": "Connected",
@@ -522,6 +527,114 @@
         "tooLong": "A custom date range can cover at most {{maxDays}} days.",
         "startsInFuture": "The custom date range starts after today, so there is nothing to report yet."
       }
+    }
+  },
+  "scheduledReports": {
+    "title": "Scheduled reports",
+    "description": "Reports emailed on a cadence. Each one runs with the access of the person who set it up.",
+    "loading": "Loading scheduled reports…",
+    "empty": "Nothing is scheduled yet. Use \"Schedule\" on a report above.",
+    "never": "—",
+    "nextRun": "Next run",
+    "lastRun": "Last run",
+    "lastError": "Last error",
+    "owner": "Owner",
+    "recipientSkipped": "A recipient was skipped: {{reason}}",
+    "sendNowQueued": "The report is being sent now.",
+    "deleteTitle": "Delete this scheduled report?",
+    "deleteMessage": "It will stop being emailed. Its run history is removed with it.",
+    "defaultName": "{{report}} digest",
+    "status": {
+      "active": "Active",
+      "paused": "Paused"
+    },
+    "cadence": {
+      "weekly": "Weekly",
+      "monthly": "Monthly"
+    },
+    "cadenceSummary": {
+      "weekly": "Weekly on {{day}} at {{time}}",
+      "monthly": "Monthly on day {{day}} at {{time}}"
+    },
+    "monthDay": {
+      "last": "Last day of the month"
+    },
+    "weekday": {
+      "monday": "Monday",
+      "tuesday": "Tuesday",
+      "wednesday": "Wednesday",
+      "thursday": "Thursday",
+      "friday": "Friday",
+      "saturday": "Saturday",
+      "sunday": "Sunday"
+    },
+    "range": {
+      "last7Days": "Last 7 days",
+      "last30Days": "Last 30 days",
+      "last90Days": "Last 90 days",
+      "previousWeek": "Previous week",
+      "previousMonth": "Previous month",
+      "monthToDate": "Month to date"
+    },
+    "window": {
+      "month": "Month {{month}}"
+    },
+    "formats": {
+      "pdf": "PDF",
+      "csv": "CSV"
+    },
+    "deferredRevenue": {
+      "currencySection": "Rollforward ({{currency}})",
+      "closingBalance": "Closing ({{currency}})"
+    },
+    "dialog": {
+      "createTitle": "Schedule this report",
+      "editTitle": "Edit scheduled report",
+      "description": "The report is emailed as an attachment, rendered with your own access to it. Times are in the workspace timezone."
+    },
+    "fields": {
+      "name": "Schedule name",
+      "cadence": "Cadence",
+      "weekday": "Day of the week",
+      "monthDay": "Day of the month",
+      "sendTime": "Send time",
+      "range": "Period covered",
+      "noRange": "This report covers all active work and takes no date range.",
+      "client": "Client",
+      "internalRecipients": "Internal recipients",
+      "internalRecipientsHint": "Only users who are allowed to see this report themselves can be added.",
+      "noEligibleUsers": "No user in this workspace is allowed to receive this report.",
+      "contactRecipients": "Client contacts",
+      "noContacts": "Pick a client to choose contacts.",
+      "contactsNotAllowed": "This report is not shareable with client contacts.",
+      "formats": "Attachments",
+      "includeLink": "Include a link to the live report (internal recipients only)"
+    },
+    "actions": {
+      "cancel": "Cancel",
+      "save": "Save schedule",
+      "sendNow": "Send now",
+      "pause": "Pause",
+      "resume": "Resume",
+      "edit": "Edit",
+      "delete": "Delete"
+    },
+    "pausedReason": {
+      "manual": "Paused by hand",
+      "ownerMissing": "The owner of this schedule no longer exists.",
+      "ownerInactive": "The owner of this schedule has been deactivated.",
+      "ownerLostPermission": "The owner no longer has permission to read this report.",
+      "ownerLostClientAccess": "The owner no longer has access to the clients this report covers.",
+      "tierNotIncluded": "This report is not included in the workspace plan any more.",
+      "productNotIncluded": "This report is not part of the workspace product any more.",
+      "ownerRefusedMidRun": "The report refused to run for its owner, so nothing was sent.",
+      "tooManyFailures": "Delivery failed too many times in a row."
+    },
+    "errors": {
+      "loadFailed": "Scheduled reports could not be loaded.",
+      "saveFailed": "The schedule could not be saved.",
+      "recipientRefused": "A recipient cannot receive this report: {{reason}}",
+      "notOwner": "Only the schedule owner or an administrator can change it."
     }
   }
 }

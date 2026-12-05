@@ -42,7 +42,8 @@
       "openInBilling": "Abrir en facturación",
       "openReport": "Abrir informe",
       "requiresTier": "Requiere {{tier}}",
-      "comingSoon": "Próximamente"
+      "comingSoon": "Próximamente",
+      "scheduleReport": "Programar"
     },
     "errors": {
       "loadReport": "No se pudo cargar el informe."
@@ -215,7 +216,11 @@
       "actualHours": "Reales",
       "variance": "Variación",
       "estimateUsed": "Estimación utilizada",
-      "tasksClosedOfTotal": "{{closed}}/{{total}} tareas completadas"
+      "tasksClosedOfTotal": "{{closed}}/{{total}} tareas completadas",
+      "label": "Etiqueta",
+      "count": "Cantidad",
+      "title": "Título",
+      "failed": "Con error"
     },
     "statusValues": {
       "connected": "Conectado",
@@ -522,6 +527,114 @@
         "tooLong": "Un rango de fechas personalizado puede abarcar como máximo {{maxDays}} días.",
         "startsInFuture": "El rango de fechas personalizado empieza después de hoy, así que aún no hay nada que informar."
       }
+    }
+  },
+  "scheduledReports": {
+    "title": "Informes programados",
+    "description": "Informes enviados por correo con una periodicidad. Cada uno se ejecuta con el acceso de quien lo creó.",
+    "loading": "Cargando informes programados…",
+    "empty": "Todavía no hay nada programado. Use «Programar» en un informe de arriba.",
+    "never": "—",
+    "nextRun": "Próxima ejecución",
+    "lastRun": "Última ejecución",
+    "lastError": "Último error",
+    "owner": "Propietario",
+    "recipientSkipped": "Se omitió un destinatario: {{reason}}",
+    "sendNowQueued": "El informe se está enviando ahora.",
+    "deleteTitle": "¿Eliminar este informe programado?",
+    "deleteMessage": "Dejará de enviarse. Su historial de ejecuciones se elimina con él.",
+    "defaultName": "Resumen de {{report}}",
+    "status": {
+      "active": "Activo",
+      "paused": "En pausa"
+    },
+    "cadence": {
+      "weekly": "Semanal",
+      "monthly": "Mensual"
+    },
+    "cadenceSummary": {
+      "weekly": "Cada semana el {{day}} a las {{time}}",
+      "monthly": "Cada mes el día {{day}} a las {{time}}"
+    },
+    "monthDay": {
+      "last": "Último día del mes"
+    },
+    "weekday": {
+      "monday": "Lunes",
+      "tuesday": "Martes",
+      "wednesday": "Miércoles",
+      "thursday": "Jueves",
+      "friday": "Viernes",
+      "saturday": "Sábado",
+      "sunday": "Domingo"
+    },
+    "range": {
+      "last7Days": "Últimos 7 días",
+      "last30Days": "Últimos 30 días",
+      "last90Days": "Últimos 90 días",
+      "previousWeek": "Semana anterior",
+      "previousMonth": "Mes anterior",
+      "monthToDate": "Mes en curso"
+    },
+    "window": {
+      "month": "Mes {{month}}"
+    },
+    "formats": {
+      "pdf": "PDF",
+      "csv": "CSV"
+    },
+    "deferredRevenue": {
+      "currencySection": "Evolución ({{currency}})",
+      "closingBalance": "Cierre ({{currency}})"
+    },
+    "dialog": {
+      "createTitle": "Programe este informe",
+      "editTitle": "Edite el informe programado",
+      "description": "El informe se envía como adjunto y se genera con su propio acceso. Las horas son de la zona horaria del espacio de trabajo."
+    },
+    "fields": {
+      "name": "Nombre de la programación",
+      "cadence": "Periodicidad",
+      "weekday": "Día de la semana",
+      "monthDay": "Día del mes",
+      "sendTime": "Hora de envío",
+      "range": "Período cubierto",
+      "noRange": "Este informe abarca todo el trabajo activo y no admite período.",
+      "client": "Cliente",
+      "internalRecipients": "Destinatarios internos",
+      "internalRecipientsHint": "Solo se pueden añadir usuarios que tengan permiso para ver este informe.",
+      "noEligibleUsers": "Ningún usuario de este espacio de trabajo puede recibir este informe.",
+      "contactRecipients": "Contactos del cliente",
+      "noContacts": "Elija un cliente para seleccionar contactos.",
+      "contactsNotAllowed": "Este informe no se puede compartir con contactos del cliente.",
+      "formats": "Adjuntos",
+      "includeLink": "Incluya un enlace al informe en vivo (solo destinatarios internos)"
+    },
+    "actions": {
+      "cancel": "Cancelar",
+      "save": "Guarde la programación",
+      "sendNow": "Envíe ahora",
+      "pause": "Ponga en pausa",
+      "resume": "Reanude",
+      "edit": "Edite",
+      "delete": "Elimine"
+    },
+    "pausedReason": {
+      "manual": "Pausado manualmente",
+      "ownerMissing": "El propietario de esta programación ya no existe.",
+      "ownerInactive": "El propietario de esta programación ha sido desactivado.",
+      "ownerLostPermission": "El propietario ya no tiene permiso para leer este informe.",
+      "ownerLostClientAccess": "El propietario ya no tiene acceso a los clientes que abarca este informe.",
+      "tierNotIncluded": "Este informe ya no está incluido en el plan del espacio de trabajo.",
+      "productNotIncluded": "Este informe ya no forma parte del producto del espacio de trabajo.",
+      "ownerRefusedMidRun": "El informe no pudo ejecutarse para su propietario, por lo que no se envió nada.",
+      "tooManyFailures": "La entrega falló demasiadas veces seguidas."
+    },
+    "errors": {
+      "loadFailed": "No se pudieron cargar los informes programados.",
+      "saveFailed": "No se pudo guardar la programación.",
+      "recipientRefused": "Un destinatario no puede recibir este informe: {{reason}}",
+      "notOwner": "Solo el propietario de la programación o un administrador puede cambiarla."
     }
   }
 }

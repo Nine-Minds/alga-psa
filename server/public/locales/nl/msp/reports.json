@@ -42,7 +42,8 @@
       "openInBilling": "Openen in facturatie",
       "openReport": "Rapport openen",
       "requiresTier": "Vereist {{tier}}",
-      "comingSoon": "Binnenkort"
+      "comingSoon": "Binnenkort",
+      "scheduleReport": "Plannen"
     },
     "errors": {
       "loadReport": "Rapport kon niet worden geladen."
@@ -215,7 +216,11 @@
       "actualHours": "Werkelijk",
       "variance": "Afwijking",
       "estimateUsed": "Schatting gebruikt",
-      "tasksClosedOfTotal": "{{closed}}/{{total}} taken gereed"
+      "tasksClosedOfTotal": "{{closed}}/{{total}} taken gereed",
+      "label": "Label",
+      "count": "Aantal",
+      "title": "Titel",
+      "failed": "Mislukt"
     },
     "statusValues": {
       "connected": "Verbonden",
@@ -522,6 +527,114 @@
         "tooLong": "Een aangepast datumbereik kan maximaal {{maxDays}} dagen beslaan.",
         "startsInFuture": "Het aangepaste datumbereik begint na vandaag, dus er is nog niets te rapporteren."
       }
+    }
+  },
+  "scheduledReports": {
+    "title": "Geplande rapporten",
+    "description": "Rapporten die volgens een ritme per e-mail worden verzonden. Elk rapport loopt met de rechten van wie het heeft ingesteld.",
+    "loading": "Geplande rapporten worden geladen…",
+    "empty": "Er is nog niets gepland. Gebruik „Plannen” bij een rapport hierboven.",
+    "never": "—",
+    "nextRun": "Volgende uitvoering",
+    "lastRun": "Laatste uitvoering",
+    "lastError": "Laatste fout",
+    "owner": "Eigenaar",
+    "recipientSkipped": "Een ontvanger is overgeslagen: {{reason}}",
+    "sendNowQueued": "Het rapport wordt nu verzonden.",
+    "deleteTitle": "Dit geplande rapport verwijderen?",
+    "deleteMessage": "Het wordt niet meer verzonden. De uitvoeringsgeschiedenis verdwijnt mee.",
+    "defaultName": "{{report}}-overzicht",
+    "status": {
+      "active": "Actief",
+      "paused": "Gepauzeerd"
+    },
+    "cadence": {
+      "weekly": "Wekelijks",
+      "monthly": "Maandelijks"
+    },
+    "cadenceSummary": {
+      "weekly": "Wekelijks op {{day}} om {{time}}",
+      "monthly": "Maandelijks op dag {{day}} om {{time}}"
+    },
+    "monthDay": {
+      "last": "Laatste dag van de maand"
+    },
+    "weekday": {
+      "monday": "Maandag",
+      "tuesday": "Dinsdag",
+      "wednesday": "Woensdag",
+      "thursday": "Donderdag",
+      "friday": "Vrijdag",
+      "saturday": "Zaterdag",
+      "sunday": "Zondag"
+    },
+    "range": {
+      "last7Days": "Afgelopen 7 dagen",
+      "last30Days": "Afgelopen 30 dagen",
+      "last90Days": "Afgelopen 90 dagen",
+      "previousWeek": "Vorige week",
+      "previousMonth": "Vorige maand",
+      "monthToDate": "Deze maand tot nu"
+    },
+    "window": {
+      "month": "Maand {{month}}"
+    },
+    "formats": {
+      "pdf": "PDF",
+      "csv": "CSV"
+    },
+    "deferredRevenue": {
+      "currencySection": "Verloop ({{currency}})",
+      "closingBalance": "Eindstand ({{currency}})"
+    },
+    "dialog": {
+      "createTitle": "Plan dit rapport",
+      "editTitle": "Gepland rapport bewerken",
+      "description": "Het rapport wordt als bijlage verzonden en met uw eigen rechten gemaakt. Tijden gelden in de tijdzone van de werkruimte."
+    },
+    "fields": {
+      "name": "Naam van de planning",
+      "cadence": "Ritme",
+      "weekday": "Dag van de week",
+      "monthDay": "Dag van de maand",
+      "sendTime": "Verzendtijd",
+      "range": "Bestreken periode",
+      "noRange": "Dit rapport bestrijkt al het actieve werk en kent geen periode.",
+      "client": "Klant",
+      "internalRecipients": "Interne ontvangers",
+      "internalRecipientsHint": "Alleen gebruikers die dit rapport zelf mogen zien, kunnen worden toegevoegd.",
+      "noEligibleUsers": "Geen gebruiker in deze werkruimte mag dit rapport ontvangen.",
+      "contactRecipients": "Klantcontacten",
+      "noContacts": "Kies een klant om contacten te selecteren.",
+      "contactsNotAllowed": "Dit rapport kan niet met klantcontacten worden gedeeld.",
+      "formats": "Bijlagen",
+      "includeLink": "Voeg een link naar het live rapport toe (alleen interne ontvangers)"
+    },
+    "actions": {
+      "cancel": "Annuleren",
+      "save": "Planning opslaan",
+      "sendNow": "Nu verzenden",
+      "pause": "Pauzeren",
+      "resume": "Hervatten",
+      "edit": "Bewerken",
+      "delete": "Verwijderen"
+    },
+    "pausedReason": {
+      "manual": "Handmatig gepauzeerd",
+      "ownerMissing": "De eigenaar van deze planning bestaat niet meer.",
+      "ownerInactive": "De eigenaar van deze planning is gedeactiveerd.",
+      "ownerLostPermission": "De eigenaar mag dit rapport niet meer lezen.",
+      "ownerLostClientAccess": "De eigenaar heeft geen toegang meer tot de klanten in dit rapport.",
+      "tierNotIncluded": "Dit rapport zit niet meer in het abonnement van de werkruimte.",
+      "productNotIncluded": "Dit rapport hoort niet meer bij het product van de werkruimte.",
+      "ownerRefusedMidRun": "Het rapport kon niet voor de eigenaar lopen, dus er is niets verzonden.",
+      "tooManyFailures": "De bezorging is te vaak op rij mislukt."
+    },
+    "errors": {
+      "loadFailed": "Geplande rapporten konden niet worden geladen.",
+      "saveFailed": "De planning kon niet worden opgeslagen.",
+      "recipientRefused": "Een ontvanger kan dit rapport niet ontvangen: {{reason}}",
+      "notOwner": "Alleen de eigenaar van de planning of een beheerder kan deze wijzigen."
     }
   }
 }
