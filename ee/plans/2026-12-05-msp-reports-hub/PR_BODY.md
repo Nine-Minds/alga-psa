@@ -9,9 +9,9 @@ the query string) so a report can be popped out, bookmarked or pasted to a colle
 ## What drives it
 
 One catalog — `packages/reporting/src/catalog/reportCatalog.ts` — is the single definition of every
-user-facing report: id, category, products, minimum tier, required permissions, kind (embedded or link),
-range mode, **client-scope behaviour** and **employee-scope behaviour**. The same entry decides three
-things, so "hidden" and "inaccessible" can never drift apart:
+user-facing report: id, category, products, minimum tier, required permissions, range mode,
+**client-scope behaviour** and **employee-scope behaviour**. The same entry decides three things, so
+"hidden" and "inaccessible" can never drift apart:
 
 - the hub list and its search corpus (`accessibleReports`, pure and client-safe),
 - the `/msp/reports/<id>` route (an inaccessible id returns the *same* `notFound()` as an unknown one),
@@ -27,12 +27,30 @@ Contract reports, Profitability, Spend by billing profile, Opportunity pipeline 
 Their existing locations keep working. The dashboard's "Reporting & Analytics" card now links to the hub
 instead of raising a "coming soon" toast.
 
-Every one of the 12 reports the hub **mounts** has a CSV button next to Print, exporting the loaded summary
-and tables for the current window and filters; the button stays disabled until an authorised payload has
-loaded, so there is no export path around the gate. The six `link`-kind entries — CSAT dashboard and
-analytics, Spend by billing profile and the inventory trio — open the screen that owns them, and that
-screen's export is unchanged by this card: Spend has its own CSV, while CSAT and the inventory trio still
-have Print only. Giving those four a CSV means working on the screens that own them, which is its own card.
+**All 18 reports are mounted in the hub** — none of them sends the reader off to another screen, which was
+the whole point of asking for a side list with the report alongside. The two CSAT screens were async server
+components, so their composition moved into self-fetching client views (`SurveyDashboardView`,
+`SurveyAnalyticsView`) that both `/msp/surveys/*` and the hub mount; the inventory trio, Profitability and
+Spend by billing profile are mounted as they are. A report that also has a richer screen keeps a quiet
+"Open on its own screen" link in the detail header — the Opportunities drill-through, and Ghost Usage's
+EE/AI triage lane, whose server actions live in `server/src` and so cannot be reached from a package. Spend
+by billing profile carries a client picker in the pane, because that report compares the profiles *within*
+one client and has no meaning until one is named.
+
+**One range control per report, in the header, in the URL.** Every report that takes a window now gets the
+hub's presets and custom span (`hostedRange`), and drops its own from/to form while hosted: SLA's selector,
+Profitability's Start/End/Apply, Spend's and the inventory trio's date pickers. The three reports whose
+window is not the reader's to choose — project hours (life-to-date), the contract book (live, revenue YTD)
+and the pipeline snapshot (open now, won this quarter, closing within 30 days) — say so in the header where
+the picker would be, instead of leaving a gap. Deferred revenue's month is the app's own `MonthSelect`
+rather than the browser's `<input type="month">`, the one control in the hub that was not the app's, and
+one that could be cleared out from under a month-scoped report.
+
+Every mounted report has a CSV button next to Print, exporting the loaded summary and tables for the
+current window and filters; the button stays disabled until an authorised payload has loaded, so there is
+no export path around the gate. This card adds the CSV documents the newly mounted reports needed (margin,
+write-offs, ghost usage, CSAT dashboard, CSAT analytics) and routes Spend's existing export through the
+same registration, so the hub's button and that screen's own Export produce the same file.
 
 ## Access changes — please read before deploying
 
@@ -88,6 +106,18 @@ No migration: every permission reuses an existing RBAC resource (`reports`, `tic
 Worth telling support that some roles will lose report visibility by design — items 1, 2, 3, 6 and 7 above
 are the ones a customer is most likely to notice — and worth a note on alga-2026-0003028 that the side-list
 layout, the pop-out and per-role report hiding shipped.
+
+## Operator review items from the round before
+
+- *"Can we display these here instead of linking, but keep the old locations?"* — done: the six
+  `link`-kind entries are mounted in the detail pane, and `/msp/surveys/dashboard`,
+  `/msp/surveys/analytics`, `/msp/inventory/{margin,write-offs,ghost-usage}` and the client billing view
+  are all unchanged.
+- *"Deferred revenue uses the wrong calendar picker"* — the native month input is gone, in the hub header
+  and in the report's own standalone control.
+- *"No date range picker in the SLA report or the Opportunity report"* — SLA now takes the hub's window
+  (and its actions filter by both bounds); the pipeline is a snapshot, so the header names the window it
+  covers rather than offering a control that would filter nothing.
 
 ## Out of scope
 
