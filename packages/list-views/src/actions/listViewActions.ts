@@ -241,8 +241,7 @@ export const listListViews = withAuth(async (
     if (!access.canRead) return cannotReadList();
     const { caps } = access;
 
-    const rows = await ListViewModel.listVisible(trx, tenant, definition.listKey, user.user_id);
-    const storedDefault = await ListViewModel.getDefaultViewId(trx, tenant, user.user_id, definition.listKey);
+    const { rows, storedDefault } = await ListViewModel.listVisibleWithDefault(trx, tenant, definition.listKey, user.user_id);
     // A default that has since become invisible (deleted, or made private by
     // someone else) simply stops being a default.
     const defaultViewId = storedDefault && rows.some((row) => row.view_id === storedDefault) ? storedDefault : null;
