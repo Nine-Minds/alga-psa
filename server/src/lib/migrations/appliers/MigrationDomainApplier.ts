@@ -154,6 +154,10 @@ export class MigrationDomainApplier {
         .where({ migration_job_id: migrationJobId, price_book_id: priceBook.priceBookId })
         .select('service_id');
       if (staged.length === 0) {
+        // A file can contain only blank-price proposals, which are blocked
+        // during preview. Verify their reviewed item identities before the
+        // empty revision is finalized, while preserving linked item rows.
+        const itemOnlyIds = await this.assertReviewedPriceBookOutcome(trx, migrationJobId, latestJob, context.configuration);
         const validPriceRows = await tx.table('migration_staged_records')
           .where({ migration_job_id: migrationJobId, entity_type: 'catalog_prices', validation_state: 'valid' })
           .select('payload');
@@ -162,8 +166,7 @@ export class MigrationDomainApplier {
           return payload?.rate_minor == null;
         });
 
-        if (itemOnly) {
-          const itemOnlyIds = await this.assertReviewedPriceBookOutcome(trx, migrationJobId, latestJob, context.configuration);
+        if (itemOnly || itemOnlyIds.size > 0) {
           const createdItems = await tx.table('migration_record_outcomes as outcome')
             .join('migration_staged_records as staged', 'staged.migration_staged_record_id', 'outcome.migration_staged_record_id')
             .where('outcome.migration_job_id', migrationJobId)
@@ -307,6 +310,31 @@ export class MigrationDomainApplier {
     const expectedPriceIds = new Set<string>();
     const itemOnlyIds = new Set<string>();
     for (const reviewed of catalog.rows ?? []) {
+      if (reviewed.code === 'CATALOG_PRICE_REQUIRED' ||
+          (reviewed.outcome === 'invalid' && reviewed.newRateMinor == null && reviewed.itemAction === 'create')) {
+        const record = priceRecordByPackageId.get(String(reviewed.packageRecordId)) as any;
+        if (!record) throw new Error('A reviewed import row is missing. Re-preview before publishing.');
+        const payload = typeof record.payload === 'string' ? JSON.parse(record.payload) : record.payload;
+        const itemRef = payload?.product_package_record_id ?? payload?.service_package_record_id;
+        if (!itemRef) continue;
+        const entityType = payload?.product_package_record_id ? 'products' : 'services';
+        const itemRecord = await tx.table('migration_staged_records')
+          .where({ migration_job_id: migrationJobId, entity_type: entityType, package_record_id: itemRef })
+          .first('migration_staged_record_id');
+        const itemOutcomes = itemRecord ? await tx.table('migration_record_outcomes')
+          .where({ migration_job_id: migrationJobId, migration_staged_record_id: itemRecord.migration_staged_record_id })
+          .orderBy('attempt', 'desc').select('action', 'target_entity_id') : [];
+        const itemOutcome = itemOutcomes[0];
+        const createdHere = itemOutcomes.some((attempt: any) =>
+          attempt.action === 'created' && attempt.target_entity_id === itemOutcome?.target_entity_id);
+        if (!itemOutcome?.target_entity_id ||
+            (reviewed.itemAction === 'create' && !createdHere) ||
+            (reviewed.matchedItemId && String(itemOutcome.target_entity_id) !== String(reviewed.matchedItemId))) {
+          throw new Error('A proposed new catalog item resolved to a different match after review. Re-preview before publishing.');
+        }
+        itemOnlyIds.add(String(itemOutcome.target_entity_id));
+        continue;
+      }
       // An unchanged price still gets a dated row in the new book unless it is already published there.
       if (!['update', 'create', 'unchanged'].includes(String(reviewed.outcome)) || reviewed.alreadyApplied) continue;
       const record = priceRecordByPackageId.get(String(reviewed.packageRecordId)) as any;

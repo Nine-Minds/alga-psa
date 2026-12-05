@@ -195,6 +195,51 @@ describe('QuoteLineItemsEditor phase/section field', () => {
   });
 });
 
+describe('QuoteLineItemsEditor quote-currency price commit', () => {
+  afterEach(cleanup);
+
+  const unresolved = (id = 'unpriced'): DraftQuoteItem => ({
+    ...draftItem(id, 'Unpriced item', ''), unit_price: 0, needs_price: true,
+  });
+
+  const enterPrice = (currencyCode: string, value: string) => {
+    const onChange = vi.fn();
+    const screen = render(
+      <QuoteLineItemsEditor items={[unresolved()]} currencyCode={currencyCode} onChange={onChange} />,
+    );
+    fireEvent.click(screen.getByText('Set price'));
+    const input = screen.container.querySelector('input[inputmode="decimal"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { value } });
+    fireEvent.blur(input);
+    return onChange;
+  };
+
+  it('commits a deliberately entered JPY amount in yen minor units', () => {
+    const onChange = enterPrice('JPY', '1700');
+    expect(onChange.mock.calls.at(-1)?.[0][0]).toMatchObject({ unit_price: 1700, needs_price: false });
+  });
+
+  it.each(['CAD', 'USD'])('keeps two-decimal inputs for %s', (currency) => {
+    const onChange = enterPrice(currency, '17.25');
+    expect(onChange.mock.calls.at(-1)?.[0][0]).toMatchObject({ unit_price: 1725, needs_price: false });
+  });
+
+  it.each(['', 'not a price'])('keeps an unresolved item when the entered value is %j', (value) => {
+    const onChange = enterPrice('JPY', value);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('does not resolve a price on an untouched blur', () => {
+    const untouchedChange = vi.fn();
+    const untouched = render(
+      <QuoteLineItemsEditor items={[unresolved()]} currencyCode="JPY" onChange={untouchedChange} />,
+    );
+    fireEvent.click(untouched.getByText('Set price'));
+    fireEvent.blur(untouched.container.querySelector('input[inputmode="decimal"]') as HTMLInputElement);
+    expect(untouchedChange).not.toHaveBeenCalled();
+  });
+});
+
 describe('QuoteLineItemsEditor missing quote price', () => {
   afterEach(() => cleanup());
 

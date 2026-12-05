@@ -38,6 +38,7 @@ import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { activateDuePriceBookItems, onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
 import {
   latestEffectivePriceRowsIncludingRetiredByCurrency,
+  priceBookCreatedCatalogItemIds,
   primaryCurrencyFromEffectiveRows,
 } from '../lib/catalog/publishedPriceBookRows';
 import { getTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
@@ -136,17 +137,6 @@ function serviceActionErrorFrom(error: unknown): ServiceActionError | null {
   }
 
   return null;
-}
-
-function buildHasCurrencyPricesSubquery(
-  facade: ReturnType<typeof tenantDb>,
-): Knex.QueryBuilder {
-  const subquery = facade.subquery('service_prices as sp2')
-    .select('sp2.service_id')
-    .whereRaw('?? = ??', ['sp2.service_id', 'sc.service_id']);
-  onlyPublishedPriceBookRows(subquery, 'sp2');
-
-  return facade.tenantWhereColumn(subquery, 'sp2.tenant', 'sc.tenant');
 }
 
 async function publishServiceCatalogSearchEvent(
@@ -310,7 +300,7 @@ export const searchServiceCatalogForPicker = withAuth(async (
     const currencyCode = options.currency_code.trim().toUpperCase();
     const today = todayCalendarDate();
     const serviceIds = rows.map((row) => row.service_id);
-    const [tenantCurrency, currencyPriceIds, effectivePriceRows] = await Promise.all([
+    const [tenantCurrency, currencyPriceIds, effectivePriceRows, importedItemIds] = await Promise.all([
       getTenantDefaultCurrency(trx, tenant),
       facade.table('service_prices')
         .whereIn('service_id', serviceIds)
@@ -322,6 +312,7 @@ export const searchServiceCatalogForPicker = withAuth(async (
         .where('effective_date', '<=', today)
         .modify((builder) => onlyPublishedPriceBookRows(builder, 'service_prices'))
         .select('service_id', 'currency_code', 'rate', 'effective_date', 'display_order', 'is_retired'),
+      priceBookCreatedCatalogItemIds(trx, tenant, serviceIds),
     ]);
     const hasCurrencyPrices = new Set(currencyPriceIds.map((row: any) => String(row.service_id)));
     const latestByCurrency = latestEffectivePriceRowsIncludingRetiredByCurrency(effectivePriceRows as any[], today);
@@ -335,6 +326,7 @@ export const searchServiceCatalogForPicker = withAuth(async (
       // only when no effective primary row assigns it to another currency.
       if (!exact && currencyCode === tenantCurrency
         && (!primaryCurrency || primaryCurrency === currencyCode)
+        && !importedItemIds.has(String(item.service_id))
         && item.default_rate != null) {
         currencyRate = Number(item.default_rate);
       }

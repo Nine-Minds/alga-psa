@@ -369,7 +369,12 @@ export async function planCatalogPrices(
           rows.push({ ...base, outcome: dependency.outcome === 'conflict' ? 'conflict' : 'unmatched', code: 'CATALOG_PRICE_ITEM_BLOCKED', message });
           addBlock(row, 'CATALOG_PRICE_ITEM_BLOCKED', message);
         } else {
-          rows.push({ ...base, outcome: 'unchanged', itemAction: 'create', message: 'New item will be created without a price.' });
+          const message = 'A new catalog item needs at least one price to be imported. Add a price, or import the item separately before adding its price.';
+          rows.push({ ...base, outcome: 'invalid', code: 'CATALOG_PRICE_REQUIRED', itemAction: 'create', message });
+          // Reject this price proposal while leaving the linked catalog-item
+          // record actionable. This preserves the import's item-only behavior;
+          // its provisional default_rate is not a published price.
+          blocks.push({ entityType: 'catalog_prices', packageRecordId: row.packageRecordId, code: 'CATALOG_PRICE_REQUIRED', message });
         }
       } else {
         const message = resolution.outcome === 'ambiguous'

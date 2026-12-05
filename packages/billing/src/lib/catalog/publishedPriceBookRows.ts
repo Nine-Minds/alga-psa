@@ -23,6 +23,39 @@ export function publishedServicePriceRows(conn: Knex | Knex.Transaction, tenant:
     .modify((query) => onlyPublishedPriceBookRows(query, 'service_prices'));
 }
 
+/** Tenant-facade query for items introduced by a price-book import. */
+export function buildPriceBookCreatedCatalogItemQuery(
+  db: ReturnType<typeof tenantDb>,
+  serviceIds?: string[],
+): Knex.QueryBuilder {
+  return db.tenantJoin(
+    db.table('migration_record_outcomes as outcome'),
+    'migration_jobs as job',
+    'outcome.migration_job_id',
+    'job.migration_job_id',
+  )
+    .whereNotNull('job.price_book_id')
+    .where({ 'outcome.action': 'created' })
+    .whereIn('outcome.target_entity_type', ['product', 'service'])
+    .whereNotNull('outcome.target_entity_id')
+    .modify((builder) => {
+      if (serviceIds) builder.whereIn('outcome.target_entity_id', serviceIds);
+    })
+    .distinct('outcome.target_entity_id')
+    .select('outcome.target_entity_id');
+}
+
+/** Items introduced by a price-book import must not treat its provisional legacy mirror as a price. */
+export async function priceBookCreatedCatalogItemIds(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  serviceIds?: string[],
+): Promise<Set<string>> {
+  const query = buildPriceBookCreatedCatalogItemQuery(tenantDb(conn, tenant), serviceIds);
+  const rows = await query;
+  return new Set(rows.map((row: any) => String(row.target_entity_id)));
+}
+
 export interface EffectivePriceRow {
   service_id: string;
   currency_code: string;

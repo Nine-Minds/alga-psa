@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useMemo, useState } from 'react';
+import { fromMinorUnits } from '@alga-psa/core';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useBillingFrequencyOptions, useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -34,6 +35,7 @@ import {
   type DraftQuoteItem,
 } from './quoteLineItemDraft';
 import { isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
+import { minorUnitsToRateText, rateInputStep, rateTextToMinorUnits } from '../../../lib/currency/rateInput';
 
 interface InlineEditableValueProps {
   displayValue: string;
@@ -355,7 +357,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
   };
 
   const formatMoney = (minorUnits: number): string => (
-    formatCurrency((minorUnits || 0) / 100, currencyCode)
+    formatCurrency(fromMinorUnits(minorUnits || 0, undefined, currencyCode), currencyCode)
   );
 
   const updateItem = (localId: string, patch: Partial<DraftQuoteItem>) => {
@@ -675,17 +677,17 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                 displayValue={item.needs_price
                   ? t('quoteLineItems.labels.setPrice', { defaultValue: 'Set price' })
                   : formatMoney(item.unit_price)}
-                editValue={(item.unit_price / 100).toFixed(2)}
+                editValue={minorUnitsToRateText(item.unit_price, currencyCode)}
                 type="number"
                 min="0"
-                step="0.01"
+                step={rateInputStep(currencyCode)}
                 disabled={disabled}
                 highlight={item.needs_price}
                 onCommit={(value, edited) => {
                   if (!edited) return;
                   const parsed = Number(value.trim());
                   if (!value.trim() || !Number.isFinite(parsed) || parsed < 0) return;
-                  updateItem(item.local_id, { unit_price: Math.round(parsed * 100), needs_price: false });
+                  updateItem(item.local_id, { unit_price: rateTextToMinorUnits(value.trim(), currencyCode), needs_price: false });
                 }}
               />
               {item.needs_price && (
