@@ -155,6 +155,10 @@ export default async function RootLayout({
     || pathname.includes('/auth/client-portal')
     || headersList.get('x-client-portal-theme-context') === '1';
 
+  // The locale needs only the request, so it starts with the tenant lookup instead of after the portal
+  // branding and theme reads.
+  const localeRequest = getServerLocale();
+  localeRequest.catch(() => undefined); // surfaced where it is awaited below
   const tenant = await getCurrentTenant();
 
   let brandingStyles = '';
@@ -187,7 +191,7 @@ export default async function RootLayout({
   // The three reads are independent once the tenant is known, so they overlap.
   const [theme, locale, initialFeatureFlags] = await Promise.all([
     themeRequest,
-    getServerLocale(),
+    localeRequest,
     resolveCapabilityBootstrap(tenant ?? null),
   ]);
 
