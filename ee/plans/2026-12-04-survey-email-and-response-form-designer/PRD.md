@@ -215,6 +215,22 @@ In a survey form: exactly one, required, not deletable, not hideable, not condit
 any position, bottom included. Enforced twice: `validateSurveyFormSchema` in the package (so a
 hand-posted schema cannot violate it) and the builder host constraints (so the UI never offers it).
 
+"Never offers it" is load-bearing, not decoration. A refusal the designer still lets the author
+produce is a dead end: adding a second score made every debounced autosave fail, and the
+obligatory-block rule hid the delete button on the block just added, so only undo got the author
+out. The host therefore:
+
+- drops the `rating` palette entry while the form already holds one
+  (`FormBuilderHost.paletteEntryAvailable`, which also keeps the never-servable `file-upload` out),
+  and offers it again if a form somehow has none;
+- hides the inspector's duplicate button for a rating element
+  (`FormElementConstraints.canDuplicate`, new alongside `canDelete` / `canCondition` /
+  `canMakeOptional`);
+- marks only the **obligatory** block — the first rating element in form order — undeletable, so a
+  document that arrived with two is still escapable;
+- shows the refusing action's own (localized) message as the save notice's detail, rather than the
+  bare "Failed to save the form."
+
 ### B3 — one source of truth for the rating configuration
 
 The **rating element in the published form version** is canonical. `survey_templates.rating_type`,
@@ -301,6 +317,25 @@ the last group.
 All MSP and public UI strings go through `t()` with translations; interactive elements carry
 kebab-case ids.
 
+Two seams the `t()` rule alone does not cover, because what they produce is *stored* or crosses the
+server boundary as text:
+
+- **Stored wording.** A template's question, comment label, thank-you line and every score label are
+  read by the client, in the email and on the respond page. The settings form used to pre-fill them
+  from the locale files; now that the form lives in the designer, `createSurveyTemplate` is the only
+  writer left, so it resolves them with `getServerTranslation` —
+  `settings.form.defaults.{promptText,commentPrompt,thankYouText}` and
+  `rating.defaults.<scale>.<score>` — before zod's English defaults can stand. The resolver is
+  threaded through `buildDefaultSurveyFormSchema` and `applySurveyTemplateSettingsToForm`, so a
+  scale change re-words the labels in the same language. Outside a request scope the translator
+  falls back to the default locale and a missing key to English; never a throw.
+- **The publish pre-flight.** `withAuth` localizes a returned `actionError` through its `messageKey`,
+  but a pre-flight list is not a refusal, so `validateSurveyFormForPublishAction` translates its own
+  messages (every issue already carries a key via `describeSurveyFormIssue`). The headline above them
+  comes from the host: `FormBuilderPublishHost.blockedMessage`, which the survey host fills with
+  `settings.form.publishBlocked` — the designer's default sentence points at a service-request
+  definition page a survey template does not have.
+
 ## Part C — scale-aware negative threshold
 
 Today `NEGATIVE_RATING_THRESHOLD = 2` regardless of scale, in two places:
@@ -324,8 +359,11 @@ template today, and from the pinned form version from group 3 on (A1). The dashb
 1. `surveyService.ts:102` `appendDebug` appends to a local `survey-debug.log` on every send,
    including the contact's email address. Removed, with every call site.
 2. `TemplateForm.tsx:150`: an effect keyed on rating type/scale resets the labels text to the
-   defaults and runs on mount, overwriting saved custom labels when a template is opened. It now
-   resets only on an actual change of type or scale (previous-value ref).
+   defaults and runs on mount, overwriting saved custom labels when a template is opened. Settled by
+   construction rather than guarded: the rating marks, the scale and the per-score wording are the
+   form's now, edited in the designer, so the settings form holds no copy of them to overwrite and
+   the effect is gone. The B8 migration carries the stored labels into the form (operator note D.2
+   allows either route).
 3. `SurveyResponsePage.tsx:185` ignores the template's `comment_prompt` and shows a fixed label. It
    reads `invitation.template.commentPrompt`, which the token service already delivers. (The B8
    migration carries the stored prompt into the form, so the designer keeps it too.)
@@ -392,3 +430,20 @@ plan's wording had to be resolved one way or the other. Nothing here reopens a c
   a pure function over (schema, answers) pairs and the service reads the most recent 2 000 matching
   responses for it: the answer keys are the author's and the option lists live in the versions, so a
   jsonb query would have to join a schema to its own answers for no gain in a dashboard panel.
+- **A second score is never offered (review finding).** The schema half of B2 was right and the UI
+  half was not: the survey palette still carried a `rating` entry and the inspector's duplicate
+  button was ungated, while `surveyElementConstraints` reported `canDelete: false` for *every* rating
+  element. An author who clicked "Rating" therefore got a block they could not delete and a document
+  every autosave refused with a generic "Failed to save the form." The palette entry is now gated on
+  the form's contents (`paletteEntryAvailable`), duplication is gated per element
+  (`canDuplicate`), only the first rating element is undeletable, and a refused save shows the
+  action's own message.
+- **The create path decides the stored language (review finding).** With the settings form trimmed
+  to name/default/enabled, nothing sent the prompts any more and zod's English defaults stood, so a
+  German MSP's clients would have read an English question and "Very Poor / Poor / Average" under the
+  email's tiles — labels that this change made *visible* rather than `title` text. `createSurveyTemplate`
+  now resolves the prompts and the score labels through `getServerTranslation` before parsing (B11).
+- **The publish pre-flight speaks the author's language, in survey words (review finding).** The
+  action translated nothing and the designer's generic headline told a survey author to "Fix what the
+  definition page reports" — service-request wording on a screen with no definition page. The action
+  localizes its list; the host supplies the headline (B11).

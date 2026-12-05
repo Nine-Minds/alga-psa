@@ -88,7 +88,7 @@
       "F015"
     ],
     "implemented": true,
-    "description": "Defects: surveyService no longer imports appendFileSync and no source line writes survey-debug.log; TemplateForm opened with saved custom labels keeps them on mount and only resets them when the rating type or scale is actually changed; SurveyResponsePage labels the comment box with the template's commentPrompt and falls back to the translated default when it is empty (packages/surveys/src/components/surveyTemplateDefects.test.tsx + a source guard in surveyEmailTemplate.test.ts)"
+    "description": "Defects: surveyService no longer imports appendFileSync and no source line writes survey-debug.log; TemplateForm has no rating settings of its own left to overwrite, so opening a template with saved custom labels cannot reseed them; SurveyResponsePage labels the comment box with the template's commentPrompt and falls back to the translated default when it is empty (packages/surveys/src/components/surveyTemplateDefects.test.tsx + a source guard in surveyEmailTemplate.test.ts)"
   },
   {
     "id": "T010",
@@ -155,7 +155,7 @@
       "F031"
     ],
     "implemented": true,
-    "description": "Submit: answers are validated server-side against the pinned schema (a missing required answer, a hidden-field answer and an option not in the list are each refused), a prefilled rating saves nothing until Submit, a second submit on the same token is refused, and the rating / comment columns plus answers jsonb, form_version_id and rating_scale are all written from the pinned version"
+    "description": "Submit: answers are validated server-side against the pinned schema (a missing required answer, a hidden-field answer and an option not in the list are each refused), a prefilled rating saves nothing until Submit, a second submit on the same token is refused, and the rating / comment columns plus answers jsonb, form_version_id and rating_scale are all written from the pinned version - the last against a real migrated database, with a pinned version whose scale (10) differs from the template's column (5), so a rating the template would refuse is accepted and the stored rating_scale is the version's (server/src/services/surveyResponseActions.db.test.ts)"
   },
   {
     "id": "T017",
@@ -185,5 +185,25 @@
     ],
     "implemented": true,
     "description": "survey_form_versions is a registered tenant table: tenantTableMetadata and the migration metadata both scope it to the tenant (unregistered, every tenantDb().table('survey_form_versions') throws, so every survey send and every respond-page load dies), the deletion manifest carries it and the computed order clears it before survey_templates, and it is in the literal the deletion workflow runs (server/src/test/unit/temporal/surveyFormVersionsTenantDeletionOrder.test.ts)"
+  },
+  {
+    "id": "T020",
+    "commitGroup": "rating-element-storage",
+    "featureIds": [
+      "F024"
+    ],
+    "implemented": true,
+    "description": "The rating block's invariants on the side the author touches (server/src/components/surveys/SurveyFormBuilder.test.tsx): the palette offers no 'rating' tile while the form holds one and offers it again when it holds none, never offers a file upload, the obligatory block has neither a duplicate nor a delete button while a plain question has both, a stray second rating stays deletable (packages/surveys surveyFormSchema.test.ts), and a refused save names the rule it broke"
+  },
+  {
+    "id": "T021",
+    "commitGroup": "designer-response-page",
+    "featureIds": [
+      "F034",
+      "F035",
+      "F036"
+    ],
+    "implemented": true,
+    "description": "Nothing the designer stores or says reaches a client in the wrong language (server/src/test/unit/surveyDesignerLanguage.test.ts): a new template created under a German translator stores German prompts and German score labels in its form, a caller's own wording still wins, the publish pre-flight reports a broken form in German, and all three degrade to English rather than throwing when no translator is in scope. server/src/components/surveys/SurveyFormBuilder.test.tsx pins the survey publish-blocked wording so no service-request definition page is named on a survey screen"
   }
 ]

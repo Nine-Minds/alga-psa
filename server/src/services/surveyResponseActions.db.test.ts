@@ -110,7 +110,35 @@ async function fixture(kind: 'ticket' | 'project') {
     [`${kind}_id`]: subjectId, client_id: clientId, contact_id: contactId,
     survey_token_hash: token.hashedToken, token_expires_at: new Date(Date.now() + 3600000), sent_at: new Date(Date.now() - 60000),
   });
-  return { tenant, otherTenant, subjectId, clientId, contactId, invitationId, token: token.plainToken };
+  return { tenant, otherTenant, subjectId, clientId, contactId, templateId, invitationId, token: token.plainToken };
+}
+
+// A published version, pinned on the invitation. The version's scale differs
+// from the template's column on purpose: what the visitor is asked, what the
+// submit accepts and what lands on the response all come from the version the
+// invitation pinned, never from the template's current settings (A1).
+async function pinPublishedForm(f: { tenant: string; templateId: string; invitationId: string }) {
+  const trx = state.trx!;
+  const schema = {
+    fields: [
+      { key: 'score', type: 'rating', label: 'How did the visit go?', required: true,
+        rating: { type: 'emojis', scale: 10, labels: { '9': 'Delighted' } } },
+      { key: 'follow_up', type: 'short-text', label: 'What should we keep doing?', required: true },
+      { key: 'comment', type: 'long-text', label: 'Anything else?', required: false,
+        binding: { surveyResponseColumn: 'comment' } },
+    ],
+    settings: { successMessage: 'Thanks!' },
+  };
+  const [version] = await trx('survey_form_versions')
+    .insert({ tenant: f.tenant, template_id: f.templateId, version_number: 1,
+      form_schema_snapshot: JSON.stringify(schema) })
+    .returning('version_id');
+  const versionId = (version as { version_id: string }).version_id;
+  await trx('survey_templates').where({ tenant: f.tenant, template_id: f.templateId })
+    .update({ form_schema: JSON.stringify(schema), published_version_id: versionId });
+  await trx('survey_invitations').where({ tenant: f.tenant, invitation_id: f.invitationId })
+    .update({ form_version_id: versionId });
+  return { versionId, schema };
 }
 
 describe.each(['ticket', 'project'] as const)('%s survey response persistence', kind => {
@@ -210,6 +238,42 @@ describe.each(['ticket', 'project'] as const)('%s survey response persistence', 
     await state.trx!('users').where({ user_id: userId }).update({ tenant: f.otherTenant });
     expect((await SurveyAnalyticsService.getResponsesPage(state.trx!, f.tenant)).items[0].technicianName).toBeNull();
     expect((await getSurveyFilterOptions()).technicians).toEqual([]);
+  });
+  it('stores every answer against the pinned version, and refuses one the version does not accept', async () => {
+    const f = await fixture(kind);
+    const { versionId } = await pinPublishedForm(f);
+
+    // The pinned version asks for a follow-up; leaving it out is refused, and
+    // the invitation is still answerable.
+    expect(await submitSurveyResponse({ token: f.token, rating: 9 })).toHaveProperty('actionError');
+    expect(await state.trx!('survey_responses').select('*')).toHaveLength(0);
+    expect(await state.trx!('survey_invitations').where({ invitation_id: f.invitationId }).first())
+      .toMatchObject({ responded: false });
+
+    expect(await submitSurveyResponse({
+      token: f.token,
+      // Outside the template column's scale of 5, inside the pinned version's 10.
+      rating: 9,
+      comment: '  Smooth visit  ',
+      answers: { follow_up: 'Keep the same technician' },
+    })).toHaveProperty('responseId');
+
+    const [row] = await state.trx!('survey_responses').select('*');
+    expect(row).toMatchObject({
+      rating: 9,
+      comment: 'Smooth visit',
+      rating_scale: 10,
+      form_version_id: versionId,
+    });
+    const answers = typeof row.answers === 'string' ? JSON.parse(row.answers) : row.answers;
+    expect(answers).toEqual({
+      score: 9,
+      follow_up: 'Keep the same technician',
+      comment: 'Smooth visit',
+    });
+    // The template's own column is untouched by the answer.
+    expect(await state.trx!('survey_templates').where({ template_id: f.templateId }).first())
+      .toMatchObject({ rating_scale: 5 });
   });
   it('rejects an out-of-range rating without consuming the invitation', async () => {
     const f = await fixture(kind);

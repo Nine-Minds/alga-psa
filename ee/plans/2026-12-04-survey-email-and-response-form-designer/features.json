@@ -129,7 +129,7 @@
       "Part D item 2"
     ],
     "implemented": true,
-    "description": "TemplateForm's label-reset effect keeps a previous-value ref of (ratingType, ratingScale) and resets ratingLabelsText to the defaults only when one of them actually changes after mount, so opening a template with saved custom labels no longer overwrites them"
+    "description": "TemplateForm no longer holds a copy of the rating type, scale or per-score labels at all - the form owns them and the designer edits them - so the reset effect that overwrote saved custom labels on mount is gone rather than guarded, and the migration carries the stored labels into the form (operator note D.2 allows either route)"
   },
   {
     "id": "F015",
@@ -221,7 +221,7 @@
       "B2"
     ],
     "implemented": true,
-    "description": "Survey rating invariants enforced twice: validateSurveyFormSchema (exactly one rating element, required, no visibleWhen, not hideable, reorderable to any position) and the builder host constraints (not deletable, not hideable, not conditional in the UI) `validateSurveyFormSchema` + `enforceSurveyRatingInvariants` + `surveyElementConstraints` live in `packages/surveys/src/lib/surveyFormSchema.ts`; the builder honours the constraints through `FormBuilderHost.constraintsFor` (the survey host that supplies them arrives with the designer route, F028)."
+    "description": "Survey rating invariants enforced twice, so the UI never offers what the schema refuses: validateSurveyFormSchema (exactly one rating element, required, no visibleWhen, not hideable, reorderable to any position) and the builder host, which (a) drops the 'rating' palette entry while the form already holds one, through FormBuilderHost.paletteEntryAvailable, (b) hides the inspector's duplicate button for a rating element through the new FormElementConstraints.canDuplicate, and (c) marks only the *obligatory* block - the first rating element in form order - as undeletable, so a document that somehow holds two does not trap its author. A refused save shows the action's own message as the notice detail instead of the bare \"Failed to save the form.\""
   },
   {
     "id": "F025",
@@ -310,5 +310,33 @@
     ],
     "implemented": true,
     "description": "Per-question distribution analytics over choice answers (select, radio, checkbox) for a template's published versions, rendered in the surveys dashboard"
+  },
+  {
+    "id": "F034",
+    "commitGroup": "rating-element-storage",
+    "prdRefs": [
+      "B2",
+      "A2"
+    ],
+    "implemented": true,
+    "description": "createSurveyTemplate resolves the wording a new template starts from in the author's language before parsing: settings.form.defaults.{promptText,commentPrompt,thankYouText} from msp/surveys fill an omitted prompt instead of zod's English constants, and a RatingDefaultLabelResolver reading rating.defaults.<scale>.<score> fills every blank score label. buildDefaultSurveyFormSchema and applySurveyTemplateSettingsToForm both take the resolver, so a scale change through updateSurveyTemplate re-words the labels in the same language. Outside a request scope the translator falls back to the default locale and a missing key to English, never a throw. Without this the labels - now visible under the email's tiles rather than only in title text - would reach a German MSP's clients in English"
+  },
+  {
+    "id": "F035",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B11"
+    ],
+    "implemented": true,
+    "description": "validateSurveyFormForPublishAction translates its own list through getServerTranslation: the pre-flight is not a refusal, so withAuth's messageKey boundary never sees it, and every issue already carries a translated key via describeSurveyFormIssue. A missing locale file degrades to the English default rather than crashing the designer"
+  },
+  {
+    "id": "F036",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B11"
+    ],
+    "implemented": true,
+    "description": "FormBuilderPublishHost.blockedMessage lets a host word its own publish refusal; the survey host supplies settings.form.publishBlocked (\"Fix the questions below, then publish.\", 9 locales plus both pseudo-locales) instead of the designer's default sentence, which sends the author to a service-request definition page a survey template does not have"
   }
 ]
