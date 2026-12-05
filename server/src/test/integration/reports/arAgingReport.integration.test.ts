@@ -18,6 +18,12 @@ import { randomUUID } from 'node:crypto';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
 import { tenantDb } from '@alga-psa/db';
+import {
+  createAuthorizationBundle,
+  createBundleAssignment,
+  publishBundleRevision,
+  upsertBundleRule,
+} from '@alga-psa/authorization/bundles/service';
 
 vi.mock('server/src/lib/utils/getSecret', () => ({
   getSecret: vi.fn(async (_key: string, envVar?: string, fallback?: string) =>
@@ -100,6 +106,8 @@ describe('AR aging report (real DB)', () => {
   let clientA: string;
   let clientB: string;
   let clientC: string;
+  /** A user a published bundle limits to clients A and B. */
+  let restrictedUserId: string;
   let getArAgingReport: any;
   let FinancialService: any;
 
@@ -205,6 +213,50 @@ describe('AR aging report (real DB)', () => {
     // Client C: a second currency, which must never be added to client A's USD.
     await seedInvoice({ key: 'c-eur', clientId: clientC, daysPastDue: 45, total: 1500, currency: 'EUR' });
     await seedInvoice({ key: 'c-usd', clientId: clientC, daysPastDue: 45, total: 2500, currency: 'USD' });
+
+    // A voided invoice. Voiding keeps finalized_at and the gross total and
+    // zeroes credit_applied, and a void is refused once any payment exists, so
+    // by the net-of-payments formula alone this looks exactly like an unpaid
+    // bill — and would be dunned for, in print, at 6666.
+    await seedInvoice({ key: 'a-voided', clientId: clientA, daysPastDue: 20, total: 6666, status: 'cancelled' });
+
+    // A client-restricted reader: a published bundle limits the `client`
+    // resource to A and B, which is what both the report action and the REST
+    // endpoint resolve their client scope from.
+    restrictedUserId = await createUser(db, tenantId, {
+      email: `ar-restricted-${randomUUID().slice(0, 8)}@example.com`,
+      first_name: 'Rhoda',
+      last_name: 'Restricted',
+      user_type: 'internal',
+    });
+    const bundle = await createAuthorizationBundle(db, {
+      tenant: tenantId,
+      name: `ar-clients-ab-${randomUUID().slice(0, 6)}`,
+      actorUserId: userId,
+    });
+    await upsertBundleRule(db, {
+      tenant: tenantId,
+      bundleId: bundle.bundleId,
+      revisionId: bundle.revisionId,
+      resourceType: 'client',
+      action: 'read',
+      templateKey: 'selected_clients',
+      config: { selectedClientIds: [clientA, clientB] },
+      actorUserId: userId,
+    });
+    await publishBundleRevision(db as any, {
+      tenant: tenantId,
+      bundleId: bundle.bundleId,
+      revisionId: bundle.revisionId,
+      actorUserId: userId,
+    });
+    await createBundleAssignment(db, {
+      tenant: tenantId,
+      bundleId: bundle.bundleId,
+      targetType: 'user',
+      targetId: restrictedUserId,
+      actorUserId: userId,
+    });
 
     ({ getArAgingReport } = await import('@alga-psa/billing/actions/arAgingReportActions'));
     ({ FinancialService } = await import('server/src/lib/api/services/FinancialService'));
@@ -340,6 +392,38 @@ describe('AR aging report (real DB)', () => {
     expect(await getArAgingReport({ asOf: AS_OF })).toMatchObject({ permissionError: expect.any(String) });
   });
 
+  /**
+   * The defect this pins: a voided invoice keeps `finalized_at` and its gross
+   * total, loses its applied credit, and cannot have payments (the void is
+   * refused if any exist). Selecting on "finalized, non-prepayment, balance > 0"
+   * alone therefore reports it at full value, with a drill link, as money owed.
+   */
+  it('leaves a voided invoice out: the business already agreed it is not owed', async () => {
+    const report = await getArAgingReport({ asOf: AS_OF });
+    const rowA = clientRow(report, 'USD', clientA);
+
+    expect(rowA.invoices.map((invoice: any) => invoice.invoiceNumber)).not.toContain('AR-a-voided');
+    // The 20-day-past-due void would have landed in 1–30 at 6666.
+    expect(rowA.buckets.d1To30).toBe(2000);
+    expect(rowA.total).toBe(28500);
+  });
+
+  it('shows a client-restricted reader only their own clients', async () => {
+    currentUser = { user_id: restrictedUserId, tenant: tenantId, user_type: 'internal', roles: [] };
+    const report = await getArAgingReport({ asOf: AS_OF });
+
+    const clientIds = report.sections.flatMap((section: any) =>
+      section.clients.map((entry: any) => entry.clientId));
+    expect(clientIds).toContain(clientA);
+    expect(clientIds).toContain(clientB);
+    // Client C is outside the bundle's selected clients.
+    expect(clientIds).not.toContain(clientC);
+    // And the per-currency totals are of the narrowed rows only: client C held
+    // the tenant's only EUR invoice, so that section is gone entirely.
+    expect(report.sections.map((section: any) => section.currencyCode)).toEqual(['USD']);
+    expect(usdSection(report).total).toBe(28500 + 13500);
+  });
+
   it('never ages a future as-of date past today', async () => {
     const future = new Date(Date.now() + 30 * DAY_MS).toISOString().slice(0, 10);
     const report = await getArAgingReport({ asOf: future });
@@ -373,18 +457,97 @@ describe('AR aging report (real DB)', () => {
       expect(rowA.total_outstanding).toBe(28500);
     });
 
-    it('narrows a client-restricted caller and refuses a client outside their scope', async () => {
+    it('leaves a voided invoice out of the endpoint too', async () => {
+      const service = new FinancialService();
+      const context = { userId, tenant: tenantId, user: currentUser };
+      const { runWithTenant } = await import('@alga-psa/db');
+      const response = await runWithTenant(tenantId, () => service.getAgingReport(clientA, context));
+      const row = response.data.clients.find((entry: any) => entry.client_id === clientA);
+      // Client A's eight live invoices total 28500; the void would add 6666.
+      expect(row.total_outstanding).toBe(28500);
+    });
+
+    it('answers an unrestricted caller for every client', async () => {
       const service = new FinancialService();
       const context = { userId, tenant: tenantId, user: currentUser };
       const { runWithTenant } = await import('@alga-psa/db');
 
-      // This tenant publishes no bundle assignment, so the caller is unrestricted
-      // and sees every client — the narrowing is a no-op rather than a denial.
+      // This caller has no bundle assignment, so the narrowing is a no-op
+      // rather than a denial — the property the restricted cases contrast with.
       const response = await runWithTenant(tenantId, () => service.getAgingReport(undefined, context));
       const clientIds = response.data.clients.map((entry: any) => entry.client_id);
       expect(clientIds).toContain(clientA);
       expect(clientIds).toContain(clientB);
       expect(clientIds).toContain(clientC);
+    });
+
+    /**
+     * The endpoint had no client-scope narrowing at all: a restricted caller,
+     * or an API key acting for one, could read every client's receivables by
+     * asking for the whole report, or name any client_id directly.
+     */
+    it('narrows a client-restricted caller to their own clients', async () => {
+      const service = new FinancialService();
+      const restrictedUser = {
+        user_id: restrictedUserId,
+        tenant: tenantId,
+        user_type: 'internal',
+        roles: [],
+      };
+      const { runWithTenant } = await import('@alga-psa/db');
+      const response = await runWithTenant(tenantId, () =>
+        service.getAgingReport(undefined, { userId: restrictedUserId, tenant: tenantId, user: restrictedUser }));
+
+      const clientIds = response.data.clients.map((entry: any) => entry.client_id);
+      expect(clientIds).toContain(clientA);
+      expect(clientIds).toContain(clientB);
+      expect(clientIds).not.toContain(clientC);
+      // The report summary is of the narrowed rows only.
+      expect(response.data.summary.grand_total).toBe(
+        response.data.clients.reduce((sum: number, entry: any) => sum + entry.total_outstanding, 0),
+      );
+    });
+
+    it('refuses a client-restricted caller who names a client outside their scope', async () => {
+      const service = new FinancialService();
+      const restrictedUser = {
+        user_id: restrictedUserId,
+        tenant: tenantId,
+        user_type: 'internal',
+        roles: [],
+      };
+      const { runWithTenant } = await import('@alga-psa/db');
+      await expect(
+        runWithTenant(tenantId, () =>
+          service.getAgingReport(clientC, { userId: restrictedUserId, tenant: tenantId, user: restrictedUser })),
+      ).rejects.toThrow(/Permission denied/);
+
+      // A client inside their scope still answers.
+      const allowed = await runWithTenant(tenantId, () =>
+        service.getAgingReport(clientA, { userId: restrictedUserId, tenant: tenantId, user: restrictedUser }));
+      expect(allowed.data.clients.map((entry: any) => entry.client_id)).toEqual([clientA]);
+    });
+
+    /**
+     * An API key's context carries its owning user with `apiKeyId` stamped on
+     * (apiMiddleware), so key traffic resolves to the same subject and is
+     * narrowed the same way — a key cannot read past its owner's clients.
+     */
+    it('narrows an API key acting for a client-restricted user', async () => {
+      const service = new FinancialService();
+      const { runWithTenant } = await import('@alga-psa/db');
+      const keyUser = {
+        user_id: restrictedUserId,
+        tenant: tenantId,
+        user_type: 'internal',
+        roles: [],
+        apiKeyId: randomUUID(),
+      };
+      const response = await runWithTenant(tenantId, () =>
+        service.getAgingReport(undefined, { userId: restrictedUserId, tenant: tenantId, user: keyUser }));
+      const clientIds = response.data.clients.map((entry: any) => entry.client_id);
+      expect(clientIds).toContain(clientA);
+      expect(clientIds).not.toContain(clientC);
     });
   });
 });

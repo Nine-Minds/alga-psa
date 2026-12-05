@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildArAgingSections,
+  isArNonReceivableStatus,
   reportAgingBucketFor,
   type ArAgingReportInvoice,
 } from '@alga-psa/shared/billingClients/billingProfileAr';
@@ -140,5 +141,26 @@ describe('buildArAgingSections', () => {
       AS_OF,
     );
     expect(section.clients[0].clientName).toBe('client-1');
+  });
+});
+
+/**
+ * A voided invoice keeps its finalized_at and its gross total and loses its
+ * applied credit, and a void is refused outright once a payment exists — so by
+ * the total − credit − payments formula alone it looks exactly like a fresh
+ * unpaid bill. Both AR aging paths therefore ask this question in SQL, and this
+ * is the list they ask it with.
+ */
+describe('isArNonReceivableStatus', () => {
+  it('recognises every spelling a voided invoice is stored under, in any case', () => {
+    for (const status of ['cancelled', 'canceled', 'void', 'voided', 'Cancelled', 'VOID', ' Voided ']) {
+      expect(isArNonReceivableStatus(status)).toBe(true);
+    }
+  });
+
+  it('leaves the statuses that are still owed alone', () => {
+    for (const status of ['sent', 'overdue', 'partially_applied', 'pending', 'paid', '', null, undefined]) {
+      expect(isArNonReceivableStatus(status)).toBe(false);
+    }
   });
 });

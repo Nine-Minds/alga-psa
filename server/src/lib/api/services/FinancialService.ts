@@ -26,6 +26,7 @@ import {
   clearDefaultPaymentMethod,
   resolvePaymentBillingProfileId,
 } from '@alga-psa/shared/billingClients/billingProfilePayments';
+import { whereInvoiceIsReceivable } from '@alga-psa/shared/billingClients/billingProfileAr';
 import { auditLog } from '../../logging/auditLog';
 import { InvoiceService } from './InvoiceService';
 
@@ -1367,12 +1368,14 @@ export class FinancialService extends BaseService<ITransaction> {
    * "Outstanding" is the one definition the whole product ages on (see
    * `shared/billingClients/billingProfileAr.ts`): a finalized, non-prepayment
    * invoice whose total, less applied credit and less completed payments, is
-   * still above zero. Reading `status IN ('sent','overdue')` and ignoring
-   * payments reported money as owed that had already been paid, which is not a
-   * number a collector can act on. An unreadable due date is treated as
-   * current rather than as 90+ days overdue: `invoices.due_date` is NOT NULL
-   * today, so this only guards against the date arithmetic on a null silently
-   * becoming an accusation.
+   * still above zero, and which has not been voided. Reading
+   * `status IN ('sent','overdue')` and ignoring payments reported money as owed
+   * that had already been paid, which is not a number a collector can act on;
+   * dropping the status gate entirely would admit voided invoices, which keep
+   * their gross total, so the receivable test is explicit instead. An
+   * unreadable due date is treated as current rather than as 90+ days overdue:
+   * `invoices.due_date` is NOT NULL today, so this only guards against the date
+   * arithmetic on a null silently becoming an accusation.
    */
   async getAgingReport(
     clientId?: string,
@@ -1394,6 +1397,7 @@ export class FinancialService extends BaseService<ITransaction> {
       .andWhere(function nonPrepayment(this: Knex.QueryBuilder) {
         this.whereNull('i.is_prepayment').orWhere('i.is_prepayment', false);
       });
+    query = whereInvoiceIsReceivable(query, 'i');
 
     if (clientId) {
       query = query.where('i.client_id', clientId);

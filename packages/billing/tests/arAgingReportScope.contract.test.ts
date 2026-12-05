@@ -33,6 +33,9 @@ describe('AR aging report access and scope contract', () => {
   it('reads the canonical definition of an outstanding receivable', () => {
     expect(source).toContain("whereNotNull('i.finalized_at')");
     expect(source).toContain("this.whereNull('i.is_prepayment').orWhere('i.is_prepayment', false)");
+    // A voided invoice keeps finalized_at and its gross total, so the net-of-
+    // payments formula alone would dun the customer for it.
+    expect(source).toContain("whereInvoiceIsReceivable(query, 'i')");
     expect(source).toContain("where('status', 'completed')");
     expect(source).toContain('i.finalized_at < ((?::date + 1)::timestamp AT TIME ZONE ?)');
     expect(source).toContain('payment_date < ((?::date + 1)::timestamp AT TIME ZONE ?)');

@@ -311,6 +311,40 @@ export async function buildProfileStatement(
 // ============================================================================
 
 /**
+ * Statuses that mean "this invoice is not a receivable any more".
+ *
+ * Voiding an invoice sets `status = 'cancelled'` and leaves `finalized_at` and
+ * `total_amount` alone (invoiceVoidCore), while the credit reversal zeroes
+ * `credit_applied` and a void is refused outright once any payment exists. So a
+ * voided invoice has a full gross balance by the total − credit − payments
+ * formula, and an aging report that selects on the formula alone bills the
+ * customer, in print, for money the business already agreed it does not owe.
+ * `void`/`voided`/`canceled` are matched too, case-insensitively, the same way
+ * the previous-period reader spells this rule.
+ */
+export const AR_NON_RECEIVABLE_STATUSES = ['cancelled', 'canceled', 'void', 'voided'] as const;
+
+/** True when a stored invoice status means the invoice is no longer owed. */
+export const isArNonReceivableStatus = (status: string | null | undefined): boolean =>
+  typeof status === 'string' &&
+  (AR_NON_RECEIVABLE_STATUSES as readonly string[]).includes(status.trim().toLowerCase());
+
+/**
+ * Adds "and it has not been voided" to an invoice query, on `alias`.
+ *
+ * Shared by the AR aging report action and the REST aging endpoint so the two
+ * cannot drift on which invoices are still owed. NULL status is kept: it is a
+ * legacy row, not a void.
+ */
+export function whereInvoiceIsReceivable<T extends Knex.QueryBuilder>(query: T, alias = 'i'): T {
+  const placeholders = AR_NON_RECEIVABLE_STATUSES.map(() => '?').join(',');
+  return query.whereRaw(
+    `lower(trim(coalesce(??, ''))) not in (${placeholders})`,
+    [`${alias}.status`, ...AR_NON_RECEIVABLE_STATUSES],
+  ) as T;
+}
+
+/**
  * The five buckets a collections-grade aging report needs. The four-bucket
  * ager above stays as it is: the client command centre's AR card is a summary
  * beside a balance, while a receivables report is read down a column against a

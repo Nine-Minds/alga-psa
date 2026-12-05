@@ -14,6 +14,7 @@ import {
 } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
 import {
   buildArAgingSections,
+  whereInvoiceIsReceivable,
   type ArAgingCurrencySection,
   type ArAgingReportInvoice,
 } from '@alga-psa/shared/billingClients/billingProfileAr';
@@ -106,6 +107,9 @@ async function loadAgeableInvoices(
 
   const query = scopedDb.table('invoices as i');
   scopedDb.tenantJoin(query, 'clients as c', 'i.client_id', 'c.client_id', { type: 'left' });
+  // A voided invoice keeps its finalized_at and its gross total, so without
+  // this it would be reported, in a dunning column, as money still owed.
+  whereInvoiceIsReceivable(query, 'i');
 
   const invoices = (await query
     .whereNotNull('i.finalized_at')
