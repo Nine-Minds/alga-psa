@@ -590,6 +590,7 @@ export default function BillingOverview() {
               dateRange={dateRange}
               handleDateRangeChange={handleDateRangeChange}
               clientName={clientName}
+              formatDate={formatDate}
             />
           </div>
         ),
@@ -609,6 +610,7 @@ export default function BillingOverview() {
               dateRange={dateRange}
               handleDateRangeChange={handleDateRangeChange}
               clientName={clientName}
+              formatDate={formatDate}
             />
           </div>
         ),

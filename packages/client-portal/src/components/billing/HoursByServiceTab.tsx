@@ -25,6 +25,8 @@ interface HoursByServiceTabProps {
   };
   handleDateRangeChange: (e: React.ChangeEvent<HTMLInputElement>, field: 'startDate' | 'endDate') => void;
   clientName?: string;
+  /** The portal's date presentation, as the segments tab takes it. */
+  formatDate?: (value: string) => string;
 }
 
 const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
@@ -32,7 +34,8 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
   isHoursLoading,
   dateRange,
   handleDateRangeChange,
-  clientName
+  clientName,
+  formatDate
 }) => {
   const { t } = useTranslation('client-portal');
   // State for pagination
@@ -40,9 +43,11 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
   const pageSize = 10;
 
   const printTitle = t('billing.hoursByService.title', { defaultValue: 'Hours by Service' });
+  // A printed page is read, not parsed: the header carries the dates the way
+  // the rest of the portal writes them. The CSV keeps ISO for the spreadsheet.
   const rangeLabel = t('billing.export.rangeValue', {
-    start: dateRange.startDate,
-    end: dateRange.endDate,
+    start: formatDate ? formatDate(dateRange.startDate) : dateRange.startDate,
+    end: formatDate ? formatDate(dateRange.endDate) : dateRange.endDate,
     defaultValue: '{{start}} to {{end}}'
   });
 

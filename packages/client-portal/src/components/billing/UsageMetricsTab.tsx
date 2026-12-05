@@ -18,6 +18,7 @@ import BucketUsageHistoryChart from './BucketUsageHistoryChart';
 import {
   csvFilename,
   downloadCsv,
+  historyInChartOrder,
   usageMetricsCsv,
   type BucketUsageHistoryService
 } from './usageExportCsv';
@@ -33,6 +34,8 @@ interface UsageMetricsTabProps {
   };
   handleDateRangeChange: (e: React.ChangeEvent<HTMLInputElement>, field: 'startDate' | 'endDate') => void;
   clientName?: string;
+  /** The portal's date presentation, as the segments tab takes it. */
+  formatDate?: (value: string) => string;
 }
 
 /** One bucket-history period flattened for the printed table. */
@@ -53,16 +56,24 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
   isBucketHistoryLoading = false,
   dateRange,
   handleDateRangeChange,
-  clientName
+  clientName,
+  formatDate
 }) => {
   const { t } = useTranslation('client-portal');
   // State for pagination
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
 
+  const printDate = useCallback(
+    (value: string) => (formatDate ? formatDate(value) : value),
+    [formatDate]
+  );
+
+  // A printed page is read, not parsed: the header carries the dates the way
+  // the rest of the portal writes them. The CSV keeps ISO for the spreadsheet.
   const rangeLabel = t('billing.export.rangeValue', {
-    start: dateRange.startDate,
-    end: dateRange.endDate,
+    start: printDate(dateRange.startDate),
+    end: printDate(dateRange.endDate),
     defaultValue: '{{start}} to {{end}}'
   });
 
@@ -109,10 +120,11 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
     }
   ], [t]);
 
+  // Oldest-first, so a printed row sits under the bar it came from.
   const bucketHistoryPrintRows: BucketHistoryPrintRow[] = useMemo(
     () =>
       bucketUsageHistory.flatMap((service) =>
-        service.history.map((period) => ({
+        historyInChartOrder(service.history).map((period) => ({
           key: `${service.service_id}-${period.period_start}-${period.period_end}`,
           serviceName: service.service_name,
           periodStart: period.period_start,
@@ -134,12 +146,12 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
     {
       key: 'periodStart',
       header: t('billing.usageMetrics.history.columns.periodStart', { defaultValue: 'Period start' }),
-      render: (row) => row.periodStart
+      render: (row) => printDate(row.periodStart)
     },
     {
       key: 'periodEnd',
       header: t('billing.usageMetrics.history.columns.periodEnd', { defaultValue: 'Period end' }),
-      render: (row) => row.periodEnd
+      render: (row) => printDate(row.periodEnd)
     },
     {
       key: 'hoursUsed',
@@ -156,7 +168,7 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
       header: t('billing.usageMetrics.history.columns.percentUsed', { defaultValue: '% used' }),
       render: (row) => String(Math.round(row.percentageUsed))
     }
-  ], [t]);
+  ], [printDate, t]);
 
   // Memoize the date filter card to prevent unnecessary re-renders
   const dateFilterCard = useMemo(() => (

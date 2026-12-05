@@ -5,6 +5,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import HoursByServiceTab from './HoursByServiceTab';
+import { formatPortalCalendarDate } from './formatPortalCalendarDate';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
@@ -110,6 +111,33 @@ describe('HoursByServiceTab export', () => {
     );
   });
 
+  it('exports every filtered row, not just the page on screen', () => {
+    // pageSize is 10, so rows 11 and 12 are off the visible page; the filter is
+    // the selection, the pagination is only a reading aid.
+    const manyRows = Array.from({ length: 12 }, (_, index) => ({
+      service_id: `s${index}`,
+      service_name: `Service ${index}`,
+      service_type_name: 'Recurring',
+      total_duration: 60,
+    }));
+
+    render(
+      <HoursByServiceTab
+        hoursByService={manyRows as any}
+        isHoursLoading={false}
+        dateRange={{ startDate: '2026-03-01', endDate: '2026-03-31' }}
+        handleDateRangeChange={() => undefined}
+        clientName="Wonderland Widgets"
+      />,
+    );
+
+    fireEvent.click(screen.getByText('Export CSV'));
+
+    const body = downloads[0].body.split('\n');
+    expect(body).toHaveLength(13);
+    expect(body[12]).toBe('Service 11,Recurring,1.00');
+  });
+
   it('follows the date range when the filter moves', () => {
     const { rerender } = render(
       <HoursByServiceTab
@@ -137,7 +165,7 @@ describe('HoursByServiceTab export', () => {
     expect(downloads[0].body).toBe(['Service,Service Type,Hours', 'Managed Backup,Recurring,2.50'].join('\n'));
   });
 
-  it('heads the print region with the client and the selected range', () => {
+  it('heads the print region with the client and the selected range, in the portal date format', () => {
     const { container } = render(
       <HoursByServiceTab
         hoursByService={rows as any}
@@ -145,6 +173,7 @@ describe('HoursByServiceTab export', () => {
         dateRange={{ startDate: '2026-03-01', endDate: '2026-03-31' }}
         handleDateRangeChange={() => undefined}
         clientName="Wonderland Widgets"
+        formatDate={formatPortalCalendarDate}
       />,
     );
 
@@ -152,7 +181,10 @@ describe('HoursByServiceTab export', () => {
     expect(printRegion).not.toBeNull();
     expect(printRegion!.textContent).toContain('Hours by Service');
     expect(printRegion!.textContent).toContain('Wonderland Widgets');
-    expect(printRegion!.textContent).toContain('2026-03-01 to 2026-03-31');
+    // A printed header reads dates the way the rest of the portal writes them,
+    // as the segments tab already does — not as raw ISO.
+    expect(printRegion!.textContent).toContain('March 1, 2026 to March 31, 2026');
+    expect(printRegion!.textContent).not.toContain('2026-03-01');
     // The printed table carries every filtered row, not just the visible page.
     expect(printRegion!.querySelectorAll('tbody tr')).toHaveLength(2);
   });
