@@ -29,7 +29,7 @@ vi.mock('@alga-psa/storage', () => ({
   StorageProviderFactory: { createProvider: async () => ({ getReadStream: mocks.read }) },
 }));
 
-import { loadClientLogoThumbnails } from '@/lib/loadClientLogoThumbnails';
+import { loadClientLogoThumbnails, loadClientLogoThumbnailStreams } from '@/lib/loadClientLogoThumbnails';
 
 const allowed = 'a1000000-0000-4000-8000-000000000000';
 const denied = 'b1000000-0000-4000-8000-000000000000';
@@ -88,4 +88,38 @@ it('keeps every worker busy: a skipped or failing logo never stops the rest, and
   const result = await loadClientLogoThumbnails(ids.map((_, i) => `client-${i}`));
   expect(Object.keys(result).sort()).toEqual(Array.from({ length: 8 }, (_, i) => `client-${i + 2}`));
   expect(peak).toBeLessThanOrEqual(4);
+});
+
+
+it('settles each logo on its own: a fast logo resolves while a slow one is still reading', async () => {
+  const png = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#3662aa' } }).png().toBuffer();
+  const fast = 'f1000000-0000-4000-8000-000000000000';
+  const slow = 'f2000000-0000-4000-8000-000000000000';
+  mocks.logoUrls.mockResolvedValue(new Map([['client-fast', `/api/documents/view/${fast}`], ['client-slow', `/api/documents/view/${slow}`]]));
+  mocks.select.mockResolvedValue([
+    { file_id: fast, mime_type: 'image/png', storage_path: 'fast' },
+    { file_id: slow, mime_type: 'image/png', storage_path: 'slow' },
+  ]);
+  mocks.authorize.mockResolvedValue({ document_id: 'd' });
+  let releaseSlow: () => void = () => undefined;
+  mocks.read.mockImplementation(async (path: string) => {
+    if (path === 'slow') await new Promise<void>((resolve) => { releaseSlow = resolve; });
+    return Readable.from([png]);
+  });
+
+  const streams = await loadClientLogoThumbnailStreams(['client-fast', 'client-slow']);
+  await expect(streams['client-fast']).resolves.toMatch(/^data:image\/webp;base64,/);
+  let slowSettled = false;
+  void streams['client-slow'].then(() => { slowSettled = true; });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(slowSettled).toBe(false);
+  releaseSlow();
+  await expect(streams['client-slow']).resolves.toMatch(/^data:image\/webp;base64,/);
+});
+
+it('a denied logo settles to null and is absent from the aggregate', async () => {
+  mocks.read.mockResolvedValue(Readable.from([Buffer.from('x')]));
+  const streams = await loadClientLogoThumbnailStreams(['client-allowed', 'client-denied']);
+  await expect(streams['client-denied']).resolves.toBeNull();
+  await expect(loadClientLogoThumbnails(['client-denied'])).resolves.toEqual({});
 });

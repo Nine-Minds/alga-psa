@@ -75,7 +75,8 @@ import {
 } from '../../lib/clientListPreferences';
 
 type ClientListPage = Awaited<ReturnType<typeof loadClientListPage>> & {
-  logoThumbnails?: PromiseLike<Record<string, string>>;
+  /** One promise per client with a logo; each resolves to a thumbnail data URL, or null to keep the initials. */
+  logoThumbnails?: PromiseLike<Record<string, PromiseLike<string | null>>>;
 };
 type ClientsPageData = Omit<NonNullable<Awaited<ReturnType<typeof loadClientsPage>>>, 'page'> & {
   page?: ClientListPage;
@@ -269,8 +270,17 @@ const ClientResults = memo(({
   useEffect(() => {
     if (!page?.logoThumbnails) return;
     let active = true;
-    void Promise.resolve(page.logoThumbnails).then((urls) => {
-      if (active) setThumbnails({ page, urls });
+    // Each logo is applied the moment its own promise resolves; a page the user has left is ignored.
+    void Promise.resolve(page.logoThumbnails).then((streams) => {
+      for (const [clientId, logo] of Object.entries(streams ?? {})) {
+        void Promise.resolve(logo).then((url) => {
+          if (!active || !url) return;
+          setThumbnails((current) => ({
+            page,
+            urls: { ...(current?.page === page ? current.urls : {}), [clientId]: url },
+          }));
+        }).catch(() => {});
+      }
     }).catch(() => {});
     return () => { active = false; };
   }, [page]);
