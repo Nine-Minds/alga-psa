@@ -16,6 +16,7 @@ import { createTestDbConnection, dropCalendarDeliveryTestDatabase } from '../../
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
 import ScheduleEntry, { expandScheduleEntryOccurrences } from '@alga-psa/shared/models/scheduleEntry';
 import { scanScheduleReminders, selectScheduleReminderTenants } from '../../../lib/jobs/handlers/scheduleReminderScanHandler';
+import { recoverOutlookWeekStartBatch } from '../../../lib/jobs/outlookWeekStartRecovery';
 
 const fixture = vi.hoisted(() => ({
   db: null as Knex | null,
@@ -66,6 +67,7 @@ const calendarName = 'Operations rotation';
 let failGraphDeleteFor: string | undefined;
 let failGraphPropertyFor: string | undefined;
 let failGraphReadFor: string | undefined;
+let holdGraphMasterRead: { id: string; opened: (isOpen: () => boolean) => void; release: Promise<void> } | undefined;
 const graphMasterReads: string[] = [];
 
 /** Validate the timed wire format and expand independently of Alga's schedule recurrence. */
@@ -170,6 +172,11 @@ beforeAll(async () => {
           graphMasterReads.push(req.params.eventId);
           if (req.params.eventId === failGraphReadFor) {
             return res.status(503).json({ error: { code: 'ServiceUnavailable' } });
+          }
+          if (req.params.eventId === holdGraphMasterRead?.id) {
+            holdGraphMasterRead.opened(() => !res.writableEnded && !res.destroyed);
+            void holdGraphMasterRead.release.then(next);
+            return;
           }
           next();
         });
@@ -558,6 +565,10 @@ async function seedLegacyOutlookSeries(ownerTenant = tenant, recipient = userId)
   const { id: masterId } = await seeded.json();
   const mappingId = randomUUID();
   const owner = tenantDb(db, ownerTenant);
+  await owner.table('calendar_providers').insert({
+    tenant: ownerTenant, id: microsoft.id, user_id: recipient, provider_type: 'microsoft',
+    provider_name: microsoft.name, calendar_id: microsoft.calendar_id, is_active: true,
+  }).onConflict(['id', 'tenant']).ignore();
   await owner.table('calendar_event_mappings').insert({
     tenant: ownerTenant, id: mappingId, schedule_entry_id: entry.entry_id, calendar_provider_id: microsoft.id,
     external_event_id: masterId, sync_status: 'synced', sync_direction: 'to_external',
@@ -609,39 +620,117 @@ it('discovers tenants using the recovered Outlook recurrence limit', async () =>
   const staleLastStart = expandScheduleEntryOccurrences(entry, start, through, []).at(-1)!;
   expect(+staleLastStart).toBeGreaterThan(+original.at(-1)!);
   const now = new Date(+staleLastStart - 15 * 60_000);
-  const selected = await selectScheduleReminderTenants(db, tenantDb(db, isolatedTenant), now);
+  const discovery = tenantDb(db, isolatedTenant);
+  const dueNativeMonday = new Date(+original[3] - 15 * 60_000);
+  expect(await selectScheduleReminderTenants(discovery, dueNativeMonday)).not.toContainEqual({ tenant: isolatedTenant });
+  await recoverOutlookWeekStartBatch(db);
+  expect(await selectScheduleReminderTenants(discovery, dueNativeMonday)).toContainEqual({ tenant: isolatedTenant });
+  const selected = await selectScheduleReminderTenants(discovery, now);
   expect(selected).not.toContainEqual({ tenant: isolatedTenant });
   expect((await ScheduleEntry.get(db, isolatedTenant, entry.entry_id))?.recurrence_pattern?.weekStartsOn).toBe(6);
 });
 
-it('uses the native Outlook week for reminders before any edit or reimport', async () => {
-  const { entry, masterId, original, start, through, before } = await seedLegacyOutlookSeries();
-  const owner = tenantDb(db, tenant);
+async function grantReminderRead(ownerTenant: string, recipient: string) {
+  const owner = tenantDb(db, ownerTenant);
   const roleId = randomUUID();
   const permissionId = randomUUID();
-  await owner.table('roles').insert({ tenant, role_id: roleId, role_name: 'Reminder technician', msp: true, client: false });
-  await owner.table('permissions').insert({ tenant, permission_id: permissionId, resource: 'user_schedule', action: 'read', msp: true, client: false });
-  await owner.table('role_permissions').insert({ tenant, role_id: roleId, permission_id: permissionId });
-  await owner.table('user_roles').insert({ tenant, user_id: userId, role_id: roleId });
+  await owner.table('roles').insert({ tenant: ownerTenant, role_id: roleId, role_name: `Reminder technician ${roleId}`, msp: true, client: false });
+  await owner.table('permissions').insert({ tenant: ownerTenant, permission_id: permissionId, resource: 'user_schedule', action: 'read', msp: true, client: false });
+  await owner.table('role_permissions').insert({ tenant: ownerTenant, role_id: roleId, permission_id: permissionId });
+  await owner.table('user_roles').insert({ tenant: ownerTenant, user_id: recipient, role_id: roleId });
+}
+
+const reminderDue = (date: Date) => new Date(+date - 15 * 60_000);
+
+function reminderDeliveries(ownerTenant: string, entryId: string) {
+  const owner = tenantDb(db, ownerTenant);
+  return {
+    claims: () => owner.table('schedule_entry_reminder_deliveries').where('entry_id', entryId).select('*'),
+    notifications: () => owner.table('internal_notifications').where('category', 'schedule')
+      .whereRaw("metadata->>'entryId' = ?", [entryId]).select('*'),
+  };
+}
+
+it('discovers and delivers healthy reminders while Outlook recovery waits for Graph', async () => {
+  const affectedTenant = await createTenant(db, 'Outlook recovery tenant');
+  const healthyTenant = await createTenant(db, 'Independent reminder tenant');
+  const affectedUser = await createUser(db, affectedTenant);
+  const healthyUser = await createUser(db, healthyTenant);
+  const { entry, masterId } = await seedLegacyOutlookSeries(affectedTenant, affectedUser);
+  await grantReminderRead(affectedTenant, affectedUser);
+  await grantReminderRead(healthyTenant, healthyUser);
+  const start = new Date('2027-03-15T14:15:00Z');
+  const now = reminderDue(start);
+  const seedDueEntry = (owner: string, user: string) => ScheduleEntry.create(db, owner, {
+    title: 'Due during Outlook recovery', scheduled_start: start, scheduled_end: new Date(+start + 3_600_000),
+    status: 'scheduled', work_item_type: 'ad_hoc',
+  }, { assignedUserIds: [user] });
+  const healthyEntry = await seedDueEntry(healthyTenant, healthyUser);
+  const request = Promise.withResolvers<() => boolean>();
+  const response = Promise.withResolvers<void>();
+  holdGraphMasterRead = { id: masterId, opened: request.resolve, release: response.promise };
+  const recovery = recoverOutlookWeekStartBatch(db);
+  const discovery = tenantDb(db, affectedTenant);
+  let reminders: Promise<void> | undefined;
+  try {
+    const isGraphResponseOpen = await Promise.race([
+      request.promise, recovery.then(() => { throw new Error('Recovery never requested the mapped master'); }),
+    ]);
+    const readsWhileHeld = graphMasterReads.filter((id) => id === masterId).length;
+    reminders = (async () => {
+      const first = await selectScheduleReminderTenants(discovery, now);
+      expect(first).toContainEqual({ tenant: healthyTenant });
+      expect(first).not.toContainEqual({ tenant: affectedTenant });
+
+      const affectedEntry = await seedDueEntry(affectedTenant, affectedUser);
+      const selected = await selectScheduleReminderTenants(discovery, now);
+      expect(selected).toEqual(expect.arrayContaining([{ tenant: affectedTenant }, { tenant: healthyTenant }]));
+      for (const [owner, user, dueEntry] of [
+        [affectedTenant, affectedUser, affectedEntry], [healthyTenant, healthyUser, healthyEntry],
+      ] as const) {
+        await scanScheduleReminders(db, owner, now);
+        await scanScheduleReminders(db, owner, now);
+        const { notifications, claims } = reminderDeliveries(owner, dueEntry.entry_id);
+        const delivered = await notifications();
+        expect(delivered).toMatchObject([{ user_id: user, metadata: { occurrenceStart: start.toISOString() } }]);
+        expect(await claims()).toMatchObject([{ state: 'sent', notification_id: delivered[0].internal_notification_id }]);
+      }
+    })();
+    await Promise.race([reminders, recovery.then(() => { throw new Error('Recovery finished before the reminders delivered'); })]);
+    const unresolved = reminderDeliveries(affectedTenant, entry.entry_id);
+    expect(await unresolved.notifications()).toEqual([]);
+    expect(await unresolved.claims()).toEqual([]);
+    expect(isGraphResponseOpen()).toBe(true);
+    expect(graphMasterReads.filter((id) => id === masterId)).toHaveLength(readsWhileHeld);
+    expect((await ScheduleEntry.get(db, affectedTenant, entry.entry_id))?.recurrence_pattern?.weekStartsOn).toBeUndefined();
+  } finally {
+    holdGraphMasterRead = undefined;
+    response.resolve();
+    await Promise.allSettled([recovery, reminders]);
+  }
+  expect((await ScheduleEntry.get(db, affectedTenant, entry.entry_id))?.recurrence_pattern?.weekStartsOn).toBe(6);
+});
+
+it('uses the native Outlook week for reminders before any edit or reimport', async () => {
+  const { entry, masterId, original, start, through, before } = await seedLegacyOutlookSeries();
+  await grantReminderRead(tenant, userId);
 
   const staleMonday = new Date('2027-03-15T14:15:00Z');
   const nativeMonday = original[3];
-  const due = (date: Date) => new Date(+date - 15 * 60_000);
-  const claims = () => owner.table('schedule_entry_reminder_deliveries').where('entry_id', entry.entry_id).select('*');
-  const notifications = () => owner.table('internal_notifications').where('category', 'schedule')
-    .whereRaw("metadata->>'entryId' = ?", [entry.entry_id]).select('*');
+  const { notifications, claims } = reminderDeliveries(tenant, entry.entry_id);
   expect(expandScheduleEntryOccurrences(entry, start, through, [])).toContainEqual(staleMonday);
 
   failGraphReadFor = masterId;
   try {
-    await scanScheduleReminders(db, tenant, due(staleMonday));
+    await scanScheduleReminders(db, tenant, reminderDue(staleMonday));
     expect(await notifications()).toEqual([]);
     expect(await claims()).toEqual([]);
   } finally {
     failGraphReadFor = undefined;
   }
 
-  await scanScheduleReminders(db, tenant, due(staleMonday));
+  await recoverOutlookWeekStartBatch(db);
+  await scanScheduleReminders(db, tenant, reminderDue(staleMonday));
   expect(await notifications()).toEqual([]);
   expect(await claims()).toEqual([]);
   expect((await ScheduleEntry.get(db, tenant, entry.entry_id))?.recurrence_pattern?.weekStartsOn).toBe(6);
@@ -651,15 +740,15 @@ it('uses the native Outlook week for reminders before any edit or reimport', asy
     const listing = await actOnSchedule(() => getScheduleEntries(start, through));
     expect(listing.entries?.filter(({ original_entry_id }) => original_entry_id === entry.entry_id)
       .map(({ scheduled_start }) => new Date(scheduled_start).toISOString())).toEqual(before);
-    await scanScheduleReminders(db, tenant, due(nativeMonday));
-    await scanScheduleReminders(db, tenant, due(nativeMonday));
+    await scanScheduleReminders(db, tenant, reminderDue(nativeMonday));
+    await scanScheduleReminders(db, tenant, reminderDue(nativeMonday));
     const delivered = await notifications();
     expect(delivered).toMatchObject([{ user_id: userId, metadata: { occurrenceStart: nativeMonday.toISOString(), leadMinutes: 15 } }]);
     expect(await claims()).toMatchObject([{ occurrence_start: nativeMonday, state: 'sent', notification_id: delivered[0].internal_notification_id }]);
     expect(graphMasterReads.filter((id) => id === masterId)).toHaveLength(readsAfterRecovery);
   } finally {
     failGraphReadFor = undefined;
-    await owner.table('schedule_entries').where('entry_id', entry.entry_id).delete();
+    await tenantDb(db, tenant).table('schedule_entries').where('entry_id', entry.entry_id).delete();
   }
 });
 

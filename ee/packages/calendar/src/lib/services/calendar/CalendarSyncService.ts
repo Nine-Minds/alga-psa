@@ -190,7 +190,7 @@ export class CalendarSyncService {
   }
 
   /** Recover weekly boundaries that older Outlook imports omitted. */
-  async resolveOutlookWeekStarts(db: Knex, tenant: string, entryIds: string[]): Promise<Map<string, number | null>> {
+  async resolveOutlookWeekStarts(db: Knex, tenant: string, entryIds: string[], signal?: AbortSignal): Promise<Map<string, number | null>> {
     const resolved = new Map<string, number | null>();
     const mappings = await tenantDb(db, tenant).table('calendar_event_mappings')
       .whereIn('schedule_entry_id', entryIds)
@@ -204,13 +204,14 @@ export class CalendarSyncService {
     const adapters = new Map<string, BaseCalendarAdapter>();
 
     for (const mapping of mappings) {
+      if (signal?.aborted) break;
       if (resolved.has(mapping.schedule_entry_id) || !outlookIds.has(mapping.calendar_provider_id)) continue;
       try {
         let adapter = adapters.get(mapping.calendar_provider_id);
         if (!adapter) {
           const provider = await providerService.getProvider(mapping.calendar_provider_id, tenant);
           if (!provider) continue;
-          adapter = await this.createAdapter(provider);
+          adapter = await this.createAdapter(provider, signal);
           await adapter.connect();
           adapters.set(provider.id, adapter);
         }
@@ -1959,7 +1960,7 @@ export class CalendarSyncService {
   /**
    * Create adapter instance for provider
    */
-  private async createAdapter(provider: CalendarProviderConfig): Promise<BaseCalendarAdapter> {
+  private async createAdapter(provider: CalendarProviderConfig, signal?: AbortSignal): Promise<BaseCalendarAdapter> {
     const authError = this.providerAuthorizationError(provider);
     if (authError) {
       throw new Error(authError);
@@ -1968,7 +1969,7 @@ export class CalendarSyncService {
       case 'google':
         return new GoogleCalendarAdapter(provider);
       case 'microsoft':
-        return new MicrosoftCalendarAdapter(provider);
+        return new MicrosoftCalendarAdapter(provider, signal);
       default:
         throw new Error(`Unsupported provider type: ${provider.provider_type}`);
     }

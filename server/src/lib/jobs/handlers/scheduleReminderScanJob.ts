@@ -15,7 +15,7 @@ export function defineScheduleReminderScanJob(): void {
       const { getAdminConnection } = await import('@alga-psa/db/admin');
       const now = new Date();
       const knex = await getAdminConnection();
-      const tenants = await selectScheduleReminderTenants(knex, db, now);
+      const tenants = await selectScheduleReminderTenants(db, now);
       // Retention also runs for tenants that no longer have any eligible entries.
       await purgeExpiredScheduleReminderDeliveries(knex, db, now);
       return tenants;

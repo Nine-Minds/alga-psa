@@ -542,9 +542,9 @@ async function handleCalendarConflictDetected(event: CalendarConflictDetectedEve
  */
 export async function registerCalendarSyncSubscriber(channel?: string): Promise<void> {
   // Schedule reads and reminder scans need recovery even if Redis registration fails.
-  registerScheduleWeekStartResolver((db, tenant, entryIds) => {
+  registerScheduleWeekStartResolver((db, tenant, entryIds, signal) => {
     syncService ??= new CalendarSyncService();
-    return syncService.resolveOutlookWeekStarts(db, tenant, entryIds);
+    return syncService.resolveOutlookWeekStarts(db, tenant, entryIds, signal);
   });
   try {
     logger.info('[CalendarSyncSubscriber] Starting registration');

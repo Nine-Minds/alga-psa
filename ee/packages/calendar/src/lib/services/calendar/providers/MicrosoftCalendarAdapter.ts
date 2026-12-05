@@ -114,7 +114,7 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
   private calendarId: string;
   private categoryConsentWarning?: string;
 
-  constructor(config: CalendarProviderConfig) {
+  constructor(config: CalendarProviderConfig, private readonly signal?: AbortSignal) {
     super(config);
     if (config.error_message?.startsWith('Outlook calendar categories are unavailable.')) this.categoryConsentWarning = config.error_message;
 
@@ -128,6 +128,7 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
         'Content-Type': 'application/json',
       },
       timeout: 30000,
+      signal,
     });
 
     // Add request interceptor to include auth token
@@ -247,6 +248,7 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
       });
 
       const response = await axios.post(tokenUrl, params.toString(), {
+        signal: this.signal,
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded'
         }

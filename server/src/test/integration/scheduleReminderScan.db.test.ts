@@ -76,7 +76,7 @@ describe('schedule entry reminder scan', () => {
   const table = (name: string, owner = tenant) => tenantDb(db, owner).table(name);
   const notifications = () => table('internal_notifications').where('category', 'schedule').select('*');
   const ledgers = (owner = tenant) => table(ledgerTable, owner).select('*').orderBy('occurrence_start');
-  const selector = (now = leadTime) => selectScheduleReminderTenants(db, tenantDb(db, 'reminder-test-discovery'), now);
+  const selector = (now = leadTime) => selectScheduleReminderTenants(tenantDb(db, 'reminder-test-discovery'), now);
   const scan = (now = leadTime) => scanScheduleReminders(db, tenant, now);
 
   async function tenantFixture() {
