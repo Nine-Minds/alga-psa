@@ -139,8 +139,8 @@ test('Price books: upload a CSV, map columns, preview, apply, and download the r
     const initialReportStream = await download.createReadStream();
     let initialReportCsv = '';
     for await (const chunk of initialReportStream!) initialReportCsv += chunk.toString();
-    expect(initialReportCsv).toContain('1,Smoke Router,product,CAD,updated,10.00,12.50,published');
-    expect(initialReportCsv).toContain('1,Smoke Router,product,EUR,unchanged,8.00,8.00,published');
+    expect(initialReportCsv).toContain('1,Smoke Router,product,match,CAD,updated,10.00,12.50,published');
+    expect(initialReportCsv).toContain('1,Smoke Router,product,match,EUR,unchanged,8.00,8.00,published');
 
     await page.locator('#price-book-import-done').click();
     await expect(page.locator('[data-automation-id="price-books-table"]')).toContainText('Smoke 2027');
