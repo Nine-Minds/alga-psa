@@ -206,6 +206,12 @@ async function assertCanReadReports(
   user: IUserWithRoles,
   knex: Knex,
 ): Promise<void> {
+  // The helpdesk reports total the whole tenant; they are an internal surface
+  // whatever a portal role is granted. Belt and braces beside the catalog,
+  // where `reports:read` exists only as an MSP permission.
+  if (user.user_type !== 'internal') {
+    throw new Error('Permission denied: this report is for internal users only');
+  }
   if (!(await hasPermission(user, 'reports', 'read', knex))) {
     throw new Error('Permission denied: Cannot read reports');
   }

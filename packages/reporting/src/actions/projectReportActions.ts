@@ -86,6 +86,11 @@ async function assertCanReadReports(
   user: IUserWithRoles,
   knex: Knex,
 ): Promise<void> {
+  // Tenant-wide project hours against estimates and budgets: internal only,
+  // whatever a portal role is granted.
+  if (user.user_type !== 'internal') {
+    throw new Error('Permission denied: this report is for internal users only');
+  }
   if (!(await hasPermission(user, 'reports', 'read', knex))) {
     throw new Error('Permission denied: Cannot read reports');
   }

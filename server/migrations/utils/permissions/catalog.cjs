@@ -126,6 +126,15 @@ const ACTIVE_PERMISSIONS = [
   { resource: 'client', action: 'update', msp: true, client: false, description: 'Edit clients, their locations and notes, and their billing settings, billing profiles, contracts and tax rate. Also activates and terminates contracts.', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin', 'msp:Finance', 'msp:Project Manager'], co_managed: ['msp:Admin', 'msp:Project Manager'] } },
   { resource: 'client', action: 'update', msp: false, client: true, description: 'Edit your company\'s details and logo in the client portal', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['client:Admin'], psa: ['client:Admin', 'client:Finance', 'client:User'], co_managed: ['client:Admin', 'client:User'] } },
 
+  // Client-portal-only by design. `reports:read` stays an MSP permission: every
+  // MSP reporting action matches on it, so making it client-grantable would open
+  // the tenant-wide help desk, project and deferred-revenue reports to portal
+  // users. A separate client-scoped resource means no `client=true` reports row
+  // can ever exist. Granted to nobody by default — the MSP hands it to a portal
+  // role in Settings > Security > Permissions (Client Portal view) and must also
+  // switch the report on for the portal.
+  { resource: 'client_report', action: 'read', msp: false, client: true, description: 'See the Reports section in the client portal', products: ['psa'], defaultGrants: {} },
+
   { resource: 'contact', action: 'create', msp: true, client: false, description: 'Add contacts and import contacts', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin', 'msp:Finance', 'msp:Project Manager'], co_managed: ['msp:Admin', 'msp:Project Manager'] } },
   { resource: 'contact', action: 'delete', msp: true, client: false, description: 'Delete contacts', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin', 'msp:Finance', 'msp:Manager', 'msp:Technician'], co_managed: ['msp:Admin'] } },
   { resource: 'contact', action: 'read', msp: true, client: false, description: 'View contacts and pick contacts on tickets, quotes and projects. Required to open a client.', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin', 'msp:Agent'], psa: ['msp:Admin', 'msp:Dispatcher', 'msp:Finance', 'msp:Manager', 'msp:Project Manager', 'msp:Technician'], co_managed: ['msp:Admin', 'msp:Dispatcher', 'msp:Project Manager', 'msp:Technician'] } },
