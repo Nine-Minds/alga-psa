@@ -60,7 +60,7 @@
       "noCapacity": "n.v.t. — geen capaciteit ingesteld",
       "noEstimate": "n.v.t. — geen schatting ingesteld",
       "noOverruns": "Geen enkele taak heeft de schatting overschreden.",
-      "noReportsForRole": "Uw rol geeft geen toegang tot rapporten. Vraag een beheerder als u er een nodig hebt."
+      "noReportsForRole": "Uw rol geeft geen toegang tot rapporten. Vraag een beheerder om toegang als u die nodig hebt."
     },
     "fallbackTitle": "Rapport",
     "dateRange": {
@@ -146,7 +146,7 @@
       "projects": "Projecten",
       "hourBlockUsage": "Gebruik van urenblokken",
       "profitabilityByClient": "Winstgevendheid per klant",
-      "profitabilityByAgreement": "Winstgevendheid per overeenkomst",
+      "profitabilityByAgreement": "Winstgevendheid per contract",
       "slaBreachByPriority": "Overschrijdingspercentage per prioriteit",
       "slaTrend": "Nalevingstrend",
       "slaTicketsAtRisk": "Tickets met risico",
@@ -207,19 +207,19 @@
       },
       "csatDashboard": {
         "title": "CSAT-dashboard",
-        "description": "Responspercentage van enquêtes, verdeling van tevredenheid en de problemen die klanten het vaakst noemen."
+        "description": "Responspercentage van enquêtes, tevredenheidsverdeling en de problemen die klanten het vaakst noemen."
       },
       "csatAnalytics": {
         "title": "CSAT-analyse",
-        "description": "Responstrend, verdeling van beoordelingen en het volledige responslogboek met filters."
+        "description": "Reactietrend, verdeling van beoordelingen en het volledige overzicht van reacties met filters."
       },
       "profitability": {
         "title": "Winstgevendheid",
-        "description": "Omzet, kosten en marge per klant, overeenkomst en ticket."
+        "description": "Omzet, kosten en marge per klant, contract en ticket."
       },
       "spendByBillingProfile": {
-        "title": "Besteding per facturatieprofiel",
-        "description": "Wat elk facturatieprofiel in rekening is gebracht, en de posten achter het totaal."
+        "title": "Uitgaven per facturatieprofiel",
+        "description": "Wat er aan elk facturatieprofiel in rekening is gebracht, en de posten achter het totaal."
       },
       "opportunityPipeline": {
         "title": "Salesfunnel",
@@ -260,7 +260,7 @@
       "tasksClosedOfTotal": "{{closed}}/{{total}} taken gereed",
       "label": "Label",
       "count": "Aantal",
-      "metric": "Metriek",
+      "metric": "Statistiek",
       "value": "Waarde",
       "hours": "Uren",
       "title": "Titel",
@@ -289,7 +289,7 @@
       "margin": "Marge",
       "marginPercent": "Marge %",
       "breached": "Overschreden",
-      "breachRate": "Overschrijdingspercentage %",
+      "breachRate": "Overschrijding %",
       "complianceRate": "Naleving %",
       "dueAt": "Vervalt op",
       "breachedAt": "Overschreden op"
@@ -312,7 +312,7 @@
     "loading": {
       "slaDashboard": "SLA-dashboard laden…"
     },
-    "selfOnly": "Alleen uw eigen werk wordt weergegeven. Voor het hele team is toestemming nodig om alle urenstaten te lezen."
+    "selfOnly": "Alleen uw eigen werk wordt weergegeven. Om het hele team te zien, hebt u toestemming nodig om alle urenstaten te lezen."
   },
   "contractReports": {
     "title": "Contractrapporten",
