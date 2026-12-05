@@ -1,0 +1,242 @@
+[
+  {
+    "id": "F001",
+    "description": "DeploymentCapabilities exposes teamsBot.credentialSource ('env' | 'env_then_profile'); hosted resolves 'env', appliance resolves 'env_then_profile'; no other input enables the profile source",
+    "implemented": false,
+    "prdRefs": [
+      "FR1",
+      "FR2"
+    ]
+  },
+  {
+    "id": "F003",
+    "description": "A single async resolver in ee/packages/microsoft-teams returns { appId, tenantId, password, source } or null for an optional PSA tenant",
+    "implemented": false,
+    "prdRefs": [
+      "FR3"
+    ]
+  },
+  {
+    "id": "F004",
+    "description": "Resolver returns the three environment variables with source 'env' whenever all are set, without reading the database or secret store",
+    "implemented": false,
+    "prdRefs": [
+      "FR4",
+      "NFR1"
+    ]
+  },
+  {
+    "id": "F005",
+    "description": "Resolver returns null when the variables are unset and the capability is 'env'",
+    "implemented": false,
+    "prdRefs": [
+      "FR5"
+    ]
+  },
+  {
+    "id": "F006",
+    "description": "In 'env_then_profile' mode the resolver reads the tenant's teams_integrations row, its selected microsoft_profiles row (tenant-scoped join) and the client secret via getTenantSecret(client_secret_ref), returning source 'profile'",
+    "implemented": false,
+    "prdRefs": [
+      "FR6"
+    ]
+  },
+  {
+    "id": "F007",
+    "description": "Profile resolution returns null when the tenant, integration row, selected profile, client ID, directory ID or client secret is missing, or the integration is not_configured",
+    "implemented": false,
+    "prdRefs": [
+      "FR6"
+    ]
+  },
+  {
+    "id": "F008",
+    "description": "Partially set environment variables are treated as unset, logged once, and never combined with profile values",
+    "implemented": false,
+    "prdRefs": [
+      "FR7"
+    ]
+  },
+  {
+    "id": "F009",
+    "description": "Resolved profile credentials are cached in-process per tenant for a short TTL",
+    "implemented": false,
+    "prdRefs": [
+      "NFR2"
+    ]
+  },
+  {
+    "id": "F010",
+    "description": "Bot Framework token cache and in-flight token request are keyed by app ID + directory ID instead of a single module global",
+    "implemented": false,
+    "prdRefs": [
+      "FR9"
+    ]
+  },
+  {
+    "id": "F011",
+    "description": "A token-endpoint rejection of profile credentials evicts the cached token and cached credentials for that identity so a rotated secret is picked up on the next send",
+    "implemented": false,
+    "prdRefs": [
+      "FR10"
+    ]
+  },
+  {
+    "id": "F012",
+    "description": "sendBotActivity and the other connector send paths take the PSA tenant and obtain credentials from the resolver",
+    "implemented": false,
+    "prdRefs": [
+      "FR8",
+      "FR16"
+    ]
+  },
+  {
+    "id": "F013",
+    "description": "teamsBotHandler reply, proactive and welcome-card paths pass the resolved PSA tenant to the connector and use the async configured check",
+    "implemented": false,
+    "prdRefs": [
+      "FR8",
+      "FR16"
+    ]
+  },
+  {
+    "id": "F014",
+    "description": "handleTeamsAuthCallback uses the resolver for its confirmation send",
+    "implemented": false,
+    "prdRefs": [
+      "FR8",
+      "FR16"
+    ]
+  },
+  {
+    "id": "F015",
+    "description": "Env-mode inbound verification (verifyTeamsBotRequest) behaves exactly as before",
+    "implemented": false,
+    "prdRefs": [
+      "FR12"
+    ]
+  },
+  {
+    "id": "F016",
+    "description": "Profile-mode inbound verification reads the unverified aud claim and looks up PSA tenants with install_status 'active' whose selected, non-archived Microsoft profile has that client ID, reusing the resolveTeamsTenantContext query shape",
+    "implemented": false,
+    "prdRefs": [
+      "FR13"
+    ]
+  },
+  {
+    "id": "F017",
+    "description": "Profile-mode inbound verification rejects when no tenant matches the audience, then verifies signature, issuer and that audience against the Bot Framework JWKS",
+    "implemented": false,
+    "prdRefs": [
+      "FR13"
+    ]
+  },
+  {
+    "id": "F018",
+    "description": "Profile-mode verification result carries the matched PSA tenant set; inbound handlers (bot, message extension, quick actions) reject when the tenant resolved for the activity is not in that set",
+    "implemented": false,
+    "prdRefs": [
+      "FR14"
+    ]
+  },
+  {
+    "id": "F019",
+    "description": "Inbound requests return the existing 'unconfigured' / 403 result when no credentials resolve in either mode",
+    "implemented": false,
+    "prdRefs": [
+      "FR15"
+    ]
+  },
+  {
+    "id": "F020",
+    "description": "teamsActions status (botConnectorConfigured) is computed with the resolver for the current tenant",
+    "implemented": false,
+    "prdRefs": [
+      "FR16"
+    ]
+  },
+  {
+    "id": "F021",
+    "description": "teamsSetupValidationActions validates the resolved credentials and words AADSTS rejection guidance for the active source (profile fields vs environment variables)",
+    "implemented": false,
+    "prdRefs": [
+      "FR16",
+      "FR20"
+    ]
+  },
+  {
+    "id": "F022",
+    "description": "Diagnostics bot_connector step passes in profile mode when the selected profile supplies all three values and reports the credential source",
+    "implemented": false,
+    "prdRefs": [
+      "FR20"
+    ]
+  },
+  {
+    "id": "F023",
+    "description": "Diagnostics bot_id_consistency step passes in profile mode with a message that manifest and runtime bot IDs come from the same profile; env mode unchanged",
+    "implemented": false,
+    "prdRefs": [
+      "FR20"
+    ]
+  },
+  {
+    "id": "F024",
+    "description": "Diagnostics test message and skipped-result reasons use the resolver and source-appropriate recommendations",
+    "implemented": false,
+    "prdRefs": [
+      "FR8",
+      "FR20"
+    ]
+  },
+  {
+    "id": "F025",
+    "description": "teamsWorkflowRuntimeSupport resolves credentials for the workflow's tenant with the same rules, keys its token cache by identity, and sets bot.id in createChannelConversation from the resolved app ID",
+    "implemented": false,
+    "prdRefs": [
+      "FR11",
+      "FR17"
+    ]
+  },
+  {
+    "id": "F026",
+    "description": "packages/integrations 'bot configured' predicate (settings status and integration-health alert) applies the same rules for the tenant without importing EE code",
+    "implemented": false,
+    "prdRefs": [
+      "FR18"
+    ]
+  },
+  {
+    "id": "F027",
+    "description": "Settings banner shows profile-oriented copy in profile mode and the existing copy in env mode; shown only when credentials do not resolve",
+    "implemented": false,
+    "prdRefs": [
+      "FR20"
+    ]
+  },
+  {
+    "id": "F028",
+    "description": "New banner, diagnostics and validation strings are added to msp/integrations.json for all shipped locales and pseudo-locales",
+    "implemented": false,
+    "prdRefs": [
+      "FR20"
+    ]
+  },
+  {
+    "id": "F029",
+    "description": "Appliance workflow-worker values add DEPLOYMENT_PROFILE=appliance (extraEnv) and mount the shared tenant secret store hostPath with SECRET_FS_BASE_PATH (extraVolumes / extraVolumeMounts); temporal-worker needs no change",
+    "implemented": false,
+    "prdRefs": [
+      "FR19"
+    ]
+  },
+  {
+    "id": "F030",
+    "description": "docs/integrations/teams-setup.md documents both credential sources (hosted: environment variables; appliance: selected Microsoft profile) and removes the environment-variable step for the appliance",
+    "implemented": false,
+    "prdRefs": [
+      "FR21"
+    ]
+  }
+]
