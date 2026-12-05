@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Plus, Trash, MoreVertical, Pencil, Play, Wand2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -291,12 +291,13 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
 
       <div className="flex gap-4 mb-6">
         <div className="w-80">
-          <Input
+          <SearchInput
             id="search-templates"
-            type="text"
             placeholder={t('templates.list.searchPlaceholder', 'Search templates...')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
+            onClear={() => setSearchTerm('')}
+            className="w-full h-9 text-sm"
           />
         </div>
         <div className="w-64">

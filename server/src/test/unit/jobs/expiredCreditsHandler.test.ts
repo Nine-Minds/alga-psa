@@ -189,6 +189,7 @@ describe('expiredCreditsHandler', () => {
     expect(mocks.auditLog).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
+        tenant: TENANT,
         userId: 'system',
         operation: 'credit_expiration',
         tableName: 'credit_tracking',

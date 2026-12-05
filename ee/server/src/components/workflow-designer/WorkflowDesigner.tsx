@@ -61,6 +61,7 @@ import EventsCatalogV2 from '@alga-psa/workflows/components/automation-hub/Event
 import type { WorkflowPickerActions } from '@alga-psa/workflows/components/automation-hub/WorkflowActionInputFixedPicker';
 import { getAllContacts, getContactsByClient } from '@alga-psa/clients/actions';
 import { getAvailableStatuses, getTicketFieldOptions } from '@alga-psa/integrations/actions';
+import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { getTicketById, getTicketsForList } from '@alga-psa/tickets/actions/ticketActions';
 import { getProjectsWithPhases } from '@alga-psa/projects/actions/projectActions';
 import { getProjectTaskData } from '@alga-psa/projects/actions/projectTaskActions';
@@ -69,6 +70,8 @@ import WorkflowSchedules from './WorkflowSchedules';
 import { MappingPanel, type ActionInputField } from './mapping';
 import { ExpressionEditor, type ExpressionEditorHandle, type ExpressionContext, type JsonSchema as ExprJsonSchema } from './expression-editor';
 import { getCurrentUser, getCurrentUserPermissions } from '@alga-psa/user-composition/actions';
+import { useDesignerFocusPreference } from '@alga-psa/user-composition/hooks/useDesignerFocusPreference';
+import { DesignerFocusSurface, DesignerFocusToggle } from '@alga-psa/ui/components/designer';
 import {
   useWorkflowCanvasViewOptions,
   useWorkflowOnErrorOptions,
@@ -260,6 +263,8 @@ type WorkflowDefinitionRecord = {
   auto_pause_on_failure?: boolean;
   failure_rate_threshold?: number | string | null;
   failure_rate_min_runs?: number | null;
+  auto_paused_at?: string | null;
+  auto_pause_details?: Record<string, unknown> | null;
   retention_policy_override?: Record<string, unknown> | null;
   published_version?: number | null;
   schedule_state?: {
@@ -399,6 +404,7 @@ const workflowPickerActions: WorkflowPickerActions = {
   getContactsByClient,
   getAvailableStatuses,
   getTicketFieldOptions,
+  searchClients: searchClientsForPicker,
   getTicketById,
   getProjectsWithPhases,
   getProjectTaskData,
@@ -1389,6 +1395,10 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
 }) => {
   const { t } = useTranslation('msp/workflows');
   const describeWorkflowTrigger = useDescribeWorkflowTrigger();
+  // Focus mode belongs to the designer only: the workflow list and the control panel keep the
+  // app chrome whatever this user saved.
+  const focus = useDesignerFocusPreference('workflow');
+  const isDesignerFocusMode = mode === 'editor-designer' && focus.isFocused;
   const [activeTab, setActiveTab] = useState('Workflows');
   const [definitions, setDefinitions] = useState<WorkflowDefinitionRecord[]>([]);
   const [activeDefinition, setActiveDefinition] = useState<WorkflowDefinition | null>(null);
@@ -3171,6 +3181,30 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
   } | null>(null);
   const [isTogglingPaused, setIsTogglingPaused] = useState(false);
   const savedIsPaused = activeWorkflowRecord?.is_paused ?? false;
+  // The runtime pauses a workflow itself once its failure rate crosses the configured
+  // threshold, and records why. Say so, so a "Paused" nobody switched on is explained.
+  const autoPausedWording = useMemo(() => {
+    if (!activeWorkflowRecord?.auto_paused_at) return null;
+    const details = activeWorkflowRecord.auto_pause_details ?? {};
+    const finished = Number(details.finishedCount ?? 0);
+    const failed = Number(details.failedCount ?? 0);
+    const rawRate = Number(details.failureRate ?? (finished > 0 ? failed / finished : 0));
+    const values = {
+      rate: Math.round((Number.isFinite(rawRate) ? rawRate : 0) * 100),
+      failed: Number.isFinite(failed) ? failed : 0,
+      finished: Number.isFinite(finished) ? finished : 0,
+    };
+    return {
+      notice: t('designer.propsPanel.autoPausedNotice', {
+        ...values,
+        defaultValue: 'Paused automatically after {{rate}}% failures ({{failed}} of {{finished}} runs).',
+      }),
+      title: t('designer.toolbar.autoPausedTitle', {
+        ...values,
+        defaultValue: 'Paused automatically after {{rate}}% failures ({{failed}} of {{finished}} runs). Click to make it active.',
+      }),
+    };
+  }, [activeWorkflowRecord?.auto_paused_at, activeWorkflowRecord?.auto_pause_details, t]);
   const workflowIsPaused =
     optimisticPaused
     && optimisticPaused.workflowId === activeWorkflowId
@@ -4130,7 +4164,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
           {/* Floating Properties (right) */}
           <aside
             id="workflow-designer-sidebar-scroll"
-            className={`pointer-events-auto relative max-h-[calc(100vh-220px)] bg-white/95 dark:bg-[rgb(var(--color-card))]/95 backdrop-blur border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg shadow-lg overflow-y-auto p-4 space-y-4 z-40 ${isDesignerStacked ? 'order-3 mx-4 mb-4 flex-none' : ''} ${designerFloatAnchorRect ? '' : 'hidden'}`}
+            className={`pointer-events-auto relative ${isDesignerFocusMode ? 'max-h-[calc(100vh-130px)]' : 'max-h-[calc(100vh-220px)]'} bg-white/95 dark:bg-[rgb(var(--color-card))]/95 backdrop-blur border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg shadow-lg overflow-y-auto p-4 space-y-4 z-40 ${isDesignerStacked ? 'order-3 mx-4 mb-4 flex-none' : ''} ${designerFloatAnchorRect ? '' : 'hidden'}`}
             style={designerFloatingLayout?.sidebarStyle}
           >
             <div
@@ -4205,6 +4239,15 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   <div className="text-sm font-semibold text-gray-800 dark:text-gray-200">{t('designer.propsPanel.settingsTitle')}</div>
                   <div className="text-xs text-gray-500">{t('designer.propsPanel.settingsSubtitle')}</div>
                 </div>
+                {autoPausedWording && savedIsPaused && (
+                  <div
+                    id="workflow-settings-auto-paused-notice"
+                    role="status"
+                    className="rounded border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] px-2 py-1.5 text-xs text-[rgb(var(--badge-warning-text))]"
+                  >
+                    {autoPausedWording.notice}
+                  </div>
+                )}
                 <Switch
                   id="workflow-settings-visible"
                   checked={metadataDraft.isVisible}
@@ -5627,7 +5670,10 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     </div>
                   </div>
                   {stepsViewMode === 'graph' ? (
-                    <div className="h-[650px] rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] overflow-hidden">
+                    <div
+                      id="workflow-designer-graph-container"
+                      className={`${isDesignerFocusMode ? 'h-[calc(100vh-17rem)] min-h-[650px]' : 'h-[650px]'} rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] overflow-hidden`}
+                    >
                       <WorkflowGraph
                         key={activeWorkflowId ?? 'none'}
                         steps={(activeDefinition?.steps ?? []) as Step[]}
@@ -5881,8 +5927,14 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
   }, [activeDefinition?.id, activeWorkflowId, requestedNewWorkflow]);
 
   return (
-    <div className="h-full min-h-0 flex flex-col">
-      <div ref={designerHeaderRef} className="border-b bg-white dark:bg-[rgb(var(--color-card))] px-6 py-4">
+    <DesignerFocusSurface
+      id="workflow-designer-surface"
+      focused={isDesignerFocusMode}
+      onFocusedChange={focus.setFocused}
+      focusable={isEditorDesignerMode}
+      className="h-full min-h-0 flex flex-col"
+    >
+      <div ref={designerHeaderRef} className="border-b bg-white dark:bg-[rgb(var(--color-card))] px-6 py-4 shrink-0">
         <div className="flex items-start justify-between gap-4">
           <div>
             {isEditorDesignerMode && (
@@ -5945,7 +5997,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     aria-checked={!workflowIsPaused}
                     disabled={isTogglingPaused}
                     onClick={() => void handleTogglePaused()}
-                    title={workflowIsPaused ? pauseWording.resumeTitle : pauseWording.pauseTitle}
+                    title={workflowIsPaused
+                      ? (autoPausedWording && savedIsPaused ? autoPausedWording.title : pauseWording.resumeTitle)
+                      : pauseWording.pauseTitle}
                     className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full border text-xs font-medium transition-colors disabled:opacity-60 ${
                       workflowIsPaused
                         ? 'border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] text-[rgb(var(--badge-warning-text))]'
@@ -5966,6 +6020,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   <span
                     id="workflow-designer-active-status"
                     role="status"
+                    title={workflowIsPaused && autoPausedWording && savedIsPaused ? autoPausedWording.notice : undefined}
                     className="inline-flex items-center px-2 py-1 rounded-full border border-[rgb(var(--color-border-200))] text-xs font-medium text-[rgb(var(--color-text-600))]"
                   >
                     {workflowIsPaused
@@ -5991,6 +6046,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   {t('designer.toolbar.newWorkflowShort', { defaultValue: 'New workflow' })}
                 </Button>
               )}
+              <DesignerFocusToggle id="workflow-designer-focus-toggle" />
               {canManage && <WorkflowSaveStatus state={saveState} />}
               {canManage && (
                 <Button
@@ -6174,7 +6230,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
           workflowListContent
         )}
       </div>
-    </div>
+    </DesignerFocusSurface>
   );
 };
 

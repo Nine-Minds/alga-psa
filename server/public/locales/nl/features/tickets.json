@@ -110,6 +110,7 @@
       },
       "required": "Verplicht",
       "itilCreateDisabled": "ITIL-bord — aanmaken uitgeschakeld",
+      "itilCategoryCreateDisabled": "ITIL-bord — aanmaken uitgeschakeld",
       "needsInterpretation": "Interpretatie nodig",
       "createNew": "Nieuw aanmaken",
       "mapToExisting": "Toewijzen aan bestaand item",
@@ -214,12 +215,15 @@
   "resetFilters": "Resetten",
   "filters": {
     "allStatuses": "Alle statussen",
+    "allClients": "Alle klanten",
+    "unknownClient": "Onbekende klant",
     "allOpen": "Alle open tickets",
     "allClosed": "Alle gesloten tickets",
     "allPriorities": "Alle prioriteiten",
     "search": "Tickets en opmerkingen zoeken...",
     "button": "Filters",
     "unassigned": "Niet toegewezen",
+    "me": "Ik",
     "category": "Filter op categorie",
     "removeFilterChip": "Filter verwijderen: {{label}}",
     "assignee": "Toegewezene",
@@ -253,6 +257,8 @@
     "clientTags": "Klanttags",
     "tagModeAny": "Een van",
     "tagModeNone": "Geen van",
+    "matchMode": "Overeenkomst",
+    "excludingLabel": "Behalve {{label}}",
     "droppedFromLink": "Sommige filters in deze link zijn ongeldig en zijn genegeerd.",
     "clearFilters": "Filters wissen",
     "location": "Locatie",
@@ -454,6 +460,8 @@
     "watchListUpdateFailed": "Kan de volglijst niet bijwerken",
     "loadAllContactsFailed": "Kan niet alle contacten laden",
     "contactUpdated": "Contact succesvol bijgewerkt",
+    "itilAssessmentUpdateFailed": "Bijwerken van ITIL-impact en -urgentie is mislukt",
+    "itilAssessmentUpdated": "ITIL-impact en -urgentie succesvol bijgewerkt",
     "itilImpactUpdated": "ITIL-impact succesvol bijgewerkt",
     "itilUrgencyUpdated": "ITIL-urgentie succesvol bijgewerkt",
     "itilImpactUpdateFailed": "Kan ITIL-impact niet bijwerken",
@@ -573,6 +581,7 @@
     "deleteCommentOnly": "Alleen reactie verwijderen",
     "cancelScheduledComment": "Geplande reactie annuleren",
     "cancelScheduledCommentConfirm": "Deze geplande reactie annuleren?",
+    "scheduledCommentChangeFailed": "Deze geplande reactie kan niet worden gewijzigd. Vernieuw de pagina en probeer het opnieuw.",
     "invalidScheduleTime": "Kies een ondubbelzinnig toekomstig tijdstip in deze tijdzone.",
     "publishAt": "Publiceren op",
     "publishes": "Publiceert",
@@ -611,6 +620,13 @@
       },
       "unavailable": "Dit ticket is niet beschikbaar.",
       "back": "Terug naar klanttickets"
+    },
+    "opener": {
+      "openedBy": "Geopend via e-mail door {{sender}}",
+      "attachments_one": "{{count}} bijlage",
+      "attachments_other": "{{count}} bijlagen",
+      "show": "Originele e-mail tonen",
+      "hide": "Originele e-mail verbergen"
     }
   },
   "responseState": {
@@ -1281,7 +1297,9 @@
       "3": "Gemiddelde\nurgentie (3)",
       "4": "Laag-midden\nurgentie (4)",
       "5": "Lage\nurgentie (5)"
-    }
+    },
+    "notAssessed": "Niet beoordeeld",
+    "priorityLabel": "Prioriteit:"
   },
   "info": {
     "saveTitle": "Titel opslaan",
@@ -1491,6 +1509,8 @@
       "copyEmpty": "Geen categorieën op dit bord.",
       "copying": "Kopiëren…",
       "copyBoardTypeMismatch": "Ticketcategorieën kunnen alleen worden gekopieerd tussen borden met hetzelfde categorietype.",
+      "standardBadge": "Standaard",
+      "itilBoardNotice": "Dit bord gebruikt de standaard ITIL-categorieën. Ze kunnen niet worden hernoemd, verplaatst of verwijderd en er kan geen andere categorie aan dit bord worden toegevoegd.",
       "copyConflicts_one": "{{count}} overgeslagen categorie heeft een andere bovenliggende categorie op het doelbord.",
       "copyConflicts_other": "{{count}} overgeslagen categorieën hebben een andere bovenliggende categorie op het doelbord.",
       "copyConflicts_few": "{{count}} overgeslagen categorieën hebben een andere bovenliggende categorie op het doelbord.",
@@ -1820,6 +1840,9 @@
     "validateDeletionFailed": "Verwijderen kon niet worden gevalideerd. Probeer het opnieuw.",
     "deleteTicketUnexpected": "Er is een onverwachte fout opgetreden bij het verwijderen van het ticket.",
     "action": {
+      "bundledAssignmentLocked": "Dit ticket is gebundeld; de toewijzing is vergrendeld. Werk in plaats daarvan het hoofdticket bij.",
+      "assigneeOutOfScope": "Hierdoor zou een IT-technicus van de klant werk buiten diens bereik krijgen. Deze technici werken alleen aan tickets van hun eigen klant, op borden die met hen zijn gedeeld.",
+      "assigneeInvalid": "Een of meer geselecteerde agents kunnen niet worden toegewezen. Kies actieve interne agents en probeer het opnieuw.",
       "ticketNotFound": "Ticket niet gevonden. Het is mogelijk verwijderd of verplaatst. Vernieuw de pagina en probeer het opnieuw.",
       "ticketResourceNotFound": "Ticketresource niet gevonden. Vernieuw de pagina en probeer het opnieuw.",
       "agentAlreadyAssigned": "Deze gebruiker is al toegewezen als extra behandelaar.",
@@ -1856,7 +1879,9 @@
       "conflict": "Deze ticketwijziging is in conflict met een bestaand record. Vernieuw de pagina en probeer het opnieuw.",
       "valueNotAllowed": "Een van de ticketwaarden is niet toegestaan. Controleer het formulier en probeer het opnieuw.",
       "priorityItilBoardCustom": "Prioriteit ‘{{priority}}’ is een ITIL-prioriteit, maar bord ‘{{board}}’ gebruikt aangepaste prioriteiten.",
-      "priorityCustomBoardItil": "Prioriteit ‘{{priority}}’ is een aangepaste prioriteit, maar bord ‘{{board}}’ gebruikt ITIL-prioriteiten."
+      "priorityCustomBoardItil": "Prioriteit ‘{{priority}}’ is een aangepaste prioriteit, maar bord ‘{{board}}’ gebruikt ITIL-prioriteiten.",
+      "impactUrgencyTogether": "Impact en urgentie moeten samen worden ingesteld op een bord dat ITIL-prioriteiten gebruikt.",
+      "itilPriorityMissingForAssessment": "Bord ‘{{board}}’ gebruikt ITIL-prioriteiten, maar geen enkele past bij deze impact en urgentie."
     },
     "board": {
       "invalidReference": "Het geselecteerde bord, de status of de regel is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
@@ -1872,7 +1897,12 @@
       "notificationEmailIsUser": "Meldingsregel {{rule}}: {{address}} is het e-mailadres van een Alga-gebruiker. Kies in plaats daarvan de gebruiker.",
       "notificationEmailIsContact": "Meldingsregel {{rule}}: {{address}} hoort bij een klantcontact of locatie en kan geen ontvanger zijn.",
       "notificationEmailClientDomain": "Meldingsregel {{rule}}: {{address}} staat op het e-maildomein van een klant en kan geen ontvanger zijn.",
-      "notificationEmailInboundMailbox": "Meldingsregel {{rule}}: {{address}} is een gekoppelde inkomende mailbox en kan geen ontvanger zijn."
+      "notificationEmailInboundMailbox": "Meldingsregel {{rule}}: {{address}} is een gekoppelde inkomende mailbox en kan geen ontvanger zijn.",
+      "defaultPriorityMissing": "De geselecteerde standaardprioriteit bestaat niet meer.",
+      "defaultPriorityNotTicket": "Prioriteit “{{priority}}” is geen ticketprioriteit.",
+      "defaultPriorityRequiresItil": "Prioriteit “{{priority}}” is geen ITIL-prioriteit en kan niet de standaardprioriteit voor dit bord zijn.",
+      "defaultPriorityRequiresCustom": "Prioriteit “{{priority}}” is een ITIL-prioriteit en kan niet de standaardprioriteit zijn voor een bord met eigen prioriteiten.",
+      "itilPriorityNameCollision": "De ITIL-prioriteit “{{priority}}” kan niet worden toegevoegd omdat er al een prioriteit met die naam bestaat. Wijzig de naam van de bestaande prioriteit en probeer het opnieuw."
     },
     "material": {
       "invalidValue": "Een van de geselecteerde materiaalwaarden is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
@@ -1907,15 +1937,23 @@
       "missingFieldNamed": "Er ontbreekt een verplicht categorieveld: {{field}}.",
       "referenceInvalid": "Het geselecteerde bord of de bovenliggende categorie is niet langer geldig. Vernieuw de pagina en probeer het opnieuw.",
       "duplicate": "Er bestaat al een categorie met deze instellingen.",
-      "invalidValue": "Een van de categoriewaarden is ongeldig. Vernieuw de pagina en probeer het opnieuw."
+      "invalidValue": "Een van de categoriewaarden is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
+      "standardLocked": "Een standaard ITIL-categorie kan niet worden gewijzigd zolang het bord de standaard ITIL-categorieën gebruikt.",
+      "itilBoardOwnsItsSet": "Dit bord gebruikt de standaard ITIL-categorieën; voeg de categorie toe aan een bord met eigen categorieën.",
+      "deleteDenied": "Toegang geweigerd: ticketcategorieën kunnen niet worden verwijderd"
     },
     "import": {
+      "saveRowFailed": "Deze importrij kan niet worden opgeslagen. Controleer de verplichte velden en gekoppelde verwijzingen.",
+      "teamLeadMissingRow": "Rij {{row}}: team \"{{team}}\" heeft geen teamleider",
+      "rowCreateFailed": "Rij {{row}}: ticket \"{{title}}\" kon niet worden aangemaakt: {{reason}}",
       "invalidValue": "Een van de geïmporteerde ticketwaarden is ongeldig. Vernieuw de referentiegegevens en probeer het opnieuw.",
       "conflict": "Een ticketimportrecord is in conflict met een bestaand record. Controleer dubbele klanten, contactpersonen, statussen, prioriteiten, categorieën of labels.",
       "referenceMissing": "Een gerefereerde klant, contactpersoon, bord, status, prioriteit, categorie, team of gebruiker is niet gevonden. Vernieuw de referentiegegevens en probeer het opnieuw.",
       "missingValue": "Er ontbreekt een verplichte importwaarde.",
       "missingValueNamed": "Er ontbreekt een verplichte importwaarde: {{field}}.",
-      "invalidForField": "Een van de geïmporteerde waarden is ongeldig voor dit veld."
+      "invalidForField": "Een van de geïmporteerde waarden is ongeldig voor dit veld.",
+      "boardFieldRow": "Rij {{row}}: kan \"{{title}}\" niet importeren — {{reason}}",
+      "noBoardPriorityRow": "Rij {{row}}: kan \"{{title}}\" niet importeren — geen prioriteit past bij het doelbord"
     },
     "checklist": {
       "invalidReference": "Het geselecteerde checklistitem, de sjabloon of de regel is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
@@ -1956,6 +1994,18 @@
       "actorNotAllowedMsp": "U kunt dit ticket niet aan de MSP overdragen.",
       "unavailableMsp": "Tickets overdragen aan de MSP is niet beschikbaar.",
       "unexpected": "Dit ticket kon niet worden overgedragen. Vernieuw de lijst om te zien hoe het ervoor staat en probeer het opnieuw."
+    },
+    "boardFields": {
+      "priorityMissing": "De geselecteerde prioriteit bestaat niet meer",
+      "notTicketPriority": "Prioriteit ‘{{priority}}’ is geen ticketprioriteit",
+      "subcategoryNeedsCategory": "Een subcategorie vereist een categorie",
+      "categoryMissing": "De geselecteerde categorie bestaat niet meer",
+      "categoryIsChild": "Categorie ‘{{category}}’ is een subcategorie",
+      "subcategoryMissing": "De geselecteerde subcategorie bestaat niet meer",
+      "subcategoryWrongParent": "Subcategorie ‘{{subcategory}}’ hoort niet bij de geselecteerde categorie",
+      "categoryBoardless": "Categorie ‘{{category}}’ hoort bij geen enkel bord",
+      "categoryWrongBoard": "Categorie ‘{{category}}’ hoort niet bij bord ‘{{board}}’",
+      "categoryWrongSelectedBoard": "Categorie ‘{{category}}’ hoort niet bij het geselecteerde bord"
     }
   },
   "ticketSection": {
@@ -1975,7 +2025,8 @@
   "tickets": {
     "conversation": {
       "closeStatus": "Afsluitingsstatus",
-      "noStatusChange": "Status niet wijzigen"
+      "noStatusChange": "Status niet wijzigen",
+      "statusAfterPosting": "Status na publicatie"
     }
   },
   "common": {
@@ -2198,7 +2249,107 @@
       "overdueBy": "{{duration}} te laat",
       "left": "{{duration}} resterend",
       "noPolicy": "Geen SLA-beleid van toepassing",
-      "pausedHint": "De klok is gepauzeerd terwijl het ticket in een gepauzeerde status wacht."
+      "pausedHint": "De klok is gepauzeerd terwijl het ticket in een gepauzeerde status wacht.",
+      "detail": {
+        "open": "Deze deadline uitleggen",
+        "none": "geen",
+        "notRated": "niet beoordeeld",
+        "notRecorded": "Niet vastgelegd",
+        "notYet": "Nog niet",
+        "currentPolicy": "Beleid op het ticket vandaag: {{name}}. De huidige instellingen kunnen afwijken van waarmee deze klok liep.",
+        "timesShownRecorded": "Tijden worden weergegeven in {{timezone}}, de tijdzone waarin deze klok liep.",
+        "timesShownLocal": "Tijden worden weergegeven in uw tijdzone ({{timezone}}). De tijdzone waarin deze klok liep is niet vastgelegd.",
+        "discrepanciesTitle": "Het ticket en de vastgelegde gebeurtenissen komen niet overeen",
+        "gapsTitle": "Ontbrekend historisch bewijs",
+        "noEvents": "Er zijn geen gebeurtenissen vastgelegd.",
+        "loading": "Vastgelegd bewijs laden…",
+        "unavailable": "De deadline-uitleg is niet beschikbaar voor dit ticket.",
+        "loadFailed": "De deadline-uitleg kon niet worden geladen. Mogelijk hebt u geen toegang tot dit ticket.",
+        "close": "Sluiten",
+        "title": {
+          "response": "Deadline eerste reactie",
+          "resolution": "Deadline oplossing"
+        },
+        "section": {
+          "inputs": "Waarmee de klok liep",
+          "clock": "Klok",
+          "pauses": "Pauzes",
+          "events": "Brongebeurtenissen, oudste eerst"
+        },
+        "field": {
+          "policy": "Beleid",
+          "target": "Doel",
+          "businessHours": "Kantooruren",
+          "timezone": "Tijdzone",
+          "inputsSource": "Vastgelegd door",
+          "started": "Gestart",
+          "calculatedDue": "Deadline zoals berekend",
+          "recordedDue": "Deadline op het ticket",
+          "responded": "Eerste reactie",
+          "resolved": "Opgelost",
+          "outcome": "Resultaat"
+        },
+        "schedule": {
+          "always": "{{name}} — de klok rond",
+          "closed": "gesloten",
+          "holidays": "Uitgesloten feestdagen: {{dates}}"
+        },
+        "outcome": {
+          "met": "Gehaald",
+          "missed": "Gemist",
+          "completed": "Voltooid, geen doel om tegen te beoordelen",
+          "running": "Loopt",
+          "overdue": "Te laat",
+          "paused": "Gepauzeerd",
+          "no_target": "Geen doel"
+        },
+        "pause": {
+          "none": "Er zijn geen pauzes vastgelegd terwijl deze klok liep.",
+          "closed": "Gepauzeerd {{from}}, hervat {{to}}",
+          "open": "Gepauzeerd {{from}}, niet hervat",
+          "movedDeadline": "deadline met dezelfde tijd opgeschoven"
+        },
+        "eventDetail": {
+          "reason": "reden: {{reason}}",
+          "threshold": "{{percent}}% van het doel",
+          "due": "deadline op {{time}}",
+          "paused": "gepauzeerd gedurende {{duration}}",
+          "by": "door {{name}}"
+        },
+        "gap": {
+          "no_audit_events": "Voor dit ticket zijn geen SLA-gebeurtenissen vastgelegd. Alleen de op het ticket opgeslagen waarden worden getoond.",
+          "start_event_missing": "Geen vastgelegde gebeurtenis toont hoe deze deadline is berekend. Het geldende beleid, doel en de kantooruren zijn niet bekend.",
+          "policy_name_not_recorded": "De naam van het geldende beleid is niet vastgelegd.",
+          "target_not_recorded": "Het geldende doel is niet vastgelegd.",
+          "schedule_not_recorded": "De geldende kantooruren en tijdzone zijn niet vastgelegd. Deze klok startte voordat ze werden vastgelegd.",
+          "pause_history_missing": "Het ticket bevat pauzetijd, maar er zijn geen pauze- of hervattingsgebeurtenissen vastgelegd die dit verklaren."
+        },
+        "discrepancy": {
+          "due_mismatch": "De deadline op het ticket ({{onTicket}}) wijkt af van die waarop de vastgelegde gebeurtenissen uitkomen ({{fromEvents}}).",
+          "outcome_mismatch": "Het resultaat op het ticket ({{onTicket}}) wijkt af van de vastgelegde gebeurtenis ({{fromEvents}}).",
+          "worker_outcome_mismatch": "Het resultaat op het ticket ({{onTicket}}) wijkt af van wat de timer-worker heeft vastgelegd ({{fromWorker}}).",
+          "policy_mismatch": "Het beleid op het ticket is niet het beleid van de laatst vastgelegde deadlineberekening.",
+          "pause_open_in_events_only": "Gebeurtenissen tonen een pauze vanaf {{pausedAt}} zonder hervatting, maar het ticket is niet gepauzeerd.",
+          "pause_on_ticket_only": "Het ticket is gepauzeerd sinds {{pausedAt}}, maar er is geen bijbehorende pauzegebeurtenis vastgelegd.",
+          "pause_total_mismatch": "Vastgelegde pauzes tellen op tot {{fromEvents}}, maar het ticket bewaart {{onTicket}} pauzetijd."
+        },
+        "event": {
+          "sla_started": "Klok gestart",
+          "sla_paused": "Klok gepauzeerd",
+          "sla_resumed": "Klok hervat",
+          "response_recorded": "Eerste reactie vastgelegd",
+          "resolution_recorded": "Oplossing vastgelegd",
+          "resolution_failed": "Vastleggen van de oplossing mislukt",
+          "priority_changed": "Prioriteit gewijzigd, deadlines herberekend",
+          "sla_policy_changed": "Beleid gewijzigd, deadlines herberekend",
+          "sla_policy_cleared": "Beleid verwijderd",
+          "notification_sent": "Melding verzonden",
+          "ticket_escalated": "Ticket geëscaleerd",
+          "sla_response_completed": "Timer-worker heeft de reactieklok gesloten",
+          "sla_resolution_completed": "Timer-worker heeft de oplossingsklok gesloten",
+          "self_healed_on_closed": "Timer-worker heeft een gesloten ticket aangevuld"
+        }
+      }
     },
     "tiles": {
       "openedBy": "Geopend door {{name}}",
@@ -2373,6 +2524,7 @@
       "loadError": "Kan de tijdlijn niet laden",
       "closeStatus": "Sluitstatus",
       "noStatusChange": "Status niet wijzigen",
+      "statusAfterPosting": "Status na publicatie",
       "showAllActivity": "Alle activiteit tonen",
       "collapseActivity": "Oudere activiteit inklappen",
       "replyingToComment": "Reageren op {{name}}",
@@ -2513,6 +2665,7 @@
       "addHelp": "Kies een klant om deze toe te voegen. Het dialoogvenster blijft open, zodat u er meer kunt toevoegen.",
       "alreadyAdded": "Al toegevoegd",
       "pickerPlaceholder": "Selecteer een klant om toe te voegen",
+      "unnamedClient": "Klant",
       "addedHeading": "Toegevoegd in dit dialoogvenster",
       "columns": {
         "client": "Klant",
@@ -3232,10 +3385,12 @@
     "externalSystemFallback": "een extern systeem",
     "annotation": {
       "silentAll": "stil — geen meldingen",
-      "silentContact": "stil — contact niet geïnformeerd"
+      "silentContact": "stil — contact niet geïnformeerd",
+      "contactNotifiedInComment": "contact geïnformeerd in de opmerking"
     },
     "events": {
       "created": "{{actor}} heeft het ticket aangemaakt",
+      "boardFieldAdjusted": "{{actor}} heeft dit ticket opgeslagen met de eigen waarden van het bord",
       "createdFromTemplateNamed": "{{actor}} heeft dit ticket aangemaakt op basis van het sjabloon \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} heeft dit ticket aangemaakt op basis van een sjabloon",
       "duplicatedFromNumber": "{{actor}} heeft dit ticket aangemaakt als duplicaat van #{{ticketNumber}}",
@@ -3305,6 +3460,7 @@
         "documentRemoved": "Document verwijderd",
         "inboundEmail": "Binnenkomende e-mail",
         "createdFromTemplate": "Aangemaakt op basis van sjabloon",
+        "boardFieldAdjusted": "Bordwaarden toegepast",
         "duplicatedFrom": "Gedupliceerd vanuit",
         "duplicatedTo": "Gedupliceerd naar",
         "bundleReopened": "Bundel heropend",
@@ -3354,6 +3510,10 @@
     "empty": {
       "noActivity": "Nog geen activiteit. Nieuwe gebeurtenissen verschijnen hier wanneer het ticket verandert.",
       "noMatches": "Er zijn geen items die overeenkomen met de huidige filters."
+    },
+    "boardFieldAdjusted": {
+      "none": "geen",
+      "unknownValue": "een waarde die niet meer bestaat"
     }
   },
   "bundle": {
@@ -3381,5 +3541,57 @@
     "technicianNone": "Toegewezene ongewijzigd laten",
     "handToMsp": "Overdragen aan MSP",
     "noteLabelMsp": "Gedeelde notitie voor de MSP"
+  },
+  "fixedFeeServices": {
+    "title": "Services",
+    "add": "Service toevoegen",
+    "service": "Service",
+    "selectService": "Services zoeken",
+    "currency": "Valuta",
+    "quantity": "Aantal",
+    "decreaseQuantity": "Aantal verlagen",
+    "increaseQuantity": "Aantal verhogen",
+    "rate": "Eenheidsprijs",
+    "total": "Totaal",
+    "description": "Omschrijving",
+    "loading": "Services laden…",
+    "empty": "Geen services toegevoegd.",
+    "billed": "Gefactureerd",
+    "unbilled": "Niet gefactureerd",
+    "remove": "Service verwijderen",
+    "confirmRemove": "Deze niet-gefactureerde service uit het ticket verwijderen?",
+    "errors": {
+      "load": "Services konden niet worden geladen. Probeer het opnieuw.",
+      "prices": "Catalogusprijzen konden niet worden geladen. Probeer het opnieuw.",
+      "add": "Deze service kon niet worden toegevoegd. Probeer het opnieuw.",
+      "remove": "Deze service kon niet worden verwijderd. Probeer het opnieuw.",
+      "invalidInput": "Selecteer een service, een valuta en een positief geheel aantal.",
+      "ticketMissing": "Het ticket bestaat niet meer. Vernieuw de pagina en probeer het opnieuw.",
+      "serviceInvalid": "Selecteer een actieve service met een vast tarief.",
+      "priceInvalid": "Voor deze valuta en dit aantal is een geldige catalogusprijs vereist.",
+      "cannotDelete": "Deze serviceregel is al gefactureerd of verwijderd. Vernieuw de pagina en probeer het opnieuw."
+    }
+  },
+  "chargeEdit": {
+    "title": "Ticketkosten bewerken",
+    "save": "Wijzigingen opslaan",
+    "edit": "Kosten bewerken",
+    "errors": {
+      "save": "Deze kosten konden niet worden opgeslagen. Probeer het opnieuw.",
+      "invalidInput": "Voer een positief geheel aantal en een omschrijving van maximaal 2.000 tekens in.",
+      "notEditable": "Gefactureerde of verwijderde regels kunnen niet worden bewerkt. Vernieuw de pagina en probeer het opnieuw.",
+      "amountTooLarge": "Dit aantal zou het ondersteunde totaalbedrag overschrijden.",
+      "serialized": "Materialen met een serienummer moeten aantal 1 behouden. Voeg afzonderlijke eenheden toe of verwijder ze.",
+      "trackingChanged": "De voorraadregistratie is gewijzigd nadat dit materiaal is toegevoegd. Stem de voorraad af voordat u het aantal wijzigt.",
+      "locationInvalid": "De oorspronkelijke voorraadlocatie ontbreekt of is inconsistent. Stem dit materiaal af voordat u het aantal wijzigt.",
+      "costCurrency": "De voorraadkosten gebruiken verschillende valuta. Stem dit materiaal af voordat u het aantal verlaagt."
+    }
+  },
+  "catalogFilter": {
+    "category": "Categorie",
+    "allCategories": "Alle categorieën",
+    "loading": "Categorieën laden...",
+    "loadError": "Categorieën konden niet worden geladen. Probeer het opnieuw.",
+    "retry": "Opnieuw proberen"
   }
 }

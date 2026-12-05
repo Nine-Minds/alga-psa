@@ -249,6 +249,18 @@ export const TICKET_MATERIAL_SOURCE: RedactableRecordSource = {
   derived: {
     service_name: ids('service_id', 'service_catalog', 'service_catalog.service_name'),
     sku: ids('service_id', 'service_catalog', 'service_catalog.sku'),
+    contract_name: ids('contract_id', 'contracts', 'contracts.contract_name'),
+  },
+};
+
+/** Project material rows mirror the ticket material descriptor: aliases plus the joined service name and SKU. */
+export const PROJECT_MATERIAL_SOURCE: RedactableRecordSource = {
+  resource: ['project_materials'],
+  identifier: ids('project_material_id', 'project_materials.project_material_id', 'values.project_materials.project_material_id'),
+  fields: {},
+  derived: {
+    service_name: ids('service_id', 'service_catalog', 'service_catalog.service_name'),
+    sku: ids('service_id', 'service_catalog', 'service_catalog.sku'),
   },
 };
 
@@ -609,6 +621,23 @@ export const ASSET_TICKETS_RESPONSE_SOURCE: RedactableRecordSource = {
   identifier: [...TICKET_RECORD_SOURCE.identifier, ...ASSET_TICKET_ASSOCIATION_SOURCE.identifier],
   fields: { ...TICKET_RECORD_SOURCE.fields, ...ASSET_TICKET_ASSOCIATION_SOURCE.fields },
   derived: { ...TICKET_RECORD_SOURCE.derived, ...ASSET_TICKET_ASSOCIATION_SOURCE.derived },
+};
+
+/**
+ * Asset document rows (document_associations + asset_document_associations + the joined document metadata) are
+ * governed by the owning asset's policy; the document's own visibility is decided per document before this
+ * projection runs.
+ */
+export const ASSET_DOCUMENTS_RESPONSE_SOURCE: RedactableRecordSource = {
+  policySource: ASSET_RECORD_SOURCE,
+  resource: ['document_associations', 'asset_document_associations', 'documents', 'external_files'],
+  identifier: ids(
+    'asset_id', 'entity_id', 'asset_document_associations.asset_id', 'document_associations.entity_id',
+    'association_id', 'document_associations.association_id', 'asset_document_associations.association_id',
+    'document_id', 'documents.document_id', 'document_associations.document_id',
+  ),
+  fields: {},
+  derived: {},
 };
 
 const ASSET_SUMMARY_TICKET_STATUS_SOURCE: RedactableRecordSource = {

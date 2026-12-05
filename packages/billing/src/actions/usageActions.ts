@@ -28,6 +28,7 @@ import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
 import { adjustQuantityDraw } from '@alga-psa/shared/billingClients/drawAdjustments';
 import {
   bucketUsageErrorMessage,
+  bucketUsageErrorMessageKey,
   findBucketUsageError,
   isBucketUsageError,
 } from '@alga-psa/shared/billingClients/bucketUsageErrors';
@@ -173,7 +174,7 @@ async function replayMatchesExistingUsage(
 function usageActionErrorFrom(error: unknown): UsageActionError | null {  // Typed bucket failures name their cause; prefer them over the string match.
   const bucketError = findBucketUsageError(error);
   if (bucketError) {
-    return actionError(bucketUsageErrorMessage(bucketError));
+    return actionError(bucketUsageErrorMessage(bucketError), bucketUsageErrorMessageKey(bucketError));
   }
 
   if (error instanceof Error) {
@@ -661,21 +662,3 @@ export const getEligibleContractLinesForUI = withAuth(
     }
   },
 );
-
-interface Client {
-  client_id: string;
-  client_name: string;
-}
-
-export const getClients = withAuth(async (_user, { tenant }) => {
-  const { knex } = await createTenantKnex();
-
-  const clients = await tenantScopedTable(knex, tenant, 'clients')
-    .select('client_id', 'client_name')
-    .orderBy('client_name') as Client[];
-
-  return clients.map((client: Client) => ({
-    value: client.client_id,
-    label: client.client_name
-  }));
-});

@@ -1,11 +1,12 @@
 'use client';
 
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import {
   getMigrationConfigurationOptions,
@@ -13,7 +14,7 @@ import {
   type MigrationConfigurationOptions,
 } from '@/lib/migrations/migrationActions';
 import type { MigrationJobDetails } from '@/lib/migrations/types';
-import { migrationErrorMessage } from './migrationUi';
+import { migrationAssetTypeLabel, migrationDisplayErrorMessage, type MigrationDisplayError, migrationFieldKindLabel } from './migrationUi';
 
 export function seedCustomAssetFieldMappings(
   mapping: Record<string, string>,
@@ -55,13 +56,10 @@ interface MigrationConfigurePanelProps {
  */
 const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelProps): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
-  // Error copy reads the latest translator through a ref: depending on `t` would reseed
-  // the form from the saved configuration whenever the namespace loads, dropping edits.
-  const tRef = useRef(t);
-  tRef.current = t;
+  const { t: tAssets } = useTranslation('msp/assets');
   const [options, setOptions] = useState<MigrationConfigurationOptions | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<MigrationDisplayError | null>(null);
 
   const [boardId, setBoardId] = useState('');
   const [defaultRequesterClientId, setDefaultRequesterClientId] = useState('');
@@ -74,7 +72,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
   const [productServiceTypeId, setProductServiceTypeId] = useState('');
 
   const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<MigrationDisplayError | null>(null);
   const [saveSucceeded, setSaveSucceeded] = useState(false);
 
   useEffect(() => {
@@ -104,7 +102,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
       })
       .catch((error) => {
         if (!cancelled) {
-          setLoadError(migrationErrorMessage(error, tRef.current('importExport.migration.configure.errors.loadOptions', { defaultValue: 'Failed to load configuration options.' })));
+          setLoadError({ error, key: 'importExport.migration.configure.errors.loadOptions', defaultValue: 'Failed to load configuration options.' });
         }
       })
       .finally(() => {
@@ -137,13 +135,12 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
     [options]
   );
   const assetTypeOptions = useMemo(
-    () => (options?.assetTypes ?? []).map((assetType) => ({ value: assetType.slug, label: assetType.name })),
-    [options]
+    () => (options?.assetTypes ?? []).map((assetType) => ({ value: assetType.slug, label: migrationAssetTypeLabel(assetType, tAssets) })),
+    [options, tAssets]
   );
-  const clientOptions = useMemo(
-    () => (options?.clients ?? []).map((client) => ({ value: client.id, label: client.name })),
-    [options]
-  );
+  // Default clients are picked by server search; the panel never loads the tenant's client list.
+  const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
+  const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const userOptions = useMemo(
     () => (options?.users ?? []).map((user) => ({ value: user.id, label: user.name })),
     [options]
@@ -181,7 +178,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
       setSaveSucceeded(true);
       await onSaved();
     } catch (error) {
-      setSaveError(migrationErrorMessage(error, t('importExport.migration.configure.errors.save', { defaultValue: 'Failed to save the configuration.' })));
+      setSaveError({ error, key: 'importExport.migration.configure.errors.save', defaultValue: 'Failed to save the configuration.' });
     } finally {
       setIsSaving(false);
     }
@@ -201,7 +198,6 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
     options,
     priorityMapping,
     statusMapping,
-    t,
   ]);
 
   if (isLoading) {
@@ -215,7 +211,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
   if (loadError || !options) {
     return (
       <Alert variant="destructive">
-        <AlertDescription>{loadError ?? t('importExport.migration.configure.errors.optionsUnavailable', { defaultValue: 'Configuration options are unavailable.' })}</AlertDescription>
+        <AlertDescription>{loadError ? migrationDisplayErrorMessage(loadError, t) : t('importExport.migration.configure.errors.optionsUnavailable', { defaultValue: 'Configuration options are unavailable.' })}</AlertDescription>
       </Alert>
     );
   }
@@ -250,12 +246,16 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
               <Label htmlFor="amp-config-default-requester-select">
                 {t('importExport.migration.configure.tickets.defaultRequester', { defaultValue: 'Default requester client' })} <span className="text-destructive">*</span>
               </Label>
-              <CustomSelect
+              <ClientPicker
                 id="amp-config-default-requester-select"
-                options={clientOptions}
-                value={defaultRequesterClientId}
-                onValueChange={setDefaultRequesterClientId}
+                selectedClientId={defaultRequesterClientId || null}
+                onSelect={(clientId) => setDefaultRequesterClientId(clientId ?? '')}
+                filterState={clientFilterState}
+                onFilterStateChange={setClientFilterState}
+                clientTypeFilter={clientTypeFilter}
+                onClientTypeFilterChange={setClientTypeFilter}
                 placeholder={t('importExport.migration.configure.clientPlaceholder', { defaultValue: 'Select a client' })}
+                className="w-full"
               />
               <p className="text-xs text-muted-foreground">
                 {t('importExport.migration.configure.tickets.defaultRequesterHelp', { defaultValue: "Used when a ticket's organization cannot be resolved." })}
@@ -321,7 +321,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
             const sourceRows = options.packageAssetCustomFields.filter((field) => Object.entries(assetTypeMapping).some(([sourceType, targetSlug]) => targetSlug === slug && sourceType === field.assetTypeName));
             const sourceNames = [...new Set(sourceRows.map((field) => field.fieldName))];
             const mapping = customFieldMapping[slug] ?? {};
-            const targets = type.fields.map((field) => ({ value: field.key, label: `${field.label} · ${field.kind}${field.required ? ` · ${t('importExport.migration.customFields.required')}` : ''}` }));
+            const targets = type.fields.map((field) => ({ value: field.key, label: `${field.label} · ${migrationFieldKindLabel(field.kind, t)}${field.required ? ` · ${t('importExport.migration.customFields.required')}` : ''}` }));
             const duplicateTargets = Object.values(mapping).filter(Boolean).filter((key, index, values) => values.indexOf(key) !== index);
             const missingRequired = type.fields.filter((field) => field.required && !Object.values(mapping).includes(field.key));
             return <section key={slug} className="space-y-3 rounded-md border border-border p-4">
@@ -378,14 +378,29 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
           <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.configure.general.title', { defaultValue: 'General' })}</h4>
           <div className="max-w-md space-y-2">
             <Label htmlFor="amp-config-default-client-select">{t('importExport.migration.configure.general.defaultClient', { defaultValue: 'Default client for orphaned records' })}</Label>
-            <CustomSelect
-              id="amp-config-default-client-select"
-              options={clientOptions}
-              value={defaultClientId}
-              onValueChange={setDefaultClientId}
-              placeholder={t('importExport.migration.configure.clientPlaceholder', { defaultValue: 'Select a client' })}
-              allowClear
-            />
+            <div className="flex items-center gap-2">
+              <ClientPicker
+                id="amp-config-default-client-select"
+                selectedClientId={defaultClientId || null}
+                onSelect={(clientId) => setDefaultClientId(clientId ?? '')}
+                filterState={clientFilterState}
+                onFilterStateChange={setClientFilterState}
+                clientTypeFilter={clientTypeFilter}
+                onClientTypeFilterChange={setClientTypeFilter}
+                placeholder={t('importExport.migration.configure.clientPlaceholder', { defaultValue: 'Select a client' })}
+                className="w-full"
+              />
+              {defaultClientId && (
+                <Button
+                  id="amp-config-default-client-clear"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDefaultClientId('')}
+                >
+                  {t('importExport.migration.configure.general.clearDefaultClient', { defaultValue: 'Clear' })}
+                </Button>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground">
               {t('importExport.migration.configure.general.defaultClientHelp', { defaultValue: 'Contacts and assets whose organization cannot be resolved are attached to this client.' })}
             </p>
@@ -395,7 +410,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
 
       {saveError && (
         <Alert variant="destructive">
-          <AlertDescription>{saveError}</AlertDescription>
+          <AlertDescription>{migrationDisplayErrorMessage(saveError, t)}</AlertDescription>
         </Alert>
       )}
       {saveSucceeded && !saveError && (

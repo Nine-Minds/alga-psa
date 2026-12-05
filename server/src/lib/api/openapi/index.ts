@@ -7,9 +7,11 @@ import { registerRmmIntegrationRoutes } from './routes/rmmIntegrations';
 import { registerAuthRoutes } from './routes/auth';
 import { registerBillingRoutes } from './routes/billing';
 import { registerBoardRoutes } from './routes/boards';
+import { registerServiceRequestsV1Routes } from './routes/serviceRequestsV1';
 import { registerChatRoutes } from './routes/chat';
 import { registerClientContactRoutes } from './routes/clientsContacts';
 import { registerClientBillingProfileRoutes } from './routes/clientsBillingProfiles';
+import { registerPortalInvitationRoutes } from './routes/portalInvitations';
 import { registerContractLineRoutes } from './routes/contractLines';
 import { registerDocumentRoutes } from './routes/documents';
 import { registerEmailRoutes } from './routes/email';
@@ -65,6 +67,7 @@ export function buildBaseRegistry(options: RegistryInitOptions = {}): ApiOpenApi
   registerChatRoutes(registry);
   registerClientContactRoutes(registry);
   registerClientBillingProfileRoutes(registry);
+  registerPortalInvitationRoutes(registry);
   registerContractLineRoutes(registry);
   registerDocumentRoutes(registry);
   registerEmailRoutes(registry);
@@ -81,6 +84,7 @@ export function buildBaseRegistry(options: RegistryInitOptions = {}): ApiOpenApi
   registerQuickBooksRoutes(registry);
   registerQuickBooksV1Routes(registry);
   registerBoardRoutes(registry, components);
+  registerServiceRequestsV1Routes(registry, components);
   registerStatusRoutes(registry, components);
   registerSearchRoutes(registry);
   registerServiceCategoryRoutes(registry, components);

@@ -20,18 +20,18 @@
     },
     {
       "name": "ticket.open",
-      "statements": 29,
+      "statements": 28,
       "locks": 0
     },
     {
       "name": "ticket.update",
       "statements": 16,
-      "locks": 0
+      "locks": 1
     },
     {
       "name": "ticket.boardMove",
       "statements": 31,
-      "locks": 0
+      "locks": 1
     },
     {
       "name": "comment.add",
@@ -40,12 +40,12 @@
     },
     {
       "name": "comment.edit",
-      "statements": 13,
+      "statements": 14,
       "locks": 2
     },
     {
       "name": "comment.delete",
-      "statements": 12,
+      "statements": 13,
       "locks": 0
     },
     {
@@ -96,7 +96,7 @@
   ],
   "totals": {
     "statements": 503,
-    "locks": 17
+    "locks": 19
   },
   "denylist": [
     "^co_managed_",
@@ -124,7 +124,7 @@
           },
           {
             "name": "ticket.open",
-            "statements": 29,
+            "statements": 28,
             "locks": 0
           },
           {
@@ -149,7 +149,7 @@
           },
           {
             "name": "ticket.open",
-            "statements": 29,
+            "statements": 28,
             "locks": 0
           },
           {

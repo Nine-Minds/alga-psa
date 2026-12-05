@@ -232,6 +232,12 @@
       "title": "Richieste di servizio",
       "detail": {
         "fallbackTitle": "Richiesta di servizio"
+      },
+      "formBuilder": {
+        "title": "Editor del modulo"
+      },
+      "submit": {
+        "title": "Invia richiesta di servizio"
       }
     },
     "surveys": {

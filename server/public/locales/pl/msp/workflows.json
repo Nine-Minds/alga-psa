@@ -741,6 +741,7 @@
       "pauseTitle": "Aktywny: nowe zdarzenia rozpoczynają uruchomienia. Kliknij, aby wstrzymać.",
       "pausedBadge": "Wstrzymany",
       "activeBadge": "Aktywny",
+      "autoPausedTitle": "Automatycznie wstrzymano po {{rate}}% błędów ({{failed}} z {{finished}} uruchomień). Kliknij, aby aktywować.",
       "runPausedReason": "Wstrzymany: wznów workflow, aby go uruchomić.",
       "pauseTitleDate": "Aktywny: uruchomienia rozpoczynają się w datach śledzonych przez ten workflow. Kliknij, aby wstrzymać.",
       "resumeTitleDate": "Wstrzymany: śledzone daty nie rozpoczynają uruchomień. Kliknij, aby aktywować.",
@@ -1395,6 +1396,7 @@
       "autoPauseFailureRate": "Automatyczna pauza przy wskaźniku błędów",
       "failureRateThreshold": "Próg wskaźnika błędów",
       "minRunsBeforeAutoPause": "Minimalna liczba uruchomień przed automatyczną pauzą",
+      "autoPausedNotice": "Automatycznie wstrzymano po {{rate}}% błędów ({{failed}} z {{finished}} uruchomień).",
       "resizeHint": "Przeciągnij, aby zmienić rozmiar. Kliknij dwukrotnie, aby poszerzyć lub zwęzić."
     },
     "trigger": {

@@ -452,7 +452,13 @@
       "detail": {
         "fallbackTitle": "Tjänsteförfrågan"
       },
-      "title": "Tjänsteförfrågningar"
+      "title": "Tjänsteförfrågningar",
+      "formBuilder": {
+        "title": "Formulärbyggare"
+      },
+      "submit": {
+        "title": "Skicka in servicebegäran"
+      }
     },
     "settings": {
       "extensions": {

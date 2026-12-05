@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -19,7 +19,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { MoreVertical, Pen, Archive, RotateCcw, Trash2 } from 'lucide-react';
+import { MoreVertical, Pen, Archive, RotateCcw, Trash2, Tag } from 'lucide-react';
+import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 
 import {
   getServiceTypesForSelection,
@@ -59,9 +60,24 @@ const ProductsManager: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const productsRequestId = useRef(0);
   const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'inactive'>('active');
   const [selectedServiceType, setSelectedServiceType] = useState<string>('all');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
+  // Sorting is server-side: the list is paginated, so a client-side sort would
+  // only reorder the page in hand.
+  const [sortBy, setSortBy] = useState<'service_name' | 'sku'>('service_name');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+
+  useEffect(() => {
+    if (searchInput.trim() === search) return;
+    const timer = setTimeout(() => {
+      setPage(1);
+      setSearch(searchInput.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, search]);
 
   const [taxRates, setTaxRates] = useState<ITaxRate[]>([]);
   const [isLoadingTaxRates, setIsLoadingTaxRates] = useState(true);
@@ -88,6 +104,8 @@ const ProductsManager: React.FC = () => {
   const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set());
   const [isBulkProcessing, setIsBulkProcessing] = useState(false);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
+  // Barcode / QR labels for the shelf or the bin. One product from the row menu, the selection in bulk.
+  const [labelProductIds, setLabelProductIds] = useState<string[]>([]);
 
 
   const categoryNameById = useMemo(() => {
@@ -153,6 +171,7 @@ const ProductsManager: React.FC = () => {
 
   // LEVERAGE: pattern catalog-list-query — product catalog filters use the same server-paginated list shape.
   const fetchProducts = async () => {
+    const requestId = ++productsRequestId.current;
     setIsLoading(true);
     try {
       const is_active =
@@ -164,9 +183,10 @@ const ProductsManager: React.FC = () => {
         custom_service_type_id: selectedServiceType === 'all' ? undefined : selectedServiceType,
         category_id: selectedCategoryId === 'all' ? undefined : selectedCategoryId,
         search: search.trim() ? search.trim() : undefined,
-        sort: 'service_name',
-        order: 'asc'
+        sort: sortBy,
+        order: sortDirection
       });
+      if (requestId !== productsRequestId.current) return;
       if (isActionMessageError(response) || isActionPermissionError(response)) {
         setProducts([]);
         setTotalCount(0);
@@ -178,19 +198,18 @@ const ProductsManager: React.FC = () => {
       setTotalCount(response.totalCount);
       setError(null);
     } catch (e) {
+      if (requestId !== productsRequestId.current) return;
       console.error('[ProductsManager] Failed to fetch products:', e);
       setError(t('products.errors.fetch', { defaultValue: 'Failed to fetch products' }));
     } finally {
-      setIsLoading(false);
+      if (requestId === productsRequestId.current) setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchProducts();
     fetchServiceTypes().catch((e) => console.error('[ProductsManager] Failed to fetch service types:', e));
     fetchTaxRates().catch((e) => console.error('[ProductsManager] Failed to fetch tax rates:', e));
     fetchCategories().catch((e) => console.error('[ProductsManager] Failed to fetch categories:', e));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -199,7 +218,7 @@ const ProductsManager: React.FC = () => {
     setSelectedProductIds(new Set());
     fetchProducts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, pageSize]);
+  }, [page, pageSize, sortBy, sortDirection, search]);
 
   useEffect(() => {
     setPage(1);
@@ -235,10 +254,32 @@ const ProductsManager: React.FC = () => {
     rangeSelect.resetAnchor();
   };
 
+  // Reordering keeps the operator on the page they are reading: the row count is
+  // unchanged, so page 2 of the new order is still a page of results.
+  const handleSortChange = (field: string, direction: 'asc' | 'desc') => {
+    if (field !== 'service_name' && field !== 'sku') return;
+    setSortBy(field);
+    setSortDirection(direction);
+    setSelectedProductIds(new Set());
+  };
+
   const openEdit = (product: IService) => {
     setEditingProduct(product);
     setIsEditOpen(true);
   };
+
+  const productLabelNames = useMemo(
+    () =>
+      products.reduce<Record<string, string>>((acc, product) => {
+        if (product.service_id) {
+          acc[product.service_id] = product.sku
+            ? `${product.service_name} \u2014 ${product.sku}`
+            : product.service_name;
+        }
+        return acc;
+      }, {}),
+    [products]
+  );
 
   const formatTaxRateLabel = (rate: ITaxRate) => {
     const descriptionPart = rate.description || rate.region_code || t('common.notAvailable', { defaultValue: 'N/A' });
@@ -303,6 +344,8 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.type', { defaultValue: 'Type' }),
       dataIndex: 'service_type_name',
+      // Only Product and SKU are sorted by the server; the rest would no-op.
+      sortable: false,
       render: (value, record) => {
         const type = allServiceTypes.find((t) => t.id === record.custom_service_type_id);
         return type?.name || value || '—';
@@ -311,16 +354,19 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.category', { defaultValue: 'Category' }),
       dataIndex: 'category_id',
+      sortable: false,
       render: (value) => (value ? categoryNameById[value] || '—' : '—')
     },
     {
       title: t('products.table.label', { defaultValue: 'Label' }),
       dataIndex: 'product_category',
+      sortable: false,
       render: (value) => value || '—'
     },
     {
       title: t('products.table.pricing', { defaultValue: 'Pricing' }),
       dataIndex: 'prices',
+      sortable: false,
       render: (prices: IServicePrice[] | undefined, record) => {
         if (!prices || prices.length === 0) {
           return formatMoneyCents(Number(record.default_rate ?? 0), 'USD');
@@ -344,6 +390,7 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.taxRate', { defaultValue: 'Tax Rate' }),
       dataIndex: 'tax_rate_id',
+      sortable: false,
       render: (taxRateId) => {
         if (!taxRateId) return t('products.table.nonTaxable', { defaultValue: 'Non-Taxable' });
         const rate = taxRates.find((r) => r.tax_rate_id === taxRateId);
@@ -353,6 +400,7 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.active', { defaultValue: 'Active' }),
       dataIndex: 'is_active',
+      sortable: false,
       render: (value) =>
         value === false
           ? t('common.statuses.no', { defaultValue: 'No' })
@@ -362,6 +410,7 @@ const ProductsManager: React.FC = () => {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
       width: '5%',
+      sortable: false,
       render: (_, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -386,6 +435,17 @@ const ProductsManager: React.FC = () => {
             >
               <Pen size={14} className="mr-2" />
               {t('products.actions.edit', { defaultValue: 'Edit' })}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              id={`products-print-label-${record.service_id}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setLabelProductIds([record.service_id]);
+              }}
+              className="flex items-center"
+            >
+              <Tag size={14} className="mr-2" />
+              {t('products.actions.printLabel', { defaultValue: 'Print label' })}
             </DropdownMenuItem>
             <DropdownMenuItem
               id={`products-archive-${record.service_id}`}
@@ -694,24 +754,21 @@ const ProductsManager: React.FC = () => {
           {error && <div className="text-red-500 mb-4">{error}</div>}
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2 items-center">
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
+              <SearchInput
+                id="products-search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                onClear={() => {
+                  setSearchInput('');
+                  setSearch('');
+                  setPage(1);
+                }}
+                loading={isLoading}
                 placeholder={t('products.filters.searchPlaceholder', {
                   defaultValue: 'Search by name, SKU, description...'
                 })}
                 className="w-[280px]"
               />
-              <Button
-                id="products-search-button"
-                variant="outline"
-                onClick={() => {
-                  setPage(1);
-                  fetchProducts();
-                }}
-              >
-                {t('products.actions.search', { defaultValue: 'Search' })}
-              </Button>
               <CustomSelect
                 options={[
                   { value: 'all', label: t('products.filters.allStatuses', { defaultValue: 'All Statuses' }) },
@@ -772,6 +829,10 @@ const ProductsManager: React.FC = () => {
                   setPageSize(n);
                   setPage(1);
                 }}
+                manualSorting={true}
+                sortBy={sortBy}
+                sortDirection={sortDirection}
+                onSortChange={handleSortChange}
                 rowClassName={(record) =>
                   record.service_id && selectedProductIds.has(record.service_id)
                     ? 'bg-table-selected'
@@ -793,6 +854,14 @@ const ProductsManager: React.FC = () => {
           count: selectedProductIds.size,
         })}
         actions={[
+          {
+            id: 'print-labels',
+            label: t('products.bulk.actions.printLabels', { defaultValue: 'Print labels' }),
+            icon: <Tag className="h-4 w-4" />,
+            disabled: isBulkProcessing,
+            // Labels print in the order the rows are read, not the order they were ticked.
+            onClick: () => setLabelProductIds(visibleProductIds.filter((id) => selectedProductIds.has(id))),
+          },
           {
             id: 'archive',
             label: t('products.bulk.actions.archive', { defaultValue: 'Archive' }),
@@ -835,6 +904,17 @@ const ProductsManager: React.FC = () => {
         cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         isConfirming={isBulkProcessing}
       />
+
+      {labelProductIds.length > 0 && (
+        <LabelPrintDialog
+          isOpen
+          onClose={() => setLabelProductIds([])}
+          labelClass="product-identity"
+          ids={labelProductIds}
+          recordLabels={productLabelNames}
+          idPrefix="products-label-print"
+        />
+      )}
 
       <QuickAddProduct
         isOpen={isCreateOpen}

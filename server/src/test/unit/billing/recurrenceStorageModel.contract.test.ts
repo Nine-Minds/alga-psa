@@ -359,7 +359,10 @@ describe('recurrence storage model contracts', () => {
     expect(contractLineMappingActions).toContain('billingTiming: dbUpdateData.billing_timing,');
     expect(contractLineMappingActions).toContain('billing_timing: recurringAuthoringPolicy.billingTiming,');
     expect(contractLineMappingModel).toContain('return normalizeLiveRecurringStorage(line);');
-    expect(contractLineMappingModel).toContain("first(['cadence_owner', 'billing_timing', 'contract_line_type']);");
+    // `billing_frequency` joined this read because the client-cadence rule needs
+    // the STORED frequency as the policy's fallback: that is what tells an
+    // untouched legacy mismatch apart from a requested divergent frequency.
+    expect(contractLineMappingModel).toContain("first(['cadence_owner', 'billing_timing', 'contract_line_type', 'billing_frequency']);");
     expect(contractLineMappingModel).toContain('billing_timing: recurringAuthoringPolicy.billingTiming,');
     expect(contractLineMappingModel).toContain("'billing_timing',");
     expect(packageRepository).toContain('return normalizeLiveRecurringStorage(row);');
@@ -453,9 +456,13 @@ describe('recurrence storage model contracts', () => {
     expect(clientContractLineActions).toContain('const recurringStorage = normalizeLiveRecurringStorage(billing);');
     expect(clientContractLineActions).toContain('const templateRecurringStorage = normalizeRecurringStorageForLineType(templateLine, templateLine.contract_line_type);');
     expect(clientContractLineActions).toContain('billing_timing: templateRecurringStorage.billing_timing,');
+    // The copied cadence owner is still the request's explicit value falling back
+    // to the NORMALIZED template storage; it now feeds the client-cadence
+    // frequency rule, which decides the stored cadence_owner/billing_frequency.
     expect(clientContractLineActions).toContain(
-      'cadence_owner: newBilling.cadence_owner ?? templateRecurringStorage.cadence_owner,',
+      'sourceCadenceOwner: newBilling.cadence_owner ?? templateRecurringStorage.cadence_owner,',
     );
+    expect(clientContractLineActions).toContain('cadence_owner: copiedCadence.cadence_owner,');
     expect(clientContractLineActions).not.toContain("billing_timing: templateLine.billing_timing ?? 'arrears'");
     expect(clientContractLineActions).not.toContain(
       "cadence_owner: newBilling.cadence_owner ?? templateLine.cadence_owner ?? 'client'",

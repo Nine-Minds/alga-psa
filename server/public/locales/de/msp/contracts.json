@@ -325,7 +325,8 @@
       "terminated": "Beendet"
     },
     "values": {
-      "ongoing": "Laufend"
+      "ongoing": "Laufend",
+      "mixedFrequency": "Gemischt"
     }
   },
   "contractOverview": {
@@ -505,13 +506,12 @@
       "useTenantDefaultsLabel": "Mandanten-Verlängerungsstandards verwenden",
       "billingProfileLabel": "Abrechnungsprofil",
       "billingProfileNone": "Standardprofil des Kunden verwenden",
-      "billingProfileHint": "Positionen dieses Vertrags werden diesem Profil zugeordnet."
+      "billingProfileHint": "Positionen dieses Vertrags werden diesem Profil zugeordnet.",
+      "contractCadencePresetsKeepFrequency": "Ausgewählte Positionen nach dem eigenen Vertragsplan ({{lineCount}}) behalten ihre eigene Frequenz."
     },
     "po": {
       "amountLabel": "Bestellbetrag (optional)",
       "amountPlaceholder": "0.00",
-      "comingSoon": "Rechnungsintegration folgt in Kürze. Einstellungen werden gespeichert, aber die Durchsetzung von Bestellnummern wird erst in einer zukünftigen Version aktiv.",
-      "noteLabel": "Hinweis:",
       "numberLabel": "Bestellnummer *",
       "numberPlaceholder": "z. B. PO-2024-12345",
       "requirePurchaseOrder": "Bestellung erforderlich",
@@ -648,6 +648,8 @@
       "fixedInfoHeading": "Über die Servicetarife unten:",
       "minimumBillableTime": "Minimale abrechenbare Zeit (Minuten)",
       "minutesValue": "{{count}} Minuten",
+      "noMinimum": "Kein Minimum",
+      "noRounding": "Keine Rundung",
       "roundUpToNearest": "Aufrunden auf (Minuten)",
       "title": "Vertragslinienkonfiguration",
       "usageInfo": "Nutzungsbasierte Vertragslinien werden pro Service mit Einheitstarifen konfiguriert.",
@@ -658,7 +660,8 @@
       "endDate": "Enddatum",
       "inheritsContract": "Vertragsbeginn",
       "inheritsContractEnd": "Vertragsende",
-      "billedEditExplanation": "Nach einer Abrechnung bleiben Rechnungstext und Liniendaten bearbeitbar. Start- und Enddaten dürfen bereits abgerechnete oder beanspruchte Leistungszeiträume nicht ausschließen; Preise und Mengen werden prospektiv geändert."
+      "billedEditExplanation": "Nach einer Abrechnung bleiben Rechnungstext und Liniendaten bearbeitbar. Start- und Enddaten dürfen bereits abgerechnete oder beanspruchte Leistungszeiträume nicht ausschließen; Preise und Mengen werden prospektiv geändert.",
+      "billingFrequency": "Abrechnungsfrequenz"
     },
     "customRate": "Benutzerdefiniert",
     "description": {
@@ -682,6 +685,7 @@
       "failedToResetRate": "Zurücksetzen des Positionspreises fehlgeschlagen",
       "protectedStartDate": "Das Startdatum muss am oder vor dem {{boundary}} liegen, damit geschützte Leistungszeiträume enthalten bleiben.",
       "protectedEndDate": "Das Enddatum muss am oder nach dem {{boundary}} liegen, damit geschützte Leistungszeiträume enthalten bleiben.",
+      "protectedCadenceOwner": "Diese Vertragslinie wurde bereits abgerechnet oder gesperrt, daher kann der Zeitplan, nach dem sie abrechnet, nicht geändert werden. Ihre Abrechnungsfrequenz kann weiterhin als Kundenabrechnungszeitraum bestätigt werden.",
       "cannotEditWithInvoices": "Vertragslinie kann nicht bearbeitet werden: Zu diesem Vertrag gibt es zugeordnete Rechnungen. Vertragslinien können nicht mehr bearbeitet werden, sobald Rechnungen erstellt wurden.",
       "reloadLatest": "Aktuelle Version laden"
     },
@@ -803,7 +807,8 @@
     },
     "invoiceText": {
       "subtitleLabel": "Rechnungsuntertitel"
-    }
+    },
+    "frequencyMismatch": "Erfasst als {{frequency}} – rechnet pro {{cycle}} Zeitraum ab"
   },
   "contractLineEdit": {
     "actions": {
@@ -892,7 +897,13 @@
       "minimumBillableMinutes": "Minimale abrechenbare Minuten",
       "roundUpToNearest": "Auf nächstes (Minuten) aufrunden",
       "servicesAndRates": "Services & Stundensätze",
-      "title": "Konfiguration der Zeitabrechnung"
+      "summaryMinimum": "Mind. {{count}} Min.",
+      "summaryNoMinimum": "Kein Minimum",
+      "summaryNoRounding": "Keine Rundung",
+      "summaryRounding": "Rundet auf {{count}} Min.",
+      "summaryVariesByService": "Je Service unterschiedlich",
+      "title": "Konfiguration der Zeitabrechnung",
+      "zeroHint": "Geben Sie 0 ein für kein Minimum bzw. keine Rundung."
     },
     "loading": "Vertragslinien-Vorlagenbausteine werden geladen...",
     "selection": {
@@ -1024,7 +1035,8 @@
     "startDateLabel": "Startdatum der Zeile",
     "endDateLabel": "Enddatum der Zeile",
     "prepaidBlockTitle": "Prepaid-Block",
-    "prepaidBlockDescription": "Legen Sie Blockgröße und Preis fest. Der Preis ist standardmäßig Stunden x Leistungssatz und wird als expliziter Betrag gespeichert."
+    "prepaidBlockDescription": "Legen Sie Blockgröße und Preis fest. Der Preis ist standardmäßig Stunden x Leistungssatz und wird als expliziter Betrag gespeichert.",
+    "hourlyTermsZeroHint": "Geben Sie 0 ein für kein Minimum bzw. keine Rundung."
   },
   "pricingSchedules": {
     "list": {
@@ -1038,7 +1050,8 @@
         "customRate": "Benutzerdefinierter Tarif",
         "effectiveDate": "Gültigkeitsdatum",
         "endDate": "Enddatum",
-        "notes": "Notizen"
+        "notes": "Notizen",
+        "appliesTo": "Gilt für"
       },
       "dialogs": {
         "confirmDeleteSchedule": "Möchten Sie diesen Preisplan wirklich löschen?"
@@ -1060,7 +1073,10 @@
       "values": {
         "defaultRate": "Standardtarif",
         "ongoing": "Laufend",
-        "useDefaultRate": "Standardtarif verwenden"
+        "useDefaultRate": "Standardtarif verwenden",
+        "wholeContract": "Gesamter Vertrag",
+        "wholeContractEffect": "Gesamter Vertrag – Ersatzgebühr von {{amount}} je aktiver Vertragslinie mit Festpreis ({{count}} Linien). Linienspezifische Preispläne haben Vorrang.",
+        "unnamedLine": "Unbenannte Position"
       }
     },
     "dialog": {
@@ -1080,7 +1096,6 @@
         "failedToSavePricingSchedule": "Preisplan konnte nicht gespeichert werden"
       },
       "fields": {
-        "customRate": "Benutzerdefinierter Tarif",
         "customRatePlaceholder": "0.00",
         "duration": "Dauer",
         "durationPlaceholder": "z. B. 6",
@@ -1091,7 +1106,13 @@
         "notesPlaceholder": "Notizen zu dieser Preisänderung hinzufügen (z. B. 'Jährliche Tarifsteigerung')",
         "unit": "Einheit",
         "useDefaultRate": "Standardtarif verwenden",
-        "useDuration": "Dauer verwenden"
+        "useDuration": "Dauer verwenden",
+        "appliesTo": "Gilt für",
+        "appliesToPlaceholder": "Wählen Sie eine Vertragslinie mit Festpreis",
+        "lineFee": "Gebühr pro Abrechnungszeitraum",
+        "lineFeeHelp": "Was diese Position in jedem vom Preisplan abgedeckten Abrechnungszeitraum berechnet – anstelle ihrer üblichen Gebühr.",
+        "lineFeeHelpMixed": "Ersetzt die Paketgebühr dieser Position in jedem vom Preisplan abgedeckten Abrechnungszeitraum. Pro Einheit bepreiste Services behalten ihren Einzelpreis.",
+        "lineFeeHelpWholeContract": "Ersatzgebühr für jede aktive Vertragslinie mit Festpreis in den abgedeckten Abrechnungszeiträumen. Linienspezifische Preispläne haben Vorrang."
       },
       "title": {
         "addPricingSchedule": "Preisplan hinzufügen",
@@ -1104,7 +1125,21 @@
         "durationRequired": "Dauerwert ist erforderlich, wenn Dauer verwendet wird",
         "effectiveDateRequired": "Gültigkeitsdatum ist erforderlich",
         "endDateAfterEffectiveDate": "Enddatum muss nach dem Gültigkeitsdatum liegen",
-        "endDateRequiredWhenEnabled": "Enddatum ist erforderlich, wenn \"Hat Enddatum\" aktiviert ist"
+        "endDateRequiredWhenEnabled": "Enddatum ist erforderlich, wenn \"Hat Enddatum\" aktiviert ist",
+        "scopeRequired": "Wählen Sie eine Vertragslinie mit Festpreis für diesen Preisplan"
+      },
+      "values": {
+        "wholeContract": "Gesamter Vertrag",
+        "unnamedLine": "Unbenannte Position"
+      },
+      "notices": {
+        "wholeContract": "Gesamter Vertrag: Ersatzpreisplan für aktive Vertragslinien mit Festpreis. Linienspezifische Preispläne haben Vorrang.",
+        "wholeContractEffect": "Gesamter Vertrag: Ersatzgebühr von {{amount}} je aktiver Vertragslinie mit Festpreis pro Abrechnungszeitraum ({{count}} Linien). Linienspezifische Preispläne haben Vorrang.",
+        "unitPricedExcluded": "Positionen, die pro Einheit abrechnen, werden nicht aufgeführt: Ein Preisplan ändert nie einen Preis pro Einheit. Ändern Sie stattdessen den Einzelpreis der Position."
+      },
+      "empty": {
+        "allLinesUnitPriced": "Jede feste Position dieses Vertrags rechnet pro Einheit ab. Ein Preisplan ändert nie einen Preis pro Einheit – ändern Sie stattdessen den Einzelpreis der Position.",
+        "noEligibleLines": "Dieser Vertrag hat keine Position mit Festpreis, daher kann ein Preisplan nichts neu bepreisen."
       }
     }
   },
@@ -1211,6 +1246,10 @@
       "status": "Status"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "Der Verlängerungsentwurf „{{draftName}}“ ({{draftDates}}) ist mit {{contractName}} verknüpft. Beim Ersetzen wird diese Verknüpfung aufgehoben – der Entwurf bleibt als gewöhnlicher Vertragsentwurf bestehen und schließt diese Verlängerung nicht mehr ab – und es wird ein neuer Entwurf für die endende Laufzeit erstellt.",
+        "title": "Verlängerungsentwurf ersetzen?"
+      },
       "terminate": {
         "clientSuffix": " für {{clientName}}",
         "message": "Möchten Sie \"{{contractName}}\"{{clientSuffix}} wirklich beenden?",
@@ -1222,6 +1261,17 @@
     },
     "errors": {
       "failedToFetch": "Kundenverträge konnten nicht abgerufen werden"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Tage seit Ende",
+        "endedOn": "Laufzeit endete"
+      },
+      "description": "Verträge mit automatischer Verlängerung, deren Laufzeit bereits endete. Sie werden nicht automatisch verlängert oder nachberechnet: Erstellen Sie einen Verlängerungsentwurf, passen Sie dessen Daten an und aktivieren Sie ihn, oder bestätigen Sie die Nichtverlängerung.",
+      "title": "Abgelaufene Verträge mit automatischer Verlängerung",
+      "lookback": "Laufzeiten, die in den letzten {{days}} Tagen endeten.",
+      "truncated": "Es werden nur die letzten {{shown}} angezeigt.",
+      "loadMore": "Weiter"
     },
     "loading": "Kundenverträge werden geladen...",
     "po": {
@@ -1238,18 +1288,22 @@
     },
     "toasts": {
       "failedToActivate": "Vertrag konnte nicht aktiviert werden",
+      "failedToCreateRenewalDraft": "Verlängerungsentwurf konnte nicht erstellt werden",
       "failedToDelete": "Vertrag konnte nicht gelöscht werden",
       "failedToMarkNonRenewing": "Verlängerung konnte nicht als nicht verlängernd markiert werden",
       "failedToMarkRenewing": "Verlängerung konnte nicht als verlängernd markiert werden",
       "failedToRestore": "Vertrag konnte nicht wiederhergestellt werden",
       "failedToResumeDraft": "Entwurf konnte nicht fortgesetzt werden",
-      "failedToTerminate": "Vertrag konnte nicht beendet werden"
+      "failedToTerminate": "Vertrag konnte nicht beendet werden",
+      "renewalDraftStartsToday": "Diese Laufzeit war bereits beendet, daher beginnt der Verlängerungsentwurf heute ({{date}}) und nicht am Tag nach dem alten Enddatum. Prüfen Sie die Daten, bevor Sie ihn aktivieren."
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Verlängerungsentwurf erstellen",
         "markNonRenewing": "Als nicht verlängernd markieren",
         "markRenewing": "Als verlängernd markieren",
-        "openMenu": "Verlängerungsaktionen öffnen"
+        "openMenu": "Verlängerungsaktionen öffnen",
+        "replaceRenewalDraft": "Verlängerungsentwurf ersetzen"
       },
       "columns": {
         "actions": "Aktionen",
@@ -1257,6 +1311,8 @@
         "contract": "Vertrag",
         "daysUntilDue": "Tage bis zur Fälligkeit",
         "decisionDue": "Entscheidung fällig",
+        "renewal": "Verlängerung",
+        "renewalDraft": "Verlängerungsentwurf",
         "status": "Status",
         "type": "Typ"
       },
@@ -1264,6 +1320,15 @@
       "empty": "Keine bevorstehenden Verlängerungen für den ausgewählten Zeitraum.",
       "filterAriaLabel": "Bevorstehende Verlängerungen filtern",
       "filterPlaceholder": "Bevorstehende Verlängerungen filtern...",
+      "openEnded": "unbefristet",
+      "overdueDays": "{{count}} Tage überfällig",
+      "renewal": {
+        "auto": "Verlängert sich automatisch am {{date}}",
+        "manual": "Manuell",
+        "none": "Keine",
+        "termMonths": "{{count}} Mon.",
+        "until": "bis {{date}}"
+      },
       "status": {
         "completed": "Abgeschlossen",
         "nonRenewing": "Nicht verlängernd",
@@ -1283,6 +1348,9 @@
         "next90": "Nächste 90 Tage"
       },
       "windowPlaceholder": "Verlängerungszeitraum auswählen"
+    },
+    "values": {
+      "mixedFrequency": "Gemischt"
     }
   },
   "templatesTab": {
@@ -1371,7 +1439,9 @@
       "unitRateFromCatalog": "Katalogpreis in der Währung des Kunden",
       "unitAmountLabel": "Wiederkehrender Betrag:",
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
-      "prepaidBlockKind": "Prepaid-Block"
+      "prepaidBlockKind": "Prepaid-Block",
+      "noMinimum": "Kein Minimum",
+      "noRounding": "Keine Rundung"
     },
     "editBasicsTitle": "Vorlagengrundlagen bearbeiten",
     "editGuidanceTitle": "Vorlagenhinweise bearbeiten",
@@ -1442,6 +1512,8 @@
       "client": "Kundenkontext",
       "hypothetical": "Hypothetisches Kundenprofil",
       "open": "Simulieren",
+      "pickClient": "Kunden auswählen",
+      "specificClient": "Ein bestimmter Kunde",
       "title": "Vorlagensimulation"
     },
     "pricing": {
@@ -1937,6 +2009,8 @@
         "everyMinutes": "Alle {{count}} Minuten",
         "hours": "{{count}} Stunden",
         "minutes": "{{count}} Minuten",
+        "noMinimum": "Kein Minimum",
+        "noRounding": "Keine Rundung",
         "overageRatePerHour": "{{rate}}/Stunde",
         "rolloverDisabled": "Deaktiviert",
         "rolloverEnabled": "Aktiviert"
@@ -2061,7 +2135,7 @@
         "one": "{{count}} Service",
         "other": "{{count}} Services"
       },
-      "monthlyBaseRate": "Monatlicher Grundtarif:",
+      "baseRate": "Wiederkehrender Grundtarif:",
       "partialPeriodAdjustment": "Teilperiodenanpassung:",
       "recurringUnitRow": "{{serviceName}}: {{quantity}} × {{rate}} = {{amount}}"
     },
@@ -2104,7 +2178,9 @@
       "serviceRateRow": "{{serviceName}} - {{rate}}/Stunde",
       "minimumTimeLabel": "Minimale Zeit:",
       "roundUpLabel": "Aufrunden:",
-      "minutesValue": "{{count}} Minuten"
+      "minutesValue": "{{count}} Minuten",
+      "noMinimum": "Kein Minimum",
+      "noRounding": "Keine Rundung"
     },
     "usage": {
       "badgeCount": {
@@ -2176,7 +2252,8 @@
     "fromTemplatePriceSet": "Aus den {{currency}}-Preisen der Vorlage",
     "noCurrencyAmount": "Kein Betrag in {{currency}}. Geben Sie einen ein, sonst kann der Vertrag nicht erstellt werden.",
     "overtimeRate": "Überstundentarif",
-    "bucketOverageRate": "Überschreitungstarif"
+    "bucketOverageRate": "Überschreitungstarif",
+    "hourlyTermsZeroHint": "Geben Sie 0 ein für kein Minimum bzw. keine Rundung."
   },
   "templateWizard": {
     "title": {
@@ -2242,7 +2319,9 @@
       "templateName": "Verwenden Sie einen aussagekräftigen Namen, damit Teams die richtige Vorlage schnell identifizieren können.",
       "internalNotes": "Diese Notizen bleiben bei der Vorlage, um Kontext bereitzustellen, wenn Teammitglieder sie verwenden.",
       "billingFrequency": "Legt den Standardrhythmus fest, wenn die Vorlage angewendet wird. Er kann pro Kunde angepasst werden.",
-      "currency": "Die in diesem Assistenten eingegebenen Tarife gelten in dieser Währung. Preise für weitere Währungen können anschließend in der Vorlage ergänzt werden. Beträge werden nie umgerechnet."
+      "currency": "Die in diesem Assistenten eingegebenen Tarife gelten in dieser Währung. Preise für weitere Währungen können anschließend in der Vorlage ergänzt werden. Beträge werden nie umgerechnet.",
+      "billingFrequencyFollowsClient": "Positionen, die nach dem Kundenabrechnungsplan fakturiert werden, folgen stattdessen dem Abrechnungszyklus dieses Kunden; ihr Tarif wird einmal pro Kundenabrechnungszeitraum berechnet.",
+      "billingFrequencyContractCadence": "Gilt, wenn Positionen nach dem eigenen Rhythmus des Vertrags abgerechnet werden."
     }
   },
   "templateFixed": {
@@ -2435,7 +2514,9 @@
     "hourly": {
       "minimumBillableTimeLabel": "Minimale abrechenbare Zeit:",
       "roundUpLabel": "Aufrunden:",
-      "minutes": "{{count}} Minuten"
+      "minutes": "{{count}} Minuten",
+      "noMinimum": "Kein Minimum",
+      "noRounding": "Keine Rundung"
     },
     "usage": {
       "unitLabel": "Einheit:"
@@ -2483,7 +2564,8 @@
       },
       "client": {
         "label": "Kundenabrechnungsplan",
-        "summary": "Leistungszeiträume und Rechnungsfenster bleiben am Kundenabrechnungskalender ausgerichtet."
+        "summary": "Leistungszeiträume und Rechnungsfenster bleiben am Kundenabrechnungskalender ausgerichtet.",
+        "summaryWithCycle": "Leistungszeiträume und Rechnungsfenster folgen dem Kundenabrechnungsplan ({{cycle}}); der Tarif wird einmal pro {{cycle}} Zeitraum berechnet."
       }
     },
     "billingTiming": {
@@ -2556,7 +2638,9 @@
       "removed": "Aus aktuellem Vertrag entfernt"
     },
     "diagnostics": {
-      "title": "Simulationshinweise"
+      "title": "Simulationshinweise",
+      "scheduleWithoutFixedFee": "{{period}}: Der geplante Satz von {{rate}} hat bei {{line}} nichts verändert. Ein Preisplan ersetzt eine Pauschale, und diese Linie hat keine – ihre Services werden pro Einheit abgerechnet oder sind einzeln bepreiste Produkte.",
+      "scheduleWithoutService": "{{period}}: Der geplante Satz von {{rate}} hat bei {{line}} nichts verändert. Die Linie hat keinen Service, auf dem die Pauschale abgerechnet werden kann, daher wird zu diesem Satz nichts in Rechnung gestellt."
     },
     "emptyScenario": {
       "description": "Dieser Vertrag hat keine Vertragspositionen. Fügen Sie zuerst Vertragspositionen hinzu und kehren Sie dann zur Simulation zurück.",
@@ -2604,7 +2688,13 @@
       "subtotal": "Zwischensumme",
       "tax": "Steuer",
       "title": "Simulierte Rechnung {{period}}",
-      "total": "Gesamt"
+      "total": "Gesamt",
+      "quantityPeriod": {
+        "month_one": "{{count}} Monat",
+        "month_other": "{{count}} Monate",
+        "week_one": "{{count}} Woche",
+        "week_other": "{{count}} Wochen"
+      }
     },
     "loadFailed": "Das Vertragsszenario konnte nicht geladen werden.",
     "loadingSnapshot": "Szenario wird geladen…",
@@ -2682,7 +2772,9 @@
         "discountValue": "Rabattwert",
         "includedHours": "Inklusivstunden",
         "includedUnits": "Inklusiveinheiten",
+        "lineMinimumBillableMinutes": "Minimal abrechenbare Minuten der Vertragslinie",
         "lineName": "Name der Vertragslinie",
+        "lineRoundUpMinutes": "Aufrunden auf Minuten der Vertragslinie",
         "lineType": "Linientyp",
         "minimumBillableMinutes": "Minimal abrechenbare Minuten",
         "minimumUsage": "Mindestnutzung",
@@ -2706,8 +2798,11 @@
       },
       "fromServiceRates": "Aus Servicepreisen",
       "hourlyRate": "Stundensatz",
+      "hourlyMinimumOverriddenByLine": "Das Minimum der Vertragslinie ersetzt das Minimum dieses Services.",
+      "hourlyRoundingOverriddenByLine": "Die Aufrundung der Vertragslinie ersetzt die Aufrundung dieses Services.",
       "licenseSuffix": " · Lizenz",
       "lineCount": "{{count}} Positionen",
+      "lineHourlyTermsHint": "Diese gelten für die gesamte Vertragslinie. Leer lassen, um die Werte der einzelnen Services zu verwenden; 0 bedeutet kein Minimum bzw. keine Aufrundung.",
       "lineSummary": "{{type}} · {{frequency}} · {{timing}} · {{services}}",
       "modified": "Geändert",
       "newAdjustmentName": "Einmalige Korrektur",
@@ -2718,6 +2813,7 @@
       "overageRate": "Überschreitungssatz",
       "overtime": "Überstunden",
       "placeholders": {
+        "fromServiceTerms": "aus Services",
         "minimum": "Minimum",
         "minimumMinutes": "Mindestminuten",
         "overtimeRate": "Überstundensatz pro Stunde",
@@ -2842,7 +2938,9 @@
       "notAllowed": "Einer der Vertragswerte ist nicht zulässig. Bitte prüfen Sie das Formular und versuchen Sie es erneut.",
       "missingField": "Erforderliches Vertragsfeld fehlt.",
       "missingFieldNamed": "Erforderliches Vertragsfeld fehlt: {{field}}.",
-      "deleteFailed": "Beim Löschen dieses Vertrags ist ein Fehler aufgetreten. Nennen Sie dem Support die Referenz {{ref}}."
+      "deleteFailed": "Beim Löschen dieses Vertrags ist ein Fehler aufgetreten. Nennen Sie dem Support die Referenz {{ref}}.",
+      "lineClientScopeDenied": "Zugriff verweigert: Die Vertragsposition liegt außerhalb Ihres Kundenzugriffsbereichs.",
+      "clientScopeDenied": "Zugriff verweigert: Verträge dieses Kunden können nicht aktualisiert werden"
     },
     "wizard": {
       "permissions": {
@@ -2860,25 +2958,32 @@
       "recordInvalid": "Einer der ausgewählten Datensätze des Vertragsassistenten ist nicht mehr gültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "duplicate": "Ein passender Datensatz des Vertragsassistenten existiert bereits.",
       "resumeUnsupportedShape": "Dieser Entwurf kann im Assistenten nicht fortgesetzt werden, ohne seine Preise zu ändern: {{lines}}",
+      "resumeHourlyTermsVaryByService": "Dieser Entwurf kann im Assistenten nicht fortgesetzt werden, ohne seine Preise zu ändern: Das Stundenminimum oder die Aufrundung variiert je nach Service in der Vertragslinie „{{lineName}}“.",
       "fixedLineNoService": "Die feste Position „{{lineName}}\" hat einen wiederkehrenden Betrag, aber keinen Service, auf dem er abgerechnet werden kann. Fügen Sie vor dem Abschluss einen Service hinzu.",
       "templateAmountsMissing": "Der Vertrag kann nicht in {{currency}} erstellt werden. Für folgende Beträge gibt es keinen Wert in {{currency}}: {{amounts}}. Geben Sie für jeden einen Betrag ein oder ergänzen Sie {{currency}}-Preise in der Vorlage.",
       "currencyPricingMissing": "Der Vertrag kann nicht in {{currency}} erstellt werden. Für folgende Services ist kein Preis in {{currency}} hinterlegt: {{services}}.",
       "invalidTemplateCurrency": "„{{currency}}“ ist kein gültiger ISO-4217-Währungscode",
       "templateCurrencyHasPriceSet": "Diese Vorlage hat bereits eine Preisliste in {{currency}}. Löschen Sie sie, bevor {{currency}} die Basiswährung wird.",
-      "standingTerms": "Dieser Entwurf enthält dauerhafte Rabattbedingungen. Bearbeiten Sie die Registerkarten Positionen und Rabatte, um diese Bedingungen beizubehalten."
+      "standingTerms": "Dieser Entwurf enthält dauerhafte Rabattbedingungen. Bearbeiten Sie die Registerkarten Positionen und Rabatte, um diese Bedingungen beizubehalten.",
+      "renewalDraftNotResumable": "Dieser Verlängerungsentwurf wurde aus dem verlängerten Vertrag kopiert; der Einrichtungsassistent kann ihn nicht bearbeiten, ohne seine Vertragslinien neu aufzubauen. Prüfen und aktivieren Sie ihn auf der Vertragsseite."
     },
     "pricingSchedule": {
       "endAfterEffective": "Das Enddatum muss nach dem Gültigkeitsdatum liegen",
       "overlaps": "Dieser Zeitplan überschneidet sich mit einem vorhandenen Preiszeitplan",
       "wouldOverlap": "Dieser Zeitplan würde sich mit einem vorhandenen Preiszeitplan überschneiden",
-      "notFound": "Preiszeitplan nicht gefunden"
+      "notFound": "Preiszeitplan nicht gefunden",
+      "invalidDate": "Gültigkeitsdatum und Enddatum müssen Kalenderdaten sein (JJJJ-MM-TT)",
+      "lineNotEligible": "Preispläne gelten für eine Position mit Festpreis dieses Vertrags; wählen Sie eine seiner festen Positionen",
+      "lineUnitPriced": "Diese Position rechnet pro Einheit ab, daher würde ein Preisplan nichts an ihrer Abrechnung ändern. Ändern Sie stattdessen den Einzelpreis der Position.",
+      "lineRequired": "Wählen Sie eine Vertragslinie mit Festpreis für diesen Preisplan"
     },
     "renewals": {
       "permissions": {
         "read": "Berechtigung verweigert: Verlängerungswarteschlange kann nicht gelesen werden",
         "update": "Berechtigung verweigert: Verlängerungswarteschlange kann nicht aktualisiert werden",
         "ownerOtherTenant": "Berechtigung verweigert: Verlängerungen können keinem Benutzer eines anderen Mandanten zugewiesen werden.",
-        "contractOtherTenant": "Berechtigung verweigert: Die Verlängerung kann nicht mit einem Vertrag eines anderen Mandanten abgeschlossen werden."
+        "contractOtherTenant": "Berechtigung verweigert: Die Verlängerung kann nicht mit einem Vertrag eines anderen Mandanten abgeschlossen werden.",
+        "clientScope": "Zugriff verweigert: Für diesen Kunden kann kein Verlängerungsentwurf erstellt werden"
       },
       "clientContractIdRequired": "Die Vertrags-ID des Kunden ist erforderlich.",
       "workItemNotFound": "Verlängerungsvorgang nicht gefunden. Er wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -2889,7 +2994,19 @@
       "ownerUnavailable": "Der ausgewählte Verantwortliche für die Verlängerung ist nicht mehr verfügbar. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "activatedContractIdRequired": "Die ID des aktivierten Verlängerungsvertrags ist erforderlich.",
       "contractNotActive": "Der aktivierte Verlängerungsvertrag ist nicht mehr aktiv. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
-      "manualRetryDueOnly": "Ein manueller Wiederholungsversuch ist nur für fällige Verlängerungszyklen möglich."
+      "manualRetryDueOnly": "Ein manueller Wiederholungsversuch ist nur für fällige Verlängerungszyklen möglich.",
+      "draftDatesNotComputable": "Dieser Vertrag hat keine verwertbaren Laufzeitdaten, daher kann ein Verlängerungsentwurf nicht datiert werden. Legen Sie zuerst das Startdatum fest.",
+      "draftSystemManaged": "Systemverwaltete Standardverträge dienen nur der Zuordnung und können daher nicht verlängert werden.",
+      "draftStatusNotEligible": "Ein Verlängerungsentwurf kann nur erstellt werden, solange die Verlängerung offen ist.",
+      "activation": {
+        "startsBeforeSourceStart": "Der Verlängerungsvertrag beginnt am {{successorStart}}, also am oder vor dem Beginn der auslaufenden Laufzeit ({{sourceStart}}). Passen Sie das Startdatum des Verlängerungsentwurfs so an, dass es auf die verlängerte Laufzeit folgt.",
+        "assignmentActivationRequired": "Verwenden Sie „Auf aktiv setzen“ für die Zuordnung des Verlängerungsentwurfs.",
+        "conflictingSuccessor": "Dieser Verlängerungsvorgang ist mit einem anderen Folgevertrag verknüpft oder bereits abgeschlossen. Aktualisieren Sie die Verlängerungsliste und öffnen Sie den verknüpften Vertrag.",
+        "ambiguousSourceAssignment": "Mehrere ursprüngliche Zuordnungen passen zu dieser Verlängerung. Verknüpfen Sie den Entwurf vor der Aktivierung mit genau einem Verlängerungsvorgang.",
+        "sourceInvoicedPastBoundary": "Für den auslaufenden Vertrag gibt es bereits eine Rechnung, die Leistungen ab dem {{successorStart}} abdeckt (Rechnung {{invoice}}). Passen Sie das Startdatum des Verlängerungsentwurfs so an, dass es nach dem abgerechneten Zeitraum beginnt.",
+        "successorAssignmentInactive": "Dieser Verlängerungsvertrag hat noch keine aktive Kundenzuweisung. Setzen Sie die Zuweisung auf aktiv, um die Verlängerung abzuschließen.",
+        "notLinked": "Dieser Vertrag ist nicht die Verlängerung dieses Vertrags. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut."
+      }
     }
   },
   "wizardFirstInvoice": {
@@ -2907,7 +3024,7 @@
     },
     "client": {
       "arrears": "Nachträglich nach dem Abrechnungsplan des Kunden abgerechnet: Die erste Rechnung ist am {{date}} verfügbar, wenn der Abrechnungszeitraum des Kunden, der das Startdatum enthält, endet.",
-      "arrearsPartial": "Nachträglich nach dem Abrechnungsplan des Kunden abgerechnet: Die erste Rechnung ist am {{date}} verfügbar, wenn der Abrechnungszeitraum des Kunden, der das Startdatum enthält, endet. Da das Startdatum mitten in diesem Zeitraum liegt, deckt sie {{periodStart}} – {{periodEnd}} ab.",
+      "arrearsPartial": "Nachträglich nach dem Abrechnungsplan des Kunden abgerechnet: Die erste Rechnung ist am {{date}} verfügbar, wenn der Abrechnungszeitraum des Kunden, der das Startdatum enthält ({{cycleStart}} – {{cycleEnd}}), endet. Da das Startdatum mitten in diesem Zeitraum liegt, deckt die erste Rechnung nur {{periodStart}} – {{periodEnd}} ab.",
       "advance": "Im Voraus nach dem Abrechnungsplan des Kunden abgerechnet: Die erste Rechnung ist ab dem {{date}} verfügbar, dem Beginn des Abrechnungszeitraums des Kunden, der den Vertragsstart enthält."
     }
   },
@@ -3143,5 +3260,49 @@
   "arrearsFirstInvoiceHint": {
     "message": "Erste Rechnung: Die Rechnung vom {{invoiceDate}} deckt {{periodStart}} – {{periodEnd}} ab (nachträglich abgerechnet). Wählen Sie „Im Voraus“, um sie mit der Rechnung für den Zeitraum ab {{advanceInvoiceDate}} abzurechnen.",
     "billInAdvance": "Im Voraus abrechnen"
+  },
+  "clientCadenceFrequency": {
+    "scheduleUnavailableEditing": "Der Abrechnungsplan des Kunden ist nicht verfügbar. Änderungen des Abrechnungstakts und Prüfungen auf abweichende Häufigkeiten benötigen diesen Plan. Andere Felder können Sie weiterhin bearbeiten.",
+    "scheduleUnavailable": "Abrechnungsplan des Kunden nicht verfügbar",
+    "followsClientSchedule": "Positionen folgen dem Kundenabrechnungsplan ({{cycle}}).",
+    "pointer": "Um mit einer anderen Frequenz abzurechnen, wählen Sie unten „Rechnung zum Vertragsjubiläum“.",
+    "pointerCadenceAbove": "Um mit einer anderen Frequenz abzurechnen, setzen Sie oben „Rhythmus-Eigentümer“ auf „Vertragsjubiläum“.",
+    "pointerCadenceField": "Um mit einer anderen Frequenz abzurechnen, setzen Sie „{{field}}“ auf „{{option}}“.",
+    "pointerContractLines": "Um mit einer anderen Frequenz abzurechnen, öffnen Sie den Reiter „Vertragslinien“, setzen Sie die Linie auf „Vertragsjubiläum“ und wählen Sie dort die Frequenz.",
+    "pointerContractWizard": "Um mit einer anderen Frequenz abzurechnen, erstellen Sie den Vertrag im Vertragsassistenten und wählen Sie „Rechnung zum Vertragsjubiläum“.",
+    "unknownCycle": "dem Kundenabrechnungsplan",
+    "cycleUnavailable": "Der Abrechnungsplan dieses Kunden konnte nicht gelesen werden, daher können Positionen, die ihm folgen, hier nicht gespeichert werden. Dafür ist eine Leseberechtigung für die Abrechnung dieses Kunden erforderlich – bitten Sie einen Administrator darum und versuchen Sie es dann erneut.",
+    "clientUnassigned": "Diese Position folgt dem Kundenabrechnungsplan, diesem Vertrag ist jedoch noch kein Kunde zugewiesen, sodass es keinen Plan gibt, nach dem abgerechnet werden kann. Weisen Sie einen Kunden zu oder setzen Sie „Rhythmus-Eigentümer“ auf „Vertragsjubiläum“, um eine Abrechnungsfrequenz für diese Position zu wählen.",
+    "perClientPeriodWithCycle": "pro Kundenabrechnungszeitraum ({{cycle}})",
+    "perClientPeriod": "pro Kundenabrechnungszeitraum",
+    "billedPerClientPeriod": "Wird einmal pro Kundenabrechnungszeitraum ({{cycle}}) berechnet.",
+    "confirmOnlyOption": "Bestätigen Sie den Tarif pro Kundenzeitraum, um diese Markierung zu entfernen.",
+    "contractCadenceLockedByHistory": "Diese Linie wurde bereits abgerechnet und kann daher nicht auf den eigenen Zeitplan des Vertrags wechseln – das würde ändern, wie ihre künftigen Zeiträume abgerechnet werden.",
+    "confirmPerClientPeriod": "Bestätigen, dass der Tarif pro Kundenabrechnungszeitraum ({{cycle}}) gilt",
+    "intent": {
+      "choiceRequired": "Diese Position wird nach dem Kundenabrechnungsplan ({{cycle}}) fakturiert; ihr Tarif wird daher einmal pro {{cycle}} Zeitraum berechnet und eine Frequenz von {{frequency}} würde ignoriert. Kalkulieren Sie die Position pro {{cycle}} Zeitraum oder stellen Sie sie auf den eigenen Vertragsplan um, um {{frequency}} abzurechnen.",
+      "unsupported": "Eine Frequenz von {{frequency}} kann hier nicht abgerechnet werden: Der Kundenabrechnungsplan ist {{cycle}} und der eigene Vertragsplan unterstützt nur {{supported}}. Kalkulieren Sie die Position pro {{cycle}} Zeitraum oder ändern Sie den Kundenabrechnungsplan."
+    },
+    "contractCadenceFrequencyHint": "Die Position wird mit dieser Frequenz nach dem eigenen Vertragsplan abgerechnet.",
+    "draftFrequencyPrompt": "Dieser Entwurf wurde mit {{frequency}} Positionen gespeichert, {{client}} rechnet jedoch {{cycle}} ab. Wählen Sie vor dem Abschluss, was diese Positionen abrechnen.",
+    "draftFollowClientSchedule": "Pro {{cycle}} Zeitraum nach dem Kundenabrechnungsplan abrechnen",
+    "draftKeepOwnFrequency": "{{frequency}} Abrechnung nach dem eigenen Vertragsplan beibehalten",
+    "draftFrequencyUnanswered": "Wählen Sie, was die {{frequency}} Positionen im Kundenabrechnungsplan ({{cycle}}) abrechnen.",
+    "draftClientFallback": "dieser Kunde",
+    "followsClientScheduleUnknownCycle": "Positionen folgen dem Kundenabrechnungsplan.",
+    "selectFrequencyPlaceholder": "Abrechnungsfrequenz auswählen",
+    "contractCadenceFrequencyRequired": "Wählen Sie die Frequenz, mit der diese Position im eigenen Plan des Vertrags abgerechnet wird.",
+    "contractCadenceFrequencyUnsupported": "Der eigene Plan des Vertrags kann {{frequency}} nicht abrechnen. Wählen Sie vor dem Speichern eine unterstützte Frequenz oder setzen Sie den Taktgeber zurück auf den Plan des Kunden.",
+    "contractCadenceNotSchedulable": "Der eigene Plan des Vertrags kann {{frequency}} nicht abrechnen; er unterstützt nur {{supported}}. Wählen Sie für diese Position eine unterstützte Frequenz.",
+    "contractCadenceLinesBill": "Positionen werden mit {{frequency}} nach dem eigenen Vertragsplan abgerechnet.",
+    "contractCadenceLinesMixed": "Positionen werden nach ihren eigenen Plänen abgerechnet, die je Position festgelegt werden.",
+    "pointerContractLineFrequency": "Zum Ändern öffnen Sie den Reiter „Vertragslinien“ und legen die Frequenz an der Position fest."
+  },
+  "divergentPresetFrequency": {
+    "contractCadenceWithRate": "Paketpreis {{rate}} {{frequency}} nach dem eigenen Vertragsplan abrechnen",
+    "contractCadence": "{{frequency}} nach dem eigenen Vertragsplan abrechnen",
+    "clientPeriodWithRate": "Paketpreis {{rate}} jeden {{cycle}} abrechnen (Kundenplan)",
+    "clientPeriod": "Pro {{cycle}} Zeitraum abrechnen (Kundenplan)",
+    "bundleRateScope": "Paketpreise enthalten keine nach Einheiten berechneten Leistungen. Diese Leistungen werden nach dem gewählten Zeitplan zusätzlich berechnet."
   }
 }

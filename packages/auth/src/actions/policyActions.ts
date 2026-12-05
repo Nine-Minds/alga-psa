@@ -1,12 +1,13 @@
 'use server'
 
-import { getRoleAssignmentViolation, isMspPrincipalUserType } from '@alga-psa/types';
+import { lockClientPortalMutations, syncContactClientAdminFlagsForRole } from '@alga-psa/db';
+import { CO_MANAGED_SEAT_ROLE_LOCKED_MESSAGE, getRoleAssignmentViolation, isCoManagedSeatRole, isMspPrincipalUserType } from '@alga-psa/types';
 import { IPermission, IRole, IPolicy, IUserRole, IUserWithRoles, ICondition, DeletionValidationResult } from '@alga-psa/types';
 import { ITicket } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
 import { PolicyEngine } from '../lib/policy/PolicyEngine';
 import { USER_ATTRIBUTES, TICKET_ATTRIBUTES } from '../lib/attributes/EntityAttributes';
-import { assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorRejected, tenantDb, withTransaction, type UserRoleFloorViolation } from '@alga-psa/db';
+import { addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorRejected, removeUserRoles, tenantDb, withTransaction, type UserRoleFloorViolation } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth } from '../lib/withAuth';
 import { filterPermissionsByServedCapabilities, filterRolesByServedCapabilities } from '../lib/permissionCapabilities';
@@ -205,6 +206,11 @@ function userRoleFloorActionError(
   return actionError(message, `${namespace}.${key}`);
 }
 
+/** The seat role's grants are seat admission's closed list: no administrator edits, renames or deletes it. */
+function seatRoleLockedError(): AuthActionMessageError {
+  return actionError(CO_MANAGED_SEAT_ROLE_LOCKED_MESSAGE, 'msp/settings:errors.roles.seatRoleLocked');
+}
+
 // Role actions
 export const createRole = withAuth(async (user, { tenant }, roleName: string, description: string, msp: boolean = true, client: boolean = false): Promise<IRole | AuthActionError> => {
   try {
@@ -237,11 +243,15 @@ export const updateRole = withAuth(async (
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
         await assertSecuritySettingsPermission(user, 'update', trx);
+        await lockClientPortalMutations(trx, tenant);
         const existing = await tenantScopedTable(trx, 'roles', tenant)
             .where({ role_id: roleId })
             .first();
         if (!existing) {
             return actionError('Role not found. Refresh the role list and try again.', 'msp/settings:errors.roles.roleNotFound');
+        }
+        if (isCoManagedSeatRole(existing)) {
+            return seatRoleLockedError();
         }
 
         const update: Partial<Pick<IRole, 'role_name' | 'description'>> = {};
@@ -282,6 +292,7 @@ export const updateRole = withAuth(async (
             .where({ role_id: roleId })
             .update(update)
             .returning('*');
+        await syncContactClientAdminFlagsForRole(trx, tenant, roleId);
         return updatedRole;
     });
   } catch (error) {
@@ -311,6 +322,17 @@ export const deleteRole = withAuth(async (
         canDelete: false,
         code: 'NOT_FOUND',
         message: 'Role not found',
+        dependencies: [],
+        alternatives: []
+      };
+    }
+
+    if (isCoManagedSeatRole(role)) {
+      return {
+        success: false,
+        canDelete: false,
+        code: 'PERMISSION_DENIED',
+        message: CO_MANAGED_SEAT_ROLE_LOCKED_MESSAGE,
         dependencies: [],
         alternatives: []
       };
@@ -383,6 +405,9 @@ export const assignPermissionToRole = withAuth(async (user, { tenant }, roleId: 
         if (!role || !permission) {
             return actionError('Role or permission not found. Refresh the permissions list and try again.', 'msp/settings:errors.security.roleNotFound');
         }
+        if (isCoManagedSeatRole(role)) {
+            return seatRoleLockedError();
+        }
 
         // Then insert the role permission
         await tenantScopedTable(trx, 'role_permissions', tenant)
@@ -414,6 +439,9 @@ export const removePermissionFromRole = withAuth(async (user, { tenant }, roleId
 
         if (!role || !permission) {
             return actionError('Role or permission not found. Refresh the permissions list and try again.', 'msp/settings:errors.security.roleNotFound');
+        }
+        if (isCoManagedSeatRole(role)) {
+            return seatRoleLockedError();
         }
 
         await tenantScopedTable(trx, 'role_permissions', tenant)
@@ -487,9 +515,11 @@ export const assignRoleToUser = withAuth(async (currentUser, { tenant }, userId:
             throw error;
         }
 
-        const [userRole] = await tenantScopedTable(trx, 'user_roles', tenant)
-            .insert({ user_id: userId, role_id: roleId, tenant })
-            .returning('*');
+        // The shared write re-derives contacts.is_client_admin from the role set
+        // in this transaction (client users only).
+        // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+        const [userRole] = await addUserRoles(trx, tenant, userId, [roleId]);
+
         return userRole;
     });
     } catch (error) {
@@ -535,7 +565,10 @@ export const removeRoleFromUser = withAuth(async (currentUser, { tenant }, userI
             return userRoleFloorActionError(currentUser, floor.violation, floor.message);
         }
 
-        await tenantScopedTable(trx, 'user_roles', tenant).where({ user_id: userId, role_id: roleId }).del();
+        // The shared write re-derives contacts.is_client_admin from what is left
+        // in this transaction (client users only).
+        // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+        await removeUserRoles(trx, tenant, userId, [roleId]);
     });
     } catch (error) {
         const expected = authActionErrorFrom(error);

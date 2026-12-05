@@ -131,6 +131,9 @@
       "name": "Opportunities v1"
     },
     {
+      "name": "Portal Invitations"
+    },
+    {
       "name": "Priorities"
     },
     {
@@ -159,6 +162,9 @@
     },
     {
       "name": "Service Categories"
+    },
+    {
+      "name": "Service Requests"
     },
     {
       "name": "Service Types"
@@ -2128,6 +2134,64 @@
             "minItems": 1
           }
         }
+      },
+      "AccessBulkCreateUsersBodyV1": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccessCreateUserBodyV1"
+            },
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "send_welcome_email": {
+                "type": "boolean",
+                "description": "Default true. Mails each created user a link to set their own password."
+              },
+              "force_password_reset": {
+                "type": "boolean",
+                "description": "Default false. Records the must_change_password preference on each account, the same flag an admin-initiated password reset sets. Nothing enforces it at sign-in yet, so pair it with send_welcome_email to make the owner choose their own password."
+              },
+              "skip_invalid": {
+                "type": "boolean",
+                "description": "Default true: a rejected user is reported in errors[] and the rest are still created. Set false to roll the whole batch back on the first failure."
+              },
+              "dry_run": {
+                "type": "boolean",
+                "description": "Validates every user and creates nothing."
+              }
+            }
+          }
+        },
+        "required": [
+          "users"
+        ]
+      },
+      "AccessBulkDeactivateUsersBodyV1": {
+        "type": "object",
+        "properties": {
+          "user_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "deactivate": {
+            "type": "boolean",
+            "description": "Default true; false reactivates the listed users (subject to seat limits)."
+          }
+        },
+        "required": [
+          "user_ids"
+        ]
       },
       "AccessChangePasswordBodyV1": {
         "type": "object",
@@ -4968,96 +5032,90 @@
       "AssetStatsPayload": {
         "type": "object",
         "properties": {
-          "data": {
-            "type": "object",
-            "properties": {
-              "total_assets": {
-                "type": "integer",
-                "description": "Total asset count for the tenant."
-              },
-              "assets_added_this_month": {
-                "type": "integer",
-                "description": "Count of assets created since the start of the current month."
-              },
-              "average_asset_age_days": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "description": "Rounded average age in days from purchase_date, or null when unavailable."
-              },
-              "total_asset_value": {
-                "type": "number",
-                "description": "Sum of purchase_price values, treating null as zero."
-              },
-              "assets_by_type": {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "integer"
-                },
-                "description": "Counts grouped by assets.asset_type."
-              },
-              "assets_by_status": {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "integer"
-                },
-                "description": "Counts grouped by assets.status."
-              },
-              "assets_by_client": {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "integer"
-                },
-                "description": "Top client counts grouped by clients.client_name. The service limits this grouping to 10 clients."
-              },
-              "warranty_expiring_soon": {
-                "type": "integer",
-                "description": "Count of warranties ending within 30 days."
-              },
-              "warranty_expired": {
-                "type": "integer",
-                "description": "Count of warranties already expired."
-              },
-              "maintenance_due": {
-                "type": "integer",
-                "description": "Count of active maintenance schedules with next_maintenance due now or earlier."
-              },
-              "maintenance_overdue": {
-                "type": "integer",
-                "description": "Count of active maintenance schedules overdue by more than seven days."
-              }
-            },
-            "required": [
-              "total_assets",
-              "assets_added_this_month",
-              "average_asset_age_days",
-              "total_asset_value",
-              "assets_by_type",
-              "assets_by_status",
-              "assets_by_client",
-              "warranty_expiring_soon",
-              "warranty_expired",
-              "maintenance_due",
-              "maintenance_overdue"
-            ]
+          "total_assets": {
+            "type": "integer",
+            "description": "Count of assets the caller can read."
           },
-          "_links": {
+          "deployed_assets": {
+            "type": "integer",
+            "description": "Count of readable assets whose status is a tenant asset status of kind deployable."
+          },
+          "assets_added_this_month": {
+            "type": "integer",
+            "description": "Count of readable assets created since the start of the current UTC month."
+          },
+          "average_asset_age_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Rounded average age in days from purchase_date, or null when no readable asset has one."
+          },
+          "asset_value_by_currency": {
             "type": "object",
-            "properties": {
-              "self": {
-                "$ref": "#/components/schemas/HateoasLink"
-              },
-              "assets": {
-                "$ref": "#/components/schemas/HateoasLink"
-              }
+            "additionalProperties": {
+              "type": "integer"
             },
-            "description": "Stats links. The controller currently points these at /api/v2/assets paths."
+            "description": "Sum of assets.purchase_cost in minor units (cents), keyed by purchase_cost_currency. Assets without a currency count under the tenant default currency; assets with no purchase_cost are not counted; {} when no asset has a cost. Amounts in different currencies are never added together. Omitted when purchase_cost or purchase_cost_currency is redacted or closed to the caller for any readable asset."
+          },
+          "total_asset_value": {
+            "type": "integer",
+            "description": "Sum of purchase_cost in minor units (cents). Present only when every valued asset shares one currency (0 in the tenant default currency when no asset has a cost); omitted for mixed-currency inventories and whenever asset_value_by_currency is omitted."
+          },
+          "total_asset_value_currency": {
+            "type": "string",
+            "description": "ISO currency code of total_asset_value. Present exactly when total_asset_value is present."
+          },
+          "assets_by_type": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Counts grouped by assets.asset_type."
+          },
+          "assets_by_status": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Counts grouped by assets.status; assets without a status count under \"Unknown\"."
+          },
+          "assets_by_client": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Counts grouped by client name; assets without a client name count under \"Unknown\". Every client is included."
+          },
+          "warranty_expiring_soon": {
+            "type": "integer",
+            "description": "Count of warranties ending within 30 days."
+          },
+          "warranty_expired": {
+            "type": "integer",
+            "description": "Count of warranties already expired."
+          },
+          "maintenance_due": {
+            "type": "integer",
+            "description": "Count of active maintenance schedules with next_maintenance due now or earlier."
+          },
+          "maintenance_overdue": {
+            "type": "integer",
+            "description": "Count of active maintenance schedules overdue by more than seven days."
           }
         },
         "required": [
-          "data",
-          "_links"
+          "total_assets",
+          "deployed_assets",
+          "assets_added_this_month",
+          "average_asset_age_days",
+          "assets_by_type",
+          "assets_by_status",
+          "assets_by_client",
+          "warranty_expiring_soon",
+          "warranty_expired",
+          "maintenance_due",
+          "maintenance_overdue"
         ]
       },
       "AssetStatsResponse": {
@@ -8550,6 +8608,13 @@
           "client_contract_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "divergent_frequency_resolution": {
+            "type": "string",
+            "enum": [
+              "contract-cadence",
+              "client-period"
+            ]
           }
         },
         "required": [
@@ -11221,6 +11286,185 @@
           "data"
         ]
       },
+      "PortalInvitationClientParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client UUID from clients.client_id."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "PortalInvitationApiError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {}
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "ClientPortalInvitationRequest": {
+        "type": "object",
+        "properties": {
+          "contact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 500,
+            "description": "Contacts to invite. Ids that do not belong to the client in the path come back as skipped, never invited."
+          },
+          "all_eligible": {
+            "type": "boolean",
+            "description": "Invite every active contact of the client that has no client portal user yet. Ignored when contact_ids is given."
+          },
+          "invitation_states": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "expired",
+                "pending"
+              ]
+            },
+            "minItems": 1,
+            "description": "Narrows the contacts to those whose latest invitation is expired and/or still pending — the chase-up case. A contact whose latest invitation was used or revoked is in neither state, whatever older invitations it has. A resend renews the link for the tenant's full invitation validity. Narrower than all_eligible, and it also narrows contact_ids: an id whose invitation is no longer in one of these states comes back as skipped with INVITATION_STATE_MISMATCH."
+          }
+        },
+        "description": "Supply contact_ids, all_eligible=true, or invitation_states. One of the three is required."
+      },
+      "BulkPortalInvitationRequest": {
+        "type": "object",
+        "properties": {
+          "contact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 500,
+            "description": "Contacts to invite, in any client. Each contact is authorized against its own client."
+          },
+          "invitation_states": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "expired",
+                "pending"
+              ]
+            },
+            "minItems": 1,
+            "description": "Narrows the contacts to those whose latest invitation is expired and/or still pending — the chase-up case. A contact whose latest invitation was used or revoked is in neither state, whatever older invitations it has. A resend renews the link for the tenant's full invitation validity. It narrows contact_ids: an id whose invitation is no longer in one of these states comes back as skipped with INVITATION_STATE_MISMATCH."
+          }
+        },
+        "required": [
+          "contact_ids"
+        ]
+      },
+      "PortalInvitationResult": {
+        "type": "object",
+        "properties": {
+          "contact_id": {
+            "type": "string",
+            "description": "contacts.contact_name_id."
+          },
+          "email": {
+            "type": "string",
+            "description": "Address the invitation went to, when the contact has one."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "skipped",
+              "failed"
+            ],
+            "description": "sent: an invitation email went out. skipped: the contact is not invitable as it stands (no email, invalid email, inactive contact, already a portal user, shared mailbox, not in this client, or no longer in the requested invitation_states). failed: the invitation could not be delivered."
+          },
+          "invitation_id": {
+            "type": "string",
+            "description": "portal_invitations.invitation_id of the invitation created."
+          },
+          "error_code": {
+            "type": "string",
+            "description": "Stable code for a skip or failure, e.g. USER_EXISTS_FOR_CONTACT."
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contact_id",
+          "status"
+        ]
+      },
+      "BulkPortalInvitationEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer",
+                "description": "Contacts considered by this request."
+              },
+              "sent": {
+                "type": "integer"
+              },
+              "skipped": {
+                "type": "integer"
+              },
+              "failed": {
+                "type": "integer"
+              },
+              "results": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PortalInvitationResult"
+                }
+              }
+            },
+            "required": [
+              "total",
+              "sent",
+              "skipped",
+              "failed",
+              "results"
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "ContractLineIdParam": {
         "type": "object",
         "properties": {
@@ -11464,12 +11708,14 @@
             "minimum": 0
           },
           "minimum_billable_time": {
-            "type": "number",
-            "minimum": 0
+            "type": "integer",
+            "minimum": 0,
+            "description": "Contract-line minimum billable whole minutes for Hourly lines; 0 = no minimum."
           },
           "round_up_to_nearest": {
-            "type": "number",
-            "minimum": 1
+            "type": "integer",
+            "minimum": 0,
+            "description": "Contract-line round-up interval in whole minutes for Hourly lines; 0 = no rounding."
           },
           "enable_overtime": {
             "type": "boolean"
@@ -11573,12 +11819,14 @@
             "minimum": 0
           },
           "minimum_billable_time": {
-            "type": "number",
-            "minimum": 0
+            "type": "integer",
+            "minimum": 0,
+            "description": "Contract-line minimum billable whole minutes for Hourly lines; 0 = no minimum."
           },
           "round_up_to_nearest": {
-            "type": "number",
-            "minimum": 1
+            "type": "integer",
+            "minimum": 0,
+            "description": "Contract-line round-up interval in whole minutes for Hourly lines; 0 = no rounding."
           },
           "enable_overtime": {
             "type": "boolean"
@@ -11754,6 +12002,13 @@
                 "type": "number"
               }
             }
+          },
+          "divergent_frequency_resolution": {
+            "type": "string",
+            "enum": [
+              "contract-cadence",
+              "client-period"
+            ]
           }
         },
         "required": [
@@ -12277,6 +12532,10 @@
           "mime_type": {
             "type": "string",
             "description": "Declared MIME type. The server sniffs the bytes and a recognised type overrides this; the storage allowlist is applied to the resolved type."
+          },
+          "is_client_visible": {
+            "type": "boolean",
+            "description": "Whether the client portal can show the document. Default false (internal only). Only ticket, project_task and client support true; contact and asset get 400. true also needs the document:update permission. The created document in the response carries the resulting is_client_visible."
           }
         },
         "required": [
@@ -15440,7 +15699,7 @@
           "limit": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 200
+            "maximum": 100
           }
         }
       },
@@ -15560,6 +15819,13 @@
           },
           "custom_rate": {
             "type": "number"
+          },
+          "divergent_frequency_resolution": {
+            "type": "string",
+            "enum": [
+              "contract-cadence",
+              "client-period"
+            ]
           }
         },
         "required": [
@@ -18212,19 +18478,14 @@
               null
             ]
           },
-          "display_itil_impact": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "display_itil_urgency": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
           "default_assigned_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "default_assigned_team_id": {
             "type": [
               "string",
               "null"
@@ -18274,9 +18535,8 @@
           "is_inactive",
           "category_type",
           "priority_type",
-          "display_itil_impact",
-          "display_itil_urgency",
           "default_assigned_to",
+          "default_assigned_team_id",
           "enable_live_ticket_timer",
           "client_portal_visible",
           "tenant"
@@ -18417,10 +18677,172 @@
           },
           "client_portal_visible": {
             "type": "boolean"
+          },
+          "default_assigned_team_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         },
         "additionalProperties": false,
         "description": "Payload for updating a board. All fields are optional."
+      },
+      "ServiceRequestCatalogQuery": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contactId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "clientId",
+          "contactId"
+        ]
+      },
+      "ServiceRequestSubmissionParams": {
+        "type": "object",
+        "properties": {
+          "definitionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "definitionId"
+        ]
+      },
+      "ServiceRequestSubmissionRequest": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contactId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "clientSubmissionKey": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "clientId",
+          "contactId",
+          "payload"
+        ]
+      },
+      "ServiceRequestCatalogItem": {
+        "type": "object",
+        "properties": {
+          "definitionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "categoryId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "categoryName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sortOrder": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "definitionId",
+          "title",
+          "description",
+          "icon",
+          "categoryId",
+          "categoryName",
+          "sortOrder"
+        ]
+      },
+      "ServiceRequestCatalogEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceRequestCatalogItem"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ServiceRequestSubmissionEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "submissionId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "executionStatus": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "succeeded",
+                  "failed"
+                ]
+              },
+              "ticketId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "submissionId",
+              "executionStatus",
+              "ticketId"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
       },
       "StatusIdParams": {
         "type": "object",
@@ -18979,6 +19401,14 @@
               "boolean",
               "null"
             ]
+          },
+          "standard_category_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The standard category this row is the board’s copy of, or null for the tenant’s own category. The same standard id appears once per ITIL board."
           },
           "created_by": {
             "type": "string",
@@ -20303,6 +20733,81 @@
         ],
         "description": "Ticket-domain webhook events emitted by the eventBus subscriber."
       },
+      "WebhookEventFilterConditionV1": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Dot-path into the event `data` payload. The first segment must be a payload field of a subscribed entity."
+          },
+          "operator": {
+            "type": "string",
+            "enum": [
+              "equals",
+              "not_equals",
+              "contains",
+              "not_contains",
+              "greater_than",
+              "less_than",
+              "in",
+              "not_in"
+            ],
+            "description": "Comparison to apply. See the conditions description for exact per-operator semantics."
+          },
+          "value": {
+            "description": "Right-hand side, required for every operator. in/not_in need a non-empty array of scalars; greater_than/less_than a number or string; contains/not_contains a string or number; equals/not_equals a string, number, boolean or null."
+          }
+        },
+        "required": [
+          "field",
+          "operator"
+        ]
+      },
+      "WebhookEventFilterV1": {
+        "type": "object",
+        "properties": {
+          "entity_types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ticket",
+                "project",
+                "client",
+                "contact",
+                "client_location",
+                "quote"
+              ]
+            },
+            "description": "Deliver only for these payload entities (ticket, project, client, contact, client_location, quote). An entity that none of the subscribed event_types produces is rejected with 400, since such a filter could never match."
+          },
+          "entity_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Deliver only when the event names one of these ids: the record itself or, where the event declares one, its parent (a contact or client location event also matches its client_id, a quote event its client_id)."
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookEventFilterConditionV1"
+            },
+            "description": "Conditions on the delivered payload; every entry must hold (AND). `field` is a dot-path into `data`: the first segment is a payload field of a subscribed entity (unknown fields are rejected with 400) and later segments reach nested groups such as `comment.is_internal` or `changes.status_id.new`. A field the event did not carry fails the condition, including for not_equals / not_contains / not_in, so nothing is delivered on data that is absent. Comparisons never coerce types: equals/not_equals are strict scalar comparisons, contains/not_contains are case-insensitive substring matches on strings and element matches on arrays (any other field type fails both forms), greater_than/less_than compare number-with-number or string-with-string (lexicographic, so ISO-8601 timestamps order correctly) and fail on mixed types, in/not_in test membership of the supplied array by strict equality. A value whose type the operator cannot use is rejected with 400. The opt-in payload sections `comments`, `phases` and `task_counts` are hydrated after filtering and cannot be used as condition fields. On a webhook subscribed to several entities a condition therefore also blocks the entities whose payload has no such field."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Deliver only when the entity carries at least one of these tags (any-of, compared case-insensitively). Only ticket, project, client and contact records are taggable; a tags filter on a webhook that subscribes to nothing taggable is rejected with 400, and an entity with no tags never matches. A deletion event never matches a tags filter, because the record's tags are already gone when it is delivered."
+          }
+        },
+        "description": "Narrows which events reach this webhook. entity_types, entity_ids, conditions and tags are AND-ed; an absent or empty part is not a restriction. Filters are evaluated against the full event payload, before the per-subscriber payload_fields allowlist, so narrowing the delivered payload never widens the filter."
+      },
       "CreateWebhookBodyV1": {
         "type": "object",
         "properties": {
@@ -20357,8 +20862,7 @@
             }
           },
           "event_filter": {
-            "type": "object",
-            "additionalProperties": {}
+            "$ref": "#/components/schemas/WebhookEventFilterV1"
           },
           "payload_fields": {
             "type": [
@@ -20811,11 +21315,17 @@
             }
           },
           "event_filter": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "additionalProperties": {}
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WebhookEventFilterV1"
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            ]
           },
           "payload_fields": {
             "type": [
@@ -23897,6 +24407,223 @@
         ],
         "description": "Payload for creating a project task within a phase. Provide project_status_mapping_id as a UUID from the project task status mappings endpoint. The phaseId path parameter selects which phase will receive the task."
       },
+      "ProjectMaterialParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Project UUID."
+          },
+          "materialId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Project material UUID."
+          }
+        },
+        "required": [
+          "id",
+          "materialId"
+        ]
+      },
+      "ProjectMaterialResource": {
+        "type": "object",
+        "properties": {
+          "project_material_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "client_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "service_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "service_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sku": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "rate": {
+            "type": "number",
+            "description": "Integer minor units (cents)."
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_billed": {
+            "type": "boolean"
+          },
+          "billed_invoice_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "billed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "billing_destination": {
+            "type": "string",
+            "enum": [
+              "next_project_invoice",
+              "schedule_entry",
+              "separate",
+              "project_completion",
+              "on_hold"
+            ]
+          },
+          "billing_schedule_entry_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "from_staging_line_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "project_material_id",
+          "project_id",
+          "client_id",
+          "service_id",
+          "quantity",
+          "rate",
+          "currency_code",
+          "is_billed",
+          "billing_destination"
+        ]
+      },
+      "ProjectMaterialEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProjectMaterialResource"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ProjectMaterialListEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectMaterialResource"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ProjectMaterialCreateBody": {
+        "type": "object",
+        "properties": {
+          "service_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "rate": {
+            "type": "number",
+            "minimum": 0
+          },
+          "currency_code": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000
+          },
+          "unit_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "billing_destination": {
+            "type": "string",
+            "enum": [
+              "next_project_invoice",
+              "schedule_entry",
+              "separate",
+              "project_completion",
+              "on_hold"
+            ]
+          },
+          "billing_schedule_entry_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "service_id",
+          "quantity",
+          "rate",
+          "currency_code"
+        ],
+        "additionalProperties": false,
+        "description": "Material to add to a project. client_id is taken from the project and is rejected if sent; allow_reserved_override is not accepted. rate is integer minor units. unit_id is required for serialized stock-tracked products."
+      },
       "ProjectTaskCommentParams": {
         "type": "object",
         "properties": {
@@ -24583,6 +25310,21 @@
             "type": "string",
             "format": "uuid"
           },
+          "assigned_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "assigned_team_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Assigns the team lead when no primary assignee is set, preserves an explicit or existing assignee, and adds active team members as additional agents. A team without a lead is refused with HTTP 400."
+          },
           "priority_id": {
             "type": "string",
             "format": "uuid"
@@ -24776,6 +25518,14 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "assigned_team_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Assigns the team lead when no primary assignee is set, preserves an explicit or existing assignee, and adds active team members as additional agents. A team without a lead is refused with HTTP 400. Null clears the team while keeping the assignee and additional agents."
           },
           "priority_id": {
             "type": "string",
@@ -24974,6 +25724,211 @@
         },
         "required": [
           "tag_text"
+        ]
+      },
+      "WorkV1TagAssignment": {
+        "type": "object",
+        "properties": {
+          "tag_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tag_text": {
+            "type": "string"
+          },
+          "tagged_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tagged_type": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "client",
+              "ticket",
+              "project",
+              "project_task",
+              "workflow_form",
+              "opportunity"
+            ]
+          },
+          "background_color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text_color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tenant": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "tag_id",
+          "tag_text",
+          "tagged_id",
+          "tagged_type",
+          "background_color",
+          "text_color",
+          "tenant"
+        ],
+        "description": "REST tag assignment fields. board_id and created_by are not part of this response contract."
+      },
+      "WorkV1TagByIdResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkV1TagAssignment"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "WorkV1EntityTagsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "entity_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "entity_type": {
+                "type": "string",
+                "enum": [
+                  "contact",
+                  "client",
+                  "ticket",
+                  "project",
+                  "project_task",
+                  "workflow_form",
+                  "opportunity"
+                ]
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WorkV1TagAssignment"
+                }
+              },
+              "total_tags": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "entity_id",
+              "entity_type",
+              "tags",
+              "total_tags"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "WorkV1EntityTagsCreatedResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "entity_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "entity_type": {
+                "type": "string",
+                "enum": [
+                  "contact",
+                  "client",
+                  "ticket",
+                  "project",
+                  "project_task",
+                  "workflow_form",
+                  "opportunity"
+                ]
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WorkV1TagAssignment"
+                }
+              },
+              "created_count": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "entity_id",
+              "entity_type",
+              "tags",
+              "created_count"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "WorkV1EntityTagsReplacedResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "entity_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "entity_type": {
+                "type": "string",
+                "enum": [
+                  "contact",
+                  "client",
+                  "ticket",
+                  "project",
+                  "project_task",
+                  "workflow_form",
+                  "opportunity"
+                ]
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WorkV1TagAssignment"
+                }
+              },
+              "replaced_count": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "entity_id",
+              "entity_type",
+              "tags",
+              "replaced_count"
+            ]
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "WorkV1CreateTimeEntryBody": {
@@ -26415,7 +27370,16 @@
               "string",
               "null"
             ],
-            "format": "uuid"
+            "format": "uuid",
+            "description": "The first time entry the session was logged as."
+          },
+          "time_entry_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Every time entry the session was logged as, one per work day."
           },
           "closed_at": {
             "type": [
@@ -26510,6 +27474,7 @@
           "notes",
           "status",
           "time_entry_id",
+          "time_entry_ids",
           "closed_at",
           "created_at",
           "updated_at",
@@ -26568,12 +27533,21 @@
               "time_entry": {
                 "type": "object",
                 "additionalProperties": {},
-                "description": "The persisted time entry."
+                "description": "The persisted time entry (the first one when the session spans several work days)."
+              },
+              "time_entries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": {}
+                },
+                "description": "Every persisted time entry, one per work day with active time."
               }
             },
             "required": [
               "session",
-              "time_entry"
+              "time_entry",
+              "time_entries"
             ]
           }
         },
@@ -26769,6 +27743,16 @@
           }
         }
       },
+      "WorkV1TicketPrioritiesQuery": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Return only the priorities this board accepts."
+          }
+        }
+      },
       "WorkV1TicketCommentUpdateBody": {
         "type": "object",
         "properties": {
@@ -26821,6 +27805,43 @@
               "null"
             ],
             "maxLength": 1000
+          },
+          "unit_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Stock unit to deliver; required for serial-numbered products."
+          },
+          "billing_mode": {
+            "type": "string",
+            "enum": [
+              "billable",
+              "non_billable",
+              "contract_covered"
+            ],
+            "description": "Defaults to 'billable'. non_billable and contract_covered rows keep stock/COGS/history but are never invoiced and require rate 0."
+          },
+          "contract_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Covering contract; only for billing_mode 'contract_covered'. Must be an active contract assigned to the ticket's client."
+          },
+          "asset_ownership": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "client",
+              "msp",
+              null
+            ],
+            "description": "Ownership ('client' or 'msp') of the asset created on delivery; omit to use the product default."
           }
         },
         "required": [
@@ -26828,6 +27849,160 @@
           "quantity",
           "rate",
           "currency_code"
+        ],
+        "description": "Material to add to a ticket. rate is integer minor units. billing_mode defaults to billable; asset_ownership applies only to serialized products that create an asset on delivery."
+      },
+      "WorkV1TicketMaterialResource": {
+        "type": "object",
+        "properties": {
+          "ticket_material_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ticket_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "client_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "service_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "service_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sku": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_serialized": {
+            "type": "boolean"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "rate": {
+            "type": "number",
+            "description": "Integer minor units (cents)."
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_billed": {
+            "type": "boolean"
+          },
+          "billed_invoice_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "billed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "billing_mode": {
+            "type": "string",
+            "enum": [
+              "billable",
+              "non_billable",
+              "contract_covered"
+            ],
+            "description": "billable rows invoice; non_billable and contract_covered never do."
+          },
+          "contract_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "contract_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "asset_ownership": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "client",
+              "msp",
+              null
+            ],
+            "description": "Ownership of the asset created by this material's delivery; null when no asset was created. The asset is created after the transaction commits, so the POST response can return null here; a later GET returns the resolved value."
+          },
+          "quantity_locked": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ticket_material_id",
+          "ticket_id",
+          "client_id",
+          "service_id",
+          "quantity",
+          "rate",
+          "currency_code",
+          "is_billed",
+          "billing_mode"
+        ]
+      },
+      "WorkV1TicketMaterialEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkV1TicketMaterialResource"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "WorkV1TicketMaterialListEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkV1TicketMaterialResource"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "WorkV1TicketChecklistItemParams": {
@@ -27249,7 +28424,8 @@
               "null"
             ],
             "minimum": 1,
-            "maximum": 5
+            "maximum": 5,
+            "description": "ITIL Impact, 1 (widest) to 5 (one user). Stored only when the template’s board uses ITIL priorities; supplying it with itil_urgency decides the priority through the ITIL matrix and any priority_id is ignored."
           },
           "itil_urgency": {
             "type": [
@@ -27257,7 +28433,8 @@
               "null"
             ],
             "minimum": 1,
-            "maximum": 5
+            "maximum": 5,
+            "description": "ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it together with itil_impact; one without the other is refused."
           },
           "tags": {
             "type": "array",
@@ -27452,7 +28629,8 @@
               "null"
             ],
             "minimum": 1,
-            "maximum": 5
+            "maximum": 5,
+            "description": "ITIL Impact, 1 (widest) to 5 (one user). Stored only when the template’s board uses ITIL priorities; supplying it with itil_urgency decides the priority through the ITIL matrix and any priority_id is ignored."
           },
           "itil_urgency": {
             "type": [
@@ -27460,7 +28638,8 @@
               "null"
             ],
             "minimum": 1,
-            "maximum": 5
+            "maximum": 5,
+            "description": "ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it together with itil_impact; one without the other is refused."
           },
           "tags": {
             "type": "array",
@@ -30604,6 +31783,31 @@
           "evidenceId"
         ]
       },
+      "OpportunityDeclarationParamsV1": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Opportunity UUID from opportunities.opportunity_id."
+          },
+          "checkpoint": {
+            "type": "string",
+            "enum": [
+              "qualified",
+              "assessment",
+              "proposed",
+              "verbal",
+              "won"
+            ],
+            "description": "The stage checkpoint whose declaration is edited. won is refused."
+          }
+        },
+        "required": [
+          "id",
+          "checkpoint"
+        ]
+      },
       "OpportunityStepParamsV1": {
         "type": "object",
         "properties": {
@@ -31041,6 +32245,40 @@
               "string",
               "null"
             ]
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "type",
+                "id"
+              ]
+            }
+          },
+          "refType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "refId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         },
         "required": [
@@ -31182,6 +32420,26 @@
               "null"
             ]
           },
+          "citations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "type",
+                "id"
+              ]
+            }
+          },
           "refType": {
             "type": [
               "string",
@@ -31200,6 +32458,37 @@
         "required": [
           "checkpoint"
         ]
+      },
+      "AmendOpportunityDeclarationBodyV1": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "type",
+                "id"
+              ]
+            }
+          }
+        }
       },
       "CorrectOpportunityEvidenceBodyV1": {
         "type": "object",
@@ -39979,8 +41268,8 @@
     },
     "/api/v1/users/bulk/create": {
       "post": {
-        "summary": "Bulk create users (route currently mapped to single create)",
-        "description": "Route currently delegates to ApiUserController.create(), so behavior is single-user create schema rather than bulk payload handling.",
+        "summary": "Bulk create users",
+        "description": "Creates up to 100 users in one transaction. Each user is created under its own savepoint: with skip_invalid (the default) a rejected user is reported in errors[] by index and the rest are still created; with skip_invalid false the first failure rolls the whole batch back. options.force_password_reset records the must_change_password preference on each account (not yet enforced at sign-in), options.send_welcome_email (default true) mails each new user a link to set their own password, and options.dry_run validates every user and creates nothing.",
         "tags": [
           "Access Control & Users v1"
         ],
@@ -39995,8 +41284,7 @@
           "x-rbac-action": "create",
           "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or equivalent controller-specific auth path",
           "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
-          "x-controller-handler": "bulkCreateUsersRouteMismatch",
-          "x-route-controller-mismatch": true
+          "x-controller-handler": "bulkCreateUsers"
         },
         "x-alga-products": [
           "psa",
@@ -40007,14 +41295,14 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AccessCreateUserBodyV1"
+                "$ref": "#/components/schemas/AccessBulkCreateUsersBodyV1"
               }
             }
           }
         },
         "responses": {
-          "200": {
-            "description": "Operation succeeded.",
+          "201": {
+            "description": "Batch processed; body reports total_processed, successful, failed, per-index errors and the created users.",
             "content": {
               "application/json": {
                 "schema": {
@@ -40053,6 +41341,16 @@
               }
             }
           },
+          "409": {
+            "description": "Only with skip_invalid false: a user in the batch duplicates an existing email, and the whole batch was rolled back.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessApiErrorV1"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unexpected controller/service failure.",
             "content": {
@@ -40068,8 +41366,8 @@
     },
     "/api/v1/users/bulk/deactivate": {
       "put": {
-        "summary": "Bulk deactivate users (route currently mapped to update-by-id)",
-        "description": "Route currently delegates to ApiUserController.update(); id extraction reads \"bulk\" from path and fails UUID validation.",
+        "summary": "Bulk deactivate users",
+        "description": "Deactivates (or, with deactivate false, reactivates) up to 100 users by UUID. Role floors refuse a request that would leave the tenant without an active MSP admin, and reactivation is admitted one user at a time against the seat limit.",
         "tags": [
           "Access Control & Users v1"
         ],
@@ -40084,8 +41382,7 @@
           "x-rbac-action": "update",
           "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or equivalent controller-specific auth path",
           "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
-          "x-controller-handler": "bulkDeactivateUsersRouteMismatch",
-          "x-route-controller-mismatch": true
+          "x-controller-handler": "bulkDeactivateUsers"
         },
         "x-alga-products": [
           "psa",
@@ -40096,7 +41393,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AccessUpdateUserBodyV1"
+                "$ref": "#/components/schemas/AccessBulkDeactivateUsersBodyV1"
               }
             }
           }
@@ -40113,7 +41410,7 @@
             }
           },
           "400": {
-            "description": "Current route fails UUID extraction because ApiBaseController.update() treats path segment \"bulk\" as {id}.",
+            "description": "Validation failed (payload/query/path parsing).",
             "content": {
               "application/json": {
                 "schema": {
@@ -41698,7 +42995,7 @@
       },
       "post": {
         "summary": "Assign user roles",
-        "description": "Assigns provided role_ids to user UUID.",
+        "description": "Assigns provided role_ids to user UUID. For a client-portal user, the linked contact's portal-admin flag (is_client_admin) follows the client 'Admin' role and is re-derived with this change.",
         "tags": [
           "Access Control & Users v1"
         ],
@@ -41797,7 +43094,7 @@
       },
       "delete": {
         "summary": "Remove user roles",
-        "description": "Removes provided role_ids from user UUID.",
+        "description": "Removes provided role_ids from user UUID. For a client-portal user, the linked contact's portal-admin flag (is_client_admin) follows the client 'Admin' role and is re-derived with this change.",
         "tags": [
           "Access Control & Users v1"
         ],
@@ -41896,7 +43193,7 @@
       },
       "put": {
         "summary": "Replace user roles",
-        "description": "Replaces all role links for user UUID using transaction over user_roles.",
+        "description": "Replaces all role links for user UUID using transaction over user_roles. For a client-portal user, the linked contact's portal-admin flag (is_client_admin) follows the client 'Admin' role and is re-derived with this change.",
         "tags": [
           "Access Control & Users v1"
         ],
@@ -43585,7 +44882,7 @@
     "/api/v1/assets/stats": {
       "get": {
         "summary": "Get asset statistics",
-        "description": "Returns tenant-scoped aggregate asset statistics including total counts, counts by type/status/client, warranty counts, and maintenance due/overdue counts. The service runs multiple aggregate queries filtered by context.tenant; assets_by_client is limited to the top 10 client names. The response links currently point at /api/v2/assets paths.",
+        "description": "Returns aggregate statistics over the tenant assets the caller is authorized to read: total and deployed counts, counts by type/status/client, warranty counts, maintenance due/overdue counts, and asset value from purchase_cost (minor units, grouped by currency). Each asset is authorized and projected before it is counted, so fields redacted for the caller never contribute; value fields are omitted rather than reported as partial totals.",
         "tags": [
           "Assets"
         ],
@@ -52129,7 +53426,7 @@
       },
       "put": {
         "summary": "Update contact",
-        "description": "Inherited ApiBaseController update route for one contact_name_id. work_arrangement and locations[] behave as on create; locations omitted leaves the links untouched, an empty array removes them all, and changing client_id removes them (a location never crosses clients).",
+        "description": "Inherited ApiBaseController update route for one contact_name_id. work_arrangement and locations[] behave as on create; locations omitted leaves the links untouched, an empty array removes them all, and changing client_id removes them (a location never crosses clients). A different email replaces the primary address and drops the old one unless it is re-sent in additional_email_addresses (sending one of the contact's own additional addresses with no additional_email_addresses in the body promotes it and keeps the old primary as an additional row, leaving the contact's other addresses alone); an address already used by another contact is refused.",
         "tags": [
           "Contacts"
         ],
@@ -53063,7 +54360,7 @@
       },
       "post": {
         "summary": "Assign contract line to client",
-        "description": "Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. Authenticated and tenant-scoped via withApiKeyRouteAuth.",
+        "description": "Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400) and nothing is written. Authenticated and tenant-scoped via withApiKeyRouteAuth.",
         "tags": [
           "Client Contract Lines"
         ],
@@ -53403,6 +54700,191 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/{id}/portal-invitations": {
+      "post": {
+        "summary": "Invite a client's contacts to the client portal",
+        "description": "Sends client portal invitations for one client: every eligible contact (all_eligible), only those whose invitation expired or is still pending (invitation_states), or a named subset (contact_ids) validated against the client in the path. Invitations go out one at a time, so a contact that cannot be invited never costs the rest of the batch theirs; the response reports each contact's outcome and the request is a 200 even when some were skipped or failed.",
+        "tags": [
+          "Portal Invitations"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "user",
+          "x-rbac-action": "invite",
+          "x-chat-approval-required": true
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientPortalInvitationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Per-contact invitation outcomes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkPortalInvitationEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid payload, no targets selected, more than 500 contacts, or the tenant is not configured to send invitations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalInvitationApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalInvitationApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied for user invite.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalInvitationApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected invitation failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalInvitationApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal-invitations/bulk": {
+      "post": {
+        "summary": "Invite contacts to the client portal in bulk",
+        "description": "Sends client portal invitations for the named contacts, which may belong to different clients; each contact is authorized against its own client before anything is sent. Optional invitation_states narrows contact_ids to expired and/or pending invitations using the same latest-invitation rule as the client-scoped endpoint. Same per-contact result envelope as the client-scoped endpoint.",
+        "tags": [
+          "Portal Invitations"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "user",
+          "x-rbac-action": "invite",
+          "x-chat-approval-required": true
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkPortalInvitationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Per-contact invitation outcomes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkPortalInvitationEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid payload, no targets selected, more than 500 contacts, or the tenant is not configured to send invitations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalInvitationApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalInvitationApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied for user invite.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalInvitationApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected invitation failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalInvitationApiError"
                 }
               }
             }
@@ -53867,7 +55349,7 @@
       },
       "put": {
         "summary": "Update contract line",
-        "description": "Updates a contract line by contract_line_id using updateContractLineSchema validation.",
+        "description": "Updates a contract line by contract_line_id using updateContractLineSchema validation. A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per client billing cycle and its billing_frequency is never read, so a request that SETS a billing_frequency other than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted and silently ignored by the billing engine. A request that repeats the stored values of an existing divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched.",
         "tags": [
           "Contract Lines"
         ],
@@ -53920,7 +55402,7 @@
             }
           },
           "400": {
-            "description": "Invalid request payload.",
+            "description": "Invalid request payload, or `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`: error.code is that value, error.message names the client billing cycle and the requested frequency, and error.details carries authoredFrequency, clientBillingCycle, contractCadenceSupported, choiceRequired and resolutions (`[\"contract-cadence\",\"client-period\"]`, or `[\"client-period\"]` alone when the contract cadence cannot bill the requested frequency). Nothing is written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -54963,7 +56445,7 @@
     "/api/v1/contract-lines/{id}/copy": {
       "post": {
         "summary": "Copy contract line",
-        "description": "Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic.",
+        "description": "Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic. A source line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400).",
         "tags": [
           "Contract Lines"
         ],
@@ -55017,7 +56499,7 @@
             }
           },
           "400": {
-            "description": "Invalid request payload.",
+            "description": "Invalid request payload, or `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED` when the copy would bill a divergent frequency on the client schedule: error.details.resolutions lists the accepted divergent_frequency_resolution values. Raised before anything is written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -56233,7 +57715,7 @@
     "/api/v1/documents": {
       "post": {
         "summary": "Attach a file to a ticket, project task, client, contact or asset",
-        "description": "Creates a document from an https URL or from base64 and associates it with one entity. One file per call. The server downloads URL sources itself, only from hosts on the workspace's allowed download hosts list (and only public addresses); the list applies to every caller of this endpoint, not only MCP. Validation (size, MIME type allowlist), storage, the document row, the association, previews and DOCUMENT_ASSOCIATED events run in one shared upload core; ticket attachments also write a ticket activity entry. Requires document:create and <entity>:update. Errors: 400 invalid source, host not allowed (code FETCH_HOST_NOT_ALLOWED; nothing is fetched and no document is created), unsafe or unreachable URL (a remote error status is reported in the message, never as our status), oversize, or disallowed type; 403 permission denied; 404 entity not found.",
+        "description": "Creates a document from an https URL or from base64 and associates it with one entity. One file per call. The server downloads URL sources itself, only from hosts on the workspace's allowed download hosts list (and only public addresses); the list applies to every caller of this endpoint, not only MCP. Validation (size, MIME type allowlist), storage, the document row, the association, previews and DOCUMENT_ASSOCIATED events run in one shared upload core; ticket attachments also write a ticket activity entry. Requires document:create and <entity>:update, plus document:update when is_client_visible is true. Errors: 400 invalid source, host not allowed (code FETCH_HOST_NOT_ALLOWED; nothing is fetched and no document is created), unsafe or unreachable URL (a remote error status is reported in the message, never as our status), oversize, or disallowed type; 403 permission denied; 404 entity not found.",
         "tags": [
           "Documents"
         ],
@@ -67224,7 +68706,7 @@
     "/api/v1/software/search": {
       "get": {
         "summary": "Search software across the fleet",
-        "description": "Searches installed software across all assets in the tenant, with filters for name/publisher search, category, software_type, is_managed, is_security_relevant, and client_id. Paginated. Authenticated by the global x-api-key middleware and tenant-scoped by the underlying withAuth action (it calls the searchSoftwareFleetWide server action directly rather than using a route-level controller wrapper).",
+        "description": "Searches installed software across all assets in the tenant, with filters for name/publisher search, category, software_type, is_managed, is_security_relevant, and client_id. Paginated. The route bridges the x-api-key identity into the searchSoftwareFleetWide withAuth action (session callers without a key use the session), which is tenant-scoped and requires asset:read and applies record-level read authorization. Missing or invalid credentials return 401, a caller without asset:read returns 403, and invalid parameters return 400.",
         "tags": [
           "Software"
         ],
@@ -67311,7 +68793,7 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 200
+              "maximum": 100
             },
             "required": false,
             "name": "limit",
@@ -67915,7 +69397,7 @@
       },
       "post": {
         "summary": "Assign contract line to client (deprecated)",
-        "description": "Assigns a contract line to a client by cloning a template line into the client contract. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
+        "description": "Assigns a contract line to a client by cloning a template line into the client contract. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
         "tags": [
           "Contract Lines"
         ],
@@ -84064,7 +85546,7 @@
       },
       "post": {
         "summary": "Create board",
-        "description": "Creates a new ticket board. After creating a board, create at least one status for it via POST /api/v1/statuses so tickets can be assigned to the board.",
+        "description": "Creates a new ticket board, with the same result as creating one in settings: ticket statuses (the set sent in ticket_statuses, a copy of copy_ticket_statuses_from_board_id, or the standard set when neither is given), a default priority of the board's own kind, and on an ITIL board its own copy of the standard ITIL categories, the tenant's ITIL priorities and the ITIL Standard SLA policy. category_type and priority_type must match: a mixed pair is refused with 400, as is a default_priority_id of the other kind.",
         "tags": [
           "Boards"
         ],
@@ -84213,7 +85695,7 @@
       },
       "put": {
         "summary": "Update board",
-        "description": "Updates an existing board. All fields are optional — only send the fields you want to change.",
+        "description": "Updates an existing board. All fields are optional — only send the fields you want to change. Changing category_type or priority_type switches the board type: both columns move together (a mixed pair is refused with 400), switching to itil gives the tenant the ITIL priorities and the board its own copy of the standard ITIL categories, switching to custom is refused with 400 unless the tenant has priorities of its own, and either way the board's default priority is re-picked to fit its new kind. No ticket, template, schedule or SLA assignment is changed by a switch. A default_priority_id of the other kind is refused with 400; a board whose stored default already mismatches still saves its other fields.",
         "tags": [
           "Boards"
         ],
@@ -84304,7 +85786,7 @@
       },
       "delete": {
         "summary": "Delete board",
-        "description": "Deletes a board by its UUID. This will fail if the board has associated tickets.",
+        "description": "Deletes a board by its UUID, with the board's own ticket statuses, categories, auto-close and notification rules and client-portal visibility assignments. A category a ticket on another board still holds is kept, without a board, so that ticket keeps its value. Returns 409 while anything still depends on the board: it is the default board, it is the target of inbound email routing, it has a dedicated outbound sender route, a ticket template, a live recurring schedule, a checklist apply rule or a canned response targets it, it takes part in a live co-managed relationship, or tickets are still on it. The tenant's ITIL priorities and the ITIL Standard SLA policy are left in place even when the last ITIL board goes — over the API they are never removed, because deleting them cannot be confirmed in a request; retire them in settings.",
         "tags": [
           "Boards"
         ],
@@ -84354,6 +85836,207 @@
           },
           "404": {
             "description": "Board not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Something still depends on the board: the default board, inbound email routing, an outbound sender route, a template, a live schedule, a checklist apply rule, a canned response, a live co-managed relationship, or tickets still on it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/service-requests/catalog": {
+      "get": {
+        "summary": "List the service requests a client contact can see",
+        "description": "Returns the published service-request catalog exactly as the contact would see it in the client portal (visibility provider and audience applied). Use it to discover definitionId values for the submissions endpoint. Requires client:read and contact:read.",
+        "tags": [
+          "Service Requests"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "client",
+          "x-rbac-action": "read"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "clientId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "contactId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Catalog returned successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceRequestCatalogEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated user lacks client:read or contact:read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The contact does not exist or does not belong to the client.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/service-requests/{definitionId}/submissions": {
+      "post": {
+        "summary": "Submit a service request on behalf of a client contact",
+        "description": "Files a published service request for a client contact. The contact is the requester (their active portal user, when one exists) and the API-key user is recorded as the submitter; the ticket is entered by the API-key user with origin internal/source msp. Send clientSubmissionKey to make retries idempotent: a repeated key returns the original submission with 200. Requires ticket:create, client:read and contact:read (not service:*, which controls catalog authoring).",
+        "tags": [
+          "Service Requests"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "ticket",
+          "x-rbac-action": "create"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "definitionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "description": "Client, contact and answers keyed by form field key.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "description": "Client, contact and answers keyed by form field key.",
+              "schema": {
+                "$ref": "#/components/schemas/ServiceRequestSubmissionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replay of an earlier submission with the same clientSubmissionKey.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceRequestSubmissionEnvelope"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Submission created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceRequestSubmissionEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (body or required answers).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated user lacks ticket:create, client:read or contact:read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Contact not in the client, or the definition is not visible to the contact.",
             "content": {
               "application/json": {
                 "schema": {
@@ -85592,7 +87275,7 @@
       },
       "post": {
         "summary": "Create ticket category",
-        "description": "Creates a ticket category row for one board. Requires ticket_settings:create permission.",
+        "description": "Creates a ticket category row for one board. A board that uses the standard ITIL categories owns exactly that set, so a create on it is refused with 400. Requires ticket_settings:create permission.",
         "tags": [
           "Ticket Categories"
         ],
@@ -85773,7 +87456,7 @@
       },
       "put": {
         "summary": "Update ticket category",
-        "description": "Updates one ticket category by category_id. Requires ticket_settings:update permission.",
+        "description": "Updates one ticket category by category_id. A standard ITIL category cannot be renamed or re-parented while its board uses the standard set (400). Requires ticket_settings:update permission.",
         "tags": [
           "Ticket Categories"
         ],
@@ -85879,7 +87562,7 @@
       },
       "delete": {
         "summary": "Delete ticket category",
-        "description": "Deletes one ticket category by category_id. Requires ticket_settings:delete permission.",
+        "description": "Deletes one ticket category by category_id. A standard ITIL category cannot be deleted while its board uses the standard set (400). Requires ticket_settings:delete permission.",
         "tags": [
           "Ticket Categories"
         ],
@@ -86116,7 +87799,7 @@
     "/api/v1/categories/ticket/move": {
       "post": {
         "summary": "Move ticket category in hierarchy",
-        "description": "Moves a ticket category under a new parent. Requires ticket_settings:update permission.",
+        "description": "Moves a ticket category under a new parent. A standard ITIL category cannot be moved while its board uses the standard set (400). Requires ticket_settings:update permission.",
         "tags": [
           "Ticket Categories"
         ],
@@ -90007,8 +91690,7 @@
                     }
                   },
                   "event_filter": {
-                    "type": "object",
-                    "additionalProperties": {}
+                    "$ref": "#/components/schemas/WebhookEventFilterV1"
                   },
                   "payload_fields": {
                     "type": [
@@ -94741,6 +96423,301 @@
           },
           "404": {
             "description": "Project task not found, or its parent project could not be resolved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{id}/materials": {
+      "get": {
+        "summary": "List project materials",
+        "description": "Returns the materials (products) recorded against a project, newest first, with product name and SKU. Requires project:read and read access to the project.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "project",
+          "x-rbac-action": "read",
+          "x-chat-callable": true,
+          "x-chat-display-name": "List Project Materials",
+          "x-chat-rbac-resource": "project",
+          "x-chat-approval-required": false
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Project UUID."
+            },
+            "required": true,
+            "description": "Project UUID.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project materials returned successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectMaterialListEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid project identifier.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated user lacks project read permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a project material",
+        "description": "Adds a product to a project with quantity, rate and currency. A stock-tracked product consumes stock and a serialized product delivers the picked unit_id. Insufficient stock, or stock reserved or held for a sales order, is refused with 400 on quantity and nothing is written. Requires project:update. Returns the created material.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "project",
+          "x-rbac-action": "update",
+          "x-chat-callable": true,
+          "x-chat-display-name": "Add Project Material",
+          "x-chat-rbac-resource": "project",
+          "x-chat-approval-required": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Project UUID."
+            },
+            "required": true,
+            "description": "Project UUID.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectMaterialCreateBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Material added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectMaterialEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body (field path reported), insufficient or reserved stock (path: quantity).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated user lacks project update permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{id}/materials/{materialId}": {
+      "delete": {
+        "summary": "Delete a project material",
+        "description": "Deletes an unbilled material from the project and restores the stock it consumed. Returns 404 if the material does not belong to the project, and 409 if it has been billed. Requires project:update.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "project",
+          "x-rbac-action": "update",
+          "x-chat-callable": true,
+          "x-chat-display-name": "Delete Project Material",
+          "x-chat-rbac-resource": "project",
+          "x-chat-approval-required": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Project UUID."
+            },
+            "required": true,
+            "description": "Project UUID.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Project material UUID."
+            },
+            "required": true,
+            "description": "Project material UUID.",
+            "name": "materialId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Material deleted and stock restored."
+          },
+          "400": {
+            "description": "Invalid identifier.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated user lacks project update permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found, or the material does not belong to it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The material has been billed and cannot be deleted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -99742,11 +101719,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Operation succeeded.",
+            "description": "Tag assignments for the entity; assignment objects omit board_id and created_by.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkV1ApiSuccess"
+                  "$ref": "#/components/schemas/WorkV1EntityTagsResponse"
                 }
               }
             }
@@ -99868,11 +101845,127 @@
             }
           },
           "201": {
-            "description": "Create-like operation succeeded.",
+            "description": "Created tag assignments; assignment objects omit board_id and created_by.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkV1ApiSuccess"
+                  "$ref": "#/components/schemas/WorkV1EntityTagsCreatedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or associated user missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RBAC denied for tag resource action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller/service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace entity tags",
+        "description": "Replaces the tag set attached to an entity.",
+        "tags": [
+          "Work Management v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or controller-specific equivalent",
+          "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
+          "x-rbac-resource": "tag"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Tagged entity type from route segment."
+            },
+            "required": true,
+            "description": "Tagged entity type from route segment.",
+            "name": "entityType",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Tagged entity id from route segment."
+            },
+            "required": true,
+            "description": "Tagged entity id from route segment.",
+            "name": "entityId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkV1GenericBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replacement tag assignments; assignment objects omit board_id and created_by.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1EntityTagsReplacedResponse"
                 }
               }
             }
@@ -100215,11 +102308,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Operation succeeded.",
+            "description": "Tag assignment. The response omits board_id and created_by.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkV1ApiSuccess"
+                  "$ref": "#/components/schemas/WorkV1TagByIdResponse"
                 }
               }
             }
@@ -100758,7 +102851,7 @@
       },
       "post": {
         "summary": "Create ticket",
-        "description": "Creates ticket via ApiTicketController.create(). Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.",
+        "description": "Creates ticket via ApiTicketController.create(). Supplying assigned_team_id assigns the lead when no user is supplied and adds active members as additional agents; an explicit user is preserved. Teams without a lead are now refused with 400. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.",
         "tags": [
           "Work Management v1"
         ],
@@ -101537,7 +103630,7 @@
       },
       "put": {
         "summary": "Update ticket",
-        "description": "Updates ticket fields. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.",
+        "description": "Updates ticket fields. Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the lead, and adds active members as additional agents. Teams without a lead are now refused with 400. Null assigned_team_id clears the team while retaining the assignee and resources. Setting assigned_to to null without supplying a team also removes the team and all additional agents. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.",
         "tags": [
           "Work Management v1"
         ],
@@ -108681,7 +110774,7 @@
     "/api/v1/stopwatch/{id}/log": {
       "post": {
         "summary": "Log stopwatch as time entry",
-        "description": "Logs the session as exactly one time entry: start = first segment start (to the minute), end = start + active duration, billable_duration = active minutes (min 1). Any body field overrides the derived value. The time sheet is resolved server-side from the start date; a locked (submitted/approved) sheet returns 409 and the session is left untouched.",
+        "description": "Logs the session as one time entry per work day (in the entry user timezone) that has active time: each entry starts at the first active instant of that day (to the minute) and lasts the active minutes of that day, ending no later than 23:59; paused time is never booked. A session within one day is one entry (billable_duration = active minutes, min 1). An explicit start_time/end_time in the body produces exactly one entry over that span. Other body fields override the derived value. The time sheet is resolved server-side from the start date; a locked (submitted/approved) sheet returns 409 and the session is left untouched.",
         "tags": [
           "Work Management v1"
         ],
@@ -108800,7 +110893,7 @@
     "/api/v1/tickets/priorities": {
       "get": {
         "summary": "List ticket priorities",
-        "description": "Returns the tenant ticket priorities (item_type=ticket), ordered by name.",
+        "description": "Returns the tenant ticket priorities (item_type=ticket), ordered by name, each with is_from_itil_standard and itil_priority_level. With board_id, only the priorities that board accepts: a board whose priority_type is itil accepts only ITIL priorities, any other board only the custom ones.",
         "tags": [
           "Work Management v1"
         ],
@@ -108817,6 +110910,19 @@
         "x-alga-products": [
           "psa",
           "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Return only the priorities this board accepts."
+            },
+            "required": false,
+            "description": "Return only the priorities this board accepts.",
+            "name": "board_id",
+            "in": "query"
+          }
         ],
         "responses": {
           "200": {
@@ -109494,7 +111600,7 @@
       },
       "post": {
         "summary": "Upload a ticket document",
-        "description": "Uploads a file as a document attachment to a ticket. Send multipart/form-data with a `file` field. Returns the created document. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.",
+        "description": "Uploads a file as a document attachment to a ticket. Send multipart/form-data with a `file` field and, optionally, `is_client_visible` (`true` or `false`, default `false`: internal only). Client-visible needs document:update in addition to the ticket update permission, and the returned document shows `is_client_visible`. Returns the created document. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.",
         "tags": [
           "Work Management v1"
         ],
@@ -114307,11 +116413,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Ticket materials.",
+            "description": "Ticket materials, newest first, with billing_mode, contract_id, contract_name and asset_ownership.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkV1ApiSuccess"
+                  "$ref": "#/components/schemas/WorkV1TicketMaterialListEnvelope"
                 }
               }
             }
@@ -114370,7 +116476,7 @@
       },
       "post": {
         "summary": "Add a ticket material",
-        "description": "Associates a service item (material/supply) with a ticket, specifying quantity, rate, and currency. Returns the created material.",
+        "description": "Associates a service item (material/supply) with a ticket, specifying quantity, rate, and currency. Optional billing_mode (billable, non_billable, contract_covered), contract_id and asset_ownership are validated by the materials core: non-billable and contract-covered rows require rate 0, contract_id requires contract_covered and an active contract of the ticket client. The delivered asset for a serialized product is created after the transaction commits, so the returned material can show asset_ownership null; a later GET returns the resolved value. Returns the created material.",
         "tags": [
           "Work Management v1"
         ],
@@ -114416,13 +116522,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkV1ApiSuccess"
+                  "$ref": "#/components/schemas/WorkV1TicketMaterialEnvelope"
                 }
               }
             }
           },
           "400": {
-            "description": "Validation or request parsing failure.",
+            "description": "Invalid body or billing combination (field path reported, e.g. contract_id or rate); insufficient or reserved stock (path: quantity).",
             "content": {
               "application/json": {
                 "schema": {
@@ -119178,7 +121284,7 @@
     "/api/v1/contracts/{contractId}/contract-lines": {
       "post": {
         "summary": "Attach contract line",
-        "description": "Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate.",
+        "description": "Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400).",
         "tags": [
           "Quotes & Contracts v1"
         ],
@@ -119224,6 +121330,13 @@
                   },
                   "custom_rate": {
                     "type": "number"
+                  },
+                  "divergent_frequency_resolution": {
+                    "type": "string",
+                    "enum": [
+                      "contract-cadence",
+                      "client-period"
+                    ]
                   }
                 },
                 "required": [
@@ -120676,7 +122789,7 @@
     "/api/v1/opportunities/{id}/stage": {
       "post": {
         "summary": "Set opportunity stage",
-        "description": "Sets an open-pipeline stage through the declared-evidence flow the board drag uses; won and lost answer 400 pointing at /win and /lose.",
+        "description": "Sets an open-pipeline stage through the declared-evidence flow the board drag uses; won and lost answer 400 pointing at /win and /lose. detail and citations (interaction or document sources of this opportunity) set the declaration note and sources; omitted fields keep an existing declaration. refType and refId are shorthand for one citation and are refused with 400 beside citations.",
         "tags": [
           "Opportunities v1"
         ],
@@ -121148,7 +123261,7 @@
     "/api/v1/opportunities/{id}/evidence": {
       "post": {
         "summary": "Record declared evidence",
-        "description": "Records the declared qualified checkpoint only.",
+        "description": "Declares a stage (identified through verbal) with an optional note (detail) and citations of interactions or documents attached to this opportunity. Omitted fields keep an existing declaration. refType and refId are shorthand for one citation and are refused with 400 beside citations.",
         "tags": [
           "Opportunities v1"
         ],
@@ -121264,7 +123377,7 @@
       },
       "get": {
         "summary": "List opportunity evidence",
-        "description": "Lists append-only evidence and corrected records in recorded order.",
+        "description": "Lists append-only evidence and corrected records in recorded order, with the sources each declaration cites.",
         "tags": [
           "Opportunities v1"
         ],
@@ -121302,6 +123415,141 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OpportunityApiArraySuccessV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpportunityApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpportunityApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RBAC denied for the opportunities resource action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpportunityApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Opportunity or nested resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpportunityApiErrorV1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Opportunity state conflicts with the requested operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpportunityApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller or service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpportunityApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opportunities/{id}/declarations/{checkpoint}": {
+      "put": {
+        "summary": "Edit stage declaration",
+        "description": "Replaces the note (detail) and sources (citations) of the declaration for a reached checkpoint (qualified, assessment, proposed or verbal) without moving the deal and without publishing a stage-changed event. Omitted fields keep their current value; null detail or an empty citations array clears it. Works on closed opportunities. An unreached checkpoint answers 409; won answers 400.",
+        "tags": [
+          "Opportunities v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate()",
+          "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
+          "x-rbac-resource": "opportunities"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Opportunity UUID from opportunities.opportunity_id."
+            },
+            "required": true,
+            "description": "Opportunity UUID from opportunities.opportunity_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "qualified",
+                "assessment",
+                "proposed",
+                "verbal",
+                "won"
+              ],
+              "description": "The stage checkpoint whose declaration is edited. won is refused."
+            },
+            "required": true,
+            "description": "The stage checkpoint whose declaration is edited. won is refused.",
+            "name": "checkpoint",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AmendOpportunityDeclarationBodyV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpportunityApiSuccessV1"
                 }
               }
             }

@@ -20,6 +20,7 @@ import {
 } from '@shared/billingClients/recurringAuthoringValidation';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getFixedServiceBasisIssue } from '../../../../lib/fixedServiceBasis';
+import { DEFAULT_HOURLY_MINUTES } from '../../../../constants/billing';
 import { prepaidLineDraftsToSubmission, type PrepaidBlockLineDraft } from '../prepaidBlockConfigDraft';
 
 const TEMPLATE_STEPS_COUNT = 6;
@@ -111,6 +112,9 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
     product_services: [],
     hourly_services: [],
     usage_services: [],
+    // Prefilled, not a placeholder: the hourly default is a value the author sees and can change.
+    minimum_billable_time: DEFAULT_HOURLY_MINUTES,
+    round_up_to_nearest: DEFAULT_HOURLY_MINUTES,
     prepaid_block_drafts: [],
   });
   const formatList = useMemo(
@@ -157,6 +161,8 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
         product_services: [],
         hourly_services: [],
         usage_services: [],
+        minimum_billable_time: DEFAULT_HOURLY_MINUTES,
+        round_up_to_nearest: DEFAULT_HOURLY_MINUTES,
         prepaid_block_drafts: [],
       });
       setErrors({});
@@ -452,6 +458,8 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
         product_services: [],
         hourly_services: [],
         usage_services: [],
+        minimum_billable_time: DEFAULT_HOURLY_MINUTES,
+        round_up_to_nearest: DEFAULT_HOURLY_MINUTES,
         prepaid_block_drafts: [],
       });
     } catch (error) {

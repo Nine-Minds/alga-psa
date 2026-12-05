@@ -2207,12 +2207,17 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "(record: {{recordId}})",
+      "true",
       "Layout",
       "1 asset",
       "Offline",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
       "RMA {{id}}",
+      "A4",
+      "{{count}} core",
+      "{{width}} × {{height}} mm",
       "AI",
       "API",
       "Account",
@@ -2382,7 +2387,13 @@
       "team",
       "{{actor}} • {{eventType}}",
       "Standard",
-      "Ticket {{number}}"
+      "Ticket {{number}}",
+      "MacBook Air 13\"",
+      "Dell Latitude 5450",
+      "Lenovo ThinkPad T14",
+      "Xcitium",
+      "{{devices}}; {{contacts}}.",
+      "Online"
     ],
     "caseInsensitive": [
       "account",

@@ -147,7 +147,8 @@
       "viewDetails": "Ver detalles",
       "editAsset": "Editar activo",
       "createTicket": "Crear ticket",
-      "refreshData": "Actualizar datos"
+      "refreshData": "Actualizar datos",
+      "fullAdd": "Alta completa"
     },
     "table": {
       "name": "Nombre",
@@ -1995,6 +1996,10 @@
       "tagAlreadyExists": "Esta etiqueta de activo ya está en uso o reservada. Escanéela para encontrar el activo existente o introduzca otra etiqueta.",
       "notFoundRefresh": "No se encontró el activo. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
       "ticketNotFound": "No se encontró el ticket. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
+      "teamLeadNotFound": "El equipo seleccionado no tiene responsable. Elija otro equipo o asigne un responsable primero.",
+      "teamNotFound": "Equipo no encontrado. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
+      "assigneeInvalid": "No se pueden asignar uno o más agentes seleccionados. Seleccione agentes internos activos e inténtelo de nuevo.",
+      "assigneeOutOfScope": "Esto dejaría a un técnico de TI del cliente con trabajo fuera de su ámbito. Estos técnicos solo trabajan en tickets de su propio cliente, en tableros compartidos con ellos.",
       "alreadyLinkedToTicket": "Este activo ya está vinculado al ticket.",
       "clientNotFound": "No se encontró el cliente. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
       "maintenanceNotFound": "No se encontró el plan de mantenimiento. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
@@ -2470,6 +2475,7 @@
   },
   "scanLookup": {
     "title": "Escanear etiqueta de activo",
+    "help": "Escanee una etiqueta impresa con un lector de códigos de barras o introduzca la etiqueta exactamente como está impresa. Se abrirá el registro de recepción correspondiente.",
     "input": "Escanear o introducir una etiqueta",
     "loading": "Buscando…",
     "find": "Buscar activo",
@@ -2484,13 +2490,14 @@
   },
   "labelFirstIntake": {
     "start": "Recepción con etiqueta previa",
-    "title": "Iniciar recepción con etiqueta previa",
     "help": "Cree un registro permanente del activo con los datos mínimos e imprima dos copias de su etiqueta. Escanee cualquiera de ellas más adelante para completar este mismo registro.",
     "client": "Cliente",
     "clientRequired": "Elija un cliente para continuar.",
     "createFailed": "No se pudo crear el registro de recepción.",
     "name": "Descripción breve (opcional)",
     "creating": "Creando…",
-    "createPrint": "Crear e imprimir el par"
+    "createPrint": "Crear e imprimir el par",
+    "modePrint": "Imprimir etiquetas nuevas",
+    "modeResume": "Continuar desde una etiqueta"
   }
 }

@@ -26,6 +26,7 @@ const ninjaOneTypes: AssetRemoteConnectionType[] = ['splashtop', 'teamviewer', '
 const providerTypes: Record<string, AssetRemoteConnectionType[]> = {
   ninjaone: ninjaOneTypes,
   tacticalrmm: ['splashtop', 'shell'], // Tactical's `control` URL is its desktop session.
+  xcitium: ['splashtop'], // Opens the installed Xcitium desktop client.
   datto: ['splashtop'], // Datto Web Remote (device webRemoteUrl), shown as Remote Desktop.
 };
 

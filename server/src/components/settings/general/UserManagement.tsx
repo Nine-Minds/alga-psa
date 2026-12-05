@@ -1,7 +1,7 @@
 'use client'
 
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import UserList from './UserList';
 import SeatTechnicianUsers from './SeatTechnicianUsers';
@@ -11,12 +11,15 @@ import { getAllUsers, getUserWithRoles, getMSPRoles, getClientPortalRoles } from
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
 import { addUser } from '@alga-psa/users/actions/user-actions/userActions';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
-import { getAllClients, getContactsByClient, getAllContacts } from '@alga-psa/clients/actions/queryActions';
+import { getContactsByClient, getAllContacts } from '@alga-psa/clients/actions/queryActions';
+import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { addContact, getContactsEligibleForInvitation } from '@alga-psa/clients/actions/contact-actions/contactActions';
 import { sendPortalInvitation, createClientPortalUser } from '@alga-psa/client-portal/actions/portal-actions/portalInvitationActions';
 import type { PortalInvitationErrorCode } from '@alga-psa/portal-shared/types';
 import { CopyClientPortalLinkButton } from './CopyClientPortalLinkButton';
 import { sendUserInvitation, getUserInvitations, revokeUserInvitation, type UserInvitationErrorCode } from '@alga-psa/users/actions/user-actions/userInvitationActions';
+import { getUserInvitationSettings, updateUserInvitationSettings } from '@alga-psa/users/actions/user-actions/userInvitationSettingsActions';
+import { DEFAULT_USER_INVITATION_VALIDITY_DAYS } from '@alga-psa/users/lib/userInvitationValidity';
 
 type PendingUserInvitation = Awaited<ReturnType<typeof getUserInvitations>>[number];
 
@@ -27,6 +30,8 @@ const PORTAL_INVITE_ERROR_KEYS: Partial<Record<PortalInvitationErrorCode, string
   CONTACT_NOT_FOUND: 'users.messages.error.contactNotFound',
   CONTACT_MISSING_EMAIL: 'users.messages.error.contactMissingEmailGeneric',
   CONTACT_INVALID_EMAIL: 'users.messages.error.contactInvalidEmail',
+  CONTACT_INACTIVE: 'users.messages.error.contactInactive',
+  RATE_LIMITED: 'users.messages.error.invitationRateLimited',
   USER_EXISTS_FOR_CONTACT: 'users.messages.error.portalUserExistsForContact',
   PORTAL_USER_ALREADY_EXISTS: 'users.messages.error.portalUserExists',
   NO_DEFAULT_CLIENT: 'users.messages.error.noDefaultClient',
@@ -35,16 +40,9 @@ const PORTAL_INVITE_ERROR_KEYS: Partial<Record<PortalInvitationErrorCode, string
   BASE_URL_NOT_CONFIGURED: 'users.messages.error.noBaseUrl',
   INVITATION_FAILED: 'users.messages.error.sendInvitation',
   PASSWORD_TOO_SHORT: 'users.messages.error.passwordTooShort',
-  CREATE_USER_FAILED: 'users.messages.error.createClientPortalUser'
+  CREATE_USER_FAILED: 'users.messages.error.createClientPortalUser',
+  PORTAL_ROLE_NOT_CONFIGURED: 'users.messages.error.portalRoleNotConfigured'
 };
-
-// Catch-all codes whose localized message is generic ("Failed to send
-// invitation"). When the server attached a specific reason, show that instead
-// of masking it with the generic translation.
-const GENERIC_PORTAL_INVITE_ERROR_CODES: ReadonlySet<PortalInvitationErrorCode> = new Set([
-  'INVITATION_FAILED',
-  'CREATE_USER_FAILED'
-]);
 
 // Same idea as PORTAL_INVITE_ERROR_KEYS, but for the internal-team-member
 // email invite flow (sendUserInvitation) — mirrors the client-portal mapping
@@ -70,19 +68,19 @@ const GENERIC_USER_INVITE_ERROR_CODES: ReadonlySet<UserInvitationErrorCode> = ne
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import toast from 'react-hot-toast';
-import { handleError } from '@alga-psa/ui/lib/errorHandling';
+import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { IUser, IRole, isLicensedUserType, isClientUserType } from '@alga-psa/types';
-import { IClient } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FieldWarnings } from '@alga-psa/ui/components/FieldWarnings';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@alga-psa/ui/components/Tabs';
-import { Search, Eye, EyeOff } from 'lucide-react';
-import { getLicenseUsageAction } from '@alga-psa/licensing/actions/license-actions';
-import type { LicenseUsage } from '@alga-psa/licensing/lib/get-license-usage';
+import { Eye, EyeOff } from 'lucide-react';
+import { getLicenseUsageAction } from '@/lib/actions/licensingActions';
+import type { LicenseUsage } from '@alga-psa/licensing/server';
 import { translateFieldValidation, validateContactName, validateEmailAddress, validateEmailAddressField, validatePassword, getPasswordRequirements, isValidEmail } from '@alga-psa/validation';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -102,9 +100,6 @@ const UserManagement = (): React.JSX.Element => {
     defaultKey: string
   ): string => {
     if (result.errorCode) {
-      if (GENERIC_PORTAL_INVITE_ERROR_CODES.has(result.errorCode) && result.error) {
-        return result.error;
-      }
       const key = PORTAL_INVITE_ERROR_KEYS[result.errorCode];
       if (key) {
         return t(key, { defaultValue: result.error ?? undefined });
@@ -130,7 +125,6 @@ const UserManagement = (): React.JSX.Element => {
   };
   const [users, setUsers] = useState<IUser[]>([]);
   const [roles, setRoles] = useState<IRole[]>([]);
-  const [clients, setClients] = useState<IClient[]>([]);
   const [contacts, setContacts] = useState<any[]>([]);
   const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive'>('active');
   const [searchTerm, setSearchTerm] = useState('');
@@ -175,6 +169,12 @@ const UserManagement = (): React.JSX.Element => {
   const [userView, setUserView] = useState<'list' | 'org'>('list');
   const [pendingInvitations, setPendingInvitations] = useState<PendingUserInvitation[]>([]);
   const [revokingInvitationId, setRevokingInvitationId] = useState<string | null>(null);
+  const [invitationValidityDays, setInvitationValidityDays] = useState(
+    DEFAULT_USER_INVITATION_VALIDITY_DAYS
+  );
+  const [invitationSettingsLoading, setInvitationSettingsLoading] = useState(true);
+  const [invitationSettingsSaving, setInvitationSettingsSaving] = useState(false);
+  const [invitationSettingsReadable, setInvitationSettingsReadable] = useState(true);
   const { isSolo } = useTier();
   const soloMspUserLimitReached = portalType === 'msp' && isSolo && (licenseUsage?.used ?? 0) >= 1;
   const soloMspLimitMessage = 'Solo plan is limited to 1 user. Upgrade to Pro to add more users.';
@@ -237,9 +237,9 @@ const UserManagement = (): React.JSX.Element => {
     fetchLicenseUsage();
     if (portalType === 'msp') {
       fetchPendingInvitations();
+      fetchInvitationSettings();
     }
     if (portalType === 'client') {
-      fetchClients();
       fetchContacts();
     }
   }, [portalType]);
@@ -353,6 +353,76 @@ const UserManagement = (): React.JSX.Element => {
     }
   };
 
+  const fetchInvitationSettings = async (): Promise<void> => {
+    try {
+      const settings = await getUserInvitationSettings();
+      if (isActionPermissionError(settings)) {
+        // No settings read: hide the control instead of showing a validity this
+        // viewer cannot see or change.
+        setInvitationSettingsReadable(false);
+        return;
+      }
+      setInvitationValidityDays(settings.invitationValidityDays);
+    } catch (err) {
+      console.error('Error fetching team invitation settings:', err);
+    } finally {
+      setInvitationSettingsLoading(false);
+    }
+  };
+
+  // A curated set inside the allowed 1–30 days; a validity stored outside it
+  // (a hand-edited setting) is offered too rather than silently reading as
+  // something else.
+  const invitationValidityOptions = useMemo<SelectOption[]>(() => {
+    const days = [...new Set([1, 2, 3, 5, 7, 14, 21, 30, invitationValidityDays])]
+      .sort((left, right) => left - right);
+    return days.map((count) => ({
+      value: String(count),
+      label: t('users.invitations.validityOption', {
+        count,
+        defaultValue_one: '{{count}} day',
+        defaultValue_other: '{{count}} days'
+      })
+    }));
+  }, [invitationValidityDays, t]);
+
+  const handleInvitationValidityDaysChange = async (next: string): Promise<void> => {
+    const days = Number(next);
+    if (!Number.isFinite(days) || days === invitationValidityDays) return;
+
+    const previous = invitationValidityDays;
+    setInvitationValidityDays(days);
+    setInvitationSettingsSaving(true);
+
+    try {
+      const result = await updateUserInvitationSettings({ invitationValidityDays: days });
+      if (isActionPermissionError(result)) {
+        setInvitationValidityDays(previous);
+        handleError(result);
+        return;
+      }
+
+      setInvitationValidityDays(result.invitationValidityDays);
+      toast.success(
+        t('users.invitations.validityUpdated', {
+          count: result.invitationValidityDays,
+          defaultValue_one: 'New invitations will stay valid for {{count}} day',
+          defaultValue_other: 'New invitations will stay valid for {{count}} days'
+        })
+      );
+    } catch (err) {
+      setInvitationValidityDays(previous);
+      handleError(
+        err,
+        t('users.invitations.validityUpdateFailed', {
+          defaultValue: 'Failed to update the team invitation validity'
+        })
+      );
+    } finally {
+      setInvitationSettingsSaving(false);
+    }
+  };
+
   const handleRevokeInvitation = async (invitationId: string): Promise<void> => {
     setRevokingInvitationId(invitationId);
     try {
@@ -443,18 +513,7 @@ const UserManagement = (): React.JSX.Element => {
     }
   };
 
-  const fetchClients = async (): Promise<void> => {
-    try {
-      const fetchedClients = await getAllClients();
-      setClients(fetchedClients);
-    } catch (err) {
-      console.error('Error fetching clients:', err);
-      setError(t('users.messages.error.fetchClients'));
-    }
-  };
-
-  
-const fetchContacts = async (): Promise<void> => {
+  const fetchContacts = async (): Promise<void> => {
     try {
       const invitationMode = portalType === 'client' && !newUser.password;
       if (invitationMode) {
@@ -816,7 +875,7 @@ const fetchContacts = async (): Promise<void> => {
                 </label>
                 <ClientPicker
                   id="new-user-client-picker"
-                  clients={clients}
+                  searchClients={searchClientsForPicker}
                   selectedClientId={newUser.clientId || null}
                   onSelect={(clientId) => setNewUser({ ...newUser, clientId: clientId || '' })}
                   filterState={clientFilterState}
@@ -925,7 +984,6 @@ const fetchContacts = async (): Promise<void> => {
                     setContactValidationError(null);
                     setIsQuickAddContactOpen(false);
                   }}
-                  clients={clients}
                   selectedClientId={newUser.clientId || undefined}
                 />
               </div>
@@ -1100,14 +1158,13 @@ const fetchContacts = async (): Promise<void> => {
             <div className="flex justify-between mb-4">
               <div className="flex gap-6 items-center">
                 <div className="relative p-0.5">
-                  <Input
-                    type="text"
+                  <SearchInput
                     placeholder={t('users.search')}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md pl-10 pr-4 py-2 w-64 outline-none bg-white"
+                    onClear={() => setSearchTerm('')}
+                    className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md py-2 w-64 outline-none bg-white h-9 text-sm"
                   />
-                  <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
                 </div>
                 <div>
                   <CustomSelect
@@ -1121,6 +1178,31 @@ const fetchContacts = async (): Promise<void> => {
               {renderCreateUserActions()}
             </div>
             {showNewUserForm && renderNewUserForm()}
+            {invitationSettingsReadable && (
+              <div className="mb-4 flex items-start justify-between gap-6 border rounded-lg p-4">
+                <div>
+                  <h4 className="text-sm font-medium">
+                    {t('users.invitations.validityLabel', { defaultValue: 'Invitation validity' })}
+                  </h4>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {t('users.invitations.validityHelp', {
+                      defaultValue:
+                        'How long a team invitation link stays usable. Applies to invitations sent from now on; invitations already sent keep the period they were sent with. Resending an invitation gives it the full period again. A pending invitation holds a licensed user seat until it is accepted or expires, so a longer period holds that seat longer.'
+                    })}
+                  </p>
+                </div>
+                <div className="w-48 shrink-0">
+                  <CustomSelect
+                    id="user-invitation-validity-days"
+                    value={String(invitationValidityDays)}
+                    options={invitationValidityOptions}
+                    onValueChange={handleInvitationValidityDaysChange}
+                    disabled={invitationSettingsLoading || invitationSettingsSaving}
+                    data-automation-id="user-invitation-validity-days-select"
+                  />
+                </div>
+              </div>
+            )}
             {pendingInvitations.length > 0 && (
               <div className="mb-4 border rounded-lg p-4 space-y-3">
                 <div>
@@ -1217,14 +1299,13 @@ const fetchContacts = async (): Promise<void> => {
             <div className="flex justify-between mb-4">
               <div className="flex gap-6 items-center">
                 <div className="relative p-0.5">
-                  <Input
-                    type="text"
+                  <SearchInput
                     placeholder={t('users.search')}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md pl-10 pr-4 py-2 w-64 outline-none bg-white"
+                    onClear={() => setSearchTerm('')}
+                    className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md py-2 w-64 outline-none bg-white h-9 text-sm"
                   />
-                  <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
                 </div>
                 <div>
                   <CustomSelect
@@ -1238,7 +1319,7 @@ const fetchContacts = async (): Promise<void> => {
                   <div>
                     <ClientPicker
                       id="user-management-client-filter"
-                      clients={clients}
+                      searchClients={searchClientsForPicker}
                       selectedClientId={selectedClientId}
                       onSelect={(clientId) => setSelectedClientId(clientId)}
                       filterState={clientFilterState}

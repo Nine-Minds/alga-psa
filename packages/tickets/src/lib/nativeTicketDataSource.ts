@@ -86,6 +86,7 @@ const externalLinksExternalLinkActionsModule = actionModule(() => import('../act
 const ticketActivityActionsModule = actionModule(() => import('../actions/ticketActivityActions'));
 const emailActionsModule = actionModule(() => import('@alga-psa/email/actions'));
 const materialCatalogActionsModule = actionModule(() => import('../actions/materialCatalogActions'));
+const ticketFixedFeeActionsModule = actionModule(() => import('../actions/ticketFixedFeeActions'));
 const inventoryActionsAvailabilityActionsModule = actionModule(() => import('@alga-psa/inventory/actions/availabilityActions'));
 const ticketBentoActionsModule = actionModule(() => import('../actions/ticketBentoActions'));
 const tagsActionsModule = actionModule(() => import('@alga-psa/tags/actions'));
@@ -142,7 +143,6 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
     getContactByContactNameId: lazy(clientLookupActionsModule, 'getContactByContactNameId'),
     getContactsByClient: lazy(clientLookupActionsModule, 'getContactsByClient'),
     getClientById: lazy(clientLookupActionsModule, 'getClientById'),
-    getAllClients: lazy(clientLookupActionsModule, 'getAllClients'),
     getClientLocations: lazy(clientLookupActionsModule, 'getClientLocations'),
     getClientBillingProfiles: lazy(clientLookupActionsModule, 'getClientBillingProfiles'),
     getContactEffectiveLocation: lazy(clientLookupActionsModule, 'getContactEffectiveLocation'),
@@ -178,6 +178,7 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
   }),
 
   bundles: Object.freeze({
+    fetchBundleChildrenForMaster: lazy(optimizedTicketActionsModule, 'fetchBundleChildrenForMaster'),
     previewBundleStatusPropagationAction: lazy(ticketBundleActionsModule, 'previewBundleStatusPropagationAction'),
     addChildrenToBundleAction: lazy(ticketBundleActionsModule, 'addChildrenToBundleAction'),
     findTicketByNumberAction: lazy(ticketBundleActionsModule, 'findTicketByNumberAction'),
@@ -221,10 +222,23 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
     listTicketMaterials: lazy(materialCatalogActionsModule, 'listTicketMaterials'),
     addTicketMaterial: lazy(materialCatalogActionsModule, 'addTicketMaterial'),
     deleteTicketMaterial: lazy(materialCatalogActionsModule, 'deleteTicketMaterial'),
+    updateTicketMaterial: lazy(materialCatalogActionsModule, 'updateTicketMaterial'),
+    listClientActiveContractsForMaterial: lazy(materialCatalogActionsModule, 'listClientActiveContractsForMaterial'),
     searchServiceCatalogForPicker: lazy(materialCatalogActionsModule, 'searchServiceCatalogForPicker'),
+    getTicketCatalogCategories: lazy(materialCatalogActionsModule, 'getTicketCatalogCategories'),
     getServicePrices: lazy(materialCatalogActionsModule, 'getServicePrices'),
     listAvailableStockUnitsForMaterial: lazy(materialCatalogActionsModule, 'listAvailableStockUnitsForMaterial'),
     getProductAvailability: lazy(inventoryActionsAvailabilityActionsModule, 'getProductAvailability'),
+  }),
+
+  fixedFees: Object.freeze({
+    listTicketFixedFeeServices: lazy(ticketFixedFeeActionsModule, 'listTicketFixedFeeServices'),
+    addTicketFixedFeeService: lazy(ticketFixedFeeActionsModule, 'addTicketFixedFeeService'),
+    deleteTicketFixedFeeService: lazy(ticketFixedFeeActionsModule, 'deleteTicketFixedFeeService'),
+    updateTicketFixedFeeService: lazy(ticketFixedFeeActionsModule, 'updateTicketFixedFeeService'),
+    searchTicketFixedFeeServiceCatalog: lazy(ticketFixedFeeActionsModule, 'searchTicketFixedFeeServiceCatalog'),
+    getTicketFixedFeeCatalogCategories: lazy(ticketFixedFeeActionsModule, 'getTicketFixedFeeCatalogCategories'),
+    getTicketFixedFeeServicePrices: lazy(ticketFixedFeeActionsModule, 'getTicketFixedFeeServicePrices'),
   }),
 
   tiles: Object.freeze({
@@ -233,6 +247,7 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
     getTicketBillingRollup: lazy(ticketBentoActionsModule, 'getTicketBillingRollup'),
     getTicketAppointmentRequests: lazy(ticketBentoActionsModule, 'getTicketAppointmentRequests'),
     getTicketSlaPolicyName: lazy(ticketBentoActionsModule, 'getTicketSlaPolicyName'),
+    getTicketSlaDeadlineExplanation: lazy(ticketBentoActionsModule, 'getTicketSlaDeadlineExplanation'),
   }),
 
   tags: Object.freeze({
