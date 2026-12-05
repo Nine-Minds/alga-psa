@@ -42,7 +42,11 @@ export interface ScheduleOccurrenceIdentity {
   recurrence_delivery_ranges?: ScheduleDeliveryRange[] | null;
 }
 
-/** Resolve the key for a recurring slot or an unchanged Single extract. */
+/**
+ * Resolve the delivery identity for a recurring slot or an unchanged Single extract.
+ * Split ranges distinguish segments at the same start. The ledger also keys on
+ * the start itself, so moving an existing segment keeps its ranges.
+ */
 export function getScheduleOccurrenceDeliveryEntryId(entry: ScheduleOccurrenceIdentity, start: Date): string {
   const timestamp = start.getTime();
   const ranges = entry.recurrence_delivery_ranges ?? [];
@@ -70,18 +74,6 @@ function splitScheduleDeliveryRanges(entry: ScheduleOccurrenceIdentity, start: D
       ...ranges.filter((range) => range.startsAt !== null && range.startsAt > startsAt),
     ],
   };
-}
-
-function scheduleDeliveryIdentityAfterStartEdit(
-  entry: ScheduleOccurrenceIdentity & { scheduled_start: Date | string | null },
-  start: Date | string | null,
-): { recurrence_series_id?: string; recurrence_occurrence_start?: null; recurrence_delivery_ranges?: null } {
-  if (start == null || (entry.scheduled_start != null && new Date(entry.scheduled_start).getTime() === new Date(start).getTime())) {
-    return {};
-  }
-  // A split segment may still use this row's ID or its inherited identity.
-  // Allocate a new identity when moving the existing row so neither can collide.
-  return { recurrence_series_id: uuidv4(), recurrence_occurrence_start: null, recurrence_delivery_ranges: null };
 }
 
 /** All-day dates use UTC-midnight boundaries and an exclusive end date. */
@@ -792,7 +784,6 @@ const ScheduleEntry = {
                 status: entry.status || originalEntry.status,
                 work_item_id: entry.work_item_id || originalEntry.work_item_id,
                 work_item_type: entry.work_item_type || originalEntry.work_item_type,
-                ...scheduleDeliveryIdentityAfterStartEdit(originalEntry, series.scheduled_start),
                 recurrence_pattern: JSON.stringify(series.recurrence_pattern),
                 is_recurring: true,
                 is_all_day: allDay,
@@ -841,12 +832,7 @@ const ScheduleEntry = {
     }
 
     if (entry.title !== undefined) updateData.title = entry.title;
-    if (entry.scheduled_start !== undefined) {
-      updateData.scheduled_start = entry.scheduled_start;
-      if (originalEntry.is_recurring) {
-        Object.assign(updateData, scheduleDeliveryIdentityAfterStartEdit(originalEntry, entry.scheduled_start));
-      }
-    }
+    if (entry.scheduled_start !== undefined) updateData.scheduled_start = entry.scheduled_start;
     if (entry.scheduled_end !== undefined) updateData.scheduled_end = entry.scheduled_end;
     if (entry.notes !== undefined) updateData.notes = entry.notes;
     if (entry.status !== undefined) updateData.status = entry.status;

@@ -301,6 +301,38 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     expect(await notifications()).toHaveLength(2);
   });
 
+  it('keeps the sent claim when Edit All moves a series away and back within the catch-up window', async () => {
+    const moved = shift(START, 3);
+    const master = await entry({ pattern: {
+      startDate: START, frequency: 'daily', interval: 1, timeZone: 'America/New_York',
+    } });
+
+    await scan();
+    const [originalClaim] = await ledgers();
+    await ScheduleEntry.update(db, tenant, `${master}_${START.getTime()}`, {
+      scheduled_start: moved, scheduled_end: shift(moved, 60),
+    }, IEditScope.ALL);
+    await scan(shift(leadTime, 3));
+
+    await ScheduleEntry.update(db, tenant, `${master}_${moved.getTime()}`, {
+      scheduled_start: START, scheduled_end: shift(START, 60),
+    }, IEditScope.ALL);
+    for (const offset of [4, 5, 6]) await scan(shift(leadTime, offset));
+
+    const claims = await ledgers();
+    const rows = await notifications();
+    expect(rows).toHaveLength(2);
+    expect(claims.map(({ occurrence_start }) => occurrence_start)).toEqual([START, moved]);
+    expect(claims[0]).toEqual(originalClaim);
+    for (const claim of claims) {
+      expect(claim).toMatchObject({ user_id: user, lead_minutes: 15, state: 'sent' });
+      expect(rows.find((row) => row.internal_notification_id === claim.notification_id)).toMatchObject({
+        user_id: user, link: buildScheduleEntryLink(master, claim.occurrence_start),
+        metadata: { entryId: master, occurrenceStart: claim.occurrence_start.toISOString(), leadMinutes: 15 },
+      });
+    }
+  });
+
   it.each([false, true])('keeps the delivered key when extracting an occurrence with explicit times %s', async (withTimes) => {
     const start = shift(START, 1440);
     const master = await entry({ pattern: { startDate: START, frequency: 'daily', interval: 1, timeZone: 'UTC' } });
