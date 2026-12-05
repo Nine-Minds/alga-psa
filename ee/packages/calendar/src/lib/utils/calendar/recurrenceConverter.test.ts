@@ -54,6 +54,29 @@ describe('convertRecurrenceLinesToPattern', () => {
     expect(pattern(['RRULE:FREQ=DAILY;COUNT=5']).count).toBe(5);
   });
 
+  it('keeps the tighter all-day COUNT even when one of its slots is excluded', () => {
+    const start = new Date('2027-03-13T00:00:00Z');
+    const stored = {
+      ...pattern('FREQ=DAILY;COUNT=2', 'America/New_York'),
+      startDate: start,
+      endDate: new Date('2027-03-16T23:59:59.999Z'),
+      endDateKind: 'instant' as const,
+      occurrenceExceptions: [{ kind: 'date' as const, value: '2027-03-14' }],
+    };
+    expect(convertRecurrencePatternToLines(stored, true, start)).toEqual([
+      'RRULE:FREQ=DAILY;COUNT=2',
+      'EXDATE;VALUE=DATE:20270314',
+    ]);
+  });
+
+  it('uses a timed cutoff that falls before the last counted slot on the same day', () => {
+    const stored = {
+      ...pattern('FREQ=DAILY;UNTIL=20261003T130000Z', 'America/New_York'),
+      count: 3,
+    };
+    expect(convertRecurrencePatternToLines(stored)).toEqual(['RRULE:FREQ=DAILY;UNTIL=20261003T130000Z']);
+  });
+
   it.each([
     ['20270101', '2027-01-01T00:00:00.000Z'],
     ['20270101T000000Z', '2027-01-01T00:00:00.000Z'],

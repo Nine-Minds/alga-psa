@@ -48,7 +48,7 @@ export async function mapScheduleEntryToExternalEvent(
   let recurrence: string[] | undefined;
   if (entry.recurrence_pattern && entry.is_recurring) {
     try {
-      recurrence = convertRecurrencePatternToLines(entry.recurrence_pattern, isAllDay);
+      recurrence = convertRecurrencePatternToLines(entry.recurrence_pattern, isAllDay, startDate);
     } catch (error) {
       console.error('Failed to convert recurrence pattern to RRULE:', error);
     }

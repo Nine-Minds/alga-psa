@@ -390,6 +390,10 @@ function compileScheduleRecurrence(entry: ScheduleRecurrenceEntry) {
   });
   const masterDay = dayOf(master).getTime();
   const isExcepted = compileExceptionMatcher(pattern);
+  const startWithinEnd = (day: Date): Date | null => {
+    const start = startOn(day);
+    return endInstant && start > endInstant ? null : start;
+  };
 
   return {
     dtstart,
@@ -397,15 +401,31 @@ function compileScheduleRecurrence(entry: ScheduleRecurrenceEntry) {
     bounded: until !== undefined || pattern.count != null,
     rule,
     dayOf,
+    startWithinEnd,
     occurrence(day: Date, options?: GenerateOccurrencesOptions): Date | null {
       if (day.getTime() === masterDay && !options?.includeMaster) return null;
       if (options?.holidays?.length && isHolidayCalendarDay(utcDateKey(day), options.holidays)) return null;
 
-      const start = startOn(day);
-      if (endInstant && start > endInstant) return null;
-      return isExcepted(start, day) ? null : start;
+      const start = startWithinEnd(day);
+      return start && !isExcepted(start, day) ? start : null;
     },
   };
+}
+
+/** Select the bound that preserves the rule slots when only one bound can be serialized. */
+export function effectiveScheduleRecurrenceBound(
+  entry: ScheduleRecurrenceEntry & { recurrence_pattern: IRecurrencePattern },
+): Pick<IRecurrencePattern, 'count' | 'endDate' | 'endDateKind'> {
+  const { count, endDate, endDateKind } = entry.recurrence_pattern;
+  if (!endDate) return { count };
+  if (count) {
+    const series = compileScheduleRecurrence(entry);
+    if (!series) throw new Error('Cannot select a bound for an invalid schedule recurrence');
+    // Exceptions and holidays consume COUNT slots. Compare the bounds before those filters.
+    const slots = series.rule.all((day) => series.startWithinEnd(day) !== null);
+    if (slots.length === count) return { count };
+  }
+  return { endDate, endDateKind };
 }
 
 /** COUNT includes rule slots excluded by exceptions or holidays. */

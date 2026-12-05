@@ -700,18 +700,30 @@ describe('schedule entry reminder scan', () => {
   });
 
   it.each([
-    { scope: IEditScope.SINGLE, line: 'EXDATE;VALUE=DATE:20270314', retained: [13, 15, 16] },
-    { scope: IEditScope.FUTURE, line: 'UNTIL=20270313', retained: [13] },
-  ])('round-trips all-day recurrence after a $scope deletion', async ({ scope, line, retained }) => {
+    {
+      scope: IEditScope.SINGLE, count: 4, removed: 14, retained: [13, 15, 16],
+      recurrence: ['RRULE:FREQ=DAILY;COUNT=4', 'EXDATE;VALUE=DATE:20270314'],
+    },
+    {
+      scope: IEditScope.FUTURE, count: undefined, removed: 15, retained: [13, 14],
+      recurrence: ['RRULE:FREQ=DAILY;UNTIL=20270314'],
+    },
+    {
+      scope: IEditScope.FUTURE, count: 4, removed: 15, retained: [13, 14],
+      recurrence: ['RRULE:FREQ=DAILY;UNTIL=20270314'],
+    },
+  ])('round-trips the Google all-day payload after a $scope deletion with count $count', async ({
+    scope, count, removed, retained, recurrence,
+  }) => {
     const day = (date: number) => new Date(Date.UTC(2027, 2, date));
     const start = day(13);
-    const through = day(16);
+    const through = day(20);
     const entryId = await entry({
       start,
       allDay: true,
-      pattern: { startDate: start, frequency: 'daily', interval: 1, timeZone: 'America/New_York' },
+      pattern: { startDate: start, frequency: 'daily', interval: 1, timeZone: 'America/New_York', count },
     });
-    expect(await ScheduleEntry.delete(db, tenant, `${entryId}_${day(14).getTime()}`, scope)).toBe(true);
+    expect(await ScheduleEntry.delete(db, tenant, `${entryId}_${day(removed).getTime()}`, scope)).toBe(true);
     const saved = await ScheduleEntry.get(db, tenant, entryId);
     const expected = retained.map(day);
     expect(expandScheduleEntryOccurrences(saved!, start, through, [])).toEqual(expected);
@@ -719,14 +731,29 @@ describe('schedule entry reminder scan', () => {
     const { mapScheduleEntryToExternalEvent, mapExternalEventToScheduleEntry } = await import(fileURLToPath(new URL(
       '../../../../ee/packages/calendar/src/lib/utils/calendar/eventMapping.ts', import.meta.url
     )));
+    const { GoogleCalendarAdapter } = await import(fileURLToPath(new URL(
+      '../../../../ee/packages/calendar/src/lib/services/calendar/providers/GoogleCalendarAdapter.ts', import.meta.url
+    )));
+    const adapter = new GoogleCalendarAdapter({
+      tenant, user_id: user, provider_type: 'google', calendar_id: 'primary',
+      provider_config: {
+        accessToken: 'fixture-token', refreshToken: 'fixture-refresh', tokenExpiresAt: '2099-01-01T00:00:00Z',
+      },
+    });
+    const insert = vi.spyOn(adapter.calendar.events, 'insert').mockImplementation(async ({ requestBody }) => ({
+      data: { ...requestBody, id: 'google-all-day-series' },
+    }));
     const event = await mapScheduleEntryToExternalEvent(saved!, 'google', new Map());
-    expect(event.start.date).toBe('2027-03-13');
-    if (scope === IEditScope.SINGLE) {
-      expect(event.recurrence).toEqual(['FREQ=DAILY', line]);
-    } else {
-      expect(event.recurrence).toEqual([`FREQ=DAILY;${line}`]);
-    }
-    const imported = await mapExternalEventToScheduleEntry(event, tenant, 'google');
+    const created = await adapter.createEvent(event);
+    expect(insert).toHaveBeenCalledExactlyOnceWith({
+      calendarId: 'primary',
+      requestBody: expect.objectContaining({
+        start: { date: '2027-03-13', timeZone: 'UTC' },
+        end: { date: '2027-03-14', timeZone: 'UTC' },
+        recurrence,
+      }),
+    });
+    const imported = await mapExternalEventToScheduleEntry(created, tenant, 'google');
     expect(imported.is_all_day).toBe(true);
     expect(expandScheduleEntryOccurrences({
       scheduled_start: new Date(imported.scheduled_start!),

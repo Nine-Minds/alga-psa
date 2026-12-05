@@ -7,6 +7,7 @@
  */
 
 import { parseCalendarDateTime, toCalendarDateString } from '@alga-psa/core';
+import { effectiveScheduleRecurrenceBound } from '@alga-psa/shared/utils/recurrenceUtils';
 import type { IRecurrencePattern, ScheduleOccurrenceException } from '@alga-psa/types';
 
 const DAY_NAMES = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
@@ -32,7 +33,11 @@ export function isUnsupportedRecurrence(
   return conversion?.unsupported === true;
 }
 
-export function convertRecurrencePatternToRRULE(pattern: IRecurrencePattern, isAllDay = false): string | null {
+export function convertRecurrencePatternToRRULE(
+  pattern: IRecurrencePattern,
+  isAllDay = false,
+  scheduledStart?: Date,
+): string | null {
   if (!pattern || !pattern.frequency) {
     return null;
   }
@@ -65,18 +70,21 @@ export function convertRecurrencePatternToRRULE(pattern: IRecurrencePattern, isA
     parts.push(`BYMONTH=${pattern.monthOfYear}`);
   }
 
-  if (pattern.count) {
-    parts.push(`COUNT=${pattern.count}`);
+  const { count, endDate, endDateKind } = effectiveScheduleRecurrenceBound({
+    scheduled_start: scheduledStart ?? pattern.startDate, is_all_day: isAllDay, recurrence_pattern: pattern,
+  });
+  if (count) {
+    parts.push(`COUNT=${count}`);
   }
 
-  if (pattern.endDate) {
-    const untilDate = new Date(pattern.endDate);
-    if (isAllDay || pattern.endDateKind === 'date') {
+  if (endDate) {
+    const untilDate = new Date(endDate);
+    if (isAllDay || endDateKind === 'date') {
       // All-day starts are UTC midnight. The UTC date of an inclusive cutoff
       // is the last day included, even when truncation stores 23:59:59.999.
       parts.push(`UNTIL=${formatRRULEDate(untilDate).slice(0, 8)}`);
     } else {
-      if (!pattern.endDateKind) untilDate.setUTCHours(23, 59, 59, 999);
+      if (!endDateKind) untilDate.setUTCHours(23, 59, 59, 999);
       parts.push(`UNTIL=${formatRRULEDate(untilDate)}`);
     }
   }
@@ -115,10 +123,14 @@ export function convertRecurrencePatternToRRULE(pattern: IRecurrencePattern, isA
   return parts.join(';');
 }
 
-export function convertRecurrencePatternToLines(pattern: IRecurrencePattern, isAllDay = false): string[] | undefined {
-  const rule = convertRecurrencePatternToRRULE(pattern, isAllDay);
+export function convertRecurrencePatternToLines(
+  pattern: IRecurrencePattern,
+  isAllDay = false,
+  scheduledStart?: Date,
+): string[] | undefined {
+  const rule = convertRecurrencePatternToRRULE(pattern, isAllDay, scheduledStart);
   if (!rule) return undefined;
-  const lines = [rule];
+  const lines = [`RRULE:${rule}`];
   if (isAllDay) {
     const days = new Set([
       ...(pattern.exceptions ?? []),
