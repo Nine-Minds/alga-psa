@@ -22,12 +22,11 @@ import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import {
-  findSchedulableReport,
-  permitsContactRecipients,
-  type ReportSchedule,
-  type ScheduleRecurrence,
-} from '@alga-psa/reporting/lib/schedulable';
+// The catalog and the shapes, not the schedulable barrel: the barrel re-exports
+// the store and the access rule (both import @alga-psa/db), which a client
+// component may not pull into its bundle.
+import { findSchedulableReport, permitsContactRecipients } from '@alga-psa/reporting/lib/schedulable/catalog';
+import type { ReportSchedule, ScheduleRecurrence } from '@alga-psa/reporting/lib/schedulable/types';
 import { RELATIVE_RANGE_LABELS, type RelativeRangeToken } from '@alga-psa/reporting/actions/relativeRange';
 import {
   createReportSchedule,

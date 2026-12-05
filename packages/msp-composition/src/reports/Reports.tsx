@@ -63,7 +63,12 @@ import {
   type TimeUtilizationReport,
 } from '@alga-psa/reporting/actions/helpdeskReportActions';
 import { checkReportDateRange, REPORT_RANGE_PROBLEMS } from '@alga-psa/reporting/actions/reportRange';
-import { isSchedulableReport } from '@alga-psa/reporting/lib/schedulable';
+// From the catalog module, never the schedulable barrel: the barrel re-exports
+// the store and the access rule, which import @alga-psa/db and @alga-psa/auth.
+// A client component that value-imports those drags knex/pg into the browser
+// bundle and the page fails to build with "Can't resolve 'fs'".
+import { isSchedulableReport } from '@alga-psa/reporting/lib/schedulable/catalog';
+import { getReportScheduleCapabilities } from '@alga-psa/reporting/actions/reportScheduleActions';
 import ScheduleReportDialog from './ScheduleReportDialog';
 import ScheduledReportsList from './ScheduledReportsList';
 
@@ -1177,6 +1182,21 @@ export default function Reports({ productCode = 'psa', tier = 'pro' }: ReportsPr
   // so a saved schedule shows up without reloading the page.
   const [schedulingReportId, setSchedulingReportId] = useState<string | null>(null);
   const [schedulesVersion, setSchedulesVersion] = useState(0);
+  // Whether this person may create a schedule at all. Only the MSP Admin role
+  // holds reports:create out of the box — Finance, Manager, Technician, Project
+  // Manager and Dispatcher get read — so offering everyone a Schedule button
+  // would walk most of the workspace into a refusal at the end of the dialog.
+  const [canSchedule, setCanSchedule] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    void getReportScheduleCapabilities().then((result) => {
+      if (cancelled || isReportActionError(result)) return;
+      setCanSchedule(Boolean((result as { canCreate?: boolean }).canCreate));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [rangeDays, setRangeDays] = useState<ReportRangeDays>(30);
   const [customRange, setCustomRange] = useState<DateRange>({ from: undefined, to: undefined });
   const formatDay = useFormatDay();
@@ -1318,7 +1338,7 @@ export default function Reports({ productCode = 'psa', tier = 'pro' }: ReportsPr
                       >
                         {t('reportsPage.actions.viewReport', { defaultValue: 'View report' })}
                       </Button>
-                      {isSchedulableReport(report.id) ? (
+                      {canSchedule && isSchedulableReport(report.id) ? (
                         <Button
                           id={`reports-schedule-${report.id}`}
                           size="sm"
@@ -1342,7 +1362,7 @@ export default function Reports({ productCode = 'psa', tier = 'pro' }: ReportsPr
                             })}
                           </Link>
                         </Button>
-                        {isSchedulableReport(report.id) ? (
+                        {canSchedule && isSchedulableReport(report.id) ? (
                           <Button
                             id={`reports-schedule-${report.id}`}
                             size="sm"

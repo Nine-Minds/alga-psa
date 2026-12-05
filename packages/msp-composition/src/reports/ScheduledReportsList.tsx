@@ -17,11 +17,16 @@ import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/component
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+// The catalog and the shapes, not the schedulable barrel: the barrel re-exports
+// the store and the access rule (both import @alga-psa/db), which a client
+// component may not pull into its bundle.
+import { findSchedulableReport } from '@alga-psa/reporting/lib/schedulable/catalog';
 import {
-  findSchedulableReport,
+  RECIPIENT_REFUSAL_LABELS,
   type PausedReason,
+  type RecipientResult,
   type ReportSchedule,
-} from '@alga-psa/reporting/lib/schedulable';
+} from '@alga-psa/reporting/lib/schedulable/types';
 import { RELATIVE_RANGE_LABELS } from '@alga-psa/reporting/actions/relativeRange';
 import {
   deleteReportSchedule,
@@ -80,6 +85,17 @@ const PAUSED_REASON_LABELS: Record<PausedReason, { key: string; defaultValue: st
   },
 };
 
+/**
+ * Why a recipient was skipped, in this viewer's language.
+ *
+ * The run stores a code beside the English detail the job logged; an older run
+ * written before the codes existed falls back to that detail rather than showing
+ * nothing.
+ */
+function recipientSkipReason(warning: RecipientResult, t: TranslateFn): string {
+  const copy = warning.reasonCode ? RECIPIENT_REFUSAL_LABELS[warning.reasonCode] : undefined;
+  return copy ? t(copy.key, { defaultValue: copy.defaultValue }) : warning.reason ?? '';
+}
 
 function describeCadence(schedule: ReportSchedule, t: TranslateFn): string {
   if (schedule.recurrence.frequency === 'weekly') {
@@ -182,6 +198,14 @@ export default function ScheduledReportsList() {
             defaultValue: 'Reports emailed on a cadence. Each one runs with the access of the person who set it up.',
           })}
         </p>
+        {/* The cadence below is a workspace wall clock; the next/last run beside
+            it is formatted in the reader's own zone. Said once, here, rather
+            than labelling every row twice. */}
+        <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+          {t('scheduledReports.timezoneNote', {
+            defaultValue: 'Cadence times are in the workspace timezone; run times are shown in yours.',
+          })}
+        </p>
       </CardHeader>
       <CardContent className="space-y-3">
         {error ? (
@@ -271,7 +295,10 @@ export default function ScheduledReportsList() {
                             <li key={`${warning.kind}-${warning.id}`}>
                               {t('scheduledReports.recipientSkipped', {
                                 defaultValue: 'A recipient was skipped: {{reason}}',
-                                reason: warning.reason ?? '',
+                                // The run records a reason code beside its
+                                // English detail, so the skip reads in this
+                                // viewer's language rather than the job's.
+                                reason: recipientSkipReason(warning, t),
                               })}
                             </li>
                           ))}

@@ -99,14 +99,127 @@ export const reportScheduleInputSchema = z.object({
   recipients: scheduleRecipientsSchema,
 });
 
+/**
+ * Why someone may not see a report. Declared here rather than beside the access
+ * rule so the dialog and the list — which may not import the rule itself, it
+ * reads the database — can still name the refusal in the viewer's language.
+ */
+export const REPORT_ACCESS_REFUSAL_REASONS = [
+  'not_internal',
+  'inactive',
+  'missing_permission',
+  'product_not_included',
+  'tier_not_included',
+  'client_not_in_scope',
+  'client_narrowed_user',
+] as const;
+
+export type ReportAccessRefusalReason = (typeof REPORT_ACCESS_REFUSAL_REASONS)[number];
+
+/** Localization catalogue for an access refusal, in the msp/reports namespace. */
+export const REPORT_ACCESS_REFUSAL_LABELS: Record<
+  ReportAccessRefusalReason,
+  { key: string; defaultValue: string }
+> = {
+  not_internal: {
+    key: 'scheduledReports.accessRefusal.notInternal',
+    defaultValue: 'Scheduled reports are for internal users only.',
+  },
+  inactive: {
+    key: 'scheduledReports.accessRefusal.inactive',
+    defaultValue: 'That user is deactivated.',
+  },
+  missing_permission: {
+    key: 'scheduledReports.accessRefusal.missingPermission',
+    defaultValue: 'That user is not allowed to read this report.',
+  },
+  product_not_included: {
+    key: 'scheduledReports.accessRefusal.productNotIncluded',
+    defaultValue: 'This report is not part of the workspace product.',
+  },
+  tier_not_included: {
+    key: 'scheduledReports.accessRefusal.tierNotIncluded',
+    defaultValue: 'This report is not included in the workspace plan.',
+  },
+  client_not_in_scope: {
+    key: 'scheduledReports.accessRefusal.clientNotInScope',
+    defaultValue: 'That client is outside their client scope.',
+  },
+  client_narrowed_user: {
+    key: 'scheduledReports.accessRefusal.clientNarrowedUser',
+    defaultValue: 'This report covers the whole workspace, which their client scope does not.',
+  },
+};
+
+/** Why a requested recipient was refused at save, or skipped at send. */
+export const RECIPIENT_REFUSAL_CODES = [
+  ...REPORT_ACCESS_REFUSAL_REASONS,
+  'user_missing',
+  'user_no_email',
+  'contact_missing',
+  'contact_inactive',
+  'contact_no_email',
+  'contact_other_client',
+  'not_shareable',
+  'financial_report',
+  'send_failed',
+] as const;
+
+export type RecipientRefusalCode = (typeof RECIPIENT_REFUSAL_CODES)[number];
+
+export const RECIPIENT_REFUSAL_LABELS: Record<
+  RecipientRefusalCode,
+  { key: string; defaultValue: string }
+> = {
+  ...REPORT_ACCESS_REFUSAL_LABELS,
+  user_missing: {
+    key: 'scheduledReports.recipientRefusal.userMissing',
+    defaultValue: 'That user no longer exists.',
+  },
+  user_no_email: {
+    key: 'scheduledReports.recipientRefusal.userNoEmail',
+    defaultValue: 'That user has no email address.',
+  },
+  contact_missing: {
+    key: 'scheduledReports.recipientRefusal.contactMissing',
+    defaultValue: 'That contact no longer exists.',
+  },
+  contact_inactive: {
+    key: 'scheduledReports.recipientRefusal.contactInactive',
+    defaultValue: 'That contact is inactive.',
+  },
+  contact_no_email: {
+    key: 'scheduledReports.recipientRefusal.contactNoEmail',
+    defaultValue: 'That contact has no email address.',
+  },
+  contact_other_client: {
+    key: 'scheduledReports.recipientRefusal.contactOtherClient',
+    defaultValue: 'That contact belongs to a different client than the report.',
+  },
+  not_shareable: {
+    key: 'scheduledReports.recipientRefusal.notShareable',
+    defaultValue: 'This report is not shareable with client contacts.',
+  },
+  financial_report: {
+    key: 'scheduledReports.recipientRefusal.financialReport',
+    defaultValue: 'A financial report is never emailed to client contacts.',
+  },
+  send_failed: {
+    key: 'scheduledReports.recipientRefusal.sendFailed',
+    defaultValue: 'The message could not be delivered.',
+  },
+};
+
 /** One recipient's outcome in a run, kept so the list can explain a thin send. */
 export interface RecipientResult {
   kind: 'user' | 'contact';
   id: string;
   email: string | null;
   status: 'sent' | 'skipped' | 'failed';
-  /** Access-refusal or delivery reason; null when sent. */
+  /** Access-refusal or delivery reason in English, for the run log; null when sent. */
   reason: string | null;
+  /** The same refusal as a code, so the list names it in the viewer's language. */
+  reasonCode?: RecipientRefusalCode;
 }
 
 export interface ReportScheduleRun {
@@ -137,6 +250,53 @@ export interface ReportSchedule extends ReportScheduleInput {
   lastRunWarnings: RecipientResult[];
 }
 
+/** What a rejected schedule payload got wrong, as a code the UI can localize. */
+export type ScheduleInputProblem =
+  | 'invalid_payload'
+  | 'unknown_report'
+  | 'range_not_offered'
+  | 'range_not_accepted'
+  | 'client_required'
+  | 'client_not_allowed';
+
+export const SCHEDULE_INPUT_PROBLEM_LABELS: Record<
+  ScheduleInputProblem,
+  { key: string; defaultValue: string }
+> = {
+  invalid_payload: {
+    key: 'scheduledReports.errors.invalidPayload',
+    defaultValue: 'This schedule is incomplete: {{detail}}',
+  },
+  unknown_report: {
+    key: 'scheduledReports.errors.unknownReport',
+    defaultValue: 'That report cannot be scheduled.',
+  },
+  range_not_offered: {
+    key: 'scheduledReports.errors.rangeNotOffered',
+    defaultValue: 'This report takes no date range.',
+  },
+  range_not_accepted: {
+    key: 'scheduledReports.errors.rangeNotAccepted',
+    defaultValue: 'This report does not offer that period.',
+  },
+  client_required: {
+    key: 'scheduledReports.errors.clientRequired',
+    defaultValue: 'This report is about one client, so a client has to be chosen.',
+  },
+  client_not_allowed: {
+    key: 'scheduledReports.errors.clientNotAllowed',
+    defaultValue: 'This report covers the whole workspace and takes no client.',
+  },
+};
+
+export interface ScheduleInputRefusal {
+  ok: false;
+  problem: ScheduleInputProblem;
+  /** English detail for the log; the boundary localizes from `problem`. */
+  reason: string;
+  params?: Record<string, string | number>;
+}
+
 /**
  * Report-aware parameter check: the window token must be one the report offers,
  * and a client id is required exactly when the report is per-client.
@@ -144,23 +304,36 @@ export interface ReportSchedule extends ReportScheduleInput {
 export function validateScheduleParameters(
   report: SchedulableReportMeta,
   parameters: ScheduleParameters,
-): { ok: true } | { ok: false; reason: string } {
+): { ok: true } | ScheduleInputRefusal {
   if (report.rangeTokens.length === 0) {
     if (parameters.rangeToken) {
-      return { ok: false, reason: `${report.reportId} takes no date range` };
+      return {
+        ok: false,
+        problem: 'range_not_offered',
+        reason: `${report.reportId} takes no date range`,
+      };
     }
   } else if (!parameters.rangeToken || !report.rangeTokens.includes(parameters.rangeToken)) {
     return {
       ok: false,
+      problem: 'range_not_accepted',
       reason: `${report.reportId} accepts only these windows: ${report.rangeTokens.join(', ')}`,
     };
   }
 
   if (report.perClient && !parameters.clientId) {
-    return { ok: false, reason: `${report.reportId} is a per-client report and needs a client` };
+    return {
+      ok: false,
+      problem: 'client_required',
+      reason: `${report.reportId} is a per-client report and needs a client`,
+    };
   }
   if (!report.perClient && parameters.clientId) {
-    return { ok: false, reason: `${report.reportId} is tenant-wide and takes no client` };
+    return {
+      ok: false,
+      problem: 'client_not_allowed',
+      reason: `${report.reportId} is tenant-wide and takes no client`,
+    };
   }
   return { ok: true };
 }
@@ -168,13 +341,20 @@ export function validateScheduleParameters(
 /** Parse and report-check a schedule payload in one step. */
 export function parseScheduleInput(
   input: unknown,
-): { ok: true; value: ReportScheduleInput; report: SchedulableReportMeta } | { ok: false; reason: string } {
+): { ok: true; value: ReportScheduleInput; report: SchedulableReportMeta } | ScheduleInputRefusal {
   const parsed = reportScheduleInputSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, reason: parsed.error.issues.map((issue) => issue.message).join('; ') };
+    const detail = parsed.error.issues.map((issue) => issue.message).join('; ');
+    return { ok: false, problem: 'invalid_payload', reason: detail, params: { detail } };
   }
   const report = findSchedulableReport(parsed.data.reportId);
-  if (!report) return { ok: false, reason: `Unknown report "${parsed.data.reportId}"` };
+  if (!report) {
+    return {
+      ok: false,
+      problem: 'unknown_report',
+      reason: `Unknown report "${parsed.data.reportId}"`,
+    };
+  }
   const parameters = validateScheduleParameters(report, parsed.data.parameters);
   if (!parameters.ok) return parameters;
   return { ok: true, value: parsed.data, report };
