@@ -30,6 +30,23 @@ describe('csvField', () => {
     expect(csvField(null)).toBe('');
     expect(csvField(undefined)).toBe('');
   });
+
+  it('neutralises values a spreadsheet would evaluate as a formula', () => {
+    expect(csvField('=HYPERLINK("http://evil","Invoice")')).toBe(
+      '"\'=HYPERLINK(""http://evil"",""Invoice"")"',
+    );
+    expect(csvField('+1+1')).toBe("'+1+1");
+    expect(csvField('@SUM(A1:A9)')).toBe("'@SUM(A1:A9)");
+    expect(csvField('-2+3+cmd|calc')).toBe("'-2+3+cmd|calc");
+    expect(csvField('\tleading tab')).toBe("'\tleading tab");
+  });
+
+  it('still writes a negative number as a number', () => {
+    // A credit must stay arithmetic in the spreadsheet, so the formula guard
+    // has to let a complete decimal through.
+    expect(csvField('-12.50')).toBe('-12.50');
+    expect(csvField(-3)).toBe('-3');
+  });
 });
 
 describe('buildCsv', () => {
@@ -79,6 +96,13 @@ describe('hoursByServiceCsv', () => {
   it('writes a header-only file when the filter matched nothing', () => {
     expect(hoursByServiceCsv([], t)).toBe('Service,Service Type,Hours');
   });
+
+  it('does not let a service name become a formula in the spreadsheet', () => {
+    const hostile = [
+      { service_id: 's3', service_name: '=1+1', service_type_name: '@SUM(A1)', total_duration: 60 },
+    ];
+    expect(lines(hoursByServiceCsv(hostile, t))[1]).toBe("'=1+1,'@SUM(A1),1.00");
+  });
 });
 
 describe('usageMetricsCsv', () => {
@@ -120,6 +144,28 @@ describe('usageMetricsCsv', () => {
 
   it('leaves the history section out when there is no history', () => {
     expect(usageMetricsCsv({ usageMetrics, bucketUsageHistory: [] }, t)).not.toContain('Bucket Hours');
+  });
+
+  it('lists the periods oldest-first, the order the chart draws them', () => {
+    // The action hands history over newest-first; the chart re-sorts, so the
+    // export has to as well or the rows run backwards against the bars.
+    const newestFirst = [
+      {
+        service_id: 's3',
+        service_name: 'Block hours',
+        history: [
+          { period_start: '2026-03-01', period_end: '2026-03-31', percentage_used: 50, hours_used: 25, hours_total: 50 },
+          { period_start: '2026-02-01', period_end: '2026-02-28', percentage_used: 20, hours_used: 10, hours_total: 50 },
+          { period_start: '2026-01-01', period_end: '2026-01-31', percentage_used: 80, hours_used: 40, hours_total: 50 },
+        ],
+      },
+    ];
+    const out = lines(usageMetricsCsv({ usageMetrics: [], bucketUsageHistory: newestFirst }, t));
+    expect(out.slice(-3).map((line) => line.split(',')[1])).toEqual([
+      '2026-01-01',
+      '2026-02-01',
+      '2026-03-01',
+    ]);
   });
 });
 
@@ -168,6 +214,12 @@ describe('segmentsCsv', () => {
     expect(segmentsCsv({ rows, organizationTotal: 40000, currencyCode: 'USD', charges: [] }, t)).not.toContain(
       'Charges in this segment',
     );
+  });
+
+  it('keeps a credited segment negative and numeric', () => {
+    const credited = [{ ...rows[0], name: 'North, Ltd', total: -10000 }];
+    const out = lines(segmentsCsv({ rows: credited, organizationTotal: 40000, currencyCode: 'USD' }, t));
+    expect(out[1]).toBe('"North, Ltd",-100.00,-25,USD');
   });
 
   it('leaves the share blank rather than dividing by zero', () => {

@@ -41,8 +41,31 @@ export interface BucketUsageHistoryService {
   }>;
 }
 
+/** A complete decimal literal — the shape every number this module writes takes. */
+const PLAIN_DECIMAL = /^-?\d+(?:\.\d+)?$/;
+
+/**
+ * Stop a spreadsheet evaluating a cell instead of showing it. Excel and Sheets
+ * read a leading `=`, `+`, `@`, tab or CR as the start of a formula, so a
+ * service named `=HYPERLINK(...)` would become live content in the client's
+ * workbook. The repo-wide answer — core's `unparseCSV`, the ticket and
+ * project-task exports, `accountingCsv` — is an apostrophe prefix.
+ *
+ * A leading `-` is only dangerous as the start of an expression: `-12.50` is a
+ * negative number, and prefixing it would turn every credit in this file into
+ * text, which is the one thing these exports exist to avoid. So a complete
+ * decimal passes through, the same carve-out `accountingCsv` makes for its
+ * declared numeric columns.
+ */
+function neutralizeFormula(text: string): string {
+  if (!/^[=+\-@\t\r]/.test(text) || PLAIN_DECIMAL.test(text)) {
+    return text;
+  }
+  return `'${text}`;
+}
+
 export function csvField(value: CsvCell): string {
-  const text = value === null || value === undefined ? '' : String(value);
+  const text = neutralizeFormula(value === null || value === undefined ? '' : String(value));
   if (/[",\n\r]/.test(text)) {
     return `"${text.replace(/"/g, '""')}"`;
   }
@@ -73,6 +96,17 @@ export function downloadCsv(filename: string, content: string): void {
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+/**
+ * The periods oldest-first, the order `BucketUsageHistoryChart` puts its bars
+ * in. The action hands them over newest-first, so without this the exported
+ * rows run backwards against the chart they were taken from and the reader
+ * cannot line row three up with bar three. Dates are `yyyy-MM-dd`, so a string
+ * compare is the same ordering the chart's date compare produces.
+ */
+export function historyInChartOrder<T extends { period_start: string }>(history: readonly T[]): T[] {
+  return [...history].sort((a, b) => a.period_start.localeCompare(b.period_start));
 }
 
 export function hoursByServiceCsv(rows: ClientHoursByServiceResult[], t: CsvTranslate): string {
@@ -120,8 +154,10 @@ export function usageMetricsCsv(
     ]),
   ];
 
+  // Period columns stay ISO: this is the machine-readable half of the feature,
+  // and a spreadsheet reads `2026-01-31` as a date where a prose month does not.
   const historyRows = bucketUsageHistory.flatMap((service) =>
-    service.history.map((period) => [
+    historyInChartOrder(service.history).map((period) => [
       service.service_name,
       period.period_start,
       period.period_end,
