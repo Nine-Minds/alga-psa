@@ -195,6 +195,50 @@ describe('QuoteLineItemsEditor phase/section field', () => {
   });
 });
 
+describe('QuoteLineItemsEditor missing quote price', () => {
+  afterEach(() => cleanup());
+
+  const MissingPriceHarness: React.FC<{ onChange: (next: DraftQuoteItem[]) => void }> = ({ onChange }) => {
+    const [draftItems, setDraftItems] = React.useState<DraftQuoteItem[]>([
+      { ...draftItem('missing-price', 'Foreign-only service', 'Services'), service_id: 'service-missing-rate', service_item_kind: 'service', service_name: 'Foreign-only service', unit_price: 0, needs_price: true },
+    ]);
+    return <QuoteLineItemsEditor items={draftItems} currencyCode="CAD" onChange={(next) => { setDraftItems(next); onChange(next); }} />;
+  };
+
+  const openPrice = () => {
+    const priceButton = Array.from(rowFor('missing-price').querySelectorAll('button'))
+      .find((button) => button.textContent?.includes('Set price'));
+    if (!priceButton) throw new Error('Set price control was not rendered');
+    fireEvent.click(priceButton);
+    const priceInput = Array.from(rowFor('missing-price').querySelectorAll('input'))
+      .find((input) => input.value === '0.00');
+    if (!priceInput) throw new Error('Price editor was not opened');
+    return priceInput;
+  };
+
+  it.each([
+    ['blur without typing', (input: HTMLInputElement) => fireEvent.blur(input)],
+    ['clear the field', (input: HTMLInputElement) => { fireEvent.change(input, { target: { value: '' } }); fireEvent.blur(input); }],
+    ['enter invalid text', (input: HTMLInputElement) => { fireEvent.change(input, { target: { value: 'not a price' } }); fireEvent.blur(input); }],
+  ])('keeps the item unresolved when the operator tries to %s', (_case, edit) => {
+    const onChange = vi.fn();
+    render(<MissingPriceHarness onChange={onChange} />);
+    edit(openPrice());
+    expect(onChange).not.toHaveBeenCalled();
+    expect(rowFor('missing-price').textContent).toContain('No price in CAD');
+  });
+
+  it('accepts an explicitly entered zero', () => {
+    const onChange = vi.fn();
+    render(<MissingPriceHarness onChange={onChange} />);
+    const input = openPrice();
+    fireEvent.change(input, { target: { value: '0' } });
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0][0][0]).toMatchObject({ unit_price: 0, needs_price: false });
+  });
+});
+
 describe('QuoteLineItemsEditor row dragging', () => {
   afterEach(() => {
     cleanup();

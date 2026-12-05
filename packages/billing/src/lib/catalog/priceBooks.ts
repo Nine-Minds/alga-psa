@@ -496,7 +496,10 @@ export async function discardDraftPriceBook(
   // unique (service, currency, date) keys after the operator discards it.
   await db.table('catalog_price_book_staged_prices').where({ price_book_id: priceBookId }).del();
   await db.table('service_prices').where({ price_book_id: priceBookId }).del();
-  const jobIds = (await db.table('migration_jobs').where({ price_book_id: priceBookId }).select('migration_job_id'))
+  // Completed imports own their created catalog identities, including items
+  // intentionally left inactive. Only incomplete jobs leave provisional rows
+  // that should be cleaned up with the discarded draft.
+  const jobIds = (await db.table('migration_jobs').where({ price_book_id: priceBookId }).whereNot('state', 'completed').select('migration_job_id'))
     .map((row: any) => String(row.migration_job_id));
   if (jobIds.length > 0) {
     const createdItems = await db.table('migration_record_outcomes as outcome')

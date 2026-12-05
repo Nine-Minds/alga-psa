@@ -31,10 +31,16 @@ import {
   isServiceCatalogPricingError,
   writeServiceCatalogPricing,
   previewRemovedCurrentPrices,
+  todayCalendarDate,
   type RemovedPricesPreview,
 } from '../lib/catalog/serviceCatalogPricing';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { activateDuePriceBookItems, onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
+import {
+  latestEffectivePriceRowsIncludingRetiredByCurrency,
+  primaryCurrencyFromEffectiveRows,
+} from '../lib/catalog/publishedPriceBookRows';
+import { getTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
 
 type ServiceCatalogSearchEventType =
   | 'SERVICE_CATALOG_CREATED'
@@ -288,31 +294,60 @@ export const searchServiceCatalogForPicker = withAuth(async (
         'sc.cost_currency as cost_currency'
       );
 
-    if (options.currency_code) {
-      const currencyCode = options.currency_code;
-      query
-        .modify((builder) => {
-          facade.tenantJoin(builder, 'service_prices as sp', 'sp.service_id', 'sc.service_id', {
-            type: 'left',
-            on(join) {
-              join.andOn('sp.currency_code', trx.raw('?', [currencyCode]));
-            }
-          });
-          onlyPublishedPriceBookRows(builder, 'sp');
-        })
-        .select(trx.raw('CAST(sp.rate AS FLOAT) as currency_rate'))
-        .select({
-          has_currency_prices: trx.raw('EXISTS ?', [buildHasCurrencyPricesSubquery(facade)]),
-        });
-    }
-
     const rows = await query
       .orderBy('sc.service_name', 'asc')
       .limit(limit)
       .offset(offset);
 
+    if (!options.currency_code || rows.length === 0) {
+      return { items: rows, totalCount };
+    }
+
+    // Pricebook rows are effective-dated, while the catalog contains all
+    // future schedules in the same table. Resolve a single current row per
+    // currency before shaping picker items so each selected product exactly
+    // matches QuoteItem.create's quote-currency lookup and retirement rules.
+    const currencyCode = options.currency_code.trim().toUpperCase();
+    const today = todayCalendarDate();
+    const serviceIds = rows.map((row) => row.service_id);
+    const [tenantCurrency, currencyPriceIds, effectivePriceRows] = await Promise.all([
+      getTenantDefaultCurrency(trx, tenant),
+      facade.table('service_prices')
+        .whereIn('service_id', serviceIds)
+        .modify((builder) => onlyPublishedPriceBookRows(builder, 'service_prices'))
+        .distinct('service_id')
+        .select('service_id'),
+      facade.table('service_prices')
+        .whereIn('service_id', serviceIds)
+        .where('effective_date', '<=', today)
+        .modify((builder) => onlyPublishedPriceBookRows(builder, 'service_prices'))
+        .select('service_id', 'currency_code', 'rate', 'effective_date', 'display_order', 'is_retired'),
+    ]);
+    const hasCurrencyPrices = new Set(currencyPriceIds.map((row: any) => String(row.service_id)));
+    const latestByCurrency = latestEffectivePriceRowsIncludingRetiredByCurrency(effectivePriceRows as any[], today);
+    const items = rows.map((item) => {
+      const exact = latestByCurrency.get(`${item.service_id}|${currencyCode}`) as
+        { rate: number | string; is_retired?: boolean | null } | undefined;
+      const primaryCurrency = primaryCurrencyFromEffectiveRows(latestByCurrency.values(), item.service_id);
+      let currencyRate: number | null = exact && !exact.is_retired ? Number(exact.rate) : null;
+
+      // The untagged legacy mirror is applicable only in tenant currency and
+      // only when no effective primary row assigns it to another currency.
+      if (!exact && currencyCode === tenantCurrency
+        && (!primaryCurrency || primaryCurrency === currencyCode)
+        && item.default_rate != null) {
+        currencyRate = Number(item.default_rate);
+      }
+
+      return {
+        ...item,
+        currency_rate: currencyRate,
+        has_currency_prices: hasCurrencyPrices.has(item.service_id),
+      };
+    });
+
     return {
-      items: rows,
+      items,
       totalCount,
     };
   });

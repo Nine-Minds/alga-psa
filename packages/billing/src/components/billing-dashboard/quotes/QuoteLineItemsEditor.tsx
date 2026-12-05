@@ -38,7 +38,7 @@ import { isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
 interface InlineEditableValueProps {
   displayValue: string;
   editValue: string;
-  onCommit: (value: string) => void;
+  onCommit: (value: string, edited: boolean) => void;
   disabled?: boolean;
   type?: 'number' | 'text';
   min?: string;
@@ -58,17 +58,19 @@ const InlineEditableValue: React.FC<InlineEditableValueProps> = ({
 }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(editValue);
+  const [edited, setEdited] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isEditing) {
       setDraft(editValue);
+      setEdited(false);
       setTimeout(() => inputRef.current?.select(), 0);
     }
   }, [isEditing]);
 
   const commit = () => {
-    onCommit(draft);
+    onCommit(draft, edited);
     setIsEditing(false);
   };
 
@@ -92,7 +94,10 @@ const InlineEditableValue: React.FC<InlineEditableValueProps> = ({
       type="text"
       inputMode={type === 'number' ? 'decimal' : 'text'}
       value={draft}
-      onChange={(event) => setDraft(event.target.value)}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        setEdited(true);
+      }}
       onBlur={commit}
       onKeyDown={(event) => {
         if (event.key === 'Enter') commit();
@@ -676,9 +681,11 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                 step="0.01"
                 disabled={disabled}
                 highlight={item.needs_price}
-                onCommit={(value) => {
-                  const nextValue = Math.round(Number.parseFloat(value || '0') * 100);
-                  updateItem(item.local_id, { unit_price: Number.isNaN(nextValue) || nextValue < 0 ? 0 : nextValue, needs_price: false });
+                onCommit={(value, edited) => {
+                  if (!edited) return;
+                  const parsed = Number(value.trim());
+                  if (!value.trim() || !Number.isFinite(parsed) || parsed < 0) return;
+                  updateItem(item.local_id, { unit_price: Math.round(parsed * 100), needs_price: false });
                 }}
               />
               {item.needs_price && (

@@ -350,6 +350,13 @@ export async function planCatalogPrices(
       addBlock(row, 'CATALOG_PRICE_COLUMN_CONFLICT', message);
       continue;
     }
+    const duplicate = duplicateRows.get(row.packageRecordId);
+    if (duplicate && resolution.outcome === 'create') {
+      const message = `Rows ${duplicate.join(', ')} propose the same new catalog item; none of their prices was imported.`;
+      rows.push({ ...base, outcome: 'invalid', code: 'CATALOG_PRICE_DUPLICATE_ROW', message });
+      addBlock(row, 'CATALOG_PRICE_DUPLICATE_ROW', message);
+      continue;
+    }
     if (priceError.error === 'price_missing') {
       if (resolution.outcome === 'matched') {
         rows.push({ ...base, outcome: 'unchanged', matchedItemId: resolution.item.serviceId, itemAction: 'match', message: 'Existing item matched; no price will be written.' });
@@ -390,9 +397,8 @@ export async function planCatalogPrices(
     }
     base.currency = currency;
 
-    const duplicate = duplicateRows.get(row.packageRecordId);
     if (duplicate) {
-      const message = `Rows ${duplicate.join(', ')} propose the same new catalog item; none of their prices was imported.`;
+      const message = `Rows ${duplicate.join(', ')} propose the same catalog item and currency; none of their prices was imported.`;
       rows.push({ ...base, outcome: 'invalid', code: 'CATALOG_PRICE_DUPLICATE_ROW', message });
       addBlock(row, 'CATALOG_PRICE_DUPLICATE_ROW', message);
       continue;

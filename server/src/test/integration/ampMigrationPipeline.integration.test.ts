@@ -1968,6 +1968,35 @@ describe('AMP migration pipeline integration', () => {
       expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ service_name: 'Interrupted service' })).toHaveLength(0);
     }, HOOK_TIMEOUT);
 
+    it('preserves completed item-only creations, including deliberately inactive items, when discarding their empty draft', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const today = new Date().toISOString().slice(0, 10);
+      const { migrationJobId, priceBookId } = await stageImport(fixture,
+        'Type,SKU,Name,Is Active\nproduct,COMPLETE-A,Completed active,yes\nproduct,COMPLETE-I,Completed inactive,no\n',
+        { name: 'Completed item-only creations', date: today, serviceTypeId: typeId });
+      expect((await preflight(fixture, migrationJobId)).state).toBe('ready');
+      expect(await apply(fixture, migrationJobId)).toMatchObject({ cancelled: false });
+      // The direct domain-applier helper exercises item persistence; represent
+      // its successful worker finalization before testing completed-job cleanup.
+      await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).update({ state: 'completed' });
+
+      const completed = await tenantTable(fixture.tenantId, 'service_catalog')
+        .whereIn('sku', ['COMPLETE-A', 'COMPLETE-I']).select('sku', 'is_active', 'service_id');
+      expect(completed).toHaveLength(2);
+      expect(completed.map((row: any) => [row.sku, row.is_active]).sort()).toEqual([
+        ['COMPLETE-A', true], ['COMPLETE-I', false],
+      ]);
+      expect(await tenantTable(fixture.tenantId, 'service_prices').where({ price_book_id: priceBookId })).toHaveLength(0);
+
+      await db.transaction((trx) => discardDraftPriceBook(trx, fixture.tenantId, priceBookId, fixture.ownerUserId));
+      const afterDiscard = await tenantTable(fixture.tenantId, 'service_catalog')
+        .whereIn('sku', ['COMPLETE-A', 'COMPLETE-I']).select('sku', 'is_active');
+      expect(afterDiscard.map((row: any) => [row.sku, row.is_active]).sort()).toEqual([
+        ['COMPLETE-A', true], ['COMPLETE-I', false],
+      ]);
+    }, HOOK_TIMEOUT);
+
     it('T3: a matched product SKU gets a new price at the price book date; the old row and the product stay', async () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');
@@ -2159,7 +2188,7 @@ describe('AMP migration pipeline integration', () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');
       const duplicate = await stageImport(fixture,
-        'SKU,Name,Price CAD,Price EUR\nDUP-1,Duplicate proposal,10.00,\nDUP-1,Duplicate proposal,,9.00\nOK-1,Valid proposal,12.00,\n',
+        'SKU,Name,Price CAD,Price EUR\nDUP-1,Duplicate proposal,,\nDUP-1,Duplicate proposal,,9.00\nOK-1,Valid proposal,12.00,\n',
         { name: 'Duplicate new item proposals', serviceTypeId: typeId });
       await preflight(fixture, duplicate.migrationJobId);
       expect((await planOf(fixture, duplicate.migrationJobId)).rows.map((row) => [row.sourceRow, row.outcome, row.code])).toEqual([
