@@ -58,6 +58,8 @@ export {
  */
 export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'service_principals',
+  // Leaf ledger (no FKs in or out): safe to delete at any point.
+  'ticket_email_event_deliveries',
   'email_sender_routes',
   'email_sender_addresses',
   // rma_cases has a NO ACTION FK to asset_custody (rma_cases_custody_fk) plus FKs to clients/assets/
