@@ -70,15 +70,28 @@ export const getClientPortalServiceSummary = withAuth(async (
       );
     }
 
-    // Tier is asserted in the action, not just where the nav is drawn.
-    await assertTenantTierAccess(tenant, TIER_FEATURES.CLIENT_SERVICE_SUMMARY);
+    const notAvailable = () => permissionError(
+      'This report is not available in your portal',
+      'client-portal:errors.access.reportDisabled',
+    );
+
+    // Tier is asserted in the action, not just where the nav is drawn. A plan
+    // that does not include the report reads to the client exactly like a
+    // report the MSP switched off: what their MSP pays for is not their
+    // business, and the nav hides the section either way.
+    try {
+      await assertTenantTierAccess(tenant, TIER_FEATURES.CLIENT_SERVICE_SUMMARY);
+    } catch (error) {
+      const candidate = error as { name?: string; code?: string };
+      if (candidate?.name !== 'TierAccessError' && candidate?.code !== 'TIER_ACCESS_DENIED') {
+        throw error;
+      }
+      return notAvailable();
+    }
 
     const featureSettings = await getClientPortalFeatureSettingsForTenant(knex, tenant);
     if (!featureSettings.serviceSummaryEnabled) {
-      return permissionError(
-        'This report is not available in your portal',
-        'client-portal:errors.access.reportDisabled',
-      );
+      return notAvailable();
     }
 
     const timeZone = requestedWindow.range
@@ -89,9 +102,8 @@ export const getClientPortalServiceSummary = withAuth(async (
       : requestedWindow;
 
     // Who the caller is and what they may read is resolved in one transaction;
-    // the report itself is then built on the pool, because the SLA package's
-    // actions open their own connection and nesting one inside an open
-    // transaction is how a connection pool deadlocks under load.
+    // the report itself is then built on the pool, so a long read never holds
+    // the access transaction (and its connection) open behind it.
     const access = await withTransaction(knex, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
       const contact = await scopedDb.table('contacts')

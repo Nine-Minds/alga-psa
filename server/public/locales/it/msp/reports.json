@@ -583,7 +583,8 @@
         "backwards": "La data di fine è precedente alla data di inizio.",
         "tooLong": "Un intervallo di date personalizzato può coprire al massimo {{maxDays}} giorni.",
         "startsInFuture": "L'intervallo di date personalizzato inizia dopo oggi, quindi non c'è ancora nulla da riportare."
-      }
+      },
+      "tierRequired": "Questo report richiede il piano {{tierLabel}} o superiore."
     }
   }
 }

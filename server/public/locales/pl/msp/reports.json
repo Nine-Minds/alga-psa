@@ -583,7 +583,8 @@
         "backwards": "Data końcowa jest wcześniejsza niż data początkowa.",
         "tooLong": "Niestandardowy zakres dat może obejmować maksymalnie {{maxDays}} dni.",
         "startsInFuture": "Niestandardowy zakres dat zaczyna się po dzisiejszym dniu, więc nie ma jeszcze danych do raportu."
-      }
+      },
+      "tierRequired": "Ten raport wymaga planu {{tierLabel}} lub wyższego."
     }
   }
 }

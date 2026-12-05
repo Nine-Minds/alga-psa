@@ -1484,7 +1484,8 @@
       "serviceSummarySlaHelp": "Zeigt Reaktions- und Lösungszeiten gegenüber den Zielwerten, einschließlich der verfehlten. Deaktivieren Sie dies, um SLA-Ergebnisse aus der Kundenansicht herauszuhalten.",
       "serviceSummaryHoursLabel": "Stunden und Guthaben einbeziehen",
       "serviceSummaryHoursHelp": "Zeigt die nach Leistung erfassten Stunden sowie gekaufte Stundenkontingente im Verhältnis zum Rest. Portalrollen benötigen weiterhin Abrechnungszugriff, um beides zu sehen.",
-      "serviceSummaryUpdated": "Berichtseinstellungen des Kundenportals aktualisiert"
+      "serviceSummaryUpdated": "Berichtseinstellungen des Kundenportals aktualisiert",
+      "serviceSummaryTierHint": "Der Servicebericht gehört zum Tarif {{tierLabel}}. Wechseln Sie den Tarif, um ihn im Kundenportal anzubieten."
     },
     "branding": {
       "title": "Branding & Erscheinungsbild",

@@ -1,0 +1,114 @@
+/**
+ * The portal nav's Reports gate.
+ *
+ * `hasReportAccess` draws the link, and the route and the action both refuse
+ * on the same three facts. They have to agree: a tenant that is below the
+ * feature's tier would otherwise be shown a link that bounces straight back to
+ * the dashboard.
+ */
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+let currentUser: any;
+let granted: Set<string>;
+let tierAllowed: boolean;
+let featureSettings: Record<string, unknown>;
+const tierProbe = vi.fn();
+
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (action: any) => (...args: any[]) =>
+    action(currentUser, { tenant: currentUser.tenant }, ...args),
+  hasPermission: async (_user: any, resource: string, action: string) =>
+    granted.has(`${resource}:${action}`),
+}));
+
+vi.mock('@alga-psa/auth/actions/policyActions', () => ({
+  getRoles: vi.fn(),
+  assignRoleToUser: vi.fn(),
+  removeRoleFromUser: vi.fn(),
+}));
+
+function buildQuery(firstResult: any) {
+  const query: any = {};
+  query.select = vi.fn(() => query);
+  query.where = vi.fn(() => query);
+  query.first = vi.fn(async () => firstResult);
+  return query;
+}
+
+vi.mock('@alga-psa/db', () => ({
+  createTenantKnex: async () => ({ knex: {} as any, tenant: currentUser.tenant }),
+  getTenantSlugForTenant: async () => 'tenant-slug',
+  withTransaction: async (_knex: any, callback: (trx: any) => unknown) => callback({}),
+  tenantDb: () => ({
+    table: (name: string) => buildQuery(
+      name === 'contacts' ? { is_client_admin: false } : undefined,
+    ),
+  }),
+}));
+
+vi.mock('@alga-psa/storage', () => ({
+  uploadEntityImage: vi.fn(),
+  deleteEntityImage: vi.fn(),
+}));
+
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+
+vi.mock('@alga-psa/licensing', () => ({
+  assertTenantTierAccess: async (tenant: string, feature: string) => {
+    tierProbe(tenant, feature);
+    if (!tierAllowed) {
+      const error: any = new Error('This feature requires the Professional plan or higher.');
+      error.name = 'TierAccessError';
+      throw error;
+    }
+  },
+}));
+
+vi.mock('../../lib/clientPortalFeatureSettingsDb', () => ({
+  getClientPortalFeatureSettingsForTenant: async () => featureSettings,
+}));
+
+async function reportAccess(): Promise<boolean> {
+  const { checkClientPortalPermissions } = await import('./clientUserActions');
+  const permissions = await checkClientPortalPermissions();
+  return permissions.hasReportAccess;
+}
+
+describe('client portal Reports navigation gate', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+    currentUser = {
+      user_id: 'portal-user-1',
+      user_type: 'client',
+      contact_id: 'contact-1',
+      tenant: 'tenant-1',
+    };
+    granted = new Set(['client_report:read']);
+    tierAllowed = true;
+    featureSettings = { serviceSummaryEnabled: true };
+  });
+
+  it('shows Reports when the grant, the switch and the tier all line up', async () => {
+    await expect(reportAccess()).resolves.toBe(true);
+    expect(tierProbe).toHaveBeenCalledWith('tenant-1', 'CLIENT_SERVICE_SUMMARY');
+  });
+
+  it('hides Reports without the portal grant', async () => {
+    granted.delete('client_report:read');
+    await expect(reportAccess()).resolves.toBe(false);
+  });
+
+  it('hides Reports while the MSP has the report switched off', async () => {
+    featureSettings = { serviceSummaryEnabled: false };
+    await expect(reportAccess()).resolves.toBe(false);
+    // No point asking the licence a question the switch already answered.
+    expect(tierProbe).not.toHaveBeenCalled();
+  });
+
+  it('hides Reports on a tenant below the feature tier', async () => {
+    tierAllowed = false;
+    await expect(reportAccess()).resolves.toBe(false);
+  });
+});

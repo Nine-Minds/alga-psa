@@ -583,7 +583,8 @@
         "backwards": "The end date is before the start date.",
         "tooLong": "A custom date range can cover at most {{maxDays}} days.",
         "startsInFuture": "The custom date range starts after today, so there is nothing to report yet."
-      }
+      },
+      "tierRequired": "This report requires the {{tierLabel}} plan or higher."
     }
   }
 }

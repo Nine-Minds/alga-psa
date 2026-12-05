@@ -583,7 +583,8 @@
         "backwards": "Slutdatumet ligger före startdatumet.",
         "tooLong": "Ett anpassat datumintervall kan omfatta högst {{maxDays}} dagar.",
         "startsInFuture": "Det anpassade datumintervallet börjar efter i dag, så det finns inget att rapportera än."
-      }
+      },
+      "tierRequired": "Den här rapporten kräver nivån {{tierLabel}} eller högre."
     }
   }
 }

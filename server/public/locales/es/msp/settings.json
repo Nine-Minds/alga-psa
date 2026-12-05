@@ -1484,7 +1484,8 @@
       "serviceSummarySlaHelp": "Muestra el desempeño de respuesta y resolución frente a los objetivos, incluidos los incumplidos. Desactive esta opción para que los resultados de SLA no aparezcan en la copia del cliente.",
       "serviceSummaryHoursLabel": "Incluir horas y bolsa de horas",
       "serviceSummaryHoursHelp": "Muestra las horas registradas por servicio y las bolsas de horas contratadas frente a lo que queda. Los roles del portal siguen necesitando acceso a facturación para verlas.",
-      "serviceSummaryUpdated": "Se actualizaron los ajustes de informes del portal de clientes"
+      "serviceSummaryUpdated": "Se actualizaron los ajustes de informes del portal de clientes",
+      "serviceSummaryTierHint": "El informe de resumen de servicio forma parte del plan {{tierLabel}}. Cambie de plan para ofrecerlo en el portal de clientes."
     },
     "branding": {
       "title": "Marca y apariencia",

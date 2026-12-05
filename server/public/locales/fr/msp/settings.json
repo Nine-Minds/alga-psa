@@ -1484,7 +1484,8 @@
       "serviceSummarySlaHelp": "Affiche les performances de réponse et de résolution par rapport aux objectifs, y compris celles qui ont été manquées. Désactivez pour exclure les résultats SLA de la copie du client.",
       "serviceSummaryHoursLabel": "Inclure les heures et le solde prépayé",
       "serviceSummaryHoursHelp": "Affiche les heures enregistrées par service et les réserves prépayées achetées par rapport au reste. Les rôles du portail ont toujours besoin de l’accès à la facturation pour les voir.",
-      "serviceSummaryUpdated": "Paramètres des rapports du portail client mis à jour"
+      "serviceSummaryUpdated": "Paramètres des rapports du portail client mis à jour",
+      "serviceSummaryTierHint": "Le rapport de synthèse de service fait partie de l’offre {{tierLabel}}. Changez d’offre pour le proposer dans le portail client."
     },
     "branding": {
       "title": "Image de marque et apparence",

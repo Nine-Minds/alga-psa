@@ -1484,7 +1484,8 @@
       "serviceSummarySlaHelp": "Visar svars- och lösningsresultat mot målen, inklusive de som missades. Stäng av för att hålla SLA-resultat utanför kundens kopia.",
       "serviceSummaryHoursLabel": "Inkludera timmar och förbetalt saldo",
       "serviceSummaryHoursHelp": "Visar rapporterade timmar per tjänst och köpta förbetalda potter mot vad som återstår. Portalroller behöver fortfarande faktureringsåtkomst.",
-      "serviceSummaryUpdated": "Rapportinställningarna för kundportalen uppdaterades"
+      "serviceSummaryUpdated": "Rapportinställningarna för kundportalen uppdaterades",
+      "serviceSummaryTierHint": "Rapporten med servicesammanfattning ingår i nivån {{tierLabel}}. Uppgradera för att erbjuda den i kundportalen."
     },
     "branding": {
       "title": "Varumärkesprofil och utseende",

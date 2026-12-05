@@ -144,11 +144,17 @@ describe('getClientServiceSummaryReport access gates', () => {
     expect(buildCalls).toHaveLength(0);
   });
 
-  it('refuses a tenant below the feature tier', async () => {
+  it('refuses a tenant below the feature tier, saying which plan it needs', async () => {
     tierAllowed = false;
     const { getClientServiceSummaryReport } = await import('./clientServiceSummaryActions');
 
-    await expect(getClientServiceSummaryReport('client-a', 30)).rejects.toThrow(/Professional plan/);
+    const result: any = await getClientServiceSummaryReport('client-a', 30);
+
+    expect(result).toEqual({
+      actionError: 'This report requires the Pro plan or higher.',
+      messageKey: 'msp/reports:errors.report.tierRequired',
+      messageParams: { tierLabel: 'Pro' },
+    });
     expect(buildCalls).toHaveLength(0);
     expect(TIER_FEATURES.CLIENT_SERVICE_SUMMARY).toBe('CLIENT_SERVICE_SUMMARY');
   });

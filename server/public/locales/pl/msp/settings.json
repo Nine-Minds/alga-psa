@@ -1492,7 +1492,8 @@
       "serviceSummarySlaHelp": "Pokazuje wyniki reakcji i rozwiązania wobec celów, w tym te niedotrzymane. Wyłącz, aby wyniki SLA nie trafiały do wersji dla klienta.",
       "serviceSummaryHoursLabel": "Uwzględnij godziny i saldo przedpłat",
       "serviceSummaryHoursHelp": "Pokazuje godziny zarejestrowane według usługi oraz zakupione pakiety przedpłacone wobec pozostałych. Role w portalu nadal potrzebują dostępu do rozliczeń.",
-      "serviceSummaryUpdated": "Zaktualizowano ustawienia raportów portalu klienta"
+      "serviceSummaryUpdated": "Zaktualizowano ustawienia raportów portalu klienta",
+      "serviceSummaryTierHint": "Raport podsumowania usług jest częścią planu {{tierLabel}}. Przejdź na wyższy plan, aby udostępnić go w portalu klienta."
     },
     "branding": {
       "title": "Branding i wygląd",

@@ -1484,7 +1484,8 @@
       "serviceSummarySlaHelp": "Mostra o desempenho de resposta e resolução em relação às metas, incluindo as que falharam. Desative para manter os resultados de SLA fora da cópia do cliente.",
       "serviceSummaryHoursLabel": "Incluir horas e saldo pré-pago",
       "serviceSummaryHoursHelp": "Mostra as horas registadas por serviço e os pacotes pré-pagos comprados face ao que resta. Os perfis do portal continuam a precisar de acesso à faturação.",
-      "serviceSummaryUpdated": "Configurações de relatórios do portal do cliente atualizadas"
+      "serviceSummaryUpdated": "Configurações de relatórios do portal do cliente atualizadas",
+      "serviceSummaryTierHint": "O relatório de resumo de serviço faz parte do plano {{tierLabel}}. Faça upgrade para oferecê-lo no portal do cliente."
     },
     "branding": {
       "title": "Marca e aparência",

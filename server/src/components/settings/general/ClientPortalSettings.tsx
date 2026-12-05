@@ -56,6 +56,8 @@ import {
   updateClientPortalFeatureSettings,
 } from '@alga-psa/client-portal/actions/client-portal-actions/clientPortalFeatureSettingsActions';
 import { DEFAULT_PORTAL_INVITATION_VALIDITY_DAYS } from '@alga-psa/portal-shared/lib/portalInvitationValidity';
+import { FEATURE_MINIMUM_TIER, TIER_FEATURES, TIER_LABELS } from '@alga-psa/types';
+import { useTier } from '@/context/TierContext';
 
 const UNSET_LOCALE_VALUE = '__inherit__';
 const DEFAULT_PORTAL_HERO_GRADIENT: PortalHeroGradient = 'primary-shades';
@@ -93,6 +95,12 @@ const getSidebarShade = (hex: string, isDark: boolean): string | null => {
 
 const ClientPortalSettings = () => {
   const { t } = useTranslation('msp/settings');
+  const { hasFeature } = useTier();
+  // The service summary is a Pro feature. Below that tier the portal hides the
+  // Reports section whatever this switch says, so the switch says so too
+  // instead of letting an MSP turn on something no client would ever see.
+  const serviceSummaryTierAllowed = hasFeature(TIER_FEATURES.CLIENT_SERVICE_SUMMARY);
+  const serviceSummaryTierLabel = TIER_LABELS[FEATURE_MINIMUM_TIER[TIER_FEATURES.CLIENT_SERVICE_SUMMARY]];
   // Only Enterprise puts the tenant mark on MSP surfaces, so only there does the
   // portal logo deserve the extra sentence.
   const isEEAvailable = process.env.NEXT_PUBLIC_EDITION === 'enterprise';
@@ -662,12 +670,21 @@ const ClientPortalSettings = () => {
                     'A portal role also needs the Client Reports permission (Security → Permissions, Client Portal view) before the section appears.',
                 })}
               </p>
+              {serviceSummaryTierAllowed ? null : (
+                <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+                  {t('clientPortal.features.serviceSummaryTierHint', {
+                    tierLabel: serviceSummaryTierLabel,
+                    defaultValue:
+                      'The service summary report is part of the {{tierLabel}} plan. Upgrade to offer it in the client portal.',
+                  })}
+                </p>
+              )}
             </div>
             <Switch
               id="client-portal-service-summary-enabled"
               checked={serviceSummaryEnabled}
               onCheckedChange={(enabled) => handleServiceSummaryFlagChange('serviceSummaryEnabled', enabled)}
-              disabled={portalFeaturesLoading || portalFeaturesSaving}
+              disabled={portalFeaturesLoading || portalFeaturesSaving || !serviceSummaryTierAllowed}
               aria-label={t('clientPortal.features.serviceSummaryLabel', {
                 defaultValue: 'Service summary report',
               })}
@@ -691,7 +708,7 @@ const ClientPortalSettings = () => {
               id="client-portal-service-summary-sla-enabled"
               checked={serviceSummarySlaEnabled}
               onCheckedChange={(enabled) => handleServiceSummaryFlagChange('serviceSummarySlaEnabled', enabled)}
-              disabled={portalFeaturesLoading || portalFeaturesSaving || !serviceSummaryEnabled}
+              disabled={portalFeaturesLoading || portalFeaturesSaving || !serviceSummaryEnabled || !serviceSummaryTierAllowed}
               aria-label={t('clientPortal.features.serviceSummarySlaLabel', {
                 defaultValue: 'Include service levels',
               })}
@@ -715,7 +732,7 @@ const ClientPortalSettings = () => {
               id="client-portal-service-summary-hours-enabled"
               checked={serviceSummaryHoursEnabled}
               onCheckedChange={(enabled) => handleServiceSummaryFlagChange('serviceSummaryHoursEnabled', enabled)}
-              disabled={portalFeaturesLoading || portalFeaturesSaving || !serviceSummaryEnabled}
+              disabled={portalFeaturesLoading || portalFeaturesSaving || !serviceSummaryEnabled || !serviceSummaryTierAllowed}
               aria-label={t('clientPortal.features.serviceSummaryHoursLabel', {
                 defaultValue: 'Include hours and prepaid balance',
               })}

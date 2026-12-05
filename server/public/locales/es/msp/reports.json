@@ -583,7 +583,8 @@
         "backwards": "La fecha de fin es anterior a la fecha de inicio.",
         "tooLong": "Un rango de fechas personalizado puede abarcar como máximo {{maxDays}} días.",
         "startsInFuture": "El rango de fechas personalizado empieza después de hoy, así que aún no hay nada que informar."
-      }
+      },
+      "tierRequired": "Este informe requiere el plan {{tierLabel}} o superior."
     }
   }
 }

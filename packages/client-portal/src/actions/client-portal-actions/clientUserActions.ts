@@ -20,9 +20,25 @@ import { assertValidContactManager } from '@shared/models/contactModel';
 import { collectReportContactIds } from '@alga-psa/authorization/portal/visibility.server';
 import { IUser, IRole } from '@shared/interfaces/user.interfaces';
 import type { ContactWorkArrangement, IContactLocation, IUserWithRoles } from '@alga-psa/types';
-import { isClientUserType } from '@alga-psa/types';
+import { isClientUserType, TIER_FEATURES } from '@alga-psa/types';
+import { assertTenantTierAccess } from '@alga-psa/licensing';
 import { canManageContactAvatar } from '@alga-psa/user-composition/lib/contactAvatarAuthorization';
 import { getClientPortalFeatureSettingsForTenant } from '../../lib/clientPortalFeatureSettingsDb';
+
+/**
+ * Whether the tenant's plan includes the portal service summary. The nav asks
+ * the same question the route and the action assert, so a below-tier tenant is
+ * never shown a Reports link that redirects back to the dashboard. CE has no
+ * tiers, where the assertion is a no-op.
+ */
+async function tenantTierHasServiceSummary(tenant: string): Promise<boolean> {
+  try {
+    await assertTenantTierAccess(tenant, TIER_FEATURES.CLIENT_SERVICE_SUMMARY);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * A portal user plus the read-only facts about where their contact works. These live on
@@ -857,10 +873,14 @@ export const checkClientPortalPermissions = withAuth(async (
     ]);
 
     // The Reports section needs the grant AND at least one report switched on
-    // for the portal, so a tenant that granted the role but never enabled a
-    // report does not get an empty section.
+    // for the portal AND the tier that report belongs to, so a tenant that
+    // granted the role but never enabled a report does not get an empty
+    // section — and nobody is shown a link to a page that would bounce them
+    // straight back to the dashboard.
     const portalFeatureSettings = await getClientPortalFeatureSettingsForTenant(knex, tenant);
-    const hasReportAccess = hasClientReport && portalFeatureSettings.serviceSummaryEnabled;
+    const hasReportAccess = hasClientReport
+      && portalFeatureSettings.serviceSummaryEnabled
+      && await tenantTierHasServiceSummary(tenant);
 
     let hasVisibilityGroupAccess = false;
     if (currentUser.user_type === 'client' && currentUser.contact_id) {

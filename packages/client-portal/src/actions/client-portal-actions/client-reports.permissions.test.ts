@@ -158,8 +158,8 @@ describe('getClientPortalServiceSummary access gates', () => {
 
     await getClientPortalServiceSummary(90);
 
-    // The SLA package's actions take their own connection; holding this
-    // request's transaction open across them is how the pool deadlocks.
+    // The access checks are one short transaction; the report's own reads run
+    // on the pool rather than holding that connection open behind them.
     expect(buildCalls.at(-1)?.[0]).toBe(POOLED_KNEX);
     expect(buildCalls.at(-1)?.[0]).not.toBe(TRANSACTION);
   });
@@ -186,11 +186,18 @@ describe('getClientPortalServiceSummary access gates', () => {
     expect(buildCalls).toHaveLength(0);
   });
 
-  it('refuses a tenant below the feature tier', async () => {
+  it('refuses a tenant below the feature tier, without naming the plan', async () => {
     tierAllowed = false;
     const { getClientPortalServiceSummary } = await import('./client-reports');
 
-    await expect(getClientPortalServiceSummary(90)).rejects.toThrow(/Professional plan/);
+    // What the MSP pays for is not the client's business: a tier refusal reads
+    // exactly like a report the MSP switched off.
+    const result: any = await getClientPortalServiceSummary(90);
+
+    expect(result).toEqual({
+      permissionError: 'This report is not available in your portal',
+      messageKey: 'client-portal:errors.access.reportDisabled',
+    });
     expect(buildCalls).toHaveLength(0);
   });
 

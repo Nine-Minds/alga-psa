@@ -583,7 +583,8 @@
         "backwards": "De einddatum ligt vóór de begindatum.",
         "tooLong": "Een aangepast datumbereik kan maximaal {{maxDays}} dagen beslaan.",
         "startsInFuture": "Het aangepaste datumbereik begint na vandaag, dus er is nog niets te rapporteren."
-      }
+      },
+      "tierRequired": "Dit rapport vereist het abonnement {{tierLabel}} of hoger."
     }
   }
 }

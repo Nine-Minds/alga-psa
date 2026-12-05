@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Knex } from 'knex';
+import { FEATURE_MINIMUM_TIER, TIER_LABELS, type TIER_FEATURES } from '@alga-psa/types';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import { resolveReportClientScope } from '../../lib/reports/clientScope/reportClientScope';
 import {
@@ -25,9 +26,37 @@ export function clientScopeRefusalActionError(refusal: ClientScopeRefusal): Acti
   return actionError(message, key, params);
 }
 
+/**
+ * A tier refusal from @alga-psa/licensing, matched on its shape rather than its
+ * constructor so the error survives the module boundaries (and the test doubles)
+ * it travels through.
+ */
+function tierAccessRefusal(error: unknown): { feature?: string; requiredTier?: string } | null {
+  if (!error || typeof error !== 'object') return null;
+  const candidate = error as { name?: string; code?: string; feature?: string; requiredTier?: string };
+  if (candidate.name === 'TierAccessError' || candidate.code === 'TIER_ACCESS_DENIED') {
+    return candidate;
+  }
+  return null;
+}
+
 export function reportingActionErrorFrom(error: unknown): ReportingActionError | null {
   if (error instanceof ClientScopeRefusedError || error instanceof ReportClientScopeRefusedError) {
     return clientScopeRefusalActionError(error.refusal);
+  }
+
+  // A report the tenant's plan does not include says so, rather than failing as
+  // an unexplained error the way an unhandled throw would.
+  const tierRefusal = tierAccessRefusal(error);
+  if (tierRefusal) {
+    const requiredTier = tierRefusal.requiredTier
+      ?? FEATURE_MINIMUM_TIER[tierRefusal.feature as TIER_FEATURES];
+    const tierLabel = TIER_LABELS[requiredTier as keyof typeof TIER_LABELS] ?? requiredTier ?? '';
+    return actionError(
+      `This report requires the ${tierLabel} plan or higher.`,
+      'msp/reports:errors.report.tierRequired',
+      { tierLabel },
+    );
   }
 
   if (error instanceof ReportRangeError) {

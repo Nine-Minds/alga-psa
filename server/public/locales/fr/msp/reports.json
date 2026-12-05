@@ -583,7 +583,8 @@
         "backwards": "La date de fin est antérieure à la date de début.",
         "tooLong": "Une période personnalisée peut couvrir au maximum {{maxDays}} jours.",
         "startsInFuture": "La période personnalisée commence après aujourd’hui, il n’y a donc encore rien à afficher."
-      }
+      },
+      "tierRequired": "Ce rapport nécessite l’offre {{tierLabel}} ou supérieure."
     }
   }
 }
