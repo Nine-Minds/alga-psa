@@ -6,7 +6,7 @@ import type { WarrantyAgingBucket } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getWarrantyAgingReport,
   type WarrantyAgingAssetRow,
@@ -57,6 +57,9 @@ function downloadCsv(filename: string, header: string[], rows: string[][]): void
 
 export default function WarrantyAgingView() {
   const { t } = useTranslation('msp/reports');
+  // Warranty dates are calendar days: read them in the viewer's own language
+  // and date-format preference, as the portal copy of this report does.
+  const { formatCalendarDate } = useFormatters();
   const [report, setReport] = useState<WarrantyAgingReport | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -106,10 +109,10 @@ export default function WarrantyAgingView() {
         render: (row) => [row.serialNumber, row.assetTag].filter(Boolean).join(' / ') || '—',
       },
       { key: 'location', header: t('reportsPage.warrantyAging.table.location', { defaultValue: 'Location' }), render: (row) => row.location || '—' },
-      { key: 'expiry', header: t('reportsPage.warrantyAging.table.expiry', { defaultValue: 'Warranty ends' }), render: (row) => row.warrantyEndDate },
+      { key: 'expiry', header: t('reportsPage.warrantyAging.table.expiry', { defaultValue: 'Warranty ends' }), render: (row) => formatCalendarDate(row.warrantyEndDate) },
       { key: 'bucket', header: t('reportsPage.warrantyAging.table.bucket', { defaultValue: 'Time remaining' }), render: (row) => bucketLabel(row.bucket) },
     ],
-    [t, bucketLabel, assetTypeLabel],
+    [t, bucketLabel, assetTypeLabel, formatCalendarDate],
   );
 
   const summaryMetrics = useMemo(() => {
@@ -140,12 +143,13 @@ export default function WarrantyAgingView() {
       csvCell(assetTypeLabel(row.assetType)),
       csvCell([row.serialNumber, row.assetTag].filter(Boolean).join(' / ')),
       csvCell(row.location),
-      csvCell(row.warrantyEndDate),
+      csvCell(formatCalendarDate(row.warrantyEndDate)),
       csvCell(row.daysRemaining),
       csvCell(bucketLabel(row.bucket)),
     ]);
+    // The filename keeps the sortable ISO day on purpose.
     downloadCsv(`warranty-aging-${report.asOf}.csv`, header, rows);
-  }, [report, t, bucketLabel, assetTypeLabel]);
+  }, [report, t, bucketLabel, assetTypeLabel, formatCalendarDate]);
 
   if (error) return <p className="text-sm text-[rgb(var(--color-destructive))]">{error}</p>;
   if (!report) return <LoadingReport />;
@@ -154,7 +158,7 @@ export default function WarrantyAgingView() {
   const printTitle = t('reportsPage.reportCatalog.warrantyAging.title', { defaultValue: 'Warranty Aging' });
   const printSubtitle = t('reportsPage.warrantyAging.asOf', {
     defaultValue: 'Warranty cover remaining as of {{date}}',
-    date: report.asOf,
+    date: formatCalendarDate(report.asOf),
   });
   const maxBucketCount = Math.max(...report.buckets.map((bucket) => bucket.count), 1);
 

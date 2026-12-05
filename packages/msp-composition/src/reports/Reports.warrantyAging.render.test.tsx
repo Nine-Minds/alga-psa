@@ -31,7 +31,16 @@ const stubT = (_key: string, options?: Record<string, any>) => {
   );
 };
 const stubTranslation = { t: stubT };
-const stubFormatters = { formatCalendarDate: (day: string) => day };
+// Deliberately NOT the identity: this stands in for a viewer whose date-format
+// preference is DD/MM/YYYY, so a raw `YYYY-MM-DD` day reaching the screen, the
+// subtitle or the CSV is visible to the assertions below rather than silently
+// passing the way an identity formatter lets it.
+const stubFormatters = {
+  formatCalendarDate: (day: string) => {
+    const [year, month, dayOfMonth] = String(day).split('-');
+    return dayOfMonth ? `${dayOfMonth}/${month}/${year}` : String(day);
+  },
+};
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => stubTranslation,
@@ -112,6 +121,8 @@ async function openWarrantyAging() {
 afterEach(() => {
   cleanup();
   getWarrantyAgingReport.mockReset();
+  // Restores the URL object-URL spies the CSV test installs.
+  vi.restoreAllMocks();
 });
 
 describe('Warranty Aging report rendering', () => {
@@ -126,6 +137,44 @@ describe('Warranty Aging report rendering', () => {
     // The registry slug never reaches the screen.
     expect(screen.queryByText('workstation')).toBeNull();
     expect(getWarrantyAgingReport).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads warranty dates in the viewer's own date format, on screen and in the CSV", async () => {
+    getWarrantyAgingReport.mockResolvedValue(reportWith([deviceRow()]));
+    const blobs: Blob[] = [];
+    const createObjectURL = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockImplementation((blob: Blob | MediaSource) => {
+        blobs.push(blob as Blob);
+        return 'blob:warranty-aging';
+      });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    // The download anchor's click would make jsdom attempt a navigation; the
+    // blob is already captured by then, so a no-op keeps the log clean.
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    const container = await openWarrantyAging();
+
+    // The expiry cell and the "as of" subtitle both go through the formatter.
+    expect(await screen.findAllByText('20/12/2026')).not.toHaveLength(0);
+    expect(screen.queryByText('2026-12-20')).toBeNull();
+    expect(
+      screen.getAllByText('Warranty cover remaining as of 04/12/2026').length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText('Warranty cover remaining as of 2026-12-04')).toBeNull();
+
+    await userEvent.click(container.querySelector('#warranty-aging-export-button') as Element);
+
+    expect(createObjectURL).toHaveBeenCalled();
+    // jsdom's Blob has no text(); FileReader is how it reads one back.
+    const csv = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(blobs[0]);
+    });
+    expect(csv).toContain('"20/12/2026"');
+    expect(csv).not.toContain('"2026-12-20"');
   });
 
   it('counts every bucket of the shared scale, including the empty ones', async () => {
