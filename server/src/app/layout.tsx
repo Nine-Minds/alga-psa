@@ -175,13 +175,21 @@ export default async function RootLayout({
   // The theme pair is tenant-wide, so it has to resolve on every surface: from
   // the session when someone is signed in, from the request host otherwise
   // (same vanity-domain lookup portal branding already uses).
-  const theme = isEnterprise
+  const themeRequest = isEnterprise
     ? tenant
-      ? await getTenantThemeByTenantId(tenant)
-      : isClientPortal
-        ? anonymousPortalTheme
-        : DEFAULT_TENANT_THEME
-    : DEFAULT_TENANT_THEME;
+      ? getTenantThemeByTenantId(tenant)
+      : Promise.resolve(isClientPortal ? anonymousPortalTheme : DEFAULT_TENANT_THEME)
+    : Promise.resolve(DEFAULT_TENANT_THEME);
+  // Drives screen-reader pronunciation, browser translation prompts and CSS
+  // `:lang()` — it has to follow the resolved locale, not a hardcoded 'en'.
+  // Server-evaluated release flag + capability decisions, so gated UI renders on
+  // first paint and follows the server even when posthog-js is blocked.
+  // The three reads are independent once the tenant is known, so they overlap.
+  const [theme, locale, initialFeatureFlags] = await Promise.all([
+    themeRequest,
+    getServerLocale(),
+    resolveCapabilityBootstrap(tenant ?? null),
+  ]);
 
   // Always derived from the stored tokens, never from the CSS cached beside them:
   // a tenant who saved a custom pair before a generator fix would otherwise keep
@@ -189,14 +197,6 @@ export default async function RootLayout({
   const customThemeStyles = theme.pairId === 'custom' && theme.customTheme
     ? generateCustomThemeStyles(theme.customTheme)
     : '';
-
-  // Drives screen-reader pronunciation, browser translation prompts and CSS
-  // `:lang()` — it has to follow the resolved locale, not a hardcoded 'en'.
-  const locale = await getServerLocale();
-
-  // Server-evaluated release flag + capability decisions, so gated UI renders on
-  // first paint and follows the server even when posthog-js is blocked.
-  const initialFeatureFlags = await resolveCapabilityBootstrap(tenant ?? null);
 
   return (
     <html
