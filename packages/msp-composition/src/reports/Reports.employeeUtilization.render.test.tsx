@@ -86,6 +86,21 @@ vi.mock('@alga-psa/reporting/actions/projectReportActions', () => ({
   getProjectHoursReport: vi.fn(() => new Promise(() => {})),
 }));
 
+// The hub mounts the scheduled-reports list and reads whether the viewer may
+// schedule at all, both of which reach 'use server' action modules; stubbed for
+// the same reason the report actions above are.
+vi.mock('@alga-psa/reporting/actions/reportScheduleActions', () => ({
+  getReportScheduleCapabilities: vi.fn(async () => ({ canRead: true, canCreate: false })),
+  listReportSchedules: vi.fn(async () => []),
+  createReportSchedule: vi.fn(),
+  updateReportSchedule: vi.fn(),
+  deleteReportSchedule: vi.fn(),
+  setReportSchedulePaused: vi.fn(),
+  sendReportScheduleNow: vi.fn(),
+  listReportScheduleRecipientOptions: vi.fn(async () => []),
+  listReportScheduleContactOptions: vi.fn(async () => []),
+}));
+
 const { default: Reports } = await import('./Reports');
 
 function reportWith(byUser: any[], summary: Partial<Record<string, unknown>> = {}) {
