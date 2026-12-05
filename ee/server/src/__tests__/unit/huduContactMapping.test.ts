@@ -15,7 +15,11 @@ import {
   type AlgaMatcherContact,
   type HuduMatcherPerson,
 } from '@ee/lib/integrations/hudu/contactMapping';
-import { huduPayloadHash, resolveSyncWinner } from '@ee/lib/integrations/hudu/syncFingerprint';
+import {
+  huduPayloadHash,
+  recordedSyncTimestamps,
+  resolveSyncWinner,
+} from '@ee/lib/integrations/hudu/syncFingerprint';
 
 const contacts: AlgaMatcherContact[] = [
   { contact_name_id: 'c-sarah', full_name: 'Sarah Chen', email: 'Sarah.Chen@example.com' },
@@ -168,5 +172,36 @@ describe('resolveSyncWinner (newest-wins)', () => {
     expect(
       resolveSyncWinner({ algaUpdatedAt: T1, huduUpdatedAt: T1, lastAlgaUpdatedAt: T1 })
     ).toBe('hudu');
+  });
+});
+
+describe('recordedSyncTimestamps (what counts as history)', () => {
+  const T1 = '2026-12-01T10:00:00.000Z';
+  const T3 = '2026-12-03T10:00:00.000Z';
+
+  it('ignores the timestamps of a link that has never synced', () => {
+    // A link row the pull creates carries Hudu's updated_at and no AlgaPSA one.
+    // Read as history, that pair makes `algaChanged` true and `huduChanged`
+    // false whatever the live values are — which is how the first two_way run
+    // pushed AlgaPSA's older values over the Hudu person it had just linked.
+    const asHistory = recordedSyncTimestamps({ hudu_updated_at: T3 });
+    expect(asHistory).toEqual({ lastAlgaUpdatedAt: null, lastHuduUpdatedAt: null });
+    expect(resolveSyncWinner({ algaUpdatedAt: T1, huduUpdatedAt: T3, ...asHistory })).toBe('hudu');
+  });
+
+  it('uses them once a fingerprint says a sync really happened', () => {
+    expect(
+      recordedSyncTimestamps({ last_pull_hash: 'abc', alga_updated_at: T1, hudu_updated_at: T1 })
+    ).toEqual({ lastAlgaUpdatedAt: T1, lastHuduUpdatedAt: T1 });
+    expect(
+      recordedSyncTimestamps({ last_push_hash: 'abc', alga_updated_at: T1, hudu_updated_at: T1 })
+    ).toEqual({ lastAlgaUpdatedAt: T1, lastHuduUpdatedAt: T1 });
+  });
+
+  it('treats a missing metadata blob as no history', () => {
+    expect(recordedSyncTimestamps(null)).toEqual({
+      lastAlgaUpdatedAt: null,
+      lastHuduUpdatedAt: null,
+    });
   });
 });

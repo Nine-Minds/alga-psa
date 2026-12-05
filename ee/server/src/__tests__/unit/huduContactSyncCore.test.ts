@@ -275,16 +275,36 @@ describe('gates', () => {
   });
 });
 
+/**
+ * ContactModel.createContact really does commit a row, so the fake has to grow
+ * one too — the pull reads the created contact back to fingerprint it.
+ */
+function createsContactRow(updatedAt = '2026-12-05T11:00:00.000Z') {
+  createContactMock.mockImplementation(async () => {
+    contactRows.push({
+      contact_name_id: 'contact-new',
+      client_id: CLIENT,
+      full_name: 'Sarah Chen',
+      email: 'sarah.chen@example.com',
+      role: 'Finance Manager',
+      notes: 'Primary billing contact.',
+      is_inactive: false,
+      updated_at: updatedAt,
+    });
+    return { contact_name_id: 'contact-new' };
+  });
+}
+
 describe('pull', () => {
   it('creates a contact from an unmatched Hudu person and maps it', async () => {
     getAssetsMock.mockResolvedValue([huduPerson()]);
-    createContactMock.mockResolvedValue({ contact_name_id: 'contact-new' });
+    createsContactRow();
     contactRows = [];
 
     const { syncHuduClientContactsCore } = await loadCore();
     const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
 
-    expect(result).toMatchObject({ state: 'ok', created: 1 });
+    expect(result).toMatchObject({ state: 'ok', created: 1, failed: 0, stale: 0 });
     expect(createContactMock).toHaveBeenCalledWith(
       expect.objectContaining({
         full_name: 'Sarah Chen',
@@ -733,6 +753,28 @@ describe('pull', () => {
     );
   });
 
+  it('a mapped contact that was DELETED flags the link, it is not a failure', async () => {
+    getAssetsMock.mockResolvedValue([huduPerson()]);
+    getHuduContactMappingRowsMock.mockResolvedValue([mappingRow()]);
+    // The contact the link names no longer exists.
+    contactRows = [];
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    // Counting this `failed` reported a permanent failure on every later run,
+    // and re-creating the contact would resurrect a deleted record.
+    expect(result).toMatchObject({ state: 'ok', failed: 0, created: 0, stale: 1 });
+    expect(createContactMock).not.toHaveBeenCalled();
+    expect(updateMetadataMock).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      'map-1',
+      expect.objectContaining({ stale: true, alga_missing: true }),
+      expect.any(String)
+    );
+  });
+
   it('skips a Hudu person with no name rather than creating a nameless contact', async () => {
     getAssetsMock.mockResolvedValue([huduPerson({ name: '   ' })]);
 
@@ -894,6 +936,22 @@ describe('push', () => {
     expect(createAssetMock).not.toHaveBeenCalled();
   });
 
+  it('leaves a mapped person that VANISHED from Hudu alone instead of 404ing', async () => {
+    contactRows = [{ ...liveContact, role: 'Something new' }];
+    getHuduContactMappingRowsMock.mockResolvedValue([mappingRow()]);
+    // The Hudu person is gone from the designated layouts.
+    getAssetsMock.mockResolvedValue([]);
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    // The end-of-run sweep flags the link stale; writing to the dead id would
+    // fail on every run forever.
+    expect(result).toMatchObject({ state: 'ok', skipped: 1, stale: 1, failed: 0, pushedUpdated: 0 });
+    expect(updateAssetMock).not.toHaveBeenCalled();
+    expect(createAssetMock).not.toHaveBeenCalled();
+  });
+
   it('isolates a per-record Hudu failure and keeps going', async () => {
     contactRows = [
       liveContact,
@@ -911,6 +969,19 @@ describe('push', () => {
 });
 
 describe('two_way newest-wins', () => {
+  /**
+   * Metadata for a link that HAS synced before. The recorded timestamps only
+   * count as history when a fingerprint went with them; a link that never
+   * synced falls back to plain newest-wins (recordedSyncTimestamps), which is
+   * what a first link has to do.
+   */
+  const syncedMetadata = (at: string) => ({
+    alga_updated_at: at,
+    hudu_updated_at: at,
+    last_pull_hash: 'prior-pull',
+    last_push_hash: 'prior-push',
+  });
+
   const contactRow = (updatedAt: string) => ({
     contact_name_id: 'contact-1',
     client_id: CLIENT,
@@ -922,15 +993,86 @@ describe('two_way newest-wins', () => {
     updated_at: updatedAt,
   });
 
+  /**
+   * FIRST LINK. The run that links a person for the first time has no history
+   * to compare against, so the decision is plain newest-wins — both ways.
+   *
+   * The link row the pull writes carries Hudu's timestamp and no AlgaPSA one;
+   * read as history that always made AlgaPSA "the side that changed", so the
+   * first two_way run pushed AlgaPSA's older values over the Hudu person it had
+   * just linked — with no conflict flag and no copy of what Hudu held.
+   */
+  describe('on the FIRST link', () => {
+    const matchedContact = (updatedAt: string) => ({
+      contact_name_id: 'contact-1',
+      client_id: CLIENT,
+      // Same address as the Hudu person: the matcher links them by exact email.
+      email: 'sarah.chen@example.com',
+      full_name: 'Sarah Chen',
+      role: 'Accountant',
+      notes: null,
+      is_inactive: false,
+      updated_at: updatedAt,
+    });
+
+    it('Hudu newer ⇒ the contact is updated and Hudu is NOT overwritten', async () => {
+      getAssetsMock.mockResolvedValue([huduPerson({ updated_at: '2026-12-05T10:00:00.000Z' })]);
+      // No mapping row yet — this run creates it.
+      getHuduContactMappingRowsMock.mockResolvedValue([]);
+      contactRows = [matchedContact('2026-12-01T10:00:00.000Z')];
+
+      const { syncHuduClientContactsCore } = await loadCore();
+      const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, {
+        config: config('two_way'),
+      });
+
+      expect(result).toMatchObject({ state: 'ok', updated: 1, pushedUpdated: 0, created: 0 });
+      expect(updateContactMock).toHaveBeenCalled();
+      expect(updateAssetMock).not.toHaveBeenCalled();
+    });
+
+    it('AlgaPSA newer ⇒ Hudu takes the contact values', async () => {
+      getAssetsMock.mockResolvedValue([huduPerson({ updated_at: '2026-12-01T10:00:00.000Z' })]);
+      getHuduContactMappingRowsMock.mockResolvedValue([]);
+      contactRows = [matchedContact('2026-12-05T10:00:00.000Z')];
+      updateAssetMock.mockResolvedValue({ id: 23, name: 'Sarah Chen', updated_at: 'x' });
+
+      const { syncHuduClientContactsCore } = await loadCore();
+      const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, {
+        config: config('two_way'),
+      });
+
+      expect(result).toMatchObject({ state: 'ok', pushedUpdated: 1, updated: 0 });
+      expect(updateContactMock).not.toHaveBeenCalled();
+    });
+
+    it('a contact it just CREATED is not pushed straight back to Hudu', async () => {
+      getAssetsMock.mockResolvedValue([huduPerson()]);
+      getHuduContactMappingRowsMock.mockResolvedValue([]);
+      contactRows = [];
+      createsContactRow();
+
+      const { syncHuduClientContactsCore } = await loadCore();
+      const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, {
+        config: config('two_way'),
+      });
+
+      expect(result).toMatchObject({ state: 'ok', created: 1, failed: 0 });
+      expect(updateAssetMock).not.toHaveBeenCalled();
+      // Both fingerprints are stamped on the new link, so the NEXT run's push
+      // recognises its own import instead of writing it back.
+      const patch = updateMetadataMock.mock.calls.at(-1)?.[3] as Record<string, unknown>;
+      expect(patch.last_pull_hash).toEqual(expect.any(String));
+      expect(patch.last_push_hash).toEqual(expect.any(String));
+      expect(patch.alga_updated_at).toBe('2026-12-05T11:00:00.000Z');
+      expect(patch.hudu_updated_at).toBe('2026-12-02T10:00:00.000Z');
+    });
+  });
+
   it('Hudu newer ⇒ the contact takes the Hudu values', async () => {
     getAssetsMock.mockResolvedValue([huduPerson({ updated_at: '2026-12-05T10:00:00.000Z' })]);
     getHuduContactMappingRowsMock.mockResolvedValue([
-      mappingRow({
-        metadata: {
-          alga_updated_at: '2026-12-01T10:00:00.000Z',
-          hudu_updated_at: '2026-12-01T10:00:00.000Z',
-        },
-      }),
+      mappingRow({ metadata: syncedMetadata('2026-12-01T10:00:00.000Z') }),
     ]);
     contactRows = [contactRow('2026-12-01T10:00:00.000Z')];
 
@@ -945,12 +1087,7 @@ describe('two_way newest-wins', () => {
   it('AlgaPSA newer ⇒ Hudu takes the contact values', async () => {
     getAssetsMock.mockResolvedValue([huduPerson({ updated_at: '2026-12-01T10:00:00.000Z' })]);
     getHuduContactMappingRowsMock.mockResolvedValue([
-      mappingRow({
-        metadata: {
-          alga_updated_at: '2026-12-01T10:00:00.000Z',
-          hudu_updated_at: '2026-12-01T10:00:00.000Z',
-        },
-      }),
+      mappingRow({ metadata: syncedMetadata('2026-12-01T10:00:00.000Z') }),
     ]);
     contactRows = [contactRow('2026-12-05T10:00:00.000Z')];
     updateAssetMock.mockResolvedValue({ id: 23, name: 'Sarah Chen', updated_at: 'x' });
@@ -965,12 +1102,7 @@ describe('two_way newest-wins', () => {
   it('both changed ⇒ conflict flagged, and the configured winner writes', async () => {
     getAssetsMock.mockResolvedValue([huduPerson({ updated_at: '2026-12-04T10:00:00.000Z' })]);
     getHuduContactMappingRowsMock.mockResolvedValue([
-      mappingRow({
-        metadata: {
-          alga_updated_at: '2026-12-01T10:00:00.000Z',
-          hudu_updated_at: '2026-12-01T10:00:00.000Z',
-        },
-      }),
+      mappingRow({ metadata: syncedMetadata('2026-12-01T10:00:00.000Z') }),
     ]);
     contactRows = [contactRow('2026-12-05T10:00:00.000Z')];
     updateAssetMock.mockResolvedValue({ id: 23, name: 'Sarah Chen', updated_at: 'x' });
@@ -992,12 +1124,7 @@ describe('two_way newest-wins', () => {
   it('both changed with conflict_winner=hudu ⇒ the pull wins', async () => {
     getAssetsMock.mockResolvedValue([huduPerson({ updated_at: '2026-12-04T10:00:00.000Z' })]);
     getHuduContactMappingRowsMock.mockResolvedValue([
-      mappingRow({
-        metadata: {
-          alga_updated_at: '2026-12-01T10:00:00.000Z',
-          hudu_updated_at: '2026-12-01T10:00:00.000Z',
-        },
-      }),
+      mappingRow({ metadata: syncedMetadata('2026-12-01T10:00:00.000Z') }),
     ]);
     contactRows = [contactRow('2026-12-05T10:00:00.000Z')];
 
@@ -1014,12 +1141,7 @@ describe('two_way newest-wins', () => {
   it('neither changed ⇒ nothing is written in either direction', async () => {
     getAssetsMock.mockResolvedValue([huduPerson({ updated_at: '2026-12-01T10:00:00.000Z' })]);
     getHuduContactMappingRowsMock.mockResolvedValue([
-      mappingRow({
-        metadata: {
-          alga_updated_at: '2026-12-01T10:00:00.000Z',
-          hudu_updated_at: '2026-12-01T10:00:00.000Z',
-        },
-      }),
+      mappingRow({ metadata: syncedMetadata('2026-12-01T10:00:00.000Z') }),
     ]);
     contactRows = [contactRow('2026-12-01T10:00:00.000Z')];
 

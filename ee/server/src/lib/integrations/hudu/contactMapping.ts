@@ -50,6 +50,8 @@ export interface HuduContactMappingMetadata {
   asset_layout_id?: number | null;
   url?: string | null;
   stale?: boolean;
+  /** The mapped AlgaPSA contact no longer exists: a dangling link, not a failure. */
+  alga_missing?: boolean;
   /** Last known archived flag on the Hudu person (drives the archived→live transition). */
   hudu_archived?: boolean;
   /** How the link was established, for the review table. */

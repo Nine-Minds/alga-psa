@@ -94,3 +94,40 @@ export function resolveSyncWinner(input: ResolveSyncWinnerInput): HuduSyncWinner
   if (huduChanged) return 'hudu';
   return 'none';
 }
+
+/** The fingerprint fields every mapping metadata blob carries. */
+export interface HuduSyncFingerprintMetadata {
+  last_pull_hash?: string | null;
+  last_push_hash?: string | null;
+  hudu_updated_at?: string | null;
+  alga_updated_at?: string | null;
+}
+
+/**
+ * The "as of the last sync" half of a winner decision, read from a mapping row.
+ *
+ * A link that has never actually SYNCED — no fingerprint stamped in either
+ * direction — has no history to compare against, so both recorded timestamps
+ * are reported as unknown and resolveSyncWinner falls back to newest-wins on
+ * the live pair. That is the only honest answer for a first link, and the plan
+ * promises it.
+ *
+ * Reading the creation metadata as history instead is a trap: a row the pull
+ * creates carries Hudu's `updated_at` and no AlgaPSA one, which makes
+ * `algaChanged` true and `huduChanged` false for ANY pair of live timestamps —
+ * so the first two_way run declared AlgaPSA the winner and pushed its (older)
+ * values over the Hudu person it had just linked, with no conflict flag and no
+ * record of what Hudu held before.
+ */
+export function recordedSyncTimestamps(
+  metadata: HuduSyncFingerprintMetadata | null | undefined
+): Pick<ResolveSyncWinnerInput, 'lastAlgaUpdatedAt' | 'lastHuduUpdatedAt'> {
+  const everSynced = Boolean(metadata?.last_pull_hash) || Boolean(metadata?.last_push_hash);
+  if (!everSynced) {
+    return { lastAlgaUpdatedAt: null, lastHuduUpdatedAt: null };
+  }
+  return {
+    lastAlgaUpdatedAt: metadata?.alga_updated_at ?? null,
+    lastHuduUpdatedAt: metadata?.hudu_updated_at ?? null,
+  };
+}

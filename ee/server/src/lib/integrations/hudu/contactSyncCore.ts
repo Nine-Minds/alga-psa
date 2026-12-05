@@ -61,9 +61,10 @@ import {
   suggestHuduContactMappings,
   updateHuduContactMappingMetadata,
   type AlgaMatcherContact,
+  type HuduContactMappingMetadata,
   type HuduContactMappingRow,
 } from './contactMapping';
-import { huduPayloadHash, resolveSyncWinner } from './syncFingerprint';
+import { huduPayloadHash, recordedSyncTimestamps, resolveSyncWinner } from './syncFingerprint';
 import type { HuduAsset } from './contracts';
 
 export interface HuduContactSyncCounts {
@@ -392,6 +393,30 @@ export async function syncHuduClientContactsCore(
       mappingRows.map((row) => [row.alga_entity_id, row])
     );
 
+    /**
+     * Persist a metadata patch AND keep the in-run caches coherent.
+     *
+     * The push phase reads the very rows the pull just stamped. Handing it the
+     * pre-pull copy made its echo check compare against a superseded
+     * fingerprint, so a two_way run re-pushed to Hudu exactly what it had just
+     * pulled from it.
+     */
+    const stamp = async (
+      mapping: HuduContactMappingRow | null,
+      patch: HuduContactMappingMetadata
+    ): Promise<HuduContactMappingRow | null> => {
+      if (!mapping) return null;
+      await updateHuduContactMappingMetadata(knex, tenant, mapping.id, patch, syncedAt);
+      const merged: HuduContactMappingRow = {
+        ...mapping,
+        last_synced_at: syncedAt,
+        metadata: { ...(mapping.metadata ?? {}), ...patch },
+      };
+      mappingByPersonId.set(merged.external_entity_id, merged);
+      mappingByContactId.set(merged.alga_entity_id, merged);
+      return merged;
+    };
+
     // ---- Pull: Hudu person → contact (create/link, then fields) ----
     if (directionPulls(direction)) {
       const suggestions = suggestHuduContactMappings(
@@ -421,7 +446,7 @@ export async function syncHuduClientContactsCore(
           if (person.archived === true) {
             if (mapping) {
               counts.stale += 1;
-              await stampFingerprints(knex, tenant, mapping, { stale: true, hudu_archived: true }, syncedAt);
+              await stamp(mapping, { stale: true, hudu_archived: true });
               if (deactivation === 'mirror' && !isPendingHuduContactMapping(mapping)) {
                 const contact = contactById.get(mapping.alga_entity_id);
                 if (contact && contact.is_inactive !== true && !entraOwned.has(contact.contact_name_id)) {
@@ -522,7 +547,16 @@ export async function syncHuduClientContactsCore(
 
           const contact = contactById.get(contactId) ?? (await readContact(knex, tenant, contactId));
           if (!contact) {
-            counts.failed += 1;
+            // The mapped AlgaPSA contact is gone (deleted by hand). The link is
+            // dangling, not broken: flag it once and move on. Counting it
+            // `failed` reported a permanent failure on every later run, and
+            // re-creating the contact would resurrect a deleted record.
+            if (mappingRow?.metadata?.alga_missing === true) {
+              counts.skipped += 1;
+            } else {
+              counts.stale += 1;
+              await stamp(mappingRow, { stale: true, alga_missing: true });
+            }
             continue;
           }
           contactById.set(contactId, contact);
@@ -530,43 +564,62 @@ export async function syncHuduClientContactsCore(
           // ENTRA-WON: the link exists, so Entra owns these fields.
           if (entraOwned.has(contactId)) {
             counts.entraSkipped += 1;
-            await stampFingerprints(knex, tenant, mappingRow, {
+            await stamp(mappingRow, {
               hudu_archived: false,
               hudu_updated_at: isoOrNull(person.updated_at),
               alga_updated_at: isoOrNull(contact.updated_at),
-            }, syncedAt);
+            });
             continue;
           }
 
           const pullHash = huduPayloadHash(projection);
+
+          // A contact created from this person moments ago IS the projection:
+          // there is nothing to pull into it. Stamp both fingerprints now so
+          // the push phase recognises its own work instead of writing the same
+          // values straight back to Hudu.
+          if (justCreated) {
+            await stamp(mappingRow, {
+              stale: false,
+              alga_missing: false,
+              hudu_archived: false,
+              last_pull_hash: pullHash,
+              last_push_hash: contactPushHash(contact, fieldMap),
+              hudu_updated_at: isoOrNull(person.updated_at),
+              alga_updated_at: isoOrNull(contact.updated_at),
+              conflict: false,
+            });
+            continue;
+          }
           // ECHO SUPPRESSION (two_way only — a pull-only sync never writes to
           // Hudu, so there is no echo to suppress and Hudu stays authoritative
           // over local edits). The Hudu record is byte-identical to the one we
           // last applied, so there is nothing new on that side.
           if (direction === 'two_way' && mappingRow?.metadata?.last_pull_hash === pullHash) {
             counts.skipped += 1;
-            await stampFingerprints(knex, tenant, mappingRow, {
+            await stamp(mappingRow, {
               hudu_archived: false,
               hudu_updated_at: isoOrNull(person.updated_at),
               alga_updated_at: isoOrNull(contact.updated_at),
-            }, syncedAt);
+            });
             continue;
           }
 
-          // two_way: only write when Hudu is the winner for this record.
+          // two_way: only write when Hudu is the winner for this record. A link
+          // that has never synced has no history, so recordedSyncTimestamps
+          // reports both sides unknown and the decision is plain newest-wins.
           if (direction === 'two_way') {
             const winner = resolveSyncWinner({
               algaUpdatedAt: contact.updated_at,
               huduUpdatedAt: person.updated_at ?? null,
-              lastAlgaUpdatedAt: mappingRow?.metadata?.alga_updated_at ?? null,
-              lastHuduUpdatedAt: mappingRow?.metadata?.hudu_updated_at ?? null,
+              ...recordedSyncTimestamps(mappingRow?.metadata),
             });
             if (winner === 'conflict') {
               counts.conflicts += 1;
-              await stampFingerprints(knex, tenant, mappingRow, {
+              await stamp(mappingRow, {
                 conflict: true,
                 conflict_at: syncedAt,
-              }, syncedAt);
+              });
               if (conflict_winner === 'alga') {
                 counts.skipped += 1;
                 continue;
@@ -585,17 +638,18 @@ export async function syncHuduClientContactsCore(
             deactivation === 'mirror' && mappingRow?.metadata?.hudu_archived === true;
           const patch = contactPullPatch(contact, projection, { reactivate });
           if (Object.keys(patch).length === 0) {
-            if (!justCreated) counts.skipped += 1;
+            counts.skipped += 1;
           } else {
             await applyContactPatch(knex, tenant, actorUserId, contact, patch);
             counts.updated += 1;
           }
           const refreshed = (await readContact(knex, tenant, contactId)) ?? contact;
           contactById.set(contactId, refreshed);
-          await stampFingerprints(knex, tenant, mappingRow, {
+          await stamp(mappingRow, {
             hudu_name: person.name,
             hudu_email: projection.email,
             stale: false,
+            alga_missing: false,
             hudu_archived: false,
             last_pull_hash: pullHash,
             // Stamp the PUSH shape too: the record we just wrote must not read
@@ -604,7 +658,7 @@ export async function syncHuduClientContactsCore(
             hudu_updated_at: isoOrNull(person.updated_at),
             alga_updated_at: isoOrNull(refreshed.updated_at),
             conflict: false,
-          }, syncedAt);
+          });
         } catch (error) {
           counts.failed += 1;
           logger.warn('[HuduContactSyncCore] pull failed for one person', {
@@ -627,7 +681,10 @@ export async function syncHuduClientContactsCore(
       const allowedLabels = await allowedPushLabels(client, pushLayoutId, tenant);
       const droppedReport = new Set<string>();
 
-      for (const contact of contacts) {
+      for (const listed of contacts) {
+        // The pull may have just rewritten this contact; push what the row
+        // HOLDS now, not the values read before the pull phase ran.
+        const contact = contactById.get(listed.contact_name_id) ?? listed;
         try {
           const mapping = await alignRealm(
             knex,
@@ -688,11 +745,19 @@ export async function syncHuduClientContactsCore(
           }
 
           const person = personById.get(mapping.external_entity_id) ?? null;
+          if (!person) {
+            // The mapped Hudu person is not in the designated layouts any more
+            // (deleted, archived out of reach, or moved to another company).
+            // The end-of-run sweep flags the mapping stale; writing to it here
+            // would 404 on every single run.
+            counts.skipped += 1;
+            continue;
+          }
           if (contact.is_inactive === true && deactivation === 'mirror') {
-            if (person && person.archived !== true) {
+            if (person.archived !== true) {
               await client.archiveAsset(Number(huduCompanyId), Number(mapping.external_entity_id));
               counts.pushedUpdated += 1;
-              await stampFingerprints(knex, tenant, mapping, { stale: true, hudu_archived: true }, syncedAt);
+              await stamp(mapping, { stale: true, hudu_archived: true });
             } else {
               counts.skipped += 1;
             }
@@ -703,18 +768,21 @@ export async function syncHuduClientContactsCore(
           // pushed AND the Hudu record has not moved since. If Hudu drifted we
           // re-assert, which is the whole point of a push direction.
           const huduUnchanged =
-            !person || isoOrNull(person.updated_at) === (mapping.metadata?.hudu_updated_at ?? null);
+            isoOrNull(person.updated_at) === (mapping.metadata?.hudu_updated_at ?? null);
           if (mapping.metadata?.last_push_hash === pushHash && huduUnchanged) {
             counts.skipped += 1;
             continue;
           }
 
+          // Same first-link rule as the pull: with no fingerprint recorded
+          // there is no history, so newest-wins decides rather than the
+          // half-stamped creation metadata (which always read as "AlgaPSA
+          // changed" and overwrote the Hudu person on the first run).
           if (direction === 'two_way') {
             const winner = resolveSyncWinner({
               algaUpdatedAt: contact.updated_at,
-              huduUpdatedAt: person?.updated_at ?? null,
-              lastAlgaUpdatedAt: mapping.metadata?.alga_updated_at ?? null,
-              lastHuduUpdatedAt: mapping.metadata?.hudu_updated_at ?? null,
+              huduUpdatedAt: person.updated_at ?? null,
+              ...recordedSyncTimestamps(mapping.metadata),
             });
             if (winner === 'conflict' && conflict_winner !== 'alga') {
               counts.skipped += 1;
@@ -732,7 +800,7 @@ export async function syncHuduClientContactsCore(
             { name: payload.name, custom_fields: payload.custom_fields }
           );
           counts.pushedUpdated += 1;
-          await stampFingerprints(knex, tenant, mapping, {
+          await stamp(mapping, {
             hudu_name: updated.name,
             stale: false,
             hudu_archived: updated.archived === true,
@@ -743,7 +811,7 @@ export async function syncHuduClientContactsCore(
             hudu_updated_at: isoOrNull(updated.updated_at),
             alga_updated_at: isoOrNull(contact.updated_at),
             conflict: false,
-          }, syncedAt);
+          });
         } catch (error) {
           counts.failed += 1;
           logger.warn('[HuduContactSyncCore] push failed for one contact', {
@@ -766,11 +834,14 @@ export async function syncHuduClientContactsCore(
     }
 
     // ---- Mapped people that vanished from Hudu ⇒ stale, never deleted ----
-    for (const mapping of mappingRows) {
+    for (const row of mappingRows) {
+      // Read through the in-run cache so a row this run already flagged is not
+      // counted a second time.
+      const mapping = mappingByPersonId.get(row.external_entity_id) ?? row;
       if (personById.has(mapping.external_entity_id)) continue;
       if (mapping.metadata?.stale === true) continue;
       counts.stale += 1;
-      await flagStale(knex, tenant, mapping, syncedAt);
+      await stamp(mapping, { stale: true });
     }
 
     logger.info('[HuduContactSyncCore] sync completed', {
@@ -989,17 +1060,6 @@ function isoOrNull(value: Date | string | null | undefined): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
-async function stampFingerprints(
-  knex: Knex,
-  tenant: string,
-  mapping: HuduContactMappingRow | null,
-  patch: Record<string, unknown>,
-  syncedAt: string
-): Promise<void> {
-  if (!mapping) return;
-  await updateHuduContactMappingMetadata(knex, tenant, mapping.id, patch, syncedAt);
-}
-
 /** Push fingerprint: the AlgaPSA-side payload, layout-independent. */
 function contactPushHash(contact: AlgaContactRow, fieldMap: HuduContactFieldMap): string {
   const { name, custom_fields: customFields } = buildContactPushPayload(contact, fieldMap);
@@ -1052,13 +1112,4 @@ async function alignRealm(
     to: String(huduCompanyId),
   });
   return { ...mapping, external_realm_id: String(huduCompanyId) };
-}
-
-async function flagStale(
-  knex: Knex,
-  tenant: string,
-  mapping: HuduContactMappingRow,
-  syncedAt: string
-): Promise<void> {
-  await updateHuduContactMappingMetadata(knex, tenant, mapping.id, { stale: true }, syncedAt);
 }
