@@ -14,7 +14,9 @@ export type {
   HuduAssetLayout,
   HuduAssetLayoutFieldDef,
   HuduAssetLayoutDetail,
+  HuduAssetWriteInput,
   HuduArticle,
+  HuduArticleWriteInput,
   HuduAssetPassword,
   HuduAssetPasswordSummary,
   HuduCompaniesResponse,
@@ -24,6 +26,8 @@ export type {
   HuduCompanyResponse,
   HuduAssetLayoutResponse,
   HuduAssetPasswordResponse,
+  HuduAssetResponse,
+  HuduArticleResponse,
 } from './contracts';
 
 export {
@@ -107,10 +111,13 @@ export type {
 export {
   HUDU_ASSET_LAYOUT_TYPE_MAP_KEY,
   HUDU_LAYOUT_EXCLUDED,
+  HUDU_LAYOUT_CONTACTS,
   ALGA_ASSET_TYPES,
   isAlgaAssetType,
   isHuduLayoutAssignment,
   isLayoutExcluded,
+  isLayoutContactDesignated,
+  contactDesignatedLayoutIds,
   normalizeAssetLayoutTypeMap,
   parseAssetLayoutTypeMap,
   getHuduAssetLayoutTypeMap,
@@ -163,3 +170,109 @@ export type { HuduPasswordRevealAuditParams } from './revealAudit';
 
 export { runHuduTenantSync, resolveTenantAuditUserId } from './tenantSync';
 export type { HuduTenantSyncSummary, RunHuduTenantSyncOptions } from './tenantSync';
+
+// ============ Phase 3: contact + KB two-way sync ============
+
+export {
+  HUDU_CONTACT_SYNC_KEY,
+  HUDU_CONTACT_FIELDS,
+  HUDU_SYNC_DIRECTIONS,
+  HUDU_DEACTIVATION_POLICIES,
+  HUDU_CONFLICT_WINNERS,
+  DEFAULT_HUDU_CONTACT_SYNC,
+  isHuduSyncDirection,
+  isHuduContactField,
+  normalizeHuduContactFieldMap,
+  normalizeHuduContactSync,
+  parseHuduContactSync,
+  directionPulls,
+  directionPushes,
+  suggestHuduContactFieldMap,
+} from './contactFieldMap';
+export type {
+  HuduContactField,
+  HuduSyncDirection,
+  HuduDeactivationPolicy,
+  HuduConflictWinner,
+  HuduContactFieldMap,
+  HuduContactSyncSettings,
+} from './contactFieldMap';
+
+export {
+  HUDU_KB_SYNC_KEY,
+  HUDU_KB_FOLDER_PATH,
+  DEFAULT_HUDU_KB_SYNC,
+  normalizeHuduKbSync,
+  parseHuduKbSync,
+} from './kbSyncConfig';
+export type { HuduKbSyncSettings } from './kbSyncConfig';
+
+export {
+  getHuduContactSyncSettings,
+  setHuduContactSyncSettings,
+  getHuduKbSyncSettings,
+  setHuduKbSyncSettings,
+} from './syncSettings';
+
+export {
+  HUDU_CONTACT_MAPPING_ENTITY_TYPE,
+  HUDU_CONTACT_FUZZY_THRESHOLD,
+  setHuduContactMappingRow,
+  clearHuduContactMappingRow,
+  getHuduContactMappingRows,
+  updateHuduContactMappingMetadata,
+  resolveContactIdForHuduAsset,
+  resolveHuduAssetIdForContact,
+  suggestHuduContactMappings,
+} from './contactMapping';
+export type {
+  HuduContactMappingRow,
+  HuduContactMappingMetadata,
+  HuduContactMappingSuggestion,
+  HuduContactSuggestionSource,
+  HuduMatcherPerson,
+  AlgaMatcherContact,
+} from './contactMapping';
+
+export {
+  HUDU_KB_MAPPING_ENTITY_TYPE,
+  HUDU_KB_GLOBAL_REALM,
+  huduKbRealm,
+  setHuduKbMappingRow,
+  clearHuduKbMappingRow,
+  getHuduKbMappingRows,
+  updateHuduKbMappingMetadata,
+  listMappedHuduArticleIds,
+  resolveDocumentIdForHuduArticle,
+} from './kbMapping';
+export type { HuduKbMappingRow, HuduKbMappingMetadata } from './kbMapping';
+
+export { huduPayloadHash, resolveSyncWinner } from './syncFingerprint';
+export type { HuduSyncWinner } from './syncFingerprint';
+
+export {
+  sanitizeArticleHtml,
+  huduHtmlToBlocks,
+  blocksToHuduHtml,
+  blockPlainText,
+  parseBlockData,
+} from './articleContent';
+export type { HuduBlock } from './articleContent';
+
+export {
+  syncHuduClientContactsCore,
+  resolveContactSyncConfig,
+  projectHuduPerson,
+  buildContactPushPayload,
+  contactPullPatch,
+  emptyContactSyncCounts,
+} from './contactSyncCore';
+export type {
+  HuduContactSyncResult,
+  HuduContactSyncCounts,
+  HuduContactSyncConfig,
+  HuduContactProjection,
+} from './contactSyncCore';
+
+export { syncHuduKbRealmCore, resolveKbSyncConfig, emptyKbSyncCounts } from './kbSyncCore';
+export type { HuduKbSyncResult, HuduKbSyncCounts, HuduKbSyncConfig } from './kbSyncCore';

@@ -1,0 +1,241 @@
+'use server';
+
+/**
+ * Hudu knowledge-base sync server actions (Phase 3, EE-only).
+ *
+ * Config-screen surface for `settings.kb_sync`: read/write the settings block,
+ * list/clear the article↔document mapping rows, and trigger a run (one client,
+ * the central KB, or the whole tenant). Same gate as the contact actions — EE
+ * tier + `system_settings` RBAC — because this is settings administration.
+ */
+
+import logger from '@alga-psa/core/logger';
+import { withAuth, hasPermission } from '@alga-psa/auth';
+import type { IUserWithRoles } from '@alga-psa/types';
+import { TIER_FEATURES } from '@alga-psa/types';
+import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
+import { createTenantKnex } from 'server/src/lib/db';
+import { getHuduKbSyncSettings, setHuduKbSyncSettings } from '../../integrations/hudu/syncSettings';
+import type { HuduKbSyncSettings } from '../../integrations/hudu/kbSyncConfig';
+import {
+  clearHuduKbMappingRow,
+  getHuduKbMappingRows,
+  listMappedHuduArticleIds,
+} from '../../integrations/hudu/kbMapping';
+import { syncHuduKbRealmCore } from '../../integrations/hudu/kbSyncCore';
+import type { HuduKbSyncResult } from '../../integrations/hudu/kbSyncCore';
+import { runHuduTenantSync } from '../../integrations/hudu/tenantSync';
+import type { HuduTenantSyncSummary } from '../../integrations/hudu/tenantSync';
+import { huduActionErrorMessage } from './huduActionErrors';
+
+export type HuduKbSyncActionResult<T> =
+  | { success: true; data: T }
+  | { success: false; error: string };
+
+export interface HuduKbMappingView {
+  mapping_id: string;
+  document_id: string;
+  document_name: string | null;
+  hudu_article_id: string;
+  hudu_article_name: string | null;
+  realm: string | null;
+  url: string | null;
+  stale: boolean;
+  conflict: boolean;
+  last_synced_at: string | null;
+}
+
+type HuduActionPermission = 'read' | 'update';
+
+function withHuduSettingsAccess<TArgs extends unknown[], TResult>(
+  requiredPermission: HuduActionPermission,
+  handler: (user: IUserWithRoles, context: { tenant: string }, ...args: TArgs) => Promise<TResult>
+) {
+  return withAuth(async (user, context, ...args: TArgs): Promise<TResult> => {
+    if (user.user_type === 'client') {
+      throw new Error('Forbidden');
+    }
+
+    const allowed = await hasPermission(user, 'system_settings', requiredPermission);
+    if (!allowed) {
+      throw new Error(`Forbidden: insufficient permissions (${requiredPermission})`);
+    }
+
+    await assertTierAccess(TIER_FEATURES.INTEGRATIONS);
+
+    return handler(user, context as { tenant: string }, ...args);
+  });
+}
+
+function toErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export const getHuduKbSync = withHuduSettingsAccess(
+  'read',
+  async (
+    _user,
+    { tenant }
+  ): Promise<HuduKbSyncActionResult<{ settings: HuduKbSyncSettings; importedCount: number }>> => {
+    try {
+      const { knex } = await createTenantKnex(tenant);
+      const settings = await getHuduKbSyncSettings(knex, tenant);
+      const imported = await listMappedHuduArticleIds(knex, tenant);
+      return { success: true, data: { settings, importedCount: imported.size } };
+    } catch (error) {
+      logger.error('[HuduKbSyncActions] getHuduKbSync failed', { tenant, error: toErrorMessage(error) });
+      return {
+        success: false,
+        error: huduActionErrorMessage(error, 'Unable to load the Hudu knowledge base settings. Please try again.'),
+      };
+    }
+  }
+);
+
+export const setHuduKbSync = withHuduSettingsAccess(
+  'update',
+  async (
+    _user,
+    { tenant },
+    input: Partial<HuduKbSyncSettings>
+  ): Promise<HuduKbSyncActionResult<{ settings: HuduKbSyncSettings }>> => {
+    try {
+      if (!input || typeof input !== 'object' || Array.isArray(input)) {
+        return { success: false, error: 'Knowledge base sync settings are required.' };
+      }
+      const { knex } = await createTenantKnex(tenant);
+      const settings = await setHuduKbSyncSettings(knex, tenant, input);
+      logger.info('[HuduKbSyncActions] kb sync saved', {
+        tenant,
+        enabled: settings.enabled,
+        direction: settings.direction,
+      });
+      return { success: true, data: { settings } };
+    } catch (error) {
+      logger.error('[HuduKbSyncActions] setHuduKbSync failed', { tenant, error: toErrorMessage(error) });
+      return {
+        success: false,
+        error: huduActionErrorMessage(error, 'Unable to save the Hudu knowledge base settings. Please try again.'),
+      };
+    }
+  }
+);
+
+/** Hudu article ids already imported — drives the Documents tab "Imported" badge. */
+export const listImportedHuduArticleIds = withHuduSettingsAccess(
+  'read',
+  async (_user, { tenant }): Promise<HuduKbSyncActionResult<{ articleIds: string[] }>> => {
+    try {
+      const { knex } = await createTenantKnex(tenant);
+      const ids = await listMappedHuduArticleIds(knex, tenant);
+      return { success: true, data: { articleIds: [...ids] } };
+    } catch (error) {
+      logger.error('[HuduKbSyncActions] listImportedHuduArticleIds failed', {
+        tenant,
+        error: toErrorMessage(error),
+      });
+      return {
+        success: false,
+        error: huduActionErrorMessage(error, 'Unable to load the imported Hudu articles. Please try again.'),
+      };
+    }
+  }
+);
+
+export const listHuduKbMappings = withHuduSettingsAccess(
+  'read',
+  async (_user, { tenant }): Promise<HuduKbSyncActionResult<{ mappings: HuduKbMappingView[] }>> => {
+    try {
+      const { knex } = await createTenantKnex(tenant);
+      const rows = await getHuduKbMappingRows(knex, tenant);
+      const mappings: HuduKbMappingView[] = rows.map((row) => ({
+        mapping_id: row.id,
+        document_id: row.alga_entity_id,
+        document_name: row.document_name ?? null,
+        hudu_article_id: row.external_entity_id,
+        hudu_article_name: row.metadata?.hudu_article_name ?? null,
+        realm: row.external_realm_id ?? null,
+        url: row.metadata?.url ?? null,
+        stale: row.metadata?.stale === true,
+        conflict: row.metadata?.conflict === true,
+        last_synced_at: row.last_synced_at ? new Date(row.last_synced_at).toISOString() : null,
+      }));
+      return { success: true, data: { mappings } };
+    } catch (error) {
+      logger.error('[HuduKbSyncActions] listHuduKbMappings failed', { tenant, error: toErrorMessage(error) });
+      return {
+        success: false,
+        error: huduActionErrorMessage(error, 'Unable to load the Hudu knowledge base links. Please try again.'),
+      };
+    }
+  }
+);
+
+export const clearHuduKbMapping = withHuduSettingsAccess(
+  'update',
+  async (
+    _user,
+    { tenant },
+    input: { mappingId?: string; documentId?: string }
+  ): Promise<HuduKbSyncActionResult<{ cleared: number }>> => {
+    try {
+      if (!input?.mappingId && !input?.documentId) {
+        return { success: false, error: 'A mapping id or document id is required.' };
+      }
+      const { knex } = await createTenantKnex(tenant);
+      const cleared = await clearHuduKbMappingRow(knex, tenant, {
+        ...(input.mappingId ? { mappingId: input.mappingId } : {}),
+        ...(input.documentId ? { documentId: input.documentId } : {}),
+      });
+      return { success: true, data: { cleared } };
+    } catch (error) {
+      logger.error('[HuduKbSyncActions] clearHuduKbMapping failed', { tenant, error: toErrorMessage(error) });
+      return {
+        success: false,
+        error: huduActionErrorMessage(error, 'Unable to clear the Hudu knowledge base link. Please try again.'),
+      };
+    }
+  }
+);
+
+/** Run the KB sync for one mapped client, or for the central KB (clientId omitted). */
+export const syncHuduClientKb = withHuduSettingsAccess(
+  'update',
+  async (
+    user,
+    { tenant },
+    input?: { clientId?: string | null }
+  ): Promise<HuduKbSyncActionResult<HuduKbSyncResult>> => {
+    try {
+      const result = await syncHuduKbRealmCore(tenant, user.user_id, input?.clientId ?? null);
+      return { success: true, data: result };
+    } catch (error) {
+      logger.error('[HuduKbSyncActions] syncHuduClientKb failed', { tenant, error: toErrorMessage(error) });
+      return {
+        success: false,
+        error: huduActionErrorMessage(error, 'Unable to sync the Hudu knowledge base. Please try again.'),
+      };
+    }
+  }
+);
+
+/** Run the KB sync for every mapped client (assets and contacts untouched). */
+export const syncAllHuduKb = withHuduSettingsAccess(
+  'update',
+  async (user, { tenant }): Promise<HuduKbSyncActionResult<HuduTenantSyncSummary>> => {
+    try {
+      const summary = await runHuduTenantSync(tenant, {
+        importNew: false,
+        actorUserId: user.user_id,
+        phases: { assets: false, contacts: false, kb: true },
+      });
+      return { success: true, data: summary };
+    } catch (error) {
+      logger.error('[HuduKbSyncActions] syncAllHuduKb failed', { tenant, error: toErrorMessage(error) });
+      return {
+        success: false,
+        error: huduActionErrorMessage(error, 'Unable to sync the Hudu knowledge base. Please try again.'),
+      };
+    }
+  }
+);

@@ -16,6 +16,21 @@ const getHuduCompanyMappingRowsMock = vi.fn();
 const importUnmatchedCoreMock = vi.fn();
 const syncCoreMock = vi.fn();
 const setSyncRunStateMock = vi.fn();
+const resolveContactConfigMock = vi.fn();
+const contactCoreMock = vi.fn();
+const resolveKbConfigMock = vi.fn();
+const kbCoreMock = vi.fn();
+
+/** A contact/KB phase config with the phase switched off (the default). */
+const disabledContactConfig = {
+  settings: { enabled: false, direction: 'push', layout_ids: [], field_map: {}, deactivation: 'mirror', conflict_winner: 'alga' },
+  layoutIds: [],
+  baseUrl: null,
+};
+const disabledKbConfig = {
+  settings: { enabled: false, direction: 'pull', include_central: false, include_drafts: false, push_unmapped: false, conflict_winner: 'alga' },
+  baseUrl: null,
+};
 
 // users-table lookup for the audit-user resolver
 let internalUsers: Array<{ user_id: string }> = [];
@@ -43,6 +58,16 @@ vi.mock('@ee/lib/integrations/hudu/assetImportCore', () => ({
 vi.mock('@ee/lib/integrations/hudu/assetSyncCore', () => ({
   syncHuduClientAssetsCore: syncCoreMock,
 }));
+vi.mock('@ee/lib/integrations/hudu/contactSyncCore', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  resolveContactSyncConfig: resolveContactConfigMock,
+  syncHuduClientContactsCore: contactCoreMock,
+}));
+vi.mock('@ee/lib/integrations/hudu/kbSyncCore', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  resolveKbSyncConfig: resolveKbConfigMock,
+  syncHuduKbRealmCore: kbCoreMock,
+}));
 vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   setHuduSyncRunState: setSyncRunStateMock,
@@ -67,6 +92,33 @@ beforeEach(() => {
   });
   syncCoreMock.mockResolvedValue({ state: 'ok', updated: 1, unchanged: 0, stale: 0, rmmSkipped: 0, syncedAt: 'x' });
   setSyncRunStateMock.mockResolvedValue(undefined);
+  resolveContactConfigMock.mockResolvedValue(disabledContactConfig);
+  resolveKbConfigMock.mockResolvedValue(disabledKbConfig);
+  contactCoreMock.mockResolvedValue({
+    state: 'ok',
+    syncedAt: 'x',
+    created: 1,
+    updated: 2,
+    pushedCreated: 3,
+    pushedUpdated: 0,
+    skipped: 0,
+    entraSkipped: 1,
+    stale: 1,
+    conflicts: 1,
+    failed: 0,
+  });
+  kbCoreMock.mockResolvedValue({
+    state: 'ok',
+    syncedAt: 'x',
+    created: 2,
+    updated: 0,
+    pushedCreated: 0,
+    pushedUpdated: 1,
+    skipped: 0,
+    stale: 0,
+    conflicts: 0,
+    failed: 0,
+  });
 });
 
 describe('runHuduTenantSync', () => {
@@ -145,5 +197,136 @@ describe('runHuduTenantSync', () => {
     expect(summary.errors[0]).toMatch(/No tenant user/);
     const last = setSyncRunStateMock.mock.calls.at(-1)?.[2];
     expect(last.status).toBe('error');
+  });
+});
+
+describe('runHuduTenantSync: Phase 3 contact + KB phases', () => {
+  it('runs neither phase while both settings blocks are disabled', async () => {
+    const { runHuduTenantSync } = await loadTenantSync();
+
+    const summary = await runHuduTenantSync(TENANT, { importNew: false, actorUserId: 'clicker' });
+
+    expect(contactCoreMock).not.toHaveBeenCalled();
+    expect(kbCoreMock).not.toHaveBeenCalled();
+    // Absent (not zeroed) counters: the UI distinguishes "did not run".
+    expect(summary.contacts).toBeUndefined();
+    expect(summary.kb).toBeUndefined();
+  });
+
+  it('runs the contact phase per client and accumulates its counters', async () => {
+    resolveContactConfigMock.mockResolvedValue({
+      settings: { ...disabledContactConfig.settings, enabled: true, layout_ids: [21] },
+      layoutIds: [21],
+      baseUrl: null,
+    });
+    const { runHuduTenantSync } = await loadTenantSync();
+
+    const summary = await runHuduTenantSync(TENANT, { importNew: false, actorUserId: 'clicker' });
+
+    expect(contactCoreMock).toHaveBeenCalledTimes(2);
+    expect(contactCoreMock).toHaveBeenCalledWith(TENANT, 'clicker', CLIENT_A, {
+      config: expect.objectContaining({ layoutIds: [21] }),
+    });
+    expect(summary.contacts).toMatchObject({
+      created: 2,
+      updated: 4,
+      pushedCreated: 6,
+      entraSkipped: 2,
+      conflicts: 2,
+    });
+    // Contact staleness rolls into the run-wide stale count too.
+    expect(summary.stale).toBe(2);
+  });
+
+  it('skips the contact phase when it is enabled but no layout is designated', async () => {
+    resolveContactConfigMock.mockResolvedValue({
+      settings: { ...disabledContactConfig.settings, enabled: true },
+      layoutIds: [],
+      baseUrl: null,
+    });
+    const { runHuduTenantSync } = await loadTenantSync();
+
+    const summary = await runHuduTenantSync(TENANT, { importNew: false, actorUserId: 'clicker' });
+
+    expect(contactCoreMock).not.toHaveBeenCalled();
+    expect(summary.contacts).toBeUndefined();
+  });
+
+  it('runs the KB phase per client, plus once for the central KB when opted in', async () => {
+    resolveKbConfigMock.mockResolvedValue({
+      settings: { ...disabledKbConfig.settings, enabled: true, include_central: true },
+      baseUrl: null,
+    });
+    const { runHuduTenantSync } = await loadTenantSync();
+
+    const summary = await runHuduTenantSync(TENANT, { importNew: false, actorUserId: 'clicker' });
+
+    expect(kbCoreMock).toHaveBeenCalledTimes(3); // 2 clients + the central realm
+    expect(kbCoreMock).toHaveBeenLastCalledWith(TENANT, 'clicker', null, expect.anything());
+    expect(summary.kb).toMatchObject({ created: 6, pushedUpdated: 3 });
+  });
+
+  it('does not touch the central KB when include_central is off', async () => {
+    resolveKbConfigMock.mockResolvedValue({
+      settings: { ...disabledKbConfig.settings, enabled: true },
+      baseUrl: null,
+    });
+    const { runHuduTenantSync } = await loadTenantSync();
+
+    await runHuduTenantSync(TENANT, { importNew: false, actorUserId: 'clicker' });
+
+    expect(kbCoreMock).toHaveBeenCalledTimes(2);
+    expect(kbCoreMock.mock.calls.every((call) => call[2] !== null)).toBe(true);
+  });
+
+  it('records a phase error per client without aborting the run', async () => {
+    resolveContactConfigMock.mockResolvedValue({
+      settings: { ...disabledContactConfig.settings, enabled: true, layout_ids: [21] },
+      layoutIds: [21],
+      baseUrl: null,
+    });
+    contactCoreMock
+      .mockResolvedValueOnce({ state: 'error', error: 'Hudu rate limit exceeded (429).' })
+      .mockResolvedValueOnce({
+        state: 'ok',
+        syncedAt: 'x',
+        created: 1,
+        updated: 0,
+        pushedCreated: 0,
+        pushedUpdated: 0,
+        skipped: 0,
+        entraSkipped: 0,
+        stale: 0,
+        conflicts: 0,
+        failed: 0,
+      });
+    const { runHuduTenantSync } = await loadTenantSync();
+
+    const summary = await runHuduTenantSync(TENANT, { importNew: false, actorUserId: 'clicker' });
+
+    expect(summary.errors.some((error) => error.includes('contacts:'))).toBe(true);
+    expect(summary.contacts).toMatchObject({ created: 1 });
+    expect(setSyncRunStateMock.mock.calls.at(-1)?.[2].status).toBe('completed');
+  });
+
+  it('the phases option runs contacts alone, leaving assets untouched', async () => {
+    resolveContactConfigMock.mockResolvedValue({
+      settings: { ...disabledContactConfig.settings, enabled: true, layout_ids: [21] },
+      layoutIds: [21],
+      baseUrl: null,
+    });
+    const { runHuduTenantSync } = await loadTenantSync();
+
+    await runHuduTenantSync(TENANT, {
+      importNew: true,
+      actorUserId: 'clicker',
+      phases: { assets: false, contacts: true, kb: false },
+    });
+
+    expect(importUnmatchedCoreMock).not.toHaveBeenCalled();
+    expect(syncCoreMock).not.toHaveBeenCalled();
+    expect(contactCoreMock).toHaveBeenCalledTimes(2);
+    // The KB config is not even read when the phase is switched off.
+    expect(resolveKbConfigMock).not.toHaveBeenCalled();
   });
 });

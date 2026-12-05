@@ -23,6 +23,29 @@ export async function listHuduAutoSyncTenants(_db: unknown): Promise<Array<{ ten
   return [];
 }
 
+export interface HuduContactSyncCounts {
+  created: number;
+  updated: number;
+  pushedCreated: number;
+  pushedUpdated: number;
+  skipped: number;
+  entraSkipped: number;
+  stale: number;
+  conflicts: number;
+  failed: number;
+}
+
+export interface HuduKbSyncCounts {
+  created: number;
+  updated: number;
+  pushedCreated: number;
+  pushedUpdated: number;
+  skipped: number;
+  stale: number;
+  conflicts: number;
+  failed: number;
+}
+
 export interface HuduTenantSyncSummary {
   sync_type: 'import' | 'sync';
   started_at: string;
@@ -34,11 +57,14 @@ export interface HuduTenantSyncSummary {
   items_failed: number;
   stale: number;
   errors: string[];
+  contacts?: HuduContactSyncCounts;
+  kb?: HuduKbSyncCounts;
 }
 
 export interface RunHuduTenantSyncOptions {
   importNew: boolean;
   actorUserId?: string;
+  phases?: { assets?: boolean; contacts?: boolean; kb?: boolean };
 }
 
 export async function runHuduTenantSync(

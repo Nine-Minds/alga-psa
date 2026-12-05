@@ -23,6 +23,14 @@ import { getHuduCompanyMappingRows } from './companyMapping';
 import { importUnmatchedHuduAssetsCore } from './assetImportCore';
 import type { HuduAssetBulkImportSummary } from './assetImportCore';
 import { syncHuduClientAssetsCore } from './assetSyncCore';
+import {
+  emptyContactSyncCounts,
+  resolveContactSyncConfig,
+  syncHuduClientContactsCore,
+} from './contactSyncCore';
+import type { HuduContactSyncCounts } from './contactSyncCore';
+import { emptyKbSyncCounts, resolveKbSyncConfig, syncHuduKbRealmCore } from './kbSyncCore';
+import type { HuduKbSyncCounts } from './kbSyncCore';
 
 export interface HuduAutoSyncDesiredState {
   isActive: boolean;
@@ -57,6 +65,10 @@ export interface HuduTenantSyncSummary {
   items_failed: number;
   stale: number;
   errors: string[];
+  /** Phase 3: present only when the contact phase ran (settings.contact_sync.enabled). */
+  contacts?: HuduContactSyncCounts;
+  /** Phase 3: present only when the KB phase ran (settings.kb_sync.enabled). */
+  kb?: HuduKbSyncCounts;
 }
 
 export interface RunHuduTenantSyncOptions {
@@ -64,6 +76,32 @@ export interface RunHuduTenantSyncOptions {
   importNew: boolean;
   /** Asset audit actor. Manual path passes the clicking user; omit to resolve one. */
   actorUserId?: string;
+  /**
+   * Phase 3: skip the asset phase and run only the contact/KB phases. Used by
+   * the manual "sync contacts"/"sync KB" buttons so an admin can exercise one
+   * entity type without touching assets.
+   */
+  phases?: { assets?: boolean; contacts?: boolean; kb?: boolean };
+}
+
+function phaseEnabled(options: RunHuduTenantSyncOptions, phase: 'assets' | 'contacts' | 'kb'): boolean {
+  return options.phases?.[phase] ?? true;
+}
+
+/**
+ * Add every numeric counter from `source` into `target`, keyed by the target's
+ * own fields. Read through a permissive view: the per-phase count types are
+ * closed interfaces, which TS will not treat as an index signature.
+ */
+function accumulate(target: object, source: object): void {
+  const to = target as Record<string, number>;
+  const from = source as Record<string, unknown>;
+  for (const key of Object.keys(to)) {
+    const value = from[key];
+    if (typeof value === 'number') {
+      to[key] += value;
+    }
+  }
 }
 
 /**
@@ -132,10 +170,22 @@ export async function runHuduTenantSync(
     const mappingRows = await getHuduCompanyMappingRows(knex, tenant);
     summary.clients = mappingRows.length;
 
+    // Phase 3: resolve the contact/KB settings ONCE per run — the per-client
+    // cores take the config so a 200-client tenant does not re-read the
+    // integration row 400 times.
+    const contactConfig = phaseEnabled(options, 'contacts')
+      ? await resolveContactSyncConfig(knex, tenant)
+      : null;
+    const kbConfig = phaseEnabled(options, 'kb') ? await resolveKbSyncConfig(knex, tenant) : null;
+    const runContacts = contactConfig?.settings.enabled === true && contactConfig.layoutIds.length > 0;
+    const runKb = kbConfig?.settings.enabled === true;
+    if (runContacts) summary.contacts = emptyContactSyncCounts();
+    if (runKb) summary.kb = emptyKbSyncCounts();
+
     for (const mapping of mappingRows) {
       const clientId = mapping.alga_entity_id;
 
-      if (options.importNew) {
+      if (options.importNew && phaseEnabled(options, 'assets')) {
         const imp = await importUnmatchedHuduAssetsCore(tenant, actorUserId, clientId);
         // EE tsconfig doesn't narrow the discriminated union on `.success`, so
         // read both result shapes (data on success, partial on failure) through
@@ -157,12 +207,48 @@ export async function runHuduTenantSync(
         }
       }
 
-      const syn = await syncHuduClientAssetsCore(tenant, actorUserId, clientId);
-      if (syn.state === 'ok') {
-        summary.items_updated += syn.updated;
-        summary.stale += syn.stale;
-      } else if (syn.state === 'error') {
-        summary.errors.push(`${clientId}: ${syn.error}`);
+      if (phaseEnabled(options, 'assets')) {
+        const syn = await syncHuduClientAssetsCore(tenant, actorUserId, clientId);
+        if (syn.state === 'ok') {
+          summary.items_updated += syn.updated;
+          summary.stale += syn.stale;
+        } else if (syn.state === 'error') {
+          summary.errors.push(`${clientId}: ${syn.error}`);
+        }
+      }
+
+      if (runContacts && contactConfig && summary.contacts) {
+        const contactRun = await syncHuduClientContactsCore(tenant, actorUserId, clientId, {
+          config: contactConfig,
+        });
+        if (contactRun.state === 'ok') {
+          accumulate(summary.contacts, contactRun);
+          summary.stale += contactRun.stale;
+        } else if (contactRun.state === 'error') {
+          summary.errors.push(`${clientId} contacts: ${contactRun.error}`);
+        }
+      }
+
+      if (runKb && kbConfig && summary.kb) {
+        const kbRun = await syncHuduKbRealmCore(tenant, actorUserId, clientId, { config: kbConfig });
+        if (kbRun.state === 'ok') {
+          accumulate(summary.kb, kbRun);
+          summary.stale += kbRun.stale;
+        } else if (kbRun.state === 'error') {
+          summary.errors.push(`${clientId} kb: ${kbRun.error}`);
+        }
+      }
+    }
+
+    // The central (no-company) Hudu KB is not a client, so it runs once outside
+    // the per-client loop.
+    if (runKb && kbConfig?.settings.include_central && summary.kb) {
+      const centralRun = await syncHuduKbRealmCore(tenant, actorUserId, null, { config: kbConfig });
+      if (centralRun.state === 'ok') {
+        accumulate(summary.kb, centralRun);
+        summary.stale += centralRun.stale;
+      } else if (centralRun.state === 'error') {
+        summary.errors.push(`central kb: ${centralRun.error}`);
       }
     }
 
@@ -186,6 +272,8 @@ export async function runHuduTenantSync(
       skipped: summary.items_skipped,
       failed: summary.items_failed,
       errors: summary.errors.length,
+      contacts: summary.contacts,
+      kb: summary.kb,
     });
 
     return summary;
