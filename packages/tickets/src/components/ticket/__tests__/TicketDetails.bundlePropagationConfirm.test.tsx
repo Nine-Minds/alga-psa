@@ -10,6 +10,7 @@ import { entryLayoutBootstrap } from './entryLayoutBootstrap';
 const checkTicketClosureMock = vi.fn();
 const previewBundlePropagationMock = vi.fn();
 const addTicketCommentWithCacheMock = vi.fn();
+const resolveTicketWithCommentMock = vi.fn();
 const updateTicketWithCacheMock = vi.fn();
 const findBoardByIdMock = vi.fn();
 const getTicketByIdMock = vi.fn();
@@ -105,6 +106,7 @@ vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
     id,
     onConfirm,
     onCancel,
+    onClose,
     thirdButtonLabel,
     isConfirming,
     confirmLabel,
@@ -113,6 +115,7 @@ vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
     id?: string;
     onConfirm?: () => unknown;
     onCancel?: () => unknown;
+    onClose?: () => unknown;
     thirdButtonLabel?: string;
     isConfirming?: boolean;
     confirmLabel?: string;
@@ -133,6 +136,9 @@ vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
             {thirdButtonLabel}
           </button>
         ) : null}
+        <button type="button" id={`${id}-dismiss`} onClick={() => void onClose?.()}>
+          Dismiss
+        </button>
       </div>
     );
   },
@@ -257,6 +263,7 @@ vi.mock('../../../actions/clientLookupActions', () => ({
 vi.mock('../../../actions/optimizedTicketActions', () => ({
   updateTicketWithCache: (...args: unknown[]) => updateTicketWithCacheMock(...args),
   addTicketCommentWithCache: (...args: unknown[]) => addTicketCommentWithCacheMock(...args),
+  resolveTicketWithComment: (...args: unknown[]) => resolveTicketWithCommentMock(...args),
 }));
 
 vi.mock('../../../actions/ticketActions', () => ({
@@ -415,7 +422,8 @@ describe('TicketDetails bundle propagation confirmation', () => {
       failures: [],
       canOverride: false,
     });
-    addTicketCommentWithCacheMock.mockResolvedValue('success');
+    addTicketCommentWithCacheMock.mockResolvedValue({ comment_id: 'comment-1' });
+    resolveTicketWithCommentMock.mockResolvedValue('success');
     updateTicketWithCacheMock.mockResolvedValue('success');
     previewBundlePropagationMock.mockResolvedValue({
       mode: 'sync_updates',
@@ -458,11 +466,34 @@ describe('TicketDetails bundle propagation confirmation', () => {
     fireEvent.click(confirmButton);
 
     await waitFor(() => {
-      expect(updateTicketWithCacheMock).toHaveBeenCalledWith(
+      expect(resolveTicketWithCommentMock).toHaveBeenCalledWith(
         'ticket-1',
-        { status_id: 'status-closed' },
+        'status-closed',
+        expect.objectContaining({ isInternal: false }),
         expect.objectContaining({ propagateToChildren: true }),
       );
     });
+  });
+
+  it('does not save a resolution when bundle propagation is cancelled', async () => {
+    render(
+      <TicketDetails
+        bootstrap={entryLayoutBootstrap}
+        initialTicket={baseTicket}
+        initialBoard={board}
+        statusOptions={statusOptions}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'open-resolve-close' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'confirm-resolution' }));
+    const cancel = await waitFor(() => {
+      const el = document.getElementById('bundle-status-propagation-dialog-dismiss');
+      if (!el) throw new Error('propagation cancel not rendered');
+      return el;
+    });
+    fireEvent.click(cancel);
+    await waitFor(() => expect(document.getElementById('bundle-status-propagation-dialog-dismiss')).toBeNull());
+    expect(resolveTicketWithCommentMock).not.toHaveBeenCalled();
+    expect(addTicketCommentWithCacheMock).not.toHaveBeenCalled();
   });
 });

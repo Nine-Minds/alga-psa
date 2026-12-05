@@ -12,9 +12,13 @@ const checkTicketClosureMock = vi.fn();
 const deleteTicketMock = vi.fn();
 const addTicketResourceMock = vi.fn();
 const addTicketCommentWithCacheMock = vi.fn();
+const resolveTicketWithCommentMock = vi.fn();
 const closeDrawerMock = vi.fn();
 const callOrder: string[] = [];
 let resolutionConfirm: ((...args: any[]) => Promise<boolean>) | null = null;
+let resolutionDialogState: { isOpen: boolean; preserveDraftOnReopen?: boolean } | null = null;
+let submitComposer: ((...args: any[]) => Promise<boolean>) | null = null;
+let setComposerContent: ((content: any[]) => void) | null = null;
 const updateCommentMock = vi.fn();
 const findCommentByIdMock = vi.fn();
 const updateTicketMock = vi.fn();
@@ -110,11 +114,12 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 // The real dialog and select pull in Radix measurement APIs jsdom lacks; these
 // stand-ins keep the spec on the prompt's wiring.
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ id, isOpen, title, children }: { id?: string; isOpen?: boolean; title?: string; children?: React.ReactNode }) =>
+  Dialog: ({ id, isOpen, title, children, footer }: { id?: string; isOpen?: boolean; title?: string; children?: React.ReactNode; footer?: React.ReactNode }) =>
     isOpen ? (
       <div id={id}>
         <div>{title}</div>
         {children}
+        {footer}
       </div>
     ) : null,
   DialogContent: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
@@ -260,6 +265,7 @@ vi.mock('../../../actions/clientLookupActions', () => ({
 vi.mock('../../../actions/optimizedTicketActions', () => ({
   updateTicketWithCache: (...args: unknown[]) => updateTicketWithCacheMock(...args),
   addTicketCommentWithCache: (...args: unknown[]) => addTicketCommentWithCacheMock(...args),
+  resolveTicketWithComment: (...args: unknown[]) => resolveTicketWithCommentMock(...args),
 }));
 
 vi.mock('../../../actions/ticketActions', () => ({
@@ -298,8 +304,13 @@ vi.mock('../AgentScheduleDrawer', () => ({ __esModule: true, default: () => <div
 vi.mock('../TicketNavigation', () => ({ __esModule: true, default: () => <div data-testid="ticket-navigation" /> }));
 vi.mock('../TicketResolutionDialog', () => ({
   __esModule: true,
-  default: ({ onConfirm }: { onConfirm: (...args: any[]) => Promise<boolean> }) => {
+  default: ({ onConfirm, isOpen, preserveDraftOnReopen }: {
+    onConfirm: (...args: any[]) => Promise<boolean>;
+    isOpen: boolean;
+    preserveDraftOnReopen?: boolean;
+  }) => {
     resolutionConfirm = onConfirm;
+    resolutionDialogState = { isOpen, preserveDraftOnReopen };
     return null;
   },
 }));
@@ -324,7 +335,17 @@ vi.mock('../TicketLiveProvider', () => ({
 vi.mock('../../TicketOriginBadge', () => ({ __esModule: true, default: () => <div data-testid="origin-badge" /> }));
 vi.mock('@alga-psa/ui/components/BackNav', () => ({ __esModule: true, default: () => <div data-testid="back-nav" /> }));
 
-vi.mock('../TicketConversation', () => ({ __esModule: true, default: () => <div data-testid="ticket-conversation" /> }));
+vi.mock('../TicketConversation', () => ({
+  __esModule: true,
+  default: ({ onAddNewComment, onNewCommentContentChange }: {
+    onAddNewComment: (...args: any[]) => Promise<boolean>;
+    onNewCommentContentChange: (content: any[]) => void;
+  }) => {
+    submitComposer = onAddNewComment;
+    setComposerContent = onNewCommentContentChange;
+    return <div data-testid="ticket-conversation" />;
+  },
+}));
 
 const baseTicket = {
   ticket_id: 'ticket-1',
@@ -394,11 +415,15 @@ describe('TicketDetails onSaved notifications (activity list refresh)', () => {
     vi.clearAllMocks();
     callOrder.length = 0;
     resolutionConfirm = null;
+    resolutionDialogState = null;
+    submitComposer = null;
+    setComposerContent = null;
     findBoardByIdMock.mockResolvedValue(board);
     getTicketByIdMock.mockResolvedValue(baseTicket);
     updateTicketMock.mockResolvedValue('success');
     updateTicketWithCacheMock.mockResolvedValue('success');
-    addTicketCommentWithCacheMock.mockResolvedValue('success');
+    addTicketCommentWithCacheMock.mockResolvedValue({ comment_id: 'comment-1' });
+    resolveTicketWithCommentMock.mockResolvedValue('success');
     addTicketResourceMock.mockResolvedValue({ assignment_id: 'as-1', assigned_to: 'agent-1' });
     deleteTicketMock.mockResolvedValue({ success: true });
     closeDrawerMock.mockImplementation(() => { callOrder.push('closeDrawer'); });
@@ -422,15 +447,18 @@ describe('TicketDetails onSaved notifications (activity list refresh)', () => {
   it('fires onSaved after a successful resolve-and-close', async () => {
     const onSaved = renderDetails();
     expect(await resolveAndClose()).toBe(true);
-    expect(updateTicketWithCacheMock).toHaveBeenCalledWith(
+    expect(resolveTicketWithCommentMock).toHaveBeenCalledWith(
       'ticket-1',
-      { status_id: 'status-closed' },
+      'status-closed',
+      expect.objectContaining({ content: JSON.stringify(resolutionBlocks), isInternal: false }),
       expect.anything(),
     );
+    expect(addTicketCommentWithCacheMock).not.toHaveBeenCalled();
+    expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
     expect(onSaved).toHaveBeenCalledTimes(1);
   });
 
-  it('fires onSaved when the resolution comment saved but close rules blocked the status write', async () => {
+  it('keeps the resolution unsaved when close rules block the status write', async () => {
     checkTicketClosureMock.mockResolvedValue({
       wouldClose: true,
       allowed: false,
@@ -438,17 +466,92 @@ describe('TicketDetails onSaved notifications (activity list refresh)', () => {
       canOverride: true,
     });
     const onSaved = renderDetails();
-    expect(await resolveAndClose()).toBe(true);
+    await waitFor(() => expect(resolutionConfirm).toBeTruthy());
+    let pending!: Promise<boolean>;
+    act(() => { pending = resolutionConfirm!('status-closed', resolutionBlocks, noSuppression, false); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await act(async () => { expect(await pending).toBe(false); });
+    expect(resolveTicketWithCommentMock).not.toHaveBeenCalled();
     expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
-    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it('does not fire onSaved when the resolution comment itself failed to save', async () => {
-    addTicketCommentWithCacheMock.mockRejectedValue(new Error('boom'));
+  it('does not fire onSaved when the atomic resolve-and-close fails', async () => {
+    resolveTicketWithCommentMock.mockRejectedValue(new Error('boom'));
     const onSaved = renderDetails();
     expect(await resolveAndClose()).toBe(false);
     expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
     expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it('lets a staged resolution satisfy the resolution close rule', async () => {
+    checkTicketClosureMock.mockResolvedValue({
+      wouldClose: true,
+      allowed: false,
+      failures: [{ rule: 'resolution_comment', message: 'Resolution required' }],
+      canOverride: false,
+    });
+    const onSaved = renderDetails();
+    expect(await resolveAndClose()).toBe(true);
+    expect(resolveTicketWithCommentMock).toHaveBeenCalledTimes(1);
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('submits the staged resolution atomically when a blocked close is overridden', async () => {
+    checkTicketClosureMock.mockResolvedValue({
+      wouldClose: true,
+      allowed: false,
+      failures: [{ rule: 'checklist_incomplete', message: 'Checklist incomplete' }],
+      canOverride: true,
+    });
+    const onSaved = renderDetails();
+    await waitFor(() => expect(resolutionConfirm).toBeTruthy());
+    let pending!: Promise<boolean>;
+    act(() => { pending = resolutionConfirm!('status-closed', resolutionBlocks, noSuppression, false); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Close anyway' }));
+    await act(async () => { expect(await pending).toBe(true); });
+    await waitFor(() => expect(resolveTicketWithCommentMock).toHaveBeenCalledWith(
+      'ticket-1',
+      'status-closed',
+      expect.objectContaining({ content: JSON.stringify(resolutionBlocks) }),
+      expect.objectContaining({ overrideCloseRules: true }),
+    ));
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('finishes the composer submission only after a blocked close is overridden', async () => {
+    checkTicketClosureMock.mockResolvedValue({
+      wouldClose: true,
+      allowed: false,
+      failures: [{ rule: 'checklist_incomplete', message: 'Checklist incomplete' }],
+      canOverride: true,
+    });
+    const onSaved = renderDetails();
+    await waitFor(() => expect(setComposerContent).toBeTruthy());
+    act(() => { setComposerContent!(resolutionBlocks); });
+    let pending!: Promise<boolean>;
+    act(() => { pending = submitComposer!(false, true, 'status-closed'); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Close anyway' }));
+    await act(async () => { expect(await pending).toBe(true); });
+    expect(resolveTicketWithCommentMock).toHaveBeenCalledTimes(1);
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('retains the dialog draft when navigating to a blocking checklist', async () => {
+    checkTicketClosureMock.mockResolvedValue({
+      wouldClose: true,
+      allowed: false,
+      failures: [{ rule: 'checklist_incomplete', message: 'Checklist incomplete' }],
+      canOverride: false,
+    });
+    renderDetails();
+    await waitFor(() => expect(resolutionConfirm).toBeTruthy());
+    let pending!: Promise<boolean>;
+    act(() => { pending = resolutionConfirm!('status-closed', resolutionBlocks, noSuppression, false); });
+    fireEvent.click(await screen.findByRole('button', { name: 'View checklist' }));
+    await act(async () => { expect(await pending).toBe(false); });
+    expect(resolutionDialogState).toMatchObject({ isOpen: false, preserveDraftOnReopen: true });
+    expect(resolveTicketWithCommentMock).not.toHaveBeenCalled();
   });
 
   // A resolution is optional: an empty editor closes the ticket without
