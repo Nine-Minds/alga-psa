@@ -26,7 +26,10 @@ import {
   clearDefaultPaymentMethod,
   resolvePaymentBillingProfileId,
 } from '@alga-psa/shared/billingClients/billingProfilePayments';
-import { whereInvoiceIsReceivable } from '@alga-psa/shared/billingClients/billingProfileAr';
+import {
+  whereInvoiceIsFinalized,
+  whereInvoiceIsReceivable,
+} from '@alga-psa/shared/billingClients/billingProfileAr';
 import { auditLog } from '../../logging/auditLog';
 import { InvoiceService } from './InvoiceService';
 
@@ -1394,11 +1397,15 @@ export class FinancialService extends BaseService<ITransaction> {
     const scopedDb = tenantDb(knex, tenant);
     let query = scopedDb.table('invoices as i');
     query = scopedDb.tenantJoin(query, 'clients as c', 'i.client_id', 'c.client_id')
-      .whereNotNull('i.finalized_at')
       .andWhere(function nonPrepayment(this: Knex.QueryBuilder) {
         this.whereNull('i.is_prepayment').orWhere('i.is_prepayment', false);
       });
     query = whereInvoiceIsReceivable(query, 'i');
+    // Finalized means stamped OR no longer a draft, the same rule the invoice
+    // tabs and the AR aging screen read. `finalized_at IS NOT NULL` alone hid
+    // every invoice finalized by a path that never stamped the column, so this
+    // endpoint answered 0 for clients that owe money.
+    query = whereInvoiceIsFinalized(query, 'i');
 
     if (clientId) {
       query = query.where('i.client_id', clientId);

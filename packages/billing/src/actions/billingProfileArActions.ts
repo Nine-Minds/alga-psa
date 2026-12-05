@@ -10,6 +10,7 @@ import {
   ageInvoicesByProfile,
   buildProfileStatement,
   summariseClientAr,
+  whereInvoiceIsFinalized,
   whereInvoiceIsReceivable,
   type ClientArSummary,
   type ProfileStatement,
@@ -72,9 +73,13 @@ export const getClientArSummary = withAuth(async (
     // applied credit, so without this it carries a full balance here while the
     // AR aging report leaves it out — one client, two different figures.
     whereInvoiceIsReceivable(query, 'i');
+    // Finalized means stamped OR no longer a draft — the rule the command
+    // centre's AR card and the AR aging report read. Taking `finalized_at` as
+    // the whole test left a client's per-profile balance at 0 while both of
+    // those surfaces, on the same invoices, showed the money owed.
+    whereInvoiceIsFinalized(query, 'i');
     const invoices = await query
       .where('i.client_id', clientId)
-      .whereNotNull('i.finalized_at')
       .andWhere(function nonPrepayment(this: Knex.QueryBuilder) {
         this.whereNull('i.is_prepayment').orWhere('i.is_prepayment', false);
       })

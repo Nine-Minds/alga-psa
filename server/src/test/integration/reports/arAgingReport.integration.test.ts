@@ -106,6 +106,8 @@ describe('AR aging report (real DB)', () => {
   let clientA: string;
   let clientB: string;
   let clientC: string;
+  /** Holds the invoices finalized without a `finalized_at` stamp. */
+  let clientD: string;
   /** A user a published bundle limits to clients A and B. */
   let restrictedUserId: string;
   let getArAgingReport: any;
@@ -123,6 +125,7 @@ describe('AR aging report (real DB)', () => {
     currency?: string;
     finalized?: boolean;
     finalizedAt?: string;
+    invoiceDate?: string;
     prepayment?: boolean;
     status?: string;
   }): Promise<string> {
@@ -133,7 +136,7 @@ describe('AR aging report (real DB)', () => {
       invoice_id: invoiceId,
       client_id: options.clientId,
       invoice_number: `AR-${options.key}`,
-      invoice_date: '2026-01-01T00:00:00Z',
+      invoice_date: options.invoiceDate ?? '2026-01-01T00:00:00Z',
       due_date: dueDaysPastDue(options.daysPastDue),
       subtotal: options.total,
       tax: 0,
@@ -177,10 +180,12 @@ describe('AR aging report (real DB)', () => {
     clientA = randomUUID();
     clientB = randomUUID();
     clientC = randomUUID();
+    clientD = randomUUID();
     await scopedDb.table('clients').insert([
       { tenant: tenantId, client_id: clientA, client_name: 'Aging Client A' },
       { tenant: tenantId, client_id: clientB, client_name: 'Aging Client B' },
       { tenant: tenantId, client_id: clientC, client_name: 'Aging Client C' },
+      { tenant: tenantId, client_id: clientD, client_name: 'Aging Client D' },
     ]);
 
     // Client A: one invoice on each side of every bucket boundary.
@@ -227,6 +232,28 @@ describe('AR aging report (real DB)', () => {
     // Client C: a second currency, which must never be added to client A's USD.
     await seedInvoice({ key: 'c-eur', clientId: clientC, daysPastDue: 45, total: 1500, currency: 'EUR' });
     await seedInvoice({ key: 'c-usd', clientId: clientC, daysPastDue: 45, total: 2500, currency: 'USD' });
+
+    // Client D: finalized invoices that carry NO `finalized_at` stamp. An
+    // invoice can leave draft by a path that never stamped the column — an
+    // import, a bulk status transition, a row older than the column — and is
+    // owed exactly the same. Reading `finalized_at IS NOT NULL` as the whole
+    // test dropped all three of these: the report said "No outstanding
+    // balances" for a client whose own AR card, from the same invoices, showed
+    // the money overdue.
+    await seedInvoice({ key: 'd-unstamped-95', clientId: clientD, daysPastDue: 95, total: 5000, finalized: false, status: 'Unpaid' });
+    await seedInvoice({ key: 'd-unstamped-sent', clientId: clientD, daysPastDue: 40, total: 10000, finalized: false, status: 'sent' });
+    await seedInvoice({ key: 'd-unstamped-overdue', clientId: clientD, daysPastDue: 95, total: 7500, finalized: false, status: 'overdue' });
+    // Unstamped and dated AFTER the as-of day: the as-of cut falls back to the
+    // invoice date, so this one is not a receivable on 30 June.
+    await seedInvoice({
+      key: 'd-unstamped-later',
+      clientId: clientD,
+      daysPastDue: -20,
+      total: 4444,
+      finalized: false,
+      status: 'sent',
+      invoiceDate: '2026-07-10T00:00:00Z',
+    });
 
     // A voided invoice. Voiding keeps finalized_at and the gross total and
     // zeroes credit_applied, and a void is refused once any payment exists, so
@@ -358,7 +385,43 @@ describe('AR aging report (real DB)', () => {
     expect(eur.clients).toHaveLength(1);
     expect(clientRow(report, 'USD', clientC).total).toBe(2500);
     // The USD section total is the sum of its own clients only.
-    expect(usdSection(report).total).toBe(28500 + 15000 + 2500);
+    expect(usdSection(report).total).toBe(28500 + 15000 + 2500 + 22500);
+  });
+
+  /**
+   * The defect this pins, caught in the browser: a tenant whose finalized
+   * invoices carry no `finalized_at` stamp — set by an import, a bulk status
+   * transition, or written before the column existed — read as having no
+   * receivables at all, on every as-of date, while the same client's command
+   * centre AR card showed the balance overdue. "Finalized" is the product's own
+   * rule, stamped OR no longer a draft, and all four AR readers now share it.
+   */
+  it('counts an invoice finalized without a finalized_at stamp', async () => {
+    const report = await getArAgingReport({ asOf: AS_OF });
+    const rowD = clientRow(report, 'USD', clientD);
+
+    expect(rowD).toBeDefined();
+    expect(rowD.buckets).toEqual({
+      current: 0,
+      d1To30: 0,
+      d31To60: 10000,          // the 40-day 'sent' invoice
+      d61To90: 0,
+      d90Plus: 5000 + 7500,    // the two 95-day 'Unpaid' / 'overdue' invoices
+    });
+    expect(rowD.total).toBe(22500);
+    expect(rowD.invoiceCount).toBe(3);
+    // Unstamped is not draft: a draft is unstamped AND still `status = 'draft'`.
+    expect(rowD.invoices.map((invoice: any) => invoice.invoiceNumber))
+      .not.toContain('AR-d-unstamped-later');
+
+    // The as-of cut uses the invoice date for an unstamped invoice, so the one
+    // dated 10 July joins the report only once the as-of date reaches it.
+    const later = await getArAgingReport({ asOf: '2026-07-31' });
+    const rowDLater = clientRow(later, 'USD', clientD);
+    const joined = rowDLater.invoices.find(
+      (invoice: any) => invoice.invoiceNumber === 'AR-d-unstamped-later');
+    expect(joined.balance).toBe(4444);
+    expect(joined.bucket).toBe('d1To30');
   });
 
   it('moves an invoice between buckets as the as-of date moves, and excludes later payments', async () => {
@@ -452,8 +515,9 @@ describe('AR aging report (real DB)', () => {
       section.clients.map((entry: any) => entry.clientId));
     expect(clientIds).toContain(clientA);
     expect(clientIds).toContain(clientB);
-    // Client C is outside the bundle's selected clients.
+    // Clients C and D are outside the bundle's selected clients.
     expect(clientIds).not.toContain(clientC);
+    expect(clientIds).not.toContain(clientD);
     // And the per-currency totals are of the narrowed rows only: client C held
     // the tenant's only EUR invoice, so that section is gone entirely.
     expect(report.sections.map((section: any) => section.currencyCode)).toEqual(['USD']);
@@ -493,6 +557,20 @@ describe('AR aging report (real DB)', () => {
       // Nothing of client A's has been paid or credited, so the endpoint and the
       // screen agree on what is owed even though they age it from different days.
       expect(rowA.total_outstanding).toBe(28500);
+    });
+
+    it('counts invoices finalized without a finalized_at stamp', async () => {
+      const service = new FinancialService();
+      const context = { userId, tenant: tenantId, user: currentUser };
+      const { runWithTenant } = await import('@alga-psa/db');
+      const response = await runWithTenant(tenantId, () => service.getAgingReport(clientD, context));
+      const row = response.data.clients.find((entry: any) => entry.client_id === clientD);
+
+      // All four of client D's invoices are unpaid and, today, past due. The
+      // endpoint has no as-of date, so the July-dated one counts here too.
+      expect(row.total_outstanding).toBe(5000 + 10000 + 7500 + 4444);
+      const buckets = row.current + row.days_30 + row.days_60 + row.days_90 + row.days_over_90;
+      expect(buckets).toBe(row.total_outstanding);
     });
 
     it('leaves a voided invoice out of the endpoint too', async () => {

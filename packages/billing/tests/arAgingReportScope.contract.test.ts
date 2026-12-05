@@ -31,7 +31,12 @@ describe('AR aging report access and scope contract', () => {
   });
 
   it('reads the canonical definition of an outstanding receivable', () => {
-    expect(source).toContain("whereNotNull('i.finalized_at')");
+    // "Finalized" is stamped OR no longer a draft, through the one shared
+    // helper. `finalized_at IS NOT NULL` on its own dropped every invoice
+    // finalized by a path that never stamped the column, which is how this
+    // report reported nothing owed for a client with three unpaid bills.
+    expect(source).toContain("whereInvoiceIsFinalized(query, 'i')");
+    expect(source).not.toContain("whereNotNull('i.finalized_at')");
     expect(source).toContain("this.whereNull('i.is_prepayment').orWhere('i.is_prepayment', false)");
     // A voided invoice keeps finalized_at and its gross total, so the net-of-
     // payments formula alone would dun the customer for it.
@@ -41,7 +46,11 @@ describe('AR aging report access and scope contract', () => {
     // 'completed' one, so filtering to 'completed' keeps refunded money as paid
     // and drops the invoice off the report the refund put back on it.
     expect(source).not.toMatch(/where\(\s*'status'/);
-    expect(source).toContain('i.finalized_at < ((?::date + 1)::timestamp AT TIME ZONE ?)');
+    // The as-of cut is on the day the invoice became a receivable: finalized
+    // when stamped, invoice_date (NOT NULL) otherwise, so an unstamped
+    // finalized invoice is aged rather than dropped by a NULL comparison.
+    expect(source).toContain(
+      '`${invoiceReceivableSinceSql(\'i\')} < ((?::date + 1)::timestamp AT TIME ZONE ?)`');
     expect(source).toContain('payment_date < ((?::date + 1)::timestamp AT TIME ZONE ?)');
     // The due date is read as the calendar day it is, not as a driver-parsed Date.
     expect(source).toContain("to_char(i.due_date, 'YYYY-MM-DD') as due_date");

@@ -12,7 +12,11 @@ import {
   reportingActionErrorFrom,
   type ReportingActionError,
 } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
-import { whereInvoiceIsReceivable } from '@alga-psa/shared/billingClients/billingProfileAr';
+import {
+  invoiceReceivableSinceSql,
+  whereInvoiceIsFinalized,
+  whereInvoiceIsReceivable,
+} from '@alga-psa/shared/billingClients/billingProfileAr';
 import {
   buildArAgingSections,
   type ArAgingCurrencySection,
@@ -111,11 +115,16 @@ async function loadAgeableInvoices(
   // A voided invoice keeps its finalized_at and its gross total, so without
   // this it would be reported, in a dunning column, as money still owed.
   whereInvoiceIsReceivable(query, 'i');
+  // "Finalized" is the product's definition — stamped OR no longer a draft —
+  // not `finalized_at IS NOT NULL`. The column alone dropped every invoice
+  // finalized by a path that never stamped it, which is what made this report
+  // claim a client with three unpaid bills owed nothing.
+  whereInvoiceIsFinalized(query, 'i');
 
   const invoices = (await query
-    .whereNotNull('i.finalized_at')
-    // An invoice finalized after the as-of date did not exist as a receivable then.
-    .whereRaw('i.finalized_at < ((?::date + 1)::timestamp AT TIME ZONE ?)', [asOf, timeZone])
+    // An invoice that became a receivable after the as-of date did not exist as
+    // one then; unstamped finalized invoices date from their invoice_date.
+    .whereRaw(`${invoiceReceivableSinceSql('i')} < ((?::date + 1)::timestamp AT TIME ZONE ?)`, [asOf, timeZone])
     .andWhere(function nonPrepayment(this: Knex.QueryBuilder) {
       this.whereNull('i.is_prepayment').orWhere('i.is_prepayment', false);
     })

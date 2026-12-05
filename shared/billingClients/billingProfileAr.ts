@@ -329,3 +329,34 @@ export function whereInvoiceIsReceivable<T extends Knex.QueryBuilder>(query: T, 
     [`${alias}.status`, ...AR_NON_RECEIVABLE_STATUSES],
   ) as T;
 }
+
+/**
+ * Adds "and it has been finalized" to an invoice query, on `alias`.
+ *
+ * `finalized_at IS NOT NULL` is NOT the rule. The product's own definition of a
+ * finalized invoice — the Drafts/Finalized tab queries (`invoiceQueries`), the
+ * client command centre's AR card, the client timeline, the sales-order link —
+ * is "stamped, OR no longer a draft", because an invoice can leave draft by
+ * paths that never stamped the column (imports, bulk status transitions, rows
+ * that predate it) and is owed all the same. A draft is the narrow case:
+ * unstamped AND still `status = 'draft'`.
+ *
+ * Reading the column alone is how the AR aging report came to say "No
+ * outstanding balances" for a client whose own AR card, built from the very
+ * same three unpaid invoices, showed $225 overdue.
+ */
+export function whereInvoiceIsFinalized<T extends Knex.QueryBuilder>(query: T, alias = 'i'): T {
+  return query.where(function finalizedInvoice(this: Knex.QueryBuilder) {
+    this.whereNotNull(`${alias}.finalized_at`).orWhereNot(`${alias}.status`, 'draft');
+  }) as T;
+}
+
+/**
+ * SQL for the instant an invoice became a receivable, for an as-of cut.
+ *
+ * `finalized_at` when it is there; otherwise `invoice_date` (NOT NULL), the day
+ * the receivable itself is dated — so an unstamped finalized invoice is aged
+ * from a real date rather than being dropped by a NULL comparison.
+ */
+export const invoiceReceivableSinceSql = (alias = 'i'): string =>
+  `coalesce(${alias}.finalized_at, ${alias}.invoice_date)`;
