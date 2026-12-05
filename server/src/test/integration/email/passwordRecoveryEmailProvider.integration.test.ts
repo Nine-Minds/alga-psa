@@ -36,8 +36,7 @@
  *
  *  9. Token lifecycle: a token redeems once; a newer request, a password change
  *     by any path, or a policy refusal (which leaves it unspent) govern it; a
- *     token row can only act on a user inside its own tenant; a legacy JWT that
- *     matches users in two tenants is refused.
+ *     token row can only act on a user inside its own tenant; any legacy JWT (ambiguous or not, any signing key) is refused.
  *
  * The only mocked seams are the application logger (to inspect diagnostics)
  * and the @alga-psa/auth barrel that setup.ts globally replaces; the action is
@@ -45,6 +44,7 @@
  */
 
 import crypto from 'crypto';
+import jwt from 'jsonwebtoken';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
@@ -848,6 +848,69 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
         expect(await setNewPassword('Legacy-Passw0rd!', legacy)).toBe(false);
         expect(await hashOf(orgA)).toBe(aBefore);
         expect(await hashOf(orgB)).toBe(bBefore);
+      });
+
+      // T014
+      it('refuses every JWT, ambiguous or not, and any second redemption of a service token', async () => {
+        // A user held by exactly one tenant: the old unambiguous legacy path.
+        const suffix = uuidv4().slice(0, 8);
+        const soloEmail = `solo-${suffix}@example.com`;
+        const soloTenant = await provisionTenant(`Reset Solo ${suffix}`, `reset-solo-${suffix}@example.com`);
+        const soloHash = `original-hash-solo-${suffix}`;
+        const soloUserId = await createUser(db, soloTenant, {
+          email: soloEmail,
+          username: `client-solo-${suffix}`,
+          first_name: 'Solo',
+          last_name: 'Client',
+          user_type: 'client',
+          hashed_password: soloHash,
+        });
+        const solo: Org = { tenant: soloTenant, userId: soloUserId, firstName: 'Solo', portalDomain: '', slug: '', password: soloHash };
+        const users = [solo, orgA, orgB];
+        const snapshot = async () => Promise.all(users.map(hashOf));
+        const claims = { username: '', email: soloEmail, password: '', clientName: '', user_type: 'client' as const };
+
+        const jwts: Record<string, string> = {
+          'unbound, configured secret': await createToken(claims),
+          'bound, configured secret': await createToken({ ...claims, tenant: soloTenant, user_id: soloUserId }),
+          'unbound, default key': jwt.sign(claims, 'default', { expiresIn: '1h' }),
+          'bound, default key': jwt.sign({ ...claims, tenant: soloTenant, user_id: soloUserId }, 'default', { expiresIn: '1h' }),
+        };
+        const savedKey = process.env.SECRET_KEY;
+        delete process.env.SECRET_KEY;
+        try {
+          jwts['createToken with SECRET_KEY unset'] = await createToken({ ...claims, tenant: soloTenant, user_id: soloUserId });
+        } finally {
+          if (savedKey !== undefined) process.env.SECRET_KEY = savedKey;
+        }
+
+        // (a) + (b)
+        for (const [label, token] of Object.entries(jwts)) {
+          const before = await snapshot();
+          expect(await setNewPassword('Forged-Passw0rd!', token), `setNewPassword: ${label}`).toBe(false);
+          expect((await completePasswordReset(token, 'Forged-Passw0rd!')).success, `completePasswordReset: ${label}`).toBe(false);
+          expect(await getAccountInfoFromToken(token, 'client'), `getAccountInfoFromToken: ${label}`).toBeNull();
+          expect(await snapshot(), `hashes: ${label}`).toEqual(before);
+        }
+
+        // (c) redeem once on each completion surface, then refuse the second redemption
+        const redeemTwice = async (
+          first: (token: string) => Promise<boolean>,
+          newPassword: string
+        ) => {
+          const token = await tokenFor(orgA);
+          expect(await first(token)).toBe(true);
+          const afterFirst = await hashOf(orgA);
+          const othersBefore = [await hashOf(orgB), await hashOf(solo)];
+          expect(await setNewPassword('Replay-One-Passw0rd!', token)).toBe(false);
+          expect((await completePasswordReset(token, 'Replay-Two-Passw0rd!')).success).toBe(false);
+          expect(await getAccountInfoFromToken(token, 'client')).toBeNull();
+          expect(await hashOf(orgA)).toBe(afterFirst);
+          expect([await hashOf(orgB), await hashOf(solo)]).toEqual(othersBefore);
+          return newPassword;
+        };
+        await redeemTwice((t) => setNewPassword('First-Via-Set-Passw0rd!', t), 'set');
+        await redeemTwice(async (t) => (await completePasswordReset(t, 'First-Via-Complete-Passw0rd!')).success, 'complete');
       });
     });
   });

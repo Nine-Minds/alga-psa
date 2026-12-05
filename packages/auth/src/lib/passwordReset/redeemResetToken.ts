@@ -1,12 +1,10 @@
 import type { Knex } from 'knex';
-import { getAdminConnection } from '@alga-psa/db/admin';
-import { runWithTenant, tenantDb, withTransaction } from '@alga-psa/db';
+import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { hashPassword } from '@alga-psa/core/encryption';
 import logger from '@alga-psa/core/logger';
 
 import { PasswordResetService } from '../../services/PasswordResetService';
 import { isPasswordResetPermitted } from '../passwordLoginGate';
-import { resolveJwtResetSubject } from './resolveResetSubjectFromToken';
 import type { ResolvedResetSubject } from './types';
 
 /**
@@ -14,8 +12,8 @@ import type { ResolvedResetSubject } from './types';
  *
  * A PasswordResetService token is claimed, checked against tenant login policy
  * and written in one transaction, so it is spent exactly once and only on its
- * own tenant's user; a refused redemption leaves it unspent. A legacy JWT link
- * (unambiguous only) goes through the same policy check and write.
+ * own tenant's user; a refused redemption leaves it unspent. Anything that is
+ * not a service token (any JWT included) is refused without hashing or writing.
  *
  * The token is checked before the password is hashed, so an unusable token
  * costs no hash and the claiming transaction stays short.
@@ -23,24 +21,17 @@ import type { ResolvedResetSubject } from './types';
  * Returns false for every invalid, spent, stale or refused token alike.
  */
 export async function redeemResetToken(token: string, newPassword: string): Promise<boolean> {
-  if (PasswordResetService.isServiceToken(token)) {
-    if (!(await PasswordResetService.resolveToken(token))) {
-      return false;
-    }
-    const hashedPassword = await hashPassword(newPassword);
-    // Re-verified inside the claim: the read above is only a cheap early refusal.
-    return PasswordResetService.redeemToken(token, (trx, resolved) =>
-      writeResetPassword(trx, resolved, hashedPassword)
-    );
+  if (!PasswordResetService.isServiceToken(token)) {
+    return false;
   }
-
-  const resolved = await resolveJwtResetSubject(token);
-  if (!resolved) {
+  if (!(await PasswordResetService.resolveToken(token))) {
     return false;
   }
   const hashedPassword = await hashPassword(newPassword);
-  const db = await getAdminConnection();
-  return withTransaction(db, (trx) => writeResetPassword(trx, resolved, hashedPassword));
+  // Re-verified inside the claim: the read above is only a cheap early refusal.
+  return PasswordResetService.redeemToken(token, (trx, resolved) =>
+    writeResetPassword(trx, resolved, hashedPassword)
+  );
 }
 
 async function writeResetPassword(
