@@ -417,3 +417,34 @@ describe('client portal site audit report', () => {
     expect(result.permissionError).toContain('Invalid user type for client portal');
   });
 });
+
+/**
+ * The visibility switch, against a provisioned tenant: the catalog defines both
+ * report permissions (so they appear in the Client Portal permissions matrix
+ * and can be granted) and hands them to no role at all — not even the
+ * client-portal Admin, which no tenant can be without. A default grant here
+ * would publish both reports to every tenant's portal admins on deploy.
+ */
+describe('portal report permissions in a provisioned tenant', () => {
+  it('provisions both permissions as client-only and grants them to nobody', async () => {
+    const { rows } = await trx.raw(
+      `SELECT p.tenant, p.resource, p.msp, p.client, COUNT(rp.role_id)::int AS grants
+         FROM permissions p
+         LEFT JOIN role_permissions rp
+           ON rp.permission_id = p.permission_id AND rp.tenant = p.tenant
+        WHERE p.resource IN ('warranty_report', 'audit_report')
+        GROUP BY p.tenant, p.resource, p.msp, p.client`,
+    );
+
+    // The runner's database is migrated and seeded, so the provisioned tenant
+    // carries both rows.
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows as Array<{ resource: string; msp: boolean; client: boolean; grants: number }>) {
+      expect(row.msp, row.resource).toBe(false);
+      expect(row.client, row.resource).toBe(true);
+      expect(row.grants, `${row.resource} is granted to a role`).toBe(0);
+    }
+    expect(new Set((rows as Array<{ resource: string }>).map((row) => row.resource)))
+      .toEqual(new Set(['warranty_report', 'audit_report']));
+  });
+});

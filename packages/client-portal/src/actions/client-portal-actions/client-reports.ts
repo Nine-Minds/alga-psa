@@ -218,6 +218,13 @@ function auditSummary(row: Record<string, unknown>): ClientSharedAuditSummary {
 }
 
 /**
+ * Every action below awaits its transaction rather than returning the promise:
+ * a `return promise` inside `try` escapes the `catch`, so a refusal thrown by
+ * the portal gate would reach the browser as a thrown error — which Next masks
+ * in production — instead of the catalogued refusal the UI shows.
+ */
+
+/**
  * The client's own devices grouped by the warranty cover they have left:
  * expired, 30 / 60 / 90 days, 1 year, 18 months, later. Grouped through the one
  * shared bucket spec, so a device sits in the same group here as in the MSP's
@@ -230,7 +237,7 @@ export const getClientWarrantyReport = withAuth(async (
   try {
     await requireWarrantyReport(user);
     const { knex } = await createTenantKnex();
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const visibility = await resolveAssetVisibility(trx, user, tenant);
 
       const [rows, withoutWarrantyRow] = await Promise.all([
@@ -291,7 +298,7 @@ export const listClientSharedAudits = withAuth(async (
     const page = Math.max(1, params.page ?? 1);
     const limit = Math.min(MAX_AUDIT_LIMIT, Math.max(1, params.limit ?? DEFAULT_AUDIT_LIMIT));
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const visibility = await resolveAssetVisibility(trx, user, tenant);
       if (!mayReadAudits(visibility)) {
         return { audits: [], total: 0, page, limit };
@@ -353,7 +360,7 @@ export const getClientSharedAudit = withAuth(async (
   try {
     await requireAuditReport(user);
     const { knex } = await createTenantKnex();
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const visibility = await resolveAssetVisibility(trx, user, tenant);
       if (!mayReadAudits(visibility)) return null;
 
