@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   bucketFor,
-  emptyWarrantyAgingCounts,
   WARRANTY_AGING_BUCKETS,
   WARRANTY_AGING_MINIMUM_TIER,
   warrantyDaysUntil,
@@ -70,8 +69,6 @@ describe('warranty aging buckets', () => {
 
   it('orders the buckets soonest-first and counts them all', () => {
     expect(WARRANTY_AGING_BUCKETS).toEqual(['expired', 'd30', 'd60', 'd90', 'y1', 'm18', 'later']);
-    expect(Object.keys(emptyWarrantyAgingCounts())).toEqual([...WARRANTY_AGING_BUCKETS]);
-    expect(Object.values(emptyWarrantyAgingCounts()).every((count) => count === 0)).toBe(true);
   });
 
   it('carries the tier the hub entry and the action both read', () => {

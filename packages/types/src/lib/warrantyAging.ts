@@ -100,8 +100,3 @@ export function bucketFor(expiry: string | Date | null | undefined, now: string 
   }
   return 'later';
 }
-
-/** An empty count per bucket, in display order — the shape both reports fill. */
-export function emptyWarrantyAgingCounts(): Record<WarrantyAgingBucket, number> {
-  return { expired: 0, d30: 0, d60: 0, d90: 0, y1: 0, m18: 0, later: 0 };
-}
