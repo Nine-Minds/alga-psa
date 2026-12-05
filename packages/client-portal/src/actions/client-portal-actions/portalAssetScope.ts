@@ -1,5 +1,3 @@
-/* eslint-disable custom-rules/no-feature-to-feature-imports -- The portal's asset gate composes asset feature APIs for client-facing read views. */
-
 /**
  * The client portal's one gate onto `assets`.
  *

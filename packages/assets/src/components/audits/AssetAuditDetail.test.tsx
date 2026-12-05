@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   completeAssetAudit: vi.fn(),
   cancelAssetAudit: vi.fn(),
   previewAssetAuditScope: vi.fn(),
+  setAssetAuditPortalShared: vi.fn(),
   listAssets: vi.fn(),
   getAssetTypes: vi.fn(),
   renderQuickAddTicket: vi.fn(),
@@ -32,6 +33,7 @@ vi.mock('../../actions/assetAuditActions', () => ({
   completeAssetAudit: h.completeAssetAudit,
   cancelAssetAudit: h.cancelAssetAudit,
   previewAssetAuditScope: h.previewAssetAuditScope,
+  setAssetAuditPortalShared: h.setAssetAuditPortalShared,
   listAssetAudits: vi.fn(),
 }));
 vi.mock('../../actions/assetActions', () => ({ listAssets: h.listAssets }));
@@ -138,7 +140,7 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
   },
 }));
 vi.mock('@alga-psa/ui/components/bento', () => ({
-  BentoChip: ({ children }: any) => <span>{children}</span>,
+  BentoChip: ({ id, children }: any) => <span id={id}>{children}</span>,
   BentoLabelValue: ({ id, label, value }: any) => (
     <div id={id}>
       <span>{label}</span>
@@ -226,6 +228,7 @@ beforeEach(() => {
   h.addUnexpectedAuditAsset.mockResolvedValue({ success: true, data: auditPayload() });
   h.completeAssetAudit.mockResolvedValue({ success: true, data: auditPayload({ status: 'completed' }) });
   h.cancelAssetAudit.mockResolvedValue({ success: true, data: auditPayload({ status: 'cancelled' }) });
+  h.setAssetAuditPortalShared.mockResolvedValue({ success: true, data: auditPayload({ status: 'completed' }) });
   h.renderQuickAddTicket.mockImplementation((props: any) => (
     <div id="quick-add-ticket-stub" data-asset={props.assetId} data-title={props.prefilledTitle} />
   ));
@@ -450,6 +453,68 @@ describe('AssetAuditDetail', () => {
     expect(document.getElementById('asset-audit-mark-present-button-as-1')).toBeNull();
     // Reading the run is still possible, and the export stays available.
     expect(document.getElementById('asset-audit-export-button')).not.toBeNull();
+  });
+
+  // Sharing a completed run is what puts it in front of the client's contacts,
+  // so it is offered only on a closed run and only to a user who may write.
+  it('offers portal sharing only on a completed run', async () => {
+    renderDetail();
+    await waitFor(() => expect(document.getElementById('asset-audit-header')).not.toBeNull());
+    expect(document.getElementById('asset-audit-portal-share-button')).toBeNull();
+    expect(document.getElementById('asset-audit-portal-shared-at')).toHaveTextContent('Not shared');
+
+    cleanup();
+    h.getAssetAudit.mockResolvedValue({
+      success: true,
+      data: auditPayload({ status: 'completed', completed_at: '2026-03-02T13:00:00.000Z' }),
+    });
+    renderDetail();
+
+    await waitFor(() => expect(document.getElementById('asset-audit-portal-share-button')).not.toBeNull());
+    expect(document.getElementById('asset-audit-portal-share-button')).toHaveTextContent('Share with client portal');
+    expect(document.getElementById('asset-audit-portal-shared-chip')).toBeNull();
+  });
+
+  it('shares and un-shares through the same switch, and says which it is', async () => {
+    h.getAssetAudit.mockResolvedValue({
+      success: true,
+      data: auditPayload({ status: 'completed', completed_at: '2026-03-02T13:00:00.000Z' }),
+    });
+    renderDetail();
+
+    await waitFor(() => expect(document.getElementById('asset-audit-portal-share-button')).not.toBeNull());
+    fireEvent.click(document.getElementById('asset-audit-portal-share-button')!);
+    await waitFor(() => expect(h.setAssetAuditPortalShared).toHaveBeenCalledWith('au-1', true));
+
+    cleanup();
+    h.getAssetAudit.mockResolvedValue({
+      success: true,
+      data: auditPayload({
+        status: 'completed',
+        completed_at: '2026-03-02T13:00:00.000Z',
+        portal_shared_at: '2026-03-03T09:00:00.000Z',
+      }),
+    });
+    renderDetail();
+
+    await waitFor(() => expect(document.getElementById('asset-audit-portal-shared-chip')).not.toBeNull());
+    expect(document.getElementById('asset-audit-portal-share-button')).toHaveTextContent('Stop sharing with client');
+    expect(document.getElementById('asset-audit-portal-shared-at')).toHaveTextContent('Shared on');
+
+    fireEvent.click(document.getElementById('asset-audit-portal-share-button')!);
+    await waitFor(() => expect(h.setAssetAuditPortalShared).toHaveBeenLastCalledWith('au-1', false));
+  });
+
+  it('withholds the share switch from a user without asset:update', async () => {
+    h.previewAssetAuditScope.mockResolvedValue({ permissionError: 'Permission denied: Cannot update asset audits' });
+    h.getAssetAudit.mockResolvedValue({
+      success: true,
+      data: auditPayload({ status: 'completed', completed_at: '2026-03-02T13:00:00.000Z' }),
+    });
+    renderDetail();
+
+    await waitFor(() => expect(document.getElementById('asset-audit-header')).not.toBeNull());
+    expect(document.getElementById('asset-audit-portal-share-button')).toBeNull();
   });
 
   it('hides the write affordances from a user without asset:update', async () => {

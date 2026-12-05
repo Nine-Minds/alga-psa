@@ -1,7 +1,5 @@
 'use server';
 
-/* eslint-disable custom-rules/no-feature-to-feature-imports -- The portal reports compose asset feature APIs for client-facing read views. */
-
 /**
  * The client portal's two fixed reports: warranty expiry, and the result of a
  * site audit the MSP has shared.

@@ -18,6 +18,12 @@ export default defineConfig({
       // condition at a dist build this package's test runs do not produce;
       // resolve it to source like the other aliased workspace packages.
       { find: /^@alga-psa\/clients\/context\/ClientCrossFeatureContext$/, replacement: path.resolve(__dirname, '../clients/src/context/ClientCrossFeatureContext.tsx') },
+      // @alga-psa/types resolves to its dist build, which a run of this
+      // package's tests does not produce: a constant added to the package
+      // (WARRANTY_AGING_MINIMUM_TIER) reads as undefined against a stale dist,
+      // which locks the report card nothing else would explain. Source, like
+      // every other workspace package aliased here.
+      { find: /^@alga-psa\/types$/, replacement: path.resolve(__dirname, '../types/src/index.ts') },
       { find: /^@alga-psa\/ui$/, replacement: path.resolve(__dirname, '../ui/src/index.ts') },
       { find: /^@alga-psa\/ui\/(.*)$/, replacement: path.resolve(__dirname, '../ui/src/$1') },
       { find: /^@alga-psa\/scheduling$/, replacement: path.resolve(__dirname, '../scheduling/src/index.ts') },

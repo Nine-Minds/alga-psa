@@ -18,7 +18,7 @@ export function csvRow(values: Array<string | number | null | undefined>): strin
 
 export function downloadCsv(filename: string, header: Array<string>, rows: string[][]): void {
   const csv = [csvRow(header), ...rows.map((row) => row.join(','))].join('\r\n');
-  const url = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8' }));
+  const url = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
