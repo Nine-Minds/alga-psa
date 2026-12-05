@@ -11,6 +11,8 @@
  * client scope refused) returns `{ ok: false }`; the handler pauses the
  * schedule and sends nothing rather than mailing half a report.
  */
+import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
+import type { SupportedLocale } from '@alga-psa/core/i18n/config';
 import {
   getActionErrorMessageKey,
   getActionErrorMessageParams,
@@ -44,6 +46,11 @@ export interface ReportRunContext {
   clientId: string | null;
   filters: Record<string, unknown>;
   t: Translate;
+  /**
+   * The language the document is written in — the same one `t` resolves — so
+   * numbers and money read in it too, rather than in the server's own locale.
+   */
+  locale: SupportedLocale;
 }
 
 /** Why a report would not run, in the form the send handler records and localizes. */
@@ -495,10 +502,12 @@ const RUNNERS: SchedulableReportRunner[] = [
       if (refusal) return { ok: false, ...refusal };
       const report = data as any;
       const { t } = context;
-      // Minor units are the report's own storage; presented as a plain decimal
-      // with the currency beside it, because the attachment has no locale-aware
-      // currency formatter and a wrong symbol is worse than none.
-      const money = (value: number) => (value / 100).toFixed(2);
+      // Minor units are the report's own storage. Formatted through the same
+      // seam the on-screen report uses, in the document's own language, so a
+      // German document does not print English decimal points: the currency's
+      // own exponent decides the digits (JPY has none).
+      const money = (value: number, currency: string) =>
+        formatCurrencyFromMinorUnits(value, context.locale, currency);
       const tables: ReportTable[] = report.sections.map((section: any) => ({
         title: t('scheduledReports.deferredRevenue.currencySection', {
           defaultValue: 'Rollforward ({{currency}})',
@@ -515,12 +524,12 @@ const RUNNERS: SchedulableReportRunner[] = [
         ],
         rows: section.clients.map((client: any) => [
           client.clientName,
-          money(client.total.opening),
-          money(client.total.issued),
-          money(client.total.applied),
-          money(client.total.expired),
-          money(client.total.adjustments),
-          money(client.total.closing),
+          money(client.total.opening, section.currencyCode),
+          money(client.total.issued, section.currencyCode),
+          money(client.total.applied, section.currencyCode),
+          money(client.total.expired, section.currencyCode),
+          money(client.total.adjustments, section.currencyCode),
+          money(client.total.closing, section.currencyCode),
         ]),
         emptyMessage: emptyText(t),
       }));
@@ -533,7 +542,7 @@ const RUNNERS: SchedulableReportRunner[] = [
               defaultValue: 'Closing ({{currency}})',
               currency: section.currencyCode,
             }),
-            value: money(section.totals.total.closing),
+            value: money(section.totals.total.closing, section.currencyCode),
           })),
           tables,
           notes: report.notes,

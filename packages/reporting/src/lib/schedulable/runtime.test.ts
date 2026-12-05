@@ -51,6 +51,7 @@ const context = {
   clientId: null,
   filters: {},
   t,
+  locale: 'en' as const,
 };
 
 /** Deferred revenue takes a calendar month instead of a day window. */
@@ -165,5 +166,50 @@ describe('a runner that gets its report', () => {
     });
     await findReportRunner('ticket-aging')!.run(context);
     expect(getTicketAgingReport).toHaveBeenCalledWith({ from: '2026-11-01', to: '2026-11-30' });
+  });
+
+  it('formats money in the document language, not with an English decimal point', async () => {
+    // The on-screen report runs its amounts through the locale currency
+    // formatter; a German document whose figures read "1234.56" would be the
+    // only place in the product that does not.
+    const movement = {
+      opening: 123456,
+      issued: 0,
+      applied: 0,
+      expired: 0,
+      adjustments: 0,
+      closing: 123456,
+    };
+    getDeferredRevenueReport.mockResolvedValue({
+      sections: [
+        {
+          currencyCode: 'EUR',
+          clients: [{ clientName: 'Acme', total: movement }],
+          totals: { total: movement },
+        },
+      ],
+      notes: [],
+    });
+
+    const german = await findReportRunner('deferred-revenue')!.run({
+      ...context,
+      month: '2026-11',
+      locale: 'de',
+    });
+    expect(german.ok).toBe(true);
+    if (!german.ok) return;
+    const germanAmount = String(german.document.tables[0].rows[0][1]);
+    expect(germanAmount).toContain('1.234,56');
+    expect(germanAmount).toContain('€');
+    expect(String(german.document.metrics[0].value)).toContain('1.234,56');
+
+    const english = await findReportRunner('deferred-revenue')!.run({
+      ...context,
+      month: '2026-11',
+      locale: 'en',
+    });
+    expect(english.ok).toBe(true);
+    if (!english.ok) return;
+    expect(String(english.document.tables[0].rows[0][1])).toContain('1,234.56');
   });
 });
