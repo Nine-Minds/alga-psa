@@ -835,6 +835,7 @@ export const getAllClientsPaginated = withAuth(async (user, { tenant }, params: 
       let clientsQuery = scopedDb
         .tenantJoin(baseQuery, 'tenant_companies as tc', 'c.client_id', 'tc.client_id', { type: 'left' })
         .select(
+          // LEVERAGE: friction client-list-columns — the list select takes every clients column ('c.*'); callers share this query, so a list-only projection needs its own layer
           'c.*',
           'tc.is_default',
           trx.raw(`CASE WHEN u.first_name IS NOT NULL AND u.last_name IS NOT NULL THEN CONCAT(u.first_name, ' ', u.last_name) ELSE NULL END as account_manager_full_name`),

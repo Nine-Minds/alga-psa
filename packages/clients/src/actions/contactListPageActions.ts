@@ -15,9 +15,21 @@ import { loadInitialListView } from '../lib/loadInitialListView';
 import { loadListTagPermissions } from '../lib/listTagSeed';
 
 export async function loadContactsPage(requestedView?: string) {
-  const [user, listViews] = await Promise.all([
+  // Wave 1: everything that does not depend on another read starts here. The page-size preference
+  // resolves the caller inside its own authenticated action, so it overlaps the user and list-view
+  // reads instead of waiting for them. A saved view's page size takes precedence below; the
+  // speculative preference read is the price of keeping the page query in wave 2 either way.
+  const tagPermissions = loadListTagPermissions('contact');
+  const preferenceRequest = import('@alga-psa/user-composition/actions')
+    .then(({ getCurrentUserPreference }) => getCurrentUserPreference(CONTACTS_PAGE_SIZE_SETTING))
+    .catch((error) => {
+      console.error('Error loading Contacts page size:', error);
+      return null;
+    });
+  const [user, listViews, preference] = await Promise.all([
     getCurrentUser(),
     loadInitialListView<ContactListViewFilters>('contacts', requestedView),
+    preferenceRequest,
   ]);
   const adapter = createContactListViewAdapter({ defaultPageSize: DEFAULT_CONTACTS_PAGE_SIZE });
   const baseline = {
@@ -29,18 +41,10 @@ export async function loadContactsPage(requestedView?: string) {
     ? adapter.apply(adapter.sanitize(listViews.view.settings).settings, baseline)
     : baseline;
   const status = live.filters.status ?? 'active';
-  const preferenceRequest = user && !listViews.view
-    ? import('@alga-psa/user-composition/actions')
-      .then(({ getUserPreference }) => getUserPreference(user.user_id, CONTACTS_PAGE_SIZE_SETTING))
-      .catch((error) => {
-        console.error('Error loading Contacts page size:', error);
-        return null;
-      })
-    : Promise.resolve(null);
-  const preference = await preferenceRequest;
+  // A saved view wins; otherwise the user's preference; otherwise null so the client keeps its own default.
   const pageSize = listViews.view
     ? Math.min(live.pageSize, 100)
-    : typeof preference === 'number' && Number.isSafeInteger(preference) && preference > 0
+    : user && typeof preference === 'number' && Number.isSafeInteger(preference) && preference > 0
       ? Math.min(preference, 100)
       : null;
   const query = {
@@ -52,11 +56,12 @@ export async function loadContactsPage(requestedView?: string) {
     page: 1,
     pageSize: pageSize ?? DEFAULT_CONTACTS_PAGE_SIZE,
   };
+  // Wave 2: the page query (which carries the row tags). Tag permissions stream behind it as a promise.
   const page = await getContactsListPage(query);
 
   return {
     page, query, pageSize, listViews, live, userId: user?.user_id,
-    tagPermissions: loadListTagPermissions('contact'),
+    tagPermissions,
   };
 }
 

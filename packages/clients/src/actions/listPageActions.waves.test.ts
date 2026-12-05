@@ -1,0 +1,125 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * Deterministic wave-count harness for the Clients/Contacts page-bootstrap actions.
+ *
+ * Every data dependency is mocked with a fixed delay that models one overseas round
+ * trip. A "wave" is a layer of dependent awaits: a call that starts after another call
+ * finished sits one wave deeper. These are MODELLED numbers, not observed latency.
+ */
+vi.setConfig({ testTimeout: 20_000 });
+
+const RTT_MS = 200;
+const TOLERANCE_MS = 40;
+
+type Call = { name: string; start: number; end: number };
+let calls: Call[] = [];
+let t0 = 0;
+
+function dep<T>(name: string, value: T | (() => T)): Promise<T> {
+  const start = performance.now() - t0;
+  const log = calls; // a late call from an earlier run must not pollute this run
+  return new Promise<T>((resolve) => {
+    setTimeout(() => {
+      log.push({ name, start, end: performance.now() - t0 });
+      resolve(typeof value === 'function' ? (value as () => T)() : value);
+    }, RTT_MS);
+  });
+}
+
+const user = { user_id: 'user-1', tenant: 'tenant-1' };
+const contactRows = Array.from({ length: 10 }, (_, i) => ({
+  contact_name_id: `contact-${i}`,
+  full_name: `Contact ${i}`,
+  email: `contact${i}@emeraldcity.oz`,
+  client_id: 'client-0',
+  client_name: 'Emerald City',
+  is_inactive: false,
+  phone_numbers: [],
+  additional_email_addresses: [],
+}));
+const clientRows = Array.from({ length: 12 }, (_, i) => ({
+  client_id: `client-${i}`,
+  client_name: `Client ${i}`,
+  client_type: 'company',
+  is_inactive: false,
+  properties: { website: 'https://example.com' },
+}));
+
+const prefValues: Record<string, unknown> = { contacts_page_size: 25 };
+
+vi.mock('@alga-psa/auth', () => ({ getCurrentUser: () => dep('user', user) }));
+vi.mock('../lib/usersHelpers', () => ({ getCurrentUserAsync: () => dep('user', user) }));
+vi.mock('@alga-psa/user-composition/actions', () => ({
+  getCurrentUser: () => dep('user', user),
+  getUserPreference: (_id: string, name: string) => dep('preference', prefValues[name] ?? null),
+  getCurrentUserPreference: (name: string) => dep('preference', prefValues[name] ?? null),
+  getCurrentUserPreferencesBatch: () => dep('preferences', { company_view_mode: 'grid' }),
+  getUserPreferencesBatch: () => dep('preferences', { company_view_mode: 'grid' }),
+}));
+vi.mock('../lib/loadInitialListView', () => ({
+  loadInitialListView: () => dep('listViews', { collection: { views: [], defaultViewId: null, canShare: false }, view: null, invalidView: false }),
+}));
+vi.mock('../lib/listTagSeed', () => ({
+  loadListTagPermissions: () => dep('tagPermissions', { canAdd: true }),
+  loadListTagMappings: () => dep('rowTags', []),
+}));
+vi.mock('./queryActions', () => ({
+  getContactsListPage: () => dep('page', { contacts: contactRows, tags: {}, totalCount: 10, page: 1 }),
+  getContactListOutput: vi.fn(),
+}));
+vi.mock('./contact-actions/contactActions', () => ({ exportContactsToCSV: vi.fn() }));
+vi.mock('./clientActions', () => ({
+  getAllClientsPaginated: () => dep('page', { clients: clientRows, totalCount: 12, page: 1, pageSize: 12 }),
+}));
+vi.mock('./clientTicketStatsActions', () => ({
+  getClientOpenTicketCounts: () => dep('ticketCounts', { 'client-0': 3 }),
+}));
+
+/** Depth of the longest dependency chain among calls that finished before `until`. */
+function waves(until: number): number {
+  const done = calls.filter((c) => c.end <= until + TOLERANCE_MS);
+  const depth = new Map<Call, number>();
+  for (const c of [...done].sort((a, b) => a.start - b.start)) {
+    const before = done.filter((o) => o !== c && o.end <= c.start + TOLERANCE_MS && depth.has(o));
+    depth.set(c, 1 + Math.max(0, ...before.map((o) => depth.get(o)!)));
+  }
+  return Math.max(0, ...depth.values());
+}
+
+async function measure<T>(run: () => Promise<T>) {
+  calls = [];
+  t0 = performance.now();
+  const result = await run();
+  const wall = performance.now() - t0;
+  const report = {
+    waves: waves(wall),
+    wallMs: Math.round(wall),
+    payloadBytes: Buffer.byteLength(JSON.stringify(result, (_k, v) => (v instanceof Promise ? undefined : v))),
+    calls: calls.map((c) => `${c.name}@${Math.round(c.start)}-${Math.round(c.end)}`).join(' '),
+  };
+  console.log(`[modelled ${RTT_MS}ms RTT] ${JSON.stringify(report)}`);
+  return { result, ...report };
+}
+
+describe('page bootstrap waves (modelled, not observed latency)', () => {
+  beforeEach(() => vi.resetModules());
+
+  it('loadContactsPage', async () => {
+    const { loadContactsPage } = await import('./contactListPageActions');
+    const m = await measure(() => loadContactsPage());
+    expect(m.waves).toBeLessThanOrEqual(2);
+    expect(m.wallMs).toBeLessThan(RTT_MS * 2 + 150);
+    expect(m.result.query.pageSize).toBe(25);
+  });
+
+  it('loadClientsPage: ticket counts are off the critical path', async () => {
+    const { loadClientsPage } = await import('./clientListPageActions');
+    const m = await measure(() => loadClientsPage(undefined, false));
+    expect(m!.waves).toBeLessThanOrEqual(2);
+    expect(m!.wallMs).toBeLessThan(RTT_MS * 2 + 150);
+    const page = m!.result!.page!;
+    expect(page.openTicketCounts).toBeInstanceOf(Promise);
+    expect(await page.openTicketCounts).toEqual({ 'client-0': 3 });
+  });
+});

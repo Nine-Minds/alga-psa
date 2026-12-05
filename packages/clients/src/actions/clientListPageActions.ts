@@ -16,18 +16,21 @@ import {
 import { getCurrentUserAsync } from '../lib/usersHelpers';
 
 export async function loadClientsPage(requestedView?: string, loadLogos = true) {
-  const user = await getCurrentUserAsync();
-  if (!user) return undefined;
-
-  const { getUserPreferencesBatch } = await import('@alga-psa/user-composition/actions');
-  const [preferences, listViews] = await Promise.all([
-    getUserPreferencesBatch(user.user_id, [
+  // Wave 1: identity, preferences and list views are independent. The preference read resolves the
+  // caller inside its own authenticated action, so it no longer waits for the user lookup.
+  const tagPermissions = loadListTagPermissions('client');
+  const preferencesRequest = import('@alga-psa/user-composition/actions')
+    .then(({ getCurrentUserPreferencesBatch }) => getCurrentUserPreferencesBatch([
       COMPANY_VIEW_MODE_SETTING,
       CLIENTS_GRID_PAGE_SIZE_SETTING,
       CLIENTS_LIST_PAGE_SIZE_SETTING,
-    ]),
+    ]));
+  const [user, preferences, listViews] = await Promise.all([
+    getCurrentUserAsync(),
+    preferencesRequest,
     loadInitialListView<ClientListViewFilters>('clients', requestedView),
   ]);
+  if (!user) return undefined;
   const mode = preferences[COMPANY_VIEW_MODE_SETTING];
   const viewMode = mode === 'grid' || mode === 'list' ? mode : null;
   const pageSizePreference = (key: string) => {
@@ -56,7 +59,6 @@ export async function loadClientsPage(requestedView?: string, loadLogos = true) 
     sortBy: live.sort.by,
     sortDirection: live.sort.direction,
   } as const;
-  const tagPermissions = loadListTagPermissions('client');
   const page = await loadClientListPage({ ...query, loadLogos }, viewMode !== 'list').catch((error) => {
     console.error('Error loading initial clients page:', error);
     return undefined;
