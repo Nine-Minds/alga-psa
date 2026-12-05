@@ -2,11 +2,13 @@ import { Suspense } from 'react';
 
 import type { SurveyDashboardFilters } from '@alga-psa/types';
 import { getSurveyDashboardData } from '@alga-psa/surveys/actions/survey-actions/surveyDashboardActions';
+import { getSurveyQuestionDistributions } from '@alga-psa/surveys/actions/survey-actions/surveyAnalyticsActions';
 import ResponseMetrics from './ResponseMetrics';
 import ResponseTrendChart from './ResponseTrendChart';
 import SatisfactionDistribution from './SatisfactionDistribution';
 import TopIssuesPanel from './TopIssuesPanel';
 import ResponsesList from './ResponsesList';
+import QuestionDistributions from './QuestionDistributions';
 import ChartSkeleton from '@alga-psa/ui/components/skeletons/ChartSkeleton';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
@@ -18,7 +20,10 @@ type SurveyDashboardProps = {
 };
 
 export default async function SurveyDashboard({ filters }: SurveyDashboardProps) {
-  const data = await getSurveyDashboardData(filters);
+  const [data, questions] = await Promise.all([
+    getSurveyDashboardData(filters),
+    getSurveyQuestionDistributions(filters),
+  ]);
   const { t } = await getServerTranslation(undefined, 'msp/surveys');
 
   return (
@@ -50,6 +55,11 @@ export default async function SurveyDashboard({ filters }: SurveyDashboardProps)
         >
           <TopIssuesPanel issues={data.topIssues} />
         </Suspense>
+      </section>
+
+      {/* The questions the author added, beside the score they always had. */}
+      <section className="animate-in fade-in-50 duration-1000">
+        <QuestionDistributions questions={questions} />
       </section>
 
       <section className="animate-in fade-in-50 duration-1000">

@@ -284,7 +284,8 @@
         "ticket": "Zgłoszenie",
         "rating": "Ocena",
         "comment": "Komentarz",
-        "project": "Projekt"
+        "project": "Projekt",
+        "answers": "Odpowiedzi"
       },
       "fallbacks": {
         "unknown": "Nieznane",
@@ -365,6 +366,11 @@
         "assignedTo": "Przypisano do: {{name}}",
         "project": "Projekt {{project}}"
       }
+    },
+    "questionDistributions": {
+      "title": "Odpowiedzi według pytania",
+      "empty": "Brak jeszcze odpowiedzi na pytanie z listą wyborów. Dodaj je w projektancie formularzy, a zostaną tu policzone.",
+      "answerCount": "{{count}} odpowiedzi"
     }
   },
   "analytics": {
@@ -461,7 +467,8 @@
       "technician": "Technik",
       "submitted": "Przesłano",
       "comment": "Komentarz",
-      "subject": "Zgłoszenie / Projekt"
+      "subject": "Zgłoszenie / Projekt",
+      "answers": "Odpowiedzi"
     },
     "metrics": {
       "averageRating": "Średnia ocena",

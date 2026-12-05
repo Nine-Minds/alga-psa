@@ -284,7 +284,8 @@
         "ticket": "Ticket",
         "rating": "Valutazione",
         "comment": "Commento",
-        "project": "Progetto"
+        "project": "Progetto",
+        "answers": "Risposte"
       },
       "fallbacks": {
         "unknown": "Sconosciuto",
@@ -365,6 +366,11 @@
         "assignedTo": "Assegnato a: {{name}}",
         "project": "Progetto {{project}}"
       }
+    },
+    "questionDistributions": {
+      "title": "Risposte per domanda",
+      "empty": "Nessuna risposta ancora a una domanda con elenco di scelte. Aggiungine una nel designer dei moduli e verranno conteggiate qui.",
+      "answerCount": "{{count}} risposte"
     }
   },
   "analytics": {
@@ -461,7 +467,8 @@
       "technician": "Tecnico",
       "submitted": "Inviato",
       "comment": "Commento",
-      "subject": "Ticket / Progetto"
+      "subject": "Ticket / Progetto",
+      "answers": "Risposte"
     },
     "metrics": {
       "averageRating": "Valutazione media",

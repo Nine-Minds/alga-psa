@@ -174,7 +174,7 @@
       "F032",
       "F033"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "Response detail and export list every answer against the version answered and fall back to rating + comment when answers is null; per-question distribution counts group choice answers per option across a template's versions"
   }
 ]

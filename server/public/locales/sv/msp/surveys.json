@@ -284,7 +284,8 @@
         "ticket": "Ärende",
         "rating": "Betyg",
         "comment": "Kommentar",
-        "project": "Projekt"
+        "project": "Projekt",
+        "answers": "Svar"
       },
       "fallbacks": {
         "unknown": "Okänd",
@@ -365,6 +366,11 @@
         "assignedTo": "Tilldelat till: {{name}}",
         "project": "Projekt {{project}}"
       }
+    },
+    "questionDistributions": {
+      "title": "Svar per fråga",
+      "empty": "Inga svar ännu på en fråga med en lista av alternativ. Lägg till en i formulärdesignern, så räknas de här.",
+      "answerCount": "{{count}} svar"
     }
   },
   "analytics": {
@@ -461,7 +467,8 @@
       "technician": "Tekniker",
       "submitted": "Inskickat",
       "comment": "Kommentar",
-      "subject": "Ärende / projekt"
+      "subject": "Ärende / projekt",
+      "answers": "Svar"
     },
     "metrics": {
       "invitations": "Inbjudningar",

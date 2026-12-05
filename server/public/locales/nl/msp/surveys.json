@@ -284,7 +284,8 @@
         "ticket": "Ticket",
         "rating": "Beoordeling",
         "comment": "Opmerking",
-        "project": "Project"
+        "project": "Project",
+        "answers": "Antwoorden"
       },
       "fallbacks": {
         "unknown": "Onbekend",
@@ -365,6 +366,11 @@
         "assignedTo": "Toegewezen aan: {{name}}",
         "project": "Project {{project}}"
       }
+    },
+    "questionDistributions": {
+      "title": "Antwoorden per vraag",
+      "empty": "Nog geen antwoorden op een vraag met keuzelijst. Voeg er een toe in de formulierontwerper en ze worden hier geteld.",
+      "answerCount": "{{count}} antwoorden"
     }
   },
   "analytics": {
@@ -461,7 +467,8 @@
       "technician": "Technicus",
       "submitted": "Ingediend",
       "comment": "Opmerking",
-      "subject": "Ticket / Project"
+      "subject": "Ticket / Project",
+      "answers": "Antwoorden"
     },
     "metrics": {
       "averageRating": "Gemiddelde beoordeling",

@@ -299,7 +299,7 @@
     "prdRefs": [
       "B10"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "Response detail and the responses list show every answer via describeFormAnswer against the version that was answered, falling back to rating + comment for responses with null answers; SurveyPrintReport and the export include the answers"
   },
   {
@@ -308,7 +308,7 @@
     "prdRefs": [
       "B10"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "Per-question distribution analytics over choice answers (select, radio, checkbox) for a template's published versions, rendered in the surveys dashboard"
   }
 ]

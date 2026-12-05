@@ -284,7 +284,8 @@
         "ticket": "Ticket",
         "rating": "Rating",
         "comment": "Comment",
-        "project": "Project"
+        "project": "Project",
+        "answers": "Answers"
       },
       "fallbacks": {
         "unknown": "Unknown",
@@ -365,6 +366,11 @@
         "assignedTo": "Assigned to: {{name}}",
         "project": "Project {{project}}"
       }
+    },
+    "questionDistributions": {
+      "title": "Answers by question",
+      "empty": "No answers yet to a question with a list of choices. Add one in the form designer and they will be counted here.",
+      "answerCount": "{{count}} answers"
     }
   },
   "analytics": {
@@ -461,7 +467,8 @@
       "technician": "Technician",
       "submitted": "Submitted",
       "comment": "Comment",
-      "subject": "Ticket / Project"
+      "subject": "Ticket / Project",
+      "answers": "Answers"
     },
     "metrics": {
       "invitations": "Invitations",
