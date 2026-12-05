@@ -234,6 +234,15 @@ export function ClientAuditReportDetail({
     location: audit.location || t('reports.audits.noLocation', { defaultValue: 'All locations' }),
     date: auditDate,
   });
+  // The sections list a capped number of devices while the metrics above cover
+  // the whole walk, so say which is which rather than let a reader add up rows.
+  const truncatedNote = audit.truncated
+    ? t('reports.audits.truncated', {
+        defaultValue:
+          'Showing {{count}} devices, with any missing or unexpected ones first; the counts above cover the whole audit.',
+        count: audit.present.length + audit.missing.length + audit.unexpected.length,
+      })
+    : null;
 
   return (
     <div id={id} className="space-y-4">
@@ -261,6 +270,12 @@ export function ClientAuditReportDetail({
       </div>
 
       <PortalReportMetrics metrics={metrics} />
+
+      {truncatedNote ? (
+        <p id={`${id}-truncated`} className="text-xs text-[rgb(var(--color-text-500))]">
+          {truncatedNote}
+        </p>
+      ) : null}
 
       {SECTIONS.map((section) => (
         <div
@@ -319,6 +334,7 @@ export function ClientAuditReportDetail({
       <PortalReportPrintRoot>
         <PortalReportPrintHeader title={title} subtitle={subtitle} />
         <PortalReportPrintMetrics metrics={metrics} />
+        {truncatedNote ? <p>{truncatedNote}</p> : null}
         {SECTIONS.map((section) => (
           <PrintableTable
             key={section}

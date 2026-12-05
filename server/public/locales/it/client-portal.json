@@ -1239,6 +1239,8 @@
       "detailSubtitle": "{{location}} — {{date}}",
       "intro": "Ogni audit elenca i dispositivi trovati in una sede e quelli non trovati.",
       "empty": "Il tuo fornitore non ha ancora condiviso alcun audit di sede con te.",
+      "emptyRestricted": "Un audit di sede riguarda tutti i dispositivi di una sede, quindi viene mostrato solo a chi può vedere tutti i tuoi dispositivi. Il tuo accesso è limitato ad alcuni di essi.",
+      "truncated": "Vengono mostrati {{count}} dispositivi, prima quelli mancanti e inattesi; i conteggi sopra riguardano l’intero audit.",
       "noLocation": "Tutte le sedi",
       "auditedOn": "Verificato il {{date}}",
       "backToList": "Torna agli audit di sede",

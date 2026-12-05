@@ -73,6 +73,7 @@ const audit = {
   missing: [item('missing', device({ asset_id: 'a2', name: 'Lost Printer', asset_type: 'printer', serial_number: 'OZ-9', asset_tag: null }), 'a2')],
   // A device found on site that belongs to somebody else: counted, never named.
   unexpected: [item('unexpected', null, null)],
+  truncated: false,
 };
 
 describe('ClientAuditReportDetail', () => {
@@ -95,6 +96,23 @@ describe('ClientAuditReportDetail', () => {
     expect(screen.getAllByText('Devices not found').length).toBeGreaterThan(0);
     // The audit date is on the page, which is what the report is about.
     expect(screen.getAllByText('Audited 2026-12-01T11:30:00.000Z').length).toBeGreaterThan(0);
+  });
+
+  it('says the lists are capped only when the walk was bigger than them', async () => {
+    auditMock.mockResolvedValue(audit);
+    const { container } = render(<ClientAuditReportDetail auditId="au-1" />);
+    await screen.findAllByText('Emerald Workstation');
+    expect(container.querySelector('#client-audit-report-truncated')).toBeNull();
+
+    cleanup();
+    auditMock.mockResolvedValue({ ...audit, truncated: true });
+    const capped = render(<ClientAuditReportDetail auditId="au-1" />);
+    await screen.findAllByText('Emerald Workstation');
+
+    const note = capped.container.querySelector('#client-audit-report-truncated');
+    expect(note?.textContent).toContain('the counts above cover the whole audit');
+    // The reader is told the rows are a subset, so the tiles still add up.
+    expect(note?.textContent).toContain('3 devices');
   });
 
   it('redacts an unexpected device that is not the client\'s, instead of naming it', async () => {

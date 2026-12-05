@@ -1239,6 +1239,8 @@
       "detailSubtitle": "{{location}} — {{date}}",
       "intro": "Elke controle noemt de apparaten die op een locatie zijn aangetroffen, en die niet.",
       "empty": "Uw provider heeft nog geen controle op locatie met u gedeeld.",
+      "emptyRestricted": "Een controle op locatie omvat alle apparaten op een locatie en wordt daarom alleen getoond aan mensen die al uw apparaten kunnen zien. Uw toegang is beperkt tot een deel ervan.",
+      "truncated": "Er worden {{count}} apparaten weergegeven, ontbrekende en onverwachte eerst; de aantallen hierboven gelden voor de hele controle.",
       "noLocation": "Alle locaties",
       "auditedOn": "Gecontroleerd op {{date}}",
       "backToList": "Terug naar controles op locatie",

@@ -1239,6 +1239,8 @@
       "detailSubtitle": "{{location}} — {{date}}",
       "intro": "Varje inventering listar enheterna som hittades på en plats, och de som inte hittades.",
       "empty": "Din IT-leverantör har inte delat någon inventering på plats med dig än.",
+      "emptyRestricted": "En inventering på plats omfattar alla enheter på en plats och visas därför bara för personer som kan se alla dina enheter. Din åtkomst är begränsad till en del av dem.",
+      "truncated": "Visar {{count}} enheter, saknade och oväntade först; antalen ovan omfattar hela inventeringen.",
       "noLocation": "Alla platser",
       "auditedOn": "Inventerad {{date}}",
       "backToList": "Tillbaka till inventeringar på plats",

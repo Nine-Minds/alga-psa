@@ -1239,6 +1239,8 @@
       "detailSubtitle": "{{location}} — {{date}}",
       "intro": "Cada auditoria lista os dispositivos encontrados em um local e os que não foram.",
       "empty": "Seu provedor ainda não compartilhou nenhuma auditoria no local com você.",
+      "emptyRestricted": "Uma auditoria no local abrange todos os dispositivos de um local, por isso é exibida apenas para quem pode ver todos os seus dispositivos. Seu acesso está limitado a alguns deles.",
+      "truncated": "Exibindo {{count}} dispositivos, primeiro os ausentes e os inesperados; as contagens acima abrangem toda a auditoria.",
       "noLocation": "Todos os locais",
       "auditedOn": "Auditado em {{date}}",
       "backToList": "Voltar para as auditorias no local",

@@ -333,6 +333,34 @@ describe('client portal site audit report', () => {
     expect(audit.missing.map((item) => item.device?.name)).toEqual(['Lost printer']);
     expect(audit.unexpected.map((item) => item.device?.name)).toEqual(['Stray laptop']);
     expect(audit.completed_at).toBeTruthy();
+    expect(audit.truncated).toBe(false);
+  });
+
+  it('caps a very large walk but keeps the missing and unexpected devices', async () => {
+    const missing = await addAsset({ clientId: clientA, name: 'Lost printer', warrantyDays: 100 });
+    const stray = await addAsset({ clientId: clientA, name: 'Stray laptop', warrantyDays: 100 });
+    // A site with more devices than the detail will render. The present rows are
+    // the ones worth dropping: they are already accounted for.
+    const auditId = await addAudit({
+      clientId: clientA,
+      shared: true,
+      items: [
+        { assetId: missing, result: 'missing' },
+        { assetId: stray, result: 'unexpected' },
+        ...Array.from({ length: 520 }, () => ({ assetId: randomUUID(), result: 'present' as const })),
+      ],
+    });
+
+    const audit = unwrap(await getClientSharedAudit(auditId))!;
+
+    expect(audit.truncated).toBe(true);
+    expect(audit.present.length + audit.missing.length + audit.unexpected.length).toBe(500);
+    // Whatever is dropped, it is never the reason the report exists.
+    expect(audit.missing.map((item) => item.device?.name)).toEqual(['Lost printer']);
+    expect(audit.unexpected.map((item) => item.device?.name)).toEqual(['Stray laptop']);
+    // The tiles still describe the whole walk, not the capped lists.
+    expect(audit.present_count).toBe(520);
+    expect(audit.missing_count).toBe(1);
   });
 
   it('redacts an unexpected device that belongs to another client', async () => {
@@ -380,6 +408,8 @@ describe('client portal site audit report', () => {
       'started_at',
       'unexpected_count',
       'unexpected',
+      // Whether the lists were capped: a boolean about the payload itself.
+      'truncated',
     ].sort());
     const payload = JSON.stringify(audit);
     expect(payload).not.toContain('shelf behind the curtain');
@@ -398,8 +428,20 @@ describe('client portal site audit report', () => {
 
     // A site audit is a statement about a whole site; a partial view of it
     // would misreport present and missing counts.
-    expect(unwrap(await listClientSharedAudits()).audits).toEqual([]);
+    const list = unwrap(await listClientSharedAudits());
+    expect(list.audits).toEqual([]);
+    expect(list.total).toBe(0);
+    // ...and the empty list says why, rather than blaming the provider for not
+    // having shared the audit that does in fact exist.
+    expect(list.restrictedByAssetScope).toBe(true);
     expect(unwrap(await getClientSharedAudit(auditId))).toBeNull();
+  });
+
+  it('does not claim a scope restriction for a contact who simply has no shared audit', async () => {
+    const list = unwrap(await listClientSharedAudits());
+
+    expect(list.audits).toEqual([]);
+    expect(list.restrictedByAssetScope).toBe(false);
   });
 
   it('is refused when the audit report permission is not granted', async () => {

@@ -55,6 +55,18 @@ const MAX_AUDIT_LIMIT = 100;
  */
 const WARRANTY_ROW_LIMIT = 500;
 
+/**
+ * Device rows one shared audit carries, for the same reason: a walk of a large
+ * site is thousands of items, and the detail renders each one twice (screen and
+ * print region). The stored counts are shown whole either way.
+ *
+ * Which rows survive the cap is deliberate rather than whatever the planner
+ * returns: the missing devices are why anyone opens this report, so they are
+ * ordered first, then the unexpected ones, and only the already-accounted-for
+ * present rows are dropped.
+ */
+const AUDIT_ITEM_LIMIT = 500;
+
 /** A device as a portal report shows it. Deliberately no financial columns. */
 export interface ClientReportDeviceRow {
   asset_id: string;
@@ -117,6 +129,13 @@ export interface ClientSharedAuditDetail extends ClientSharedAuditSummary {
   present: ClientSharedAuditItem[];
   missing: ClientSharedAuditItem[];
   unexpected: ClientSharedAuditItem[];
+  /**
+   * True when the walk held more devices than the lists carry. The counts on
+   * the summary still describe the whole audit; missing and unexpected devices
+   * are listed before present ones, so a capped report keeps the rows that
+   * matter.
+   */
+  truncated: boolean;
 }
 
 export interface ListClientSharedAuditsParams {
@@ -129,6 +148,13 @@ export interface ListClientSharedAuditsResponse {
   total: number;
   page: number;
   limit: number;
+  /**
+   * True when this contact's asset visibility is narrower than their client, so
+   * `audits` is empty by policy rather than because nothing has been shared.
+   * Carries no detail about what exists — only which sentence the empty state
+   * should show, so the reader is not told to go chase their provider.
+   */
+  restrictedByAssetScope: boolean;
 }
 
 /**
@@ -338,7 +364,7 @@ export const listClientSharedAudits = withAuth(async (
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const visibility = await resolveAssetVisibility(trx, user, tenant);
       if (!mayReadAudits(visibility)) {
-        return { audits: [], total: 0, page, limit };
+        return { audits: [], total: 0, page, limit, restrictedByAssetScope: true };
       }
 
       const rowQuery = sharedAuditQuery(trx, tenant, visibility);
@@ -374,6 +400,7 @@ export const listClientSharedAudits = withAuth(async (
         total: Number(countRow?.count ?? 0),
         page,
         limit,
+        restrictedByAssetScope: false,
       };
     });
   } catch (error) {
@@ -424,11 +451,18 @@ export const getClientSharedAudit = withAuth(async (
       );
       if (!audit) return null;
 
-      const itemRows: Array<{ asset_id: string; result: AssetAuditItemResult }> =
+      const allItemRows: Array<{ asset_id: string; result: AssetAuditItemResult }> =
         await tenantScopedTable(trx, 'asset_audit_items', tenant)
           .where('asset_audit_items.audit_id', auditId)
           .whereIn('asset_audit_items.result', ['present', 'missing', 'unexpected'])
+          .orderByRaw(
+            "case asset_audit_items.result when 'missing' then 0 when 'unexpected' then 1 else 2 end",
+          )
+          .orderBy('asset_audit_items.asset_id')
+          .limit(AUDIT_ITEM_LIMIT + 1)
           .select('asset_audit_items.asset_id', 'asset_audit_items.result');
+      const truncated = allItemRows.length > AUDIT_ITEM_LIMIT;
+      const itemRows = allItemRows.slice(0, AUDIT_ITEM_LIMIT);
 
       // Device identity is read through the portal's own asset gate, never from
       // the audit item: a run can name a device of another client (something
@@ -462,6 +496,7 @@ export const getClientSharedAudit = withAuth(async (
         present: buckets.present.sort(byName),
         missing: buckets.missing.sort(byName),
         unexpected: buckets.unexpected.sort(byName),
+        truncated,
       };
     });
   } catch (error) {

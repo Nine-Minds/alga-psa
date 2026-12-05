@@ -1239,6 +1239,8 @@
       "detailSubtitle": "{{location}} — {{date}}",
       "intro": "Cada auditoría enumera los dispositivos encontrados en un sitio y los que no.",
       "empty": "Su proveedor todavía no ha compartido ninguna auditoría de sitio con usted.",
+      "emptyRestricted": "Una auditoría de sitio abarca todos los dispositivos de una ubicación, por lo que solo se muestra a las personas que pueden ver todos sus dispositivos. Su acceso está limitado a algunos de ellos.",
+      "truncated": "Se muestran {{count}} dispositivos, primero los que faltan y los inesperados; los recuentos anteriores abarcan toda la auditoría.",
       "noLocation": "Todas las ubicaciones",
       "auditedOn": "Auditado el {{date}}",
       "backToList": "Volver a las auditorías de sitios",

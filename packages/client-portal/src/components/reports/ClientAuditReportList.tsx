@@ -38,6 +38,7 @@ export function ClientAuditReportList({ id = 'client-audit-report-list' }: { id?
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [error, setError] = useState<string | null>(null);
+  const [restricted, setRestricted] = useState(false);
 
   useSetClientPortalHeader({
     title: t('reports.audits.title', { defaultValue: 'Site audits' }),
@@ -56,6 +57,7 @@ export function ClientAuditReportList({ id = 'client-audit-report-list' }: { id?
         }
         setAudits(result.audits);
         setTotal(result.total);
+        setRestricted(result.restrictedByAssetScope);
       } catch {
         if (!cancelled) {
           setError(t('reports.errors.load', { defaultValue: 'This report could not be loaded. Please try again.' }));
@@ -91,9 +93,14 @@ export function ClientAuditReportList({ id = 'client-audit-report-list' }: { id?
         <CardContent className="flex flex-col items-center gap-2 py-10 text-center">
           <ClipboardCheck className="h-8 w-8 text-[rgb(var(--color-text-400))]" />
           <p className="text-sm text-[rgb(var(--color-text-600))]">
-            {t('reports.audits.empty', {
-              defaultValue: 'Your provider has not shared a site audit with you yet.',
-            })}
+            {restricted
+              ? t('reports.audits.emptyRestricted', {
+                  defaultValue:
+                    'A site audit covers every device at a location, so it is shown only to people who can see all of your devices. Your access is limited to some of them.',
+                })
+              : t('reports.audits.empty', {
+                  defaultValue: 'Your provider has not shared a site audit with you yet.',
+                })}
           </p>
         </CardContent>
       </Card>

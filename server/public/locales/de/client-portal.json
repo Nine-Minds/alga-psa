@@ -1235,6 +1235,8 @@
       "detailSubtitle": "{{location}} — {{date}}",
       "intro": "Jede Inventur listet die am Standort gefundenen Geräte und die fehlenden auf.",
       "empty": "Ihr Dienstleister hat bisher keine Standortinventur mit Ihnen geteilt.",
+      "emptyRestricted": "Eine Standortinventur erfasst alle Geräte an einem Standort und wird daher nur Personen angezeigt, die alle Ihre Geräte sehen können. Ihr Zugriff ist auf einen Teil davon beschränkt.",
+      "truncated": "Es werden {{count}} Geräte angezeigt, fehlende und unerwartete zuerst; die Zahlen oben umfassen die gesamte Inventur.",
       "noLocation": "Alle Standorte",
       "auditedOn": "Geprüft am {{date}}",
       "backToList": "Zurück zu den Standortinventuren",
