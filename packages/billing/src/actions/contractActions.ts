@@ -1,6 +1,7 @@
 // @alga-psa/billing/actions.ts
 'use server'
 
+import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
 import { resolveEffectiveBillingTiming } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 import { randomUUID } from 'node:crypto';
 
@@ -25,9 +26,17 @@ import {
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { deriveClientContractStatus, getTenantLocalToday } from '@alga-psa/shared/billingClients';
 import { isContractLineTimingNotAllowedError } from '@alga-psa/shared/billingClients/contractLineTimingRule';
+import {
+  canonicalCadenceName,
+  isClientCadenceFrequencyNotAllowedError,
+  type DivergentFrequencyResolution,
+} from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
+import { isProtectedContractLineCadenceError } from '../lib/billing/contractLineUpdate';
 import { describeRenewalActivationRefusal } from '../services/renewalActivationRefusal';
 import { validateDiscountInput, type DiscountAuthoringInput } from '../lib/billing/discountAuthoring';
 import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
+import { getClientBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { resolveMemberRate, type ServicePriceRateRow } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContractRecordCreatedPayload } from '@alga-psa/workflow-streams';
@@ -41,7 +50,7 @@ import {
   assertContractLineMutationAuthorized,
   ContractScopeError,
 } from '../lib/billing/contractAuthorization';
-import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { actionError, permissionError, getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
   addContractLine as repoAddContractLine,
@@ -70,6 +79,12 @@ class ContractActionDomainError extends Error {
 }
 
 function contractActionErrorFrom(error: unknown, permissionMessageKey?: string): ContractActionError | null {
+  if (isProtectedContractLineCadenceError(error)) {
+    return actionError((error as Error).message, 'msp/contracts:contractLines.errors.protectedCadenceOwner');
+  }
+  if (isClientCadenceFrequencyNotAllowedError(error)) {
+    return clientCadenceFrequencyActionError(error);
+  }
   if (isContractLineTimingNotAllowedError(error)) {
     return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
   }
@@ -89,7 +104,7 @@ function contractActionErrorFrom(error: unknown, permissionMessageKey?: string):
   }
 
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-    return permissionError(error.message, permissionMessageKey);
+    return permissionError(error.message, getActionErrorMessageKey(error) ?? permissionMessageKey);
   }
 
   if (error instanceof Error) {
@@ -415,15 +430,17 @@ export const addContractLine = withAuth(async (
   { tenant },
   contractId: string,
   contractLineId: string,
-  customRate?: number
+  customRate?: number,
+  divergentFrequencyResolution?: DivergentFrequencyResolution
 ): Promise<IContractLineMapping | ContractActionError> => {
   try {
     const { knex } = await createTenantKnex();
 
     await assertBillingPermission(user, tenant, 'create', 'modify contract lines');
 
-    return knex.transaction((trx: Knex.Transaction) =>
-      repoAddContractLine(trx, tenant, contractId, contractLineId, customRate).then(async (mapping) => {
+    return await knex.transaction(async (trx: Knex.Transaction) => {
+      await assertContractClientScope(trx, tenant, user, contractId);
+      return repoAddContractLine(trx, tenant, contractId, contractLineId, customRate, divergentFrequencyResolution).then(async (mapping) => {
         // LEVERAGE: pattern line-obligation-sync — prepaid block issuances follow the same line-obligation changes as recurring service periods
         await syncRecurringServicePeriodsForContractLine(trx, {
           tenant,
@@ -433,7 +450,7 @@ export const addContractLine = withAuth(async (
         await syncPrepaidBlockIssuancesForContractLine(trx, tenant, mapping.contract_line_id);
         return mapping;
       })
-    );
+    });
   } catch (error) {
     console.error(`Error adding contract line ${contractLineId} to contract ${contractId}:`, error);
     const expected = contractActionErrorFrom(error, 'msp/contracts:errors.permissions.modifyLines');
@@ -473,6 +490,9 @@ export const updateContractLineAssociation = withAuth(async (
 
     return await knex.transaction(async (trx) => {
       await assertContractLineMutationAuthorized(trx, user, tenant, contractId, contractLineId);
+      // The mapping writer resolves the authoring policy, so it reads the owning
+      // client's cycle and can name it in a refusal.
+      await assertContractClientScope(trx, tenant, user, contractId);
       const updated = await repoUpdateContractLine(trx, tenant, contractId, contractLineId, updateData);
       // LEVERAGE: pattern line-obligation-sync — prepaid block issuances follow the same line-obligation changes as recurring service periods
       await syncRecurringServicePeriodsForContractLine(trx, {
@@ -741,7 +761,25 @@ export const getContractLinesForContract = withAuth(async (user, { tenant }, con
 });
 
 export interface IContractSummary {
+  /** Every line configured on the contract, billing or not. */
   contractLineCount: number;
+  /**
+   * Lines that can bill (active) on the contract's OWN schedule. Zero means
+   * every billing line follows the client's billing cycle, so the contract-level
+   * billing frequency is a value the engine never reads. Inactive lines are
+   * excluded on purpose: the engine's eligibility rule skips them, so they
+   * generate no charge and describe no cadence.
+   */
+  billedContractCadenceLineCount: number;
+  /** Lines that can bill (active) following the client's billing schedule. */
+  billedClientCadenceLineCount: number;
+  /**
+   * Distinct `billing_frequency` of the billing lines on the contract's own
+   * schedule. With the two counts and the owner's cycle this is what the
+   * header's Billing Frequency stat is derived from: `contracts
+   * .billing_frequency` is not the cadence anything is billed on.
+   */
+  billedContractCadenceFrequencies: string[];
   totalClientAssignments: number;
   activeClientCount: number;
   poRequiredCount: number;
@@ -760,18 +798,61 @@ export const getContractSummary = withAuth(async (user, { tenant }, contractId: 
       .first();
 
     let lineCountRaw: string | undefined;
+    let billedContractCadenceLineCount = 0;
+    let billedClientCadenceLineCount = 0;
+    const billedContractCadenceFrequencies: string[] = [];
+    // The billed cadence is derived from the lines that can bill: an inactive
+    // line generates no service period and no invoice item, so its frequency
+    // must not turn an invoiced monthly contract into a "Mixed" header. The
+    // configuration count above still reports every line.
+    const countBilledCadenceRows = (rows: Array<{
+      cadence_owner?: string | null;
+      billing_frequency?: string | null;
+      total?: number | string | null;
+    }>): void => {
+      for (const row of rows) {
+        const total = Number(row.total ?? 0);
+        if ((row.cadence_owner ?? 'client') === 'contract') {
+          billedContractCadenceLineCount += total;
+          const frequency = canonicalCadenceName(row.billing_frequency);
+          if (frequency && !billedContractCadenceFrequencies.includes(frequency)) {
+            billedContractCadenceFrequencies.push(frequency);
+          }
+        } else {
+          billedClientCadenceLineCount += total;
+        }
+      }
+    };
     if (templateRecord) {
       const templateLineCount = await tenantScopedTable(knex, tenant, 'contract_template_lines')
         .where({ template_id: contractId })
         .count('* as count')
         .first() as { count: string } | undefined;
       lineCountRaw = templateLineCount?.count;
+      countBilledCadenceRows(await tenantScopedTable(knex, tenant, 'contract_template_lines')
+        .where({ template_id: contractId, is_active: true })
+        .groupBy('cadence_owner', 'billing_frequency')
+        .select('cadence_owner', 'billing_frequency')
+        .count({ total: 'template_line_id' }) as Array<{
+          cadence_owner: string | null;
+          billing_frequency: string | null;
+          total: number | string;
+        }>);
     } else {
       const result = await tenantScopedTable(knex, tenant, 'contract_lines')
         .where({ contract_id: contractId })
         .count('* as count')
         .first() as { count: string } | undefined;
       lineCountRaw = result?.count;
+      countBilledCadenceRows(await tenantScopedTable(knex, tenant, 'contract_lines')
+        .where({ contract_id: contractId, is_active: true })
+        .groupBy('cadence_owner', 'billing_frequency')
+        .select('cadence_owner', 'billing_frequency')
+        .count({ total: 'contract_line_id' }) as Array<{
+          cadence_owner: string | null;
+          billing_frequency: string | null;
+          total: number | string;
+        }>);
     }
 
     const assignmentColumns = [
@@ -836,6 +917,9 @@ export const getContractSummary = withAuth(async (user, { tenant }, contractId: 
 
     return {
       contractLineCount: Number(lineCountRaw ?? 0),
+      billedContractCadenceLineCount,
+      billedClientCadenceLineCount,
+      billedContractCadenceFrequencies,
       totalClientAssignments: totalAssignments,
       activeClientCount: activeAssignments,
       poRequiredCount: poRequiredAssignments,
@@ -993,6 +1077,8 @@ export interface IContractLineOverview {
   /** Derived label kind ('PrepaidBlock' for Hourly lines with a block config); the stored type is untouched. */
   display_kind?: string;
   billing_frequency: string;
+  /** 'client' lines bill once per client billing period, whatever `billing_frequency` says. */
+  cadence_owner?: 'client' | 'contract';
   /** Effective timing (Hourly/Usage always resolve to arrears); never the raw column. */
   billing_timing: 'advance' | 'arrears';
   base_rate: number | null;  // For fixed lines - in cents
@@ -1056,6 +1142,8 @@ export interface IContractOverview {
   currencyCode: string;  // ISO currency code (e.g., 'USD', 'AUD')
   /** Owning client for contract-backed overviews (null for templates); lets usage deep links prefill the client filter. */
   clientId: string | null;
+  /** `clients.billing_cycle` of that client: the cadence client-cadence lines really bill on. */
+  clientBillingCycle: string | null;
   /**
    * Which billing profile(s) bill this contract, its payment terms, and where
    * each value comes from. Resolved live (never stored); null for templates.
@@ -1090,6 +1178,15 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
         currencyCode = contractRecord.currency_code;
       }
       clientId = contractRecord?.owner_client_id ?? null;
+      if (clientId) {
+        const clientScope = await createClientScopeContext(knex, tenant, user);
+        if (!await clientScope.permits('client', clientId)) {
+          return permissionError(
+            'Permission denied: Cannot view contracts for this client',
+            'msp/contracts:errors.contract.clientScopeDenied',
+          );
+        }
+      }
     }
 
     let contractLines: IContractLineOverview[] = [];
@@ -1107,6 +1204,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
           'ctl.template_line_name as contract_line_name',
           'ctl.line_type as contract_line_type',
           'ctl.billing_frequency',
+          'ctl.cadence_owner',
           'ctl.billing_timing',
           'ctl.display_order',
           'tfc.base_rate'
@@ -1153,6 +1251,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
           contract_line_name: line.contract_line_name,
           contract_line_type: (line.contract_line_type || 'Fixed') as 'Fixed' | 'Hourly' | 'Usage',
           billing_frequency: line.billing_frequency || 'monthly',
+          cadence_owner: line.cadence_owner ?? 'client',
           billing_timing: resolveEffectiveBillingTiming(line.contract_line_type || 'Fixed', line.billing_timing),
           base_rate: line.base_rate ? Number(line.base_rate) : null,
           recurring_amount: null,
@@ -1200,6 +1299,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
           'cl.contract_line_name',
           'cl.contract_line_type',
           'cl.billing_frequency',
+          'cl.cadence_owner',
           'cl.billing_timing',
           'cl.display_order',
           'cl.custom_rate as base_rate'
@@ -1362,6 +1462,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
           contract_line_name: line.contract_line_name,
           contract_line_type: (line.contract_line_type || 'Fixed') as 'Fixed' | 'Hourly' | 'Usage',
           billing_frequency: line.billing_frequency || 'monthly',
+          cadence_owner: line.cadence_owner ?? 'client',
           billing_timing: resolveEffectiveBillingTiming(line.contract_line_type || 'Fixed', line.billing_timing),
           base_rate: line.base_rate ? Number(line.base_rate) : null,
           recurring_amount: null,
@@ -1479,6 +1580,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
       hasUsageServices,
       currencyCode,
       clientId,
+      clientBillingCycle: await getClientBillingCycle(knex, tenant, clientId),
       // Same engine functions the invoice uses; a template has no client to bill.
       billingTrace: isTemplate
         ? null

@@ -428,7 +428,7 @@
       "spareSeatTerms": "Usa subito una postazione a pagamento disponibile. Il totale delle postazioni del gruppo rimane invariato.",
       "confirmSpareSeat": "Conferma l’uso di una postazione a pagamento",
       "keepSeat": "Mantieni questa postazione",
-      "refresh": "Aggiorna lo stato della prova",
+      "refresh": "Aggiorna stato",
       "returnToTrial": "Torna alla prova della postazione del cliente",
       "notice": {
         "invitationSaved": "Invito salvato. Riprova a inviarlo qui sotto.",
@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "Impossibile caricare le bacheche disponibili.",
-        "actionFailed": "Impossibile completare l’operazione. Aggiorna lo stato della prova e riprova.",
+        "actionFailed": "Impossibile completare l’operazione. Aggiorna lo stato e riprova.",
         "paymentFailed": "Impossibile completare il pagamento. Controlla lo stato della prova."
       }
     },
@@ -464,7 +464,7 @@
         "contactHasSeat": "Questo contatto ha già un posto o un invito in sospeso.",
         "emailInUse": "Questa email appartiene già a un account utente. Usa un altro indirizzo.",
         "emailInvited": "Questa email ha già un invito in sospeso.",
-        "seatLimit": "Tutte le postazioni sono in uso. Aggiungi postazioni o ritira prima un invito.",
+        "seatLimit": "Tutti i posti sono in uso e il tuo pool non ne ha di liberi. Acquista prima altri posti co-managed o ritira un invito.",
         "poolLimit": "Il pool non ha così tante postazioni disponibili.",
         "allocationConflict": "Le postazioni sono cambiate durante la modifica. Aggiorna e riprova.",
         "board": "Una bacheca selezionata non è più disponibile. Aggiorna e scegli di nuovo.",
@@ -474,7 +474,8 @@
         "arrangementGone": "Questo accordo di postazioni non è più attivo. Aggiorna per vederne lo stato.",
         "generic": "Non ha funzionato. Aggiorna e riprova.",
         "load": "Impossibile caricare le opzioni. Aggiorna e riprova.",
-        "submit": "La richiesta potrebbe non essere stata completata. Riprova; non verrà applicata due volte."
+        "submit": "La richiesta potrebbe non essere stata completata. Riprova; non verrà applicata due volte.",
+        "assignmentGone": "Questo tecnico non occupa più un posto. Aggiorna per vedere l’elenco attuale."
       },
       "purchase": {
         "checking": "Controllo del pool…",
@@ -525,7 +526,14 @@
         "invite": "Invita tecnico",
         "withdrawTitle": "Ritira invito",
         "withdrawMessage": "Ritirare l’invito per {{email}}? La postazione torna a questo accordo.",
-        "withdrawn": "Invito ritirato."
+        "withdrawn": "Invito ritirato.",
+        "revoke": "Revoca posto",
+        "revokeTitle": "Revoca posto",
+        "revokeMessage": "Revocare il posto di {{email}}? La sessione viene chiusa, l’account viene disattivato e il posto torna a questo accordo.",
+        "revoked": "Posto revocato.",
+        "drawsFromPool": "Tutti i {{count}} posti di questo cliente sono in uso. Con l'invito, a questo cliente viene assegnato uno dei {{available}} posti liberi del tuo pool.",
+        "trialFull": "La prova copre un tecnico. Convertila in un posto a pagamento per invitarne altri.",
+        "poolFull": "Tutti i posti sono in uso e il tuo pool non ne ha di liberi. Acquista altri posti co-managed per invitare un altro tecnico."
       },
       "panel": {
         "title": "Accordo di postazioni",
@@ -662,7 +670,17 @@
       "capacity": "{{allocated}} di {{count}} postazioni co-gestite assegnate.",
       "openClient": "Configura l’IT co-gestita per questo cliente",
       "readOnly": "L'IT co-gestito è in sola lettura per questo spazio di lavoro. Vengono mostrate le relazioni esistenti; una nuova configurazione non è disponibile.",
-      "slaPriorities": "Mappature delle priorità SLA"
+      "slaPriorities": "Mappature delle priorità SLA",
+      "archive": "Archivio",
+      "clientsHeading": "Clienti co-gestiti",
+      "searchPlaceholder": "Cerca clienti…",
+      "accessType": "Tipo di accesso",
+      "trialBadge": "Prova gratuita",
+      "trialNote": "Le postazioni della prova gratuita non vengono prese dal pool di postazioni acquistate.",
+      "trialSeats": "{{total}} (prova)",
+      "emptyNone": "Ancora nessun cliente co-gestito",
+      "emptyNoneDescription": "Apri la scheda di un cliente e configura l'IT co-gestito nella sua scheda Co-gestito per vederlo qui.",
+      "clearSearch": "Cancella ricerca"
     },
     "provisioning": {
       "administrator": "Amministratore",
@@ -972,12 +990,19 @@
       "projectNotFound": "Questo progetto non è disponibile. Potrebbe non essere più condiviso con te."
     },
     "sla": {
-      "title": "Priorità SLA in co-gestione",
-      "description": "Scegli quale delle tue priorità, e quindi quale dei tuoi obiettivi SLA, si applica quando un cliente escala un ticket di ciascuna priorità.",
+      "title": "Mappature delle priorità SLA",
+      "description": "Quando il team IT di un cliente ti inoltra un ticket in escalation, scegli quale delle tue priorità riceve e quindi quale obiettivo SLA si applica.",
       "missingPolicy": "Nessuna policy SLA configurata",
       "settings": "Gestisci le policy SLA",
       "mappingFor": "La priorità cliente {{name}} corrisponde a",
-      "unmapped": "Non associata"
+      "unmapped": "Non associata",
+      "loading": "Caricamento delle mappature delle priorità SLA…",
+      "emptyTitle": "Ancora nessun cliente che esegue escalation",
+      "emptyDescription": "Le mappature si applicano ai clienti il cui team IT lavora nel proprio spazio di lavoro collegato e ti inoltra i ticket in escalation. Per collegarne uno, apri il cliente e configura l'IT co-gestito nella sua scheda Co-gestito.",
+      "emptyAction": "Vai ai clienti",
+      "client": "Cliente",
+      "cardHint": "Le modifiche si applicano alle escalation avviate dopo il salvataggio; quelle aperte mantengono l'obiettivo attuale.",
+      "discard": "Annulla modifiche"
     },
     "section": {
       "title": "Cogestione",
@@ -1305,7 +1330,9 @@
     "whoNeedsSeat": {
       "label": "Chi ha bisogno di una postazione?",
       "answer": "Solo i tecnici dei tuoi clienti. Chi si limita a inviare ticket è gratuito e i tuoi tecnici sono coperti dalle tue licenze AlgaPSA."
-    }
+    },
+    "backToOverview": "IT in co-gestione",
+    "trialSeatsNote": "La postazione della prova gratuita è aggiuntiva e non viene conteggiata qui."
   },
   "common": {
     "cancel": "Annulla",

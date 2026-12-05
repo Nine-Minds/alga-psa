@@ -78,7 +78,7 @@ describe('purchase-only co-managed overview', () => {
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
     expect(container.querySelector('#co-managed-pool-editor')).not.toBeNull();
     // The first-purchase explainer rides with the pool; a commercial-only actor gets no Clients link.
-    expect(mocks.editorProps[0]).toEqual({ showTotals: true, explainer: expect.anything(), clientsHref: undefined });
+    expect(mocks.editorProps[0]).toEqual({ showTotals: true, explainer: expect.anything(), clientsHref: undefined, trialSeats: 0 });
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
     expect(screen.getByText(/Co-managed IT lets a client's own IT staff work alongside your team in AlgaPSA/)).toBeInTheDocument();
     expect(screen.getByText(/Each client technician uses one seat from a pool you buy here\./)).toBeInTheDocument();
@@ -93,9 +93,9 @@ describe('purchase-only co-managed overview', () => {
       pilot: { trialId: 'pilot', status: 'active', pendingPurchase: null } });
     renderOnMspRoute(<CoManagedSeatTrial />, '/msp/co-managed');
 
-    const setup = await screen.findByRole('link', { name: 'Open client Seat setup' });
+    const setup = await screen.findByRole('link', { name: 'Open client seat setup' });
     const keep = screen.getByRole('button', { name: 'Keep this seat' });
-    const refresh = screen.getByRole('button', { name: 'Refresh trial' });
+    const refresh = screen.getByRole('button', { name: 'Refresh status' });
     expect(setup).toHaveAttribute('href', '/msp/clients/pilot-client?tab=co-managed');
     expect(setup).toHaveClass('inline-flex', 'border');
     expect(refresh).toHaveClass('border');
@@ -122,6 +122,17 @@ describe('purchase-only co-managed overview', () => {
     await waitFor(() => expect(mocks.useSeat).toHaveBeenCalledWith('pilot'));
   });
 
+  it('shows no trial card once the trial has converted to a paid seat', async () => {
+    mocks.offer.mockResolvedValue({ price: { unitAmount: 2500, currency: 'USD' }, intake: false,
+      canStart: false, canPurchase: true, clientId: 'pilot-client', pilot: { trialId: 'pilot', status: 'paid',
+        deadline: new Date('2026-12-16T05:43:00Z').toISOString(), baseUntil: null, pendingPurchase: null } });
+    const { container } = renderOnMspRoute(<CoManagedSeatTrial clientId="pilot-client" />, '/msp/clients/pilot-client');
+    await waitFor(() => expect(mocks.offer).toHaveBeenCalled());
+    await act(async () => {});
+    expect(container.querySelector('#client-seat-trial')).toBeNull();
+    expect(screen.queryByText(/Seat trial ends/)).not.toBeInTheDocument();
+  });
+
   it('shows the French trial terms, status and recovery action on a client record', async () => {
     const deadline = new Date('2026-11-29T18:00:00');
     mocks.offer.mockResolvedValue({ price: { unitAmount: 1149, currency: 'EUR' }, intake: false,
@@ -140,7 +151,7 @@ describe('purchase-only co-managed overview', () => {
       'href', '/msp/account?seatTrialClient=pilot-client',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Annuler le passage à un poste payant' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de terminer cette action. Actualisez l’essai et réessayez.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de terminer cette action. Actualisez le statut et réessayez.');
     expect(mocks.cancelConversion).toHaveBeenCalledWith('pilot');
   });
 
@@ -173,7 +184,7 @@ describe('purchase-only co-managed overview', () => {
       mocks.cancelTrial.mockRejectedValue(new Error('redacted'));
       renderOnMspRoute(<CoManagedSeatTrial clientId="pilot-client" />, '/msp/clients/pilot-client');
       fireEvent.click(await screen.findByRole('button', { name: /cancel/i }));
-      expect(await screen.findByRole('alert')).toHaveTextContent('Could not complete this action. Refresh the trial and try again.');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not complete this action. Refresh the status and try again.');
     });
   });
 

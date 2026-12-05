@@ -88,6 +88,9 @@ export interface IUserCostRate extends TenantEntity {
 }
 
 export interface IFixedPriceCharge extends IBillingCharge, TenantEntity {
+  /** One-time ticket charge, not a recurring contract obligation. */
+  ticket_fixed_fee_id?: string;
+  ticket_fixed_fee_updated_at?: string;
   serviceId?: string;
   serviceName: string;
   quantity: number;
@@ -503,6 +506,12 @@ export interface IClientContractLine extends TenantEntity {
   billing_profile_id?: string | null;
   /** client_contracts.billing_profile_id — step 3 of the resolution chain. */
   contract_billing_profile_id?: string | null;
+  /**
+   * `clients.billing_cycle` of the owning client, when the reader joined it.
+   * Under client cadence this — not `billing_frequency` — is the period the
+   * line is billed on, so a screen that states a frequency needs it.
+   */
+  client_billing_cycle?: string | null;
 }
 
 export interface IClientContractLineCycle extends TenantEntity {
@@ -540,6 +549,7 @@ export interface IProductCharge extends IBillingCharge, TenantEntity {
   type: 'product';
   material_source_type?: 'ticket' | 'project';
   material_source_id?: string;
+  material_source_updated_at?: string;
 }
 
 /**
@@ -859,6 +869,7 @@ export interface IProductCharge extends IBillingCharge, TenantEntity {
   total: number;
   material_source_type?: 'ticket' | 'project';
   material_source_id?: string;
+  material_source_updated_at?: string;
 }
 
 /**

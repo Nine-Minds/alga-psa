@@ -500,7 +500,8 @@
       "role": "Rôle",
       "rolePlaceholder": "p. ex. : manager, développeur, etc.",
       "notes": "Notes",
-      "notesPlaceholder": "Ajoutez des notes supplémentaires sur le contact..."
+      "notesPlaceholder": "Ajoutez des notes supplémentaires sur le contact...",
+      "client": "Client *"
     },
     "status": {
       "label": "Statut",
@@ -538,7 +539,13 @@
       "validationPrefix": "Veuillez corriger ce qui suit :",
       "emailExistsPrefix": "L’e-mail existe déjà :",
       "invalidReferencePrefix": "Référence invalide :",
-      "systemPrefix": "Erreur système :"
+      "systemPrefix": "Erreur système :",
+      "clientRequired": "Le client est obligatoire"
+    },
+    "duplicate": {
+      "message": "Un contact avec cette adresse e-mail existe déjà.",
+      "existing": "Contact existant : {{name}}",
+      "useExisting": "Utiliser le contact existant"
     }
   },
   "contactDetailsEdit": {
@@ -929,7 +936,8 @@
       "cancel": "Annuler",
       "empty": "Aucune note pour le moment",
       "add": "Ajouter des notes"
-    }
+    },
+    "submitServiceRequest": "Soumettre une demande de service"
   },
   "errors": {
     "contact": {
@@ -1015,7 +1023,8 @@
       "field": "champ",
       "locationClientMismatch": "Ce site appartient à un autre client.",
       "importLocationUnknown": "Impossible d’importer {{name}} : le site « {{location}} » n’existe pas pour ce client",
-      "importLocationNoClient": "Impossible d’importer {{name}} : les sites exigent un client sur la même ligne"
+      "importLocationNoClient": "Impossible d’importer {{name}} : les sites exigent un client sur la même ligne",
+      "emailInUse": "Cette adresse e-mail est déjà utilisée."
     }
   },
   "portal": {

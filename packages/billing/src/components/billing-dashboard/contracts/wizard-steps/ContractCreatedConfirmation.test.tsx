@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { normalizeAnchorSettingsForCycle } from '@alga-psa/shared/billingClients/billingCycleAnchors';
+import { CLIENT_CADENCE_SCHEDULE_CONTEXT } from '@alga-psa/shared/billingClients/clientCadenceScheduleContext';
+import { getClientBillingCycleAnchor } from '@alga-psa/billing/actions/billingCycleAnchorActions';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -71,7 +74,7 @@ describe('ContractCreatedConfirmation', () => {
     );
 
     const advance = document.getElementById('contract-wizard-created-first-invoice')!;
-    expect(advance.textContent).toContain('Managed Security, Products');
+    expect(advance.textContent).toContain('Managed Security, M365');
     expect(advance.textContent).toContain('Billed in advance');
     expect(advance.textContent).toContain('2026-11-01');
     expect(advance.textContent).not.toContain('arrears');
@@ -93,7 +96,7 @@ describe('ContractCreatedConfirmation', () => {
     );
 
     const notice = document.getElementById('contract-wizard-created-first-invoice')!;
-    expect(notice.textContent).toContain('Products');
+    expect(notice.textContent).toContain('M365');
     expect(notice.textContent).toContain('Billed in advance');
     expect(screen.queryByText(/Billed in arrears/)).toBeNull();
   });
@@ -109,7 +112,33 @@ describe('ContractCreatedConfirmation', () => {
       />,
     );
 
-    expect(screen.getByText('Managed Security, Products')).toBeTruthy();
+    expect(screen.getByText('Managed Security, M365')).toBeTruthy();
     expect(screen.getByText(/nothing to bill for these lines\./)).toBeTruthy();
   });
+  it('keeps mixed fixed and product cadences through grouping and date resolution', async () => {
+    vi.mocked(getClientBillingCycleAnchor).mockResolvedValue({
+      billingCycle: 'monthly', anchor: normalizeAnchorSettingsForCycle('monthly', {}),
+      cadenceContext: CLIENT_CADENCE_SCHEDULE_CONTEXT,
+    });
+    render(<ContractCreatedConfirmation data={data({
+      start_date: '2027-01-15', cadence_owner: 'client', billing_frequency: 'monthly', billing_timing: 'arrears',
+      fixed_lines: [
+        fixedLine('a', 'Monthly support'),
+        fixedLine('b', 'Quarterly support', { cadence_owner: 'contract', billing_frequency: 'quarterly' }),
+        fixedLine('c', 'Monthly anniversary', { cadence_owner: 'contract', billing_frequency: 'monthly' }),
+      ],
+      product_services: [
+        { service_id: 'p1', service_name: 'Quarterly license', quantity: 1, cadence_owner: 'contract', billing_frequency: 'quarterly' },
+        { service_id: 'p2', service_name: 'Monthly license', quantity: 1 },
+      ],
+    })} />);
+    await waitFor(() => expect(document.getElementById('contract-wizard-created-first-invoice')?.textContent).toContain('2027-02-01'));
+    const monthly = document.getElementById('contract-wizard-created-first-invoice')!;
+    expect(monthly.textContent).toContain('Monthly support, Monthly license');
+    const quarterly = document.getElementById('contract-wizard-created-first-invoice-1')!;
+    expect(quarterly.textContent).toContain('Quarterly support, Quarterly license');
+    expect(quarterly.textContent).toContain('2027-04-15');
+    expect(document.getElementById('contract-wizard-created-first-invoice-2')?.textContent).toContain('2027-02-15');
+  });
+
 });

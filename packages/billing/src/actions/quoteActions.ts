@@ -1,6 +1,8 @@
 'use server';
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Quote lifecycle spans opportunities/documents in server action context */
 
+import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
+import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
 import { isMspPrincipalUserType } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
@@ -2270,6 +2272,9 @@ export const sendQuoteReminder = withAuth(async (
 export type QuoteConversionActionError = ActionPermissionError | ActionMessageError;
 
 function quoteConversionActionErrorFrom(error: unknown): QuoteConversionActionError | null {
+  if (isClientCadenceFrequencyNotAllowedError(error)) {
+    return clientCadenceFrequencyActionError(error);
+  }
   if (!(error instanceof Error)) return null;
 
   if (error.message.startsWith('Permission denied') || error.message === 'user is not logged in') {

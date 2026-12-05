@@ -326,7 +326,8 @@
       "terminated": "Avslutat"
     },
     "values": {
-      "ongoing": "Pågående"
+      "ongoing": "Pågående",
+      "mixedFrequency": "Blandad"
     }
   },
   "contractOverview": {
@@ -506,7 +507,8 @@
       "useTenantDefaultsLabel": "Använd organisationens standardinställningar för förnyelse",
       "billingProfileLabel": "Faktureringsprofil",
       "billingProfileNone": "Använd kundens standardprofil",
-      "billingProfileHint": "Debiteringar från det här avtalet faktureras till den här profilen."
+      "billingProfileHint": "Debiteringar från det här avtalet faktureras till den här profilen.",
+      "contractCadencePresetsKeepFrequency": "Valda rader på avtalets eget schema ({{lineCount}}) behåller sin egen frekvens."
     },
     "po": {
       "amountLabel": "Inköpsorderbelopp (valfritt)",
@@ -659,7 +661,8 @@
       "endDate": "Slutdatum",
       "inheritsContract": "Avtalets start",
       "inheritsContractEnd": "Avtalets slut",
-      "billedEditExplanation": "Efter att en rad har fakturerats kan fakturatext och raddatum fortfarande redigeras. Start- och slutdatum får inte utesluta tjänsteperioder som redan fakturerats eller reserverats för fakturering. Pris- och antalsändringar gäller framåt i tiden."
+      "billedEditExplanation": "Efter att en rad har fakturerats kan fakturatext och raddatum fortfarande redigeras. Start- och slutdatum får inte utesluta tjänsteperioder som redan fakturerats eller reserverats för fakturering. Pris- och antalsändringar gäller framåt i tiden.",
+      "billingFrequency": "Faktureringsintervall"
     },
     "customRate": "Anpassad",
     "description": {
@@ -683,6 +686,7 @@
       "failedToResetRate": "Det gick inte att återställa radens taxa",
       "protectedStartDate": "Startdatum måste vara senast {{boundary}} för att inkludera skyddad tjänstehistorik.",
       "protectedEndDate": "Slutdatum måste vara tidigast {{boundary}} för att inkludera skyddad tjänstehistorik.",
+      "protectedCadenceOwner": "Den här avtalsraden har redan fakturerats eller låsts, så schemat den faktureras enligt kan inte ändras. Dess faktureringsfrekvens kan fortfarande bekräftas som kundens faktureringsperiod.",
       "cannotEditWithInvoices": "Avtalsraden kan inte redigeras: det finns fakturor kopplade till avtalet. Avtalsrader kan inte redigeras när fakturor har skapats.",
       "reloadLatest": "Ladda senaste versionen"
     },
@@ -804,7 +808,8 @@
     },
     "invoiceText": {
       "subtitleLabel": "Fakturarubrik (undertitel)"
-    }
+    },
+    "frequencyMismatch": "Angiven som {{frequency}} – faktureras varje {{cycle}} period"
   },
   "contractLineEdit": {
     "actions": {
@@ -1344,6 +1349,9 @@
         "next90": "Nästa 90 dagar"
       },
       "windowPlaceholder": "Välj förnyelseintervall"
+    },
+    "values": {
+      "mixedFrequency": "Blandad"
     }
   },
   "templatesTab": {
@@ -2128,7 +2136,7 @@
         "one": "{{count}} tjänst",
         "other": "{{count}} tjänster"
       },
-      "monthlyBaseRate": "Grundavgift per månad:",
+      "baseRate": "Återkommande grundavgift:",
       "partialPeriodAdjustment": "Delperiodsjustering:",
       "recurringUnitRow": "{{serviceName}}: {{quantity}} × {{rate}} = {{amount}}"
     },
@@ -2312,7 +2320,9 @@
       "templateName": "Använd ett beskrivande namn så att team snabbt kan hitta rätt mall.",
       "internalNotes": "Anteckningarna följer med mallen och ger sammanhang när kollegor använder den.",
       "billingFrequency": "Anger standardintervallet när mallen tillämpas. Det kan fortfarande justeras per kund.",
-      "currency": "Priser som anges i den här guiden är i denna valuta. Priser i andra valutor kan läggas till i mallen efteråt. Belopp räknas aldrig om."
+      "currency": "Priser som anges i den här guiden är i denna valuta. Priser i andra valutor kan läggas till i mallen efteråt. Belopp räknas aldrig om.",
+      "billingFrequencyFollowsClient": "Rader som faktureras enligt kundens faktureringsschema följer i stället den kundens faktureringscykel; priset debiteras en gång per kundens faktureringsperiod.",
+      "billingFrequencyContractCadence": "Gäller när rader faktureras enligt avtalets egen takt."
     }
   },
   "templateFixed": {
@@ -2555,7 +2565,8 @@
       },
       "client": {
         "label": "Kundens faktureringsschema",
-        "summary": "Tjänsteperioder och faktureringsperioder följer kundens faktureringskalender."
+        "summary": "Tjänsteperioder och faktureringsperioder följer kundens faktureringskalender.",
+        "summaryWithCycle": "Tjänsteperioder och faktureringsperioder följer kundens faktureringsschema ({{cycle}}); priset debiteras en gång per {{cycle}} period."
       }
     },
     "billingTiming": {
@@ -2678,7 +2689,13 @@
       "subtotal": "Delsumma",
       "tax": "Moms",
       "title": "Simulerad faktura för {{period}}",
-      "total": "Totalt"
+      "total": "Totalt",
+      "quantityPeriod": {
+        "month_one": "{{count}} månad",
+        "month_other": "{{count}} månader",
+        "week_one": "{{count}} vecka",
+        "week_other": "{{count}} veckor"
+      }
     },
     "loadFailed": "Det gick inte att läsa in avtalsscenariot.",
     "loadingSnapshot": "Läser in scenario…",
@@ -2923,6 +2940,7 @@
       "missingField": "Ett obligatoriskt avtalsfält saknas.",
       "missingFieldNamed": "Ett obligatoriskt avtalsfält saknas: {{field}}.",
       "deleteFailed": "Något gick fel när avtalet skulle raderas. Ange referensen {{ref}} när du kontaktar supporten.",
+      "lineClientScopeDenied": "Åtkomst nekad: Avtalsraden ligger utanför din kundbehörighet.",
       "clientScopeDenied": "Åtkomst nekad: avtal för den här kunden kan inte uppdateras"
     },
     "wizard": {
@@ -3007,7 +3025,7 @@
     },
     "client": {
       "arrears": "Faktureras i efterskott enligt kundens faktureringsschema: den första fakturan blir tillgänglig {{date}}, när kundens faktureringsperiod som innehåller startdatumet avslutas.",
-      "arrearsPartial": "Faktureras i efterskott enligt kundens faktureringsschema: den första fakturan blir tillgänglig {{date}}, när kundens faktureringsperiod som innehåller startdatumet avslutas. Eftersom startdatumet infaller mitt i den perioden omfattar den {{periodStart}} – {{periodEnd}}.",
+      "arrearsPartial": "Faktureras i efterskott enligt kundens faktureringsschema: den första fakturan blir tillgänglig {{date}}, när kundens faktureringsperiod som innehåller startdatumet ({{cycleStart}} – {{cycleEnd}}) avslutas. Eftersom startdatumet infaller mitt i den perioden omfattar den första fakturan bara {{periodStart}} – {{periodEnd}}.",
       "advance": "Faktureras i förskott enligt kundens faktureringsschema: den första fakturan är tillgänglig från {{date}}, början av den faktureringsperiod hos kunden som omfattar avtalets startdatum."
     }
   },
@@ -3243,5 +3261,49 @@
   "arrearsFirstInvoiceHint": {
     "message": "Första faktura: fakturan den {{invoiceDate}} omfattar {{periodStart}} – {{periodEnd}} (faktureras i efterskott). Välj I förskott för att fakturera den på fakturan för perioden som börjar {{advanceInvoiceDate}}.",
     "billInAdvance": "Fakturera i förskott"
+  },
+  "clientCadenceFrequency": {
+    "scheduleUnavailableEditing": "Kundens faktureringsschema är inte tillgängligt. Schemat behövs för att ändra faktureringsintervall och kontrollera frekvensavvikelser; du kan fortfarande redigera andra fält.",
+    "scheduleUnavailable": "Kundens faktureringsschema är inte tillgängligt",
+    "followsClientSchedule": "Raderna följer kundens faktureringsschema ({{cycle}}).",
+    "pointer": "Välj \"Fakturera på avtalets årsdag\" nedan för att fakturera med ett annat intervall.",
+    "pointerCadenceAbove": "Ställ in \"Styrande schema\" ovan på \"Avtalets årsdag\" för att fakturera med ett annat intervall.",
+    "pointerCadenceField": "Ställ in \"{{field}}\" på \"{{option}}\" för att fakturera med ett annat intervall.",
+    "pointerContractLines": "För att fakturera med en annan frekvens, öppna fliken Avtalsrader, ställ raden på \"Avtalsårsdag\" och välj frekvensen där.",
+    "pointerContractWizard": "Skapa avtalet i avtalsguiden och välj \"Fakturera på avtalets årsdag\" för att fakturera med ett annat intervall.",
+    "unknownCycle": "kundens faktureringsschema",
+    "cycleUnavailable": "Kundens faktureringsschema kunde inte läsas, så rader som följer det kan inte sparas här. Läsbehörighet för den här kundens fakturering krävs – be en administratör om den och försök igen.",
+    "clientUnassigned": "Den här raden följer kundens faktureringsschema, men ingen kund är ännu kopplad till det här avtalet, så det finns inget schema att fakturera enligt. Koppla en kund eller ställ in \"Styrande schema\" på \"Avtalets årsdag\" för att välja ett faktureringsintervall för den här raden.",
+    "perClientPeriodWithCycle": "per kundens faktureringsperiod ({{cycle}})",
+    "perClientPeriod": "per kundens faktureringsperiod",
+    "billedPerClientPeriod": "Faktureras en gång per kundens faktureringsperiod ({{cycle}}).",
+    "confirmOnlyOption": "Bekräfta priset per kundperiod för att ta bort markeringen.",
+    "contractCadenceLockedByHistory": "Den här raden har redan fakturerats och kan därför inte flyttas till avtalets eget schema – det skulle ändra hur dess framtida perioder faktureras.",
+    "confirmPerClientPeriod": "Bekräfta att priset gäller per kundens faktureringsperiod ({{cycle}})",
+    "intent": {
+      "choiceRequired": "Den här raden faktureras enligt kundens faktureringsschema ({{cycle}}), så dess pris debiteras en gång per {{cycle}} period och en frekvens på {{frequency}} skulle ignoreras. Prissätt raden per {{cycle}} period, eller flytta den till avtalets eget schema för att fakturera {{frequency}}.",
+      "unsupported": "En frekvens på {{frequency}} kan inte faktureras här: kundens faktureringsschema är {{cycle}} och avtalets eget schema stöder endast {{supported}}. Prissätt raden per {{cycle}} period, eller ändra kundens faktureringsschema."
+    },
+    "contractCadenceFrequencyHint": "Raden faktureras enligt avtalets eget schema med den här frekvensen.",
+    "draftFrequencyPrompt": "Det här utkastet sparades med {{frequency}} rader, men {{client}} faktureras {{cycle}}. Välj vad raderna ska fakturera innan du slutför.",
+    "draftFollowClientSchedule": "Fakturera varje {{cycle}} period enligt kundens faktureringsschema",
+    "draftKeepOwnFrequency": "Behåll {{frequency}} fakturering enligt avtalets eget schema",
+    "draftFrequencyUnanswered": "Välj vad {{frequency}}-raderna ska fakturera på kundens faktureringsschema ({{cycle}}).",
+    "draftClientFallback": "denna kund",
+    "followsClientScheduleUnknownCycle": "Raderna följer kundens faktureringsschema.",
+    "selectFrequencyPlaceholder": "Välj faktureringsfrekvens",
+    "contractCadenceFrequencyRequired": "Välj den frekvens som den här raden faktureras med på avtalets eget schema.",
+    "contractCadenceFrequencyUnsupported": "Avtalets eget schema kan inte fakturera {{frequency}}. Välj en frekvens som stöds innan du sparar, eller ställ tillbaka Kadensägare på kundens schema.",
+    "contractCadenceNotSchedulable": "Avtalets eget schema kan inte fakturera {{frequency}}; det stöder endast {{supported}}. Välj en frekvens som stöds för den här raden.",
+    "contractCadenceLinesBill": "Raderna faktureras {{frequency}} enligt avtalets eget schema.",
+    "contractCadenceLinesMixed": "Raderna faktureras enligt sina egna scheman, som ställs in på varje rad.",
+    "pointerContractLineFrequency": "För att ändra det, öppna fliken Avtalsrader och ställ in frekvensen på raden."
+  },
+  "divergentPresetFrequency": {
+    "contractCadenceWithRate": "Fakturera paketet på {{rate}} {{frequency}} enligt avtalets eget schema",
+    "contractCadence": "Fakturera {{frequency}} enligt avtalets eget schema",
+    "clientPeriodWithRate": "Fakturera paketet på {{rate}} varje {{cycle}} (kundens schema)",
+    "clientPeriod": "Fakturera varje {{cycle}} period (kundens schema)",
+    "bundleRateScope": "Paketpriser inkluderar inte tjänster med styckpris. Dessa tjänster debiteras separat enligt det valda schemat."
   }
 }

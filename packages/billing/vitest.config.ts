@@ -35,11 +35,13 @@ export default defineConfig({
       // Scheduler and immediate invoice email authorization behavior.
       'src/actions/invoiceJobActions.sender.test.ts',
       'src/lib/prepaidBalanceAlerts.test.ts',
+      'src/lib/hourBlockExpiration.test.ts',
       'src/lib/contractRecurringShape.test.ts',
       'src/lib/taxRateApplicability.test.ts',
       'src/lib/currency/rateInput.test.ts',
       'src/lib/billing/compute/**/*.test.ts',
       'src/lib/billing/pricing/**/*.test.ts',
+      'src/lib/billing/ticketFixedFeeWindow.test.ts',
       // Preview/generation consistency for scheduled recurring quantity/price
       // revisions — listed explicitly so this package's own `npm test` target
       // covers the stale-source comparison, not only the server-wide glob.
@@ -54,11 +56,16 @@ export default defineConfig({
       // ../packages/**), but this package's own `npm test` target is a separate
       // CI job — listing them here keeps both invocations covering the seam
       // instead of silently reporting "No test files found".
+      'src/actions/documentTemplateActions.worksheetPreview.test.ts',
+      'src/actions/documentTemplateActions.labelQrContent.test.ts',
       'src/actions/documentTemplateActions.tenantBranding.test.ts',
       'src/actions/finalizeInvoice.authorization.test.ts',
+      'src/actions/materialActions.readAuthorization.test.ts',
       'src/actions/voidInvoiceActions.test.ts',
       'src/actions/documentTemplateActions.existingDocument.test.ts',
       'src/components/billing-dashboard/documents/DocumentTemplateEditor.existingDocument.test.tsx',
+      // A standard layout is listed under its own name; only the "(Standard)" badge is translated.
+      'src/components/billing-dashboard/documents/DocumentTemplatesPage.standardName.test.tsx',
       'src/components/billing-dashboard/LineItem.test.tsx',
       'src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx',
       'src/components/billing-dashboard/invoicing/DraftInvoiceAdjustmentsCard.authRecovery.test.tsx',
@@ -89,6 +96,7 @@ export default defineConfig({
       // same reason as the suites above.
       'src/components/settings/billing/ServiceCatalogManager.search.contract.test.tsx',
       'src/components/settings/billing/ProductsManager.bulkActions.contract.test.tsx',
+      'src/components/settings/billing/ProductsManager.printLabels.test.tsx',
       // Server-side sorting on both catalog lists — listed for the same reason as
       // the suites above.
       'src/components/settings/billing/catalogSorting.contract.test.tsx',
@@ -190,6 +198,9 @@ export default defineConfig({
       'src/components/invoice-designer/utils/documentKind.test.ts',
       // Designer FIELDS-panel locale copy must match the field catalog in every locale.
       'src/components/invoice-designer/fields/fieldLocaleParity.test.ts',
+      // A label class or field added to the contracts needs its name in every locale,
+      // or a translated designer shows English beside its translated siblings.
+      'src/components/billing-dashboard/documents/labelClassLocaleParity.test.ts',
       // Country-driven date shape: a document is dated the way its recipient
       // writes dates, whatever language it is written in.
       'src/lib/invoice-template-ast/fieldFormatting.country.test.ts',
@@ -227,6 +238,12 @@ export default defineConfig({
       'src/components/billing-dashboard/contracts/wizard-steps/templateLineAmounts.test.ts',
       'src/components/billing-dashboard/contracts/wizard-steps/templatePickerOption.test.ts',
       'src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.fallback.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.clientCadence.test.tsx',
+      // A client-cadence line cannot be authored with no client to follow.
+      'src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.unassignedClient.test.tsx',
+      // A failed frequency audit must not read as "no mismatches".
+      'src/components/billing-dashboard/contracts/ContractCadenceFrequencyAuditPanel.loadFailure.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/ContractCreatedConfirmation.test.tsx',
       'src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/service-configurations/HourlyServiceConfigPanel.hourlyTerms.test.tsx',
@@ -304,6 +321,7 @@ export default defineConfig({
         find: /^@alga-psa\/workflows\/(.*)$/,
         replacement: `${path.resolve(__dirname, '../../ee/packages/workflows/src')}/$1`,
       },
+      ...exportedSourceAliases('@alga-psa/core', path.resolve(__dirname, '../core')),
       {
         find: /^@alga-psa\/core\/fileNames$/,
         replacement: `${path.resolve(__dirname, '../core/src/lib/fileNames.ts')}`,
@@ -355,6 +373,10 @@ export default defineConfig({
       {
         find: /^@alga-psa\/product-extension-actions$/,
         replacement: path.resolve(__dirname, '../product-extension-actions/oss/entry.ts'),
+      },
+      {
+        find: /^@product\/service-principals\/entry$/,
+        replacement: path.resolve(__dirname, '../product-service-principals/oss/entry.ts'),
       },
       {
         find: /^@enterprise$/,

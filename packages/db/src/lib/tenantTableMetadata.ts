@@ -177,6 +177,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   company_plan_bundles: { scope: 'tenant' },
   comments: { scope: 'tenant' },
   ticket_comment_attachments: { scope: 'tenant' },
+  comment_attachment_drafts: { scope: 'tenant' },
   ticket_comment_email_deliveries: { scope: 'tenant' },
   ticket_comment_attachment_challenges: { scope: 'tenant' },
 
@@ -487,6 +488,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   project_materials: { scope: 'tenant' },
   project_phase_rate_overrides: { scope: 'tenant' },
   project_phases: { scope: 'tenant' },
+  project_staging_lines: { scope: 'tenant' },
   project_status_mappings: { scope: 'tenant' },
   project_team_assignments: { scope: 'tenant' },
   project_templates: { scope: 'tenant' },
@@ -669,6 +671,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   ticket_checklist_items: { scope: 'tenant' },
   ticket_entity_links: { scope: 'tenant' },
   ticket_materials: { scope: 'tenant' },
+  ticket_fixed_fee_services: { scope: 'tenant' },
   ticket_resources: { scope: 'tenant' },
   time_entries: { scope: 'tenant' },
   time_entry_change_requests: { scope: 'tenant' },

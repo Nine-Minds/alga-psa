@@ -719,6 +719,7 @@
     "usage": {
       "notFoundRefresh": "Record di utilizzo non trovato. Potrebbe essere stato eliminato. Aggiornare la pagina e riprovare.",
       "bucketUpdateFailed": "Impossibile aggiornare il consumo del pacchetto ore per questo record di utilizzo. Aggiornare la pagina e riprovare.",
+      "bucketPeriodConflict": "Il periodo del pacchetto ore si sovrappone a un consumo già registrato. Controllare i periodi di consumo precedenti di questo pacchetto prima di registrare altro consumo.",
       "invalidValue": "Il record di utilizzo, il cliente, il servizio o la linea contrattuale selezionato non è valido. Aggiornare la pagina e riprovare.",
       "referenceMissing": "Il cliente, il servizio o la linea contrattuale selezionato non è più valido. Aggiornare la pagina e riprovare.",
       "duplicate": "Esiste già un record di utilizzo in conflitto. Aggiornare la pagina e riprovare.",
@@ -796,7 +797,9 @@
         "preview": "Autorizzazione negata: impossibile visualizzare l’anteprima dei modelli di documento",
         "readSalesOrders": "Autorizzazione negata: impossibile leggere gli ordini di vendita"
       },
-      "existingNotFound": "Documento non trovato."
+      "existingNotFound": "Documento non trovato.",
+      "labelQrContent": "Un codice QR di etichetta può contenere solo il collegamento al record; «{{node}}» contiene altro.",
+      "labelQrContentProduct": "Un codice QR di etichetta prodotto può contenere solo il collegamento al record o lo SKU del prodotto; «{{node}}» contiene altro."
     },
     "billingProfile": {
       "periodOrder": "Scegliere un periodo il cui inizio non sia successivo alla fine.",
@@ -808,5 +811,17 @@
       "alreadyInvoiced": "Questo elemento è già stato fatturato.",
       "contractLineNotFound": "Questa linea contrattuale non esiste più."
     }
+  },
+  "cadenceFrequencyAudit": {
+    "amount": "{{amount}} per periodo {{cycle}}; valore mensile {{billedMonthly}} (frequenza inserita: {{authoredMonthly}}/mese).",
+    "amountDormant": "Oggi non fattura: la riga di contratto, il suo contratto o la sua assegnazione al cliente è inattiva, oppure le sue date non includono oggi. Quando è attiva, la tariffa viene addebitata una volta per periodo di fatturazione del cliente.",
+    "amountUnavailable": "Importo per periodo non disponibile; apri la riga del contratto per i dettagli delle tariffe.",
+    "loadError": "Impossibile caricare altre righe di contratto. Riprova.",
+    "initialLoadError": "Impossibile caricare la verifica della frequenza di fatturazione delle righe di contratto. Riprova.",
+    "title": "Righe di contratto fatturate con una frequenza diversa da quella impostata",
+    "description": "{{count}} riga/e di contratto vengono fatturate sulla pianificazione di fatturazione del cliente ma indicano un'altra frequenza di fatturazione. Ciascuna addebita la tariffa completa una volta per periodo di fatturazione del cliente finché è attiva. Aprire la riga di contratto e fatturarla sulla pianificazione propria del contratto oppure confermare la tariffa per periodo del cliente.",
+    "row": "{{client}} — {{contract}} / {{line}}: impostata su {{frequency}}, fattura per ogni periodo {{cycle}}",
+    "rowDormant": "{{client}} — {{contract}} / {{line}}: impostata su {{frequency}}, fatturerebbe per ogni periodo {{cycle}}",
+    "more": "e altre {{count}}"
   }
 }

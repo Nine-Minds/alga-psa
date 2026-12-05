@@ -17512,7 +17512,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/client-contract-lines",
     "displayName": "Assign contract line to client",
     "summary": "Assign contract line to client",
-    "description": "Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. Authenticated and tenant-scoped via withApiKeyRouteAuth.",
+    "description": "Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400) and nothing is written. Authenticated and tenant-scoped via withApiKeyRouteAuth.",
     "tags": [
       "Client Contract Lines"
     ],
@@ -17562,6 +17562,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "client_contract_id": {
           "type": "string",
           "format": "uuid"
+        },
+        "divergent_frequency_resolution": {
+          "type": "string",
+          "enum": [
+            "contract-cadence",
+            "client-period"
+          ]
         }
       },
       "required": [
@@ -18526,7 +18533,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}",
     "displayName": "Update contract line",
     "summary": "Update contract line",
-    "description": "Updates a contract line by contract_line_id using updateContractLineSchema validation.",
+    "description": "Updates a contract line by contract_line_id using updateContractLineSchema validation. A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per client billing cycle and its billing_frequency is never read, so a request that SETS a billing_frequency other than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted and silently ignored by the billing engine. A request that repeats the stored values of an existing divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched.",
     "tags": [
       "Contract Lines"
     ],
@@ -19905,7 +19912,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/copy",
     "displayName": "Copy contract line",
     "summary": "Copy contract line",
-    "description": "Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic.",
+    "description": "Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic. A source line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400).",
     "tags": [
       "Contract Lines"
     ],
@@ -19963,6 +19970,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "type": "number"
             }
           }
+        },
+        "divergent_frequency_resolution": {
+          "type": "string",
+          "enum": [
+            "contract-cadence",
+            "client-period"
+          ]
         }
       },
       "required": [
@@ -30949,7 +30963,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/company-contract-lines",
     "displayName": "Assign contract line to client (deprecated)",
     "summary": "Assign contract line to client (deprecated)",
-    "description": "Assigns a contract line to a client by cloning a template line into the client contract. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
+    "description": "Assigns a contract line to a client by cloning a template line into the client contract. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
     "tags": [
       "Contract Lines"
     ],
@@ -30984,6 +30998,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "custom_rate": {
           "type": "number"
+        },
+        "divergent_frequency_resolution": {
+          "type": "string",
+          "enum": [
+            "contract-cadence",
+            "client-period"
+          ]
         }
       },
       "required": [
@@ -41738,6 +41759,162 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     ]
   },
   {
+    "id": "get-_api_v1_servicerequests_catalog",
+    "method": "get",
+    "path": "/api/v1/service-requests/catalog",
+    "displayName": "List the service requests a client contact can see",
+    "summary": "List the service requests a client contact can see",
+    "description": "Returns the published service-request catalog exactly as the contact would see it in the client portal (visibility provider and audience applied). Use it to discover definitionId values for the submissions endpoint. Requires client:read and contact:read.",
+    "tags": [
+      "Service Requests"
+    ],
+    "rbacResource": "client",
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "clientId",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "contactId",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ServiceRequestCatalogItem"
+          }
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_servicerequests_definitionid_submissions",
+    "method": "post",
+    "path": "/api/v1/service-requests/{definitionId}/submissions",
+    "displayName": "Submit a service request on behalf of a client contact",
+    "summary": "Submit a service request on behalf of a client contact",
+    "description": "Files a published service request for a client contact. The contact is the requester (their active portal user, when one exists) and the API-key user is recorded as the submitter; the ticket is entered by the API-key user with origin internal/source msp. Send clientSubmissionKey to make retries idempotent: a repeated key returns the original submission with 200. Requires ticket:create, client:read and contact:read (not service:*, which controls catalog authoring).",
+    "tags": [
+      "Service Requests"
+    ],
+    "rbacResource": "ticket",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "definitionId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "clientId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contactId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "clientSubmissionKey": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "clientId",
+        "contactId",
+        "payload"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "submissionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "executionStatus": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "succeeded",
+                "failed"
+              ]
+            },
+            "ticketId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "submissionId",
+            "executionStatus",
+            "ticketId"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
     "id": "get-_api_v1_statuses",
     "method": "get",
     "path": "/api/v1/statuses",
@@ -45306,8 +45483,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           }
         },
         "event_filter": {
-          "type": "object",
-          "additionalProperties": {}
+          "$ref": "#/components/schemas/WebhookEventFilterV1"
         },
         "payload_fields": {
           "type": [
@@ -46298,8 +46474,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           }
         },
         "event_filter": {
-          "type": "object",
-          "additionalProperties": {}
+          "$ref": "#/components/schemas/WebhookEventFilterV1"
         },
         "payload_fields": {
           "type": [
@@ -68246,23 +68421,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": {}
-              }
-            }
-          ]
-        },
-        "meta": {
-          "type": "object",
-          "additionalProperties": {}
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/WorkV1TicketMaterialResource"
+          }
         }
       },
       "required": [
@@ -68276,7 +68438,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets/{id}/materials",
     "displayName": "Add a ticket material",
     "summary": "Add a ticket material",
-    "description": "Associates a service item (material/supply) with a ticket, specifying quantity, rate, and currency. Returns the created material.",
+    "description": "Associates a service item (material/supply) with a ticket, specifying quantity, rate, and currency. Optional billing_mode (billable, non_billable, contract_covered), contract_id and asset_ownership are validated by the materials core: non-billable and contract-covered rows require rate 0, contract_id requires contract_covered and an active contract of the ticket client. The delivered asset for a serialized product is created after the transaction commits, so the returned material can show asset_ownership null; a later GET returns the resolved value. Returns the created material.",
     "tags": [
       "Work Management v1"
     ],
@@ -68331,6 +68493,43 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "null"
           ],
           "maxLength": 1000
+        },
+        "unit_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Stock unit to deliver; required for serial-numbered products."
+        },
+        "billing_mode": {
+          "type": "string",
+          "enum": [
+            "billable",
+            "non_billable",
+            "contract_covered"
+          ],
+          "description": "Defaults to 'billable'. non_billable and contract_covered rows keep stock/COGS/history but are never invoiced and require rate 0."
+        },
+        "contract_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Covering contract; only for billing_mode 'contract_covered'. Must be an active contract assigned to the ticket's client."
+        },
+        "asset_ownership": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "client",
+            "msp",
+            null
+          ],
+          "description": "Ownership ('client' or 'msp') of the asset created on delivery; omit to use the product default."
         }
       },
       "required": [
@@ -68338,29 +68537,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "quantity",
         "rate",
         "currency_code"
-      ]
+      ],
+      "description": "Material to add to a ticket. rate is integer minor units. billing_mode defaults to billable; asset_ownership applies only to serialized products that create an asset on delivery."
     },
     "responseBodySchema": {
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": {}
-              }
-            }
-          ]
-        },
-        "meta": {
-          "type": "object",
-          "additionalProperties": {}
+          "$ref": "#/components/schemas/WorkV1TicketMaterialResource"
         }
       },
       "required": [
@@ -72307,7 +72491,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contracts/{contractId}/contract-lines",
     "displayName": "Attach contract line",
     "summary": "Attach contract line",
-    "description": "Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate.",
+    "description": "Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400).",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -72345,6 +72529,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "custom_rate": {
           "type": "number"
+        },
+        "divergent_frequency_resolution": {
+          "type": "string",
+          "enum": [
+            "contract-cadence",
+            "client-period"
+          ]
         }
       },
       "required": [

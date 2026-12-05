@@ -196,14 +196,41 @@ beforeEach(() => {
   };
 });
 
-async function update(surface: string, patch: Record<string, any>, propagateToChildren?: boolean) {
+async function update(surface: string, patch: Record<string, any>, propagateToChildren?: boolean,
+  suppression: { suppressContactNotifications?: boolean; suppressInternalNotifications?: boolean } = {}) {
   if (surface === 'REST') {
     const service = new TicketService();
     vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: trx });
-    return service.update(master, { ...patch, ...(propagateToChildren === undefined ? {} : { propagateToChildren }) }, { tenant, userId: actor } as any);
+    return service.update(master, { ...patch, ...suppression, ...(propagateToChildren === undefined ? {} : { propagateToChildren }) }, { tenant, userId: actor } as any);
   }
-  return transaction(trx, conn => updateTicketInTransaction(conn, user as any, tenant, master, patch, { propagateToChildren }));
+  return transaction(trx, conn => updateTicketInTransaction(conn, user as any, tenant, master, patch, { propagateToChildren, ...suppression }));
 }
+
+describe.each(['REST', 'cached'])('%s bundle status suppression', surface => {
+  describe.each(['open', 'close', 'reopen'])('%s transition', transition => {
+    it.each([[false, false], [true, false], [true, true]])('carries customer=%s and internal=%s suppression to child events', async (suppressContactNotifications, suppressInternalNotifications) => {
+      const waitingStatus = id(80);
+      state.rows.statuses.push({ status_id: waitingStatus, is_closed: false });
+      if (transition === 'reopen') {
+        state.rows.tickets.forEach(row => Object.assign(row, { status_id: closedStatus, is_closed: true }));
+        // This query double projects joined columns from the ticket row.
+        state.rows.tickets[1].propagation_id = id(81);
+        state.rows.ticket_bundle_status_propagations = [{
+          tenant, propagation_id: id(81), master_ticket_id: master, child_ticket_id: child,
+          action: 'close', child_previous_status_id: openStatus, reverted_at: null,
+        }];
+      }
+      const newStatus = transition === 'close' ? closedStatus : waitingStatus;
+      await update(surface, { status_id: newStatus }, true, { suppressContactNotifications, suppressInternalNotifications });
+      expect(state.rows.tickets.find(row => row.ticket_id === child)?.status_id).toBe(newStatus);
+      const childEvents = state.events.filter(event => event.eventType === 'TICKET_STATUS_CHANGED' && event.payload.ticketId === child);
+      expect(childEvents).toHaveLength(1);
+      expect(childEvents[0].payload).toMatchObject({
+        newStatusId: newStatus, suppressContactNotifications, suppressInternalNotifications,
+      });
+    });
+  });
+});
 
 it('locks the native optimized snapshot without attributes or collaboration', async () => {
   state.rows.ticket_bundle_settings = [];

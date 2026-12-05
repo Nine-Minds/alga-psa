@@ -326,7 +326,8 @@
       "terminated": "Terminado"
     },
     "values": {
-      "ongoing": "Em andamento"
+      "ongoing": "Em andamento",
+      "mixedFrequency": "Mista"
     }
   },
   "contractOverview": {
@@ -506,7 +507,8 @@
       "useTenantDefaultsLabel": "Usar padrões de renovação de locatário",
       "billingProfileLabel": "Perfil de faturação",
       "billingProfileNone": "Utilizar o perfil predefinido do cliente",
-      "billingProfileHint": "Os encargos deste contrato são faturados neste perfil."
+      "billingProfileHint": "Os encargos deste contrato são faturados neste perfil.",
+      "contractCadencePresetsKeepFrequency": "As linhas selecionadas no calendário próprio do contrato ({{lineCount}}) mantêm a sua própria frequência."
     },
     "po": {
       "amountLabel": "Valor do pedido de compra (opcional)",
@@ -659,7 +661,8 @@
       "endDate": "Data de término",
       "inheritsContract": "Início do contrato",
       "inheritsContractEnd": "Fim do contrato",
-      "billedEditExplanation": "Depois que uma linha é faturada, o texto da fatura e as datas continuam editáveis. As datas não podem excluir períodos de serviço já faturados ou reivindicados; tarifas e quantidades são alteradas prospectivamente."
+      "billedEditExplanation": "Depois que uma linha é faturada, o texto da fatura e as datas continuam editáveis. As datas não podem excluir períodos de serviço já faturados ou reivindicados; tarifas e quantidades são alteradas prospectivamente.",
+      "billingFrequency": "Frequência de faturamento"
     },
     "customRate": "Personalizado",
     "description": {
@@ -683,6 +686,7 @@
       "failedToResetRate": "Falha ao redefinir o preço da linha",
       "protectedStartDate": "A data de início deve ser {{boundary}} ou anterior para incluir o histórico protegido.",
       "protectedEndDate": "A data de término deve ser {{boundary}} ou posterior para incluir o histórico protegido.",
+      "protectedCadenceOwner": "Esta linha de contrato já foi faturada ou bloqueada, portanto o calendário em que ela fatura não pode mudar. A frequência de faturamento ainda pode ser confirmada como o período de faturamento do cliente.",
       "cannotEditWithInvoices": "Não é possível editar a linha de contrato: este contrato tem faturas associadas. As linhas de contrato não podem ser editadas depois que as faturas forem geradas.",
       "reloadLatest": "Recarregar a versão mais recente"
     },
@@ -804,7 +808,8 @@
     },
     "invoiceText": {
       "subtitleLabel": "Subtítulo da fatura"
-    }
+    },
+    "frequencyMismatch": "Definida como {{frequency}} — fatura a cada período {{cycle}}"
   },
   "contractLineEdit": {
     "actions": {
@@ -1344,6 +1349,9 @@
         "next90": "Próximos 90 dias"
       },
       "windowPlaceholder": "Selecione a janela de renovação"
+    },
+    "values": {
+      "mixedFrequency": "Mista"
     }
   },
   "templatesTab": {
@@ -2128,7 +2136,7 @@
         "one": "Serviço {{count}}",
         "other": "Serviços {{count}}"
       },
-      "monthlyBaseRate": "Taxa Básica Mensal:",
+      "baseRate": "Taxa básica recorrente:",
       "partialPeriodAdjustment": "Ajuste de período parcial:",
       "recurringUnitRow": "{{serviceName}}: {{quantity}} × {{rate}} = {{amount}}"
     },
@@ -2312,7 +2320,9 @@
       "templateName": "Use um nome descritivo para que as equipes possam identificar rapidamente o modelo certo.",
       "internalNotes": "Essas notas permanecem com o modelo para fornecer contexto quando os colegas de equipe o utilizam.",
       "billingFrequency": "Define a cadência padrão quando o modelo é aplicado. Ainda pode ser ajustado por cliente.",
-      "currency": "As tarifas introduzidas neste assistente estão nesta moeda. Os preços noutras moedas podem ser adicionados depois ao modelo. Os valores nunca são convertidos."
+      "currency": "As tarifas introduzidas neste assistente estão nesta moeda. Os preços noutras moedas podem ser adicionados depois ao modelo. Os valores nunca são convertidos.",
+      "billingFrequencyFollowsClient": "As linhas faturadas na programação de faturamento do cliente seguem o ciclo de faturamento desse cliente; a taxa é cobrada uma vez por período de faturamento do cliente.",
+      "billingFrequencyContractCadence": "Aplica-se quando as linhas são faturadas na cadência do próprio contrato."
     }
   },
   "templateFixed": {
@@ -2555,7 +2565,8 @@
       },
       "client": {
         "label": "Cronograma de faturamento do cliente",
-        "summary": "Os períodos de serviço e as janelas de fatura permanecem alinhados ao calendário de cobrança do cliente."
+        "summary": "Os períodos de serviço e as janelas de fatura permanecem alinhados ao calendário de cobrança do cliente.",
+        "summaryWithCycle": "Os períodos de serviço e as janelas de fatura seguem a programação de faturamento do cliente ({{cycle}}); a taxa é cobrada uma vez por período {{cycle}}."
       }
     },
     "billingTiming": {
@@ -2678,7 +2689,13 @@
       "subtotal": "Subtotal",
       "tax": "Impostos",
       "title": "Fatura simulada de {{period}}",
-      "total": "Total"
+      "total": "Total",
+      "quantityPeriod": {
+        "month_one": "{{count}} mês",
+        "month_other": "{{count}} meses",
+        "week_one": "{{count}} semana",
+        "week_other": "{{count}} semanas"
+      }
     },
     "loadFailed": "Falha ao carregar o cenário do contrato.",
     "loadingSnapshot": "Carregando cenário…",
@@ -2923,6 +2940,7 @@
       "missingField": "Falta um campo obrigatório do contrato.",
       "missingFieldNamed": "Falta um campo obrigatório do contrato: {{field}}.",
       "deleteFailed": "Algo deu errado ao excluir este contrato. Informe a referência {{ref}} ao contatar o suporte.",
+      "lineClientScopeDenied": "Acesso negado: A linha do contrato está fora do seu âmbito de clientes.",
       "clientScopeDenied": "Permissão negada: não é possível atualizar os contratos deste cliente"
     },
     "wizard": {
@@ -3007,7 +3025,7 @@
     },
     "client": {
       "arrears": "Faturada em atraso pelo calendário de faturamento do cliente: a primeira fatura fica disponível em {{date}}, quando termina o período de faturamento do cliente que contém a data de início.",
-      "arrearsPartial": "Faturada em atraso pelo calendário de faturamento do cliente: a primeira fatura fica disponível em {{date}}, quando termina o período de faturamento do cliente que contém a data de início. Como a data de início cai no meio desse período, ela cobre {{periodStart}} – {{periodEnd}}.",
+      "arrearsPartial": "Faturada em atraso pelo calendário de faturamento do cliente: a primeira fatura fica disponível em {{date}}, quando termina o período de faturamento do cliente que contém a data de início ({{cycleStart}} – {{cycleEnd}}). Como a data de início cai no meio desse período, a primeira fatura cobre apenas {{periodStart}} – {{periodEnd}}.",
       "advance": "Faturada antecipadamente pelo calendário de faturamento do cliente: a primeira fatura está disponível a partir de {{date}}, o início do período de faturamento do cliente que contém a data de início do contrato."
     }
   },
@@ -3243,5 +3261,49 @@
   "arrearsFirstInvoiceHint": {
     "message": "Primeira fatura: a fatura de {{invoiceDate}} cobre {{periodStart}} – {{periodEnd}} (faturada em atraso). Escolha Antecipado para faturá-la na fatura do período que começa em {{advanceInvoiceDate}}.",
     "billInAdvance": "Faturar antecipadamente"
+  },
+  "clientCadenceFrequency": {
+    "scheduleUnavailableEditing": "O calendário de faturação do cliente está indisponível. É necessário para alterar a cadência e verificar diferenças de frequência; pode continuar a editar os outros campos.",
+    "scheduleUnavailable": "Calendário de faturação do cliente indisponível",
+    "followsClientSchedule": "As linhas seguem a programação de faturamento do cliente ({{cycle}}).",
+    "pointer": "Para faturar com outra frequência, escolha abaixo \"Fatura no aniversário do contrato\".",
+    "pointerCadenceAbove": "Para faturar com outra frequência, defina acima \"Proprietário da cadência\" como \"Aniversário do contrato\".",
+    "pointerCadenceField": "Para faturar com outra frequência, defina \"{{field}}\" como \"{{option}}\".",
+    "pointerContractLines": "Para faturar com outra frequência, abra a aba Linhas do contrato, defina a linha como \"Aniversário do contrato\" e escolha ali a frequência.",
+    "pointerContractWizard": "Para faturar com outra frequência, crie o contrato no assistente de contratos e escolha \"Fatura no aniversário do contrato\".",
+    "unknownCycle": "a programação de faturamento do cliente",
+    "cycleUnavailable": "Não foi possível ler a programação de faturamento deste cliente, portanto as linhas que a seguem não podem ser salvas aqui. É necessário acesso de leitura de faturamento para este cliente — solicite a um administrador e tente novamente.",
+    "clientUnassigned": "Esta linha segue a programação de faturamento do cliente, mas nenhum cliente foi atribuído a este contrato ainda, portanto não há programação para faturar. Atribua um cliente ou defina \"Proprietário da cadência\" como \"Aniversário do contrato\" para escolher uma frequência de faturamento para esta linha.",
+    "perClientPeriodWithCycle": "por período de faturamento do cliente ({{cycle}})",
+    "perClientPeriod": "por período de faturamento do cliente",
+    "billedPerClientPeriod": "Faturado uma vez por período de faturamento do cliente ({{cycle}}).",
+    "confirmOnlyOption": "Confirme a taxa por período do cliente para remover esta marcação.",
+    "contractCadenceLockedByHistory": "Esta linha já foi faturada, portanto não pode passar para o calendário próprio do contrato — isso mudaria como os seus períodos futuros são faturados.",
+    "confirmPerClientPeriod": "Confirmar que a taxa é por período de faturamento do cliente ({{cycle}})",
+    "intent": {
+      "choiceRequired": "Esta linha é faturada no calendário de faturamento do cliente ({{cycle}}), portanto a sua taxa é cobrada uma vez por período {{cycle}} e uma frequência {{frequency}} seria ignorada. Defina o preço da linha por período {{cycle}} ou mude-a para o calendário próprio do contrato para faturar {{frequency}}.",
+      "unsupported": "Uma frequência {{frequency}} não pode ser faturada aqui: o calendário de faturamento do cliente é {{cycle}} e o calendário próprio do contrato suporta apenas {{supported}}. Defina o preço da linha por período {{cycle}} ou altere o calendário de faturamento do cliente."
+    },
+    "contractCadenceFrequencyHint": "A linha é faturada no calendário próprio do contrato com esta frequência.",
+    "draftFrequencyPrompt": "Este rascunho foi salvo com linhas {{frequency}}, mas {{client}} fatura {{cycle}}. Escolha o que estas linhas faturam antes de concluir.",
+    "draftFollowClientSchedule": "Faturar a cada período {{cycle}} no calendário de faturamento do cliente",
+    "draftKeepOwnFrequency": "Manter o faturamento {{frequency}} no calendário próprio do contrato",
+    "draftFrequencyUnanswered": "Escolha o que as linhas {{frequency}} faturam no calendário de faturamento do cliente ({{cycle}}).",
+    "draftClientFallback": "este cliente",
+    "followsClientScheduleUnknownCycle": "As linhas seguem o cronograma de faturamento do cliente.",
+    "selectFrequencyPlaceholder": "Selecione a frequência de faturação",
+    "contractCadenceFrequencyRequired": "Escolha a frequência com que esta linha é faturada no calendário próprio do contrato.",
+    "contractCadenceFrequencyUnsupported": "O calendário próprio do contrato não pode faturar {{frequency}}. Escolha uma frequência suportada antes de guardar ou volte a definir o Responsável pela cadência para o calendário do cliente.",
+    "contractCadenceNotSchedulable": "O calendário próprio do contrato não pode faturar {{frequency}}; suporta apenas {{supported}}. Escolha uma frequência suportada para esta linha.",
+    "contractCadenceLinesBill": "As linhas são faturadas {{frequency}} no calendário próprio do contrato.",
+    "contractCadenceLinesMixed": "As linhas são faturadas nos seus próprios calendários, definidos em cada linha.",
+    "pointerContractLineFrequency": "Para alterar, abra a aba Linhas do contrato e defina a frequência na linha."
+  },
+  "divergentPresetFrequency": {
+    "contractCadenceWithRate": "Faturar o pacote de {{rate}} {{frequency}} segundo o calendário do contrato",
+    "contractCadence": "Faturar {{frequency}} na programação do próprio contrato",
+    "clientPeriodWithRate": "Faturar o pacote de {{rate}} a cada {{cycle}} (calendário do cliente)",
+    "clientPeriod": "Faturar a cada período {{cycle}} (programação do cliente)",
+    "bundleRateScope": "As tarifas do pacote excluem serviços com preço por unidade. Esses serviços são cobrados separadamente segundo o calendário selecionado."
   }
 }

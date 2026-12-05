@@ -719,6 +719,7 @@
     "usage": {
       "notFoundRefresh": "Nie znaleziono rekordu zużycia. Mógł zostać usunięty. Odśwież stronę i spróbuj ponownie.",
       "bucketUpdateFailed": "Nie można zaktualizować zużycia pakietu godzin dla tego rekordu. Odśwież stronę i spróbuj ponownie.",
+      "bucketPeriodConflict": "Okres pakietu godzin nakłada się na już zarejestrowane zużycie. Sprawdź wcześniejsze okresy zużycia tego pakietu przed zarejestrowaniem kolejnego zużycia.",
       "invalidValue": "Wybrany rekord zużycia, klient, usługa lub linia umowy jest nieprawidłowy. Odśwież stronę i spróbuj ponownie.",
       "referenceMissing": "Wybrany klient, usługa lub linia umowy nie jest już prawidłowy. Odśwież stronę i spróbuj ponownie.",
       "duplicate": "Istnieje już sprzeczny rekord zużycia. Odśwież stronę i spróbuj ponownie.",
@@ -796,7 +797,9 @@
         "preview": "Odmowa uprawnień: nie można wyświetlać podglądu szablonów dokumentów",
         "readSalesOrders": "Brak uprawnień: nie można odczytać zamówień sprzedaży"
       },
-      "existingNotFound": "Nie znaleziono dokumentu."
+      "existingNotFound": "Nie znaleziono dokumentu.",
+      "labelQrContent": "Kod QR na etykiecie może zawierać wyłącznie link do rekordu; „{{node}}” zawiera coś innego.",
+      "labelQrContentProduct": "Kod QR na etykiecie produktu może zawierać wyłącznie link do rekordu lub SKU produktu; „{{node}}” zawiera coś innego."
     },
     "billingProfile": {
       "periodOrder": "Wybierz okres, którego początek nie jest późniejszy niż koniec.",
@@ -808,5 +811,17 @@
       "alreadyInvoiced": "Ta pozycja została już zafakturowana.",
       "contractLineNotFound": "Ta linia umowy już nie istnieje."
     }
+  },
+  "cadenceFrequencyAudit": {
+    "amount": "{{amount}} za okres {{cycle}}; wartość miesięczna {{billedMonthly}} (zapisana częstotliwość: {{authoredMonthly}}/miesiąc).",
+    "amountDormant": "Dziś nie rozlicza: pozycja umowy, jej umowa lub jej przypisanie do klienta jest nieaktywne albo jej daty nie obejmują dzisiejszego dnia. Gdy będzie aktywna, stawka zostanie naliczona raz na okres rozliczeniowy klienta.",
+    "amountUnavailable": "Kwota za okres jest niedostępna; otwórz pozycję umowy, aby zobaczyć szczegóły stawek.",
+    "loadError": "Nie udało się wczytać kolejnych pozycji umowy. Spróbuj ponownie.",
+    "initialLoadError": "Nie udało się wczytać przeglądu częstotliwości rozliczeń pozycji umowy. Spróbuj ponownie.",
+    "title": "Pozycje umowy rozliczane z inną częstotliwością niż zapisana",
+    "description": "{{count}} pozycj(i) umowy jest fakturowanych według harmonogramu rozliczeń klienta, ale wskazuje inną częstotliwość rozliczeń. Każda nalicza pełną stawkę raz na okres rozliczeniowy klienta, dopóki jest aktywna. Otwórz pozycję umowy i rozlicz ją według własnego harmonogramu umowy albo potwierdź stawkę za okres klienta.",
+    "row": "{{client}} — {{contract}} / {{line}}: zapisano jako {{frequency}}, rozlicza w każdym okresie {{cycle}}",
+    "rowDormant": "{{client}} — {{contract}} / {{line}}: zapisano jako {{frequency}}, rozliczałaby w każdym okresie {{cycle}}",
+    "more": "oraz {{count}} więcej"
   }
 }

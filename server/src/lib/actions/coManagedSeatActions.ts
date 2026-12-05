@@ -17,7 +17,7 @@ import {
   setCoManagedSeatProjectGrants, type CoManagedOverviewEntry,
   readCoManagedSeatProjectShares, setCoManagedSeatProjectShared,
   endCoManagedSeatArrangement, previewCoManagedSeatArrangementEnd, readCoManagedSeatArrangementClientId,
-  readCoManagedSeatTechnicianUsers,
+  readCoManagedSeatTechnicianUsers, revokeCoManagedSeatAssignment,
   type CoManagedSeatArrangementEndPreview, type CoManagedSeatArrangementEndResult,
   type CoManagedSeatProjectGrantResult, type CoManagedSeatProjectOption,
 } from '@alga-psa/co-managed';
@@ -58,8 +58,16 @@ export const getCoManagedSeatClientState = withAuth(async (user, { tenant }, cli
   // Starting an arrangement needs `admits`; a served-only sponsor is shown existing state and no chooser.
   const admitted = (await admits(SEAT, tenant)).admitted;
   const enable = !panel && admitted && canManage ? await readCoManagedSeatEnableState(knex, { sponsorTenant: tenant, clientId }) : null;
-  return { panel, enable, canManage: canManage && admitted };
+  // Free pool seats an invitation may draw on once the arrangement's own seats are used (see inviteCoManagedSeatTechnician).
+  const poolAvailable = panel && admitted && canManage ? await readInvitablePoolSeats(knex, tenant) : 0;
+  return { panel, enable, canManage: canManage && admitted, poolAvailable };
 });
+
+/** Seats the pool can still hand out: none while it is lapsed, read-only or full. */
+async function readInvitablePoolSeats(knex: Knex, tenant: string): Promise<number> {
+  const pool = await getCoManagedEntitlementState(knex, tenant);
+  return pool.isReadOnly || pool.graceEndsAt ? 0 : pool.available;
+}
 
 /** The choices behind the panel's and chooser's pickers. */
 export const getCoManagedSeatAdminOptions = withAuth(async (user, { tenant }, clientId: string) => {
@@ -208,6 +216,22 @@ export const revokeCoManagedSeatInvitationAction = withAuth(async (user, { tenan
   catch (error) { return refused(error); }
 });
 
+/**
+ * Ends an accepted technician's seat: the assignment is revoked and its seat goes back to the arrangement, the
+ * technician's user is deactivated with no role, and their sessions end. Idempotent: an assignment that has
+ * already ended changes nothing. A pending invitation is withdrawn with `revokeCoManagedSeatInvitationAction`.
+ */
+export const revokeCoManagedSeatTechnicianAction = withAuth(async (user, { tenant }, input: { arrangementId: string; assignmentId: string }) => {
+  await requireCapabilityForAction(SEAT, tenant, 'admits');
+  const knex = await authorizeSeatAdministration(user, tenant, 'admits', 'manage', { assignmentId: input.assignmentId });
+  try {
+    const result = await revokeCoManagedSeatAssignment(knex, {
+      sponsorTenant: tenant, arrangementId: input.arrangementId, assignmentId: input.assignmentId,
+    });
+    return { revoked: result.revoked };
+  } catch (error) { return refused(error); }
+});
+
 export interface CoManagedOverviewPage {
   rows: CoManagedOverviewEntry[];
   totalCount: number;
@@ -238,6 +262,7 @@ export const getCoManagedCombinedOverviewAction = withAuth(async (user, { tenant
     .map((row) => ({
       shape: 'seat' as const, clientId: row.clientId, clientName: row.clientName,
       state: row.state, seats: row.seats, usedSeats: row.state === 'ended' ? null : row.usedSeats, relationshipId: null, key: row.arrangementId,
+      ...(row.trial ? { trial: true } : {}),
     }));
   if ((await admits('co-managed', tenant)).admitted || (await serves('co-managed', tenant)).served) {
     const actor = await coManagedBrowserActor(user, tenant);
@@ -386,7 +411,8 @@ async function deliverSeatInvitation(user: SeatUser, tenant: string, invitation:
       email: invitation.email, teamMemberName: `${invitation.firstName} ${invitation.lastName}`.trim(),
       tenantName: owner?.client_name || 'your team', roleName: 'Seat Technician',
       invitedByName: `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username || '',
-      inviteLink: link.toString(), expirationTime: '24 hours', tenant,
+      // The seat invitation row still expires in 24 hours, so one day is what the email may promise.
+      inviteLink: link.toString(), validityDays: 1, tenant,
     });
     return { delivered: sent !== false };
   } catch (error) {

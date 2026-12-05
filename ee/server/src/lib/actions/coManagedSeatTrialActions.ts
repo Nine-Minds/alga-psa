@@ -72,7 +72,8 @@ async function deliver(user: { user_id: string; first_name?: string | null; last
     const result = await sendTeamInvitationEmail({ email: invitation.email, teamMemberName: `${invitation.firstName} ${invitation.lastName}`.trim(),
       tenantName: owner?.client_name ?? 'your team', roleName: 'Seat Technician',
       invitedByName: `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() || user.username || '',
-      inviteLink: link.toString(), expirationTime: '24 hours', tenant });
+      // The seat invitation row still expires in 24 hours, so one day is what the email may promise.
+      inviteLink: link.toString(), validityDays: 1, tenant });
     return { delivered: result !== false };
   } catch (error) {
     logger.error('co-managed seat trial: invitation delivery failed', error);

@@ -17,7 +17,7 @@ export interface RmmProviderMetadata {
   id: RmmProvider;
   title: string;
   description: string;
-  icon: 'tacticalrmm' | 'datto' | 'ninjaone' | 'tanium' | 'levelio' | 'unifi' | 'huntress';
+  icon: 'tacticalrmm' | 'xcitium' | 'datto' | 'ninjaone' | 'tanium' | 'levelio' | 'unifi' | 'huntress';
   badge?: RmmProviderBadge;
   capabilities: RmmProviderCapabilityFlags;
   requiresEnterprise: boolean;
@@ -28,6 +28,15 @@ export interface RmmProviderAvailabilityContext {
 }
 
 const RMM_PROVIDER_REGISTRY: RmmProviderMetadata[] = [
+  {
+    id: 'xcitium',
+    title: 'Xcitium',
+    description: 'Sync selected devices and launch Xcitium remote control. Alert ingestion is pending API verification.',
+    icon: 'xcitium',
+    badge: { label: 'Enterprise', variant: 'secondary' },
+    capabilities: { connection: true, scopeSync: true, deviceSync: true, events: false, remoteActions: true },
+    requiresEnterprise: true,
+  },
   {
     id: 'tacticalrmm',
     title: 'Tactical RMM',

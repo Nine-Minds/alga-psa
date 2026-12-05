@@ -1,6 +1,11 @@
 'use server'
 
-import { applyAssociationTargetSearchScope, assertAuthorizedAssociationTarget } from '@shared/lib/documentAssociationTargetAuthorization';
+import {
+  applyAssociationTargetSearchScope,
+  assertAuthorizedAssociationTarget,
+  authorizedAssociationEntityTypes,
+  PICKABLE_ASSOCIATION_ENTITY_TYPES,
+} from '@shared/lib/documentAssociationTargetAuthorization';
 import { isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { canReadDocument, canReadTicketDocuments } from '../lib/documentPermissions';
 import { resolveDocumentTypeForMime } from '../lib/documentTypeLookup';
@@ -18,6 +23,7 @@ import { writeFile, unlink, mkdir } from 'fs/promises';
 import { join } from 'path';
 import { CacheFactory } from '../cache/CacheFactory';
 import { createDocumentDownloadResponse } from '../lib/documentDownloadResponse';
+import { assertEntityAssociationAllowed, hasEntityAssociationPermission } from '../lib/entityAssociationPolicy';
 
 import DocumentAssociation from '@alga-psa/documents/models/documentAssociation';
 import {
@@ -1086,7 +1092,7 @@ export const associateDocumentWithClient = withAuth(async (user, { tenant }, inp
       return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
     }
 
-    if (!await hasPermission(user, 'client', 'update')) {
+    if (!await hasEntityAssociationPermission(user, 'client')) {
       return permissionError('Permission denied: Cannot modify client documents', 'documents:errors.permissions.modifyClientDocuments');
     }
 
@@ -1098,6 +1104,7 @@ export const associateDocumentWithClient = withAuth(async (user, { tenant }, inp
         return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
       }
 
+      await assertEntityAssociationAllowed(trx, tenant, user, 'client', input.entity_id);
       if (!await isDocumentAssociationCreateAllowed(trx, {
         tenant,
         user,
@@ -1245,7 +1252,7 @@ export const associateDocumentWithContract = withAuth(async (user, { tenant }, i
     }
 
     // Check billing permission (required for contract documents)
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasEntityAssociationPermission(user, 'contract')) {
       return permissionError('Permission denied: Cannot modify contract documents', 'documents:errors.permissions.modifyContractDocuments');
     }
 
@@ -1257,6 +1264,7 @@ export const associateDocumentWithContract = withAuth(async (user, { tenant }, i
         return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
       }
 
+      await assertEntityAssociationAllowed(trx, tenant, user, 'contract', input.entity_id);
       if (!await isDocumentAssociationCreateAllowed(trx, {
         tenant,
         user,
@@ -1967,7 +1975,7 @@ export const getAllDocuments = withAuth(async (
           query = query.whereNotExists(
             tenantScopedTable(trx, 'document_associations', tenant)
               .select('*')
-              .whereRaw('document_associations.document_id = documents.document_id')
+              .whereRaw('document_associations.tenant = documents.tenant and document_associations.document_id = documents.document_id')
               .andWhere('document_associations.entity_id', filters.excludeEntityId)
               .andWhere('document_associations.entity_type', filters.excludeEntityType)
           );
@@ -1975,7 +1983,7 @@ export const getAllDocuments = withAuth(async (
         if (filters?.entityType || filters?.entityId) {
           const filterAssociationQuery = tenantScopedTable(trx, 'document_associations as filter_da', tenant)
             .select('*')
-            .whereRaw('filter_da.document_id = documents.document_id');
+            .whereRaw('filter_da.tenant = documents.tenant and filter_da.document_id = documents.document_id');
 
           if (filters?.entityType) {
             filterAssociationQuery.andWhere('filter_da.entity_type', filters.entityType);
@@ -2027,6 +2035,25 @@ export const getAllDocuments = withAuth(async (
     console.error('Error fetching documents:', error);
     throw error;
   }
+});
+
+/**
+ * The association entity types the documents screens may offer the user: `read` for the filter (types they can
+ * search and filter by), `create` for the upload picker (types they can attach a document to). A type the user
+ * holds no permission for is not offered, rather than offered and then answered with an empty list or a refusal.
+ */
+export const getDocumentAssociationEntityTypes = withAuth(async (
+  user,
+  { tenant },
+  action: 'read' | 'create' = 'read',
+): Promise<string[]> => {
+  const documentAction = action === 'create' ? 'create' : 'read';
+  if (!await hasPermission(user, 'document', documentAction)) {
+    return [];
+  }
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, (trx: Knex.Transaction) =>
+    authorizedAssociationEntityTypes(trx, tenant, user, documentAction));
 });
 
 export const searchDocumentAssociationEntities = withAuth(async (
@@ -2803,7 +2830,11 @@ export const getDistinctEntityTypes = withAuth(async (user, { tenant }): Promise
           readScope.apply(this, 'scope_d');
         });
       }
-      return await query;
+      const rows = await query;
+      // A pickable type the user holds no permission for is not offered, even when a readable document has one.
+      const allowed = new Set<string>(await authorizedAssociationEntityTypes(trx, tenant, user, 'read'));
+      return rows.filter((row: { entity_type: string }) =>
+        !(PICKABLE_ASSOCIATION_ENTITY_TYPES as readonly string[]).includes(row.entity_type) || allowed.has(row.entity_type));
     });
 
     return result.map((row: { entity_type: string }) => row.entity_type);
@@ -2884,7 +2915,7 @@ async function _getFolderTreeInternal(
     implicitFoldersQuery.whereExists(
       tenantScopedTable(knex, 'document_associations as da', tenant)
         .select('*')
-        .whereRaw('da.document_id = documents.document_id')
+        .whereRaw('da.tenant = documents.tenant and da.document_id = documents.document_id')
         .andWhere('da.entity_id', entityId)
         .andWhere('da.entity_type', entityType)
     );
@@ -2973,7 +3004,7 @@ export const getFolders = withAuth(async (
     implicitFoldersQuery.whereExists(
       tenantScopedTable(knex, 'document_associations as da', tenant)
         .select('*')
-        .whereRaw('da.document_id = documents.document_id')
+        .whereRaw('da.tenant = documents.tenant and da.document_id = documents.document_id')
         .andWhere('da.entity_id', entityId)
         .andWhere('da.entity_type', entityType)
     );
@@ -3026,7 +3057,7 @@ export const getDocumentsByFolder = withAuth(async (
       const associationExistsQuery = () =>
         tenantScopedTable(trx, 'document_associations as da', tenant)
           .select('*')
-          .whereRaw('da.document_id = d.document_id');
+          .whereRaw('da.tenant = d.tenant and da.document_id = d.document_id');
 
       if (hasEntityScope) {
         query = query.whereExists(
@@ -3034,11 +3065,6 @@ export const getDocumentsByFolder = withAuth(async (
             .andWhere('da.entity_id', entityId)
             .andWhere('da.entity_type', entityType)
         );
-      } else {
-        query = query.where(function() {
-          this.whereNotExists(associationExistsQuery())
-            .orWhereExists(associationExistsQuery());
-        });
       }
 
       if (folderPath) {
@@ -3131,7 +3157,7 @@ export const getDocumentsByFolder = withAuth(async (
       if (filters?.entityType || filters?.entityId) {
         const filterAssociationQuery = tenantScopedTable(trx, 'document_associations as filter_da', tenant)
           .select('*')
-          .whereRaw('filter_da.document_id = d.document_id');
+          .whereRaw('filter_da.tenant = d.tenant and filter_da.document_id = d.document_id');
 
         if (filters?.entityType) {
           filterAssociationQuery.andWhere('filter_da.entity_type', filters.entityType);
@@ -3362,7 +3388,7 @@ export const toggleFolderVisibility = withAuth(async (
     const associationExistsQuery = () =>
       tenantScopedTable(knex, 'document_associations as da', tenant)
         .select('*')
-        .whereRaw('da.document_id = d.document_id');
+        .whereRaw('da.tenant = d.tenant and da.document_id = d.document_id');
 
     if (folder.entity_id && folder.entity_type) {
       documentsQuery = documentsQuery.whereExists(
@@ -3463,7 +3489,7 @@ export const toggleFolderVisibilityByPath = withAuth(async (
     const associationExistsQuery = () =>
       tenantScopedTable(knex, 'document_associations as da', tenant)
         .select('*')
-        .whereRaw('da.document_id = d.document_id');
+        .whereRaw('da.tenant = d.tenant and da.document_id = d.document_id');
 
     if (folder.entity_id && folder.entity_type) {
       documentsQuery = documentsQuery.whereExists(
@@ -3870,7 +3896,7 @@ async function enrichFolderTreeWithCounts(
     documentsQuery = documentsQuery.whereExists(
       tenantScopedTable(knex, 'document_associations as da', tenant)
         .select('*')
-        .whereRaw('da.document_id = d.document_id')
+        .whereRaw('da.tenant = d.tenant and da.document_id = d.document_id')
         .andWhere('da.entity_id', entityId)
         .andWhere('da.entity_type', entityType)
     );
@@ -3956,7 +3982,7 @@ async function enrichFolderTreeWithCounts(
   if (filters?.entityType || filters?.entityId) {
     const filterAssociationQuery = tenantScopedTable(knex, 'document_associations as filter_da', tenant)
       .select('*')
-      .whereRaw('filter_da.document_id = d.document_id');
+      .whereRaw('filter_da.tenant = d.tenant and filter_da.document_id = d.document_id');
 
     if (filters?.entityType) {
       filterAssociationQuery.andWhere('filter_da.entity_type', filters.entityType);

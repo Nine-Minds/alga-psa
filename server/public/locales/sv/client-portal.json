@@ -225,7 +225,9 @@
       "emailPlaceholder": "Ange din e-postadress",
       "sendResetButton": "Skicka återställningslänk",
       "backToLogin": "← Tillbaka till inloggningen",
-      "resetLinkSent": "Om det finns ett konto med den här e-postadressen har en länk för att återställa lösenordet skickats."
+      "resetLinkSent": "Om det finns ett konto med den här e-postadressen har en länk för att återställa lösenordet skickats.",
+      "rateLimited_one": "För många återställningsförfrågningar för den här adressen. Inget skickades den här gången. Vänta {{count}} minut och försök igen.",
+      "rateLimited_other": "För många återställningsförfrågningar för den här adressen. Inget skickades den här gången. Vänta {{count}} minuter och försök igen."
     },
     "resetPassword": "Återställ lösenord",
     "backToSignIn": "Tillbaka till inloggningen",
@@ -354,6 +356,8 @@
       "submitting": "Skickar…",
       "invalidEmail": "Ange en giltig e-postadress",
       "linksSent": "Kontrollera din e-post för inloggningslänkar",
+      "rateLimited_one": "För många förfrågningar för den här adressen. Inget skickades den här gången. Vänta {{count}} minut och försök igen.",
+      "rateLimited_other": "För många förfrågningar för den här adressen. Inget skickades den här gången. Vänta {{count}} minuter och försök igen.",
       "sent": {
         "title": "Kontrollera din e-post",
         "description": "Om det finns ett konto med den e-postadressen har vi skickat inloggningslänkar för varje organisation du har åtkomst till.",
