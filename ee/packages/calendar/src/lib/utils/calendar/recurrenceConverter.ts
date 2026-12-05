@@ -14,7 +14,7 @@ import {
 } from '@alga-psa/shared/utils/recurrenceUtils';
 import type { IRecurrencePattern, ScheduleOccurrenceException } from '@alga-psa/types';
 
-const DAY_NAMES = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
+export const DAY_NAMES = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
 const WEEKDAY_INDEXES = [0, 1, 2, 3, 4];
 const SUPPORTED_FREQUENCIES = ['daily', 'weekly', 'monthly', 'yearly'] as const;
 const SUPPORTED_ORDINALS = [1, 2, 3, 4, -1];
@@ -52,6 +52,9 @@ export function convertRecurrencePatternToRRULE(
 
   if (pattern.interval && pattern.interval > 1) {
     parts.push(`INTERVAL=${pattern.interval}`);
+  }
+  if (pattern.frequency === 'weekly' && pattern.weekStartsOn !== undefined && DAY_NAMES[pattern.weekStartsOn]) {
+    parts.push(`WKST=${DAY_NAMES[pattern.weekStartsOn]}`);
   }
 
   if (pattern.daysOfWeek && pattern.daysOfWeek.length > 0) {
@@ -252,6 +255,11 @@ function parseRRULEBody(
 
   if (rruleMap['INTERVAL']) {
     pattern.interval = parseInt(rruleMap['INTERVAL'], 10) || 1;
+  }
+  if (freq === 'weekly' && rruleMap['WKST']) {
+    const weekStart = DAY_NAMES.findIndex((day) => day === rruleMap['WKST'].toUpperCase());
+    if (weekStart < 0) return { unsupported: true, reason: `Invalid WKST value "${rruleMap['WKST']}"` };
+    pattern.weekStartsOn = weekStart;
   }
 
   let bydayOrdinal: number | undefined;

@@ -192,7 +192,7 @@ describe('graphRecurrenceToRRULE', () => {
         pattern: { type: 'weekly', interval: 2, daysOfWeek: ['monday', 'wednesday'] },
         range: { type: 'endDate', startDate: '2026-10-01', endDate: '2027-01-01' },
       })
-    ).toBe('RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=20270101');
+    ).toBe('RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=20270101;WKST=SU');
 
     expect(
       graphRecurrenceToRRULE({

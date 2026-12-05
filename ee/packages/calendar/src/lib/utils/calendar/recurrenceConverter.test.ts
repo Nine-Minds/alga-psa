@@ -161,9 +161,11 @@ describe('convertRecurrenceLinesToPattern', () => {
     );
   });
 
-  it('ignores WKST', () => {
+  it('round-trips a Sunday week start separately from the occurrence weekdays', () => {
     const parsed = pattern(['RRULE:FREQ=WEEKLY;BYDAY=TU;WKST=SU']);
     expect(parsed.daysOfWeek).toEqual([1]);
+    expect(parsed.weekStartsOn).toBe(6);
+    expect(convertRecurrencePatternToRRULE(parsed)).toBe('FREQ=WEEKLY;WKST=SU;BYDAY=TU');
   });
 
   it('returns null when there is no recurrence at all', () => {

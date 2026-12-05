@@ -11,6 +11,8 @@ export interface IRecurrencePattern {
   interval: number;
   /** Monday = 0 … Sunday = 6. */
   daysOfWeek?: number[];
+  /** First day of a recurrence week. Monday = 0 … Sunday = 6. */
+  weekStartsOn?: number;
   /**
    * nth weekday of the month/year, paired with daysOfWeek (-1 = last).
    * "first Thursday of each month" is weekOfMonth 1 + daysOfWeek [3].

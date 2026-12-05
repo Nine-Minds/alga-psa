@@ -730,6 +730,7 @@ const ScheduleEntry = {
                   count,
                   startDate: newStartDate,
                   timeZone: entry.recurrence_pattern?.timeZone ?? originalPattern.timeZone,
+                  weekStartsOn: updatedPattern.weekStartsOn ?? originalPattern.weekStartsOn,
                 },
               },
             );
@@ -786,6 +787,7 @@ const ScheduleEntry = {
                   endDateKind: entry.recurrence_pattern.endDate
                     ? entry.recurrence_pattern.endDateKind : originalPattern.endDateKind,
                   timeZone: entry.recurrence_pattern.timeZone ?? originalPattern.timeZone,
+                  weekStartsOn: entry.recurrence_pattern.weekStartsOn ?? originalPattern.weekStartsOn,
                   daysOfWeek: entry.recurrence_pattern.daysOfWeek || originalPattern.daysOfWeek,
                   dayOfMonth: entry.recurrence_pattern.dayOfMonth || originalPattern.dayOfMonth,
                   monthOfYear:

@@ -366,13 +366,24 @@ export function rezoneScheduleRecurrence(
 ): IRecurrencePattern {
   const anchor = new Date(entry.scheduled_start);
   const updated = { ...entry, recurrence_pattern: { ...entry.recurrence_pattern, timeZone } };
-  const { recurrence_pattern } = rescheduleScheduleSeries(entry, anchor, updated);
   const previous = scheduleCalendar(entry);
   const next = scheduleCalendar(updated);
+  const dayShift = next.dayOf(anchor).getTime() - previous.dayOf(anchor).getTime();
+  if (dayShift && updated.recurrence_pattern.frequency === 'weekly') {
+    const weekdayShift = dayShift / DAY_MS;
+    const shiftWeekday = (weekday: number) => ((weekday + weekdayShift) % 7 + 7) % 7;
+    const { daysOfWeek, weekStartsOn } = updated.recurrence_pattern;
+    updated.recurrence_pattern.weekStartsOn = shiftWeekday(weekStartsOn ?? 0);
+    if (daysOfWeek?.length) {
+      updated.recurrence_pattern.daysOfWeek = daysOfWeek.map(shiftWeekday);
+      // The original workdays have already moved with the series calendar.
+      delete updated.recurrence_pattern.workdaysOnly;
+    }
+  }
+  const { recurrence_pattern } = rescheduleScheduleSeries(entry, anchor, updated);
   const { day, instant } = recurrenceEnd(entry.recurrence_pattern, previous.dayOf);
   if (!day) return recurrence_pattern;
   const lastDay = instant && previous.startOn(day) > instant ? day.getTime() - DAY_MS : day.getTime();
-  const dayShift = next.dayOf(anchor).getTime() - previous.dayOf(anchor).getTime();
   return { ...recurrence_pattern, endDate: new Date(lastDay + dayShift), endDateKind: 'date' };
 }
 
@@ -400,6 +411,7 @@ function compileScheduleRecurrence(entry: ScheduleRecurrenceEntry) {
     interval: pattern.interval,
     dtstart,
     until,
+    wkst: pattern.weekStartsOn,
     byweekday: buildByWeekday(pattern),
     bymonthday: pattern.dayOfMonth,
     bymonth: pattern.monthOfYear,

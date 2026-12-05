@@ -49,13 +49,14 @@ function recurrence(value: unknown, isAllDay: boolean): IRecurrencePattern | nul
   for (const [name, min, max] of [['dayOfMonth', 1, 31], ['monthOfYear', 1, 12], ['count', 1, 2147483647]] as const) if (pattern[name] != null && (!Number.isSafeInteger(pattern[name]) || pattern[name] < min || pattern[name] > max)) return invalid();
   if (pattern.daysOfWeek !== undefined && (!Array.isArray(pattern.daysOfWeek) || !pattern.daysOfWeek.length || !pattern.daysOfWeek.every((day: unknown) => Number.isInteger(day) && Number(day) >= 0 && Number(day) <= 6))) return invalid();
   if (pattern.weekOfMonth !== undefined && ![1, 2, 3, 4, -1].includes(pattern.weekOfMonth)) return invalid();
+  if (pattern.weekStartsOn !== undefined && (!Number.isInteger(pattern.weekStartsOn) || pattern.weekStartsOn < 0 || pattern.weekStartsOn > 6)) return invalid();
   if (pattern.timeZone !== undefined && (typeof pattern.timeZone !== 'string' || !pattern.timeZone.trim())) return invalid();
   if (pattern.exceptions !== undefined && !Array.isArray(pattern.exceptions)) return invalid();
   if (pattern.occurrenceExceptions !== undefined && !Array.isArray(pattern.occurrenceExceptions)) return invalid();
   if (pattern.workdaysOnly !== undefined && typeof pattern.workdaysOnly !== 'boolean') return invalid();
   const result: IRecurrencePattern = { frequency: pattern.frequency, interval: pattern.interval, startDate, ...(endDate ? { endDate } : {}),
     ...(endDateKind ? { endDateKind } : {}),
-    ...Object.fromEntries(['dayOfMonth', 'monthOfYear', 'count', 'workdaysOnly', 'weekOfMonth', 'timeZone'].filter(key => pattern[key] != null).map(key => [key, pattern[key]])),
+    ...Object.fromEntries(['dayOfMonth', 'monthOfYear', 'count', 'workdaysOnly', 'weekOfMonth', 'weekStartsOn', 'timeZone'].filter(key => pattern[key] != null).map(key => [key, pattern[key]])),
     ...(pattern.daysOfWeek ? { daysOfWeek: [...new Set<number>(pattern.daysOfWeek)] } : {}),
     ...(pattern.exceptions ? { exceptions: pattern.exceptions.map(instant) } : {}),
     ...(pattern.occurrenceExceptions ? { occurrenceExceptions: pattern.occurrenceExceptions.map(occurrenceException) } : {}),

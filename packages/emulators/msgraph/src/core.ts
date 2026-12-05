@@ -1980,6 +1980,7 @@ interface SeriesRule {
   type: string;
   interval: number;
   weekdays: number[];
+  weekStartsOn: number;
   dayOfMonth?: number;
   month?: number;
   ordinal?: number;
@@ -2001,9 +2002,10 @@ function graphRecurrenceToRule(recurrence: unknown): SeriesRule | null {
     .map((day: unknown) => GRAPH_WEEKDAY_INDEX[String(day).toLowerCase()])
     .filter((day: number | undefined) => day !== undefined) as number[];
   const ordinal = pattern.index ? GRAPH_INDEX_ORDINAL[String(pattern.index).toLowerCase()] : undefined;
+  const weekStartsOn = GRAPH_WEEKDAY_INDEX[String(pattern.firstDayOfWeek ?? 'sunday').toLowerCase()];
 
   if (!['daily', 'weekly', 'absolutemonthly', 'relativemonthly', 'absoluteyearly', 'relativeyearly'].includes(type)) return null;
-  if (type === 'weekly' && weekdays.length === 0) return null;
+  if (type === 'weekly' && (weekdays.length === 0 || weekStartsOn === undefined)) return null;
   if (type.startsWith('relative') && (weekdays.length === 0 || ordinal === undefined)) return null;
 
   const range = value?.range ?? {};
@@ -2019,6 +2021,7 @@ function graphRecurrenceToRule(recurrence: unknown): SeriesRule | null {
     type,
     interval,
     weekdays,
+    weekStartsOn,
     ...(Number.isInteger(pattern.dayOfMonth) ? { dayOfMonth: Number(pattern.dayOfMonth) } : {}),
     ...(Number.isInteger(pattern.month) ? { month: Number(pattern.month) } : {}),
     ...(ordinal === undefined ? {} : { ordinal }),
@@ -2074,13 +2077,15 @@ function expandSeriesSlots(
     const weekMs = 7 * 24 * 60 * 60 * 1000;
     const dayMs = 24 * 60 * 60 * 1000;
     let cursor = Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth(), anchor.getUTCDate());
-    const weekAnchor = cursor - ((new Date(cursor).getUTCDay() + 6) % 7) * dayMs;
+    const startOfWeek = (day: number) =>
+      day - ((new Date(day).getUTCDay() - rule.weekStartsOn + 7) % 7) * dayMs;
+    const weekAnchor = startOfWeek(cursor);
     for (let guard = 0; guard < MAX_SLOTS && cursor + timeOfDay < horizon; guard += 1) {
       const date = new Date(cursor);
       const inInterval = rule.type === 'daily'
         ? true
         : rule.weekdays.includes(date.getUTCDay())
-          && Math.round((cursor - ((date.getUTCDay() + 6) % 7) * dayMs - weekAnchor) / weekMs) % rule.interval === 0;
+          && ((startOfWeek(cursor) - weekAnchor) / weekMs) % rule.interval === 0;
       if (inInterval) pushDay(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
       if (rule.count !== undefined && consumed >= rule.count) break;
       cursor += stepDays * dayMs;

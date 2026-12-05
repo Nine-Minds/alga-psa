@@ -11,7 +11,7 @@ import { BaseCalendarAdapter, type CalendarEventChange } from './base/BaseCalend
 import type { CalendarProviderConfig, ExternalCalendarEvent, ScheduleOccurrenceException } from '@alga-psa/types';
 import { parseCalendarDateTime, toIanaTimeZone } from '@alga-psa/core';
 import { formatInTimeZone } from 'date-fns-tz';
-import { type GraphRecurrence, sameGraphRecurrence, toGraphRecurrence } from '../../../utils/calendar/graphRecurrence';
+import { type GraphRecurrence, sameGraphRecurrence, toGraphRecurrence, withNativeGraphWeekStart } from '../../../utils/calendar/graphRecurrence';
 import { resolveMicrosoftConsumerProfileConfig } from '../../../microsoftConsumerProfileResolution';
 import { getAdminConnection, tenantDb } from '@alga-psa/db';
 import { CalendarProviderService } from '../CalendarProviderService';
@@ -104,7 +104,7 @@ export function graphRecurrenceToRRULE(recurrence: any): string | null {
     parts.push(`COUNT=${range.numberOfOccurrences}`);
   }
 
-  return `RRULE:${parts.join(';')}`;
+  return withNativeGraphWeekStart([`RRULE:${parts.join(';')}`], recurrence)[0];
 }
 
 export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
@@ -492,7 +492,8 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
             timeZone: currentZone,
           } : {}),
         };
-        const { recurrence, exceptions } = toGraphRecurrence(start, event.recurrence);
+        const lines = withNativeGraphWeekStart(event.recurrence, current.recurrence);
+        const { recurrence, exceptions } = toGraphRecurrence(start, lines);
         const sameRecurrence = sameGraphRecurrence(current.recurrence, recurrence);
         if (sameRecurrence || currentZone === toIanaTimeZone(recurrence.range.recurrenceTimeZone)) {
           if (event.start && this.sameGraphStart(event.start, currentStart)) {
@@ -517,7 +518,7 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
         await this.removeSeriesExceptions(eventPath, recurrence, exceptions);
         updateData.singleValueExtendedProperties = [{
           id: ALGA_RRULE_ID,
-          value: event.recurrence.join('\n')
+          value: lines.join('\n')
         }];
       }
 
@@ -1018,7 +1019,7 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
       (prop: any) => prop.id?.includes('AlgaRRULE')
     )?.value;
     if (typeof algaRRULE === 'string' && algaRRULE) {
-      recurrence = algaRRULE.split(/\r?\n/);
+      recurrence = withNativeGraphWeekStart(algaRRULE.split(/\r?\n/), event.recurrence);
     } else {
       const nativeRecurrence = event.recurrence ? graphRecurrenceToRRULE(event.recurrence) : null;
       if (nativeRecurrence) recurrence = [nativeRecurrence];

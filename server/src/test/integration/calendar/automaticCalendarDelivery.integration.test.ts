@@ -7,7 +7,7 @@ import { rrulestr } from 'rrule';
 import { EmulatorHost } from '@alga-psa/emulator-host';
 import msgraph from '@alga-psa/emulator-msgraph';
 import type { Knex } from 'knex';
-import { IEditScope, type CalendarProviderConfig, type IUserWithRoles } from '@alga-psa/types';
+import { IEditScope, type CalendarProviderConfig, type IScheduleEntry, type IUserWithRoles } from '@alga-psa/types';
 import { runWithApiKeyUser } from '@alga-psa/auth';
 import { parseCalendarDateTime } from '@alga-psa/core';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
@@ -356,6 +356,38 @@ async function reimportMappedSeries(provider: CalendarProviderConfig, mappingId:
   return entry!;
 }
 
+async function seedGoogleTimedMapping(entry: IScheduleEntry, timeZone: string, recurrence: string[], through: Date) {
+  const google = fixture.providers[0];
+  const start = new Date(entry.scheduled_start);
+  const eventId = randomUUID();
+  const master = {
+    id: eventId, summary: entry.title, status: 'confirmed', updated: new Date().toISOString(),
+    start: { dateTime: start.toISOString(), timeZone },
+    end: { dateTime: new Date(entry.scheduled_end).toISOString(), timeZone },
+    recurrence,
+  };
+  googleEvents.set(eventId, master);
+  const mappingId = randomUUID();
+  const mappings = () => tenantDb(db, tenant).table('calendar_event_mappings')
+    .where({ schedule_entry_id: entry.entry_id, calendar_provider_id: google.id });
+  await mappings().insert({
+    tenant, id: mappingId, schedule_entry_id: entry.entry_id, calendar_provider_id: google.id,
+    external_event_id: eventId, sync_direction: 'to_external', sync_status: 'synced',
+  });
+  const url = `${google.provider_config.apiRoot}calendar/v3/calendars/primary/events/${eventId}`;
+  const headers = { authorization: 'Bearer local-calendar-access', 'content-type': 'application/json' };
+  const instances = async (): Promise<Array<{ instant: string; local: string }>> => {
+    const response = await fetch(`${url}/instances?${new URLSearchParams({ timeMin: start.toISOString(), timeMax: through.toISOString() })}`, { headers });
+    expect(response.ok).toBe(true);
+    const { items } = await response.json();
+    return items.map(({ start: instance }: { start: { dateTime: string; timeZone: string } }) => ({
+      instant: instance.dateTime,
+      local: formatInTimeZone(new Date(instance.dateTime), instance.timeZone, "yyyy-MM-dd'T'HH:mm:ss"),
+    }));
+  };
+  return { google, eventId, master, mappingId, mappings, url, headers, instances };
+}
+
 it.each([
   { scope: IEditScope.SINGLE, count: false, remove: 15, retain: [12, 13, 17, 18] },
   { scope: IEditScope.FUTURE, count: false, remove: 17, retain: [12, 13, 15] },
@@ -380,38 +412,13 @@ it.each([
   }, { assignedUserIds: [userId] });
   // Seed the existing provider master in its already-valid wire format. The
   // local row still has the legacy representation that used to break PUT.
-  const google = fixture.providers[0];
-  const eventId = randomUUID();
   const providerRule = count ? importedRule : [
     'RRULE:FREQ=DAILY;UNTIL=20270319T031500Z',
     'EXDATE:20270315T031500Z',
     'EXDATE:20270317T031500Z',
   ];
-  const master = {
-    id: eventId, summary: entry.title, status: 'confirmed', updated: new Date().toISOString(),
-    start: { dateTime: start.toISOString(), timeZone },
-    end: { dateTime: new Date(+start + 3_600_000).toISOString(), timeZone },
-    recurrence: providerRule,
-  };
-  googleEvents.set(eventId, master);
-  const mappingId = randomUUID();
-  const mappings = () => tenantDb(db, tenant).table('calendar_event_mappings')
-    .where({ schedule_entry_id: entry.entry_id, calendar_provider_id: google.id });
-  await mappings().insert({
-    tenant, id: mappingId, schedule_entry_id: entry.entry_id, calendar_provider_id: google.id,
-    external_event_id: eventId, sync_direction: 'to_external', sync_status: 'synced',
-  });
-  const url = `${google.provider_config.apiRoot}calendar/v3/calendars/primary/events/${eventId}`;
-  const headers = { authorization: 'Bearer local-calendar-access', 'content-type': 'application/json' };
-  const instances = async () => {
-    const response = await fetch(`${url}/instances?${new URLSearchParams({ timeMin: start.toISOString(), timeMax: through.toISOString() })}`, { headers });
-    expect(response.ok).toBe(true);
-    const { items } = await response.json();
-    return items.map(({ start: instance }: { start: { dateTime: string; timeZone: string } }) => ({
-      instant: instance.dateTime,
-      local: formatInTimeZone(new Date(instance.dateTime), instance.timeZone, "yyyy-MM-dd'T'HH:mm:ss"),
-    }));
-  };
+  const { google, eventId, master, mappingId, mappings, url, headers, instances } =
+    await seedGoogleTimedMapping(entry, timeZone, providerRule, through);
   if (!count) {
     const oldRequest = await fetch(url, { method: 'PUT', headers, body: JSON.stringify({ ...master, recurrence: importedRule }) });
     expect(oldRequest.status).toBe(400);
@@ -424,7 +431,7 @@ it.each([
   if (legacyZone) selected.setDate(selected.getDate() + remove - 12);
   await deleteSlot(entry.entry_id, selected, scope);
   await expect.poll(() => googleWrites.slice(writesBefore).filter((write) => write.eventId === eventId)).toEqual([{ method: 'PUT', eventId }]);
-  expect(await instances()).toEqual(before.filter(({ instant }: { instant: string }) => retain.some((day) => slot(day).toISOString() === instant)));
+  expect(await instances()).toEqual(before.filter(({ instant }) => retain.some((day) => slot(day).toISOString() === instant)));
   const providerEvent = await new GoogleCalendarAdapter(google).getEvent(eventId);
   expect(providerEvent).toMatchObject({ id: eventId, start: { timeZone }, end: { timeZone } });
   const imported = await mapExternalEventToScheduleEntry(providerEvent, tenant, 'google');
@@ -437,16 +444,50 @@ it.each([
   expect(expandScheduleEntryOccurrences(reimported, start, through, [])).toEqual(retain.map(slot));
 });
 
-it.each([IEditScope.SINGLE, IEditScope.FUTURE])('changes native Graph instances for a %s deletion and keeps the master', async (scope) => {
+it.each([IEditScope.SINGLE, IEditScope.FUTURE])('keeps the mapped Sunday Google series across DST after a legacy %s deletion', async (scope) => {
+  const timeZone = 'America/New_York';
+  const wallStarts = ['03-07', '03-14', '03-21', '03-28', '04-04'].map((day) => `2027-${day}T23:15:00`);
+  const original = wallStarts.map((wall) => parseCalendarDateTime(wall, timeZone));
+  const [start] = original;
+  const through = new Date('2027-04-20T00:00:00Z');
+  // The same anchor is Monday in UTC, and Sunday in the mapped calendar.
+  const legacyWeekday = (start.getDay() + 6) % 7;
+  const entry = await ScheduleEntry.create(db, tenant, {
+    title: 'Legacy weekly Google series', scheduled_start: start, scheduled_end: new Date(+start + 3_600_000),
+    status: 'scheduled', work_item_type: 'ad_hoc', is_recurring: true,
+    recurrence_pattern: { startDate: start, frequency: 'weekly', interval: 1, daysOfWeek: [legacyWeekday], count: original.length },
+  }, { assignedUserIds: [userId] });
+  const { google, eventId, mappingId, mappings, instances } =
+    await seedGoogleTimedMapping(entry, timeZone, ['RRULE:FREQ=WEEKLY;BYDAY=SU;COUNT=5'], through);
+  const before = await instances();
+  expect(before).toEqual(original.map((instant, index) => ({ instant: instant.toISOString(), local: wallStarts[index] })));
+
+  const selectedIndex = 2;
+  const selected = new Date(start);
+  selected.setDate(selected.getDate() + selectedIndex * 7);
+  const expected = scope === IEditScope.SINGLE
+    ? before.filter((_, index) => index !== selectedIndex)
+    : before.slice(0, selectedIndex);
+  await deleteSlot(entry.entry_id, selected, scope);
+  await expect.poll(instances).toEqual(expected);
+  expect(await new GoogleCalendarAdapter(google).getEvent(eventId)).toMatchObject({ id: eventId, start: { timeZone } });
+  await expect.poll(mappings).toMatchObject([{ id: mappingId, external_event_id: eventId, sync_status: 'synced' }]);
+  const reimported = await reimportMappedSeries(google, mappingId, eventId, entry.entry_id);
+  expect(reimported.recurrence_pattern).toMatchObject({ timeZone, daysOfWeek: [6] });
+  expect(expandScheduleEntryOccurrences(reimported, start, through, []).map((date) => date.toISOString()))
+    .toEqual(expected.map(({ instant }) => instant));
+});
+
+it.each([IEditScope.SINGLE, IEditScope.FUTURE])('retains the native Sunday Graph week after a %s deletion', async (scope) => {
   const isSingle = scope === IEditScope.SINGLE;
-  const start = new Date('2027-03-01T14:15:00Z');
-  const slot = (week: number) => new Date(+start + week * 7 * 86_400_000);
-  const through = slot(8);
+  const start = new Date('2027-03-07T14:15:00Z');
+  const original = [0, 1, 14, 15, 28, 29].map((days) => new Date(+start + days * 86_400_000));
+  const through = new Date('2027-05-03T00:00:00Z');
   const microsoft = fixture.providers[1];
   const entry = await ScheduleEntry.create(db, tenant, {
     title: 'Timed Outlook series', scheduled_start: start, scheduled_end: new Date(+start + 3_600_000),
     status: 'scheduled', work_item_type: 'ad_hoc', is_recurring: true,
-    recurrence_pattern: { startDate: start, timeZone: 'UTC', frequency: 'weekly', interval: 1, count: 6 },
+    recurrence_pattern: { startDate: start, timeZone: 'UTC', frequency: 'weekly', interval: 2, count: 6, daysOfWeek: [6, 0] },
   }, { assignedUserIds: [userId] });
   const service = new CalendarSyncService();
   const sync = () => runWithTenant(tenant, () => service.syncScheduleEntryToExternal(entry.entry_id, microsoft.id));
@@ -460,9 +501,13 @@ it.each([IEditScope.SINGLE, IEditScope.FUTURE])('changes native Graph instances 
       start: { dateTime: start.toISOString(), timeZone: 'UTC' },
       end: { dateTime: new Date(+start + 3_600_000).toISOString(), timeZone: 'UTC' },
       recurrence: {
-        pattern: { type: 'weekly', interval: 1, daysOfWeek: ['monday'], firstDayOfWeek: 'monday' },
-        range: { type: 'numbered', numberOfOccurrences: 6, startDate: '2027-03-01', recurrenceTimeZone: 'UTC' },
+        pattern: { type: 'weekly', interval: 2, daysOfWeek: ['sunday', 'monday'], firstDayOfWeek: 'sunday' },
+        range: { type: 'numbered', numberOfOccurrences: 6, startDate: '2027-03-07', recurrenceTimeZone: 'UTC' },
       },
+      singleValueExtendedProperties: [{
+        id: 'String {66f5a359-4659-4830-9070-00047ec6ac6e} Name AlgaRRULE',
+        value: 'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO;COUNT=6',
+      }],
     }),
   });
   expect(seeded.status).toBe(201);
@@ -483,12 +528,21 @@ it.each([IEditScope.SINGLE, IEditScope.FUTURE])('changes native Graph instances 
     expect(value.every((instance: { seriesMasterId: string }) => instance.seriesMasterId === masterId)).toBe(true);
     return value.map((instance: { start: { dateTime: string } }) => instance.start.dateTime);
   };
-  const before = [0, 1, 2, 3, 4, 5].map((week) => slot(week).toISOString());
-  const expected = (isSingle ? [0, 1, 2, 4, 5] : [0, 1, 2]).map(slot);
+  const before = original.map((date) => date.toISOString());
+  const selectedIndex = isSingle ? 2 : 4;
+  const expected = isSingle
+    ? original.filter((_, index) => index !== selectedIndex)
+    : original.slice(0, selectedIndex);
   expect(await instanceStarts()).toEqual(before);
+  const adapter = new MicrosoftCalendarAdapter(microsoft);
+  const initialImport = await mapExternalEventToScheduleEntry(await adapter.getEvent(masterId), tenant, 'microsoft');
+  expect(initialImport.recurrence_pattern?.weekStartsOn).toBe(6);
+  expect(expandScheduleEntryOccurrences({
+    scheduled_start: start, is_all_day: false, recurrence_pattern: initialImport.recurrence_pattern,
+  }, start, through, [])).toEqual(original);
   if (isSingle) failGraphDeleteFor = masterId;
   try {
-    await deleteSlot(entry.entry_id, slot(3), scope);
+    await deleteSlot(entry.entry_id, original[selectedIndex], scope);
     if (isSingle) {
       await expect.poll(async () => (await mapping())?.sync_status).toBe('error');
       expect(await instanceStarts()).toEqual(before);
@@ -505,12 +559,16 @@ it.each([IEditScope.SINGLE, IEditScope.FUTURE])('changes native Graph instances 
     await expect.poll(async () => (await mapping())?.sync_status).toBe('synced');
     await expect(sync()).resolves.toMatchObject({ success: true, externalEventId: masterId });
     expect(await instanceStarts()).toEqual(expected.map((date) => date.toISOString()));
-    const master = await new MicrosoftCalendarAdapter(microsoft).getEvent(masterId);
+    const native = await fetch(`${graphBase}/v1.0/me/calendar/events/${masterId}`, { headers });
+    expect(native.ok).toBe(true);
+    expect(await native.json()).toMatchObject({ id: masterId, recurrence: { pattern: { firstDayOfWeek: 'sunday' } } });
+    const master = await adapter.getEvent(masterId);
     const reimport = await mapExternalEventToScheduleEntry(master, tenant, 'microsoft');
     expect(expandScheduleEntryOccurrences({
       scheduled_start: new Date(reimport.scheduled_start!), is_all_day: false, recurrence_pattern: reimport.recurrence_pattern,
     }, start, through, [])).toEqual(expected);
     const reimported = await reimportMappedSeries(microsoft, mappingId, masterId, entry.entry_id);
+    expect(reimported.recurrence_pattern?.weekStartsOn).toBe(6);
     expect(expandScheduleEntryOccurrences(reimported, start, through, [])).toEqual(expected);
   } finally {
     failGraphDeleteFor = undefined;

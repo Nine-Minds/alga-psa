@@ -1,7 +1,7 @@
 import { formatInTimeZone } from 'date-fns-tz';
 import { parseCalendarDateTime, toIanaTimeZone } from '@alga-psa/core';
 import type { ExternalCalendarEvent } from '@alga-psa/types';
-import { convertRecurrenceLinesToPattern } from './recurrenceConverter';
+import { convertRecurrenceLinesToPattern, DAY_NAMES } from './recurrenceConverter';
 
 const GRAPH_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const GRAPH_INDEX = { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', [-1]: 'last' } as Record<number, string>;
@@ -25,6 +25,24 @@ export interface GraphRecurrence {
   };
 }
 
+function graphWeekStart(pattern: GraphRecurrence['pattern']) {
+  return pattern.firstDayOfWeek?.toLowerCase() ?? 'sunday';
+}
+
+/** Keep the native weekly calendar when applying Alga's bounds and exclusions. */
+export function withNativeGraphWeekStart(lines: string[], recurrence?: GraphRecurrence | null): string[] {
+  if (recurrence?.pattern?.type?.toLowerCase() !== 'weekly') return lines;
+  const weekStart = DAY_NAMES[GRAPH_DAYS.indexOf(graphWeekStart(recurrence.pattern))];
+  if (!weekStart) throw new Error('Outlook returned an invalid first day of the week');
+  return lines.map((line) => {
+    const prefix = /^RRULE:/i.exec(line)?.[0] ?? '';
+    const parts = line.slice(prefix.length).split(';');
+    if (!parts.some((part) => /^FREQ\s*=\s*WEEKLY$/i.test(part.trim()))) return line;
+    const retained = parts.filter((part) => !/^WKST\s*=/i.test(part.trim()));
+    return `${prefix}${retained.join(';')};WKST=${weekStart}`;
+  });
+}
+
 export function toGraphRecurrence(start: ExternalCalendarEvent['start'], lines: string[]) {
   const recurrenceTimeZone = start.timeZone || 'UTC';
   const zone = toIanaTimeZone(recurrenceTimeZone) ?? 'UTC';
@@ -32,7 +50,7 @@ export function toGraphRecurrence(start: ExternalCalendarEvent['start'], lines: 
   const startDate = start.date ?? formatInTimeZone(anchor, zone, 'yyyy-MM-dd');
   const imported = convertRecurrenceLinesToPattern(lines, anchor, zone);
   if (!imported || imported.unsupported) throw new Error('Outlook requires a supported schedule recurrence');
-  const { frequency, interval, daysOfWeek, weekOfMonth, dayOfMonth, monthOfYear, count, endDate, endDateKind } = imported.pattern;
+  const { frequency, interval, daysOfWeek, weekStartsOn, weekOfMonth, dayOfMonth, monthOfYear, count, endDate, endDateKind } = imported.pattern;
   const pattern: GraphRecurrence['pattern'] = { type: frequency, interval };
   const days = daysOfWeek?.map((day) => GRAPH_DAYS[day]);
   if ((monthOfYear && frequency !== 'yearly') ||
@@ -40,7 +58,7 @@ export function toGraphRecurrence(start: ExternalCalendarEvent['start'], lines: 
     throw new Error('Outlook cannot represent the schedule recurrence filters');
   }
   if (frequency === 'weekly') {
-    pattern.firstDayOfWeek = 'monday';
+    pattern.firstDayOfWeek = GRAPH_DAYS[weekStartsOn ?? 0];
     pattern.daysOfWeek = days?.length ? days : [formatInTimeZone(anchor, zone, 'EEEE').toLowerCase()];
   } else if (frequency === 'monthly' || frequency === 'yearly') {
     const suffix = frequency === 'monthly' ? 'Monthly' : 'Yearly';
@@ -83,7 +101,7 @@ export function sameGraphRecurrence(current: GraphRecurrence | null, desired: Gr
   const { pattern, range } = desired;
   return current.pattern.type.toLowerCase() === pattern.type.toLowerCase()
     && current.pattern.interval === pattern.interval
-    && (!pattern.firstDayOfWeek || current.pattern.firstDayOfWeek === pattern.firstDayOfWeek)
+    && (!pattern.firstDayOfWeek || graphWeekStart(current.pattern) === pattern.firstDayOfWeek)
     && (current.pattern.daysOfWeek ?? []).slice().sort().join() === (pattern.daysOfWeek ?? []).slice().sort().join()
     && (current.pattern.dayOfMonth || undefined) === pattern.dayOfMonth
     && (current.pattern.month || undefined) === pattern.month
