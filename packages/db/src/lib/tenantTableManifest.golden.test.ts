@@ -44,13 +44,14 @@ describe('tenant table manifest golden order', () => {
     expect(order.indexOf('stripe_customers')).toBeLessThan(order.indexOf('stripe_customer_bindings'));
   });
 
-  it('has 684 unique ordered names, including report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, pending Zoom Phone media, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions and template task images', () => {
+  it('has 685 unique ordered names, including ticket email event deliveries and other recent tenant tables', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(684);
-    expect(new Set(order).size).toBe(684);
+    expect(order).toHaveLength(685);
+    expect(new Set(order).size).toBe(685);
     expect(order).toContain('contract_assignment_unit_pricing_revisions');
     expect(order).toContain('contract_recurring_unit_adjustment_segments');
     expect(order).toContain('comment_time_entries');
+    expect(order).toContain('ticket_email_event_deliveries');
     expect(order).toContain('algapay_fee_records');
     expect(order).toContain('algapay_payouts');
     expect(order).toContain('algapay_disputes');
