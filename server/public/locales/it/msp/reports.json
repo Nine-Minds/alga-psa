@@ -27,7 +27,7 @@
         "placeholder": "[Segnaposto del grafico delle prestazioni del team]"
       }
     },
-    "description": "Tutti i report dello spazio di lavoro in un unico posto. Ognuno ha un proprio link da salvare o condividere.",
+    "description": "Tutti i report dello spazio di lavoro in un unico posto. Ognuno ha un proprio link che puoi aggiungere ai preferiti o condividere.",
     "categories": {
       "helpdesk": "Assistenza tecnica",
       "operations": "Operazioni",
@@ -60,7 +60,7 @@
       "noCapacity": "n/d — nessuna capacità impostata",
       "noEstimate": "n/d — nessuna stima impostata",
       "noOverruns": "Nessuna attività ha superato la propria stima.",
-      "noReportsForRole": "Il suo ruolo non include l’accesso ad alcun report. Si rivolga a un amministratore se le serve."
+      "noReportsForRole": "Il tuo ruolo non include l’accesso ad alcun report. Se ti serve, chiedilo a un amministratore."
     },
     "fallbackTitle": "Report",
     "dateRange": {
@@ -70,7 +70,7 @@
       "customFrom": "Dal",
       "customTo": "Al",
       "agingSnapshotNote": "I conteggi e le fasce di anzianità mostrano i ticket aperti in questo momento. L'intervallo di date filtra solo l'elenco dei ticket aperti più vecchi.",
-      "selectRange": "Seleziona un intervallo di date"
+      "selectRange": "Seleziona intervallo di date"
     },
     "units": {
       "daysWithCount": "{{count}} giorni"
@@ -146,7 +146,7 @@
       "projects": "Progetti",
       "hourBlockUsage": "Utilizzo dei blocchi di ore",
       "profitabilityByClient": "Redditività per cliente",
-      "profitabilityByAgreement": "Redditività per accordo",
+      "profitabilityByAgreement": "Redditività per contratto",
       "slaBreachByPriority": "Tasso di violazione per priorità",
       "slaTrend": "Andamento della conformità",
       "slaTicketsAtRisk": "Ticket a rischio",
@@ -179,7 +179,7 @@
       },
       "contractReports": {
         "title": "Report contratti",
-        "description": "Ricavi dei contratti, rinnovi in scadenza, utilizzo dei pacchetti e consumo dei blocchi di ore."
+        "description": "Ricavi dei contratti, rinnovi in scadenza, utilizzo dei pacchetti ore e consumo dei blocchi di ore."
       },
       "inventoryMargin": {
         "title": "Report sul margine",
@@ -215,7 +215,7 @@
       },
       "profitability": {
         "title": "Redditività",
-        "description": "Ricavi, costi e margine per cliente, accordo e ticket."
+        "description": "Ricavi, costi e margine per cliente, contratto e ticket."
       },
       "spendByBillingProfile": {
         "title": "Spesa per profilo di fatturazione",
@@ -278,7 +278,7 @@
       "monthlyRecurring": "Ricorrente mensile",
       "billedYtd": "Fatturato da inizio anno",
       "endDate": "Data di fine",
-      "daysUntil": "Giorni rimanenti",
+      "daysUntil": "Giorni alla scadenza",
       "monthlyValue": "Valore mensile",
       "usedHours": "Ore utilizzate",
       "remainingHours": "Ore rimanenti",
@@ -312,7 +312,7 @@
     "loading": {
       "slaDashboard": "Caricamento della dashboard SLA…"
     },
-    "selfOnly": "Viene mostrato solo il suo lavoro. Per vedere tutto il team serve l’autorizzazione a leggere tutti i fogli ore."
+    "selfOnly": "Viene mostrato solo il tuo lavoro. Per vedere tutto il team serve l’autorizzazione a leggere tutti i fogli ore."
   },
   "contractReports": {
     "title": "Report contratti",
