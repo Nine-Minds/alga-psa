@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { signOut } from 'next-auth/react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -42,7 +42,6 @@ import type { JobMetrics } from '@alga-psa/jobs/actions/job-actions';
 import { getQueueMetricsAction } from '@alga-psa/jobs/actions/job-actions';
 import { analytics } from '@alga-psa/analytics/client';
 import { QuickCreateDialog, QuickCreateType } from './QuickCreateDialog';
-import { VendorSupportDialog } from './VendorSupportDialog';
 import { useProduct } from '@/context/ProductContext';
 import { CO_MANAGED_SEAT_SURFACE } from '@shared/services/productSurfaceKinds';
 import { ThemeToggle } from '@alga-psa/ui/components/ThemeToggle';
@@ -54,6 +53,10 @@ import { useActionPolling } from '@alga-psa/ui/hooks';
 import StopwatchHeaderIndicator from './StopwatchHeaderIndicator';
 
 import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
+
+// The support form loads the first time someone opens it, not with every page; it stays mounted afterwards.
+const VendorSupportDialog = lazy(() =>
+  import('./VendorSupportDialog').then((module) => ({ default: module.VendorSupportDialog })));
 
 export const QUICK_CREATE_OPEN_EVENT = 'alga:quick-create:open';
 
@@ -369,6 +372,8 @@ const RESOURCE_LINKS = [
 
 const ResourcesMenu: React.FC<{ t: HeaderTranslator; userEmail?: string }> = ({ t, userEmail }) => {
   const [supportDialogOpen, setSupportDialogOpen] = useState<boolean>(false);
+  const hasOpenedSupportDialog = useRef(false);
+  if (supportDialogOpen) hasOpenedSupportDialog.current = true;
 
   return (
     <>
@@ -419,12 +424,16 @@ const ResourcesMenu: React.FC<{ t: HeaderTranslator; userEmail?: string }> = ({ 
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <VendorSupportDialog
-        isOpen={supportDialogOpen}
-        onClose={() => setSupportDialogOpen(false)}
-        userEmail={userEmail}
-        t={t}
-      />
+      {hasOpenedSupportDialog.current && (
+        <Suspense fallback={null}>
+          <VendorSupportDialog
+            isOpen={supportDialogOpen}
+            onClose={() => setSupportDialogOpen(false)}
+            userEmail={userEmail}
+            t={t}
+          />
+        </Suspense>
+      )}
     </>
   );
 };
