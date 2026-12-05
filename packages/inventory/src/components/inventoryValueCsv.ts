@@ -1,5 +1,6 @@
 import { unparseCSV } from '@alga-psa/core';
 import type { InventoryValueDetailReport } from '../actions/inventoryReportingActions';
+import { UNASSIGNED_LOCATION_ID } from '../lib/stockLocationDisplay';
 
 /**
  * The inventory value report as CSV: one row per product × location, then one
@@ -23,6 +24,12 @@ export interface InventoryValueCsvLabels {
   no: string;
   /** Shown for a serialized row, whose units each carry their own cost. */
   perUnit: string;
+  /**
+   * Label for stock filed at no location. The row's `location_name` is the
+   * internal `unassigned` token there, which is not a word the reader of an
+   * export should ever be shown.
+   */
+  unassignedLocation: string;
 }
 
 const FIELDS = [
@@ -45,7 +52,7 @@ export function buildInventoryValueCsv(
   const rows: Array<Record<string, string>> = report.rows.map((row) => ({
     product: row.service_name ?? row.service_id,
     sku: row.sku ?? '',
-    location: row.location_name,
+    location: row.location_id === UNASSIGNED_LOCATION_ID ? labels.unassignedLocation : row.location_name,
     serialized: row.is_serialized ? labels.yes : labels.no,
     quantity: String(row.quantity),
     unitCost: row.unit_cost === null ? labels.perUnit : amount(row.unit_cost),

@@ -32,8 +32,24 @@ describe('inventory value report access and valuation contract', () => {
     expect(source).toContain("refuseWhenClientRestricted(db, tenant, user, 'inventory.value')");
   });
 
+  /**
+   * A `'use server'` module may only export async functions: Next rejects the
+   * whole file otherwise, which takes down every page importing the actions
+   * barrel (margin, write-offs, ghost usage), not just this report. The
+   * unlocated-stock token therefore lives in a plain module.
+   */
+  it('exports only async functions from the "use server" module', () => {
+    expect(source.startsWith("'use server';")).toBe(true);
+    expect(source).toContain("import { UNASSIGNED_LOCATION_ID } from '../lib/stockLocationDisplay'");
+    for (const [, name, value] of source.matchAll(/^export const (\w+)\s*=\s*(.*)$/gm)) {
+      expect(
+        /^(async\b|\(|function\b|withAuth\b|\w+\()/.test(value),
+        `export const ${name} = ${value} is not a function export`,
+      ).toBe(true);
+    }
+  });
+
   it('counts stock filed at no location in both the detail and the by-location summary', () => {
-    expect(source).toContain("export const UNASSIGNED_LOCATION_ID = 'unassigned'");
     const summary = sectionFrom('export const inventoryValueReport', 'export interface InventoryValueDetailRow');
     expect(summary).not.toContain("whereNotNull('location_id')");
     expect(summary).toContain('r.location_id ?? UNASSIGNED_LOCATION_ID');

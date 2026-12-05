@@ -13,6 +13,7 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { UNASSIGNED_LOCATION_ID } from '../lib/stockLocationDisplay';
 import { resolveTenantCurrency } from '../lib/tenantCurrency';
 
 /**
@@ -82,13 +83,6 @@ export const getAccountingInventoryAlignment = withAuth(
     });
   },
 );
-
-/**
- * Stock that is on hand but filed at no location. Reported as its own row: it
- * is inventory the business paid for, and leaving it out of the valuation makes
- * the report disagree with the balance sheet.
- */
-export const UNASSIGNED_LOCATION_ID = 'unassigned';
 
 export interface InventoryValueLocationRow {
   location_id: string;

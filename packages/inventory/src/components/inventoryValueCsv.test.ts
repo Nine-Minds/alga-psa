@@ -15,6 +15,7 @@ const LABELS: InventoryValueCsvLabels = {
   yes: 'Yes',
   no: 'No',
   perUnit: 'Per unit',
+  unassignedLocation: 'No location',
 };
 
 const report = (overrides: Partial<InventoryValueDetailReport> = {}): InventoryValueDetailReport => ({
@@ -58,7 +59,9 @@ describe('buildInventoryValueCsv', () => {
     expect(lines[0]).toBe('Product,SKU,Location,Serialized,On hand,Unit cost,Value at cost,Currency');
     expect(lines[1]).toBe('Widget,WDG-1,Warehouse,No,10,15.00,150.00,USD');
     // A serialized row has no single unit cost: each unit carries its own.
-    expect(lines[2]).toBe('Laptop,,unassigned,Yes,2,Per unit,2000.00,EUR');
+    // The unlocated row is labelled the way the screen labels it, never with
+    // the internal `unassigned` token.
+    expect(lines[2]).toBe('Laptop,,No location,Yes,2,Per unit,2000.00,EUR');
     expect(lines[3]).toBe('Total,,,,2,,2000.00,EUR');
     expect(lines[4]).toBe('Total,,,,10,,150.00,USD');
   });

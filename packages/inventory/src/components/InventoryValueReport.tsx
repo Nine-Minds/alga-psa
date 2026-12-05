@@ -13,10 +13,10 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
   inventoryValueDetailReport,
-  UNASSIGNED_LOCATION_ID,
   type InventoryValueDetailReport as InventoryValueDetailReportData,
   type InventoryValueDetailRow,
 } from '../actions/inventoryReportingActions';
+import { UNASSIGNED_LOCATION_ID } from '../lib/stockLocationDisplay';
 import { buildInventoryValueCsv, type InventoryValueCsvLabels } from './inventoryValueCsv';
 
 /**
@@ -81,6 +81,7 @@ export function InventoryValueReport() {
       yes: t('inventoryValue.serializedYes', 'Yes'),
       no: t('inventoryValue.serializedNo', 'No'),
       perUnit: t('inventoryValue.perUnitCost', 'Per unit'),
+      unassignedLocation: t('inventoryValue.unassignedLocation', 'No location'),
     }),
     [t],
   );

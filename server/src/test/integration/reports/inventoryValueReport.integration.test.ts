@@ -14,6 +14,12 @@ import { randomUUID } from 'node:crypto';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
 import { tenantDb } from '@alga-psa/db';
+import {
+  createAuthorizationBundle,
+  createBundleAssignment,
+  publishBundleRevision,
+  upsertBundleRule,
+} from '@alga-psa/authorization/bundles/service';
 
 vi.mock('server/src/lib/utils/getSecret', () => ({
   getSecret: vi.fn(async (_key: string, envVar?: string, fallback?: string) =>
@@ -83,6 +89,8 @@ describe('inventory value report (real DB)', () => {
   let widgetId: string;
   let laptopId: string;
   let noCostId: string;
+  /** A user a published bundle limits to one client, so no per-row limit exists for them. */
+  let restrictedUserId: string;
   let inventoryValueDetailReport: any;
   let inventoryValueReport: any;
   let UNASSIGNED_LOCATION_ID: string;
@@ -152,8 +160,53 @@ describe('inventory value report (real DB)', () => {
       { tenant: tenantId, unit_id: randomUUID(), service_id: laptopId, serial_number: `SN-${randomUUID().slice(0, 6)}`, status: 'delivered', location_id: warehouse, unit_cost: 999999, cost_currency: 'USD' },
     ]);
 
-    ({ inventoryValueDetailReport, inventoryValueReport, UNASSIGNED_LOCATION_ID } =
+    // A client-restricted reader. The rule is on the `client` resource, which is
+    // what the report's client-scope probe resolves; stock itself has no client
+    // column, which is exactly why this reader is refused rather than narrowed.
+    const restrictedClient = randomUUID();
+    await scopedDb.table('clients').insert({
+      tenant: tenantId,
+      client_id: restrictedClient,
+      client_name: 'Inventory scope client',
+    });
+    restrictedUserId = await createUser(db, tenantId, {
+      email: `inv-restricted-${randomUUID().slice(0, 8)}@example.com`,
+      first_name: 'Ivor',
+      last_name: 'Restricted',
+      user_type: 'internal',
+    });
+    const bundle = await createAuthorizationBundle(db, {
+      tenant: tenantId,
+      name: `inv-client-scope-${randomUUID().slice(0, 6)}`,
+      actorUserId: userId,
+    });
+    await upsertBundleRule(db, {
+      tenant: tenantId,
+      bundleId: bundle.bundleId,
+      revisionId: bundle.revisionId,
+      resourceType: 'client',
+      action: 'read',
+      templateKey: 'selected_clients',
+      config: { selectedClientIds: [restrictedClient] },
+      actorUserId: userId,
+    });
+    await publishBundleRevision(db as any, {
+      tenant: tenantId,
+      bundleId: bundle.bundleId,
+      revisionId: bundle.revisionId,
+      actorUserId: userId,
+    });
+    await createBundleAssignment(db, {
+      tenant: tenantId,
+      bundleId: bundle.bundleId,
+      targetType: 'user',
+      targetId: restrictedUserId,
+      actorUserId: userId,
+    });
+
+    ({ inventoryValueDetailReport, inventoryValueReport } =
       await import('@alga-psa/inventory/actions/inventoryReportingActions'));
+    ({ UNASSIGNED_LOCATION_ID } = await import('@alga-psa/inventory/lib/stockLocationDisplay'));
   }, 240_000);
 
   beforeEach(() => {
@@ -234,5 +287,35 @@ describe('inventory value report (real DB)', () => {
     grantedPermissions = new Set(['reports.read', 'inventory.read']);
     currentUser = { user_id: userId, tenant: tenantId, user_type: 'client', roles: [] };
     expect(await inventoryValueDetailReport()).toMatchObject({ permissionError: expect.any(String) });
+  });
+
+  /**
+   * The tier floor is enforced in the action, not only on the catalog entry, so
+   * the report cannot be read by calling the action or opening the URL on a
+   * tenant whose plan does not include it.
+   */
+  it('refuses a tenant below the tier floor', async () => {
+    // 'essentials' is the one tier below this report's 'solo' floor.
+    tenantTier = 'essentials';
+    expect(await inventoryValueDetailReport()).toMatchObject({ permissionError: expect.any(String) });
+
+    tenantTier = 'solo';
+    expect((await inventoryValueDetailReport()).rows.length).toBeGreaterThan(0);
+  });
+
+  /**
+   * Tenant-wide stock has no per-client row to narrow to, so a client-restricted
+   * reader is refused rather than shown every client's inventory. The refusal is
+   * the catalogued unnarrowable-report error, not an empty report.
+   */
+  it('refuses a client-restricted reader instead of totalling every client together', async () => {
+    currentUser = { user_id: restrictedUserId, tenant: tenantId, user_type: 'internal', roles: [] };
+    const result = await inventoryValueDetailReport();
+    expect(result).toMatchObject({ actionError: expect.stringContaining('cannot be limited to your clients') });
+    expect(result.rows).toBeUndefined();
+
+    // The unrestricted reader on the same tenant still gets the report.
+    currentUser = { user_id: userId, tenant: tenantId, user_type: 'internal', roles: [] };
+    expect((await inventoryValueDetailReport()).rows.length).toBeGreaterThan(0);
   });
 });
