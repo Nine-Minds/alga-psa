@@ -5,11 +5,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const h = vi.hoisted(() => ({
   get: vi.fn(), save: vi.fn(), test: vi.fn(), discover: vi.fn(), sync: vi.fn(), update: vi.fn(), disconnect: vi.fn(),
+  saveAlerts: vi.fn(),
 }));
 vi.mock('../../../../lib/actions/integrations/action1Actions', () => ({
   getAction1Settings: h.get, saveAction1Configuration: h.save, testAction1Connection: h.test,
   syncAction1Organizations: h.discover, syncAction1Devices: h.sync, updateAction1Mapping: h.update,
-  disconnectAction1: h.disconnect,
+  disconnectAction1: h.disconnect, updateAction1AlertSettings: h.saveAlerts,
 }));
 vi.mock('@alga-psa/ui/components/Card', () => ({ Card: ({ children }: any) => <div>{children}</div>,
   CardContent: ({ children }: any) => <div>{children}</div>, CardHeader: ({ children }: any) => <div>{children}</div>,
@@ -24,7 +25,9 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ options, va
     {options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
   </select> }));
 vi.mock('@alga-psa/ui/components/Label', () => ({ Label: (props: any) => <label {...props} /> }));
-vi.mock('@alga-psa/ui/components/Switch', () => ({ Switch: () => null }));
+vi.mock('@alga-psa/ui/components/Switch', () => ({ Switch: ({ checked, onCheckedChange, disabled, id, ...props }: any) =>
+  <input type="checkbox" role="switch" id={id} checked={Boolean(checked)} disabled={disabled}
+    aria-label={props['aria-label']} onChange={event => onCheckedChange?.(event.target.checked)} /> }));
 vi.mock('@alga-psa/ui/components/Alert', () => ({ Alert: ({ children }: any) => <div role="alert">{children}</div>, AlertDescription: ({ children }: any) => <div>{children}</div> }));
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: ({ onAddNew }: any) => onAddNew ? <button onClick={onAddNew}>Add new client</button> : null }));
 vi.mock('@alga-psa/ui/hooks/useClientNames', () => ({ useClientNames: () => ({ clients: {} }) }));
@@ -36,10 +39,20 @@ vi.mock('@alga-psa/ui/context', () => ({ useQuickAddClient: () => ({
 vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({ searchClientsForPicker: vi.fn() }));
 vi.mock('@alga-psa/integrations/components/settings/integrations/RmmOrganizationClientChangeDialog', () => ({ RmmOrganizationClientChangeDialog: () => null }));
 vi.mock('@alga-psa/integrations/components/settings/integrations/RmmDeviceSyncSettings', () => ({ RmmDeviceSyncSettings: () => <div>Device sync settings</div> }));
+vi.mock('@alga-psa/integrations/components/settings/integrations/RmmAlertAutomationSettings', () => ({ RmmAlertAutomationSettings: () => <div>Alert automation settings</div> }));
 
 import Action1IntegrationSettings from '../../../../components/settings/integrations/Action1IntegrationSettings';
 
-const data = { region: 'eu', isActive: true, hasClientId: true, hasClientSecret: true, mappings: [] as any[] };
+const alerts = {
+  ENDPOINT_OFFLINE: { enabled: false, graceMinutes: 1440 },
+  REBOOT_REQUIRED: { enabled: false, graceMinutes: 4320 },
+  MISSING_CRITICAL_UPDATES: { enabled: false, graceMinutes: 0 },
+  CRITICAL_VULNERABILITIES: { enabled: false, graceMinutes: 0 },
+};
+const data = {
+  region: 'eu', isActive: true, hasClientId: true, hasClientSecret: true, mappings: [] as any[],
+  integrationId: 'integration-a', alerts,
+};
 const mapping = (overrides: Record<string, unknown> = {}) => ({
   mapping_id: 'mapping-1', client_id: null, external_organization_name: 'Synthetic organization',
   external_organization_id: 'org-1', contact_assignment_mode: 'off', last_synced_at: null, ...overrides,
@@ -50,6 +63,7 @@ beforeEach(() => {
   h.get.mockResolvedValue({ success: true, data });
   h.save.mockResolvedValue({ success: true, data: { saved: true } });
   h.update.mockResolvedValue({ success: true, data: { saved: true } });
+  h.saveAlerts.mockResolvedValue({ success: true, data: { saved: true } });
 });
 
 describe('Action1 settings', () => {
@@ -127,6 +141,38 @@ describe('Action1 settings', () => {
     h.get.mockResolvedValue({ success: true, data: { ...data, mappings: [mapping({ client_id: 'client-a' })] } });
     rerender(<Action1IntegrationSettings key="mapped" />);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Sync endpoints now' })).toBeEnabled());
+  });
+  it('offers the four condition signals, off by default, with their grace periods', async () => {
+    render(<Action1IntegrationSettings />);
+    await screen.findByText('Condition Alerts');
+    for (const label of ['Endpoint offline', 'Reboot required', 'Missing critical updates', 'Critical vulnerabilities']) {
+      expect(screen.getByRole('switch', { name: label })).not.toBeChecked();
+    }
+    // A disabled signal's grace period is not editable, so nothing is saved by accident.
+    expect(screen.getAllByLabelText('Grace (minutes)')[0]).toBeDisabled();
+    expect(screen.getAllByLabelText('Grace (minutes)')[0]).toHaveValue(1440);
+  });
+  it('saves the signals a user turned on, with the grace period they typed', async () => {
+    render(<Action1IntegrationSettings />);
+    await screen.findByText('Condition Alerts');
+    fireEvent.click(screen.getByRole('switch', { name: 'Endpoint offline' }));
+    fireEvent.change(screen.getAllByLabelText('Grace (minutes)')[0], { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('switch', { name: 'Critical vulnerabilities' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save alert signals' }));
+    await waitFor(() => expect(h.saveAlerts).toHaveBeenCalledWith({
+      signals: {
+        ...alerts,
+        ENDPOINT_OFFLINE: { enabled: true, graceMinutes: 30 },
+        CRITICAL_VULNERABILITIES: { enabled: true, graceMinutes: 0 },
+      },
+    }));
+  });
+  it('mounts the shared alert rules panel only for an active, configured integration', async () => {
+    render(<Action1IntegrationSettings />);
+    expect(await screen.findByText('Alert automation settings')).toBeInTheDocument();
+    h.get.mockResolvedValue({ success: true, data: { ...data, isActive: false } });
+    render(<Action1IntegrationSettings key="inactive" />);
+    await waitFor(() => expect(screen.getAllByText('Alert automation settings')).toHaveLength(1));
   });
   it('surfaces a failed load without rendering a credential', async () => {
     h.get.mockResolvedValue({ success: false, error: 'Forbidden' });

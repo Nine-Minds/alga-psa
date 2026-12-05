@@ -11,9 +11,9 @@ import { moveRmmOrganizationAssets } from '@alga-psa/shared/rmm/moveRmmOrganizat
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createAssetReadContext, isAssetClientActionAllowed } from '@alga-psa/authorization/assetReadAuthorization';
 import {
-  ACTION1_CLIENT_ID_SECRET, ACTION1_CLIENT_SECRET_SECRET, Action1Error, action1ErrorMessage,
-  action1RegionForOrigin, action1RegionOrigin, action1RegionSchema, validateAction1ClientId,
-  validateAction1ClientSecret,
+  ACTION1_ALERT_SIGNAL_IDS, ACTION1_CLIENT_ID_SECRET, ACTION1_CLIENT_SECRET_SECRET, Action1Error, action1ErrorMessage,
+  action1RegionForOrigin, action1RegionOrigin, action1RegionSchema, parseAction1Settings, validateAction1ClientId,
+  validateAction1ClientSecret, type Action1AlertSignalId,
 } from '../../integrations/action1/contracts';
 import { buildAction1Client, discoverAction1Organizations, runAction1DeviceSync, ACTION1_PROVIDER } from '../../integrations/action1/service';
 
@@ -31,7 +31,7 @@ function action<A extends unknown[], R>(permission: 'read' | 'update', handler: 
 export const getAction1Settings = action('read', async (_user, tenant) => {
   const { knex } = await createTenantKnex();
   const db = tenantDb(knex, tenant);
-  const row = await db.table('rmm_integrations').where({ provider: ACTION1_PROVIDER }).first('integration_id', 'instance_url', 'is_active');
+  const row = await db.table('rmm_integrations').where({ provider: ACTION1_PROVIDER }).first('integration_id', 'instance_url', 'is_active', 'settings');
   const secrets = await getSecretProviderInstance();
   const [clientId, clientSecret] = await Promise.all([
     secrets.getTenantSecret(tenant, ACTION1_CLIENT_ID_SECRET),
@@ -46,8 +46,41 @@ export const getAction1Settings = action('read', async (_user, tenant) => {
   // Only presence; never the credential values.
   return {
     isActive: Boolean(row?.is_active), region: action1RegionForOrigin(row?.instance_url),
+    integrationId: (row?.integration_id as string | undefined) ?? null,
     hasClientId: Boolean(clientId), hasClientSecret: Boolean(clientSecret), mappings,
+    alerts: parseAction1Settings(row?.settings).alerts,
   };
+});
+
+/**
+ * The four condition signals are opt-in per integration, each with its own
+ * grace period. They are stored under `settings.action1.alerts` and merged in
+ * place so the device-sync and alert-polling schedule blocks are untouched.
+ */
+export const updateAction1AlertSettings = action('update', async (_user, tenant, input: {
+  signals: Partial<Record<Action1AlertSignalId, { enabled: boolean; graceMinutes: number }>>;
+}) => {
+  const parsed = z.object({
+    signals: z.record(
+      z.enum(ACTION1_ALERT_SIGNAL_IDS as [Action1AlertSignalId, ...Action1AlertSignalId[]]),
+      z.object({ enabled: z.boolean(), graceMinutes: z.number().int().min(0).max(7 * 24 * 60) }),
+    ),
+  }).safeParse(input);
+  if (!parsed.success) throw new Action1Error('Invalid Action1 alert settings.');
+  const { knex } = await createTenantKnex();
+  await knex.transaction(async trx => {
+    await trx.raw('SELECT pg_advisory_xact_lock(hashtext(?))', [`${tenant}:action1:configuration`]);
+    const db = tenantDb(trx, tenant);
+    const row = await db.table('rmm_integrations').where({ provider: ACTION1_PROVIDER }).forUpdate().first('integration_id', 'settings');
+    if (!row) throw new Action1Error('Action1 is not configured.');
+    const settings = (typeof row.settings === 'string' ? JSON.parse(row.settings) : row.settings ?? {}) as Record<string, unknown>;
+    const own = (settings.action1 ?? {}) as Record<string, unknown>;
+    const alerts = { ...((own.alerts ?? {}) as Record<string, unknown>), ...parsed.data.signals };
+    const next = { ...settings, action1: { ...own, alerts } };
+    await db.table('rmm_integrations').where({ integration_id: row.integration_id })
+      .update({ settings: JSON.stringify(next), updated_at: trx.fn.now() });
+  });
+  return { saved: true };
 });
 
 export const saveAction1Configuration = action('update', async (_user, tenant, input: { region: string; clientId?: string; clientSecret?: string }) => {

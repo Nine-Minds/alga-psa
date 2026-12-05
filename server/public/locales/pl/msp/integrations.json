@@ -3711,7 +3711,31 @@
         "lastSync": "Ostatnia synchronizacja",
         "never": "Nigdy",
         "userHelp": "Dopasuj zalogowanego użytkownika punktu końcowego do istniejącego kontaktu w Alga. Ręczne przypisania zostają zachowane.",
-        "capabilitiesHelp": "Punkty końcowe powiązanych organizacji są synchronizowane wraz z zainstalowanym oprogramowaniem, partiami w każdym przebiegu. Pulpit zdalny otwiera sesję Action1 w przeglądarce dla punktów końcowych z systemem Windows. Action1 nie udostępnia API alertów, więc nie powstają z niego zgłoszenia.",
+        "alerts": "Alerty stanu",
+        "alertsDescription": "Action1 nie udostępnia interfejsu API alertów, dlatego Alga wyprowadza te stany z listy punktów końcowych zgodnie z harmonogramem odpytywania alertów. Każdy stan jest domyślnie wyłączony; zgłoszenie jest otwierane przez reguły alertów, gdy stan utrzymuje się dłużej niż okres karencji, i zamykane ponownie, gdy punkt końcowy wróci do normy.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Punkt końcowy offline",
+            "help": "Punkt końcowy jest odłączony od Action1 dłużej niż okres karencji."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Wymagany restart",
+            "help": "Action1 zgłasza oczekujący restart dłużej niż okres karencji."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Brakujące aktualizacje krytyczne",
+            "help": "W punkcie końcowym brakuje co najmniej jednej aktualizacji krytycznej. Wymaga zebranych liczników aktualizacji."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Podatności krytyczne",
+            "help": "Action1 zgłasza co najmniej jedną podatność krytyczną. Wymaga zebranych liczników podatności."
+          }
+        },
+        "graceMinutes": "Okres karencji (minuty)",
+        "saveAlerts": "Zapisz sygnały alertów",
+        "alertsSaved": "Zapisano sygnały alertów.",
+        "alertsHelp": "Sygnały aktualizacji i podatności wymagają liczników raportowanych przez Action1, które lista punktów końcowych zbiera tylko przy włączonych licznikach poprawek.",
+        "capabilitiesHelp": "Punkty końcowe zmapowanych organizacji są synchronizowane wraz z zainstalowanym oprogramowaniem, po partii punktów końcowych na przebieg. Pulpit zdalny otwiera sesję Action1 w przeglądarce dla punktów końcowych Windows.",
         "selectedClient": "wybranego klienta"
       }
     },

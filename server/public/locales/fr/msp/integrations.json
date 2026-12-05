@@ -3689,7 +3689,31 @@
         "lastSync": "Dernière synchronisation",
         "never": "Jamais",
         "userHelp": "Associez l’utilisateur connecté du poste à un contact Alga existant. Les affectations manuelles sont conservées.",
-        "capabilitiesHelp": "Les postes des organisations associées sont synchronisés avec leurs logiciels installés, par lots à chaque exécution. Bureau à distance ouvre une session Action1 dans le navigateur pour les postes Windows. Action1 n’expose aucune API d’alertes : aucun ticket n’en est donc créé.",
+        "alerts": "Alertes d’état",
+        "alertsDescription": "Action1 ne propose pas d’API d’alertes : Alga déduit donc ces états de la liste des endpoints selon la planification d’interrogation des alertes. Chaque état est désactivé par défaut ; un ticket est ouvert via les règles d’alerte dès que l’état persiste au-delà de son délai de grâce, puis refermé lorsque l’endpoint se rétablit.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpoint hors ligne",
+            "help": "L’endpoint est déconnecté d’Action1 depuis plus longtemps que le délai de grâce."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Redémarrage requis",
+            "help": "Action1 signale un redémarrage en attente depuis plus longtemps que le délai de grâce."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Mises à jour critiques manquantes",
+            "help": "Il manque au moins une mise à jour critique sur l’endpoint. Nécessite la collecte des décomptes de mises à jour."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Vulnérabilités critiques",
+            "help": "Action1 signale au moins une vulnérabilité critique. Nécessite la collecte des décomptes de vulnérabilités."
+          }
+        },
+        "graceMinutes": "Délai de grâce (minutes)",
+        "saveAlerts": "Enregistrer les signaux d’alerte",
+        "alertsSaved": "Signaux d’alerte enregistrés.",
+        "alertsHelp": "Les signaux de mises à jour et de vulnérabilités nécessitent les décomptes communiqués par Action1, que la liste des endpoints ne collecte que si les décomptes de correctifs sont activés.",
+        "capabilitiesHelp": "Les endpoints des organisations associées sont synchronisés avec leurs logiciels installés, par lots d’endpoints à chaque exécution. Bureau à distance ouvre une session Action1 dans le navigateur pour les endpoints Windows.",
         "selectedClient": "le client sélectionné"
       }
     },

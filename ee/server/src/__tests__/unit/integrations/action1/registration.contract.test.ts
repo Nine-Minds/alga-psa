@@ -15,6 +15,7 @@ describe('Action1 CE stubs', () => {
   it.each([
     ['packages/ee/src/lib/integrations/action1/assetDeviceActions.ts', 'action1AssetDeviceActions'],
     ['packages/ee/src/lib/integrations/action1/deviceSyncStrategy.ts', 'action1DeviceSyncStrategy'],
+    ['packages/ee/src/lib/integrations/action1/alerts/reconciliationFetcher.ts', 'action1AlertFetcher'],
   ])('%s exports %s as undefined', (stub, name) => {
     expect(read(stub)).toContain(`export const ${name} = undefined;`);
   });
@@ -26,6 +27,7 @@ describe('Action1 CE stubs', () => {
   it.each([
     ['packages/integrations/src/lib/rmm/assetDeviceActions.ts', '@enterprise/lib/integrations/action1/assetDeviceActions'],
     ['packages/jobs/src/lib/handlers/rmmAlertPollingHandlers.ts', '@enterprise/lib/integrations/action1/deviceSyncStrategy'],
+    ['packages/jobs/src/lib/handlers/rmmAlertPollingHandlers.ts', '@enterprise/lib/integrations/action1/alerts/reconciliationFetcher'],
     ['packages/integrations/src/components/settings/integrations/RmmIntegrationsSetup.tsx', '@enterprise/components/settings/integrations/Action1IntegrationSettings'],
   ])('%s imports %s, which the stub above answers in CE', (source, specifier) => {
     expect(read(source)).toContain(specifier);
@@ -54,10 +56,20 @@ describe('Action1 provider lists', () => {
   ])('%s carries the Action1 entry', (source, needle) => {
     expect(read(source)).toContain(needle);
   });
-  it('registers no alert fetcher: Action1 exposes no alerts API', () => {
+  /**
+   * Action1 exposes no alerts API, so the four conditions are derived by
+   * polling the endpoint listing — the fetcher is registered exactly like
+   * UniFi's, which is the other observation-derived provider.
+   */
+  it('registers the condition-alert fetcher and the polling provider entry', () => {
     const handlers = read('packages/jobs/src/lib/handlers/rmmAlertPollingHandlers.ts');
-    expect(handlers).not.toContain('action1/alerts');
-    expect(handlers).not.toMatch(/RMM_ALERT_POLLING_PROVIDERS = \[[^\]]*action1/);
+    expect(handlers).toContain("registerRmmAlertFetcher('action1', mod.action1AlertFetcher)");
+    expect(handlers).toMatch(/RMM_ALERT_POLLING_PROVIDERS = \[[^\]]*'action1'/);
+  });
+  it('flips the registry events capability now that the conditions ship', () => {
+    const registry = read('packages/integrations/src/lib/rmm/providerRegistry.ts');
+    const entry = registry.slice(registry.indexOf("id: 'action1'"));
+    expect(entry.slice(0, entry.indexOf('},\n  {'))).toContain('events: true');
   });
 });
 

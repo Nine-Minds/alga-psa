@@ -3712,7 +3712,31 @@
         "lastSync": "Senaste synkronisering",
         "never": "Aldrig",
         "userHelp": "Matcha slutpunktens inloggade användare mot en befintlig Alga-kontakt. Manuella tilldelningar behålls.",
-        "capabilitiesHelp": "Slutpunkterna i mappade organisationer synkroniseras tillsammans med sin installerade programvara, en omgång slutpunkter per körning. Fjärrskrivbord öppnar en Action1-session i webbläsaren för Windows-slutpunkter. Action1 har inget API för aviseringar, så inga ärenden skapas utifrån det.",
+        "alerts": "Tillståndslarm",
+        "alertsDescription": "Action1 har inget API för larm, så Alga härleder dessa tillstånd från slutpunktslistan enligt schemat för larmhämtning. Varje tillstånd är avstängt som standard; ett ärende öppnas via larmreglerna när tillståndet har varat längre än respitperioden och stängs igen när slutpunkten återhämtar sig.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Slutpunkt offline",
+            "help": "Slutpunkten har varit frånkopplad från Action1 längre än respitperioden."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Omstart krävs",
+            "help": "Action1 rapporterar en väntande omstart sedan längre än respitperioden."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Saknade kritiska uppdateringar",
+            "help": "Slutpunkten saknar minst en kritisk uppdatering. Kräver insamlade antal uppdateringar."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Kritiska sårbarheter",
+            "help": "Action1 rapporterar minst en kritisk sårbarhet. Kräver insamlade antal sårbarheter."
+          }
+        },
+        "graceMinutes": "Respitperiod (minuter)",
+        "saveAlerts": "Spara larmsignaler",
+        "alertsSaved": "Larmsignalerna har sparats.",
+        "alertsHelp": "Signalerna för uppdateringar och sårbarheter kräver de antal som Action1 rapporterar, vilka slutpunktslistan bara samlar in när antal för korrigeringar är aktiverat.",
+        "capabilitiesHelp": "Slutpunkter i mappade organisationer synkroniseras med sin installerade programvara, en omgång slutpunkter per körning. Fjärrskrivbord öppnar en Action1-webbsession för Windows-slutpunkter.",
         "selectedClient": "den valda kunden"
       }
     },

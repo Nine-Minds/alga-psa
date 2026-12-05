@@ -18,12 +18,15 @@ import { useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { RmmOrganizationClientChangeDialog } from '@alga-psa/integrations/components/settings/integrations/RmmOrganizationClientChangeDialog';
 import { RmmDeviceSyncSettings } from '@alga-psa/integrations/components/settings/integrations/RmmDeviceSyncSettings';
+import { RmmAlertAutomationSettings } from '@alga-psa/integrations/components/settings/integrations/RmmAlertAutomationSettings';
 import { getAction1Settings, saveAction1Configuration, testAction1Connection, syncAction1Organizations,
-  updateAction1Mapping, syncAction1Devices, disconnectAction1 } from '../../../lib/actions/integrations/action1Actions';
+  updateAction1Mapping, syncAction1Devices, disconnectAction1,
+  updateAction1AlertSettings } from '../../../lib/actions/integrations/action1Actions';
 
 type SettingsResult = Awaited<ReturnType<typeof getAction1Settings>>;
 type Settings = Extract<SettingsResult, { success: true }>['data'];
 type Mapping = Settings['mappings'][number];
+type AlertSignalId = keyof Settings['alerts'];
 
 const REGION_LABELS: Array<{ value: string; defaultLabel: string }> = [
   { value: 'na', defaultLabel: 'North America' },
@@ -31,6 +34,31 @@ const REGION_LABELS: Array<{ value: string; defaultLabel: string }> = [
   { value: 'eu', defaultLabel: 'Europe' },
   { value: 'uk', defaultLabel: 'United Kingdom' },
   { value: 'au', defaultLabel: 'Australia' },
+];
+
+/** The four condition signals, in the order the PRD lists them. Action1 has no
+ * alerts API, so each one is derived from the endpoint listing. */
+const ALERT_SIGNALS: Array<{ id: AlertSignalId; defaultLabel: string; defaultHelp: string }> = [
+  {
+    id: 'ENDPOINT_OFFLINE',
+    defaultLabel: 'Endpoint offline',
+    defaultHelp: 'The endpoint has been disconnected from Action1 for longer than the grace period.',
+  },
+  {
+    id: 'REBOOT_REQUIRED',
+    defaultLabel: 'Reboot required',
+    defaultHelp: 'Action1 has reported a pending reboot for longer than the grace period.',
+  },
+  {
+    id: 'MISSING_CRITICAL_UPDATES',
+    defaultLabel: 'Missing critical updates',
+    defaultHelp: 'The endpoint is missing at least one critical update. Needs update counts to be collected.',
+  },
+  {
+    id: 'CRITICAL_VULNERABILITIES',
+    defaultLabel: 'Critical vulnerabilities',
+    defaultHelp: 'Action1 has reported at least one critical vulnerability. Needs vulnerability counts to be collected.',
+  },
 ];
 
 export default function Action1IntegrationSettings(): React.JSX.Element {
@@ -49,6 +77,7 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [move, setMove] = useState<{ mapping: Mapping; clientId: string } | null>(null);
+  const [alertDraft, setAlertDraft] = useState<Settings['alerts'] | null>(null);
   const { clients: pendingClients } = useClientNames(move ? [move.clientId] : [], searchClientsForPicker);
 
   const regionLabel = useCallback((value: string) => t(`integrations.rmm.action1.regions.${value}`, {
@@ -60,6 +89,7 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
     if (result.success === false) throw new Error(result.error);
     setSettings(result.data);
     if (result.data.region) setRegion(result.data.region);
+    setAlertDraft(result.data.alerts);
   }, []);
   useEffect(() => { void load().catch(() => setError(t('integrations.rmm.action1.loadError', { defaultValue: 'Unable to load Action1 settings.' }))); }, [load, t]);
 
@@ -229,10 +259,53 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
             : <DataTable id="action1-organization-mappings" data={filteredMappings} columns={columns} pagination pageSize={10} currentPage={page} onPageChange={setPage} />}
           <p className="text-xs text-muted-foreground">{t('integrations.rmm.action1.userHelp', { defaultValue: 'Match the endpoint’s logged-on user to an existing Alga contact. Manual assignments are preserved.' })}</p>
         </div>
-        <p className="text-xs text-muted-foreground">{t('integrations.rmm.action1.capabilitiesHelp', { defaultValue: 'Endpoints of mapped organizations are synced with their installed software, a batch of endpoints per run. Remote Desktop opens an Action1 browser session for Windows endpoints. Action1 has no alerts API, so no tickets are opened from it.' })}</p>
+        <div className="rounded-md border bg-background p-4 space-y-4">
+          <div className="space-y-1">
+            <h3 className="text-sm font-medium">{t('integrations.rmm.action1.alerts', { defaultValue: 'Condition Alerts' })}</h3>
+            <p className="text-xs text-muted-foreground">{t('integrations.rmm.action1.alertsDescription', { defaultValue: 'Action1 has no alerts API, so Alga derives these conditions from the endpoint listing on the alert polling schedule. Each one is off by default; a ticket opens through the alert rules once the condition has held for its grace period, and closes again when the endpoint recovers.' })}</p>
+          </div>
+          <div className="space-y-3">
+            {ALERT_SIGNALS.map(signal => {
+              const value = alertDraft?.[signal.id] ?? { enabled: false, graceMinutes: 0 };
+              return <div key={signal.id} className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 last:border-b-0 last:pb-0">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Switch id={`action1-signal-${signal.id}`} checked={value.enabled} disabled={busy || !alertDraft}
+                      onCheckedChange={checked => setAlertDraft(draft => draft && ({ ...draft, [signal.id]: { ...value, enabled: checked } }))}
+                      aria-label={t(`integrations.rmm.action1.signals.${signal.id}.label`, { defaultValue: signal.defaultLabel })} />
+                    <Label htmlFor={`action1-signal-${signal.id}`} className="text-sm font-medium">
+                      {t(`integrations.rmm.action1.signals.${signal.id}.label`, { defaultValue: signal.defaultLabel })}
+                    </Label>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{t(`integrations.rmm.action1.signals.${signal.id}.help`, { defaultValue: signal.defaultHelp })}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor={`action1-grace-${signal.id}`} className="text-xs text-muted-foreground whitespace-nowrap">
+                    {t('integrations.rmm.action1.graceMinutes', { defaultValue: 'Grace (minutes)' })}
+                  </Label>
+                  <Input id={`action1-grace-${signal.id}`} type="number" min={0} max={10080} className="w-28"
+                    value={String(value.graceMinutes)} disabled={busy || !alertDraft || !value.enabled}
+                    onChange={event => {
+                      const minutes = Math.max(0, Math.min(10080, Math.round(Number(event.target.value) || 0)));
+                      setAlertDraft(draft => draft && ({ ...draft, [signal.id]: { ...value, graceMinutes: minutes } }));
+                    }} />
+                </div>
+              </div>;
+            })}
+          </div>
+          <Button id="action1-save-alerts" size="sm" disabled={busy || !alertDraft || !settings?.isActive}
+            onClick={() => void perform(() => updateAction1AlertSettings({ signals: alertDraft ?? {} }),
+              () => t('integrations.rmm.action1.alertsSaved', { defaultValue: 'Alert signals saved.' }))}>
+            <Save className="h-4 w-4 mr-2" aria-hidden="true" />{t('integrations.rmm.action1.saveAlerts', { defaultValue: 'Save alert signals' })}
+          </Button>
+          <p className="text-xs text-muted-foreground">{t('integrations.rmm.action1.alertsHelp', { defaultValue: 'Update and vulnerability signals need Action1 to report their counts, which the endpoint listing only collects when patch counts are enabled.' })}</p>
+        </div>
+        <p className="text-xs text-muted-foreground">{t('integrations.rmm.action1.capabilitiesHelp', { defaultValue: 'Endpoints of mapped organizations are synced with their installed software, a batch of endpoints per run. Remote Desktop opens an Action1 browser session for Windows endpoints.' })}</p>
       </CardContent>
     </Card>
     {credentialsSaved && settings?.isActive && <RmmDeviceSyncSettings provider="action1" onSaved={() => void load()} />}
+    {credentialsSaved && settings?.isActive && settings.integrationId
+      && <RmmAlertAutomationSettings integrationId={settings.integrationId} provider="action1" />}
     {renderQuickAddClient({
       open: Boolean(createClientFor),
       initialClientName: createClientFor?.external_organization_name ?? '',

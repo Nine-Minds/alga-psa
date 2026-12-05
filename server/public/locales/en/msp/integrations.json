@@ -3712,7 +3712,31 @@
         "lastSync": "Last Sync",
         "never": "Never",
         "userHelp": "Match the endpoint’s logged-on user to an existing Alga contact. Manual assignments are preserved.",
-        "capabilitiesHelp": "Endpoints of mapped organizations are synced with their installed software, a batch of endpoints per run. Remote Desktop opens an Action1 browser session for Windows endpoints. Action1 has no alerts API, so no tickets are opened from it.",
+        "alerts": "Condition Alerts",
+        "alertsDescription": "Action1 has no alerts API, so Alga derives these conditions from the endpoint listing on the alert polling schedule. Each one is off by default; a ticket opens through the alert rules once the condition has held for its grace period, and closes again when the endpoint recovers.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpoint offline",
+            "help": "The endpoint has been disconnected from Action1 for longer than the grace period."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Reboot required",
+            "help": "Action1 has reported a pending reboot for longer than the grace period."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Missing critical updates",
+            "help": "The endpoint is missing at least one critical update. Needs update counts to be collected."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Critical vulnerabilities",
+            "help": "Action1 has reported at least one critical vulnerability. Needs vulnerability counts to be collected."
+          }
+        },
+        "graceMinutes": "Grace (minutes)",
+        "saveAlerts": "Save alert signals",
+        "alertsSaved": "Alert signals saved.",
+        "alertsHelp": "Update and vulnerability signals need Action1 to report their counts, which the endpoint listing only collects when patch counts are enabled.",
+        "capabilitiesHelp": "Endpoints of mapped organizations are synced with their installed software, a batch of endpoints per run. Remote Desktop opens an Action1 browser session for Windows endpoints.",
         "selectedClient": "the selected client"
       }
     },

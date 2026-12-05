@@ -49,7 +49,7 @@ export const HUNTRESS_INCIDENT_POLL_JOB = 'huntress-incident-poll';
 export const RMM_DEVICE_SYNC_JOB = 'rmm-device-sync';
 
 // LEVERAGE: pattern rmm-provider-registration — provider lists are hand-maintained per capability
-const RMM_ALERT_POLLING_PROVIDERS = ['ninjaone', 'tacticalrmm', 'unifi', 'datto'];
+const RMM_ALERT_POLLING_PROVIDERS = ['ninjaone', 'tacticalrmm', 'unifi', 'datto', 'action1'];
 
 /**
  * Which providers get a recurring device sync. Deliberately NOT the alert
@@ -118,6 +118,15 @@ async function ensureFetchersRegistered(): Promise<void> {
     }
   } catch {
     // CE build without the alias target — Datto polling simply unavailable.
+  }
+  // LEVERAGE: pattern rmm-provider-registration — hand-written dynamic-import registration block per provider
+  try {
+    const mod = await import('@enterprise/lib/integrations/action1/alerts/reconciliationFetcher');
+    if (mod.action1AlertFetcher) {
+      registerRmmAlertFetcher('action1', mod.action1AlertFetcher);
+    }
+  } catch {
+    // CE build without the alias target — Action1 condition alerts unavailable.
   }
   fetchersEnsured = true;
 }

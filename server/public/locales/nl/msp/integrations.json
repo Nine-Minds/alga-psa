@@ -3689,7 +3689,31 @@
         "lastSync": "Laatste synchronisatie",
         "never": "Nooit",
         "userHelp": "Koppel de aangemelde gebruiker van het endpoint aan een bestaand Alga-contact. Handmatige toewijzingen blijven behouden.",
-        "capabilitiesHelp": "Endpoints van toegewezen organisaties worden samen met hun geïnstalleerde software gesynchroniseerd, per uitvoering een reeks endpoints. Extern bureaublad opent een Action1-browsersessie voor Windows-endpoints. Action1 heeft geen meldingen-API, dus er worden geen tickets uit aangemaakt.",
+        "alerts": "Statuswaarschuwingen",
+        "alertsDescription": "Action1 biedt geen waarschuwings-API, dus leidt Alga deze statussen af uit de endpointlijst volgens het ophaalschema voor waarschuwingen. Elke status staat standaard uit; via de waarschuwingsregels wordt een ticket geopend zodra de status langer dan de respijtperiode aanhoudt, en weer gesloten zodra het endpoint herstelt.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpoint is offline",
+            "help": "Het endpoint is langer dan de respijtperiode losgekoppeld van Action1."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Herstart vereist",
+            "help": "Action1 meldt al langer dan de respijtperiode een openstaande herstart."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Ontbrekende kritieke updates",
+            "help": "Op het endpoint ontbreekt minstens één kritieke update. Vereist verzamelde update-aantallen."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Kritieke kwetsbaarheden",
+            "help": "Action1 meldt minstens één kritieke kwetsbaarheid. Vereist verzamelde kwetsbaarheidsaantallen."
+          }
+        },
+        "graceMinutes": "Respijtperiode (minuten)",
+        "saveAlerts": "Waarschuwingssignalen opslaan",
+        "alertsSaved": "Waarschuwingssignalen opgeslagen.",
+        "alertsHelp": "De signalen voor updates en kwetsbaarheden hebben de door Action1 gemelde aantallen nodig, die de endpointlijst alleen verzamelt als patchaantallen zijn ingeschakeld.",
+        "capabilitiesHelp": "Endpoints van gekoppelde organisaties worden gesynchroniseerd met hun geïnstalleerde software, per uitvoering een deel van de endpoints. Extern bureaublad opent een Action1-browsersessie voor Windows-endpoints.",
         "selectedClient": "de geselecteerde klant"
       }
     },

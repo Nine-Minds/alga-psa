@@ -3712,7 +3712,31 @@
         "lastSync": "Última sincronização",
         "never": "Nunca",
         "userHelp": "Associe o usuário conectado do endpoint a um contato existente no Alga. As atribuições manuais são preservadas.",
-        "capabilitiesHelp": "Os endpoints das organizações mapeadas são sincronizados com o software instalado, um lote de endpoints por execução. A Área de trabalho remota abre uma sessão do Action1 no navegador para endpoints Windows. O Action1 não oferece API de alertas, portanto nenhum ticket é aberto a partir dele.",
+        "alerts": "Alertas de estado",
+        "alertsDescription": "A Action1 não oferece uma API de alertas, por isso o Alga deriva estes estados da listagem de endpoints de acordo com o agendamento de sondagem de alertas. Cada um está desativado por predefinição; é aberto um ticket através das regras de alerta quando o estado se mantém durante o período de tolerância, e volta a fechar quando o endpoint recupera.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpoint desconectado",
+            "help": "O endpoint está desligado da Action1 há mais tempo do que o período de tolerância."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Reinício necessário",
+            "help": "A Action1 comunica um reinício pendente há mais tempo do que o período de tolerância."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Atualizações críticas em falta",
+            "help": "Falta pelo menos uma atualização crítica no endpoint. Requer a recolha das contagens de atualizações."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Vulnerabilidades críticas",
+            "help": "A Action1 comunica pelo menos uma vulnerabilidade crítica. Requer a recolha das contagens de vulnerabilidades."
+          }
+        },
+        "graceMinutes": "Período de tolerância (minutos)",
+        "saveAlerts": "Guardar sinais de alerta",
+        "alertsSaved": "Sinais de alerta guardados.",
+        "alertsHelp": "Os sinais de atualizações e vulnerabilidades precisam das contagens comunicadas pela Action1, que a listagem de endpoints só recolhe quando as contagens de patches estão ativadas.",
+        "capabilitiesHelp": "Os endpoints das organizações mapeadas são sincronizados com o software instalado, um lote de endpoints por execução. O Ambiente de trabalho remoto abre uma sessão Action1 no navegador para endpoints Windows.",
         "selectedClient": "o cliente selecionado"
       }
     },

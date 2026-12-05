@@ -3689,7 +3689,31 @@
         "lastSync": "Última sincronización",
         "never": "Nunca",
         "userHelp": "Asocie el usuario conectado del endpoint con un contacto existente de Alga. Las asignaciones manuales se conservan.",
-        "capabilitiesHelp": "Los endpoints de las organizaciones asignadas se sincronizan junto con su software instalado, un lote de endpoints por ejecución. Escritorio remoto abre una sesión de Action1 en el navegador para endpoints Windows. Action1 no ofrece una API de alertas, por lo que no se abren tickets a partir de ella.",
+        "alerts": "Alertas de estado",
+        "alertsDescription": "Action1 no ofrece una API de alertas, por lo que Alga deriva estos estados del listado de endpoints según la programación de sondeo de alertas. Cada uno está desactivado de forma predeterminada; se abre un ticket a través de las reglas de alertas cuando el estado se mantiene durante su periodo de gracia y se cierra de nuevo cuando el endpoint se recupera.",
+        "signals": {
+          "ENDPOINT_OFFLINE": {
+            "label": "Endpoint sin conexión",
+            "help": "El endpoint lleva desconectado de Action1 más tiempo que el periodo de gracia."
+          },
+          "REBOOT_REQUIRED": {
+            "label": "Reinicio necesario",
+            "help": "Action1 informa de un reinicio pendiente desde hace más tiempo que el periodo de gracia."
+          },
+          "MISSING_CRITICAL_UPDATES": {
+            "label": "Actualizaciones críticas pendientes",
+            "help": "Al endpoint le falta al menos una actualización crítica. Requiere que se recojan los recuentos de actualizaciones."
+          },
+          "CRITICAL_VULNERABILITIES": {
+            "label": "Vulnerabilidades críticas",
+            "help": "Action1 informa de al menos una vulnerabilidad crítica. Requiere que se recojan los recuentos de vulnerabilidades."
+          }
+        },
+        "graceMinutes": "Periodo de gracia (minutos)",
+        "saveAlerts": "Guardar señales de alerta",
+        "alertsSaved": "Señales de alerta guardadas.",
+        "alertsHelp": "Las señales de actualizaciones y vulnerabilidades necesitan que Action1 informe sus recuentos, que el listado de endpoints solo recoge cuando los recuentos de parches están activados.",
+        "capabilitiesHelp": "Los endpoints de las organizaciones asignadas se sincronizan con su software instalado, un lote de endpoints por ejecución. Escritorio remoto abre una sesión de navegador de Action1 para los endpoints Windows.",
         "selectedClient": "ese cliente"
       }
     },
