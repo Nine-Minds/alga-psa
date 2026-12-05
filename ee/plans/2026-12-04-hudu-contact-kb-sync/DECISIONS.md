@@ -251,12 +251,25 @@ Accepted limits, stated up front:
   (when `push_unmapped` is on) documents in the designated folder that belong
   to this realm. "Belong" is the whole safety rule:
   - a company realm takes only documents associated with that client;
-  - the CENTRAL realm takes only documents with NO client association. Hudu's
-    central KB is shared across every client in the instance, so a client's
-    own documentation must never be copied there (the first cut scanned the
-    folder with no client filter and copied each client's documents into the
-    central KB — and since the mapping row already existed for its own realm,
-    the link was refused and the next run created another copy);
+  - the CENTRAL realm takes only documents that belong to NO client at all.
+    Hudu's central KB is shared across every client in the instance, so a
+    client's own documentation must never be copied there (the first cut
+    scanned the folder with no client filter and copied each client's documents
+    into the central KB — and since the mapping row already existed for its own
+    realm, the link was refused and the next run created another copy);
+  - "belongs to a client" is **not** just a direct `client` association.
+    `createBlockDocument` associates a new in-app document with the one entity
+    it was written from, so a runbook authored on a ticket, asset, contact or
+    contract page carries only that row — and reading `client` rows alone
+    called it tenant-level and published it to the shared central KB anyway.
+    The gate uses the same ownership set the app's own document authorization
+    resolves (`resolveAssociationTargetClientIds`: client, contact, ticket,
+    project_task, contract, quote, invoice, sales_order, opportunity, asset).
+    Such a document is **withheld and counted**, never routed by guesswork: its
+    destination is ambiguous and the wrong guess cannot be undone from
+    AlgaPSA. Attach it to its client to sync it. The test applies to documents
+    the central realm has ALREADY linked as well, so a link made before the
+    rule existed stops re-publishing that document on every run;
   - a document already linked to another realm's KB is skipped (counted) and
     never created a second time.
 - Draft articles are pulled only when `include_drafts` is on; archived articles

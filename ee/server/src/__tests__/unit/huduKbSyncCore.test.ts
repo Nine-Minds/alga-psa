@@ -632,6 +632,75 @@ describe('push', () => {
     expect(createArticleMock).not.toHaveBeenCalled();
   });
 
+  it('never copies a TICKET-attached document into Hudu’s central KB', async () => {
+    documentRows = [
+      {
+        document_id: 'doc-2',
+        document_name: 'Acme firewall runbook',
+        folder_path: '/Hudu KB',
+        updated_at: '2026-12-05T10:00:00.000Z',
+      },
+    ];
+    // createBlockDocument associates a new in-app document with the ONE entity
+    // it was written from, so a runbook authored on a ticket carries a ticket
+    // row and no client row at all. It is still that client's documentation.
+    associationRows = [{ document_id: 'doc-2', entity_type: 'ticket', entity_id: 'ticket-7' }];
+    blockRows = [{ document_id: 'doc-2', block_data: blockData }];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, null, {
+      config: config('push', { push_unmapped: true }),
+    });
+
+    // Hudu's central KB is readable by every company in the instance, and
+    // nothing in AlgaPSA can take the copy back. Withheld and counted.
+    expect(result).toMatchObject({ state: 'ok', pushedCreated: 0, skipped: 1 });
+    expect(createArticleMock).not.toHaveBeenCalled();
+  });
+
+  it('stops re-publishing an ALREADY LINKED client-owned document to the central KB', async () => {
+    // A link made before the ownership rule existed (or a document that gained
+    // a client association afterwards). The leak is not undoable from
+    // AlgaPSA — the least it must do is stop happening again every run.
+    getHuduKbMappingRowsMock.mockResolvedValue([
+      mappingRow({ external_realm_id: 'global', alga_entity_id: 'doc-9' }),
+    ]);
+    documentRows = [
+      { document_id: 'doc-9', document_name: 'Acme VPN runbook', updated_at: '2026-12-05T10:00:00.000Z' },
+    ];
+    associationRows = [{ document_id: 'doc-9', entity_type: 'asset', entity_id: 'asset-3' }];
+    blockRows = [{ document_id: 'doc-9', block_data: blockData }];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, null, { config: config('push') });
+
+    expect(result).toMatchObject({ state: 'ok', pushedUpdated: 0, skipped: 1 });
+    expect(updateArticleMock).not.toHaveBeenCalled();
+  });
+
+  it('still pushes a genuinely tenant-level document to the central KB', async () => {
+    documentRows = [
+      {
+        document_id: 'doc-3',
+        document_name: 'MSP onboarding checklist',
+        folder_path: '/Hudu KB',
+        updated_at: '2026-12-05T10:00:00.000Z',
+      },
+    ];
+    // A `user` association names no client, so the document belongs to nobody
+    // in particular — exactly what the central KB is for.
+    associationRows = [{ document_id: 'doc-3', entity_type: 'user', entity_id: ACTOR }];
+    blockRows = [{ document_id: 'doc-3', block_data: blockData }];
+    createArticleMock.mockResolvedValue({ id: 101, name: 'MSP onboarding checklist', updated_at: 'x' });
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, null, {
+      config: config('push', { push_unmapped: true }),
+    });
+
+    expect(result).toMatchObject({ state: 'ok', pushedCreated: 1 });
+  });
+
   it('never creates a SECOND article for a document mapped in another realm', async () => {
     documentRows = [
       {

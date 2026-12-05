@@ -364,7 +364,9 @@ export async function syncHuduKbRealmCore(
         mappedDocumentIds: [...mappingByDocumentId.keys()],
         includeUnmapped: config.settings.push_unmapped,
       });
-      counts.skipped += pushable.ownedElsewhere;
+      // Both refusals are reported, not silent: a document linked to another
+      // Hudu KB, and a client-owned document the central KB must not take.
+      counts.skipped += pushable.ownedElsewhere + pushable.clientOwned;
 
       for (const document of pushable.documents) {
         try {
@@ -541,16 +543,81 @@ async function readDocument(
 }
 
 /**
+ * Association targets that make a document SOMEONE'S: every entity type that
+ * resolves to a client. Kept in step with `resolveAssociationTargetClientIds`
+ * (shared/lib/documentAssociationTargetAuthorization.ts), which is the app's
+ * own answer to "whose record is this?".
+ *
+ * A direct `client` row is only one of the ways a document becomes a client's.
+ * `createBlockDocument` associates a new in-app document with the ONE entity it
+ * was created from, so a runbook written on a ticket, asset or contact page
+ * carries only that row — reading just `client` rows called it tenant-level and
+ * copied it into Hudu's shared central KB, which every company in the instance
+ * can read. Nothing in AlgaPSA can take that copy back.
+ */
+const CLIENT_OWNED_ASSOCIATION_TYPES: ReadonlySet<string> = new Set([
+  'client',
+  'contact',
+  'ticket',
+  'project_task',
+  'contract',
+  'quote',
+  'invoice',
+  'sales_order',
+  'opportunity',
+  'asset',
+]);
+
+/**
+ * Which clients own each document: the ones named by a direct `client`
+ * association, and whether ANY client owns it at all (through any of the
+ * ownership types above).
+ */
+async function loadDocumentClientOwners(
+  db: ReturnType<typeof tenantDb>,
+  documentIds: string[]
+): Promise<{ directClients: Map<string, Set<string>>; ownedByAnyClient: Set<string> }> {
+  const directClients = new Map<string, Set<string>>();
+  const ownedByAnyClient = new Set<string>();
+  if (documentIds.length === 0) return { directClients, ownedByAnyClient };
+
+  const associations = await db.table('document_associations')
+    .whereIn('document_id', documentIds)
+    .select('document_id', 'entity_type', 'entity_id');
+  for (const row of associations as Array<{
+    document_id: string;
+    entity_type: string;
+    entity_id: string;
+  }>) {
+    if (!CLIENT_OWNED_ASSOCIATION_TYPES.has(String(row.entity_type))) continue;
+    const key = String(row.document_id);
+    ownedByAnyClient.add(key);
+    if (String(row.entity_type) !== 'client') continue;
+    const clients = directClients.get(key) ?? new Set<string>();
+    clients.add(String(row.entity_id));
+    directClients.set(key, clients);
+  }
+  return { directClients, ownedByAnyClient };
+}
+
+/**
  * Documents the push considers: everything already mapped IN THIS REALM, plus
  * (opt-in) the unmapped block documents filed under the Hudu KB folder that
  * belong to this realm.
  *
  * "Belong to this realm" is the part that matters. A client realm takes only
  * documents associated with that client; the CENTRAL realm takes only
- * documents with no client association at all — a client's documentation must
- * never be copied into Hudu's shared central KB. And a document already mapped
- * in another realm is skipped outright, because creating a second article for
- * it is exactly how one document turns into a new copy on every run.
+ * documents that belong to no client AT ALL — a client's documentation must
+ * never be copied into Hudu's shared central KB. A document owned by a client
+ * through something other than a direct `client` association (a ticket, an
+ * asset, a contract…) is therefore withheld from the central KB and counted,
+ * not guessed at: its destination is ambiguous and the wrong guess is
+ * irreversible. The central realm applies that test to documents it has
+ * ALREADY linked as well, so a link made before the rule existed stops
+ * re-publishing a client's document on every run. And a document already
+ * mapped in another realm is skipped outright, because creating a second
+ * article for it is exactly how one document turns into a new copy on every
+ * run.
  */
 async function listPushableDocuments(
   knex: Knex,
@@ -558,36 +625,47 @@ async function listPushableDocuments(
   clientId: string | null,
   realm: string,
   options: { mappedDocumentIds: string[]; includeUnmapped: boolean }
-): Promise<{ documents: AlgaDocumentRow[]; ownedElsewhere: number }> {
+): Promise<{ documents: AlgaDocumentRow[]; ownedElsewhere: number; clientOwned: number }> {
   const db = tenantDb(knex, tenant);
   const ids = new Set(options.mappedDocumentIds);
   let ownedElsewhere = 0;
+  let clientOwned = 0;
 
+  const candidates: string[] = [];
   if (options.includeUnmapped) {
     const folderRows = await db.table('documents')
       .where('folder_path', HUDU_KB_FOLDER_PATH)
       .select('document_id');
-    const candidates = (folderRows as Array<{ document_id: string }>).map((row) =>
-      String(row.document_id)
+    candidates.push(
+      ...(folderRows as Array<{ document_id: string }>).map((row) => String(row.document_id))
     );
+  }
 
-    if (candidates.length > 0) {
-      const associations = await db.table('document_associations')
-        .whereIn('document_id', candidates)
-        .andWhere({ entity_type: 'client' })
-        .select('document_id', 'entity_id');
-      const clientsByDocument = new Map<string, Set<string>>();
-      for (const row of associations as Array<{ document_id: string; entity_id: string }>) {
-        const key = String(row.document_id);
-        const set = clientsByDocument.get(key) ?? new Set<string>();
-        set.add(String(row.entity_id));
-        clientsByDocument.set(key, set);
-      }
-      for (const documentId of candidates) {
-        const clients = clientsByDocument.get(documentId);
-        const belongs = clientId ? clients?.has(clientId) === true : !clients || clients.size === 0;
-        if (belongs) ids.add(documentId);
-      }
+  // Ownership is read for the scanned candidates AND for everything already
+  // mapped in this realm.
+  const owners = await loadDocumentClientOwners(db, [...new Set([...ids, ...candidates])]);
+
+  for (const documentId of candidates) {
+    // A client realm takes only the documents associated with that client. The
+    // central realm takes the folder as it stands and then applies the
+    // ownership sweep below, which covers the documents it already linked too.
+    const belongs = clientId
+      ? owners.directClients.get(documentId)?.has(clientId) === true
+      : true;
+    if (belongs) ids.add(documentId);
+  }
+
+  if (!clientId) {
+    for (const documentId of [...ids]) {
+      if (!owners.ownedByAnyClient.has(documentId)) continue;
+      ids.delete(documentId);
+      clientOwned += 1;
+    }
+    if (clientOwned > 0) {
+      logger.info('[HuduKbSyncCore] withheld client-owned documents from the central KB', {
+        tenant,
+        documents: clientOwned,
+      });
     }
   }
 
@@ -602,7 +680,7 @@ async function listPushableDocuments(
     }
   }
 
-  if (ids.size === 0) return { documents: [], ownedElsewhere };
+  if (ids.size === 0) return { documents: [], ownedElsewhere, clientOwned };
 
   const documents = await db.table('documents')
     .whereIn('document_id', [...ids])
@@ -626,6 +704,7 @@ async function listPushableDocuments(
         block_data: blockByDocument.get(String(document.document_id)) ?? null,
       })),
     ownedElsewhere,
+    clientOwned,
   };
 }
 
