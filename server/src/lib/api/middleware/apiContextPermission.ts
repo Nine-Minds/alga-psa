@@ -26,6 +26,10 @@ export async function hasApiContextPermission(
   knex?: Parameters<typeof hasPermission>[3],
 ): Promise<boolean> {
   if (!context.user) return false;
+  // A loaded user without an id cannot hold any role. Treat it like an absent user instead of
+  // passing `undefined` as the `user_roles.user_id` binding, which aborts the roles query.
+  const userId = (context.user as { user_id?: unknown }).user_id;
+  if (typeof userId !== 'string' || userId.length === 0) return false;
   return runWithTenant(context.tenant, () => effectiveAndPrincipalHold(context, resource, action, knex));
 }
 
