@@ -23,54 +23,43 @@ function fakeConn(table: keyof FakeState) {
     throw new Error(`Unexpected table ${table}`);
   }
 
-  // A chainable fake. `where` takes a criteria object, or (column, value) where the value may be a
-  // single-value subquery built from this same fake (the default-client lookup).
-  const make = (rows: Record<string, any>[]) => {
-    let matched = rows;
-    const builder: any = {
-      where(criteriaOrColumn: Record<string, any> | string, maybeValue?: any) {
-        const criteria = typeof criteriaOrColumn === 'string'
-          ? { [criteriaOrColumn]: maybeValue?.__scalar ? maybeValue.__scalar() : maybeValue }
-          : criteriaOrColumn;
-        matched = matched.filter((row) =>
-          Object.entries(criteria).every(([column, value]) => (row[column] ?? null) === value)
-        );
-        return builder;
-      },
-      select() { return builder; },
-      limit() { return builder; },
-      // The subquery's single value: the first matching row's client_id (null when none).
-      __scalar: () => matched[0]?.client_id ?? null,
-      // The only raw predicate here is the case-insensitive country name match.
-      whereRaw(sql: string, bindings: unknown[] = []) {
-        if (!/lower\(name\)\s*=\s*lower\(\?\)/.test(sql)) {
-          throw new Error(`Unexpected raw predicate ${sql}`);
-        }
-        const needle = String(bindings[0] ?? '').toLowerCase();
-        matched = matched.filter((row) => String(row.name ?? '').toLowerCase() === needle);
-        return builder;
-      },
-      // Every ordered column in this resolver is a boolean flag.
-      orderBy(column: string, direction: 'asc' | 'desc' = 'asc') {
-        matched = [...matched].sort((left, right) => {
-          const a = Number(Boolean(left[column]));
-          const b = Number(Boolean(right[column]));
-          return direction === 'desc' ? b - a : a - b;
-        });
-        return builder;
-      },
-      first: async (...columns: string[]) => {
-        const row = matched[0];
-        if (!row) return undefined;
-        return columns.length === 0
-          ? { ...row }
-          : Object.fromEntries(columns.map((column) => [column, row[column]]));
-      },
-    };
-    return builder;
-  };
+  return {
+    where(criteria: Record<string, any>) {
+      let matched = state[table].filter((row) =>
+        Object.entries(criteria).every(([column, value]) => (row[column] ?? null) === value)
+      );
 
-  return make(state[table]);
+      const builder = {
+        // The only raw predicate here is the case-insensitive country name match.
+        whereRaw(sql: string, bindings: unknown[] = []) {
+          if (!/lower\(name\)\s*=\s*lower\(\?\)/.test(sql)) {
+            throw new Error(`Unexpected raw predicate ${sql}`);
+          }
+          const needle = String(bindings[0] ?? '').toLowerCase();
+          matched = matched.filter((row) => String(row.name ?? '').toLowerCase() === needle);
+          return builder;
+        },
+        // Every ordered column in this resolver is a boolean flag.
+        orderBy(column: string, direction: 'asc' | 'desc' = 'asc') {
+          matched.sort((left, right) => {
+            const a = Number(Boolean(left[column]));
+            const b = Number(Boolean(right[column]));
+            return direction === 'desc' ? b - a : a - b;
+          });
+          return builder;
+        },
+        first: async (...columns: string[]) => {
+          const row = matched[0];
+          if (!row) return undefined;
+          return columns.length === 0
+            ? { ...row }
+            : Object.fromEntries(columns.map((column) => [column, row[column]]));
+        },
+      };
+
+      return builder;
+    },
+  };
 }
 
 const conn = ((table: keyof FakeState) => fakeConn(table)) as any;

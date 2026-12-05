@@ -7,17 +7,13 @@ export interface TenantDefaultCountry {
   name: string;
 }
 
-/**
- * The country on a client's own location, validated against the reference table.
- * `client` is an id, or a single-value subquery that picks the client inside the same statement.
- */
+/** The country on a client's own location, validated against the reference table. */
 async function resolveLocationCountry(
   db: { table: (name: string) => Knex.QueryBuilder },
-  client: string | Knex.QueryBuilder
+  clientId: string
 ): Promise<TenantDefaultCountry | null> {
   const location = await db.table('client_locations')
-    .where({ is_active: true })
-    .where('client_id', client)
+    .where({ client_id: clientId, is_active: true })
     .orderBy('is_default', 'desc')
     .orderBy('is_billing_address', 'desc')
     .first('country_code', 'country_name');
@@ -75,14 +71,14 @@ export async function resolveTenantDefaultCountry(
 ): Promise<TenantDefaultCountry | null> {
   const db = tenantDb(conn, tenant);
 
-  // The default client is chosen by a scalar subquery on the location read, so this is one statement
-  // instead of two. No default client means no location row, which resolves to null as before.
-  const defaultClient = db.table('tenant_companies')
+  const tenantClient = await db.table('tenant_companies')
     .where({ is_default: true, deleted_at: null })
-    .select('client_id')
-    .limit(1);
+    .first('client_id');
+  if (!tenantClient?.client_id) {
+    return null;
+  }
 
-  return resolveLocationCountry(db, defaultClient);
+  return resolveLocationCountry(db, tenantClient.client_id);
 }
 
 /**
