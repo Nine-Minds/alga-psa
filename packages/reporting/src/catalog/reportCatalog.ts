@@ -16,10 +16,13 @@ import type { ClientScopeRefusalCode } from '../lib/reports/clientScope/refusal'
 
 export type ReportCategory = 'helpdesk' | 'operations' | 'service' | 'billing' | 'sales' | 'inventory';
 
-/** `embedded` mounts in the hub's detail pane; `link` sends the viewer to the screen that owns it. */
-export type ReportKind = 'embedded' | 'link';
-
-/** Which range control the hub shows: rolling-days + custom span, a single month, or none at all. */
+/**
+ * Which range control the hub shows: rolling-days + custom span, a single month, or none at all.
+ *
+ * `none` is for a report whose window is not the reader's to choose — life-to-date against an estimate,
+ * or the pipeline as it stands right now. Those entries say what window they cover in `fixedWindowKey`,
+ * so the header explains the missing control instead of leaving a gap where every other report has one.
+ */
 export type ReportRangeMode = 'days' | 'monthly' | 'none';
 
 /** Icon names resolved to components by the hub, so this module stays free of React imports. */
@@ -84,10 +87,18 @@ export interface ReportCatalogEntry {
   minimumTier: TenantTier;
   /** Every one of these must be held; an empty list would mean "any internal user", which no report is. */
   requiredPermissions: ReportPermission[];
-  kind: ReportKind;
-  /** Where a `link` report lives, and the pop-out target for the screen that still owns an embedded one. */
+  /**
+   * The screen that also hosts this report, where it has one.
+   *
+   * Every report is mounted in the hub, so this is not a substitute for the report: it is the richer
+   * screen around it (the drill-through on Opportunities, the AI triage lane on Ghost Usage), kept
+   * reachable and kept working for the links and bookmarks that already point at it.
+   */
   href?: string;
   rangeMode: ReportRangeMode;
+  /** For `rangeMode: 'none'`: the window the figures cover, said in the header. */
+  fixedWindowKey?: string;
+  fixedWindowDefault?: string;
   clientScope: ReportClientScopeRule;
   employeeScope: ReportEmployeeScope;
 }
@@ -132,7 +143,6 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa', 'algadesk'],
     minimumTier: 'solo',
     requiredPermissions: [READ_REPORTS],
-    kind: 'embedded',
     rangeMode: 'days',
     // Tickets are client-owned; already narrowed through clientScopedTenantDb.
     clientScope: 'narrowed',
@@ -149,7 +159,6 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa', 'algadesk'],
     minimumTier: 'solo',
     requiredPermissions: [READ_REPORTS],
-    kind: 'embedded',
     rangeMode: 'days',
     clientScope: 'narrowed',
     employeeScope: 'none',
@@ -165,7 +174,6 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa', 'algadesk'],
     minimumTier: 'solo',
     requiredPermissions: [READ_REPORTS],
-    kind: 'embedded',
     rangeMode: 'days',
     // Tickets are narrowed; the mailbox roster itself is configuration and passes through.
     clientScope: 'narrowed',
@@ -182,7 +190,6 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa'],
     minimumTier: 'solo',
     requiredPermissions: [READ_REPORTS],
-    kind: 'embedded',
     rangeMode: 'days',
     clientScope: 'narrowed',
     // Per-person hours: the whole roster is other people's timesheet data, so it needs time_sheet:read_all.
@@ -199,7 +206,6 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa'],
     minimumTier: 'pro',
     requiredPermissions: [READ_REPORTS],
-    kind: 'embedded',
     rangeMode: 'days',
     clientScope: 'narrowed',
     employeeScope: 'roster-or-self',
@@ -215,7 +221,6 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa'],
     minimumTier: 'pro',
     requiredPermissions: [READ_REPORTS],
-    kind: 'embedded',
     rangeMode: 'days',
     clientScope: 'narrowed',
     employeeScope: 'roster-or-self',
@@ -231,9 +236,10 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa'],
     minimumTier: 'pro',
     requiredPermissions: [READ_REPORTS],
-    kind: 'embedded',
     // Life-to-date against the estimate: no window narrows it.
     rangeMode: 'none',
+    fixedWindowKey: 'reportsPage.dateRange.allActiveProjects',
+    fixedWindowDefault: 'All active projects, life-to-date',
     clientScope: 'narrowed',
     employeeScope: 'none',
   },
@@ -250,9 +256,10 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa'],
     minimumTier: 'pro',
     requiredPermissions: [READ_REPORTS, READ_TICKETS],
-    kind: 'embedded',
-    // The dashboard carries its own range selector, so the hub does not add a second one.
-    rangeMode: 'none',
+    // The settings tab it also lives on keeps its own selector; in the hub the window comes from the
+    // header like every other report, so there is one range control on screen and it is the one in the URL.
+    href: '/msp/settings/sla?tab=dashboard',
+    rangeMode: 'days',
     // Every figure is rooted in tickets, which are client-owned; boards and policies are configuration.
     clientScope: 'narrowed',
     employeeScope: 'none',
@@ -270,10 +277,8 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa'],
     minimumTier: 'pro',
     requiredPermissions: [READ_REPORTS, READ_TICKETS],
-    // A React server component that reads its own data; the hub links out rather than faking a client mount.
-    kind: 'link',
     href: '/msp/surveys/dashboard',
-    rangeMode: 'none',
+    rangeMode: 'days',
     clientScope: 'narrowed',
     employeeScope: 'none',
   },
@@ -289,9 +294,8 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa'],
     minimumTier: 'pro',
     requiredPermissions: [READ_REPORTS, READ_TICKETS],
-    kind: 'link',
     href: '/msp/surveys/analytics',
-    rangeMode: 'none',
+    rangeMode: 'days',
     clientScope: 'narrowed',
     employeeScope: 'none',
   },
@@ -306,8 +310,12 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa'],
     minimumTier: 'pro',
     requiredPermissions: [READ_BILLING],
-    kind: 'embedded',
+    href: '/msp/billing?tab=reports',
+    // The contract book as it stands, with revenue year to date: a rolling window would not change a
+    // renewal date or a bucket's remaining hours.
     rangeMode: 'none',
+    fixedWindowKey: 'reportsPage.dateRange.contractBook',
+    fixedWindowDefault: 'Live contract book, revenue year to date',
     // Contracts hang off clients, so every figure can be limited to the viewer's clients.
     clientScope: 'narrowed',
     employeeScope: 'none',
@@ -326,8 +334,8 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     // there is no narrower cost-visibility permission to adopt, so this report keeps that gate rather than
     // inventing one that no role is granted.
     requiredPermissions: [READ_BILLING],
-    kind: 'embedded',
-    rangeMode: 'none',
+    href: '/msp/billing?tab=reports',
+    rangeMode: 'days',
     // Audited during implementation: every profitability figure comes from hand-written CTE SQL
     // (fetchRevenueFacts and its siblings are `knex.raw`), which is the catalogue's `raw_sql` case — there
     // is no table structure to hang a client predicate on. Rather than ship a total that silently covers
@@ -348,10 +356,9 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     minimumTier: 'pro',
     // Matches the permission the action already enforces.
     requiredPermissions: [{ resource: 'billing_profile_report', action: 'read' }],
-    // Needs a client chosen before it means anything, and that picker lives on the billing page.
-    kind: 'link',
-    href: '/msp/billing?tab=reports',
-    rangeMode: 'none',
+    // No `href`: the only other place this report exists is a client's billing view, which is a URL per
+    // client rather than one screen, so the hub mounts it with a client picker of its own.
+    rangeMode: 'days',
     // Takes one client id, so narrowing is the per-client scope check rather than a scoped handle: a
     // viewer asking about a client outside their scope is refused.
     clientScope: 'narrowed',
@@ -368,7 +375,6 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa'],
     minimumTier: 'pro',
     requiredPermissions: [READ_REPORTS, READ_BILLING],
-    kind: 'embedded',
     rangeMode: 'monthly',
     // A roll-up of every client's ledger into one liability figure: there is no per-row client limit that
     // leaves the number meaning anything, so a narrowed viewer is refused rather than shown a partial total.
@@ -386,8 +392,14 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa'],
     minimumTier: 'pro',
     requiredPermissions: [{ resource: 'opportunities', action: 'read' }],
-    kind: 'embedded',
+    // The Opportunities Reports tab walks each total through to the deals behind it; the hub shows the
+    // same figures without that tab's drill-through state.
+    href: '/msp/opportunities?tab=reports',
+    // A snapshot, not a window: open pipeline as it stands, won deals this quarter, deals closing in the
+    // next 30 days. A "last 90 days" control would filter none of those, so the header says so instead.
     rangeMode: 'none',
+    fixedWindowKey: 'reportsPage.dateRange.pipelineSnapshot',
+    fixedWindowDefault: 'Open pipeline now, won this quarter, closing in the next 30 days',
     // Audited during implementation: the tenant manifest declares `opportunities` clientKeyed by `client_id`,
     // so every pipeline row is client-attributable and the report narrows cleanly rather than being refused.
     clientScope: 'narrowed',
@@ -404,9 +416,8 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa'],
     minimumTier: 'solo',
     requiredPermissions: [READ_INVENTORY],
-    kind: 'link',
     href: '/msp/inventory/margin',
-    rangeMode: 'none',
+    rangeMode: 'days',
     // Margin is computed over the shop's own stock movements, which belong to the MSP and not to any client.
     clientScope: { mode: 'unrestricted-only', reason: 'not_client_attributable', table: 'stock_movements' },
     employeeScope: 'none',
@@ -422,9 +433,8 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa'],
     minimumTier: 'solo',
     requiredPermissions: [READ_INVENTORY],
-    kind: 'link',
     href: '/msp/inventory/write-offs',
-    rangeMode: 'none',
+    rangeMode: 'days',
     // Same ledger as the margin report: stock movements are the shop's, not a client's.
     clientScope: { mode: 'unrestricted-only', reason: 'not_client_attributable', table: 'stock_movements' },
     employeeScope: 'none',
@@ -440,9 +450,8 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     products: ['psa'],
     minimumTier: 'solo',
     requiredPermissions: [READ_INVENTORY],
-    kind: 'link',
     href: '/msp/inventory/ghost-usage',
-    rangeMode: 'none',
+    rangeMode: 'days',
     // Every row is a closed ticket, so unlike the other two inventory reports this one does narrow.
     clientScope: 'narrowed',
     employeeScope: 'none',

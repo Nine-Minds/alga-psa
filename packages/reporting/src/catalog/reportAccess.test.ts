@@ -152,12 +152,18 @@ describe('report catalog shape', () => {
     }
   });
 
-  it('gives every link-kind entry somewhere to go, and no duplicate ids', () => {
+  it('has no duplicate ids, and says which window a fixed-window report covers', () => {
     const ids = REPORT_CATALOG.map((entry) => entry.id);
     expect(new Set(ids).size).toBe(ids.length);
 
     for (const entry of REPORT_CATALOG) {
-      if (entry.kind === 'link') expect(entry.href, entry.id).toBeTruthy();
+      // No range control means the header has to explain the window instead of leaving a gap.
+      if (entry.rangeMode === 'none') {
+        expect(entry.fixedWindowKey, entry.id).toBeTruthy();
+        expect(entry.fixedWindowDefault, entry.id).toBeTruthy();
+      } else {
+        expect(entry.fixedWindowKey, entry.id).toBeUndefined();
+      }
     }
   });
 
