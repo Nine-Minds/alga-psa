@@ -10,6 +10,11 @@ migration is needed: mappings use the shared CE table
 `tenant_external_entity_mappings` (entity-type-scoped unique indexes), and
 settings / sync fingerprints live in existing jsonb columns.
 
+Revised 2026-12-05 after review: §2a (no silent fuzzy links), §3 (sentinel
+shape), §4 (symmetric fingerprints, phone merge, no resurrection), §6 (realm
+scope on the KB push), §7 (search index). Those six are corrections to
+behaviour that could damage records, not new scope.
+
 ## 1. Direction model
 
 `hudu_integrations.settings.contact_sync` and `.kb_sync` each carry a
@@ -43,21 +48,53 @@ sync. For those contacts:
 This keeps one writer per field and avoids the Entra reconciler and the Hudu
 pull fighting over `full_name`/`email` on every run.
 
+## 2a. No silent fuzzy links, and no resurrections
+
+The matcher offers three sources (existing mapping → exact email → fuzzy name
+≥ 0.85). An **unattended** run may only auto-link the first two. A fuzzy-name
+candidate is parked as a mapping row with `sync_status = 'suggested'`:
+
+- inert in BOTH directions (no field writes, no Hudu writes) until a human
+  confirms it (`confirmHuduContactMapping`) or clears it;
+- counted once per record as `needsReview` in the run summary, and badged
+  "Needs review" in the contact-sync table.
+
+Writing Hudu's email/role/notes/phone onto a same-ish name is unrecoverable,
+and creating a second contact for a near-identical name is just as wrong, so
+the sync does neither.
+
+Two more rules in the same spirit:
+
+- **No resurrections.** The pull never sets `is_inactive: false` just because
+  a person is live in Hudu. A contact a tenant deactivated on purpose is only
+  reactivated on a genuine archived→live transition (tracked as
+  `hudu_archived` on the mapping row) and only under the `mirror` policy.
+- **No phone deletions.** `ContactModel.replacePhoneNumbers` replaces the whole
+  set, so the pull merges instead: a number already on the contact writes
+  nothing, a new one is added as the default with every existing row kept
+  (demoted to non-default). An office DID is never lost to a cell number.
+
 ## 3. People-layout designation
 
 A Hudu asset layout is designated as a *contacts* layout through the existing
 asset-layout map (`settings.asset_layout_type_map`) using a new sentinel
-`contacts`, a sibling of the existing `excluded` sentinel:
+`__contacts__`, a sibling of the existing `excluded` sentinel:
 
 ```json
-{ "7": "workstation", "21": "contacts", "18": "excluded" }
+{ "7": "workstation", "21": "__contacts__", "18": "excluded" }
 ```
+
+The sentinel is deliberately NOT slug-shaped. `generateAssetTypeSlug` produces
+`^[a-z][a-z0-9_]*$`, so a tenant who used the one-click "create asset type from
+this layout" on a layout named **Contacts** already holds the slug `contacts`
+in this map. A slug-shaped sentinel would have re-read their device layout as a
+People layout on upgrade: assets stop importing, devices start feeding the
+contact sync. A leading underscore cannot collide.
 
 Consequences:
 
-- `resolveAssetTypeForLayout` treats `contacts` like `excluded` — it never
-  resolves to an asset type, even if a tenant happens to register a custom
-  asset type with the slug `contacts`.
+- `resolveAssetTypeForLayout` treats the sentinel like `excluded` — it never
+  resolves to an asset type.
 - The asset import paths (`importHuduAssetCore`,
   `importUnmatchedHuduAssetsCore`) skip contact-designated layouts with the
   typed code `layout_contacts`, so a People asset can never land in the asset
@@ -83,6 +120,14 @@ verbatim label is the only form that survives punctuation
 is still used for *reading* values out of a Hudu payload, where label
 normalization is what we want.
 
+Hudu **raises** on a label the layout does not define
+(`422 Invalid field names: …`, verified live — see SMOKE-2026-12-05.md §1),
+which fails the write for every contact of that client, not just that field.
+The push therefore reads `GET /asset_layouts/{id}` once per run and drops
+unknown labels, logging them once. The push fingerprint is computed from the
+UNFILTERED AlgaPSA payload so it stays comparable whatever the layout
+currently defines.
+
 Suggestions come from `GET /asset_layouts/{id}` and are label-first,
 type-second: `Email`/`E-mail`/`Mail` → `email`, `Cell`/`Mobile`/`Phone` →
 `phone`, `Title`/`Role`/`Job` → `role`, `Note` → `notes`. A `Email`-typed or
@@ -92,9 +137,25 @@ Mapping rows (`tenant_external_entity_mappings`) carry, in `metadata`:
 
 - `hudu_name`, `hudu_email`, `url`, `stale` — display + lifecycle;
 - `last_pull_hash`, `last_push_hash` — stable hashes of the last payload
-  applied in each direction. **Echo suppression**: a write whose outgoing
-  payload hash equals the stored fingerprint is skipped, so a push does not
-  bounce back as a pull on the next run;
+  applied in each direction. **Echo suppression**, and it has to be
+  SYMMETRIC to work: the two hashes are over different shapes (a Hudu
+  projection vs a Hudu write payload) and can never equal each other, so
+  every write stamps BOTH — the pull records the push-shaped hash of what it
+  just wrote, the push records the pull-shaped hash from Hudu's own response.
+  A direction only ever compares its own shape against its own fingerprint.
+  Comparing across shapes (the first cut of this) is dead code that silently
+  suppresses nothing;
+- the pull-side hash check applies to `two_way` only: a pull-only sync never
+  writes to Hudu, so there is no echo to suppress and Hudu stays authoritative
+  over local edits. The push-side check also requires Hudu not to have moved
+  since we recorded it (`hudu_updated_at`), so a Hudu-side edit under `push`
+  is re-asserted rather than ignored;
+- `*_updated_at` is read back from the row AFTER the write. Stamping a
+  run-start timestamp makes the record look locally edited on the next run —
+  which, combined with the lossy HTML round trip, is how a two_way run
+  overwrote an untouched Hudu article;
+- `hudu_archived`, `match_source`, `match_confidence` — the archived→live
+  transition and how the link was established (§2a);
 - `hudu_updated_at`, `alga_updated_at`, `last_synced_at` — the newest-wins
   comparison inputs;
 - `conflict` / `conflict_at` — set when both sides advanced.
@@ -128,10 +189,18 @@ Accepted limits, stated up front:
   under a `Hudu KB` folder path and associated to the client via
   `document_associations`. Optionally the central (no-company) KB as
   tenant-level documents, behind `kb_sync.include_central`.
-- `push`: documents that already carry a Hudu mapping, plus (when
-  `push_unmapped` is on) documents in the designated folder for a mapped
-  client. `company_id` comes from the document's client association; a document
-  with no client association pushes to the central KB.
+- `push`: documents that already carry a Hudu mapping **in this realm**, plus
+  (when `push_unmapped` is on) documents in the designated folder that belong
+  to this realm. "Belong" is the whole safety rule:
+  - a company realm takes only documents associated with that client;
+  - the CENTRAL realm takes only documents with NO client association. Hudu's
+    central KB is shared across every client in the instance, so a client's
+    own documentation must never be copied there (the first cut scanned the
+    folder with no client filter and copied each client's documents into the
+    central KB — and since the mapping row already existed for its own realm,
+    the link was refused and the next run created another copy);
+  - a document already linked to another realm's KB is skipped (counted) and
+    never created a second time.
 - Draft articles are pulled only when `include_drafts` is on; archived articles
   flag the mapping `stale` and never delete the AlgaPSA document.
 - Hudu's 300 req/min budget is respected by the existing sequential + backoff
@@ -145,11 +214,24 @@ per-phase counters (`contacts`, `kb`). The existing
 `maintenance-fanout:hudu-auto-sync` Temporal schedule drives them — no new
 schedule, no new job handler.
 
+Every reader of that summary reports the phases separately: the "Sync &
+automation" card labels the asset counters as assets and adds a line per phase
+(a run that created 40 contacts must not read "0 created"), and the job handler
+logs the phase counters too, since an unattended run is the one nobody watches.
+
+Pulled KB documents publish `DOCUMENT_UPDATED` so the search index picks them
+up. `Document.insert` and the block-content writes fire no events of their own
+— the same gap `clientNoteActions`/`contactNoteActions` close for notes — and
+without it an imported article is unsearchable until the nightly
+`search:reconcile`.
+
 ## 8. Verified live against a self-hosted Hudu
 
 Checked on the local instance (`http://hudu.localtest.me`, Hudu's own
 `asset_layouts`/`assets`/`articles` controllers read from the container) while
-building this, because each one changes the code:
+building this, because each one changes the code. The end-to-end run (push →
+pull → re-run idempotence, both entity types, with the output and the cleanup
+checks) is written up in **SMOKE-2026-12-05.md** in this folder:
 
 - **Asset create is company-scoped and `custom_fields` must be an ARRAY.**
   `POST /companies/{id}/assets` with `{ asset: { …, custom_fields: [ {label: value} ] } }`.
@@ -170,6 +252,19 @@ building this, because each one changes the code:
   `GET /articles/{id}` when a body is missing.
 - Article writes are `{ article: { name, content, company_id?, folder_id?,
   enable_sharing? } }`; archive is `PUT /articles/{id}/archive`.
+- **An unknown custom-field label is REFUSED, not ignored**:
+  `422 {"error":"Invalid custom fields","details":["Invalid field names: …"]}`.
+  One stale label in the field map therefore fails the push for every contact
+  of that client, which is why the layout's live labels are read once per run.
+
+## 8a. Manual links
+
+Both entity types expose list / **set** / clear:
+`setHuduContactMapping` + `confirmHuduContactMapping` (promote a parked fuzzy
+suggestion) and `setHuduKbMapping`. Without a set, a link cleared by hand — or
+one the matcher refuses to make on its own (§2a) — could never be
+re-established from the UI, and the next pull would create a duplicate record
+instead.
 
 ## 9. Not in scope
 

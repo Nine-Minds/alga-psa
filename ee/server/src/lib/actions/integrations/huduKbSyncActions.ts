@@ -22,6 +22,7 @@ import {
   getHuduKbMappingRows,
   listMappedHuduArticleIds,
   setHuduKbMappingRow,
+  type HuduKbMappingWriteResult,
 } from '../../integrations/hudu/kbMapping';
 import { resolveHuduCompanyIdForClient } from '../../integrations/hudu/companyMapping';
 import { syncHuduKbRealmCore } from '../../integrations/hudu/kbSyncCore';
@@ -231,7 +232,9 @@ export const setHuduKbMapping = withHuduSettingsAccess(
         huduCompanyId,
       });
       if (!write.ok) {
-        return { success: false, error: write.message };
+        // EE tsconfig is non-strict, so `!write.ok` alone does not narrow.
+        const failure = write as Extract<HuduKbMappingWriteResult, { ok: false }>;
+        return { success: false, error: failure.message };
       }
       return { success: true, data: { mappingId: write.mapping.id } };
     } catch (error) {

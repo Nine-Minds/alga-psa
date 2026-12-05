@@ -39,6 +39,7 @@ import {
   isPendingHuduContactMapping,
   setHuduContactMappingRow,
   type HuduContactMappingErrorCode,
+  type HuduContactMappingWriteResult,
 } from '../../integrations/hudu/contactMapping';
 import { resolveHuduCompanyIdForClient } from '../../integrations/hudu/companyMapping';
 import { syncHuduClientContactsCore } from '../../integrations/hudu/contactSyncCore';
@@ -306,7 +307,9 @@ export const setHuduContactMapping = withHuduSettingsAccess(
         metadata: { match_source: 'manual', match_confidence: 1 },
       });
       if (!write.ok) {
-        return { success: false, error: write.message, code: write.code };
+        // EE tsconfig is non-strict, so `!write.ok` alone does not narrow.
+        const failure = write as Extract<HuduContactMappingWriteResult, { ok: false }>;
+        return { success: false, error: failure.message, code: failure.code };
       }
       return { success: true, data: { mappingId: write.mapping.id } };
     } catch (error) {

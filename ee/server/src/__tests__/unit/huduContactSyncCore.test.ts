@@ -8,6 +8,11 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HuduContactSyncConfig } from '@ee/lib/integrations/hudu/contactSyncCore';
+import type {
+  HuduContactSyncSettings,
+  HuduSyncDirection,
+} from '@ee/lib/integrations/hudu/contactFieldMap';
 
 const TENANT = 'tenant-hudu-contacts';
 const ACTOR = 'actor-user';
@@ -146,7 +151,10 @@ async function loadCore() {
   return import('@ee/lib/integrations/hudu/contactSyncCore');
 }
 
-function config(direction: 'pull' | 'push' | 'two_way', overrides: Record<string, unknown> = {}) {
+function config(
+  direction: HuduSyncDirection,
+  overrides: Partial<HuduContactSyncSettings> = {}
+): HuduContactSyncConfig {
   return {
     settings: {
       enabled: true,
@@ -159,7 +167,7 @@ function config(direction: 'pull' | 'push' | 'two_way', overrides: Record<string
     },
     layoutIds: [LAYOUT],
     baseUrl: 'https://hudu.example.com',
-  } as never;
+  };
 }
 
 function huduPerson(overrides: Record<string, unknown> = {}) {
@@ -244,7 +252,7 @@ describe('gates', () => {
   it('returns no_layouts when no People layout is designated', async () => {
     const { syncHuduClientContactsCore } = await loadCore();
     const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, {
-      config: { ...(config('pull') as never), layoutIds: [] } as never,
+      config: { ...config('pull'), layoutIds: [] },
     });
     expect(result).toEqual({ state: 'no_layouts' });
   });
@@ -259,7 +267,7 @@ describe('gates', () => {
   it('reads one Hudu page per designated layout', async () => {
     const { syncHuduClientContactsCore } = await loadCore();
     await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, {
-      config: { ...(config('pull') as never), layoutIds: [21, 30] } as never,
+      config: { ...config('pull'), layoutIds: [21, 30] },
     });
     expect(getAssetsMock).toHaveBeenCalledTimes(2);
     expect(getAssetsMock).toHaveBeenCalledWith(1, { asset_layout_id: 21 });
