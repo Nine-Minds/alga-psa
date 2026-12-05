@@ -74,7 +74,7 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
       render: (row) => (
         <>
           <div style={{ fontWeight: 600 }}>{row.providerName}</div>
-          <div style={{ fontSize: '8pt', color: '#555' }}>{row.mailbox || row.providerType}</div>
+          <div style={{ fontSize: '8pt', color: 'rgb(var(--color-text-500))' }}>{row.mailbox || row.providerType}</div>
         </>
       ),
     },

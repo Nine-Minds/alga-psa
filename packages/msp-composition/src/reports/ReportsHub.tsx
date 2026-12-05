@@ -258,7 +258,10 @@ export default function ReportsHub({
                               href={report.kind === 'link' && report.href ? report.href : `/msp/reports/${report.id}`}
                               className={`flex items-center gap-2 rounded-md px-2 py-2 text-sm ${
                                 isSelected
-                                  ? 'bg-[rgb(var(--color-primary-50))] font-medium text-[rgb(var(--color-primary-700))]'
+                                  // A neutral alpha tint under the resting ink rung: the primary ramp
+                                  // inverts between theme-modes, so a primary ink on a primary fill
+                                  // cannot stay legible in all of them.
+                                  ? 'bg-[rgb(var(--color-primary-500)/0.12)] font-medium text-[rgb(var(--color-text-900))]'
                                   : 'text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]'
                               }`}
                             >

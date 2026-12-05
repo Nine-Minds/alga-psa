@@ -69,7 +69,7 @@ export default function TicketAgingView({ range, onWindowLoaded }: { range: Repo
       render: (row) => (
         <>
           <div style={{ fontWeight: 600 }}>{row.ticketNumber}: {row.title}</div>
-          <div style={{ fontSize: '8pt', color: '#555' }}>{row.clientName}</div>
+          <div style={{ fontSize: '8pt', color: 'rgb(var(--color-text-500))' }}>{row.clientName}</div>
         </>
       ),
     },
