@@ -28,7 +28,11 @@ vi.mock('@alga-psa/ui/components/Card', () => ({
 }));
 vi.mock('@alga-psa/ui/components/Skeleton', () => ({ Skeleton: () => <div>Loading</div> }));
 vi.mock('@alga-psa/ui/components/PrintButton', () => ({
-  PrintButton: () => <button type="button">Print</button>,
+  PrintButton: ({ disabled }: any) => (
+    <button type="button" disabled={disabled}>
+      Print
+    </button>
+  ),
 }));
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ data, columns }: any) => (
@@ -163,6 +167,28 @@ describe('HoursByServiceTab export', () => {
 
     expect(downloads[0].filename).toBe('hours-by-service-2026-04-01-to-2026-04-30.csv');
     expect(downloads[0].body).toBe(['Service,Service Type,Hours', 'Managed Backup,Recurring,2.50'].join('\n'));
+  });
+
+  it('waits for the rows a new range describes before exporting', () => {
+    // The refetch is in flight: the table is a skeleton and the rows still in
+    // memory belong to the old range, so a file named for the new one would
+    // date them wrong.
+    render(
+      <HoursByServiceTab
+        hoursByService={rows as any}
+        isHoursLoading
+        dateRange={{ startDate: '2026-04-01', endDate: '2026-04-30' }}
+        handleDateRangeChange={() => undefined}
+        clientName="Wonderland Widgets"
+      />,
+    );
+
+    const csvButton = screen.getByText('Export CSV');
+    expect(csvButton).toBeDisabled();
+    expect(screen.getByText('Print')).toBeDisabled();
+
+    fireEvent.click(csvButton);
+    expect(downloads).toHaveLength(0);
   });
 
   it('heads the print region with the client and the selected range, in the portal date format', () => {

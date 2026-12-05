@@ -51,6 +51,14 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
     defaultValue: '{{start}} to {{end}}'
   });
 
+  // While a new range is in flight the rows in memory still belong to the old
+  // one, and the table is a skeleton. The filename and the printed header both
+  // state the live range as fact, so export has to wait for the rows that range
+  // actually describes. The print region is only ever revealed through the
+  // PrintButton — print.css keeps `.app-print-only` hidden until the print hook
+  // marks the DOM — so disabling it closes that surface too.
+  const isExportBlocked = isHoursLoading;
+
   // Export every filtered row, not just the page on screen: the pagination is a
   // reading aid, the filter is the selection.
   const handleExportCsv = useCallback(() => {
@@ -154,18 +162,23 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
               id="export-hours-csv-button"
               variant="outline"
               className="mb-0"
-              disabled={hoursByService.length === 0}
+              disabled={isExportBlocked || hoursByService.length === 0}
               onClick={handleExportCsv}
             >
               <Download className="h-4 w-4 mr-2" />
               {t('billing.export.csv', { defaultValue: 'Export CSV' })}
             </Button>
-            <PrintButton id="print-hours-button" variant="outline" className="mb-0" />
+            <PrintButton
+              id="print-hours-button"
+              variant="outline"
+              className="mb-0"
+              disabled={isExportBlocked}
+            />
           </div>
         </div>
       </CardContent>
     </Card>
-  ), [dateRange, handleDateRangeChange, handleExportCsv, hoursByService.length, t]);
+  ), [dateRange, handleDateRangeChange, handleExportCsv, hoursByService.length, isExportBlocked, t]);
 
   return (
     <div id="hours-service-content" className="py-4">

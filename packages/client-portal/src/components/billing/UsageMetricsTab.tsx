@@ -77,6 +77,15 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
     defaultValue: '{{start}} to {{end}}'
   });
 
+  // While a fetch is in flight the rows in memory still belong to the previous
+  // range (or the history section has not arrived yet) and the tables are
+  // skeletons, but the filename and the printed header already state the live
+  // range as fact. So export waits for the figures that range describes. The
+  // print region is only ever revealed through the PrintButton — print.css
+  // keeps `.app-print-only` hidden until the print hook marks the DOM — so
+  // disabling the button closes that surface too.
+  const isExportBlocked = isUsageMetricsLoading || isBucketHistoryLoading;
+
   const handleExportCsv = useCallback(() => {
     downloadCsv(
       csvFilename('usage-metrics', dateRange.startDate, dateRange.endDate),
@@ -228,13 +237,21 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
               id="export-usage-metrics-csv-button"
               variant="outline"
               className="mb-0"
-              disabled={usageMetrics.length === 0 && bucketHistoryPrintRows.length === 0}
+              disabled={
+                isExportBlocked ||
+                (usageMetrics.length === 0 && bucketHistoryPrintRows.length === 0)
+              }
               onClick={handleExportCsv}
             >
               <Download className="h-4 w-4 mr-2" />
               {t('billing.export.csv', { defaultValue: 'Export CSV' })}
             </Button>
-            <PrintButton id="print-usage-metrics-button" variant="outline" className="mb-0" />
+            <PrintButton
+              id="print-usage-metrics-button"
+              variant="outline"
+              className="mb-0"
+              disabled={isExportBlocked}
+            />
           </div>
         </div>
       </CardContent>
@@ -244,6 +261,7 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
     dateRange,
     handleDateRangeChange,
     handleExportCsv,
+    isExportBlocked,
     t,
     usageMetrics.length
   ]);
