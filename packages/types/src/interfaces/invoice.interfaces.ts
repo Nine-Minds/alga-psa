@@ -151,6 +151,8 @@ export interface InvoiceBundleComponentSnapshot {
 export interface InvoiceBundlePresentation {
   version: typeof INVOICE_BUNDLE_PRESENTATION_VERSION;
   subtitle: string | null;
+  /** Invoice-time `invoice_line_description` override; absent in older snapshots. */
+  hasDescriptionOverride?: boolean;
   components: InvoiceBundleComponentSnapshot[];
 }
 
