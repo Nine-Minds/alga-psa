@@ -1433,20 +1433,7 @@ async function sendContactGroupEmailCopies(
   subtypeName: string,
   base: Omit<TicketNotificationParams, 'to' | 'contactId' | 'addressedAs'>,
 ): Promise<void> {
-  const groupId = typeof ticket?.contact_group_id === 'string' ? ticket.contact_group_id.trim() : '';
-  if (!groupId) return;
-  let members: Array<{ contact_name_id: string; full_name: string; email: string }>;
-  try {
-    members = await resolveActiveContactGroupRecipients(db, tenantId, groupId);
-  } catch (error) {
-    logger.error('Could not resolve contact group recipients - sending base notification only:', {
-      tenantId,
-      ticketId: base.entityId,
-      contactGroupId: groupId,
-      error,
-    });
-    return;
-  }
+  const members = await resolveContactGroupEmailRecipients(db, tenantId, ticket, base.entityId);
   for (const member of members) {
     await sendIfUnique({
       ...base,
@@ -1454,6 +1441,27 @@ async function sendContactGroupEmailCopies(
       contactId: member.contact_name_id,
       to: member.email,
     }, subtypeName);
+  }
+}
+
+async function resolveContactGroupEmailRecipients(
+  db: Knex,
+  tenantId: string,
+  ticket: TicketEmailRow,
+  ticketId?: string,
+): Promise<Array<{ contact_name_id: string; full_name: string; email: string }>> {
+  const groupId = typeof ticket?.contact_group_id === 'string' ? ticket.contact_group_id.trim() : '';
+  if (!groupId) return [];
+  try {
+    return await resolveActiveContactGroupRecipients(db, tenantId, groupId);
+  } catch (error) {
+    logger.error('Could not resolve contact group recipients - sending base notification only:', {
+      tenantId,
+      ticketId,
+      contactGroupId: groupId,
+      error,
+    });
+    return [];
   }
 }
 
@@ -1564,7 +1572,8 @@ async function handleTicketCreated(event: TicketCreatedEvent): Promise<void> {
       !assignedEmail &&
       !hasActiveWatchers &&
       boardRuleRecipients.length === 0 &&
-      boardRuleAddresses.length === 0
+      boardRuleAddresses.length === 0 &&
+      !(shouldSendContactFacingTicketEmail(suppression) && ticket.contact_group_id)
     ) {
       logger.warn('Could not send ticket created email - missing contact, client, assigned user, and watcher emails:', {
         eventId: event.id,
@@ -2666,14 +2675,14 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
       }, 'Ticket Updated');
     }
 
-    // Contact-group fanout: active members get the same client-facing copy.
-    if (shouldSendContactFacingTicketEmail(suppression)) {
+    // Contact-group members receive only the changes visible to the requester.
+    if (shouldSendContactFacingTicketEmail(suppression) && contactFacingChanges.length > 0) {
       await sendContactGroupEmailCopies(sendIfUnique, db, tenantId, ticket, 'Ticket Updated', {
         tenantId,
         ...emailEntityContext,
-        subject: `Ticket Updated: ${ticket.title}${subjectSuffix}`,
+        subject: `Ticket Updated: ${ticket.title}${contactSubjectSuffix}`,
         template: 'ticket-updated',
-        context: buildContext(portalUrl),
+        context: buildContactContext(portalUrl),
         replyContext: {
           ticketId: ticket.ticket_id || ticketId,
           threadId: ticket.email_metadata?.threadId
@@ -3023,7 +3032,7 @@ async function sendTicketAssignedNotifications(
         ticketId: payload.ticketId,
         tenantId,
       });
-    } else if (isValidEmail(primaryEmail) && teamName) {
+    } else if ((isValidEmail(primaryEmail) || ticket.contact_group_id) && teamName) {
       // Team assignment: notify the client with the client-facing
       // ticket-team-assigned template.
       const teamContext = {
@@ -3040,19 +3049,21 @@ async function sendTicketAssignedNotifications(
         context: teamContext,
         attachments: descriptionAttachments,
       };
-      await sendIfUnique({
-        tenantId,
-        ...emailEntityContext,
-        contactId: primaryContactId,
-        to: primaryEmail,
-        addressedAs: 'client',
-        subject: `Team Assigned to Your Ticket: ${ticket.title}`,
-        template: 'ticket-team-assigned',
-        context: teamContext,
-        attachments: descriptionAttachments,
-        replyContext
-      }, 'Ticket Team Assigned');
-    } else if (isValidEmail(primaryEmail) && ticket.assigned_to) {
+      if (isValidEmail(primaryEmail)) {
+        await sendIfUnique({
+          tenantId,
+          ...emailEntityContext,
+          contactId: primaryContactId,
+          to: primaryEmail,
+          addressedAs: 'client',
+          subject: `Team Assigned to Your Ticket: ${ticket.title}`,
+          template: 'ticket-team-assigned',
+          context: teamContext,
+          attachments: descriptionAttachments,
+          replyContext
+        }, 'Ticket Team Assigned');
+      }
+    } else if ((isValidEmail(primaryEmail) || ticket.contact_group_id) && ticket.assigned_to) {
       // Individual agent assignment. Only notify the client when:
       //   (a) this is a FIRST individual assignment (the previous assignee was
       //       null or a team) — reassignments between agents are MSP-internal
@@ -3098,17 +3109,19 @@ async function sendTicketAssignedNotifications(
           template: 'ticket-agent-assigned-client',
           context: clientContext,
         };
-        await sendIfUnique({
-          tenantId,
-          ...emailEntityContext,
-          contactId: primaryContactId,
-          to: primaryEmail,
-          addressedAs: 'client',
-          subject: `Your Ticket Is Being Worked On: ${ticket.title}`,
-          template: 'ticket-agent-assigned-client',
-          context: clientContext,
-          replyContext
-        }, 'Ticket Agent Assigned Client');
+        if (isValidEmail(primaryEmail)) {
+          await sendIfUnique({
+            tenantId,
+            ...emailEntityContext,
+            contactId: primaryContactId,
+            to: primaryEmail,
+            addressedAs: 'client',
+            subject: `Your Ticket Is Being Worked On: ${ticket.title}`,
+            template: 'ticket-agent-assigned-client',
+            context: clientContext,
+            replyContext
+          }, 'Ticket Agent Assigned Client');
+        }
       }
     }
 
@@ -3604,7 +3617,23 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
         ...additionalResources.map((r) => toRecipient('customer_user', r.user_id, r.email)),
       ].filter((r): r is NonNullable<typeof r> => r !== null);
       const requester = toRecipient('requester_contact', primaryContactId, primaryEmail);
+      const contactGroupRecipients = (
+        coManagedStep.plan.audience === 'requester' &&
+        isPublicComment &&
+        isFromAgent &&
+        shouldSendTicketCommentNotification(suppression, 'contact')
+      )
+        ? await resolveContactGroupEmailRecipients(db, tenantId, ticket, payload.ticketId)
+        : [];
+      const contactGroupContactIds = new Set(contactGroupRecipients.map((member) => member.contact_name_id));
       const recipients = audienceRecipients(coManagedStep, { customerUsers, requester });
+      if (coManagedStep.plan.audience === 'requester') {
+        recipients.push(...contactGroupRecipients.map((member) => ({
+          kind: 'requester_contact' as const,
+          principalId: member.contact_name_id,
+          email: member.email,
+        })));
+      }
       const sourceId = payload.comment!.id!;
       for (const recipient of recipients) {
         const internal = recipient.kind !== 'requester_contact';
@@ -3648,7 +3677,14 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
         await sendIfUnique({
           tenantId,
           ...emailEntityContext,
-          ...(recipient.kind === 'requester_contact' && primaryContactId ? { contactId: primaryContactId } : {}),
+          ...(recipient.kind === 'requester_contact'
+            && (contactGroupContactIds.has(recipient.principalId) || primaryContactId)
+            ? {
+              contactId: contactGroupContactIds.has(recipient.principalId)
+                ? recipient.principalId
+                : primaryContactId,
+            }
+            : {}),
           to: recipient.email!,
           addressedAs: internal ? 'msp' : 'client',
           subject: `New Comment on Ticket: ${projectedContext.ticket.title}`,
@@ -3718,33 +3754,6 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       }
     }
 
-    // Contact-group fanout: active members get their own copy of a public,
-    // agent-authored comment — same conditions as the requester mail above,
-    // minus the author checks (dedupe covers the requester being in the group).
-    // Members on the co-managed path are handled by that path's own audience.
-    if (
-      ticket.contact_group_id &&
-      isPublicComment &&
-      isFromAgent &&
-      shouldSendTicketCommentNotification(suppression, 'contact')
-    ) {
-      await sendContactGroupEmailCopies(sendIfUnique, db, tenantId, ticket, 'Ticket Comment Added', {
-        tenantId,
-        ...emailEntityContext,
-        subject: `New Comment on Ticket: ${ticket.title}`,
-        template: 'ticket-comment-added',
-        context: buildContext(portalUrl),
-        replyContext: {
-          ticketId: ticket.ticket_id || payload.ticketId,
-          commentId: payload.comment?.id,
-          threadId: ticket.email_metadata?.threadId
-        },
-        attachments: inlineCommentImageAttachments,
-        ...commentThreadHeaderParams,
-        recipientClientId: ticket.client_id || undefined,
-      });
-    }
-
     // No requester mail went out (no address, suppressed, or the requester is
     // the author) but the agent still chose unsuppressed explicit recipients.
     // Send them the comment directly. A message with several Bcc
@@ -3790,6 +3799,30 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
           await sendIfUnique({ ...fallbackBase, to: entry.email }, 'Ticket Comment Added');
         }
       }
+    }
+
+    // Send group copies after the Cc/Bcc fallback so successful combined
+    // deliveries are already present in `sentEmails` and cannot be duplicated.
+    if (
+      isPublicComment &&
+      isFromAgent &&
+      shouldSendTicketCommentNotification(suppression, 'contact')
+    ) {
+      await sendContactGroupEmailCopies(sendIfUnique, db, tenantId, ticket, 'Ticket Comment Added', {
+        tenantId,
+        ...emailEntityContext,
+        subject: `New Comment on Ticket: ${ticket.title}`,
+        template: 'ticket-comment-added',
+        context: buildContext(portalUrl),
+        replyContext: {
+          ticketId: ticket.ticket_id || payload.ticketId,
+          commentId: payload.comment?.id,
+          threadId: ticket.email_metadata?.threadId
+        },
+        attachments: inlineCommentImageAttachments,
+        ...commentThreadHeaderParams,
+        recipientClientId: ticket.client_id || undefined,
+      });
     }
 
     // If this ticket is a bundle master, default behavior is to notify all child requesters for public comments.
