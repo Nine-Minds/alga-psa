@@ -589,7 +589,7 @@ describe('client pulse infrastructure', () => {
     });
   });
 
-  it('T002: computes aging buckets from finalized invoice balances, credits, and completed payments', async () => {
+  it('T002: computes aging buckets from finalized invoice balances, credits, and net payments', async () => {
     const id = suffix();
     const currentInvoiceId = await seedInvoice(context, {
       invoiceNumber: `INV-CUR-${id}`,
@@ -620,8 +620,24 @@ describe('client pulse infrastructure', () => {
       createdOffsetDays: -1,
       finalized: true,
     });
+    // Voided: it keeps finalized_at and its gross total, so it must be left
+    // out here exactly as the AR aging report leaves it out. One client cannot
+    // be shown two different balances by two surfaces.
+    await seedInvoice(context, {
+      invoiceNumber: `INV-VOID-${id}`,
+      totalCents: 60000,
+      dueOffsetDays: -20,
+      createdOffsetDays: -1,
+      finalized: true,
+      status: 'cancelled',
+    });
     await seedPayment(context, d30InvoiceId, 5000, 'completed');
-    await seedPayment(context, currentInvoiceId, 7000, 'pending');
+    // Paid in full, then refunded in full: the refund is a negative row stamped
+    // 'refunded' beside the original, so the money is owed again and this
+    // invoice stays at its full 10000. Filtering payments to 'completed' used
+    // to report the refunded money as still paid.
+    await seedPayment(context, currentInvoiceId, 10000, 'completed');
+    await seedPayment(context, currentInvoiceId, -10000, 'refunded');
 
     const pulse = await getClientPulse(context.clientId);
 

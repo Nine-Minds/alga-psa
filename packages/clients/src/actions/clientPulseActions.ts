@@ -40,7 +40,11 @@ import type {
   ClientPulseWip,
 } from '../lib/commandCenterTypes';
 import { listClientBillingProfiles } from '@alga-psa/shared/billingClients/billingProfiles';
-import { ageInvoicesByProfile, summariseClientAr } from '@alga-psa/shared/billingClients/billingProfileAr';
+import {
+  ageInvoicesByProfile,
+  summariseClientAr,
+  whereInvoiceIsReceivable,
+} from '@alga-psa/shared/billingClients/billingProfileAr';
 import {
   ticketProjectAttributionJoin,
   ticketProjectIdExpression,
@@ -65,7 +69,6 @@ function clientPulseActionErrorFrom(error: unknown): ClientPulseActionError | nu
 const DAY_MS = 86_400_000;
 const DRAFT_INVOICE_PREVIEW_LIMIT = 5;
 const NOTE_PREVIEW_LINE_LIMIT = 2;
-const COMPLETED_PAYMENT_STATUS = 'completed';
 const DELIVERED_STOCK_UNIT_STATUS = 'delivered';
 const TERMINAL_RMA_STATUSES = ['closed'];
 const TERMINAL_SALES_ORDER_STATUSES = ['fulfilled', 'invoiced', 'closed', 'cancelled'];
@@ -679,8 +682,15 @@ async function fetchMoney(
   // distribution key: without it Citus cannot push the join down to a single
   // shard and opens a connection to another node mid-transaction, which is how
   // this query started failing in production once that node hit its ceiling.
-  const completedPayments = trx('invoice_payments')
-    .where({ tenant, status: COMPLETED_PAYMENT_STATUS })
+  //
+  // Every payment row counts, whatever its status. A refund or a reversal is
+  // stored as a NEGATIVE row stamped 'refunded' / 'reversed' beside the
+  // original 'completed' one, so a status filter here reported refunded money
+  // as still paid — this card would show nothing owed while the invoice itself
+  // read overdue and the AR aging report chased it. This is the definition the
+  // invoice's own status is derived from (`sumPayments`).
+  const netPayments = trx('invoice_payments')
+    .where({ tenant })
     .groupBy('tenant', 'invoice_id')
     .select('tenant', 'invoice_id')
     .sum({ paid_amount: 'amount' })
@@ -688,13 +698,18 @@ async function fetchMoney(
 
   const [invoiceRows, draftRows, draftAggRow, contractAssignments, tenantToday, currencyRow, timeWipRow, ticketMaterialWipRow, projectMaterialWipRow] = await Promise.all([
     trx('invoices as i')
-      .leftJoin(completedPayments, function joinCompletedPayments() {
+      .leftJoin(netPayments, function joinNetPayments() {
         this.on('ip.invoice_id', '=', 'i.invoice_id').andOn('ip.tenant', '=', 'i.tenant');
       })
       .where({ 'i.tenant': tenant, 'i.client_id': clientId })
       .andWhere(function finalizedPredicate() {
         this.whereNotNull('i.finalized_at').orWhere('i.status', '!=', 'draft');
       })
+      // A voided invoice keeps finalized_at and its gross total and loses its
+      // applied credit, and 'cancelled' passes the draft test above — so
+      // without this the card dunned for money the business had written off,
+      // and disagreed with the AR aging report about the same client.
+      .modify((builder) => whereInvoiceIsReceivable(builder, 'i'))
       .andWhere(function nonPrepaymentPredicate() {
         this.whereNull('i.is_prepayment').orWhere('i.is_prepayment', false);
       })

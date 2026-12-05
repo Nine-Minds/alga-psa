@@ -10,6 +10,7 @@ import {
   ageInvoicesByProfile,
   buildProfileStatement,
   summariseClientAr,
+  whereInvoiceIsReceivable,
   type ClientArSummary,
   type ProfileStatement,
 } from '@alga-psa/shared/billingClients/billingProfileAr';
@@ -67,6 +68,10 @@ export const getClientArSummary = withAuth(async (
     query.leftJoin(paidSubquery, function joinPayments(this: Knex.JoinClause) {
       this.on('ip.invoice_id', '=', 'i.invoice_id').andOn('ip.tenant', '=', 'i.tenant');
     });
+    // A voided invoice keeps its finalized_at and its gross total and loses its
+    // applied credit, so without this it carries a full balance here while the
+    // AR aging report leaves it out — one client, two different figures.
+    whereInvoiceIsReceivable(query, 'i');
     const invoices = await query
       .where('i.client_id', clientId)
       .whereNotNull('i.finalized_at')
