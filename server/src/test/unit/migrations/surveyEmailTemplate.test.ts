@@ -201,6 +201,13 @@ describe('survey email templates', () => {
         expect(html).not.toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/);
       });
 
+      it('drops the Closed line from both parts when there is no closed date', () => {
+        const data = { ...templateData(variant, { scale: 5, ratingType: 'emojis' }), [variant.closedKey]: '' };
+        const { html, text } = renderEn(variant, data);
+        expect(html).not.toContain('Closed');
+        expect(text).not.toContain('Closed');
+      });
+
       it('offers one fallback link instead of a wall of raw URLs', () => {
         const { html } = renderEn(variant, templateData(variant, { scale: 10, ratingType: 'emojis' }));
         const bodyAfterRow = html.slice(html.indexOf('Pick a rating'));

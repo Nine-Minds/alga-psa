@@ -10,7 +10,7 @@ import { issueSurveyToken } from '@alga-psa/surveys/actions/surveyTokenService';
 import { TenantEmailService } from '@alga-psa/email';
 import { AUTO_GENERATED_MAIL_HEADERS } from '@shared/lib/email/automatedMessage';
 import { isValidEmail } from '@alga-psa/core';
-import { DatabaseTemplateProcessor } from '@alga-psa/email';
+import { LanguageAwareTemplateProcessor } from '@alga-psa/email';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { publishWorkflowEvent } from '../lib/eventBus/publishers';
 import {
@@ -213,10 +213,16 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
         : undefined);
     // Date only, in the tenant's own zone when one is configured: a timestamp
     // read by a client contact is about the day the work closed, and an ISO
-    // string in their inbox was the defect this replaces.
-    const closedAt = subject.closed_at
-      ? formatClosedDate(subject.closed_at, locale, await resolveEffectiveTimeZone(knex, params.tenantId))
-      : '';
+    // string in their inbox was the defect this replaces. The language comes
+    // from the row the lookup picks, not from the requested locale — a tenant
+    // with an English-only copy must not get "12 mai 2026" in an English body.
+    const closedAtTimeZone = await resolveEffectiveTimeZone(knex, params.tenantId);
+    const closedAtKey = isProject ? 'project_closed_at' : 'ticket_closed_at';
+    const closedAtFor = (templateLanguage: string): Record<string, string> => ({
+      [closedAtKey]: subject.closed_at
+        ? formatClosedDate(subject.closed_at, templateLanguage, closedAtTimeZone)
+        : '',
+    });
 
     const templateData = {
       tenant_name: tenantDisplayName,
@@ -239,7 +245,7 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
       contact_name: contact.full_name ?? '',
       company_name: subject.client_name ?? '',
       expires_at: expiresAt.toISOString(),
-      ...(isProject ? { project_closed_at: closedAt } : { ticket_closed_at: closedAt }),
+      ...closedAtFor(locale ?? 'en'),
     };
 
     if (!contact.email) {
@@ -255,7 +261,11 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
     }
 
     try {
-      const processor = new DatabaseTemplateProcessor(knex, isProject ? 'SURVEY_PROJECT_CLOSED' : SURVEY_EMAIL_TEMPLATE_CODE);
+      const processor = new LanguageAwareTemplateProcessor(
+        knex,
+        isProject ? 'SURVEY_PROJECT_CLOSED' : SURVEY_EMAIL_TEMPLATE_CODE,
+        closedAtFor,
+      );
       const emailService = TenantEmailService.getInstance(params.tenantId);
 
       // TODO: Queue invitation delivery through Temporal survey workflow once available.

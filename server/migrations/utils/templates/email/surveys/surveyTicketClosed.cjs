@@ -225,8 +225,8 @@ ${tokens.intro(c)}
 ${c.help}
 {{rating_links_text}}
 
-${c.closed}: ${tokens.closedAtVar}
-{{#if technician_name}}${c.assignedTo}: {{technician_name}}
+{{#if ${tokens.closedAtName}}}${c.closed}: ${tokens.closedAtVar}
+{{/if}}{{#if technician_name}}${c.assignedTo}: {{technician_name}}
 {{/if}}
 ${c.fallbackLink}: {{survey_url}}
 

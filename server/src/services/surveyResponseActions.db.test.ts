@@ -39,8 +39,8 @@ vi.mock('../lib/eventBus/publishers', () => ({
   publishUnregisteredEventType: vi.fn(async () => undefined),
 }));
 vi.mock('@alga-psa/email', async () => {
-  const { DatabaseTemplateProcessor } = await import('../../../packages/email/src/templateProcessors');
-  return { DatabaseTemplateProcessor, TenantEmailService: { getInstance: () => ({
+  const { DatabaseTemplateProcessor, LanguageAwareTemplateProcessor } = await import('../../../packages/email/src/templateProcessors');
+  return { DatabaseTemplateProcessor, LanguageAwareTemplateProcessor, TenantEmailService: { getInstance: () => ({
     sendEmail: async (options: any) => {
       const rendered = await options.templateProcessor.process(options);
       state.emails.push({ ...rendered, to: options.to, headers: options.headers });

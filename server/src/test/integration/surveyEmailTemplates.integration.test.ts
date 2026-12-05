@@ -14,6 +14,7 @@ const SUPPORTED_LOCALES = [
   { code: 'it', subject: 'Come siamo andati? • {{ticket_subject}}' },
   { code: 'pt', subject: 'Como nos saímos? • {{ticket_subject}}' },
   { code: 'pl', subject: 'Jak nam poszło? • {{ticket_subject}}' },
+  { code: 'sv', subject: 'Hur gick det för oss? • {{ticket_subject}}' },
 ];
 
 // A locale the product will never ship a template for — 'pt' stopped being a

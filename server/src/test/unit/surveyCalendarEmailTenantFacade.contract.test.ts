@@ -30,11 +30,12 @@ describe('survey, calendar, and email maintenance tenant facade joins', () => {
   });
 
   it('routes survey analytics response joins through tenantJoin', () => {
-    const source = read('server/src/services/SurveyAnalyticsService.ts');
+    const source = read('packages/surveys/src/services/SurveyAnalyticsService.ts');
 
     expect(source).toContain("import { tenantDb } from '@alga-psa/db';");
-    expect(source).toContain('tenantDb(knex, tenantId).table(`${INVITATIONS_TABLE} as si`)');
-    expect(source).toContain('tenantDb(knex, tenantId).table(`${RESPONSES_TABLE} as sr`)');
+    // The row type argument is the service's business; the facade root is the contract.
+    expect(source).toMatch(/tenantDb\(knex, tenantId\)\.table(?:<[^>]+>)?\(`\$\{INVITATIONS_TABLE\} as si`\)/);
+    expect(source).toMatch(/tenantDb\(knex, tenantId\)\.table(?:<[^>]+>)?\(`\$\{RESPONSES_TABLE\} as sr`\)/);
     expect(source).toContain("db.tenantJoin(query, `${TICKETS_TABLE} as t`, 'sr.ticket_id', 't.ticket_id'");
     expect(source).toContain("db.tenantJoin(query, `${CLIENTS_TABLE} as c`, 'sr.client_id', 'c.client_id'");
     expect(source).toContain("db.tenantJoin(responsesQuery, `${CONTACTS_TABLE} as ct`, 'sr.contact_id', 'ct.contact_name_id'");

@@ -58,11 +58,55 @@ const handEdited = {
 describe('superseded survey stock', () => {
   it('snapshots both survey templates in every shipped locale', () => {
     const rows = supersededStockRows();
-    expect(rows.filter((row) => row.name === 'SURVEY_TICKET_CLOSED')).toHaveLength(9);
-    expect(rows.filter((row) => row.name === 'SURVEY_PROJECT_CLOSED')).toHaveLength(9);
+    for (const name of ['SURVEY_TICKET_CLOSED', 'SURVEY_PROJECT_CLOSED']) {
+      const forName = rows.filter((row) => row.name === name);
+      // Nine locales, plus the one earlier sv wording.
+      expect(forName, name).toHaveLength(10);
+      expect(new Set(forName.map((row) => row.language_code)).size, name).toBe(9);
+    }
     // It is the retired design, not the current one.
     expect(oldStock.html_content).toContain('{{rating_links_text}}');
     expect(newStock.html_content).not.toContain('rating_links_text');
+  });
+
+  it('knows the sv wording that shipped before the fallback line was reworded', () => {
+    // 20260924071025 seeded the sv rows; the sentence changed five days later
+    // with no re-upsert, so both wordings are live stock somewhere.
+    for (const name of ['SURVEY_TICKET_CLOSED', 'SURVEY_PROJECT_CLOSED']) {
+      const swedish = supersededSystemRowsFor(name, 'sv');
+      expect(swedish.map((row) => row.html_content.includes('Om knapparna inte laddas')).sort()).toEqual([
+        false,
+        true,
+      ]);
+    }
+
+    const [, earlierSv] = supersededSystemRowsFor(NAME, 'sv');
+    const svTemplate = loadSystemTemplate(NAME, 'sv');
+    const svNewStock = {
+      id: 2,
+      name: NAME,
+      language_code: 'sv',
+      subject: svTemplate.subject,
+      html_content: svTemplate.html,
+      text_content: svTemplate.text,
+    };
+    const brandedEarlierSv = {
+      id: 12,
+      name: NAME,
+      language_code: 'sv',
+      subject: earlierSv.subject,
+      html_content: applyEmailPalette(earlierSv.html_content, STOCK_EMAIL_PALETTE, TERRACOTTA),
+      text_content: 'the old plain text',
+    };
+
+    expect(
+      classifyTenantTemplate({
+        tenantRow: brandedEarlierSv,
+        systemRow: svNewStock,
+        appliedPalette: TERRACOTTA,
+        supersededSystemRows: supersededSystemRowsFor(NAME, 'sv'),
+      }).state,
+    ).toBe('branded');
   });
 
   it('reads a branded copy of the old stock as branded, not customized', () => {

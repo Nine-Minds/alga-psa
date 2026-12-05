@@ -2,9 +2,14 @@
  * survey_responses.rating_scale — the scale a response was actually given on.
  *
  * The negative-response rule is now the bottom 40% of the scale rather than a
- * flat "rating <= 2", and the analytics SQL has to evaluate it per row. The
- * template's current scale will not do: an MSP that moves a survey from 5 to
- * 10 points would silently re-grade every response ever given.
+ * flat "rating <= 2", and the analytics SQL has to evaluate it per row. Reading
+ * the template's scale at query time will not do: an MSP that moves a survey
+ * from 5 to 10 points would silently re-grade every response ever given, so the
+ * scale is stamped on the response at submit time and frozen there.
+ *
+ * The backfill has only the template's current scale to work from — history of
+ * the setting does not exist — so pre-existing rows are stamped with it; from
+ * this migration on, a later change to the template leaves them alone.
  *
  * Backfill is one UPDATE per (tenant, template) with literal values — never a
  * column reference in SET, never one statement per response (Citus).

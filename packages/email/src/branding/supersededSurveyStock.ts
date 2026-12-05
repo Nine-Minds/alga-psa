@@ -120,6 +120,30 @@ COPY.sv = {
   ticketLabel: 'Ärende',
 };
 
+/**
+ * Wordings of the same retired design that shipped earlier.
+ *
+ * A stock row is whatever the modules said on the day the environment ran the
+ * migration that seeded it, and migrations run once. The sv rows were seeded by
+ * 20260924071025 and the fallback sentence was reworded five days later
+ * (3ec169e2d3), with no re-upsert in between, so an environment migrated in
+ * that window holds the older sentence — and a tenant who applied branding
+ * there would otherwise be stuck on `customized` for good.
+ */
+const EARLIER_COPY_VARIANTS: Array<[string, Copy]> = [
+  [
+    'sv',
+    {
+      ...COPY.sv,
+      fallback: 'Om knapparna inte laddas, öppna den här säkra länken till enkäten:',
+    },
+  ],
+];
+
+/** Every (language, copy) pair the retired design has shipped. */
+function copyVariants(): Array<[string, Copy]> {
+  return [...Object.entries(COPY), ...EARLIER_COPY_VARIANTS];
+}
 
 function buildBodyHtml(lang: string, c: Copy, subject: string): string {
   return `<!DOCTYPE html>
@@ -190,7 +214,7 @@ interface SupersededRow extends ClassifiableTemplate {
 }
 
 function ticketRows(): SupersededRow[] {
-  return Object.entries(COPY).map(([language, copy]) => ({
+  return copyVariants().map(([language, copy]) => ({
     name: 'SURVEY_TICKET_CLOSED',
     language_code: language,
     subject: SUBJECTS[language],
@@ -199,9 +223,10 @@ function ticketRows(): SupersededRow[] {
 }
 
 function projectRows(): SupersededRow[] {
-  return Object.entries(PROJECT_COPY).map(([language, [subject, label]]) => {
+  return copyVariants().map(([language, baseCopy]) => {
+    const [subject, label] = PROJECT_COPY[language];
     const copy: Copy = {
-      ...COPY[language],
+      ...baseCopy,
       summary: `${label} #{{project_number}} · {{project_name}}`,
       ticketLabel: label,
       subjectNumber: '{{project_number}}',
