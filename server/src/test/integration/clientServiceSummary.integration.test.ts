@@ -4,8 +4,9 @@
  * What this file proves:
  *  - the numbers the summary reports for a seeded client and window are the
  *    seeded numbers (tickets opened/closed/open-at-period-end, SLA met vs
- *    missed, hours total/billable and by service, prepaid pool bought against
- *    what is left, open and completed projects, satisfaction),
+ *    missed, hours total/billable and by service including time logged against
+ *    project tasks, prepaid pool bought against what is left, open and
+ *    completed projects, satisfaction),
  *  - a second client's tickets, hours, pools, projects and ratings never leak
  *    into the first client's report,
  *  - the portal action reports the signed-in contact's own client and nothing
@@ -13,8 +14,8 @@
  *    without the portal-only `client_report:read` grant,
  *  - the portal's ticket, SLA and satisfaction figures cover only the boards
  *    the portal exposes, while the MSP's cover the whole client,
- *  - every MSP reporting action refuses a portal user, including one whose role
- *    holds the new portal report permission.
+ *  - every MSP reporting action, and the report engine itself, refuses a portal
+ *    user, including one whose role holds the new portal report permission.
  *
  * The permission matrix that does not need a database — per-section gates for
  * a role missing ticket/billing/project read, the tier refusal, the
@@ -125,6 +126,7 @@ describe('client service summary (real DB)', () => {
   let getTicketWorkloadReport: any;
   let getProjectHoursReport: any;
   let getDeferredRevenueReport: any;
+  let executeReport: any;
 
   // A 30-day window ending yesterday, so "now" never drifts past it mid-run.
   const windowFrom = dayOf(daysAgo(30));
@@ -209,10 +211,11 @@ describe('client service summary (real DB)', () => {
     statusId: string;
     startDate: string;
     endDate: string | null;
-  }): Promise<void> {
+  }): Promise<string> {
+    const projectId = randomUUID();
     await scoped().table('projects').insert({
       tenant: tenantId,
-      project_id: randomUUID(),
+      project_id: projectId,
       project_name: params.name,
       project_number: `PRJ-${randomUUID().slice(0, 6)}`,
       wbs_code: `WBS-${randomUUID().slice(0, 6)}`,
@@ -221,6 +224,53 @@ describe('client service summary (real DB)', () => {
       start_date: params.startDate,
       end_date: params.endDate,
       is_inactive: false,
+    });
+    return projectId;
+  }
+
+  /**
+   * Time logged against a task of a project, which is the other way hours reach
+   * a client. A phase and a task are created for it, because that chain
+   * (time_entries -> project_tasks -> project_phases -> projects) is what
+   * attributes the entry to the client.
+   */
+  async function insertProjectTaskTimeEntry(params: {
+    projectId: string;
+    workedMinutes: number;
+    billableMinutes: number;
+    at: Date;
+    serviceId?: string | null;
+  }): Promise<void> {
+    const phaseId = randomUUID();
+    const taskId = randomUUID();
+    await scoped().table('project_phases').insert({
+      tenant: tenantId,
+      phase_id: phaseId,
+      project_id: params.projectId,
+      phase_name: `Phase ${randomUUID().slice(0, 6)}`,
+      status: 'active',
+      order_number: 1,
+      wbs_code: `WBS-${randomUUID().slice(0, 6)}`,
+    });
+    await scoped().table('project_tasks').insert({
+      tenant: tenantId,
+      task_id: taskId,
+      phase_id: phaseId,
+      task_name: `Task ${randomUUID().slice(0, 6)}`,
+      wbs_code: `WBS-${randomUUID().slice(0, 6)}`,
+    });
+    await scoped().table('time_entries').insert({
+      tenant: tenantId,
+      entry_id: randomUUID(),
+      user_id: internalUserId,
+      work_item_id: taskId,
+      work_item_type: 'project_task',
+      start_time: new Date(params.at.getTime() - params.workedMinutes * 60_000),
+      end_time: params.at,
+      billable_duration: params.billableMinutes,
+      service_id: params.serviceId === undefined ? serviceId : params.serviceId,
+      work_date: dayOf(params.at),
+      work_timezone: 'UTC',
     });
   }
 
@@ -482,7 +532,7 @@ describe('client service summary (real DB)', () => {
       { tenant: tenantId, status_id: projectOpenStatusId, name: 'In progress', is_closed: false, status_type: 'project', order_number: 1 },
       { tenant: tenantId, status_id: projectClosedStatusId, name: 'Delivered', is_closed: true, status_type: 'project', order_number: 100 },
     ]);
-    await insertProject({
+    const aOpenProject = await insertProject({
       clientId: clientA, name: 'Yellow Brick Road', statusId: projectOpenStatusId,
       startDate: dayOf(daysAgo(60)), endDate: null,
     });
@@ -490,9 +540,20 @@ describe('client service summary (real DB)', () => {
       clientId: clientA, name: 'Emerald Rollout', statusId: projectClosedStatusId,
       startDate: dayOf(daysAgo(80)), endDate: dayOf(daysAgo(15)),
     });
-    await insertProject({
+    const bProject = await insertProject({
       clientId: clientB, name: 'Winkie Country Migration', statusId: projectOpenStatusId,
       startDate: dayOf(daysAgo(60)), endDate: null,
+    });
+
+    // Project work: 90 more worked / 60 more billable minutes for client A, on
+    // a task rather than a ticket. "Hours logged" has to include it, or the
+    // report contradicts its own Projects table and the client's WIP card.
+    await insertProjectTaskTimeEntry({
+      projectId: aOpenProject, workedMinutes: 90, billableMinutes: 60, at: daysAgo(7),
+    });
+    // Client B's project time, in the same window, must never reach A either.
+    await insertProjectTaskTimeEntry({
+      projectId: bProject, workedMinutes: 120, billableMinutes: 120, at: daysAgo(6),
     });
     // Client C has more projects than the report's row cap, so its headline
     // counts can only be right if they are counted rather than tallied from
@@ -570,6 +631,7 @@ describe('client service summary (real DB)', () => {
     ({ getDeferredRevenueReport } = await import(
       '@alga-psa/reporting/actions/report-actions/getDeferredRevenueReport'
     ));
+    ({ executeReport } = await import('@alga-psa/reporting/lib/reports/actions/executeReport'));
   }, 240_000);
 
   afterAll(async () => {
@@ -633,13 +695,15 @@ describe('client service summary (real DB)', () => {
       expect(report.sla.targetResponseMinutes).toBe(30);
       expect(report.sla.targetResolutionMinutes).toBe(240);
 
-      // 120 + 60 + 30 worked minutes, 90 + 60 billable. The 30 minutes carry
-      // no service, so they are their own unnamed line rather than missing.
-      expect(report.hours.totalHours).toBe(3.5);
-      expect(report.hours.billableHours).toBe(2.5);
+      // Ticket time 120 + 60 + 30 worked (90 + 60 billable) and 90 worked / 60
+      // billable on a project task: 300 worked, 210 billable. The 30 minutes
+      // carry no service, so they are their own unnamed line rather than
+      // missing, and the project-task time lands on its service like any other.
+      expect(report.hours.totalHours).toBe(5);
+      expect(report.hours.billableHours).toBe(3.5);
       expect(report.hours.byService).toHaveLength(2);
       expect(report.hours.byService[0].serviceName).toBe('Remote support');
-      expect(report.hours.byService[0].hours).toBe(3);
+      expect(report.hours.byService[0].hours).toBe(4.5);
       expect(report.hours.byService[1].serviceId).toBe('');
       expect(report.hours.byService[1].serviceName).toBe('');
       expect(report.hours.byService[1].hours).toBe(0.5);
@@ -672,17 +736,34 @@ describe('client service summary (real DB)', () => {
 
       expect(serialized).not.toContain(clientB);
       expect(serialized).not.toContain('Winkie Country Migration');
-      // Client B's 300 billable minutes would have shown up as 5 extra hours.
-      expect(report.hours.totalHours).toBe(3.5);
+      // Client B's 300 ticket minutes and 120 project-task minutes would have
+      // shown up as 7 extra hours.
+      expect(report.hours.totalHours).toBe(5);
       // And its rating of 2 would have pulled the period average off 3.
       expect(report.csat.periodAverage).toBe(3);
 
       const reportB = await getClientServiceSummaryReport(clientB, RANGE);
       expect(reportB.clientId).toBe(clientB);
       expect(reportB.tickets.openedInPeriod).toBe(1);
-      expect(reportB.hours.totalHours).toBe(5);
+      // 300 on its ticket plus 120 on its project task.
+      expect(reportB.hours.totalHours).toBe(7);
       expect(reportB.buckets).toEqual([]);
       expect(reportB.projects.rows.map((row: any) => row.projectName)).toEqual(['Winkie Country Migration']);
+    });
+
+    it('counts hours logged against project tasks, not only against tickets', async () => {
+      asMsp();
+
+      const report = await getClientServiceSummaryReport(clientA, RANGE);
+
+      const project = report.projects.rows.find((row: any) => row.projectName === 'Yellow Brick Road');
+      expect(project).toBeTruthy();
+      // The Projects table rolls these 90 minutes up from the same time entry.
+      expect(project.actualHours).toBe(1.5);
+      // So the headline is the 3.5 hours of ticket time plus that project work.
+      // Counting ticket time alone made the printed page contradict its own
+      // Projects table and the client page's work-in-progress card.
+      expect(report.hours.totalHours).toBe(3.5 + project.actualHours);
     });
 
     it('counts every project of a client with more than the row cap', async () => {
@@ -711,7 +792,7 @@ describe('client service summary (real DB)', () => {
       // Portal copies carry no per-ticket rows and no hours-vs-estimate.
       expect(report.tickets.rows).toEqual([]);
       expect(report.projects.rows.every((row: any) => row.actualHours === null)).toBe(true);
-      expect(report.hours.totalHours).toBe(3.5);
+      expect(report.hours.totalHours).toBe(5);
       expect(report.buckets[0].remainingHours).toBe(8);
     });
 
@@ -769,6 +850,11 @@ describe('client service summary (real DB)', () => {
 
       const ownClient = await getClientServiceSummaryReport(clientA, RANGE);
       expect(ownClient.permissionError ?? ownClient.actionError).toContain('internal users only');
+
+      // The report engine refuses on user type before it reads a definition's
+      // own role and permission requirements, so a portal grant cannot run any
+      // registered report either.
+      await expect(executeReport({ reportId: 'billing.overview' })).rejects.toThrow(/Access denied/);
     });
   });
 });

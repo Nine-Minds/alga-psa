@@ -4,11 +4,16 @@ import { tenantDb } from '@alga-psa/db';
 /**
  * Hours one client's work consumed, grouped by service.
  *
- * Extracted verbatim from the client portal's `getClientHoursByService` so the
- * portal's "Hours by Service" card and the client service summary report count
- * the same entries: time logged against the client's tickets, plus time logged
- * against tasks of the client's projects. The portal action now delegates here,
- * so the two can never drift apart.
+ * Extracted from the client portal's `getClientHoursByService` so the portal's
+ * "Hours by Service" card and the client service summary report count the same
+ * entries: time logged against the client's tickets, plus time logged against
+ * tasks of the client's projects. The portal action now delegates here, so the
+ * two can never drift apart.
+ *
+ * One deliberate correction on the way across: the project-task branch matched
+ * `work_item_type` against 'project task', a value the column's check
+ * constraint forbids, so every hour logged against a project task was dropped.
+ * Both callers now count it, which is what each of them already claims to show.
  */
 export interface ClientHoursByServiceRow {
   /** Null for time logged without a service (the column is nullable). */
@@ -88,7 +93,11 @@ export async function queryClientHoursByService(
       this.whereRaw('LOWER(work_item_type) = ?', ['ticket'])
         .whereIn('work_item_id', ticketClientSubquery);
     }).orWhere(function () {
-      this.whereRaw('LOWER(work_item_type) = ?', ['project task'])
+      // 'project_task' is the only spelling the column can hold: every writer
+      // uses it and the time_entries check constraint allows nothing else.
+      // The portal card asked for 'project task' and so silently counted no
+      // project work at all.
+      this.whereRaw('LOWER(work_item_type) = ?', ['project_task'])
         .whereIn('work_item_id', projectTaskClientSubquery);
     });
   });
