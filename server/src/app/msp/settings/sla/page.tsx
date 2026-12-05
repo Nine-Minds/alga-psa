@@ -69,6 +69,10 @@ export default function SlaSettingsPage() {
   const [breachByPriority, setBreachByPriority] = useState<ISlaBreachRateByDimension[]>([]);
   const [recentBreaches, setRecentBreaches] = useState<ISlaRecentBreach[]>([]);
   const [atRiskTickets, setAtRiskTickets] = useState<ISlaTicketAtRisk[]>([]);
+  // The dashboard reads tenant-wide SLA statistics, which need reports:read and
+  // ticket:read. Anyone else gets the refusal on the page rather than an empty
+  // dashboard that looks like "no SLA data".
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
 
   // Determine initial tab from URL
   const getInitialTab = (): string => {
@@ -149,6 +153,7 @@ export default function SlaSettingsPage() {
   const fetchDashboardData = useCallback(async () => {
     try {
       setDashboardLoading(true);
+      setDashboardError(null);
       const filters = getFilters();
       const days = parseInt(dateRange.replace('d', ''));
 
@@ -173,10 +178,18 @@ export default function SlaSettingsPage() {
       setAtRiskTickets(atRiskResult);
     } catch (error) {
       console.error('Error fetching SLA dashboard data:', error);
+      const message = error instanceof Error ? error.message : '';
+      setDashboardError(
+        message.startsWith('Permission denied')
+          ? t('pages.sla.dashboardPermissionDenied', {
+              defaultValue: 'You do not have permission to view SLA statistics.',
+            })
+          : t('pages.sla.dashboardLoadFailed', { defaultValue: 'Could not load the SLA dashboard.' }),
+      );
     } finally {
       setDashboardLoading(false);
     }
-  }, [getFilters, dateRange]);
+  }, [getFilters, dateRange, t]);
 
   // Fetch dashboard data when switching to Dashboard tab or when date range changes
   useEffect(() => {
@@ -248,6 +261,14 @@ export default function SlaSettingsPage() {
 
   // Render the dashboard tab content
   const renderDashboardContent = () => {
+    if (dashboardError) {
+      return (
+        <p id="sla-dashboard-error" role="alert" className="py-8 text-sm text-[rgb(var(--color-destructive))]">
+          {dashboardError}
+        </p>
+      );
+    }
+
     if (dashboardLoading && !overview) {
       return (
         <div className="flex items-center justify-center py-8">

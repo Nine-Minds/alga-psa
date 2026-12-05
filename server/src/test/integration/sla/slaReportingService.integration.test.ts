@@ -94,11 +94,17 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
 vi.mock('@alga-psa/auth', () => ({
   withAuth: vi.fn((fn: Function) => {
     return async (...args: any[]) => {
-      const mockUser = { user_id: 'mock-user' };
+      // The reporting actions now require an internal user holding
+      // reports:read and ticket:read, so the stub subject carries a user_type.
+      const mockUser = { user_id: 'mock-user', user_type: 'internal' };
       const mockContext = { tenant: mockTenantId };
       return fn(mockUser, mockContext, ...args);
     };
   }),
+}));
+
+vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: vi.fn(async () => true),
 }));
 
 // Import SLA reporting actions after mocks
