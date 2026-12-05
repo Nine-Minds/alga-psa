@@ -12,6 +12,7 @@ import {
   deleteSurveyTemplate,
   updateSurveyTemplate,
 } from '@alga-psa/surveys/actions/surveyActions';
+import { canDesignSurveyFormAction } from '@alga-psa/surveys/actions/surveyFormActions';
 import type { SurveyTemplate } from '@alga-psa/surveys/actions/surveyActions';
 import type { DeletionValidationResult } from '@alga-psa/types';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
@@ -66,6 +67,30 @@ export function TemplateForm({ template, onSuccess, onDeleteSuccess, onCancel }:
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deleteValidation, setDeleteValidation] = useState<DeletionValidationResult | null>(null);
   const [isDeleteValidating, setIsDeleteValidating] = useState(false);
+  /** null until the answer arrives. */
+  const [canDesignForm, setCanDesignForm] = useState<boolean | null>(null);
+
+  // The designer asks for `settings`, which the rest of this screen does not,
+  // so the only honest way to offer its button is to ask whether it would work.
+  useEffect(() => {
+    if (!template) {
+      return;
+    }
+    let active = true;
+    void (async () => {
+      try {
+        const allowed = await canDesignSurveyFormAction();
+        // A probe that could not answer must not hide a button the user may
+        // well have, so only a plain `false` withholds it.
+        if (active) setCanDesignForm(typeof allowed === 'boolean' ? allowed : true);
+      } catch {
+        if (active) setCanDesignForm(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [template]);
 
   const handleChange = <K extends keyof FormState>(key: K, value: FormState[K]): void => {
     setFormState((prev) => ({ ...prev, [key]: value }));
@@ -237,18 +262,36 @@ export function TemplateForm({ template, onSuccess, onDeleteSuccess, onCancel }:
             })}
           </p>
         </div>
-        {template ? (
-          <Button id={`${formInstanceId}-design-form`} type="button" variant="outline" asChild>
-            <Link href={`/msp/surveys/settings/${template.templateId}/form`}>
-              {t('settings.templateForm.form.design', { defaultValue: 'Design form' })}
-            </Link>
-          </Button>
-        ) : (
+        {!template ? (
           <p className="text-xs text-[rgb(var(--color-text-600))]">
             {t('settings.templateForm.form.afterCreate', {
               defaultValue: 'Save the template first, then design its form.',
             })}
           </p>
+        ) : canDesignForm === false ? (
+          // The designer asks for the `settings` permission, so a user without
+          // it is told why instead of being sent to a button that refuses.
+          <p
+            id={`${formInstanceId}-design-form-denied`}
+            className="text-xs text-[rgb(var(--color-text-600))] sm:max-w-xs sm:text-right"
+          >
+            {t('settings.templateForm.form.designDenied', {
+              defaultValue:
+                'Only an administrator can change this form. Ask one to open the form designer.',
+            })}
+          </p>
+        ) : canDesignForm === null ? (
+          // The answer is still in flight; offering the link now would be the
+          // same dead end for the user who turns out not to have it.
+          <Button id={`${formInstanceId}-design-form`} type="button" variant="outline" disabled>
+            {t('settings.templateForm.form.design', { defaultValue: 'Design form' })}
+          </Button>
+        ) : (
+          <Button id={`${formInstanceId}-design-form`} type="button" variant="outline" asChild>
+            <Link href={`/msp/surveys/settings/${template.templateId}/form`}>
+              {t('settings.templateForm.form.design', { defaultValue: 'Design form' })}
+            </Link>
+          </Button>
         )}
       </div>
 

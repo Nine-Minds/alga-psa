@@ -104,6 +104,7 @@
         "title": "Svarsformulär",
         "description": "Betygsfrågan, eventuella följdfrågor och sidans färger finns i formulärdesignern.",
         "design": "Utforma formulär",
+        "designDenied": "Endast en administratör kan ändra det här formuläret. Be en administratör att öppna formulärdesignern.",
         "afterCreate": "Spara mallen först och utforma sedan dess formulär."
       }
     },

@@ -46,12 +46,20 @@ export interface SurveyFormEditorData {
 
 type TemplateNameRow = { template_id: string; template_name: string };
 
-const SETTINGS_READ = 'read';
-const SETTINGS_UPDATE = 'update';
-
 /** Where every message this action reports is worded. */
 const SURVEY_I18N_NAMESPACE = 'msp/surveys';
 
+const SETTINGS_READ = 'read';
+const SETTINGS_UPDATE = 'update';
+
+/**
+ * The designer is a settings surface, so it asks for `settings`, as every other
+ * settings screen does. That is narrower than the module around it — the rest
+ * of surveys reaches tenant rows with no check at all, a pre-S20 gap pinned for
+ * each export — and the S20 contract will not let a new action join that list,
+ * so the check stays and `canDesignSurveyFormAction` below lets the UI ask
+ * first rather than offer a button that refuses.
+ */
 async function assertSurveySettingsPermission(
   user: Parameters<Parameters<typeof withAuth>[0]>[0],
   action: typeof SETTINGS_READ | typeof SETTINGS_UPDATE,
@@ -61,6 +69,19 @@ async function assertSurveySettingsPermission(
     throw permissionError('You do not have permission to manage survey forms.');
   }
 }
+
+/**
+ * Whether this user may open the designer at all.
+ *
+ * Reads no tenant data: it answers a question about the caller, so the template
+ * screen can show why the form is out of reach instead of a dead-end button.
+ */
+export const canDesignSurveyFormAction = withAuth(
+  async (user): Promise<boolean> => {
+    const { knex } = await createTenantKnex();
+    return hasPermission(user, 'settings', SETTINGS_UPDATE, knex as never);
+  }
+);
 
 export interface SurveyFormIssueMessage {
   message: string;

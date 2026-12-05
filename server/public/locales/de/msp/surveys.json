@@ -104,6 +104,7 @@
         "title": "Antwortformular",
         "description": "Die Bewertungsfrage, weitere Fragen und die Farben der Seite werden im Formular-Designer festgelegt.",
         "design": "Formular gestalten",
+        "designDenied": "Nur ein Administrator kann dieses Formular ändern. Bitten Sie einen Administrator, den Formular-Designer zu öffnen.",
         "afterCreate": "Speichern Sie zuerst die Vorlage und gestalten Sie dann ihr Formular."
       }
     },

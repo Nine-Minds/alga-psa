@@ -104,6 +104,7 @@
         "title": "Formulario de respuesta",
         "description": "La pregunta de valoración, las preguntas de seguimiento y los colores de la página se definen en el diseñador de formularios.",
         "design": "Diseñar formulario",
+        "designDenied": "Solo un administrador puede modificar este formulario. Pida a un administrador que abra el diseñador de formularios.",
         "afterCreate": "Guarde primero la plantilla y después diseñe su formulario."
       }
     },

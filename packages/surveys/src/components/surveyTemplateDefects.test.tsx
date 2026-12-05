@@ -14,8 +14,8 @@
  */
 import React from 'react';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Radix's size hook needs one; jsdom has none.
 globalThis.ResizeObserver ??= class {
@@ -45,6 +45,8 @@ vi.mock('@alga-psa/surveys/actions/surveyActions', () => ({
   updateSurveyTemplate: vi.fn(),
   deleteSurveyTemplate: vi.fn(),
 }));
+const canDesignSurveyFormAction = vi.hoisted(() => vi.fn());
+vi.mock('@alga-psa/surveys/actions/surveyFormActions', () => ({ canDesignSurveyFormAction }));
 vi.mock('@alga-psa/surveys/actions/surveyResponseActions', () => ({
   submitSurveyResponse: vi.fn(),
 }));
@@ -76,6 +78,10 @@ const savedTemplate = {
 };
 
 describe('survey template form', () => {
+  beforeEach(() => {
+    canDesignSurveyFormAction.mockReset().mockResolvedValue(true);
+  });
+
   it('has no rating settings of its own to overwrite', () => {
     render(<TemplateForm template={savedTemplate as never} onSuccess={() => {}} onCancel={() => {}} />);
 
@@ -88,11 +94,39 @@ describe('survey template form', () => {
     expect(screen.queryByDisplayValue('What could we have done better?')).toBeNull();
   });
 
-  it('sends the author to the designer for an existing template', () => {
+  it('sends the author to the designer for an existing template', async () => {
     render(<TemplateForm template={savedTemplate as never} onSuccess={() => {}} onCancel={() => {}} />);
 
-    const link = screen.getByRole('link', { name: 'Design form' });
+    const link = await screen.findByRole('link', { name: 'Design form' });
     expect(link).toHaveAttribute('href', '/msp/surveys/settings/template-1/form');
+  });
+
+  /**
+   * The designer asks for `settings`, which the rest of this screen does not, so
+   * the button has to be withheld rather than offered and then refused: the
+   * question now lives only in the designer, and "you have no permission" from a
+   * button that was on offer is a dead end.
+   */
+  it('explains itself instead of offering a designer that would refuse', async () => {
+    canDesignSurveyFormAction.mockResolvedValue(false);
+    render(<TemplateForm template={savedTemplate as never} onSuccess={() => {}} onCancel={() => {}} />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          'Only an administrator can change this form. Ask one to open the form designer.',
+        ),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('link', { name: 'Design form' })).toBeNull();
+  });
+
+  it('does not offer the link while the answer is still in flight', () => {
+    canDesignSurveyFormAction.mockReturnValue(new Promise(() => {}));
+    render(<TemplateForm template={savedTemplate as never} onSuccess={() => {}} onCancel={() => {}} />);
+
+    expect(screen.queryByRole('link', { name: 'Design form' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Design form' })).toBeDisabled();
   });
 
   it('asks a brand-new template to be saved before its form is designed', () => {
@@ -100,6 +134,8 @@ describe('survey template form', () => {
 
     expect(screen.queryByRole('link', { name: 'Design form' })).toBeNull();
     expect(screen.getByText('Save the template first, then design its form.')).toBeInTheDocument();
+    // No probe for a template that does not exist yet.
+    expect(canDesignSurveyFormAction).not.toHaveBeenCalled();
   });
 });
 

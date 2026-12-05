@@ -104,6 +104,7 @@
         "title": "Formulaire de réponse",
         "description": "La question de notation, les questions complémentaires et les couleurs de la page se définissent dans le concepteur de formulaire.",
         "design": "Concevoir le formulaire",
+        "designDenied": "Seul un administrateur peut modifier ce formulaire. Demandez à un administrateur d'ouvrir le concepteur de formulaire.",
         "afterCreate": "Enregistrez d'abord le modèle, puis concevez son formulaire."
       }
     },

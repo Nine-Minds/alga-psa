@@ -104,6 +104,7 @@
         "title": "Antwoordformulier",
         "description": "De beoordelingsvraag, eventuele vervolgvragen en de kleuren van de pagina staan in de formulierontwerper.",
         "design": "Formulier ontwerpen",
+        "designDenied": "Alleen een beheerder kan dit formulier wijzigen. Vraag een beheerder om de formulierontwerper te openen.",
         "afterCreate": "Bewaar eerst het sjabloon en ontwerp daarna het formulier."
       }
     },

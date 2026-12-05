@@ -104,6 +104,7 @@
         "title": "Response form",
         "description": "The rating question, any follow-up questions and the page's colours live in the form designer.",
         "design": "Design form",
+        "designDenied": "Only an administrator can change this form. Ask one to open the form designer.",
         "afterCreate": "Save the template first, then design its form."
       }
     },

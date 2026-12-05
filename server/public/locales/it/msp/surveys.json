@@ -104,6 +104,7 @@
         "title": "Modulo di risposta",
         "description": "La domanda di valutazione, le eventuali domande successive e i colori della pagina si definiscono nel designer dei moduli.",
         "design": "Progetta il modulo",
+        "designDenied": "Solo un amministratore può modificare questo modulo. Chiedi a un amministratore di aprire il designer dei moduli.",
         "afterCreate": "Salva prima il modello, poi progetta il suo modulo."
       }
     },

@@ -104,6 +104,7 @@
         "title": "Formulário de resposta",
         "description": "A pergunta de avaliação, as perguntas de acompanhamento e as cores da página ficam no designer de formulários.",
         "design": "Desenhar formulário",
+        "designDenied": "Apenas um administrador pode alterar este formulário. Peça a um administrador para abrir o designer de formulários.",
         "afterCreate": "Guarde primeiro o modelo e depois desenhe o seu formulário."
       }
     },

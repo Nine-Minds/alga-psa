@@ -104,6 +104,7 @@
         "title": "Formularz odpowiedzi",
         "description": "Pytanie o ocenę, pytania dodatkowe i kolory strony ustawia się w projektancie formularzy.",
         "design": "Zaprojektuj formularz",
+        "designDenied": "Tylko administrator może zmienić ten formularz. Poproś administratora o otwarcie projektanta formularzy.",
         "afterCreate": "Najpierw zapisz szablon, a potem zaprojektuj jego formularz."
       }
     },
