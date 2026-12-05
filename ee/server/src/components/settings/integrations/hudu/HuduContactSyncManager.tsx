@@ -60,6 +60,8 @@ export default function HuduContactSyncManager() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  /** Per-record problems from the last run: which person, and why. */
+  const [runIssues, setRunIssues] = useState<string[]>([]);
   const [isSaving, startSaving] = useTransition();
   const [isSuggesting, startSuggesting] = useTransition();
   const [isRunning, startRunning] = useTransition();
@@ -224,6 +226,7 @@ export default function HuduContactSyncManager() {
     startRunning(async () => {
       setError(null);
       setSuccessMessage(null);
+      setRunIssues([]);
       const result = await syncAllHuduContacts();
       if (isFailure(result)) {
         setError(
@@ -251,6 +254,9 @@ export default function HuduContactSyncManager() {
               defaultValue: 'Nothing to sync: enable contact sync and designate a People layout first.',
             })
       );
+      // A count of failures is not a diagnosis: the run reports which record it
+      // could not sync and why (a cross-client email clash, a rejected field).
+      setRunIssues(result.data.errors ?? []);
       await load();
     });
   };
@@ -344,6 +350,24 @@ export default function HuduContactSyncManager() {
         {error && (
           <Alert id="hudu-contact-sync-error" variant="destructive">
             <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+        {runIssues.length > 0 && (
+          <Alert id="hudu-contact-sync-issues" variant="warning">
+            <AlertDescription>
+              <p className="font-medium">
+                {t('integrations.hudu.contactSync.issuesTitle', {
+                  defaultValue: 'Some records could not be synced:',
+                })}
+              </p>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {runIssues.map((issue, index) => (
+                  <li key={issue} id={`hudu-contact-sync-issue-${index}`} className="text-xs">
+                    {issue}
+                  </li>
+                ))}
+              </ul>
+            </AlertDescription>
           </Alert>
         )}
 

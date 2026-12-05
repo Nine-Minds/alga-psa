@@ -241,9 +241,15 @@ export default function HuduSyncAutomationManager() {
               {t('integrations.hudu.settings.sync.title', { defaultValue: 'Sync & automation' })}
             </CardTitle>
             <CardDescription>
+              {/*
+                These buttons run EVERY phase that is switched on, contacts and
+                knowledge base included — and a phase whose direction sends to
+                Hudu writes records there. Copy that promised an assets-only
+                import had an admin pressing it without knowing that.
+              */}
               {t('integrations.hudu.settings.sync.description', {
                 defaultValue:
-                  'Import assets for every mapped client at once, and keep them up to date automatically. Mapping a company or layout only configures the integration — assets appear only after an import.',
+                  'Run every sync you have switched on — assets, plus the contact and knowledge-base syncs set up below — for all mapped clients at once, and keep them up to date automatically. Mapping a company or layout only configures the integration; assets appear only after an import. A sync whose direction sends to Hudu writes records in Hudu.',
               })}
             </CardDescription>
           </div>
@@ -300,7 +306,7 @@ export default function HuduSyncAutomationManager() {
             <p className="text-xs text-muted-foreground">
               {t('integrations.hudu.settings.sync.autoSyncHint', {
                 defaultValue:
-                  'Automatically import new assets and refresh existing ones once a day for every mapped client.',
+                  'Once a day, for every mapped client: import new assets, refresh existing ones, and run each sync you have switched on below — including the ones that write to Hudu.',
               })}
             </p>
           </div>

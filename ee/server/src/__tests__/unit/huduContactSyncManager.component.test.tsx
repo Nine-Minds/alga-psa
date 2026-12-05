@@ -313,6 +313,37 @@ describe('HuduContactSyncManager', () => {
     );
   });
 
+  it('names the records the run could not sync, not just a failure count', async () => {
+    syncAllHuduContactsMock.mockResolvedValue({
+      success: true,
+      data: {
+        contacts: {
+          created: 0,
+          updated: 0,
+          pushedCreated: 0,
+          pushedUpdated: 0,
+          skipped: 0,
+          entraSkipped: 0,
+          stale: 0,
+          conflicts: 0,
+          needsReview: 0,
+          failed: 1,
+        },
+        errors: [
+          'client-a contacts: Hudu person "Sarah Chen" (sarah@example.com): that email already belongs to the contact "Sarah Chen" at Beta Corp.',
+        ],
+      },
+    });
+
+    render(<HuduContactSyncManager />);
+    await screen.findByTestId('hudu-contact-sync-direction');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sync contacts now' }));
+
+    await screen.findByText('Some records could not be synced:');
+    expect(screen.getByText(/that email already belongs to the contact "Sarah Chen" at Beta Corp/)).toBeTruthy();
+  });
+
   it('tells the admin nothing ran when the phase was disabled', async () => {
     syncAllHuduContactsMock.mockResolvedValue({ success: true, data: { clients: 0 } });
 
