@@ -22,6 +22,8 @@ import {
   generateQuarterlyContractCadenceServicePeriods,
   generateSemiAnnualContractCadenceServicePeriods,
 } from '@alga-psa/shared/billingClients/contractCadenceServicePeriods';
+import { generateClientCadenceServicePeriods } from '@alga-psa/shared/billingClients/clientCadenceServicePeriods';
+import { normalizeAnchorSettingsForCycle } from '@alga-psa/shared/billingClients/billingCycleAnchors';
 import {
   loadFixedLineRateInputs,
   toResolverInput,
@@ -66,6 +68,8 @@ export interface CatalogPriceChangePreviewRow {
   servicePeriodStart: string;
   servicePeriodEnd: string;
   reason: string | null;
+  /** Metered services report per-unit rate changes separately from fixed fees. */
+  rateImpacts?: Array<{ serviceId: string; rateUnit: 'hour' | 'unit'; currentRateCents: number | null; newRateCents: number | null; rateSource?: string; userTypeRates?: Array<{ userType: string; rateCents: number }>; tierRates?: Array<{ minQuantity: number; maxQuantity: number | null; rateCents: number }> }>;
   /** The changed services this line uses (one entry per service whose change reached the line's currency). */
   serviceIds: string[];
 }
@@ -120,30 +124,46 @@ function addMonthsClamped(dateString: string, months: number): string {
   return `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
 }
 
-function nextUnmaterializedPeriod(
+function candidateServicePeriods(
   bundle: FixedLineRateInputBundle,
   tenant: string,
   effectiveDate: string,
-): InvoicedPeriod | null {
+): InvoicedPeriod[] {
+  if (bundle.cadenceOwner === 'client' && bundle.assignmentExists) {
+    const periods = generateClientCadenceServicePeriods({
+      billingCycle: bundle.clientBillingCycle as any,
+      rangeStart: `${effectiveDate}T00:00:00Z` as `${number}-${number}-${number}T${string}`,
+      rangeEnd: `${addMonthsClamped(effectiveDate, 36)}T00:00:00Z` as `${number}-${number}-${number}T${string}`,
+      sourceObligation: { tenant, obligationId: bundle.contractLineId, chargeFamily: bundle.contractLineType.toLowerCase() === 'hourly' ? 'hourly' : bundle.contractLineType.toLowerCase() === 'usage' ? 'usage' : 'fixed' },
+      duePosition: bundle.billingTiming === 'advance' ? 'advance' : 'arrears',
+      anchorSettings: normalizeAnchorSettingsForCycle(bundle.clientBillingCycle as any, bundle.clientBillingCycleAnchors),
+    });
+    return periods
+      .map((candidate) => ({ start: candidate.start.slice(0, 10), end: candidate.end.slice(0, 10) }))
+      .filter((candidate) => candidate.start >= effectiveDate)
+      .filter((candidate) => !bundle.assignmentEndDate || candidate.start < bundle.assignmentEndDate);
+  }
   const cadence = normalizeCadenceBillingCycle(bundle.billingFrequency);
   const definition = cadence === 'monthly' ? { months: 1, generate: generateMonthlyContractCadenceServicePeriods }
     : cadence === 'quarterly' ? { months: 3, generate: generateQuarterlyContractCadenceServicePeriods }
       : cadence === 'semi-annually' ? { months: 6, generate: generateSemiAnnualContractCadenceServicePeriods }
         : cadence === 'annually' ? { months: 12, generate: generateAnnualContractCadenceServicePeriods }
           : null;
-  if (!definition) return null;
+  if (!definition) return [];
   const anchorDate = bundle.assignmentStartDate ?? effectiveDate;
   const chargeFamily = bundle.contractLineType.toLowerCase() === 'hourly' ? 'hourly'
     : bundle.contractLineType.toLowerCase() === 'usage' ? 'usage' : 'fixed';
   const periods = definition.generate({
     rangeStart: effectiveDate as `${number}-${number}-${number}T${string}`,
-    rangeEnd: addMonthsClamped(effectiveDate, definition.months * 3) as `${number}-${number}-${number}T${string}`,
+    rangeEnd: addMonthsClamped(effectiveDate, definition.months * 36) as `${number}-${number}-${number}T${string}`,
     anchorDate: anchorDate as `${number}-${number}-${number}T${string}`,
     duePosition: bundle.billingTiming === 'advance' ? 'advance' : 'arrears',
     sourceObligation: { tenant, obligationId: bundle.contractLineId, chargeFamily },
   });
-  const period = periods.find((candidate) => candidate.start.slice(0, 10) >= effectiveDate);
-  return period ? { start: period.start.slice(0, 10), end: period.end.slice(0, 10) } : null;
+  return periods
+    .map((candidate) => ({ start: candidate.start.slice(0, 10), end: candidate.end.slice(0, 10) }))
+    .filter((candidate) => candidate.start >= effectiveDate)
+    .filter((candidate) => !bundle.assignmentEndDate || candidate.start < bundle.assignmentEndDate);
 }
 
 export function toCents(value: number | string | null | undefined): number | null {
@@ -473,20 +493,17 @@ export async function previewCatalogPriceChanges(
       .orderBy('service_period_start', 'asc')
       .select('obligation_id', 'service_period_start', 'service_period_end')
     : [];
-  const periodByLine = new Map<string, InvoicedPeriod>();
+  const materializedPeriodsByLine = new Map<string, InvoicedPeriod[]>();
   for (const row of periodRows as Array<Record<string, any>>) {
     const id = String(row.obligation_id);
-    if (!periodByLine.has(id)) periodByLine.set(id, {
+    const periods = materializedPeriodsByLine.get(id) ?? [];
+    periods.push({
       start: toCalendarDate(row.service_period_start) ?? String(row.service_period_start).slice(0, 10),
       end: toCalendarDate(row.service_period_end) ?? String(row.service_period_end).slice(0, 10),
     });
+    materializedPeriodsByLine.set(id, periods);
   }
-  for (const bundle of bundles.values()) {
-    if (!periodByLine.has(bundle.contractLineId)) {
-      const generated = nextUnmaterializedPeriod(bundle, tenant, effectiveDate);
-      if (generated) periodByLine.set(bundle.contractLineId, generated);
-    }
-  }
+  for (const periods of materializedPeriodsByLine.values()) periods.sort((a, b) => a.start.localeCompare(b.start));
 
   const clientIds = [
     ...new Set(
@@ -526,7 +543,20 @@ export async function previewCatalogPriceChanges(
   const totalMonthlyDeltaByCurrency: Record<string, number> = {};
 
   for (const bundle of bundles.values()) {
-    const periodForLine = periodByLine.get(bundle.contractLineId);
+    const eligibleMaterialized = (materializedPeriodsByLine.get(bundle.contractLineId) ?? [])
+      .filter((candidate) => candidate.start >= effectiveDate)
+      .filter((candidate) => !bundle.assignmentEndDate || candidate.start < bundle.assignmentEndDate);
+    const materializedKeys = new Set(eligibleMaterialized.map((candidate) => `${candidate.start}/${candidate.end}`));
+    const generated = candidateServicePeriods(bundle, tenant, effectiveDate)
+      .filter((candidate) => !materializedKeys.has(`${candidate.start}/${candidate.end}`));
+    const candidates = [...eligibleMaterialized, ...generated].sort((a, b) => a.start.localeCompare(b.start));
+    let periodForLine: InvoicedPeriod | undefined;
+    for (const candidate of candidates) {
+      if (!(await isPeriodAlreadyInvoiced(trx, tenant, bundle.contractLineId, candidate))) {
+        periodForLine = candidate;
+        break;
+      }
+    }
     const stored = toCents(bundle.line.custom_rate);
     const provenance = normalizeProvenance(bundle.line.rate_provenance, stored);
     const lineServiceIds = changedServiceIds.filter((id) => bundle.serviceIds.includes(id));
@@ -562,15 +592,14 @@ export async function previewCatalogPriceChanges(
     // service-period row. Keep the invoice guard useful for those rows by
     // checking the requested effective-date window before reporting that no
     // future period is available.
-    if (await isPeriodAlreadyInvoiced(trx, tenant, bundle.contractLineId, periodForLine ?? period)) {
-      exclude('This period is already invoiced.');
-      continue;
-    }
     if (!periodForLine) {
-      exclude('No future service period can be derived from this contract schedule.');
+      const hasInvoicedEligiblePeriod = candidates.length > 0;
+      exclude(hasInvoicedEligiblePeriod
+        ? `The service period beginning ${candidates[0].start} is already invoiced and no later unbilled period is available before the assignment end date.`
+        : 'No future service period can be derived from this contract schedule.');
       continue;
     }
-    if (!bundle.contractIsActive || bundle.contractHasEnded) {
+    if (!bundle.contractIsActive || bundle.contractHasEnded || !bundle.assignmentExists || !bundle.assignmentIsActive || !bundle.lineIsActive) {
       exclude('Contract is inactive or has ended.');
       continue;
     }
@@ -610,6 +639,84 @@ export async function previewCatalogPriceChanges(
       (prices, change) => withNewPrice(prices, change.serviceId, change.currency, change.newRateCents, effectiveDate),
       bundle.catalogPrices,
     );
+    const isHourly = bundle.contractLineType.toLowerCase() === 'hourly';
+    const isUsage = bundle.contractLineType.toLowerCase() === 'usage';
+    if (isHourly || isUsage) {
+      // Hourly and usage invoices resolve their own line/config rates; the
+      // fixed-config base_rate and fixed-line override are not part of either
+      // charge path. Clear those inputs before asking the shared member
+      // resolver whether the catalog rate is the fallback source.
+      const meteredBundle = {
+        ...bundle,
+        line: { ...bundle.line, custom_rate: null, rate_provenance: 'inherited' as const },
+        planServices: bundle.planServices.map((member) => ({
+          ...member,
+          service_base_rate: null,
+          base_rate_provenance: 'inherited' as const,
+          pricing_basis: null,
+        })),
+      };
+      const currentMetered = resolveFixedLineRate(toResolverInput(meteredBundle, periodForLine));
+      const rateImpacts = applicable.flatMap((change) => {
+        const member = meteredBundle.planServices.find((candidate) => candidate.service_id === change.serviceId);
+        if (!member) return [];
+        const userTypeRates = isHourly ? member.user_type_rates ?? [] : [];
+        const tierRates = isUsage && member.usage_tiered === true ? member.usage_tiers ?? [] : [];
+        const configuredRate = Number(member.configuration_custom_rate) > 0
+          ? Number(member.configuration_custom_rate)
+          : isHourly && Number(member.hourly_rate) > 0
+            ? Number(member.hourly_rate)
+            : null;
+        const configuredOverride = configuredRate !== null || tierRates.length > 0;
+        if (configuredOverride) {
+          return [{
+            serviceId: change.serviceId,
+            rateUnit: isHourly ? 'hour' as const : 'unit' as const,
+            currentRateCents: configuredRate,
+            newRateCents: configuredRate,
+            rateSource: tierRates.length > 0 ? 'configured usage tiers' : 'contract override',
+            ...(userTypeRates.length > 0 ? { userTypeRates } : {}),
+            ...(tierRates.length > 0 ? { tierRates } : {}),
+          }];
+        }
+        const currentMember = currentMetered.perService.get(member.config_id);
+        const changedCatalog = withNewPrice(meteredBundle.catalogPrices, change.serviceId, change.currency, change.newRateCents, effectiveDate);
+        const proposed = resolveFixedLineRate(toResolverInput({ ...meteredBundle, catalogPrices: changedCatalog }, periodForLine));
+        const nextMember = proposed.perService.get(member.config_id);
+        const catalogDependent = ['catalog', 'catalog_legacy'].includes(String(currentMember?.source))
+          || ['catalog', 'catalog_legacy'].includes(String(nextMember?.source));
+        if (!catalogDependent) return [];
+        const oldRate = currentMember?.rateCents ?? null;
+        const newRate = nextMember?.rateCents ?? null;
+        if (oldRate === newRate) return [];
+        return [{
+          serviceId: change.serviceId,
+          rateUnit: isHourly ? 'hour' as const : 'unit' as const,
+          currentRateCents: oldRate,
+          newRateCents: newRate,
+          rateSource: 'catalog rate',
+          ...(userTypeRates.length > 0 ? { userTypeRates } : {}),
+        }];
+      });
+      const catalogRateImpacts = rateImpacts.filter((impact) => impact.rateSource === 'catalog rate');
+      if (catalogRateImpacts.length === 0) {
+        custom.push({ ...baseRow, currentRateCents: null, newRateCents: null, deltaCents: null, rateImpacts, reason: isUsage
+          ? 'Usage pricing is fixed by a contract override or configured rate tiers.'
+          : 'Hourly pricing is fixed by contract terms for this service period.' });
+      } else {
+        const affectedNames = await serviceNames(rateImpacts.map((impact) => impact.serviceId));
+        const impact = {
+          ...baseRow,
+          currentRateCents: null,
+          newRateCents: null,
+          deltaCents: null,
+          rateImpacts,
+          reason: `${isHourly ? 'Hourly' : 'Usage'} rate impact for ${affectedNames.join(', ')}. Activity quantity is not yet available, so no monthly amount is estimated. Service period: ${periodForLine.start} through ${periodForLine.end}.`,
+        };
+        willChange.push(impact);
+      }
+      continue;
+    }
     const currentResolution = resolveInvoiceAlignedLineRate(bundle, periodForLine, bundle.catalogPrices);
     const newResolution = resolveInvoiceAlignedLineRate(bundle, periodForLine, catalogPrices);
     if (currentResolution.rateCents === null || newResolution.rateCents === null) {

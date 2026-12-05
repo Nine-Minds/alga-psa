@@ -6,6 +6,7 @@
  */
 
 import type { Knex } from 'knex';
+import { types as postgresTypes } from 'pg';
 import { setTypeParser } from 'pg-types';
 import { validate as uuidValidate } from 'uuid';
 import { getSecret } from '@alga-psa/core/secrets';
@@ -25,6 +26,10 @@ if (typeof process !== 'undefined' && process.env?.NODE_ENV === 'test') {
 }
 
 setTypeParser(20, parseFloat);
+// PostgreSQL DATE is a calendar value, not an instant. Returning its canonical
+// text keeps it timezone-neutral; node-postgres' default Date parser turns a
+// date into local midnight and later UTC serialization can shift it a day.
+postgresTypes.setTypeParser(1082, (str: string) => str);
 setTypeParser(1114, (str: string) => new Date(str + 'Z')); // TIMESTAMP WITHOUT TIME ZONE - add Z to parse as UTC
 setTypeParser(1184, (str: string) => new Date(str)); // TIMESTAMP WITH TIME ZONE - already has timezone info, parse as-is
 

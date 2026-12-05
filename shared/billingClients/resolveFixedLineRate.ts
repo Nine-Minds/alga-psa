@@ -102,6 +102,15 @@ export interface PlanServiceRateRow {
    * service-line override.
    */
   item_kind?: string | null;
+  /** Contract hourly terms used by invoice pricing; cents in contract currency. */
+  hourly_rate?: number | string | null;
+  /** True when a usage configuration has configured tiers that own its price. */
+  usage_tiered?: boolean | null;
+  usage_tier_count?: number | null;
+  /** Number of user-type overrides; hourly catalog fallback applies only to other types. */
+  user_type_rate_count?: number | null;
+  user_type_rates?: Array<{ userType: string; rateCents: number }>;
+  usage_tiers?: Array<{ minQuantity: number; maxQuantity: number | null; rateCents: number }>;
 }
 
 export interface PricingScheduleRateRow {
@@ -195,8 +204,9 @@ function toCents(value: number | string | null | undefined): number | null {
 }
 
 /**
- * Normalise a pg `date` (materialised by node-postgres as a JS `Date`), a
- * timestamp, or an already-`YYYY-MM-DD` string to a calendar date. This is the
+ * Normalise a pg `date` (materialised by node-postgres as a local-midnight JS
+ * `Date`) or an already-`YYYY-MM-DD` string to its calendar date. Timestamps
+ * are instants and must use `timestampCalendarDate` instead. This is the
  * one date-normalisation used by the pricing chain; callers that compare an
  * effective date must use it rather than `String(value).slice(0, 10)`, which
  * turns a `Date` into e.g. `"Thu Oct 01"` and never matches a calendar date.
@@ -204,10 +214,17 @@ function toCents(value: number | string | null | undefined): number | null {
 export function toCalendarDate(value: string | Date): string | null {
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) return null;
-    return value.toISOString().slice(0, 10);
+    return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
   }
   const match = /^(\d{4}-\d{2}-\d{2})/.exec(String(value));
   return match ? match[1] : null;
+}
+
+function timestampCalendarDate(value: string | Date): string | null {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString().slice(0, 10);
+  }
+  return toCalendarDate(value);
 }
 
 function compareCalendarDates(a: string | null, b: string | null): number {
@@ -245,8 +262,8 @@ function effectiveUnitPricingRevision(
       );
       if (byDate !== 0) return byDate;
       return compareCalendarDates(
-        toCalendarDate(b.created_at ?? ""),
-        toCalendarDate(a.created_at ?? ""),
+        timestampCalendarDate(b.created_at ?? ""),
+        timestampCalendarDate(a.created_at ?? ""),
       );
     });
   return applicable[0] ?? null;
@@ -495,8 +512,8 @@ function compareServicePriceCandidates(
   if (aInjected !== bInjected) return aInjected ? -1 : 1;
 
   const byCreated = compareCalendarDates(
-    toCalendarDate(b.created_at ?? ""),
-    toCalendarDate(a.created_at ?? ""),
+    timestampCalendarDate(b.created_at ?? ""),
+    timestampCalendarDate(a.created_at ?? ""),
   );
   if (byCreated !== 0) return byCreated;
 

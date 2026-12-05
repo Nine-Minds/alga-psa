@@ -285,7 +285,15 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
     { title: t('priceBooks.import.impact.columns.contract', { defaultValue: 'Contract' }), dataIndex: 'contractName', render: (value: string | null) => value ?? '—' },
     { title: t('priceBooks.import.impact.columns.line', { defaultValue: 'Line' }), dataIndex: 'contractLineName', render: (value: string | null) => value ?? '—' },
     { title: t('priceBooks.import.impact.columns.period', { defaultValue: 'Service period' }), dataIndex: 'servicePeriodStart', render: (_: string, row: PriceBookImpactLine) => `${row.servicePeriodStart} – ${row.servicePeriodEnd}` },
-    { title: t('priceBooks.import.impact.columns.rate', { defaultValue: 'Rate' }), dataIndex: 'currentRateMinor', id: 'rate', sortable: false, render: (_: number | null, row: PriceBookImpactLine) => `${money(row.currentRateMinor, row.currency)} → ${money(row.newRateMinor, row.currency)}${row.currentRateMinor === null && row.newRateMinor === null ? ` (${row.reason ?? '—'})` : ''}` },
+    { title: t('priceBooks.import.impact.columns.rate', { defaultValue: 'Rate' }), dataIndex: 'currentRateMinor', id: 'rate', sortable: false, render: (_: number | null, row: PriceBookImpactLine) => row.rateImpacts?.length
+      ? <div className="space-y-1">{row.rateImpacts.map((impact) => <div key={`${impact.serviceName}:${impact.rateUnit}`}>
+        <div>{impact.serviceName}: {money(impact.currentRateMinor, row.currency)} → {money(impact.newRateMinor, row.currency)} / {impact.rateUnit === 'hour' ? 'hour' : 'unit'}{impact.rateSource ? ` (${impact.rateSource})` : ''}</div>
+        {impact.userTypeRates?.map((rate) => <div className="pl-2 text-xs text-gray-500" key={`${impact.serviceName}:${rate.userType}`}>{rate.userType}: {money(rate.rateMinor, row.currency)} / hour (user-type rate)</div>)}
+        {impact.tierRates?.map((tier) => <div className="pl-2 text-xs text-gray-500" key={`${impact.serviceName}:${tier.minQuantity}`}>
+          {tier.minQuantity}–{tier.maxQuantity ?? '∞'} units: {money(tier.rateMinor, row.currency)} / unit (configured tier)
+        </div>)}
+      </div>)}<div className="text-xs text-gray-500">{row.reason}</div></div>
+      : `${money(row.currentRateMinor, row.currency)} → ${money(row.newRateMinor, row.currency)}${row.currentRateMinor === null && row.newRateMinor === null ? ` (${row.reason ?? '—'})` : ''}` },
   ];
 
   const visibleRows = (preview?.rows ?? []).filter((row) => outcomeFilter === 'all' || row.outcome === outcomeFilter);

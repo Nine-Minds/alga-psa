@@ -23,3 +23,21 @@ PRICEBOOK_REVIEW_STOP_AFTER_APPLY=1 node /home/robert/alga-reviews/pricebooks-cs
 ```
 
 The period command prints the actual dates and fails unless each fixture has both a started period and a period beginning today or later. At the recorder's apply checkpoint, go directly to invoice generation and reconcile Northfield's catalog-following line and Ridgeview's custom-priced line against that exact preview before any further import, withdrawal, or reactivation. Compare service-period dates, invoice line rates, quantities, and totals; the detailed steps and expected comparison are in `scripts/invoice-reconciliation.md` in the review fixture. The recorder no longer schedules a one-week reactivation ahead of invoice evidence. Live T18 and invoice evidence remain pending until Human Review records them against the pushed revision.
+
+## Repeatable local billing fixtures
+
+These wired-database runs are builder evidence from the app-server-off test harness; they do not replace the live Northfield/Ridgeview walkthrough above. Run on the reviewed branch with the app server stopped:
+
+```sh
+cd /home/robert/alga-copies/feature-pricebooks-csv-bulk-import-and-price-updates-for/server
+TZ=UTC TEST_DB_PORT=5474 TEST_DB_NAME=test_pricebooks npx vitest run src/test/infrastructure/billing/catalogPricing/catalogPriceResolution.test.ts --coverage.enabled=false
+TZ=Asia/Tokyo TEST_DB_PORT=5474 TEST_DB_NAME=test_pricebooks npx vitest run src/test/infrastructure/billing/catalogPricing/catalogPriceResolution.test.ts --coverage.enabled=false
+```
+
+The invoice-backed metered fixtures use USD and the February 2023 service period (`2023-02-01` through `2023-03-01`). The catalog-following lines seed one approved 60-minute ticket entry and four usage units. Preview reports hourly catalog `$100/hour → $120/hour` and usage catalog `$2/unit → $3/unit`, identifies the service period, and leaves monthly revenue unestimated because future activity is unknown. After publication, the invoice charges 1 hour at `$120` (`$120` total) and 4 units at `$3` (`$12` total). The preview also shows the configured `$160/hour` technician rate; the fixture's internal user does not match that category, so its invoice correctly uses the catalog rate.
+
+A separate hourly line has a configured `$175/hour` contract rate. Its preview classification is custom, the displayed rate stays `$175/hour` across a proposed catalog change, and its invoice remains `$175` for the 1-hour activity. A tiered usage line shows its configured `$1.50/unit` tier in the custom classification; the invoice covers four units for `$6` net after publication of a `$3/unit` catalog price. User-type selection is additionally exercised by the billing calculator regression; the database fixture cannot assign a `technician` value to `users.user_type` because that column only permits `internal` or `client`, so an invoice-backed matching technician user remains a live evidence gap.
+
+The fixed-price cadence fixture invoices January first, then previews the same effective date and selects February (`2023-02-01` through `2023-03-01`) as the first unbilled affected period. Publishing `$120` for February and invoicing the next arrears cycle charges `$120`; the January invoice remains `$100`.
+
+For ordinary catalog history, `pricebookCatalogPricing.integration.test.ts` calls `ServiceCatalogService.update` and `ProductCatalogService.update` through the REST service entry points. It confirms that a catalog edit appends today's row while older pricebook rows remain persisted. Human Review should repeat the service edit with the tenant's pricebook feature flag disabled, then inspect persisted old and new `service_prices` rows separately.

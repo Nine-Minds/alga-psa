@@ -70,6 +70,7 @@ export interface PriceBookImpactLine {
   servicePeriodEnd: string;
   reason: string | null;
   itemNames: string[];
+  rateImpacts?: Array<{ serviceName: string; rateUnit: 'hour' | 'unit'; currentRateMinor: number | null; newRateMinor: number | null; rateSource?: string; userTypeRates?: Array<{ userType: string; rateMinor: number }>; tierRates?: Array<{ minQuantity: number; maxQuantity: number | null; rateMinor: number }> }>;
 }
 
 export interface PriceBookImportPreview {
@@ -124,6 +125,15 @@ const toImpactLine = (row: any, nameOfService: (id: string) => string): PriceBoo
   servicePeriodEnd: row.servicePeriodEnd,
   reason: row.reason,
   itemNames: (row.serviceIds as string[]).map(nameOfService),
+  ...(Array.isArray(row.rateImpacts) ? { rateImpacts: row.rateImpacts.map((impact: any) => ({
+    serviceName: nameOfService(impact.serviceId),
+    rateUnit: impact.rateUnit,
+    currentRateMinor: impact.currentRateCents,
+    newRateMinor: impact.newRateCents,
+    ...(impact.rateSource ? { rateSource: impact.rateSource } : {}),
+    ...(Array.isArray(impact.userTypeRates) && impact.userTypeRates.length > 0 ? { userTypeRates: impact.userTypeRates.map((rate: any) => ({ userType: rate.userType, rateMinor: rate.rateCents })) } : {}),
+    ...(Array.isArray(impact.tierRates) && impact.tierRates.length > 0 ? { tierRates: impact.tierRates.map((tier: any) => ({ minQuantity: tier.minQuantity, maxQuantity: tier.maxQuantity, rateMinor: tier.rateCents })) } : {}),
+  })) } : {}),
 });
 
 /** Runs the dry run and returns the preview. It writes nothing outside staging. */

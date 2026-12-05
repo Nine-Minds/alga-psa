@@ -1990,9 +1990,11 @@ describe('Catalog price resolution – fixed path', () => {
     return { serviceId, contractLineId, contractId };
   }
 
-  const JAN_START = createTestDateISO({ year: 2023, month: 1, day: 1 });
-  const FEB_START = createTestDateISO({ year: 2023, month: 2, day: 1 });
-  const MAR_START = createTestDateISO({ year: 2023, month: 3, day: 1 });
+  // These are PostgreSQL calendar DATE fixtures, not instants. Keep them as
+  // date-only strings so PostgreSQL does not timezone-shift them on insertion.
+  const JAN_START = '2023-01-01';
+  const FEB_START = '2023-02-01';
+  const MAR_START = '2023-03-01';
   // `previewServicePriceChange` / `applyServicePriceChange` take a calendar date
   // (`YYYY-MM-DD`); `createTestDateISO` returns a full instant string.
   const FEB_PERIOD = FEB_START.slice(0, 10);
@@ -2091,7 +2093,7 @@ describe('Catalog price resolution – fixed path', () => {
     expect(february.subtotal).toBe(12000);
   });
 
-  it('T4: an already-invoiced period is untouched and the preview excludes it with a reason', async () => {
+  it('T4: an already-invoiced period is untouched and the preview continues to the next period', async () => {
     const { serviceId, contractLineId } = await seedInheritedLine('T4 Service', 10000, JAN_START);
 
     const january = await invoiceCycle(JAN_START, FEB_START);
@@ -2101,10 +2103,9 @@ describe('Catalog price resolution – fixed path', () => {
     if (!('willChange' in preview)) {
       throw new Error(`preview failed: ${JSON.stringify(preview)}`);
     }
-    expect(preview.willChange).toHaveLength(0);
-    const excluded = preview.excluded.find((row) => row.contractLineId === contractLineId);
-    expect(excluded).toBeDefined();
-    expect(excluded!.reason).toMatch(/invoiced/i);
+    expect(preview.willChange.find((row) => row.contractLineId === contractLineId)).toMatchObject({
+      servicePeriodStart: FEB_START.slice(0, 10), servicePeriodEnd: MAR_START.slice(0, 10), currentRateCents: 10000, newRateCents: 12000,
+    });
 
     // The generated invoice keeps its original amount.
     const items = await context.db('invoice_charges')
@@ -2128,10 +2129,9 @@ describe('Catalog price resolution – fixed path', () => {
     if (!('willChange' in preview)) {
       throw new Error(`preview failed: ${JSON.stringify(preview)}`);
     }
-    expect(preview.willChange).toHaveLength(0);
-    const excluded = preview.excluded.find((row) => row.contractLineId === contractLineId);
-    expect(excluded).toBeDefined();
-    expect(excluded!.reason).toMatch(/invoiced/i);
+    expect(preview.willChange.find((row) => row.contractLineId === contractLineId)).toMatchObject({
+      servicePeriodStart: FEB_START.slice(0, 10), servicePeriodEnd: MAR_START.slice(0, 10), currentRateCents: 10000, newRateCents: 12000,
+    });
   });
 
   it('T5: reset-to-standard clears the member snapshot and re-links the line to the catalog', async () => {
@@ -2925,7 +2925,7 @@ describe('Catalog price resolution – fixed path', () => {
     expect(byLine.get(unreviewed.contractLineId)).toBe('unreviewed');
   });
 
-  it('T10: an invoiced period is not re-rated by a price book and is listed as excluded', async () => {
+  it('T10: an invoiced period stays fixed and preview continues to the first unbilled period', async () => {
     const item = await seedInheritedLine('T10 invoiced', 10000, JAN_START);
     const january = await invoiceCycle(JAN_START, FEB_START);
     expect(january.subtotal).toBe(10000);
@@ -2934,11 +2934,151 @@ describe('Catalog price resolution – fixed path', () => {
       [{ serviceId: item.serviceId, currency: 'USD', newRateCents: 12000 }],
       JAN_START.slice(0, 10),
     );
-    expect(preview.willChange).toHaveLength(0);
-    expect(preview.excluded.find((row) => row.contractLineId === item.contractLineId)?.reason).toMatch(/invoiced/i);
+    const impact = preview.willChange.find((row) => row.contractLineId === item.contractLineId);
+    expect(impact).toMatchObject({ servicePeriodStart: FEB_START.slice(0, 10), servicePeriodEnd: MAR_START.slice(0, 10), currentRateCents: 10000, newRateCents: 12000 });
     const charges = await context.db('invoice_charges').where('invoice_id', january.invoice_id).select('net_amount');
     expect(parseInt(charges[0].net_amount)).toBe(10000);
+    await stampPriceBook(item.serviceId, 12000, JAN_START, await makeBook('T10 next period', JAN_START));
+    const february = await invoiceCycle(FEB_START, MAR_START);
+    expect(february.subtotal).toBe(12000);
   });
+
+  it('previews hourly and usage catalog rate impacts without inventing monthly revenue, then invoices the published rates', async () => {
+    const hourlyService = await createTestService(context, {
+      service_name: 'Pricebook hourly catalog rate', billing_method: 'hourly', default_rate: 10000,
+    });
+    const hourly = await createFixedPlanAssignment(context, hourlyService, {
+      planName: 'Pricebook hourly line', billingFrequency: 'monthly', billingTiming: 'arrears',
+      baseRateCents: 10000, quantity: 1, startDate: JAN_START,
+    });
+    const hourlyConfig = await context.db('contract_line_service_configuration')
+      .where({ tenant: context.tenantId, contract_line_id: hourly.contractLineId, service_id: hourlyService }).first('config_id');
+    await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: hourly.contractLineId }).update({ contract_line_type: 'Hourly' });
+    await context.db('contract_line_service_configuration').where({ tenant: context.tenantId, config_id: hourlyConfig.config_id }).update({ configuration_type: 'Hourly', custom_rate: null });
+    await context.db('contract_line_service_hourly_configs').insert({ tenant: context.tenantId, config_id: hourlyConfig.config_id, hourly_rate: 0, minimum_billable_time: 0, round_up_to_nearest: 0 });
+    await context.db('contract_line_service_hourly_config').insert({ tenant: context.tenantId, config_id: hourlyConfig.config_id, minimum_billable_time: 0, round_up_to_nearest: 0 });
+    await context.db('user_type_rates').insert({ tenant: context.tenantId, config_id: hourlyConfig.config_id, user_type: 'technician', rate: 16000 });
+    const ticketStatusId = (await context.db('statuses').where({ tenant: context.tenantId, status_type: 'ticket' }).first('status_id'))?.status_id;
+    const ticketId = await context.createEntity('tickets', {
+      title: 'Pricebook hourly activity', client_id: context.clientId, status_id: ticketStatusId,
+      ticket_number: `PB-${uuidv4().slice(0, 8)}`, entered_by: context.userId,
+      entered_at: '2023-02-15T09:00:00.000Z', updated_at: '2023-02-15T09:00:00.000Z',
+    }, 'ticket_id');
+    await context.db('time_entries').insert({
+      tenant: context.tenantId, entry_id: uuidv4(), user_id: context.userId,
+      start_time: '2023-02-15T10:00:00.000Z', end_time: '2023-02-15T11:00:00.000Z',
+      work_timezone: 'UTC', work_date: '2023-02-15', work_item_id: ticketId, work_item_type: 'ticket',
+      approval_status: 'APPROVED', service_id: hourlyService, billable_duration: 60,
+    });
+
+    const usageService = await createTestService(context, {
+      service_name: 'Pricebook usage catalog rate', billing_method: 'usage', default_rate: 200,
+    });
+    const usage = await createFixedPlanAssignment(context, usageService, {
+      planName: 'Pricebook usage line', billingFrequency: 'monthly', billingTiming: 'arrears',
+      baseRateCents: 200, quantity: 1, startDate: JAN_START,
+    });
+    const usageConfig = await context.db('contract_line_service_configuration')
+      .where({ tenant: context.tenantId, contract_line_id: usage.contractLineId, service_id: usageService }).first('config_id');
+    await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: usage.contractLineId }).update({ contract_line_type: 'Usage' });
+    await context.db('contract_line_service_configuration').where({ tenant: context.tenantId, config_id: usageConfig.config_id }).update({ configuration_type: 'Usage', custom_rate: null });
+    await context.db('contract_line_service_usage_config').insert({
+      tenant: context.tenantId, config_id: usageConfig.config_id, unit_of_measure: 'unit',
+      enable_tiered_pricing: false, minimum_usage: 0, base_rate: null,
+    });
+    await context.db('usage_tracking').insert({
+      tenant: context.tenantId, usage_id: uuidv4(), client_id: context.clientId, service_id: usageService,
+      usage_date: '2023-02-15', quantity: 4,
+    });
+
+    const overrideService = await createTestService(context, {
+      service_name: 'Pricebook hourly override', billing_method: 'hourly', default_rate: 9000,
+    });
+    const override = await createFixedPlanAssignment(context, overrideService, {
+      planName: 'Pricebook hourly override line', billingFrequency: 'monthly', billingTiming: 'arrears',
+      baseRateCents: 9000, quantity: 1, startDate: JAN_START,
+    });
+    const overrideConfig = await context.db('contract_line_service_configuration')
+      .where({ tenant: context.tenantId, contract_line_id: override.contractLineId, service_id: overrideService }).first('config_id');
+    await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: override.contractLineId }).update({ contract_line_type: 'Hourly' });
+    await context.db('contract_line_service_configuration').where({ tenant: context.tenantId, config_id: overrideConfig.config_id }).update({ configuration_type: 'Hourly', custom_rate: null });
+    await context.db('contract_line_service_hourly_configs').insert({ tenant: context.tenantId, config_id: overrideConfig.config_id, hourly_rate: 17500, minimum_billable_time: 0, round_up_to_nearest: 0 });
+    await context.db('contract_line_service_hourly_config').insert({ tenant: context.tenantId, config_id: overrideConfig.config_id, minimum_billable_time: 0, round_up_to_nearest: 0 });
+    await context.db('time_entries').insert({
+      tenant: context.tenantId, entry_id: uuidv4(), user_id: context.userId,
+      start_time: '2023-02-16T10:00:00.000Z', end_time: '2023-02-16T11:00:00.000Z',
+      work_timezone: 'UTC', work_date: '2023-02-16', work_item_id: ticketId, work_item_type: 'ticket',
+      approval_status: 'APPROVED', service_id: overrideService, billable_duration: 60,
+    });
+
+    const tieredService = await createTestService(context, {
+      service_name: 'Pricebook usage tiered rate', billing_method: 'usage', default_rate: 200,
+    });
+    const tiered = await createFixedPlanAssignment(context, tieredService, {
+      planName: 'Pricebook usage tiered line', billingFrequency: 'monthly', billingTiming: 'arrears',
+      baseRateCents: 200, quantity: 1, startDate: JAN_START,
+    });
+    const tieredConfig = await context.db('contract_line_service_configuration')
+      .where({ tenant: context.tenantId, contract_line_id: tiered.contractLineId, service_id: tieredService }).first('config_id');
+    await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: tiered.contractLineId }).update({ contract_line_type: 'Usage' });
+    await context.db('contract_line_service_configuration').where({ tenant: context.tenantId, config_id: tieredConfig.config_id }).update({ configuration_type: 'Usage', custom_rate: null });
+    await context.db('contract_line_service_usage_config').insert({
+      tenant: context.tenantId, config_id: tieredConfig.config_id, unit_of_measure: 'unit',
+      enable_tiered_pricing: true, minimum_usage: 0, base_rate: null,
+    });
+    await context.db('contract_line_service_rate_tiers').insert({
+      tenant: context.tenantId, config_id: tieredConfig.config_id, min_quantity: 0, max_quantity: 10, rate: 150,
+    });
+    await context.db('usage_tracking').insert({
+      tenant: context.tenantId, usage_id: uuidv4(), client_id: context.clientId, service_id: tieredService,
+      usage_date: '2023-02-15', quantity: 4,
+    });
+
+    await materializeRecurringServicePeriods(context, hourly.contractLineId);
+    await materializeRecurringServicePeriods(context, usage.contractLineId);
+    await materializeRecurringServicePeriods(context, override.contractLineId);
+    await materializeRecurringServicePeriods(context, tiered.contractLineId);
+
+    const proposed = [
+      { serviceId: hourlyService, currency: 'USD', newRateCents: 12000 },
+      { serviceId: usageService, currency: 'USD', newRateCents: 300 },
+      { serviceId: overrideService, currency: 'USD', newRateCents: 11000 },
+      { serviceId: tieredService, currency: 'USD', newRateCents: 300 },
+    ];
+    const preview = await previewCatalogPriceChanges(context.db, context.tenantId, proposed, FEB_START.slice(0, 10));
+    const hourlyImpact = preview.willChange.find((row) => row.contractLineId === hourly.contractLineId);
+    const usageImpact = preview.willChange.find((row) => row.contractLineId === usage.contractLineId);
+    if (!hourlyImpact || !usageImpact) throw new Error(`metered preview: ${JSON.stringify(preview)}`);
+    expect(hourlyImpact?.rateImpacts).toEqual([{ serviceId: hourlyService, rateUnit: 'hour', currentRateCents: 10000, newRateCents: 12000, rateSource: 'catalog rate', userTypeRates: [{ userType: 'technician', rateCents: 16000 }] }]);
+    expect(usageImpact?.rateImpacts).toEqual([{ serviceId: usageService, rateUnit: 'unit', currentRateCents: 200, newRateCents: 300, rateSource: 'catalog rate' }]);
+    expect(hourlyImpact?.reason).toContain('Activity quantity is not yet available');
+    expect(usageImpact?.reason).toContain('2023-02-01 through 2023-03-01');
+    const overrideImpact = preview.custom.find((row) => row.contractLineId === override.contractLineId);
+    expect(overrideImpact?.rateImpacts).toEqual([{ serviceId: overrideService, rateUnit: 'hour', currentRateCents: 17500, newRateCents: 17500, rateSource: 'contract override' }]);
+    const tieredImpact = preview.custom.find((row) => row.contractLineId === tiered.contractLineId);
+    expect(tieredImpact?.rateImpacts).toEqual([{ serviceId: tieredService, rateUnit: 'unit', currentRateCents: null, newRateCents: null, rateSource: 'configured usage tiers', tierRates: [{ minQuantity: 0, maxQuantity: 10, rateCents: 150 }] }]);
+    expect(preview.totalMonthlyDeltaByCurrency).toEqual({});
+
+    const book = await makeBook('Metered rate update', FEB_START);
+    await stampPriceBook(hourlyService, 12000, FEB_START, book);
+    await stampPriceBook(usageService, 300, FEB_START, book);
+    await stampPriceBook(overrideService, 11000, FEB_START, book);
+    await stampPriceBook(tieredService, 300, FEB_START, book);
+    const aprilStart = createTestDateISO({ year: 2023, month: 4, day: 1 });
+    const invoice = await invoiceCycle(MAR_START, aprilStart);
+    if (!('invoice_id' in invoice)) throw new Error(`metered invoice: ${JSON.stringify(invoice)}`);
+    const charges = await context.db('invoice_charges').where({ tenant: context.tenantId, invoice_id: invoice.invoice_id }).select('description', 'quantity', 'unit_price', 'net_amount');
+    const hourlyCharge = charges.find((charge: any) => charge.description?.includes('Pricebook hourly catalog rate'));
+    const usageCharge = charges.find((charge: any) => charge.description?.includes('Pricebook usage catalog rate'));
+    expect([Number(hourlyCharge?.quantity), Number(hourlyCharge?.unit_price), Number(hourlyCharge?.net_amount)]).toEqual([1, 12000, 12000]);
+    expect([Number(usageCharge?.quantity), Number(usageCharge?.unit_price), Number(usageCharge?.net_amount)]).toEqual([4, 300, 1200]);
+    const overrideCharge = charges.find((charge: any) => charge.description?.includes('Pricebook hourly override'));
+    const tieredCharge = charges.find((charge: any) => charge.description?.includes('Pricebook usage tiered rate'));
+    expect([Number(overrideCharge?.quantity), Number(overrideCharge?.unit_price), Number(overrideCharge?.net_amount)]).toEqual([1, 17500, 17500]);
+    // Tiered usage persists the blended invoice unit price, while the report
+    // carries the actual configured tier rate and quantity behind the amount.
+    expect([Number(tieredCharge?.quantity), Number(tieredCharge?.unit_price), Number(tieredCharge?.net_amount)]).toEqual([4, 300, 600]);
+  }, 120000);
 
   it('previews and bills the next price book period when it starts at the prior invoice period end', async () => {
     const item = await seedInheritedLine('Price book after a billed period', 10000, JAN_START);
