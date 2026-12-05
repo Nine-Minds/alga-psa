@@ -23,6 +23,7 @@ import type { HuduErrorKind } from './huduClient';
 import type { HuduAsset } from './contracts';
 import {
   getHuduAssetLayoutTypeMap,
+  isLayoutContactDesignated,
   isLayoutExcluded,
   resolveAssetTypeForLayout,
 } from './assetLayoutMap';
@@ -43,6 +44,7 @@ export type HuduAssetImportErrorCode =
   | 'hudu_asset_not_found'
   | 'hudu_asset_already_mapped'
   | 'layout_excluded'
+  | 'layout_contacts'
   | 'serial_conflict'
   | 'fetch_failed'
   | 'rate_limited'
@@ -200,6 +202,18 @@ export async function importHuduAssetCore(
       code: 'layout_excluded',
     };
   }
+  // Phase 3: a contacts-designated layout holds People, not devices — the
+  // contact sync owns it, so the asset import must never create a device here.
+  if (
+    huduAsset.asset_layout_id != null &&
+    isLayoutContactDesignated(layoutMap, huduAsset.asset_layout_id)
+  ) {
+    return {
+      success: false,
+      error: `Hudu asset ${huduAsset.id} belongs to a layout imported as contacts.`,
+      code: 'layout_contacts',
+    };
+  }
 
   // F261: a tenant-wide serial collision fails typed before anything is created.
   const serialConflict = await findSerialConflict(knex, tenant, huduAsset.primary_serial);
@@ -350,8 +364,15 @@ export async function importUnmatchedHuduAssetsCore(
   );
 
   const layoutMap = await getHuduAssetLayoutTypeMap(knex, tenant);
+  // Excluded AND contacts-designated layouts are both skipped (counted): the
+  // first by the admin's choice, the second because the contact sync owns it.
   const importable = unmatched.filter(
-    (asset) => !(asset.asset_layout_id != null && isLayoutExcluded(layoutMap, asset.asset_layout_id))
+    (asset) =>
+      asset.asset_layout_id == null ||
+      !(
+        isLayoutExcluded(layoutMap, asset.asset_layout_id) ||
+        isLayoutContactDesignated(layoutMap, asset.asset_layout_id)
+      )
   );
   summary.skipped = unmatched.length - importable.length;
 
