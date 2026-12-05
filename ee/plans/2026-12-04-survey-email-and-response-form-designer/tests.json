@@ -232,5 +232,23 @@
     ],
     "implemented": true,
     "description": "server/src/test/unit/product/{readAuthorizationCoverage,permissionCoverage}.contract.test.ts pass with no new pinned entry and no stale one, and packages/user-composition/src/hooks/useDesignerFocusPreference.test.tsx pins the designer key list including survey_response_form"
+  },
+  {
+    "id": "T025",
+    "commitGroup": "designer-response-page",
+    "featureIds": [
+      "F040"
+    ],
+    "implemented": true,
+    "description": "server/src/components/forms/builder/ratingDefaultLabels.test.ts: every route that mounts the shared builder — /msp/service-requests/form-builder and /msp/surveys/settings/<id>/form — resolves DESIGNER_I18N_NAMESPACE through getNamespacesForRoute, so the pack the designer reads is awaited and embedded rather than fetched after first paint"
+  },
+  {
+    "id": "T026",
+    "commitGroup": "designer-response-page",
+    "featureIds": [
+      "F041"
+    ],
+    "implemented": true,
+    "description": "packages/surveys/src/components/surveyTemplateDefects.test.tsx: with the permission the template screen links to the designer; without it the screen names who can change the form and offers no link; while the answer is in flight the control is disabled and is not a link; and a brand-new template never probes at all"
   }
 ]

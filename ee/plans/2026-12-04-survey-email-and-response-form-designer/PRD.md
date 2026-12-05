@@ -481,3 +481,28 @@ plan's wording had to be resolved one way or the other. Nothing here reopens a c
   existing service-request suites and e2e selectors address by name, so renaming ~60 of them inside
   the shared builder is a change of its own rather than part of this card. Noted as debt: nothing a
   user sees, and the shared builder is one component with one id vocabulary.
+- **The designer route declares the designer's namespace (review finding).** The survey builder host
+  reads its copy from `msp/service-requests` — one designer, one id and copy vocabulary — but
+  `ROUTE_NAMESPACES` only named `msp/surveys` for `/msp/surveys`. `I18nProvider` awaits exactly the
+  namespaces that map answers and `preloadLocaleResources` embeds the same set, so the pack was not in
+  memory at first paint: 82 of the designer's 117 `t()` calls carry no `defaultValue`, and inside that
+  window `ratingDefaultLabelFrom` resolved to nothing, so a rating block added in those first moments
+  stored *English* score labels — exactly the defect the author-language work above exists to prevent.
+  A `/msp/surveys/settings` entry carrying `msp/service-requests` closes it (longest-prefix match
+  covers `/msp/surveys/settings/<id>/form`), the host now names the namespace through the exported
+  `DESIGNER_I18N_NAMESPACE` instead of a second literal, and `ratingDefaultLabels.test.ts` asserts
+  that every route which mounts the builder preloads it.
+- **The designer's permission is asked before it is offered (review finding).** The new form actions
+  require `settings` read/update, which is narrower than the module around them: the rest of surveys —
+  `createSurveyTemplate`, `updateSurveyTemplate`, the nav entry, the settings screen — reaches tenant
+  rows with no check at all, each a pinned pre-S20 gap, and `settings` is granted to the MSP Admin role
+  only. Dropping the check to match was tried and refused by the S20 contract, which will not let the
+  pinned list grow, so the check stays: a survey form is a settings surface and asks what every other
+  settings screen asks. What was wrong was the offer — "Design form" was rendered unconditionally on a
+  screen that no longer edits the question anywhere else, so a non-Admin met a refusal from a button
+  they had been invited to press. `canDesignSurveyFormAction` (a question about the caller; it reads no
+  tenant data) now answers first: the link appears only for a user who can use it, a user who cannot is
+  told who can, and while the answer is in flight the control is disabled rather than misleading. A
+  probe that cannot answer shows the link, so a transport failure never hides a capability. Closing the
+  module-wide gap — so that configuring a survey is one authority end to end — is a deliberate
+  authorization change and belongs to its own card.

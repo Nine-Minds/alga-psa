@@ -367,5 +367,24 @@
     ],
     "implemented": true,
     "description": "Localization is not the caller's data read: packages/ui/src/lib/i18n/serverOnly.ts joins OPAQUE_FILES in the read/permission coverage contracts (its chain reads user_preferences, clients.properties.defaultLocale and tenant_settings only to pick a language and can return nothing but a t), and the 13 read-coverage plus 4 permission-coverage pins whose only violation was that chain are deleted. Also: the designer's left-tab preference survives the engine move (legacy storage key read as a fallback), the question-distribution count has plural forms in all 9 locales, and seed.ts no longer calls rating_scale available-unused now that the compact legend prints it"
+  },
+  {
+    "id": "F040",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B11",
+      "B1"
+    ],
+    "implemented": true,
+    "description": "The survey designer route preloads the namespace it reads: ROUTE_NAMESPACES gains '/msp/surveys/settings' carrying msp/service-requests (longest-prefix match covers /msp/surveys/settings/<id>/form), so I18nProvider awaits the designer's pack and preloadLocaleResources embeds it instead of the first paint showing raw keys for the 82 t() calls with no defaultValue — and so ratingDefaultLabelFrom cannot resolve to nothing and store English score labels for a rating block added in that window. SurveyFormBuilder names the namespace through the exported DESIGNER_I18N_NAMESPACE rather than a second literal"
+  },
+  {
+    "id": "F041",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B10"
+    ],
+    "implemented": true,
+    "description": "The template screen asks whether the designer would open before offering it: canDesignSurveyFormAction (packages/surveys/src/actions/surveyFormActions.ts — a question about the caller, reading no tenant data) reports whether the caller holds settings:update, and TemplateForm shows the 'Design form' link only then, a localized line naming who can otherwise, and a disabled control while the answer is in flight. The form actions keep their settings read/update checks — the S20 contract forbids a new action joining the pinned no-check list — so what is fixed is the unconditional offer that refused a non-Admin on a screen that no longer edits the question anywhere else. A probe that cannot answer shows the link, so a transport failure never hides a capability"
   }
 ]
