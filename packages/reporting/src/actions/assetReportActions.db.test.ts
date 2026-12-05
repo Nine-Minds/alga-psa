@@ -251,6 +251,11 @@ describe('warranty aging report', () => {
     const refused = await getWarrantyAgingReport() as { permissionError?: string };
     expect(refused.permissionError).toContain('plan or higher');
 
+    // The floor is the lowest tier actually sold, so retired `solo` is below it.
+    holder.tier = 'solo';
+    const refusedSolo = await getWarrantyAgingReport() as { permissionError?: string };
+    expect(refusedSolo.permissionError).toContain('plan or higher');
+
     holder.tier = WARRANTY_AGING_MINIMUM_TIER;
     expect(unwrap(await getWarrantyAgingReport()).summary.withWarranty).toBe(1);
   });

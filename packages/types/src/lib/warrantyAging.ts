@@ -54,8 +54,13 @@ export const WARRANTY_AGING_BUCKET_MAX_DAYS: Readonly<Record<Exclude<WarrantyAgi
  * The tier the warranty aging report needs. Imported by both the MSP hub entry
  * (`minimumTier`) and the action that enforces it, so the card a tenant sees
  * and the refusal the server gives can never drift apart.
+ *
+ * `pro`, not the `solo` the older hub entries carry: solo is retired plumbing
+ * nothing is sold on, so the paid floor for a new gate is the lowest tier that
+ * is actually sold. Behaviour is the same for every tenant today — no tenant
+ * sits on `plan='solo'`, and `essentials` is refused either way.
  */
-export const WARRANTY_AGING_MINIMUM_TIER: TenantTier = 'solo';
+export const WARRANTY_AGING_MINIMUM_TIER: TenantTier = 'pro';
 
 const MS_PER_DAY = 86_400_000;
 

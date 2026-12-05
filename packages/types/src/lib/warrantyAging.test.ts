@@ -72,6 +72,7 @@ describe('warranty aging buckets', () => {
   });
 
   it('carries the tier the hub entry and the action both read', () => {
-    expect(WARRANTY_AGING_MINIMUM_TIER).toBe('solo');
+    // A new gate floors at the lowest tier that is sold; solo is retired.
+    expect(WARRANTY_AGING_MINIMUM_TIER).toBe('pro');
   });
 });
