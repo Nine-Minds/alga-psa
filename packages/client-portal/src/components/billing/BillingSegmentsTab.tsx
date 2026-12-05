@@ -1,10 +1,14 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, Download } from 'lucide-react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Label } from '@alga-psa/ui/components/Label';
+import { PrintButton } from '@alga-psa/ui/components/PrintButton';
+import { PrintableDetailHeader } from '@alga-psa/ui/components/PrintableDetailHeader';
+import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -12,7 +16,9 @@ import {
   getPortalSpendByBillingProfile,
   type PortalSegmentChargeRow,
   type PortalSegmentSpend,
+  type PortalSegmentSpendRow,
 } from '../../actions/client-portal-actions/client-billing-segments';
+import { csvFilename, downloadCsv, segmentsCsv } from './usageExportCsv';
 
 /**
  * Organisation-wide spend with a per-segment breakdown (F071, F072, F073).
@@ -33,6 +39,7 @@ const ALL_SEGMENTS = '__all__';
 interface BillingSegmentsTabProps {
   formatCurrency: (amount: number, currencyCode?: string) => string;
   formatDate: (value: string) => string;
+  clientName?: string;
 }
 
 function lastTwelveMonths(): { start: string; end: string } {
@@ -45,7 +52,7 @@ function lastTwelveMonths(): { start: string; end: string } {
   };
 }
 
-export function BillingSegmentsTab({ formatCurrency, formatDate }: BillingSegmentsTabProps) {
+export function BillingSegmentsTab({ formatCurrency, formatDate, clientName }: BillingSegmentsTabProps) {
   const { t } = useTranslation('client-portal');
   const [period] = useState(() => lastTwelveMonths());
   const [spend, setSpend] = useState<PortalSegmentSpend | null>(null);
@@ -123,6 +130,75 @@ export function BillingSegmentsTab({ formatCurrency, formatDate }: BillingSegmen
     return spend.rows.filter((row) => row.billingProfileId === selectedSegment);
   }, [spend, selectedSegment]);
 
+  // Only the drill-down the reader has open belongs in the export; the closed
+  // segments are rows on screen, not charge lists.
+  const openCharges = selectedSegment === ALL_SEGMENTS ? [] : charges;
+
+  const handleExportCsv = useCallback(() => {
+    downloadCsv(
+      csvFilename('billing-by-segment', period.start, period.end),
+      segmentsCsv(
+        {
+          rows: visibleRows,
+          organizationTotal: spend?.organizationTotal ?? 0,
+          currencyCode: currency,
+          charges: openCharges,
+        },
+        t,
+      ),
+    );
+  }, [visibleRows, spend, currency, openCharges, period, t]);
+
+  const periodLabel = t('billing.segments.periodLabel', {
+    start: formatDate(period.start),
+    end: formatDate(period.end),
+    defaultValue: '{{start}} to {{end}}',
+  });
+
+  const spendPrintColumns: PrintableTableColumn<PortalSegmentSpendRow>[] = [
+    {
+      key: 'name',
+      header: t('billing.segments.columns.segment', { defaultValue: 'Segment' }),
+      render: (row) => row.name,
+    },
+    {
+      key: 'total',
+      header: t('billing.segments.columns.total', { defaultValue: 'Total' }),
+      render: (row) => money(row.total),
+    },
+    {
+      key: 'share',
+      header: t('billing.segments.columns.share', { defaultValue: 'Share %' }),
+      render: (row) =>
+        spend && spend.organizationTotal > 0
+          ? `${Math.round((row.total / spend.organizationTotal) * 100)}%`
+          : '',
+    },
+  ];
+
+  const chargePrintColumns: PrintableTableColumn<PortalSegmentChargeRow>[] = [
+    {
+      key: 'description',
+      header: t('billing.segments.columns.description', { defaultValue: 'Description' }),
+      render: (row) => row.description ?? '',
+    },
+    {
+      key: 'invoiceNumber',
+      header: t('billing.segments.columns.invoiceNumber', { defaultValue: 'Invoice number' }),
+      render: (row) => row.invoiceNumber ?? '',
+    },
+    {
+      key: 'invoiceDate',
+      header: t('billing.segments.columns.invoiceDate', { defaultValue: 'Invoice date' }),
+      render: (row) => (row.invoiceDate ? formatDate(row.invoiceDate) : ''),
+    },
+    {
+      key: 'amount',
+      header: t('billing.segments.columns.amount', { defaultValue: 'Amount' }),
+      render: (row) => money(row.netAmount),
+    },
+  ];
+
   if (isLoading) {
     return <Skeleton className="h-48 w-full" />;
   }
@@ -146,16 +222,28 @@ export function BillingSegmentsTab({ formatCurrency, formatDate }: BillingSegmen
               })}
             </p>
           </div>
-          <div className="w-64">
-            <Label htmlFor="portal-segment-select">
-              {t('billing.segments.selectorLabel', { defaultValue: 'Show' })}
-            </Label>
-            <CustomSelect
-              id="portal-segment-select"
-              value={selectedSegment}
-              onValueChange={setSelectedSegment}
-              options={options}
-            />
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="w-64">
+              <Label htmlFor="portal-segment-select">
+                {t('billing.segments.selectorLabel', { defaultValue: 'Show' })}
+              </Label>
+              <CustomSelect
+                id="portal-segment-select"
+                value={selectedSegment}
+                onValueChange={setSelectedSegment}
+                options={options}
+              />
+            </div>
+            <Button
+              id="export-segments-csv-button"
+              variant="outline"
+              disabled={visibleRows.length === 0}
+              onClick={handleExportCsv}
+            >
+              <Download className="h-4 w-4 mr-2" />
+              {t('billing.export.csv', { defaultValue: 'Export CSV' })}
+            </Button>
+            <PrintButton id="print-segments-button" variant="outline" />
           </div>
         </div>
 
@@ -233,6 +321,40 @@ export function BillingSegmentsTab({ formatCurrency, formatDate }: BillingSegmen
           )}
         </Card>
       )}
+
+      {/* Print view: the same breakdown without the selector or the portal
+          chrome, headed by who and when it is for. */}
+      <div className="app-print-root app-print-only">
+        <PrintableDetailHeader
+          title={t('billing.segments.title', { defaultValue: 'Billing by segment' })}
+          fields={[
+            { label: t('billing.export.client', { defaultValue: 'Client' }), value: clientName },
+            { label: t('billing.export.period', { defaultValue: 'Period' }), value: periodLabel },
+            {
+              label: t('billing.segments.organizationTotalLabel', {
+                defaultValue: 'Total across your organisation',
+              }),
+              value: money(spend?.organizationTotal ?? 0),
+            },
+          ]}
+        />
+        <PrintableTable
+          rows={visibleRows}
+          columns={spendPrintColumns}
+          getRowKey={(row) => row.billingProfileId}
+          emptyMessage={t('billing.segments.empty', {
+            defaultValue: 'No billed charges in this period.',
+          })}
+        />
+        {openCharges.length > 0 && (
+          <PrintableTable
+            title={t('billing.segments.chargesTitle', { defaultValue: 'Charges in this segment' })}
+            rows={openCharges}
+            columns={chargePrintColumns}
+            getRowKey={(row) => row.itemId}
+          />
+        )}
+      </div>
     </div>
   );
 }

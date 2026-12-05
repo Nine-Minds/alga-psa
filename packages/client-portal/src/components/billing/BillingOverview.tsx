@@ -7,6 +7,7 @@ import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useSearchParams } from 'next/navigation';
 import { CustomTabs, TabContent } from '@alga-psa/ui/components/CustomTabs';
 import {
+  getClientClient,
   getClientContractLine,
   getClientInvoices,
   getClientQuotes,
@@ -218,6 +219,23 @@ export default function BillingOverview() {
       })
       .catch(() => {
         // The notice is best-effort; billing renders without it.
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Who the exported and printed usage figures belong to. Best-effort: the
+  // tabs render without it, the printed header simply drops the field.
+  const [clientName, setClientName] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    let isMounted = true;
+    getClientClient()
+      .then((client) => {
+        if (isMounted && client?.client_name) setClientName(client.client_name);
+      })
+      .catch(() => {
+        // Name is decoration on the export header, never a blocker.
       });
     return () => {
       isMounted = false;
@@ -549,7 +567,11 @@ export default function BillingOverview() {
         label: t('tabs.segments', { defaultValue: 'By segment' }),
         content: (
           <div id="segments-tab">
-            <BillingSegmentsTab formatCurrency={formatCurrency} formatDate={formatDate} />
+            <BillingSegmentsTab
+              formatCurrency={formatCurrency}
+              formatDate={formatDate}
+              clientName={clientName}
+            />
           </div>
         ),
       });
@@ -567,6 +589,7 @@ export default function BillingOverview() {
               isHoursLoading={isHoursLoading}
               dateRange={dateRange}
               handleDateRangeChange={handleDateRangeChange}
+              clientName={clientName}
             />
           </div>
         ),
@@ -585,6 +608,7 @@ export default function BillingOverview() {
               isBucketHistoryLoading={isBucketHistoryLoading}
               dateRange={dateRange}
               handleDateRangeChange={handleDateRangeChange}
+              clientName={clientName}
             />
           </div>
         ),
@@ -593,6 +617,7 @@ export default function BillingOverview() {
     
     return tabsArray;
   }, [
+    clientName,
     contractLine,
     invoices,
     bucketUsage,
