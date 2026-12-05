@@ -16,8 +16,10 @@
  * that are explicitly service-period aware.
  */
 
+import type { Knex } from 'knex';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { BaseService, ServiceContext, ListResult, tenantDb } from '@alga-psa/db';
+import { resolveReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
 import { withTransaction } from '@alga-psa/db';
 import { ListOptions } from '../controllers/types';
 import {
@@ -1360,7 +1362,17 @@ export class FinancialService extends BaseService<ITransaction> {
   }
 
   /**
-   * Generate aging report for outstanding invoices
+   * Generate aging report for outstanding invoices.
+   *
+   * "Outstanding" is the one definition the whole product ages on (see
+   * `shared/billingClients/billingProfileAr.ts`): a finalized, non-prepayment
+   * invoice whose total, less applied credit and less completed payments, is
+   * still above zero. Reading `status IN ('sent','overdue')` and ignoring
+   * payments reported money as owed that had already been paid, which is not a
+   * number a collector can act on. An unreadable due date is treated as
+   * current rather than as 90+ days overdue: `invoices.due_date` is NOT NULL
+   * today, so this only guards against the date arithmetic on a null silently
+   * becoming an accusation.
    */
   async getAgingReport(
     clientId?: string,
@@ -1369,7 +1381,7 @@ export class FinancialService extends BaseService<ITransaction> {
     if (context) {
       await this.validatePermissions('read', 'financial_report', context);
     }
-    
+
     const { knex, tenant: defaultTenant } = await this.getKnex();
     const tenant = context?.tenant || defaultTenant;
     const reportDate = new Date().toISOString();
@@ -1378,15 +1390,42 @@ export class FinancialService extends BaseService<ITransaction> {
     const scopedDb = tenantDb(knex, tenant);
     let query = scopedDb.table('invoices as i');
     query = scopedDb.tenantJoin(query, 'clients as c', 'i.client_id', 'c.client_id')
-      .whereIn('i.status', ['sent', 'overdue']);
+      .whereNotNull('i.finalized_at')
+      .andWhere(function nonPrepayment(this: Knex.QueryBuilder) {
+        this.whereNull('i.is_prepayment').orWhere('i.is_prepayment', false);
+      });
 
     if (clientId) {
       query = query.where('i.client_id', clientId);
     }
 
+    // A client-restricted caller (bundle rule) sees their own clients' receivables
+    // only, and asking about a client outside that set is refused rather than
+    // answered with an empty report. An API key resolves to its owning user, so
+    // the same rule applies to key traffic.
+    const caller = context?.user ?? (context?.userId ? { user_id: context.userId, tenant } : null);
+    if (caller) {
+      const scope = await resolveReportClientScope(knex, { tenant, user: caller as any });
+      if (scope.narrowed) {
+        const narrowed = scope.narrowTable(query, 'invoices as i');
+        if (narrowed.ok === false) {
+          throw new ForbiddenError('Permission denied: this report cannot be limited to your clients');
+        }
+        if (clientId && !(await scope.permitsClient(knex, tenant, clientId))) {
+          throw new ForbiddenError('Permission denied: Cannot read this client');
+        }
+      }
+    }
+
     const invoices = await query.select(
       'i.*',
       'c.client_name'
+    );
+
+    const paidByInvoice = await this.completedPaymentsByInvoice(
+      knex,
+      tenant,
+      invoices.map((invoice: any) => invoice.invoice_id)
     );
 
     // Group by client and calculate aging buckets
@@ -1402,9 +1441,17 @@ export class FinancialService extends BaseService<ITransaction> {
     }>();
 
     for (const invoice of invoices) {
-      const dueDate = new Date(invoice.due_date);
-      const daysPastDue = Math.floor((now.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
-      const amount = invoice.total_amount - (invoice.credit_applied || 0);
+      const amount =
+        Number(invoice.total_amount ?? 0) -
+        Number(invoice.credit_applied ?? 0) -
+        (paidByInvoice.get(invoice.invoice_id) ?? 0);
+      if (amount <= 0) continue;
+
+      // No due date was never asked for by a date, so it is current.
+      const dueDate = invoice.due_date ? new Date(invoice.due_date) : null;
+      const daysPastDue = dueDate && Number.isFinite(dueDate.getTime())
+        ? Math.floor((now.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24))
+        : 0;
 
       if (!clientAging.has(invoice.client_id)) {
         clientAging.set(invoice.client_id, {
@@ -1465,6 +1512,37 @@ export class FinancialService extends BaseService<ITransaction> {
         }
       ] : []
     };
+  }
+
+  /**
+   * Completed payments per invoice, in cents. Read keyed by the invoice ids the
+   * caller's (already client-narrowed) query admitted, so no payment row is
+   * read for an invoice the caller may not see.
+   */
+  private async completedPaymentsByInvoice(
+    knex: Knex,
+    tenant: string,
+    invoiceIds: string[]
+  ): Promise<Map<string, number>> {
+    const paid = new Map<string, number>();
+    const ids = invoiceIds.filter(Boolean);
+    if (ids.length === 0) return paid;
+
+    const CHUNK = 1000;
+    for (let index = 0; index < ids.length; index += CHUNK) {
+      const rows = await tenantDb(knex, tenant)
+        .table('invoice_payments')
+        .whereIn('invoice_id', ids.slice(index, index + CHUNK))
+        .where('status', 'completed')
+        .groupBy('invoice_id')
+        .select('invoice_id')
+        .sum({ paid_amount: 'amount' }) as Array<{ invoice_id: string; paid_amount: string | number | null }>;
+      for (const row of rows) {
+        paid.set(row.invoice_id, (paid.get(row.invoice_id) ?? 0) + Number(row.paid_amount ?? 0));
+      }
+    }
+
+    return paid;
   }
 
   /**

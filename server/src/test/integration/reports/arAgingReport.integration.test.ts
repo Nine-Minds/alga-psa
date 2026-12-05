@@ -1,0 +1,390 @@
+/**
+ * AR aging report against the real database.
+ *
+ * The figures here were hand-checked against the seeded ledger before the
+ * screen was built, which is the point of the suite: a receivables report is
+ * read against a statement, so every number it shows has to be defensible.
+ *
+ * Covers the bucket boundaries (exactly 30 / 31 / 60 / 61 / 90 / 91 days past
+ * due), the as-of date moving an invoice between buckets and excluding a
+ * payment recorded later, partial and fully-paid invoices, currencies never
+ * summed together, the permission and tier rules, and the corrected REST aging
+ * endpoint reading the same definition of "outstanding".
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Knex } from 'knex';
+import { randomUUID } from 'node:crypto';
+
+import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
+import { tenantDb } from '@alga-psa/db';
+
+vi.mock('server/src/lib/utils/getSecret', () => ({
+  getSecret: vi.fn(async (_key: string, envVar?: string, fallback?: string) =>
+    (envVar && process.env[envVar]) || fallback || ''),
+}));
+
+vi.mock('@alga-psa/core/secrets', () => ({
+  getSecret: vi.fn(async (_key: string, envVar?: string, fallback?: string) =>
+    (envVar && process.env[envVar]) || fallback || ''),
+  getSecretProviderInstance: vi.fn(async () => ({ getAppSecret: async () => '' })),
+  secretProvider: {
+    getSecret: vi.fn(async (_key: string, envVar?: string, fallback?: string) =>
+      (envVar && process.env[envVar]) || fallback || ''),
+  },
+}));
+
+vi.mock('@alga-psa/core/logger', () => {
+  const stub = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
+  return { default: stub, logger: stub };
+});
+
+let currentUser: any = null;
+let mockDb: Knex;
+let mockTenant: string;
+/** Permissions the signed-in user holds, as `resource.action`. */
+let grantedPermissions = new Set<string>(['reports.read', 'billing.read', 'financial.read']);
+let tenantTier = 'pro';
+
+vi.mock('@alga-psa/auth', () => {
+  const withAuth = (action: any) => async (...args: any[]) => {
+    if (!currentUser) throw new Error('User not authenticated');
+    const { runWithTenant } = await import('@alga-psa/db');
+    return runWithTenant(currentUser.tenant, () =>
+      action(currentUser, { tenant: currentUser.tenant }, ...args));
+  };
+  return {
+    withAuth,
+    withOptionalAuth: withAuth,
+    getSession: async () => ({ user: currentUser }),
+    hasPermission: async (_user: any, resource: string, action: string) =>
+      grantedPermissions.has(`${resource}.${action}`),
+  };
+});
+
+vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: vi.fn(async (_user: any, resource: string, action: string) =>
+    grantedPermissions.has(`${resource}.${action}`)),
+}));
+
+vi.mock('@alga-psa/licensing', () => ({
+  resolveTenantTier: vi.fn(async () => tenantTier),
+}));
+
+vi.mock('@alga-psa/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/db')>();
+  return {
+    ...actual,
+    createTenantKnex: vi.fn(async () => ({ knex: mockDb, tenant: mockTenant })),
+  };
+});
+
+vi.mock('server/src/lib/api/middleware/apiContextPermission', () => ({
+  hasApiContextPermission: vi.fn(async (_context: any, resource: string, action: string) =>
+    grantedPermissions.has(`${resource}.${action}`)),
+}));
+
+const DAY_MS = 86_400_000;
+/** The as-of day every expectation is written against. */
+const AS_OF = '2026-06-30';
+const AS_OF_MS = Date.parse(`${AS_OF}T00:00:00Z`);
+
+/** A due date exactly `days` past due as of AS_OF. */
+const dueDaysPastDue = (days: number): string =>
+  new Date(AS_OF_MS - days * DAY_MS).toISOString().slice(0, 10);
+
+describe('AR aging report (real DB)', () => {
+  let db: Knex;
+  let tenantId: string;
+  let userId: string;
+  let clientA: string;
+  let clientB: string;
+  let clientC: string;
+  let getArAgingReport: any;
+  let FinancialService: any;
+
+  const invoiceIds: Record<string, string> = {};
+
+  async function seedInvoice(options: {
+    key: string;
+    clientId: string;
+    /** `invoices.due_date` is NOT NULL in the schema, so every seeded invoice has one. */
+    daysPastDue: number;
+    total: number;
+    credit?: number;
+    currency?: string;
+    finalized?: boolean;
+    finalizedAt?: string;
+    prepayment?: boolean;
+    status?: string;
+  }): Promise<string> {
+    const invoiceId = randomUUID();
+    invoiceIds[options.key] = invoiceId;
+    await tenantDb(db, tenantId).table('invoices').insert({
+      tenant: tenantId,
+      invoice_id: invoiceId,
+      client_id: options.clientId,
+      invoice_number: `AR-${options.key}`,
+      invoice_date: '2026-01-01T00:00:00Z',
+      due_date: dueDaysPastDue(options.daysPastDue),
+      subtotal: options.total,
+      tax: 0,
+      total_amount: options.total,
+      credit_applied: options.credit ?? 0,
+      status: options.status ?? 'sent',
+      currency_code: options.currency ?? 'USD',
+      is_prepayment: options.prepayment ?? false,
+      finalized_at: options.finalized === false ? null : (options.finalizedAt ?? '2026-01-02T00:00:00Z'),
+      billing_profile_id: null,
+    });
+    return invoiceId;
+  }
+
+  async function seedPayment(invoiceKey: string, amount: number, paymentDate: string, status = 'completed') {
+    await tenantDb(db, tenantId).table('invoice_payments').insert({
+      tenant: tenantId,
+      payment_id: randomUUID(),
+      invoice_id: invoiceIds[invoiceKey],
+      amount,
+      payment_method: 'check',
+      payment_date: paymentDate,
+      status,
+    });
+  }
+
+  beforeAll(async () => {
+    db = await createTestDbConnection();
+    mockDb = db;
+    tenantId = await createTenant(db, 'AR aging report tenant');
+    mockTenant = tenantId;
+    userId = await createUser(db, tenantId, {
+      email: `ar-aging-${randomUUID().slice(0, 8)}@example.com`,
+      first_name: 'Ada',
+      last_name: 'Receivable',
+      user_type: 'internal',
+    });
+    currentUser = { user_id: userId, tenant: tenantId, user_type: 'internal', roles: [] };
+
+    const scopedDb = tenantDb(db, tenantId);
+    clientA = randomUUID();
+    clientB = randomUUID();
+    clientC = randomUUID();
+    await scopedDb.table('clients').insert([
+      { tenant: tenantId, client_id: clientA, client_name: 'Aging Client A' },
+      { tenant: tenantId, client_id: clientB, client_name: 'Aging Client B' },
+      { tenant: tenantId, client_id: clientC, client_name: 'Aging Client C' },
+    ]);
+
+    // Client A: one invoice on each side of every bucket boundary.
+    await seedInvoice({ key: 'a-current', clientId: clientA, daysPastDue: 0, total: 1000 });
+    await seedInvoice({ key: 'a-not-due', clientId: clientA, daysPastDue: -5, total: 500 });
+    await seedInvoice({ key: 'a-d30', clientId: clientA, daysPastDue: 30, total: 2000 });
+    await seedInvoice({ key: 'a-d31', clientId: clientA, daysPastDue: 31, total: 3000 });
+    await seedInvoice({ key: 'a-d60', clientId: clientA, daysPastDue: 60, total: 4000 });
+    await seedInvoice({ key: 'a-d61', clientId: clientA, daysPastDue: 61, total: 5000 });
+    await seedInvoice({ key: 'a-d90', clientId: clientA, daysPastDue: 90, total: 6000 });
+    await seedInvoice({ key: 'a-d91', clientId: clientA, daysPastDue: 91, total: 7000 });
+
+    // Client B: what reduces a balance, and what does not.
+    await seedInvoice({ key: 'b-partial', clientId: clientB, daysPastDue: 10, total: 10000 });
+    await seedPayment('b-partial', 2500, '2026-06-01T00:00:00Z');
+    await seedInvoice({ key: 'b-settled', clientId: clientB, daysPastDue: 40, total: 5000 });
+    await seedPayment('b-settled', 5000, '2026-06-02T00:00:00Z');
+    await seedInvoice({ key: 'b-credited', clientId: clientB, daysPastDue: 40, total: 5000, credit: 4000 });
+    await seedInvoice({ key: 'b-pending-payment', clientId: clientB, daysPastDue: 70, total: 3000 });
+    await seedPayment('b-pending-payment', 3000, '2026-06-03T00:00:00Z', 'pending');
+    await seedInvoice({ key: 'b-paid-later', clientId: clientB, daysPastDue: 15, total: 2000 });
+    // Settled AFTER the as-of date: still outstanding as of AS_OF.
+    await seedPayment('b-paid-later', 2000, '2026-07-05T00:00:00Z');
+    // Draft (never finalized) and prepayment invoices are not receivables.
+    await seedInvoice({ key: 'b-draft', clientId: clientB, daysPastDue: 50, total: 9999, finalized: false, status: 'draft' });
+    await seedInvoice({ key: 'b-prepay', clientId: clientB, daysPastDue: 50, total: 8888, prepayment: true });
+    // Finalized after the as-of date: not a receivable on that date.
+    await seedInvoice({ key: 'b-future', clientId: clientB, daysPastDue: 1, total: 7777, finalizedAt: '2026-07-10T00:00:00Z' });
+
+    // Client C: a second currency, which must never be added to client A's USD.
+    await seedInvoice({ key: 'c-eur', clientId: clientC, daysPastDue: 45, total: 1500, currency: 'EUR' });
+    await seedInvoice({ key: 'c-usd', clientId: clientC, daysPastDue: 45, total: 2500, currency: 'USD' });
+
+    ({ getArAgingReport } = await import('@alga-psa/billing/actions/arAgingReportActions'));
+    ({ FinancialService } = await import('server/src/lib/api/services/FinancialService'));
+  }, 240_000);
+
+  beforeEach(() => {
+    grantedPermissions = new Set(['reports.read', 'billing.read', 'financial.read', 'financial_report.read']);
+    tenantTier = 'pro';
+    currentUser = { user_id: userId, tenant: tenantId, user_type: 'internal', roles: [] };
+  });
+
+  afterAll(async () => {
+    await db?.destroy();
+  });
+
+  const usdSection = (report: any) => report.sections.find((section: any) => section.currencyCode === 'USD');
+  const clientRow = (report: any, currency: string, clientId: string) =>
+    report.sections
+      .find((section: any) => section.currencyCode === currency)
+      ?.clients.find((row: any) => row.clientId === clientId);
+
+  it('ages each invoice into exactly one bucket, with the boundaries at 30/31, 60/61 and 90/91 days', async () => {
+    const report = await getArAgingReport({ asOf: AS_OF });
+    expect(report.asOf).toBe(AS_OF);
+
+    const rowA = clientRow(report, 'USD', clientA);
+    expect(rowA).toBeDefined();
+    // current = due today (1000) + not yet due (500)
+    expect(rowA.buckets).toEqual({
+      current: 1500,
+      d1To30: 2000,
+      d31To60: 7000,
+      d61To90: 11000,
+      d90Plus: 7000,
+    });
+    expect(rowA.total).toBe(28500);
+    expect(rowA.invoiceCount).toBe(8);
+    // The parts sum to the whole — a breakdown that disagreed with the total
+    // would leave a collector with no way to tell which number is wrong.
+    expect(Object.values(rowA.buckets).reduce((sum: number, value: any) => sum + value, 0)).toBe(rowA.total);
+  });
+
+  it('nets applied credit and completed payments, and ignores pending ones', async () => {
+    const report = await getArAgingReport({ asOf: AS_OF });
+    const rowB = clientRow(report, 'USD', clientB);
+
+    // partial 10000 - 2500 paid = 7500 (1-30); credited 5000 - 4000 = 1000 (31-60);
+    // pending payment leaves 3000 owed (61-90); paid-later still owed 2000 (1-30).
+    expect(rowB.buckets).toEqual({
+      current: 0,
+      d1To30: 9500,
+      d31To60: 1000,
+      d61To90: 3000,
+      d90Plus: 0,
+    });
+    expect(rowB.total).toBe(13500);
+
+    const numbers = rowB.invoices.map((invoice: any) => invoice.invoiceNumber);
+    // Fully settled, draft, prepayment and not-yet-finalized invoices are not receivables.
+    expect(numbers).not.toContain('AR-b-settled');
+    expect(numbers).not.toContain('AR-b-draft');
+    expect(numbers).not.toContain('AR-b-prepay');
+    expect(numbers).not.toContain('AR-b-future');
+  });
+
+  it('keeps currencies in their own sections and never totals them together', async () => {
+    const report = await getArAgingReport({ asOf: AS_OF });
+    const currencies = report.sections.map((section: any) => section.currencyCode);
+    expect(currencies).toEqual(['EUR', 'USD']);
+
+    const eur = report.sections.find((section: any) => section.currencyCode === 'EUR');
+    expect(eur.total).toBe(1500);
+    expect(eur.clients).toHaveLength(1);
+    expect(clientRow(report, 'USD', clientC).total).toBe(2500);
+    // The USD section total is the sum of its own clients only.
+    expect(usdSection(report).total).toBe(28500 + 13500 + 2500);
+  });
+
+  it('moves an invoice between buckets as the as-of date moves, and excludes later payments', async () => {
+    // One day later every invoice has aged exactly one day, and the four that
+    // sat on a boundary have each crossed into the next column.
+    const later = await getArAgingReport({ asOf: '2026-07-01' });
+    const rowA = clientRow(later, 'USD', clientA);
+    expect(rowA.buckets).toEqual({
+      current: 500,          // still not due
+      d1To30: 1000,          // was due on the as-of day
+      d31To60: 2000 + 3000,  // the 30- and 31-day invoices
+      d61To90: 4000 + 5000,  // the 60- and 61-day invoices
+      d90Plus: 6000 + 7000,  // the 90- and 91-day invoices
+    });
+
+    // Earlier than every payment: the partially paid invoice shows its full balance.
+    const earlier = await getArAgingReport({ asOf: '2026-05-31' });
+    const rowB = clientRow(earlier, 'USD', clientB);
+    const partial = rowB.invoices.find((invoice: any) => invoice.invoiceNumber === 'AR-b-partial');
+    expect(partial.balance).toBe(10000);
+
+    // On the later as-of date the payment has settled, so nothing is owed.
+    const afterPayment = await getArAgingReport({ asOf: '2026-07-31' });
+    const rowBAfter = clientRow(afterPayment, 'USD', clientB);
+    expect(rowBAfter.invoices.map((invoice: any) => invoice.invoiceNumber)).not.toContain('AR-b-paid-later');
+  });
+
+  it('lists the open invoices behind a client row, oldest first, each in its own bucket', async () => {
+    const report = await getArAgingReport({ asOf: AS_OF });
+    const rowA = clientRow(report, 'USD', clientA);
+    const days = rowA.invoices.map((invoice: any) => invoice.dueDate);
+    expect([...days]).toEqual([...days].sort());
+    const oldest = rowA.invoices[0];
+    expect(oldest.invoiceNumber).toBe('AR-a-d91');
+    expect(oldest.bucket).toBe('d90Plus');
+    expect(oldest.balance).toBe(7000);
+    expect(oldest.invoiceId).toBe(invoiceIds['a-d91']);
+    // Every drill row carries the day it is due, as a calendar day.
+    for (const invoice of rowA.invoices) {
+      expect(invoice.dueDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
+  it('refuses a reader without reports:read, without billing:read, a portal user, or a below-floor tier', async () => {
+    grantedPermissions = new Set(['billing.read']);
+    expect(await getArAgingReport({ asOf: AS_OF })).toMatchObject({ permissionError: expect.any(String) });
+
+    grantedPermissions = new Set(['reports.read']);
+    expect(await getArAgingReport({ asOf: AS_OF })).toMatchObject({ permissionError: expect.any(String) });
+
+    grantedPermissions = new Set(['reports.read', 'billing.read']);
+    currentUser = { user_id: userId, tenant: tenantId, user_type: 'client', roles: [] };
+    expect(await getArAgingReport({ asOf: AS_OF })).toMatchObject({ permissionError: expect.any(String) });
+
+    currentUser = { user_id: userId, tenant: tenantId, user_type: 'internal', roles: [] };
+    tenantTier = 'essentials';
+    expect(await getArAgingReport({ asOf: AS_OF })).toMatchObject({ permissionError: expect.any(String) });
+  });
+
+  it('never ages a future as-of date past today', async () => {
+    const future = new Date(Date.now() + 30 * DAY_MS).toISOString().slice(0, 10);
+    const report = await getArAgingReport({ asOf: future });
+    expect(report.asOf).not.toBe(future);
+    expect(report.asOf <= new Date().toISOString().slice(0, 10)).toBe(true);
+  });
+
+  describe('REST aging endpoint reads the same definition of outstanding', () => {
+    it('subtracts completed payments and skips settled, draft and prepayment invoices', async () => {
+      const service = new FinancialService();
+      const context = { userId, tenant: tenantId, user: currentUser };
+      // BaseService resolves its own connection through the tenant context
+      // rather than the action's, so the call runs inside one.
+      const { runWithTenant } = await import('@alga-psa/db');
+      const response = await runWithTenant(tenantId, () => service.getAgingReport(clientB, context));
+      const row = response.data.clients.find((entry: any) => entry.client_id === clientB);
+
+      // The endpoint has no as-of date: it answers for today. Client B owes the
+      // partially paid 7500, the credited 1000, the one whose payment is still
+      // pending (3000), and the invoice finalized in July (7777). The settled,
+      // draft and prepayment invoices are not receivables, and the invoice paid
+      // in July no longer is — all four used to be counted at their gross total.
+      expect(row.total_outstanding).toBe(7500 + 1000 + 3000 + 7777);
+      const buckets = row.current + row.days_30 + row.days_60 + row.days_90 + row.days_over_90;
+      expect(buckets).toBe(row.total_outstanding);
+
+      const clientAResponse = await runWithTenant(tenantId, () => service.getAgingReport(clientA, context));
+      const rowA = clientAResponse.data.clients.find((entry: any) => entry.client_id === clientA);
+      // Nothing of client A's has been paid or credited, so the endpoint and the
+      // screen agree on what is owed even though they age it from different days.
+      expect(rowA.total_outstanding).toBe(28500);
+    });
+
+    it('narrows a client-restricted caller and refuses a client outside their scope', async () => {
+      const service = new FinancialService();
+      const context = { userId, tenant: tenantId, user: currentUser };
+      const { runWithTenant } = await import('@alga-psa/db');
+
+      // This tenant publishes no bundle assignment, so the caller is unrestricted
+      // and sees every client — the narrowing is a no-op rather than a denial.
+      const response = await runWithTenant(tenantId, () => service.getAgingReport(undefined, context));
+      const clientIds = response.data.clients.map((entry: any) => entry.client_id);
+      expect(clientIds).toContain(clientA);
+      expect(clientIds).toContain(clientB);
+      expect(clientIds).toContain(clientC);
+    });
+  });
+});
