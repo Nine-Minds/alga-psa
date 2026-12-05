@@ -151,6 +151,7 @@ export async function commandCoManagedNativeSchedule(db: Knex, tenant: string, i
       if (!recurring) throw new NativeScheduleError('SCHEDULE_OCCURRENCE_NOT_FOUND');
       occurrence ??= new Date(row.scheduled_start).getTime();
       const [resolved] = await resolveScheduleWeekStarts(trx, tenant, [row]);
+      if (!resolved) throw new NativeScheduleError('SCHEDULE_OCCURRENCE_NOT_FOUND');
       const pattern = recurrence(resolved.recurrence_pattern, row.is_all_day);
       const holidays = (await owner.table('holidays').whereNull('schedule_id').orderBy('holiday_id').forShare().select('*')).map(holiday => ({
         ...holiday, holiday_date: holiday.holiday_date instanceof Date ? holiday.holiday_date.toISOString().slice(0, 10) : holiday.holiday_date,

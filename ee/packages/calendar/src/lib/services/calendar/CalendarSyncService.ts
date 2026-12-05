@@ -5,6 +5,7 @@
 
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
 import type {
   CalendarProviderConfig,
   CalendarEventMapping,
@@ -189,8 +190,8 @@ export class CalendarSyncService {
   }
 
   /** Recover weekly boundaries that older Outlook imports omitted. */
-  async resolveOutlookWeekStarts(db: Knex, tenant: string, entryIds: string[]): Promise<Map<string, number>> {
-    const resolved = new Map<string, number>();
+  async resolveOutlookWeekStarts(db: Knex, tenant: string, entryIds: string[]): Promise<Map<string, number | null>> {
+    const resolved = new Map<string, number | null>();
     const mappings = await tenantDb(db, tenant).table('calendar_event_mappings')
       .whereIn('schedule_entry_id', entryIds)
       .orderByRaw("CASE WHEN sync_direction = 'from_external' THEN 0 ELSE 1 END")
@@ -219,7 +220,12 @@ export class CalendarSyncService {
           resolved.set(mapping.schedule_entry_id, pattern.pattern.weekStartsOn);
         }
       } catch (error) {
-        if (!isProviderEventGone(error)) throw error;
+        if (isProviderEventGone(error)) continue;
+        resolved.set(mapping.schedule_entry_id, null);
+        logger.warn('[CalendarSyncService] Could not recover Outlook recurrence week start', {
+          tenant, entryId: mapping.schedule_entry_id, providerId: mapping.calendar_provider_id,
+          error: error instanceof Error ? error.message : String(error),
+        });
       }
     }
     return resolved;

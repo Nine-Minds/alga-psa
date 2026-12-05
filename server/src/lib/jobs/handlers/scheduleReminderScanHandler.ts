@@ -30,6 +30,7 @@ import {
   scheduleSeriesHasRemainingOccurrence,
   type ScheduleOccurrenceIdentity,
 } from '@alga-psa/shared/models/scheduleEntry';
+import { resolveScheduleWeekStarts } from '@alga-psa/shared/utils/scheduleWeekStart';
 import { SCHEDULE_REMINDER_SCAN_SCHEDULE, type IScheduleEntry } from '@alga-psa/types';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { canReadReminderWorkItem } from './scheduleReminderWorkItemAccess';
@@ -71,20 +72,26 @@ function constrainStandaloneEntries(query: Knex.QueryBuilder, from: Date, throug
     .whereBetween('e.scheduled_start', [from, through]);
 }
 
-export async function selectScheduleReminderTenants(db: TenantDb, now: Date): Promise<Array<{ tenant: string }>> {
+export async function selectScheduleReminderTenants(knex: Knex, db: TenantDb, now: Date): Promise<Array<{ tenant: string }>> {
   const { from, through } = scanWindow(now);
   const entries = db.unscoped('schedule_entries as e', 'reminder fan-out discovers tenants with eligible schedule entries');
   const eligible = eligibleAssignments(db, entries);
   const [standalone, masters] = await Promise.all([
     constrainStandaloneEntries(eligible.clone(), from, through).distinct('e.tenant'),
     constrainScheduleRecurrenceMasters(eligible, 'e', from, through)
-      .distinct('e.tenant', 'e.scheduled_start', 'e.recurrence_pattern'),
+      .distinct('e.tenant', 'e.entry_id', 'e.scheduled_start', 'e.recurrence_pattern'),
   ]);
   const tenants = new Set<string>(standalone.map(({ tenant }) => tenant));
+  const mastersByTenant = new Map<string, typeof masters>();
   for (const master of masters) {
-    if (!tenants.has(master.tenant) && scheduleSeriesHasRemainingOccurrence(master, from)) {
-      tenants.add(master.tenant);
-    }
+    if (tenants.has(master.tenant)) continue;
+    const group = mastersByTenant.get(master.tenant);
+    if (group) group.push(master);
+    else mastersByTenant.set(master.tenant, [master]);
+  }
+  for (const [tenant, group] of mastersByTenant) {
+    const effective = await resolveScheduleWeekStarts(knex, tenant, group);
+    if (effective.some((master) => scheduleSeriesHasRemainingOccurrence(master, from))) tenants.add(tenant);
   }
   return [...tenants].map((tenant) => ({ tenant }));
 }
@@ -108,7 +115,7 @@ export async function purgeExpiredScheduleReminderDeliveries(knex: Knex, discove
 type ReminderScheduleEntry = IScheduleEntry & ScheduleOccurrenceIdentity;
 
 interface ReminderCandidate {
-  source: Pick<IScheduleEntry, 'entry_id' | 'work_item_type' | 'work_item_id'>;
+  source: Pick<IScheduleEntry, 'entry_id' | 'work_item_type' | 'work_item_id' | 'recurrence_pattern'>;
   start: Date;
   userId: string;
   leadMinutes: number;
@@ -131,15 +138,17 @@ export async function scanScheduleReminders(knex: Knex, tenant: string, now = ne
     if (assigned) assigned.assignees.push(row.assignee_id);
     else entries.set(row.entry_id, { entry: row, assignees: [row.assignee_id] });
   }
-  const [leadsByUser, holidays] = await Promise.all([
+  const [leadsByUser, holidays, effectiveEntries] = await Promise.all([
     getScheduleReminderLeadMinutesForUsers(knex, tenant, rows.map((row) => row.assignee_id)),
     rows.some((row) => row.is_recurring) ? getScheduleRecurrenceHolidays(knex, tenant, from, through) : [],
+    resolveScheduleWeekStarts(knex, tenant, [...entries.values()].map(({ entry }) => entry)),
   ]);
 
   const nowMs = now.getTime();
   const earliestFire = nowMs - 10 * MINUTE_MS;
   const candidates: ReminderCandidate[] = [];
-  for (const { entry, assignees } of entries.values()) {
+  for (const entry of effectiveEntries) {
+    const { assignees } = entries.get(entry.entry_id)!;
     const starts = entry.is_recurring
       ? expandScheduleEntryOccurrences(entry, from, through, holidays)
       : [new Date(entry.scheduled_start)];
@@ -193,6 +202,10 @@ async function lockCurrentReminderEntry(trx: Knex.Transaction, tenant: string, c
   if (!entry.is_recurring) {
     return new Date(entry.scheduled_start).getTime() === start.getTime() ? entry : undefined;
   }
+  // A concurrent write can replace a recovered rule with a legacy one. Leave
+  // recovery to the next scan so this transaction only uses the locked row.
+  if (entry.recurrence_pattern?.frequency === 'weekly' && entry.recurrence_pattern.weekStartsOn == null &&
+      source.recurrence_pattern?.weekStartsOn != null) return;
   const holidays = await getScheduleRecurrenceHolidays(trx, tenant, start, start);
   if (expandScheduleEntryOccurrences(entry, start, start, holidays)
     .some((occurrence) => occurrence.getTime() === start.getTime())) return entry;

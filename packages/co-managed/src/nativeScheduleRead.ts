@@ -154,6 +154,7 @@ export async function readCoManagedNativeSchedules(db: Knex, tenant: string, ide
     const calendarRows = async (entry: any) => {
       if (!options.calendar || !entry.is_recurring || !entry.recurrence_pattern) return [entry];
       const [row] = await resolveScheduleWeekStarts(trx, tenant, [entry]);
+      if (!row) return [];
       const pattern = typeof row.recurrence_pattern === 'string' ? JSON.parse(row.recurrence_pattern) : row.recurrence_pattern;
       const duration = new Date(row.scheduled_end).getTime() - new Date(row.scheduled_start).getTime();
       if (!Number.isFinite(duration) || duration <= 0) throw new CoManagedSharedWorkError();

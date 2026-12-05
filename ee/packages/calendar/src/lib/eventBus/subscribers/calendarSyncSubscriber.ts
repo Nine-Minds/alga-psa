@@ -541,6 +541,11 @@ async function handleCalendarConflictDetected(event: CalendarConflictDetectedEve
  * Register calendar sync subscriber
  */
 export async function registerCalendarSyncSubscriber(channel?: string): Promise<void> {
+  // Schedule reads and reminder scans need recovery even if Redis registration fails.
+  registerScheduleWeekStartResolver((db, tenant, entryIds) => {
+    syncService ??= new CalendarSyncService();
+    return syncService.resolveOutlookWeekStarts(db, tenant, entryIds);
+  });
   try {
     logger.info('[CalendarSyncSubscriber] Starting registration');
 
@@ -555,11 +560,6 @@ export async function registerCalendarSyncSubscriber(channel?: string): Promise<
     await eventBus.subscribe('SCHEDULE_ENTRY_DELETED', handleScheduleEntryDeleted, { subscriberId: 'calendar-sync:deleted', ...(channel ? { channel } : {}) });
     // @ts-ignore - Calendar events are extensions to the core EventType
     await eventBus.subscribe('CALENDAR_CONFLICT_DETECTED', handleCalendarConflictDetected, { subscriberId: 'calendar-sync:conflict', ...(channel ? { channel } : {}) });
-    registerScheduleWeekStartResolver((db, tenant, entryIds) => {
-      syncService ??= new CalendarSyncService();
-      return syncService.resolveOutlookWeekStarts(db, tenant, entryIds);
-    });
-
     logger.info('[CalendarSyncSubscriber] Successfully registered all calendar sync event handlers');
   } catch (error: any) {
     logger.error('[CalendarSyncSubscriber] Failed to register calendar sync subscriber', {

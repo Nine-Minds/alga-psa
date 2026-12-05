@@ -636,6 +636,7 @@ const ScheduleEntry = {
     // Handle recurring entries with scope
     if (originalEntry.recurrence_pattern && updateType) {
       const [resolved] = await resolveScheduleWeekStarts(knexOrTrx, tenant, [originalEntry]);
+      if (!resolved) throw new ScheduleOccurrenceChangedError();
       const originalPattern = ScheduleEntry.parseRecurrencePattern(resolved.recurrence_pattern);
 
       if (originalPattern) {
@@ -970,6 +971,7 @@ const ScheduleEntry = {
       const [resolved] = deleteType === 'single' || deleteType === 'future'
         ? await resolveScheduleWeekStarts(knexOrTrx, tenant, [originalEntry])
         : [originalEntry];
+      if (!resolved) throw new ScheduleOccurrenceChangedError();
       const originalPattern = ScheduleEntry.parseRecurrencePattern(resolved.recurrence_pattern);
 
       if (originalPattern) {
