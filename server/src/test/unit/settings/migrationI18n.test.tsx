@@ -25,10 +25,11 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   await i18n.init({ resources, fallbackLng: false, interpolation: { escapeValue: false } });
   return { useTranslation: (namespace: string) => ({ t: i18n.getFixedT(locale.language, namespace), i18n: { language: locale.language } }) };
 });
-const actions = vi.hoisted(() => ({ cancel: vi.fn(), summary: vi.fn(), records: vi.fn(), provenance: vi.fn(), jobs: vi.fn(), details: vi.fn(), options: vi.fn(), preflight: vi.fn(), save: vi.fn(), execute: vi.fn(), runPreflight: vi.fn(), csv: vi.fn() }));
+const actions = vi.hoisted(() => ({ cancel: vi.fn(), summary: vi.fn(), records: vi.fn(), provenance: vi.fn(), retained: vi.fn(), jobs: vi.fn(), details: vi.fn(), options: vi.fn(), preflight: vi.fn(), save: vi.fn(), execute: vi.fn(), runPreflight: vi.fn(), csv: vi.fn() }));
 vi.mock('@/lib/migrations/migrationActions', () => ({
   cancelMigrationJob: actions.cancel, getMigrationOutcomeSummary: actions.summary,
   getMigrationOutcomeRecords: actions.records, getMigrationSkipProvenance: actions.provenance,
+  getMigrationRetainedHistory: actions.retained,
   listMigrationJobs: actions.jobs, getMigrationJobDetails: actions.details,
   getMigrationConfigurationOptions: actions.options, getMigrationPreflightReport: actions.preflight,
   saveMigrationConfiguration: actions.save, executeMigrationJob: actions.execute, preflightMigrationJob: actions.runPreflight, getMigrationReportCsv: actions.csv,
@@ -72,6 +73,9 @@ beforeEach(() => {
   actions.summary.mockResolvedValue([{ entityType: 'work_items', created: 1, skipped: 0, failed: 0 }]);
   actions.records.mockResolvedValue([{ stagedRecordId: 'row-1', sourceRecordId: 'SOURCE-123', entityType: 'work_items', action: 'created', targetEntityType: 'project_tasks', targetEntityId: 'TARGET-123', errors: [] }]);
   actions.provenance.mockResolvedValue(null);
+  // The results panel claims nothing about retention until this resolves; null
+  // is the same "no claim" default the provenance report takes.
+  actions.retained.mockResolvedValue(null);
   actions.jobs.mockResolvedValue([details]);
   actions.details.mockResolvedValue(details);
   actions.preflight.mockResolvedValue(null);
