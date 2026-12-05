@@ -512,7 +512,10 @@ function ClientRow({
 export default function DeferredRevenueReport({ month: hostedMonth }: { month?: string | null } = {}) {
   const { t } = useTranslation('msp/reports');
   const { formatCurrency } = useFormatters();
-  // The hub owns the month when it hosts this report (it is in the URL); standalone, the control below does.
+  // The hub owns the month when it hosts this report (it is in the URL); standalone, the control below
+  // does. Being hosted is the prop being passed at all, not it having a value: a blank month must not
+  // bring back a second picker next to the hub's.
+  const hosted = hostedMonth !== undefined;
   const [ownMonth, setMonth] = useState<string>(() => defaultReportMonth());
   const month = hostedMonth || ownMonth;
   const [report, setReport] = useState<DeferredRevenueReportPayload | null>(null);
@@ -623,7 +626,7 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
           </p>
         </div>
         {/* The hub header already carries the month, CSV and print, so they are not repeated inside it. */}
-        {hostedMonth ? null : (
+        {hosted ? null : (
           <div className="flex flex-wrap items-center gap-2">
             <input
               id="deferred-revenue-month"

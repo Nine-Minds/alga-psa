@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
@@ -103,7 +102,6 @@ export default function ReportsHub({
   initialMonth,
 }: ReportsHubProps) {
   const { t } = useTranslation('msp/reports');
-  const router = useRouter();
   const formatDay = useFormatDay();
 
   const [search, setSearch] = useState('');
@@ -157,9 +155,12 @@ export default function ReportsHub({
     const query = params.toString();
     const next = `/msp/reports/${selected.id}${query ? `?${query}` : ''}`;
     if (`${window.location.pathname}${window.location.search}` !== next) {
-      router.replace(next, { scroll: false });
+      // history.replaceState rather than router.replace: the window lives in client state, so a soft
+      // navigation would re-run the route's access resolution and remount the report to arrive at the
+      // same screen. The address bar still carries a shareable link.
+      window.history.replaceState(window.history.state, '', next);
     }
-  }, [selected, rangeMode, rangeDays, customPick, month, router]);
+  }, [selected, rangeMode, rangeDays, customPick, month]);
 
   // A fresh report (or window) has not loaded anything yet, so there is nothing to export.
   useEffect(() => {
@@ -332,7 +333,12 @@ export default function ReportsHub({
                       id="reports-month"
                       type="month"
                       value={month}
-                      onChange={(event) => setMonth(event.target.value)}
+                      // A month input can be cleared, and a hub with no month would hand the report
+                      // nothing and let it fall back to its own picker — two month controls side by
+                      // side. The last chosen month stands until another one is picked.
+                      onChange={(event) => {
+                        if (event.target.value) setMonth(event.target.value);
+                      }}
                       className="w-[150px]"
                     />
                   ) : null}

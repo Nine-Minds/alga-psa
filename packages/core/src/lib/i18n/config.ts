@@ -225,7 +225,8 @@ export const ROUTE_NAMESPACES = {
   '/msp/billing/credits': ['common', 'msp/core', 'features/billing', 'msp/credits', 'features/documents'],
   // The hub mounts the billing, SLA and opportunity reports in its own detail pane, so it needs the
   // namespaces those components translate through as well as its own.
-  '/msp/reports': ['common', 'msp/core', 'msp/reports', 'features/billing', 'msp/billing', 'msp/opportunities'],
+  // msp/settings is here because the SLA dashboard's cards, charts and tables translate through it.
+  '/msp/reports': ['common', 'msp/core', 'msp/reports', 'msp/settings', 'features/billing', 'msp/billing', 'msp/opportunities'],
   '/msp/billing': ['common', 'msp/core', 'features/billing', 'msp/quotes', 'msp/reports', 'msp/billing', 'msp/contract-lines', 'msp/contracts', 'msp/invoicing', 'msp/billing-settings'],
   '/msp/quote-approvals': ['common', 'msp/core', 'features/billing', 'msp/quotes'],
   '/msp/quote-document-templates': ['common', 'msp/core', 'features/billing', 'msp/quotes'],
