@@ -94,6 +94,15 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
 
+// The reports hub's access gate (internal-only, product, tier, permissions) resolves the tenant's
+// product through the admin connection and is covered by its own tests in `packages/reporting`. This
+// suite pins the bucket ledger arithmetic against a real database, so the gate is stubbed open; the
+// action's own `billing:read` check is untouched.
+vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
+  assertReportAccess: vi.fn(async () => undefined),
+  reportAccessRefusal: vi.fn(async () => null),
+}));
+
 
 const dateOnly = (d: Date): string => d.toISOString().slice(0, 10);
 
