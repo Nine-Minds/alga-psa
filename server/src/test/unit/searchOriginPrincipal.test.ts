@@ -22,7 +22,7 @@ it.each(['internal', 'client'] as const)('resolves source-field access for %s se
     const principal = await resolveSearchAclPrincipal({} as any, user, { mode: 'all' });
     expect(principal.permissions).toContain('ticket:read');
     expect(principal.canSearchTicketOrigins).toBe(allowed);
-    expect(mocks.canSearchTicketOrigins).toHaveBeenLastCalledWith({}, 'tenant-1', user);
+    expect(mocks.canSearchTicketOrigins).toHaveBeenLastCalledWith({}, 'tenant-1', user, expect.anything());
   }
 });
 

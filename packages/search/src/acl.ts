@@ -14,7 +14,7 @@ import {
 import { contentAudiencesVisibleTo, isContentAudienceVisible, type ContentAudienceReader } from '@alga-psa/shared/lib/contentAudience';
 
 import type { AclMetadata, SearchObjectType } from '@alga-psa/types';
-import { EXTERNAL_AUDIENCES } from '@alga-psa/authorization/kernel';
+import { EXTERNAL_AUDIENCES, RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
 import { canReadKnowledgeBaseArticle } from '@alga-psa/authorization/knowledgeBaseReadAuthorization';
 
 import { resolveClientScopes, type ClientScopedObjectType } from './clientScope';
@@ -284,6 +284,8 @@ export async function resolveSearchAclPrincipal(
   knex: Knex,
   user: Pick<IUserWithRoles, 'user_id' | 'user_type' | 'tenant'> & { seat_reader?: boolean | null },
   clientAccess: ClientAccess,
+  /** Shared with `resolveClientAccess` by callers that resolved it first, so its cached tenant probe is reused here instead of repeated. */
+  requestCache: AuthorizationRequestCache = new RequestLocalAuthorizationCache(),
 ): Promise<SearchAclPrincipal> {
   const rolesWithPermissions = await User.getUserRolesWithPermissions(knex, user.user_id);
   const isClientPortal = isClientUserType(user.user_type);
@@ -307,7 +309,7 @@ export async function resolveSearchAclPrincipal(
   return {
     userId: user.user_id,
     canSearchTicketOrigins: user.tenant
-      ? await canSearchTicketOrigins(knex, user.tenant, user)
+      ? await canSearchTicketOrigins(knex, user.tenant, user, requestCache)
       : false,
     tenant: user.tenant,
     permissions: [...permissions],

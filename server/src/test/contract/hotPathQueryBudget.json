@@ -70,7 +70,7 @@
     },
     {
       "name": "portal.ticketView",
-      "statements": 15,
+      "statements": 16,
       "locks": 0
     },
     {
@@ -95,7 +95,7 @@
     }
   ],
   "totals": {
-    "statements": 503,
+    "statements": 505,
     "locks": 19
   },
   "denylist": [
