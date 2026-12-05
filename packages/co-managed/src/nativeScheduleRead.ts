@@ -103,14 +103,20 @@ export async function retainNativeScheduleEntryRead(
   actor: CoManagedHomeActor,
   subject: AuthorizationSubject,
   hint: ScheduleEntrySourceRef,
-  canReadOthers: boolean,
+  { canReadOthers, skipLockedAssignments = false }: { canReadOthers: boolean; skipLockedAssignments?: boolean },
 ) {
   const owner = tenantDb(trx, actor.tenant);
   const source = await retainScheduleSource(trx, actor, subject, hint);
   const row = await owner.table('schedule_entries').where('entry_id', hint.entry_id).forShare().first();
   if (!row || row.work_item_id !== hint.work_item_id || row.work_item_type !== hint.work_item_type) throw new CoManagedSharedWorkError();
-  const assignments = (await owner.table('schedule_entry_assignees').where('entry_id', row.entry_id)
-    .orderBy('user_id').forShare().select('user_id')).map((item) => item.user_id);
+  const assignmentQuery = owner.table('schedule_entry_assignees').where('entry_id', row.entry_id)
+    .orderBy('user_id').select('user_id');
+  const expected = skipLockedAssignments ? await assignmentQuery.clone() : undefined;
+  assignmentQuery.forShare();
+  if (skipLockedAssignments) assignmentQuery.skipLocked();
+  const assignments = (await assignmentQuery).map((item) => item.user_id);
+  if (expected && (expected.length !== assignments.length ||
+    expected.some(({ user_id }, index) => user_id !== assignments[index]))) throw new CoManagedSharedWorkError();
   if (!canReadOthers && !assignments.includes(actor.userId)) throw new CoManagedSharedWorkError();
   const { redactedFields } = await authorizeCoManagedLocalRecord(trx, actor, subject, 'user_schedule', 'read', {
     ...source.record, id: row.entry_id, ownerUserId: assignments.length === 1 ? assignments[0] : undefined, assignedUserIds: assignments,
@@ -163,7 +169,7 @@ export async function readCoManagedNativeSchedules(db: Knex, tenant: string, ide
     for (const hint of hints) {
       try {
         const { row, assignments, source, redactedFields } =
-          await retainNativeScheduleEntryRead(trx, actor, credential.subject, hint, canReadOthers);
+          await retainNativeScheduleEntryRead(trx, actor, credential.subject, hint, { canReadOthers });
         if (options.calendar && row.original_entry_id) continue;
         // Admit critical fields before expanding. An explicit recurrence-field
         // restriction also withholds derived occurrences; private Busy entries

@@ -123,7 +123,7 @@ describe('schedule entry reminder scan', () => {
         'project_tasks', 'project_phases', 'project_status_mappings', 'projects',
         'co_managed_seat_board_scopes', 'co_managed_seat_assignments', 'co_managed_seat_arrangements',
         'authorization_resolver_subjects', 'statuses', 'boards', 'user_roles', 'role_permissions', 'roles', 'permissions',
-        'tenant_settings', 'clients', 'users', 'tenants',
+        'tenant_settings', 'clients', 'api_keys', 'users', 'tenants',
       ]) {
         await table(name, owner).delete();
       }
@@ -324,14 +324,16 @@ describe('schedule entry reminder scan', () => {
     expect(await notifications()).toMatchObject([{ user_id: otherUser, metadata: { entryId: moved.entryId, occurrenceStart: newStart.toISOString() } }]);
   });
 
-  it.each(['delete occurrence', 'reschedule', 'reassign'] as const)(
+  it.each(['delete occurrence', 'reschedule', 'reassign', 'change the work item'] as const)(
     'discards a candidate when a concurrent writer commits %s before delivery',
     async (edit) => {
       const masterStart = shift(START, -1440);
-      const entryId = await entry(edit === 'delete occurrence' ? {
-        start: masterStart,
-        pattern: { startDate: masterStart, frequency: 'daily', interval: 1, timeZone: 'UTC' },
-      } : {});
+      const entryId = edit === 'change the work item'
+        ? (await appointmentFixture({ preferredUserId: user })).appointmentEntryId
+        : await entry(edit === 'delete occurrence' ? {
+          start: masterStart,
+          pattern: { startDate: masterStart, frequency: 'daily', interval: 1, timeZone: 'UTC' },
+        } : {});
       const replacementUser = edit === 'reassign' ? await recipient() : user;
       const replacementStart = edit === 'reschedule' ? shift(START, 3) : START;
       // Both assignees have schedule-read permission and the entry is public.
@@ -358,8 +360,10 @@ describe('schedule entry reminder scan', () => {
             await ScheduleEntry.update(trx, tenant, entryId, {
               scheduled_start: replacementStart, scheduled_end: shift(replacementStart, 60),
             });
-          } else {
+          } else if (edit === 'reassign') {
             await ScheduleEntry.updateAssignees(trx, tenant, entryId, [replacementUser]);
+          } else {
+            await ScheduleEntry.update(trx, tenant, entryId, { work_item_type: 'ad_hoc', work_item_id: null });
           }
         });
       } finally {
@@ -1212,6 +1216,69 @@ describe('schedule entry reminder scan', () => {
       expect((await notifications()).map((row) => row.user_id).sort()).toEqual([user, other].sort());
       expect(await ledgers()).toHaveLength(2);
     } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('waits behind a co-managed appointment edit and discards the original start', async () => {
+    await table('tenants').update({ product_code: 'co_managed' });
+    const { appointmentEntryId, requestId } = await appointmentFixture({ preferredUserId: user });
+    await table('appointment_requests').where({ appointment_request_id: requestId }).update({ schedule_entry_id: appointmentEntryId });
+    const apiKeyId = randomUUID();
+    await table('api_keys').insert({ tenant, api_key_id: apiKeyId, api_key: randomUUID(), user_id: user });
+    const updatePermission = randomUUID();
+    await table('permissions').insert({ tenant, permission_id: updatePermission, resource: 'user_schedule', action: 'update', msp: true, client: false });
+    await table('role_permissions').insert({ tenant, role_id: scheduleRole, permission_id: updatePermission });
+    const { coManagedSchedulingProvider } = await import('@alga-psa/co-managed/schedulingRegistration');
+    const replacement = shift(START, 180);
+
+    // Hold the real writer precisely between its request lock and its entry
+    // lock. All statements and locks still execute on the database.
+    const writerAtEntry = Promise.withResolvers<void>();
+    const readerAtRequest = Promise.withResolvers<void>();
+    const releaseWriter = Promise.withResolvers<void>();
+    const client = Object.getPrototypeOf(db.client);
+    const execute = client._query;
+    const gate = vi.spyOn(client, '_query').mockImplementation(async function (this: unknown, connection: unknown, query: unknown) {
+      const { sql } = query as { sql: string };
+      if (sql.includes('from "schedule_entries"') && sql.endsWith('for update')) {
+        writerAtEntry.resolve();
+        await releaseWriter.promise;
+      }
+      if (sql.includes('from "appointment_requests"') && sql.endsWith('for share')) readerAtRequest.resolve();
+      return execute.call(this, connection, query);
+    });
+    vi.stubEnv('FORCE_CAPABILITIES', 'co-managed:on');
+    const edit = coManagedSchedulingProvider.commandSchedule(db, tenant, {
+      action: 'update', id: appointmentEntryId,
+      data: { scheduled_start: replacement.toISOString(), scheduled_end: shift(replacement, 60).toISOString() },
+    }, async () => ({ kind: 'api_key', tenant, userId: user, apiKeyId }), async () => undefined);
+    let scanning: Promise<void> | undefined;
+    try {
+      await Promise.race([writerAtEntry.promise, edit.then(() => { throw new Error('Edit completed before waiting at the entry lock'); })]);
+      scanning = scan();
+      await Promise.race([readerAtRequest.promise, scanning.then(() => { throw new Error('Scan completed before waiting at the request lock'); })]);
+      releaseWriter.resolve();
+      await expect(edit).resolves.toMatchObject({ handled: true });
+      await scanning;
+      expect(await notifications()).toEqual([]);
+      expect(await ledgers()).toEqual([]);
+      expect(broadcast).not.toHaveBeenCalled();
+
+      await scan(shift(replacement, -15));
+      await scan(shift(replacement, -15));
+      const delivered = await notifications();
+      expect(delivered).toHaveLength(1);
+      expect(delivered[0].metadata).toMatchObject({ entryId: appointmentEntryId, occurrenceStart: replacement.toISOString() });
+      expect(await ledgers()).toMatchObject([{
+        entry_id: appointmentEntryId, occurrence_start: replacement, state: 'sent',
+        notification_id: delivered[0].internal_notification_id,
+      }]);
+      expect(broadcast).toHaveBeenCalledOnce();
+    } finally {
+      releaseWriter.resolve();
+      await Promise.allSettled([edit, scanning]);
+      gate.mockRestore();
       vi.unstubAllEnvs();
     }
   });

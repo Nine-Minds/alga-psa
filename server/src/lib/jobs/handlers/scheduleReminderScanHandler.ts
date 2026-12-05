@@ -108,7 +108,7 @@ export async function purgeExpiredScheduleReminderDeliveries(knex: Knex, discove
 type ReminderScheduleEntry = IScheduleEntry & ScheduleOccurrenceIdentity;
 
 interface ReminderCandidate {
-  entryId: string;
+  source: Pick<IScheduleEntry, 'entry_id' | 'work_item_type' | 'work_item_id'>;
   start: Date;
   userId: string;
   leadMinutes: number;
@@ -149,7 +149,7 @@ export async function scanScheduleReminders(knex: Knex, tenant: string, now = ne
         for (const leadMinutes of leadsByUser.get(userId) ?? []) {
           const fireAt = start.getTime() - leadMinutes * MINUTE_MS;
           if (fireAt >= earliestFire && fireAt <= nowMs) {
-            candidates.push({ entryId: entry.entry_id, start, userId, leadMinutes });
+            candidates.push({ source: entry, start, userId, leadMinutes });
           }
         }
       }
@@ -162,9 +162,9 @@ export async function scanScheduleReminders(knex: Knex, tenant: string, now = ne
       await deliverReminder(knex, tenant, candidate);
     } catch (error) {
       if (error === SUPPRESSED) continue;
-      const { entryId, userId, leadMinutes } = candidate;
+      const { source, userId, leadMinutes } = candidate;
       logger.warn('[maintenance] Schedule reminder delivery failed', {
-        jobName, tenant, entryId, userId, leadMinutes, error,
+        jobName, tenant, entryId: source.entry_id, userId, leadMinutes, error,
       });
       failures.push(error);
     }
@@ -173,12 +173,13 @@ export async function scanScheduleReminders(knex: Knex, tenant: string, now = ne
 }
 
 async function lockCurrentReminderEntry(trx: Knex.Transaction, tenant: string, candidate: ReminderCandidate) {
-  const { entryId, start, userId, leadMinutes } = candidate;
+  const { source, start, userId, leadMinutes } = candidate;
+  const entryId = source.entry_id;
   const db = tenantDb(trx, tenant);
   // Share locks keep this tenant's entry and assignment valid through commit.
   const entry = await eligibleEntries(db.table<ReminderScheduleEntry>('schedule_entries as e'))
     .where('e.entry_id', entryId).forShare().first('e.*');
-  if (!entry) return;
+  if (!entry || entry.work_item_type !== source.work_item_type || entry.work_item_id !== source.work_item_id) return;
 
   // Deletion paths can lock assignments before the entry. Defer to the next
   // scan if a writer already holds the assignment, avoiding a lock cycle.
@@ -208,9 +209,15 @@ async function deliverReminder(
   tenant: string,
   candidate: ReminderCandidate,
 ): Promise<void> {
-  const { entryId, start, userId, leadMinutes } = candidate;
+  const { source, start, userId, leadMinutes } = candidate;
+  const entryId = source.entry_id;
   const occurrenceStart = start.toISOString();
   await runWithTenant(tenant, () => withTransaction(knex, async (trx) => {
+    // Co-managed writers lock the work item before the schedule row. Pass the
+    // scan's source hint to that policy before acquiring any schedule locks.
+    const admission = await scheduleSeam.delegate(tenant, (provider) =>
+      provider.canReadScheduleReminder(trx, tenant, userId, source));
+    if (admission.handled && !admission.allowed) return;
     const entry = await lockCurrentReminderEntry(trx, tenant, candidate);
     if (!entry) return;
     const key = scheduleReminderKey({
@@ -289,9 +296,6 @@ async function deliverReminder(
 }
 
 async function canReadReminderEntry(trx: Knex.Transaction, tenant: string, userId: string, entry: IScheduleEntry): Promise<boolean> {
-  const admission = await scheduleSeam.delegate(tenant, (provider) => provider.canReadScheduleReminder(trx, tenant, userId, entry));
-  if (admission.handled && !admission.allowed) return false;
-
   const user = { tenant, user_id: userId, user_type: 'internal' as const };
   if (!await hasPermission(user, 'user_schedule', 'read', trx)) return false;
   const scope = await createScheduleEntryReadScope(trx, tenant, user);

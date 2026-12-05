@@ -15,7 +15,10 @@ export async function canReadCoManagedScheduleReminder(
     if (!await retainCoManagedWorkspace(trx, tenant)) return { handled: false as const };
     const actor = { tenant, userId };
     const subject = await lockCoManagedRecipientIdentity(trx, actor);
-    const { row, assignments, source, redactedFields } = await retainNativeScheduleEntryRead(trx, actor, subject, entry, false);
+    // The scan can try again if a writer locks assignments before the schedule row.
+    const { row, assignments, source, redactedFields } = await retainNativeScheduleEntryRead(trx, actor, subject, entry, {
+      canReadOthers: false, skipLockedAssignments: true,
+    });
     const view = scheduleView(row, assignments, actor, redactedFields, source);
     const contentVisible = view.title === row.title && view.work_item_type === row.work_item_type
       && view.work_item_id === row.work_item_id
