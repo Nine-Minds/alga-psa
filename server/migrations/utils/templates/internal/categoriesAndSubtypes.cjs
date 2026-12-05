@@ -14,6 +14,7 @@ const CATEGORIES = [
   { name: 'appointments', description: 'Appointment request and scheduling notifications', is_enabled: true, is_default_enabled: true },
   { name: 'sla', description: 'SLA-related notifications', is_enabled: true, is_default_enabled: true },
   { name: 'prepaid-alerts', description: 'Low-balance alerts for prepaid credit and bucket hours', is_enabled: true, is_default_enabled: true },
+  { name: 'schedule', description: 'Schedule entry reminders', is_enabled: true, is_default_enabled: true },
 ];
 
 const SUBTYPES = [
@@ -31,6 +32,9 @@ const SUBTYPES = [
   { category: 'tickets', name: 'ticket-team-assigned', description: 'Team assigned to ticket' },
   { category: 'tickets', name: 'ticket-board-created', description: 'Ticket created on a board with a notification rule for you' },
   { category: 'tickets', name: 'ticket-board-status-entered', description: 'Ticket entered a status with a board notification rule for you' },
+  { category: 'tickets', name: 'ticket-board-client-reply-unassigned', description: 'Client replied on an unassigned ticket on a board with a notification rule for you' },
+  { category: 'tickets', name: 'ticket-handed-to-client-it', description: 'Ticket handed to client IT (co-managed seat)' },
+  { category: 'tickets', name: 'ticket-handed-to-msp', description: 'Ticket handed to the MSP by client IT (co-managed seat)' },
   { category: 'tickets', name: 'ticket-agent-assigned-client', description: 'Agent assigned to existing ticket (client-facing)' },
   // Projects
   { category: 'projects', name: 'project-assigned', description: 'Project assigned to user' },
@@ -70,6 +74,8 @@ const SUBTYPES = [
   { category: 'prepaid-alerts', name: 'prepaid-credit-low-balance', description: 'Client prepaid credit dropped below its configured floor' },
   { category: 'prepaid-alerts', name: 'prepaid-bucket-threshold-reached', description: 'Client prepaid hour bucket reached its configured consumption threshold' },
   { category: 'prepaid-alerts', name: 'prepaid-replenishment-created', description: 'Automatic prepaid replenishment invoice was created or issued' },
+  // Schedule
+  { category: 'schedule', name: 'schedule-entry-reminder', description: 'A schedule entry is about to start' },
 ];
 
 /**

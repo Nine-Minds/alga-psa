@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { QuickAddTicket } from '../QuickAddTicket';
 
 const addTicketMock = vi.fn();
+const teamPickerTest = vi.hoisted(() => ({ realAdditionalPicker: false, teams: [] as any[] }));
 const updateTicketMock = vi.fn();
 const uploadDocumentMock = vi.fn();
 const getTicketFormDataMock = vi.fn();
@@ -77,6 +78,7 @@ vi.mock('../../actions/ticketFormActions', () => ({
 vi.mock('../../actions/clientLookupActions', () => ({
   getContactsByClient: (...args: unknown[]) => getContactsByClientMock(...args),
   getClientLocations: (...args: unknown[]) => getClientLocationsMock(...args),
+  getContactEffectiveLocation: vi.fn().mockResolvedValue({ locationId: null, locations: [], workArrangement: null }),
   searchClientsForPicker: vi.fn(),
   getClientById: vi.fn(async (id: string) => ({
     client_id: id,
@@ -289,13 +291,21 @@ vi.mock('@alga-psa/ui/components/UserPicker', () => ({
 // QuickAddTicket now renders UserAndTeamPicker/MultiUserAndTeamPicker for assignment.
 vi.mock('@alga-psa/ui/components/UserAndTeamPicker', () => ({
   __esModule: true,
-  default: ({ value }: any) => <div data-testid="assigned-to-value">{value}</div>,
+  default: ({ value, onTeamSelect, teams }: any) => <div data-testid="assigned-to-value">{value}{teams.map((team: any) => <button key={team.team_id} type="button" onClick={() => onTeamSelect(team.team_id)}>Select {team.team_name}</button>)}</div>,
 }));
 
-vi.mock('@alga-psa/ui/components/MultiUserAndTeamPicker', () => ({
-  __esModule: true,
-  default: ({ values }: any) => <div data-testid="additional-agents-value">{(values || []).join(',')}</div>,
-}));
+vi.mock('@alga-psa/ui/components/MultiUserAndTeamPicker', async importOriginal => {
+  const { default: RealPicker } = await importOriginal<typeof import('@alga-psa/ui/components/MultiUserAndTeamPicker')>();
+  return {
+    __esModule: true,
+    default: (props: any) => teamPickerTest.realAdditionalPicker ? <RealPicker {...props} /> : (
+      <div data-testid="additional-agents-value">
+        {(props.values || []).join(',')}
+        <button type="button" onClick={() => props.onValuesChange(['user-9'])}>Select staffing agent</button>
+      </div>
+    ),
+  };
+});
 
 vi.mock('@alga-psa/ui/components/settings/general/BoardPicker', () => ({
   __esModule: true,
@@ -490,12 +500,12 @@ vi.mock('@alga-psa/tags/actions/tagActions', () => ({
 }));
 
 vi.mock('@alga-psa/teams/actions', () => ({
-  getTeams: vi.fn().mockResolvedValue([]),
+  getTeams: vi.fn(async () => teamPickerTest.teams),
   getTeamAvatarUrlsBatchAction: vi.fn()
 }));
 
 vi.mock('@alga-psa/teams/actions/team-actions/teamActions', () => ({
-  getTeams: vi.fn().mockResolvedValue([]),
+  getTeams: vi.fn(async () => teamPickerTest.teams),
 }));
 
 vi.mock('@alga-psa/teams/actions/team-actions/avatarActions', () => ({
@@ -676,6 +686,8 @@ function submittedFormData(): FormData {
 
 describe('QuickAddTicket template mode', () => {
   beforeEach(() => {
+    teamPickerTest.realAdditionalPicker = false;
+    teamPickerTest.teams = [];
     addTicketMock.mockReset();
     getTicketDuplicateSourceMock.mockReset();
     getTicketTemplateForCreateMock.mockReset();
@@ -699,6 +711,40 @@ describe('QuickAddTicket template mode', () => {
       { status_id: 'status-1', name: 'Open', is_default: true, is_closed: false },
     ]);
     addTicketMock.mockResolvedValue({ ticket_id: 'ticket-new', attributes: {} });
+  });
+
+  it.each(['principal', 'additional'])('submits only retained support selections after selecting a team through the %s picker', async picker => {
+    teamPickerTest.realAdditionalPicker = true;
+    const users = ['lead', 'support', 'implicit'].map(user_id => ({ user_id, user_type: 'internal', is_inactive: false, first_name: user_id, last_name: 'Agent' }));
+    teamPickerTest.teams = [{ team_id: 'team-1', team_name: 'Routing team', manager_id: 'lead', members: users }];
+    const data = await getTicketFormDataMock();
+    getTicketFormDataMock.mockResolvedValue({ ...data, users });
+    renderQuickAdd();
+    await pickTemplate();
+    await waitFor(() => expect((screen.getByTestId('select-ticket-quick-add') as HTMLSelectElement).value).toBe('status-1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Change client' }));
+    const selectTeam = await screen.findByRole('button', { name: 'Select Routing team' });
+    if (picker === 'principal') fireEvent.click(selectTeam);
+    fireEvent.click(document.getElementById('ticket-quick-add-additional-agents') as HTMLElement);
+    if (picker === 'additional') {
+      await waitFor(() => expect(document.getElementById('team-team-1')).toBeTruthy());
+      fireEvent.click(document.getElementById('team-team-1') as HTMLElement);
+    }
+    const implicit = await waitFor(() => {
+      const checkbox = document.getElementById('user-implicit') as HTMLInputElement;
+      expect(checkbox).toBeTruthy();
+      return checkbox;
+    });
+    expect(implicit).toBeChecked();
+    fireEvent.click(implicit);
+    expect(implicit).not.toBeChecked();
+    expect(document.getElementById('user-support')).toBeChecked();
+    fireEvent.click(document.getElementById('ticket-quick-add-submit-btn') as HTMLElement);
+    await waitFor(() => expect(addTicketMock).toHaveBeenCalledTimes(1));
+    const form = submittedFormData();
+    expect(form.get('assigned_to')).toBe('lead');
+    expect(form.get('assigned_team_id')).toBe('team-1');
+    expect(JSON.parse(form.get('additional_agent_ids') as string)).toEqual(['support']);
   });
 
   it('choosing a template fills the ticket fields, never calls the board handler, and leaves client/contact/assignee alone', async () => {
@@ -768,6 +814,23 @@ describe('QuickAddTicket template mode', () => {
     expect(formData.get('title')).toBe('Employee department change');
     expect(formData.has('duplicate_of_ticket_id')).toBe(false);
     expect(formData.has('attributes')).toBe(false);
+  });
+
+  it('submits selected additional agents through addTicket and shows a staffing failure', async () => {
+    renderQuickAdd();
+    await pickTemplate();
+    await waitFor(() => expect((screen.getByTestId('select-ticket-quick-add') as HTMLSelectElement).value).toBe('status-1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Change client' }));
+    await waitFor(() => expect(screen.getByTestId('client-picker-value')).toHaveTextContent('client-2'));
+    fireEvent.click(screen.getByRole('button', { name: 'Select staffing agent' }));
+    addTicketMock.mockResolvedValueOnce({ permissionError: 'Unable to assign the selected agent: user is not eligible' });
+
+    fireEvent.click(document.getElementById('ticket-quick-add-submit-btn') as HTMLElement);
+    await waitFor(() => expect(addTicketMock).toHaveBeenCalled());
+
+    expect(JSON.parse(submittedFormData().get('additional_agent_ids') as string)).toEqual(['user-9']);
+    expect(await screen.findByText('Unable to assign the selected agent: user is not eligible')).toBeInTheDocument();
+    expect(screen.getByTestId('quick-add-dialog-root')).toBeInTheDocument();
   });
 
   it('sends template_copy_checklist=false when the checklist is unchecked', async () => {

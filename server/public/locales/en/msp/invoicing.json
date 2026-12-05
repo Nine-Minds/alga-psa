@@ -263,7 +263,8 @@
       "titleDelete": "Errors occurred while deleting invoices:",
       "titleReverse": "Errors occurred while reversing invoices:",
       "loadReady": "Failed to load billing periods. Please try again.",
-      "loadHistory": "Failed to load recurring invoice history. Please try again."
+      "loadHistory": "Failed to load recurring invoice history. Please try again.",
+      "noInvoicesCreated": "No invoice was created. Refresh the list and check whether this period was already invoiced or has nothing to bill."
     },
     "loading": {
       "billingData": "Loading billing data",
@@ -339,6 +340,10 @@
       },
       "nextInvoice": "Bills on next invoice",
       "outsideLookback": "Outside lookback — not billed"
+    },
+    "billingProfile": {
+      "label": "Billing profile — {{client}}, invoice {{index}}",
+      "automatic": "Use the profile assigned to the selected work"
     }
   },
   "manualInvoices": {
@@ -430,9 +435,11 @@
       "FIXED_LINE_RATE_UNRESOLVED": "Fixed fee line {{lines}} has no rate. Set a rate on the contract line (or a price for its services in the contract currency), then try again.",
       "FIXED_LINE_NO_SERVICES": "Fixed fee line {{lines}} has a rate but no service to bill it on. Add a service to the contract line, then try again.",
       "SOURCE_ALREADY_BILLED": "Some selected items are no longer billable (already invoiced, not approved, or removed). Refresh and try again.",
+      "SOURCE_CHANGED": "A product or fixed-fee service changed or was already billed. Refresh the charges and try again.",
       "SOURCE_NOT_ELIGIBLE": "A selected item is not one of this ticket's billable items, or it is no longer eligible. Refresh and try again.",
       "SOURCE_CURRENCY_MISMATCH": "Some selected products are priced in a different currency than this client invoices in, so they cannot be added. Invoice them separately in their own currency.",
       "SERVICE_REQUIRED": "Assign a service to this charge before saving.",
+      "BILLING_PROFILE_MISMATCH": "The selected billing profile would exclude {{count}} charge(s). Choose the billing profile assigned to this work, or select each profile’s lines separately.",
       "BILLING_PROFILE_NOT_FOUND": "The selected billing profile is not available for this client. Refresh and try again.",
       "sessionExpired": "Your session expired before this save completed. Your edits remain in this editor and were not saved. Sign in again in a new tab, then retry the save here.",
       "saveRefreshFailed": "Your changes were saved, but the invoice page could not finish refreshing. Reload to view the saved invoice."
@@ -494,6 +501,9 @@
     }
   },
   "quickInvoice": {
+    "fixedFeeServices": "Services",
+    "excludedFixedFees_one": "{{count}} fixed-fee service entry was excluded because its currency differs from the invoice currency.",
+    "excludedFixedFees_other": "{{count}} fixed-fee service entries were excluded because their currency differs from the invoice currency.",
     "currencyExcluded": "{{count}} product(s) excluded because their currency differs from {{currency}}.",
     "action": "Quick invoice",
     "title": "Quick invoice this ticket",
@@ -605,7 +615,9 @@
       "unfinalizeSelected": "Unfinalize Selected",
       "downloadPdf": "Download PDF",
       "sendEmail": "Send Email",
-      "unfinalize": "Unfinalize"
+      "unfinalize": "Unfinalize",
+      "recordPayment": "Record Payment",
+      "viewPayments": "Payments"
     },
     "status": {
       "finalized": "Finalized"
@@ -893,7 +905,9 @@
       "reasonPlaceholder": "Reason for voiding...",
       "cancel": "Cancel",
       "confirm": "Void Invoice",
-      "voiding": "Voiding..."
+      "voiding": "Voiding...",
+      "algaOnly": "Void in AlgaPSA only (unlink from {{provider}})",
+      "algaOnlyWarning": "The {{provider}} document is left exactly as it is and this invoice is unlinked from it, so AlgaPSA and {{provider}} will disagree about it."
     },
     "history": {
       "title": "History",
@@ -907,6 +921,40 @@
       },
       "change": "{{from}} → {{to}}",
       "none": "none"
+    },
+    "syncFeedback": {
+      "synced": "Invoice synced to {{provider}}.",
+      "failed": "{{provider}} sync failed: {{reason}}",
+      "failedNoReason": "{{provider}} sync failed. Check the Errored ops list on the accounting integration page.",
+      "skipped": "Invoice was skipped and not sent to {{provider}}: {{reason}}",
+      "skippedNoReason": "Invoice was skipped and not sent to {{provider}}.",
+      "pending": "Invoice is queued for {{provider}} sync; it has not been processed yet.",
+      "unknown": "Could not determine whether the invoice was synced to {{provider}}.",
+      "notRun": "{{provider}} sync did not run: {{reason}}",
+      "notRunNoReason": "{{provider}} sync did not run.",
+      "error": "Sync failed: {{error}}",
+      "refusedNotFound": "Invoice not found.",
+      "refusedPaid": "Paid invoices are not synced to {{provider}}.",
+      "refusedCancelled": "Voided or cancelled invoices are not synced to {{provider}}.",
+      "cycleFailed": "{{provider}} sync failed: {{reason}} The invoice was not sent; it stays queued and is retried on the next sync.",
+      "cycleFailedNoReason": "{{provider}} sync failed. The invoice was not sent; it stays queued and is retried on the next sync."
+    },
+    "paymentLink": {
+      "copy": "Copy payment link",
+      "copied": "Payment link copied",
+      "manualCopy": "Your browser blocked copying. Copy the payment link from here:",
+      "reasons": {
+        "invoice-not-found": "This invoice could not be found.",
+        "invoice-voided": "This invoice has been voided, so it has no payment link.",
+        "invoice-paid": "This invoice is already paid, so it has no payment link.",
+        "invoice-not-finalized": "This invoice has not been finalized yet, so it has no payment link.",
+        "credit-note": "A credit note has nothing to pay, so it has no payment link.",
+        "nothing-due": "This invoice has no balance due, so it has no payment link.",
+        "offline-payment-method": "This invoice is billed by a method that is not paid online, so it has no payment link.",
+        "online-payments-off": "Online payments are not enabled for this account, so there is no payment link.",
+        "no-public-origin": "No public web address is configured for the client portal, so a payment link cannot be built.",
+        "link-unavailable": "The payment link could not be created right now. Please try again."
+      }
     }
   },
   "templateEditor": {
@@ -1146,7 +1194,9 @@
       "send_one": "Send {{count}} Email",
       "send_other": "Send {{count}} Emails",
       "sending_one": "Sending {{count}} invoice...",
-      "sending_other": "Sending {{count}} invoices..."
+      "sending_other": "Sending {{count}} invoices...",
+      "schedule": "Schedule",
+      "scheduling": "Scheduling..."
     },
     "toasts": {
       "noValidRecipients": "No valid recipients found",
@@ -1154,12 +1204,16 @@
       "sentSuccess_other": "{{count}} invoices sent successfully",
       "sentFailure_one": "Failed to send {{count}} invoice",
       "sentFailure_other": "Failed to send {{count}} invoices",
-      "sentPartial": "{{successCount}} sent, {{failureCount}} failed"
+      "sentPartial": "{{successCount}} sent, {{failureCount}} failed",
+      "scheduled": "Invoice email scheduled"
     },
     "errors": {
       "loadRecipients": "Failed to load recipient info",
-      "sendFailed": "Failed to send emails"
-    }
+      "sendFailed": "Failed to send emails",
+      "scheduleFailed": "Failed to schedule invoice email"
+    },
+    "invoiceCancelledRefusal": "This invoice has been voided, so it cannot be emailed.",
+    "paidReceiptNotice": "This invoice is paid — the email will be sent as a paid receipt."
   },
   "generateTab": {
     "fields": {
@@ -1377,7 +1431,9 @@
           "quote-totals": "Quote Totals",
           "invoice": "Invoice",
           "customer": "Customer",
-          "tenant": "Tenant"
+          "tenant": "Tenant",
+          "work-tag": "Work Tag",
+          "asset": "Asset"
         }
       },
       "noFieldsMatch": "No fields match this search.",
@@ -1436,6 +1492,11 @@
       "insertDataField": "+ Insert data field…",
       "searchDataFields": "Search data fields…",
       "dataFields": "Data fields",
+      "bindingPathHint": "Type any binding path when the field you need is not listed.",
+      "useFieldPicker": "Use field picker",
+      "currentField": "Current",
+      "unbound": "Unbound",
+      "useCustomPath": "Use custom path",
       "box": {
         "top": "Top",
         "right": "Right",
@@ -1484,14 +1545,244 @@
       "barcodeCode128": "Code 128",
       "barcodeValue": "Value",
       "barcodeHintWorkTag": "Text, or a field such as {{example}} (the record link). Keep the code at least about 20 mm wide so it scans.",
-      "barcodeHint": "The text to encode. Keep the code at least about 20 mm wide so it scans."
+      "barcodeHint": "The text to encode. Keep the code at least about 20 mm wide so it scans.",
+      "binding": {
+        "noFieldSelected": "No field selected",
+        "customHint": "Type any binding path when the field you need is not listed.",
+        "useFieldPicker": "Use field picker",
+        "current": "Current",
+        "unbound": "Unbound",
+        "searchFields": "Search fields...",
+        "noMatches": "No matching fields.",
+        "useCustomPath": "Use custom path"
+      },
+      "customCssPreserved": "Custom CSS value preserved until edited:",
+      "pickField": "Pick {{field}}"
     },
     "shell": {
       "selectedLabel": "Selected:",
       "selectedNone": "None",
       "clickBlockHint": "Click a block on canvas",
       "orUse": "or use",
-      "plusInLeftPanelHint": "+ in the left panel"
+      "plusInLeftPanelHint": "+ in the left panel",
+      "sectionAlreadyFitted": "Section is already fitted.",
+      "unbound": "Unbound",
+      "layoutMode": {
+        "flex": {
+          "label": "Stack",
+          "tooltip": "Stack (Flex)"
+        },
+        "grid": {
+          "label": "Grid",
+          "tooltip": "Grid layout"
+        }
+      },
+      "direction": {
+        "column": {
+          "label": "Vertical",
+          "tooltip": "Vertical flow"
+        },
+        "row": {
+          "label": "Horizontal",
+          "tooltip": "Horizontal flow"
+        }
+      },
+      "alignItems": {
+        "stretch": {
+          "label": "Stretch",
+          "tooltip": "Stretch children"
+        },
+        "start": {
+          "label": "Start",
+          "tooltip": "Align to start"
+        },
+        "center": {
+          "label": "Center",
+          "tooltip": "Align to center"
+        },
+        "end": {
+          "label": "End",
+          "tooltip": "Align to end"
+        }
+      },
+      "justify": {
+        "start": {
+          "label": "Start",
+          "tooltip": "Pack at start"
+        },
+        "center": {
+          "label": "Center",
+          "tooltip": "Pack at center"
+        },
+        "end": {
+          "label": "End",
+          "tooltip": "Pack at end"
+        },
+        "between": {
+          "label": "Between",
+          "tooltip": "Distribute with space between"
+        },
+        "around": {
+          "label": "Around",
+          "tooltip": "Distribute with space around"
+        },
+        "evenly": {
+          "label": "Evenly",
+          "tooltip": "Distribute with equal spacing"
+        }
+      },
+      "mediaHorizontal": {
+        "left": {
+          "label": "Left",
+          "tooltip": "Align image to the left"
+        },
+        "center": {
+          "label": "Center",
+          "tooltip": "Center image horizontally"
+        },
+        "right": {
+          "label": "Right",
+          "tooltip": "Align image to the right"
+        }
+      },
+      "mediaVertical": {
+        "top": {
+          "label": "Top",
+          "tooltip": "Align image to the top"
+        },
+        "center": {
+          "label": "Center",
+          "tooltip": "Center image vertically"
+        },
+        "bottom": {
+          "label": "Bottom",
+          "tooltip": "Align image to the bottom"
+        }
+      },
+      "objectFit": {
+        "contain": {
+          "label": "Contain",
+          "tooltip": "Scale to fit inside the frame"
+        },
+        "cover": {
+          "label": "Cover",
+          "tooltip": "Fill the frame and crop overflow"
+        },
+        "fill": {
+          "label": "Fill",
+          "tooltip": "Stretch to fill the frame"
+        },
+        "none": {
+          "label": "None",
+          "tooltip": "Keep the intrinsic image size"
+        },
+        "scaleDown": {
+          "label": "Scale Down",
+          "tooltip": "Use intrinsic size unless it needs shrinking"
+        }
+      },
+      "widthMode": {
+        "auto": {
+          "label": "Auto",
+          "tooltip": "Let the container decide (stretches in a vertical stack)"
+        },
+        "fill": {
+          "label": "Fill",
+          "tooltip": "Fill the full width of the container"
+        },
+        "fit": {
+          "label": "Fit",
+          "tooltip": "Shrink to fit the content"
+        },
+        "fixed": {
+          "label": "Fixed",
+          "tooltip": "Use the exact width typed below"
+        }
+      },
+      "heightMode": {
+        "auto": {
+          "label": "Auto",
+          "tooltip": "Grow with the content"
+        },
+        "fixed": {
+          "label": "Fixed",
+          "tooltip": "Use the exact height typed below"
+        }
+      },
+      "flexPreset": {
+        "natural": {
+          "label": "Natural",
+          "description": "Use the item content size, but allow it to shrink if space is tight."
+        },
+        "fill": {
+          "label": "Fill",
+          "description": "Expand into leftover space while keeping the item’s preferred size."
+        },
+        "share": {
+          "label": "Share",
+          "description": "Split available space evenly with other shared items."
+        },
+        "fixed": {
+          "label": "Fixed",
+          "description": "Keep the item size and do not let flexbox shrink it."
+        }
+      },
+      "groups": {
+        "layout": "Layout",
+        "direction": "Direction",
+        "alignItems": "Align Items",
+        "justifyContent": "Justify Content",
+        "objectFit": "Object Fit",
+        "horizontalAlign": "Horizontal Align",
+        "verticalAlign": "Vertical Align",
+        "columns": "Columns"
+      },
+      "columnsAria": "Columns: {{preset}}",
+      "axis": {
+        "width": "Width",
+        "height": "Height",
+        "widthLower": "width",
+        "heightLower": "height"
+      },
+      "flexItemHint": "In this {{direction}} stack, these settings control how the item shares {{axis}} with its siblings.",
+      "flexBehavior": "{{axis}} Behavior",
+      "flexBehaviorAria": "{{axis}} behavior: {{preset}}",
+      "flexCustomNotice": "This item has custom flex values. Choose a preset to simplify it, or adjust the advanced values below.",
+      "advancedFlexValues": "Advanced Flex Values",
+      "flexGrow": "Take extra space",
+      "flexShrink": "Allow shrinking",
+      "flexBasis": "Preferred {{axis}} size",
+      "displayFormat": {
+        "singleLine": {
+          "label": "Single line",
+          "description": "Collapse the address onto one line."
+        },
+        "multiline": {
+          "label": "Multiline",
+          "description": "Split the address into multiple lines."
+        },
+        "raw": {
+          "label": "Raw",
+          "description": "Use the stored value as-is."
+        },
+        "onlyDataField": "This only applies to Data Field nodes.",
+        "aria": "Display format: {{format}}"
+      },
+      "attachments": {
+        "defaultLabel": "Attachment",
+        "title": "Title",
+        "items": "Items",
+        "add": "Add",
+        "empty": "No attachments defined."
+      },
+      "media": {
+        "altText": "Alt text",
+        "aspectRatio": "Aspect ratio",
+        "fitParentSection": "Fit Parent Section to Media",
+        "reflowsPrefix": "Reflows",
+        "reflowsSuffix": "to remove extra whitespace.",
+        "notInSection": "This media block is not inside a section."
+      }
     },
     "pageSetup": {
       "title": "Page Setup",
@@ -1538,7 +1829,9 @@
           "actual": "100%",
           "label": "Preview zoom",
           "fitWithScale": "Fit ({{percent}}%)"
-        }
+        },
+        "pageCaption": "Page {{page}} of {{total}}",
+        "frameTitle": "Invoice preview"
       },
       "tabs": {
         "design": "Design",
@@ -1634,6 +1927,10 @@
       "spacer": {
         "label": "Spacer",
         "description": "Empty space for layout adjustment."
+      },
+      "page-break": {
+        "label": "Page Break",
+        "description": "Starts the next block on a new page."
       },
       "container": {
         "label": "Box Container",
@@ -1957,6 +2254,17 @@
               "label": "Color"
             }
           }
+        },
+        "pagination": {
+          "title": "Pagination",
+          "fields": {
+            "breakBefore": {
+              "label": "Start on a new page"
+            },
+            "breakInside": {
+              "label": "Keep together on one page"
+            }
+          }
         }
       }
     },
@@ -1983,15 +2291,19 @@
       },
       "invoice_subtotal": {
         "label": "Subtotal",
-        "description": "The invoice subtotal before tax and discounts."
+        "description": "The invoice subtotal after discounts and credits, before tax."
+      },
+      "invoice_grossSubtotal": {
+        "label": "Subtotal Before Discounts",
+        "description": "The invoice subtotal before discounts and credits, and before tax."
+      },
+      "invoice_discountTotal": {
+        "label": "Discounts",
+        "description": "The total of discount and credit lines, shown as a positive amount."
       },
       "invoice_tax": {
         "label": "Tax",
         "description": "The tax amount for the invoice."
-      },
-      "invoice_discount": {
-        "label": "Discount",
-        "description": "The invoice discount amount."
       },
       "invoice_total": {
         "label": "Total",
@@ -2052,6 +2364,98 @@
       "tenantClient_address": {
         "label": "Tenant Address",
         "description": "Your company address."
+      },
+      "label_recordUrl": {
+        "label": "Record link",
+        "description": "Data path: {{path}}"
+      },
+      "label_identifier": {
+        "label": "Identifier",
+        "description": "Data path: {{path}}"
+      },
+      "label_code128Value": {
+        "label": "Barcode value",
+        "description": "Data path: {{path}}"
+      },
+      "label_title": {
+        "label": "Title",
+        "description": "Data path: {{path}}"
+      },
+      "label_clientName": {
+        "label": "Client name",
+        "description": "Data path: {{path}}"
+      },
+      "label_detail": {
+        "label": "Detail / reason",
+        "description": "Data path: {{path}}"
+      },
+      "label_secondaryIdentifier": {
+        "label": "Secondary identifier",
+        "description": "Data path: {{path}}"
+      },
+      "label_serialSuffix": {
+        "label": "Serial suffix",
+        "description": "Data path: {{path}}"
+      },
+      "label_assetSerialNumber": {
+        "label": "Full asset serial number",
+        "description": "Full serial of the selected asset, available on full-page customer worksheets."
+      },
+      "label_ticketDescription": {
+        "label": "Ticket description",
+        "description": "Ticket description as plain text, available on full-page customer worksheets."
+      },
+      "label_contactName": {
+        "label": "Contact Name",
+        "description": "Name of the contact assigned to the ticket."
+      },
+      "label_contactPhone": {
+        "label": "Contact Phone",
+        "description": "Primary phone number for the contact assigned to the ticket."
+      },
+      "label_contactEmail": {
+        "label": "Contact Email",
+        "description": "Email address for the contact assigned to the ticket."
+      },
+      "label_custodyLocation": {
+        "label": "Custody location",
+        "description": "Data path: {{path}}"
+      },
+      "label_nextAction": {
+        "label": "Next action",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_name": {
+        "label": "Asset name",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_manufacturer": {
+        "label": "Asset make",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_model": {
+        "label": "Asset model",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_osLine": {
+        "label": "Asset operating system",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_cpuLine": {
+        "label": "Asset CPU",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_ramLine": {
+        "label": "Asset RAM",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_storageLine": {
+        "label": "Asset storage",
+        "description": "Data path: {{path}}"
+      },
+      "tenant_brandText": {
+        "label": "Company name without logo",
+        "description": "Data path: {{path}}"
       }
     },
     "canvas": {
@@ -2066,6 +2470,8 @@
       "signatureLabel": "Signature",
       "attachmentsLabel": "Attachments",
       "spacerLabel": "Spacer",
+      "pageBreakLabel": "Page break",
+      "pageBreakBefore": "Starts on a new page",
       "companyLogo": "Company logo",
       "insertionMarker": "The next block you add goes here",
       "emptyContainer": "Empty — select it and add blocks from the left panel",
@@ -2102,7 +2508,23 @@
       "cannotInsert": "{{block}} cannot be added here.",
       "insertedOnPage": "Added {{block}} to the page.",
       "insertedInto": "Added {{block}} to {{parent}}.",
-      "fieldRebound": "{{name}} now shows {{path}}."
+      "fieldRebound": "{{name}} now shows {{path}}.",
+      "dropIncompatibleComponent": "Drop target is not compatible for this component.",
+      "dropIncompatible": "Drop target is not compatible.",
+      "dropIncompatiblePreset": "Drop target is not compatible for this preset.",
+      "dropOnCanvas": "Drop on the canvas to add this component.",
+      "addComponentFailed": "Unable to add this component in the current context.",
+      "presetUnavailable": "Preset definition is unavailable.",
+      "presetPlacementUnresolved": "Unable to resolve where to place this preset.",
+      "addPresetFailed": "Unable to add this preset in the current context.",
+      "inserted": "Inserted {{value}}.",
+      "insertedWithDiagnostic": "Inserted {{value}}. {{diagnostic}}",
+      "selectTextBlock": "Select a text block, then focus a text field to insert variables.",
+      "focusTextField": "Focus a text field in the inspector to insert this variable.",
+      "selectSectionToFit": "Select a section to fit.",
+      "sectionNoChildren": "Section has no child content to fit.",
+      "sectionFitted": "Section fitted to contents.",
+      "sectionFittedFixed": "Section switched to Fixed sizing and fitted to contents."
     },
     "translation": {
       "translatedAs": "Standard label \"{{name}}\", translated for each recipient",
@@ -2130,6 +2552,26 @@
     "resize": {
       "handleHint": "Drag to resize · double-click to size to content",
       "autoValue": "Auto ({{value}})"
+    },
+    "bundleRows": {
+      "off": "Off",
+      "quantities": "Quantities only",
+      "quantitiesAndPrices": "Quantities and prices",
+      "custom": "Custom",
+      "showChange": "Show change from the previous period (+N / −N)",
+      "pricesNote": "Component prices are included in this template’s invoice data, including for clients.",
+      "quantitiesNote": "Component prices are not exposed to clients by this template.",
+      "blankOnBundle": "Blank on the bundle row",
+      "componentCells": "Component row cells",
+      "cellClear": "— Empty —",
+      "field": {
+        "name": "Service name",
+        "quantity": "Quantity",
+        "period": "Service period",
+        "pricingBasis": "Pricing basis",
+        "unitPrice": "Unit price",
+        "total": "Amount"
+      }
     }
   },
   "projectBilling": {
@@ -2386,6 +2828,15 @@
         "clearLines": "Single line",
         "stackedLinesHint": "Each non-empty line renders on its own row. When all lines are empty the column’s binding key above is shown.",
         "removeLine": "Remove line {{index}}",
+        "valueLabels": "Value wording",
+        "addKnownValues": "+ Known values",
+        "addValueLabel": "+ Value",
+        "valueLabelsHint": "Choose the words printed for a value, such as true → Included. An empty label prints nothing.",
+        "valueLabelKey": "Value",
+        "valueLabelKeyPlaceholder": "true",
+        "valueLabelText": "Printed wording",
+        "valueLabelTextPlaceholder": "Blank",
+        "removeValueLabel": "Remove wording",
         "align": "Align",
         "widthPlaceholder": "auto | 50% | 120px"
       },
@@ -2453,7 +2904,8 @@
       "moveDown": "Move {{row}} down",
       "remove": "Remove {{row}}",
       "label": "Label",
-      "emphasize": "Emphasize (grand total style)"
+      "emphasize": "Emphasize (grand total style)",
+      "hideWhenZero": "Hide when zero"
     }
   },
   "draftInvoiceDetails": {
@@ -2511,29 +2963,26 @@
     "editor": {
       "titles": {
         "create": "New {{type}} Layout",
-        "edit": "Edit {{type}} Layout"
-      },
-      "description": "Design the {{type}} layout using the visual editor, then preview with sample data.",
-      "errorTitle": "{{type}} Layout Editor",
-      "sections": {
-        "details": "Layout Details"
+        "edit": "Edit Layout: {{name}}"
       },
       "fields": {
-        "version": "Version",
+        "created": "Created {{time}}",
         "labelClass": "Label class",
         "labelFields": "Fields shown on the label",
-        "labelFieldsHint": "The record link (QR code) and the identifier are always shown."
+        "labelFieldsHint": "The record link (QR code) and the identifier are always shown.",
+        "worksheetPageHint": "A ticket work tag with portrait paper at least 210 mm wide (A4, Letter, Legal or qualifying custom paper) prints as a full-page customer worksheet, adding the full asset serial and ticket description fields. Smaller pages print as tags.",
+        "worksheetFieldsHint": "Hiding the serial suffix also hides the full serial; hiding detail also hides the ticket description.",
+        "notSaved": "Not saved yet",
+        "savedAt": "Saved {{time}}",
+        "version": "Version"
       },
       "placeholders": {
         "templateName": "{{type}} Template"
       },
       "actions": {
-        "back": "Back to Layouts",
+        "back": "Back to {{type}} Layouts",
+        "labelSettings": "Label settings",
         "save": "Save Layout"
-      },
-      "labels": {
-        "created": "Created: {{date}}",
-        "lastUpdated": "Last Updated: {{date}}"
       },
       "preview": {
         "sampleNote": "Rendered against representative {{type}} sample data.",
@@ -2563,15 +3012,45 @@
       "workTag": "Work Tag / Label",
       "stagingManifest": "Packing Manifest",
       "rmaReturnSlip": "RMA Return Slip"
+    },
+    "labelClasses": {
+      "ticket-work-tag": "Ticket work tag",
+      "asset-identity": "Asset label",
+      "stock-unit-identity": "Stock unit label",
+      "staging-container": "Staging box label",
+      "rma-work-tag": "RMA tag",
+      "product-identity": "Product label"
+    },
+    "labelFields": {
+      "clientName": "Client name",
+      "title": "Title",
+      "detail": "Detail / reason",
+      "secondaryIdentifier": "Secondary identifier",
+      "serialSuffix": "Serial suffix",
+      "assetSerialNumber": "Full asset serial number",
+      "ticketDescription": "Ticket description",
+      "custodyLocation": "Custody location",
+      "nextAction": "Next action",
+      "tenantLogo": "Company logo",
+      "tenantName": "Company name",
+      "productPrice": "Price",
+      "productStorageLocation": "Storage location",
+      "productForLine": "For (client / order)",
+      "productManufacturerBarcode": "Manufacturer barcode",
+      "productVendor": "Vendor",
+      "productCategory": "Product category",
+      "productUnitOfMeasure": "Unit of measure"
     }
   },
   "errors": {
     "permissions": {
       "invoiceUpdate": "Permission denied: invoice update required",
+      "invoiceFinalize": "Permission denied: invoice finalize required",
       "invoiceDelete": "Permission denied: invoice delete required",
       "invoiceAccess": "Permission denied: invoice access denied",
       "otherClientInvoices": "Permission denied: cannot access invoices for another client",
-      "invoiceRead": "Permission denied: invoice read required"
+      "invoiceRead": "Permission denied: invoice read required",
+      "invoiceSend": "Permission denied: invoice send required"
     },
     "invoice": {
       "notFound": "Invoice not found",
@@ -2623,6 +3102,36 @@
       "missingField": "Missing required invoice template field.",
       "missingFieldNamed": "Missing required invoice template field: {{field}}.",
       "evaluationFailed": "Template data binding failed: {{details}}"
+    },
+    "recordPayment": {
+      "permissionDenied": "Permission denied: recording invoice payments requires the invoice payment permission.",
+      "invoiceNotFound": "Invoice not found. It may have been updated or deleted. Please refresh and try again.",
+      "amountPositive": "Enter a payment amount greater than zero.",
+      "methodRequired": "Choose a payment method.",
+      "invalidDate": "Enter a valid payment date.",
+      "noBalanceDue": "This invoice has no balance due.",
+      "statusNotPayable": "Cannot record a payment for an invoice with status: {{status}}.",
+      "overpaymentNotConfirmed": "This payment is more than the balance due. Confirm the overpayment to record it.",
+      "recordFailed": "Failed to record the payment. Please try again."
+    },
+    "void": {
+      "paymentsRecorded": "Unwind payments before voiding.",
+      "paymentsRecordedManual": "Reverse the payments recorded in AlgaPSA ({{sources}}) before voiding this invoice.",
+      "paymentsRecordedIntegration": "This invoice has payments from your accounting system ({{sources}}). Delete or edit them there and the next sync will reverse them here, or reverse them in AlgaPSA only.",
+      "paymentsRecordedGateway": "This invoice has payments taken through a payment provider ({{sources}}). Refund them there before voiding.",
+      "paymentsRecordedMixed": "Unwind the payments on this invoice ({{sources}}) before voiding it.",
+      "creditNoteCreditApplied": "This credit note has applied credit. Unapply the credit before voiding."
+    },
+    "reversePayment": {
+      "permissionDenied": "Permission denied: reversing invoice payments requires the invoice payment permission.",
+      "reasonRequired": "A reason is required to reverse a payment.",
+      "paymentNotFound": "Payment not found. It may have been updated or deleted. Please refresh and try again.",
+      "notReversible": "This payment cannot be reversed.",
+      "alreadyReversed": "This payment has already been reversed.",
+      "gatewayRefundRequired": "This payment was taken through a payment provider ({{method}}). Refund it there instead.",
+      "integrationOwned": "This payment came from {{provider}} payment {{reference}}. Delete or edit it in {{provider}} and the next sync will reverse it here.",
+      "remoteMutateRequired": "Permission denied: reversing a synced payment in AlgaPSA only requires the accounting remote-mutate permission.",
+      "reverseFailed": "Failed to reverse the payment. Please try again."
     }
   },
   "periodTotal": {
@@ -2646,5 +3155,77 @@
       "exported": "This invoice is synced to an accounting system. Void it or issue a separate credit instead of editing its lines.",
       "exporting": "An accounting export is being prepared for this invoice. Wait for it to finish before changing the invoice."
     }
+  },
+  "recordPayment": {
+    "title": "Record Payment",
+    "titleForInvoice": "Record Payment — {{invoiceNumber}}",
+    "loading": "Loading invoice balance...",
+    "summary": {
+      "balanceDue": "Balance due",
+      "alreadyPaid": "Already paid"
+    },
+    "fields": {
+      "amount": "Amount",
+      "paymentDate": "Payment date",
+      "method": "Payment method",
+      "reference": "Reference",
+      "notes": "Notes"
+    },
+    "placeholders": {
+      "reference": "Check or transaction number"
+    },
+    "methods": {
+      "manual": "Manual",
+      "check": "Check",
+      "bank_transfer": "Bank Transfer",
+      "cash": "Cash",
+      "other": "Other"
+    },
+    "overpayment": {
+      "warning": "This payment is {{excess}} more than the balance due of {{balanceDue}}.",
+      "confirm": "Record this overpayment anyway"
+    },
+    "actions": {
+      "cancel": "Cancel",
+      "record": "Record Payment"
+    },
+    "toasts": {
+      "recorded": "Payment recorded"
+    }
+  },
+  "invoicePayments": {
+    "title": "Payments",
+    "titleForInvoice": "Payments — {{invoiceNumber}}",
+    "loading": "Loading payments...",
+    "empty": "No payments have been recorded for this invoice.",
+    "sources": {
+      "manual": "Recorded in AlgaPSA",
+      "quickbooks": "QuickBooks",
+      "xero": "Xero",
+      "gateway": "Payment provider"
+    },
+    "fields": {
+      "reason": "Reason"
+    },
+    "actions": {
+      "reverse": "Reverse payment",
+      "confirmReverse": "Reverse payment",
+      "algaOnly": "Reverse in AlgaPSA only",
+      "cancel": "Cancel",
+      "close": "Close"
+    },
+    "notes": {
+      "gatewayRefund": "Taken through a payment provider ({{method}}): refund it there instead.",
+      "alreadyReversed": "Already reversed.",
+      "providerOwned": "This payment came from {{provider}} payment {{reference}}. Delete or edit it there and the next sync will reverse it here.",
+      "algaOnlyWarning": "AlgaPSA and {{provider}} will disagree about this payment: the {{provider}} record is left exactly as it is and the payment is unlinked here."
+    },
+    "toasts": {
+      "reversed": "Payment reversed"
+    }
+  },
+  "draftInvoicePayments": {
+    "amountPaid": "Payments of {{amount}} are recorded against this invoice.",
+    "overpaidWarning": "The draft total is below the amount already paid ({{paid}}). Finalizing will leave this invoice overpaid."
   }
 }

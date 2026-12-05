@@ -39,7 +39,8 @@ vi.mock("../../../ui/toast/ToastProvider", () => ({
   useToast: () => ({ showToast: vi.fn() }),
 }));
 
-vi.mock("../../../api/interactions", () => ({
+vi.mock("../../../api/interactions", async (importOriginal) => ({
+  pickableInteractionTypes: (await importOriginal<typeof import("../../../api/interactions")>()).pickableInteractionTypes,
   listInteractionTypes: (...args: unknown[]) => listInteractionTypesMock(...args),
   createInteraction: (...args: unknown[]) => createInteractionMock(...args),
 }));
@@ -181,6 +182,30 @@ describe("LogInteractionModal", () => {
     // Call type preselected -> submit already enabled without user interaction.
     expect(submitButton(renderer).props.disabled).toBe(false);
     expect(inputByLabel(renderer, "Duration (minutes)").props.value).toBe("4");
+  });
+
+  it("offers each tenant type once, not the system types they copy, and preselects the tenant's Call", async () => {
+    listInteractionTypesMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: {
+        data: [
+          { type_id: "sys-call", type_name: "Call", is_system: true },
+          { type_id: "type-call", type_name: "Call", is_system: false },
+          { type_id: "sys-chat", type_name: "Chat", is_system: true },
+          { type_id: "type-email", type_name: "Email", is_system: false },
+        ],
+      },
+    });
+    const renderer = await render(makeProps({ preferTypeName: "Call" }));
+
+    const optionIds = renderer.root
+      .findAll((n) => typeof n.props.testID === "string" && /^select-option-(sys|type)-/.test(n.props.testID))
+      .map((n) => n.props.testID);
+    expect(optionIds).toEqual(["select-option-type-call", "select-option-type-email"]);
+
+    await act(async () => submitButton(renderer).props.onPress());
+    expect(createInteractionMock.mock.calls[0][1].data).toMatchObject({ type_id: "type-call" });
   });
 
   it("books self with the selected local date and time, without loading other users", async () => {

@@ -62,7 +62,10 @@
         "invoiceLineDescriptionLabel": "Beschreibung der Rechnungszeile",
         "invoiceLineDescriptionPlaceholder": "z.B. Monatliche Wartung der Telefonanlage gemäß Vertrag von 2019",
         "nameLabel": "Name der Vertragszeile *",
-        "namePlaceholder": "z.B. Verwalteter Support – Gold"
+        "namePlaceholder": "z.B. Verwalteter Support – Gold",
+        "invoiceLineSubtitleLabel": "Untertitel der Rechnungszeile",
+        "invoiceLineSubtitlePlaceholder": "z. B. Verwaltete Endgeräte und Backup",
+        "invoiceLineSubtitleHelp": "Wird als gedämpfte zweite Zeile unter dem Titel angezeigt, wenn diese Pauschalposition auf einer Rechnung erscheint."
       },
       "cardTitle": "Vertragszeile bearbeiten: {{name}} (behoben)",
       "errors": {
@@ -820,6 +823,9 @@
       "missingField": "Erforderliches Feld der Vertragslinie fehlt.",
       "missingFieldNamed": "Erforderliches Feld der Vertragslinie fehlt: {{field}}.",
       "advanceTimingNotAllowed": "Abrechnung im Voraus ist nur für Festpreispositionen verfügbar. Stunden- und Nutzungspositionen werden immer nachträglich abgerechnet, nachdem die Arbeit erbracht wurde.",
+      "clientCadenceFrequencyNotAllowed": "Diese Position wird über den Abrechnungsplan des Kunden ({{cycle}}) fakturiert. Ihr Preis wird daher einmal pro {{cycle}}-Periode berechnet und eine Frequenz von {{frequency}} würde ignoriert. Preisen Sie die Position pro {{cycle}}-Periode aus oder stellen Sie sie auf den eigenen Plan des Vertrags um, um {{frequency}} abzurechnen.",
+      "quoteCadenceFrequencyUnsupported": "{{item}}: Eine Frequenz von {{frequency}} kann hier nicht abgerechnet werden: Der Abrechnungsplan des Kunden ist {{cycle}}, und der eigene Plan des Vertrags unterstützt nur die Abrechnungsfrequenzen monatlich, vierteljährlich, halbjährlich und jährlich. Preisen Sie die Position pro {{cycle}}-Periode aus oder ändern Sie den Abrechnungsplan des Kunden.",
+      "clientCadenceFrequencyUnsupported": "Eine Frequenz von {{frequency}} kann hier nicht abgerechnet werden: Der Abrechnungsplan des Kunden ist {{cycle}}, und der eigene Plan des Vertrags unterstützt nur die Abrechnungsfrequenzen monatlich, vierteljährlich, halbjährlich und jährlich. Preisen Sie die Position pro {{cycle}}-Periode aus oder ändern Sie den Abrechnungsplan des Kunden.",
       "versionConflict": "Diese Vertragsposition wurde von jemand anderem geändert, seit Sie mit der Bearbeitung begonnen haben. Laden Sie sie neu und wenden Sie Ihre Änderung erneut an."
     },
     "templateLine": {

@@ -10,6 +10,8 @@ const state = vi.hoisted(() => ({
   locks: [] as string[],
   deniedPermission: '',
   assetAllowed: true,
+  readDenied: false,
+  updateDenied: false,
   tenant: '11111111-1111-4111-8111-111111111111',
   actor: '22222222-2222-4222-8222-222222222222',
   sequence: 0,
@@ -35,13 +37,15 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (_trx: unknown, tenant: string) => ({
     table: (table: string) => {
       const conditions: Row = { tenant };
+      const present: string[] = [];
       let operation = 'select';
       let data: Row = {};
       let maximum = Infinity;
       let ignoreConflict = false;
       const run = () => {
         const rows = state.tables[table] ??= [];
-        const matches = rows.filter((row) => Object.entries(conditions).every(([key, value]) => row[key] === value)).slice(0, maximum);
+        const matches = rows.filter((row) => Object.entries(conditions).every(([key, value]) => row[key] === value)
+          && present.every((column) => row[column] !== null && row[column] !== undefined)).slice(0, maximum);
         if (operation === 'select') return matches.map((row) => ({ ...row }));
         if (operation === 'update') {
           state.writes.push({ table, operation, data });
@@ -66,6 +70,8 @@ vi.mock('@alga-psa/db', () => ({
       };
       const query = {
         where: (values: Row) => { Object.assign(conditions, values); return query; },
+        // The shared category rule probes itil_category_remap for a journaled standard identity.
+        whereNotNull: (column: string) => { present.push(column); return query; },
         forUpdate: () => { state.locks.push(table); return query; },
         limit: (value: number) => { maximum = value; return query; },
         select: () => query,
@@ -105,14 +111,14 @@ vi.mock('../../../../../shared/workflow/runtime/actions/businessOperations/share
   };
 });
 
-vi.mock('@alga-psa/authorization/kernel', () => ({
-  BuiltinAuthorizationKernelProvider: class {},
-  BundleAuthorizationKernelProvider: class {},
-  createAuthorizationKernel: () => ({
-    authorizeResource: async () => ({ allowed: state.assetAllowed }),
-  }),
+// The workflow actions must authorize assets through the canonical shared rule, so the spies stand in for it.
+const authorization = vi.hoisted(() => ({
+  createAssetReadContext: vi.fn(async () => ({ subject: { userId: 'subject' }, authorizationKernel: {}, requestCache: {} })),
+  // Read and update narrow independently, the way a bundle's asset:read and asset:update rules do.
+  isAssetActionAllowed: vi.fn(async (_trx: unknown, _tenant: string, _context: unknown, _asset: unknown, action: string) =>
+    state.assetAllowed && !(action === 'read' ? state.readDenied : state.updateDenied)),
 }));
-vi.mock('@alga-psa/authorization/bundles/service', () => ({ resolveBundleNarrowingRulesForEvaluation: vi.fn() }));
+vi.mock('@alga-psa/authorization/assetReadAuthorization', () => authorization);
 vi.mock('../../../../../shared/services/tickets/createTicketWithSideEffects', () => ({
   createTicketWithSideEffects: vi.fn(async () => {
     state.tables.tickets.push({ tenant: state.tenant, ticket_id: ids.ticket, ticket_number: '1001' });
@@ -150,6 +156,8 @@ describe('asset maintenance workflow actions and shared lifecycle', () => {
     state.locks = [];
     state.sequence = 0;
     state.assetAllowed = true;
+    state.readDenied = false;
+    state.updateDenied = false;
     state.deniedPermission = '';
     const scoped = (rows: Row[]) => rows.map((row) => ({ tenant: state.tenant, ...row }));
     state.tables = {
@@ -292,6 +300,35 @@ describe('asset maintenance workflow actions and shared lifecycle', () => {
     }));
   });
 
+  // R2/D9: a workflow holds one board's copy of a standard category, so the action translates it
+  // to the selected board's copy, whether the held row still exists or only its journaled identity.
+  it('translates a standard category of another board to the selected board’s copy', async () => {
+    const standard = 'ffffffff-cccc-4ccc-8ccc-cccccccccccc';
+    const boardCopy = 'ffffffff-cccc-4ccc-8ccc-cccccccccc01';
+    const otherBoardCopy = 'ffffffff-cccc-4ccc-8ccc-cccccccccc02';
+    const removedCopy = 'ffffffff-cccc-4ccc-8ccc-cccccccccc03';
+    state.tables.categories.push(
+      { tenant: state.tenant, category_id: boardCopy, category_name: 'Hardware', board_id: ids.board, parent_category: null, standard_category_id: standard },
+      { tenant: state.tenant, category_id: otherBoardCopy, category_name: 'Hardware', board_id: ids.otherBoard, parent_category: null, standard_category_id: standard },
+    );
+    state.tables.itil_category_remap = [
+      { tenant: state.tenant, old_category_id: removedCopy, standard_category_id: standard },
+      { tenant: state.tenant, old_category_id: ids.otherBoardCategory, standard_category_id: null },
+    ];
+    for (const held of [otherBoardCopy, removedCopy]) {
+      vi.clearAllMocks();
+      occurrence().ticket_id = null;
+      await execute('create_maintenance_ticket', { ...ticketInput, category_id: held });
+      expect(createTicketWithSideEffects).toHaveBeenCalledWith(expect.anything(), state.tenant, expect.objectContaining({
+        ticket: expect.objectContaining({ category_id: boardCopy }),
+      }));
+    }
+    // A journal row without a standard identity translates nothing, so the board check still refuses.
+    occurrence().ticket_id = null;
+    await expect(execute('create_maintenance_ticket', { ...ticketInput, category_id: ids.otherBoardCategory }))
+      .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+
   it.each([
     ['unknown category', 'ffffffff-aaaa-4aaa-8aaa-aaaaaaaaaaaa'],
     ['category on another board', ids.otherBoardCategory],
@@ -323,6 +360,47 @@ describe('asset maintenance workflow actions and shared lifecycle', () => {
     await expect(execute(action, input)).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
     expect(state.writes).toEqual([]);
     expect(createTicketWithSideEffects).not.toHaveBeenCalled();
+  });
+
+  it.each(['create_maintenance_ticket', 'complete_maintenance', 'skip_maintenance', 'set_maintenance_paused'])('denies %s when the asset is readable but not updatable', async (action) => {
+    state.updateDenied = true;
+    await expect(execute(action, { ...ticketInput, reason: 'Holiday', schedule_id: ids.schedule, paused: true }))
+      .rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { denied_action: 'update' } });
+    expect(state.writes).toEqual([]);
+    expect(createTicketWithSideEffects).not.toHaveBeenCalled();
+    expect(authorization.isAssetActionAllowed).toHaveBeenLastCalledWith(
+      expect.anything(), state.tenant, expect.anything(), { asset_id: ids.asset, client_id: ids.client }, 'update',
+    );
+    expect(await execute('get_maintenance', { occurrence_id: ids.occurrence })).toMatchObject({ found: true });
+  });
+
+  // A bundle may narrow asset:read without narrowing asset:update (for example starter 'restricted-asset-operator':
+  // read -> selected_clients, update -> same_team). The UI refuses the mutation with 'Asset not found'; so must we.
+  it.each(['create_maintenance_ticket', 'complete_maintenance', 'skip_maintenance', 'set_maintenance_paused'])('denies %s when the asset is updatable but not readable', async (action) => {
+    state.readDenied = true;
+    await expect(execute(action, { ...ticketInput, reason: 'Holiday', schedule_id: ids.schedule, paused: true }))
+      .rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { denied_action: 'read' } });
+    expect(state.writes).toEqual([]);
+    expect(createTicketWithSideEffects).not.toHaveBeenCalled();
+    expect(authorization.isAssetActionAllowed).toHaveBeenLastCalledWith(
+      expect.anything(), state.tenant, expect.anything(), { asset_id: ids.asset, client_id: ids.client }, 'read',
+    );
+  });
+
+  it('authorizes reads and mutations through the shared asset authorization helpers', async () => {
+    expect(await execute('get_maintenance', { schedule_id: ids.schedule })).toMatchObject({ found: true });
+    expect(authorization.createAssetReadContext).toHaveBeenCalledWith(
+      expect.anything(), state.tenant, { user_id: state.actor, user_type: 'internal', clientId: null },
+    );
+    expect(authorization.isAssetActionAllowed).toHaveBeenCalledWith(
+      expect.anything(), state.tenant, expect.anything(), { asset_id: ids.asset, client_id: ids.client }, 'read',
+    );
+    expect(await execute('skip_maintenance', { occurrence_id: ids.occurrence, reason: 'Holiday' })).toMatchObject({ already_skipped: false });
+    expect(authorization.isAssetActionAllowed).toHaveBeenLastCalledWith(
+      expect.anything(), state.tenant, expect.anything(), { asset_id: ids.asset, client_id: ids.client }, 'update',
+    );
+    // A mutation clears the record-level read rule first, then 'update' — the order the UI guard uses.
+    expect(authorization.isAssetActionAllowed.mock.calls.slice(-2).map((call) => call[4])).toEqual(['read', 'update']);
   });
 
   it.each(['closed status', 'different board', 'missing priority', 'unowned asset'])('rejects invalid ticket configuration: %s', async (invalid) => {

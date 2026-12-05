@@ -7,6 +7,7 @@ import type {
 } from '../compute/computePrepaidBlockCharges';
 import type {
   ChargeExplanation,
+  ChargePeriodQuantity,
   IAdjustment,
   IBillingCharge,
   IBillingPeriod,
@@ -319,6 +320,11 @@ export interface UnpricedContractBillingObligation {
     sourceId?: string | null;
     persistenceRef?: string;
     quantityLabel?: string;
+    /**
+     * Set when the charge's quantity is its billed period: the period as
+     * structure, so presentation localizes it instead of parsing the label.
+     */
+    periodQuantity?: ChargePeriodQuantity;
     lineCycle?: string;
   };
 }

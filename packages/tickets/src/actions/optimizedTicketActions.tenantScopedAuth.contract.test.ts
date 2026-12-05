@@ -21,29 +21,21 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
     expect(source).not.toContain('compileResourceReadAuthorizationSql,');
   });
 
-  it('uses structural tenant scoping for authorization subject and response-state roots', () => {
+  it('resolves the authorization subject through the shared resolver and the shared response-state engine', () => {
     const source = fs.readFileSync(path.resolve(__dirname, './optimizedTicketActions.ts'), 'utf8');
-    const authStart = source.indexOf('async function resolveAuthorizationSubjectForUser');
-    const authEnd = source.indexOf('function toTicketAuthorizationRecord', authStart);
-    const responseStart = source.indexOf('async function updateTicketResponseStateFromComment');
-    const responseEnd = source.indexOf('// Helper function to safely convert dates', responseStart);
 
-    expect(authStart).toBeGreaterThanOrEqual(0);
-    expect(authEnd).toBeGreaterThan(authStart);
-    expect(responseStart).toBeGreaterThanOrEqual(0);
-    expect(responseEnd).toBeGreaterThan(responseStart);
+    // No local subject builder: the one resolver (structurally tenant scoped via tenantDb) owns the lookups.
+    expect(source).not.toContain('async function resolveAuthorizationSubjectForUser');
+    expect(source).not.toContain('portfolioClientIds: []');
+    expect(source).toContain("from '@alga-psa/authorization/subject'");
+    expect(source).toContain('await resolveAuthorizationSubject(trx, { tenant, user, requestCache })');
 
-    const authSection = source.slice(authStart, authEnd);
-    const responseSection = source.slice(responseStart, responseEnd);
-
-    expect(authSection).toContain("tenantScopedTable(trx, 'user_roles', tenant)");
-    expect(authSection).toContain("tenantScopedTable(trx, 'team_members', tenant)");
-    expect(authSection).toContain("tenantScopedTable(trx, 'users', tenant)");
-    expect(authSection).not.toContain(".where({ tenant, user_id: user.user_id })");
-    expect(authSection).not.toContain(".where({ tenant, reports_to: user.user_id })");
-
-    expect(responseSection).toContain("tenantScopedTable(trx, 'tickets', tenant)");
-    expect(responseSection).not.toContain(".where({ ticket_id: ticketId, tenant })");
+    // Comment-driven response state goes through the shared engine (structurally
+    // tenant scoped via tenantDb); no local copy and no direct state write.
+    expect(source).not.toContain('updateTicketResponseStateFromComment');
+    expect(source).toContain("from '@alga-psa/shared/lib/tickets/responseState'");
+    expect(source).toContain('await applyCommentResponseState(trx, {');
+    expect(source).not.toContain('LEVERAGE: pattern ' + 'response-state-from-comment');
   });
 
   it('uses structural tenant scoping for consolidated ticket top-level hydration roots', () => {
@@ -57,7 +49,7 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
     const section = source.slice(start, end);
 
     expect(section).toContain("tenantScopedTable(trx, 'tickets as t', tenant)");
-    expect(section).toContain('Comment.getAllbyTicketId(trx, tenant, ticketId)');
+    expect(section).toContain('Comment.getAllbyTicketId(trx, tenant, ticketId, ');
     expect(section).toContain("tenantScopedTable(trx, 'documents as d', tenant)");
     expect(section).toContain("tenantScopedTable(trx, 'ticket_resources', tenant)");
     expect(section).toContain("tenantScopedTable(trx, 'users', tenant)");
@@ -106,9 +98,11 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
     expect(section).toContain("tenantScopedTable(trx, 'boards', tenant)");
     expect(section).toContain("tenantScopedTable(trx, 'schedule_entries as se', tenant)");
     expect(section).toContain("tenantScopedTable(trx, 'ticket_bundle_settings', tenant)");
-    expect(section).toContain("tenantScopedTable(trx, 'tickets as ct', tenant)");
+    // Bundle children and mirrored child comments root on a tenant-scoped `tickets as t` query that
+    // the ticket read SQL narrows (selectTicketsReadableBy / ticketReadNarrowedQuery).
+    expect(section).toContain('selectTicketsReadableBy');
+    expect(section).toContain('ticketReadNarrowedQuery');
     expect(section).toContain("tenantScopedTable(trx, 'tickets as mt', tenant)");
-    expect(section).toContain("tenantScopedTable(trx, 'comments as c', tenant)");
     expect(section).not.toContain("'c.tenant': tenant");
     expect(section).not.toContain('tenant: tenant');
     expect(section).not.toContain(".andWhere({ tenant })");
@@ -130,7 +124,7 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
     // The join/mapping lives once in the model so refresh paths that call
     // Comment.getAllbyTicketId return the same shape; the action must not
     // rebuild it inline.
-    expect(section).toContain('Comment.getAllbyTicketId(trx, tenant, ticketId)');
+    expect(section).toContain('Comment.getAllbyTicketId(trx, tenant, ticketId, ');
     expect(section).not.toContain('ticket_bundle_mirrors as bm');
     expect(section).not.toContain('.leftJoin(');
   });
@@ -195,10 +189,37 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
     expect(compilerSource).toContain('const tenant = tenantColumnOf(this.schema);');
     expect(compilerSource).toContain("bindings: [`${childAlias}.${tenant}`, `${parentAlias}.${tenant}`]");
     const schemaSource = fs.readFileSync(path.resolve(__dirname, '../../../../shared/lib/ticketQuery/ticketQuerySchema.ts'), 'utf8');
-    const resolverTables = schemaSource.match(/FROM \w+ AS __\w+ WHERE __\w+\.tenant = \?\?/g) ?? [];
-    const resolverSubqueries = schemaSource.match(/FROM \w+ AS __\w+/g) ?? [];
+    // Each resolver subquery `AS __x` in COMPUTED_RESOLVERS opens with the scope built for that
+    // alias, which correlates on tenant and, given a tenant, filters on it by value.
+    const resolversStart = schemaSource.indexOf('const COMPUTED_RESOLVERS = (() => {');
+    const resolversEnd = schemaSource.indexOf('} satisfies Record<string, Resolver>;', resolversStart);
+    expect(resolversStart).toBeGreaterThanOrEqual(0);
+    expect(resolversEnd).toBeGreaterThan(resolversStart);
+    const resolversSection = schemaSource.slice(resolversStart, resolversEnd);
+    const resolverTables = resolversSection.match(/FROM \w+ AS __(\w+) WHERE \$\{\1\.sql\}/g) ?? [];
+    const resolverSubqueries = resolversSection.match(/FROM \w+ AS __\w+/g) ?? [];
     expect(resolverSubqueries.length).toBeGreaterThan(0);
     expect(resolverTables).toHaveLength(resolverSubqueries.length);
+    for (const [, name] of resolversSection.matchAll(/WHERE \$\{(\w+)\.sql\}/g)) {
+      expect(resolversSection).toContain(`const ${name} = tenantScope('__${name}', alias, tenant);`);
+    }
+    expect(schemaSource).toContain('{ sql: `${subAlias}.tenant = ??`, bindings: [`${alias}.tenant`] }');
+    expect(schemaSource).toContain('{ sql: `${subAlias}.tenant = ? AND ${subAlias}.tenant = ??`, bindings: [tenant, `${alias}.tenant`] }');
+
+    // Elsewhere in the file the correlation need not sit immediately after the FROM: R9's "any
+    // board's copy of this standard category" joins a second copy of `categories` and correlates
+    // it to the first. Every alias the file introduces still correlates its own tenant, either
+    // through the shared `tenantScope` builder (which correlates to the outer alias and pins the
+    // tenant by value when it is known) or by a correlation written out in place.
+    const resolverAliases = [...schemaSource.matchAll(/(?:FROM|JOIN)\s+\w+\s+AS\s+(__\w+)/g)].map(
+      (match) => match[1]
+    );
+    expect(resolverAliases.length).toBeGreaterThan(0);
+    const unscopedAliases = [...new Set(resolverAliases)].filter((alias) => !(
+      new RegExp(`tenantScope\\('${alias}',`).test(schemaSource)
+      || new RegExp(`${alias}\\.tenant = (\\?\\?|__\\w+\\.tenant)`).test(schemaSource)
+    ));
+    expect(unscopedAliases, 'resolver subquery aliases with no tenant correlation').toEqual([]);
 
     expect(listActionSection).toContain("tenantScopedTable(trx, 'tag_mappings as tm', tenant)");
     expect(listActionSection).not.toContain(".where('tm.tenant', tenant)");
@@ -266,10 +287,18 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
     const section = source.slice(start, end);
 
     expect(section).toContain("tenantScopedTable(trx, 'tickets', tenant)");
-    expect(section).toContain("tenantScopedTable(trx, 'priorities', tenant)");
+    // Priorities are no longer read here: the Impact × Urgency and family rules live in the shared
+    // board-field rules module, which scopes every read through `tenantDb(conn, tenant)`.
+    expect(section).toContain('prepareTicketFieldPatchOrThrow(trx, tenant,');
+    expect(section).not.toContain("tenantScopedTable(trx, 'priorities', tenant)");
+    expect(
+      fs.readFileSync(path.resolve(__dirname, '../../../../shared/lib/tickets/boardFieldRules.ts'), 'utf8')
+    ).toContain('tenantDb(conn, tenant)');
     expect(section).toContain("tenantScopedTable(trx, 'categories', tenant)");
     expect(section).toContain("tenantScopedTable(trx, 'statuses', tenant)");
-    expect(section).toContain("tenantScopedTable(trx, 'ticket_resources', tenant)");
+    // Additional-agent re-keying now lives in the @alga-psa/db helper the model,
+    // REST and ordinary paths share; assert it stays structurally scoped there.
+    expect(section).toContain('prepareTicketResourceReassignment(');
     // Bundle settings / propagation now live in ticketBundleUtils so the
     // server-action and REST paths share one engine; assert they stay behind
     // the facade there.
@@ -282,6 +311,11 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
     const bundleUtils = fs.readFileSync(path.resolve(__dirname, './ticketBundleUtils.ts'), 'utf8');
     expect(bundleUtils).toContain("tenantScopedTable(trx, 'ticket_bundle_settings', tenant)");
     expect(bundleUtils).toContain("tenantScopedTable(trx, 'ticket_bundle_status_propagations', ctx.tenant)");
+
+    const resourceHelper = fs.readFileSync(
+      path.resolve(__dirname, '../../../db/src/lib/reassignTicketResources.ts'), 'utf8');
+    expect(resourceHelper).toContain("tenantScopedTable(trx, 'ticket_resources', tenant)");
+    expect(resourceHelper).toContain('return tenantDb(conn, tenant).table(table);');
   });
 
   it('uses structural tenant scoping for optimized comment mirroring and bundle child roots', () => {
@@ -317,7 +351,7 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
     expect(mirrorSection).toContain("tenantDb(trx, tenant).table('comments')");
     expect(mirrorSection).not.toContain('.where({\n              tenant,\n              source_comment_id');
 
-    expect(bundleSection).toContain("tenantScopedTable(trx, 'tickets as t', tenant)");
+    expect(bundleSection).toContain('selectTicketsReadableBy');
     expect(bundleSection).not.toContain("'t.tenant': tenant");
   });
 });

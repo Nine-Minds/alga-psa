@@ -1,6 +1,7 @@
 // @alga-psa/billing/actions.ts
 'use server'
 
+import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
 import { resolveEffectiveBillingTiming } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 import { randomUUID } from 'node:crypto';
 
@@ -25,17 +26,31 @@ import {
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { deriveClientContractStatus, getTenantLocalToday } from '@alga-psa/shared/billingClients';
 import { isContractLineTimingNotAllowedError } from '@alga-psa/shared/billingClients/contractLineTimingRule';
+import {
+  canonicalCadenceName,
+  isClientCadenceFrequencyNotAllowedError,
+  type DivergentFrequencyResolution,
+} from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
+import { isProtectedContractLineCadenceError } from '../lib/billing/contractLineUpdate';
+import { describeRenewalActivationRefusal } from '../services/renewalActivationRefusal';
 import { validateDiscountInput, type DiscountAuthoringInput } from '../lib/billing/discountAuthoring';
 import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
+import { getClientBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { resolveMemberRate, type ServicePriceRateRow } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
-import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
-import { buildContractRecordCreatedPayload, buildContractRecordUpdatedPayload } from '@alga-psa/workflow-streams';
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { buildContractRecordCreatedPayload } from '@alga-psa/workflow-streams';
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth/withAuth';
-import { hasPermission } from '@alga-psa/auth/rbac';
-import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
+import {
+  assertMspContractBillingPermission as assertBillingPermission,
+  assertContractLineMutationAuthorized,
+  ContractScopeError,
+} from '../lib/billing/contractAuthorization';
+import { actionError, permissionError, getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
   addContractLine as repoAddContractLine,
@@ -48,6 +63,8 @@ import {
   DetailedContractLine,
 } from '../repositories/contractLineRepository';
 import { newSupportReference } from '../lib/supportReference';
+import { ContractUpdateError, updateContractHeaderWithEvents } from '../lib/contractUpdate';
+import { ContractDeletionError, deleteContractWithEvents } from '../lib/contractDeletion';
 import { syncRecurringServicePeriodsForContractLine } from './recurringServicePeriodSync';
 import { syncPrepaidBlockIssuancesForContractLine } from '../services/prepaidBlockIssuanceSync';
 
@@ -61,20 +78,33 @@ class ContractActionDomainError extends Error {
   }
 }
 
-function contractActionErrorFrom(error: unknown): ContractActionError | null {
+function contractActionErrorFrom(error: unknown, permissionMessageKey?: string): ContractActionError | null {
+  if (isProtectedContractLineCadenceError(error)) {
+    return actionError((error as Error).message, 'msp/contracts:contractLines.errors.protectedCadenceOwner');
+  }
+  if (isClientCadenceFrequencyNotAllowedError(error)) {
+    return clientCadenceFrequencyActionError(error);
+  }
   if (isContractLineTimingNotAllowedError(error)) {
     return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
   }
 
-  if (error instanceof ContractActionDomainError) {
+  // A header edit that takes a renewal draft live completes the renewal; its refusals are
+  // the operator's to act on (adjust the draft's dates).
+  const activationRefusal = describeRenewalActivationRefusal(error);
+  if (activationRefusal) {
+    return actionError(activationRefusal.message, activationRefusal.translationKey, activationRefusal.params);
+  }
+
+  if (error instanceof ContractActionDomainError || error instanceof ContractScopeError) {
     if (error.message.startsWith('Permission denied:')) {
-      return permissionError(error.message);
+      return permissionError(error.message, permissionMessageKey);
     }
     return actionError(error.message);
   }
 
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-    return permissionError(error.message);
+    return permissionError(error.message, getActionErrorMessageKey(error) ?? permissionMessageKey);
   }
 
   if (error instanceof Error) {
@@ -115,8 +145,6 @@ function contractActionErrorFrom(error: unknown): ContractActionError | null {
   return null;
 }
 
-const isBypassEnabled = (): boolean => process.env.E2E_AUTH_BYPASS === 'true';
-
 function tenantScopedTable(
   conn: TenantScopedKnex,
   tenant: string,
@@ -130,20 +158,6 @@ function maybeUserActor(user: any) {
   if (typeof userId !== 'string' || userId.length === 0) return undefined;
   return { actorType: 'USER' as const, actorUserId: userId };
 }
-
-const assertBillingPermission = async (
-  user: unknown,
-  action: 'read' | 'create' | 'update' | 'delete',
-  context: string,
-): Promise<void> => {
-  if (isBypassEnabled()) {
-    return;
-  }
-
-  if (!await hasPermission(user as any, 'billing', action)) {
-    throw new ContractActionDomainError(`Permission denied: Cannot ${context}`);
-  }
-};
 
 const assertNoSystemManagedIdentityMutation = (
   payload: Record<string, unknown>,
@@ -268,16 +282,9 @@ async function attachContractClientLogos(
   }));
 }
 
-async function isTemplateContract(knex: TenantScopedKnex, tenant: string, contractId: string): Promise<boolean> {
-  const template = await tenantScopedTable(knex, tenant, 'contract_templates')
-    .where({ template_id: contractId })
-    .first();
-  return Boolean(template);
-}
-
 export const getContracts = withAuth(async (user, { tenant }): Promise<IContract[] | ContractActionError> => {
   try {
-    await assertBillingPermission(user, 'read', 'view billing contracts');
+    await assertBillingPermission(user, tenant, 'read', 'view billing contracts');
     const { knex } = await createTenantKnex();
 
     return await Contract.getAll(knex, tenant);
@@ -293,7 +300,7 @@ export const getContracts = withAuth(async (user, { tenant }): Promise<IContract
 
 export const getContractTemplates = withAuth(async (user, { tenant }): Promise<IContract[] | ContractActionError> => {
   try {
-    await assertBillingPermission(user, 'read', 'view billing contracts');
+    await assertBillingPermission(user, tenant, 'read', 'view billing contracts');
     const { knex } = await createTenantKnex();
 
     const templates = await ContractTemplateModel.getAll(tenant);
@@ -310,7 +317,7 @@ export const getContractTemplates = withAuth(async (user, { tenant }): Promise<I
 
 export const getContractsWithClients = withAuth(async (user, { tenant }): Promise<IContractWithClient[] | ContractActionError> => {
   try {
-    await assertBillingPermission(user, 'read', 'view billing contracts');
+    await assertBillingPermission(user, tenant, 'read', 'view billing contracts');
     const { knex } = await createTenantKnex();
 
     const rows = await Contract.getAllWithClients(knex, tenant);
@@ -327,7 +334,7 @@ export const getContractsWithClients = withAuth(async (user, { tenant }): Promis
 
 export const getDraftContracts = withAuth(async (user, { tenant }): Promise<IContractWithClient[] | ContractActionError> => {
   try {
-    await assertBillingPermission(user, 'read', 'view billing contracts');
+    await assertBillingPermission(user, tenant, 'read', 'view billing contracts');
     const { knex } = await createTenantKnex();
 
     const facade = tenantDb(knex, tenant);
@@ -364,7 +371,7 @@ export const getDraftContracts = withAuth(async (user, { tenant }): Promise<ICon
 
 export const getContractById = withAuth(async (user, { tenant }, contractId: string): Promise<IContract | ContractActionError | null> => {
   try {
-    await assertBillingPermission(user, 'read', 'view billing contracts');
+    await assertBillingPermission(user, tenant, 'read', 'view billing contracts');
     const { knex } = await createTenantKnex();
 
     const contract = await Contract.getById(knex, tenant, contractId);
@@ -390,7 +397,7 @@ export const getContractById = withAuth(async (user, { tenant }, contractId: str
 
 export const getContractLineMappings = withAuth(async (user, { tenant }, contractId: string): Promise<IContractLineMapping[] | ContractActionError> => {
   try {
-    await assertBillingPermission(user, 'read', 'view contract line mappings');
+    await assertBillingPermission(user, tenant, 'read', 'view contract line mappings');
     const { knex } = await createTenantKnex();
     return fetchContractLineMappings(knex, tenant, contractId);
   } catch (error) {
@@ -405,7 +412,7 @@ export const getContractLineMappings = withAuth(async (user, { tenant }, contrac
 
 export const getDetailedContractLines = withAuth(async (user, { tenant }, contractId: string): Promise<DetailedContractLine[] | ContractActionError> => {
   try {
-    await assertBillingPermission(user, 'read', 'view detailed contract lines');
+    await assertBillingPermission(user, tenant, 'read', 'view detailed contract lines');
     const { knex } = await createTenantKnex();
     return fetchDetailedContractLines(knex, tenant, contractId);
   } catch (error) {
@@ -423,18 +430,17 @@ export const addContractLine = withAuth(async (
   { tenant },
   contractId: string,
   contractLineId: string,
-  customRate?: number
+  customRate?: number,
+  divergentFrequencyResolution?: DivergentFrequencyResolution
 ): Promise<IContractLineMapping | ContractActionError> => {
   try {
     const { knex } = await createTenantKnex();
 
-    const canUpdate = await hasPermission(user, 'billing', 'create');
-    if (!canUpdate) {
-      return permissionError('Permission denied: Cannot modify contract lines', 'msp/contracts:errors.permissions.modifyLines');
-    }
+    await assertBillingPermission(user, tenant, 'create', 'modify contract lines');
 
-    return knex.transaction((trx: Knex.Transaction) =>
-      repoAddContractLine(trx, tenant, contractId, contractLineId, customRate).then(async (mapping) => {
+    return await knex.transaction(async (trx: Knex.Transaction) => {
+      await assertContractClientScope(trx, tenant, user, contractId);
+      return repoAddContractLine(trx, tenant, contractId, contractLineId, customRate, divergentFrequencyResolution).then(async (mapping) => {
         // LEVERAGE: pattern line-obligation-sync — prepaid block issuances follow the same line-obligation changes as recurring service periods
         await syncRecurringServicePeriodsForContractLine(trx, {
           tenant,
@@ -444,10 +450,10 @@ export const addContractLine = withAuth(async (
         await syncPrepaidBlockIssuancesForContractLine(trx, tenant, mapping.contract_line_id);
         return mapping;
       })
-    );
+    });
   } catch (error) {
     console.error(`Error adding contract line ${contractLineId} to contract ${contractId}:`, error);
-    const expected = contractActionErrorFrom(error);
+    const expected = contractActionErrorFrom(error, 'msp/contracts:errors.permissions.modifyLines');
     if (expected) {
       return expected;
     }
@@ -459,15 +465,12 @@ export const removeContractLine = withAuth(async (user, { tenant }, contractId: 
   try {
     const { knex } = await createTenantKnex();
 
-    const canUpdate = await hasPermission(user, 'billing', 'update');
-    if (!canUpdate) {
-      return permissionError('Permission denied: Cannot modify contract lines', 'msp/contracts:errors.permissions.modifyLines');
-    }
+    await assertBillingPermission(user, tenant, 'update', 'modify contract lines');
 
     await repoRemoveContractLine(knex, tenant, contractId, contractLineId);
   } catch (error) {
     console.error(`Error removing contract line ${contractLineId} from contract ${contractId}:`, error);
-    const expected = contractActionErrorFrom(error);
+    const expected = contractActionErrorFrom(error, 'msp/contracts:errors.permissions.modifyLines');
     if (expected) {
       return expected;
     }
@@ -485,13 +488,12 @@ export const updateContractLineAssociation = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
 
-    const canUpdate = await hasPermission(user, 'billing', 'update');
-    if (!canUpdate) {
-      return permissionError('Permission denied: Cannot modify contract lines', 'msp/contracts:errors.permissions.modifyLines');
-    }
-
-    const updated = await repoUpdateContractLine(knex, tenant, contractId, contractLineId, updateData);
-    await knex.transaction(async (trx) => {
+    return await knex.transaction(async (trx) => {
+      await assertContractLineMutationAuthorized(trx, user, tenant, contractId, contractLineId);
+      // The mapping writer resolves the authoring policy, so it reads the owning
+      // client's cycle and can name it in a refusal.
+      await assertContractClientScope(trx, tenant, user, contractId);
+      const updated = await repoUpdateContractLine(trx, tenant, contractId, contractLineId, updateData);
       // LEVERAGE: pattern line-obligation-sync — prepaid block issuances follow the same line-obligation changes as recurring service periods
       await syncRecurringServicePeriodsForContractLine(trx, {
         tenant,
@@ -499,11 +501,11 @@ export const updateContractLineAssociation = withAuth(async (
         sourceRunPrefix: 'contract_line_association_update',
       });
       await syncPrepaidBlockIssuancesForContractLine(trx, tenant, contractLineId);
+      return updated;
     });
-    return updated;
   } catch (error) {
     console.error(`Error updating contract line ${contractLineId} for contract ${contractId}:`, error);
-    const expected = contractActionErrorFrom(error);
+    const expected = contractActionErrorFrom(error, 'msp/contracts:errors.permissions.modifyLines');
     if (expected) {
       return expected;
     }
@@ -527,12 +529,8 @@ export const updateContractLineRate = withAuth(async (
       return actionError('Rate must be zero or greater.');
     }
 
-    const canUpdate = await hasPermission(user, 'billing', 'update');
-    if (!canUpdate) {
-      return permissionError('Permission denied: Cannot modify contract lines', 'msp/contracts:errors.permissions.modifyLines');
-    }
-
     await knex.transaction(async (trx) => {
+      await assertContractLineMutationAuthorized(trx, user, tenant, contractId, contractLineId);
       await repoUpdateContractLineRate(trx, tenant, contractId, contractLineId, rate, billingTiming, invoiceLineDescription);
       // LEVERAGE: pattern line-obligation-sync — prepaid block issuances follow the same line-obligation changes as recurring service periods
       await syncRecurringServicePeriodsForContractLine(trx, {
@@ -544,7 +542,7 @@ export const updateContractLineRate = withAuth(async (
     });
   } catch (error) {
     console.error(`Error updating contract line ${contractLineId} rate for contract ${contractId}:`, error);
-    const expected = contractActionErrorFrom(error);
+    const expected = contractActionErrorFrom(error, 'msp/contracts:errors.permissions.modifyLines');
     if (expected) {
       return expected;
     }
@@ -554,7 +552,7 @@ export const updateContractLineRate = withAuth(async (
 
 export const isContractLineAttached = withAuth(async (user, { tenant }, contractId: string, contractLineId: string): Promise<boolean | ContractActionError> => {
   try {
-    await assertBillingPermission(user, 'read', 'check contract line associations');
+    await assertBillingPermission(user, tenant, 'read', 'check contract line associations');
     const { knex } = await createTenantKnex();
 
     return repoIsContractLineAttached(knex, tenant, contractId, contractLineId);
@@ -576,7 +574,7 @@ export const createContract = withAuth(async (
   const { knex } = await createTenantKnex();
 
   try {
-    await assertBillingPermission(user, 'create', 'create billing contracts');
+    await assertBillingPermission(user, tenant, 'create', 'create billing contracts');
     assertNoSystemManagedIdentityMutation(contractData as Record<string, unknown>, 'create');
     const {
       tenant: _ignoredTenant,
@@ -621,7 +619,7 @@ export const updateContract = withAuth(async (
   const { knex } = await createTenantKnex();
 
   try {
-    await assertBillingPermission(user, 'update', 'update billing contracts');
+    await assertBillingPermission(user, tenant, 'update', 'update billing contracts');
     assertNoSystemManagedIdentityMutation(updateData as Record<string, unknown>, 'update');
 
     // Attempt to load standard contract first; fall back to template
@@ -671,77 +669,28 @@ export const updateContract = withAuth(async (
       return mapTemplateToContract(updatedTemplate);
     }
 
-    if (currentContract.is_system_managed_default === true) {
-      throw new ContractActionDomainError(
-        'System-managed default contracts are attribution-only; contract authoring and lifecycle edits are disabled.',
-      );
-    }
-
-    // Special handling for expired contracts
-    if (currentContract.status === 'expired') {
-      // If trying to manually change status of an expired contract (not through end date logic)
-      if (updateData.status && updateData.status !== 'expired') {
-        throw new ContractActionDomainError('Cannot manually change the status of an expired contract. To reactivate, extend the contract end date.');
-      }
-
-      // Check if end dates are being updated on client contracts
-      // We'll check this after the client contract updates below
-      // For now, remove the status from updateData if it's expired (we'll handle it automatically)
-      if (updateData.status === 'expired') {
-        delete updateData.status; // Don't update status, we'll determine it based on end dates
-      }
-    } else {
-      // Prevent manual setting of expired status on non-expired contracts
-      if (updateData.status === 'expired') {
-        throw new ContractActionDomainError('Cannot manually set contract to expired. Contracts are automatically expired when their end date passes.');
+    // Client-scope gate: this update can take a renewal draft live, which re-owns the expiring
+    // term's prepaid blocks and re-materializes its service periods for the owning client. A
+    // subject that may not see that client may not do that to it.
+    if (currentContract.owner_client_id) {
+      const clientScope = await createClientScopeContext(knex, tenant, user);
+      if (!await clientScope.permits('client', currentContract.owner_client_id)) {
+        return permissionError(
+          'Permission denied: Cannot update contracts for this client',
+          'msp/contracts:errors.contract.clientScopeDenied',
+        );
       }
     }
 
-    // If trying to set contract to draft, check if it has invoices
-    if (updateData.status === 'draft') {
-      const hasInvoices = await Contract.hasInvoices(knex, tenant, contractId);
-      if (hasInvoices) {
-        throw new ContractActionDomainError('Cannot set contract to draft because it has associated invoices. Contracts with invoices cannot be set to draft.');
+    try {
+      return await updateContractHeaderWithEvents(knex, tenant, currentContract, updateData, user.user_id);
+    } catch (error) {
+      // Rule refusals are expected domain errors, surfaced to the UI as messages.
+      if (error instanceof ContractUpdateError) {
+        throw new ContractActionDomainError(error.message);
       }
+      throw error;
     }
-
-    const {
-      tenant: _ignoredTenant,
-      is_system_managed_default: _ignoredSystemManagedMarker,
-      owner_client_id: _ignoredOwnerClientId,
-      ...safeUpdateData
-    } = updateData as any;
-    const updated = await Contract.update(knex, tenant, contractId, safeUpdateData);
-    const occurredAt = updated.updated_at ?? new Date().toISOString();
-    await publishWorkflowEvent({
-      eventType: 'CONTRACT_UPDATED',
-      payload: buildContractRecordUpdatedPayload({
-        contractId,
-        ownerClientId: updated.owner_client_id,
-        userId: user.user_id,
-        occurredAt: new Date(occurredAt).toISOString(),
-        status: updated.status,
-        patch: safeUpdateData,
-        before: currentContract as unknown as Record<string, unknown>,
-        after: updated as unknown as Record<string, unknown>,
-      }),
-      ctx: {
-        tenantId: tenant,
-        occurredAt,
-        actor: maybeUserActor(user),
-      },
-      idempotencyKey: `contract_updated:${contractId}:${occurredAt}`,
-    });
-
-    // After updating, check if an expired contract should be reactivated based on end dates
-    if (currentContract.status === 'expired') {
-      await Contract.checkAndReactivateExpiredContract(knex, tenant, contractId);
-      // Re-fetch the contract to get the potentially updated status
-      const reactivatedContract = await Contract.getById(knex, tenant, contractId);
-      return reactivatedContract!;
-    }
-
-    return updated;
   } catch (error) {
     console.error('Error updating contract:', error);
     const expected = contractActionErrorFrom(error);
@@ -753,6 +702,7 @@ export const updateContract = withAuth(async (
 });
 
 export const checkContractHasInvoices = withAuth(async (user, { tenant }, contractId: string): Promise<boolean> => {
+  await assertBillingPermission(user, tenant, 'read', 'check contract invoices');
   const { knex } = await createTenantKnex();
 
   return await Contract.hasInvoices(knex, tenant, contractId);
@@ -762,74 +712,22 @@ export const deleteContract = withAuth(async (user, { tenant }, contractId: stri
   const { knex } = await createTenantKnex();
 
   try {
-    const isBypass = process.env.E2E_AUTH_BYPASS === 'true';
-    if (!isBypass) {
-      const canDeleteBilling = await hasPermission(user, 'billing', 'delete');
-      if (!canDeleteBilling) {
-        return permissionError('Permission denied: Cannot delete billing contracts', 'msp/contracts:errors.permissions.deleteContracts');
+    await assertBillingPermission(user, tenant, 'delete', 'delete billing contracts');
+
+    // Template branch, system-managed refusal, invoice guard, transactional delete and the
+    // post-commit events are shared with the REST API (DELETE /api/v1/contracts/{id}).
+    try {
+      await deleteContractWithEvents(knex, tenant, contractId, user.user_id);
+    } catch (error) {
+      // NOT_FOUND / SYSTEM_MANAGED are domain refusals; HAS_INVOICES keeps its message so
+      // contractActionErrorFrom maps it to the localized "has invoices" error.
+      if (error instanceof ContractDeletionError && error.code !== 'HAS_INVOICES') {
+        throw new ContractActionDomainError(error.message);
       }
+      throw error;
     }
-
-    const templateExists = await isTemplateContract(knex, tenant, contractId);
-    if (templateExists) {
-      await ContractTemplateModel.delete(contractId, tenant);
-      return;
-    }
-
-    // LEVERAGE: friction contract-delete-owns-transaction — Contract.delete issues ~15
-    // statements but leaves the transaction to its caller, so every caller must remember
-    // to wrap it or a mid-way failure orphans the contract header.
-    // Everything commits together or rolls back; events are published only after commit.
-    const clientContracts = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const currentContract = await Contract.getById(trx, tenant, contractId);
-      if (currentContract?.is_system_managed_default === true) {
-        throw new ContractActionDomainError('System-managed default contracts cannot be deleted manually');
-      }
-
-      const rows = await tenantScopedTable(trx, tenant, 'client_contracts')
-        .where({ contract_id: contractId })
-        .select('client_contract_id', 'client_id');
-
-      await Contract.delete(trx, tenant, contractId);
-      return rows;
-    });
-    const occurredAt = new Date().toISOString();
-
-    for (const clientContract of clientContracts) {
-      await publishNonCatalogWorkflowEvent({
-        eventType: 'CLIENT_CONTRACT_DELETED',
-        payload: {
-          clientContractId: clientContract.client_contract_id,
-          contractId,
-          clientId: clientContract.client_id,
-          userId: user.user_id,
-          timestamp: occurredAt,
-        },
-        ctx: {
-          tenantId: tenant,
-          occurredAt,
-          actor: maybeUserActor(user),
-        },
-        idempotencyKey: `client_contract_deleted:${clientContract.client_contract_id}:${occurredAt}`,
-      });
-    }
-
-    await publishNonCatalogWorkflowEvent({
-      eventType: 'CONTRACT_DELETED',
-      payload: {
-        contractId,
-        userId: user.user_id,
-        timestamp: occurredAt,
-      },
-      ctx: {
-        tenantId: tenant,
-        occurredAt,
-        actor: maybeUserActor(user),
-      },
-      idempotencyKey: `contract_deleted:${contractId}:${occurredAt}`,
-    });
   } catch (error) {
-    const expected = contractActionErrorFrom(error);
+    const expected = contractActionErrorFrom(error, 'msp/contracts:errors.permissions.deleteContracts');
     if (expected) {
       console.error('Error deleting contract:', error);
       return expected;
@@ -848,7 +746,7 @@ export const deleteContract = withAuth(async (user, { tenant }, contractId: stri
 
 export const getContractLinesForContract = withAuth(async (user, { tenant }, contractId: string): Promise<any[] | ContractActionError> => {
   try {
-    await assertBillingPermission(user, 'read', 'view contract lines');
+    await assertBillingPermission(user, tenant, 'read', 'view contract lines');
     const { knex } = await createTenantKnex();
 
     return await Contract.getContractLines(knex, tenant, contractId);
@@ -863,7 +761,25 @@ export const getContractLinesForContract = withAuth(async (user, { tenant }, con
 });
 
 export interface IContractSummary {
+  /** Every line configured on the contract, billing or not. */
   contractLineCount: number;
+  /**
+   * Lines that can bill (active) on the contract's OWN schedule. Zero means
+   * every billing line follows the client's billing cycle, so the contract-level
+   * billing frequency is a value the engine never reads. Inactive lines are
+   * excluded on purpose: the engine's eligibility rule skips them, so they
+   * generate no charge and describe no cadence.
+   */
+  billedContractCadenceLineCount: number;
+  /** Lines that can bill (active) following the client's billing schedule. */
+  billedClientCadenceLineCount: number;
+  /**
+   * Distinct `billing_frequency` of the billing lines on the contract's own
+   * schedule. With the two counts and the owner's cycle this is what the
+   * header's Billing Frequency stat is derived from: `contracts
+   * .billing_frequency` is not the cadence anything is billed on.
+   */
+  billedContractCadenceFrequencies: string[];
   totalClientAssignments: number;
   activeClientCount: number;
   poRequiredCount: number;
@@ -874,7 +790,7 @@ export interface IContractSummary {
 
 export const getContractSummary = withAuth(async (user, { tenant }, contractId: string): Promise<IContractSummary | ContractActionError> => {
   try {
-    await assertBillingPermission(user, 'read', 'view contract summary');
+    await assertBillingPermission(user, tenant, 'read', 'view contract summary');
     const { knex } = await createTenantKnex();
 
     const templateRecord = await tenantScopedTable(knex, tenant, 'contract_templates')
@@ -882,18 +798,61 @@ export const getContractSummary = withAuth(async (user, { tenant }, contractId: 
       .first();
 
     let lineCountRaw: string | undefined;
+    let billedContractCadenceLineCount = 0;
+    let billedClientCadenceLineCount = 0;
+    const billedContractCadenceFrequencies: string[] = [];
+    // The billed cadence is derived from the lines that can bill: an inactive
+    // line generates no service period and no invoice item, so its frequency
+    // must not turn an invoiced monthly contract into a "Mixed" header. The
+    // configuration count above still reports every line.
+    const countBilledCadenceRows = (rows: Array<{
+      cadence_owner?: string | null;
+      billing_frequency?: string | null;
+      total?: number | string | null;
+    }>): void => {
+      for (const row of rows) {
+        const total = Number(row.total ?? 0);
+        if ((row.cadence_owner ?? 'client') === 'contract') {
+          billedContractCadenceLineCount += total;
+          const frequency = canonicalCadenceName(row.billing_frequency);
+          if (frequency && !billedContractCadenceFrequencies.includes(frequency)) {
+            billedContractCadenceFrequencies.push(frequency);
+          }
+        } else {
+          billedClientCadenceLineCount += total;
+        }
+      }
+    };
     if (templateRecord) {
       const templateLineCount = await tenantScopedTable(knex, tenant, 'contract_template_lines')
         .where({ template_id: contractId })
         .count('* as count')
         .first() as { count: string } | undefined;
       lineCountRaw = templateLineCount?.count;
+      countBilledCadenceRows(await tenantScopedTable(knex, tenant, 'contract_template_lines')
+        .where({ template_id: contractId, is_active: true })
+        .groupBy('cadence_owner', 'billing_frequency')
+        .select('cadence_owner', 'billing_frequency')
+        .count({ total: 'template_line_id' }) as Array<{
+          cadence_owner: string | null;
+          billing_frequency: string | null;
+          total: number | string;
+        }>);
     } else {
       const result = await tenantScopedTable(knex, tenant, 'contract_lines')
         .where({ contract_id: contractId })
         .count('* as count')
         .first() as { count: string } | undefined;
       lineCountRaw = result?.count;
+      countBilledCadenceRows(await tenantScopedTable(knex, tenant, 'contract_lines')
+        .where({ contract_id: contractId, is_active: true })
+        .groupBy('cadence_owner', 'billing_frequency')
+        .select('cadence_owner', 'billing_frequency')
+        .count({ total: 'contract_line_id' }) as Array<{
+          cadence_owner: string | null;
+          billing_frequency: string | null;
+          total: number | string;
+        }>);
     }
 
     const assignmentColumns = [
@@ -958,6 +917,9 @@ export const getContractSummary = withAuth(async (user, { tenant }, contractId: 
 
     return {
       contractLineCount: Number(lineCountRaw ?? 0),
+      billedContractCadenceLineCount,
+      billedClientCadenceLineCount,
+      billedContractCadenceFrequencies,
       totalClientAssignments: totalAssignments,
       activeClientCount: activeAssignments,
       poRequiredCount: poRequiredAssignments,
@@ -977,7 +939,7 @@ export const getContractSummary = withAuth(async (user, { tenant }, contractId: 
 
 export const getContractAssignments = withAuth(async (user, { tenant }, contractId: string): Promise<IContractAssignmentSummary[] | ContractActionError> => {
   try {
-    await assertBillingPermission(user, 'read', 'view contract assignments');
+    await assertBillingPermission(user, tenant, 'read', 'view contract assignments');
     const { knex } = await createTenantKnex();
 
     const selection = [
@@ -1115,6 +1077,8 @@ export interface IContractLineOverview {
   /** Derived label kind ('PrepaidBlock' for Hourly lines with a block config); the stored type is untouched. */
   display_kind?: string;
   billing_frequency: string;
+  /** 'client' lines bill once per client billing period, whatever `billing_frequency` says. */
+  cadence_owner?: 'client' | 'contract';
   /** Effective timing (Hourly/Usage always resolve to arrears); never the raw column. */
   billing_timing: 'advance' | 'arrears';
   base_rate: number | null;  // For fixed lines - in cents
@@ -1178,6 +1142,8 @@ export interface IContractOverview {
   currencyCode: string;  // ISO currency code (e.g., 'USD', 'AUD')
   /** Owning client for contract-backed overviews (null for templates); lets usage deep links prefill the client filter. */
   clientId: string | null;
+  /** `clients.billing_cycle` of that client: the cadence client-cadence lines really bill on. */
+  clientBillingCycle: string | null;
   /**
    * Which billing profile(s) bill this contract, its payment terms, and where
    * each value comes from. Resolved live (never stored); null for templates.
@@ -1190,7 +1156,7 @@ export interface IContractOverview {
  */
 export const getContractOverview = withAuth(async (user, { tenant }, contractId: string): Promise<IContractOverview | ContractActionError> => {
   try {
-    await assertBillingPermission(user, 'read', 'view contract overview');
+    await assertBillingPermission(user, tenant, 'read', 'view contract overview');
     const { knex } = await createTenantKnex();
 
     // Check if this is a template contract
@@ -1212,6 +1178,15 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
         currencyCode = contractRecord.currency_code;
       }
       clientId = contractRecord?.owner_client_id ?? null;
+      if (clientId) {
+        const clientScope = await createClientScopeContext(knex, tenant, user);
+        if (!await clientScope.permits('client', clientId)) {
+          return permissionError(
+            'Permission denied: Cannot view contracts for this client',
+            'msp/contracts:errors.contract.clientScopeDenied',
+          );
+        }
+      }
     }
 
     let contractLines: IContractLineOverview[] = [];
@@ -1229,6 +1204,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
           'ctl.template_line_name as contract_line_name',
           'ctl.line_type as contract_line_type',
           'ctl.billing_frequency',
+          'ctl.cadence_owner',
           'ctl.billing_timing',
           'ctl.display_order',
           'tfc.base_rate'
@@ -1275,6 +1251,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
           contract_line_name: line.contract_line_name,
           contract_line_type: (line.contract_line_type || 'Fixed') as 'Fixed' | 'Hourly' | 'Usage',
           billing_frequency: line.billing_frequency || 'monthly',
+          cadence_owner: line.cadence_owner ?? 'client',
           billing_timing: resolveEffectiveBillingTiming(line.contract_line_type || 'Fixed', line.billing_timing),
           base_rate: line.base_rate ? Number(line.base_rate) : null,
           recurring_amount: null,
@@ -1322,6 +1299,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
           'cl.contract_line_name',
           'cl.contract_line_type',
           'cl.billing_frequency',
+          'cl.cadence_owner',
           'cl.billing_timing',
           'cl.display_order',
           'cl.custom_rate as base_rate'
@@ -1484,6 +1462,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
           contract_line_name: line.contract_line_name,
           contract_line_type: (line.contract_line_type || 'Fixed') as 'Fixed' | 'Hourly' | 'Usage',
           billing_frequency: line.billing_frequency || 'monthly',
+          cadence_owner: line.cadence_owner ?? 'client',
           billing_timing: resolveEffectiveBillingTiming(line.contract_line_type || 'Fixed', line.billing_timing),
           base_rate: line.base_rate ? Number(line.base_rate) : null,
           recurring_amount: null,
@@ -1558,13 +1537,14 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
       // lines are quantity × unit rate (revision-aware), bundles keep their
       // line rate, and every line is cadence-normalized.
       totalEstimatedMonthlyValue = contractValues.get(contractId)?.monthlyValueCents ?? 0;
-      // A Fixed line holding product members is billed quantity x rate, so
-      // its header amount comes from the same valuation as the total (a line
-      // `custom_rate` of 0 is a legacy placeholder and must not be printed).
+      // Every Fixed line's header amount comes from the same valuation as the
+      // total, so the two cannot disagree: a line under an active pricing
+      // schedule bills the scheduled rate, and a line holding product members
+      // bills quantity x rate (a line `custom_rate` of 0 is a legacy
+      // placeholder and must not be printed).
       const linePeriodCents = contractValues.get(contractId)?.linePeriodCentsByLine;
       for (const line of contractLines) {
         if (line.contract_line_type !== 'Fixed') continue;
-        if (!line.services.some((service) => service.item_kind === 'product')) continue;
         line.recurring_amount = linePeriodCents?.get(line.contract_line_id) ?? null;
       }
     } else if (hasFixedServices) {
@@ -1600,6 +1580,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
       hasUsageServices,
       currencyCode,
       clientId,
+      clientBillingCycle: await getClientBillingCycle(knex, tenant, clientId),
       // Same engine functions the invoice uses; a template has no client to bill.
       billingTrace: isTemplate
         ? null

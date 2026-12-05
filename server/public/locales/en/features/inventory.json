@@ -157,6 +157,9 @@
         "ghost": "ghost usage",
         "rmaAging": "rma aging",
         "rmaClient": "replacement",
+        "rmaVendorReturnOverdue": "overdue vendor return",
+        "rmaVendorReturnApproaching": "vendor return due soon",
+        "rmaVendorReturn": "overdue vendor return",
         "priceCreep": "price creep",
         "billCreep": "bill creep",
         "billsOverdue": "overdue bills",
@@ -177,6 +180,9 @@
         "ghostTech": "closed {{count}} hardware tickets, no parts billed",
         "rmaVendor": "owes credit — no response {{days}} days",
         "rmaClient": "replacement unit still owed",
+        "rmaVendorReturnOverdue": "vendor return due {{date}} — {{days}}d overdue",
+        "rmaVendorReturnApproaching": "vendor return due {{date}} — {{days}}d remaining",
+        "rmaVendorReturn": "vendor return due {{date}} — {{days}}d overdue",
         "priceCreepSo": "still priced at old cost",
         "priceCreepQuotes": "{{count}} open quote(s) now below current cost",
         "priceCreepBill": "bill exceeds matching PO",
@@ -199,6 +205,7 @@
         "ghostTech": "est. materials exposure from closed hardware tickets",
         "rmaVendor": "{{ref}} · oldest open receivable",
         "rmaClient": "{{ref}} · {{service}} · due in {{days}}d",
+        "rmaVendorReturn": "{{ref}} · vendor return deadline",
         "priceCreepSo": "{{so}} · margin exposure if fulfilled as-is",
         "priceCreepQuotes": "quote(s): {{numbers}}",
         "priceCreepBill": "{{bill}} · flagged vs matching PO",
@@ -525,6 +532,7 @@
     },
     "productSettings": {
       "alreadyExists": "Inventory settings already exist for this product. Please refresh and try again.",
+      "invalidDefaultAssetOwnership": "Choose a valid default asset ownership.",
       "invalidKitPricingMode": "Choose a valid kit pricing mode.",
       "productNotFound": "Product not found. It may have been updated or deleted. Please refresh and try again.",
       "productsOnly": "Inventory can only be enabled on products.",
@@ -598,6 +606,7 @@
       "warrantyLocationRequired": "Choose where the device is now so it can be received back.",
       "warrantyInvalidTransition": "That step is not available in the RMA’s current status. Refresh and try again.",
       "warrantyReviewClose": "Approve or deny the claim before closing it.",
+      "warrantyWrongTrack": "This step is only for advance-replacement claims.",
       "duplicateReference": "That RMA reference or number is already in use.",
       "checkViolation": "That value is not allowed for this RMA.",
       "ticketNotFound": "Ticket not found.",
@@ -1268,7 +1277,12 @@
     "title": "Purchase Orders",
     "unnamedProduct": "Unnamed product",
     "vendorRequired": "Vendor is required",
-    "vendorsLoadError": "Couldn't load vendors."
+    "vendorsLoadError": "Couldn't load vendors.",
+    "labels": {
+      "offer": "Received {{quantity}} × {{product}}. Print labels for it?",
+      "printProduct": "Print product labels",
+      "printUnits": "Print unit labels ({{count}})"
+    }
   },
   "rma": {
     "caseOpened": "RMA case opened.",
@@ -1324,6 +1338,7 @@
       "replacementReceived": "Replacement received",
       "replacementDeployed": "Replacement deployed",
       "deadUnitOwed": "Dead unit owed",
+      "deadUnitToVendor": "Dead unit to vendor",
       "deadUnitReturned": "Dead unit returned",
       "replaced": "Replaced",
       "credited": "Credited",
@@ -1373,6 +1388,13 @@
       "noEvents": "No history yet.",
       "confirmReceived": "Confirm the device is in the office. Its custody must be in the office.",
       "confirmCredit": "Record that the vendor credited this device. The custody episode is closed as disposed.",
+      "confirmShipDeadUnit": "Ship the dead unit back to the vendor. The device in custody is recorded as with the vendor.",
+      "confirmVendorReceipt": "Confirm the vendor received the dead unit. The case is closed as resolved and the custody episode as returned to the vendor.",
+      "vendorChargeHint": "Recording this charge closes the overdue vendor return obligation. It does not record shipment or receipt.",
+      "deadUnitNotShipped": "Dead unit not yet shipped, was due {{date}}",
+      "deadUnitApproaching": "Dead unit return due soon: {{date}}",
+      "deadUnitShippedLate": "Dead unit shipped late, was due {{date}}",
+      "returnByHint": "The date the vendor needs the dead unit shipped by, counted from delivery of this replacement. Leave it as is to keep the date from approval.",
       "actions": {
         "approveStandard": "Approve (standard)",
         "approveAdvance": "Approve (advance replacement)",
@@ -1384,6 +1406,9 @@
         "recordRepair": "Record repair",
         "recordCredit": "Record vendor credit",
         "returnToClient": "Return to client",
+        "shipDeadUnitToVendor": "Ship dead unit to vendor",
+        "confirmVendorReceipt": "Vendor received dead unit",
+        "chargeVendorNonReturn": "Record vendor non-return charge",
         "close": "Close RMA"
       },
       "events": {
@@ -1397,6 +1422,9 @@
         "repairReceived": "Repair received",
         "vendorCredited": "Vendor credited",
         "returnedToClient": "Returned to client",
+        "deadUnitShipped": "Dead unit shipped to vendor",
+        "vendorReceiptConfirmed": "Vendor received dead unit",
+        "vendorNonReturnCharge": "Vendor non-return charge recorded",
         "closed": "Closed",
         "note": "Note"
       },
@@ -1433,6 +1461,9 @@
         "inboundTracking": "Inbound tracking number",
         "counterparty": "Returned to",
         "closeReason": "Closed reason",
+        "vendorChargeAmount": "Charge amount",
+        "vendorChargeCurrency": "Currency",
+        "selectCurrency": "Select currency",
         "note": "Note"
       },
       "claim": {
@@ -1472,7 +1503,8 @@
       "reopening": "Reopening…",
       "cancelSalesOrder": "Cancel sales order",
       "moreActions": "More actions",
-      "orderPdfs": "Order PDFs"
+      "orderPdfs": "Order PDFs",
+      "printLabel": "Print label"
     },
     "addSalesOrder": "Add Sales Order",
     "allocationMode": {
@@ -1579,6 +1611,9 @@
     "fromQuote": "From quote",
     "fulfillDialog": {
       "allocatedToThis": "Allocated to this order",
+      "assetOwnership": "Asset ownership",
+      "assetOwnershipClient": "Client-owned",
+      "assetOwnershipMsp": "MSP-owned",
       "hardHeldMany": "{{count}} units are hard-held by other orders and not shown.",
       "hardHeldOne": "{{count}} unit is hard-held by other orders and not shown.",
       "loadingUnits": "Loading units…",
@@ -1667,10 +1702,16 @@
   },
   "stock": {
     "actions": {
+      "printLabel": "Print label",
       "receive": "Receive"
     },
     "badge": {
       "serial": "Serial"
+    },
+    "bulk": {
+      "printLabels": "Print labels",
+      "selectAll": "Select all products",
+      "selectedCount": "{{count}} selected"
     },
     "clearFilters": "Clear filters",
     "columns": {
@@ -1699,6 +1740,7 @@
     },
     "loadLocationsFailed": "Couldn't load locations.",
     "loadProductsFailed": "Couldn't load products.",
+    "linkedProductNotTracked": "That product does not track stock, so there is nothing to show here. Turn on inventory tracking for it in Billing → Products.",
     "needsAttention": "Needs attention",
     "rebuild": {
       "button": "Rebuild stock caches",
@@ -1918,6 +1960,10 @@
       "dispatched": "Dispatched",
       "received": "Received",
       "cancelled": "Cancelled"
+    },
+    "printLabels": "Print labels",
+    "labels": {
+      "noLines": "This transfer has no lines to label."
     }
   },
   "vendorBills": {

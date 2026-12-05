@@ -1,3 +1,4 @@
+import { blockOwnerAtDate } from "@alga-psa/shared/billingClients/hourBlockService";
 import { resolveInvoiceDiscounts } from './resolveInvoiceDiscounts';
 import { applyProjectCapAdjustments } from './domain/projectCapAdjustments';
 import { capAppliesToInvoiceCurrency, resolveInvoiceCurrency } from './compute/projectCapMath';
@@ -13,6 +14,7 @@ import {
   normalizeResolvedContractCharge,
 } from "./domain/calculateContractCharge";
 import { createTenantKnex, tenantDb, withTransaction } from "@alga-psa/db";
+import { commercialTimeEntrySql } from "@alga-psa/types";
 import { ensureUtcMidnightIsoDate, normalizeAnchorSettingsForCycle } from "@alga-psa/shared/billingClients/billingCycleAnchors";
 import type { CadenceAdvanceRule } from "@alga-psa/shared/billingClients/cadenceBoundaryAdvance";
 import { resolvePrepaidBlockBusinessDate, toDateOnly as toPrepaidBlockDateOnly } from "../prepaidBlockDates";
@@ -137,6 +139,7 @@ import {
 } from "./chargeResolution";
 
 import { getClientDefaultBillingProfileId } from "./billingProfileLookup";
+import { BILLABLE_TICKET_MATERIAL_MODE } from "./ticketMaterialBilling";
 import { listSeparatelyBillingProfiles } from "@alga-psa/shared/billingClients/billingProfileSettings";
 import {
   normalizeRecurringBoundary,
@@ -294,6 +297,7 @@ type PersistedRecurringTimingSelectionRecord = Pick<
   | "duePosition"
   | "servicePeriod"
   | "activityWindow"
+  | "timingMetadata"
 >;
 
 type ContractCadenceGenerator =
@@ -1438,6 +1442,7 @@ export class BillingEngine {
         "service_period_end",
         "activity_window_start",
         "activity_window_end",
+        "timing_metadata",
       );
 
     if (dueRows.length === 0) {
@@ -1453,6 +1458,7 @@ export class BillingEngine {
     return this.buildRecurringTimingSelectionsFromPersistedRecords(
       dueRows.map((row) => ({
         recordId: row.record_id,
+        timingMetadata: row.timing_metadata ?? undefined,
         sourceObligation: {
           tenant: this.tenant!,
           obligationId: row.obligation_id,
@@ -1777,7 +1783,7 @@ export class BillingEngine {
         : {};
     const nonContractSelection = options.nonContractSelection;
 
-    const materialCharges = projectBillingContext
+    const materialCharges: IBillingCharge[] = projectBillingContext
       ? await this.calculateMaterialCharges(
           clientId,
           billingPeriod,
@@ -1791,6 +1797,11 @@ export class BillingEngine {
           billingPeriod,
           billingCurrency,
         );
+    // The project billing context is loaded whenever the client has any project
+    // billing config, so only a project-targeted run may skip ticket fixed fees.
+    if (!options.projectTarget) {
+      materialCharges.push(...await this.calculateTicketFixedFeeCharges(clientId, billingPeriod, billingCurrency));
+    }
     const projectMaterialWarnings = options.projectTarget
       ? await this.getProjectMaterialCurrencyWarnings(
           clientId,
@@ -2175,7 +2186,8 @@ export class BillingEngine {
                     AND te.work_item_id = tickets.ticket_id
                     AND te.invoiced = false
                     AND te.approval_status = 'APPROVED'
-                    AND te.billable_duration > 0)`,
+                    AND te.billable_duration > 0
+                    AND ${commercialTimeEntrySql('te')})`,
       );
     } else {
       query.whereRaw(
@@ -2186,6 +2198,7 @@ export class BillingEngine {
                     AND te.invoiced = false
                     AND te.approval_status = 'APPROVED'
                     AND te.billable_duration > 0
+                    AND ${commercialTimeEntrySql('te')}
                     AND te.start_time >= ?
                     AND te.end_time < ?)`,
         [billingPeriod.startDate, billingPeriod.endDate],
@@ -2698,6 +2711,7 @@ export class BillingEngine {
         "time_entries.tenant": this.tenant,
       })
       .where("time_entries.invoiced", false)
+      .whereRaw(commercialTimeEntrySql("time_entries"))
       .whereNull("time_entries.contract_line_id")
       .whereNotNull("time_entries.service_id")
       .where("time_entries.approval_status", "APPROVED")
@@ -3196,6 +3210,7 @@ export class BillingEngine {
         "hb.client_id": clientId,
         "te.invoiced": false,
       })
+      .whereRaw(commercialTimeEntrySql("te"))
       .whereNull("te.contract_line_id")
       .where("te.approval_status", "APPROVED")
       .where("te.start_time", ">=", billingPeriod.startDate)
@@ -3292,9 +3307,15 @@ export class BillingEngine {
     query
       .where({
         "hb.client_id": clientId,
-        "hb.contract_line_id": clientContractLine.contract_line_id,
         "te.invoiced": false,
       })
+      .whereRaw("? = ?", [
+        blockOwnerAtDate(this.knex, this.tenant,
+          this.knex.raw("COALESCE(te.work_date::text, to_char(te.start_time AT TIME ZONE 'UTC', 'YYYY-MM-DD'))"),
+          "contract_line_id"),
+        clientContractLine.contract_line_id,
+      ])
+      .whereRaw(commercialTimeEntrySql("te"))
       .where("te.approval_status", "APPROVED");
     if (carriedWindows.length === 0) {
       query
@@ -5346,8 +5367,10 @@ export class BillingEngine {
           cadenceOwner: record.cadenceOwner,
           duePosition: record.duePosition,
           sourceObligation: record.sourceObligation,
-          start: record.servicePeriod.start,
-          end: record.servicePeriod.end,
+          start: typeof record.timingMetadata?.renewal_proration_start === 'string'
+            ? record.timingMetadata.renewal_proration_start : record.servicePeriod.start,
+          end: typeof record.timingMetadata?.renewal_proration_end === 'string'
+            ? record.timingMetadata.renewal_proration_end : record.servicePeriod.end,
           semantics: RECURRING_RANGE_SEMANTICS,
         },
         coveragePeriod,
@@ -5975,6 +5998,7 @@ export class BillingEngine {
         "time_entries.tenant": client.tenant,
       })
       .where("time_entries.invoiced", false)
+      .whereRaw(commercialTimeEntrySql("time_entries"))
       .whereIn("time_entries.service_id", configuredServiceIds)
       .where("time_entries.billable_duration", ">", 0)
       .where(function (this: Knex.QueryBuilder) {
@@ -6194,7 +6218,7 @@ export class BillingEngine {
   /**
    * Data supply for the resolver's prepaid coverage (see applyPrepaidCoverage
    * in chargeResolution/prepaidBlockRules.ts): the allocations of the given
-   * time entries to blocks owned by this contract line, with the block status.
+   * time entries to blocks owned by this contract line on the work date, with the block status.
    * Ad-hoc blocks are untouched. Lines without blocks pay one indexed lookup.
    */
   private async loadPrepaidCoverageRows(
@@ -6215,8 +6239,14 @@ export class BillingEngine {
       valid_from: unknown;
       expiration_date: unknown;
     }> = await query
-      .where("hb.contract_line_id", contractLineId)
+      .whereRaw("? = ?", [
+        blockOwnerAtDate(this.knex, this.tenant as string,
+          this.knex.raw("COALESCE(te.work_date::text, to_char(te.start_time AT TIME ZONE 'UTC', 'YYYY-MM-DD'))"),
+          "contract_line_id"),
+        contractLineId,
+      ])
       .whereIn("hba.time_entry_id", entryIds)
+      .whereRaw(commercialTimeEntrySql("te"))
       .select(
         "hba.time_entry_id",
         "hb.status",
@@ -7320,6 +7350,62 @@ export class BillingEngine {
     );
   }
 
+  private async calculateTicketFixedFeeCharges(
+    clientId: string,
+    billingPeriod: IBillingPeriod,
+    currencyCode: string,
+  ): Promise<IFixedPriceCharge[]> {
+    await this.initKnex();
+    if (!this.tenant) throw new Error("Tenant context is required for ticket fixed-fee billing.");
+    const db = tenantDb(this.knex, this.tenant);
+    const query = db.table("ticket_fixed_fee_services as f");
+    db.tenantJoin(query, "service_catalog as sc", "sc.service_id", "f.service_id");
+    const rows = await query.where({
+      "f.client_id": clientId, "f.is_billed": false, "f.currency_code": currencyCode,
+    })
+      .where("f.created_at", "<", billingPeriod.endDate)
+      .orderBy("f.entry_id")
+      .select("f.*", "sc.service_name", "sc.tax_rate_id",
+        this.knex.raw("f.updated_at::text as source_updated_at"));
+    if (rows.length === 0) return [];
+    const client = await db.table("clients").where("client_id", clientId).first();
+    if (!client) throw new Error(`Client ${clientId} not found for ticket fixed-fee billing.`);
+    // Many entries share a service, so resolve each service's tax info and the
+    // client default region once rather than per entry.
+    const taxInfoByService = new Map<string, Promise<{ taxRegion: string | null; isTaxable: boolean }>>();
+    let clientDefaultRegion: Promise<string | null> | undefined;
+    return Promise.all(rows.map(async (row): Promise<IFixedPriceCharge> => {
+      const quantity = Number(row.quantity);
+      const rate = Number(row.rate);
+      const total = quantity * rate;
+      if (!Number.isSafeInteger(quantity) || quantity <= 0 || !Number.isSafeInteger(rate) || rate < 0 ||
+          !Number.isSafeInteger(total)) {
+        throw new Error(`Ticket fixed-fee entry ${row.entry_id} has an invalid quantity or rate.`);
+      }
+      const taxInfoKey = `${row.service_id}|${row.tax_rate_id ?? ""}`;
+      let taxInfo = taxInfoByService.get(taxInfoKey);
+      if (!taxInfo) {
+        taxInfo = this.getTaxInfoFromService({ service_id: row.service_id, tax_rate_id: row.tax_rate_id });
+        taxInfoByService.set(taxInfoKey, taxInfo);
+      }
+      const { taxRegion, isTaxable } = await taxInfo;
+      if (taxRegion == null && !clientDefaultRegion) {
+        clientDefaultRegion = this.getClientDefaultTaxRegionCode(clientId);
+      }
+      const region = taxRegion ?? await clientDefaultRegion ?? undefined;
+      const tax = !client.is_tax_exempt && isTaxable && region
+        ? await new TaxService().calculateTax(clientId, total, billingPeriod.endDate, region, true, currencyCode)
+        : { taxAmount: 0, taxRate: 0 };
+      return {
+        type: "fixed", ticket_fixed_fee_id: row.entry_id,
+        ticket_fixed_fee_updated_at: row.source_updated_at,
+        serviceId: row.service_id, serviceName: row.description || row.service_name,
+        quantity, rate, total, is_taxable: isTaxable, tax_region: region,
+        tax_amount: tax.taxAmount, tax_rate: tax.taxRate,
+      };
+    }));
+  }
+
   private async calculateMaterialCharges(
     clientId: string,
     billingPeriod: IBillingPeriod,
@@ -7414,6 +7500,7 @@ export class BillingEngine {
             "tm.currency_code",
             "tm.description",
             "tm.created_at",
+            this.knex.raw("tm.updated_at::text as source_updated_at"),
             "sc.service_name",
             "sc.tax_rate_id",
           ]);
@@ -7428,10 +7515,10 @@ export class BillingEngine {
             "tm.tenant": tenant,
             "tm.client_id": clientId,
             "tm.is_billed": false,
+            "tm.billing_mode": BILLABLE_TICKET_MATERIAL_MODE,
             "tm.currency_code": currencyCode,
           })
-          .where("tm.created_at", ">=", billingPeriod.startDate)
-          .andWhere("tm.created_at", "<", billingPeriod.endDate);
+          .where("tm.created_at", "<", billingPeriod.endDate);
       }
     } catch (err: any) {
       if (err?.code === "42P01") {
@@ -7510,6 +7597,9 @@ export class BillingEngine {
             : {}),
           material_source_type: row.source_type,
           material_source_id: row.source_id,
+          ...(row.source_type === "ticket"
+            ? { material_source_updated_at: row.source_updated_at }
+            : {}),
         };
       },
     );

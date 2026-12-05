@@ -49,7 +49,17 @@ export async function requestPasswordReset(
   // Only interactive types map to a portal; anything else is a no-op with the same
   // enumeration-safe result rather than being coerced to the MSP portal.
   if (isInteractiveUserType(userType)) {
-    await recoverPassword(email, userType === 'client' ? 'client' : 'msp');
+    const result = await recoverPassword(email, userType === 'client' ? 'client' : 'msp');
+    // Budget state depends only on the address's request count, never on whether an
+    // account exists, so reporting it discloses nothing about accounts.
+    if (result.status === 'rate_limited') {
+      const minutes = result.retryAfterMinutes;
+      return {
+        success: false,
+        message: `Too many requests for this address. Please try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`,
+        error: 'rate_limited'
+      };
+    }
   }
   return {
     success: true,
@@ -112,6 +122,17 @@ export async function completePasswordReset(
     const user = verificationResult.user;
 
     if (!isInteractiveUserType(user.user_type)) {
+      return { success: false, message: 'Invalid or expired reset token', error: 'Invalid token' };
+    }
+
+    // Tenant login policy: a reset token minted before SSO became required (or by
+    // another path) must not let an internal non-break-glass user set a password.
+    // Answer exactly like an invalid token.
+    const { isPasswordResetPermitted } = await import('../../lib/passwordLoginGate');
+    if (!(await isPasswordResetPermitted(
+      { user_id: user.user_id, tenant: tenantFromToken, user_type: user.user_type },
+      'password_reset_complete',
+    ))) {
       return { success: false, message: 'Invalid or expired reset token', error: 'Invalid token' };
     }
 

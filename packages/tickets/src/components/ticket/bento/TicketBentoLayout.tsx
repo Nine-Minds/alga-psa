@@ -1,5 +1,6 @@
 'use client';
 
+import { assignableAgentsOf } from '../../../lib/assignableAgents';
 import type { ComposerAudience } from '../CommentAudienceControl';
 import React, { Suspense, useRef } from 'react';
 import type { PartialBlock } from '@blocknote/core';
@@ -38,10 +39,12 @@ import type { TicketScreenBootstrap } from '../../../lib/ticketScreenBootstrap';
 import TicketTimeEntries from './../TicketTimeEntries';
 import { TicketStopwatchControls } from '../TicketStopwatchControls';
 import TicketMaterialsCard from './../TicketMaterialsCard';
+import TicketFixedFeeServicesCard from '../TicketFixedFeeServicesCard';
 import TicketWatchListCard from './../TicketWatchListCard';
 import type { CommentEmailRecipientsPayload } from '../CommentEmailRecipientsControl';
 import { useTicketDataSource } from '../TicketDataSourceContext';
 import { resolveTicketFrozenFields } from '../../../lib/ticketDataSource';
+import { contactLocationSuggestion, requesterLocationLine } from '../../../lib/requesterLocation';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { BentoTile, BentoTileAddButton, BentoTileEmpty, BentoTileEmptyScope, BentoTileSkeleton, BentoCollapseEmptyTiles } from '@alga-psa/ui/components/bento/BentoTile';
@@ -58,6 +61,7 @@ import type { TicketSlaFields } from './slaClocks';
 import type { TicketLiveConflictState } from '../ticketLiveFields';
 import type { TicketNotificationSuppressionValue } from '../TicketNotificationSuppressionControl';
 import { resolveBoardStopwatchEnabled } from '../../../lib/boardLiveTicketTimer';
+import { useContactCreatePermission } from '../../../hooks/useContactCreatePermission';
 
 export interface TicketBentoLayoutProps {
   id: string;
@@ -75,6 +79,8 @@ export interface TicketBentoLayoutProps {
   priorityOptions: { value: string; label: string }[];
   boardOptions: { value: string; label: string }[];
   agentOptions: { value: string; label: string }[];
+  /** Seat technicians of the ticket's own client (MSP viewer, live arrangement): the assignee picker's Client IT group. */
+  clientItUserIds?: readonly string[];
   onSelectChange: (field: keyof ITicket, newValue: string | null) => Promise<void> | void;
   /** Coalesced multi-field hero save; forwarded to BentoHero. */
   onBatchSelectChange?: (
@@ -97,6 +103,8 @@ export interface TicketBentoLayoutProps {
   workflowLocked?: boolean;
   onOpenAllFields: () => void;
   tags?: any[];
+  /** Server answer for the "My group" chip; see ActivityGroupControlRenderProps.initialOnMyList. */
+  initialOnMyActivityList?: boolean | null;
   onTagsChange?: (tags: any[]) => void;
   taskActions?: React.ReactNode;
   /** Injected quick-invoice-a-ticket action (billing package). */
@@ -147,13 +155,14 @@ export interface TicketBentoLayoutProps {
   onAddNewComment: (
     isInternal: boolean,
     isResolution: boolean,
-    closeStatusId?: string | null,
+    statusAfterPostingId?: string | null,
     options?: TicketNotificationSuppressionValue,
     schedule?: { publishAt: string; timeZone: string } | null,
     emailRecipients?: CommentEmailRecipientsPayload,
     audienceId?: ComposerAudience | null,
   ) => Promise<boolean>;
-  closedStatusOptions?: { value: string; label: string }[];
+  /** Every status of the ticket's board (open and closed), minus the current one. Backs the composer's "status after posting" picker. */
+  statusAfterPostingOptions?: { value: string; label: string; is_closed?: boolean }[];
   // Comment affordances on timeline nodes (reactions, edit, delete).
   currentUser?: { id: string; name: string; email?: string } | null;
   isEditing: boolean;
@@ -165,6 +174,8 @@ export interface TicketBentoLayoutProps {
   onDeleteComment: (comment: IComment) => void;
   reactionRefreshVersion?: number;
   canViewCommentMetadataDebug?: boolean;
+  /** Server-resolved `contact:create`; absent/null falls back to a client check. */
+  canCreateContact?: boolean | null;
   onClipboardImageUploaded?: () => void;
   uploadTicketAttachmentAction?: (
     formData: FormData,
@@ -211,6 +222,8 @@ export interface TicketBentoLayoutProps {
   // Checklist
   checklistItems: any[];
   onChecklistItemsChanged: (items: any[]) => void;
+  /** The viewer may apply checklist templates (`ticket_settings:update`). */
+  canApplyChecklistTemplates?: boolean;
   // External system links
   externalLinks?: ITicketExternalLinkView[];
   onExternalLinksChanged?: (links: ITicketExternalLinkView[]) => void;
@@ -253,6 +266,8 @@ export interface TicketBentoLayoutProps {
   // Materials / feedback / documents / assets
   hideMaterials?: boolean;
   surveySummaryCard?: React.ReactNode;
+  /** Effort by organization on a seat arrangement's ticket (S28); built for this viewer by the server, absent otherwise. */
+  seatEffortCard?: React.ReactNode;
   associatedAssets?: React.ReactNode;
   documents: any[];
   onDocumentCreated: () => Promise<void>;
@@ -276,6 +291,7 @@ const NO_LOCATION_VALUE = 'none';
 export function TicketBentoLayout(props: TicketBentoLayoutProps) {
   const { id, ticket } = props;
   const { t } = useTranslation('features/tickets');
+  const canCreateContact = useContactCreatePermission(props.canCreateContact);
   const dataSource = useTicketDataSource();
   const { capabilities } = dataSource;
   // A read-only screen offers no add actions.
@@ -313,7 +329,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
     return null;
   }, [defaultLocation, selectedLocation, t]);
 
-  const canChangeLocation = Boolean(props.onChangeLocation) && (props.locations ?? []).length > 0;
+  const canChangeLocation = Boolean(props.onChangeLocation) && (props.locations ?? []).length > 0 && capabilities.locationEdit;
   const [locationPickerOpen, setLocationPickerOpen] = React.useState(false);
   const [selectedLocationId, setSelectedLocationId] = React.useState<string | null>(null);
   const locationOptions = React.useMemo(() => {
@@ -364,10 +380,16 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
   // Log call/email: the quick-add-interaction flow needs a client, so it is only
   // offered when the ticket resolves to one. A successful add bumps the refresh
   // key so the Calls and emails tile refetches and shows the new row.
-  const canLogInteraction = Boolean(effectiveClientId) && !screenReadOnly;
+  const canLogInteraction = capabilities.interactions && Boolean(effectiveClientId) && !screenReadOnly;
   const [isLogInteractionOpen, setIsLogInteractionOpen] = React.useState(false);
   const [interactionRefreshKey, setInteractionRefreshKey] = React.useState(0);
   const logInteractionContactId = props.contactInfo?.contact_name_id ?? ticket.contact_name_id ?? null;
+
+  // Where the requester works, under the tag chips.
+  const requesterLocation = requesterLocationLine(props.contactInfo, t('bento.tiles.remote', 'Remote'));
+  const suggestedContactLocationId = props.onChangeLocation
+    ? contactLocationSuggestion(props.contactInfo, (ticket as { location_id?: string | null }).location_id)
+    : null;
   const handleInteractionClick = React.useCallback((interactionId: string) => {
     void openInteractionDetails(interactionId, () => {
       setInteractionRefreshKey((key) => key + 1);
@@ -392,7 +414,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
       id={`${id}-time-tile`}
       title={!showTime ? t('bento.tiles.billing', 'Billing') : !showBilling ? t('bento.tiles.timeLogged', 'Time logged') : t('bento.tiles.timeAndBilling', 'Time & billing')}
       icon={<Clock className="h-4 w-4" />}
-      action={!showTime ? undefined :
+      action={!showTime || !capabilities.timeEntryCreate ? undefined :
         <BentoTileAddButton
           id={`${id}-add-time-entry`}
           label={t('bento.tiles.addTimeEntry', 'Add time entry')}
@@ -524,8 +546,9 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               // team in state), so switching teams is a straight call — no dialog.
               props.onAssignTeam?.(newTeamId);
             } else if (currentTeamId && !selectedTeamIds.includes(currentTeamId)) {
-              // Selection cleared / team pill removed → drop assignment, keep agents.
-              props.onRemoveTeamAssignment?.('keep_all');
+              // Match the ticket screen: remove implicit team members while
+              // retaining explicitly selected support agents and the principal.
+              props.onRemoveTeamAssignment?.('remove_all');
             }
           }}
           onValuesChange={async (newUserIds) => {
@@ -556,7 +579,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               isProcessingAgentsRef.current = false;
             }
           }}
-          users={props.availableAgents.filter((agent) => agent.user_id !== ticket.assigned_to)}
+          users={assignableAgentsOf(props.availableAgents).filter((agent) => agent.user_id !== ticket.assigned_to)}
           size="sm"
           placeholder={t('bento.tiles.addAgentsOrTeam', 'Add agents or a team…')}
           onUserClick={props.onAgentClick}
@@ -607,7 +630,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               onValueChange={setSelectedContactId}
               clientId={effectiveClientId}
               placeholder={t('bento.tiles.selectOrChangeContact', 'Select or change contact')}
-              onAddNew={() => setIsQuickAddContactOpen(true)}
+              onAddNew={canCreateContact ? () => setIsQuickAddContactOpen(true) : undefined}
             />
             <div className="flex items-center justify-between gap-2">
               {props.contactInfo ? (
@@ -680,6 +703,23 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             )}
             {props.contactInfo?.email ? (
               <div className="text-[rgb(var(--color-text-600))] truncate">{props.contactInfo.email}</div>
+            ) : null}
+            {requesterLocation ? (
+              <div className="text-[rgb(var(--color-text-600))] truncate" id={`${id}-contact-location`}>
+                {requesterLocation.name}
+              </div>
+            ) : null}
+            {/* The ticket is somewhere the requester does not work. Never re-pointed on its own:
+                the one click is the operator saying the person's site is the right answer. */}
+            {suggestedContactLocationId ? (
+              <button
+                id={`${id}-contact-use-location`}
+                type="button"
+                className="text-xs text-[rgb(var(--color-primary-600))] hover:underline text-left"
+                onClick={() => props.onChangeLocation?.(suggestedContactLocationId)}
+              >
+                {t('bento.tiles.useContactLocation', 'Use contact\'s location')}
+              </button>
             ) : null}
             {contactPhone ? (
               <div className="text-[rgb(var(--color-text-600))] truncate">
@@ -839,7 +879,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                 ) : null}
                 {/* Renders nothing while the client holds a single profile
                     (decision D6) — the picker itself owns that rule. */}
-                {props.onChangeBillingProfile ? (
+                {props.onChangeBillingProfile && capabilities.billing ? (
                   <BillingProfilePicker
                     id={`${id}-billing-profile-picker`}
                     clientId={props.client.client_id}
@@ -873,12 +913,16 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
       <SlaClocksTile id={`${id}-sla-tile`} ticket={ticket} initialPolicyName={props.bentoStreams?.slaPolicyName} />
     ) } : null,
     timerTile ? { key: 'time', zone: 'end', group: 'work', rank: 22, node: timerTile } : null,
+    capabilities.fixedFeeServices && !props.hideMaterials && ticket.client_id ? { key: 'fixed-fee-services', zone: 'start', group: 'linked', rank: 43, node: (
+      <TicketFixedFeeServicesCard id={`${id}-fixed-fee-services`} ticketId={ticketId} />
+    ) } : null,
     capabilities.checklist ? { key: 'checklist', zone: 'end', group: 'work', rank: 24, node: (
       <TicketChecklistSection
         id={`${id}-checklist-section`}
         ticketId={ticketId}
         initialItems={props.checklistItems}
         onItemsChanged={props.onChecklistItemsChanged}
+        canApplyTemplates={props.canApplyChecklistTemplates ?? false}
       />
     ) } : null,
     !timerTile && props.timeSummarySlot ? { key: 'time', zone: 'end', group: 'work', rank: 22, node: (
@@ -955,7 +999,8 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
       />
     ) },
     capabilities.survey && props.surveySummaryCard ? { key: 'feedback', zone: 'start', group: 'who', rank: 16, node: props.surveySummaryCard } : null,
-    { key: 'calls', zone: 'start', group: 'linked', rank: 46, node: (
+    props.seatEffortCard ? { key: 'seat-effort', zone: 'start', group: 'who', rank: 17, node: props.seatEffortCard } : null,
+    capabilities.interactions ? { key: 'calls', zone: 'start', group: 'linked', rank: 46, node: (
       <Suspense fallback={<BentoTileSkeleton id={`${id}-calls-emails-tile-loading`} title={t('bento.tiles.callsAndEmails', 'Calls and emails')} />}>
         <CallsEmailsTile
           id={`${id}-calls-emails-tile`}
@@ -968,7 +1013,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
           initialData={props.bentoStreams?.interactions}
         />
       </Suspense>
-    ) },
+    ) } : null,
     // Flag-gated; renders nothing when credentials are off.
     capabilities.credentials ? { key: 'passwords', zone: 'start', group: 'linked', rank: 48, node: <TicketCredentialsSection ticketId={ticketId} clientId={ticket.client_id ?? null} readOnly={screenReadOnly} /> } : null,
     capabilities.externalLinks ? { key: 'links', zone: 'start', group: 'linked', rank: 50, node: (
@@ -1038,6 +1083,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
           boardOptions={props.boardOptions}
           agentOptions={props.agentOptions}
           availableAgents={props.availableAgents}
+          clientItUserIds={props.clientItUserIds}
           teams={props.teams}
           additionalAgents={props.additionalAgents}
           onAssignTeam={props.onAssignTeam}
@@ -1051,6 +1097,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
           workflowLocked={props.workflowLocked}
           onOpenAllFields={props.onOpenAllFields}
           tags={props.tags}
+          initialOnMyActivityList={props.initialOnMyActivityList}
           onTagsChange={capabilities.tags ? props.onTagsChange : undefined}
           heroMeta={props.heroMeta}
           customerLabel={[props.contactInfo?.full_name, props.client?.client_name].filter(Boolean).join(' · ') || null}
@@ -1123,7 +1170,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             isSubmitting={props.isSubmitting}
             onNewCommentContentChange={props.onNewCommentContentChange}
             onAddNewComment={props.onAddNewComment}
-            closedStatusOptions={props.closedStatusOptions}
+            statusAfterPostingOptions={props.statusAfterPostingOptions}
             onAddReplyComment={props.onAddReplyComment}
             currentUser={props.currentUser}
             isEditing={props.isEditing}

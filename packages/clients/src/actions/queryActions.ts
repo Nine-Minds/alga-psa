@@ -1,11 +1,12 @@
 'use server'
 
-import { queueContactCreated } from '../lib/contactEvents';
 import type { IClient, IClientWithLocation, IContact, IInteraction } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
+import { projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { Knex } from 'knex';
 import { ContactModel } from '@alga-psa/shared/models/contactModel';
+import { findOrCreateContactAs, type ContactCreateActor } from '@alga-psa/shared/models/contactCreateCommand';
 import {
   getClientLogoUrl,
   getClientLogoUrlsBatch,
@@ -15,7 +16,10 @@ import {
 import { hasPermissionAsync } from '../lib/authHelpers';
 import { withClientSinceDateString } from '../lib/clientSince';
 import { attachDisplayTags } from '../lib/displayTags';
+import { attachContactLocations } from '../lib/contactLocations';
+import { contactLocationSortKey } from '../lib/contactLocationDisplay';
 import InteractionModel from '../models/interactions';
+import { resolveInteractionReadScope } from '../lib/interactionAuthorizationSql';
 import {
   actionError,
   permissionError,
@@ -23,6 +27,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { buildContactListSearchQuery } from '../lib/listSearchSql';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 
 type QueryActionUser = {
   user_id: string;
@@ -204,6 +209,8 @@ export const getClientById = withAuth(async (user, { tenant }, clientId: string)
   const clientData = await withTransaction(knex, async (trx: Knex.Transaction) => {
     const db = tenantDb(trx, tenant);
     const query = db.table<any>('clients as c');
+    // An out-of-scope client reads as not found: the row is never selected.
+    (await (await createClientScopeContext(trx, tenant, user)).narrowing('client', 'c')).apply(query);
 
     db.tenantJoin(query, 'users as u', 'c.account_manager_id', 'u.user_id', { type: 'left' });
     db.tenantJoin(query, 'client_locations as cl', 'c.client_id', 'cl.client_id', {
@@ -236,11 +243,11 @@ export const getClientById = withAuth(async (user, { tenant }, clientId: string)
     getEntityImageUrl('client', clientId, tenant, 'wide'),
   ]);
 
-  return withClientSinceDateString({
+  return projectClientForSubject(user, withClientSinceDateString({
     ...clientData,
     logoUrl,
     logoWideUrl,
-  }) as IClientWithLocation;
+  }) as IClientWithLocation);
 });
 
 export const getAllClients = withAuth(async (user, { tenant }, includeInactive: boolean = true): Promise<IClient[]> => {
@@ -252,6 +259,7 @@ export const getAllClients = withAuth(async (user, { tenant }, includeInactive: 
     const query = tenantScopedTable(trx, 'clients', tenant)
       .select('*')
       .orderBy('client_name', 'asc');
+    (await (await createClientScopeContext(trx, tenant, user)).narrowing('client', 'clients')).apply(query);
 
     if (!includeInactive) {
       query.andWhere({ is_inactive: false });
@@ -273,7 +281,8 @@ export const getAllClients = withAuth(async (user, { tenant }, includeInactive: 
     logoUrl: logoUrlsMap.get(client.client_id) || null,
   }));
 
-  return (await attachDisplayTags(db, tenant, user, 'client', clientsWithLogos, (client: any) => client.client_id)) as unknown as IClient[];
+  const taggedClients = (await attachDisplayTags(db, tenant, user, 'client', clientsWithLogos, (client: any) => client.client_id)) as unknown as IClient[];
+  return projectClientsForSubject(user, taggedClients);
 });
 
 // --- Contact query actions ---
@@ -299,17 +308,17 @@ function getDefaultPhoneNumber(contact: Pick<IContact, 'default_phone_number' | 
     || '';
 }
 
+/** Sorts in TypeScript, for the columns whose value is not a column of `contacts`. */
+const CONTACT_SORT_VALUE: Record<string, (contact: IContact) => string> = {
+  phone_number: getDefaultPhoneNumber,
+  // The Location column: primary location name, then 'Remote', with the unlinked last.
+  primaryLocation: contactLocationSortKey,
+};
+
 function sortContacts(contacts: IContact[], sortBy: string, sortDirection: 'asc' | 'desc'): IContact[] {
   const direction = sortDirection === 'desc' ? -1 : 1;
-  return [...contacts].sort((left, right) => {
-    const leftValue = sortBy === 'phone_number'
-      ? getDefaultPhoneNumber(left)
-      : String((left as any)[sortBy] ?? '');
-    const rightValue = sortBy === 'phone_number'
-      ? getDefaultPhoneNumber(right)
-      : String((right as any)[sortBy] ?? '');
-    return leftValue.localeCompare(rightValue) * direction;
-  });
+  const valueOf = CONTACT_SORT_VALUE[sortBy] ?? ((contact: IContact) => String((contact as any)[sortBy] ?? ''));
+  return [...contacts].sort((left, right) => valueOf(left).localeCompare(valueOf(right)) * direction);
 }
 
 export type ContactFilterStatus = 'active' | 'inactive' | 'all';
@@ -331,14 +340,17 @@ export const getContactsByClient = withAuth(async (
       throw new Error('VALIDATION_ERROR: Client ID is required');
     }
 
-    const allowedSortBy = ['full_name', 'created_at', 'email', 'client_name', 'phone_number'];
+    const allowedSortBy = ['full_name', 'created_at', 'email', 'client_name', 'phone_number', 'primaryLocation'];
     const safeSortBy = allowedSortBy.includes(sortBy) ? sortBy : 'full_name';
     const safeSortDirection = sortDirection === 'desc' ? 'desc' : 'asc';
 
+    // One scope for the request: the client check and the contact list share its probe, subject and rules.
+    const scope = await createClientScopeContext(db, tenant, user);
+
     const client = await withTransaction(db, async (trx: Knex.Transaction) => {
-      return await tenantScopedTable(trx, 'clients', tenant)
-        .where({ client_id: clientId })
-        .first();
+      const clientQuery = tenantScopedTable(trx, 'clients', tenant).where({ client_id: clientId });
+      (await scope.narrowing('client', 'clients')).apply(clientQuery);
+      return await clientQuery.first();
     });
 
     if (!client) {
@@ -352,12 +364,13 @@ export const getContactsByClient = withAuth(async (
         .where('contacts.client_id', clientId)
         .modify(function (queryBuilder: Knex.QueryBuilder) {
           if (status !== 'all') {
-            queryBuilder.where('contacts.is_inactive', status === 'inactive');
+            queryBuilder.whereRaw('coalesce(contacts.is_inactive, false) = ?', [status === 'inactive']);
           }
         })
         .orderBy(CONTACT_SORT_COLUMNS[safeSortBy as keyof typeof CONTACT_SORT_COLUMNS] || 'contacts.full_name', safeSortDirection);
 
       facade.tenantJoin(contactQuery, 'clients', 'contacts.client_id', 'clients.client_id', { type: 'left' });
+      (await scope.narrowing('contact', 'contacts')).apply(contactQuery);
 
       const rows = await contactQuery;
 
@@ -377,7 +390,10 @@ export const getContactsByClient = withAuth(async (
       client_logo_url: clientLogoUrl,
     }));
 
-    return (await attachDisplayTags(db, tenant, user, 'contact', contactsWithAvatars, (contact: IContact) => contact.contact_name_id)) as IContact[];
+    const tagged = await attachDisplayTags(db, tenant, user, 'contact', contactsWithAvatars, (contact: IContact) => contact.contact_name_id);
+    const withLocations = (await attachContactLocations(db, tenant, tagged, (contact) => contact.contact_name_id)) as IContact[];
+    // The links only exist once they are attached, so that one column is ordered here.
+    return safeSortBy === 'primaryLocation' ? sortContacts(withLocations, safeSortBy, safeSortDirection) : withLocations;
   } catch (err) {
     console.error('Error fetching contacts for client:', err);
 
@@ -420,8 +436,16 @@ export const searchContactListIds = withAuth(async (
   return await withTransaction(db, async (trx: Knex.Transaction) => {
     const { sql, bindings } = buildContactListSearchQuery(trx, tenant, rawSearch, permissions, user.user_id);
     const result = await trx.raw<{ rows: Array<{ contact_id: string }> }>(sql, bindings);
+    const matchedIds = result.rows.map((row) => row.contact_id);
 
-    return result.rows.map((row) => row.contact_id);
+    // The search legs are raw SQL; the matched ids are intersected with the in-scope contacts in SQL.
+    const narrowing = await (await createClientScopeContext(trx, tenant, user)).narrowing('contact', 'contacts');
+    if (!narrowing.narrowed || matchedIds.length === 0) return matchedIds;
+    const inScope = await narrowing
+      .apply(tenantDb(trx, tenant).table('contacts').whereIn('contacts.contact_name_id', matchedIds))
+      .select<Array<{ contact_name_id: string }>>('contacts.contact_name_id');
+    const allowed = new Set(inScope.map((row) => row.contact_name_id));
+    return matchedIds.filter((id) => allowed.has(id));
   });
 });
 
@@ -441,7 +465,7 @@ export const getAllContacts = withAuth(async (
       throw new Error('VALIDATION_ERROR: Invalid status filter provided');
     }
 
-    const allowedSortBy = ['full_name', 'created_at', 'email', 'client_name', 'phone_number'];
+    const allowedSortBy = ['full_name', 'created_at', 'email', 'client_name', 'phone_number', 'primaryLocation'];
     const safeSortBy = allowedSortBy.includes(sortBy) ? sortBy : 'full_name';
     const safeSortDirection = sortDirection === 'desc' ? 'desc' : 'asc';
 
@@ -454,7 +478,8 @@ export const getAllContacts = withAuth(async (
           ? 'full_name'
           : CONTACT_SORT_COLUMNS_ALIASED[safeSortBy as keyof typeof CONTACT_SORT_COLUMNS_ALIASED] || 'full_name';
 
-        const fetchedContacts = await tenantScopedTable(trx, 'contacts', tenant)
+        const contactScope = await (await createClientScopeContext(trx, tenant, user)).narrowing('contact', 'contacts');
+        const fetchedContacts = await contactScope.apply(tenantScopedTable(trx, 'contacts', tenant))
           .select('*')
           .modify(function (queryBuilder: Knex.QueryBuilder) {
             if (status !== 'all') {
@@ -529,7 +554,10 @@ export const getAllContacts = withAuth(async (
       client_logo_url: contact.client_id ? clientLogoMap.get(contact.client_id) ?? null : null,
     }));
 
-    return (await attachDisplayTags(db, tenant, user, 'contact', contactsWithAvatars, (contact: IContact) => contact.contact_name_id)) as IContact[];
+    const tagged = await attachDisplayTags(db, tenant, user, 'contact', contactsWithAvatars, (contact: IContact) => contact.contact_name_id);
+    const withLocations = (await attachContactLocations(db, tenant, tagged, (contact) => contact.contact_name_id)) as IContact[];
+    // The links only exist once they are attached, so that one column is ordered here.
+    return safeSortBy === 'primaryLocation' ? sortContacts(withLocations, safeSortBy, safeSortDirection) : withLocations;
   } catch (err) {
     console.error('Error fetching all contacts:', err);
 
@@ -557,9 +585,13 @@ export const findContactByEmailAddress = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
 
-    const contact = await withTransaction(knex, async (trx: Knex.Transaction) =>
-      ContactModel.getContactByEmail(email, tenant, trx)
-    );
+    const contact = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const found = await ContactModel.getContactByEmail(email, tenant, trx);
+      if (!found) return null;
+      // LEVERAGE: pattern scoped-email-lookup — find by email, then return null unless the contact is in the caller's read scope.
+      const scope = await createClientScopeContext(trx, tenant, user);
+      return (await scope.permits('contact', found.contact_name_id)) ? found : null;
+    });
 
     return contact || null;
   } catch (error) {
@@ -591,31 +623,14 @@ export const createOrFindContactByEmail = withAuth(async (
     const isClientPortal = isClientPortalUser(user);
     const normalizedEmail = email.toLowerCase();
 
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const existingContactInTenant = await ContactModel.getContactByEmail(normalizedEmail, tenant, trx);
-
-      if (existingContactInTenant) {
-        if (existingContactInTenant.client_id !== clientId) {
-          if (isClientPortal) {
-            throw new Error('EMAIL_EXISTS: This email address is already in use');
-          }
-          if (!existingContactInTenant.client_id) {
-            throw new Error('EMAIL_EXISTS: A contact with this email address already exists in the system without a client assignment');
-          }
-          const existingClient = await tenantScopedTable(trx, 'clients', tenant)
-            .select('client_name')
-            .where({ client_id: existingContactInTenant.client_id })
-            .first<{ client_name: string }>();
-          throw new Error(`EMAIL_EXISTS: This email is already associated with ${existingClient?.client_name || 'another client'}`);
-        }
-        const contactWithClientName = {
-          ...existingContactInTenant,
-          client_name: (existingContactInTenant as any).client_name || ''
-        };
-        return { contact: contactWithClientName, isNew: false };
-      }
-
-      const newContact = await ContactModel.createContact({
+    // Duplicate handling, including what a restricted caller may be told, lives in the create command.
+    return await withTransaction(knex, (trx: Knex.Transaction) => findOrCreateContactAs(trx, {
+      tenant,
+      actor: user as ContactCreateActor,
+      // The portal's right to create (`user:create` on their own client) was asserted above; the command's
+      // `contact:create` RBAC step does not apply to them.
+      authorizeActor: isClientPortal ? async () => undefined : undefined,
+      input: {
         full_name: name || extractNameFromEmail(email),
         email: normalizedEmail,
         client_id: clientId,
@@ -627,21 +642,8 @@ export const createOrFindContactByEmail = withAuth(async (
         }] : [],
         role: title,
         is_inactive: false,
-      }, tenant, trx);
-      queueContactCreated(trx, tenant, newContact as any, { actorUserId: user?.user_id });
-
-      const client = await tenantScopedTable(trx, 'clients', tenant)
-        .select('client_name')
-        .where({ client_id: clientId })
-        .first();
-
-      const contactWithClient = {
-        ...newContact,
-        client_name: client?.client_name || ''
-      };
-
-      return { contact: contactWithClient, isNew: true };
-    });
+      },
+    }));
   } catch (error) {
     console.error('Error creating or finding contact:', error);
     throw error;
@@ -675,8 +677,10 @@ export const getInteractionById = withAuth(async (
 
   try {
     const { knex } = await createTenantKnex();
+    // An interaction outside the reader's client scope is indistinguishable from a missing one.
     const interaction = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      return await InteractionModel.getById(interactionId, tenant, trx);
+      const readScope = await resolveInteractionReadScope(trx, tenant, user);
+      return await InteractionModel.getById(interactionId, tenant, trx, readScope);
     });
     if (!interaction) {
       throw new Error('Interaction not found');

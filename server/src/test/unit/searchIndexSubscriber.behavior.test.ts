@@ -50,6 +50,7 @@ import { projectPhaseIndexer } from '@alga-psa/search/indexers/project_phase';
 import { projectTaskIndexer } from '@alga-psa/search/indexers/project_task';
 import { projectTaskCommentIndexer } from '@alga-psa/search/indexers/project_task_comment';
 import { documentIndexer } from '@alga-psa/search/indexers/document';
+import { categoryIndexer } from '@alga-psa/search/indexers/category';
 import { statusIndexer } from '@alga-psa/search/indexers/status';
 import { handleSearchIndexEventForTest } from '../../lib/eventBus/subscribers/searchIndexSubscriber';
 import { runSearchBackfill } from '../../scripts/search-backfill';
@@ -63,6 +64,34 @@ describe('search index subscriber event handling', () => {
     mocks.deleteSearchDoc.mockReset();
     mocks.scheduleSearchVisibleUserReindexJob.mockReset();
     process.env.SEARCH_INDEX_LIVE = 'true';
+  });
+
+  it.each([true, false])('refreshes a deleted standard category representative (survives: %s)', async (survives) => {
+    const query: any = {
+      where: vi.fn(() => query), whereRaw: vi.fn(() => query),
+      select: vi.fn(async () => [{ object_id: 'standard-hardware' }]),
+    };
+    const knex = vi.fn(() => query);
+    mocks.createTenantKnex.mockResolvedValue({ knex, tenant: 'tenant-1' });
+    const doc: SearchDoc = {
+      tenant: 'tenant-1', objectType: 'category', objectId: 'standard-hardware', title: 'Hardware',
+      url: '/msp/tickets?categoryId=surviving-copy', acl: { requiredPermission: 'ticket:read' },
+      sourceUpdatedAt: new Date('2026-01-01'),
+    };
+    const load = vi.spyOn(categoryIndexer, 'loadOne').mockResolvedValue(survives ? doc : null);
+    await handleSearchIndexEventForTest({
+      id: 'event-category-delete', eventType: 'CATEGORY_DELETED',
+      payload: { tenantId: 'tenant-1', categoryId: 'removed-copy' },
+    } as Event);
+    expect(query.where).toHaveBeenCalledWith('tenant', 'tenant-1');
+    expect(query.whereRaw).toHaveBeenCalledWith("metadata->>'category_id' = ?", ['removed-copy']);
+    expect(load).toHaveBeenCalledWith(knex, 'tenant-1', 'standard-hardware');
+    if (survives) {
+      expect(mocks.upsertSearchDoc).toHaveBeenCalledWith(knex, doc);
+      expect(mocks.deleteSearchDoc).not.toHaveBeenCalledWith(knex, 'tenant-1', 'category', 'standard-hardware');
+    } else {
+      expect(mocks.deleteSearchDoc).toHaveBeenCalledWith(knex, 'tenant-1', 'category', 'standard-hardware');
+    }
   });
 
   it('T070 upserts a client search document for CLIENT_CREATED', async () => {

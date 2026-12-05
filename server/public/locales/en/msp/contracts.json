@@ -284,6 +284,20 @@
     },
     "documents": {
       "loading": "Loading documents..."
+    },
+    "simulatorLoading": "Loading simulator...",
+    "unnamedBoard": "Unnamed board",
+    "notFound": "Contract not found",
+    "loadFailed": "Failed to load contract",
+    "invoicesLoadFailed": "Failed to load invoices for this contract assignment.",
+    "deleteFailed": "Failed to delete contract",
+    "backToContracts": "Back to Contracts",
+    "viewSourceQuote": "View Source Quote",
+    "clientDrawer": {
+      "loading": "Loading…",
+      "notFound": "Client not found.",
+      "openClient": "Open Client",
+      "loadFailed": "Failed to load client details."
     }
   },
   "contractHeader": {
@@ -311,7 +325,8 @@
       "terminated": "Terminated"
     },
     "values": {
-      "ongoing": "Ongoing"
+      "ongoing": "Ongoing",
+      "mixedFrequency": "Mixed"
     }
   },
   "contractOverview": {
@@ -491,13 +506,12 @@
       "useTenantDefaultsLabel": "Use Tenant Renewal Defaults",
       "billingProfileLabel": "Billing Profile",
       "billingProfileNone": "Use the client's default profile",
-      "billingProfileHint": "Charges from this contract are billed to this profile."
+      "billingProfileHint": "Charges from this contract are billed to this profile.",
+      "contractCadencePresetsKeepFrequency": "Selected lines on the contract's own schedule ({{lineCount}}) keep their own frequency."
     },
     "po": {
       "amountLabel": "PO Amount (Optional)",
       "amountPlaceholder": "0.00",
-      "comingSoon": "Invoice integration coming soon. Settings will be saved but PO enforcement won't be active until a future release.",
-      "noteLabel": "Note:",
       "numberLabel": "PO Number *",
       "numberPlaceholder": "e.g., PO-2024-12345",
       "requirePurchaseOrder": "Require Purchase Order",
@@ -634,6 +648,8 @@
       "fixedInfoHeading": "About service rates below:",
       "minimumBillableTime": "Minimum Billable Time (minutes)",
       "minutesValue": "{{count}} minutes",
+      "noMinimum": "No minimum",
+      "noRounding": "No rounding",
       "roundUpToNearest": "Round Up To Nearest (minutes)",
       "title": "Contract Line Configuration",
       "usageInfo": "Usage-based contract lines are configured per service with unit rates.",
@@ -644,7 +660,8 @@
       "endDate": "End date",
       "inheritsContract": "Contract start",
       "inheritsContractEnd": "Contract end",
-      "billedEditExplanation": "After a line has billed, invoice text and line dates remain editable. Start and end dates cannot exclude service periods already billed or claimed; rates and quantities use prospective changes."
+      "billedEditExplanation": "After a line has billed, invoice text and line dates remain editable. Start and end dates cannot exclude service periods already billed or claimed; rates and quantities use prospective changes.",
+      "billingFrequency": "Billing frequency"
     },
     "customRate": "Custom",
     "description": {
@@ -668,6 +685,7 @@
       "failedToResetRate": "Failed to reset the line rate",
       "protectedStartDate": "Start date must be on or before {{boundary}} to include protected service history.",
       "protectedEndDate": "End date must be on or after {{boundary}} to include protected service history.",
+      "protectedCadenceOwner": "This contract line has already been invoiced or claimed, so the schedule it bills on cannot change. Its billing frequency can still be confirmed as the client's billing period.",
       "cannotEditWithInvoices": "Cannot edit contract line: This contract has associated invoices. Contract lines cannot be edited once invoices have been generated.",
       "reloadLatest": "Reload latest"
     },
@@ -786,7 +804,11 @@
       "cost": "Cost: {{cost}}",
       "costInCurrency": "Cost in {{currency}}: {{cost}}",
       "margin": "Margin: {{margin}} per unit"
-    }
+    },
+    "invoiceText": {
+      "subtitleLabel": "Invoice subtitle"
+    },
+    "frequencyMismatch": "Authored {{frequency}} — bills once per {{cycle}} period"
   },
   "contractLineEdit": {
     "actions": {
@@ -802,7 +824,9 @@
       "rate": "Rate",
       "invoiceText": "Invoice line text",
       "invoiceTextPlaceholder": "Printed on the invoice; defaults to the line name",
-      "invoiceTextHelp": "This text prints verbatim on the recurring invoice line."
+      "invoiceTextHelp": "This text prints verbatim on the recurring invoice line.",
+      "invoiceSubtitle": "Invoice subtitle",
+      "invoiceSubtitleHelp": "A muted second line under the invoice line text."
     },
     "sections": {
       "billingTiming": "Billing Timing",
@@ -873,7 +897,13 @@
       "minimumBillableMinutes": "Minimum billable minutes",
       "roundUpToNearest": "Round up to nearest (minutes)",
       "servicesAndRates": "Services & Hourly Rates",
-      "title": "Time Billing Configuration"
+      "summaryMinimum": "Min {{count}} min",
+      "summaryNoMinimum": "No minimum",
+      "summaryNoRounding": "No rounding",
+      "summaryRounding": "Rounds to {{count}} min",
+      "summaryVariesByService": "Varies by service",
+      "title": "Time Billing Configuration",
+      "zeroHint": "Enter 0 for no minimum or no rounding."
     },
     "loading": "Loading contract line presets...",
     "selection": {
@@ -1005,7 +1035,8 @@
     "startDateLabel": "Line start date",
     "endDateLabel": "Line end date",
     "prepaidBlockTitle": "Prepaid Block",
-    "prepaidBlockDescription": "Set the block size and price. The price defaults to hours x the service rate and is saved as an explicit amount."
+    "prepaidBlockDescription": "Set the block size and price. The price defaults to hours x the service rate and is saved as an explicit amount.",
+    "hourlyTermsZeroHint": "Enter 0 for no minimum or no rounding."
   },
   "pricingSchedules": {
     "list": {
@@ -1019,7 +1050,8 @@
         "customRate": "Custom Rate",
         "effectiveDate": "Effective Date",
         "endDate": "End Date",
-        "notes": "Notes"
+        "notes": "Notes",
+        "appliesTo": "Applies To"
       },
       "dialogs": {
         "confirmDeleteSchedule": "Are you sure you want to delete this pricing schedule?"
@@ -1041,7 +1073,10 @@
       "values": {
         "defaultRate": "Default rate",
         "ongoing": "Ongoing",
-        "useDefaultRate": "Use default rate"
+        "useDefaultRate": "Use default rate",
+        "wholeContract": "Whole contract",
+        "wholeContractEffect": "Whole contract — fallback fee of {{amount}} per active fixed-fee line ({{count}} lines). Line-specific schedules take precedence.",
+        "unnamedLine": "Unnamed line"
       }
     },
     "dialog": {
@@ -1061,7 +1096,6 @@
         "failedToSavePricingSchedule": "Failed to save pricing schedule"
       },
       "fields": {
-        "customRate": "Custom Rate",
         "customRatePlaceholder": "0.00",
         "duration": "Duration",
         "durationPlaceholder": "e.g., 6",
@@ -1072,7 +1106,13 @@
         "notesPlaceholder": "Add notes about this pricing change (e.g., 'Annual rate increase')",
         "unit": "Unit",
         "useDefaultRate": "Use default rate",
-        "useDuration": "Use duration"
+        "useDuration": "Use duration",
+        "appliesTo": "Applies to",
+        "appliesToPlaceholder": "Select a fixed-fee line",
+        "lineFee": "Fee per billing period",
+        "lineFeeHelp": "What this line bills in every billing period the schedule covers, replacing its usual fee.",
+        "lineFeeHelpMixed": "Replaces the bundle fee of this line in every billing period the schedule covers. Members priced per unit keep their own unit price.",
+        "lineFeeHelpWholeContract": "Fallback fee for each active fixed-fee line in the billing periods covered. Line-specific schedules take precedence."
       },
       "title": {
         "addPricingSchedule": "Add Pricing Schedule",
@@ -1085,7 +1125,21 @@
         "durationRequired": "Duration value is required when using duration",
         "effectiveDateRequired": "Effective date is required",
         "endDateAfterEffectiveDate": "End date must be after effective date",
-        "endDateRequiredWhenEnabled": "End date is required when \"Has end date\" is enabled"
+        "endDateRequiredWhenEnabled": "End date is required when \"Has end date\" is enabled",
+        "scopeRequired": "Choose a fixed-fee line for this schedule"
+      },
+      "values": {
+        "wholeContract": "Whole contract",
+        "unnamedLine": "Unnamed line"
+      },
+      "notices": {
+        "wholeContract": "Whole contract: fallback schedule for active fixed-fee lines. Line-specific schedules take precedence.",
+        "wholeContractEffect": "Whole contract: fallback fee of {{amount}} per active fixed-fee line per billing period ({{count}} lines). Line-specific schedules take precedence.",
+        "unitPricedExcluded": "Lines that bill per unit are not listed: a pricing schedule never changes a per-unit price. Change the unit price on the line instead."
+      },
+      "empty": {
+        "allLinesUnitPriced": "Every fixed line on this contract bills per unit. A pricing schedule never changes a per-unit price — change the unit price on the line instead.",
+        "noEligibleLines": "This contract has no fixed-fee line, so a pricing schedule has nothing to reprice."
       }
     }
   },
@@ -1192,6 +1246,10 @@
       "status": "Status"
     },
     "dialogs": {
+      "replaceRenewalDraft": {
+        "message": "The renewal draft \"{{draftName}}\" ({{draftDates}}) is linked to {{contractName}}. Replacing it unlinks that draft — it stays as an ordinary draft contract and will no longer complete this renewal — and creates a new draft for the term now ending.",
+        "title": "Replace renewal draft?"
+      },
       "terminate": {
         "clientSuffix": " for {{clientName}}",
         "message": "Are you sure you want to terminate \"{{contractName}}\"{{clientSuffix}}?",
@@ -1203,6 +1261,17 @@
     },
     "errors": {
       "failedToFetch": "Failed to fetch client contracts"
+    },
+    "lapsed": {
+      "columns": {
+        "daysSinceEnd": "Days since end",
+        "endedOn": "Term ended"
+      },
+      "description": "Auto-renew contracts whose term already ended. They are not renewed or back-billed automatically: create a renewal draft, adjust its dates and activate it, or confirm non-renewal.",
+      "title": "Lapsed auto-renew contracts",
+      "lookback": "Terms that ended in the last {{days}} days.",
+      "truncated": "Only the most recent {{shown}} are listed.",
+      "loadMore": "Next"
     },
     "loading": "Loading client contracts...",
     "po": {
@@ -1219,18 +1288,22 @@
     },
     "toasts": {
       "failedToActivate": "Failed to activate contract",
+      "failedToCreateRenewalDraft": "Failed to create the renewal draft",
       "failedToDelete": "Failed to delete contract",
       "failedToMarkNonRenewing": "Failed to mark renewal as non-renewing",
       "failedToMarkRenewing": "Failed to mark renewal as renewing",
       "failedToRestore": "Failed to restore contract",
       "failedToResumeDraft": "Failed to resume draft",
-      "failedToTerminate": "Failed to terminate contract"
+      "failedToTerminate": "Failed to terminate contract",
+      "renewalDraftStartsToday": "This term had already ended, so the renewal draft starts today ({{date}}), not the day after the old end date. Review its dates before activating it."
     },
     "upcoming": {
       "actions": {
+        "createRenewalDraft": "Create renewal draft",
         "markNonRenewing": "Mark non-renewing",
         "markRenewing": "Mark renewing",
-        "openMenu": "Open renewal actions"
+        "openMenu": "Open renewal actions",
+        "replaceRenewalDraft": "Replace renewal draft"
       },
       "columns": {
         "actions": "Actions",
@@ -1238,6 +1311,8 @@
         "contract": "Contract",
         "daysUntilDue": "Days Until Due",
         "decisionDue": "Decision Due",
+        "renewal": "Renewal",
+        "renewalDraft": "Renewal draft",
         "status": "Status",
         "type": "Type"
       },
@@ -1245,6 +1320,15 @@
       "empty": "No upcoming renewals for the selected window.",
       "filterAriaLabel": "Filter upcoming renewals",
       "filterPlaceholder": "Filter upcoming renewals...",
+      "openEnded": "open-ended",
+      "overdueDays": "{{count}} days overdue",
+      "renewal": {
+        "auto": "Auto-renews {{date}}",
+        "manual": "Manual",
+        "none": "None",
+        "termMonths": "{{count}} mo",
+        "until": "until {{date}}"
+      },
       "status": {
         "completed": "Completed",
         "nonRenewing": "Non-renewing",
@@ -1264,6 +1348,9 @@
         "next90": "Next 90 days"
       },
       "windowPlaceholder": "Select renewal window"
+    },
+    "values": {
+      "mixedFrequency": "Mixed"
     }
   },
   "templatesTab": {
@@ -1352,7 +1439,9 @@
       "unitRateFromCatalog": "Catalog price in the client's currency",
       "unitAmountLabel": "Recurring amount:",
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
-      "prepaidBlockKind": "Prepaid Block"
+      "prepaidBlockKind": "Prepaid Block",
+      "noMinimum": "No minimum",
+      "noRounding": "No rounding"
     },
     "editBasicsTitle": "Edit Template Basics",
     "editGuidanceTitle": "Edit Template Guidance",
@@ -1423,6 +1512,8 @@
       "client": "Client context",
       "hypothetical": "Hypothetical client profile",
       "open": "Simulate",
+      "pickClient": "Select a client",
+      "specificClient": "A specific client",
       "title": "Template simulation"
     },
     "pricing": {
@@ -1633,7 +1724,11 @@
       "nameLabel": "Line name (optional)",
       "namePlaceholder": "Fixed line {{number}}",
       "removeLine": "Remove fixed line",
-      "noServiceWarning": "This line has a recurring amount but no service to bill it on. Add a service before finishing; you can still save it as a draft."
+      "noServiceWarning": "This line has a recurring amount but no service to bill it on. Add a service before finishing; you can still save it as a draft.",
+      "invoiceTitleLabel": "Invoice title (optional)",
+      "invoiceTitlePlaceholder": "Defaults to the line name",
+      "invoiceSubtitleLabel": "Invoice subtitle (optional)",
+      "invoiceSubtitlePlaceholder": "e.g. Managed endpoint and backup services"
     },
     "recurringChange": {
       "title": "Confirm recurring total change",
@@ -1914,6 +2009,8 @@
         "everyMinutes": "Every {{count}} minutes",
         "hours": "{{count}} hours",
         "minutes": "{{count}} minutes",
+        "noMinimum": "No minimum",
+        "noRounding": "No rounding",
         "overageRatePerHour": "{{rate}}/hour",
         "rolloverDisabled": "Disabled",
         "rolloverEnabled": "Enabled"
@@ -2038,7 +2135,7 @@
         "one": "{{count}} service",
         "other": "{{count}} services"
       },
-      "monthlyBaseRate": "Monthly Base Rate:",
+      "baseRate": "Recurring Base Rate:",
       "partialPeriodAdjustment": "Partial-Period Adjustment:",
       "recurringUnitRow": "{{serviceName}}: {{quantity}} × {{rate}} = {{amount}}"
     },
@@ -2081,7 +2178,9 @@
       "serviceRateRow": "{{serviceName}} - {{rate}}/hour",
       "minimumTimeLabel": "Minimum Time:",
       "roundUpLabel": "Round Up:",
-      "minutesValue": "{{count}} minutes"
+      "minutesValue": "{{count}} minutes",
+      "noMinimum": "No minimum",
+      "noRounding": "No rounding"
     },
     "usage": {
       "badgeCount": {
@@ -2153,7 +2252,8 @@
     "fromTemplatePriceSet": "From the template's {{currency}} rates",
     "noCurrencyAmount": "No {{currency}} amount. Enter one or the contract cannot be created.",
     "overtimeRate": "Overtime rate",
-    "bucketOverageRate": "Overage rate"
+    "bucketOverageRate": "Overage rate",
+    "hourlyTermsZeroHint": "Enter 0 for no minimum or no rounding."
   },
   "templateWizard": {
     "title": {
@@ -2219,7 +2319,9 @@
       "templateName": "Use a descriptive name so teams can quickly identify the right template.",
       "internalNotes": "These notes stay with the template to provide context when teammates use it.",
       "billingFrequency": "Sets the default cadence when the template is applied. It can still be adjusted per client.",
-      "currency": "Rates entered in this wizard are in this currency. Prices for other currencies can be added on the template afterwards. Amounts are never converted."
+      "currency": "Rates entered in this wizard are in this currency. Prices for other currencies can be added on the template afterwards. Amounts are never converted.",
+      "billingFrequencyFollowsClient": "Lines that invoice on the client's billing schedule follow that client's billing cycle instead; their rate is charged once per client billing period.",
+      "billingFrequencyContractCadence": "Applies when lines bill on the contract's own cadence."
     }
   },
   "templateFixed": {
@@ -2272,7 +2374,11 @@
     },
     "actions": {
       "addService": "Add Service"
-    }
+    },
+    "invoiceTitleLabel": "Invoice title (optional)",
+    "invoiceTitlePlaceholder": "Defaults to the line name",
+    "invoiceSubtitleLabel": "Invoice subtitle (optional)",
+    "invoiceSubtitlePlaceholder": "e.g. Managed endpoint and backup services"
   },
   "templateProducts": {
     "heading": "Products",
@@ -2408,7 +2514,9 @@
     "hourly": {
       "minimumBillableTimeLabel": "Minimum billable time:",
       "roundUpLabel": "Round up:",
-      "minutes": "{{count}} minutes"
+      "minutes": "{{count}} minutes",
+      "noMinimum": "No minimum",
+      "noRounding": "No rounding"
     },
     "usage": {
       "unitLabel": "Unit:"
@@ -2456,7 +2564,8 @@
       },
       "client": {
         "label": "Client billing schedule",
-        "summary": "Service periods and invoice windows stay aligned to the client billing calendar."
+        "summary": "Service periods and invoice windows stay aligned to the client billing calendar.",
+        "summaryWithCycle": "Service periods and invoice windows follow the client's billing schedule ({{cycle}}); the rate is charged once per {{cycle}} period."
       }
     },
     "billingTiming": {
@@ -2549,7 +2658,9 @@
       "unexpected": "The simulator couldn't run because of an unexpected error. Try again; if it keeps happening, contact support."
     },
     "diagnostics": {
-      "title": "Simulation notes"
+      "title": "Simulation notes",
+      "scheduleWithoutFixedFee": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. A pricing schedule replaces a fixed fee, and this line has none to replace — its services bill per unit or are products priced individually.",
+      "scheduleWithoutService": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. The line has no service to bill the fee on, so nothing is invoiced at that rate."
     },
     "explanation": {
       "amount": "Amount",
@@ -2577,7 +2688,13 @@
       "subtotal": "Subtotal",
       "tax": "Tax",
       "title": "{{period}} simulated invoice",
-      "total": "Total"
+      "total": "Total",
+      "quantityPeriod": {
+        "month_one": "{{count}} month",
+        "month_other": "{{count}} months",
+        "week_one": "{{count}} week",
+        "week_other": "{{count}} weeks"
+      }
     },
     "loadFailed": "Failed to load the contract scenario.",
     "loadingSnapshot": "Loading scenario…",
@@ -2650,7 +2767,9 @@
         "discountName": "Discount name",
         "discountType": "Discount type",
         "discountValue": "Discount value",
+        "lineMinimumBillableMinutes": "Line minimum billable minutes",
         "lineName": "Contract line name",
+        "lineRoundUpMinutes": "Line round up to minutes",
         "lineType": "Line type",
         "minimumBillableMinutes": "Minimum billable minutes",
         "minimumUsage": "Minimum usage",
@@ -2674,8 +2793,11 @@
         "quarterly": "Quarterly",
         "semi-annually": "Semi-annually"
       },
+      "hourlyMinimumOverriddenByLine": "The line's minimum replaces this service's minimum.",
+      "hourlyRoundingOverriddenByLine": "The line's rounding replaces this service's rounding.",
       "licenseSuffix": " · license",
       "lineCount": "{{count}} lines",
+      "lineHourlyTermsHint": "These bill the whole line. Leave blank to use each service's own terms; 0 means no minimum or no rounding.",
       "lineSummary": "{{type}} · {{frequency}} · {{timing}} · {{services}}",
       "oneService": "1 service",
       "serviceCount": "{{count}} services",
@@ -2689,6 +2811,7 @@
       "oneTime": "one-time",
       "overtime": "overtime",
       "placeholders": {
+        "fromServiceTerms": "from services",
         "minimum": "minimum",
         "minimumMinutes": "minimum minutes",
         "overtimeRate": "overtime rate per hour",
@@ -2815,7 +2938,9 @@
       "notAllowed": "One of the contract values is not allowed. Please review the form and try again.",
       "missingField": "Missing required contract field.",
       "missingFieldNamed": "Missing required contract field: {{field}}.",
-      "deleteFailed": "Something went wrong deleting this contract. Quote reference {{ref}} when contacting support."
+      "deleteFailed": "Something went wrong deleting this contract. Quote reference {{ref}} when contacting support.",
+      "lineClientScopeDenied": "Permission denied: Contract line is outside your client scope.",
+      "clientScopeDenied": "Permission denied: Cannot update contracts for this client"
     },
     "wizard": {
       "permissions": {
@@ -2833,25 +2958,32 @@
       "recordInvalid": "One of the selected contract wizard records is no longer valid. Please refresh and try again.",
       "duplicate": "A matching contract wizard record already exists.",
       "resumeUnsupportedShape": "This draft can't be resumed in the wizard without changing its pricing: {{lines}}",
+      "resumeHourlyTermsVaryByService": "This draft can't be resumed in the wizard without changing its pricing: hourly minimum or rounding varies by service on line \"{{lineName}}\".",
       "fixedLineNoService": "Fixed line \"{{lineName}}\" has a recurring amount but no service to bill it on. Add a service before finishing.",
       "templateAmountsMissing": "Cannot create contract in {{currency}}. The following amounts have no {{currency}} value: {{amounts}}. Enter an amount for each, or add {{currency}} rates to the template.",
       "currencyPricingMissing": "Cannot create contract in {{currency}}. No {{currency}} price is set for: {{services}}.",
       "invalidTemplateCurrency": "\"{{currency}}\" is not a valid ISO 4217 currency code",
       "templateCurrencyHasPriceSet": "This template already has a {{currency}} price set. Delete it before making {{currency}} the base currency.",
-      "standingTerms": "This draft has standing discount terms. Edit its Lines and Discounts tabs to preserve those terms."
+      "standingTerms": "This draft has standing discount terms. Edit its Lines and Discounts tabs to preserve those terms.",
+      "renewalDraftNotResumable": "This renewal draft was copied from the contract it renews, so the setup wizard cannot edit it without rebuilding its lines. Review and activate it on the contract page."
     },
     "pricingSchedule": {
       "endAfterEffective": "End date must be after effective date",
       "overlaps": "This schedule overlaps with an existing pricing schedule",
       "wouldOverlap": "This schedule would overlap with an existing pricing schedule",
-      "notFound": "Pricing schedule not found"
+      "notFound": "Pricing schedule not found",
+      "invalidDate": "Effective date and end date must be calendar dates (YYYY-MM-DD)",
+      "lineNotEligible": "Pricing schedules apply to a fixed-fee line of this contract; pick one of its fixed lines",
+      "lineUnitPriced": "This line bills per unit, so a pricing schedule would not change what it bills. Change the unit price on the line instead.",
+      "lineRequired": "Choose a fixed-fee line for this schedule"
     },
     "renewals": {
       "permissions": {
         "read": "Permission denied: Cannot read renewals queue",
         "update": "Permission denied: Cannot update renewals queue",
         "ownerOtherTenant": "Permission denied: Cannot assign renewals to a user from another tenant.",
-        "contractOtherTenant": "Permission denied: Cannot complete renewal with a contract from another tenant."
+        "contractOtherTenant": "Permission denied: Cannot complete renewal with a contract from another tenant.",
+        "clientScope": "Permission denied: Cannot create a renewal draft for this client"
       },
       "clientContractIdRequired": "Client contract id is required.",
       "workItemNotFound": "Renewal work item not found. It may have been updated or deleted. Please refresh and try again.",
@@ -2862,7 +2994,19 @@
       "ownerUnavailable": "The selected renewal owner is no longer available. Please refresh and try again.",
       "activatedContractIdRequired": "Activated renewal contract id is required.",
       "contractNotActive": "The activated renewal contract is no longer active. Please refresh and try again.",
-      "manualRetryDueOnly": "Manual retry is only available for due renewal cycles."
+      "manualRetryDueOnly": "Manual retry is only available for due renewal cycles.",
+      "draftDatesNotComputable": "This contract has no usable term dates, so a renewal draft cannot be dated. Set its start date first.",
+      "draftSystemManaged": "System-managed default contracts are attribution-only, so they cannot be renewed.",
+      "draftStatusNotEligible": "A renewal draft can only be created while the renewal is open.",
+      "activation": {
+        "startsBeforeSourceStart": "The renewal contract starts on {{successorStart}}, on or before the expiring term's start ({{sourceStart}}). Adjust the renewal draft's start date so it follows the term it renews.",
+        "assignmentActivationRequired": "Use Set to Active on the renewal draft assignment.",
+        "conflictingSuccessor": "This renewal work item is linked to another successor or is already completed. Refresh the renewals queue and open its linked contract.",
+        "ambiguousSourceAssignment": "More than one source assignment matches this renewal. Link the draft to one renewal work item before activating it.",
+        "sourceInvoicedPastBoundary": "The expiring contract already has an invoice covering service on or after {{successorStart}} (invoice {{invoice}}). Adjust the renewal draft's start date so it begins after the billed period.",
+        "successorAssignmentInactive": "This renewal contract has no active client assignment yet. Set its assignment to active to complete the renewal.",
+        "notLinked": "That contract is not the renewal of this contract. Please refresh and try again."
+      }
     }
   },
   "wizardFirstInvoice": {
@@ -2880,7 +3024,7 @@
     },
     "client": {
       "arrears": "Billed in arrears on the client's billing schedule: the first invoice becomes available on {{date}}, when the client's billing period containing the start date ends.",
-      "arrearsPartial": "Billed in arrears on the client's billing schedule: the first invoice becomes available on {{date}}, when the client's billing period containing the start date ends. Because the start date falls partway through that period, it covers {{periodStart}} – {{periodEnd}}.",
+      "arrearsPartial": "Billed in arrears on the client's billing schedule: the first invoice becomes available on {{date}}, when the client's billing period containing the start date ({{cycleStart}} – {{cycleEnd}}) ends. Because the start date falls partway through that period, the first invoice covers {{periodStart}} – {{periodEnd}} only.",
       "advance": "Billed in advance on the client's billing schedule: the first invoice is available from {{date}}, the start of the client's billing period that contains the contract start date."
     }
   },
@@ -3116,5 +3260,49 @@
   "arrearsFirstInvoiceHint": {
     "message": "First invoice: the {{invoiceDate}} invoice covers {{periodStart}} – {{periodEnd}} (billed in arrears). Choose In Advance to bill it on the invoice for the period starting {{advanceInvoiceDate}}.",
     "billInAdvance": "Bill in advance"
+  },
+  "clientCadenceFrequency": {
+    "scheduleUnavailableEditing": "The client's billing schedule is unavailable. Cadence changes and frequency mismatch checks need that schedule; you can still edit other fields.",
+    "scheduleUnavailable": "Client schedule unavailable",
+    "followsClientSchedule": "Lines follow the client's billing schedule ({{cycle}}).",
+    "pointer": "To bill on a different frequency, choose \"Invoice on contract anniversary\" below.",
+    "pointerCadenceAbove": "To bill on a different frequency, set Cadence Owner above to \"Contract anniversary\".",
+    "pointerCadenceField": "To bill on a different frequency, set \"{{field}}\" to \"{{option}}\".",
+    "pointerContractLines": "To bill on a different frequency, open the Contract Lines tab, set the line to \"Contract anniversary\" and choose the frequency there.",
+    "pointerContractWizard": "To bill on a different frequency, create the contract in the contract wizard and choose \"Invoice on contract anniversary\".",
+    "unknownCycle": "the client's billing schedule",
+    "cycleUnavailable": "This client's billing schedule could not be read, so lines that follow it cannot be saved here. Billing read access for this client is needed — ask an administrator, then try again.",
+    "clientUnassigned": "This line follows the client's billing schedule, but no client is assigned to this contract yet, so there is no schedule to bill on. Assign a client, or set Cadence Owner to \"Contract anniversary\" to choose a billing frequency for this line.",
+    "perClientPeriodWithCycle": "per client billing period ({{cycle}})",
+    "perClientPeriod": "per client billing period",
+    "billedPerClientPeriod": "Billed once per {{cycle}} client billing period.",
+    "confirmOnlyOption": "Confirm the rate per client period to clear this flag.",
+    "contractCadenceLockedByHistory": "This line has already been invoiced, so it cannot move to the contract's own schedule — that would change how its future periods bill.",
+    "confirmPerClientPeriod": "Confirm the rate is per {{cycle}} client billing period",
+    "intent": {
+      "choiceRequired": "This line invoices on the client billing schedule ({{cycle}}), so its rate is charged once per {{cycle}} period and the {{frequency}} frequency would be ignored. Either price the line per {{cycle}} period, or switch it to the contract's own schedule to bill {{frequency}}.",
+      "unsupported": "The {{frequency}} frequency cannot be billed here: the client's billing schedule is {{cycle}}, and the contract's own schedule supports {{supported}} only. Price the line per {{cycle}} period, or change the client's billing schedule."
+    },
+    "contractCadenceFrequencyHint": "The line bills on the contract's own schedule at this frequency.",
+    "draftFrequencyPrompt": "This draft was saved with {{frequency}} lines, but {{client}} bills {{cycle}}. Choose what these lines bill before finishing.",
+    "draftFollowClientSchedule": "Bill every {{cycle}} on the client's billing schedule",
+    "draftKeepOwnFrequency": "Keep {{frequency}} billing on the contract's own schedule",
+    "draftFrequencyUnanswered": "Choose what the {{frequency}} lines bill on the {{cycle}} client billing schedule.",
+    "draftClientFallback": "this client",
+    "followsClientScheduleUnknownCycle": "Lines follow the client's billing schedule.",
+    "selectFrequencyPlaceholder": "Select billing frequency",
+    "contractCadenceFrequencyRequired": "Choose the frequency this line bills on the contract's own schedule.",
+    "contractCadenceFrequencyUnsupported": "The contract's own schedule cannot bill {{frequency}}. Choose a supported frequency before saving, or set Cadence Owner back to the client's schedule.",
+    "contractCadenceNotSchedulable": "The contract's own schedule cannot bill {{frequency}}; it supports {{supported}} only. Choose a supported frequency for this line.",
+    "contractCadenceLinesBill": "Lines bill {{frequency}} on the contract's own schedule.",
+    "contractCadenceLinesMixed": "Lines bill on their own schedules, set on each line.",
+    "pointerContractLineFrequency": "To change it, open the Contract Lines tab and set the frequency on the line."
+  },
+  "divergentPresetFrequency": {
+    "contractCadenceWithRate": "Bill bundle {{rate}} {{frequency}} on the contract’s own schedule",
+    "contractCadence": "Bill {{frequency}} on the contract’s own schedule",
+    "clientPeriodWithRate": "Bill bundle {{rate}} every {{cycle}} (client schedule)",
+    "clientPeriod": "Bill every {{cycle}} (client schedule)",
+    "bundleRateScope": "Bundle rates exclude unit-priced services. Those services are charged separately on the selected schedule."
   }
 }

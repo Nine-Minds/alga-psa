@@ -113,6 +113,8 @@ describe('AddContractLinesDialog usage preset authoring', () => {
         isOpen
         onClose={vi.fn()}
         contractId="contract-1"
+        currencyCode="USD"
+        clientBillingCycle="monthly"
         onAdd={vi.fn(async () => {})}
       />
     );

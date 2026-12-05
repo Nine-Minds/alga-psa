@@ -4,7 +4,7 @@
 
 import { recordQuoteLifecycleTransition } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
 import { getConnection, createTenantKnex, withTransaction, tenantDb, resolveEffectiveTimeZone } from '@alga-psa/db';
-import { toCalendarDateString, toCalendarDateStringInTimeZone } from '@alga-psa/core';
+import { enqueueImmediateJob, toCalendarDateString, toCalendarDateStringInTimeZone } from '@alga-psa/core';
 import { buildDocumentFileName } from '@alga-psa/core/fileNames';
 import { Knex } from 'knex';
 import {
@@ -12,7 +12,6 @@ import {
   IBillingResult,
   IBucketUsage,
   IQuote,
-  IQuoteItem,
   IService,
   IQuoteWithClient,
   IUserWithRoles
@@ -29,14 +28,13 @@ import { InvoiceViewModel, IInvoiceTemplate } from '@alga-psa/types';
 import Invoice from '@alga-psa/billing/models/invoice';
 import Quote from '@alga-psa/billing/models/quote';
 import QuoteActivity from '@alga-psa/billing/models/quoteActivity';
-import { recalculateQuoteFinancials, resolveQuoteItemTaxesIfIncluded } from '@alga-psa/billing/services';
+import { authorizePortalUserForQuote, decideQuote, resolveQuoteItemTaxesIfIncluded, type QuoteDecisionResult } from '@alga-psa/billing/services';
 import { withAuth } from '@alga-psa/auth';
-import { scheduleInvoiceEmailAction } from '@alga-psa/billing/actions/invoiceJobActions';
-import { JobStatus } from '@alga-psa/types';
+import { buildInvoiceEmailJobPayload } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
+import { isClientUserType, JobStatus } from '@alga-psa/types';
 import { normalizeLiveRecurringStorage } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
-import { computeRemainingBlockValueMinor } from '@alga-psa/shared/billingClients/hourBlockService';
+import { blockOwnerAtDate, computeRemainingBlockValueMinor } from '@alga-psa/shared/billingClients/hourBlockService';
 import { getAvailableCredit } from '@alga-psa/billing/lib/creditBalance';
-import { onQuoteAccepted } from '@alga-psa/opportunities/lib/quoteLifecycleHooks';
 import {
   actionError,
   isActionMessageError,
@@ -137,31 +135,40 @@ async function getAuthorizedClientQuote(
   quoteId: string,
   allowedStatuses?: string[]
 ): Promise<ClientBillingActionResult<IQuote>> {
-  const clientId = await getClientIdFromUser(trx, user, tenant);
-  if (!clientId) {
-    return permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
-  }
-
-  const hasAccess = await hasBillingPermission(trx, user, tenant);
-  if (!hasAccess) {
-    return permissionError('Unauthorized to access quote data', 'client-portal:errors.access.quoteData');
-  }
-
   if (allowedStatuses?.length) {
-    // Serialize selection and acceptance together; a second accepter must recheck status
-    // before it can change the optional items represented by the first acceptance event.
+    // Serialize status-sensitive reads so concurrent acceptances cannot both change selections.
     await tenantDb(trx, tenant).table('quotes').where({ quote_id: quoteId }).forUpdate().first('quote_id');
   }
-  const quote = await Quote.getById(trx, tenant, quoteId);
-  if (!quote || quote.client_id !== clientId || quote.is_template || quote.status === 'draft') {
-    return actionError('Quote not found or access denied', 'client-portal:errors.billing.quoteNotFound');
+  const access = await authorizePortalUserForQuote(trx, user, tenant, quoteId, allowedStatuses);
+  if (!('reason' in access)) {
+    return access.quote;
   }
 
-  if (allowedStatuses?.length && (!quote.status || !allowedStatuses.includes(quote.status))) {
-    return actionError('Quote is not in a valid state for this action', 'client-portal:errors.billing.quoteInvalidState');
+  switch (access.reason) {
+    case 'no_client':
+      return permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
+    case 'no_billing_permission':
+      return permissionError('Unauthorized to access quote data', 'client-portal:errors.access.quoteData');
+    case 'invalid_state':
+      return actionError('Quote is not in a valid state for this action', 'client-portal:errors.billing.quoteInvalidState');
+    default:
+      return actionError('Quote not found or access denied', 'client-portal:errors.billing.quoteNotFound');
   }
+}
 
-  return quote;
+/** Maps a non-`decided` service result back to the portal's existing error shapes. */
+function quoteDecisionErrorFor(result: Exclude<QuoteDecisionResult, { status: 'decided' }>): ClientBillingActionError {
+  switch (result.status) {
+    case 'forbidden':
+      return result.reason === 'no_billing_permission'
+        ? permissionError('Unauthorized to access quote data', 'client-portal:errors.access.quoteData')
+        : permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
+    case 'not_pending':
+    case 'already_decided':
+      return actionError('Quote is not in a valid state for this action', 'client-portal:errors.billing.quoteInvalidState');
+    default:
+      return actionError('Quote not found or access denied', 'client-portal:errors.billing.quoteNotFound');
+  }
 }
 
 async function validateClientInvoiceAccess(
@@ -193,37 +200,6 @@ async function validateClientInvoiceAccess(
   }
 
   return null;
-}
-
-async function persistOptionalQuoteSelections(
-  trx: Knex.Transaction,
-  tenant: string,
-  quoteId: string,
-  quoteItems: IQuoteItem[],
-  selectedOptionalQuoteItemIds: string[]
-): Promise<{ selectedIds: string[]; deselectedIds: string[] }> {
-  const optionalItems = quoteItems.filter((item) => item.is_optional);
-  const optionalItemIds = new Set(optionalItems.map((item) => item.quote_item_id));
-  const selectedIds = selectedOptionalQuoteItemIds.filter((itemId) => optionalItemIds.has(itemId));
-  const selectedSet = new Set(selectedIds);
-
-  for (const item of optionalItems) {
-    await tenantDb(trx, tenant).table('quote_items')
-      .where({ quote_item_id: item.quote_item_id })
-      .update({
-        is_selected: selectedSet.has(item.quote_item_id),
-        updated_at: trx.fn.now(),
-      });
-  }
-
-  await recalculateQuoteFinancials(trx, tenant, quoteId);
-
-  return {
-    selectedIds,
-    deselectedIds: optionalItems
-      .map((item) => item.quote_item_id)
-      .filter((itemId) => !selectedSet.has(itemId)),
-  };
 }
 
 export const getClientContractLine = withAuth(async (user, { tenant }): Promise<ClientBillingActionResult<IClientContractLine | null>> => {
@@ -258,7 +234,11 @@ export const getClientContractLine = withAuth(async (user, { tenant }): Promise<
           'cc.client_id',
           'cc.start_date',
           'cc.end_date',
-          'sc.category_name as service_category_name'
+          'sc.category_name as service_category_name',
+          // Under client cadence the line is billed once per THIS cycle,
+          // whatever its own frequency column says, so the screens that state a
+          // frequency can state the one the customer is charged on.
+          'cli.billing_cycle as client_billing_cycle'
         )
         .orderBy([
           { column: 'cl.is_active', order: 'desc' },
@@ -268,6 +248,7 @@ export const getClientContractLine = withAuth(async (user, { tenant }): Promise<
       scopedDb.tenantJoin(planQuery, 'contracts as c', 'cc.contract_id', 'c.contract_id');
       scopedDb.tenantJoin(planQuery, 'contract_lines as cl', 'c.contract_id', 'cl.contract_id');
       scopedDb.tenantJoin(planQuery, 'service_categories as sc', 'cl.service_category', 'sc.category_id', { type: 'left' });
+      scopedDb.tenantJoin(planQuery, 'clients as cli', 'cc.client_id', 'cli.client_id');
       return await planQuery as any;
     });
 
@@ -578,16 +559,22 @@ export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: str
         return actionError('Quote not found or access denied', 'client-portal:errors.billing.quoteNotFound');
       }
 
-      // Read-only: resolved per-row tax so the portal can preview optional-item
-      // toggles locally with the same math as the server. Only needed while the
+      // Read-only: resolved per-row tax and the exact rate behind it, so the
+      // portal can preview optional-item toggles locally with the same math as
+      // the server (including discounts before tax). Only needed while the
       // client can still change selections.
       if (updatedQuote.status === 'sent' && updatedQuote.quote_items?.length) {
         const taxByItemId = await resolveQuoteItemTaxesIfIncluded(trx, tenant, quoteId);
-        updatedQuote.quote_items = updatedQuote.quote_items.map((item) =>
-          taxByItemId.has(item.quote_item_id)
-            ? { ...item, tax_amount_if_included: taxByItemId.get(item.quote_item_id)! }
-            : item
-        );
+        updatedQuote.quote_items = updatedQuote.quote_items.map((item) => {
+          const rowTax = taxByItemId.get(item.quote_item_id);
+          return rowTax
+            ? {
+                ...item,
+                tax_amount_if_included: rowTax.taxAmount,
+                tax_rate_if_included: rowTax.taxPercentage,
+              }
+            : item;
+        });
       }
 
       return updatedQuote;
@@ -612,46 +599,18 @@ export const acceptClientQuote = withAuth(async (
 
   try {
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const quote = await getAuthorizedClientQuote(trx, user, tenant, quoteId, ['sent']);
-      if (isClientBillingActionError(quote)) {
-        return quote;
-      }
-
-      const { selectedIds, deselectedIds } = await persistOptionalQuoteSelections(
-        trx,
-        tenant,
+      const result = await decideQuote({
+        tenantId: tenant,
         quoteId,
-        quote.quote_items || [],
-        selectedOptionalQuoteItemIds
-      );
-
-      const acceptedAt = new Date().toISOString();
-      await Quote.update(trx, tenant, quoteId, {
-        status: 'accepted',
-        accepted_at: acceptedAt,
-        accepted_by: user.user_id,
-        updated_by: user.user_id,
-      }, { actor: { actorType: 'CONTACT', actorContactId: user.contact_id! }, acceptedOnBehalf: false });
-
-      await QuoteActivity.create(trx, tenant, {
-        quote_id: quoteId,
-        activity_type: 'accepted',
-        description: 'Quote accepted by client for MSP review',
-        performed_by: user.user_id,
-        metadata: {
-          selected_optional_quote_item_ids: selectedIds,
-          deselected_optional_quote_item_ids: deselectedIds,
-        },
-      });
-
-      const acceptedQuote = await Quote.getById(trx, tenant, quoteId);
-      if (!acceptedQuote) {
-        return actionError('Quote is no longer available. Refresh the quote before accepting it.', 'client-portal:errors.billing.quoteStaleAccept');
+        action: 'accept',
+        actor: { kind: 'portal_user', userId: user.user_id },
+        selections: { selectedOptionalQuoteItemIds: selectedOptionalQuoteItemIds },
+      }, trx);
+      if (result.status !== 'decided') {
+        return quoteDecisionErrorFor(result);
       }
 
-      await onQuoteAccepted(trx, acceptedQuote);
-
-      return acceptedQuote;
+      return result.quote;
     });
   } catch (error) {
     const expected = billingActionErrorFrom(error);
@@ -678,35 +637,18 @@ export const rejectClientQuote = withAuth(async (
 
   try {
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const quote = await getAuthorizedClientQuote(trx, user, tenant, quoteId, ['sent']);
-      if (isClientBillingActionError(quote)) {
-        return quote;
+      const result = await decideQuote({
+        tenantId: tenant,
+        quoteId,
+        action: 'reject',
+        actor: { kind: 'portal_user', userId: user.user_id },
+        comment: trimmedReason,
+      }, trx);
+      if (result.status !== 'decided') {
+        return quoteDecisionErrorFor(result);
       }
 
-      const rejectedAt = new Date().toISOString();
-      await Quote.update(trx, tenant, quoteId, {
-        status: 'rejected',
-        rejected_at: rejectedAt,
-        rejection_reason: trimmedReason,
-        updated_by: user.user_id,
-      }, { actor: { actorType: 'CONTACT', actorContactId: user.contact_id! }, acceptedOnBehalf: false });
-
-      await QuoteActivity.create(trx, tenant, {
-        quote_id: quoteId,
-        activity_type: 'rejected',
-        description: 'Quote rejected by client',
-        performed_by: user.user_id,
-        metadata: {
-          rejection_reason: trimmedReason,
-        },
-      });
-
-      const rejectedQuote = await Quote.getById(trx, tenant, quoteId);
-      if (!rejectedQuote) {
-        return actionError('Quote is no longer available. Refresh the quote before rejecting it.', 'client-portal:errors.billing.quoteStaleReject');
-      }
-
-      return rejectedQuote;
+      return result.quote;
     });
   } catch (error) {
     const expected = billingActionErrorFrom(error);
@@ -1036,6 +978,10 @@ export interface SendEmailResult {
  * Send invoice email - schedules job, waits for completion
  */
 export const sendClientInvoiceEmail = withAuth(async (user, { tenant }, invoiceId: string): Promise<ClientBillingActionResult<SendEmailResult>> => {
+  if (!isClientUserType(user.user_type)) {
+    return permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
+  }
+
   const knex = await getConnection(tenant);
 
   try {
@@ -1048,19 +994,23 @@ export const sendClientInvoiceEmail = withAuth(async (user, { tenant }, invoiceI
       return accessError;
     }
 
-    // Schedule email sending
-    const result = await scheduleInvoiceEmailAction([invoiceId]);
+    // Portal resend is deliberately narrow: the invoice and recipient are
+    // derived from the authenticated portal identity and server-side records.
+    // No sender or message controls are exposed to the client. The job payload
+    // itself is built by the billing layer so it cannot drift from the MSP path.
+    const jobData = buildInvoiceEmailJobPayload({
+      tenant,
+      userId: user.user_id,
+      invoiceIds: [invoiceId],
+    });
+    const { jobId, scheduledJobId } = await enqueueImmediateJob('invoice_email', jobData);
 
-    if (isClientBillingActionError(result)) {
-      return result;
-    }
-
-    if (!result?.jobId) {
+    if (!scheduledJobId || !jobId) {
       return actionError('Failed to start email sending', 'client-portal:errors.billing.emailSendFailed');
     }
 
     // Poll until job completes
-    const status = await pollJobUntilComplete(result.jobId, tenant);
+    const status = await pollJobUntilComplete(jobId, tenant);
 
     if (status.status === 'completed') {
       return { success: true };
@@ -1484,7 +1434,10 @@ export const getClientHourBlocks = withAuth(async (user, { tenant }): Promise<Cl
       const today = toCalendarDateStringInTimeZone(new Date(), timeZone);
       const query = db.table('hour_blocks as hb');
       db.tenantJoin(query, 'service_catalog as sc', 'hb.service_id', 'sc.service_id', { type: 'left' });
-      db.tenantJoin(query, 'contract_lines as cl', 'hb.contract_line_id', 'cl.contract_line_id', { type: 'left' });
+      query.leftJoin('contract_lines as cl', function () {
+        this.on('cl.tenant', '=', 'hb.tenant')
+          .andOn('cl.contract_line_id', '=', blockOwnerAtDate(trx, tenant, today, 'contract_line_id'));
+      });
       db.tenantJoin(query, 'contracts as ct', 'cl.contract_id', 'ct.contract_id', { type: 'left' });
       const rows = await query
         .where({ 'hb.client_id': clientId, 'hb.status': 'active' })
@@ -1578,7 +1531,11 @@ export const getClientHourBlockBurnHistory = withAuth(async (user, { tenant }): 
       db.tenantJoin(query, 'time_entries as te', 'hba.time_entry_id', 'te.entry_id', { type: 'left' });
       db.tenantJoin(query, 'tickets as tk', 'te.work_item_id', 'tk.ticket_id', { type: 'left' });
       db.tenantJoin(query, 'project_tasks as pt', 'te.work_item_id', 'pt.task_id', { type: 'left' });
-      db.tenantJoin(query, 'contract_lines as cl', 'hb.contract_line_id', 'cl.contract_line_id', { type: 'left' });
+      // Burn history belongs to the owner on the entry's work date, even after renewal.
+      query.leftJoin('contract_lines as cl', function () {
+        this.on('cl.tenant', '=', 'hb.tenant')
+          .andOn('cl.contract_line_id', '=', blockOwnerAtDate(trx, tenant, trx.raw('te.work_date::text'), 'contract_line_id'));
+      });
       db.tenantJoin(query, 'contracts as ct', 'cl.contract_id', 'ct.contract_id', { type: 'left' });
       const rows = await query
         .where({ 'hb.client_id': clientId })

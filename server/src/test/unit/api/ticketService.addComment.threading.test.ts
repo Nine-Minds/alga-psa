@@ -63,7 +63,7 @@ describe('TicketService.addComment threading contract', () => {
     expect(topLevelBranch).toContain("await tenantScopedTable(trx, 'comment_threads', context.tenant).insert({");
     expect(topLevelBranch).toContain('root_comment_id: apiCommentId,');
     // Top-level visibility still derives from the request body, unchanged.
-    expect(topLevelBranch).toContain('apiIsInternal = data.is_internal || false;');
+    expect(topLevelBranch).toContain('apiIsInternal = data.is_internal ?? isBareServicePrincipal(context);');
 
     // A non-reply does not bump reply_count.
     const elseStart = body.indexOf('} else {');
@@ -81,5 +81,12 @@ describe('TicketService.addComment threading contract', () => {
     // after commit, so the suppression flags ride the durable payload.
     expect(body).toContain("await persistCommentPublication(trx, { eventType: 'TICKET_COMMENT_ADDED', payload: eventPayload }, publishStoredWorkflowEvent);");
     expect(body).not.toContain("safePublishEvent('TICKET_COMMENT_ADDED'");
+  });
+
+  it('carries REST/MCP comment suppression into the bundle master reopen', () => {
+    const body = addCommentBody(readTicketServiceSource());
+
+    expect(body).toContain('const notificationSuppression = resolveTicketNotificationSuppression(data);');
+    expect(body).toContain('maybeReopenBundleMasterFromChildReply(trx, context.tenant, ticketId, context.userId, notificationSuppression)');
   });
 });

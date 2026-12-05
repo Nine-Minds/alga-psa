@@ -19,7 +19,9 @@ import { MAX_MIGRATION_PACKAGE_BYTES, MIGRATION_PHASE_ORDER, type MigrationJobSu
 import {
   formatMigrationTimestamp,
   migrationEntityLabel,
-  migrationErrorMessage,
+  migrationDiagnosticMessage,
+  migrationDisplayErrorMessage,
+  type MigrationDisplayError,
   migrationOutcomeBadge,
   migrationUploadErrorCopy,
 } from './migrationUi';
@@ -32,10 +34,10 @@ interface MigrationJobsHomeProps {
 }
 
 const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.Element => {
-  const { t } = useTranslation('msp/settings');
+  const { t, i18n } = useTranslation('msp/settings');
   const [jobs, setJobs] = useState<MigrationJobSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<MigrationDisplayError | null>(null);
   const [isUploadOpen, setUploadOpen] = useState(false);
 
   const loadJobs = useCallback(async (showSpinner: boolean) => {
@@ -46,7 +48,7 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
     try {
       setJobs(await listMigrationJobs());
     } catch (error) {
-      setLoadError(migrationErrorMessage(error, 'Failed to load migration jobs.'));
+      setLoadError({ error, key: 'importExport.migration.errors.loadJobs', defaultValue: 'Failed to load migration jobs.' });
     } finally {
       setIsLoading(false);
     }
@@ -74,10 +76,9 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
       <Card>
         <CardHeader className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div>
-            <CardTitle>Migrations</CardTitle>
+            <CardTitle>{t('importExport.migration.home.title', { defaultValue: 'Migrations' })}</CardTitle>
             <CardDescription>
-              Bring data from another PSA into Alga by uploading an AMP package or a CSV/XLSX spreadsheet.
-              Each upload is inspected, configured, and preflighted before anything is created.
+              {t('importExport.migration.home.description', { defaultValue: 'Bring data from another PSA into Alga by uploading an AMP package or a CSV/XLSX spreadsheet. Each upload is inspected, configured, and preflighted before anything is created.' })}
             </CardDescription>
           </div>
           <Button id="amp-upload-package-button" onClick={() => setUploadOpen(true)} className="w-full md:w-auto">
@@ -87,7 +88,7 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
         <CardContent>
           {loadError && (
             <Alert variant="destructive" className="mb-4">
-              <AlertDescription>{loadError}</AlertDescription>
+              <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
             </Alert>
           )}
 
@@ -101,11 +102,11 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Package</TableHead>
-                  <TableHead>Source system</TableHead>
-                  <TableHead>State</TableHead>
-                  <TableHead>Progress</TableHead>
-                  <TableHead className="text-right">Created</TableHead>
+                  <TableHead>{t('importExport.migration.home.columns.package', { defaultValue: 'Package' })}</TableHead>
+                  <TableHead>{t('importExport.migration.home.columns.sourceSystem', { defaultValue: 'Source system' })}</TableHead>
+                  <TableHead>{t('importExport.migration.home.columns.state', { defaultValue: 'State' })}</TableHead>
+                  <TableHead>{t('importExport.migration.home.columns.progress', { defaultValue: 'Progress' })}</TableHead>
+                  <TableHead className="text-right">{t('importExport.migration.home.columns.created', { defaultValue: 'Created' })}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -125,7 +126,7 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
                       <TableCell>
                         <JobEntitySummary job={job} />
                       </TableCell>
-                      <TableCell className="text-right">{formatMigrationTimestamp(job.createdAt)}</TableCell>
+                      <TableCell className="text-right">{formatMigrationTimestamp(job.createdAt, i18n.language)}</TableCell>
                     </TableRow>
                   );
                 })}
@@ -144,30 +145,31 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
   );
 };
 
-const MigrationsEmptyState = (): React.JSX.Element => (
-  <div className="rounded-md border border-dashed border-border px-6 py-10 text-center">
-    <h3 className="text-sm font-semibold text-foreground">No migrations yet</h3>
-    <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
-      An Alga Migration Package (<span className="font-mono">.amp</span>) is a portable, validated
-      archive of organizations, locations, contacts, tickets, comments, and assets exported from
-      another system. Upload one to inspect its contents, map its reference data to this tenant,
-      and run a preflighted, repeat-safe import.
-    </p>
-    <p className="mt-3 text-sm">
-      <a
-        id="amp-docs-link"
-        href={AMP_DOCS_URL}
-        target="_blank"
-        rel="noreferrer"
-        className="font-medium text-primary-500 underline-offset-4 hover:underline"
-      >
-        Read the AMP package reference
-      </a>
-    </p>
-  </div>
-);
+const MigrationsEmptyState = (): React.JSX.Element => {
+  const { t } = useTranslation('msp/settings');
+  return (
+    <div className="rounded-md border border-dashed border-border px-6 py-10 text-center">
+      <h3 className="text-sm font-semibold text-foreground">{t('importExport.migration.home.empty.title', { defaultValue: 'No migrations yet' })}</h3>
+      <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
+        {t('importExport.migration.home.empty.descriptionPrefix', { defaultValue: 'An Alga Migration Package (' })}<span className="font-mono">.amp</span>{t('importExport.migration.home.empty.descriptionSuffix', { defaultValue: ') is a portable, validated archive of organizations, locations, contacts, tickets, comments, and assets exported from another system. Upload one to inspect its contents, map its reference data to this tenant, and run a preflighted, repeat-safe import.' })}
+      </p>
+      <p className="mt-3 text-sm">
+        <a
+          id="amp-docs-link"
+          href={AMP_DOCS_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="font-medium text-primary-500 underline-offset-4 hover:underline"
+        >
+          {t('importExport.migration.home.empty.docsLink', { defaultValue: 'Read the AMP package reference' })}
+        </a>
+      </p>
+    </div>
+  );
+};
 
 const JobEntitySummary = ({ job }: { job: MigrationJobSummary }): React.JSX.Element => {
+  const { t } = useTranslation('msp/settings');
   const parts = MIGRATION_PHASE_ORDER.flatMap((entityType: AmpEntityType) => {
     const progress = job.entityCounts[entityType];
     return progress ? [{ entityType, progress }] : [];
@@ -181,10 +183,10 @@ const JobEntitySummary = ({ job }: { job: MigrationJobSummary }): React.JSX.Elem
     <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
       {parts.map(({ entityType, progress }) => (
         <span key={entityType} className="whitespace-nowrap">
-          <span className="font-medium text-foreground">{migrationEntityLabel(entityType)}</span>{' '}
+          <span className="font-medium text-foreground">{migrationEntityLabel(entityType, t)}</span>{' '}
           {progress.appliedCount}/{progress.plannedCount}
           {progress.failedCount > 0 && (
-            <span className="text-destructive"> ({progress.failedCount} failed)</span>
+            <span className="text-destructive"> ({t('importExport.migration.home.failedCount', { defaultValue: '{{count}} failed', count: progress.failedCount })})</span>
           )}
         </span>
       ))}
@@ -203,7 +205,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
   const [file, setFile] = useState<File | null>(null);
   const [entityType, setEntityType] = useState<AmpEntityType>('assets');
   const [isUploading, setIsUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<MigrationDisplayError | null>(null);
   const [rejectionDiagnostics, setRejectionDiagnostics] = useState<AmpDiagnostic[] | null>(null);
   const [stageDiagnostics, setStageDiagnostics] = useState<Array<{ code: string; message: string }> | null>(null);
   const [stagedJobId, setStagedJobId] = useState<string | null>(null);
@@ -237,7 +239,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
       return;
     }
     if (file.size > MAX_MIGRATION_PACKAGE_BYTES) {
-      setUploadError(`Migration packages must be ${MAX_PACKAGE_MEGABYTES} MB or smaller.`);
+      setUploadError({ key: 'importExport.migration.upload.tooLarge', defaultValue: 'Migration packages must be {{megabytes}} MB or smaller.', values: { megabytes: MAX_PACKAGE_MEGABYTES } });
       return;
     }
 
@@ -251,7 +253,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
       const response = await fetch(spreadsheet ? '/api/migrations/spreadsheet' : '/api/migrations/upload', {
         method: 'POST',
         headers: {
-          'content-type': file.type || 'application/vnd.sqlite3',
+          'content-type': file.type || 'application/vnd.alga.amp+zip',
           'x-amp-file-size': String(file.size),
           'x-amp-file-name': encodeURIComponent(file.name),
           ...(spreadsheet ? { 'x-amp-entity-type': entityType } : {}),
@@ -261,7 +263,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
       const result = await response.json();
       if (!response.ok) {
         const copy = migrationUploadErrorCopy(typeof result.error === 'string' ? result.error : '');
-        setUploadError(t(copy.key, { defaultValue: copy.defaultValue }));
+        setUploadError(copy);
         return;
       }
       if (result.state === 'rejected') {
@@ -286,18 +288,18 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
       onUploaded(result.migrationJobId, false);
     } catch {
       const copy = migrationUploadErrorCopy('AMP_UPLOAD_FAILED');
-      setUploadError(t(copy.key, { defaultValue: copy.defaultValue }));
+      setUploadError(copy);
     } finally {
       setIsUploading(false);
     }
-  }, [entityType, file, onUploaded, t]);
+  }, [entityType, file, onUploaded]);
 
   return (
-    <Dialog id="amp-upload-package-dialog" isOpen={isOpen} onClose={resetAndClose} title="Upload migration package">
+    <Dialog id="amp-upload-package-dialog" isOpen={isOpen} onClose={resetAndClose} title={t('importExport.migration.upload.title', { defaultValue: 'Upload migration package' })}>
       <DialogContent>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="amp-package-file-input">Package or spreadsheet</Label>
+            <Label htmlFor="amp-package-file-input">{t('importExport.migration.upload.fileLabel', { defaultValue: 'Package or spreadsheet' })}</Label>
             <Input
               id="amp-package-file-input"
               type="file"
@@ -312,19 +314,18 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
               }}
             />
             <p className="text-xs text-muted-foreground">
-              AMP (.amp) or CSV/XLSX, up to {MAX_PACKAGE_MEGABYTES} MB. Spreadsheets become an AMP
-              package before staging; nothing is imported until you run the migration.
+              {t('importExport.migration.upload.fileHint', { defaultValue: 'AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB. Spreadsheets become an AMP package before staging; nothing is imported until you run the migration.', megabytes: MAX_PACKAGE_MEGABYTES })}
             </p>
           </div>
           {file && /\.(csv|xlsx)$/i.test(file.name) && (
             <div className="space-y-2">
-              <Label htmlFor="amp-spreadsheet-entity">Spreadsheet records represent</Label>
+              <Label htmlFor="amp-spreadsheet-entity">{t('importExport.migration.upload.entityLabel', { defaultValue: 'Spreadsheet records represent' })}</Label>
               <CustomSelect id="amp-spreadsheet-entity" value={entityType} onValueChange={(value) => setEntityType(value as AmpEntityType)} disabled={isUploading} options={[
-                { value: 'assets', label: 'Assets (legacy asset import)' }, { value: 'organizations', label: 'Organizations' }, { value: 'locations', label: 'Locations' }, { value: 'contacts', label: 'Contacts' }, { value: 'tickets', label: 'Tickets' }, { value: 'ticket_comments', label: 'Ticket comments' },
+                { value: 'assets', label: t('importExport.migration.spreadsheet.entities.assets', { defaultValue: 'Assets (legacy asset import)' }) }, { value: 'organizations', label: t('importExport.migration.spreadsheet.entities.organizations', { defaultValue: 'Organizations' }) }, { value: 'locations', label: t('importExport.migration.spreadsheet.entities.locations', { defaultValue: 'Locations' }) }, { value: 'contacts', label: t('importExport.migration.spreadsheet.entities.contacts', { defaultValue: 'Contacts' }) }, { value: 'tickets', label: t('importExport.migration.spreadsheet.entities.tickets', { defaultValue: 'Tickets' }) }, { value: 'ticket_comments', label: t('importExport.migration.spreadsheet.entities.ticketComments', { defaultValue: 'Ticket comments' }) },
                 { value: 'products', label: t('importExport.migration.spreadsheet.entities.products', { defaultValue: 'Products (catalog / price list)' }) },
                 { value: 'vendor_products', label: t('importExport.migration.spreadsheet.entities.vendorProducts', { defaultValue: 'Vendor price list (distributor costs)' }) },
               ]} />
-              <p className="text-xs text-muted-foreground">Canonical headers are recognized automatically. Other columns can be mapped to custom asset-type fields during Configure. Contacts accept common spellings such as Name, First Name, Last Name, Email, Phone, Title, and Client; legacy asset names such as Asset Name, Asset Type, and Serial Number are preserved through the AMP flow.</p>
+              <p className="text-xs text-muted-foreground">{t('importExport.migration.spreadsheet.headersHint', { defaultValue: 'Canonical headers are recognized automatically. Other columns can be mapped to custom asset-type fields during Configure. Contacts accept common spellings such as Name, First Name, Last Name, Email, Phone, Title, and Client; legacy asset names such as Asset Name, Asset Type, and Serial Number are preserved through the AMP flow.' })}</p>
               {(entityType === 'products' || entityType === 'vendor_products') && (
                 <p className="text-xs text-muted-foreground">{t('importExport.migration.spreadsheet.productsHint', { defaultValue: 'Prices and costs are read as decimal amounts (for example 1,299.50) using the currency column when present, otherwise the tenant currency. Negative, non-numeric or over-precise amounts are dropped and reported; the row is still imported. Products match existing products by SKU; vendor price-list rows reference a product by SKU and create or match the vendor by name.' })}</p>
               )}
@@ -333,7 +334,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
 
           {uploadError && (
             <Alert variant="destructive">
-              <AlertDescription>{uploadError}</AlertDescription>
+              <AlertDescription>{migrationDisplayErrorMessage(uploadError, t)}</AlertDescription>
             </Alert>
           )}
 
@@ -341,8 +342,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
             <Alert variant="destructive">
               <AlertDescription>
                 <span className="font-medium">
-                  The package was rejected and nothing was staged. Fix these problems in the source
-                  package and upload it again:
+                  {t('importExport.migration.upload.rejected', { defaultValue: 'The package was rejected and nothing was staged. Fix these problems in the source package and upload it again:' })}
                 </span>
                 <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pl-1 text-sm">
                   {rejectionDiagnostics.map((diagnostic, index) => (
@@ -351,9 +351,9 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
                         {diagnostic.code}
                       </Badge>
                       <span className="break-words">
-                        {diagnostic.message}
-                        {diagnostic.table ? ` (table: ${diagnostic.table})` : ''}
-                        {diagnostic.recordId ? ` (record: ${diagnostic.recordId})` : ''}
+                        {migrationDiagnosticMessage(diagnostic, t)}
+                        {diagnostic.table ? ` ${t('importExport.migration.upload.tableCaption', { defaultValue: '(table: {{table}})', table: diagnostic.table })}` : ''}
+                        {diagnostic.recordId ? ` ${t('importExport.migration.upload.recordCaption', { defaultValue: '(record: {{recordId}})', recordId: diagnostic.recordId })}` : ''}
                       </span>
                     </li>
                   ))}
@@ -366,8 +366,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
             <Alert>
               <AlertDescription>
                 <span className="font-medium">
-                  The package staged, but some source data needs your attention before you run the
-                  import:
+                  {t('importExport.migration.upload.stagedWithDiagnostics', { defaultValue: 'The package staged, but some source data needs your attention before you run the import:' })}
                 </span>
                 <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pl-1 text-sm">
                   {stageDiagnostics.map((diagnostic, index) => (
@@ -375,7 +374,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
                       <Badge variant="outline" size="sm" className="mt-0.5 shrink-0 font-mono">
                         {diagnostic.code}
                       </Badge>
-                      <span className="break-words">{diagnostic.message}</span>
+                      <span className="break-words">{migrationDiagnosticMessage(diagnostic, t)}</span>
                     </li>
                   ))}
                 </ul>
@@ -387,21 +386,23 @@ const UploadPackageDialog = ({ isOpen, onClose, onUploaded }: UploadPackageDialo
       <DialogFooter>
         {stagedJobId ? (
           <Button id="amp-upload-continue-button" onClick={continueToStagedJob}>
-            Continue to configure
+            {t('importExport.migration.upload.continueToConfigure', { defaultValue: 'Continue to configure' })}
           </Button>
         ) : (
           <>
             <Button id="amp-upload-cancel-button" variant="outline" onClick={resetAndClose} disabled={isUploading}>
-              {rejectionDiagnostics ? 'Close' : 'Cancel'}
+              {rejectionDiagnostics
+                ? t('importExport.migration.actions.close', { defaultValue: 'Close' })
+                : t('importExport.migration.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
             <Button id="amp-upload-submit-button" onClick={() => void handleUpload()} disabled={!file || isUploading}>
               {isUploading ? (
                 <span className="flex items-center gap-2">
                   <Spinner size="sm" />
-                  Uploading…
+                  {t('importExport.migration.upload.uploading', { defaultValue: 'Uploading…' })}
                 </span>
               ) : (
-                'Upload'
+                t('importExport.migration.upload.submit', { defaultValue: 'Upload' })
               )}
             </Button>
           </>

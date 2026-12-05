@@ -13,7 +13,9 @@ import type {
   ChargeProfileAssignments,
 } from "./types";
 import { resolveChargeProfileFor } from "../billingProfileResolution";
+import { resolveHourlyMinutes } from "./hourlyTerms";
 import { blockNoteToPlainText } from "@alga-psa/formatting/blocknoteUtils";
+import { formatCurrencyWithSymbol } from "@alga-psa/core/formatters";
 
 /**
  * Time-entry charge math extracted from BillingEngine.calculateTimeBasedCharges.
@@ -106,12 +108,6 @@ const positiveOrUndefined = (value: unknown): number | undefined => {
   const numeric = Number(value);
   return Number.isFinite(numeric) && numeric > 0 ? numeric : undefined;
 };
-// null/undefined mean "unset"; an explicit 0 is a real value ("none") and must not fall through.
-const minutesOrNull = (value: unknown): number | null => {
-  if (value == null) return null;
-  const numeric = Number(value);
-  return Number.isFinite(numeric) && numeric >= 0 ? numeric : null;
-};
 
 /**
  * The persisted contract terms one hourly entry is billed under. The contract
@@ -129,8 +125,8 @@ export function resolveHourlyContractTerms(
 ): HourlyContractTerms {
   if (isSystemManagedDefault) return { minimumMinutes: 0, roundUpMinutes: 0, contractRate: undefined };
   return {
-    minimumMinutes: minutesOrNull(line?.minimum_billable_time) ?? minutesOrNull(serviceConfig?.config.minimum_billable_time) ?? 0,
-    roundUpMinutes: minutesOrNull(line?.round_up_to_nearest) ?? minutesOrNull(serviceConfig?.config.round_up_to_nearest) ?? 0,
+    minimumMinutes: resolveHourlyMinutes(line?.minimum_billable_time, serviceConfig?.config.minimum_billable_time),
+    roundUpMinutes: resolveHourlyMinutes(line?.round_up_to_nearest, serviceConfig?.config.round_up_to_nearest),
     contractRate: positiveOrUndefined(serviceConfig?.config.hourly_rate) ?? positiveOrUndefined(serviceConfig?.config.custom_rate),
   };
 }
@@ -190,11 +186,8 @@ export interface TimeBasedChargeComputeResult {
 }
 
 function formatCents(cents: number, currencyCode: string): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: currencyCode || "USD",
   // LEVERAGE: pattern currency-minor-units — hard-coded /100 assumes a 2-digit currency; display/compute formatting should go through formatCurrencyFromMinorUnits (alga0002091 follow-up)
-  }).format(cents / 100);
+  return formatCurrencyWithSymbol(cents / 100, "en-US", currencyCode || "USD");
 }
 
 function formatHours(hours: number): string {

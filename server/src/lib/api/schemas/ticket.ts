@@ -4,6 +4,7 @@
  */
 
 import { z } from 'zod';
+import { ASSET_OWNERSHIPS, type TicketMaterialBillingMode } from '@alga-psa/types';
 import { formatBlockNoteContent } from '@alga-psa/formatting/blocknoteUtils';
 import { 
   uuidSchema, 
@@ -35,6 +36,27 @@ function validateTicketNotificationSuppression(
       code: z.ZodIssueCode.custom,
       path: ['suppressInternalNotifications'],
       message: 'suppressInternalNotifications requires suppressContactNotifications',
+    });
+  }
+}
+
+/** ISO 8601 datetime with an explicit offset (`Z` or `+hh:mm`); date-only values are rejected. */
+const offsetDatetimeSchema = z.string().datetime({ offset: true });
+
+export const historicalTimestampSchema = offsetDatetimeSchema.refine(
+  (value) => Date.parse(value) <= Date.now(),
+  'Timestamp must not be in the future',
+);
+
+/** Historical timestamps may not be in the future; compared against the clock at parse time. */
+function addIfFuture(value: unknown, path: string, ctx: z.RefinementCtx): void {
+  if (typeof value !== 'string') return;
+  const time = Date.parse(value);
+  if (!Number.isNaN(time) && time > Date.now()) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: [path],
+      message: `${path} must not be in the future`,
     });
   }
 }
@@ -71,6 +93,7 @@ export const createExternalLinkSchema = z.object({
   external_parent_id: z.string().nullable().optional(),
   realm: z.string().nullable().optional(),
   url: httpUrlSchema.nullable().optional(),
+  title: z.string().trim().max(500).nullable().optional(),
   relationship: externalLinkRelationshipSchema.optional(),
   actor: externalLinkActorSchema.nullable().optional(),
   external_status: z.string().nullable().optional(),
@@ -94,6 +117,7 @@ export const updateExternalLinkSchema = z.object({
   portal_visible: z.boolean().optional(),
   relationship: externalLinkRelationshipSchema.optional(),
   url: httpUrlSchema.nullable().optional(),
+  title: z.string().trim().max(500).nullable().optional(),
   actor: externalLinkActorSchema.nullable().optional(),
   external_status: z.string().nullable().optional(),
   external_updated_at: z.string().datetime().nullable().optional(),
@@ -121,12 +145,14 @@ export const createTicketFieldsSchema = z.object({
   url: z.string().url().optional(),
   board_id: uuidSchema,
   client_id: uuidSchema,
-  location_id: uuidSchema.optional(),
+  /** Omitted asks the contact where the ticket belongs; null is "explicitly none" and is kept. */
+  location_id: uuidSchema.nullish(),
   contact_name_id: uuidSchema.optional(),
   status_id: uuidSchema,
   category_id: uuidSchema.optional(),
   subcategory_id: uuidSchema.optional(),
-  assigned_to: uuidSchema.optional(),
+  assigned_to: uuidSchema.nullable().optional(),
+  assigned_team_id: uuidSchema.nullable().optional(),
   priority_id: uuidSchema,
   // Optional classification references; stored as nullable same-tenant UUIDs.
   severity_id: uuidSchema.optional(),
@@ -135,6 +161,17 @@ export const createTicketFieldsSchema = z.object({
   attributes: ticketAttributesSchema,
   tags: z.array(z.string()).optional(),
   external_links: inlineTicketExternalLinksSchema,
+  // On creation, supplying `entered_at` marks the ticket as a
+  // historical record: created silently, no SLA, no notifications, webhooks or
+  // workflows. `closed_at` / `closed_by` describe a ticket imported already closed.
+  entered_at: historicalTimestampSchema.optional(),
+  closed_at: offsetDatetimeSchema.optional(),
+  closed_by: uuidSchema.optional(),
+  // Devices the ticket is raised against. Linked in the ticket's own
+  // transaction, so a rejected asset leaves no orphan ticket. The first asset
+  // also lends its billing profile (the from-asset rule, which the web create
+  // applies the same way).
+  asset_ids: z.array(uuidSchema).max(50).optional(),
   // Create silently: no customer-facing ticket-created email (which otherwise
   // falls back to the client email when the ticket has no contact) and no
   // portal/in-app notifications. Audit, workflows and webhooks are unaffected.
@@ -143,6 +180,30 @@ export const createTicketFieldsSchema = z.object({
 
 export const createTicketSchema = createTicketFieldsSchema
   .superRefine(validateTicketNotificationSuppression);
+
+function validateHistoricalTicketFields(
+  value: { entered_at?: string; closed_at?: string; closed_by?: string },
+  ctx: z.RefinementCtx,
+): void {
+  addIfFuture(value.closed_at, 'closed_at', ctx);
+  if (!value.entered_at) {
+    for (const field of ['closed_at', 'closed_by'] as const) {
+      if (value[field] !== undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `${field} requires entered_at` });
+    }
+  }
+  if (value.closed_by !== undefined && value.closed_at === undefined && value.entered_at) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['closed_by'], message: 'closed_by requires closed_at' });
+  }
+  if (value.entered_at && value.closed_at) {
+    const entered = Date.parse(value.entered_at);
+    const closed = Date.parse(value.closed_at);
+    if (!Number.isNaN(entered) && !Number.isNaN(closed) && closed < entered) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['closed_at'], message: 'closed_at must not be before entered_at' });
+    }
+  }
+}
+
+export const createTicketRequestSchema = createTicketSchema.superRefine(validateHistoricalTicketFields);
 
 // Update ticket schema (all fields optional; contact_name_id is nullable so it can be cleared).
 // `external_links` is create-only: it is written through the dedicated
@@ -156,9 +217,18 @@ export const updateTicketSchema = createUpdateSchema(
     severity_id: true,
     urgency_id: true,
     impact_id: true,
+    // Closure fields remain specific to historical create and status updates.
+    closed_at: true,
+    closed_by: true,
+    // Create-only: later links go through POST /tickets/{id}/assets.
+    asset_ids: true,
   })
 ).extend({
   contact_name_id: uuidSchema.nullable().optional(),
+  // Nullable so a re-classification can clear them: picking a category with no
+  // children has to drop the old parent's subcategory in the same request.
+  category_id: uuidSchema.nullable().optional(),
+  subcategory_id: uuidSchema.nullable().optional(),
   ...ticketNotificationSuppressionSchema,
   // Close despite unmet close rules; honored only when the caller's user holds
   // ticket:close_override. Stripped before the row update.
@@ -171,6 +241,7 @@ export const updateTicketSchema = createUpdateSchema(
 // Ticket status update schema
 export const updateTicketStatusSchema = z.object({
   status_id: uuidSchema,
+  // Honored when the update closes the ticket; must not be in the future.
   closed_at: z.string().datetime().optional(),
   closed_by: uuidSchema.optional(),
   ...ticketNotificationSuppressionSchema,
@@ -178,7 +249,8 @@ export const updateTicketStatusSchema = z.object({
   override_close_rules_reason: z.string().nullable().optional(),
   // Sync-mode bundle master boundary changes require an explicit choice.
   propagateToChildren: z.boolean().optional()
-}).superRefine(validateTicketNotificationSuppression);
+}).superRefine(validateTicketNotificationSuppression)
+  .superRefine((value, ctx) => addIfFuture(value.closed_at, 'closed_at', ctx));
 
 // Ticket assignment schema
 export const updateTicketAssignmentSchema = z.object({
@@ -202,6 +274,9 @@ export const updateTicketChecklistCompletionSchema = z.object({
 export type CreateTicketChecklistItemData = z.infer<typeof createTicketChecklistItemSchema>;
 export type UpdateTicketChecklistCompletionData = z.infer<typeof updateTicketChecklistCompletionSchema>;
 
+// Mirrors TicketMaterialBillingMode (packages/types material.interfaces); the satisfies clause keeps them in lockstep.
+export const TICKET_MATERIAL_BILLING_MODES = ['billable', 'non_billable', 'contract_covered'] as const satisfies readonly TicketMaterialBillingMode[];
+
 export const createTicketMaterialSchema = z.object({
   service_id: uuidSchema,
   quantity: z.number().positive('Quantity must be greater than 0'),
@@ -209,7 +284,41 @@ export const createTicketMaterialSchema = z.object({
   currency_code: z.string().trim().min(3).max(3).transform((value) => value.toUpperCase()),
   description: z.string().trim().max(1000).nullable().optional(),
   // Serialized tracked products require the specific stock unit to deliver.
-  unit_id: uuidSchema.nullable().optional(),
+  unit_id: uuidSchema.nullable().optional().describe('Stock unit to deliver; required for serial-numbered products.'),
+  // How the row relates to invoicing; the materials core defaults to 'billable' and owns the
+  // rate/contract combination rules (MaterialValidationError -> 400 with the field path).
+  billing_mode: z.enum(TICKET_MATERIAL_BILLING_MODES).optional()
+    .describe("Defaults to 'billable'. non_billable and contract_covered rows keep stock/COGS/history but are never invoiced and require rate 0."),
+  contract_id: uuidSchema.nullable().optional()
+    .describe("Covering contract; only for billing_mode 'contract_covered'. Must be an active contract assigned to the ticket's client."),
+  // Serialized, asset-creating products only: ownership of the asset created on delivery.
+  asset_ownership: z.enum(ASSET_OWNERSHIPS).nullable().optional()
+    .describe("Ownership ('client' or 'msp') of the asset created on delivery; omit to use the product default."),
+});
+
+export const ticketMaterialResponseSchema = z.object({
+  ticket_material_id: uuidSchema,
+  ticket_id: uuidSchema,
+  client_id: uuidSchema,
+  service_id: uuidSchema,
+  service_name: z.string().nullable().optional(),
+  sku: z.string().nullable().optional(),
+  is_serialized: z.boolean().optional(),
+  quantity: z.number(),
+  rate: z.number().describe('Integer minor units (cents).'),
+  currency_code: z.string(),
+  description: z.string().nullable().optional(),
+  is_billed: z.boolean(),
+  billed_invoice_id: uuidSchema.nullable().optional(),
+  billed_at: z.string().nullable().optional(),
+  billing_mode: z.enum(TICKET_MATERIAL_BILLING_MODES).describe('billable rows invoice; non_billable and contract_covered never do.'),
+  contract_id: uuidSchema.nullable().optional(),
+  contract_name: z.string().nullable().optional(),
+  asset_ownership: z.enum(ASSET_OWNERSHIPS).nullable().optional()
+    .describe("Ownership of the asset created by this material's delivery; null when no asset was created. The asset is created after the transaction commits, so the POST response can return null here; a later GET returns the resolved value."),
+  quantity_locked: z.boolean().optional(),
+  created_at: z.string().nullable().optional(),
+  updated_at: z.string().nullable().optional(),
 });
 
 // Ticket filter schema
@@ -426,6 +535,34 @@ function validateTicketCommentEmailRecipients(
   }
 }
 
+function validateHistoricalComment(
+  value: {
+    created_at?: string;
+    scheduled_publish_at?: string;
+    scheduled_publish_tz?: string;
+    cc?: unknown[];
+    bcc?: unknown[];
+  },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.created_at === undefined) return;
+  const conflicts: Array<[string, unknown]> = [
+    ['scheduled_publish_at', value.scheduled_publish_at],
+    ['scheduled_publish_tz', value.scheduled_publish_tz],
+    ['cc', value.cc],
+    ['bcc', value.bcc],
+  ];
+  for (const [field, fieldValue] of conflicts) {
+    if (fieldValue !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [field],
+        message: `${field} cannot be combined with created_at (historical comments are never delivered)`,
+      });
+    }
+  }
+}
+
 // Ticket comment schemas
 export const createTicketCommentSchema = z.object({
   comment_text: z.string()
@@ -435,9 +572,15 @@ export const createTicketCommentSchema = z.object({
       (value) => getVisibleCommentLength(value) <= MAX_TICKET_COMMENT_LENGTH,
       `Comment text is too long (max ${MAX_TICKET_COMMENT_LENGTH} characters)`
     ),
-  is_internal: z.boolean().optional().default(false),
-  /** Audience for a co-managed workspace; ignored natively. Must agree with is_internal. */
-  collaboration_audience: z.enum(['requester', 'organization_private']).optional(),
+  // No default: an unspecified visibility is distinguishable from an explicit false
+  // (a service principal's unspecified comment is internal; an explicit public one needs act-as).
+  is_internal: z.boolean().optional(),
+  /**
+   * Audience of a new thread on a co-managed ticket. Must agree with is_internal. `shared_it` (the MSP and the
+   * client's IT) is open only on a ticket whose client has a live seat arrangement; a seat technician writes
+   * `requester` or `shared_it`, never `organization_private`.
+   */
+  collaboration_audience: z.enum(['requester', 'shared_it', 'organization_private']).optional(),
   is_resolution: z.boolean().optional().default(false),
   time_spent: z.number().min(0).optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
@@ -447,11 +590,15 @@ export const createTicketCommentSchema = z.object({
   scheduled_publish_tz: z.string().min(1).max(64).optional(),
   cc: z.array(z.string().email()).max(MAX_TICKET_COMMENT_EMAIL_RECIPIENTS).optional(),
   bcc: z.array(z.string().email()).max(MAX_TICKET_COMMENT_EMAIL_RECIPIENTS).optional(),
+  // Historical import: stores the comment with this timestamp and publishes nothing
+  // (no notifications, webhooks, workflows or SLA first response).
+  created_at: historicalTimestampSchema.optional(),
   ...ticketNotificationSuppressionSchema,
 })
   .superRefine(validateTicketNotificationSuppression)
   .superRefine(validateScheduledCommentPublication)
-  .superRefine(validateTicketCommentEmailRecipients);
+  .superRefine(validateTicketCommentEmailRecipients)
+  .superRefine(validateHistoricalComment);
 
 export const updateTicketCommentSchema = z.object({
   comment_text: z.string()

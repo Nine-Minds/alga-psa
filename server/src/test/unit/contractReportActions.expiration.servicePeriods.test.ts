@@ -62,7 +62,15 @@ describe('contractReportActions expiration report service-period basis', () => {
     vi.useRealTimers();
   });
 
-  it('tracks assignment end dates and renewal decision dates without depending on invoice service-period timing', async () => {
+  it.each([
+    [false, 'manual', 'auto', 'manual'],
+    [true, 'auto', null, 'manual'],
+    [undefined, 'auto', undefined, 'manual'],
+    [true, 'manual', 'auto', 'auto'],
+    [false, 'auto', null, 'auto'],
+    [false, null, 'auto', 'auto'],
+    [false, 'none', 'auto', 'none'],
+  ])('uses the job’s effective mode for defaults=%s raw=%s tenant=%s', async (useDefaults, rawMode, tenantMode, expectedMode) => {
     const expirationRows = [
       {
         client_contract_id: 'cc-1',
@@ -73,9 +81,9 @@ describe('contractReportActions expiration report service-period basis', () => {
         start_date: '2025-01-01',
         end_date: '2025-07-15',
         decision_due_date: '2025-06-30',
-        renewal_mode: 'manual',
-        use_tenant_renewal_defaults: false,
-        tenant_default_renewal_mode: 'auto',
+        renewal_mode: rawMode,
+        use_tenant_renewal_defaults: useDefaults,
+        tenant_default_renewal_mode: tenantMode,
         queue_status: 'open',
         monthly_value: 10000,
       },
@@ -88,9 +96,9 @@ describe('contractReportActions expiration report service-period basis', () => {
         start_date: '2025-01-01',
         end_date: '2025-07-15',
         decision_due_date: '2025-06-30',
-        renewal_mode: 'manual',
-        use_tenant_renewal_defaults: false,
-        tenant_default_renewal_mode: 'auto',
+        renewal_mode: rawMode,
+        use_tenant_renewal_defaults: useDefaults,
+        tenant_default_renewal_mode: tenantMode,
         queue_status: 'open',
         monthly_value: 5000,
       },
@@ -157,6 +165,10 @@ describe('contractReportActions expiration report service-period basis', () => {
       if (table === 'contract_line_service_configuration') return buildThenableQuery([]);
       // The cadence-block pass reads each line's prepaid block configuration; none here.
       if (table === 'contract_line_prepaid_blocks') return buildThenableQuery([]);
+      // Pricing schedules and recurring contract discounts are part of the
+      // shared valuation; neither applies to these fixtures.
+      if (table === 'contract_pricing_schedules') return buildThenableQuery([]);
+      if (table === 'client_contracts') return buildThenableQuery([]);
       throw new Error(`Unexpected table ${table}`);
     });
     knex.raw = vi.fn((sql: string) => sql);
@@ -172,13 +184,13 @@ describe('contractReportActions expiration report service-period basis', () => {
         client_name: 'Acme Industries',
         end_date: '2025-07-15',
         decision_due_date: '2025-06-30',
-        renewal_mode: 'manual',
+        renewal_mode: expectedMode,
         queue_status: 'open',
         days_until_expiration: 30,
         monthly_value: 15000,
         has_variable_usage: false,
         currency_code: 'USD',
-        auto_renew: false,
+        auto_renew: expectedMode === 'auto',
       },
     ]);
   });

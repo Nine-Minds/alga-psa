@@ -176,6 +176,10 @@ describe('contractReportActions shared contract results', () => {
       if (table === 'contract_line_service_configuration') return buildThenableQuery([]);
       // The cadence-block pass reads each line's prepaid block configuration; none here.
       if (table === 'contract_line_prepaid_blocks') return buildThenableQuery([]);
+      // Pricing schedules and recurring contract discounts are part of the
+      // shared valuation; neither applies to these fixtures.
+      if (table === 'contract_pricing_schedules') return buildThenableQuery([]);
+      if (table === 'client_contracts') return buildThenableQuery([]);
       throw new Error(`Unexpected table ${table}`);
     });
     knex.raw = vi.fn((sql: string) => sql);

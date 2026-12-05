@@ -6,15 +6,18 @@ import {
 } from './portalDetail';
 import { getServiceRequestExecutionProvider } from './providers/registry';
 import {
+  collectElementVisibilityRules,
   computeVisibleFieldKeys,
   parseVisibilityRules,
   type VisibilityContext,
-  isMissingRequiredValue,
 } from './formVisibility';
+import { collectFormFieldIssues, type FormFieldIssue } from './formValidation';
+import { describeFieldValidationIssue } from '@alga-psa/ui/form-fields';
 import type { ServiceRequestExecutionResult } from './providers/contracts';
 import { publishServiceRequestSubmissionSearchEvent } from './searchEvents';
 import { recordServiceRequestSubmissionAudit } from './submissionAudit';
 import { isUniqueViolationOnIndex } from './pgUniqueConstraint';
+import type { ServiceRequestRequester } from './requester';
 
 export interface ServiceRequestSubmissionAttachmentInput {
   fieldKey: string;
@@ -28,7 +31,16 @@ export interface SubmitPortalServiceRequestInput {
   knex: Knex;
   tenant: string;
   definitionId: string;
-  requesterUserId: string;
+  /**
+   * The requester's portal user; null when the requester (a client contact) has
+   * no portal login. Never the MSP technician filing on their behalf.
+   */
+  requesterUserId: ServiceRequestRequester['requesterUserId'];
+  /**
+   * The MSP user who filed this on the requester's behalf. Omit/null when the
+   * requester filed it themselves (client portal).
+   */
+  submittedByUserId?: ServiceRequestRequester['submittedByUserId'];
   clientId: string;
   contactId?: string | null;
   payload: Record<string, unknown>;
@@ -64,7 +76,11 @@ export interface SubmitPortalServiceRequestResult {
 const CLIENT_SUBMISSION_KEY_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const CLIENT_SUBMISSION_KEY_UNIQUE_INDEX = 'service_request_submissions_client_key_unique';
+const CLIENT_SUBMISSION_KEY_UNIQUE_INDEXES = [
+  'service_request_submissions_client_key_unique',
+  // Covers rows whose requester has no portal user (requester_user_id IS NULL).
+  'service_request_submissions_submitter_client_key_unique',
+];
 
 interface ExistingSubmissionByClientKeyRow {
   submission_id: string;
@@ -89,16 +105,29 @@ async function findSubmissionByClientKey(
   knex: Knex,
   tenant: string,
   scope: {
-    requesterUserId: string;
+    requesterUserId: string | null;
+    submittedByUserId: string | null;
     definitionId: string;
     clientSubmissionKey: string;
   }
 ): Promise<ExistingSubmissionByClientKeyRow | null> {
+  const { requesterUserId, submittedByUserId } = scope;
   const row = await tenantDb(knex, tenant).table('service_request_submissions')
     .where({
-      requester_user_id: scope.requesterUserId,
       definition_id: scope.definitionId,
       client_submission_key: scope.clientSubmissionKey,
+    })
+    // A replay must hit whichever unique index the original row fell under:
+    // the requester index, or - when the requester has no portal user - the
+    // submitter index.
+    .where((scopeQuery) => {
+      if (requesterUserId) scopeQuery.orWhere('requester_user_id', requesterUserId);
+      if (submittedByUserId) {
+        scopeQuery.orWhere((submitterQuery) =>
+          submitterQuery.whereNull('requester_user_id').where('submitted_by_user_id', submittedByUserId)
+        );
+      }
+      if (!requesterUserId && !submittedByUserId) scopeQuery.whereRaw('false');
     })
     .first<ExistingSubmissionByClientKeyRow | undefined>(
       'submission_id',
@@ -122,7 +151,8 @@ async function recordSubmissionExecutionOutcome(
   tenant: string,
   args: {
     submissionId: string;
-    requesterUserId: string;
+    /** The acting user: the submitter when filed on someone's behalf, else the requester. */
+    actorUserId: string | null;
     executionProvider: string;
   } & (
     | {
@@ -151,7 +181,7 @@ async function recordSubmissionExecutionOutcome(
         });
       await recordServiceRequestSubmissionAudit(trx, tenant, 'service_request_submission_execution_succeeded', {
         submissionId: args.submissionId,
-        userId: args.requesterUserId,
+        userId: args.actorUserId,
         changedData: {
           execution_status: 'succeeded',
           created_ticket_id: args.createdTicketId ?? null,
@@ -171,7 +201,7 @@ async function recordSubmissionExecutionOutcome(
       });
     await recordServiceRequestSubmissionAudit(trx, tenant, 'service_request_submission_execution_failed', {
       submissionId: args.submissionId,
-      userId: args.requesterUserId,
+      userId: args.actorUserId,
       changedData: { execution_status: 'failed' },
       details: { error_summary: args.errorSummary },
     });
@@ -179,7 +209,7 @@ async function recordSubmissionExecutionOutcome(
 }
 
 export function isClientSubmissionKeyConflict(error: unknown): boolean {
-  return isUniqueViolationOnIndex(error, CLIENT_SUBMISSION_KEY_UNIQUE_INDEX);
+  return CLIENT_SUBMISSION_KEY_UNIQUE_INDEXES.some((index) => isUniqueViolationOnIndex(error, index));
 }
 
 /**
@@ -195,60 +225,89 @@ export function resolveSubmissionVisibility(
   payload: Record<string, unknown>,
   context: VisibilityContext
 ): string[] {
-  if (detail.formBehaviorProvider !== 'advanced') {
-    return detail.visibleFieldKeys;
-  }
   const fields = Array.isArray((detail.formSchema as any)?.fields)
     ? ((detail.formSchema as any).fields as any[])
     : [];
-  return computeVisibleFieldKeys(
-    fields,
-    parseVisibilityRules(detail.formBehaviorConfig) ?? [],
-    { ...detail.initialValues, ...payload },
-    context
-  );
+  const rules = [
+    ...collectElementVisibilityRules(fields),
+    ...(detail.formBehaviorProvider === 'advanced'
+      ? (parseVisibilityRules(detail.formBehaviorConfig) ?? [])
+      : []),
+  ];
+  if (rules.length === 0) {
+    return detail.visibleFieldKeys;
+  }
+  return computeVisibleFieldKeys(fields, rules, { ...detail.initialValues, ...payload }, context);
 }
 
-export function validateSubmissionAgainstPublishedSchema(input: {
+export interface SubmissionValidationInput {
   formSchema: Record<string, unknown>;
   payload: Record<string, unknown>;
   attachments?: ServiceRequestSubmissionAttachmentInput[];
   visibleFieldKeys?: string[];
-}): string[] {
+}
+
+/**
+ * The failures as data, so a caller that can reach a requester renders them in their language.
+ * `validateSubmissionAgainstPublishedSchema` is the English rendering of the same list, kept
+ * for the API and for callers with no locale to hand.
+ */
+export function collectSubmissionValidationIssues(
+  input: SubmissionValidationInput
+): FormFieldIssue[] {
   const fields = Array.isArray((input.formSchema as any)?.fields)
     ? ((input.formSchema as any).fields as any[])
     : [];
   const attachmentList = input.attachments ?? [];
-  const visibleFieldKeySet = input.visibleFieldKeys
-    ? new Set(input.visibleFieldKeys)
-    : null;
-  const errors: string[] = [];
+  const visibleFieldKeySet = input.visibleFieldKeys ? new Set(input.visibleFieldKeys) : null;
 
-  for (const field of fields) {
-    if (!field?.required || typeof field?.key !== 'string') {
-      continue;
-    }
-    if (visibleFieldKeySet && !visibleFieldKeySet.has(field.key)) {
-      continue;
-    }
-    // Messages reach the requester, so name the field by its label, not its internal key.
-    const fieldLabel =
-      typeof field.label === 'string' && field.label.trim().length > 0 ? field.label.trim() : field.key;
+  // The same rules the browser enforced, run again here: required-ness, per-field validation
+  // rules, display blocks skipped (no answer), hidden fields skipped (never rendered).
+  return collectFormFieldIssues({
+    fields,
+    values: input.payload,
+    visibleFieldKeys: visibleFieldKeySet,
+    fieldKeysWithFiles: new Set(
+      attachmentList
+        .map((attachment) => attachment.fieldKey)
+        .filter((fieldKey): fieldKey is string => typeof fieldKey === 'string')
+    ),
+  });
+}
 
-    if (field.type === 'file-upload') {
-      const hasFile = attachmentList.some((attachment) => attachment.fieldKey === field.key);
-      if (!hasFile) {
-        errors.push(`Required file upload missing for "${fieldLabel}"`);
-      }
-      continue;
-    }
+/**
+ * A submission the published schema rejected, with the failures still as data. The message is
+ * the English rendering the API and the logs have always carried; a caller that can reach a
+ * requester reads `issues` instead and says it in their language.
+ */
+export class ServiceRequestSubmissionValidationError extends Error {
+  readonly issues: FormFieldIssue[];
 
-    if (isMissingRequiredValue(input.payload[field.key])) {
-      errors.push(`Required field missing: "${fieldLabel}"`);
-    }
+  constructor(message: string, issues: FormFieldIssue[]) {
+    super(message);
+    this.name = 'ServiceRequestSubmissionValidationError';
+    this.issues = issues;
   }
+}
 
-  return errors;
+export function validateSubmissionAgainstPublishedSchema(
+  input: SubmissionValidationInput
+): string[] {
+  const fields = Array.isArray((input.formSchema as any)?.fields)
+    ? ((input.formSchema as any).fields as any[])
+    : [];
+  const issues = collectSubmissionValidationIssues(input);
+
+  return issues.map((entry) => {
+    // Messages reach the requester, so name the field by its label, not its internal key.
+    if (entry.issue.rule === 'required') {
+      const field = fields.find((candidate) => candidate?.key === entry.fieldKey);
+      if (field?.type === 'file-upload') {
+        return `Required file upload missing for "${entry.label}"`;
+      }
+    }
+    return describeFieldValidationIssue(entry.issue, entry.label);
+  });
 }
 
 export async function submitPortalServiceRequest(
@@ -259,12 +318,14 @@ export async function submitPortalServiceRequest(
     tenant,
     definitionId,
     requesterUserId,
+    submittedByUserId = null,
     clientId,
     contactId = null,
     payload,
     attachments = [],
     clientSubmissionKey = null,
   } = input;
+  const actorUserId = submittedByUserId ?? requesterUserId;
 
   if (clientSubmissionKey !== null && !CLIENT_SUBMISSION_KEY_PATTERN.test(clientSubmissionKey)) {
     throw new Error('Client submission key must be a UUID');
@@ -276,6 +337,7 @@ export async function submitPortalServiceRequest(
   if (clientSubmissionKey) {
     const existingSubmission = await findSubmissionByClientKey(knex, tenant, {
       requesterUserId,
+      submittedByUserId,
       definitionId,
       clientSubmissionKey,
     });
@@ -316,14 +378,18 @@ export async function submitPortalServiceRequest(
     visibleFieldKeySet.has(attachment.fieldKey)
   );
 
-  const validationErrors = validateSubmissionAgainstPublishedSchema({
+  const validationInput = {
     formSchema: definitionDetail.formSchema,
     payload: visiblePayload,
     attachments: visibleAttachments,
     visibleFieldKeys,
-  });
+  };
+  const validationErrors = validateSubmissionAgainstPublishedSchema(validationInput);
   if (validationErrors.length > 0) {
-    throw new Error(`Submission validation failed: ${validationErrors.join('; ')}`);
+    throw new ServiceRequestSubmissionValidationError(
+      `Submission validation failed: ${validationErrors.join('; ')}`,
+      collectSubmissionValidationIssues(validationInput)
+    );
   }
 
   if (visibleAttachments.length > 0) {
@@ -350,6 +416,7 @@ export async function submitPortalServiceRequest(
           definition_id: definitionDetail.definitionId,
           definition_version_id: definitionDetail.versionId,
           requester_user_id: requesterUserId,
+          submitted_by_user_id: submittedByUserId,
           client_id: clientId,
           contact_id: contactId,
           request_name: definitionDetail.title,
@@ -382,9 +449,12 @@ export async function submitPortalServiceRequest(
       // cannot record its durable history must not persist at all.
       await recordServiceRequestSubmissionAudit(trx, tenant, 'service_request_submission_created', {
         submissionId,
-        userId: requesterUserId,
+        userId: actorUserId,
         changedData: { execution_status: 'pending' },
         details: {
+          requester_user_id: requesterUserId,
+          contact_id: contactId,
+          submitted_by_user_id: submittedByUserId,
           definition_id: definitionDetail.definitionId,
           definition_version_id: definitionDetail.versionId,
           client_id: clientId,
@@ -403,6 +473,7 @@ export async function submitPortalServiceRequest(
     if (clientSubmissionKey && isClientSubmissionKeyConflict(error)) {
       const winningSubmission = await findSubmissionByClientKey(knex, tenant, {
         requesterUserId,
+        submittedByUserId,
         definitionId,
         clientSubmissionKey,
       });
@@ -420,7 +491,7 @@ export async function submitPortalServiceRequest(
     {
       definitionId: definitionDetail.definitionId,
       clientId,
-      requesterUserId,
+      requesterUserId: actorUserId ?? undefined,
       executionStatus: 'pending',
       changedFields: ['request_name', 'submitted_payload', 'execution_status'],
     },
@@ -431,7 +502,7 @@ export async function submitPortalServiceRequest(
     const errorSummary = `Execution provider "${definitionDetail.executionProvider}" is not registered.`;
     await recordSubmissionExecutionOutcome(knex, tenant, {
       submissionId,
-      requesterUserId,
+      actorUserId,
       executionProvider: definitionDetail.executionProvider,
       executionStatus: 'failed',
       errorSummary,
@@ -443,7 +514,7 @@ export async function submitPortalServiceRequest(
       {
         definitionId: definitionDetail.definitionId,
         clientId,
-        requesterUserId,
+        requesterUserId: actorUserId ?? undefined,
         executionStatus: 'failed',
         changedFields: ['execution_status', 'execution_error_summary'],
       },
@@ -467,9 +538,11 @@ export async function submitPortalServiceRequest(
       definitionVersionId: definitionDetail.versionId,
       submissionId,
       requesterUserId,
+      submittedByUserId,
       clientId,
       contactId,
       payload: visiblePayload,
+      formSchema: definitionDetail.formSchema,
       config: definitionDetail.executionConfig,
     });
   } catch (error) {
@@ -482,7 +555,7 @@ export async function submitPortalServiceRequest(
   if (executionResult.status === 'succeeded') {
     await recordSubmissionExecutionOutcome(knex, tenant, {
       submissionId,
-      requesterUserId,
+      actorUserId,
       executionProvider: definitionDetail.executionProvider,
       executionStatus: 'succeeded',
       createdTicketId: executionResult.createdTicketId ?? null,
@@ -496,7 +569,7 @@ export async function submitPortalServiceRequest(
       {
         definitionId: definitionDetail.definitionId,
         clientId,
-        requesterUserId,
+        requesterUserId: actorUserId ?? undefined,
         executionStatus: 'succeeded',
         changedFields: [
           'execution_status',
@@ -518,7 +591,7 @@ export async function submitPortalServiceRequest(
 
   await recordSubmissionExecutionOutcome(knex, tenant, {
     submissionId,
-    requesterUserId,
+    actorUserId,
     executionProvider: definitionDetail.executionProvider,
     executionStatus: 'failed',
     errorSummary: executionResult.errorSummary ?? 'Execution failed.',
@@ -530,7 +603,7 @@ export async function submitPortalServiceRequest(
     {
       definitionId: definitionDetail.definitionId,
       clientId,
-      requesterUserId,
+      requesterUserId: actorUserId ?? undefined,
       executionStatus: 'failed',
       changedFields: ['execution_status', 'execution_error_summary'],
     },
@@ -557,7 +630,7 @@ export async function deleteServiceRequestSubmission(input: {
     .first<{
       definition_id: string;
       client_id: string | null;
-      requester_user_id: string;
+      requester_user_id: string | null;
       execution_status: string;
     }>();
 
@@ -587,7 +660,7 @@ export async function deleteServiceRequestSubmission(input: {
       {
         definitionId: existing.definition_id,
         clientId: existing.client_id,
-        requesterUserId: deletedBy ?? existing.requester_user_id,
+        requesterUserId: deletedBy ?? existing.requester_user_id ?? undefined,
         executionStatus: existing.execution_status,
       },
     );

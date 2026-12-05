@@ -10,6 +10,7 @@ import {
   createTicketWithSideEffects,
   type CreateTicketActor,
 } from '@alga-psa/shared/services/tickets/createTicketWithSideEffects';
+import { ExternalLinkValidationError } from '@alga-psa/shared/services/tickets/externalLinkPersistence';
 import type { TicketOrigin } from '@alga-psa/types';
 import { asJsonColumn } from './recurring/jsonColumn';
 import {
@@ -17,7 +18,7 @@ import {
   type RecurringTemplateFields,
   type RecurringTicketOverrides,
 } from './recurring/effectiveFields';
-import { findTicketFieldReferenceProblems } from './ticketFieldReferences';
+import { findTicketFieldReferenceProblems, resolveTicketPriorityFieldsOrThrow } from './ticketFieldReferences';
 import { renderTitleTemplate, type TitleTokenContext } from './ticketTitleTokens';
 import { countDuplicableCustomFields, pickDuplicableAttributes } from './ticketDuplicate';
 
@@ -45,6 +46,8 @@ export interface TemplateForInstantiation {
   tags: string[];
   custom_fields: Record<string, unknown>;
   checklist: { item_name: string; description: string | null; is_required: boolean; checklist_template_id: string | null }[];
+  /** Documentation links, in order. Copied onto every created ticket as `reference` external links. */
+  links: { system: string; external_id: string; realm: string | null; url: string | null; title: string | null; metadata: Record<string, unknown> | null }[];
 }
 
 /**
@@ -65,6 +68,12 @@ export async function loadTemplateForInstantiation(
     .orderBy('order_number', 'asc')
     .orderBy('created_at', 'asc')
     .select('item_name', 'description', 'is_required', 'checklist_template_id');
+  const links = await db
+    .table('ticket_template_links')
+    .where({ template_id: templateId })
+    .orderBy('order_number', 'asc')
+    .orderBy('created_at', 'asc')
+    .select('system', 'external_id', 'realm', 'url', 'title', 'metadata');
   return {
     template_id: row.template_id,
     name: row.name,
@@ -80,6 +89,14 @@ export async function loadTemplateForInstantiation(
     tags: asJsonColumn<string[]>(row.tags ?? []),
     custom_fields: asJsonColumn<Record<string, unknown>>(row.custom_fields ?? {}),
     checklist: items,
+    links: links.map((link) => ({
+      system: link.system,
+      external_id: link.external_id,
+      realm: link.realm ?? null,
+      url: link.url ?? null,
+      title: link.title ?? null,
+      metadata: link.metadata ? asJsonColumn<Record<string, unknown>>(link.metadata) : null,
+    })),
   };
 }
 
@@ -137,7 +154,12 @@ export interface InstantiateTicketTemplateInput {
   actor: CreateTicketActor;
   suppression?: { suppressContactNotifications?: boolean; suppressInternalNotifications?: boolean };
   titleContext: TitleTokenContext;
-  origin: { ticket_origin: TicketOrigin; source: string };
+  origin: {
+    ticket_origin: TicketOrigin;
+    source: string;
+    /** The recurring schedule occurrence generating the ticket; carried on TICKET_CREATED. */
+    recurrence?: { definitionId: string; occurrenceId: string; occurrenceDate?: string };
+  };
   dueDate?: Date | null;
 }
 
@@ -175,6 +197,23 @@ export async function instantiateTicketTemplate(
     throw new TicketTemplateInstantiationError(problems.map((problem) => problem.message).join('; '), 'INVALID_REFERENCES');
   }
 
+  // R4: a template that carries Impact and Urgency has them decide the priority on a board that
+  // uses ITIL priorities, even when the stored `priority_id` says otherwise; on a board with the
+  // tenant's own priorities neither value is stored. A schedule has already been validated above,
+  // so a problem here is a refusal the caller reports per occurrence.
+  const priorityFields = await resolveTicketPriorityFieldsOrThrow(trx, tenant, {
+    boardId: fields.board_id,
+    priorityId: fields.priority_id,
+    itilImpact: template.itil_impact ?? null,
+    itilUrgency: template.itil_urgency ?? null,
+    policy: 'refuse',
+  }).catch((error: unknown) => {
+    throw new TicketTemplateInstantiationError(
+      error instanceof Error ? error.message : String(error),
+      'INVALID_REFERENCES'
+    );
+  });
+
   const provenance = templateTicketProvenance(template);
   const { ticketId, ticketNumber } = await createTicketWithSideEffects(trx, tenant, {
     actor: input.actor,
@@ -186,12 +225,12 @@ export async function instantiateTicketTemplate(
       location_id: input.client.location_id ?? undefined,
       board_id: fields.board_id as string,
       status_id: fields.status_id ?? undefined,
-      priority_id: fields.priority_id as string,
+      priority_id: priorityFields.priority_id as string,
       category_id: fields.category_id ?? undefined,
       subcategory_id: fields.subcategory_id ?? undefined,
       assigned_to: fields.assigned_to ?? undefined,
-      itil_impact: template.itil_impact ?? undefined,
-      itil_urgency: template.itil_urgency ?? undefined,
+      itil_impact: priorityFields.itil_impact ?? undefined,
+      itil_urgency: priorityFields.itil_urgency ?? undefined,
       due_date: input.dueDate ? input.dueDate.toISOString() : undefined,
       ticket_origin: input.origin.ticket_origin,
       source: input.origin.source,
@@ -203,6 +242,7 @@ export async function instantiateTicketTemplate(
     tags: template.tags,
     assetIds,
     notificationSuppression: input.suppression,
+    ...(input.origin.recurrence ? { eventPayload: { recurrence: input.origin.recurrence } } : {}),
     // R6: the template's items are a snapshot the ticket owns; the create layer applies the replacement rule.
     checklistItems: template.checklist.map((item) => ({
       item_name: item.item_name,
@@ -215,7 +255,23 @@ export async function instantiateTicketTemplate(
       template_name: template.name,
       custom_fields_copied: countDuplicableCustomFields(provenance.attributes),
     },
-  });
+    templateLinks: template.links,
+  }).catch(rethrowLinkErrorAsInstantiationError);
 
   return { ticketId, ticketNumber };
+}
+
+/**
+ * A stored template link that no longer validates (e.g. its custom system was removed by a data repair) is a
+ * readable per-occurrence failure that retries once the template is fixed; a link the customer configured is
+ * never silently dropped.
+ */
+function rethrowLinkErrorAsInstantiationError(error: unknown): never {
+  if (error instanceof ExternalLinkValidationError) {
+    throw new TicketTemplateInstantiationError(
+      `A documentation link on the ticket template is no longer valid: ${error.message}`,
+      'INVALID_REFERENCES'
+    );
+  }
+  throw error;
 }
