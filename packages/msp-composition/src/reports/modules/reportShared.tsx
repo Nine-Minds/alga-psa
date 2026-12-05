@@ -1,0 +1,138 @@
+'use client';
+
+import { useCallback } from 'react';
+import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { formatHours } from '../reportPrimitives';
+import type { ReportBucket, ReportRangeEcho } from '@alga-psa/reporting/actions/helpdeskReportActions';
+
+/**
+ * The pieces every hub report module shares: the window subtitle, the bar-chart primitives, and the
+ * registration hook that hands the hub a CSV of what is on screen.
+ */
+
+export type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
+export type FormatDayFn = (day: string) => string;
+
+
+/**
+ * Label a window: a rolling preset, or a custom span with its bounds formatted
+ * for the viewer's locale. Pass the window the server echoed whenever there is
+ * one, because that is the window the numbers were filtered by.
+ */
+export function rangeSubtitle(window: ReportRangeEcho, t: TranslateFn, formatDay: FormatDayFn): string {
+  return window.range
+    ? t('reportsPage.dateRange.customRange', {
+        defaultValue: '{{start}} to {{end}}',
+        start: formatDay(window.range.from),
+        end: formatDay(window.range.to),
+      })
+    : t('reportsPage.dateRange.lastDays', { defaultValue: 'Last {{count}} days', count: window.rangeDays });
+}
+
+/** Locale-formatted YYYY-MM-DD calendar days, which never shift by the viewer's timezone. */
+export function useFormatDay(): FormatDayFn {
+  const { formatCalendarDate } = useFormatters();
+  return useCallback((day: string) => formatCalendarDate(day), [formatCalendarDate]);
+}
+
+/** Tells the page which window a report really covered once it has loaded. */
+export type OnWindowLoaded = (window: ReportRangeEcho) => void;
+
+export function formatDurationMinutes(value: number | null, emptyText: string): string {
+  if (value === null) return emptyText;
+  if (value < 1) return '<1m';
+  if (value < 60) return `${Math.round(value)}m`;
+  const hours = Math.floor(value / 60);
+  const minutes = Math.round(value % 60);
+  return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+}
+
+export function BucketList({ title, buckets, emptyText }: { title: string; buckets: ReportBucket[]; emptyText: string }) {
+  const max = Math.max(...buckets.map((bucket) => bucket.count), 1);
+
+  return (
+    <div className="rounded-md border border-[rgb(var(--color-border-200))] p-4">
+      <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">{title}</h3>
+      <div className="mt-3 space-y-3">
+        {buckets.length === 0 ? (
+          <p className="text-sm text-[rgb(var(--color-text-500))]">{emptyText}</p>
+        ) : (
+          buckets.map((bucket) => (
+            <div key={bucket.label}>
+              <div className="mb-1 flex items-center justify-between gap-3 text-sm">
+                <span className="truncate text-[rgb(var(--color-text-700))]">{bucket.label}</span>
+                <span className="font-medium text-[rgb(var(--color-text-900))]">{bucket.count}</span>
+              </div>
+              <div className="h-2 rounded-full bg-[rgb(var(--color-border-200))]">
+                <div
+                  className="h-2 rounded-full bg-[rgb(var(--color-primary-500))]"
+                  style={{ width: `${Math.max(6, (bucket.count / max) * 100)}%` }}
+                />
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function PrintBarChart({
+  title,
+  buckets,
+  valueLabel,
+  emptyText,
+}: {
+  title: string;
+  buckets: ReportBucket[];
+  valueLabel?: string;
+  emptyText: string;
+}) {
+  const max = Math.max(...buckets.map((bucket) => bucket.count), 1);
+  return (
+    <section className="app-print-table-section" style={{ marginTop: '10pt' }}>
+      <header className="app-print-table-header">
+        <h2>{title}</h2>
+      </header>
+      <table className="app-print-table" style={{ tableLayout: 'fixed' }}>
+        <tbody>
+          {buckets.length === 0 ? (
+            <tr>
+              <td colSpan={3} className="app-print-table-empty">
+                {emptyText}
+              </td>
+            </tr>
+          ) : (
+            buckets.map((bucket) => {
+              const pct = Math.max(2, (bucket.count / max) * 100);
+              return (
+                <tr key={bucket.label}>
+                  <td style={{ width: '32%' }}>{bucket.label}</td>
+                  <td style={{ width: '52%' }}>
+                    <svg
+                      width="100%"
+                      height="10"
+                      viewBox="0 0 100 10"
+                      preserveAspectRatio="none"
+                      style={{ display: 'block' }}
+                    >
+                      <rect x="0" y="0" width="100" height="10" fill="#e5e7eb" />
+                      <rect x="0" y="0" width={pct} height="10" fill="#2563eb" />
+                    </svg>
+                  </td>
+                  <td style={{ width: '16%', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    {valueLabel ? `${bucket.count} ${valueLabel}` : bucket.count}
+                  </td>
+                </tr>
+              );
+            })
+          )}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+export function formatHoursDuration(value: number | null, emptyText: string): string {
+  if (value === null) return emptyText;
+  return formatHours(Math.round(value * 10) / 10);
+}

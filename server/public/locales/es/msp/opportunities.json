@@ -590,5 +590,20 @@
       "editEvidence": "Editar evidencia",
       "addEvidence": "Añadir evidencia"
     }
+  },
+  "reports": {
+    "csv": {
+      "currency": "Moneda",
+      "stage": "Etapa",
+      "byStage": "Por etapa",
+      "openCount": "Operaciones abiertas",
+      "openMrr": "MRR abierto",
+      "openOneTime": "Importe único abierto",
+      "weightedMrr": "MRR ponderado",
+      "weightedOneTime": "Importe único ponderado",
+      "closing30dCount": "Cierres en 30 días",
+      "wonQuarterCount": "Ganadas este trimestre",
+      "wonQuarterMrr": "MRR ganado este trimestre"
+    }
   }
 }

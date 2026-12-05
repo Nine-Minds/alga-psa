@@ -13,6 +13,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { csvFilename, downloadCsv } from '@alga-psa/ui/lib/csv';
 import type { ColumnDefinition } from '@alga-psa/types';
 import {
   getErrorMessage,
@@ -73,12 +74,6 @@ function precedingWindow(range: { start: string; end: string }): { start: string
     start: new Date(start.getTime() - lengthMs).toISOString().slice(0, 10),
     end: range.start,
   };
-}
-
-function toCsv(rows: string[][]): string {
-  const escape = (cell: string) =>
-    /[",\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
-  return rows.map((row) => row.map(escape).join(',')).join('\n');
 }
 
 export function SpendByBillingProfileReport({ clientId }: SpendByBillingProfileReportProps) {
@@ -189,13 +184,10 @@ export function SpendByBillingProfileReport({ clientId }: SpendByBillingProfileR
       return cells;
     });
 
-    const blob = new Blob([toCsv([header, ...body])], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `spend-by-billing-profile-${range.start}-to-${range.end}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadCsv({
+      filename: csvFilename(['spend-by-billing-profile', range.start, 'to', range.end]),
+      sections: [{ headers: header, rows: body }],
+    });
   };
 
   const columns: ColumnDefinition<SpendByProfileRow>[] = [

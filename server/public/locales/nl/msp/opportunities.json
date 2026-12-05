@@ -590,5 +590,20 @@
       "editEvidence": "Onderbouwing bewerken",
       "addEvidence": "Onderbouwing toevoegen"
     }
+  },
+  "reports": {
+    "csv": {
+      "currency": "Valuta",
+      "stage": "Fase",
+      "byStage": "Per fase",
+      "openCount": "Open deals",
+      "openMrr": "Open MRR",
+      "openOneTime": "Open eenmalig",
+      "weightedMrr": "Gewogen MRR",
+      "weightedOneTime": "Gewogen eenmalig",
+      "closing30dCount": "Sluiten binnen 30 dagen",
+      "wonQuarterCount": "Gewonnen dit kwartaal",
+      "wonQuarterMrr": "Gewonnen MRR dit kwartaal"
+    }
   }
 }

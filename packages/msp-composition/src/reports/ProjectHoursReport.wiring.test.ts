@@ -3,25 +3,30 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { findReport } from '@alga-psa/reporting/catalog';
 
-const catalog = readFileSync(resolve(__dirname, './Reports.tsx'), 'utf8');
 const view = readFileSync(resolve(__dirname, './ProjectHoursReport.tsx'), 'utf8');
+const registry = readFileSync(resolve(__dirname, './reportModules.tsx'), 'utf8');
+const hub = readFileSync(resolve(__dirname, './ReportsHub.tsx'), 'utf8');
 
 describe('Project Hours report wiring', () => {
-  it('is listed in the catalog and rendered from the selected-report switch', () => {
-    expect(catalog).toContain("id: 'project-hours'");
-    expect(catalog).toContain("titleKey: 'reportsPage.reportCatalog.projectHours.title'");
-    expect(catalog).toContain("category: 'operations'");
-    expect(catalog).toContain("products: ['psa'],\n    minimumTier: 'pro',\n    kind: 'embedded',\n    icon: Target,");
-    expect(catalog).toContain("selectedReportId === 'project-hours' ? (");
-    expect(catalog).toContain('<ProjectHoursView />');
+  it('is one catalog entry plus one module', () => {
+    const entry = findReport('project-hours')!;
+    expect(entry.titleKey).toBe('reportsPage.reportCatalog.projectHours.title');
+    expect(entry.category).toBe('operations');
+    expect(entry.minimumTier).toBe('pro');
+    expect(entry.products).toEqual(['psa']);
+    expect(entry.kind).toBe('embedded');
+
+    expect(registry).toContain("'project-hours': asModule(() => import('./ProjectHoursReport'))");
   });
 
-  it('labels the panel as life-to-date rather than the selected day range', () => {
-    // Budget-versus-actual is cumulative, so the 7/30/90d selector does not
-    // narrow it; showing "Last 30 days" over these numbers would be a lie.
-    expect(catalog).toContain("selectedReportId === 'project-hours'");
-    expect(catalog).toContain("t('reportsPage.dateRange.allActiveProjects'");
+  it('declares no range at all, rather than being handed one it would ignore', () => {
+    // Budget-versus-actual is cumulative, so a 7/30/90d selector does not narrow it; showing
+    // "Last 30 days" over these numbers would be a lie.
+    expect(findReport('project-hours')!.rangeMode).toBe('none');
+    expect(hub).toContain("t('reportsPage.dateRange.allActiveProjects'");
+    expect(hub).toContain("selected.rangeMode === 'days' ? range : undefined");
   });
 
   it('handles the loading and error states of the report action', () => {
@@ -41,16 +46,16 @@ describe('Project Hours report wiring', () => {
     expect(view).toContain('percentUsed === null');
   });
 
-  it('provides a print variant of the summary and both tables', () => {
+  it('provides a print variant and a CSV of the same payload', () => {
     expect(view).toContain('<PrintReportRoot>');
     expect(view).toContain('<PrintHeader title={printTitle} subtitle={printSubtitle} />');
     expect(view).toContain('<PrintSummary metrics={summaryMetrics} />');
     expect(view).toContain('<PrintableTable');
-    expect(view).toContain('emptyMessage={emptyText}');
+    expect(view).toContain('useRegisterReportCsv(useMemo(() => (report ? () => buildCsv(report, t) : null)');
+    expect(view).toContain('export function buildCsv(');
   });
 
-  it('shares the report chrome with the other embedded views instead of copying it', () => {
+  it('shares the report chrome with the other modules instead of copying it', () => {
     expect(view).toContain("} from './reportPrimitives';");
-    expect(catalog).toContain("} from './reportPrimitives';");
   });
 });

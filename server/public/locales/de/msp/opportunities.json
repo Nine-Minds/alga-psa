@@ -590,5 +590,20 @@
       "editEvidence": "Nachweise bearbeiten",
       "addEvidence": "Nachweis hinzufügen"
     }
+  },
+  "reports": {
+    "csv": {
+      "currency": "Währung",
+      "stage": "Phase",
+      "byStage": "Nach Phase",
+      "openCount": "Offene Geschäfte",
+      "openMrr": "Offener MRR",
+      "openOneTime": "Offener Einmalbetrag",
+      "weightedMrr": "Gewichteter MRR",
+      "weightedOneTime": "Gewichteter Einmalbetrag",
+      "closing30dCount": "Abschluss in 30 Tagen",
+      "wonQuarterCount": "In diesem Quartal gewonnen",
+      "wonQuarterMrr": "In diesem Quartal gewonnener MRR"
+    }
   }
 }

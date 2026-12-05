@@ -590,5 +590,20 @@
       "editEvidence": "Edit evidence",
       "addEvidence": "Add evidence"
     }
+  },
+  "reports": {
+    "csv": {
+      "currency": "Currency",
+      "stage": "Stage",
+      "byStage": "By stage",
+      "openCount": "Open deals",
+      "openMrr": "Open MRR",
+      "openOneTime": "Open one-time",
+      "weightedMrr": "Weighted MRR",
+      "weightedOneTime": "Weighted one-time",
+      "closing30dCount": "Closing in 30 days",
+      "wonQuarterCount": "Won this quarter",
+      "wonQuarterMrr": "Won MRR this quarter"
+    }
   }
 }

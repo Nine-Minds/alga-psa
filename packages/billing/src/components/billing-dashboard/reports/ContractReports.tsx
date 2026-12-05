@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
+import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -112,6 +114,21 @@ const ContractReports: React.FC = () => {
   const [summary, setSummary] = useState<ContractReportSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Export the four contract tables as loaded; null until they are, so the hub's button stays disabled.
+  useRegisterReportCsv(
+    useMemo(
+      () =>
+        summary
+          ? () =>
+              buildContractReportsCsv(
+                { revenueData, expirationData, bucketUsageData, hourBlockUsageData, summary },
+                t,
+              )
+          : null,
+      [revenueData, expirationData, bucketUsageData, hourBlockUsageData, summary, t],
+    ),
+  );
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -990,5 +1007,122 @@ const ContractReports: React.FC = () => {
     </div>
   );
 };
+
+/** Every contract table the screen shows, each as its own block in one file. */
+export function buildContractReportsCsv(
+  data: {
+    revenueData: ContractRevenue[];
+    expirationData: ContractExpiration[];
+    bucketUsageData: BucketUsage[];
+    hourBlockUsageData: HourBlockUsage[];
+    summary: ContractReportSummary;
+  },
+  t: (key: string, options?: Record<string, unknown>) => string,
+): CsvDocument {
+  return {
+    filename: csvFilename(['contract-reports']),
+    sections: [
+      {
+        title: t('reportsPage.reportCatalog.contractReports.title', { defaultValue: 'Contract Reports' }),
+        headers: [
+          t('reportsPage.table.metric', { defaultValue: 'Metric' }),
+          t('reportsPage.table.value', { defaultValue: 'Value' }),
+        ],
+        rows: [
+          [
+            t('contractReports.summary.activeContracts.title', { defaultValue: 'Active Contracts' }),
+            data.summary.activeContractCount,
+          ],
+          [
+            t('contractReports.summary.renewalDecisions.title', { defaultValue: 'Renewal Decisions Due' }),
+            data.summary.atRiskDecisionCount,
+          ],
+          ...data.summary.fixedMrrByCurrency.map((amount) => [
+            `${t('contractReports.summary.totalMRR.title', { defaultValue: 'Fixed MRR' })} (${amount.currencyCode})`,
+            amount.totalCents / 100,
+          ]),
+          ...data.summary.ytdRevenueByCurrency.map((amount) => [
+            `${t('contractReports.summary.ytdRevenue.title', { defaultValue: 'YTD Revenue' })} (${amount.currencyCode})`,
+            amount.totalCents / 100,
+          ]),
+        ],
+      },
+      {
+        title: t('contractReports.tabs.revenue', { defaultValue: 'Contract Revenue' }),
+        headers: [
+          t('reportsPage.table.contract', { defaultValue: 'Contract' }),
+          t('reportsPage.table.client', { defaultValue: 'Client' }),
+          t('reportsPage.table.currency', { defaultValue: 'Currency' }),
+          t('reportsPage.table.monthlyRecurring', { defaultValue: 'Monthly recurring' }),
+          t('reportsPage.table.billedYtd', { defaultValue: 'Billed YTD' }),
+          t('reportsPage.table.status', { defaultValue: 'Status' }),
+        ],
+        rows: data.revenueData.map((row) => [
+          row.contract_name,
+          row.client_name,
+          row.currency_code,
+          row.monthly_recurring / 100,
+          row.total_billed_ytd / 100,
+          row.status,
+        ]),
+      },
+      {
+        title: t('contractReports.tabs.expiration', { defaultValue: 'Expiration' }),
+        headers: [
+          t('reportsPage.table.contract', { defaultValue: 'Contract' }),
+          t('reportsPage.table.client', { defaultValue: 'Client' }),
+          t('reportsPage.table.endDate', { defaultValue: 'End date' }),
+          t('reportsPage.table.daysUntil', { defaultValue: 'Days until' }),
+          t('reportsPage.table.currency', { defaultValue: 'Currency' }),
+          t('reportsPage.table.monthlyValue', { defaultValue: 'Monthly value' }),
+        ],
+        rows: data.expirationData.map((row) => [
+          row.contract_name,
+          row.client_name,
+          row.end_date,
+          row.days_until_expiration,
+          row.currency_code,
+          row.monthly_value / 100,
+        ]),
+      },
+      {
+        title: t('contractReports.tabs.bucketUsage', { defaultValue: 'Bucket Hours' }),
+        headers: [
+          t('reportsPage.table.contract', { defaultValue: 'Contract' }),
+          t('reportsPage.table.client', { defaultValue: 'Client' }),
+          t('reportsPage.table.totalHours', { defaultValue: 'Total hours' }),
+          t('reportsPage.table.usedHours', { defaultValue: 'Used hours' }),
+          t('reportsPage.table.remainingHours', { defaultValue: 'Remaining hours' }),
+          t('reportsPage.table.utilization', { defaultValue: 'Utilization' }),
+          t('reportsPage.table.overageHours', { defaultValue: 'Overage hours' }),
+        ],
+        rows: data.bucketUsageData.map((row) => [
+          row.contract_name,
+          row.client_name,
+          row.total_hours,
+          row.used_hours,
+          row.remaining_hours,
+          row.utilization_percentage,
+          row.overage_hours,
+        ]),
+      },
+      {
+        title: t('reportsPage.sections.hourBlockUsage', { defaultValue: 'Hour block usage' }),
+        headers: [
+          t('reportsPage.table.client', { defaultValue: 'Client' }),
+          t('reportsPage.table.totalHours', { defaultValue: 'Total hours' }),
+          t('reportsPage.table.usedHours', { defaultValue: 'Used hours' }),
+          t('reportsPage.table.remainingHours', { defaultValue: 'Remaining hours' }),
+        ],
+        rows: data.hourBlockUsageData.map((row) => [
+          row.client_name,
+          row.total_hours,
+          row.used_hours,
+          row.remaining_hours,
+        ]),
+      },
+    ],
+  };
+}
 
 export default ContractReports;

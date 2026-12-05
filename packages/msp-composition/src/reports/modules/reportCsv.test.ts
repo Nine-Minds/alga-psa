@@ -1,0 +1,272 @@
+// @vitest-environment node
+
+import { describe, expect, it, vi } from 'vitest';
+
+// Only the pure builders are under test; stubbing the action modules keeps the server-action import
+// chain (and next-auth with it) out of a test that never calls a server action.
+vi.mock('@alga-psa/reporting/actions/helpdeskReportActions', () => ({
+  getTicketWorkloadReport: vi.fn(),
+  getTicketAgingReport: vi.fn(),
+  getEmailChannelHealthReport: vi.fn(),
+  getTimeUtilizationReport: vi.fn(),
+  getTeamPerformanceReport: vi.fn(),
+  getEmployeeUtilizationReport: vi.fn(),
+}));
+vi.mock('@alga-psa/reporting/actions/projectReportActions', () => ({
+  getProjectHoursReport: vi.fn(),
+}));
+import { toCsv } from '@alga-psa/ui/lib/csv';
+import type {
+  EmailChannelHealthReport,
+  EmployeeUtilizationReport,
+  TeamPerformanceReport,
+  TicketAgingReport,
+  TicketWorkloadReport,
+  TimeUtilizationReport,
+} from '@alga-psa/reporting/actions/helpdeskReportActions';
+import type { ProjectHoursReport } from '@alga-psa/reporting/actions/projectReportActions';
+import { buildCsv as buildWorkloadCsv } from './TicketWorkloadReport';
+import { buildCsv as buildAgingCsv } from './TicketAgingReport';
+import { buildCsv as buildEmailCsv } from './EmailChannelHealthReport';
+import { buildCsv as buildTimeCsv } from './TimeUtilizationReport';
+import { buildCsv as buildTeamCsv } from './TeamPerformanceReport';
+import { buildCsv as buildEmployeeCsv } from './EmployeeUtilizationReport';
+import { buildCsv as buildProjectHoursCsv } from '../ProjectHoursReport';
+
+/**
+ * The i18n stub every builder gets: the English defaultValue with its placeholders filled, so the
+ * assertions read exactly as the shipped UI does (and a range subtitle in a filename is a real label).
+ */
+const t = (key: string, options?: Record<string, unknown>) => {
+  const template = (options?.defaultValue as string | undefined) ?? key;
+  if (!options) return template;
+  return template.replace(/\{\{(\w+)\}\}/g, (match, token) =>
+    options[token] === undefined ? match : String(options[token]),
+  );
+};
+const formatDay = (day: string) => day;
+
+const window30 = { rangeDays: 30, range: null } as const;
+
+describe('report CSV builders', () => {
+  it('ticket workload: summary metrics and each open-ticket breakdown', () => {
+    const report: TicketWorkloadReport = {
+      ...window30,
+      summary: { created: 12, closed: 9, open: 4, awaitingCustomer: 2, awaitingInternal: 1 },
+      byStatus: [{ label: 'In Progress', count: 3 }],
+      byPriority: [{ label: 'High', count: 2 }],
+      byAssignee: [{ label: 'Ada Lovelace', count: 4 }],
+    };
+
+    const csv = toCsv(buildWorkloadCsv(report, t, formatDay));
+
+    expect(csv).toContain('Created,12');
+    expect(csv).toContain('Awaiting internal,1');
+    expect(csv).toContain('Open by status');
+    expect(csv).toContain('In Progress,3');
+    expect(csv).toContain('Ada Lovelace,4');
+    expect(buildWorkloadCsv(report, t, formatDay).filename).toBe('ticket-workload-last-30-days');
+  });
+
+  it('ticket aging: age buckets and the oldest open tickets as listed', () => {
+    const report: TicketAgingReport = {
+      ...window30,
+      summary: { open: 5, under2Days: 1, days2To7: 2, days8To30: 1, over30Days: 1 },
+      byAge: [{ label: '8-30 days', count: 1 }],
+      byResponseState: [{ label: 'Awaiting us', count: 2 }],
+      oldestOpenTickets: [
+        {
+          ticketId: 't1',
+          ticketNumber: 'TKT-1001',
+          title: 'Printer, again',
+          clientName: 'Acme',
+          enteredAt: '2026-01-02',
+          ageDays: 44,
+        },
+      ],
+    };
+
+    const csv = toCsv(buildAgingCsv(report, t, formatDay));
+
+    expect(csv).toContain('Over 30 days,1');
+    expect(csv).toContain('Oldest open tickets');
+    expect(csv).toContain('TKT-1001,"Printer, again",Acme,2026-01-02,44');
+  });
+
+  it('time utilization: per-person hours and both splits', () => {
+    const report: TimeUtilizationReport = {
+      ...window30,
+      selfOnly: false,
+      summary: { totalHours: 40, billableHours: 32, nonBillableHours: 8, billablePercent: 80, entries: 21 },
+      byUser: [{ userId: 'u1', name: 'Grace Hopper', totalHours: 40, billableHours: 32, entries: 21 }],
+      byService: [{ label: 'Managed IT', count: 32 }],
+      byWorkType: [{ label: 'ticket', count: 18 }],
+    };
+
+    const csv = toCsv(buildTimeCsv(report, t, formatDay));
+
+    expect(csv).toContain('Billable %,80');
+    expect(csv).toContain('Grace Hopper,40,32,21');
+    expect(csv).toContain('Managed IT,32');
+  });
+
+  it('team performance: the per-assignee table, with a blank where there is no average', () => {
+    const report: TeamPerformanceReport = {
+      ...window30,
+      selfOnly: false,
+      summary: {
+        createdTickets: 10,
+        closedTickets: 7,
+        openAssignedTickets: 3,
+        activeAssignees: 2,
+        avgResolutionHours: null,
+      },
+      byAssignee: [
+        { userId: 'u1', name: 'Ada', createdTickets: 6, closedTickets: 4, openTickets: 2, avgResolutionHours: 5.5 },
+        { userId: 'u2', name: 'Alan', createdTickets: 4, closedTickets: 3, openTickets: 1, avgResolutionHours: null },
+      ],
+      openByAssignee: [],
+      closedByAssignee: [],
+    };
+
+    const csv = toCsv(buildTeamCsv(report, t, formatDay));
+
+    expect(csv).toContain('Avg. resolution time,n/a');
+    expect(csv).toContain('Ada,6,4,2,5.5');
+    expect(csv).toContain('Alan,4,3,1,n/a');
+  });
+
+  it('employee utilization: capacity and utilization, blanks where unset', () => {
+    const report: EmployeeUtilizationReport = {
+      rangeDays: 30,
+      range: null,
+      selfOnly: true,
+      summary: {
+        activeUsers: 1,
+        usersWithoutCapacity: 1,
+        totalWorkedHours: 12,
+        workedHoursWithCapacity: 0,
+        totalCapacityHours: 0,
+        overallUtilizationPercent: null,
+      },
+      byUser: [
+        {
+          userId: 'u1',
+          name: 'Katherine',
+          workedHours: 12,
+          billableHours: 10,
+          entries: 6,
+          capacityHours: null,
+          capacitySource: 'none',
+          utilizationPercent: null,
+        },
+      ],
+    };
+
+    const csv = toCsv(buildEmployeeCsv(report, t, formatDay));
+
+    expect(csv).toContain('Utilization,n/a');
+    expect(csv).toContain('Katherine,12,10,6,n/a,n/a');
+  });
+
+  it('email channel health: the mailbox table and processing split', () => {
+    const report: EmailChannelHealthReport = {
+      ...window30,
+      summary: {
+        totalChannels: 2,
+        activeChannels: 2,
+        healthyChannels: 1,
+        problemChannels: 1,
+        processedEmails: 120,
+        ticketsCreated: 80,
+        failedEmails: 3,
+        avgProcessingMinutes: 1.5,
+        avgTicketCreationMinutes: null,
+      },
+      byStatus: [{ label: 'connected', count: 1 }],
+      channels: [
+        {
+          providerId: 'p1',
+          providerName: 'Microsoft 365',
+          mailbox: 'support@acme.test',
+          providerType: 'microsoft',
+          isActive: true,
+          status: 'connected',
+          processedEmails: 100,
+          ticketsCreated: 70,
+          failedEmails: 1,
+          avgTicketCreationMinutes: 2,
+          lastSyncAt: '2026-02-01T10:00:00.000Z',
+        },
+      ],
+    };
+
+    const csv = toCsv(buildEmailCsv(report, t, formatDay));
+
+    expect(csv).toContain('Avg. ticket creation time,n/a');
+    expect(csv).toContain('support@acme.test,Microsoft 365,connected,100,70,1,2026-02-01T10:00:00.000Z');
+  });
+
+  it('project hours: project rollups plus the largest task overruns', () => {
+    const report: ProjectHoursReport = {
+      summary: {
+        projects: 1,
+        budgetedHours: 100,
+        estimatedHours: 80,
+        actualHours: 95,
+        projectsOverEstimate: 1,
+        projectsOverBudget: 0,
+      },
+      projects: [
+        {
+          projectId: 'p1',
+          projectNumber: 'PRJ-1',
+          projectName: 'Migration',
+          clientName: 'Acme',
+          budgetedHours: 100,
+          estimatedHours: 80,
+          actualHours: 95,
+          varianceHours: 15,
+          percentUsed: 119,
+          budgetPercentUsed: 95,
+          openTasks: 2,
+          closedTasks: 8,
+          tasksOverEstimate: 1,
+        },
+      ],
+      topOverruns: [
+        {
+          taskId: 'k1',
+          taskName: 'Cutover',
+          projectName: 'Migration',
+          phaseName: 'Go live',
+          estimatedHours: 8,
+          actualHours: 20,
+          varianceHours: 12,
+        },
+      ],
+    };
+
+    const csv = toCsv(buildProjectHoursCsv(report, t));
+
+    expect(csv).toContain('Over estimate,1');
+    expect(csv).toContain('Migration,Acme,100,80,95,15,119,2,8');
+    expect(csv).toContain('Cutover,Migration,Go live,8,20,12');
+    expect(buildProjectHoursCsv(report, t).filename).toBe('project-hours-vs-estimates');
+  });
+
+  it('labels a custom window in the filename rather than a preset', () => {
+    const report: TicketWorkloadReport = {
+      rangeDays: 0,
+      range: { from: '2026-01-01', to: '2026-01-31' },
+      summary: { created: 0, closed: 0, open: 0, awaitingCustomer: 0, awaitingInternal: 0 },
+      byStatus: [],
+      byPriority: [],
+      byAssignee: [],
+    };
+
+    expect(buildWorkloadCsv(report, t, formatDay).filename).toBe(
+      'ticket-workload-2026-01-01-to-2026-01-31',
+    );
+  });
+});

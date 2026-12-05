@@ -139,7 +139,8 @@
     "more": "Meer",
     "closeDialog": "Dialoogvenster sluiten",
     "insertField": "Veld invoegen",
-    "clearSearch": "Zoekopdracht wissen"
+    "clearSearch": "Zoekopdracht wissen",
+    "exportCsv": "CSV exporteren"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",

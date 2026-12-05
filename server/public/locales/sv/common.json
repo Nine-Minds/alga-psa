@@ -139,7 +139,8 @@
     "more": "Mer",
     "closeDialog": "Stäng dialogruta",
     "insertField": "Infoga fält",
-    "clearSearch": "Rensa sökning"
+    "clearSearch": "Rensa sökning",
+    "exportCsv": "Exportera CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",

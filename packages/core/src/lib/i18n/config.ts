@@ -223,7 +223,9 @@ export const ROUTE_NAMESPACES = {
   '/msp/tickets': ['common', 'msp/core', 'msp/settings', 'features/tickets', 'msp/time-entry', 'msp/user-activities', 'msp/schedule', 'features/documents'],
   '/msp/projects': ['common', 'msp/core', 'features/projects', 'features/tickets', 'msp/time-entry', 'msp/user-activities', 'msp/schedule', 'features/documents'],
   '/msp/billing/credits': ['common', 'msp/core', 'features/billing', 'msp/credits', 'features/documents'],
-  '/msp/reports': ['common', 'msp/core', 'msp/reports'],
+  // The hub mounts the billing, SLA and opportunity reports in its own detail pane, so it needs the
+  // namespaces those components translate through as well as its own.
+  '/msp/reports': ['common', 'msp/core', 'msp/reports', 'features/billing', 'msp/billing', 'msp/opportunities'],
   '/msp/billing': ['common', 'msp/core', 'features/billing', 'msp/quotes', 'msp/reports', 'msp/billing', 'msp/contract-lines', 'msp/contracts', 'msp/invoicing', 'msp/billing-settings'],
   '/msp/quote-approvals': ['common', 'msp/core', 'features/billing', 'msp/quotes'],
   '/msp/quote-document-templates': ['common', 'msp/core', 'features/billing', 'msp/quotes'],

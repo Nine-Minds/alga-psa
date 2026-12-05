@@ -27,12 +27,14 @@
         "placeholder": "[Segnaposto del grafico delle prestazioni del team]"
       }
     },
-    "description": "Report operativi predefiniti per lo spazio di lavoro corrente. Ulteriori opzioni di personalizzazione saranno aggiunte a questo catalogo in seguito.",
+    "description": "Tutti i report dello spazio di lavoro in un unico posto. Ognuno ha un proprio link da salvare o condividere.",
     "categories": {
       "helpdesk": "Assistenza tecnica",
       "operations": "Operazioni",
       "billing": "Fatturazione",
-      "inventory": "Inventario"
+      "inventory": "Inventario",
+      "service": "Livelli di servizio",
+      "sales": "Vendite"
     },
     "badges": {
       "planned": "Pianificato"
@@ -42,7 +44,9 @@
       "openInBilling": "Apri in fatturazione",
       "openReport": "Apri report",
       "requiresTier": "Richiede {{tier}}",
-      "comingSoon": "In arrivo"
+      "comingSoon": "In arrivo",
+      "popOut": "Apri in una nuova finestra",
+      "refresh": "Aggiorna"
     },
     "errors": {
       "loadReport": "Impossibile caricare il report."
@@ -55,7 +59,8 @@
       "noEmailChannels": "Nessun canale email configurato.",
       "noCapacity": "n/d — nessuna capacità impostata",
       "noEstimate": "n/d — nessuna stima impostata",
-      "noOverruns": "Nessuna attività ha superato la propria stima."
+      "noOverruns": "Nessuna attività ha superato la propria stima.",
+      "noReportsForRole": "Il suo ruolo non include l’accesso ad alcun report. Si rivolga a un amministratore se le serve."
     },
     "fallbackTitle": "Report",
     "dateRange": {
@@ -64,7 +69,8 @@
       "customRange": "Dal {{start}} al {{end}}",
       "customFrom": "Dal",
       "customTo": "Al",
-      "agingSnapshotNote": "I conteggi e le fasce di anzianità mostrano i ticket aperti in questo momento. L'intervallo di date filtra solo l'elenco dei ticket aperti più vecchi."
+      "agingSnapshotNote": "I conteggi e le fasce di anzianità mostrano i ticket aperti in questo momento. L'intervallo di date filtra solo l'elenco dei ticket aperti più vecchi.",
+      "selectRange": "Seleziona un intervallo di date"
     },
     "units": {
       "daysWithCount": "{{count}} giorni"
@@ -110,7 +116,11 @@
       "estimatedHours": "Ore stimate",
       "actualHours": "Ore effettive",
       "projectsOverEstimate": "Oltre la stima",
-      "projectsOverBudget": "Oltre il budget"
+      "projectsOverBudget": "Oltre il budget",
+      "slaOverallRate": "Conformità complessiva %",
+      "slaResponseRate": "Conformità di risposta %",
+      "slaResolutionRate": "Conformità di risoluzione %",
+      "slaTrackedTickets": "Ticket monitorati"
     },
     "sections": {
       "openByStatus": "Aperti per stato",
@@ -132,7 +142,15 @@
       "utilizationByUser": "Utilizzo per utente",
       "hoursByProject": "Ore per progetto",
       "hoursByPhase": "Ore per fase",
-      "largestTaskOverruns": "Maggiori sforamenti per attività"
+      "largestTaskOverruns": "Maggiori sforamenti per attività",
+      "projects": "Progetti",
+      "hourBlockUsage": "Utilizzo dei blocchi di ore",
+      "profitabilityByClient": "Redditività per cliente",
+      "profitabilityByAgreement": "Redditività per accordo",
+      "slaBreachByPriority": "Tasso di violazione per priorità",
+      "slaTrend": "Andamento della conformità",
+      "slaTicketsAtRisk": "Ticket a rischio",
+      "slaRecentBreaches": "Violazioni recenti"
     },
     "reportCatalog": {
       "ticketWorkload": {
@@ -161,7 +179,7 @@
       },
       "contractReports": {
         "title": "Report contratti",
-        "description": "Ricavi dei contratti, rinnovi, utilizzo dei pacchetti e redditività."
+        "description": "Ricavi dei contratti, rinnovi in scadenza, utilizzo dei pacchetti e consumo dei blocchi di ore."
       },
       "inventoryMargin": {
         "title": "Report sul margine",
@@ -182,6 +200,30 @@
       "projectHours": {
         "title": "Ore di progetto rispetto alle stime",
         "description": "Ore registrate rispetto alle stime delle attività e ai budget di progetto, con le fasi che sforano."
+      },
+      "sla": {
+        "title": "Rispetto degli SLA",
+        "description": "Tasso di conformità, violazioni per priorità, tecnico e cliente, e i ticket attualmente a rischio."
+      },
+      "csatDashboard": {
+        "title": "Dashboard CSAT",
+        "description": "Tasso di risposta ai sondaggi, distribuzione della soddisfazione e i problemi segnalati più spesso dai clienti."
+      },
+      "csatAnalytics": {
+        "title": "Analisi CSAT",
+        "description": "Andamento delle risposte, distribuzione delle valutazioni e il registro completo delle risposte con filtri."
+      },
+      "profitability": {
+        "title": "Redditività",
+        "description": "Ricavi, costi e margine per cliente, accordo e ticket."
+      },
+      "spendByBillingProfile": {
+        "title": "Spesa per profilo di fatturazione",
+        "description": "Quanto è stato addebitato a ogni profilo di fatturazione e le voci che compongono il totale."
+      },
+      "opportunityPipeline": {
+        "title": "Pipeline delle opportunità",
+        "description": "Pipeline ponderata e previsione per fase e valuta, con le trattative che compongono ogni totale."
       }
     },
     "table": {
@@ -215,7 +257,42 @@
       "actualHours": "Effettive",
       "variance": "Scostamento",
       "estimateUsed": "Stima utilizzata",
-      "tasksClosedOfTotal": "{{closed}}/{{total}} attività completate"
+      "tasksClosedOfTotal": "{{closed}}/{{total}} attività completate",
+      "label": "Etichetta",
+      "count": "Conteggio",
+      "metric": "Metrica",
+      "value": "Valore",
+      "hours": "Ore",
+      "title": "Titolo",
+      "scope": "Ambito",
+      "total": "Totale",
+      "date": "Data",
+      "provider": "Provider",
+      "failed": "Non riuscite",
+      "lastSync": "Ultima sincronizzazione",
+      "ticketsCreated": "Ticket creati",
+      "openTasks": "Attività aperte",
+      "closedTasks": "Attività chiuse",
+      "contract": "Contratto",
+      "currency": "Valuta",
+      "monthlyRecurring": "Ricorrente mensile",
+      "billedYtd": "Fatturato da inizio anno",
+      "endDate": "Data di fine",
+      "daysUntil": "Giorni rimanenti",
+      "monthlyValue": "Valore mensile",
+      "usedHours": "Ore utilizzate",
+      "remainingHours": "Ore rimanenti",
+      "overageHours": "Ore in eccesso",
+      "revenue": "Ricavi",
+      "laborCost": "Costo del lavoro",
+      "materialCost": "Costo dei materiali",
+      "margin": "Margine",
+      "marginPercent": "Margine %",
+      "breached": "Violati",
+      "breachRate": "Tasso di violazione %",
+      "complianceRate": "Conformità %",
+      "dueAt": "Scadenza",
+      "breachedAt": "Violato il"
     },
     "statusValues": {
       "connected": "Connesso",
@@ -227,7 +304,15 @@
       "failed": "Non riuscito",
       "partial": "Parziale",
       "processing": "In elaborazione"
-    }
+    },
+    "search": {
+      "placeholder": "Cerca report",
+      "noMatches": "Nessun report corrisponde a questa ricerca."
+    },
+    "loading": {
+      "slaDashboard": "Caricamento della dashboard SLA…"
+    },
+    "selfOnly": "Viene mostrato solo il suo lavoro. Per vedere tutto il team serve l’autorizzazione a leggere tutti i fogli ore."
   },
   "contractReports": {
     "title": "Report contratti",

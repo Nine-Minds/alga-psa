@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const getEmployeeUtilizationReport = vi.fn();
 
 // The server-suite setup stubs this hook with empty automationIdProps, which
-// strips DOM ids off UI Buttons — this test locates cards by #reports-view-*,
+// strips DOM ids off UI Buttons — this test locates the hub's range controls by id,
 // so echo ids back with a local stub (same pattern as
 // QuickAddClient.ui-reflection.test.tsx) rather than vi.unmock, which is
 // unreliable under the server suite's shared singleFork module cache.
@@ -80,13 +80,50 @@ vi.mock('@alga-psa/reporting/actions/helpdeskReportActions', () => ({
   getTimeUtilizationReport: vi.fn(() => new Promise(() => {})),
 }));
 
-// Project hours lives in its own action module; stub it so importing Reports
-// does not drag the real server action (and next-auth) into the render suite.
+// Project hours lives in its own action module; stub it so the module registry's imports do not drag
+// the real server action (and next-auth) into the render suite.
 vi.mock('@alga-psa/reporting/actions/projectReportActions', () => ({
   getProjectHoursReport: vi.fn(() => new Promise(() => {})),
 }));
 
-const { default: Reports } = await import('./Reports');
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+// The catalog entry the hub mounts this module from; the real module does the fetching, and the hub
+// supplies the range controls, so this exercises the same path the route does.
+const entry = {
+  id: 'employee-utilization',
+  titleKey: 'reportsPage.reportCatalog.employeeUtilization.title',
+  titleDefault: 'Employee Utilization',
+  descriptionKey: 'reportsPage.reportCatalog.employeeUtilization.description',
+  descriptionDefault: 'Employee Utilization',
+  category: 'operations',
+  icon: 'gauge',
+  products: ['psa'],
+  minimumTier: 'pro',
+  requiredPermissions: [{ resource: 'reports', action: 'read' }],
+  kind: 'embedded',
+  rangeMode: 'days',
+  clientScope: 'narrowed',
+  employeeScope: 'roster-or-self',
+} as any;
+
+const { default: ReportsHub } = await import('./ReportsHub');
+
+function renderHub() {
+  return render(
+    <ReportsHub
+      reports={[entry]}
+      selectedReportId="employee-utilization"
+      initialRangeDays={30}
+      initialRange={null}
+      initialMonth={null}
+    />,
+  );
+}
+
 
 function reportWith(byUser: any[], summary: Partial<Record<string, unknown>> = {}) {
   return {
@@ -106,10 +143,8 @@ function reportWith(byUser: any[], summary: Partial<Record<string, unknown>> = {
 }
 
 async function openEmployeeUtilization() {
-  const { container } = render(<Reports productCode="psa" tier="pro" />);
-  const viewButton = container.querySelector('#reports-view-employee-utilization');
-  expect(viewButton).toBeTruthy();
-  await userEvent.click(viewButton as Element);
+  renderHub();
+  await waitFor(() => expect(getEmployeeUtilizationReport).toHaveBeenCalled());
 }
 
 afterEach(() => {
@@ -169,8 +204,7 @@ describe('Employee Utilization report rendering', () => {
   it('re-requests the report for a custom window once both bounds are picked', async () => {
     getEmployeeUtilizationReport.mockResolvedValue(reportWith([]));
 
-    const { container } = render(<Reports productCode="psa" tier="pro" />);
-    await userEvent.click(container.querySelector('#reports-view-employee-utilization') as Element);
+    const { container } = renderHub();
     await waitFor(() => expect(getEmployeeUtilizationReport).toHaveBeenCalledWith(30));
 
     await userEvent.click(container.querySelector('#reports-custom-range-pick') as Element);
@@ -195,8 +229,7 @@ describe('Employee Utilization report rendering', () => {
       ),
     );
 
-    const { container } = render(<Reports productCode="psa" tier="pro" />);
-    await userEvent.click(container.querySelector('#reports-view-employee-utilization') as Element);
+    const { container } = renderHub();
     expect(await screen.findAllByText('Last 30 days')).not.toHaveLength(0);
 
     await userEvent.click(container.querySelector('#reports-custom-range-pick') as Element);
@@ -208,8 +241,7 @@ describe('Employee Utilization report rendering', () => {
   it('does not request a backwards span and says why instead', async () => {
     getEmployeeUtilizationReport.mockResolvedValue(reportWith([]));
 
-    const { container } = render(<Reports productCode="psa" tier="pro" />);
-    await userEvent.click(container.querySelector('#reports-view-employee-utilization') as Element);
+    const { container } = renderHub();
     await waitFor(() => expect(getEmployeeUtilizationReport).toHaveBeenCalledWith(30));
 
     await userEvent.click(container.querySelector('#reports-custom-range-pick-backwards') as Element);
@@ -227,8 +259,7 @@ describe('Employee Utilization report rendering', () => {
       ),
     );
 
-    const { container } = render(<Reports productCode="psa" tier="pro" />);
-    await userEvent.click(container.querySelector('#reports-view-employee-utilization') as Element);
+    const { container } = renderHub();
     await userEvent.click(container.querySelector('#reports-custom-range-pick') as Element);
 
     expect(

@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const getProjectHoursReport = vi.fn();
 
 // The server-suite setup stubs this hook with empty automationIdProps, which
-// strips DOM ids off UI Buttons — this test locates cards by #reports-view-*,
+// strips DOM ids off UI Buttons — this test locates the hub's controls by id,
 // so echo ids back with a local stub (same pattern as
 // Reports.employeeUtilization.render.test.tsx).
 vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({
@@ -63,7 +63,31 @@ vi.mock('@alga-psa/reporting/actions/helpdeskReportActions', () => ({
   getTimeUtilizationReport: vi.fn(() => new Promise(() => {})),
 }));
 
-const { default: Reports } = await import('./Reports');
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+// The catalog entry the hub mounts this module from. Project hours are life-to-date, so the entry
+// declares no range mode and the hub shows no window controls over it.
+const entry = {
+  id: 'project-hours',
+  titleKey: 'reportsPage.reportCatalog.projectHours.title',
+  titleDefault: 'Project Hours vs Estimates',
+  descriptionKey: 'reportsPage.reportCatalog.projectHours.description',
+  descriptionDefault: 'Tracked hours against task estimates.',
+  category: 'operations',
+  icon: 'target',
+  products: ['psa'],
+  minimumTier: 'pro',
+  requiredPermissions: [{ resource: 'reports', action: 'read' }],
+  kind: 'embedded',
+  rangeMode: 'none',
+  clientScope: 'narrowed',
+  employeeScope: 'none',
+} as any;
+
+const { default: ReportsHub } = await import('./ReportsHub');
 
 function projectRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -112,10 +136,16 @@ function reportWith(projects: any[], overrides: Record<string, unknown> = {}) {
 }
 
 async function openProjectHours() {
-  const { container } = render(<Reports productCode="psa" tier="pro" />);
-  const viewButton = container.querySelector('#reports-view-project-hours');
-  expect(viewButton).toBeTruthy();
-  await userEvent.click(viewButton as Element);
+  const { container } = render(
+    <ReportsHub
+      reports={[entry]}
+      selectedReportId="project-hours"
+      initialRangeDays={30}
+      initialRange={null}
+      initialMonth={null}
+    />,
+  );
+  await waitFor(() => expect(getProjectHoursReport).toHaveBeenCalled());
   return container;
 }
 

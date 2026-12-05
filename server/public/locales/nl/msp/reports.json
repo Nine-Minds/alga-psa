@@ -27,12 +27,14 @@
         "placeholder": "[Teamprestaties grafiekplaceholder]"
       }
     },
-    "description": "Vooraf ingestelde operationele rapporten voor de huidige werkruimte. Meer aanpassing wordt later aan deze catalogus toegevoegd.",
+    "description": "Alle rapporten van de werkruimte op één plek. Elk rapport heeft zijn eigen link om te bewaren of te delen.",
     "categories": {
       "helpdesk": "Helpdesk",
       "operations": "Operaties",
       "billing": "Facturatie",
-      "inventory": "Inventaris"
+      "inventory": "Inventaris",
+      "service": "Serviceniveaus",
+      "sales": "Verkoop"
     },
     "badges": {
       "planned": "Gepland"
@@ -42,7 +44,9 @@
       "openInBilling": "Openen in facturatie",
       "openReport": "Rapport openen",
       "requiresTier": "Vereist {{tier}}",
-      "comingSoon": "Binnenkort"
+      "comingSoon": "Binnenkort",
+      "popOut": "In een nieuw venster openen",
+      "refresh": "Vernieuwen"
     },
     "errors": {
       "loadReport": "Rapport kon niet worden geladen."
@@ -55,7 +59,8 @@
       "noEmailChannels": "Er zijn geen e-mailkanalen geconfigureerd.",
       "noCapacity": "n.v.t. — geen capaciteit ingesteld",
       "noEstimate": "n.v.t. — geen schatting ingesteld",
-      "noOverruns": "Geen enkele taak heeft de schatting overschreden."
+      "noOverruns": "Geen enkele taak heeft de schatting overschreden.",
+      "noReportsForRole": "Uw rol geeft geen toegang tot rapporten. Vraag een beheerder als u er een nodig hebt."
     },
     "fallbackTitle": "Rapport",
     "dateRange": {
@@ -64,7 +69,8 @@
       "customRange": "{{start}} tot {{end}}",
       "customFrom": "Van",
       "customTo": "Tot",
-      "agingSnapshotNote": "Aantallen en leeftijdsgroepen tonen de tickets die nu open staan. Het datumbereik filtert alleen de lijst met oudste open tickets."
+      "agingSnapshotNote": "Aantallen en leeftijdsgroepen tonen de tickets die nu open staan. Het datumbereik filtert alleen de lijst met oudste open tickets.",
+      "selectRange": "Selecteer een datumbereik"
     },
     "units": {
       "daysWithCount": "{{count}} dagen"
@@ -110,7 +116,11 @@
       "estimatedHours": "Geschatte uren",
       "actualHours": "Werkelijke uren",
       "projectsOverEstimate": "Boven schatting",
-      "projectsOverBudget": "Boven begroting"
+      "projectsOverBudget": "Boven begroting",
+      "slaOverallRate": "Totale naleving %",
+      "slaResponseRate": "Naleving reactietijd %",
+      "slaResolutionRate": "Naleving oplostijd %",
+      "slaTrackedTickets": "Gevolgde tickets"
     },
     "sections": {
       "openByStatus": "Open per status",
@@ -132,7 +142,15 @@
       "utilizationByUser": "Benutting per gebruiker",
       "hoursByProject": "Uren per project",
       "hoursByPhase": "Uren per fase",
-      "largestTaskOverruns": "Grootste taakoverschrijdingen"
+      "largestTaskOverruns": "Grootste taakoverschrijdingen",
+      "projects": "Projecten",
+      "hourBlockUsage": "Gebruik van urenblokken",
+      "profitabilityByClient": "Winstgevendheid per klant",
+      "profitabilityByAgreement": "Winstgevendheid per overeenkomst",
+      "slaBreachByPriority": "Overschrijdingspercentage per prioriteit",
+      "slaTrend": "Nalevingstrend",
+      "slaTicketsAtRisk": "Tickets met risico",
+      "slaRecentBreaches": "Recente overschrijdingen"
     },
     "reportCatalog": {
       "ticketWorkload": {
@@ -161,7 +179,7 @@
       },
       "contractReports": {
         "title": "Contractrapporten",
-        "description": "Contractomzet, verlengingen, bundelgebruik en winstgevendheid."
+        "description": "Contractomzet, aanstaande verlengingen, bundelgebruik en verbruik van urenblokken."
       },
       "inventoryMargin": {
         "title": "Margerapport",
@@ -182,6 +200,30 @@
       "projectHours": {
         "title": "Projecturen versus schattingen",
         "description": "Geregistreerde uren ten opzichte van taakschattingen en projectbegrotingen, met de fasen die uitlopen."
+      },
+      "sla": {
+        "title": "SLA-naleving",
+        "description": "Nalevingspercentage, overschrijdingen per prioriteit, technicus en klant, en de tickets die nu risico lopen."
+      },
+      "csatDashboard": {
+        "title": "CSAT-dashboard",
+        "description": "Responspercentage van enquêtes, verdeling van tevredenheid en de problemen die klanten het vaakst noemen."
+      },
+      "csatAnalytics": {
+        "title": "CSAT-analyse",
+        "description": "Responstrend, verdeling van beoordelingen en het volledige responslogboek met filters."
+      },
+      "profitability": {
+        "title": "Winstgevendheid",
+        "description": "Omzet, kosten en marge per klant, overeenkomst en ticket."
+      },
+      "spendByBillingProfile": {
+        "title": "Besteding per facturatieprofiel",
+        "description": "Wat elk facturatieprofiel in rekening is gebracht, en de posten achter het totaal."
+      },
+      "opportunityPipeline": {
+        "title": "Opportunitypijplijn",
+        "description": "Gewogen pijplijn en prognose per fase en valuta, met de deals achter elk totaal."
       }
     },
     "table": {
@@ -215,7 +257,42 @@
       "actualHours": "Werkelijk",
       "variance": "Afwijking",
       "estimateUsed": "Schatting gebruikt",
-      "tasksClosedOfTotal": "{{closed}}/{{total}} taken gereed"
+      "tasksClosedOfTotal": "{{closed}}/{{total}} taken gereed",
+      "label": "Label",
+      "count": "Aantal",
+      "metric": "Metriek",
+      "value": "Waarde",
+      "hours": "Uren",
+      "title": "Titel",
+      "scope": "Bereik",
+      "total": "Totaal",
+      "date": "Datum",
+      "provider": "Provider",
+      "failed": "Mislukt",
+      "lastSync": "Laatste synchronisatie",
+      "ticketsCreated": "Aangemaakte tickets",
+      "openTasks": "Open taken",
+      "closedTasks": "Gesloten taken",
+      "contract": "Contract",
+      "currency": "Valuta",
+      "monthlyRecurring": "Maandelijks terugkerend",
+      "billedYtd": "Gefactureerd dit jaar",
+      "endDate": "Einddatum",
+      "daysUntil": "Dagen tot",
+      "monthlyValue": "Maandwaarde",
+      "usedHours": "Gebruikte uren",
+      "remainingHours": "Resterende uren",
+      "overageHours": "Overschrijdingsuren",
+      "revenue": "Omzet",
+      "laborCost": "Arbeidskosten",
+      "materialCost": "Materiaalkosten",
+      "margin": "Marge",
+      "marginPercent": "Marge %",
+      "breached": "Overschreden",
+      "breachRate": "Overschrijdingspercentage %",
+      "complianceRate": "Naleving %",
+      "dueAt": "Vervalt op",
+      "breachedAt": "Overschreden op"
     },
     "statusValues": {
       "connected": "Verbonden",
@@ -227,7 +304,15 @@
       "failed": "Mislukt",
       "partial": "Gedeeltelijk",
       "processing": "Wordt verwerkt"
-    }
+    },
+    "search": {
+      "placeholder": "Rapporten zoeken",
+      "noMatches": "Geen rapporten komen overeen met die zoekopdracht."
+    },
+    "loading": {
+      "slaDashboard": "SLA-dashboard laden…"
+    },
+    "selfOnly": "Alleen uw eigen werk wordt weergegeven. Voor het hele team is toestemming nodig om alle urenstaten te lezen."
   },
   "contractReports": {
     "title": "Contractrapporten",

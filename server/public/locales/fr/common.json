@@ -139,7 +139,8 @@
     "more": "Plus",
     "closeDialog": "Fermer la boîte de dialogue",
     "insertField": "Insérer un champ",
-    "clearSearch": "Effacer la recherche"
+    "clearSearch": "Effacer la recherche",
+    "exportCsv": "Exporter en CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",

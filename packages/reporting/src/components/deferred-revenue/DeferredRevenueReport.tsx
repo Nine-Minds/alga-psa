@@ -12,6 +12,8 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { csvFilename, downloadCsv, type CsvDocument } from '@alga-psa/ui/lib/csv';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import {
   getDeferredRevenueReport,
   type DeferredRevenueReport as DeferredRevenueReportPayload,
@@ -69,29 +71,6 @@ interface ClientCsvRow {
   total: MovementColumns;
 }
 
-function csvValue(value: number | string): string {
-  const string = String(value);
-  if (/[",\n]/.test(string)) {
-    return `"${string.replace(/"/g, '""')}"`;
-  }
-  return string;
-}
-
-function downloadCsv(filename: string, headers: string[], rows: ClientCsvRow[], columns: CsvColumn[]): void {
-  const lines = [
-    headers.join(','),
-    ...rows.map((row) => columns.map((column) => csvValue(column.value(row))).join(',')),
-  ];
-  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', filename);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-}
 
 function MovementCells({
   movement,
@@ -480,10 +459,12 @@ function ClientRow({
   );
 }
 
-export default function DeferredRevenueReport() {
+export default function DeferredRevenueReport({ month: hostedMonth }: { month?: string | null } = {}) {
   const { t } = useTranslation('msp/reports');
   const { formatCurrency } = useFormatters();
-  const [month, setMonth] = useState<string>(() => defaultReportMonth());
+  // The hub owns the month when it hosts this report (it is in the URL); standalone, the control below does.
+  const [ownMonth, setMonth] = useState<string>(() => defaultReportMonth());
+  const month = hostedMonth || ownMonth;
   const [report, setReport] = useState<DeferredRevenueReportPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expandedClients, setExpandedClients] = useState<Set<string>>(new Set());
@@ -593,10 +574,25 @@ export default function DeferredRevenueReport() {
     ];
   }, [formatCurrency, t]);
 
+  const buildCsv = useMemo<(() => CsvDocument) | null>(() => {
+    if (!report || csvRows.length === 0) return null;
+    return () => ({
+      filename: csvFilename(['deferred-revenue', month]),
+      sections: [
+        {
+          title: t('deferredRevenue.title', { defaultValue: 'Deferred revenue / prepaid liability' }),
+          headers: csvColumns.map((column) => column.header),
+          rows: csvRows.map((row) => csvColumns.map((column) => column.value(row))),
+        },
+      ],
+    });
+  }, [csvColumns, csvRows, month, report, t]);
+
+  useRegisterReportCsv(buildCsv);
+
   const handleCsvDownload = useCallback(() => {
-    const filename = `deferred-revenue-${month}.csv`;
-    downloadCsv(filename, csvColumns.map((column) => column.header), csvRows, csvColumns);
-  }, [csvColumns, csvRows, month]);
+    if (buildCsv) downloadCsv(buildCsv());
+  }, [buildCsv]);
 
   return (
     <div className="space-y-4">
@@ -612,22 +608,25 @@ export default function DeferredRevenueReport() {
             })}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            id="deferred-revenue-month"
-            type="month"
-            value={month}
-            onChange={(event) => {
-              if (event.target.value) setMonth(event.target.value);
-            }}
-            className="h-9 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-900))]"
-          />
-          <Button id="deferred-revenue-csv" size="sm" variant="outline" onClick={handleCsvDownload} disabled={csvRows.length === 0}>
-            <Download className="mr-2 h-4 w-4" />
-            {t('deferredRevenue.actions.csv', { defaultValue: 'Download CSV' })}
-          </Button>
-          <PrintButton id="deferred-revenue-print" size="sm" variant="outline" />
-        </div>
+        {/* The hub header already carries the month, CSV and print, so they are not repeated inside it. */}
+        {hostedMonth ? null : (
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              id="deferred-revenue-month"
+              type="month"
+              value={month}
+              onChange={(event) => {
+                if (event.target.value) setMonth(event.target.value);
+              }}
+              className="h-9 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-900))]"
+            />
+            <Button id="deferred-revenue-csv" size="sm" variant="outline" onClick={handleCsvDownload} disabled={!buildCsv}>
+              <Download className="mr-2 h-4 w-4" />
+              {t('deferredRevenue.actions.csv', { defaultValue: 'Download CSV' })}
+            </Button>
+            <PrintButton id="deferred-revenue-print" size="sm" variant="outline" />
+          </div>
+        )}
       </div>
 
       {error ? (

@@ -590,5 +590,20 @@
       "editEvidence": "Modifica evidenze",
       "addEvidence": "Aggiungi evidenza"
     }
+  },
+  "reports": {
+    "csv": {
+      "currency": "Valuta",
+      "stage": "Fase",
+      "byStage": "Per fase",
+      "openCount": "Trattative aperte",
+      "openMrr": "MRR aperto",
+      "openOneTime": "Importo una tantum aperto",
+      "weightedMrr": "MRR ponderato",
+      "weightedOneTime": "Importo una tantum ponderato",
+      "closing30dCount": "Chiusure entro 30 giorni",
+      "wonQuarterCount": "Vinte questo trimestre",
+      "wonQuarterMrr": "MRR vinto questo trimestre"
+    }
   }
 }
