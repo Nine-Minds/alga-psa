@@ -83,6 +83,21 @@ export interface SurveyClientSatisfactionSummary {
   trend: SurveyTrendPoint[];
 }
 
+/**
+ * One client's satisfaction inside a reporting window, with the all-time
+ * average alongside it for context. Period-bounded counterpart of
+ * {@link SurveyClientSatisfactionSummary}.
+ */
+export interface SurveyClientPeriodSummary {
+  clientId: string;
+  periodAverageRating: number | null;
+  periodResponseCount: number;
+  periodInvitationCount: number;
+  periodResponseRate: number | null;
+  allTimeAverageRating: number | null;
+  allTimeResponseCount: number;
+}
+
 export interface SurveyTicketSatisfactionSummary {
   ticketId: string;
   ticketNumber: string | null;

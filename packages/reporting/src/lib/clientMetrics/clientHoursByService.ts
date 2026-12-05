@@ -1,0 +1,109 @@
+import type { Knex } from 'knex';
+import { tenantDb } from '@alga-psa/db';
+
+/**
+ * Hours one client's work consumed, grouped by service.
+ *
+ * Extracted verbatim from the client portal's `getClientHoursByService` so the
+ * portal's "Hours by Service" card and the client service summary report count
+ * the same entries: time logged against the client's tickets, plus time logged
+ * against tasks of the client's projects. The portal action now delegates here,
+ * so the two can never drift apart.
+ */
+export interface ClientHoursByServiceRow {
+  service_id: string;
+  service_name: string;
+  service_type_id?: string | null;
+  service_type_name?: string | null;
+  /** Billable minutes in the window. */
+  billable_minutes: number;
+  /** Worked minutes in the window (end_time - start_time), billable or not. */
+  worked_minutes: number;
+}
+
+export interface ClientHoursByServiceOptions {
+  startDate: string;
+  endDate: string;
+  groupByServiceType?: boolean;
+  /**
+   * The portal card has always counted only entries with billable minutes.
+   * The summary report counts every entry so "hours logged" means what it says,
+   * with the billable share broken out beside it.
+   */
+  billableOnly?: boolean;
+}
+
+function toMinutes(value: unknown): number {
+  const parsed = typeof value === 'string' ? Number.parseFloat(value) : Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+export async function queryClientHoursByService(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  clientId: string,
+  options: ClientHoursByServiceOptions,
+): Promise<ClientHoursByServiceRow[]> {
+  const { startDate, endDate, groupByServiceType = false, billableOnly = true } = options;
+  const scopedDb = tenantDb(conn, tenant);
+
+  const timeEntriesQuery = scopedDb.table('time_entries')
+    .where('start_time', '>=', startDate)
+    .where('start_time', '<=', endDate);
+
+  if (billableOnly) {
+    timeEntriesQuery.where('time_entries.billable_duration', '>', 0);
+  }
+
+  // Time reaches a client either through a ticket or through a project task;
+  // there is no client column on time_entries to filter on directly.
+  const ticketClientSubquery = scopedDb.table('tickets')
+    .select('ticket_id')
+    .where({ client_id: clientId });
+
+  const projectTaskClientSubquery = scopedDb.table('project_tasks')
+    .select('project_tasks.task_id')
+    .where('projects.client_id', '=', clientId);
+  scopedDb.tenantJoin(projectTaskClientSubquery, 'project_phases', 'project_tasks.phase_id', 'project_phases.phase_id');
+  scopedDb.tenantJoin(projectTaskClientSubquery, 'projects', 'project_phases.project_id', 'projects.project_id');
+
+  timeEntriesQuery.where(function () {
+    this.where(function () {
+      this.whereRaw('LOWER(work_item_type) = ?', ['ticket'])
+        .whereIn('work_item_id', ticketClientSubquery);
+    }).orWhere(function () {
+      this.whereRaw('LOWER(work_item_type) = ?', ['project task'])
+        .whereIn('work_item_id', projectTaskClientSubquery);
+    });
+  });
+
+  scopedDb.tenantJoin(timeEntriesQuery, 'service_catalog as sc', 'time_entries.service_id', 'sc.service_id');
+  scopedDb.tenantJoin(timeEntriesQuery, 'service_types as st', 'sc.custom_service_type_id', 'st.id', { type: 'left' });
+
+  const groupByColumn = groupByServiceType ? 'st.name' : 'sc.service_name';
+
+  timeEntriesQuery
+    .select(
+      'sc.service_id',
+      'sc.service_name',
+      'sc.custom_service_type_id as service_type_id',
+      conn.raw('st.name as service_type_name'),
+      conn.raw('COALESCE(SUM(time_entries.billable_duration), 0) as billable_minutes'),
+      conn.raw(
+        'COALESCE(SUM(GREATEST(EXTRACT(EPOCH FROM (time_entries.end_time - time_entries.start_time)) / 60, 0)), 0) as worked_minutes',
+      ),
+    )
+    .groupBy('sc.service_id', 'sc.service_name', 'sc.custom_service_type_id', 'st.name', groupByColumn)
+    .orderBy(groupByColumn);
+
+  const rows: any[] = await timeEntriesQuery;
+
+  return rows.map((row) => ({
+    service_id: row.service_id,
+    service_name: row.service_name,
+    service_type_id: row.service_type_id,
+    service_type_name: row.service_type_name,
+    billable_minutes: toMinutes(row.billable_minutes),
+    worked_minutes: toMinutes(row.worked_minutes),
+  }));
+}

@@ -9,6 +9,7 @@ import type {
   SurveyResponseListItem,
   SurveyTrendPoint,
   SurveyClientSatisfactionSummary,
+  SurveyClientPeriodSummary,
   SurveyTicketSatisfactionSummary,
   SurveyResponsePage,
 } from '@alga-psa/types';
@@ -366,6 +367,65 @@ const SurveyAnalyticsService = {
         averageRating: toNullableNumber(row.average_rating),
         responseCount: toNumber(row.response_count),
       })),
+    };
+  },
+
+  /**
+   * One client's satisfaction over a window, plus the all-time average for
+   * context. Unlike {@link getClientSummary} this is period-bounded, which is
+   * what a service summary report for a quarter needs; the all-time figure
+   * rides along so a single quiet quarter is readable against the history.
+   *
+   * `submitted_at` bounds the responses (when the client answered), while the
+   * response rate counts the invitations *sent* in the same window, matching
+   * the dashboard's invitation-based rate.
+   */
+  async getClientPeriodSummary(
+    knex: Knex,
+    tenantId: string,
+    clientId: string,
+    period: { from: Date; to: Date }
+  ): Promise<SurveyClientPeriodSummary> {
+    const db = tenantDb(knex, tenantId);
+    const [periodAverageRow, periodInvitationsRow, allTimeAverageRow] = await Promise.all([
+      db.table<any>(`${RESPONSES_TABLE} as sr`)
+        .where({ 'sr.client_id': clientId })
+        .andWhere('sr.submitted_at', '>=', period.from)
+        .andWhere('sr.submitted_at', '<=', period.to)
+        .select(
+          knex.raw('AVG(sr.rating)::numeric as average_rating'),
+          knex.raw('COUNT(sr.response_id) as response_count')
+        )
+        .first(),
+      db.table<any>(`${INVITATIONS_TABLE} as si`)
+        .where({ 'si.client_id': clientId })
+        .andWhere('si.sent_at', '>=', period.from)
+        .andWhere('si.sent_at', '<=', period.to)
+        .count<{ count: string }>('si.invitation_id as count')
+        .first(),
+      db.table<any>(`${RESPONSES_TABLE} as sr`)
+        .where({ 'sr.client_id': clientId })
+        .select(
+          knex.raw('AVG(sr.rating)::numeric as average_rating'),
+          knex.raw('COUNT(sr.response_id) as response_count')
+        )
+        .first(),
+    ]);
+
+    const periodResponseCount = toNumber(periodAverageRow?.response_count);
+    const periodInvitationCount = toNumber(periodInvitationsRow?.count);
+
+    return {
+      clientId,
+      periodAverageRating: toNullableNumber(periodAverageRow?.average_rating),
+      periodResponseCount,
+      periodInvitationCount,
+      periodResponseRate:
+        periodInvitationCount > 0
+          ? Number(((periodResponseCount / periodInvitationCount) * 100).toFixed(2))
+          : null,
+      allTimeAverageRating: toNullableNumber(allTimeAverageRow?.average_rating),
+      allTimeResponseCount: toNumber(allTimeAverageRow?.response_count),
     };
   },
 

@@ -3,18 +3,19 @@
 import { z } from 'zod';
 import { createTenantKnex, withTransaction, tenantDb } from '@alga-psa/db';
 import { Knex } from 'knex';
-import { ITimeEntry } from '@alga-psa/types';
-import {
-  IClientContract,
-} from '@alga-psa/types';
-import { ITicket } from '@alga-psa/types';
-import { IProjectTask } from '@alga-psa/types';
 import { IUsageRecord } from '@alga-psa/types';
 import { toPlainDate, formatDateOnly } from '@alga-psa/core';
 import { withAuth } from '@alga-psa/auth';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { hasClientBillingReadPermission } from './clientBillingPermissions';
 import { clientPortalActionErrorFrom, type ClientPortalActionError } from './clientPortalActionErrors';
+// The hours-by-service and bucket-usage queries are shared with the client
+// service summary report, so the portal card and the printed report can never
+// quote different numbers for the same client and period.
+import {
+  queryClientBucketUsage,
+  queryClientHoursByService,
+} from '@alga-psa/reporting/lib/clientMetrics';
 
 // Define the schema for the hours by service input parameters
 const HoursByServiceInputSchema = z.object({
@@ -92,65 +93,21 @@ export const getClientHoursByService = withAuth(async (
 
       console.log(`Fetching hours by service for client client ${clientId} in tenant ${tenant} from ${startDate} to ${endDate}`);
 
-      // Base query for time entries within the date range and for the tenant
-      const timeEntriesQuery = scopedDb.table<ITimeEntry>('time_entries')
-      .where('time_entries.billable_duration', '>', 0)
-      .where('start_time', '>=', startDate)
-      .where('start_time', '<=', endDate);
-
-    // --- Join Logic based on work_item_type ---
-    // We need to join time_entries to either tickets or projects to filter by clientId
-
-      // Subquery for tickets linked to the client
-      const ticketClientSubquery = scopedDb.table<ITicket>('tickets')
-      .select('ticket_id')
-      .where({ client_id: clientId });
-
-      // Subquery for project tasks linked to the client
-      const projectTaskClientSubquery = scopedDb.table<IProjectTask>('project_tasks')
-      .select('project_tasks.task_id')
-      .where('projects.client_id', '=', clientId);
-      scopedDb.tenantJoin(projectTaskClientSubquery, 'project_phases', 'project_tasks.phase_id', 'project_phases.phase_id');
-      scopedDb.tenantJoin(projectTaskClientSubquery, 'projects', 'project_phases.project_id', 'projects.project_id');
-
-    // Apply the client filter using the subqueries
-    timeEntriesQuery.where(function() {
-      this.where(function() {
-        this.whereRaw('LOWER(work_item_type) = ?', ['ticket'])
-            .whereIn('work_item_id', ticketClientSubquery);
-      }).orWhere(function() {
-        this.whereRaw('LOWER(work_item_type) = ?', ['project task'])
-            .whereIn('work_item_id', projectTaskClientSubquery);
+      // The query lives in @alga-psa/reporting so the summary report counts the
+      // same entries. This card has always shown billable minutes only.
+      const rows = await queryClientHoursByService(trx, tenant, clientId, {
+        startDate,
+        endDate,
+        groupByServiceType,
+        billableOnly: true,
       });
-    });
 
-    // --- Join Service Catalog and Service Types ---
-    scopedDb.tenantJoin(timeEntriesQuery, 'service_catalog as sc', 'time_entries.service_id', 'sc.service_id');
-    scopedDb.tenantJoin(timeEntriesQuery, 'service_types as st', 'sc.custom_service_type_id', 'st.id', { type: 'left' });
-
-    // --- Aggregation and Grouping ---
-    const groupByColumn = groupByServiceType ? 'st.name' : 'sc.service_name';
-
-    timeEntriesQuery
-      .select(
-        'sc.service_id',
-        'sc.service_name',
-        'sc.custom_service_type_id as service_type_id',
-        knex.raw('st.name as service_type_name'),
-        knex.raw('SUM(time_entries.billable_duration) as total_duration')
-      )
-        .groupBy('sc.service_id', 'sc.service_name', 'sc.custom_service_type_id', 'st.name', groupByColumn)
-        .orderBy(groupByColumn);
-
-      const rawResults: any[] = await timeEntriesQuery;
-
-      // Manually map and validate the structure
-      const results: ClientHoursByServiceResult[] = rawResults.map(row => ({
+      const results: ClientHoursByServiceResult[] = rows.map(row => ({
         service_id: row.service_id,
         service_name: row.service_name,
         service_type_id: row.service_type_id,
         service_type_name: row.service_type_name,
-        total_duration: typeof row.total_duration === 'string' ? parseInt(row.total_duration, 10) : row.total_duration,
+        total_duration: row.billable_minutes,
       }));
 
       console.log(`Found ${results.length} service groupings for client client ${clientId}`);
@@ -476,97 +433,9 @@ export const getClientBucketUsage = withAuth(async (user, { tenant }): Promise<C
       const currentDate = new Date().toISOString().split('T')[0]; // Format as YYYY-MM-DD
       console.log(`Fetching bucket usage for client client ${clientId} in tenant ${tenant} as of ${currentDate}`);
 
-      const query = scopedDb.table<IClientContract>('client_contracts as cc')
-      .where('cc.client_id', clientId)
-      .andWhere('cc.is_active', true)
-        .andWhere('cc.start_date', '<=', trx.raw('?', [currentDate]))
-        .andWhere(function() {
-          this.whereNull('cc.end_date')
-              .orWhere('cc.end_date', '>', trx.raw('?', [currentDate]));
-        })
-        .select(
-          'cl.contract_line_id',
-          'cl.contract_line_name',
-          'clb.bucket_id',
-          'clb.bucket_name',
-          'clb.covers_all_services',
-          'clb.total_minutes',
-          'first_member.service_id',
-          'sc.service_name',
-          trx.raw('COALESCE(bu.minutes_used, 0) as minutes_used'),
-          trx.raw('COALESCE(bu.rolled_over_minutes, 0) as rolled_over_minutes'),
-          'bu.period_start',
-          'bu.period_end'
-        );
-      scopedDb.tenantJoin(query, 'contract_lines as cl', 'cc.contract_id', 'cl.contract_id');
-      scopedDb.tenantJoin(query, 'contract_line_buckets as clb', 'cl.contract_line_id', 'clb.contract_line_id');
-      scopedDb.tenantJoin(query, 'contract_line_bucket_services as first_member', 'first_member.bucket_id', 'clb.bucket_id', {
-        type: 'left',
-        on(join) {
-          join.andOn('first_member.service_id', '=', trx.raw('(' +
-            'SELECT ms.service_id FROM contract_line_bucket_services ms ' +
-            'WHERE ms.tenant = first_member.tenant AND ms.bucket_id = first_member.bucket_id ' +
-            'ORDER BY ms.service_id ASC LIMIT 1' +
-          ')'));
-        },
-      });
-      scopedDb.tenantJoin(query, 'service_catalog as sc', 'first_member.service_id', 'sc.service_id', {
-        type: 'left',
-      });
-      scopedDb.tenantJoin(query, 'bucket_usage as bu', 'clb.bucket_id', 'bu.bucket_id', {
-        type: 'left',
-        on(join) {
-          join.andOn('cc.client_id', '=', 'bu.client_id')
-            .andOn('bu.period_start', '<=', trx.raw('?', [currentDate]))
-            .andOn('bu.period_end', '>', trx.raw('?', [currentDate]));
-        },
-      });
-
-      const rawResults: any[] = await query;
-
-      const results: ClientBucketUsageResult[] = rawResults.map(row => {
-      const totalMinutes = typeof row.total_minutes === 'string' ? parseFloat(row.total_minutes) : row.total_minutes;
-      const minutesUsed = typeof row.minutes_used === 'string' ? parseFloat(row.minutes_used) : row.minutes_used;
-      const rolledOverMinutes = typeof row.rolled_over_minutes === 'string' ? parseFloat(row.rolled_over_minutes) : row.rolled_over_minutes;
-      const remainingMinutes = totalMinutes + rolledOverMinutes - minutesUsed;
-      const serviceName = row.service_name
-        ? String(row.service_name)
-        : row.covers_all_services
-          ? 'All services'
-          : 'Bucket pool';
-      const displayLabel = row.bucket_name
-        ? String(row.bucket_name)
-        : `${row.contract_line_name} - ${serviceName}`;
-
-      // Calculate additional metrics for enhanced display
-      const totalWithRollover = totalMinutes + rolledOverMinutes;
-      const percentageUsed = totalWithRollover > 0 ? (minutesUsed / totalWithRollover) * 100 : 0;
-      const percentageRemaining = totalWithRollover > 0 ? (remainingMinutes / totalWithRollover) * 100 : 0;
-
-      // Convert minutes to hours for easier reading
-      const hoursTotal = totalWithRollover / 60;
-      const hoursUsed = minutesUsed / 60;
-      const hoursRemaining = remainingMinutes / 60;
-
-        return {
-          contract_line_id: row.contract_line_id,
-          contract_line_name: row.contract_line_name,
-          service_id: row.service_id ?? row.bucket_id,
-          service_name: serviceName,
-          display_label: displayLabel,
-          total_minutes: totalMinutes,
-          minutes_used: minutesUsed,
-          rolled_over_minutes: rolledOverMinutes,
-          remaining_minutes: remainingMinutes,
-          period_start: row.period_start ? row.period_start.toISOString().split('T')[0] : undefined,
-          period_end: row.period_end ? row.period_end.toISOString().split('T')[0] : undefined,
-          percentage_used: Math.round(percentageUsed * 100) / 100, // Round to 2 decimal places
-          percentage_remaining: Math.round(percentageRemaining * 100) / 100,
-          hours_total: Math.round(hoursTotal * 100) / 100,
-          hours_used: Math.round(hoursUsed * 100) / 100,
-          hours_remaining: Math.round(hoursRemaining * 100) / 100
-        };
-      });
+      // The pool query lives in @alga-psa/reporting so this card and the client
+      // service summary report quote the same purchased / used / remaining.
+      const results: ClientBucketUsageResult[] = await queryClientBucketUsage(trx, tenant, clientId, currentDate);
 
       console.log(`Found ${results.length} active bucket plans for client client ${clientId}`);
       return results;
