@@ -22,6 +22,7 @@ vi.mock('@alga-psa/migration-connectors/csv', async (importOriginal) => {
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
   runWithTenant: vi.fn(async (_tenant: string, fn: () => unknown) => fn()),
+  withTransaction: vi.fn(async (_knex: unknown, fn: (trx: unknown) => unknown) => fn({})),
   tenantDb: vi.fn(() => ({
     table: vi.fn(() => ({ insert: hoisted.insert })),
   })),
@@ -142,7 +143,7 @@ describe('migration upload routes', () => {
     );
     const body = await response.json();
 
-    expect(response.status).toBe(201);
+    expect(response.status, JSON.stringify(body)).toBe(201);
     expect(body.state).toBe('needs_configuration');
     expect(JSON.stringify(body)).not.toContain('File type not allowed');
     expect(hoisted.insert).toHaveBeenCalledTimes(1);
@@ -152,7 +153,7 @@ describe('migration upload routes', () => {
     const { POST } = await import('@/app/api/migrations/spreadsheet/route');
     const csv = 'Name,Email\nJane Doe,jane@example.com\n';
     const response = await POST(spreadsheetRequest(csv));
-    expect(response.status).toBe(201);
+    expect(response.status, JSON.stringify(await response.clone().json())).toBe(201);
 
     const expected = spreadsheetImportNamespace(
       'tenant-1',

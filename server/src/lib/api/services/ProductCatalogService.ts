@@ -8,6 +8,7 @@ import {
   ProductCatalogCoreError,
 } from '@alga-psa/billing/lib/catalog/productCatalogCore';
 import { isServiceCatalogPricingError } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
+import { activateDuePriceBookItems } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { ListOptions } from '../controllers/types';
 import { publishServiceCatalogSearchEvent } from './ServiceCatalogService';
 import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
@@ -50,6 +51,7 @@ export class ProductCatalogService extends BaseService<IService> {
     const { knex } = await this.getKnex();
     const tenant = context.tenant;
     const db = tenantDb(knex, tenant);
+    await activateDuePriceBookItems(knex, tenant);
 
     const page = options.page ?? 1;
     const limit = options.limit ?? 25;

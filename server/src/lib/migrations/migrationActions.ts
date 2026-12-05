@@ -239,7 +239,7 @@ export async function saveMigrationConfiguration(
   if (!job) {
     throw new Error('Migration job not found');
   }
-  if (['queued', 'applying', 'completed', 'completed_with_errors'].includes(job.state)) {
+  if (!['needs_configuration', 'blocked', 'ready'].includes(String(job.state))) {
     throw new Error(`Configuration cannot change while the job is ${job.state}.`);
   }
 
@@ -258,7 +258,7 @@ export async function saveMigrationConfiguration(
     throw new Error('A price book cannot be attached through generic migration configuration. Upload a price book CSV to create its authoritative job identity.');
   }
 
-  await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
+  const updated = await db.table('migration_jobs').where({ migration_job_id: migrationJobId, state: job.state }).update({
     configuration: JSON.stringify(nextConfiguration),
     // Changing configuration invalidates any prior plan.
     state: 'needs_configuration',
@@ -268,6 +268,7 @@ export async function saveMigrationConfiguration(
     reviewed_impact_snapshot: null,
     updated_at: knex.fn.now(),
   });
+  if (Number(updated) === 0) throw new Error('The migration job changed while configuration was being saved. Reopen it and try again.');
 }
 
 export async function preflightMigrationJob(migrationJobId: string): Promise<PreflightResult> {
@@ -303,11 +304,13 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
         cancel_requested_at: null,
         error: null,
         updated_at: knex.fn.now(),
-      });
-    if (Number(reset) === 0) {
+      })
+      .returning('updated_at');
+    if (reset.length === 0) {
       throw new Error('The saved import changed while recovery was starting. Reopen its report and retry.');
     }
     job.state = 'needs_configuration';
+    job.updated_at = reset[0].updated_at;
   }
   // A job left in 'preflighting' by a crashed or killed request would otherwise
   // be un-preflightable forever, so a stale one may be re-run.
@@ -318,11 +321,14 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
     throw new Error(`Job in state ${job.state} cannot be preflighted.`);
   }
 
-  await db
+  const reserved = await db
     .table('migration_jobs')
-    .where({ migration_job_id: migrationJobId })
-    .update({ state: 'preflighting', updated_at: knex.fn.now() });
-
+    .where({ migration_job_id: migrationJobId, state: job.state })
+    .update({ state: 'preflighting', updated_at: knex.fn.now() })
+    .returning('updated_at');
+  if (reserved.length === 0) {
+    throw new Error('The migration job changed while preflight was starting. Reopen it and try again.');
+  }
   try {
     const planner = new MigrationPlanner(knex, tenant);
     return await planner.preflight(migrationJobId);
@@ -333,7 +339,7 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
     try {
       await db
         .table('migration_jobs')
-        .where({ migration_job_id: migrationJobId })
+        .where({ migration_job_id: migrationJobId, state: 'preflighting' })
         .update({ state: 'needs_configuration', preflighted_at: null, updated_at: knex.fn.now() });
     } catch (revertError) {
       console.error('[migrations] failed to revert job state after preflight failure', revertError);
@@ -362,17 +368,19 @@ export async function executeMigrationJob(migrationJobId: string, reviewedFinger
   if (job.price_book_id && ['failed', 'cancelled', 'completed_with_errors'].includes(String(job.state))) {
     throw new Error('Re-preview this unpublished price book before dispatching its retry.');
   }
+  const retryingOrdinaryAmp = !job.price_book_id
+    && ['failed', 'cancelled', 'completed_with_errors'].includes(String(job.state));
   const retryingPriceBook = Boolean(job.price_book_id) && (
     !job.price_book_published_at && ['failed', 'cancelled', 'completed_with_errors'].includes(String(job.state))
     && (unpublishedBook?.status === 'draft' || (unpublishedBook?.status === 'scheduled' && unpublishedBook.effective_date > new Date().toISOString().slice(0, 10)))
   );
-  if (job.state !== 'ready' && !retryingPriceBook) {
-    throw new Error('Only a ready job or a failed/cancelled price book job can run. Preflight it first.');
+  if (job.state !== 'ready' && !retryingPriceBook && !retryingOrdinaryAmp) {
+    throw new Error('Only a ready job or a retryable failed job can run. Preflight it first.');
   }
-  if (retryingPriceBook) {
+  if (retryingPriceBook || retryingOrdinaryAmp) {
     // The ledger and row outcomes are durable. A retry clears only the
     // terminal job marker; applied rows are skipped through their identity
-    // mappings and the finalizer can safely complete publication.
+    // mappings and the finalizer can safely complete the migration.
     const reset = await db.table('migration_jobs')
       .where({ migration_job_id: migrationJobId, state: job.state })
       .update({ state: 'ready', job_id: null, cancel_requested_at: null, error: null, updated_at: knex.fn.now() });

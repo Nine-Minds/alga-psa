@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BillingEngine } from '@alga-psa/billing/services';
+import { TaxService } from '@alga-psa/billing/services/taxService';
+import * as tenantCurrencyModule from '@alga-psa/billing/lib/catalog/tenantDefaultCurrency';
 
 // Step 5 of the charge-attribution chain reads the client's default billing
 // profile from the database. These suites mock knex, so the read is stubbed —
@@ -53,6 +55,7 @@ describe('BillingEngine unresolved reconciliation', () => {
   let billingEngine: BillingEngine;
 
   beforeEach(() => {
+    vi.restoreAllMocks();
     billingEngine = new BillingEngine();
     (billingEngine as any).tenant = 'tenant-1';
     vi.spyOn(billingEngine as any, 'getClientDefaultTaxRegionCode').mockResolvedValue(null);
@@ -228,5 +231,47 @@ describe('BillingEngine unresolved reconciliation', () => {
     ]);
     expect(timeSelectBuilder.update).not.toHaveBeenCalled();
     expect(usageSelectBuilder.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['tenant default differs from invoice currency', 'USD', 'CAD'],
+    ['tenant has no default currency', null, 'CAD'],
+  ])('calculates unresolved time and usage tax in the %s case', async (_label, _tenantCurrency, invoiceCurrency) => {
+    const clientsBuilder = buildSelectBuilder([{ client_id: 'client-1', tenant: 'tenant-1', is_tax_exempt: false, default_currency_code: 'CAD' }]);
+    const timeSelectBuilder = buildSelectBuilder([{
+      entry_id: 'te-tax-currency', service_id: 'svc-time', user_id: 'user-1',
+      start_time: new Date('2026-03-01T09:00:00.000Z'), end_time: new Date('2026-03-01T10:00:00.000Z'),
+      billable_duration: 60, hourly_rate: 17500, default_rate: 17500, custom_rate: null,
+      tax_rate_id: 'tax-time', service_name: 'Taxable time',
+    }]);
+    const usageSelectBuilder = buildSelectBuilder([{
+      usage_id: 'usage-tax-currency', service_id: 'svc-usage', quantity: 2,
+      usage_date: '2026-03-05', default_rate: 500, custom_rate: null,
+      tax_rate_id: 'tax-usage', service_name: 'Taxable usage',
+    }]);
+    (billingEngine as any).knex = vi.fn((table: string) => {
+      if (table === 'clients') return clientsBuilder;
+      if (table === 'time_entries') return timeSelectBuilder;
+      if (table === 'usage_tracking') return usageSelectBuilder;
+      throw new Error(`Unexpected table ${table}`);
+    });
+    (billingEngine as any).knex.fn = { now: vi.fn(() => 'NOW') };
+    (billingEngine as any).knex.raw = vi.fn((sql: string) => ({ sql }));
+    vi.spyOn(billingEngine as any, 'getEligibleContractLinesForServiceAtDate').mockResolvedValue([]);
+    vi.spyOn(billingEngine as any, 'getTaxInfoFromService').mockResolvedValue({ taxRegion: 'US-CA', isTaxable: true });
+    const tenantCurrencySpy = vi.spyOn(tenantCurrencyModule, 'getTenantDefaultCurrency').mockResolvedValue(_tenantCurrency);
+    const taxSpy = vi.spyOn(TaxService.prototype, 'calculateTax').mockResolvedValue({ taxRate: 10, taxAmount: 123 } as any);
+
+    const charges = await (billingEngine as any).calculateUnresolvedNonContractCharges(
+      'client-1', { startDate: '2026-03-01', endDate: '2026-04-01' },
+      { timeEntryIds: ['te-tax-currency'], usageRecordIds: ['usage-tax-currency'], invoiceCurrency },
+    );
+
+    expect(charges.map((charge: any) => [charge.type, charge.tax_rate, charge.tax_amount])).toEqual([
+      ['time', 10, 123], ['usage', 10, 123],
+    ]);
+    expect(taxSpy).toHaveBeenCalledTimes(2);
+    expect(taxSpy.mock.calls.map((call) => call[5])).toEqual(['CAD', 'CAD']);
+    expect(tenantCurrencySpy).not.toHaveBeenCalled();
   });
 });

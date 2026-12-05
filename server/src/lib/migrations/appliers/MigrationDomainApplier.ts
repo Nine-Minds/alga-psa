@@ -6,6 +6,8 @@ import { MIGRATION_PHASE_ORDER } from '../types';
 import { ApplierContext } from './context';
 import { ENTITY_APPLIERS } from './entityAppliers';
 import { loadCatalogAsOf, markPriceBookApplied, publishStagedPriceBookRates } from '@alga-psa/billing/lib/catalog/priceBooks';
+import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
+import { todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { previewCatalogPriceChanges } from '@alga-psa/billing/lib/catalog/previewCatalogPriceChanges';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
 import { featureFlags } from '@alga-psa/core/server';
@@ -160,7 +162,7 @@ export class MigrationDomainApplier {
         .forUpdate()
         .first('cancel_requested_at', 'reviewed_preview_fingerprint', 'reviewed_catalog_snapshot', 'reviewed_impact_snapshot');
       if (latestJob?.cancel_requested_at) return true;
-      await this.assertReviewedPriceBookOutcome(trx, migrationJobId, latestJob);
+      await this.assertReviewedPriceBookOutcome(trx, migrationJobId, latestJob, context.configuration);
       // Capture the complete staged item set before publication consumes it.
       // This is also the set whose prices commit atomically with activation.
       const pricedItems = new Set((await tx.table('catalog_price_book_staged_prices')
@@ -180,8 +182,14 @@ export class MigrationDomainApplier {
         if (!pricedItems.has(row.target_entity_id)) continue;
         const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload as Record<string, unknown>;
         const active = (payload as Record<string, unknown>)?.is_active;
+        const requestedActive = active === undefined || active === null ? true : ![false, 0, '0', 'false'].includes(active as any);
+        const effectiveDate = calendarDateFromSqlDate(priceBook.effectiveDate);
+        const deferred = effectiveDate > todayCalendarDate();
         await tx.table('service_catalog').where({ service_id: row.target_entity_id }).update({
-          is_active: active === undefined || active === null ? true : ![false, 0, '0', 'false'].includes(active as any),
+          is_active: deferred ? false : requestedActive,
+          available_from_price_book_id: deferred ? priceBook.priceBookId : null,
+          available_from: deferred ? effectiveDate : null,
+          available_requested_active: deferred ? requestedActive : null,
         });
       }
       await tx.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
@@ -193,16 +201,21 @@ export class MigrationDomainApplier {
   }
 
   /** Recheck the operator's catalog and contract outcome under the publication lock. */
-  private async assertReviewedPriceBookOutcome(trx: Knex.Transaction, migrationJobId: string, job: any): Promise<void> {
+  private async assertReviewedPriceBookOutcome(trx: Knex.Transaction, migrationJobId: string, job: any, configuration: unknown): Promise<void> {
     if (!job?.reviewed_preview_fingerprint || !job.reviewed_catalog_snapshot || !job.reviewed_impact_snapshot) {
-      // executeMigrationJob is the public dispatch boundary and refuses jobs
-      // without these snapshots. Direct applier calls are reserved for internal
-      // migration maintenance and predate price-book review metadata.
-      return;
+      throw new Error('This price book job has no complete reviewed publication snapshot. Re-run preview and Apply.');
     }
     const parse = (value: unknown): any => typeof value === 'string' ? JSON.parse(value) : value;
     const catalog = parse(job.reviewed_catalog_snapshot);
     const reviewedImpact = parse(job.reviewed_impact_snapshot);
+    const canonical = (value: any): any => Array.isArray(value)
+      ? value.map(canonical)
+      : value && typeof value === 'object'
+        ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])]))
+        : value;
+    if (JSON.stringify(canonical(catalog.configuration ?? null)) !== JSON.stringify(canonical(configuration ?? null))) {
+      throw new Error('Item creation options changed after review. Re-preview before publishing.');
+    }
     const effectiveDate = String(catalog.effectiveDate ?? '');
     if (!effectiveDate || !Array.isArray(catalog.changes)) {
       throw new Error('The saved price book review is incomplete. Run a fresh preview before publishing.');
@@ -251,7 +264,7 @@ export class MigrationDomainApplier {
       // the staged price to a different catalog item.
       const payload = typeof record.payload === 'string' ? JSON.parse(record.payload) : record.payload;
       const itemRef = payload?.product_package_record_id ?? payload?.service_package_record_id;
-      if (reviewed.outcome === 'create' && itemRef) {
+      if (reviewed.itemAction === 'create' && itemRef) {
         const entityType = payload?.product_package_record_id ? 'products' : 'services';
         const itemRecord = await tx.table('migration_staged_records')
           .where({ migration_job_id: migrationJobId, entity_type: entityType, package_record_id: itemRef })
@@ -273,10 +286,10 @@ export class MigrationDomainApplier {
       ? await previewCatalogPriceChanges(trx, this.tenant, catalog.changes, effectiveDate)
       : { willChange: [], custom: [], unreviewed: [], excluded: [], totalMonthlyDeltaByCurrency: {} };
     const normalized = (impact: any) => ({
-      willChange: (impact.willChange ?? []).map((row: any) => [row.key ?? row.contractLineId, row.currency, row.currentRateMinor ?? row.currentRateCents, row.newRateMinor ?? row.newRateCents, row.servicePeriodStart, row.servicePeriodEnd, row.reason]).sort((a: any[], b: any[]) => String(a[0]).localeCompare(String(b[0]))),
-      custom: (impact.custom ?? []).map((row: any) => [row.key ?? row.contractLineId, row.currency, row.currentRateMinor ?? row.currentRateCents, row.newRateMinor ?? row.newRateCents, row.servicePeriodStart, row.servicePeriodEnd, row.reason]).sort((a: any[], b: any[]) => String(a[0]).localeCompare(String(b[0]))),
-      unreviewed: (impact.unreviewed ?? []).map((row: any) => [row.key ?? row.contractLineId, row.currency, row.currentRateMinor ?? row.currentRateCents, row.newRateMinor ?? row.newRateCents, row.servicePeriodStart, row.servicePeriodEnd, row.reason]).sort((a: any[], b: any[]) => String(a[0]).localeCompare(String(b[0]))),
-      excluded: (impact.excluded ?? []).map((row: any) => [row.key ?? row.contractLineId, row.currency, row.currentRateMinor ?? row.currentRateCents, row.newRateMinor ?? row.newRateCents, row.servicePeriodStart, row.servicePeriodEnd, row.reason]).sort((a: any[], b: any[]) => String(a[0]).localeCompare(String(b[0]))),
+      willChange: (impact.willChange ?? []).map((row: any) => [row.key ?? row.contractLineId, row.currency, row.currentRateMinor ?? row.currentRateCents, row.newRateMinor ?? row.newRateCents, row.servicePeriodStart, row.servicePeriodEnd, row.reason, row.skippedInvoicedPeriods, row.rateImpacts]).sort((a: any[], b: any[]) => String(a[0]).localeCompare(String(b[0]))),
+      custom: (impact.custom ?? []).map((row: any) => [row.key ?? row.contractLineId, row.currency, row.currentRateMinor ?? row.currentRateCents, row.newRateMinor ?? row.newRateCents, row.servicePeriodStart, row.servicePeriodEnd, row.reason, row.skippedInvoicedPeriods, row.rateImpacts]).sort((a: any[], b: any[]) => String(a[0]).localeCompare(String(b[0]))),
+      unreviewed: (impact.unreviewed ?? []).map((row: any) => [row.key ?? row.contractLineId, row.currency, row.currentRateMinor ?? row.currentRateCents, row.newRateMinor ?? row.newRateCents, row.servicePeriodStart, row.servicePeriodEnd, row.reason, row.skippedInvoicedPeriods, row.rateImpacts]).sort((a: any[], b: any[]) => String(a[0]).localeCompare(String(b[0]))),
+      excluded: (impact.excluded ?? []).map((row: any) => [row.key ?? row.contractLineId, row.currency, row.currentRateMinor ?? row.currentRateCents, row.newRateMinor ?? row.newRateCents, row.servicePeriodStart, row.servicePeriodEnd, row.reason, row.skippedInvoicedPeriods, row.rateImpacts]).sort((a: any[], b: any[]) => String(a[0]).localeCompare(String(b[0]))),
       totalMonthlyDeltaByCurrency: impact.totalMonthlyDeltaByCurrency ?? {},
     });
     if (JSON.stringify(normalized(fresh)) !== JSON.stringify(normalized(reviewedImpact))) {

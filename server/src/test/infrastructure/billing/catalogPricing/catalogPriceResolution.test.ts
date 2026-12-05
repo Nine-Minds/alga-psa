@@ -352,7 +352,7 @@ describe('Catalog price resolution – fixed path', () => {
     });
   });
 
-  it('keeps an untagged rate unresolved in preview and billing when tenant currency is not configured', async () => {
+  it('shows an unresolved old amount and explicit proposed CAD amount when tenant currency is absent', async () => {
     await context.db('default_billing_settings')
       .where({ tenant: context.tenantId })
       .del();
@@ -396,15 +396,9 @@ describe('Catalog price resolution – fixed path', () => {
       [{ serviceId, currency: 'CAD', newRateCents: 1200 }],
       '2023-01-01',
     );
-    const excluded = preview.excluded.find((row) => row.contractLineId === contractLineId);
-    expect(excluded).toMatchObject({
-      currency: 'CAD',
-      currentRateCents: null,
-      newRateCents: null,
-      deltaCents: null,
-    });
-    expect(excluded?.reason).toMatch(/tenant default currency is not configured/i);
-    expect(preview.willChange.some((row) => row.contractLineId === contractLineId)).toBe(false);
+    const impact = [...preview.willChange, ...preview.unreviewed].find((row) => row.contractLineId === contractLineId);
+    expect(impact).toMatchObject({ currency: 'CAD', currentRateCents: null, newRateCents: 1200 });
+    expect(preview.excluded.some((row) => row.contractLineId === contractLineId)).toBe(false);
 
     const billingCycleId = await context.createEntity('client_billing_cycles', {
       client_id: context.clientId,
@@ -413,10 +407,18 @@ describe('Catalog price resolution – fixed path', () => {
       period_start_date: '2023-01-01',
       period_end_date: '2023-02-01',
     }, 'billing_cycle_id');
-    const invoice = await generateInvoiceForCycle(billingCycleId);
-    expect(invoice).toMatchObject({
-      messageKey: 'msp/invoicing:manualInvoices.errors.FIXED_LINE_RATE_UNRESOLVED',
+    await context.db('default_billing_settings').where({ tenant: context.tenantId }).del();
+    await context.db('client_billing_settings').insert({
+      tenant: context.tenantId,
+      client_id: context.clientId,
+      zero_dollar_invoice_handling: 'normal',
+      suppress_zero_dollar_invoices: false,
+      enable_credit_expiration: false,
     });
+    const book = await makeBook('Explicit CAD replaces unresolved legacy', '2023-01-01');
+    await stampPriceBook(serviceId, 1200, '2023-01-01', book, 'CAD');
+    const invoice = await generateInvoiceForCycle(billingCycleId);
+    expect(invoice).toMatchObject({ subtotal: 1200, currencyCode: 'CAD' });
   });
 
   it('previews and bills a custom CAD line when the tenant currency is not configured', async () => {
@@ -498,7 +500,7 @@ describe('Catalog price resolution – fixed path', () => {
     expect(invoice).toMatchObject({ subtotal: 3000, currencyCode: 'CAD' });
   });
 
-  it('keeps the missing-currency exclusion when a CAD line depends on the untagged legacy rate', async () => {
+  it('resolves the proposed CAD price independently when the legacy old rate is untagged', async () => {
     await context.db('default_billing_settings')
       .where({ tenant: context.tenantId })
       .del();
@@ -544,14 +546,9 @@ describe('Catalog price resolution – fixed path', () => {
       [{ serviceId, currency: 'CAD', newRateCents: 1200 }],
       '2023-01-01',
     );
-    const excluded = preview.excluded.find((row) => row.contractLineId === contractLineId);
-    expect(excluded).toMatchObject({
-      currentRateCents: null,
-      newRateCents: null,
-      deltaCents: null,
-    });
-    expect(excluded?.reason).toMatch(/tenant default currency is not configured/i);
-    expect(preview.willChange.some((row) => row.contractLineId === contractLineId)).toBe(false);
+    const impact = [...preview.willChange, ...preview.unreviewed].find((row) => row.contractLineId === contractLineId);
+    expect(impact).toMatchObject({ currentRateCents: null, newRateCents: 1200 });
+    expect(preview.excluded.some((row) => row.contractLineId === contractLineId)).toBe(false);
 
     const billingCycleId = await context.createEntity('client_billing_cycles', {
       client_id: context.clientId,
@@ -560,10 +557,10 @@ describe('Catalog price resolution – fixed path', () => {
       period_start_date: '2023-01-01',
       period_end_date: '2023-02-01',
     }, 'billing_cycle_id');
+    const book = await makeBook('First explicit CAD rate', '2023-01-01');
+    await stampPriceBook(serviceId, 1200, '2023-01-01', book, 'CAD');
     const invoice = await generateInvoiceForCycle(billingCycleId);
-    expect(invoice).toMatchObject({
-      messageKey: 'msp/invoicing:manualInvoices.errors.FIXED_LINE_RATE_UNRESOLVED',
-    });
+    expect(invoice).toMatchObject({ subtotal: 1200, currencyCode: 'CAD' });
   });
 
   async function seedCadOverrideMemberLine(
@@ -985,7 +982,7 @@ describe('Catalog price resolution – fixed path', () => {
     expect(preview.totalMonthlyDeltaByCurrency.CAD).toBe(400);
   });
 
-  it('uses the schedule as a bundle override only when its rate differs from the current line total', async () => {
+  it('keeps schedule ownership stable when the catalog total crosses the schedule equality boundary', async () => {
     const { contractLineId, memberServiceId } = await seedCadOverrideMemberLine(true, 'unit-service');
     await setLineProvenance(context, contractLineId, 'inherited');
     const bundleMember = await context.db('contract_line_services')
@@ -1011,7 +1008,7 @@ describe('Catalog price resolution – fixed path', () => {
 
     const preview = await previewCatalogPriceChanges(context.db, context.tenantId,
       [{ serviceId: memberServiceId, currency: 'CAD', newRateCents: 1200 }], '2023-02-01');
-    const beforeRow = preview.willChange.find((row) => row.contractLineId === contractLineId);
+    const beforeRow = [...preview.custom, ...preview.willChange].find((row) => row.contractLineId === contractLineId);
     const invoiceBeforeChange = await invoiceCycle('2023-01-01', '2023-02-01');
     await updateCatalogPrice(context, memberServiceId, {
       rateCents: 1200,
@@ -1020,11 +1017,11 @@ describe('Catalog price resolution – fixed path', () => {
     });
     const invoiceAfterChange = await invoiceCycle('2023-02-01', '2023-03-01');
 
-    expect(invoiceBeforeChange).toMatchObject({ subtotal: 1300, currencyCode: 'CAD' });
+    expect(invoiceBeforeChange).toMatchObject({ subtotal: 2100, currencyCode: 'CAD' });
     expect(invoiceAfterChange).toMatchObject({ subtotal: 2500, currencyCode: 'CAD' });
     expect(preview.excluded).toEqual([]);
-    expect(beforeRow).toMatchObject({ currentRateCents: 1300, newRateCents: 2500, deltaCents: 1200 });
-    expect(preview.totalMonthlyDeltaByCurrency.CAD).toBe(1200);
+    expect(beforeRow).toMatchObject({ currentRateCents: 2100, newRateCents: 2500, deltaCents: 400 });
+    expect(preview.totalMonthlyDeltaByCurrency.CAD).toBe(400);
   });
 
   it('excludes separately billed products from the scheduled fixed-service base', async () => {
@@ -1053,7 +1050,7 @@ describe('Catalog price resolution – fixed path', () => {
 
     const preview = await previewCatalogPriceChanges(context.db, context.tenantId,
       [{ serviceId: memberServiceId, currency: 'CAD', newRateCents: 1200 }], '2023-02-01');
-    const beforeRow = preview.willChange.find((row) => row.contractLineId === contractLineId);
+    const beforeRow = [...preview.custom, ...preview.willChange, ...preview.unreviewed].find((row) => row.contractLineId === contractLineId);
     const invoiceBeforeChange = await invoiceCycle('2023-01-01', '2023-02-01');
     await updateCatalogPrice(context, memberServiceId, {
       rateCents: 1200,
@@ -1108,12 +1105,14 @@ describe('Catalog price resolution – fixed path', () => {
     });
     const invoiceAfterChange = await invoiceCycle('2023-02-01', '2023-03-01');
 
-    expect(invoiceBeforeChange).toMatchObject({ subtotal: 1200, currencyCode: 'CAD' });
+    expect(invoiceBeforeChange).toMatchObject({ subtotal: 2000, currencyCode: 'CAD' });
     expect(invoiceAfterChange).toMatchObject({ subtotal: 2000, currencyCode: 'CAD' });
     expect(preview.excluded).toEqual([]);
-    expect(preview.custom.some((row) => row.contractLineId === contractLineId)).toBe(false);
-    expect(beforeRow).toMatchObject({ currentRateCents: 1200, newRateCents: 2000, deltaCents: 800 });
-    expect(preview.totalMonthlyDeltaByCurrency.CAD).toBe(800);
+    // The schedule owns the bundle and the unit override owns this member, so
+    // the catalog proposal has no effect and must not be reported as a delta.
+    expect(beforeRow).toBeUndefined();
+    expect(preview.custom.some((row) => row.contractLineId === contractLineId)).toBe(true);
+    expect(preview.totalMonthlyDeltaByCurrency.CAD ?? 0).toBe(0);
   });
 
   it('uses an effective override seat rate when comparing the scheduled fixed-service base', async () => {
@@ -2809,12 +2808,12 @@ describe('Catalog price resolution – fixed path', () => {
     expect('permissionError' in result).toBe(true);
   }, 30000);
 
-  async function stampPriceBook(serviceId: string, rate: number, effectiveDate: string, bookId: string) {
+  async function stampPriceBook(serviceId: string, rate: number, effectiveDate: string, bookId: string, currency = 'USD') {
     await context.db('service_prices').insert({
       tenant: context.tenantId,
       price_id: uuidv4(),
       service_id: serviceId,
-      currency_code: 'USD',
+      currency_code: currency,
       rate,
       effective_date: effectiveDate,
       display_order: 0,
@@ -3001,7 +3000,7 @@ describe('Catalog price resolution – fixed path', () => {
     const overrideConfig = await context.db('contract_line_service_configuration')
       .where({ tenant: context.tenantId, contract_line_id: override.contractLineId, service_id: overrideService }).first('config_id');
     await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: override.contractLineId }).update({ contract_line_type: 'Hourly' });
-    await context.db('contract_line_service_configuration').where({ tenant: context.tenantId, config_id: overrideConfig.config_id }).update({ configuration_type: 'Hourly', custom_rate: null });
+    await context.db('contract_line_service_configuration').where({ tenant: context.tenantId, config_id: overrideConfig.config_id }).update({ configuration_type: 'Hourly', custom_rate: 15000 });
     await context.db('contract_line_service_hourly_configs').insert({ tenant: context.tenantId, config_id: overrideConfig.config_id, hourly_rate: 17500, minimum_billable_time: 0, round_up_to_nearest: 0 });
     await context.db('contract_line_service_hourly_config').insert({ tenant: context.tenantId, config_id: overrideConfig.config_id, minimum_billable_time: 0, round_up_to_nearest: 0 });
     await context.db('time_entries').insert({
@@ -3051,7 +3050,7 @@ describe('Catalog price resolution – fixed path', () => {
     if (!hourlyImpact || !usageImpact) throw new Error(`metered preview: ${JSON.stringify(preview)}`);
     expect(hourlyImpact?.rateImpacts).toEqual([{ serviceId: hourlyService, rateUnit: 'hour', currentRateCents: 10000, newRateCents: 12000, rateSource: 'catalog rate', userTypeRates: [{ userType: 'technician', rateCents: 16000 }] }]);
     expect(usageImpact?.rateImpacts).toEqual([{ serviceId: usageService, rateUnit: 'unit', currentRateCents: 200, newRateCents: 300, rateSource: 'catalog rate' }]);
-    expect(hourlyImpact?.reason).toContain('Activity quantity is not yet available');
+    expect(hourlyImpact?.reason).toContain('No invoice amount is estimated because activity quantities are applied during invoice generation');
     expect(usageImpact?.reason).toContain('2023-02-01 through 2023-03-01');
     const overrideImpact = preview.custom.find((row) => row.contractLineId === override.contractLineId);
     expect(overrideImpact?.rateImpacts).toEqual([{ serviceId: overrideService, rateUnit: 'hour', currentRateCents: 17500, newRateCents: 17500, rateSource: 'contract override' }]);

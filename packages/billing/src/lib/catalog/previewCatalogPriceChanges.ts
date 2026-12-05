@@ -42,7 +42,6 @@ import {
 import { isPeriodAlreadyInvoiced, type InvoicedPeriod } from '../billing/pricing/isPeriodAlreadyInvoiced';
 import {
   isFixedLineUnpriceable,
-  isFixedChargeRateOverride,
   resolveFixedPlanLevelBaseRate,
   type FixedPlanServiceRow,
 } from '../billing/compute/computeFixedCharges';
@@ -70,6 +69,8 @@ export interface CatalogPriceChangePreviewRow {
   reason: string | null;
   /** Metered services report per-unit rate changes separately from fixed fees. */
   rateImpacts?: Array<{ serviceId: string; rateUnit: 'hour' | 'unit'; currentRateCents: number | null; newRateCents: number | null; rateSource?: string; userTypeRates?: Array<{ userType: string; rateCents: number }>; tierRates?: Array<{ minQuantity: number; maxQuantity: number | null; rateCents: number }> }>;
+  /** Earlier periods already invoiced before the first unbilled period shown. */
+  skippedInvoicedPeriods?: InvoicedPeriod[];
   /** The changed services this line uses (one entry per service whose change reached the line's currency). */
   serviceIds: string[];
 }
@@ -141,6 +142,7 @@ function candidateServicePeriods(
     return periods
       .map((candidate) => ({ start: candidate.start.slice(0, 10), end: candidate.end.slice(0, 10) }))
       .filter((candidate) => candidate.start >= effectiveDate)
+      .filter((candidate) => !bundle.assignmentStartDate || candidate.start >= bundle.assignmentStartDate)
       .filter((candidate) => !bundle.assignmentEndDate || candidate.start < bundle.assignmentEndDate);
   }
   const cadence = normalizeCadenceBillingCycle(bundle.billingFrequency);
@@ -163,6 +165,7 @@ function candidateServicePeriods(
   return periods
     .map((candidate) => ({ start: candidate.start.slice(0, 10), end: candidate.end.slice(0, 10) }))
     .filter((candidate) => candidate.start >= effectiveDate)
+    .filter((candidate) => !bundle.assignmentStartDate || candidate.start >= bundle.assignmentStartDate)
     .filter((candidate) => !bundle.assignmentEndDate || candidate.start < bundle.assignmentEndDate);
 }
 
@@ -295,51 +298,10 @@ function resolveInvoiceAlignedLineRate(
       })
     : 0;
   const invoiceBundleFeeCents = invoiceBundleFee === null ? null : Math.round(invoiceBundleFee * 100);
-  // Billing compares a schedule against the resolved base rate for the whole
-  // line (including unit members). If equal, the schedule is not an override;
-  // adding it to the bundle fee would double count that line total.
-  const periodResolverInput = toResolverInput({ ...bundle, catalogPrices }, period);
-  const invoicePlanServices: FixedPlanServiceRow[] = fixedServiceMembers.map((service) => {
-    const resolvedCatalogRate = catalogMemberRates.get(service.config_id);
-    const periodRate = resolveMemberRate(periodResolverInput, service);
-    // Invoicing selects a period-effective unit revision before comparing a
-    // schedule with the fixed-service base. Without a revision, the schedule
-    // base still uses the catalog input (configuration overrides affect the
-    // billed seat charge, but do not erase the catalog dependency).
-    const effectiveQuantity = resolveEffectiveMemberQuantity(periodResolverInput, service);
-    const catalogRate = resolvedCatalogRate?.source === 'catalog' || resolvedCatalogRate?.source === 'catalog_legacy'
-      ? resolvedCatalogRate.rateCents
-      : null;
-    return {
-      service_id: service.service_id,
-      service_name: service.service_id,
-      default_rate: resolvedCatalogRate?.source === 'catalog_legacy' ? catalogRate : null,
-      currency_rate: catalogRate,
-      tax_rate_id: null,
-      config_id: service.config_id,
-      service_quantity: service.service_quantity,
-      configuration_quantity: effectiveQuantity,
-      service_base_rate: periodRate.source === 'unit_revision'
-        ? periodRate.rateCents
-        : service.service_base_rate ?? null,
-      base_rate_basis: periodRate.source === 'unit_revision'
-        ? periodRate.basis
-        : service.base_rate_basis,
-      pricing_basis: service.pricing_basis,
-    };
-  });
-  const invoiceLineBaseRate = resolveFixedPlanLevelBaseRate({
-    clientContractLine: { custom_rate: invoiceLineCustomRate },
-    contractLineDetails: { contract_line_type: 'Fixed', custom_rate: bundle.line.custom_rate },
-    planServices: invoicePlanServices,
-  });
-  const invoiceLineBaseRateCents = invoiceLineBaseRate === null
-    ? null
-    : Math.round(invoiceLineBaseRate * 100);
   const scheduleRate = bundleResolution?.line.source === 'pricing_schedule'
     ? bundleResolution.line.rateCents
     : null;
-  const scheduleOverridesLine = isFixedChargeRateOverride(invoiceLineBaseRateCents, scheduleRate);
+  const scheduleOverridesLine = scheduleRate !== null;
   // Billing validates that the base fee resolves before applying a schedule.
   // Once validated, an active schedule is the fee charged for this period.
   const bundleRate = bundleServices.length === 0
@@ -545,14 +507,18 @@ export async function previewCatalogPriceChanges(
   for (const bundle of bundles.values()) {
     const eligibleMaterialized = (materializedPeriodsByLine.get(bundle.contractLineId) ?? [])
       .filter((candidate) => candidate.start >= effectiveDate)
+      .filter((candidate) => !bundle.assignmentStartDate || candidate.start >= bundle.assignmentStartDate)
       .filter((candidate) => !bundle.assignmentEndDate || candidate.start < bundle.assignmentEndDate);
     const materializedKeys = new Set(eligibleMaterialized.map((candidate) => `${candidate.start}/${candidate.end}`));
     const generated = candidateServicePeriods(bundle, tenant, effectiveDate)
       .filter((candidate) => !materializedKeys.has(`${candidate.start}/${candidate.end}`));
     const candidates = [...eligibleMaterialized, ...generated].sort((a, b) => a.start.localeCompare(b.start));
     let periodForLine: InvoicedPeriod | undefined;
+    const skippedInvoicedPeriods: InvoicedPeriod[] = [];
     for (const candidate of candidates) {
-      if (!(await isPeriodAlreadyInvoiced(trx, tenant, bundle.contractLineId, candidate))) {
+      if (await isPeriodAlreadyInvoiced(trx, tenant, bundle.contractLineId, candidate)) {
+        skippedInvoicedPeriods.push(candidate);
+      } else {
         periodForLine = candidate;
         break;
       }
@@ -574,6 +540,7 @@ export async function previewCatalogPriceChanges(
       provenance,
       servicePeriodStart: periodForLine?.start ?? effectiveDate,
       servicePeriodEnd: periodForLine?.end ?? addOneMonth(effectiveDate),
+      ...(skippedInvoicedPeriods.length > 0 ? { skippedInvoicedPeriods } : {}),
       serviceIds: applicable.length > 0 ? [...new Set(applicable.map((change) => change.serviceId))] : lineServiceIds,
     };
     const exclude = (reason: string, currentRateCents: number | null = null, newRateCents: number | null = null) => excluded.push({
@@ -618,23 +585,9 @@ export async function previewCatalogPriceChanges(
     // every member that remains part of the resolved line total.
     const bundleOverrideApplies = bundleServices.length > 0 &&
       (current.line.source === 'line_override' || current.line.source === 'pricing_schedule');
-    const legacyDependentMembers = bundleOverrideApplies ? separateServices : bundle.planServices;
-    const unresolvedLegacyDefault =
-      !bundle.tenantDefaultCurrency &&
-      applicable.some((change) =>
-        legacyDependentMembers.some((member) =>
-          member.service_id === change.serviceId &&
-          !(isSeparatelyPricedMember(member) && resolveEffectiveMemberQuantity(resolverInput, member) === 0) &&
-          toCents(member.default_rate) !== null &&
-          current.perService.get(member.config_id)?.rateCents === null,
-        ),
-      );
-    if (unresolvedLegacyDefault) {
-      exclude(
-        `Tenant default currency is not configured, so the untagged legacy catalog rate cannot be resolved for ${bundle.currency}. Configure the tenant default currency before previewing this change.`,
-      );
-      continue;
-    }
+    // Resolve old and proposed prices independently. A legacy amount with no
+    // resolvable currency may be unknown before publication while the new,
+    // explicitly tagged row is billable in the contract currency.
     const catalogPrices = applicable.reduce(
       (prices, change) => withNewPrice(prices, change.serviceId, change.currency, change.newRateCents, effectiveDate),
       bundle.catalogPrices,
@@ -662,10 +615,10 @@ export async function previewCatalogPriceChanges(
         if (!member) return [];
         const userTypeRates = isHourly ? member.user_type_rates ?? [] : [];
         const tierRates = isUsage && member.usage_tiered === true ? member.usage_tiers ?? [] : [];
-        const configuredRate = Number(member.configuration_custom_rate) > 0
-          ? Number(member.configuration_custom_rate)
-          : isHourly && Number(member.hourly_rate) > 0
-            ? Number(member.hourly_rate)
+        const configuredRate = isHourly && Number(member.hourly_rate) > 0
+          ? Number(member.hourly_rate)
+          : Number(member.configuration_custom_rate) > 0
+            ? Number(member.configuration_custom_rate)
             : null;
         const configuredOverride = configuredRate !== null || tierRates.length > 0;
         if (configuredOverride) {
@@ -711,7 +664,7 @@ export async function previewCatalogPriceChanges(
           newRateCents: null,
           deltaCents: null,
           rateImpacts,
-          reason: `${isHourly ? 'Hourly' : 'Usage'} rate impact for ${affectedNames.join(', ')}. Activity quantity is not yet available, so no monthly amount is estimated. Service period: ${periodForLine.start} through ${periodForLine.end}.`,
+          reason: `${isHourly ? 'Hourly' : 'Usage'} rate impact for ${affectedNames.join(', ')}. No invoice amount is estimated because activity quantities are applied during invoice generation. Service period: ${periodForLine.start} through ${periodForLine.end}.`,
         };
         willChange.push(impact);
       }

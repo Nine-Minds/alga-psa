@@ -38,6 +38,7 @@ interface Props {
   onClose: () => void;
   /** Called after an apply so the list of price books refreshes. */
   onApplied: () => void;
+  savedJobId?: string | null;
 }
 
 const TARGET_KEYS = ['item_kind', 'item_ref', 'sku', 'name', 'service_type', 'price', 'currency', 'cost', 'cost_currency', 'unit_of_measure', 'description', 'category', 'is_active'] as const;
@@ -54,7 +55,7 @@ const nextMonthBoundary = (): Date => {
   return new Date(now.getFullYear(), now.getMonth() + 1, 1);
 };
 
-export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Props): React.JSX.Element {
+export default function PriceBookImportDialog({ isOpen, onClose, onApplied, savedJobId = null }: Props): React.JSX.Element {
   const { t } = useTranslation('msp/billing-settings');
   const format = useCurrencyFormat();
 
@@ -76,15 +77,19 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
   const [billingMethod, setBillingMethod] = React.useState<'fixed' | 'hourly' | 'usage'>('fixed');
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const responseGeneration = React.useRef(0);
 
   React.useEffect(() => {
     if (!isOpen) return;
+    const generation = ++responseGeneration.current;
     void getTenantDefaultCurrencyCode().then((code) => {
+      if (generation !== responseGeneration.current) return;
       if (typeof code === 'string') { setTenantCurrency(code); setCurrency((current) => current || code); }
     });
   }, [isOpen]);
 
   const reset = () => {
+    responseGeneration.current += 1;
     setStep('upload'); setFile(null); setName(''); setHeaders([]); setSampleRows([]); setMapping({});
     setJobId(null); setPreview(null); setReport(null); setError(null); setOutcomeFilter('all');
     setEffectiveDate(nextMonthBoundary());
@@ -109,20 +114,24 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
 
   const inspect = async () => {
     if (!file) return;
+    const generation = ++responseGeneration.current;
     setBusy(true); setError(null);
     try {
       const response = await fetch('/api/migrations/spreadsheet/inspect', { method: 'POST', headers: headerFor(), body: file });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? 'AMP_SPREADSHEET_FAILED');
+      if (generation !== responseGeneration.current) return;
       setHeaders(body.headers); setSampleRows(body.sampleRows); setMapping(body.mapping);
       setStep('map');
     } catch {
+      if (generation !== responseGeneration.current) return;
       setError(t('priceBooks.import.errors.unreadable', { defaultValue: 'That file could not be read. Check that it is a CSV or XLSX file with a header row.' }));
-    } finally { setBusy(false); }
+    } finally { if (generation === responseGeneration.current) setBusy(false); }
   };
 
   const upload = async () => {
     if (!file) return;
+    const generation = ++responseGeneration.current;
     setBusy(true); setError(null);
     try {
       const response = await fetch('/api/migrations/spreadsheet', {
@@ -138,29 +147,43 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.message ?? body.error ?? 'AMP_SPREADSHEET_FAILED');
+      if (generation !== responseGeneration.current) return;
       setJobId(body.migrationJobId);
-      await loadPreview(body.migrationJobId);
+      await loadPreview(body.migrationJobId, false, generation);
     } catch (caught) {
+      if (generation !== responseGeneration.current) return;
       setError(caught instanceof Error ? caught.message : String(caught));
-    } finally { setBusy(false); }
+    } finally { if (generation === responseGeneration.current) setBusy(false); }
   };
 
-  const loadPreview = async (id: string, resume = false) => {
+  const loadPreview = async (id: string, resume = false, expectedGeneration = responseGeneration.current) => {
     // Upload identity may resolve to an already completed job. Show its
     // persisted report without sending a terminal job back through preflight.
     const persisted = await getPriceBookImportReport(id);
+    if (expectedGeneration !== responseGeneration.current) return;
     if (!('error' in persisted)) {
       if (!resume && ['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(persisted.jobState)) {
         setReport(persisted); setStep('result'); onApplied(); return;
       }
       if (['queued', 'applying'].includes(persisted.jobState)) {
-        setStep('applying'); await recover(id); return;
+        setStep('applying'); await recover(id, expectedGeneration); return;
       }
     }
     const result = await previewPriceBookImport(id);
+    if (expectedGeneration !== responseGeneration.current) return;
     if ('error' in result) { setError(result.error); return; }
     setPreview(result); setStep('preview');
   };
+
+  React.useEffect(() => {
+    if (isOpen && savedJobId) {
+      const generation = ++responseGeneration.current;
+      setJobId(savedJobId);
+      void loadPreview(savedJobId, false, generation);
+    }
+  // A changed saved job is a new dialog request; loadPreview guards old replies.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, savedJobId]);
 
   const needsServiceConfig = Boolean(preview?.issues.some((issue) => issue.code.startsWith('CONFIG_SERVICE_') || issue.code === 'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED'));
   // LEVERAGE: pattern migration-config-issue — the dialog re-derives which preflight codes are "service config"; the planner could tag them.
@@ -172,18 +195,22 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
 
   const saveConfigAndRefresh = async () => {
     if (!jobId) return;
+    const generation = responseGeneration.current;
     setBusy(true); setError(null);
     const saved = await updatePriceBookJobConfiguration(jobId, { services: { serviceTypeId, billingMethod }, products: { serviceTypeId } });
-    if ('error' in saved) setError(saved.error); else await loadPreview(jobId);
-    setBusy(false);
+    if (generation !== responseGeneration.current) return;
+    if ('error' in saved) setError(saved.error); else await loadPreview(jobId, false, generation);
+    if (generation === responseGeneration.current) setBusy(false);
   };
 
   const apply = async () => {
     if (!jobId) return;
+    const generation = responseGeneration.current;
     const returningToResult = step === 'result';
     setBusy(true); setError(null); setStep('applying');
     try {
       const queued = await applyPriceBookImport(jobId, preview?.previewFingerprint);
+      if (generation !== responseGeneration.current) return;
       if ('error' in queued) {
         setError(queued.error);
         setStep(returningToResult ? 'result' : 'preview');
@@ -194,6 +221,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
       for (let attempt = 0; attempt < 120; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, 1500));
         const current = await getPriceBookImportReport(jobId);
+        if (generation !== responseGeneration.current) return;
         if ('error' in current) continue;
         if (['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(current.jobState)) {
           setReport(current); setStep('result'); onApplied(); return;
@@ -204,15 +232,16 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
       // A thrown server action (e.g. the job runner is unavailable) must not leave the dialog on "Applying…".
       setError(t('priceBooks.import.errors.applyFailed', { defaultValue: 'The request did not return a final status. Some import work may have been saved. Reopen the report or retry this job to check its persisted status.' }));
       setStep(returningToResult ? 'result' : 'preview');
-    } finally { setBusy(false); }
+    } finally { if (generation === responseGeneration.current) setBusy(false); }
   };
 
-  const recover = async (recoverJobId: string | null = jobId) => {
+  const recover = async (recoverJobId: string | null = jobId, expectedGeneration = responseGeneration.current) => {
     if (!recoverJobId) return;
     setBusy(true);
     try {
       for (let attempt = 0; attempt < 120; attempt += 1) {
         const persisted = await getPriceBookImportReport(recoverJobId);
+        if (expectedGeneration !== responseGeneration.current) return;
         if ('error' in persisted) { setError(persisted.error); return; }
         if (['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(persisted.jobState)) {
           setReport(persisted); setStep('result'); onApplied(); return;
@@ -254,6 +283,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
     { title: t('priceBooks.import.preview.columns.row', { defaultValue: 'Row' }), dataIndex: 'sourceRow', width: '64px', minWidth: '56px' },
     { title: t('priceBooks.import.preview.columns.item', { defaultValue: 'Item' }), dataIndex: 'itemName', width: '220px', minWidth: '140px', render: (value: string | null) => value ?? '—' },
     { title: t('priceBooks.import.preview.columns.kind', { defaultValue: 'Kind' }), dataIndex: 'itemKind', width: '96px', minWidth: '72px', render: (value: string | null) => value ? t(`priceBooks.import.kind.${value}`, { defaultValue: value }) : '—' },
+    { title: t('priceBooks.import.preview.columns.itemAction', { defaultValue: 'Item action' }), dataIndex: 'itemAction', width: '120px', minWidth: '96px', render: (value: string | null) => value ? t(`priceBooks.import.itemAction.${value}`, { defaultValue: value }) : '—' },
     { title: t('priceBooks.import.preview.columns.currency', { defaultValue: 'Currency' }), dataIndex: 'currency', width: '96px', minWidth: '72px', render: (value: string | null) => value ?? '—' },
     { title: t('priceBooks.import.preview.columns.current', { defaultValue: 'Current price' }), dataIndex: 'currentRateMinor', id: 'current', width: '120px', minWidth: '96px', render: (_: number | null, row: PriceBookPreviewRow) => money(row.currentRateMinor, row.currency) },
     { title: t('priceBooks.import.preview.columns.new', { defaultValue: 'New price' }), dataIndex: 'newRateMinor', id: 'new', width: '120px', minWidth: '96px', render: (_: number | null, row: PriceBookPreviewRow) => money(row.newRateMinor, row.currency) },
@@ -292,7 +322,9 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied }: Pr
         {impact.tierRates?.map((tier) => <div className="pl-2 text-xs text-gray-500" key={`${impact.serviceName}:${tier.minQuantity}`}>
           {tier.minQuantity}–{tier.maxQuantity ?? '∞'} units: {money(tier.rateMinor, row.currency)} / unit (configured tier)
         </div>)}
-      </div>)}<div className="text-xs text-gray-500">{row.reason}</div></div>
+      </div>)}<div className="text-xs text-gray-500">{row.reason}</div>
+        {row.skippedInvoicedPeriods?.map((period) => <div className="text-xs text-gray-500" key={`${period.start}/${period.end}`}>Already invoiced: {period.start} – {period.end}</div>)}
+      </div>
       : `${money(row.currentRateMinor, row.currency)} → ${money(row.newRateMinor, row.currency)}${row.currentRateMinor === null && row.newRateMinor === null ? ` (${row.reason ?? '—'})` : ''}` },
   ];
 

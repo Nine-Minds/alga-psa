@@ -89,6 +89,34 @@ export async function getActivePriceBook(
   return row ? normalize(row) : null;
 }
 
+/** Make future-book-created items visible on the date their rates take effect. */
+export async function activateDuePriceBookItems(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  today: string = todayCalendarDate(),
+): Promise<number> {
+  const db = tenantDb(trx, tenant);
+  const due = await db.table('service_catalog as sc')
+    .join('catalog_price_books as book', function join() {
+      this.on('book.tenant', '=', 'sc.tenant').andOn('book.price_book_id', '=', 'sc.available_from_price_book_id');
+    })
+    .where('sc.tenant', tenant)
+    .where('sc.available_from', '<=', today)
+    .whereIn('book.status', ['scheduled', 'superseded'])
+    .select('sc.service_id', 'sc.available_requested_active');
+  for (const item of due as Array<{ service_id: string; available_requested_active: boolean | null }>) {
+    await db.table('service_catalog').where({ service_id: item.service_id, tenant })
+      .whereNotNull('available_from_price_book_id')
+      .update({
+        is_active: item.available_requested_active === true,
+        available_from_price_book_id: null,
+        available_from: null,
+        available_requested_active: null,
+      });
+  }
+  return due.length;
+}
+
 export async function getPriceBook(
   trx: Knex | Knex.Transaction,
   tenant: string,
@@ -443,6 +471,8 @@ export async function discardDraftPriceBook(
     throw new ServiceCatalogPricingError(['Only a draft price book can be discarded. Withdraw a scheduled one instead.']);
   }
   const db = tenantDb(trx, tenant);
+  await db.table('service_catalog').where({ tenant, available_from_price_book_id: priceBookId })
+    .update({ is_active: false, available_from_price_book_id: null, available_from: null, available_requested_active: null });
   // A failed or interrupted import can have staged effective rows attached to
   // a still-draft book. They were never billing-visible and must not reserve
   // unique (service, currency, date) keys after the operator discards it.
@@ -499,6 +529,8 @@ export async function withdrawScheduledPriceBook(
     ]);
   }
   const db = tenantDb(trx, tenant);
+  await db.table('service_catalog').where({ tenant, available_from_price_book_id: priceBookId })
+    .update({ is_active: false, available_from_price_book_id: null, available_from: null, available_requested_active: null });
   await db.table('catalog_price_book_staged_prices').where({ price_book_id: priceBookId }).del();
   const removedPrices = Number(
     await db.table('service_prices').where({ price_book_id: priceBookId }).where('effective_date', '>', today).del(),
@@ -532,11 +564,9 @@ export async function loadCatalogAsOf(
   const db = tenantDb(trx, tenant);
   const tenantDefault = await db.table('default_billing_settings').first('default_currency_code');
   const legacyCurrency = String(tenantDefault?.default_currency_code ?? '').trim().toUpperCase();
-  // service_catalog has no creation timestamp. The durable outcome ledger is
-  // the source of truth for when an item first existed, regardless of which
-  // AMP workflow created it. Keep that existence decision separate from the
-  // narrower pricebook provenance used to identify provisional default_rate
-  // mirrors below.
+  // service_catalog.created_at is the authoritative existence date for
+  // ordinary catalog items. The durable outcome ledger fills gaps for older
+  // AMP records and preserves their original creation time across retries.
   const catalogCreationOutcomes = await db.tenantJoin(
     db.table('migration_record_outcomes as outcome'), 'migration_jobs as job',
     'outcome.migration_job_id', 'job.migration_job_id',
@@ -551,6 +581,14 @@ export async function loadCatalogAsOf(
     const serviceId = String(row.target_entity_id);
     // Creation is a timestamp, so derive its calendar day in UTC, matching
     // billing's convention for effective-date timestamps.
+    const createdDate = new Date(row.created_at).toISOString().slice(0, 10);
+    const priorDate = createdDatesByItem.get(serviceId);
+    if (!priorDate || createdDate < priorDate) createdDatesByItem.set(serviceId, createdDate);
+  }
+  const catalogItems = await db.table('service_catalog').where({ tenant }).select('service_id', 'created_at');
+  for (const row of catalogItems as any[]) {
+    if (!row.created_at) continue;
+    const serviceId = String(row.service_id);
     const createdDate = new Date(row.created_at).toISOString().slice(0, 10);
     const priorDate = createdDatesByItem.get(serviceId);
     if (!priorDate || createdDate < priorDate) createdDatesByItem.set(serviceId, createdDate);

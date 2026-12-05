@@ -152,17 +152,22 @@ export function resolveCatalogItemKey(
       return { outcome: 'create', kind: 'product', createKey: createKeyFor('product', null, name), warnings };
     }
 
-    // Service: SKU first, then the name. Neither is unique, so more than one match is ambiguous.
-    if (sku) {
-      const bySku = narrowByType(index.servicesBySku.get(sku) ?? [], row.serviceTypeName);
-      if (bySku.length === 1) return { outcome: 'matched', item: bySku[0], by: 'service_sku', warnings };
-      if (bySku.length > 1) return { outcome: 'ambiguous', by: 'service_sku', candidates: bySku };
+    // A unique SKU and a unique name are both strong keys. If they identify
+    // different services, do not silently let SKU precedence discard the name.
+    const bySku = sku ? narrowByType(index.servicesBySku.get(sku) ?? [], row.serviceTypeName) : [];
+    const byName = name ? narrowByType(index.servicesByName.get(name) ?? [], row.serviceTypeName) : [];
+    if (bySku.length === 1 && byName.length === 1 && bySku[0].serviceId !== byName[0].serviceId) {
+      return {
+        outcome: 'conflict',
+        keys: ['service_sku', 'service_name'],
+        items: [bySku[0], byName[0]],
+        reason: `SKU ${sku} and service name "${row.name}" identify different services.`,
+      };
     }
-    if (name) {
-      const byName = narrowByType(index.servicesByName.get(name) ?? [], row.serviceTypeName);
-      if (byName.length === 1) return { outcome: 'matched', item: byName[0], by: 'service_name', warnings };
-      if (byName.length > 1) return { outcome: 'ambiguous', by: 'service_name', candidates: byName };
-    }
+    if (bySku.length === 1) return { outcome: 'matched', item: bySku[0], by: 'service_sku', warnings };
+    if (bySku.length > 1) return { outcome: 'ambiguous', by: 'service_sku', candidates: bySku };
+    if (byName.length === 1) return { outcome: 'matched', item: byName[0], by: 'service_name', warnings };
+    if (byName.length > 1) return { outcome: 'ambiguous', by: 'service_name', candidates: byName };
     if (!options.allowCreate || !name) {
       return { outcome: 'unmatched', reason: name ? 'No service matches this name.' : 'No service matches this SKU.' };
     }

@@ -81,6 +81,8 @@ export class MigrationReportService {
         oldRateMinor: planned?.currentRateMinor ?? null,
         newRateMinor: payload.rate_minor ?? null,
         message: null,
+        published: false,
+        ...(planned?.itemAction ? { itemAction: planned.itemAction } : {}),
       };
       const outcome = latest.get(record.migration_staged_record_id);
       if (outcome) {
@@ -113,9 +115,14 @@ export class MigrationReportService {
             currency: detail.currency ?? base.currency,
             itemName: detail.itemName ?? base.itemName,
             itemKind: detail.itemKind ?? base.itemKind,
+            itemAction: planned?.itemAction ?? base.itemAction,
             oldRateMinor: detail.oldRateMinor ?? planned?.currentRateMinor ?? null,
             newRateMinor: detail.newRateMinor ?? base.newRateMinor,
-            message: detail.message ?? null,
+            message: planned?.itemAction === 'create' && base.newRateMinor == null
+              ? 'Item created; no price written.'
+              : planned?.itemAction === 'match' && base.newRateMinor == null
+                ? 'Item matched; no price written.'
+                : detail.message ?? null,
           };
         }
         // Skipped by the ledger: an earlier run of the same file applied it.
@@ -129,7 +136,20 @@ export class MigrationReportService {
       if (planned?.alreadyApplied) return { ...base, result: 'unchanged (already applied)', message: planned.message };
       return base;
     });
-    return rows.sort((a, b) => a.sourceRow - b.sourceRow || (a.currency ?? '').localeCompare(b.currency ?? ''));
+    const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first('price_book_id');
+    const publishedIds = new Set<string>();
+    if (job?.price_book_id) {
+      const prices = await db.table('service_prices').where({ price_book_id: job.price_book_id }).select('price_id');
+      for (const price of prices) publishedIds.add(String(price.price_id));
+    }
+    const publishedByRecord = new Map<string, boolean>();
+    for (const [stagedId, outcome] of latest) {
+      publishedByRecord.set(stagedId, outcome.target_entity_id != null && publishedIds.has(String(outcome.target_entity_id)));
+    }
+    return rows.map((row, index) => ({
+      ...row,
+      published: publishedByRecord.get(String(staged[index]?.migration_staged_record_id)) ?? false,
+    })).sort((a, b) => a.sourceRow - b.sourceRow || (a.currency ?? '').localeCompare(b.currency ?? ''));
   }
 
   async getOutcomeSummary(migrationJobId: string): Promise<MigrationOutcomeSummary[]> {

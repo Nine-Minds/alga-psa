@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -85,6 +85,8 @@ export async function POST(request: Request) {
   let previousArtifactId: string | null = null;
   let previousPackageSha256: string | null = null;
   let uploadedArtifactId: string | null = null;
+  let priceBookUploadToken: string | null = null;
+  let ownedReservationAtFailure = false;
   const meter = new Transform({ transform(chunk, _encoding, callback) { bytes += chunk.length; sourceDigest.update(chunk); callback(bytes > AMP_MAX_PACKAGE_BYTES ? new Error('AMP_LIMIT_EXCEEDED') : null, chunk); } });
   try {
     // Storage/file-store layers resolve the tenant from AsyncLocalStorage, so
@@ -131,8 +133,24 @@ export async function POST(request: Request) {
             state: priorJob.state,
           };
           if (priorJob) {
-            previousArtifactId = priorJob.source_file_id ?? null;
-            previousPackageSha256 = priorJob.package_sha256 ?? null;
+            const token = randomUUID();
+            const [claimed] = await tenantDb(trx, user.tenant).table('migration_jobs')
+              .where({ migration_job_id: priorJob.migration_job_id, state: 'inspecting' })
+              .where((query) => query.whereNull('price_book_upload_token')
+                .orWhere('price_book_upload_started_at', '<', trx.raw("now() - interval '15 minutes'")))
+              .update({ price_book_upload_token: token, price_book_upload_started_at: trx.fn.now(), updated_at: trx.fn.now() })
+              .returning(['source_file_id', 'package_sha256']);
+            if (!claimed) return {
+              priceBookId: created.priceBook.price_book_id,
+              migrationJobId: priorJob.migration_job_id,
+              namespace: spreadsheetImportNamespace(user.tenant, idDigest),
+              created: false,
+              reusedJob: true,
+              state: priorJob.state,
+            };
+            priceBookUploadToken = token;
+            previousArtifactId = claimed.source_file_id ?? null;
+            previousPackageSha256 = claimed.package_sha256 ?? null;
             return {
               priceBookId: created.priceBook.price_book_id,
               migrationJobId: priorJob.migration_job_id,
@@ -140,16 +158,20 @@ export async function POST(request: Request) {
               created: false,
               reusedJob: false,
               state: priorJob.state,
+              uploadToken: token,
             };
           }
           const namespace = spreadsheetImportNamespace(user.tenant, idDigest);
           const db = tenantDb(trx, user.tenant);
+          const token = randomUUID();
           const [inserted] = await db.table('migration_jobs').insert({
             tenant: user.tenant,
             owner_user_id: user.user_id,
             source_file_name: `${name}.amp`,
             package_sha256: rawSourceDigest,
             state: 'inspecting',
+            price_book_upload_token: token,
+            price_book_upload_started_at: trx.fn.now(),
             price_book_id: created.priceBook.price_book_id,
             price_book_currency_code: defaultCurrency ?? null,
             price_book_import_identity_sha256: idDigest,
@@ -162,11 +184,14 @@ export async function POST(request: Request) {
           const migrationJobId = inserted.migration_job_id ?? inserted;
           await db.table('catalog_price_books').where({ price_book_id: created.priceBook.price_book_id }).whereNull('source_migration_job_id')
             .update({ source_migration_job_id: migrationJobId });
-          return { priceBookId: created.priceBook.price_book_id, migrationJobId, namespace, created: !created.reused, reusedJob: false, state: 'inspecting' };
+          priceBookUploadToken = token;
+          return { priceBookId: created.priceBook.price_book_id, migrationJobId, namespace, created: !created.reused, reusedJob: false, state: 'inspecting', uploadToken: token };
         });
         if (prepared.reusedJob) {
           return NextResponse.json({ migrationJobId: prepared.migrationJobId, priceBookId: prepared.priceBookId, state: prepared.state, reused: true }, { status: 200 });
         }
+        priceBookUploadToken = prepared.uploadToken ?? priceBookUploadToken;
+        ownedReservationAtFailure = Boolean(priceBookUploadToken);
         priceBookId = prepared.priceBookId;
         priceBookMigrationJobId = prepared.migrationJobId;
         if (prepared.created) newlyCreatedPriceBookId = priceBookId;
@@ -194,10 +219,12 @@ export async function POST(request: Request) {
       const db = tenantDb(knex, user.tenant);
       let migrationJobId = priceBookMigrationJobId;
       if (migrationJobId) {
-        await withTransaction(knex, async (trx) => {
+        const attached = await withTransaction(knex, async (trx) => {
           const tx = tenantDb(trx, user.tenant);
-          await tx.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({ source_file_id: stored.file_id, package_sha256: sha256 });
+          return tx.table('migration_jobs').where({ migration_job_id: migrationJobId, price_book_upload_token: priceBookUploadToken })
+            .update({ source_file_id: stored.file_id, package_sha256: sha256, price_book_upload_started_at: trx.fn.now() });
         });
+        if (Number(attached) === 0) throw new Error('PRICE_BOOK_UPLOAD_RESERVATION_LOST');
       } else {
         const [inserted] = await withTransaction(knex, (trx) => tenantDb(trx, user.tenant).table('migration_jobs').insert({
           tenant: user.tenant,
@@ -211,6 +238,13 @@ export async function POST(request: Request) {
       }
       if (!migrationJobId) throw new Error('Migration job could not be created for the uploaded package.');
       const staged = await new MigrationStager(knex, user.tenant).stage(migrationJobId, outputPath);
+      if (priceBookMigrationJobId && priceBookUploadToken) {
+        const released = await withTransaction(knex, (trx) => tenantDb(trx, user.tenant).table('migration_jobs')
+          .where({ migration_job_id: priceBookMigrationJobId, price_book_upload_token: priceBookUploadToken })
+          .update({ price_book_upload_token: null, price_book_upload_started_at: null, updated_at: trx.fn.now() }));
+        if (Number(released) === 0) throw new Error('PRICE_BOOK_UPLOAD_RESERVATION_LOST');
+        ownedReservationAtFailure = false;
+      }
       if (previousArtifactId && previousArtifactId !== stored.file_id) {
         try { await StorageService.deleteFile(previousArtifactId, user.user_id); }
         catch (cleanupError) { console.error('[migrations] failed to remove the prior artifact after import recovery', cleanupError); }
@@ -223,15 +257,20 @@ export async function POST(request: Request) {
         const { knex } = await createTenantKnex(user.tenant);
         await withTransaction(knex, async (trx) => {
           const db = tenantDb(trx, user.tenant!);
+          const owned = await db.table('migration_jobs').where({ migration_job_id: priceBookMigrationJobId, price_book_upload_token: priceBookUploadToken }).first('migration_job_id');
+          if (!owned) return;
+          ownedReservationAtFailure = true;
           if (previousArtifactId) {
-            await db.table('migration_jobs').where({ migration_job_id: priceBookMigrationJobId }).update({
+            await db.table('migration_jobs').where({ migration_job_id: priceBookMigrationJobId, price_book_upload_token: priceBookUploadToken }).update({
               source_file_id: previousArtifactId,
               package_sha256: previousPackageSha256,
               state: 'inspecting',
+              price_book_upload_token: null,
+              price_book_upload_started_at: null,
               updated_at: trx.fn.now(),
             });
           } else {
-            await db.table('migration_jobs').where({ migration_job_id: priceBookMigrationJobId }).del();
+            await db.table('migration_jobs').where({ migration_job_id: priceBookMigrationJobId, price_book_upload_token: priceBookUploadToken }).del();
           }
           if (newlyCreatedPriceBookId) {
             const remaining = await db.table('migration_jobs').where({ price_book_id: newlyCreatedPriceBookId }).first('migration_job_id');
@@ -245,7 +284,7 @@ export async function POST(request: Request) {
         console.error('[migrations] failed to clean up pricebook job after upload failure', cleanupError);
       }
     }
-    if (uploadedArtifactId) {
+    if (uploadedArtifactId && (!priceBookMigrationJobId || ownedReservationAtFailure)) {
       try { await StorageService.deleteFile(uploadedArtifactId, user.user_id); }
       catch (cleanupError) { console.error('[migrations] failed to delete uploaded artifact after ingest failure', cleanupError); }
     }

@@ -152,19 +152,27 @@ export function expandPriceBookSheet(
 
     // (price text, currency | error, suffix) per price cell.
     const cells: Array<{ text: string; currency?: string; error?: string; suffix: string }> = [];
-    const generic = cell('price');
-    if (generic !== undefined) {
+    const genericHeaders = targetHeaders.get('price') ?? [];
+    const genericValues = genericHeaders.flatMap((header, index) => {
+      const text = row[header];
+      return typeof text === 'string' && text.trim().length > 0
+        ? [{ text: text.trim(), sourceIndex: index + 1 }]
+        : [];
+    });
+    if (genericValues.length > 1) {
+      warn(n, 'CSV_CONFLICTING_PRICE_COLUMNS', `${genericValues.map(({ text }) => text).join(' / ')} are both mapped to Price; both values are preserved and the duplicate price rows will be blocked for resolution.`);
+    }
+    for (const [index, value] of genericValues.entries()) {
       if (rowCurrencyText && !rowCurrency) {
-        cells.push({ text: generic, error: 'currency_unsupported', suffix: 'DEFAULT' });
+        cells.push({ text: value.text, error: genericValues.length > 1 ? 'price_columns_conflict' : 'currency_unsupported', suffix: `DEFAULT-${index + 1}` });
       } else {
         const currency = rowCurrency ?? defaultCurrency;
-        cells.push(
-          currency
-            ? { text: generic, currency, suffix: rowCurrency ?? 'DEFAULT' }
-            : { text: generic, error: 'currency_unresolved', suffix: 'DEFAULT' }
-        );
+        cells.push(currency
+          ? { text: value.text, currency, error: genericValues.length > 1 ? 'price_columns_conflict' : undefined, suffix: genericValues.length === 1 ? rowCurrency ?? 'DEFAULT' : `DEFAULT-${index + 1}` }
+          : { text: value.text, error: genericValues.length > 1 ? 'price_columns_conflict' : 'currency_unresolved', suffix: `DEFAULT-${index + 1}` });
       }
     }
+    const generic = genericValues[0]?.text;
     for (const target of priceColumns) {
       const currency = priceColumnCurrency(target) as string;
       const headers = targetHeaders.get(target) ?? [];
@@ -186,14 +194,12 @@ export function expandPriceBookSheet(
       })));
     }
 
-    if (cells.length === 0 && !itemRecordCreated) {
-      warn(n, 'CSV_MISSING_REQUIRED', 'the row has no price and creates no item; it was skipped.');
-    }
-    if (cells.length === 0 && itemRecordCreated) {
-      // Keep the attempted item visible in the price plan and block its
-      // dependent create. A price book import must not silently create a
-      // catalog item with no usable price.
+    if (cells.length === 0 && (itemRef || sku || name)) {
+      // Keep an item-only row visible in the report. The worker creates or
+      // matches the item but deliberately does not write a price.
       cells.push({ text: '', error: 'price_missing', suffix: 'NO_PRICE' });
+    } else if (cells.length === 0) {
+      warn(n, 'CSV_MISSING_REQUIRED', 'the row has no price and creates no item; it was skipped.');
     }
 
     for (const priceCell of cells) {
@@ -204,7 +210,7 @@ export function expandPriceBookSheet(
         if (parsed.ok) amount = priceCell.text;
         else error = parsed.reason;
       }
-      if (error) {
+      if (error && error !== 'price_missing' && error !== 'price_columns_conflict') {
         warn(n, 'CSV_INVALID_PRICE', `price "${priceCell.text}" could not be read (${error}); the row will be reported as invalid.`);
       }
       pushRow(prices, {

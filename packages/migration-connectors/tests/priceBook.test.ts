@@ -179,12 +179,13 @@ describe('price book conversion', () => {
     expect(ext(byId.A2).__price_error).toBe('negative');
   });
 
-  it('keeps an item-only row visible as a missing-price record', async () => {
+  it('keeps an item-only row visible without reporting an invalid price', async () => {
     const { products, prices, result } = await convert('SKU,Name,Price\nA1,Widget,\n', 'USD');
     expect(result.valid).toBe(true);
     expect(products).toHaveLength(1);
     expect(prices).toHaveLength(1);
     expect(prices[0]).toMatchObject({ source_record_id: 'row-1-NO_PRICE', rate_minor: null, currency: null });
     expect(ext(prices[0])).toEqual({ __price_error: 'price_missing' });
+    expect(result.diagnostics.some((diagnostic) => diagnostic.code === 'CSV_INVALID_PRICE')).toBe(false);
   });
 });

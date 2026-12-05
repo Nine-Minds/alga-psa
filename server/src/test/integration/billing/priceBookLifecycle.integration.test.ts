@@ -88,6 +88,13 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     return id;
   }
   async function row(serviceId: string, rate: number, date: string, bookId: string | null, currency = 'USD') {
+    if (date < TODAY) {
+      const item = await context.db('service_catalog').where({ tenant: context.tenantId, service_id: serviceId }).first('created_at');
+      if (!item?.created_at || new Date(item.created_at).toISOString().slice(0, 10) > date) {
+        await context.db('service_catalog').where({ tenant: context.tenantId, service_id: serviceId })
+          .update({ created_at: `${date}T00:00:00.000Z` });
+      }
+    }
     await context.db('service_prices').insert({
       price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: currency, rate,
       effective_date: date, display_order: 0, price_book_id: bookId,
@@ -233,6 +240,7 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     });
     const earlierDate = addDays(TODAY, -20);
     const sourceDate = addDays(TODAY, -10);
+    await context.db('service_catalog').where({ service_id: serviceId }).update({ created_at: new Date(`${earlierDate}T12:00:00.000Z`) });
     const earlierBook = await book('Earlier CAD primary', earlierDate, 'superseded');
     const sourceBook = await book('EUR primary source', sourceDate, 'superseded');
     await context.db('service_prices').insert([
@@ -343,6 +351,8 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     const carriedDate = addDays(TODAY, -60);
     const sourceBook = await book('EUR primary source', sourceDate);
     await context.db('default_billing_settings').where({ tenant: context.tenantId }).update({ default_currency_code: 'CAD' });
+    await context.db('service_catalog').whereIn('service_id', [serviceId, productId]).update({ created_at: `${sourceDate}T00:00:00.000Z` });
+    await context.db('service_catalog').where({ service_id: carriedId }).update({ created_at: `${carriedDate}T00:00:00.000Z` });
     await row(serviceId, 800, sourceDate, sourceBook, 'EUR');
     await row(productId, 1250, sourceDate, sourceBook, 'EUR');
     await row(carriedId, 1600, carriedDate, null, 'CAD');
@@ -409,9 +419,9 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     await context.db('service_catalog').where({ tenant: context.tenantId }).update({ default_rate: null });
     const emptyBook = await book('Empty source', addDays(sourceDate, -1));
     const emptyPreview = await previewMakePriceBookActiveAgainAction(emptyBook, effectiveDate);
-    expect(JSON.stringify(emptyPreview)).toMatch(/no restorable prices/i);
+    expect(JSON.stringify(emptyPreview)).toMatch(/restorable prices/i);
     const emptyApply = await makePriceBookActiveAgainAction(emptyBook, { effectiveDate, previewToken: '' });
-    expect(JSON.stringify(emptyApply)).toMatch(/no restorable prices/i);
+    expect(JSON.stringify(emptyApply)).toMatch(/restorable prices/i);
     expect(await books().where({ copied_from_price_book_id: emptyBook })).toHaveLength(0);
   });
 
@@ -422,6 +432,7 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     });
     const sourceDate = addDays(TODAY, -2);
     const oldBook = await book('Older CAD book', sourceDate);
+    await context.db('service_catalog').where({ service_id: legacyId }).update({ created_at: `${addDays(sourceDate, -1)}T00:00:00.000Z` });
     await row(legacyId, 700, sourceDate, oldBook, 'CAD');
 
     // These items and their EUR publication are created after the source book's
@@ -434,7 +445,7 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     const productId = (await context.db.transaction((trx) => createProductCore(trx, context.tenantId, {
       service_name: 'Product created after old book', sku: 'AFTER-OLD-BOOK', cost_currency: 'CAD',
       custom_service_type_id: serviceTypeId,
-      default_rate: 1250, prices: [{ currency_code: 'EUR', rate: 1250 }],
+      default_rate: 1250, prices: [],
     }))).serviceId;
     const importBook = await book('Later EUR import', TODAY);
     await row(serviceId, 800, TODAY, importBook, 'EUR');

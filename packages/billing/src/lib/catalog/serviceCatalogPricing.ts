@@ -35,6 +35,7 @@ import type { IServicePrice } from '@alga-psa/types';
 import { lockTenantBilling } from '../billing/billingMutationLock';
 import { calendarDateFromSqlDate } from '../billing/dateOnly';
 import { latestEffectivePriceRowsByCurrency, onlyPublishedPriceBookRows, primaryCurrencyFromEffectiveRows } from './publishedPriceBookRows';
+import { getTenantDefaultCurrency } from './tenantDefaultCurrency';
 
 export const EPOCH_EFFECTIVE_DATE = '1970-01-01';
 
@@ -196,7 +197,7 @@ export interface AppendServicePricesInput {
 }
 
 export interface WriteServiceCatalogPricingInput {
-  /** Creation paths establish an epoch baseline; edits to an existing item begin today. */
+  /** Legacy caller hint retained for compatibility; ordinary catalog prices begin today. */
   newCatalogItem?: boolean;
   /**
    * Upserts each submitted currency at today and keeps earlier rows. A currency
@@ -315,14 +316,42 @@ export async function writeServiceCatalogPricing(
   const servicePatch: { default_rate?: number } = {};
   const actor = input.actorUserId ?? null;
 
+  // Preserve a true legacy default_rate as a dated-history opening value
+  // before an ordinary catalog edit changes the mirror. An untagged mirror
+  // belongs to the tenant currency only when no explicit foreign primary is
+  // already established.
+  if (current !== undefined && !input.newCatalogItem) {
+    const service = await db.table('service_catalog').where({ service_id: serviceId }).first('default_rate');
+    const tenantCurrency = await getTenantDefaultCurrency(trx, tenant);
+    if (service?.default_rate != null && tenantCurrency) {
+      const history = await db.table<PriceRow>('service_prices')
+        .where({ service_id: serviceId }).where('effective_date', '<=', today)
+        .orderBy('effective_date', 'desc')
+        .select('service_id', 'currency_code', 'rate', 'effective_date', 'price_book_id', 'display_order');
+      const legacyCurrencyExists = history.some((row) => row.currency_code === tenantCurrency);
+      const latestByCurrency = latestEffectivePriceRowsByCurrency(
+        history.map((row) => ({ ...row, effective_date: row.effective_date! })),
+        today,
+      );
+      const primary = primaryCurrencyFromEffectiveRows([...latestByCurrency.values()], serviceId);
+      if (!legacyCurrencyExists && (!primary || primary === tenantCurrency)) {
+        await db.table<PriceRow>('service_prices').insert({
+          price_id: uuidv4(), tenant, service_id: serviceId, currency_code: tenantCurrency,
+          rate: Number(service.default_rate), effective_date: EPOCH_EFFECTIVE_DATE,
+          display_order: 0, price_book_id: null, created_by: actor,
+        });
+      }
+    }
+  }
+
   /**
    * Upserts one currency at today. The latest row effective today decides:
    *  - dated today: merge the rate into it (a price book row is detached and
    *    the detachment audited, because the key leaves room for one row);
    *  - dated earlier with the same rate: write a dated row so a changed
    *    currency ordering begins today without rewriting already-started bills;
-   *  - no row at or before today: existing items start the currency today;
-   *    only newly created catalog items receive the genuine epoch baseline;
+   *  - no row at or before today: the currency starts today. A genuine legacy
+   *    mirror is preserved separately as an epoch opening row before edits;
    *  - otherwise: insert a new row at today and keep the earlier one.
    */
   const upsertAtToday = async (currency: string, rate: number, displayOrder: number): Promise<void> => {
@@ -374,8 +403,6 @@ export async function writeServiceCatalogPricing(
       written.push(latest);
       return;
     }
-    const serviceExistedBeforeEdit = await db.table('service_catalog').where({ service_id: serviceId }).first('service_id');
-
     const [inserted] = await db.table<PriceRow>('service_prices')
       .insert({
         price_id: uuidv4(),
@@ -383,7 +410,9 @@ export async function writeServiceCatalogPricing(
         service_id: serviceId,
         currency_code: currency,
         rate,
-        effective_date: latest || (serviceExistedBeforeEdit && !input.newCatalogItem) ? today : EPOCH_EFFECTIVE_DATE,
+        // A catalog item and its ordinary prices begin when they were created.
+        // Epoch dates are reserved for genuine legacy opening values above.
+        effective_date: today,
         display_order: displayOrder,
         price_book_id: null,
         created_by: actor,
@@ -405,6 +434,7 @@ export async function writeServiceCatalogPricing(
       await db.table<PriceRow>('service_prices')
         .where({ service_id: serviceId, currency_code: currency })
         .where('effective_date', '>', today)
+        .whereNull('price_book_id')
         .delete();
       const latest = await db.table<PriceRow>('service_prices')
         .where({ service_id: serviceId, currency_code: currency })
@@ -673,8 +703,12 @@ export async function reviseScheduledPriceBookRate(
 }
 
 export interface RemovedPricesPreview {
-  /** Currency histories that a `current` write would retire starting today. */
+  /** Current rates retired plus ordinary future rows removed by the edit. */
   removedCount: number;
+  /** Earlier effective rates retained for already-started periods and history. */
+  preservedHistoricalCount: number;
+  /** Future price-book rows retained until their book takes effect or is withdrawn. */
+  preservedPublishedBookCount: number;
   /** The currencies being removed. */
   currencies: string[];
   /** Price books whose latest rates would be retired, by name. */
@@ -682,8 +716,7 @@ export interface RemovedPricesPreview {
 }
 
 /**
- * Read-only: the currency histories that a `current` write would retire from
- * today onward. Earlier dated prices remain available to previously started bills.
+ * Read-only description of the exact rows a `current` write retires or removes.
  */
 export async function previewRemovedCurrentPrices(
   trx: Knex | Knex.Transaction,
@@ -693,16 +726,23 @@ export async function previewRemovedCurrentPrices(
   today: string = todayCalendarDate(),
 ): Promise<RemovedPricesPreview> {
   const db = tenantDb(trx, tenant);
-  const query = db.table<PriceRow>('service_prices').where({ service_id: serviceId }).where('effective_date', '<=', today);
+  const query = db.table<PriceRow>('service_prices').where({ service_id: serviceId });
   const rows = await (keptCurrencies.length > 0 ? query.whereNotIn('currency_code', [...keptCurrencies]) : query)
     .orderBy('effective_date', 'desc');
-  const affected = rows.filter((row) => !row.is_retired);
-  const bookIds = [...new Set(affected.map((row) => row.price_book_id).filter((id): id is string => Boolean(id)))];
+  const byCurrency = new Map<string, PriceRow[]>();
+  for (const row of rows) byCurrency.set(row.currency_code, [...(byCurrency.get(row.currency_code) ?? []), row]);
+  const currentRows = [...byCurrency.values()].map((history) => history.find((row) => dateOf(row.effective_date) <= today && !row.is_retired)).filter((row): row is PriceRow => Boolean(row));
+  const ordinaryFutureRows = rows.filter((row) => dateOf(row.effective_date) > today && !row.price_book_id);
+  const preservedBooks = rows.filter((row) => dateOf(row.effective_date) > today && Boolean(row.price_book_id));
+  const affected = [...currentRows, ...ordinaryFutureRows];
+  const bookIds = [...new Set(preservedBooks.map((row) => row.price_book_id).filter((id): id is string => Boolean(id)))];
   const books = bookIds.length > 0
     ? await db.table('catalog_price_books').whereIn('price_book_id', bookIds).select('name').orderBy('name')
     : [];
   return {
     removedCount: affected.length,
+    preservedHistoricalCount: rows.filter((row) => dateOf(row.effective_date) < today).length,
+    preservedPublishedBookCount: preservedBooks.length,
     currencies: [...new Set(affected.map((row) => row.currency_code))].sort(),
     priceBookNames: books.map((book: { name: string }) => book.name),
   };

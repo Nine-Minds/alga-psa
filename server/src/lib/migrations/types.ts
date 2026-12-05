@@ -166,6 +166,8 @@ export interface CatalogPricePlanRow {
   matchedItemId: string | null;
   /** True when this exact price book row already exists (an idempotent re-run). */
   alreadyApplied: boolean;
+  /** Item-only CSV rows still create or match the catalog item without writing a rate. */
+  itemAction?: 'create' | 'match';
 }
 
 export interface CatalogPricePlan {
@@ -187,6 +189,8 @@ export interface CatalogPriceReportRow {
   oldRateMinor: number | null;
   newRateMinor: number | null;
   message: string | null;
+  published: boolean;
+  itemAction?: 'create' | 'match';
 }
 
 export interface MigrationOutcomeSummary {

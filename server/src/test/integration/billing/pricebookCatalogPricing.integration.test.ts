@@ -738,8 +738,8 @@ describe('pricebook catalog pricing: the single writer', () => {
 
       const dropCad = await previewServicePriceRemoval(serviceId, ['USD']);
       // The future CAD row is outside the current window, so only the two historical rows count.
-      expect(dropCad).toEqual({ removedCount: 2, currencies: ['CAD'], priceBookNames: ['2024 CAD'] });
-      expect(await previewServicePriceRemoval(serviceId, ['USD', 'CAD'])).toEqual({ removedCount: 0, currencies: [], priceBookNames: [] });
+      expect(dropCad).toEqual({ removedCount: 2, currencies: ['CAD'], priceBookNames: [], preservedHistoricalCount: 2, preservedPublishedBookCount: 0 });
+      expect(await previewServicePriceRemoval(serviceId, ['USD', 'CAD'])).toMatchObject({ removedCount: 0, currencies: [], preservedHistoricalCount: 0, preservedPublishedBookCount: 0 });
       expect(await previewServicePriceRemoval(serviceId, [])).toMatchObject({ removedCount: 3, currencies: ['CAD', 'USD'] });
       expect((await tenantRows(serviceId)).length).toBe(total);
 

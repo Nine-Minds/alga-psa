@@ -70,6 +70,7 @@ export interface PriceBookImpactLine {
   servicePeriodEnd: string;
   reason: string | null;
   itemNames: string[];
+  skippedInvoicedPeriods?: Array<{ start: string; end: string }>;
   rateImpacts?: Array<{ serviceName: string; rateUnit: 'hour' | 'unit'; currentRateMinor: number | null; newRateMinor: number | null; rateSource?: string; userTypeRates?: Array<{ userType: string; rateMinor: number }>; tierRates?: Array<{ minQuantity: number; maxQuantity: number | null; rateMinor: number }> }>;
 }
 
@@ -105,11 +106,12 @@ export async function updatePriceBookJobConfiguration(
   const { knex, configuration: current } = source;
   const db = tenantDb(knex, auth.tenant);
   const job = source.job;
-  if (['queued', 'applying', 'completed', 'completed_with_errors'].includes(job.state)) return { error: `Configuration cannot change while the job is ${job.state}.` };
+  if (!['needs_configuration', 'blocked', 'ready'].includes(String(job.state))) return { error: `Configuration cannot change while the job is ${job.state}.` };
   const next: MigrationJobConfiguration = { ...current, ...(patch.services ? { services: patch.services } : {}), ...(patch.products ? { products: patch.products } : {}) };
-  await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
+  const updated = await db.table('migration_jobs').where({ migration_job_id: migrationJobId, state: job.state }).update({
     configuration: JSON.stringify(next), state: 'needs_configuration', preflighted_at: null, updated_at: knex.fn.now(),
   });
+  if (Number(updated) === 0) return { error: 'The import changed while its configuration was being saved. Reopen the job and review it again.' };
   return { success: true };
 }
 
@@ -125,6 +127,7 @@ const toImpactLine = (row: any, nameOfService: (id: string) => string): PriceBoo
   servicePeriodEnd: row.servicePeriodEnd,
   reason: row.reason,
   itemNames: (row.serviceIds as string[]).map(nameOfService),
+  ...(Array.isArray(row.skippedInvoicedPeriods) ? { skippedInvoicedPeriods: row.skippedInvoicedPeriods } : {}),
   ...(Array.isArray(row.rateImpacts) ? { rateImpacts: row.rateImpacts.map((impact: any) => ({
     serviceName: nameOfService(impact.serviceId),
     rateUnit: impact.rateUnit,
@@ -143,11 +146,10 @@ export async function previewPriceBookImport(migrationJobId: string): Promise<Pr
   const source = await loadAuthoritativePriceBookJob(auth.tenant, migrationJobId);
   if (!source.ok) return { error: source.error };
   const preflight = await preflightMigrationJob(migrationJobId);
-  const { knex } = source;
+  const { knex, configuration } = source;
   const reports = new MigrationReportService(knex, auth.tenant);
   const plan = await reports.getCatalogPricePlan(migrationJobId);
   const job = await tenantDb(knex, auth.tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
-  const configuration = source.configuration;
   const book = configuration.priceBook ? await getPriceBook(knex, auth.tenant, configuration.priceBook.priceBookId) : null;
 
   const rows = plan?.rows ?? [];
@@ -183,6 +185,7 @@ export async function previewPriceBookImport(migrationJobId: string): Promise<Pr
     jobId: migrationJobId,
     priceBookId: book?.price_book_id ?? null,
     effectiveDate: plan?.effectiveDate ?? book?.effective_date ?? null,
+    configuration,
     rows: [...rows].sort((a, b) => a.sourceRow - b.sourceRow || String(a.currency).localeCompare(String(b.currency))),
     impact: {
       willChange: [...preview.impact.willChange].sort((a, b) => a.key.localeCompare(b.key)),
@@ -204,7 +207,7 @@ export async function applyPriceBookImport(migrationJobId: string, reviewedFinge
   if ('error' in first) return first;
   const source = await loadAuthoritativePriceBookJob(first.tenant, migrationJobId);
   if (!source.ok) return { error: source.error };
-  const { knex } = source;
+  const { knex, configuration } = source;
   const reports = new MigrationReportService(knex, first.tenant);
   const plan = await reports.getCatalogPricePlan(migrationJobId);
   if ((plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId)) {
@@ -222,9 +225,11 @@ export async function applyPriceBookImport(migrationJobId: string, reviewedFinge
   const currentRateByKey = new Map(currentCatalog.map((row) => [`${row.serviceId}|${row.currency}`, row.rateMinor]));
   const reviewedCatalogSnapshot = {
     effectiveDate: currentPreview.effectiveDate,
+    configuration,
     rows: (plan?.rows ?? []).map((row) => ({
       packageRecordId: row.packageRecordId,
       outcome: row.outcome,
+      itemAction: row.itemAction,
       matchedItemId: row.matchedItemId,
       currency: row.currency,
       currentRateMinor: row.matchedItemId && row.currency
@@ -272,15 +277,7 @@ export async function getPriceBookImportReport(migrationJobId: string): Promise<
     const key = row.result.startsWith('blocked:') ? 'blocked' : row.result.startsWith('unchanged') ? 'unchanged' : row.result;
     counts[key] = (counts[key] ?? 0) + 1;
   }
-  const revisionPublished = Boolean(persistedJob.price_book_published_at) || (
-    // The nullable commit marker was added after early price-book jobs had
-    // already finished. Preserve their report semantics from the durable job
-    // and book states; a failed revision of an older scheduled book stays
-    // unpublished because its job is terminal-failed, not completed.
-    persistedJob.price_book_published_at == null &&
-    ['completed', 'completed_with_errors'].includes(String(persistedJob.state)) &&
-    ['scheduled', 'superseded'].includes(String(book?.status))
-  );
+  const revisionPublished = Boolean(persistedJob.price_book_published_at) || rows.some((row) => row.published);
   const publicationMessage = revisionPublished ? null : (
     persistedJob.error || ((rows.length > 0 && rows.every((row) => row.result.startsWith('blocked:')))
       ? 'No prices could be applied. The price book remains a draft and active prices are unchanged.'
@@ -306,12 +303,12 @@ export async function getPriceBookImportReportCsv(migrationJobId: string): Promi
   if ('error' in report) return report;
   const money = (minor: number | null, currency: string | null) =>
     minor === null || !currency ? '' : minorUnitsToDecimalText(minor, currency);
-  const header = ['Row', 'Item', 'Type', 'Currency', 'Result', 'Old price', 'New price', 'Publication status', 'Note'];
+  const header = ['Row', 'Item', 'Type', 'Item action', 'Currency', 'Result', 'Old price', 'New price', 'Publication status', 'Note'];
   return [
     header.join(','),
     ...report.rows.map((row) => [
-      row.sourceRow, row.itemName, row.itemKind, row.currency, row.result,
-      money(row.oldRateMinor, row.currency), money(row.newRateMinor, row.currency), report.revisionPublished ? 'published' : 'unpublished', row.message,
+      row.sourceRow, row.itemName, row.itemKind, row.itemAction ?? '', row.currency, row.result,
+      money(row.oldRateMinor, row.currency), money(row.newRateMinor, row.currency), row.published ? 'published' : 'unpublished', row.message,
     ].map(csvCell).join(',')),
   ].join('\n');
 }

@@ -41,7 +41,7 @@ describe('executeMigrationJob dispatch', () => {
     mocks.where.mockReturnValue({ first: mocks.first, update: mocks.update, whereNull: mocks.whereNull, whereIn: mocks.whereIn });
     mocks.whereNull.mockReturnValue({ update: mocks.update });
     mocks.whereIn.mockReturnValue({ first: vi.fn().mockResolvedValue(null) });
-    mocks.first.mockResolvedValue({ migration_job_id: 'migration-1', state: 'ready' });
+    mocks.first.mockImplementation(async () => ({ migration_job_id: 'migration-1', state: jobState, price_book_id: null }));
     mocks.update.mockImplementation(async (values: { state?: string }) => {
       if (values.state) jobState = values.state;
       return 1;
@@ -105,5 +105,24 @@ describe('executeMigrationJob dispatch', () => {
     });
     expect(mocks.update).not.toHaveBeenCalledWith(expect.objectContaining({ state: 'queued', job_id: 'runner-job-43' }));
     expect(jobState).toBe('applying');
+  });
+
+  it('retries a failed ordinary AMP dispatch on the same reviewed job without re-saving configuration', async () => {
+    mocks.scheduleJob.mockRejectedValueOnce(new Error('Temporal unavailable'))
+      .mockResolvedValueOnce({ jobId: 'runner-job-retry', externalId: 'temporal-retry' });
+
+    await expect(executeMigrationJob('migration-1')).rejects.toThrow('Temporal unavailable');
+    expect(jobState).toBe('failed');
+    mocks.update.mockClear();
+
+    await expect(executeMigrationJob('migration-1')).resolves.toEqual({ jobId: 'runner-job-retry' });
+
+    expect(mocks.scheduleJob).toHaveBeenCalledTimes(2);
+    expect(mocks.update.mock.calls).toEqual([
+      [{ state: 'ready', job_id: null, cancel_requested_at: null, error: null, updated_at: 'database-now' }],
+      [{ state: 'queued', queued_at: 'database-now', updated_at: 'database-now' }],
+      [{ job_id: 'runner-job-retry', updated_at: 'database-now' }],
+    ]);
+    expect(jobState).toBe('queued');
   });
 });

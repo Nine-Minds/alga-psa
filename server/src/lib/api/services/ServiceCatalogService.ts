@@ -10,6 +10,7 @@ import {
   type ServicePriceInput,
 } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { createServiceCore, ServiceCatalogCoreError } from '@alga-psa/billing/lib/catalog/serviceCatalogCore';
+import { activateDuePriceBookItems } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import { ListOptions } from '../controllers/types';
 import { NotFoundError, ValidationError } from '../middleware/apiMiddleware';
@@ -97,6 +98,7 @@ export class ServiceCatalogService extends BaseService<IService> {
     const { knex } = await this.getKnex();
     const tenant = context.tenant;
     const db = tenantDb(knex, tenant);
+    await activateDuePriceBookItems(knex, tenant);
 
     const page = options.page ?? 1;
     const limit = options.limit ?? 25;

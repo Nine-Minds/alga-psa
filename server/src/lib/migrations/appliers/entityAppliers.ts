@@ -38,6 +38,7 @@ import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantC
 import { createOrMatchVendorCore } from '@alga-psa/inventory/lib/vendors';
 import { upsertVendorProductCore } from '@alga-psa/inventory/lib/vendorProducts';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
+import { toCalendarDate } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
 import { createServiceCore } from '@alga-psa/billing/lib/catalog/serviceCatalogCore';
 import {
   describeCatalogCandidate,
@@ -795,9 +796,9 @@ export class ServiceMigrationApplier implements EntityApplier {
 
 export interface CatalogPriceOutcomeWarning {
   outcome: 'created' | 'updated' | 'unchanged';
-  currency: string;
+  currency: string | null;
   oldRateMinor: number | null;
-  newRateMinor: number;
+  newRateMinor: number | null;
   itemName: string | null;
   itemKind: 'product' | 'service' | null;
   message: string | null;
@@ -840,6 +841,37 @@ export class CatalogPriceMigrationApplier implements EntityApplier {
     }
 
     const priceError = readPriceError(record.extension_json);
+    if (priceError.error === 'price_missing' && record.rate_minor == null) {
+      const key: CatalogItemKeyRow = {
+        itemRef: record.item_ref, itemKind: record.item_kind, sku: record.sku,
+        name: record.name, serviceTypeName: record.service_type_name,
+      };
+      const resolution = resolveCatalogItemKey(key, await loadCatalogIndex(trx, context.tenant, [key]), { allowCreate: true });
+      let itemId: string | null = resolution.outcome === 'matched' ? resolution.item.serviceId : null;
+      let itemName: string | null = resolution.outcome === 'matched' ? resolution.item.name : record.name ?? null;
+      if (resolution.outcome === 'create') {
+        const reference = record.service_package_record_id
+          ? await context.resolveReference(trx, 'services', record.service_package_record_id)
+          : record.product_package_record_id ? await context.resolveReference(trx, 'products', record.product_package_record_id) : null;
+        itemId = reference;
+      } else if (resolution.outcome === 'ambiguous') {
+        throw new Error(`More than one item matches: ${resolution.candidates.map(describeCatalogCandidate).join('; ')}. Add an Item ref to the file to pick one.`);
+      } else if (resolution.outcome === 'conflict' || resolution.outcome === 'unmatched') {
+        throw new Error(resolution.reason);
+      }
+      if (!itemId) throw new Error('The item-only row could not be matched or created.');
+      const itemAction = resolution.outcome === 'create' ? 'created' : 'matched';
+      return {
+        targetEntityType: this.targetEntityType,
+        targetEntityId: itemId,
+        matchedExisting: itemAction === 'matched',
+        warnings: [priceOutcomeWarning({
+          outcome: 'unchanged', currency: null, oldRateMinor: null, newRateMinor: null,
+          itemName, itemKind: record.item_kind ?? null,
+          message: itemAction === 'created' ? 'Item created; no price written.' : 'Item matched; no price written.',
+        })],
+      };
+    }
     if (priceError.error || record.rate_minor === null || record.rate_minor === undefined) {
       throw new Error(`The price "${priceError.text ?? ''}" could not be read (${priceError.error ?? 'missing'}).`);
     }
@@ -890,7 +922,7 @@ export class CatalogPriceMigrationApplier implements EntityApplier {
       .where('effective_date', '<=', effective)
       .orderBy('effective_date', 'desc')
       .first();
-    const atDate = inEffect && String(inEffect.effective_date instanceof Date ? inEffect.effective_date.toISOString() : inEffect.effective_date).slice(0, 10) === effective
+    const atDate = inEffect && (toCalendarDate(inEffect.effective_date) ?? String(inEffect.effective_date).slice(0, 10)) === effective
       ? inEffect
       : null;
     const oldRate = inEffect ? Number(inEffect.rate) : null;

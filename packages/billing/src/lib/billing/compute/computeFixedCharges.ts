@@ -110,7 +110,12 @@ export function hasUnitPricedFixedMembers(planServices: FixedPlanServiceRow[]): 
 export function isFixedChargeRateOverride(
   baseRateCents: number | null,
   effectiveCustomRate: number | string | null | undefined,
+  source?: "pricing_schedule" | "assignment" | null,
 ): boolean {
+  // A schedule owns the configured service period by policy. Equality with a
+  // catalog-derived base is coincidental and cannot transfer ownership back
+  // to catalog pricing when a later catalog revision crosses that value.
+  if (source === "pricing_schedule") return effectiveCustomRate !== null && effectiveCustomRate !== undefined;
   return effectiveCustomRate !== null &&
     effectiveCustomRate !== undefined &&
     (baseRateCents === null || Math.round(Number(effectiveCustomRate)) !== baseRateCents);
@@ -682,6 +687,7 @@ export function computeFixedCharges(
   const hasCustomRateOverride = isFixedChargeRateOverride(
     planLevelBaseRateCents,
     effectiveCustomRate,
+    customRateSource,
   );
 
   // --- Explicit unit-priced Fixed members ("recurring seats/units") ---

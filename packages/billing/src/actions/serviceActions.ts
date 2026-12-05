@@ -34,7 +34,7 @@ import {
   type RemovedPricesPreview,
 } from '../lib/catalog/serviceCatalogPricing';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
-import { onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
+import { activateDuePriceBookItems, onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
 
 type ServiceCatalogSearchEventType =
   | 'SERVICE_CATALOG_CREATED'
@@ -235,6 +235,7 @@ export const searchServiceCatalogForPicker = withAuth(async (
   const searchTerm = options.search?.trim() ? `%${options.search.trim()}%` : null;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
+    await activateDuePriceBookItems(trx, tenant);
     const facade = tenantDb(trx, tenant);
     const base = facade.table('service_catalog as sc');
 
@@ -421,6 +422,7 @@ export const getServices = withAuth(async (
     try {
         const { knex: db } = await createTenantKnex();
         return withTransaction(db, async (trx: Knex.Transaction) => {
+        await activateDuePriceBookItems(trx, tenant);
 
         // Calculate pagination offset
         const offset = (page - 1) * pageSize;
@@ -1146,6 +1148,7 @@ export const getServicesByCategory = withAuth(async (user, { tenant }, categoryI
     const { knex: db } = await createTenantKnex();
     try {
         return await withTransaction(db, async (trx: Knex.Transaction) => {
+            await activateDuePriceBookItems(trx, tenant);
             const services = await Service.getByCategoryId(trx, categoryId)
             return services
         });

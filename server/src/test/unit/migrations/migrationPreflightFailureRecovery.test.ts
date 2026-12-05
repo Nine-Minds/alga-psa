@@ -44,7 +44,9 @@ describe('preflightMigrationJob failure recovery', () => {
     mocks.table.mockReturnValue({ where: mocks.where });
     mocks.where.mockReturnValue({ first: mocks.first, update: mocks.update, whereIn: mocks.whereIn, distinct: vi.fn().mockResolvedValue([]) });
     mocks.whereIn.mockReturnValue({ first: vi.fn().mockResolvedValue(undefined) });
-    mocks.update.mockResolvedValue(1);
+    mocks.update.mockImplementation(() => ({
+      returning: vi.fn().mockResolvedValue([{ updated_at: 'database-now' }]),
+    }));
   });
 
   it('reverts the job out of preflighting and rethrows when the planner fails', async () => {

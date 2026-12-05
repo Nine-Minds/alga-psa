@@ -1929,6 +1929,7 @@ export class BillingEngine {
         ? {
             timeEntryIds: nonContractSelection?.timeEntryIds,
             usageRecordIds: nonContractSelection?.usageRecordIds,
+            invoiceCurrency: billingCurrency,
             excludeTimeEntryIds: totalCharges
               .filter(
                 (charge): charge is ITimeBasedCharge => charge.type === "time",
@@ -1941,6 +1942,7 @@ export class BillingEngine {
         : {
             timeEntryIds: nonContractSelection?.timeEntryIds,
             usageRecordIds: nonContractSelection?.usageRecordIds,
+            invoiceCurrency: billingCurrency,
             requireCatalogPricingDecision: true,
           };
       const nonContractCharges =
@@ -2438,20 +2440,15 @@ export class BillingEngine {
         endDate: toISODate(toPlainDate(input.windowEnd)),
       };
       const context = await this.loadProjectBillingContext(input.clientId);
-      const invoiceCurrency = context
-        ? resolveInvoiceCurrency(
-            (
-              await this.getClientContractLinesForBillingPeriod(
-                input.clientId,
-                billingPeriod,
-              )
-            ).map((line) => line.currency_code),
-            input.clientDefaultCurrency,
-          )
-        : null;
+      const contractLines = await this.getClientContractLinesForBillingPeriod(input.clientId, billingPeriod);
+      const invoiceCurrency = resolveInvoiceCurrency(
+        contractLines.map((line) => line.currency_code),
+        input.clientDefaultCurrency ?? await getTenantDefaultCurrency(this.knex, this.tenant!),
+      );
       const selection = {
         timeEntryIds: input.selectedTimeEntryIds,
         usageRecordIds: input.selectedUsageRecordIds,
+        invoiceCurrency,
       };
       const charges = context
         ? await this.calculateUnresolvedNonContractCharges(
@@ -2560,6 +2557,7 @@ export class BillingEngine {
     selection?: {
       timeEntryIds?: string[];
       usageRecordIds?: string[];
+      invoiceCurrency?: string | null;
       excludeTimeEntryIds?: string[];
       /**
        * Set by invoice generation (not by the listing). When true, an item that
@@ -2901,7 +2899,7 @@ export class BillingEngine {
             billingPeriod.endDate,
             effectiveTaxRegion,
             true,
-            await getTenantDefaultCurrency(this.knex, this.tenant!) || "",
+            selection?.invoiceCurrency || await getTenantDefaultCurrency(this.knex, this.tenant!) || "",
           );
           taxRate = taxResult.taxRate;
           taxAmount = taxResult.taxAmount;
@@ -3090,7 +3088,7 @@ export class BillingEngine {
             billingPeriod.endDate,
             effectiveTaxRegion,
             true,
-            await getTenantDefaultCurrency(this.knex, this.tenant!) || "",
+            selection?.invoiceCurrency || await getTenantDefaultCurrency(this.knex, this.tenant!) || "",
           );
           taxRate = taxResult.taxRate;
           taxAmount = taxResult.taxAmount;

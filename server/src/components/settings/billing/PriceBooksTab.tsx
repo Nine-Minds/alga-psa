@@ -45,6 +45,7 @@ export default function PriceBooksTab(): React.JSX.Element {
   const format = useCurrencyFormat();
   const [books, setBooks] = React.useState<PriceBookSummary[]>([]);
   const [importOpen, setImportOpen] = React.useState(false);
+  const [savedJobId, setSavedJobId] = React.useState<string | null>(null);
   const [confirm, setConfirm] = React.useState<{ kind: 'withdraw' | 'discard'; book: PriceBookSummary } | null>(null);
   const [reactivate, setReactivate] = React.useState<{ book: PriceBookSummary; name: string; date: Date; preview: MakeActiveAgainPreview | null } | null>(null);
   const reactivateRequestId = React.useRef(0);
@@ -145,6 +146,7 @@ export default function PriceBooksTab(): React.JSX.Element {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {book.displayStatus !== 'draft' && <DropdownMenuItem id="price-book-download" onClick={() => download(book)}>{t('priceBooks.actions.download', { defaultValue: 'Download' })}</DropdownMenuItem>}
+            {book.source_migration_job_id && <DropdownMenuItem id="price-book-import-report" onClick={() => { setSavedJobId(book.source_migration_job_id); setImportOpen(true); }}>{t('priceBooks.actions.importReport', { defaultValue: 'View import report' })}</DropdownMenuItem>}
             {(book.displayStatus === 'superseded' || book.displayStatus === 'active') && <DropdownMenuItem id="price-book-make-active-again" onClick={() => openReactivate(book)}>{t('priceBooks.actions.makeActiveAgain', { defaultValue: 'Make active again' })}</DropdownMenuItem>}
             {book.displayStatus === 'scheduled' && <DropdownMenuItem id="price-book-withdraw" onClick={() => setConfirm({ kind: 'withdraw', book })}>{t('priceBooks.actions.withdraw', { defaultValue: 'Withdraw' })}</DropdownMenuItem>}
             {book.displayStatus === 'draft' && <DropdownMenuItem id="price-book-discard" onClick={() => setConfirm({ kind: 'discard', book })}>{t('priceBooks.actions.discard', { defaultValue: 'Discard' })}</DropdownMenuItem>}
@@ -162,7 +164,7 @@ export default function PriceBooksTab(): React.JSX.Element {
       </div>
       <DataTable id="price-books-table" data={books} columns={columns} pagination pageSize={10} />
       {/* Reload on close too: the upload creates the draft, so a dialog closed before Apply leaves one to list. */}
-      <PriceBookImportDialog isOpen={importOpen} onClose={() => { setImportOpen(false); void load(); }} onApplied={() => void load()} />
+      <PriceBookImportDialog isOpen={importOpen} savedJobId={savedJobId} onClose={() => { setImportOpen(false); setSavedJobId(null); void load(); }} onApplied={() => void load()} />
 
       <ConfirmationDialog
         id="price-book-confirm-dialog"

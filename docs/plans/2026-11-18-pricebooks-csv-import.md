@@ -565,3 +565,75 @@ Suites the repo already uses, and where each new test goes:
 
 Both answers follow the existing policy rather than adding a rule, so the implementation below is
 unchanged; §11 and §12 stand as written otherwise.
+
+---
+
+## 14. Builder repair evidence and Prepare Human Review
+
+The card has no attached plan. This section records the review-driven repairs
+without changing the agreed #3778 design: books still publish dated catalog
+prices; only catalog-following contract lines move; configured schedules and
+explicit rates retain their existing billing ownership.
+
+### Repeatable server-off evidence
+
+Use the enabled-tenant T18 fixture with the feature flag left **off** for the
+ordinary-edit comparison. Record the local date, service ID, currency, and the
+`service_prices` rows before the edit. Change one USD and one CAD catalog rate
+through the ordinary Service Catalog editor, then query `price_id`,
+`effective_date`, `currency_code`, `rate`, `price_book_id`, and `is_retired`
+again. The expected result is a new ordinary row dated on the edit's calendar
+date, with the prior row retained at its original effective date and no
+`price_book_id`. Download the pre-existing price book before and after the
+edit; its dated snapshot must not include the later ordinary row. Restore from
+that download and confirm the restored revision contains only the rows
+effective on the restoration date. Save both API output and the query result
+so the currency shorthand in the editor can be compared with persisted
+history.
+
+For hourly and usage comparisons, use
+`server/src/test/infrastructure/billing/catalogPricing/catalogPriceResolution.test.ts`
+`previews hourly and usage catalog rate impacts without inventing monthly
+revenue, then invoices the published rates`. Its fixture uses a one-hour
+approved time entry (2023-02-15 10:00–11:00 UTC), an hourly catalog rate of
+USD 100.00, a configured hourly rate of USD 175.00 and a competing
+configuration custom rate of USD 150.00; preview and invoice must both select
+USD 175.00. The usage fixture records four units on 2023-02-15 at a USD 3.00
+published rate and bills USD 12.00. The tiered usage fixture records four
+units and checks the configured 0–10 unit tier in preview against the blended
+invoice charge. The service period is 2023-02-01 through 2023-03-01. The test
+also verifies that the preview gives rate and period evidence without
+inventing a monthly amount when quantity is not known.
+
+### Live handoff still owed
+
+Prepare Human Review should use the exact pushed SHA from the builder handoff:
+run enabled-tenant T18; compare persisted prices before and after preview;
+apply the reviewed book; download the report; then invoice Northfield and
+Ridgeview **before withdrawal or reactivation**. Add the hourly, usage, and
+flag-off ordinary-edit comparisons above. Record the periods, currencies,
+activity inputs, persisted rates, preview classifications, and invoice charges
+from that live run. Builder database verification is not live tenant evidence.
+
+### Builder verification on the repair revision
+
+Run from `server/` against the wired `test_pricebooks` database. The focused
+UTC suite completed with 173 passed and 2 skipped; the one excluded test is an
+unrelated custom-asset forwarding case whose default Redis stub lacks
+`xGroupCreate`. Tokyo's date-sensitive selection completed with 60 passed and
+115 deselected. Packaged-worker publication completed once in each zone.
+
+```sh
+TEST_DB_PORT=5474 TEST_DB_NAME=test_pricebooks TZ=UTC npx vitest run src/test/integration/billing/pricebookCatalogPricing.integration.test.ts src/test/integration/billing/priceBookLifecycle.integration.test.ts src/test/integration/ampMigrationPipeline.integration.test.ts src/test/infrastructure/billing/catalogPricing/catalogPriceResolution.test.ts --coverage.enabled=false --maxWorkers=1 -t '^(?!.*persists typed custom asset fields through isolated Temporal forwarding)'
+TEST_DB_PORT=5474 TEST_DB_NAME=test_pricebooks TZ=Asia/Tokyo npx vitest run src/test/integration/billing/pricebookCatalogPricing.integration.test.ts src/test/integration/billing/priceBookLifecycle.integration.test.ts src/test/integration/ampMigrationPipeline.integration.test.ts src/test/infrastructure/billing/catalogPricing/catalogPriceResolution.test.ts --coverage.enabled=false --maxWorkers=1 -t 'price book|reactivates today|hourly and usage|T9:|T10:|T12:'
+REAL_REDIS=1 AMP_PACKAGED_TEMPORAL_WORKER=1 TEST_DB_PORT=5474 TEST_DB_NAME=test_pricebooks TZ=UTC npx vitest run src/test/integration/ampMigrationPipeline.integration.test.ts --coverage.enabled=false --maxWorkers=1 -t "preflights and publishes a price-book job through the built Temporal worker"
+REAL_REDIS=1 AMP_PACKAGED_TEMPORAL_WORKER=1 TEST_DB_PORT=5474 TEST_DB_NAME=test_pricebooks TZ=Asia/Tokyo npx vitest run src/test/integration/ampMigrationPipeline.integration.test.ts --coverage.enabled=false --maxWorkers=1 -t "preflights and publishes a price-book job through the built Temporal worker"
+```
+
+The connector tests passed 13/13, unresolved-currency invoice/tax tests passed
+5/5, and route/dialog/dispatch/recovery unit tests passed 31/31. The billing
+package build and packaged Temporal worker build succeeded. The first server
+typecheck exceeded the default heap; `npm run typecheck` passed with
+`NODE_OPTIONS=--max-old-space-size=16384`. The production server build's final
+exit status is recorded in the builder handoff. These results are builder
+evidence, separate from earlier recordings and external CI.

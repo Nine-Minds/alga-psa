@@ -118,7 +118,7 @@ const ServiceCatalogManager: React.FC = () => {
     prices: Array<{ currency_code: string; rate: number }>;
   } | null>(null);
   // Removing a currency deletes its history (price book rows included): ask first.
-  const [pendingRemoval, setPendingRemoval] = useState<{ count: number; priceBookNames: string[] } | null>(null);
+  const [pendingRemoval, setPendingRemoval] = useState<{ count: number; priceBookNames: string[]; preservedHistoricalCount: number; preservedPublishedBookCount: number } | null>(null);
   const removalConfirmedRef = useRef(false);
   const [isRateReviewOpen, setIsRateReviewOpen] = useState(false);
   // Entry point B (plan §3.2): "used on N contracts" per catalog service, and
@@ -432,7 +432,7 @@ const ServiceCatalogManager: React.FC = () => {
     } else {
       const removal = await previewServicePriceRemoval(service.service_id, effectivePrices.map((price) => price.currency_code));
       if ('removedCount' in removal && removal.removedCount > 0) {
-        setPendingRemoval({ count: removal.removedCount, priceBookNames: removal.priceBookNames });
+        setPendingRemoval({ count: removal.removedCount, priceBookNames: removal.priceBookNames, preservedHistoricalCount: removal.preservedHistoricalCount, preservedPublishedBookCount: removal.preservedPublishedBookCount });
         return;
       }
     }
@@ -1242,16 +1242,13 @@ const ServiceCatalogManager: React.FC = () => {
           await handleUpdateService();
         }}
         title={t('serviceCatalog.removePrices.title', { defaultValue: 'Remove historical prices' })}
-        message={pendingRemoval && pendingRemoval.priceBookNames.length > 0
-          ? t('serviceCatalog.removePrices.messageWithBooks', {
-              defaultValue: 'This removes {{count}} historical price(s), including price book {{names}}.',
-              count: pendingRemoval.count,
-              names: pendingRemoval.priceBookNames.join(', '),
-            })
-          : t('serviceCatalog.removePrices.message', {
-              defaultValue: 'This removes {{count}} historical price(s) for the removed currency.',
-              count: pendingRemoval?.count ?? 0,
-            })}
+        message={t('serviceCatalog.removePrices.message', {
+          defaultValue: 'This retires {{count}} current or ordinary scheduled price row(s). It preserves {{history}} earlier historical row(s) and {{bookRows}} future published price book row(s){{books}}.',
+          count: pendingRemoval?.count ?? 0,
+          history: pendingRemoval?.preservedHistoricalCount ?? 0,
+          bookRows: pendingRemoval?.preservedPublishedBookCount ?? 0,
+          books: pendingRemoval?.priceBookNames.length ? ` (${pendingRemoval.priceBookNames.join(', ')})` : '',
+        })}
         confirmLabel={t('serviceCatalog.removePrices.confirm', { defaultValue: 'Remove prices' })}
         cancelLabel={t('serviceCatalog.actions.cancel', { defaultValue: 'Cancel' })}
       />

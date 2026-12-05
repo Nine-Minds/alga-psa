@@ -139,9 +139,10 @@ async function reactivationRates(trx: Knex.Transaction, tenant: string, sourceId
   return { source, asOf };
 }
 
-async function reactivationPreviewIdentity(trx: Knex.Transaction, tenant: string, sourceId: string, effectiveDate: string): Promise<string | null> {
+async function reactivationPreviewSnapshot(trx: Knex.Transaction, tenant: string, sourceId: string, effectiveDate: string) {
   const found = await reactivationRates(trx, tenant, sourceId);
-    if (!found || found.asOf.length === 0) return null;
+  if (!found) return null;
+  if (found.asOf.length === 0) return { empty: true as const, found };
   const current = await loadCatalogAsOf(trx, tenant, effectiveDate, null);
   const currentByKey = new Map(current.map((row) => [`${row.serviceId}|${row.currency}`, row.rateMinor]));
   const currentRates = current.map((row) => ({ serviceId: row.serviceId, currency: row.currency, rateMinor: row.rateMinor }))
@@ -161,7 +162,8 @@ async function reactivationPreviewIdentity(trx: Knex.Transaction, tenant: string
     excluded: [...impact.excluded].sort((a, b) => a.contractLineId.localeCompare(b.contractLineId)),
     totalMonthlyDeltaByCurrency: impact.totalMonthlyDeltaByCurrency,
   } : null;
-  return createHash('sha256').update(JSON.stringify({ sourceId, effectiveDate, rates, currentRates, affected, impact: impactIdentity })).digest('hex');
+  const previewToken = createHash('sha256').update(JSON.stringify({ sourceId, effectiveDate, rates, currentRates, affected, impact: impactIdentity })).digest('hex');
+  return { found, impact, previewToken };
 }
 
 /** What making a price book active again would do to running contracts. Writes nothing. */
@@ -175,26 +177,16 @@ export const previewMakePriceBookActiveAgainAction = withAuth(async (
   if (denied) return denied;
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx: Knex.Transaction) => {
-    const found = await reactivationRates(trx, tenant, sourcePriceBookId);
-    if (!found) return actionError('Only an applied price book can be made active again.', 'msp/billing-settings:priceBooks.errors.notApplied');
-    if (found.asOf.length === 0) return actionError('This price book has no restorable prices.', 'msp/billing-settings:priceBooks.errors.notApplied');
-    // Only prices that differ from what will be in effect on that date reach contracts,
-    // the same rule the import preview uses; an unchanged price is not a contract change.
-    const inEffect = await loadCatalogAsOf(trx, tenant, effectiveDate, null);
-    const rateOnDate = new Map(inEffect.map((row) => [`${row.serviceId}|${row.currency}`, row.rateMinor]));
-    const impact = await previewCatalogPriceChanges(
-      trx, tenant,
-      found.asOf
-        .filter((row) => rateOnDate.get(`${row.serviceId}|${row.currency}`) !== row.rateMinor)
-        .map((row) => ({ serviceId: row.serviceId, currency: row.currency, newRateCents: row.rateMinor })),
-      effectiveDate,
-    );
+    const snapshot = await reactivationPreviewSnapshot(trx, tenant, sourcePriceBookId, effectiveDate);
+    if (!snapshot) return actionError('Only an applied price book can be made active again.', 'msp/billing-settings:priceBooks.errors.notApplied');
+    if ('empty' in snapshot) return actionError('This price book contains no restorable prices.', 'msp/billing-settings:priceBooks.errors.notApplied');
+    const { found, impact, previewToken } = snapshot;
     return {
       sourceName: found.source.name,
       suggestedName: `${found.source.name} (re-activated ${effectiveDate})`,
       itemCount: new Set(found.asOf.map((row) => row.serviceId)).size,
-      impact,
-      previewToken: (await reactivationPreviewIdentity(trx, tenant, sourcePriceBookId, effectiveDate))!,
+      impact: impact ?? { willChange: [], custom: [], unreviewed: [], excluded: [], totalMonthlyDeltaByCurrency: {} },
+      previewToken,
     };
   });
 });
@@ -215,14 +207,14 @@ export const makePriceBookActiveAgainAction = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const found = await reactivationRates(trx, tenant, sourcePriceBookId);
-      if (!found) throw new Error('NOT_APPLIED');
-      if (found.asOf.length === 0) throw new Error('EMPTY_RESTORATION');
-      // Recompute the operator-visible impact while holding the same billing
-      // lock used by catalog writers, then publish against those exact inputs.
+      // The billing lock must precede all source and baseline reads. This makes
+      // the token, displayed proposal, and published rows one consistent read.
       await lockTenantBilling(trx, tenant);
-      const currentPreviewIdentity = await reactivationPreviewIdentity(trx, tenant, sourcePriceBookId, input.effectiveDate);
-      if (!currentPreviewIdentity || currentPreviewIdentity !== input.previewToken) throw new Error('PREVIEW_STALE');
+      const snapshot = await reactivationPreviewSnapshot(trx, tenant, sourcePriceBookId, input.effectiveDate);
+      if (!snapshot) throw new Error('NOT_APPLIED');
+      if ('empty' in snapshot) throw new Error('EMPTY_RESTORATION');
+      const { found, previewToken } = snapshot;
+      if (previewToken !== input.previewToken) throw new Error('PREVIEW_STALE');
       const name = input.name?.trim() || `${found.source.name} (re-activated ${input.effectiveDate})`;
       const book = await createDraftPriceBook(trx, tenant, {
         name, effectiveDate: input.effectiveDate, createdBy: user.user_id,

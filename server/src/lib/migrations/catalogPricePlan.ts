@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
+import { toCalendarDate } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
 import {
   AMP_PRICE_ERROR_EXTENSION_KEY,
   AMP_PRICE_TEXT_EXTENSION_KEY,
@@ -91,7 +92,8 @@ const PRICE_ERROR_MESSAGES: Record<string, string> = {
   precision: 'The price has more decimal places than its currency allows.',
   invalid: 'The price is not a plain decimal amount.',
   overflow: 'The price is too large.',
-  price_missing: 'This item has no price and will not be created by this price book import.',
+  price_missing: 'Item-only row: the item will be created or matched without writing a price.',
+  price_columns_conflict: 'Multiple populated CSV columns map to Price. Leave only one mapped value before importing this row.',
 };
 
 async function loadStaged<T>(
@@ -239,7 +241,7 @@ export async function planCatalogPrices(
           service_id: row.service_id,
           currency_code: row.currency_code,
           rate: Number(row.rate),
-          effective_date: row.effective_date instanceof Date ? row.effective_date.toISOString().slice(0, 10) : String(row.effective_date).slice(0, 10),
+          effective_date: toCalendarDate(row.effective_date) ?? String(row.effective_date).slice(0, 10),
           price_book_id: row.price_book_id ?? null,
           display_order: Number(row.display_order ?? 0),
         });
@@ -258,8 +260,10 @@ export async function planCatalogPrices(
     // match billing until the publisher persists that history row.
     if (tenantDefault) {
       const legacyItems = await db.table('service_catalog').whereIn('service_id', [...matchedIds])
-        .whereNotNull('default_rate').select('service_id', 'default_rate');
+        .whereNotNull('default_rate').select('service_id', 'default_rate', 'created_at');
       for (const item of legacyItems as any[]) {
+        const createdDate = item.created_at ? new Date(item.created_at).toISOString().slice(0, 10) : EPOCH_EFFECTIVE_DATE;
+        if (effectiveDate && createdDate > effectiveDate) continue;
         const key = `${item.service_id}|${tenantDefault}`;
         const establishedPrimary = establishedPrimaryByService.get(String(item.service_id));
         if (
@@ -340,6 +344,36 @@ export async function planCatalogPrices(
     }
 
     const priceError = readPriceExtension(record.extension_json);
+    const resolution = resolutions.get(row.packageRecordId)!;
+    if (priceError.error === 'price_columns_conflict') {
+      const message = PRICE_ERROR_MESSAGES.price_columns_conflict;
+      rows.push({ ...base, outcome: 'conflict', code: 'CATALOG_PRICE_COLUMN_CONFLICT', message });
+      addBlock(row, 'CATALOG_PRICE_COLUMN_CONFLICT', message);
+      continue;
+    }
+    if (priceError.error === 'price_missing') {
+      if (resolution.outcome === 'matched') {
+        rows.push({ ...base, outcome: 'unchanged', matchedItemId: resolution.item.serviceId, itemAction: 'match', message: 'Existing item matched; no price will be written.' });
+      } else if (resolution.outcome === 'create') {
+        const dependency = record.product_package_record_id
+          ? itemResolutions.get(record.product_package_record_id)
+          : record.service_package_record_id ? itemResolutions.get(record.service_package_record_id) : undefined;
+        if (dependency && dependency.outcome !== 'create' && dependency.outcome !== 'matched') {
+          const message = dependency.outcome === 'conflict' ? dependency.reason : 'The linked catalog item cannot be created or matched.';
+          rows.push({ ...base, outcome: dependency.outcome === 'conflict' ? 'conflict' : 'unmatched', code: 'CATALOG_PRICE_ITEM_BLOCKED', message });
+          addBlock(row, 'CATALOG_PRICE_ITEM_BLOCKED', message);
+        } else {
+          rows.push({ ...base, outcome: 'unchanged', itemAction: 'create', message: 'New item will be created without a price.' });
+        }
+      } else {
+        const message = resolution.outcome === 'ambiguous'
+          ? `${resolution.candidates.length} items match; add an Item ref to the file to pick one.`
+          : resolution.reason;
+        rows.push({ ...base, outcome: resolution.outcome === 'conflict' ? 'conflict' : resolution.outcome, code: resolution.outcome === 'conflict' ? 'CATALOG_ITEM_CONFLICT' : 'CATALOG_PRICE_UNMATCHED', message });
+        addBlock(row, resolution.outcome === 'conflict' ? 'CATALOG_ITEM_CONFLICT' : 'CATALOG_PRICE_UNMATCHED', message);
+      }
+      continue;
+    }
     if (priceError.error) {
       const message = PRICE_ERROR_MESSAGES[priceError.error] ?? 'The price could not be read.';
       const code = priceError.error === 'currency_unresolved' ? 'CONFIG_TENANT_CURRENCY_MISSING'
@@ -357,7 +391,6 @@ export async function planCatalogPrices(
     }
     base.currency = currency;
 
-    const resolution = resolutions.get(row.packageRecordId)!;
     const duplicate = duplicateRows.get(row.packageRecordId);
     if (duplicate) {
       const message = `Rows ${duplicate.join(', ')} price the same item in ${currency}; none of them was imported.`;
@@ -412,7 +445,11 @@ export async function planCatalogPrices(
     base.currentRateMinor = inEffect ? inEffect.rate : null;
 
     if (atDate) {
-      if (atDate.price_book_id !== null && atDate.price_book_id === config?.priceBookId) {
+      if (atDate.price_book_id !== null && effectiveDate! <= today && atDate.price_book_id !== config?.priceBookId) {
+        const message = 'A published price book row for this date is already in effect; use a new price book with a later date.';
+        rows.push({ ...base, outcome: 'invalid', code: CATALOG_PRICE_ALREADY_EFFECTIVE, message });
+        addBlock(row, CATALOG_PRICE_ALREADY_EFFECTIVE, message);
+      } else if (atDate.price_book_id !== null && atDate.price_book_id === config?.priceBookId) {
         if (atDate.rate === record.rate_minor) {
           rows.push({ ...base, outcome: 'unchanged', alreadyApplied: true, message: 'Already in this price book.' });
         } else if (effectiveDate! > today) {
