@@ -238,5 +238,31 @@
     "prdRefs": [
       "FR21"
     ]
+  },
+  {
+    "id": "F031",
+    "description": "Admin-facing credential reads bypass the resolver cache (resolveBotCredentials / isBotConnectorConfigured / resolveTeamsBotConnectorStatus take { fresh: true } from the settings status, the save response, setup validation and diagnostics) and an unresolved result is never cached; setup validation evicts profile credentials Microsoft rejected",
+    "implemented": true,
+    "prdRefs": [
+      "FR6",
+      "FR10",
+      "FR16"
+    ]
+  },
+  {
+    "id": "F032",
+    "description": "Profile-mode inbound verification verifies the signature against the token's own audience claim after the case-insensitive client-id match, so a client id stored in a different casing is accepted consistently with the case-insensitive bot_id_consistency diagnostic",
+    "implemented": true,
+    "prdRefs": [
+      "FR13"
+    ]
+  },
+  {
+    "id": "F033",
+    "description": "The CE execution-state action (packages/integrations getTeamsIntegrationExecutionStateImpl) no longer resolves bot-connector status, matching the EE twin: the state carries none of those fields and it runs per inbound activity, which on the appliance would be a profile row plus a tenant-secret read each time",
+    "implemented": true,
+    "prdRefs": [
+      "FR18"
+    ]
   }
 ]

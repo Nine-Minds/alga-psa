@@ -183,5 +183,22 @@
       "F029",
       "F030"
     ]
+  },
+  {
+    "id": "T022",
+    "description": "Unit: an unresolved profile is not cached (a secret supplied after a null read resolves on the next call); { fresh: true } bypasses and refreshes a cached entry; diagnostics (report steps + test message) and setup validation pass { fresh: true }, and validation evicts the profile credentials on an AADSTS rejection but not on a network error; the CE execution state makes no secret read in profile mode while the settings status does",
+    "implemented": true,
+    "featureIds": [
+      "F031",
+      "F033"
+    ]
+  },
+  {
+    "id": "T023",
+    "description": "Unit (faked identity lookup, locally signed issuer + JWKS): profile-mode token whose audience differs only in casing from the stored client id verifies and carries the matched tenant (was pinned as rejected)",
+    "implemented": true,
+    "featureIds": [
+      "F032"
+    ]
   }
 ]

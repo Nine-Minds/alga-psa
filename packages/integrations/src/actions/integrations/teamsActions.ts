@@ -226,6 +226,16 @@ async function fetchMicrosoftGraphAppToken(params: {
 // a conscious admin decision. Mirrors the EE teamsActions list.
 const TEAMS_CAPABILITIES_OPT_IN: readonly TeamsCapability[] = ['group_chat_bot', 'channel_bot', 'guest_ticket_submission'];
 
+/**
+ * For callers that do not surface the bot-connector fields at all. Mirrors the
+ * EE twin: never returned to a settings surface, where the status action and
+ * the save path resolve the real status.
+ */
+const UNRESOLVED_BOT_CONNECTOR_STATUS: TeamsBotConnectorStatus = {
+  configured: false,
+  source: 'env',
+};
+
 function defaultTeamsIntegrationState(botConnector: TeamsBotConnectorStatus) {
   return {
     selectedProfileId: null,
@@ -415,10 +425,12 @@ async function getTeamsIntegrationExecutionStateImpl(
 
   const { knex } = await createTenantKnex();
   const row = await getTeamsIntegrationRow(knex, tenant);
-  const integration = mapTeamsIntegrationRow(
-    row,
-    await resolveTeamsBotConnectorStatus({ knex, tenant })
-  );
+  // The execution state carries none of the bot-connector fields, and this runs
+  // on every inbound activity, so the bot status is deliberately not resolved
+  // here: in profile mode (appliance) that would be a profile row plus a
+  // tenant-secret read per activity for a value nobody reads. Senders resolve
+  // their own credentials and fail closed on their own. Mirrors the EE twin.
+  const integration = mapTeamsIntegrationRow(row, UNRESOLVED_BOT_CONNECTOR_STATUS);
 
   return {
     selectedProfileId: integration.selectedProfileId,
