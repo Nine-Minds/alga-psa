@@ -1,3 +1,4 @@
+import { serverOnlyAlias } from '../../scripts/lib/vitest-server-runtime.mjs';
 import { defineConfig } from 'vitest/config';
 import path from 'path';
 
@@ -11,9 +12,25 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/*.db.test.{ts,tsx}'],
     sequence: { concurrent: false, shuffle: false },
     coverage: { enabled: false },
+    // Inline next-auth/@auth/core/next so vite transforms them and the
+    // next/server alias below applies to next-auth's internal `import
+    // "next/server"`. Without it any suite in this package that reaches
+    // @alga-psa/auth unmocked — the report views import their server actions —
+    // fails to collect with "Cannot find module next/server". Mirrors the
+    // clients/billing/client-portal package configs.
+    server: {
+      deps: {
+        inline: ['next-auth', '@auth/core', 'next'],
+      },
+    },
   },
   resolve: {
     alias: [
+      serverOnlyAlias,
+      { find: /^next\/server$/, replacement: path.resolve(__dirname, '../../node_modules/next/server.js') },
+      // Subpath-only package whose bare specifier has no runtime entry; the
+      // edition-neutral OSS entry is what the other package configs resolve.
+      { find: /^@alga-psa\/product-extension-actions$/, replacement: path.resolve(__dirname, '../product-extension-actions/oss/entry.ts') },
       // The clients context subpath's package exports point its "import"
       // condition at a dist build this package's test runs do not produce;
       // resolve it to source like the other aliased workspace packages.
