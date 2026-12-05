@@ -26,21 +26,23 @@ function toAlertVariant(variant: string): AlertVariant {
   return 'info';
 }
 
-export function PlatformNotificationBanner() {
+export function PlatformNotificationBanner({ initialNotices }: {
+  initialNotices?: PromiseLike<Awaited<ReturnType<typeof getActivePlatformNotifications>>>;
+} = {}) {
   const { t } = useTranslation('msp/core');
   const [notifications, setNotifications] = useState<PlatformNotification[]>([]);
 
   useEffect(() => {
     let cancelled = false;
 
-    getActivePlatformNotifications().then((data) => {
+    void Promise.resolve(initialNotices ?? getActivePlatformNotifications()).then((data) => {
       if (!cancelled && Array.isArray(data)) {
         setNotifications(data);
       }
     }).catch(() => {});
 
     return () => { cancelled = true; };
-  }, []);
+  }, [initialNotices]);
 
   if (notifications.length === 0) return null;
 

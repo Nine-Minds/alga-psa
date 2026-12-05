@@ -40,11 +40,14 @@ import {
 } from '@alga-psa/ui/components/DataTablePreferences';
 import { TicketNotificationDefaultsProvider } from '@alga-psa/tickets/lib/notificationSuppressionDefaults';
 
+import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
+
 interface Props {
   children: React.ReactNode;
   /** Ended-relationship notice for a customer workspace; null for every other product. */
   workspaceNotice?: CoManagedWorkspaceNoticeState;
   session: Session | null;
+  directoryShell?: DirectoryShellSeed;
   /** Tenant default currency (default_billing_settings) for CurrencyFormatProvider. */
   currencyCode?: string;
   /** Date shape resolved from the tenant's country, for DateFormatProvider. */
@@ -61,6 +64,7 @@ interface Props {
   initialLocale?: SupportedLocale | null;
   /** Server-embedded i18n resources for the route (skips per-namespace HTTP fetches). */
   preloadedLocaleResources?: Record<string, Record<string, unknown>>;
+  preloadedFallbackResources?: Record<string, Record<string, unknown>>;
   /**
    * True when the server authoritatively resolved onboarding status from tenant
    * settings this request. Lets the client skip its defensive re-fetch of
@@ -101,6 +105,7 @@ function OnboardingRedirectFallback() {
 export function MspLayoutClient({
   children,
   session,
+  directoryShell,
   currencyCode,
   dateFormat,
   dontNotifyCustomerDefault = false,
@@ -111,6 +116,7 @@ export function MspLayoutClient({
   initialSidebarCollapsed,
   initialLocale,
   preloadedLocaleResources,
+  preloadedFallbackResources,
   onboardingResolvedServerSide = false,
   selfHostLicensing = false,
   mspBranding = null,
@@ -121,11 +127,15 @@ export function MspLayoutClient({
   const isOnboardingPage = pathname === "/msp/onboarding";
   const routeBehavior = resolveProductRouteBehavior({ productCode, surfaceKind }, pathname);
   const sessionTenant = session?.user?.tenant;
-  const shortcutPreference = useKeyboardShortcutPreferenceStorage({ userId: session?.user?.id });
+  const shortcutPreference = useKeyboardShortcutPreferenceStorage({
+    userId: session?.user?.id,
+    streamedServerValue: directoryShell?.shortcuts,
+  });
   const dataTablePreferences = useUserPreference<DataTablePageSizes>(DATA_TABLE_PAGE_SIZES_PREFERENCE_KEY, {
     defaultValue: {},
     localStorageKey: `${DATA_TABLE_PAGE_SIZES_PREFERENCE_KEY}:${session?.user?.id ?? 'anonymous'}`,
     userId: session?.user?.id,
+    streamedServerValue: directoryShell?.tablePageSizes,
   });
   const [clientNeedsOnboarding, setClientNeedsOnboarding] = useState(false);
   const [clientOnboardingCheckComplete, setClientOnboardingCheckComplete] = useState(false);
@@ -262,7 +272,13 @@ export function MspLayoutClient({
                     )
                   ) : (
                     <AIChatContextProvider>
-                      <DefaultLayout initialSidebarCollapsed={initialSidebarCollapsed} topBanner={licenseBanner}>
+                      <DefaultLayout
+                        initialSidebarCollapsed={initialSidebarCollapsed}
+                        topBanner={licenseBanner}
+                        directoryShell={directoryShell}
+                        selfHostLicensing={selfHostLicensing}
+                        sessionUser={session?.user}
+                      >
                         {children}
                       </DefaultLayout>
                     </AIChatContextProvider>
@@ -283,7 +299,12 @@ export function MspLayoutClient({
   );
 
   return (
-    <I18nWrapper portal="msp" initialLocale={initialLocale || undefined} preloadedResources={preloadedLocaleResources}>
+    <I18nWrapper
+      portal="msp"
+      initialLocale={initialLocale || undefined}
+      preloadedResources={preloadedLocaleResources}
+      preloadedFallbackResources={preloadedFallbackResources}
+    >
       <CurrencyFormatProvider currencyCode={currencyCode || 'USD'}>
         <DateFormatProvider dateFormat={dateFormat}>
           <TicketNotificationDefaultsProvider dontNotifyCustomer={dontNotifyCustomerDefault}>

@@ -8,15 +8,20 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { NotificationDropdown } from './NotificationDropdown';
 import { useSession } from 'next-auth/react';
-import { useInternalNotifications } from '../hooks/useInternalNotifications';
+import { useInternalNotifications, type InternalNotificationsSeed } from '../hooks/useInternalNotifications';
 
 interface NotificationBellProps {
+  initialInbox?: InternalNotificationsSeed;
   className?: string;
 }
 
-function NotificationBellInner({ tenant, userId, className = '' }: { tenant: string; userId: string; className?: string }) {
+function NotificationBellInner({ tenant, userId, className = '', initialInbox, isClientPortal }: NotificationBellProps & {
+  tenant: string;
+  userId: string;
+  isClientPortal: boolean;
+}) {
   const [open, setOpen] = useState(false);
-  const { t } = useTranslation('client-portal');
+  const { t } = useTranslation(isClientPortal ? 'client-portal' : 'common');
 
   // Use the internal notifications hook
   const {
@@ -33,6 +38,7 @@ function NotificationBellInner({ tenant, userId, className = '' }: { tenant: str
     tenant,
     userId,
     limit: 20,
+    initialInbox,
     enablePolling: true
   });
 
@@ -95,7 +101,7 @@ function NotificationBellInner({ tenant, userId, className = '' }: { tenant: str
   );
 }
 
-export function NotificationBell({ className = '' }: NotificationBellProps) {
+export function NotificationBell({ className = '', initialInbox }: NotificationBellProps) {
   const { data: session } = useSession();
 
   // Get tenant and userId from session
@@ -107,5 +113,5 @@ export function NotificationBell({ className = '' }: NotificationBellProps) {
     return null;
   }
 
-  return <NotificationBellInner tenant={tenant} userId={userId} className={className} />;
+  return <NotificationBellInner tenant={tenant} userId={userId} className={className} initialInbox={initialInbox} isClientPortal={session.user.user_type === 'client'} />;
 }

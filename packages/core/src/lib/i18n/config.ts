@@ -263,12 +263,25 @@ export const ROUTE_NAMESPACES = {
   '/msp/credentials': ['common', 'msp/core', 'msp/credentials'],
 } as const;
 
+const DIRECTORY_LIST_NAMESPACES = {
+  '/msp/clients': ['common', 'msp/core', 'msp/clients'],
+  '/msp/contacts': ['common', 'msp/core', 'msp/contacts', 'msp/clients'],
+} as const;
+
+export function isDirectoryListRoute(pathname: string): boolean {
+  return Object.hasOwn(DIRECTORY_LIST_NAMESPACES, pathname);
+}
+
 /**
  * Resolve namespaces for a given route, preferring exact match, then longest prefix match.
  */
 export function getNamespacesForRoute(pathname: string): string[] {
   if (!pathname) {
     return ['common'];
+  }
+
+  if (isDirectoryListRoute(pathname)) {
+    return [...DIRECTORY_LIST_NAMESPACES[pathname as keyof typeof DIRECTORY_LIST_NAMESPACES]];
   }
 
   if (Object.prototype.hasOwnProperty.call(ROUTE_NAMESPACES, pathname)) {

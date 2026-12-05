@@ -17,6 +17,7 @@ import { productUsesWorkspaceOnboarding } from '@/lib/workspaceOnboardingPolicy'
 import { getTenantDefaultCurrencyCode } from "@alga-psa/billing/actions/billingCurrencyActions";
 import { getDateFormatPreference } from "@alga-psa/clients/actions/countryActions";
 import { SYSTEM_DATE_FORMAT } from "@alga-psa/core/i18n/countryDateFormat";
+import { isDirectoryListRoute } from '@alga-psa/core/i18n/config';
 import { preloadLocaleResources } from "@/lib/i18n/preloadLocaleResources";
 import { isSelfHostLicensing } from "@alga-psa/licensing";
 import { isEnterprise } from "@alga-psa/core/features";
@@ -114,8 +115,8 @@ export default async function MspLayout({
 
   // A principal kind's surface is enforced here, before any page renders, on a hard load. Soft navigation does
   // not re-run a layout; the @surface slot below re-runs on every navigation and applies the same gate.
+  const pathname = (await headers()).get('x-pathname');
   if (principal.surfaceKind) {
-    const pathname = (await headers()).get('x-pathname');
     if (pathname) assertPrincipalRouteOpen(principal, pathname);
   }
 
@@ -155,11 +156,16 @@ export default async function MspLayout({
   const canRunOnboarding = productUsesWorkspaceOnboarding(productCode) && await getWorkspaceSetupAccess().then(access => access.canRun).catch(() => false);
   needsOnboarding = needsOnboarding && canRunOnboarding;
 
+  const selfHostRequest = isSelfHostLicensing();
+  const directoryShell = pathname && isDirectoryListRoute(pathname) &&
+    productCode !== 'algadesk' && productCode !== 'co_managed' && session.user.id && session.user.tenant
+      ? (await import('@/lib/loadDirectoryShell')).loadDirectoryShell(session.user.id, session.user.tenant, selfHostRequest)
+      : undefined;
   const locale = await getHierarchicalLocaleAction();
   const preloadedLocaleResources = await preloadLocaleResources(locale).catch(() => undefined);
   // Only self-host installs carry a license_state row; gate the trial/expiry
   // banner here so it never mounts (or calls getLicenseStatus) on hosted/SaaS.
-  const selfHostLicensing = await isSelfHostLicensing();
+  const selfHostLicensing = await selfHostRequest;
   const currencyCode = await getTenantDefaultCurrencyCode().catch(() => 'USD');
   // Digit order / separator / clock follow the tenant's country, never the language.
   const dateFormat = await getDateFormatPreference().catch(() => SYSTEM_DATE_FORMAT);
@@ -180,6 +186,7 @@ export default async function MspLayout({
     <MspLayoutClient
       mspBranding={mspBranding}
       session={session}
+      directoryShell={directoryShell}
       currencyCode={currencyCode}
       dateFormat={dateFormat}
       dontNotifyCustomerDefault={dontNotifyCustomerDefault}
@@ -190,7 +197,8 @@ export default async function MspLayout({
       canRunOnboarding={canRunOnboarding}
       initialSidebarCollapsed={initialSidebarCollapsed}
       initialLocale={locale}
-      preloadedLocaleResources={preloadedLocaleResources}
+      preloadedLocaleResources={preloadedLocaleResources?.resources}
+      preloadedFallbackResources={preloadedLocaleResources?.fallbackResources}
       onboardingResolvedServerSide={onboardingResolvedServerSide}
       selfHostLicensing={selfHostLicensing}
     >

@@ -6,7 +6,7 @@
 
 import { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
 import i18next from 'i18next';
-import { initReactI18next, useTranslation as useI18nextTranslation } from 'react-i18next';
+import { I18nextProvider, initReactI18next, useTranslation as useI18nextTranslation } from 'react-i18next';
 import HttpBackend from 'i18next-http-backend';
 import { getCookie, setCookie } from 'cookies-next';
 import {
@@ -161,6 +161,7 @@ async function reconcileProviderI18n(
   preloaded: PreloadedNamespaceResources | undefined,
   namespaces: string[] | undefined,
   isProviderActive: () => boolean,
+  fallbackResources?: PreloadedNamespaceResources,
 ) {
   // Keep provider-specific locale/resource work ordered. If an old provider's
   // language change is already in flight when it unmounts, the current
@@ -169,6 +170,7 @@ async function reconcileProviderI18n(
     if (!isProviderActive()) return;
 
     applyPreloadedResources(locale, preloaded);
+    applyPreloadedResources(LOCALE_CONFIG.defaultLocale as SupportedLocale, fallbackResources);
     if (i18next.language !== locale) {
       await i18next.changeLanguage(locale);
     }
@@ -188,6 +190,7 @@ async function initI18n(
   preloaded?: PreloadedNamespaceResources,
   namespaces?: string[],
   isProviderActive: () => boolean = () => true,
+  fallbackResources?: PreloadedNamespaceResources,
 ) {
   const resolvedLocale = (locale || LOCALE_CONFIG.defaultLocale) as SupportedLocale;
   if (!i18nInitialized) {
@@ -201,6 +204,7 @@ async function initI18n(
           preloaded,
           namespaces,
           isProviderActive,
+          fallbackResources,
         ))
         .catch((error) => {
           if (isProviderActive()) {
@@ -216,8 +220,14 @@ async function initI18n(
       // Seed only when the server actually embedded namespace data — an empty
       // seed would mark the bundle as loaded and mask fetched translations.
       const hasPreloadedContent = preloaded && Object.keys(preloaded).length > 0;
-      const seededResources = hasPreloadedContent
-        ? { [resolvedLocale]: preloaded }
+      const fallbackLocale = LOCALE_CONFIG.defaultLocale;
+      const seededResources = hasPreloadedContent || fallbackResources
+        ? {
+          ...(fallbackResources && { [fallbackLocale]: fallbackResources }),
+          ...(hasPreloadedContent && {
+            [resolvedLocale]: { ...(resolvedLocale === fallbackLocale ? fallbackResources : undefined), ...preloaded },
+          }),
+        }
         : undefined;
 
       const attempt: I18nInitializationAttempt = {
@@ -258,7 +268,7 @@ async function initI18n(
     await i18nInitialization.promise;
   }
 
-  await reconcileProviderI18n(resolvedLocale, preloaded, namespaces, isProviderActive);
+  await reconcileProviderI18n(resolvedLocale, preloaded, namespaces, isProviderActive, fallbackResources);
 }
 
 /**
@@ -284,6 +294,9 @@ interface I18nProviderProps {
   namespaces?: string[];
   /** Server-embedded namespace resources for the current route (no HTTP fetch). */
   preloadedResources?: PreloadedNamespaceResources;
+  preloadedFallbackResources?: PreloadedNamespaceResources;
+  /** Render immediately when every route namespace is already in the server seed. */
+  renderFromSeed?: boolean;
   /** Render auth children while i18next initializes in the background. */
   renderChildrenWhileLoading?: boolean;
 }
@@ -294,6 +307,8 @@ export function I18nProvider({
   portal = 'client',
   namespaces,
   preloadedResources,
+  preloadedFallbackResources,
+  renderFromSeed = false,
   renderChildrenWhileLoading = false,
 }: I18nProviderProps) {
   const [locale, setLocaleState] = useState<SupportedLocale>(
@@ -305,6 +320,29 @@ export function I18nProvider({
   // this array inline would otherwise reload namespaces on every render.
   const namespaceKey = namespaces ? namespaces.join(',') : '';
 
+  const seededI18n = useMemo(() => {
+    if (!renderFromSeed || !preloadedResources || !namespaceKey) return null;
+    const routeNamespaces = namespaceKey.split(',');
+    if (!routeNamespaces.every((namespace) => preloadedResources[namespace])) return null;
+
+    // Keep SSR request-local. The browser singleton can still attach its HTTP
+    // backend and load later drawer namespaces without blocking this paint.
+    const instance = i18next.createInstance();
+    const fallbackLocale = LOCALE_CONFIG.defaultLocale;
+    void instance.init({
+      ...I18N_CONFIG,
+      lng: locale,
+      ns: routeNamespaces,
+      resources: {
+        ...(preloadedFallbackResources && { [fallbackLocale]: preloadedFallbackResources }),
+        [locale]: { ...(locale === fallbackLocale ? preloadedFallbackResources : undefined), ...preloadedResources },
+      },
+      initAsync: false,
+      react: { useSuspense: false },
+    });
+    return instance;
+  }, [renderFromSeed, locale, namespaceKey, preloadedResources, preloadedFallbackResources]);
+
   // Auth pages can render their forms while the backend loads. Install the
   // shared i18next instance synchronously so useTranslation is ready before
   // those children render; the effect below still owns the readiness fallback.
@@ -313,6 +351,8 @@ export function I18nProvider({
       locale,
       preloadedResources,
       namespaceKey ? namespaceKey.split(',') : undefined,
+      undefined,
+      preloadedFallbackResources,
     ).catch(() => undefined);
   }
 
@@ -327,6 +367,7 @@ export function I18nProvider({
       preloadedResources,
       namespaceKey ? namespaceKey.split(',') : undefined,
       () => !cancelled,
+      preloadedFallbackResources,
     );
     const initializationAttempt = i18nInitialization;
     const readinessDeadline = new Promise<never>((_, reject) => {
@@ -363,7 +404,7 @@ export function I18nProvider({
       cancelled = true;
       if (readinessTimer) clearTimeout(readinessTimer);
     };
-  }, [locale, preloadedResources, namespaceKey]);
+  }, [locale, preloadedResources, preloadedFallbackResources, namespaceKey]);
 
   const setLocale = async (newLocale: SupportedLocale) => {
     if (!isSupportedLocale(newLocale)) {
@@ -417,7 +458,7 @@ export function I18nProvider({
     isRTL: LOCALE_CONFIG.rtlLocales.includes(locale),
   };
 
-  if (!isInitialized && !renderChildrenWhileLoading) {
+  if (!isInitialized && !renderChildrenWhileLoading && !seededI18n) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-gray-500">{getBootstrapLoadingText(locale, 'translations')}</div>
@@ -425,7 +466,15 @@ export function I18nProvider({
     );
   }
 
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+  return (
+    <I18nContext.Provider value={value}>
+      {renderChildrenWhileLoading ? children : (
+        <I18nextProvider i18n={!isInitialized && seededI18n ? seededI18n : i18next}>
+          {children}
+        </I18nextProvider>
+      )}
+    </I18nContext.Provider>
+  );
 }
 
 /**

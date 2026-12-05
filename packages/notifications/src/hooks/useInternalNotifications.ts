@@ -51,7 +51,14 @@ import { reduceIncomingCall, type IncomingCallEntry } from './incomingCall';
 	// one shortly before expiry: ~285s, not the 55s a 60s token would force.
 	const TOKEN_ROTATION_LEAD_MS = 15000;
 
+export interface InternalNotificationsSeed {
+  tenant: string;
+  userId: string;
+  response: PromiseLike<Pick<InternalNotificationListResponse, 'notifications' | 'unread_count' | 'unread_high'>>;
+}
+
 interface UseInternalNotificationsOptions {
+  initialInbox?: InternalNotificationsSeed;
   tenant: string;
   userId: string;
   limit?: number;
@@ -85,12 +92,13 @@ const EMPTY = { notifications: [] as InternalNotification[], unreadCount: 0, hig
 export function useInternalNotifications(
   options: UseInternalNotificationsOptions
 ): UseInternalNotificationsReturn {
-  const { tenant, userId, limit = 20, enablePolling = true, enableInbox = true } = options;
+  const { tenant, userId, limit = 20, enablePolling = true, enableInbox = true, initialInbox } = options;
   const scope = `${tenant}:${userId}:${limit}`;
   const currentScope = useRef(scope);
   currentScope.current = scope;
   const requestId = useRef(0);
   const loadedScope = useRef<string | null>(null);
+  const pendingInbox = useRef(initialInbox);
 
   const [inbox, setInbox] = useState({ scope, ...EMPTY });
   const [isConnected, setIsConnected] = useState<boolean>(false);
@@ -113,12 +121,15 @@ export function useInternalNotifications(
     }
 
     try {
-      const response: InternalNotificationListResponse = await getNotificationsAction({
+      const seed = pendingInbox.current;
+      const matchesSeed = seed?.tenant === tenant && seed?.userId === userId && limit === 20;
+      const response = await (matchesSeed ? seed.response : getNotificationsAction({
         tenant,
         user_id: userId,
         limit,
-      });
+      }));
       if (!current()) return;
+      pendingInbox.current = undefined;
       loadedScope.current = scope;
       setInbox({
         scope,
