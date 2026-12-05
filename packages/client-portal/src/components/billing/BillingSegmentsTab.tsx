@@ -37,8 +37,11 @@ import { csvFilename, downloadCsv, segmentsCsv } from './usageExportCsv';
 const ALL_SEGMENTS = '__all__';
 
 interface BillingSegmentsTabProps {
-  formatCurrency: (amount: number, currencyCode?: string) => string;
+  /** Takes minor units, the form every amount below arrives in. */
+  formatCurrency: (amountInMinorUnits: number, currencyCode?: string) => string;
   formatDate: (value: string) => string;
+  /** The portal's own currency, for a client that has not been given one. */
+  portalCurrencyCode: string;
   clientName?: string;
 }
 
@@ -52,7 +55,12 @@ function lastTwelveMonths(): { start: string; end: string } {
   };
 }
 
-export function BillingSegmentsTab({ formatCurrency, formatDate, clientName }: BillingSegmentsTabProps) {
+export function BillingSegmentsTab({
+  formatCurrency,
+  formatDate,
+  portalCurrencyCode,
+  clientName,
+}: BillingSegmentsTabProps) {
   const { t } = useTranslation('client-portal');
   const [period] = useState(() => lastTwelveMonths());
   const [spend, setSpend] = useState<PortalSegmentSpend | null>(null);
@@ -124,8 +132,12 @@ export function BillingSegmentsTab({ formatCurrency, formatDate, clientName }: B
     void loadCharges(selectedSegment);
   }, [selectedSegment, loadCharges]);
 
-  const currency = spend?.currencyCode ?? 'USD';
-  const money = (cents: number) => formatCurrency(cents / 100, currency);
+  // `invoice_charges` sums are minor units and `formatCurrency` takes minor
+  // units, so they go straight across: dividing here would show a hundredth of
+  // the amount on screen and in print while the CSV carried the real figure.
+  // A client with no currency of its own is billed in the portal's.
+  const currency = spend?.currencyCode ?? portalCurrencyCode;
+  const money = (minorUnits: number) => formatCurrency(minorUnits, currency);
 
   const options = useMemo(
     () => [

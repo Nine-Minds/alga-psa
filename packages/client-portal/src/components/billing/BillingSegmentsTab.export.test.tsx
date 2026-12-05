@@ -107,11 +107,15 @@ let chargeFetches: ChargeFetch[] = [];
 let downloads: Array<{ filename: string; body: string }> = [];
 let blobBodies: string[] = [];
 
-function renderTab() {
+function renderTab(props: { portalCurrencyCode?: string } = {}) {
   return render(
     <BillingSegmentsTab
-      formatCurrency={(amount, currencyCode) => `${amount.toFixed(2)} ${currencyCode ?? ''}`.trim()}
+      // The portal's own formatter takes minor units — see BillingOverview —
+      // so the double here converts the same way, and the screen figures can
+      // be held against the CSV ones.
+      formatCurrency={(minorUnits, code) => `${(minorUnits / 100).toFixed(2)} ${code ?? ''}`.trim()}
       formatDate={(value) => value}
+      portalCurrencyCode={props.portalCurrencyCode ?? 'USD'}
       clientName="Wonderland Widgets"
     />,
   );
@@ -246,6 +250,35 @@ describe('BillingSegmentsTab export', () => {
     expect(downloads[0].body).toContain('Alpha Division,100.00,33,USD');
     expect(downloads[0].body).toContain('Beta Division,200.00,67,USD');
     expect(downloads[0].body).not.toContain('Alpha retainer');
+  });
+
+  it('reports one figure per segment on screen, in print and in the file', async () => {
+    // The amounts are minor units all the way from `invoice_charges`. A reader
+    // who prints the page and opens the file next to it must not find two
+    // different numbers for the same segment, off by a factor of a hundred.
+    const { container } = renderTab();
+    await waitFor(() => expect(screen.queryAllByText('Alpha Division').length).toBeGreaterThan(0));
+
+    expect(screen.queryAllByText('300.00 USD').length).toBeGreaterThan(0);
+    const printRegion = container.querySelector('.app-print-root')!;
+    expect(printRegion.textContent).toContain('200.00 USD');
+
+    fireEvent.click(exportButton());
+    expect(downloads[0].body).toContain('Beta Division,200.00,67,USD');
+    expect(downloads[0].body).not.toContain('Beta Division,2.00');
+  });
+
+  it('labels the export with the portal currency when the client has none', async () => {
+    // `clients.default_currency_code` is optional; the rest of the portal then
+    // formats in the tenant's currency, so the file must say the same thing
+    // rather than claim dollars.
+    mocks.getPortalSpendByBillingProfile.mockResolvedValue({ ...spend, currencyCode: null });
+    renderTab({ portalCurrencyCode: 'EUR' });
+    await waitFor(() => expect(screen.queryAllByText('Alpha Division').length).toBeGreaterThan(0));
+
+    expect(screen.queryAllByText('300.00 EUR').length).toBeGreaterThan(0);
+    fireEvent.click(exportButton());
+    expect(downloads[0].body).toContain('Beta Division,200.00,67,EUR');
   });
 
   it('names the file for the period it reports and heads it with the client', async () => {

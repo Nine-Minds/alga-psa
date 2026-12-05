@@ -131,7 +131,7 @@ const isBillingActionError = (
   isActionMessageError(value) || isActionPermissionError(value);
 
 export default function BillingOverview() {
-  const { money } = useCurrencyFormat();
+  const { money, currencyCode } = useCurrencyFormat();
   const { t } = useTranslation('features/billing');
   const { t: tPortal } = useTranslation('client-portal');
   const searchParams = useSearchParams();
@@ -570,6 +570,7 @@ export default function BillingOverview() {
             <BillingSegmentsTab
               formatCurrency={formatCurrency}
               formatDate={formatDate}
+              portalCurrencyCode={currencyCode}
               clientName={clientName}
             />
           </div>
@@ -636,6 +637,7 @@ export default function BillingOverview() {
     usageMetrics,
     isUsageMetricsLoading,
     dateRange,
+    currencyCode,
     formatCurrency,
     formatDate,
     handleInvoiceClick,
