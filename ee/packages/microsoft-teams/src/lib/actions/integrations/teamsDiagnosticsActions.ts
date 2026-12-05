@@ -89,6 +89,8 @@ const MISSING_CONVERSATION_REFERENCE_DETAIL =
 const LINK_MICROSOFT_ACCOUNT_RECOMMENDATION = 'Link your Microsoft account in your profile settings.';
 const MESSAGE_BOT_RECOMMENDATION = 'Open the AlgaPSA bot in Teams and send it any message first, then retry.';
 const ACTIVATE_INTEGRATION_RECOMMENDATION = 'Activate the Teams integration in settings.';
+const BOT_PROFILE_MANIFEST_RECOMMENDATION =
+  'Regenerate the Teams app package so its bot id matches the Microsoft profile selected for Teams.';
 
 function credentialSourceLabel(source: BotCredentialSource): string {
   return source === 'profile' ? 'Microsoft profile' : 'environment';
@@ -721,18 +723,23 @@ export async function runTeamsDiagnosticsImpl(
       };
     }
 
-    if (credentials.source === 'profile') {
-      // The manifest bot id and the runtime app id are both the selected
-      // profile's client id, so they cannot drift apart here.
-      return {
-        status: 'pass',
-        detail:
-          'The manifest bot id and the runtime bot credentials both come from the Microsoft profile selected for Teams, so they always match.',
-        data: { manifestBotId, runtimeBotAppId: credentials.appId, credentialSource: credentials.source },
-      };
-    }
-
+    // In profile mode both ids originate from the selected profile, but they are
+    // captured at different moments: the manifest records the client id that was
+    // current when the package was generated, and the profile's client id can be
+    // edited (or the profile repointed) afterwards without regenerating it. The
+    // comparison is this step's whole purpose, so it runs in both modes.
     if (manifestBotId.toLowerCase() !== credentials.appId.toLowerCase()) {
+      if (credentials.source === 'profile') {
+        return {
+          status: 'fail',
+          detail:
+            `The generated manifest registers bot id ${manifestBotId}, but the Microsoft profile selected for Teams authenticates as ${credentials.appId}. ` +
+            'Teams addresses activities to the manifest bot id, and inbound verification only accepts tokens whose audience is a selected profile client id, so the bot will never reply. ' +
+            'Regenerate the Teams app package from the selected profile, or point the profile back at the app registration the package was generated for.',
+          data: { manifestBotId, runtimeBotAppId: credentials.appId, credentialSource: credentials.source },
+          recommendations: [BOT_PROFILE_MANIFEST_RECOMMENDATION],
+        };
+      }
       return {
         status: 'fail',
         detail:
@@ -748,8 +755,11 @@ export async function runTeamsDiagnosticsImpl(
 
     return {
       status: 'pass',
-      detail: 'The generated manifest bot id matches the runtime bot credentials.',
-      data: { manifestBotId },
+      detail:
+        credentials.source === 'profile'
+          ? 'The generated manifest bot id matches the Microsoft profile selected for Teams.'
+          : 'The generated manifest bot id matches the runtime bot credentials.',
+      data: { manifestBotId, runtimeBotAppId: credentials.appId, credentialSource: credentials.source },
     };
   });
 

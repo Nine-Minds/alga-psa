@@ -691,18 +691,39 @@ describe('Teams diagnostics report action', () => {
     vi.unstubAllEnvs();
   });
 
-  it('T014: passes bot_id_consistency by construction in profile mode', async () => {
+  it('T014: passes bot_id_consistency in profile mode when the manifest matches the selected profile', async () => {
     healthyTenant();
     hoisted.state.botCredentialSource = 'profile';
-    // A manifest/runtime mismatch is impossible in profile mode: both ids are
-    // the selected profile's client id. Even with a differing stub, the step
-    // reports the shared-source reason rather than comparing.
     hoisted.state.botCredentials = { appId: 'client-1', tenantId: 'aad-tenant-1', password: 'profile-secret' };
 
     const report = await diagnose();
     const step = report.steps.find((entry) => entry.id === 'bot_id_consistency');
-    expect(step).toMatchObject({ status: 'pass', data: { credentialSource: 'profile' } });
+    expect(step).toMatchObject({
+      status: 'pass',
+      data: { manifestBotId: 'client-1', runtimeBotAppId: 'client-1', credentialSource: 'profile' },
+    });
     expect(step?.detail).toContain('Microsoft profile selected for Teams');
+  });
+
+  it('T014: fails bot_id_consistency in profile mode when the profile client id drifted from the manifest', async () => {
+    // The admin edited the Client ID on the profile already selected for Teams
+    // (or repointed it) without regenerating the package, so Teams still
+    // addresses the old manifest bot id and inbound tokens are rejected.
+    healthyTenant();
+    hoisted.state.botCredentialSource = 'profile';
+    hoisted.state.botCredentials = { appId: 'client-2', tenantId: 'aad-tenant-1', password: 'profile-secret' };
+
+    const report = await diagnose();
+    const step = report.steps.find((entry) => entry.id === 'bot_id_consistency');
+    expect(step).toMatchObject({
+      status: 'fail',
+      data: { manifestBotId: 'client-1', runtimeBotAppId: 'client-2', credentialSource: 'profile' },
+    });
+    expect(step?.detail).toContain('never reply');
+    expect(step?.detail).not.toContain('TEAMS_BOT_APP_ID');
+    expect(report.recommendations).toContain(
+      'Regenerate the Teams app package so its bot id matches the Microsoft profile selected for Teams.'
+    );
   });
 
   it('T013: fails the bot id consistency check with guidance when manifest bot id differs from TEAMS_BOT_APP_ID', async () => {

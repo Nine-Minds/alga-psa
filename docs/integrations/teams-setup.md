@@ -39,7 +39,7 @@ One or two of the three variables counts as none of them; AlgaPSA logs the misco
 
 Every inbound Teams request (bot messages, message-extension queries, quick actions) carries a Bot Framework JWT. AlgaPSA verifies the token's signature and issuer against Microsoft's keys and its audience against the resolved bot app ID, and rejects the request otherwise. When no credentials resolve, AlgaPSA rejects all inbound Teams traffic with `403`. There is no unauthenticated fallback.
 
-The generated Teams app manifest registers the bot under the tenant's Microsoft profile client ID, and Teams addresses all activities to that manifest bot ID. In profile mode the runtime bot ID is that same value, so the two cannot drift. In environment-variable mode they must be made to match: the manifest bot ID and `TEAMS_BOT_APP_ID` have to be the same app registration; see [step 3](#3-register-the-azure-bot-and-set-bot-credentials).
+The generated Teams app manifest registers the bot under the tenant's Microsoft profile client ID, and Teams addresses all activities to that manifest bot ID. In profile mode the runtime bot ID is that same value, taken from the profile selected for Teams — but the manifest records the client ID that was current when the package was generated, so editing the profile's Client ID (or repointing it at another app registration) afterwards leaves the package stale. Regenerate the Teams app package after any such change; diagnostics' `Manifest bot id matches runtime credentials` step compares the two and the settings page warns about a stale manifest. In environment-variable mode the manifest bot ID and `TEAMS_BOT_APP_ID` have to be the same app registration; see [step 3](#3-register-the-azure-bot-and-set-bot-credentials).
 
 ## Prerequisites
 
@@ -193,7 +193,7 @@ In `Settings -> Integrations -> Microsoft Teams`, click `Run diagnostics`. The r
 | `recording_permissions` | An organizer is configured with a resolved object ID; lists the required recording permissions |
 | `package_metadata` | The app package was generated with a resolvable base URL |
 | `bot_connector` | Bot credentials resolve, and from which source (`environment` or `Microsoft profile`) |
-| `bot_id_consistency` | The generated manifest bot ID equals the runtime bot app ID (automatic in profile mode) |
+| `bot_id_consistency` | The generated manifest bot ID equals the runtime bot app ID; in profile mode a mismatch means the package predates a change to the profile's client ID and must be regenerated |
 | `artifact_subscriptions` | Recording/transcript subscriptions exist and are not expired or about to expire |
 | `webhook_reachability` | The recordings webhook URL resolves and answers an HTTPS probe |
 | `user_linkage` | The current admin has a linked Microsoft account |
