@@ -941,8 +941,7 @@
     "clearFilters": "〖Ƈŀḗȧř ƒīŀŧḗřş ······〗",
     "removePrices": {
       "title": "〖Řḗḿȯṽḗ ħīşŧȯřīƈȧŀ ƥřīƈḗş ··········〗",
-      "message": "〖Ŧħīş řḗḿȯṽḗş {{count}} ħīşŧȯřīƈȧŀ ƥřīƈḗ(ş) ƒȯř ŧħḗ řḗḿȯṽḗḓ ƈŭřřḗƞƈẏ. ····························〗",
-      "messageWithBooks": "〖Ŧħīş řḗḿȯṽḗş {{count}} ħīşŧȯřīƈȧŀ ƥřīƈḗ(ş), īƞƈŀŭḓīƞɠ ƥřīƈḗ ƀȯȯķ {{names}}. ······························〗",
+      "message": "This retires {{retired}} current price row(s), retains {{history}} earlier historical row(s), clears {{cleared}} ordinary future price row(s), and preserves {{bookRows}} future published price book row(s){{books}}.",
       "confirm": "〖Řḗḿȯṽḗ ƥřīƈḗş ······〗"
     }
   },

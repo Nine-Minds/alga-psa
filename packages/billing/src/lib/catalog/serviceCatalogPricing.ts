@@ -460,8 +460,27 @@ export async function writeServiceCatalogPricing(
       if (!latest || latest.is_retired) continue;
       removedCount++;
       if (dateOf(latest.effective_date) === today) {
+        if (latest.price_book_id) {
+          await trx.raw("SELECT set_config('app.current_tenant', ?, true)", [tenant]);
+          await db.table('audit_logs').insert({
+            audit_id: uuidv4(), user_id: actor,
+            operation: 'service_price.price_book_row_retired',
+            table_name: 'service_prices', record_id: latest.price_id,
+            changed_data: {
+              is_retired: { old: false, new: true },
+              price_book_id: { old: latest.price_book_id, new: latest.price_book_id },
+              rate: { old: Number(latest.rate), new: Number(latest.rate) },
+            },
+            details: {
+              service_id: serviceId, currency_code: currency, effective_date: today,
+              price_book_id: latest.price_book_id,
+              note: 'Currency retired on the price book effective date; the dated book rate is retained for history and restoration.',
+            },
+            timestamp: new Date().toISOString(),
+          });
+        }
         await db.table<PriceRow>('service_prices').where({ price_id: latest.price_id }).update({
-          is_retired: true, price_book_id: null, updated_at: trx.fn.now(),
+          is_retired: true, updated_at: trx.fn.now(),
         });
       } else {
         await db.table<PriceRow>('service_prices').insert({
@@ -746,6 +765,8 @@ export async function reviseScheduledPriceBookRate(
 export interface RemovedPricesPreview {
   /** Current rates retired plus ordinary future rows removed by the edit. */
   removedCount: number;
+  currentRetiredCount: number;
+  ordinaryFutureClearedCount: number;
   /** Earlier effective rates retained for already-started periods and history. */
   preservedHistoricalCount: number;
   /** Future price-book rows retained until their book takes effect or is withdrawn. */
@@ -782,6 +803,8 @@ export async function previewRemovedCurrentPrices(
     : [];
   return {
     removedCount: affected.length,
+    currentRetiredCount: currentRows.length,
+    ordinaryFutureClearedCount: ordinaryFutureRows.length,
     preservedHistoricalCount: rows.filter((row) => dateOf(row.effective_date) < today).length,
     preservedPublishedBookCount: preservedBooks.length,
     currencies: [...new Set(affected.map((row) => row.currency_code))].sort(),

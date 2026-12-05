@@ -941,8 +941,7 @@
     "clearFilters": "Filters wissen",
     "removePrices": {
       "title": "Historische prijzen verwijderen",
-      "message": "Hierdoor worden {{count}} historische prijs/prijzen van de verwijderde valuta verwijderd.",
-      "messageWithBooks": "Hierdoor worden {{count}} historische prijs/prijzen verwijderd, waaronder prijslijst {{names}}.",
+      "message": "Hiermee worden {{retired}} huidige prijsregel(s) ingetrokken, blijven {{history}} eerdere historische prijsregel(s) behouden, worden {{cleared}} gewone toekomstige prijsregel(s) verwijderd en blijven {{bookRows}} toekomstige gepubliceerde prijslijstregel(s) behouden{{books}}.",
       "confirm": "Prijzen verwijderen"
     }
   },

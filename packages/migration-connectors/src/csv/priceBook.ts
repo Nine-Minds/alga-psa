@@ -113,8 +113,7 @@ export function expandPriceBookSheet(
       warn(n, 'CSV_INVALID_ITEM_KIND', `"${kindCell}" is not a recognized item type (product or service); it was inferred from the row.`);
     }
     if (!itemRef && !sku && !name) {
-      warn(n, 'CSV_MISSING_REQUIRED', 'required column(s) item_ref, sku, name are all missing; the row was skipped.');
-      return;
+      warn(n, 'CSV_MISSING_REQUIRED', 'required column(s) item_ref, sku, name are all missing; the price row will be reported without applying it.');
     }
     const kind: ItemKind = explicitKind ?? (sku ? 'product' : 'service');
     const sourceId = `row-${n}`;

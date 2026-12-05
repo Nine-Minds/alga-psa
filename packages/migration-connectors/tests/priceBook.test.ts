@@ -105,13 +105,14 @@ describe('price book conversion', () => {
     expect(result.valid).toBe(true);
     expect(products.map((r) => r.source_record_id).sort()).toEqual(['row-1', 'row-6']);
     expect(services.map((r) => r.source_record_id).sort()).toEqual(['row-2', 'row-5']);
-    expect(prices.map((r) => r.source_record_id).sort()).toEqual(['row-1-DEFAULT', 'row-2-DEFAULT', 'row-3-DEFAULT', 'row-5-DEFAULT', 'row-6-NO_PRICE']);
+    expect(prices.map((r) => r.source_record_id).sort()).toEqual(['row-1-DEFAULT', 'row-2-DEFAULT', 'row-3-DEFAULT', 'row-4-DEFAULT', 'row-5-DEFAULT', 'row-6-NO_PRICE']);
     const byId = Object.fromEntries(prices.map((r) => [r.source_record_id as string, r]));
     expect(byId['row-1-DEFAULT']).toMatchObject({ product_package_record_id: 'products-row-1', item_kind: 'product', rate_minor: 1000, currency: 'USD' });
     expect(byId['row-2-DEFAULT']).toMatchObject({ service_package_record_id: 'services-row-2', item_kind: 'service', rate_minor: 20000 });
     // A ref row carries only the ref: no item record is created for it.
     expect(byId['row-3-DEFAULT']).toMatchObject({ item_ref: 'abc-123', product_package_record_id: null, service_package_record_id: null, rate_minor: 1500 });
-    expect(result.diagnostics.some((d) => d.code === 'CSV_MISSING_REQUIRED' && d.message.includes('row 4'))).toBe(true);
+    expect(byId['row-4-DEFAULT']).toMatchObject({ item_ref: null, sku: null, name: null, rate_minor: 999 });
+    expect(ext(byId['row-4-DEFAULT'])).toBeNull();
     // Items carry no price.
     expect(products[0].price_minor ?? null).toBeNull();
   });
@@ -137,6 +138,16 @@ describe('price book conversion', () => {
     ]);
     expect(result.diagnostics.find((diagnostic) => diagnostic.code === 'CSV_CONFLICTING_PRICE_COLUMNS')?.message)
       .toContain('10.00 / 12.00');
+  });
+
+  it('keeps competing recognized price columns through inferred mapping and reports both amounts', async () => {
+    const csv = 'SKU,Name,Price,Unit Price\nA1,Widget,10.00,12.00\nB2,Gadget,8.00,\n';
+    const { result, prices } = await convert(csv, 'USD');
+    const rowOne = prices.filter((row) => String(row.source_record_id).startsWith('row-1-'));
+    expect(rowOne.map((row) => ext(row).__price_text).sort()).toEqual(['10.00', '12.00']);
+    expect(rowOne.every((row) => ext(row).__price_error === 'price_columns_conflict')).toBe(true);
+    expect(prices.find((row) => row.source_record_id === 'row-2-DEFAULT')?.rate_minor).toBe(800);
+    expect(result.diagnostics.some((diagnostic) => diagnostic.code === 'CSV_CONFLICTING_PRICE_COLUMNS')).toBe(true);
   });
 
   it('preserves generic and currency-specific values that collide in the row currency', async () => {

@@ -631,6 +631,35 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     expect(reactivatedRate.find((candidate) => candidate.serviceId === serviceId)?.rateMinor).toBe(150);
   });
 
+  it('retains a same-day published currency through catalog save, download, and reactivation', async () => {
+    const serviceId = await createTestService(context, {
+      service_name: 'Same-day retired CAD rate', billing_method: 'fixed', currency_code: 'USD', default_rate: 10000,
+    });
+    const sourceBook = await book('Same-day CAD book', TODAY);
+    await row(serviceId, 1750, TODAY, sourceBook, 'CAD');
+
+    await context.db.transaction((trx) => writeServiceCatalogPricing(trx, context.tenantId, serviceId, {
+      current: [{ currency_code: 'USD', rate: 10000 }],
+    }));
+    const retired = await context.db('service_prices').where({ tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD', effective_date: TODAY }).first();
+    expect(retired).toMatchObject({ is_retired: true, price_book_id: sourceBook, rate: 1750 });
+    expect((await loadCatalogAsOf(context.db, context.tenantId, TODAY)).some((entry) => entry.serviceId === serviceId && entry.currency === 'CAD')).toBe(false);
+
+    const download = await downloadPriceBookCsvAction(sourceBook);
+    if (!('csv' in download)) throw new Error('same-day price book download failed');
+    const line = download.csv.split('\n').find((candidate) => candidate.startsWith(`${serviceId},`));
+    expect(line).toContain('17.50,this price book');
+    expect(download.fileName).toContain('Same-day-CAD-book');
+
+    const effectiveDate = addDays(TODAY, 10);
+    const preview = await previewMakePriceBookActiveAgainAction(sourceBook, effectiveDate);
+    if (!('previewToken' in preview)) throw new Error('same-day book reactivation preview failed');
+    const reactivated = await makePriceBookActiveAgainAction(sourceBook, { effectiveDate, previewToken: preview.previewToken });
+    if (!('priceBookId' in reactivated)) throw new Error('same-day book reactivation failed');
+    expect((await loadCatalogAsOf(context.db, context.tenantId, effectiveDate, reactivated.priceBookId))
+      .find((entry) => entry.serviceId === serviceId && entry.currency === 'CAD')).toMatchObject({ rateMinor: 1750, priceBookId: reactivated.priceBookId });
+  });
+
   it('refuses to apply a reactivation preview after source rates change', async () => {
     const serviceId = await createTestService(context, { service_name: 'Stale preview', billing_method: 'fixed', default_rate: 100 });
     const sourceDate = addDays(TODAY, -30);

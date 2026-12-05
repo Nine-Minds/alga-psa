@@ -137,8 +137,8 @@ const REQUIRED_ANY_OF_COLUMNS: Partial<Record<AmpEntityType, readonly string[]>>
   // A price-list row must say which product it prices: either a product
   // record from the same package or a SKU matched against the tenant catalog.
   vendor_products: ['product_package_record_id', 'product_sku'],
-  // A price must say which item it prices.
-  catalog_prices: ['item_ref', 'sku', 'name', 'product_package_record_id', 'service_package_record_id'],
+  // Catalog price rows without an item key are retained so the price-book
+  // planner can report their original source row alongside actionable rows.
 };
 
 interface BuiltRecord {
@@ -148,6 +148,9 @@ interface BuiltRecord {
 }
 
 function requiredColumns(entityType: AmpEntityType): string[] {
+  // Catalog price rows may reach the price-book planner without an item key;
+  // it reports the source-row error there instead of dropping it in conversion.
+  if (entityType === 'catalog_prices') return [...REQUIRED_TEXT_COLUMNS[entityType]];
   const references = AMP_ENTITY_REFERENCES[entityType]
     .filter((reference) => reference.required)
     .map((reference) => reference.column);

@@ -916,7 +916,8 @@
       "missingField": "Falta un campo obligatorio de la cotización.",
       "missingFieldNamed": "Falta un campo obligatorio de la cotización: {{field}}.",
       "templateCannotBeAccepted": "Las plantillas de cotización no se pueden marcar como aceptadas",
-      "onlySentCanBeAccepted": "Solo las cotizaciones enviadas se pueden marcar como aceptadas"
+      "onlySentCanBeAccepted": "Solo las cotizaciones enviadas se pueden marcar como aceptadas",
+      "priceRequired": "Introduzca un precio explícito para el artículo en la moneda del presupuesto antes de guardar. Escriba 0 si el cero es intencional."
     },
     "emailLinkReview": {
       "invalidLifetime": "La duración del enlace debe ser un número entero de horas entre 24 y 2160"

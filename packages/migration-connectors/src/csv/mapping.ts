@@ -358,9 +358,10 @@ export function priceBookTargetForHeader(header: string): string | undefined {
 }
 
 /**
- * Proposes the price book mapping (header -> price book target). The first
- * header for a target wins for single-valued targets; every `price:<CCY>`
- * column is kept. The caller's confirmed mapping replaces this one entirely.
+ * Proposes the price book mapping (header -> price book target). Price columns
+ * are multi-valued so the preview can report populated competing amounts;
+ * other targets use the first matching header. The caller's confirmed mapping
+ * replaces this one entirely.
  */
 export async function inferPriceBookMapping(path: string): Promise<Record<string, string>> {
   const { headers } = await parseSpreadsheet(path);
@@ -372,8 +373,8 @@ export function inferPriceBookMappingFromHeaders(headers: string[]): Record<stri
   const taken = new Set<string>();
   for (const header of headers) {
     const target = priceBookTargetForHeader(header);
-    if (!target || taken.has(target)) continue;
-    taken.add(target);
+    if (!target || (target !== 'price' && !target.startsWith('price:') && taken.has(target))) continue;
+    if (target !== 'price' && !target.startsWith('price:')) taken.add(target);
     mapping[header] = target;
   }
   return mapping;

@@ -162,10 +162,30 @@ describe('catalog API reads split current from scheduled prices', () => {
     expect(Number(result!.scheduled_prices![0].rate)).toBe(12000);
   }, HOOK_TIMEOUT);
 
+  it('persists scheduled currency order from the complete submitted list on updates and repeat saves', async () => {
+    const productId = await seedCatalogEntry({ itemKind: 'product', serviceName: 'Scheduled order product' });
+    const service = serviceFor(ProductCatalogService);
+    const save = () => service.update(productId, { scheduled_prices: [
+      { currency_code: 'USD', rate: 12300, effective_date: FUTURE_EFFECTIVE },
+      { currency_code: 'CAD', rate: 14500, effective_date: FUTURE_EFFECTIVE },
+    ] } as never, { tenant: tenantId, userId } as never);
+
+    await save();
+    const readOrder = async () => table('service_prices').where({ tenant: tenantId, service_id: productId, effective_date: FUTURE_EFFECTIVE }).orderBy('display_order').select('currency_code', 'display_order');
+    const first = await readOrder();
+    expect(first.map((row: any) => [row.currency_code, Number(row.display_order)])).toEqual([['USD', 0], ['CAD', 1]]);
+    expect(first.filter((row: any) => Number(row.display_order) === 0).map((row: any) => row.currency_code)).toEqual(['USD']);
+
+    await save();
+    const second = await readOrder();
+    expect(second.map((row: any) => [row.currency_code, Number(row.display_order)])).toEqual([['USD', 0], ['CAD', 1]]);
+  }, HOOK_TIMEOUT);
+
   it('direct getById activates due priced creations before any list request', async () => {
-    const bookId = uuidv4();
     const today = new Date().toISOString().slice(0, 10);
-    await table('catalog_price_books').insert({
+    const existingBook = await table('catalog_price_books').where({ tenant: tenantId, effective_date: today }).first('price_book_id');
+    const bookId = existingBook?.price_book_id ?? uuidv4();
+    if (!existingBook) await table('catalog_price_books').insert({
       tenant: tenantId, price_book_id: bookId, name: `Due book ${bookId.slice(0, 8)}`,
       effective_date: today, status: 'scheduled',
     });
@@ -181,5 +201,29 @@ describe('catalog API reads split current from scheduled prices', () => {
       const result = await service.getById(id, { tenant: tenantId, userId } as never);
       expect(result).toMatchObject({ service_id: id, is_active: true, available_from: null, available_from_price_book_id: null });
     }
+  }, HOOK_TIMEOUT);
+
+  it('direct product read returns the newly effective primary rate in default_rate on the first request', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const existingBook = await table('catalog_price_books').where({ tenant: tenantId, effective_date: today }).first('price_book_id');
+    const bookId = existingBook?.price_book_id ?? uuidv4();
+    if (!existingBook) await table('catalog_price_books').insert({
+      tenant: tenantId, price_book_id: bookId, name: `Primary book ${bookId.slice(0, 8)}`,
+      effective_date: today, status: 'scheduled',
+    });
+    const productId = await seedCatalogEntry({ itemKind: 'product', serviceName: 'Newly effective product' });
+    await table('service_catalog').where({ service_id: productId }).update({
+      default_rate: 0, is_active: false, available_from_price_book_id: bookId,
+      available_from: today, available_requested_active: true,
+    });
+    await table('service_prices').insert({
+      price_id: uuidv4(), tenant: tenantId, service_id: productId, currency_code: 'USD',
+      rate: 1875, effective_date: today, display_order: 0, price_book_id: bookId,
+    });
+
+    // This is the first read after the effective date; no list call warms a cache.
+    const result = await serviceFor(ProductCatalogService).getById(productId, { tenant: tenantId, userId } as never);
+    expect(result).toMatchObject({ service_id: productId, is_active: true, default_rate: 1875 });
+    expect(result!.prices?.some((price: any) => price.currency_code === 'USD' && Number(price.rate) === 1875)).toBe(true);
   }, HOOK_TIMEOUT);
 });

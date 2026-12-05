@@ -916,7 +916,8 @@
       "missingField": "Un champ obligatoire du devis est manquant.",
       "missingFieldNamed": "Un champ obligatoire du devis est manquant : {{field}}.",
       "templateCannotBeAccepted": "Les modèles de devis ne peuvent pas être marqués comme acceptés",
-      "onlySentCanBeAccepted": "Seuls les devis envoyés peuvent être marqués comme acceptés"
+      "onlySentCanBeAccepted": "Seuls les devis envoyés peuvent être marqués comme acceptés",
+      "priceRequired": "Saisissez un prix explicite pour l’article dans la devise du devis avant l’enregistrement. Saisissez 0 si le zéro est intentionnel."
     },
     "emailLinkReview": {
       "invalidLifetime": "La durée du lien doit être un nombre entier d'heures entre 24 et 2160"

@@ -540,7 +540,7 @@ export async function withdrawScheduledPriceBook(
   }
   const db = tenantDb(trx, tenant);
   await db.table('service_catalog').where({ tenant, available_from_price_book_id: priceBookId })
-    .update({ is_active: false, available_from_price_book_id: null, available_from: null, available_requested_active: null });
+    .update({ is_active: false, available_from_price_book_id: null, available_from: null });
   await db.table('catalog_price_book_staged_prices').where({ price_book_id: priceBookId }).del();
   const removedPrices = Number(
     await db.table('service_prices').where({ price_book_id: priceBookId }).where('effective_date', '>', today).del(),
@@ -657,7 +657,10 @@ export async function loadCatalogAsOf(
     if (Number(row.display_order ?? 0) === 0 && row.currency_code !== legacyCurrency) {
       hasForeignPrimaryCurrency.add(String(row.service_id));
     }
-    if (row.is_retired) continue;
+    // A same-day catalog retirement cannot coexist with the published row at
+    // the unique item/currency/date key. The row remains book-owned and its
+    // original amount is still the price book's historical snapshot.
+    if (row.is_retired && row.price_book_id !== priceBookId) continue;
     result.push({
       serviceId: String(row.service_id),
       itemKind: row.item_kind,

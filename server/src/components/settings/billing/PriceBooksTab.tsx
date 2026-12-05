@@ -58,6 +58,11 @@ export default function PriceBooksTab(): React.JSX.Element {
     { title: t('priceBooks.reactivate.columns.period', { defaultValue: 'Service period' }), dataIndex: 'servicePeriodStart', render: (_: string, row) => `${formatDate(new Date(`${row.servicePeriodStart}T00:00:00`))} – ${formatDate(new Date(`${row.servicePeriodEnd}T00:00:00`))}` },
     { title: t('priceBooks.reactivate.columns.currency', { defaultValue: 'Currency' }), dataIndex: 'currency' },
     { title: t('priceBooks.reactivate.columns.rate', { defaultValue: 'Current → restored' }), dataIndex: 'currentRateCents', render: (_: number | null, row) => `${row.currentRateCents === null ? '—' : format.money(row.currentRateCents, row.currency)} → ${row.newRateCents === null ? '—' : format.money(row.newRateCents, row.currency)}${row.currentRateCents === null && row.newRateCents === null ? ` (${row.reason ?? '—'})` : ''}` },
+    { title: t('priceBooks.reactivate.columns.rateDetails', { defaultValue: 'Hourly and usage rates' }), dataIndex: 'rateImpacts', render: (_: unknown, row) => row.rateImpacts?.length ? <div className="space-y-1">{row.rateImpacts.map((impact) => <div key={`${impact.serviceId}-${impact.rateUnit}-${impact.rateSource ?? ''}`}>
+      <div>{impact.currentRateCents === null ? '—' : format.money(impact.currentRateCents, row.currency)} → {impact.newRateCents === null ? '—' : format.money(impact.newRateCents, row.currency)} / {impact.rateUnit} · {impact.rateSource ?? 'catalog rate'}</div>
+      {impact.userTypeRates?.map((rate) => <div key={rate.userType} className="text-xs text-muted-foreground">{rate.userType}: {format.money(rate.rateCents, row.currency)} / hour</div>)}
+      {impact.tierRates?.map((tier) => <div key={`${tier.minQuantity}-${tier.maxQuantity ?? 'open'}`} className="text-xs text-muted-foreground">{tier.minQuantity}–{tier.maxQuantity ?? '∞'}: {format.money(tier.rateCents, row.currency)} / unit</div>)}
+    </div>)}</div> : '—' },
   ];
 
   const load = React.useCallback(async () => {

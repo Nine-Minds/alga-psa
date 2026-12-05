@@ -436,19 +436,9 @@ function validateEntityRow(
         field: 'item_kind',
       });
     }
-    const identifies = ['product_package_record_id', 'service_package_record_id', 'item_ref', 'sku', 'name'].some(
-      (column) => typeof row[column] === 'string' && (row[column] as string).trim().length > 0
-    );
-    if (!identifies) {
-      diagnostics.push({
-        code: 'AMP_INVALID_VALUE',
-        message:
-          'catalog_prices records require one of "product_package_record_id", "service_package_record_id", "item_ref", "sku" or "name".',
-        table,
-        recordId,
-        field: 'item_ref',
-      });
-    }
+    // An identifier-free catalog price is still useful input: the price-book
+    // planner reports it against its original CSV row while allowing other
+    // rows in the same reviewed import to proceed.
   }
 
   if (table === 'vendor_products') {

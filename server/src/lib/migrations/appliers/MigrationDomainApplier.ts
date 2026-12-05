@@ -126,14 +126,42 @@ export class MigrationDomainApplier {
     const priceBook = context.configuration.priceBook;
     if (!priceBook) return false;
     const db = tenantDb(this.knex, this.tenant);
-    const eligiblePrices = await db
-      .table('migration_staged_records')
-      .where({ migration_job_id: migrationJobId, entity_type: 'catalog_prices', validation_state: 'valid' })
-      .count<{ count: string }>({ count: '*' })
-      .first();
-    if (Number(eligiblePrices?.count ?? 0) === 0) {
+    const stagedRateCount = await db.table('catalog_price_book_staged_prices')
+      .where({ migration_job_id: migrationJobId, price_book_id: priceBook.priceBookId })
+      .count<{ count: string }>({ count: '*' }).first();
+    if (Number(stagedRateCount?.count ?? 0) === 0) {
+      const validPriceRows = await db.table('migration_staged_records')
+        .where({ migration_job_id: migrationJobId, entity_type: 'catalog_prices', validation_state: 'valid' })
+        .select('payload');
+      const itemOnly = validPriceRows.length > 0 && validPriceRows.every((row: any) => {
+        const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+        return payload?.rate_minor == null;
+      });
+      if (itemOnly) {
+        const createdItems = await db.table('migration_record_outcomes as outcome')
+          .join('migration_staged_records as staged', 'staged.migration_staged_record_id', 'outcome.migration_staged_record_id')
+          .where('outcome.migration_job_id', migrationJobId)
+          .where('outcome.tenant', this.tenant)
+          .where('staged.tenant', this.tenant)
+          .where('outcome.action', 'created')
+          .whereIn('staged.entity_type', ['products', 'services'])
+          .select('outcome.target_entity_id', 'staged.payload');
+        for (const row of createdItems as Array<{ target_entity_id: string; payload: unknown }>) {
+          const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload as Record<string, unknown>;
+          const active = payload.is_active;
+          const requestedActive = active === undefined || active === null ? true : ![false, 0, '0', 'false'].includes(active as any);
+          await db.table('service_catalog').where({ tenant: this.tenant, service_id: row.target_entity_id }).update({
+            is_active: requestedActive,
+            available_from_price_book_id: null,
+            available_from: null,
+            available_requested_active: null,
+          });
+        }
+      }
       await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
-        error: 'No catalog prices could be applied from this revision.',
+        error: itemOnly
+          ? 'This file created or matched catalog items but contained no prices. No price revision was published; the active price book is unchanged.'
+          : 'No catalog prices could be applied from this revision.',
         updated_at: this.knex.fn.now(),
       });
       return false;
@@ -191,6 +219,21 @@ export class MigrationDomainApplier {
           available_from: deferred ? effectiveDate : null,
           available_requested_active: deferred ? requestedActive : null,
         });
+      }
+      const effectiveDate = calendarDateFromSqlDate(priceBook.effectiveDate);
+      if (effectiveDate > todayCalendarDate() && pricedItems.size > 0) {
+        // A withdrawn future book leaves matched products inactive while
+        // retaining their original requested activation. A replacement price
+        // row carries that request forward without creating a duplicate item.
+        await tx.table('service_catalog').where({ tenant: this.tenant })
+          .whereIn('service_id', [...pricedItems])
+          .whereNull('available_from_price_book_id')
+          .whereNotNull('available_requested_active')
+          .update({
+            is_active: false,
+            available_from_price_book_id: priceBook.priceBookId,
+            available_from: effectiveDate,
+          });
       }
       await tx.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
         price_book_published_at: trx.fn.now(),

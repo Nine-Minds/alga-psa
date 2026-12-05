@@ -943,8 +943,7 @@
     "clearFilters": "Wyczyść filtry",
     "removePrices": {
       "title": "Usuń historyczne ceny",
-      "message": "Spowoduje to usunięcie następującej liczby cen historycznych: {{count}} dla usuniętej waluty.",
-      "messageWithBooks": "Spowoduje to usunięcie następującej liczby cen historycznych: {{count}}, w tym cennika {{names}}.",
+      "message": "Ta operacja wycofuje {{retired}} bieżący(ch) wiersz(e) ceny, zachowuje {{history}} wcześniejszy(ch) historyczny(ch) wiersz(e), usuwa {{cleared}} zwykły(ch) przyszły(ch) wiersz(e) ceny i zachowuje {{bookRows}} przyszły(ch) opublikowany(ch) wiersz(e) cennika{{books}}.",
       "confirm": "Usuń ceny"
     }
   },

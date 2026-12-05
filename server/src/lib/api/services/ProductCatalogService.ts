@@ -172,7 +172,8 @@ export class ProductCatalogService extends BaseService<IService> {
       const { current, scheduled } = splitServicePricesByEffectiveDate(
         pricesByService[service.service_id] || [],
       );
-      return { ...service, prices: current, scheduled_prices: scheduled };
+      const primary = current.find((price: any) => Number(price.display_order ?? 0) === 0);
+      return { ...service, ...(primary ? { default_rate: Number(primary.rate) } : {}), prices: current, scheduled_prices: scheduled };
     });
 
     // Post-filter by is_license if specified
@@ -212,7 +213,8 @@ export class ProductCatalogService extends BaseService<IService> {
       .orderBy([{ column: 'display_order' }, { column: 'currency_code' }]);
 
     const { current, scheduled } = splitServicePricesByEffectiveDate(prices);
-    return { ...product, prices: current, scheduled_prices: scheduled } as IService;
+    const primary = current.find((price: any) => Number(price.display_order ?? 0) === 0);
+    return { ...product, ...(primary ? { default_rate: Number(primary.rate) } : {}), prices: current, scheduled_prices: scheduled } as IService;
   }
 
   async create(data: Partial<IService>, context: ServiceContext): Promise<IService> {

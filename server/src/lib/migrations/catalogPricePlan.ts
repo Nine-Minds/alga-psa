@@ -265,14 +265,17 @@ export async function planCatalogPrices(
     const currency = resolvedCurrency(row);
     const resolution = resolutions.get(row.packageRecordId);
     if (!currency || !resolution) continue;
-    const key = catalogPriceRowKey(resolution, currency);
+    const key = catalogPriceRowKey(resolution, resolution.outcome === 'create' ? '' : currency);
     if (!key) continue;
     groups.set(key, [...(groups.get(key) ?? []), row.packageRecordId]);
   }
   const duplicateRows = new Map<string, number[]>();
   for (const members of groups.values()) {
-    if (members.length < 2) continue;
     const rowNumbers = members.map((id) => sourceRowOf(prices.find((row) => row.packageRecordId === id)!.sourceRecordId));
+    // A single source row may deliberately carry one new item's prices in
+    // several currencies. Distinct source rows proposing the same new item
+    // would instead create competing identities, regardless of currency.
+    if (new Set(rowNumbers).size < 2) continue;
     for (const id of members) duplicateRows.set(id, rowNumbers);
   }
 
@@ -312,6 +315,12 @@ export async function planCatalogPrices(
 
     const priceError = readPriceExtension(record.extension_json);
     const resolution = resolutions.get(row.packageRecordId)!;
+    if (!record.item_ref && !record.sku && !record.name) {
+      const message = 'Add an item reference, SKU, or name so this price can be matched to a catalog item.';
+      rows.push({ ...base, outcome: 'invalid', code: 'CATALOG_PRICE_MISSING_IDENTIFIER', message });
+      addBlock(row, 'CATALOG_PRICE_MISSING_IDENTIFIER', message);
+      continue;
+    }
     if (priceError.error === 'price_columns_conflict') {
       const message = PRICE_ERROR_MESSAGES.price_columns_conflict;
       rows.push({ ...base, outcome: 'conflict', code: 'CATALOG_PRICE_COLUMN_CONFLICT', message });
@@ -360,7 +369,7 @@ export async function planCatalogPrices(
 
     const duplicate = duplicateRows.get(row.packageRecordId);
     if (duplicate) {
-      const message = `Rows ${duplicate.join(', ')} price the same item in ${currency}; none of them was imported.`;
+      const message = `Rows ${duplicate.join(', ')} propose the same new catalog item; none of their prices was imported.`;
       rows.push({ ...base, outcome: 'invalid', code: 'CATALOG_PRICE_DUPLICATE_ROW', message });
       addBlock(row, 'CATALOG_PRICE_DUPLICATE_ROW', message);
       continue;

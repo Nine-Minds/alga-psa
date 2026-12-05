@@ -941,8 +941,7 @@
     "clearFilters": "Limpar filtros",
     "removePrices": {
       "title": "Remover preços históricos",
-      "message": "Isto remove {{count}} preço(s) histórico(s) da moeda removida.",
-      "messageWithBooks": "Isto remove {{count}} preço(s) histórico(s), incluindo a lista de preços {{names}}.",
+      "message": "Esta ação retira {{retired}} linha(s) de preço atual, mantém {{history}} linha(s) histórica(s) anterior(es), limpa {{cleared}} linha(s) de preço futuro comum e preserva {{bookRows}} linha(s) futura(s) de tabela de preços publicada{{books}}.",
       "confirm": "Remover preços"
     }
   },

@@ -745,7 +745,10 @@ export async function previewCatalogPriceChanges(
     if (row.deltaCents !== 0 || catalogDependent) {
       willChange.push(row);
       totalMonthlyDeltaByCurrency[bundle.currency] = (totalMonthlyDeltaByCurrency[bundle.currency] ?? 0)
-        + monthlyEquivalentCents(row.deltaCents ?? 0, bundle.billingFrequency);
+        + monthlyEquivalentCents(
+          row.deltaCents ?? 0,
+          bundle.cadenceOwner === 'client' ? bundle.clientBillingCycle : bundle.billingFrequency,
+        );
     } else if (provenance === 'unreviewed') {
       unreviewed.push({ ...row, provenance: 'unreviewed' });
     } else {

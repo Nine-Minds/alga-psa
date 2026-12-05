@@ -941,8 +941,7 @@
     "clearFilters": "Effacer les filtres",
     "removePrices": {
       "title": "Supprimer les prix historiques",
-      "message": "Cela supprime {{count}} prix historique(s) de la devise retirée.",
-      "messageWithBooks": "Cela supprime {{count}} prix historique(s), dont la liste de prix {{names}}.",
+      "message": "Cette opération retire {{retired}} ligne(s) de prix actuelle(s), conserve {{history}} ancienne(s) ligne(s) historique(s), supprime {{cleared}} ligne(s) de prix future(s) ordinaire(s) et préserve {{bookRows}} ligne(s) future(s) de livre de prix publié{{books}}.",
       "confirm": "Supprimer les prix"
     }
   },

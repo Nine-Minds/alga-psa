@@ -941,8 +941,7 @@
     "clearFilters": "Filter zurücksetzen",
     "removePrices": {
       "title": "Historische Preise entfernen",
-      "message": "Dadurch werden {{count}} historische(r) Preis(e) der entfernten Währung gelöscht.",
-      "messageWithBooks": "Dadurch werden {{count}} historische(r) Preis(e) gelöscht, darunter die Preisliste {{names}}.",
+      "message": "Dadurch werden {{retired}} aktuell gültige Preiszeile(n) stillgelegt, {{history}} frühere historische Preiszeile(n) bleiben erhalten, {{cleared}} gewöhnliche zukünftige Preiszeile(n) werden gelöscht und {{bookRows}} zukünftige veröffentlichte Preisbuchzeile(n){{books}} bleiben erhalten.",
       "confirm": "Preise entfernen"
     }
   },

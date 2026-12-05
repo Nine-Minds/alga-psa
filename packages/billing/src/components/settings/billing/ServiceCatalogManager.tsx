@@ -117,8 +117,8 @@ const ServiceCatalogManager: React.FC = () => {
     service: IService;
     prices: Array<{ currency_code: string; rate: number }>;
   } | null>(null);
-  // Removing a currency deletes its history (price book rows included): ask first.
-  const [pendingRemoval, setPendingRemoval] = useState<{ count: number; priceBookNames: string[]; preservedHistoricalCount: number; preservedPublishedBookCount: number } | null>(null);
+  // Removing a currency changes the effective rows but preserves history and book ownership.
+  const [pendingRemoval, setPendingRemoval] = useState<{ retired: number; cleared: number; priceBookNames: string[]; preservedHistoricalCount: number; preservedPublishedBookCount: number } | null>(null);
   const removalConfirmedRef = useRef(false);
   const [isRateReviewOpen, setIsRateReviewOpen] = useState(false);
   // Entry point B (plan §3.2): "used on N contracts" per catalog service, and
@@ -425,14 +425,15 @@ const ServiceCatalogManager: React.FC = () => {
       index === 0 ? { ...price, rate: newRateCents } : price,
     );
 
-    // A save that drops a currency deletes that currency's rows at or before
-    // today, including price book rows. Count them and confirm first.
+    // A save that drops a currency retires its current row and clears ordinary
+    // future rows, while preserving earlier history and scheduled price books.
+    // Confirm with the same counts the save operation will apply.
     if (removalConfirmedRef.current) {
       removalConfirmedRef.current = false;
     } else {
       const removal = await previewServicePriceRemoval(service.service_id, effectivePrices.map((price) => price.currency_code));
       if ('removedCount' in removal && removal.removedCount > 0) {
-        setPendingRemoval({ count: removal.removedCount, priceBookNames: removal.priceBookNames, preservedHistoricalCount: removal.preservedHistoricalCount, preservedPublishedBookCount: removal.preservedPublishedBookCount });
+        setPendingRemoval({ retired: removal.currentRetiredCount, cleared: removal.ordinaryFutureClearedCount, priceBookNames: removal.priceBookNames, preservedHistoricalCount: removal.preservedHistoricalCount, preservedPublishedBookCount: removal.preservedPublishedBookCount });
         return;
       }
     }
@@ -1243,8 +1244,9 @@ const ServiceCatalogManager: React.FC = () => {
         }}
         title={t('serviceCatalog.removePrices.title', { defaultValue: 'Remove historical prices' })}
         message={t('serviceCatalog.removePrices.message', {
-          defaultValue: 'This retires {{count}} current or ordinary scheduled price row(s). It preserves {{history}} earlier historical row(s) and {{bookRows}} future published price book row(s){{books}}.',
-          count: pendingRemoval?.count ?? 0,
+          defaultValue: 'This retires {{retired}} current price row(s), retains {{history}} earlier historical row(s), clears {{cleared}} ordinary future price row(s), and preserves {{bookRows}} future published price book row(s){{books}}.',
+          retired: pendingRemoval?.retired ?? 0,
+          cleared: pendingRemoval?.cleared ?? 0,
           history: pendingRemoval?.preservedHistoricalCount ?? 0,
           bookRows: pendingRemoval?.preservedPublishedBookCount ?? 0,
           books: pendingRemoval?.priceBookNames.length ? ` (${pendingRemoval.priceBookNames.join(', ')})` : '',

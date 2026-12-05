@@ -941,8 +941,7 @@
     "clearFilters": "Rensa filter",
     "removePrices": {
       "title": "Ta bort historiska priser",
-      "message": "Detta tar bort {{count}} historiskt/historiska pris för den borttagna valutan.",
-      "messageWithBooks": "Detta tar bort {{count}} historiskt/historiska pris, inklusive prislistan {{names}}.",
+      "message": "Detta pensionerar {{retired}} aktuell(a) prisrad(er), behåller {{history}} tidigare historisk(a) prisrad(er), rensar {{cleared}} vanlig(a) framtida prisrad(er) och bevarar {{bookRows}} framtida publicerad(e) prisbokspost(er){{books}}.",
       "confirm": "Ta bort priser"
     }
   },

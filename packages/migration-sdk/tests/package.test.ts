@@ -443,7 +443,7 @@ describe('AMP services and catalog_prices entities', () => {
     expect(result.rowCounts.catalog_prices).toBe(1);
   });
 
-  it('rejects a catalog price that identifies no item, a bad item_kind and a negative rate', () => {
+  it('allows identifier-free catalog prices through package validation but rejects malformed price data', () => {
     const result = build({
       catalog_prices: [
         { package_record_id: 'a', ...ids, currency: 'USD', rate_minor: 1 },
@@ -453,7 +453,9 @@ describe('AMP services and catalog_prices entities', () => {
       ] as never,
     });
     expect(result.valid).toBe(false);
-    expect(result.diagnostics.filter((d) => d.table === 'catalog_prices').length).toBeGreaterThanOrEqual(4);
+    const diagnostics = result.diagnostics.filter((d) => d.table === 'catalog_prices');
+    expect(diagnostics).toHaveLength(3);
+    expect(diagnostics.map((diagnostic) => diagnostic.field)).not.toContain('item_ref');
   });
 
   it('requires a service name and resolves catalog price references into the package', () => {

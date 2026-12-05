@@ -35,7 +35,7 @@ const { beforeAll: setupContext, beforeEach: resetContext, afterEach: rollbackCo
   TestContext.createHelpers();
 
 import { writeServiceCatalogPricing } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
-import { markPriceBookApplied, publishStagedPriceBookRates } from '@alga-psa/billing/lib/catalog/priceBooks';
+import { loadCatalogAsOf, markPriceBookApplied, publishStagedPriceBookRates } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { getServicePrice, getServicePrices, previewServicePriceRemoval, removeServicePrice, validateServiceCurrencyPrices } from '@alga-psa/billing/actions/serviceActions';
 import { applyServicePriceChange, previewServicePriceChange } from '@alga-psa/billing/actions/servicePriceRolloutActions';
 import { previewCatalogPriceChanges } from '@alga-psa/billing/lib/catalog/previewCatalogPriceChanges';
@@ -496,7 +496,9 @@ describe('pricebook catalog pricing: the single writer', () => {
   it('shows the period used and normalizes quarterly impact to a monthly amount', async () => {
     const serviceId = await createTestService(context, { service_name: 'Quarterly catalog member', billing_method: 'fixed', default_rate: 100 });
     const assignment = await createFixedPlanAssignment(context, serviceId, { planName: 'Quarterly inherited contract' });
-    await context.db('contract_lines').where({ contract_line_id: assignment.contractLineId }).update({ billing_frequency: 'quarterly', rate_provenance: 'inherited', custom_rate: null });
+    const contractAssignment = await context.db('client_contracts').where({ contract_id: assignment.contractId }).first('client_id');
+    await context.db('clients').where({ client_id: contractAssignment.client_id }).update({ billing_cycle: 'quarterly' });
+    await context.db('contract_lines').where({ contract_line_id: assignment.contractLineId }).update({ billing_frequency: 'monthly', cadence_owner: 'client', rate_provenance: 'inherited', custom_rate: null });
     await context.db('contract_line_service_fixed_config')
       .whereIn('config_id', context.db('contract_line_service_configuration').select('config_id').where({ contract_line_id: assignment.contractLineId }))
       .update({ rate_provenance: 'inherited', base_rate: null, base_rate_basis: null });
@@ -514,6 +516,20 @@ describe('pricebook catalog pricing: the single writer', () => {
       deltaCents: 51,
     });
     expect(impact.totalMonthlyDeltaByCurrency.USD).toBe(17);
+
+    const period = impact.willChange[0];
+    const readBilledPeriodRate = async () => {
+      const inputs = await loadFixedLineRateInputs(context.db, context.tenantId, [assignment.contractLineId]);
+      const bundle = inputs.get(assignment.contractLineId);
+      if (!bundle) throw new Error('Expected the quarterly contract line in billing resolution');
+      return resolveFixedLineRate(toResolverInput(bundle, {
+        start: period.servicePeriodStart!, end: period.servicePeriodEnd!,
+      })).line.rateCents;
+    };
+    expect(await readBilledPeriodRate()).toBe(100);
+    await trxWrite(serviceId, { current: [{ currency_code: 'USD', rate: 151 }] });
+    expect(await readBilledPeriodRate()).toBe(151);
+    expect((151 - 100) / 3).toBe(impact.totalMonthlyDeltaByCurrency.USD);
   });
 
   it('publishes staged currencies atomically, rejects a second same-day rate, and keeps the primary mirror', async () => {
@@ -775,16 +791,19 @@ describe('pricebook catalog pricing: the single writer', () => {
     it('previewServicePriceRemoval counts the rows a save would delete and names the price books, writing nothing', async () => {
       const serviceId = await createTestService(context, { service_name: 'Removal item', billing_method: 'fixed', default_rate: 100 });
       const book = await makeBook('2024 CAD', '2024-01-01');
+      const futureBookDate = addDays(TODAY, 45);
+      const futureBook = await makeBook('Future CAD', futureBookDate);
       await context.db('service_prices').insert([
         { price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD', rate: 130, effective_date: '1970-01-01', display_order: 1 },
         { price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD', rate: 140, effective_date: '2024-01-01', display_order: 1, price_book_id: book },
         { price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD', rate: 150, effective_date: addDays(TODAY, 30), display_order: 1 },
+        { price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD', rate: 160, effective_date: futureBookDate, display_order: 1, price_book_id: futureBook },
       ]);
       const total = (await tenantRows(serviceId)).length;
 
       const dropCad = await previewServicePriceRemoval(serviceId, ['USD']);
       // The future CAD row is outside the current window, so only the two historical rows count.
-      expect(dropCad).toEqual({ removedCount: 2, currencies: ['CAD'], priceBookNames: [], preservedHistoricalCount: 2, preservedPublishedBookCount: 0 });
+      expect(dropCad).toMatchObject({ removedCount: 2, currentRetiredCount: 1, ordinaryFutureClearedCount: 1, currencies: ['CAD'], priceBookNames: ['Future CAD'], preservedHistoricalCount: 2, preservedPublishedBookCount: 1 });
       expect(await previewServicePriceRemoval(serviceId, ['USD', 'CAD'])).toMatchObject({ removedCount: 0, currencies: [], preservedHistoricalCount: 0, preservedPublishedBookCount: 0 });
       expect(await previewServicePriceRemoval(serviceId, [])).toMatchObject({ removedCount: 3, currencies: ['CAD', 'USD'] });
       expect((await tenantRows(serviceId)).length).toBe(total);
@@ -792,9 +811,30 @@ describe('pricebook catalog pricing: the single writer', () => {
       // And the writer deletes exactly what the preview said.
       await trxWrite(serviceId, { current: [{ currency_code: 'USD', rate: 100 }] });
       const retainedCad = (await tenantRows(serviceId)).filter((r: any) => r.currency_code === 'CAD');
-      expect(retainedCad.map((r: any) => Number(r.rate))).toEqual([130, 140, 140]);
+      expect(retainedCad.map((r: any) => Number(r.rate))).toEqual([130, 140, 140, 160]);
       const retirement = retainedCad.find((r: any) => r.is_retired);
       expect(new Date(retirement.effective_date).toISOString().slice(0, 10)).toBe(TODAY);
+    });
+
+    it('retires a same-day published price without losing its book snapshot or audit identity', async () => {
+      const serviceId = await createTestService(context, { service_name: 'Same-day retirement', billing_method: 'fixed', default_rate: 100 });
+      const bookId = await makeBook('Same-day published book', TODAY);
+      await stamp(serviceId, 1750, TODAY, bookId, 'CAD');
+
+      const preview = await previewServicePriceRemoval(serviceId, ['USD']);
+      expect(preview).toMatchObject({ currentRetiredCount: 1, ordinaryFutureClearedCount: 0, preservedPublishedBookCount: 0 });
+      await trxWrite(serviceId, { current: [{ currency_code: 'USD', rate: 100 }] });
+
+      const retired = await context.db('service_prices').where({ tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD', effective_date: TODAY }).first();
+      expect(retired).toMatchObject({ price_book_id: bookId, is_retired: true, rate: 1750 });
+      const audit = await context.db('audit_logs').where({ operation: 'service_price.price_book_row_retired', record_id: retired.price_id }).first();
+      expect(audit.details).toMatchObject({ service_id: serviceId, currency_code: 'CAD', effective_date: TODAY, price_book_id: bookId });
+      expect(Number(audit.changed_data.rate.old)).toBe(1750);
+
+      const current = await loadCatalogAsOf(context.db, context.tenantId, TODAY, null, [serviceId]);
+      expect(current.some((row) => row.serviceId === serviceId && row.currency === 'CAD')).toBe(false);
+      const bookSnapshot = await loadCatalogAsOf(context.db, context.tenantId, TODAY, bookId, [serviceId]);
+      expect(bookSnapshot.find((row) => row.serviceId === serviceId && row.currency === 'CAD')).toMatchObject({ rateMinor: 1750, priceBookId: bookId, fromThisPriceBook: true });
     });
   });
 

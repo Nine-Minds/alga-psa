@@ -15,6 +15,7 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { EventSchemas, WORKFLOW_EVENT_CATALOG } from '@alga-psa/event-schemas';
 import { withTransaction } from '@alga-psa/db';
 import Quote from '../../../../packages/billing/src/models/quote';
+import QuoteItem from '../../../../packages/billing/src/models/quoteItem';
 import { Quote as WorkerQuote } from '../../../../shared/workflow/runtime/actions/businessOperations/crmWorkerDal';
 import { transitionQuoteStatus } from '../../../../shared/lib/quotes/quoteLifecycleEvents';
 import { withWebhookDeliveryReceipt } from '@/lib/webhooks/deliveryReceipt';
@@ -280,6 +281,24 @@ describe('quote lifecycle operational paths', () => {
       (await db('quotes').where({ tenant, quote_id: rolledBack }).first())
         .status
     ).toBe('sent');
+  });
+
+  it('persists an explicitly entered zero quote unit price', async () => {
+    const quoteId = await seedQuote('draft');
+    const item = await QuoteItem.create(db, tenant, {
+      quote_id: quoteId,
+      description: 'Explicit zero catalog price',
+      quantity: 1,
+      unit_price: 0,
+      is_optional: false,
+      is_selected: true,
+      is_recurring: false,
+      is_taxable: false,
+    } as any);
+    const persisted = await db('quote_items').where({ tenant, quote_item_id: item.quote_item_id }).first('unit_price', 'total_price', 'net_amount');
+    expect(Number(persisted.unit_price)).toBe(0);
+    expect(Number(persisted.total_price)).toBe(0);
+    expect(Number(persisted.net_amount)).toBe(0);
   });
 
   it('portal first view is recorded once under concurrency and acceptance uses the contact actor', async () => {
