@@ -45,6 +45,7 @@ vi.mock('../../lib/notifications/sendEventEmail', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/notifications/sendEventEmail')>()),
   sendEventEmail: vi.fn(async (params: Sent) => {
     sent.push({ to: params.to, cc: params.cc, bcc: params.bcc, template: params.template, context: params.context, replyContext: params.replyContext });
+    return [params.to, ...(params.cc ?? []).map(address => address.email), ...(params.bcc ?? []).map(address => address.email)];
   }),
 }));
 

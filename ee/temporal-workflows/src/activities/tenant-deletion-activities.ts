@@ -259,6 +259,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'comment_attachment_drafts',
   'ticket_comment_email_deliveries',
   'ticket_close_email_deliveries',
+  'ticket_email_event_deliveries',
   'comment_reactions',
   'vectors',
   'email_reply_tokens',

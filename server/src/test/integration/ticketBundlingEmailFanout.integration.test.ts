@@ -48,6 +48,7 @@ const sentEmails: any[] = [];
 vi.mock('server/src/lib/notifications/sendEventEmail', () => ({
   sendEventEmail: vi.fn(async (params: any) => {
     sentEmails.push(params);
+    return [params.to, ...(params.cc ?? []).map((address: { email: string }) => address.email), ...(params.bcc ?? []).map((address: { email: string }) => address.email)];
   }),
   // The closure fanout builds per-recipient detail blocks, which resolve the
   // recipient locale through this export; the mock has to carry it too.

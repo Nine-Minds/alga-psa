@@ -33,6 +33,7 @@ vi.mock('../../lib/notifications/sendEventEmail', async (importOriginal) => ({
   sendEventEmail: vi.fn(async (params: Sent) => {
     sent.push({ to: params.to, template: params.template, context: params.context,
       notificationSubtypeId: params.notificationSubtypeId, quotedComment: params.quotedComment });
+    return [params.to];
   }),
 }));
 
