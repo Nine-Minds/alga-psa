@@ -154,7 +154,7 @@
     "featureIds": [
       "F031"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "Submit: answers are validated server-side against the pinned schema (a missing required answer, a hidden-field answer and an option not in the list are each refused), a prefilled rating saves nothing until Submit, a second submit on the same token is refused, and the rating / comment columns plus answers jsonb, form_version_id and rating_scale are all written from the pinned version"
   },
   {
@@ -164,7 +164,7 @@
       "F029",
       "F030"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "The respond page renders the pinned schema with the form's own width and colors and no page chrome; a display-block placeholder resolves from the invitation's subject and an angle-bracketed subject is escaped rather than injected (A8); ?rating=N pre-selects the rating element and shows the 'not sent yet' notice naming the submit label"
   },
   {

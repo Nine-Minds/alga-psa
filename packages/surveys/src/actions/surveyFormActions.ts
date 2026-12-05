@@ -58,19 +58,49 @@ async function assertSurveySettingsPermission(
   }
 }
 
-/** The wording for an invariant the author broke, keyed for the UI to translate. */
-export function describeSurveyFormIssue(issue: SurveyFormIssue): string {
+export interface SurveyFormIssueMessage {
+  message: string;
+  i18nKey: string;
+  params?: Record<string, string>;
+}
+
+/** The wording for an invariant the author broke, keyed so the UI can translate it. */
+export function describeSurveyFormIssue(issue: SurveyFormIssue): SurveyFormIssueMessage {
   switch (issue.code) {
     case 'rating-missing':
-      return 'A survey form must contain a rating question.';
+      return {
+        message: 'A survey form must contain a rating question.',
+        i18nKey: 'msp/surveys:errors.form.ratingMissing',
+      };
     case 'rating-duplicated':
-      return 'A survey form can only contain one rating question.';
+      return {
+        message: 'A survey form can only contain one rating question.',
+        i18nKey: 'msp/surveys:errors.form.ratingDuplicated',
+      };
     case 'rating-optional':
-      return 'The rating question is always asked and cannot be optional.';
+      return {
+        message: 'The rating question is always asked and cannot be optional.',
+        i18nKey: 'msp/surveys:errors.form.ratingOptional',
+      };
     case 'rating-conditional':
-      return 'The rating question cannot be shown conditionally.';
+      return {
+        message: 'The rating question cannot be shown conditionally.',
+        i18nKey: 'msp/surveys:errors.form.ratingConditional',
+      };
+    case 'unsupported-type':
+      return {
+        message: `A survey form cannot use a "${issue.type}" question: the response page is public.`,
+        i18nKey: 'msp/surveys:errors.form.unsupportedType',
+        params: { type: issue.type },
+      };
+    case 'unsupported-option-source':
+      return {
+        message:
+          "A survey form cannot take its options from your organization's data: the response page is public.",
+        i18nKey: 'msp/surveys:errors.form.unsupportedOptionSource',
+      };
     default:
-      return 'This survey form is not valid.';
+      return { message: 'This survey form is not valid.', i18nKey: 'msp/surveys:errors.form.invalid' };
   }
 }
 
@@ -111,14 +141,20 @@ function assembleSchema(
   return normalizeBasicFormSchema({ fields: elements, settings });
 }
 
-/** Every reason this schema cannot be stored, in form order: shape first, then survey rules. */
-function collectIssues(schema: BasicFormSchema): string[] {
+/**
+ * Every reason this schema cannot be stored, in form order: the shape first
+ * (the same English detail the service-request designer reports), then the
+ * survey rules, which are refused rather than repaired — silently dropping a
+ * second rating block would throw away an element the author put there.
+ */
+function collectIssues(schema: BasicFormSchema): SurveyFormIssueMessage[] {
   const shape = validateBasicFormSchema(schema);
   if (!shape.isValid) {
-    return shape.errors;
+    return shape.errors.map((message) => ({
+      message,
+      i18nKey: 'msp/surveys:errors.form.invalid',
+    }));
   }
-  // Refused, never repaired: silently dropping a second rating block would
-  // throw away an element the author put there.
   return validateSurveyFormSchema(schema).map(describeSurveyFormIssue);
 }
 
@@ -136,7 +172,8 @@ export const replaceSurveyFormSchemaAction = withAuth(
     const schema = assembleSchema(elements, settings);
     const issues = collectIssues(schema);
     if (issues.length > 0) {
-      return actionError(issues[0]!, 'msp/surveys:errors.form.invalid');
+      const first = issues[0]!;
+      return actionError(first.message, first.i18nKey, first.params);
     }
 
     await withTransaction(knex, async (trx) => {
@@ -156,7 +193,7 @@ export const validateSurveyFormForPublishAction = withAuth(
     if (!state) {
       return { errors: ['Survey template not found.'] };
     }
-    return { errors: collectIssues(state.draft) };
+    return { errors: collectIssues(state.draft).map((issue) => issue.message) };
   }
 );
 
@@ -176,7 +213,8 @@ export const publishSurveyFormAction = withAuth(
 
     const issues = collectIssues(state.draft);
     if (issues.length > 0) {
-      return actionError(issues[0]!, 'msp/surveys:errors.form.invalid');
+      const first = issues[0]!;
+      return actionError(first.message, first.i18nKey, first.params);
     }
 
     const published = await withTransaction(knex, async (trx) =>

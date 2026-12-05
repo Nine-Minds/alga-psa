@@ -2,7 +2,15 @@ import { Metadata } from 'next';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { SurveyResponsePage } from '@alga-psa/surveys/components/public/SurveyResponsePage';
 import { getSurveyInvitationForToken } from '@alga-psa/surveys/actions/surveyResponseActions';
+import {
+  resolveSurveyFormPlaceholders,
+  surveyPlaceholderValues,
+} from '@alga-psa/surveys/lib/surveyFormPlaceholders';
+import { getSurveyRatingElement } from '@alga-psa/surveys/lib/surveyFormSchema';
+import { formPageStyle } from '@alga-psa/forms';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+
+import { SurveyFormResponse } from '@/components/surveys/SurveyFormResponse';
 
 type PageParams = {
   params: Promise<{ token: string }>;
@@ -43,7 +51,40 @@ export default async function Page({ params, searchParams }: PageParams) {
 
   try {
     const invitation = await getSurveyInvitationForToken(token);
+    const schema = invitation.form?.schema ?? null;
 
+    // The designed form owns the page: its own measure, its own colours, no
+    // chrome of ours. Placeholders in display blocks are filled here, as plain
+    // text, so a subject carrying angle brackets can never become markup (A8).
+    if (schema && getSurveyRatingElement(schema.fields)) {
+      const resolved = resolveSurveyFormPlaceholders(
+        schema,
+        surveyPlaceholderValues({
+          isProject: Boolean(invitation.projectId),
+          number: invitation.subject?.number ?? null,
+          title: invitation.subject?.title ?? null,
+          clientName: invitation.subject?.clientName ?? null,
+          contactName: invitation.subject?.contactName ?? null,
+          technicianName: invitation.subject?.technicianName ?? null,
+        })
+      );
+
+      return (
+        <div
+          className="min-h-screen px-4 py-12"
+          style={formPageStyle(resolved.settings?.appearance)}
+        >
+          <SurveyFormResponse
+            token={token}
+            schema={resolved}
+            initialRating={initialRating ?? undefined}
+          />
+        </div>
+      );
+    }
+
+    // No published form yet (a template that predates the designer and has
+    // never been published): the original card still answers the invitation.
     return (
       <div className="min-h-screen bg-slate-50 py-12 px-4">
         <SurveyResponsePage

@@ -99,6 +99,12 @@
         "validationFailed": "Verwijderen kon niet worden gevalideerd. Probeer het opnieuw.",
         "error": "Kan sjabloon niet verwijderen",
         "entityFallback": "dit enquêtesjabloon"
+      },
+      "form": {
+        "title": "Antwoordformulier",
+        "description": "De beoordelingsvraag, eventuele vervolgvragen en de kleuren van de pagina staan in de formulierontwerper.",
+        "design": "Formulier ontwerpen",
+        "afterCreate": "Bewaar eerst het sjabloon en ontwerp daarna het formulier."
       }
     },
     "triggerList": {
@@ -177,6 +183,11 @@
       "errors": {
         "reference": "Kan triggeropties niet laden. Probeer het opnieuw."
       }
+    },
+    "form": {
+      "loading": "Antwoordformulier wordt geladen…",
+      "loadFailedTitle": "Dit formulier kon niet worden geopend",
+      "notFound": "Dit enquêtesjabloon bestaat niet meer."
     }
   },
   "response": {
@@ -194,7 +205,14 @@
     "retryButton": "Opnieuw proberen",
     "selectRatingError": "Selecteer een beoordeling voordat u verzendt.",
     "errorMessage": "Uw feedback kon niet worden vastgelegd. Probeer het opnieuw.",
-    "supportMessage": "Neem contact op met uw technicus als u vragen heeft."
+    "supportMessage": "Neem contact op met uw technicus als u vragen heeft.",
+    "prefillNotice": "U koos {{mark}} {{label}}. Het is nog niet verzonden: druk op {{submit}} om het te versturen.",
+    "validation": {
+      "required": "Deze vraag heeft een antwoord nodig.",
+      "invalid": "Controleer dit antwoord."
+    },
+    "selectPlaceholder": "Kies een optie",
+    "datePlaceholder": "Kies een datum"
   },
   "rating": {
     "buttonAriaWithLabel": "{{rating}} - {{label}}",
@@ -497,7 +515,17 @@
       "alreadyCompleted": "Deze enquête is al ingevuld.",
       "missingField": "Er ontbreekt een verplicht feedbackveld.",
       "missingFieldNamed": "Er ontbreekt een verplicht feedbackveld: {{field}}.",
-      "invalidData": "De antwoordgegevens van de enquête zijn ongeldig. Controleer uw feedback en probeer het opnieuw."
+      "invalidData": "De antwoordgegevens van de enquête zijn ongeldig. Controleer uw feedback en probeer het opnieuw.",
+      "answerInvalid": "Controleer uw antwoord op ‘{{field}}’ en probeer het opnieuw."
+    },
+    "form": {
+      "ratingMissing": "Een enquêteformulier moet een beoordelingsvraag bevatten.",
+      "ratingDuplicated": "Een enquêteformulier kan maar één beoordelingsvraag bevatten.",
+      "ratingOptional": "De beoordelingsvraag wordt altijd gesteld en kan niet optioneel zijn.",
+      "ratingConditional": "De beoordelingsvraag kan niet voorwaardelijk worden getoond.",
+      "unsupportedType": "Een enquêteformulier kan geen vraag van het type ‘{{type}}’ gebruiken: de antwoordpagina is openbaar.",
+      "unsupportedOptionSource": "Een enquêteformulier kan zijn opties niet uit de gegevens van uw organisatie halen: de antwoordpagina is openbaar.",
+      "invalid": "Dit enquêteformulier is niet geldig. Controleer de vragen en probeer het opnieuw."
     }
   }
 }

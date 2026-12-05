@@ -35,7 +35,16 @@ export type SurveyFormIssue =
   | { code: 'rating-missing' }
   | { code: 'rating-duplicated'; keys: string[] }
   | { code: 'rating-optional'; key: string }
-  | { code: 'rating-conditional'; key: string };
+  | { code: 'rating-conditional'; key: string }
+  | { code: 'unsupported-type'; key: string; type: string }
+  | { code: 'unsupported-option-source'; key: string };
+
+/**
+ * Element types a public, unauthenticated respond page cannot serve: an upload
+ * needs a signed-in requester and storage of its own, and options drawn from
+ * the tenant's data need a session to read them.
+ */
+export const SURVEY_UNSUPPORTED_TYPES: readonly string[] = ['file-upload'];
 
 /** Every rating element in form order. */
 export function getRatingElements(fields: ReadonlyArray<BasicFormField>): BasicFormField[] {
@@ -62,6 +71,14 @@ export function validateSurveyFormSchema(schema: BasicFormSchema): SurveyFormIss
     if (!element.required) issues.push({ code: 'rating-optional', key: element.key });
     if (element.visibleWhen && element.visibleWhen.length > 0) {
       issues.push({ code: 'rating-conditional', key: element.key });
+    }
+  }
+  for (const element of schema.fields) {
+    if (SURVEY_UNSUPPORTED_TYPES.includes(element.type)) {
+      issues.push({ code: 'unsupported-type', key: element.key, type: element.type });
+    }
+    if (element.optionSource && Object.keys(element.optionSource).length > 0) {
+      issues.push({ code: 'unsupported-option-source', key: element.key });
     }
   }
   return issues;

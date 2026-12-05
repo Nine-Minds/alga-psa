@@ -41,6 +41,15 @@ type InvitationDetailRow = {
   rating_labels: unknown;
 };
 
+export interface SurveySubjectSummary {
+  /** The ticket or project number the survey is about. */
+  number: string | null;
+  title: string | null;
+  clientName: string | null;
+  contactName: string | null;
+  technicianName: string | null;
+}
+
 export interface SurveyInvitationDetails {
   invitationId: string;
   tenant: string;
@@ -71,6 +80,12 @@ export interface SurveyInvitationDetails {
     ratingScale: number;
     ratingLabels: Record<string, string>;
   };
+  /**
+   * What the survey is about, for the placeholders an author may have put in a
+   * display block. Nothing here is news to the recipient: it is the same ticket
+   * number, subject and names the invitation email already carried.
+   */
+  subject: SurveySubjectSummary | null;
 }
 
 export interface ResolvedSurveyInvitation {
@@ -80,6 +95,9 @@ export interface ResolvedSurveyInvitation {
 
 const SURVEY_INVITATIONS_TABLE = 'survey_invitations';
 const SURVEY_TEMPLATES_TABLE = 'survey_templates';
+const CLIENTS_TABLE = 'clients';
+const CONTACTS_TABLE = 'contacts';
+const USERS_TABLE = 'users';
 const SURVEY_TOKEN_DISCOVERY_TENANT = '__survey_public_token_discovery__';
 const SURVEY_TOKEN_DISCOVERY_REASON = 'tenant discovery for public survey token lookup';
 
@@ -119,6 +137,7 @@ export async function resolveSurveyTenantFromToken(token: string): Promise<Resol
   const resolved = await runWithTenant<{
     row: InvitationDetailRow | undefined;
     form: SurveyFormVersion | null;
+    subject: SurveySubjectSummary | null;
   }>(tenantId, async () => {
     const { knex } = await createTenantKnex();
     const db = tenantDb(knex, tenantId);
@@ -157,15 +176,16 @@ export async function resolveSurveyTenantFromToken(token: string): Promise<Resol
       .first()) as unknown as InvitationDetailRow | undefined;
 
     if (!row) {
-      return { row: undefined, form: null };
+      return { row: undefined, form: null, subject: null };
     }
 
     const form = await resolveInvitationSurveyForm(knex, tenantId, {
       formVersionId: row.form_version_id,
       templateId: row.template_id,
     });
+    const subject = await loadSubjectSummary(knex, tenantId, row);
 
-    return { row, form };
+    return { row, form, subject };
   });
 
   const invitationRow = resolved.row;
@@ -214,13 +234,87 @@ export async function resolveSurveyTenantFromToken(token: string): Promise<Resol
 
   return {
     tenant: tenantId,
-    invitation: mapInvitation(invitationRow, resolved.form),
+    invitation: mapInvitation(invitationRow, resolved.form, resolved.subject),
+  };
+}
+
+/**
+ * The ticket or project the invitation is about, as plain values. Read with the
+ * invitation, not lazily, so the respond page renders in one round trip.
+ */
+async function loadSubjectSummary(
+  knex: Awaited<ReturnType<typeof createTenantKnex>>['knex'],
+  tenantId: string,
+  row: Pick<InvitationDetailRow, 'ticket_id' | 'project_id'>
+): Promise<SurveySubjectSummary | null> {
+  const isProject = Boolean(row.project_id);
+  const subjectId = row.project_id ?? row.ticket_id;
+  if (!subjectId) {
+    return null;
+  }
+
+  const db = tenantDb(knex, tenantId);
+  const table = isProject ? 'projects' : 'tickets';
+  const idColumn = isProject ? 'project_id' : 'ticket_id';
+  const numberColumn = isProject ? 'project_number' : 'ticket_number';
+  const titleColumn = isProject ? 'project_name' : 'title';
+
+  const query = db.table(`${table} as t`);
+  db.tenantJoin(query, `${CLIENTS_TABLE} as c`, 't.client_id', 'c.client_id', {
+    type: 'left',
+    rootTenantColumn: 't.tenant',
+  });
+  db.tenantJoin(query, `${CONTACTS_TABLE} as co`, 't.contact_name_id', 'co.contact_name_id', {
+    type: 'left',
+    rootTenantColumn: 't.tenant',
+  });
+  db.tenantJoin(query, `${USERS_TABLE} as u`, 't.assigned_to', 'u.user_id', {
+    type: 'left',
+    rootTenantColumn: 't.tenant',
+  });
+
+  const subjectRow = (await query
+    .select(
+      `t.${numberColumn} as subject_number`,
+      `t.${titleColumn} as subject_title`,
+      'c.client_name',
+      'co.full_name as contact_name',
+      'u.first_name as technician_first_name',
+      'u.last_name as technician_last_name'
+    )
+    .where(`t.${idColumn}`, subjectId)
+    .first()) as
+    | {
+        subject_number: string | null;
+        subject_title: string | null;
+        client_name: string | null;
+        contact_name: string | null;
+        technician_first_name: string | null;
+        technician_last_name: string | null;
+      }
+    | undefined;
+
+  if (!subjectRow) {
+    return null;
+  }
+
+  const technicianName = [subjectRow.technician_first_name, subjectRow.technician_last_name]
+    .filter((part): part is string => Boolean(part && part.trim()))
+    .join(' ');
+
+  return {
+    number: subjectRow.subject_number ?? null,
+    title: subjectRow.subject_title ?? null,
+    clientName: subjectRow.client_name ?? null,
+    contactName: subjectRow.contact_name ?? null,
+    technicianName: technicianName || null,
   };
 }
 
 function mapInvitation(
   row: InvitationDetailRow,
-  form: SurveyFormVersion | null
+  form: SurveyFormVersion | null,
+  subject: SurveySubjectSummary | null
 ): SurveyInvitationDetails {
   const tokenExpiresAt = toDate(row.token_expires_at);
   // The pinned version is the source of truth for what this invitation asked;
@@ -252,6 +346,7 @@ function mapInvitation(
       ratingScale: projected.ratingScale,
       ratingLabels: projected.ratingLabels,
     },
+    subject,
   };
 }
 

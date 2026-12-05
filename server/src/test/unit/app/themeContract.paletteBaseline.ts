@@ -600,8 +600,6 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/surveys/src/components/responses/ResponseDetailModal.tsx', 3],
   ['packages/surveys/src/components/responses/ResponseFilters.tsx', 4],
   ['packages/surveys/src/components/shared/RatingDisplay.tsx', 6],
-  ['packages/surveys/src/components/templates/SurveyPreviewPanel.tsx', 7],
-  ['packages/surveys/src/components/templates/TemplateForm.tsx', 10],
   ['packages/surveys/src/components/templates/TemplateList.tsx', 4],
   ['packages/surveys/src/components/triggers/TriggerForm.tsx', 8],
   ['packages/surveys/src/components/triggers/TriggerList.tsx', 4],

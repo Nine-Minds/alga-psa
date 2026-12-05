@@ -99,6 +99,12 @@
         "validationFailed": "Impossibile convalidare l'eliminazione. Riprovi.",
         "error": "Impossibile eliminare il modello",
         "entityFallback": "questo modello di sondaggio"
+      },
+      "form": {
+        "title": "Modulo di risposta",
+        "description": "La domanda di valutazione, le eventuali domande successive e i colori della pagina si definiscono nel designer dei moduli.",
+        "design": "Progetta il modulo",
+        "afterCreate": "Salva prima il modello, poi progetta il suo modulo."
       }
     },
     "triggerList": {
@@ -177,6 +183,11 @@
       "errors": {
         "reference": "Impossibile caricare le opzioni del trigger. Riprovi."
       }
+    },
+    "form": {
+      "loading": "Caricamento del modulo di risposta…",
+      "loadFailedTitle": "Impossibile aprire questo modulo",
+      "notFound": "Questo modello di sondaggio non esiste più."
     }
   },
   "response": {
@@ -194,7 +205,14 @@
     "retryButton": "Riprova",
     "selectRatingError": "Seleziona una valutazione prima dell'invio.",
     "errorMessage": "Non è stato possibile registrare il feedback. Riprovi.",
-    "supportMessage": "Se hai domande, contatta il tuo tecnico."
+    "supportMessage": "Se hai domande, contatta il tuo tecnico.",
+    "prefillNotice": "Hai scelto {{mark}} {{label}}. Non è ancora stato inviato: premi {{submit}} per inviarlo.",
+    "validation": {
+      "required": "Questa domanda richiede una risposta.",
+      "invalid": "Controlla questa risposta."
+    },
+    "selectPlaceholder": "Seleziona un'opzione",
+    "datePlaceholder": "Scegli una data"
   },
   "rating": {
     "buttonAriaWithLabel": "{{rating}} - {{label}}",
@@ -497,7 +515,17 @@
       "alreadyCompleted": "Questo sondaggio è già stato completato.",
       "missingField": "Manca un campo obbligatorio del feedback.",
       "missingFieldNamed": "Manca un campo obbligatorio del feedback: {{field}}.",
-      "invalidData": "I dati della risposta al sondaggio non sono validi. Controlla il tuo feedback e riprova."
+      "invalidData": "I dati della risposta al sondaggio non sono validi. Controlla il tuo feedback e riprova.",
+      "answerInvalid": "Controlla la tua risposta a «{{field}}» e riprova."
+    },
+    "form": {
+      "ratingMissing": "Un modulo di sondaggio deve contenere una domanda di valutazione.",
+      "ratingDuplicated": "Un modulo di sondaggio può contenere una sola domanda di valutazione.",
+      "ratingOptional": "La domanda di valutazione viene sempre posta e non può essere facoltativa.",
+      "ratingConditional": "La domanda di valutazione non può essere mostrata in modo condizionale.",
+      "unsupportedType": "Un modulo di sondaggio non può usare una domanda «{{type}}»: la pagina di risposta è pubblica.",
+      "unsupportedOptionSource": "Un modulo di sondaggio non può prendere le opzioni dai dati della tua organizzazione: la pagina di risposta è pubblica.",
+      "invalid": "Questo modulo di sondaggio non è valido. Controlla le domande e riprova."
     }
   }
 }

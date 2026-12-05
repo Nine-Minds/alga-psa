@@ -21,7 +21,12 @@ import {
   type ActionMessageError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { localizeActionError } from '@alga-psa/auth';
+import { validateFormAnswers } from '@alga-psa/forms';
 import { isNegativeRating, negativeRatingThreshold } from '../lib/negativeRating';
+import {
+  getSurveyCommentElement,
+  getSurveyRatingElement,
+} from '../lib/surveyFormSchema';
 
 const SURVEY_INVITATIONS_TABLE = 'survey_invitations';
 const SURVEY_RESPONSES_TABLE = 'survey_responses';
@@ -37,6 +42,12 @@ const submitResponseSchema = z.object({
     .trim()
     .max(4000)
     .optional(),
+  /**
+   * Every answer the designed form collected, keyed by element. The score and
+   * the bound comment are also sent on their own keys, because `rating` and
+   * `comment` stay real columns that every existing reader depends on.
+   */
+  answers: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type SubmitSurveyResponseInput = z.input<typeof submitResponseSchema>;
@@ -56,6 +67,10 @@ export type SurveyInvitationView = {
   contactId: string | null;
   tokenExpiresAt: Date;
   template: SurveyInvitationDetails['template'];
+  /** The pinned form version the respond page renders (A1). */
+  form: SurveyInvitationDetails['form'];
+  /** What the survey is about, for the author's own placeholders. */
+  subject: SurveyInvitationDetails['subject'];
 };
 
 type ResponseRow = {
@@ -72,6 +87,8 @@ type ResponseRow = {
   comment: string | null;
   /** The form version answered, so a later publish never re-reads old answers. */
   form_version_id: string | null;
+  /** Every answer the designed form collected, keyed by element. */
+  answers: Record<string, unknown> | string | null;
   survey_token_hash: string;
   token_expires_at: Date | string;
   submitted_at: Date | string;
@@ -140,6 +157,13 @@ function surveyResponseActionErrorFrom(error: unknown): SurveyResponseActionErro
     if (message === 'Rating is outside the allowed range for this survey') {
       return actionError('Select a rating from the choices shown before submitting.', 'msp/surveys:errors.response.ratingRequired');
     }
+    if (error instanceof SurveyAnswerValidationError) {
+      return actionError(
+        `Please review your answer to "${error.fieldLabel}" and try again.`,
+        'msp/surveys:errors.response.answerInvalid',
+        { field: error.fieldLabel },
+      );
+    }
   }
 
   const dbError = error as { code?: string; column?: string };
@@ -189,6 +213,8 @@ export async function getSurveyInvitationForToken(token: string): Promise<Survey
     contactId: invitation.contactId,
     tokenExpiresAt: invitation.tokenExpiresAt,
     template: invitation.template,
+    form: invitation.form,
+    subject: invitation.subject,
   };
 }
 
@@ -214,6 +240,11 @@ async function submitSurveyResponseInternal(input: SubmitSurveyResponseInput): P
   if (parsed.rating < 1 || parsed.rating > invitation.template.ratingScale) {
     throw new Error('Rating is outside the allowed range for this survey');
   }
+
+  // Validated against the version the invitation pinned, not the template's
+  // current form: required answers, the form's own conditions, and choices
+  // that were actually offered.
+  const answers = resolveSubmittedAnswers(invitation, parsed);
 
   const hashedToken = hashSurveyToken(parsed.token);
 
@@ -254,6 +285,7 @@ async function submitSurveyResponseInternal(input: SubmitSurveyResponseInput): P
           // template's current one (A1).
           rating_scale: invitation.template.ratingScale,
           form_version_id: invitation.form?.versionId ?? null,
+          answers: answers ? JSON.stringify(answers) : null,
           comment,
           survey_token_hash: hashedToken,
           token_expires_at: invitation.tokenExpiresAt,
@@ -393,6 +425,52 @@ async function submitSurveyResponseInternal(input: SubmitSurveyResponseInput): P
   }
 
   return { responseId: response.response_id };
+}
+
+/**
+ * The answers to store, refusing a submission the pinned schema does not
+ * accept. The score and the bound comment are folded in from their own inputs,
+ * because the page may send them either way and the columns are what every
+ * existing reader reads.
+ */
+function resolveSubmittedAnswers(
+  invitation: SurveyInvitationDetails,
+  parsed: z.output<typeof submitResponseSchema>,
+): Record<string, unknown> | null {
+  const schema = invitation.form?.schema;
+  if (!schema) {
+    return parsed.answers && Object.keys(parsed.answers).length > 0 ? parsed.answers : null;
+  }
+
+  const ratingElement = getSurveyRatingElement(schema.fields);
+  const commentElement = getSurveyCommentElement(schema.fields);
+  const comment = parsed.comment?.trim();
+
+  const submitted: Record<string, unknown> = { ...(parsed.answers ?? {}) };
+  if (ratingElement) {
+    submitted[ratingElement.key] = parsed.rating;
+  }
+  if (commentElement && !(commentElement.key in submitted)) {
+    submitted[commentElement.key] = comment && comment.length > 0 ? comment : '';
+  }
+
+  const result = validateFormAnswers({ schema, answers: submitted });
+  if (result.issues.length > 0) {
+    const first = result.issues[0]!;
+    throw new SurveyAnswerValidationError(first.label, first.issue.rule);
+  }
+  return result.answers;
+}
+
+/** A submission the pinned schema refused; the label names the question. */
+class SurveyAnswerValidationError extends Error {
+  readonly fieldLabel: string;
+
+  constructor(fieldLabel: string, rule: string) {
+    super(`Survey answer for "${fieldLabel}" is not valid (${rule})`);
+    this.name = 'SurveyAnswerValidationError';
+    this.fieldLabel = fieldLabel;
+  }
 }
 
 function calculateSecondsBetween(start: Date, end: Date): number {

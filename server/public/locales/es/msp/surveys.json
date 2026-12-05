@@ -99,6 +99,12 @@
         "validationFailed": "No se pudo validar la eliminación. Inténtelo de nuevo.",
         "error": "No se pudo eliminar la plantilla",
         "entityFallback": "esta plantilla de encuesta"
+      },
+      "form": {
+        "title": "Formulario de respuesta",
+        "description": "La pregunta de valoración, las preguntas de seguimiento y los colores de la página se definen en el diseñador de formularios.",
+        "design": "Diseñar formulario",
+        "afterCreate": "Guarde primero la plantilla y después diseñe su formulario."
       }
     },
     "triggerList": {
@@ -177,6 +183,11 @@
       "errors": {
         "reference": "No se pudieron cargar las opciones del activador. Inténtelo de nuevo."
       }
+    },
+    "form": {
+      "loading": "Cargando el formulario de respuesta…",
+      "loadFailedTitle": "No se pudo abrir este formulario",
+      "notFound": "Esta plantilla de encuesta ya no existe."
     }
   },
   "response": {
@@ -194,7 +205,14 @@
     "retryButton": "Intentar de nuevo",
     "selectRatingError": "Seleccione una valoración antes de enviarla.",
     "errorMessage": "No pudimos registrar sus comentarios. Inténtelo de nuevo.",
-    "supportMessage": "Si tiene preguntas, contacte con su técnico."
+    "supportMessage": "Si tiene preguntas, contacte con su técnico.",
+    "prefillNotice": "Eligió {{mark}} {{label}}. Todavía no se ha enviado: pulse {{submit}} para enviarlo.",
+    "validation": {
+      "required": "Esta pregunta necesita una respuesta.",
+      "invalid": "Revise esta respuesta."
+    },
+    "selectPlaceholder": "Seleccione una opción",
+    "datePlaceholder": "Elija una fecha"
   },
   "rating": {
     "buttonAriaWithLabel": "{{rating}} - {{label}}",
@@ -497,7 +515,17 @@
       "alreadyCompleted": "Esta encuesta ya se ha completado.",
       "missingField": "Falta un campo obligatorio de los comentarios.",
       "missingFieldNamed": "Falta un campo obligatorio de los comentarios: {{field}}.",
-      "invalidData": "Los datos de la respuesta de la encuesta no son válidos. Revise sus comentarios e inténtelo de nuevo."
+      "invalidData": "Los datos de la respuesta de la encuesta no son válidos. Revise sus comentarios e inténtelo de nuevo.",
+      "answerInvalid": "Revise su respuesta a «{{field}}» e inténtelo de nuevo."
+    },
+    "form": {
+      "ratingMissing": "Un formulario de encuesta debe contener una pregunta de valoración.",
+      "ratingDuplicated": "Un formulario de encuesta solo puede contener una pregunta de valoración.",
+      "ratingOptional": "La pregunta de valoración se hace siempre y no puede ser opcional.",
+      "ratingConditional": "La pregunta de valoración no se puede mostrar de forma condicional.",
+      "unsupportedType": "Un formulario de encuesta no puede usar una pregunta «{{type}}»: la página de respuesta es pública.",
+      "unsupportedOptionSource": "Un formulario de encuesta no puede tomar sus opciones de los datos de su organización: la página de respuesta es pública.",
+      "invalid": "Este formulario de encuesta no es válido. Revise las preguntas e inténtelo de nuevo."
     }
   }
 }

@@ -99,6 +99,12 @@
         "validationFailed": "Nie udało się zweryfikować usunięcia. Proszę spróbować ponownie.",
         "error": "Nie udało się usunąć szablonu",
         "entityFallback": "ten szablon ankiety"
+      },
+      "form": {
+        "title": "Formularz odpowiedzi",
+        "description": "Pytanie o ocenę, pytania dodatkowe i kolory strony ustawia się w projektancie formularzy.",
+        "design": "Zaprojektuj formularz",
+        "afterCreate": "Najpierw zapisz szablon, a potem zaprojektuj jego formularz."
       }
     },
     "triggerList": {
@@ -177,6 +183,11 @@
       "errors": {
         "reference": "Nie udało się załadować opcji wyzwalacza. Proszę spróbować ponownie."
       }
+    },
+    "form": {
+      "loading": "Ładowanie formularza odpowiedzi…",
+      "loadFailedTitle": "Nie udało się otworzyć tego formularza",
+      "notFound": "Ten szablon ankiety już nie istnieje."
     }
   },
   "response": {
@@ -194,7 +205,14 @@
     "retryButton": "Spróbuj ponownie",
     "selectRatingError": "Wybierz ocenę przed wysłaniem.",
     "errorMessage": "Nie udało się zapisać opinii. Proszę spróbować ponownie.",
-    "supportMessage": "W razie pytań prosimy o kontakt z technikiem."
+    "supportMessage": "W razie pytań prosimy o kontakt z technikiem.",
+    "prefillNotice": "Wybrano {{mark}} {{label}}. Nie zostało to jeszcze wysłane: naciśnij {{submit}}, aby wysłać.",
+    "validation": {
+      "required": "To pytanie wymaga odpowiedzi.",
+      "invalid": "Sprawdź tę odpowiedź."
+    },
+    "selectPlaceholder": "Wybierz opcję",
+    "datePlaceholder": "Wybierz datę"
   },
   "rating": {
     "buttonAriaWithLabel": "{{rating}} - {{label}}",
@@ -497,7 +515,17 @@
       "alreadyCompleted": "Ta ankieta została już wypełniona.",
       "missingField": "Brakuje wymaganego pola opinii.",
       "missingFieldNamed": "Brakuje wymaganego pola opinii: {{field}}.",
-      "invalidData": "Dane odpowiedzi w ankiecie są nieprawidłowe. Sprawdź swoją opinię i spróbuj ponownie."
+      "invalidData": "Dane odpowiedzi w ankiecie są nieprawidłowe. Sprawdź swoją opinię i spróbuj ponownie.",
+      "answerInvalid": "Sprawdź swoją odpowiedź na „{{field}}” i spróbuj ponownie."
+    },
+    "form": {
+      "ratingMissing": "Formularz ankiety musi zawierać pytanie o ocenę.",
+      "ratingDuplicated": "Formularz ankiety może zawierać tylko jedno pytanie o ocenę.",
+      "ratingOptional": "Pytanie o ocenę zadawane jest zawsze i nie może być opcjonalne.",
+      "ratingConditional": "Pytania o ocenę nie można wyświetlać warunkowo.",
+      "unsupportedType": "Formularz ankiety nie może używać pytania typu „{{type}}”: strona odpowiedzi jest publiczna.",
+      "unsupportedOptionSource": "Formularz ankiety nie może pobierać opcji z danych Twojej organizacji: strona odpowiedzi jest publiczna.",
+      "invalid": "Ten formularz ankiety jest nieprawidłowy. Sprawdź pytania i spróbuj ponownie."
     }
   }
 }

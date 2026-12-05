@@ -99,6 +99,12 @@
         "validationFailed": "Falha ao validar a exclusão. Por favor, tente novamente.",
         "error": "Não foi possível excluir o modelo",
         "entityFallback": "este modelo de pesquisa"
+      },
+      "form": {
+        "title": "Formulário de resposta",
+        "description": "A pergunta de avaliação, as perguntas de acompanhamento e as cores da página ficam no designer de formulários.",
+        "design": "Desenhar formulário",
+        "afterCreate": "Guarde primeiro o modelo e depois desenhe o seu formulário."
       }
     },
     "triggerList": {
@@ -177,6 +183,11 @@
       "errors": {
         "reference": "Não foi possível carregar as opções do acionador. Por favor, tente novamente."
       }
+    },
+    "form": {
+      "loading": "A carregar o formulário de resposta…",
+      "loadFailedTitle": "Não foi possível abrir este formulário",
+      "notFound": "Este modelo de inquérito já não existe."
     }
   },
   "response": {
@@ -194,7 +205,14 @@
     "retryButton": "Tente novamente",
     "selectRatingError": "Selecione uma classificação antes de enviar.",
     "errorMessage": "Não foi possível registrar seu feedback. Por favor, tente novamente.",
-    "supportMessage": "Se você tiver dúvidas, entre em contato com seu técnico."
+    "supportMessage": "Se você tiver dúvidas, entre em contato com seu técnico.",
+    "prefillNotice": "Escolheu {{mark}} {{label}}. Ainda não foi enviado: prima {{submit}} para enviar.",
+    "validation": {
+      "required": "Esta pergunta precisa de uma resposta.",
+      "invalid": "Reveja esta resposta."
+    },
+    "selectPlaceholder": "Selecione uma opção",
+    "datePlaceholder": "Escolha uma data"
   },
   "rating": {
     "buttonAriaWithLabel": "{{rating}} - {{label}}",
@@ -497,7 +515,17 @@
       "alreadyCompleted": "Esta pesquisa já foi concluída.",
       "missingField": "Falta um campo obrigatório do feedback.",
       "missingFieldNamed": "Falta um campo obrigatório do feedback: {{field}}.",
-      "invalidData": "Os dados da resposta da pesquisa são inválidos. Revise seu feedback e tente novamente."
+      "invalidData": "Os dados da resposta da pesquisa são inválidos. Revise seu feedback e tente novamente.",
+      "answerInvalid": "Reveja a sua resposta a «{{field}}» e tente novamente."
+    },
+    "form": {
+      "ratingMissing": "Um formulário de inquérito tem de conter uma pergunta de avaliação.",
+      "ratingDuplicated": "Um formulário de inquérito só pode conter uma pergunta de avaliação.",
+      "ratingOptional": "A pergunta de avaliação é sempre feita e não pode ser opcional.",
+      "ratingConditional": "A pergunta de avaliação não pode ser mostrada condicionalmente.",
+      "unsupportedType": "Um formulário de inquérito não pode usar uma pergunta «{{type}}»: a página de resposta é pública.",
+      "unsupportedOptionSource": "Um formulário de inquérito não pode obter as opções dos dados da sua organização: a página de resposta é pública.",
+      "invalid": "Este formulário de inquérito não é válido. Reveja as perguntas e tente novamente."
     }
   }
 }

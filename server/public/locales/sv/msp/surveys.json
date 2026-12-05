@@ -99,6 +99,12 @@
         "validationFailed": "Det gick inte att validera raderingen. Försök igen.",
         "error": "Det gick inte att radera mallen",
         "entityFallback": "den här enkätmallen"
+      },
+      "form": {
+        "title": "Svarsformulär",
+        "description": "Betygsfrågan, eventuella följdfrågor och sidans färger finns i formulärdesignern.",
+        "design": "Utforma formulär",
+        "afterCreate": "Spara mallen först och utforma sedan dess formulär."
       }
     },
     "triggerList": {
@@ -177,6 +183,11 @@
       "errors": {
         "reference": "Det gick inte att läsa in utlösaralternativen. Försök igen."
       }
+    },
+    "form": {
+      "loading": "Laddar svarsformuläret…",
+      "loadFailedTitle": "Det gick inte att öppna formuläret",
+      "notFound": "Den här enkätmallen finns inte längre."
     }
   },
   "response": {
@@ -194,7 +205,14 @@
     "retryButton": "Försök igen",
     "selectRatingError": "Välj ett betyg innan du skickar in.",
     "errorMessage": "Det gick inte att registrera din återkoppling. Försök igen.",
-    "supportMessage": "Kontakta din tekniker om du har frågor."
+    "supportMessage": "Kontakta din tekniker om du har frågor.",
+    "prefillNotice": "Du valde {{mark}} {{label}}. Det är inte skickat än: tryck på {{submit}} för att skicka.",
+    "validation": {
+      "required": "Den här frågan behöver ett svar.",
+      "invalid": "Se över svaret."
+    },
+    "selectPlaceholder": "Välj ett alternativ",
+    "datePlaceholder": "Välj ett datum"
   },
   "rating": {
     "buttonAriaWithLabel": "{{rating}} - {{label}}",
@@ -497,7 +515,17 @@
       "alreadyCompleted": "Den här enkäten har redan besvarats.",
       "missingField": "Ett obligatoriskt återkopplingsfält saknas.",
       "missingFieldNamed": "Ett obligatoriskt återkopplingsfält saknas: {{field}}.",
-      "invalidData": "Enkätsvarets data är ogiltiga. Granska din återkoppling och försök igen."
+      "invalidData": "Enkätsvarets data är ogiltiga. Granska din återkoppling och försök igen.",
+      "answerInvalid": "Se över ditt svar på ”{{field}}” och försök igen."
+    },
+    "form": {
+      "ratingMissing": "Ett enkätformulär måste innehålla en betygsfråga.",
+      "ratingDuplicated": "Ett enkätformulär kan bara innehålla en betygsfråga.",
+      "ratingOptional": "Betygsfrågan ställs alltid och kan inte vara frivillig.",
+      "ratingConditional": "Betygsfrågan kan inte visas villkorligt.",
+      "unsupportedType": "Ett enkätformulär kan inte använda en fråga av typen ”{{type}}”: svarssidan är offentlig.",
+      "unsupportedOptionSource": "Ett enkätformulär kan inte hämta sina alternativ från din organisations data: svarssidan är offentlig.",
+      "invalid": "Det här enkätformuläret är inte giltigt. Se över frågorna och försök igen."
     }
   }
 }

@@ -11,4 +11,5 @@
 export * from './formSchema';
 export * from './formVisibility';
 export * from './formValidation';
+export * from './formAnswers';
 export * from './formAppearance';

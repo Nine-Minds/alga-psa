@@ -76,11 +76,10 @@ exports.up = async function up(knex) {
   }
 };
 
-exports.down = async function down(knex) {
-  await knex.raw(`ALTER TABLE ${RESPONSES} DROP COLUMN IF EXISTS form_version_id`);
-  await knex.raw(`ALTER TABLE ${RESPONSES} DROP COLUMN IF EXISTS answers`);
-  await knex.raw(`ALTER TABLE ${INVITATIONS} DROP COLUMN IF EXISTS form_version_id`);
-  await knex.schema.dropTableIfExists(VERSIONS);
-  await knex.raw(`ALTER TABLE ${TEMPLATES} DROP COLUMN IF EXISTS published_version_id`);
-  await knex.raw(`ALTER TABLE ${TEMPLATES} DROP COLUMN IF EXISTS form_schema`);
+// Forward-only: the release still serving during a blue/green deploy reads
+// these columns and this table, so nothing here may take them away again.
+exports.down = async function down() {
+  throw new Error(
+    'create_survey_form_versions is forward-only; remove the form tables in a later contract migration'
+  );
 };

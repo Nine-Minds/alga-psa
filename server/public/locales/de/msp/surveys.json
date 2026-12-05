@@ -99,6 +99,12 @@
         "validationFailed": "Die Löschung konnte nicht validiert werden. Bitte versuchen Sie es erneut.",
         "error": "Vorlage konnte nicht gelöscht werden",
         "entityFallback": "diese Umfragevorlage"
+      },
+      "form": {
+        "title": "Antwortformular",
+        "description": "Die Bewertungsfrage, weitere Fragen und die Farben der Seite werden im Formular-Designer festgelegt.",
+        "design": "Formular gestalten",
+        "afterCreate": "Speichern Sie zuerst die Vorlage und gestalten Sie dann ihr Formular."
       }
     },
     "triggerList": {
@@ -177,6 +183,11 @@
       "errors": {
         "reference": "Auslöseroptionen konnten nicht geladen werden. Bitte versuchen Sie es erneut."
       }
+    },
+    "form": {
+      "loading": "Antwortformular wird geladen…",
+      "loadFailedTitle": "Dieses Formular konnte nicht geöffnet werden",
+      "notFound": "Diese Umfragevorlage existiert nicht mehr."
     }
   },
   "response": {
@@ -194,7 +205,14 @@
     "retryButton": "Erneut versuchen",
     "selectRatingError": "Wählen Sie vor dem Senden eine Bewertung aus.",
     "errorMessage": "Ihr Feedback konnte nicht erfasst werden. Bitte versuchen Sie es erneut.",
-    "supportMessage": "Wenn Sie Fragen haben, wenden Sie sich bitte an Ihren Techniker."
+    "supportMessage": "Wenn Sie Fragen haben, wenden Sie sich bitte an Ihren Techniker.",
+    "prefillNotice": "Sie haben {{mark}} {{label}} gewählt. Es ist noch nicht gesendet: Drücken Sie {{submit}}, um es zu senden.",
+    "validation": {
+      "required": "Diese Frage braucht eine Antwort.",
+      "invalid": "Bitte prüfen Sie diese Antwort."
+    },
+    "selectPlaceholder": "Option auswählen",
+    "datePlaceholder": "Datum wählen"
   },
   "rating": {
     "buttonAriaWithLabel": "{{rating}} - {{label}}",
@@ -497,7 +515,17 @@
       "alreadyCompleted": "Diese Umfrage wurde bereits abgeschlossen.",
       "missingField": "Erforderliches Feedback-Feld fehlt.",
       "missingFieldNamed": "Erforderliches Feedback-Feld fehlt: {{field}}.",
-      "invalidData": "Die Antwortdaten der Umfrage sind ungültig. Bitte überprüfen Sie Ihr Feedback und versuchen Sie es erneut."
+      "invalidData": "Die Antwortdaten der Umfrage sind ungültig. Bitte überprüfen Sie Ihr Feedback und versuchen Sie es erneut.",
+      "answerInvalid": "Bitte prüfen Sie Ihre Antwort auf „{{field}}“ und versuchen Sie es erneut."
+    },
+    "form": {
+      "ratingMissing": "Ein Umfrageformular muss eine Bewertungsfrage enthalten.",
+      "ratingDuplicated": "Ein Umfrageformular darf nur eine Bewertungsfrage enthalten.",
+      "ratingOptional": "Die Bewertungsfrage wird immer gestellt und kann nicht optional sein.",
+      "ratingConditional": "Die Bewertungsfrage kann nicht bedingt angezeigt werden.",
+      "unsupportedType": "Ein Umfrageformular kann keine Frage vom Typ „{{type}}“ verwenden: die Antwortseite ist öffentlich.",
+      "unsupportedOptionSource": "Ein Umfrageformular kann seine Optionen nicht aus den Daten Ihrer Organisation beziehen: die Antwortseite ist öffentlich.",
+      "invalid": "Dieses Umfrageformular ist nicht gültig. Prüfen Sie die Fragen und versuchen Sie es erneut."
     }
   }
 }

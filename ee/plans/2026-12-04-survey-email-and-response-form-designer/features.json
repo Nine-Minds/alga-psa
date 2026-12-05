@@ -261,7 +261,7 @@
       "B10",
       "B9"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "A designer route beside msp/surveys/settings for a template's form, wiring the shared builder to survey actions (replace schema, publish); TemplateForm trimmed to name / default / enabled plus a 'Design form' entry; the preview uses the real renderer; the survey palette excludes file upload and dynamic optionSource because the respond page is public and unauthenticated"
   },
   {
@@ -271,7 +271,7 @@
       "B5",
       "A8"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "The public respond page renders the invitation's pinned published schema with the shared renderer using the form's own width and colors, with no page chrome and no tenant logo/name row; display-block placeholders ({{ticket_number}}, {{ticket_subject}}, {{project_number}}, {{project_name}}, {{client_name}}, {{contact_name}}, {{technician_name}}) are resolved server-side from the invitation's subject and inserted as escaped plain text, never HTML (A8)"
   },
   {
@@ -280,7 +280,7 @@
     "prdRefs": [
       "B6"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "?rating=N pre-selects the rating element wherever it sits; the block shows an info-style notice 'You picked <emoji> <label>. It is not sent yet: press <submit label> to send it.'; the page scrolls the rating block into view on load when prefilled so a block at the bottom is not missed; nothing is saved until Submit"
   },
   {
@@ -290,7 +290,7 @@
       "B9",
       "A1"
     ],
-    "implemented": false,
+    "implemented": true,
     "description": "Submit validates answers server-side against the pinned schema reusing the service-request validation from @alga-psa/forms (required, visibility, option membership); the rating answer goes to the rating column, the bound comment to the comment column, everything to answers jsonb with form_version_id; the response's rating_scale and the negative rule use the pinned version's scale (A1), one-shot semantics and event payloads are unchanged, and all new UI goes through t() with kebab-case ids"
   },
   {

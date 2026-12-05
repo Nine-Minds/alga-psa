@@ -254,7 +254,10 @@
       "settings": {
         "title": "Ustawienia ankiet"
       },
-      "title": "Ankiety"
+      "title": "Ankiety",
+      "formBuilder": {
+        "title": "Formularz odpowiedzi ankiety"
+      }
     },
     "technicianDispatch": {
       "title": "Dyspozycja techników"

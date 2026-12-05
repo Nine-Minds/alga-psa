@@ -5,10 +5,16 @@
  * Opening a template reseeded its rating labels from the defaults, quietly
  * discarding whatever the MSP had written; and the public response page asked
  * a hardcoded question instead of the template's own comment prompt.
+ *
+ * The first is now settled by construction: the rating marks, the scale and the
+ * per-score wording are the *form's*, edited in the designer, so the settings
+ * form has no copy of them to overwrite. What it must do instead is send the
+ * author to the designer and leave the form alone — and the migration carries
+ * the saved labels into it, which `surveyDefaultFormMigration` pins.
  */
 import React from 'react';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // Radix's size hook needs one; jsdom has none.
@@ -43,6 +49,11 @@ vi.mock('@alga-psa/surveys/actions/surveyResponseActions', () => ({
   submitSurveyResponse: vi.fn(),
 }));
 vi.mock('@alga-psa/auth/lib/preCheckDeletion', () => ({ preCheckDeletion: vi.fn() }));
+vi.mock('next/link', () => ({
+  default: ({ children, href }: { children: React.ReactNode; href: string }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
 
 import TemplateForm from './templates/TemplateForm';
 import { SurveyResponsePage } from './public/SurveyResponsePage';
@@ -64,24 +75,31 @@ const savedTemplate = {
   updatedAt: '2026-01-01T00:00:00Z',
 };
 
-const labelsBox = (): HTMLTextAreaElement =>
-  screen.getByDisplayValue(/Awful|Very Poor/) as HTMLTextAreaElement;
-
 describe('survey template form', () => {
-  it('keeps the labels an MSP saved when the template is opened', () => {
+  it('has no rating settings of its own to overwrite', () => {
     render(<TemplateForm template={savedTemplate as never} onSuccess={() => {}} onCancel={() => {}} />);
-    const value = labelsBox().value;
-    expect(value).toContain('Awful');
-    expect(value).toContain('Outstanding');
-    expect(value).not.toContain('Very Poor');
+
+    expect(document.querySelector('select[id$="-rating-scale"]')).toBeNull();
+    expect(document.querySelector('select[id$="-rating-type"]')).toBeNull();
+    expect(document.querySelector('textarea[id$="-rating-labels"]')).toBeNull();
+    expect(screen.queryByDisplayValue(/Awful/)).toBeNull();
+    // Nor a second copy of the question, the comment prompt or the thank-you.
+    expect(screen.queryByDisplayValue('How did we do?')).toBeNull();
+    expect(screen.queryByDisplayValue('What could we have done better?')).toBeNull();
   });
 
-  it('still reseeds the labels when the scale actually changes', () => {
+  it('sends the author to the designer for an existing template', () => {
     render(<TemplateForm template={savedTemplate as never} onSuccess={() => {}} onCancel={() => {}} />);
-    const scaleSelect = document.querySelector('select[id$="-rating-scale"]') as HTMLSelectElement;
-    expect(scaleSelect).toBeTruthy();
-    fireEvent.change(scaleSelect, { target: { value: '10' } });
-    expect(labelsBox().value).toContain('Terrible');
+
+    const link = screen.getByRole('link', { name: 'Design form' });
+    expect(link).toHaveAttribute('href', '/msp/surveys/settings/template-1/form');
+  });
+
+  it('asks a brand-new template to be saved before its form is designed', () => {
+    render(<TemplateForm onSuccess={() => {}} onCancel={() => {}} />);
+
+    expect(screen.queryByRole('link', { name: 'Design form' })).toBeNull();
+    expect(screen.getByText('Save the template first, then design its form.')).toBeInTheDocument();
   });
 });
 
