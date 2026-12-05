@@ -38,9 +38,13 @@ describe('Warranty Aging report wiring', () => {
     expect(catalog).toContain("t('reportsPage.dateRange.warrantyAsOfToday'");
   });
 
-  it('gates the action on internal user, reports:read, the tier and the client scope', () => {
+  it('gates the action on internal user, reports:read, asset:read, the tier and the client scope', () => {
     expect(action).toContain("user.user_type !== 'internal'");
     expect(action).toContain('await assertCanReadReports(user, knex as Knex)');
+    // Both halves: a hub report built out of asset rows answers to both
+    // permissions, so losing assets loses the report with them.
+    expect(actionCode).toContain("hasPermission(user, 'reports', 'read', knex)");
+    expect(actionCode).toContain("hasPermission(user, 'asset', 'read', knex)");
     expect(action).toContain('const deniedByTier = await tierRefusal(tenant)');
     expect(action).toContain("reportId: 'assets.warrantyAging'");
     expect(action).toContain('clientOutOfScopeError(knex, tenant, user, input.clientId)');

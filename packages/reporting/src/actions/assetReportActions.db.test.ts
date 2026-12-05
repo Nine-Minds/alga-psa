@@ -8,7 +8,8 @@ import { createWorkspaceTestDbConnection } from '../../../db/test-utils/workspac
 /**
  * The MSP warranty aging report against a real database.
  *
- * Four gates and one grouping: internal users only, `reports:read`, the tier
+ * Four gates and one grouping: internal users only, `reports:read` and
+ * `asset:read` together, the tier
  * the hub card declares, and the caller's client scope — a client-restricted
  * internal user reads their clients' devices and no others, and asking about a
  * client outside that scope is refused rather than answered empty.
@@ -138,7 +139,7 @@ beforeEach(async () => {
   clientB = randomUUID();
   holder.tenant = tenant;
   holder.user = { user_id: randomUUID(), user_type: 'internal', tenant, roles: [] };
-  holder.permissions = new Set(['reports:read']);
+  holder.permissions = new Set(['reports:read', 'asset:read']);
   holder.tier = 'pro';
   holder.scopedClientIds = null;
 
@@ -242,6 +243,14 @@ describe('warranty aging report', () => {
     const result = await getWarrantyAgingReport() as { permissionError?: string };
 
     expect(result.permissionError).toContain('Cannot read reports');
+  });
+
+  it('refuses a user who may read reports but not assets', async () => {
+    holder.permissions = new Set(['reports:read']);
+
+    const result = await getWarrantyAgingReport() as { permissionError?: string };
+
+    expect(result.permissionError).toContain('Cannot read assets');
   });
 
   it('refuses a tenant below the tier the hub card declares, and admits one at it', async () => {
