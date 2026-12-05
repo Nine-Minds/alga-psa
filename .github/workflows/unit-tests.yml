@@ -285,13 +285,7 @@ jobs:
         run: node scripts/run-server-unit-shard.mjs
         env:
           SERVER_UNIT_WORKERS: '4'
-          # The two-project (jsdom/node) file-specification resolution that
-          # `vitest list`/`run` does against a shard's assigned partition scales
-          # faster than linearly with partition size: measured locally, shard 4's
-          # 1341-file partition peaks around 9.3-9.9GB RSS during that resolution
-          # alone, where it stayed under 8192 before the suite grew. 12288 keeps
-          # headroom above the measured peak without crowding the runner's RAM.
-          NODE_OPTIONS: '--max-old-space-size=12288'
+          NODE_OPTIONS: '--max-old-space-size=8192'
           # This job has no database; *.db.test.* suites are DB-backed
           # integration tests (see the exclude block in server/vitest.config.ts).
           SKIP_DB_TESTS: '1'
