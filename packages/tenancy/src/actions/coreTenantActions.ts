@@ -83,13 +83,9 @@ export const addClientToTenant = withAuth(async (_user, { tenant }, clientId: st
 export const removeClientFromTenant = withAuth(async (_user, { tenant }, clientId: string): Promise<void> => {
   const { knex: db } = await createTenantKnex();
   await withTransaction(db, async (trx: Knex.Transaction) => {
-    // Drop the default flag with the row. A soft-deleted row that keeps
-    // is_default blocks every "who is the MSP" lookup (they all require
-    // deleted_at IS NULL) while still looking like the answer, so re-adding the
-    // client later would quietly restore a default nobody chose.
     await tenantScopedTable(trx, 'tenant_companies', tenant)
       .where('client_id', clientId)
-      .update({ deleted_at: trx.fn.now(), is_default: false });
+      .update({ deleted_at: trx.fn.now() });
   });
   await invalidateTenantIdentityCaches();
 });

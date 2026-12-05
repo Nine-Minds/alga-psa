@@ -63,15 +63,19 @@ describe('tenant company identity mutations', () => {
     expect(state.revalidated).toEqual(['tenant-branding', 'tenant-portal-config']);
   });
 
-  it('clears the default flag when the company is soft-deleted', async () => {
+  it('soft-deletes the company without touching any other column', async () => {
+    // The default flag is deliberately left as it stands: several callers read
+    // tenant_companies without filtering deleted_at, so clearing it here would
+    // change portal invitations, seat invites and imports — not this change's
+    // business.
     await removeClientFromTenant('client-a');
 
     expect(state.updates).toEqual([
-      { table: 'tenant_companies', payload: { deleted_at: 'now()', is_default: false } },
+      { table: 'tenant_companies', payload: { deleted_at: 'now()' } },
     ]);
   });
 
-  it('revives a soft-deleted company without restoring a default nobody chose', async () => {
+  it('revives a soft-deleted company by clearing only deleted_at', async () => {
     await addClientToTenant('client-a');
 
     expect(state.inserts).toEqual([{ table: 'tenant_companies', merge: ['deleted_at'] }]);
