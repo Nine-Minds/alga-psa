@@ -187,7 +187,13 @@
     "form": {
       "loading": "Antwortformular wird geladen…",
       "loadFailedTitle": "Dieses Formular konnte nicht geöffnet werden",
-      "notFound": "Diese Umfragevorlage existiert nicht mehr."
+      "notFound": "Diese Umfragevorlage existiert nicht mehr.",
+      "publishBlocked": "Korrigieren Sie die unten genannten Fragen und veröffentlichen Sie dann.",
+      "defaults": {
+        "promptText": "Wie würden Sie Ihre Support-Erfahrung bewerten?",
+        "commentPrompt": "Zusätzliche Kommentare (optional)",
+        "thankYouText": "Danke für Ihre Rückmeldung!"
+      }
     }
   },
   "response": {

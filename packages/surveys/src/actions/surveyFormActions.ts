@@ -23,6 +23,7 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 
 import { validateSurveyFormSchema, type SurveyFormIssue } from '../lib/surveyFormSchema';
 import {
@@ -47,6 +48,9 @@ type TemplateNameRow = { template_id: string; template_name: string };
 
 const SETTINGS_READ = 'read';
 const SETTINGS_UPDATE = 'update';
+
+/** Where every message this action reports is worded. */
+const SURVEY_I18N_NAMESPACE = 'msp/surveys';
 
 async function assertSurveySettingsPermission(
   user: Parameters<Parameters<typeof withAuth>[0]>[0],
@@ -184,6 +188,31 @@ export const replaceSurveyFormSchemaAction = withAuth(
   }
 );
 
+/**
+ * The pre-flight wording, in the author's language.
+ *
+ * `withAuth` localizes a returned `actionError` through its `messageKey`, but a
+ * pre-flight list is not a refusal, so it has to translate itself — otherwise
+ * the designer shows an English sentence inside a translated screen.
+ */
+async function localizeIssues(issues: SurveyFormIssueMessage[]): Promise<string[]> {
+  if (issues.length === 0) {
+    return [];
+  }
+  try {
+    const { t } = await getServerTranslation(undefined, SURVEY_I18N_NAMESPACE);
+    return issues.map((issue) => {
+      const separator = issue.i18nKey.lastIndexOf(':');
+      const key = separator === -1 ? issue.i18nKey : issue.i18nKey.slice(separator + 1);
+      const translated = t(key, { defaultValue: issue.message, ...(issue.params ?? {}) });
+      return typeof translated === 'string' && translated ? translated : issue.message;
+    });
+  } catch {
+    // A missing locale file must never turn a pre-flight into a crash.
+    return issues.map((issue) => issue.message);
+  }
+}
+
 export const validateSurveyFormForPublishAction = withAuth(
   async (user, { tenant }, templateId: string): Promise<{ errors: string[] }> => {
     const { knex } = await createTenantKnex();
@@ -191,9 +220,16 @@ export const validateSurveyFormForPublishAction = withAuth(
 
     const state = await loadSurveyFormEditorState(knex, tenant, templateId);
     if (!state) {
-      return { errors: ['Survey template not found.'] };
+      return {
+        errors: await localizeIssues([
+          {
+            message: 'Survey template not found.',
+            i18nKey: `${SURVEY_I18N_NAMESPACE}:errors.template.notFound`,
+          },
+        ]),
+      };
     }
-    return { errors: collectIssues(state.draft).map((issue) => issue.message) };
+    return { errors: await localizeIssues(collectIssues(state.draft)) };
   }
 );
 

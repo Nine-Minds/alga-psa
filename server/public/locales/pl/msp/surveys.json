@@ -187,7 +187,13 @@
     "form": {
       "loading": "Ładowanie formularza odpowiedzi…",
       "loadFailedTitle": "Nie udało się otworzyć tego formularza",
-      "notFound": "Ten szablon ankiety już nie istnieje."
+      "notFound": "Ten szablon ankiety już nie istnieje.",
+      "publishBlocked": "Popraw pytania wskazane poniżej, a następnie opublikuj.",
+      "defaults": {
+        "promptText": "Jak oceniasz swoje doświadczenie ze wsparciem?",
+        "commentPrompt": "Dodatkowe uwagi (opcjonalnie)",
+        "thankYouText": "Dziękujemy za opinię!"
+      }
     }
   },
   "response": {

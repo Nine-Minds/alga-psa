@@ -187,7 +187,13 @@
     "form": {
       "loading": "Antwoordformulier wordt geladen…",
       "loadFailedTitle": "Dit formulier kon niet worden geopend",
-      "notFound": "Dit enquêtesjabloon bestaat niet meer."
+      "notFound": "Dit enquêtesjabloon bestaat niet meer.",
+      "publishBlocked": "Herstel de onderstaande vragen en publiceer daarna.",
+      "defaults": {
+        "promptText": "Hoe zou u uw supportervaring beoordelen?",
+        "commentPrompt": "Aanvullende opmerkingen (optioneel)",
+        "thankYouText": "Bedankt voor uw feedback!"
+      }
     }
   },
   "response": {

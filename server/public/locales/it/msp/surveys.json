@@ -187,7 +187,13 @@
     "form": {
       "loading": "Caricamento del modulo di risposta…",
       "loadFailedTitle": "Impossibile aprire questo modulo",
-      "notFound": "Questo modello di sondaggio non esiste più."
+      "notFound": "Questo modello di sondaggio non esiste più.",
+      "publishBlocked": "Correggi le domande indicate sotto, poi pubblica.",
+      "defaults": {
+        "promptText": "Come valuteresti la tua esperienza di assistenza?",
+        "commentPrompt": "Commenti aggiuntivi (facoltativo)",
+        "thankYouText": "Grazie per il tuo riscontro!"
+      }
     }
   },
   "response": {

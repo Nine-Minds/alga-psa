@@ -187,7 +187,13 @@
     "form": {
       "loading": "Laddar svarsformuläret…",
       "loadFailedTitle": "Det gick inte att öppna formuläret",
-      "notFound": "Den här enkätmallen finns inte längre."
+      "notFound": "Den här enkätmallen finns inte längre.",
+      "publishBlocked": "Åtgärda frågorna nedan och publicera sedan.",
+      "defaults": {
+        "promptText": "Hur skulle du bedöma din supportupplevelse?",
+        "commentPrompt": "Ytterligare kommentarer (valfritt)",
+        "thankYouText": "Tack för din återkoppling!"
+      }
     }
   },
   "response": {

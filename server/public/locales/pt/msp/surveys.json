@@ -187,7 +187,13 @@
     "form": {
       "loading": "A carregar o formulário de resposta…",
       "loadFailedTitle": "Não foi possível abrir este formulário",
-      "notFound": "Este modelo de inquérito já não existe."
+      "notFound": "Este modelo de inquérito já não existe.",
+      "publishBlocked": "Corrija as perguntas indicadas abaixo e depois publique.",
+      "defaults": {
+        "promptText": "Como você avaliaria sua experiência de suporte?",
+        "commentPrompt": "Comentários adicionais (opcional)",
+        "thankYouText": "Obrigado pelo seu feedback!"
+      }
     }
   },
   "response": {

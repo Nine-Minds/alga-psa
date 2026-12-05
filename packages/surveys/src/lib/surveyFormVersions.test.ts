@@ -295,12 +295,13 @@ describe('the template actions (A2)', () => {
   });
 
   it('starts a new template from the default form and publishes it', () => {
-    expect(source).toContain('buildDefaultSurveyFormSchema(parsed)');
+    // The resolver fills a blank score label in the author's language.
+    expect(source).toContain('buildDefaultSurveyFormSchema(parsed, defaults.ratingDefaultLabel)');
     expect(source).toContain('publishSurveyForm(trx, tenant, row.template_id, form');
   });
 
   it('routes a rating or prompt change through the form', () => {
-    expect(source).toContain('if (templateSettingsTouched(parsed))');
-    expect(source).toContain('applySurveyTemplateSettingsToForm(base, {');
+    expect(source).toContain('templateSettingsTouched(parsed) ? await surveyTemplateDefaults()');
+    expect(source).toContain('applySurveyTemplateSettingsToForm(');
   });
 });

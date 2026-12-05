@@ -187,7 +187,13 @@
     "form": {
       "loading": "Chargement du formulaire de réponse…",
       "loadFailedTitle": "Impossible d'ouvrir ce formulaire",
-      "notFound": "Ce modèle d'enquête n'existe plus."
+      "notFound": "Ce modèle d'enquête n'existe plus.",
+      "publishBlocked": "Corrigez les questions ci-dessous, puis publiez.",
+      "defaults": {
+        "promptText": "Comment évalueriez-vous votre expérience d’assistance ?",
+        "commentPrompt": "Commentaires supplémentaires (facultatif)",
+        "thankYouText": "Merci pour votre retour !"
+      }
     }
   },
   "response": {

@@ -187,7 +187,13 @@
     "form": {
       "loading": "Loading the response form…",
       "loadFailedTitle": "Could not open this form",
-      "notFound": "This survey template no longer exists."
+      "notFound": "This survey template no longer exists.",
+      "publishBlocked": "Fix the questions below, then publish.",
+      "defaults": {
+        "promptText": "How would you rate your support experience?",
+        "commentPrompt": "Additional comments (optional)",
+        "thankYouText": "Thank you for your feedback!"
+      }
     }
   },
   "response": {

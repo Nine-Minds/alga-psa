@@ -19,7 +19,9 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { partialWithoutDefaults } from '@alga-psa/validation/lib/partialWithoutDefaults';
+import type { RatingDefaultLabelResolver } from '@alga-psa/forms';
 import {
   applySurveyTemplateSettingsToForm,
   buildDefaultSurveyFormSchema,
@@ -137,6 +139,53 @@ const baseTemplateSchema = z.object({
 const updateTemplateSchema = partialWithoutDefaults(baseTemplateSchema).extend({
   templateId: z.string().guid().optional(),
 });
+
+interface SurveyTemplateDefaults {
+  promptText: string;
+  commentPrompt: string;
+  thankYouText: string;
+  ratingDefaultLabel: RatingDefaultLabelResolver;
+}
+
+const ENGLISH_TEMPLATE_DEFAULTS = {
+  promptText: 'How would you rate your support experience?',
+  commentPrompt: 'Additional comments (optional)',
+  thankYouText: 'Thank you for your feedback!',
+} as const;
+
+/**
+ * The wording a template starts from, in the author's language.
+ *
+ * The question, the comment label, the thank-you line and every score's label
+ * are *stored text* that the client later reads, so leaving them to the zod
+ * defaults would hand "Very Poor / Poor / Average" to a German MSP's clients.
+ * The settings form used to pre-fill them from the locale files; now that the
+ * form lives in the designer, the create path resolves them here instead.
+ *
+ * Outside a request scope (a script, a worker) the translator falls back to the
+ * default locale, and a missing key falls back to English — never a throw,
+ * because a template must still be creatable.
+ */
+async function surveyTemplateDefaults(): Promise<SurveyTemplateDefaults> {
+  try {
+    const { t } = await getServerTranslation(undefined, 'msp/surveys');
+    const read = (key: string, fallback: string): string => {
+      const value = t(key, { defaultValue: fallback });
+      return typeof value === 'string' && value.trim() ? value.trim() : fallback;
+    };
+    return {
+      promptText: read('settings.form.defaults.promptText', ENGLISH_TEMPLATE_DEFAULTS.promptText),
+      commentPrompt: read('settings.form.defaults.commentPrompt', ENGLISH_TEMPLATE_DEFAULTS.commentPrompt),
+      thankYouText: read('settings.form.defaults.thankYouText', ENGLISH_TEMPLATE_DEFAULTS.thankYouText),
+      ratingDefaultLabel: (score, scale) => {
+        const value = t(`rating.defaults.${scale}.${score}`, { defaultValue: '' });
+        return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+      },
+    };
+  } catch {
+    return { ...ENGLISH_TEMPLATE_DEFAULTS, ratingDefaultLabel: () => undefined };
+  }
+}
 
 const triggerConditionsSchema = z
   .object({
@@ -257,7 +306,15 @@ export const getSurveyTemplateById = withAuth(async (_user, { tenant }, template
 
 export const createSurveyTemplate = withAuth(async (user, { tenant }, input: CreateTemplateInput): Promise<SurveyTemplate | SurveyActionError> => {
   try {
-    const parsed = baseTemplateSchema.parse(input);
+    // Resolved before parsing, so the author's language — not zod's English —
+    // is what an omitted prompt stores.
+    const defaults = await surveyTemplateDefaults();
+    const parsed = baseTemplateSchema.parse({
+      ...input,
+      promptText: input?.promptText ?? defaults.promptText,
+      commentPrompt: input?.commentPrompt ?? defaults.commentPrompt,
+      thankYouText: input?.thankYouText ?? defaults.thankYouText,
+    });
     const { knex } = await createTenantKnex();
 
     const inserted = await withTransaction(knex, async (trx) => {
@@ -268,7 +325,7 @@ export const createSurveyTemplate = withAuth(async (user, { tenant }, input: Cre
 
       // A new template starts from the same default form every existing one
       // migrated to: the score, then an optional comment.
-      const form = buildDefaultSurveyFormSchema(parsed);
+      const form = buildDefaultSurveyFormSchema(parsed, defaults.ratingDefaultLabel);
       const projection = projectSurveyTemplateColumns(form, {
         ratingType: parsed.ratingType,
         ratingScale: parsed.ratingScale,
@@ -310,6 +367,9 @@ export const updateSurveyTemplate = withAuth(async (user, { tenant }, templateId
   try {
     const parsed = updateTemplateSchema.parse(input);
     const { knex } = await createTenantKnex();
+    // Moving to another scale starts the score labels over; they are filled in
+    // the author's language, as the settings form always did.
+    const defaults = templateSettingsTouched(parsed) ? await surveyTemplateDefaults() : null;
 
     const updated = await withTransaction(knex, async (trx) => {
       const current = await tenantDb(trx, tenant).table<TemplateRow>(SURVEY_TEMPLATE_TABLE)
@@ -333,21 +393,27 @@ export const updateSurveyTemplate = withAuth(async (user, { tenant }, templateId
 
       // Rating and prompt inputs change the *form*; publishing it projects them
       // back onto the template's columns, so there is still one source of truth.
-      if (templateSettingsTouched(parsed)) {
+      if (defaults) {
         const editorState = await loadSurveyFormEditorState(trx, tenant, templateId);
-        const base = editorState?.draft ?? buildDefaultSurveyFormSchema(templateProjection(current));
+        const base =
+          editorState?.draft ??
+          buildDefaultSurveyFormSchema(templateProjection(current), defaults.ratingDefaultLabel);
         await publishSurveyForm(
           trx,
           tenant,
           templateId,
-          applySurveyTemplateSettingsToForm(base, {
-            ...(parsed.ratingType ? { ratingType: parsed.ratingType } : {}),
-            ...(typeof parsed.ratingScale === 'number' ? { ratingScale: parsed.ratingScale } : {}),
-            ...(parsed.ratingLabels ? { ratingLabels: parsed.ratingLabels } : {}),
-            ...(typeof parsed.promptText === 'string' ? { promptText: parsed.promptText } : {}),
-            ...(typeof parsed.commentPrompt === 'string' ? { commentPrompt: parsed.commentPrompt } : {}),
-            ...(typeof parsed.thankYouText === 'string' ? { thankYouText: parsed.thankYouText } : {}),
-          }),
+          applySurveyTemplateSettingsToForm(
+            base,
+            {
+              ...(parsed.ratingType ? { ratingType: parsed.ratingType } : {}),
+              ...(typeof parsed.ratingScale === 'number' ? { ratingScale: parsed.ratingScale } : {}),
+              ...(parsed.ratingLabels ? { ratingLabels: parsed.ratingLabels } : {}),
+              ...(typeof parsed.promptText === 'string' ? { promptText: parsed.promptText } : {}),
+              ...(typeof parsed.commentPrompt === 'string' ? { commentPrompt: parsed.commentPrompt } : {}),
+              ...(typeof parsed.thankYouText === 'string' ? { thankYouText: parsed.thankYouText } : {}),
+            },
+            defaults.ratingDefaultLabel,
+          ),
           user.user_id
         );
       }

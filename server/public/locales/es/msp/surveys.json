@@ -187,7 +187,13 @@
     "form": {
       "loading": "Cargando el formulario de respuesta…",
       "loadFailedTitle": "No se pudo abrir este formulario",
-      "notFound": "Esta plantilla de encuesta ya no existe."
+      "notFound": "Esta plantilla de encuesta ya no existe.",
+      "publishBlocked": "Corrija las preguntas indicadas abajo y luego publique.",
+      "defaults": {
+        "promptText": "¿Cómo calificaría su experiencia de soporte?",
+        "commentPrompt": "Comentarios adicionales (opcional)",
+        "thankYouText": "¡Gracias por sus comentarios!"
+      }
     }
   },
   "response": {
