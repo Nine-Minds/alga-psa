@@ -82,6 +82,8 @@ const TENANT_TABLE_METADATA = {
   client_billing_profiles: { scope: 'tenant' },
   client_portal_user_billing_profiles: { scope: 'tenant' },
   billing_profile_contacts: { scope: 'tenant' },
+  report_schedules: { scope: 'tenant' },
+  report_schedule_runs: { scope: 'tenant' },
   recurring_ticket_definitions: { scope: 'tenant' },
   recurring_ticket_definition_clients: { scope: 'tenant' },
   recurring_ticket_client_assets: { scope: 'tenant' },
