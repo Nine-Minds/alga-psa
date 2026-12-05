@@ -6,6 +6,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 const h = vi.hoisted(() => ({
   get: vi.fn(), save: vi.fn(), test: vi.fn(), discover: vi.fn(), sync: vi.fn(), update: vi.fn(), disconnect: vi.fn(),
   saveAlerts: vi.fn(), checkAlerts: vi.fn(),
+  /** False stands for a tree without WorkspaceProviders, like the settings routes. */
+  quickAddProvider: { present: true },
+  dialog: (props: any) => props.open ? React.createElement('div', { role: 'dialog', 'aria-label': 'New client' },
+    React.createElement('span', null, props.initialClientName),
+    React.createElement('button', { onClick: () => props.onClientAdded({ client_id: 'new-client' }) }, 'Create client')) : null,
 }));
 vi.mock('../../../../lib/actions/integrations/action1Actions', () => ({
   getAction1Settings: h.get, saveAction1Configuration: h.save, testAction1Connection: h.test,
@@ -33,10 +38,10 @@ vi.mock('@alga-psa/ui/components/Alert', () => ({ Alert: ({ children }: any) => 
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: ({ onAddNew }: any) => onAddNew ? <button onClick={onAddNew}>Add new client</button> : null }));
 vi.mock('@alga-psa/ui/hooks/useClientNames', () => ({ useClientNames: () => ({ clients: {} }) }));
 vi.mock('@alga-psa/ui/context', () => ({ useQuickAddClient: () => ({
-  renderQuickAddClient: (props: any) => props.open ? <div role="dialog" aria-label="New client">
-    <span>{props.initialClientName}</span><button onClick={() => props.onClientAdded({ client_id: 'new-client' })}>Create client</button>
-  </div> : null,
+  // The real context default is a no-op that renders nothing.
+  renderQuickAddClient: (props: any) => h.quickAddProvider.present ? h.dialog(props) : null,
 }) }));
+vi.mock('@alga-psa/clients/components', () => ({ QuickAddClient: (props: any) => h.dialog(props) }));
 vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({ searchClientsForPicker: vi.fn() }));
 vi.mock('@alga-psa/integrations/components/settings/integrations/RmmOrganizationClientChangeDialog', () => ({ RmmOrganizationClientChangeDialog: () => null }));
 vi.mock('@alga-psa/integrations/components/settings/integrations/RmmDeviceSyncSettings', () => ({ RmmDeviceSyncSettings: () => <div>Device sync settings</div> }));
@@ -61,6 +66,7 @@ const mapping = (overrides: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.quickAddProvider.present = true;
   h.get.mockResolvedValue({ success: true, data });
   h.save.mockResolvedValue({ success: true, data: { saved: true } });
   h.update.mockResolvedValue({ success: true, data: { saved: true } });
@@ -127,6 +133,19 @@ describe('Action1 settings', () => {
     expect(screen.getByText('The region cannot change once organizations are mapped.')).toBeInTheDocument();
   });
   it('uses the standard client form and maps the created client back to the organization', async () => {
+    h.get.mockResolvedValue({ success: true, data: { ...data, mappings: [mapping()] } });
+    render(<Action1IntegrationSettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add new client' }));
+    expect(screen.getByRole('dialog', { name: 'New client' })).toHaveTextContent('Synthetic organization');
+    fireEvent.click(screen.getByRole('button', { name: 'Create client' }));
+    await waitFor(() => expect(h.update).toHaveBeenCalledWith({
+      mappingId: 'mapping-1', clientId: 'new-client', assignByUser: false, expectedClientId: null,
+    }));
+  });
+  it('still opens the client form where no quick-add provider is mounted', async () => {
+    // The settings routes sit outside WorkspaceProviders, so the shared render
+    // callback is the context default there and returns nothing.
+    h.quickAddProvider.present = false;
     h.get.mockResolvedValue({ success: true, data: { ...data, mappings: [mapping()] } });
     render(<Action1IntegrationSettings />);
     fireEvent.click(await screen.findByRole('button', { name: 'Add new client' }));

@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Eye, EyeOff, RefreshCw, Save, Unlink } from 'lucide-react';
-import type { ColumnDefinition } from '@alga-psa/types';
+import type { ColumnDefinition, IClient } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -15,6 +15,7 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useClientNames } from '@alga-psa/ui/hooks/useClientNames';
+import { QuickAddClient } from '@alga-psa/clients/components';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { RmmOrganizationClientChangeDialog } from '@alga-psa/integrations/components/settings/integrations/RmmOrganizationClientChangeDialog';
 import { RmmDeviceSyncSettings } from '@alga-psa/integrations/components/settings/integrations/RmmDeviceSyncSettings';
@@ -152,6 +153,18 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
       render: value => value ? new Date(String(value)).toLocaleString() : t('integrations.rmm.action1.never', { defaultValue: 'Never' }),
     },
   ];
+
+  const quickAddClientProps = {
+    open: Boolean(createClientFor),
+    initialClientName: createClientFor?.external_organization_name ?? '',
+    onOpenChange: (open: boolean) => { if (!open) setCreateClientFor(null); },
+    onClientAdded: (client: IClient) => {
+      const mapping = createClientFor;
+      setCreateClientFor(null);
+      if (mapping) void saveMapping(mapping, client.client_id);
+    },
+    skipSuccessDialog: true,
+  };
 
   return <>
     <Card id="action1-integration-settings-card">
@@ -318,17 +331,11 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
     {credentialsSaved && settings?.isActive && <RmmDeviceSyncSettings provider="action1" onSaved={() => void load()} />}
     {credentialsSaved && settings?.isActive && settings.integrationId
       && <RmmAlertAutomationSettings integrationId={settings.integrationId} provider="action1" />}
-    {renderQuickAddClient({
-      open: Boolean(createClientFor),
-      initialClientName: createClientFor?.external_organization_name ?? '',
-      onOpenChange: open => { if (!open) setCreateClientFor(null); },
-      onClientAdded: client => {
-        const mapping = createClientFor;
-        setCreateClientFor(null);
-        if (mapping) void saveMapping(mapping, client.client_id);
-      },
-      skipSuccessDialog: true,
-    })}
+    {/* The settings routes are outside WorkspaceProviders, so the shared
+        render callback is the context's no-op default there and returns
+        nothing. Mount the dialog directly in that case, as the Entra
+        reconciliation panel does for QuickAddContact. */}
+    {renderQuickAddClient(quickAddClientProps) ?? <QuickAddClient {...quickAddClientProps} />}
     <RmmOrganizationClientChangeDialog mappingId={move?.mapping.mapping_id ?? null}
       pendingClientName={move ? pendingClients[move.clientId]?.client_name ?? t('integrations.rmm.action1.selectedClient', { defaultValue: 'the selected client' }) : null}
       isOpen={Boolean(move)} onCancel={() => { if (!busy) setMove(null); }} isConfirming={busy}

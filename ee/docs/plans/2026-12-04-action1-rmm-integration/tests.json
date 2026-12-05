@@ -854,5 +854,13 @@
     "featureIds": [
       "F077"
     ]
+  },
+  {
+    "id": "T102",
+    "description": "With the quick-add provider absent (the settings routes), the Action1 panel still opens the client form from Add new client with the organization name pre-filled and maps the created client back",
+    "implemented": true,
+    "featureIds": [
+      "F078"
+    ]
   }
 ]

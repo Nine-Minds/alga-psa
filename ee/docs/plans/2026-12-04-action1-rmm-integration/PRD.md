@@ -107,7 +107,7 @@ and source URLs are in `SCRATCHPAD.md`.
 | Settings tile and server actions | `XcitiumIntegrationSettings.tsx`, `xcitiumActions.ts` (auth, tier gate, permission gate, advisory-locked credential save) | Region select instead of a host field; two secrets instead of one |
 | HTTP client hardening | `xcitiumApiClient.ts` (HTTPS only, redirects disabled, size and time limits, sanitized errors) | Fixed regional host allowlist, token fetch, request throttle, 429 handling |
 | Token cache | Datto client's in-memory token + optional store, drop-only-the-failed-token invalidation | Re-request with the secret near expiry; do not persist the refresh token |
-| Organization discovery and mapping | `discoverXcitiumCompanies`, `rmm_organization_mappings`, `RmmOrganizationClientChangeDialog`, `QuickAddClient.initialClientName` | Near copy |
+| Organization discovery and mapping | `discoverXcitiumCompanies`, `rmm_organization_mappings`, `RmmOrganizationClientChangeDialog`, `QuickAddClient.initialClientName` | Near copy, except that the settings routes mount no quick-add provider, so the panel renders `QuickAddClient` itself when the render seam returns nothing |
 | Asset ingestion | `ingestNormalizedRmmDeviceSnapshot`, `applyRmmSignedInUserAssignment` | `mapAction1Endpoint` |
 | Scheduled refresh | `rmm-device-sync` job, `RmmDeviceSyncSettings`, schedule reconciler | One `deviceSyncStrategy.ts`, two list entries |
 | Software inventory | `shared/rmm/softwareInventory.ts` (`syncAssetSoftwareList`), extracted by #4620 | Budgeted rotation |

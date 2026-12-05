@@ -639,5 +639,13 @@
       "Alert tickets (phase 3)",
       "Provider registration checklist"
     ]
+  },
+  {
+    "id": "F078",
+    "description": "The organization mapping grid's Add new client opens the standard client form even on the settings routes, which mount no quick-add provider: the panel falls back to the dialog itself instead of the context's no-op, and the Action1 organization name is still pre-filled",
+    "implemented": true,
+    "prdRefs": [
+      "Organization mapping"
+    ]
   }
 ]
