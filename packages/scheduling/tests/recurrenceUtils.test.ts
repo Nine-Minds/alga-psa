@@ -638,6 +638,17 @@ describe('time-zone anchored series', () => {
     ]);
   });
 
+  it('keeps the stored first start exactly once in a repeated DST hour', () => {
+    const start = new Date('2026-11-01T06:30:00.123Z'); // 1:30 a.m. after the clocks fall back
+    const entry = makeEntry({
+      is_recurring: true,
+      scheduled_start: start,
+      recurrence_pattern: makePattern({ startDate: start, count: 2, timeZone: 'America/New_York' }),
+    });
+    expect(generateOccurrences(entry, start, new Date('2026-11-02T12:00:00Z'), { includeMaster: true }))
+      .toEqual([start, new Date('2026-11-02T06:30:00.123Z')]);
+  });
+
   it('honours exceptions on a zoned series', () => {
     const entry = nyEntry();
     entry.recurrence_pattern!.exceptions = [new Date('2026-12-03T00:00:00Z')];

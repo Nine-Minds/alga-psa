@@ -1,0 +1,438 @@
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import type { Knex } from 'knex';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildScheduleEntryLink } from '@alga-psa/core';
+import { tenantDb } from '@alga-psa/db';
+import { setScheduleReminderLeadMinutes } from '@alga-psa/db/models/scheduleReminderPreferences';
+import * as deliveryLedger from '@alga-psa/shared/lib/deliveryLedger';
+import ScheduleEntry from '@alga-psa/shared/models/scheduleEntry';
+import { deleteInteractionScheduleEntries, syncInteractionScheduleEntries } from '@alga-psa/clients/actions/interactionCreateHelper';
+import { recordPath, type IInteraction, type IRecurrencePattern } from '@alga-psa/types';
+import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
+import {
+  scanScheduleReminders,
+  selectScheduleReminderTenants,
+} from '../../lib/jobs/handlers/scheduleReminderScanHandler';
+
+const { broadcast, publishWorkflow, subscribe } = vi.hoisted(() => ({
+  broadcast: vi.fn(async (_notification: { internal_notification_id: string }) => undefined),
+  publishWorkflow: vi.fn(async () => undefined),
+  subscribe: vi.fn(async (_type: string, _handler: (event: unknown) => Promise<void>) => undefined),
+}));
+
+vi.mock('@alga-psa/notifications/realtime/internalNotificationBroadcaster', () => ({
+  broadcastNotification: broadcast,
+  broadcastNotificationRead: vi.fn(),
+  broadcastAllNotificationsRead: vi.fn(),
+  broadcastUnreadCount: vi.fn(),
+}));
+vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/event-bus/publishers')>(),
+  publishWorkflowEvent: publishWorkflow,
+  publishEvent: async (event: object) => {
+    const [type, handler] = subscribe.mock.calls[0];
+    expect(event).toMatchObject({ eventType: type });
+    await handler({ id: randomUUID(), timestamp: new Date().toISOString(), ...event });
+  },
+}));
+vi.mock('../../lib/eventBus/index', () => ({
+  getEventBus: () => ({ subscribe, unsubscribe: vi.fn() }),
+}));
+vi.mock('../../lib/eventBus/subscribers/maintenanceJobLock', () => ({
+  acquireMaintenanceJobLock: async () => ({ release: async () => undefined }),
+}));
+vi.mock('@alga-psa/shared/lib/deliveryLedger', async (importOriginal) => {
+  const real = await importOriginal<typeof deliveryLedger>();
+  return { ...real, finishDelivery: vi.fn(real.finishDelivery) };
+});
+
+const START = new Date('2027-01-04T15:00:00.000Z');
+const shift = (date: Date, minutes: number) => new Date(date.getTime() + minutes * 60_000);
+const leadTime = shift(START, -15);
+const ledgerTable = 'schedule_entry_reminder_deliveries';
+
+describe('schedule entry reminder scan (PostgreSQL)', () => {
+  let db: Knex;
+  let tenant: string;
+  let user: string;
+  let scheduleRole: string;
+  let tenants: string[];
+
+  const table = (name: string, owner = tenant) => tenantDb(db, owner).table(name);
+  const notifications = () => table('internal_notifications').where('category', 'schedule').select('*');
+  const ledgers = (owner = tenant) => table(ledgerTable, owner).select('*').orderBy('occurrence_start');
+  const selector = (now = leadTime) => selectScheduleReminderTenants(tenantDb(db, 'reminder-test-discovery'), now);
+  const scan = (now = leadTime) => scanScheduleReminders(db, tenant, now);
+
+  async function tenantFixture() {
+    const id = await createTenant(db, 'Schedule reminder integration');
+    tenants.push(id);
+    return id;
+  }
+
+  async function grantRead(resource: string) {
+    const permissionId = randomUUID();
+    await table('permissions').insert({ tenant, permission_id: permissionId, resource, action: 'read', msp: true, client: false });
+    await table('role_permissions').insert({ tenant, role_id: scheduleRole, permission_id: permissionId });
+  }
+
+  async function recipient() {
+    const userId = await createUser(db, tenant);
+    await table('user_roles').insert({ tenant, user_id: userId, role_id: scheduleRole });
+    return userId;
+  }
+
+  beforeAll(async () => {
+    wireLocalTestDbEnv();
+    db = await createTestDbConnection({ recreate: false });
+  }, 900_000);
+  beforeEach(async () => {
+    tenants = [];
+    tenant = await tenantFixture();
+    scheduleRole = randomUUID();
+    await table('roles').insert({ tenant, role_id: scheduleRole, role_name: 'Schedule technician', msp: true, client: false });
+    await grantRead('user_schedule');
+    user = await recipient();
+    await table('users').where({ user_id: user }).update({ timezone: 'America/New_York' });
+    broadcast.mockClear();
+    publishWorkflow.mockClear();
+  });
+  afterEach(async () => {
+    vi.useRealTimers();
+    for (const owner of tenants) {
+      for (const name of [
+        ledgerTable, 'internal_notifications', 'user_internal_notification_preferences', 'user_preferences',
+        'tenant_internal_notification_category_settings', 'tenant_internal_notification_subtype_settings',
+        'schedule_entry_assignees', 'schedule_entries', 'calendar_shares', 'calendars', 'holidays',
+        'interactions', 'tickets', 'statuses', 'user_roles', 'role_permissions', 'roles', 'permissions',
+        'tenant_settings', 'clients', 'users', 'tenants',
+      ]) {
+        await table(name, owner).delete();
+      }
+    }
+  });
+  afterAll(async () => {
+    await db?.destroy();
+  });
+
+  async function entry(options: {
+    owner?: string;
+    start?: Date | null;
+    users?: string[];
+    status?: string;
+    allDay?: boolean;
+    calendarId?: string;
+    workType?: string;
+    workId?: string;
+    pattern?: IRecurrencePattern;
+  } = {}) {
+    const owner = options.owner ?? tenant;
+    const start = options.start === undefined ? START : options.start;
+    const entryId = randomUUID();
+    await table('schedule_entries', owner).insert({
+      tenant: owner,
+      entry_id: entryId,
+      title: 'Confirm VPN access',
+      scheduled_start: start,
+      scheduled_end: start && shift(start, options.allDay ? 1440 : 60),
+      status: options.status ?? 'scheduled',
+      is_all_day: options.allDay ?? false,
+      is_private: true,
+      calendar_id: options.calendarId ?? null,
+      is_recurring: Boolean(options.pattern),
+      recurrence_pattern: options.pattern ? JSON.stringify(options.pattern) : null,
+      work_item_type: options.workType ?? 'ad_hoc',
+      work_item_id: options.workId ?? null,
+    });
+    const users = options.users ?? [user];
+    if (users.length) {
+      await table('schedule_entry_assignees', owner).insert(users.map((user_id) => ({ tenant: owner, entry_id: entryId, user_id })));
+    }
+    return entryId;
+  }
+
+  async function interactionFixture(users = [user], ticketNumber = `TK-${randomUUID().slice(0, 8)}`) {
+    const ticketId = randomUUID();
+    const interactionId = randomUUID();
+    const clientId = await createClient(db, tenant, `Client ${ticketId}`);
+    await table('tickets').insert({ tenant, ticket_id: ticketId, client_id: clientId, ticket_number: ticketNumber, title: 'Reset VPN access' });
+    const { type_id: typeId } = await db('system_interaction_types').where({ type_name: 'Call' }).first('type_id');
+    const interaction = {
+      tenant, interaction_id: interactionId, ticket_id: ticketId, client_id: clientId, user_id: user, type_id: typeId,
+      title: 'Confirm VPN access', interaction_date: START.toISOString(), start_time: START.toISOString(),
+      end_time: shift(START, 60).toISOString(),
+    };
+    await table('interactions').insert(interaction);
+    const entryId = await entry({ workType: 'interaction', workId: interactionId, users });
+    return { entryId, interactionId, ticketId, interaction: interaction as IInteraction };
+  }
+
+  it('T002 persists both bell items per assignee with ticket routing, metadata and localized messages', async () => {
+    const french = await recipient();
+    await grantRead('ticket');
+    await table('tenant_settings').insert({ tenant, settings: { timezone: 'Europe/Paris' } });
+    await table('user_preferences').insert({ tenant, user_id: french, setting_name: 'locale', setting_value: JSON.stringify('fr') });
+    await setScheduleReminderLeadMinutes(db, tenant, user, [15, 0]);
+    await setScheduleReminderLeadMinutes(db, tenant, french, [15, 0]);
+    const { entryId, interactionId, ticketId } = await interactionFixture([user, french], 'TK-1042');
+    const committed = new Map<string, Promise<unknown>>();
+    broadcast.mockImplementation(async (item) => {
+      committed.set(item.internal_notification_id, table(ledgerTable).where({ notification_id: item.internal_notification_id }).first().then((row) => row));
+    });
+
+    await scan();
+    expect((await notifications()).map((row) => row.template_name)).toEqual(Array(2).fill('schedule-entry-reminder'));
+    await scan(START);
+
+    const rows = await notifications();
+    expect(rows).toHaveLength(4);
+    for (const [userId, locale, time, titles] of [
+      [user, 'en', 'Starts at 10:00 AM', ['Call in 15 min: Confirm VPN access', 'Call starting now: Confirm VPN access']],
+      [french, 'fr', 'Début à 16:00', ['Call dans 15\u00a0min : Confirm VPN access', 'Call commence maintenant : Confirm VPN access']],
+    ] as const) {
+      for (const [index, leadMinutes] of [15, 0].entries()) {
+        const row = rows.find((item) => item.user_id === userId && item.metadata.leadMinutes === leadMinutes);
+        expect(row).toMatchObject({ language_code: locale, link: recordPath('ticket', ticketId), title: titles[index] });
+        expect(row.message).toBe(`${time}. Ticket TK-1042 – Reset VPN access`);
+        expect(row.metadata).toEqual({
+          entryId, occurrenceStart: START.toISOString(), leadMinutes, workItemType: 'interaction', workItemId: interactionId, ticketId,
+        });
+        await expect(committed.get(row.internal_notification_id)).resolves.toMatchObject({ state: 'sent', user_id: userId, lead_minutes: leadMinutes });
+      }
+    }
+    expect(broadcast).toHaveBeenCalledTimes(4);
+    expect(publishWorkflow).toHaveBeenCalledTimes(4);
+    broadcast.mockReset().mockResolvedValue(undefined);
+  });
+
+  it('T003 commits exactly one notification and one sent claim across concurrent scans and retries', async () => {
+    const entryId = await entry();
+    await Promise.all([scan(), scan()]);
+    await scan();
+    const [notification] = await notifications();
+    expect(await notifications()).toHaveLength(1);
+    expect(await ledgers()).toMatchObject([{
+      entry_id: entryId, user_id: user, occurrence_start: START, lead_minutes: 15, state: 'sent',
+      attempts: 1, notification_id: notification.internal_notification_id,
+    }]);
+    expect(broadcast).toHaveBeenCalledOnce();
+  });
+
+  it('T003 rolls back the inserted notification and claim when finishing fails, then delivers on retry', async () => {
+    await entry();
+    const finish = vi.mocked(deliveryLedger.finishDelivery);
+    finish.mockImplementationOnce(async (trx, _ledger, _tenant, _key, _state, outcome) => {
+      const inserted = await tenantDb(trx, tenant).table('internal_notifications')
+        .where({ internal_notification_id: outcome?.notificationId }).first();
+      expect(inserted).toBeDefined();
+      throw new Error('Injected ledger finish failure');
+    });
+    await expect(scan()).rejects.toMatchObject({ errors: [new Error('Injected ledger finish failure')] });
+    expect(await notifications()).toEqual([]);
+    expect(await ledgers()).toEqual([]);
+    expect(broadcast).not.toHaveBeenCalled();
+    await scan();
+    expect(await notifications()).toHaveLength(1);
+    expect(await ledgers()).toHaveLength(1);
+    expect(broadcast).toHaveBeenCalledOnce();
+  });
+
+  it('T004 reads the interaction edit, reassignment, closure, deletion and missing work without events', async () => {
+    const moved = await interactionFixture();
+    const otherUser = await recipient();
+    const newStart = shift(START, 180);
+    await db.transaction(async (trx) => {
+      await syncInteractionScheduleEntries(trx, tenant, {
+        ...moved.interaction, interaction_date: newStart.toISOString(), start_time: newStart.toISOString(),
+        end_time: shift(newStart, 60).toISOString(),
+      });
+      await ScheduleEntry.updateAssignees(trx, tenant, moved.entryId, [otherUser]);
+    });
+    const closed = await interactionFixture();
+    const closedStatus = randomUUID();
+    await table('statuses').insert({
+      tenant, status_id: closedStatus, name: 'Done', status_type: 'interaction', is_closed: true, order_number: 10,
+    });
+    await table('interactions').where({ interaction_id: closed.interactionId }).update({ status_id: closedStatus });
+    const deleted = await interactionFixture();
+    await db.transaction((trx) => deleteInteractionScheduleEntries(trx, tenant, deleted.interactionId));
+    await entry({ workType: 'interaction', workId: randomUUID() });
+
+    await scan();
+    expect(await notifications()).toEqual([]);
+    expect(publishWorkflow).not.toHaveBeenCalled();
+    await scan(shift(newStart, -15));
+    expect(await notifications()).toMatchObject([{ user_id: otherUser, metadata: { entryId: moved.entryId, occurrenceStart: newStart.toISOString() } }]);
+  });
+
+  it('T005 delivers after rescheduling an already-reminded entry using the new occurrence key', async () => {
+    const entryId = await entry();
+    await scan();
+    const newStart = shift(START, 30);
+    await table('schedule_entries').where({ entry_id: entryId }).update({
+      scheduled_start: newStart, scheduled_end: shift(newStart, 60),
+    });
+    await scan();
+    await scan(START);
+    expect(await notifications()).toHaveLength(1);
+    await scan(shift(newStart, -15));
+    expect((await ledgers()).map((row) => row.occurrence_start)).toEqual([START, newStart]);
+    expect(await notifications()).toHaveLength(2);
+  });
+
+  it('T006 expands the first and later weekly starts once, honoring schedule exceptions and holidays', async () => {
+    const week = (offset: number) => shift(START, offset * 7 * 1440);
+    const entryId = await entry({
+      pattern: { startDate: START, frequency: 'weekly', interval: 1, timeZone: 'America/New_York', exceptions: [week(1)] },
+    });
+    await table('holidays').insert({ tenant, holiday_id: randomUUID(), holiday_date: '2027-01-18', holiday_name: 'Test holiday' });
+    for (let i = 0; i < 4; i++) await scan(shift(week(i), -15));
+    const schedule = await ScheduleEntry.getAll(db, tenant, shift(START, -15), shift(week(3), 15));
+    expect(schedule.map((row) => [row.original_entry_id, row.scheduled_start])).toEqual([[entryId, START], [entryId, week(3)]]);
+    const rows = await notifications();
+    expect(rows).toHaveLength(2);
+    for (const start of [START, week(3)]) {
+      expect(rows.find((row) => row.metadata.occurrenceStart === start.toISOString())).toMatchObject({
+        link: buildScheduleEntryLink(entryId, start), metadata: { entryId, workItemId: null },
+      });
+    }
+    expect((await ledgers()).map((row) => [row.entry_id, row.occurrence_start])).toEqual([[entryId, START], [entryId, week(3)]]);
+  });
+
+  it('T007 includes both lateness boundaries and rejects early or stale fire times', async () => {
+    await setScheduleReminderLeadMinutes(db, tenant, user, [0, 15]);
+    const eightLate = await entry({ start: shift(START, 7) });
+    const tenLate = await entry({ start: shift(START, 5) });
+    const fiveStarted = await entry({ start: shift(START, -5) });
+    const sixStarted = await entry({ start: shift(START, -6) });
+    await entry({ start: shift(START, 3) }); // 12 minutes after fire_at
+    await entry({ start: shift(START, 30) });
+    await scan(START);
+    expect((await ledgers()).map((row) => [row.entry_id, row.lead_minutes])).toEqual(expect.arrayContaining([
+      [eightLate, 15], [tenLate, 15], [fiveStarted, 0],
+    ]));
+    expect(await ledgers()).toHaveLength(3);
+    expect(await table(ledgerTable).where({ entry_id: sixStarted }).first()).toBeUndefined();
+  });
+
+  it('T008 excludes ineligible entries and recipients and preserves enablement precedence', async () => {
+    const empty = await createUser(db, tenant);
+    const inactive = await createUser(db, tenant, { is_inactive: true });
+    const disabled = await recipient();
+    const client = await createUser(db, tenant, { user_type: 'client' });
+    await setScheduleReminderLeadMinutes(db, tenant, empty, []);
+    const { internal_notification_subtype_id: subtypeId, internal_category_id: categoryId } =
+      await db('internal_notification_subtypes').where({ name: 'schedule-entry-reminder' }).first();
+    await table('user_internal_notification_preferences').insert([
+      { tenant, user_id: disabled, category_id: categoryId, subtype_id: subtypeId, is_enabled: false },
+      { tenant, user_id: disabled, category_id: categoryId, subtype_id: null, is_enabled: true },
+      { tenant, user_id: user, category_id: categoryId, subtype_id: null, is_enabled: false },
+      { tenant, user_id: user, category_id: categoryId, subtype_id: subtypeId, is_enabled: true },
+    ]);
+    for (const status of ['closed', 'completed', 'cancelled']) await entry({ status });
+    await entry({ start: null });
+    await entry({ start: new Date('2027-01-04T00:00:00Z'), allDay: true });
+    await entry({ users: [] });
+    await entry({ status: 'closed', pattern: { startDate: START, frequency: 'daily', interval: 1 } });
+    const entryId = await entry({ users: [user, empty, inactive, disabled, client] });
+    await table('tenant_internal_notification_category_settings').insert({ tenant, category_id: categoryId, is_enabled: false });
+    await scan();
+    expect(await ledgers()).toEqual([]);
+    await table('tenant_internal_notification_category_settings').where({ category_id: categoryId }).update({ is_enabled: true });
+    await table('tenant_internal_notification_subtype_settings').insert({ tenant, subtype_id: subtypeId, is_enabled: false });
+    await scan();
+    expect(await ledgers()).toEqual([]);
+    expect(await notifications()).toEqual([]);
+    await table('tenant_internal_notification_subtype_settings').where({ subtype_id: subtypeId }).update({ is_enabled: true });
+    await scan();
+    expect(await notifications()).toMatchObject([{ user_id: user, metadata: { entryId, leadMinutes: 15 } }]);
+    expect(await ledgers()).toMatchObject([{ user_id: user, entry_id: entryId, state: 'sent' }]);
+  });
+
+  it('T008 applies calendar visibility and omits linked ticket text the assignee cannot read', async () => {
+    const calendarId = randomUUID();
+    const manager = await recipient();
+    const denied = await createUser(db, tenant);
+    await table('calendars').insert({ tenant, calendar_id: calendarId, calendar_type: 'group', name: 'Archived', is_archived: true });
+    await table('calendar_shares').insert({
+      tenant, calendar_id: calendarId, grantee_type: 'user', grantee_id: manager, access_level: 'manage',
+    });
+    const archivedEntry = await entry({ calendarId, users: [user, manager] });
+    const { entryId, ticketId } = await interactionFixture([user, denied]);
+    await scan();
+
+    const rows = await notifications();
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row.metadata.entryId === archivedEntry)).toMatchObject({ user_id: manager });
+    const interaction = rows.find((row) => row.metadata.entryId === entryId);
+    expect(interaction).toMatchObject({ user_id: user, link: recordPath('ticket', ticketId) });
+    expect(interaction.message).not.toContain('Reset VPN access');
+    expect(await ledgers()).toHaveLength(2);
+  });
+
+  it('T009 selects tenants with an eligible timed entry or active series across the inclusive horizon', async () => {
+    const eligible = await tenantFixture();
+    const ineligible = await tenantFixture();
+    const other = await createUser(db, eligible);
+    const excluded = await createUser(db, ineligible);
+    const oldest = shift(leadTime, -5);
+    const newest = shift(leadTime, 70);
+    await entry({ start: oldest });
+    await entry({ owner: eligible, users: [other], start: newest });
+    await entry({ owner: ineligible, users: [excluded], start: new Date(oldest.getTime() - 1) });
+    await entry({ owner: ineligible, users: [excluded], start: new Date(newest.getTime() + 1) });
+    await entry({ owner: ineligible, users: [excluded], status: 'closed' });
+    await entry({ owner: ineligible, users: [], start: START });
+    await entry({ owner: ineligible, users: [excluded], start: null });
+    const past = shift(START, -1440 * 20);
+    await entry({ owner: ineligible, users: [excluded], start: past, pattern: {
+      startDate: past, endDate: shift(past, 1440), frequency: 'daily', interval: 1,
+    } });
+    const series = await tenantFixture();
+    await entry({ owner: series, users: [await createUser(db, series)], start: past, pattern: {
+      startDate: past, frequency: 'daily', interval: 1,
+    } });
+    const selected = (await selector()).map((row) => row.tenant).filter((id) => tenants.includes(id));
+    expect(new Set(selected)).toEqual(new Set([tenant, eligible, series]));
+    expect(selected).toHaveLength(3);
+  });
+
+  it('dispatches the EE activity through the server subscriber and purges T003 retention even for former schedule tenants', async () => {
+    const former = await tenantFixture();
+    const formerUser = await createUser(db, former);
+    const boundary = shift(leadTime, -30 * 1440);
+    const expired = randomUUID();
+    const retained = randomUUID();
+    await table(ledgerTable, former).insert([expired, retained].map((entryId) => ({
+      tenant: former, entry_id: entryId, occurrence_start: START, user_id: formerUser, lead_minutes: 15, state: 'sent',
+      created_at: entryId === expired ? new Date(boundary.getTime() - 1) : boundary,
+    })));
+    const entryId = await entry();
+    expect((await selector()).map((row) => row.tenant)).not.toContain(former);
+
+    const { registerMaintenanceJobSubscriber, unregisterMaintenanceJobSubscriber } =
+      await import('../../lib/eventBus/subscribers/maintenanceJobSubscriber');
+    // Load the independently deployed worker as a test fixture. The CE build
+    // must have no project dependency on the EE worker.
+    const activityPath = fileURLToPath(new URL(
+      '../../../../ee/temporal-workflows/src/activities/maintenance-fanout-activities.ts',
+      import.meta.url,
+    ));
+    const { runMaintenanceJobActivity } = await import(activityPath);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(leadTime);
+    await registerMaintenanceJobSubscriber();
+    try {
+      await expect(runMaintenanceJobActivity({ jobName: 'schedule-reminder-scan' })).resolves.toEqual({
+        jobName: 'schedule-reminder-scan', requested: true,
+      });
+      expect(await notifications()).toMatchObject([{ user_id: user, metadata: { entryId, leadMinutes: 15 } }]);
+      expect(await ledgers(former)).toMatchObject([{ entry_id: retained }]);
+      expect(broadcast).toHaveBeenCalledOnce();
+    } finally {
+      await unregisterMaintenanceJobSubscriber();
+    }
+  });
+});

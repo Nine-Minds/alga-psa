@@ -231,7 +231,7 @@ function generateZonedOccurrences(
       return options?.includeMaster === true || day !== masterLocalDay;
     })
     .map((floating): Date =>
-      instantFromZoneParts(
+      utcDateKey(floating) === masterLocalDay ? masterStart : instantFromZoneParts(
         {
           year: floating.getUTCFullYear(),
           month: floating.getUTCMonth() + 1,
@@ -240,7 +240,8 @@ function generateZonedOccurrences(
           minute: localMaster.minute,
           second: localMaster.second,
         },
-        timeZone
+        timeZone,
+        masterStart.getUTCMilliseconds()
       )
     )
     .filter((instant): boolean => instant >= rangeStartInstant && instant <= rangeEndInstant)
@@ -349,15 +350,14 @@ export function generateOccurrences(
       return baseOccurrences;
     }
 
-    // Filter out the master entry's start date and apply the original time to each occurrence
-    const masterStartDate = new Date(entry.scheduled_start);
+    const masterDay = formatDateString(originalTime, allDay);
     const occurrencesWithTime = baseOccurrences
-      .filter((date): boolean => {
-        const dateStr = date.toISOString().split('T')[0];
-        const masterStr = masterStartDate.toISOString().split('T')[0];
-        return options?.includeMaster === true || dateStr !== masterStr;
-      })
-      .map((date): Date => allDay ? new Date(date.setUTCHours(0, 0, 0, 0)) : applyTimeToDate(date, originalTime));
+      .flatMap((date) => {
+        if (formatDateString(date, allDay) === masterDay) {
+          return options?.includeMaster ? [originalTime] : [];
+        }
+        return [allDay ? new Date(date.setUTCHours(0, 0, 0, 0)) : applyTimeToDate(date, originalTime)];
+      });
 
     // Apply exceptions with validation
     let filteredOccurrences = occurrencesWithTime;

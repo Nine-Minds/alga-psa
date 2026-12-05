@@ -113,15 +113,16 @@ export async function finishDelivery(
   tenant: string,
   key: DeliveryKey,
   state: DeliveryFinishState,
-  outcome?: { error?: string; errorCode?: string },
-): Promise<void> {
+  outcome?: { error?: string; errorCode?: string; notificationId?: string },
+): Promise<number> {
   const { tenant: _tenant, ...where } = qualify(ledger, tenant, key);
-  await tenantDb(db, tenant).table(ledger.table).where(where).where({ state: 'sending' }).update({
+  return tenantDb(db, tenant).table(ledger.table).where(where).where({ state: 'sending' }).update({
     state,
     updated_at: new Date(),
     last_error: outcome?.error || null,
     error_code: outcome?.errorCode || null,
     requires_reconciliation: state === 'sending',
+    ...(outcome?.notificationId ? { notification_id: outcome.notificationId } : {}),
   });
 }
 

@@ -244,33 +244,6 @@ const ScheduleEntry = {
       throw new Error('Tenant context is required for getting recurring entries');
     }
 
-    // Load holidays for the tenant (unified holidays table - shared with SLA system)
-    // Include global holidays (schedule_id IS NULL) that apply to all schedules
-    const startDateStr = start.toISOString().split('T')[0];
-    const endDateStr = end.toISOString().split('T')[0];
-    let holidays: IHoliday[] = [];
-    try {
-      const holidayRows = await tenantScopedTable(knexOrTrx, 'holidays', tenant)
-        .whereNull('schedule_id') // Only global holidays (not schedule-specific SLA holidays)
-        .where(function () {
-          this.whereBetween('holiday_date', [startDateStr, endDateStr])
-            .orWhere('is_recurring', true);
-        })
-        .select('*') as Array<Omit<IHoliday, 'holiday_date'> & { holiday_date: string | Date }>;
-      holidays = holidayRows.flatMap((holiday) => {
-        let holidayDate: string | null;
-        try {
-          holidayDate = toCalendarDateString(holiday.holiday_date);
-        } catch {
-          holidayDate = null;
-        }
-        // LEVERAGE: pattern holiday-date-normalize — schedule-entry loader keeps the same DB boundary conversion.
-        return holidayDate ? [{ ...holiday, holiday_date: holidayDate } as IHoliday] : [];
-      });
-    } catch {
-      // holidays table may not exist yet — proceed without holiday filtering
-    }
-
     // Get master recurring entries that might have occurrences in the range
     const masterQuery = tenantScopedTable(knexOrTrx, 'schedule_entries', tenant);
     applyVisibilityFilter(knexOrTrx, masterQuery, tenant, visibility);
@@ -288,7 +261,8 @@ const ScheduleEntry = {
 
     if (masterEntries.length === 0) return [];
 
-    // Only return virtual instances — master entries are already included in getAll()
+    // Older schedule stores may lack the unified holidays table.
+    const holidays = await getScheduleRecurrenceHolidays(knexOrTrx, tenant, start, end).catch(() => []);
     return ScheduleEntry.getRecurringEntriesWithAssignments(knexOrTrx, tenant, masterEntries, start, end, holidays);
   },
 
@@ -313,61 +287,22 @@ const ScheduleEntry = {
       if (!entry.recurrence_pattern) continue;
 
       try {
-        // If recurrence_pattern is a string (from DB), parse it
-        if (typeof entry.recurrence_pattern === 'string') {
-          const pattern = JSON.parse(entry.recurrence_pattern) as IRecurrencePattern;
-          if (!pattern || Object.keys(pattern).length === 0) continue;
-
-          pattern.startDate = new Date(pattern.startDate);
-          if (entry.is_all_day) pattern.startDate.setUTCHours(0, 0, 0, 0);
-          else pattern.startDate.setHours(0, 0, 0, 0);
-
-          if (pattern.endDate) {
-            pattern.endDate = new Date(pattern.endDate);
-            if (pattern.endDate < start) continue;
-          }
-          if (pattern.exceptions) {
-            pattern.exceptions = (pattern.exceptions || []).map((d): Date => new Date(d));
-          }
-          entry.recurrence_pattern = pattern;
-        }
-
-        // Calculate occurrences within the range, respecting endDate
-        const effectiveEnd =
-          entry.recurrence_pattern.endDate && entry.recurrence_pattern.endDate < end
-            ? entry.recurrence_pattern.endDate
-            : end;
-        const occurrences = generateOccurrences(entry, start, effectiveEnd, {
-          holidays,
-          // getAll excludes stored recurring masters, so all-day series must
-          // materialize their first date too (including newly split masters).
-          includeMaster: entry.is_all_day === true,
-        });
+        const occurrences = expandScheduleEntryOccurrences(entry, start, end, holidays);
 
         // Create virtual entries for each occurrence
         const duration =
           new Date(entry.scheduled_end).getTime() - new Date(entry.scheduled_start).getTime();
-        const virtualEntries = occurrences
-          .filter((occurrence) => {
-            const utcDate = new Date(occurrence);
-            utcDate.setUTCHours(0, 0, 0, 0);
-            return !entry.recurrence_pattern?.exceptions?.some((ex) => {
-              const exDate = new Date(ex);
-              exDate.setUTCHours(0, 0, 0, 0);
-              return exDate.getTime() === utcDate.getTime();
-            });
+        const virtualEntries = occurrences.map(
+          (occurrence): IScheduleEntry => ({
+            ...entry,
+            entry_id: `${entry.entry_id}_${occurrence.getTime()}`,
+            scheduled_start: occurrence,
+            scheduled_end: new Date(occurrence.getTime() + duration),
+            is_recurring: true,
+            original_entry_id: entry.entry_id,
+            assigned_user_ids: assignedUserIds[entry.entry_id] || [],
           })
-          .map(
-            (occurrence): IScheduleEntry => ({
-              ...entry,
-              entry_id: `${entry.entry_id}_${occurrence.getTime()}`,
-              scheduled_start: occurrence,
-              scheduled_end: new Date(occurrence.getTime() + duration),
-              is_recurring: true,
-              original_entry_id: entry.entry_id,
-              assigned_user_ids: assignedUserIds[entry.entry_id] || [],
-            })
-          );
+        );
 
         result.push(...virtualEntries);
       } catch (error) {
@@ -1216,5 +1151,48 @@ const ScheduleEntry = {
     }
   },
 };
+
+/** Expand all virtual starts, including the first occurrence of a timed or all-day series. */
+export function expandScheduleEntryOccurrences(
+  entry: IScheduleEntry,
+  start: Date,
+  end: Date,
+  holidays: IHoliday[],
+): Date[] {
+  const pattern = ScheduleEntry.parseRecurrencePattern(entry.recurrence_pattern ?? null);
+  if (!pattern || Object.keys(pattern).length === 0) return [];
+  return generateOccurrences({ ...entry, recurrence_pattern: pattern }, start, end, {
+    includeMaster: true,
+    holidays,
+  });
+}
+
+/** Global holidays apply to schedule recurrence. Holidays for a particular SLA schedule do not. */
+export async function getScheduleRecurrenceHolidays(
+  knexOrTrx: Knex | Knex.Transaction,
+  tenant: string,
+  start: Date,
+  end: Date,
+): Promise<IHoliday[]> {
+  // Recurrence expands whole calendar days, which can straddle the UTC date.
+  const dayMs = 24 * 60 * 60 * 1000;
+  const from = new Date(start.getTime() - dayMs).toISOString().slice(0, 10);
+  const through = new Date(end.getTime() + dayMs).toISOString().slice(0, 10);
+  const rows: Array<Omit<IHoliday, 'holiday_date'> & { holiday_date: string | Date }> = await tenantScopedTable(knexOrTrx, 'holidays', tenant)
+    .whereNull('schedule_id')
+    .where(function () {
+      this.whereBetween('holiday_date', [from, through]).orWhere('is_recurring', true);
+    })
+    .select('*');
+  return rows.flatMap((holiday) => {
+    try {
+      // LEVERAGE: pattern holiday-date-normalize — schedule-entry loader keeps the same DB boundary conversion.
+      const holidayDate = toCalendarDateString(holiday.holiday_date);
+      return holidayDate ? [{ ...holiday, holiday_date: holidayDate }] : [];
+    } catch {
+      return [];
+    }
+  });
+}
 
 export default ScheduleEntry;
