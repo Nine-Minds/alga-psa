@@ -5,7 +5,7 @@ const readSettingsMock = vi.hoisted(() => vi.fn());
 
 vi.mock('next/cache', () => ({ unstable_cache: (fn: any) => fn }));
 vi.mock('@alga-psa/core/features', () => ({ isEnterprise: false }));
-vi.mock('@alga-psa/auth/portalDomainTenant', () => ({
+vi.mock('@alga-psa/auth/lib/portalDomainTenant', () => ({
   resolveTenantFromPortalDomain: (...args: unknown[]) => resolveTenantFromPortalDomainMock(...args),
 }));
 vi.mock('../../server/tenantSettingsStore', () => ({

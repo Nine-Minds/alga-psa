@@ -82,7 +82,7 @@
       "import": "./src/types/next-auth.ts",
       "types": "./src/types/next-auth.ts"
     },
-    "./portalDomainTenant": {
+    "./lib/portalDomainTenant": {
       "import": "./src/lib/portalDomainTenant.ts",
       "types": "./src/lib/portalDomainTenant.ts"
     },

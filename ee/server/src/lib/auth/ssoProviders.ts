@@ -46,7 +46,7 @@ async function resolveTenantIdFromVanityHost(host?: string | null): Promise<stri
     return undefined;
   }
 
-  const { resolveTenantFromPortalDomain } = await import('@alga-psa/auth/portalDomainTenant');
+  const { resolveTenantFromPortalDomain } = await import('@alga-psa/auth/lib/portalDomainTenant');
   return (await resolveTenantFromPortalDomain(host)) ?? undefined;
 }
 

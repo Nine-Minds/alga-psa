@@ -1,7 +1,7 @@
 'use server';
 
 import { buildTenantPortalSlug, getTenantIdBySlug } from '@alga-psa/db';
-import { resolveTenantFromPortalDomain } from '@alga-psa/auth/portalDomainTenant';
+import { resolveTenantFromPortalDomain } from '@alga-psa/auth/lib/portalDomainTenant';
 import { readTenantPortalSettings } from '../../server/tenantSettingsStore';
 import { TenantBranding } from './tenantBrandingActions';
 import { unstable_cache } from 'next/cache';
