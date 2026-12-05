@@ -37,7 +37,7 @@ function fakeStore(initial: Row[]) {
       const builder: any = {
         where(column: string | Record<string, unknown>, value?: unknown) {
           if (typeof column === 'object') {
-            guard = { ...guard, ...(column as never) };
+            guard = { ...guard, ...(column as typeof guard) };
             selected = selected.filter((row) => (row as never as Record<string, unknown>)[Object.keys(column)[0]] === Object.values(column)[0]);
             return builder;
           }
