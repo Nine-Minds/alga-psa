@@ -71,6 +71,7 @@ import {
   buildAction1Client, discoverAction1Organizations, refreshAction1Endpoint, runAction1DeviceSync,
 } from '../../../../lib/integrations/action1/service';
 import { action1DeviceSyncStrategy } from '../../../../lib/integrations/action1/deviceSyncStrategy';
+import { Action1Error } from '../../../../lib/integrations/action1/contracts';
 
 const mapping = (id: string, organizationId: string, clientId: string | null = 'client-a') => ({
   mapping_id: id, integration_id: 'integration-1', external_organization_id: organizationId,
@@ -199,6 +200,34 @@ describe('Action1 device sync', () => {
     expect(h.ingest.mock.calls.map(call => call[0].snapshot.externalDeviceId)).toEqual(['endpoint-2']);
     const patch = h.queries.find(query => query.table === 'rmm_integrations' && query.patch)?.patch;
     expect(patch).toMatchObject({ sync_status: 'failed' });
+  });
+  it('carries on past a mapping whose Action1 organization was deleted', async () => {
+    // Discovery keeps the mapping of a removed organization — its assets are
+    // still the client's — so its permanent 404 must not wedge every run of
+    // the fallback path and stop the scheduled sync advancing its cursor.
+    h.mappings = [mapping('mapping-1', 'org-gone'), mapping('mapping-2', 'org-2', 'client-b')];
+    h.listEndpoints.mockImplementation(async (orgId: string) => {
+      if (orgId === 'all') throw new Action1Error('all is unavailable', 500);
+      if (orgId === 'org-gone') throw new Action1Error('Action1 could not find the requested organization or endpoint.', 404);
+      return [endpoint('endpoint-2', 'org-2')];
+    });
+    const result = await runAction1DeviceSync('tenant-a');
+    expect(result).toMatchObject({ created: 1, failed: 0, errors: [] });
+    const patch = h.queries.find(query => query.table === 'rmm_integrations' && query.patch)?.patch;
+    expect(patch).toMatchObject({ sync_status: 'completed', sync_error: null });
+    await expect(action1DeviceSyncStrategy.syncDevicesIncremental({
+      tenantId: 'tenant-a', integrationId: 'integration-1', since: new Date(0),
+    })).resolves.toMatchObject({ devicesProcessed: 1 });
+  });
+  it('still fails the run when a live organization refuses the listing', async () => {
+    h.mappings = [mapping('mapping-1', 'org-gone'), mapping('mapping-2', 'org-2', 'client-b')];
+    h.listEndpoints.mockImplementation(async (orgId: string) => {
+      if (orgId === 'all') throw new Action1Error('all is unavailable', 500);
+      if (orgId === 'org-gone') throw new Action1Error('Action1 could not find the requested organization or endpoint.', 404);
+      throw new Action1Error('Action1 rejected the request.', 403);
+    });
+    const result = await runAction1DeviceSync('tenant-a');
+    expect(result.errors[0]).toContain('Org org-2');
   });
   it('discards endpoints of unmapped organizations before any write', async () => {
     h.listEndpoints.mockResolvedValue([endpoint('endpoint-1', 'org-1'), endpoint('endpoint-rogue', 'org-unmapped')]);

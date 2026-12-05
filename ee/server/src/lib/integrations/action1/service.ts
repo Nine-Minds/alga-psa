@@ -283,7 +283,7 @@ async function listAction1Endpoints(
     for (const endpoint of all) add(endpoint.organization_id, endpoint);
     return { grouped, errors: [] };
   }
-  // A deleted or forbidden organization must not stop the others: its listing
+  // A forbidden or broken organization must not stop the others: its listing
   // is reported and the run carries on. Only a listing that fails everywhere
   // fails the run.
   const errors: string[] = [];
@@ -295,6 +295,14 @@ async function listAction1Endpoints(
       for (const endpoint of endpoints) add(mapping.external_organization_id, endpoint);
       listed++;
     } catch (error) {
+      // An organization deleted in Action1 answers 404 forever. Discovery keeps
+      // its mapping (its assets are still the client's), so reporting it as a
+      // failure would wedge every scheduled run on this fallback path and stop
+      // the delta cursor advancing. It contributes no endpoints; that is all.
+      if (error instanceof Action1Error && error.status === 404) {
+        listed++;
+        continue;
+      }
       if (!firstFailure) firstFailure = error;
       errors.push(`Action1 could not list the endpoints of ${mapping.external_organization_name}.`);
     }
