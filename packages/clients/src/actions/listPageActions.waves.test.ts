@@ -50,8 +50,9 @@ const prefValues: Record<string, unknown> = { contacts_page_size: 25 };
 // Test knobs: a saved view that sets the page size, and a preference read that is much slower than a round trip.
 let savedView: unknown = null;
 let preferenceDelay = RTT_MS;
+let userDelay = RTT_MS;
 
-vi.mock('@alga-psa/auth', () => ({ getCurrentUser: () => dep('user', user) }));
+vi.mock('@alga-psa/auth', () => ({ getCurrentUser: () => dep('user', user, userDelay) }));
 vi.mock('../lib/usersHelpers', () => ({ getCurrentUserAsync: () => dep('user', user) }));
 vi.mock('@alga-psa/user-composition/actions', () => ({
   getCurrentUser: () => dep('user', user),
@@ -110,6 +111,7 @@ describe('page bootstrap waves (modelled, not observed latency)', () => {
     vi.resetModules();
     savedView = null;
     preferenceDelay = RTT_MS;
+    userDelay = RTT_MS;
   });
 
   it('loadContactsPage', async () => {
@@ -126,6 +128,19 @@ describe('page bootstrap waves (modelled, not observed latency)', () => {
     const { loadContactsPage } = await import('./contactListPageActions');
     const m = await measure(() => loadContactsPage());
     expect(m.wallMs).toBeLessThan(RTT_MS * 2 + 150);
+    expect(m.result.query.pageSize).toBe(50);
+  });
+
+  it('loadContactsPage: a saved view starts the page query without waiting for a slow identity lookup', async () => {
+    savedView = { view_id: 'v1', list_key: 'contacts', settings: { pageSize: 50 } };
+    userDelay = RTT_MS * 4;
+    const { loadContactsPage } = await import('./contactListPageActions');
+    const m = await measure(() => loadContactsPage());
+    const pageCall = calls.find((c) => c.name === 'page')!;
+    const userCall = calls.find((c) => c.name === 'user')!;
+    expect(pageCall.start).toBeGreaterThanOrEqual(RTT_MS - TOLERANCE_MS);
+    expect(pageCall.end).toBeLessThan(userCall.end); // the page was read while identity was still pending
+    expect(m.result.userId).toBe('user-1');
     expect(m.result.query.pageSize).toBe(50);
   });
 

@@ -26,10 +26,11 @@ export async function loadContactsPage(requestedView?: string) {
       console.error('Error loading Contacts page size:', error);
       return null;
     });
-  const [user, listViews] = await Promise.all([
-    getCurrentUser(),
-    loadInitialListView<ContactListViewFilters>('contacts', requestedView),
-  ]);
+  // The identity lookup does not feed the query when a saved view supplies it, so it is not awaited with
+  // the list views; it is joined with whichever read comes next.
+  const userRequest = getCurrentUser();
+  userRequest.catch(() => undefined); // surfaced where it is awaited below
+  const listViews = await loadInitialListView<ContactListViewFilters>('contacts', requestedView);
   const adapter = createContactListViewAdapter({ defaultPageSize: DEFAULT_CONTACTS_PAGE_SIZE });
   const baseline = {
     filters: DEFAULT_CONTACT_LIST_FILTERS,
@@ -40,15 +41,7 @@ export async function loadContactsPage(requestedView?: string) {
     ? adapter.apply(adapter.sanitize(listViews.view.settings).settings, baseline)
     : baseline;
   const status = live.filters.status ?? 'active';
-  // A saved view wins and never waits on the preference read; otherwise the user's preference;
-  // otherwise null so the client keeps its own default.
-  const preference = listViews.view || !user ? null : await preferenceRequest;
-  const pageSize = listViews.view
-    ? Math.min(live.pageSize, 100)
-    : user && typeof preference === 'number' && Number.isSafeInteger(preference) && preference > 0
-      ? Math.min(preference, 100)
-      : null;
-  const query = {
+  const queryFor = (pageSize: number | null) => ({
     status,
     sortBy: live.sort.by,
     sortDirection: live.sort.direction,
@@ -56,9 +49,28 @@ export async function loadContactsPage(requestedView?: string) {
     tags: live.filters.tags ?? [],
     page: 1,
     pageSize: pageSize ?? DEFAULT_CONTACTS_PAGE_SIZE,
-  };
-  // Wave 2: the page query (which carries the row tags). Tag permissions stream behind it as a promise.
-  const page = await getContactsListPage(query);
+  });
+
+  let user: Awaited<typeof userRequest>;
+  let pageSize: number | null;
+  let page: Awaited<ReturnType<typeof getContactsListPage>>;
+  let query: ReturnType<typeof queryFor>;
+  if (listViews.view) {
+    // A saved view wins and never waits on the preference read or the identity lookup.
+    pageSize = Math.min(live.pageSize, 100);
+    query = queryFor(pageSize);
+    [user, page] = await Promise.all([userRequest, getContactsListPage(query)]);
+  } else {
+    // Otherwise the user's preference, else null so the client keeps its own default.
+    user = await userRequest;
+    const preference = user ? await preferenceRequest : null;
+    pageSize = user && typeof preference === 'number' && Number.isSafeInteger(preference) && preference > 0
+      ? Math.min(preference, 100)
+      : null;
+    query = queryFor(pageSize);
+    // Wave 2: the page query (which carries the row tags). Tag permissions stream behind it as a promise.
+    page = await getContactsListPage(query);
+  }
 
   return {
     page, query, pageSize, listViews, live, userId: user?.user_id,
