@@ -46,7 +46,8 @@
       "requiresTier": "Erfordert {{tier}}",
       "comingSoon": "Demnächst",
       "popOut": "In neuem Fenster öffnen",
-      "refresh": "Aktualisieren"
+      "refresh": "Aktualisieren",
+      "openOwningScreen": "Auf eigener Seite öffnen"
     },
     "errors": {
       "loadReport": "Bericht konnte nicht geladen werden."
@@ -70,7 +71,10 @@
       "customFrom": "Von",
       "customTo": "Bis",
       "agingSnapshotNote": "Anzahlen und Altersgruppen zeigen die aktuell offenen Tickets. Der Zeitraum filtert nur die Liste der ältesten offenen Tickets.",
-      "selectRange": "Zeitraum auswählen"
+      "selectRange": "Zeitraum auswählen",
+      "month": "Monat",
+      "contractBook": "Aktueller Vertragsbestand, Umsatz seit Jahresbeginn",
+      "pipelineSnapshot": "Offene Pipeline jetzt, in diesem Quartal gewonnen, Abschluss in den nächsten 30 Tagen"
     },
     "units": {
       "daysWithCount": "{{count}} Tage"
@@ -312,7 +316,12 @@
     "loading": {
       "slaDashboard": "SLA-Dashboard wird geladen…"
     },
-    "selfOnly": "Es wird nur Ihre eigene Arbeit angezeigt. Für das gesamte Team ist die Berechtigung zum Lesen aller Zeiterfassungen nötig."
+    "selfOnly": "Es wird nur Ihre eigene Arbeit angezeigt. Für das gesamte Team ist die Berechtigung zum Lesen aller Zeiterfassungen nötig.",
+    "spendByBillingProfile": {
+      "client": "Kunde",
+      "pickClient": "Kunden auswählen",
+      "chooseClientHint": "Wählen Sie einen Kunden, um die Ausgaben über seine Abrechnungsprofile zu vergleichen."
+    }
   },
   "contractReports": {
     "title": "Vertragsberichte",
@@ -584,7 +593,8 @@
     "csv": {
       "client": "Kunde",
       "currency": "Währung"
-    }
+    },
+    "month": "Monat"
   },
   "errors": {
     "report": {

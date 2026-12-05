@@ -43,11 +43,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/component
 import { CsvExportButton } from '@alga-psa/ui/components/CsvExportButton';
 import { DateRangePicker, formatLocalYMD, type DateRange } from '@alga-psa/ui/components/DateRangePicker';
 import { Input } from '@alga-psa/ui/components/Input';
+import { MonthSelect } from '@alga-psa/ui/components/MonthSelect';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { LoadingReport } from './reportPrimitives';
 import { ReportCsvProvider, type CsvBuilder } from '@alga-psa/ui/lib/reportCsv';
-import { rangeSubtitle, useFormatDay } from './modules/reportShared';
+import { rangeSubtitle, useFormatDay, useFormatMonth } from './modules/reportShared';
 import { reportModuleFor } from './reportModules';
 
 const ICONS: Record<ReportIconName, LucideIcon> = {
@@ -103,6 +104,7 @@ export default function ReportsHub({
 }: ReportsHubProps) {
   const { t } = useTranslation('msp/reports');
   const formatDay = useFormatDay();
+  const formatMonth = useFormatMonth();
 
   const [search, setSearch] = useState('');
   const [rangeDays, setRangeDays] = useState<ReportRangeDays>(initialRangeDays);
@@ -192,10 +194,12 @@ export default function ReportsHub({
   const Module = selected ? reportModuleFor(selected.id) : undefined;
   const subtitle = useMemo(() => {
     if (!selected) return '';
-    if (selected.rangeMode === 'monthly') return month;
+    if (selected.rangeMode === 'monthly') return formatMonth(month);
+    // A report whose window is not the reader's to choose says which window it is, so the place every
+    // other report keeps its range control does not read as a missing one.
     if (selected.rangeMode === 'none') {
-      return selected.id === 'project-hours'
-        ? t('reportsPage.dateRange.allActiveProjects', { defaultValue: 'All active projects, life-to-date' })
+      return selected.fixedWindowKey
+        ? t(selected.fixedWindowKey, { defaultValue: selected.fixedWindowDefault ?? '' })
         : '';
     }
     return rangeSubtitle(
@@ -203,7 +207,7 @@ export default function ReportsHub({
       t,
       formatDay,
     );
-  }, [selected, month, loadedWindow, range, t, formatDay]);
+  }, [selected, month, formatMonth, loadedWindow, range, t, formatDay]);
 
   return (
     <div className="min-h-screen bg-[rgb(var(--color-border-50))] p-6">
@@ -256,7 +260,7 @@ export default function ReportsHub({
                           <li key={report.id}>
                             <Link
                               id={`reports-select-${report.id}`}
-                              href={report.kind === 'link' && report.href ? report.href : `/msp/reports/${report.id}`}
+                              href={`/msp/reports/${report.id}`}
                               className={`flex items-center gap-2 rounded-md px-2 py-2 text-sm ${
                                 isSelected
                                   // A neutral alpha tint under the resting ink rung: the primary ramp
@@ -270,9 +274,6 @@ export default function ReportsHub({
                               <span className="truncate">
                                 {t(report.titleKey, { defaultValue: report.titleDefault })}
                               </span>
-                              {report.kind === 'link' ? (
-                                <ExternalLink className="ml-auto h-3 w-3 shrink-0 text-[rgb(var(--color-text-400))]" />
-                              ) : null}
                             </Link>
                           </li>
                         );
@@ -295,6 +296,18 @@ export default function ReportsHub({
                   </CardTitle>
                   {subtitle ? (
                     <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">{subtitle}</p>
+                  ) : null}
+                  {/* The report is right here; this is the screen around it — the Opportunities
+                      drill-through, Ghost Usage's AI triage lane — still one click away. */}
+                  {selected?.href ? (
+                    <Link
+                      id={`reports-owning-screen-${selected.id}`}
+                      href={selected.href}
+                      className="mt-1 inline-flex items-center gap-1 text-xs text-[rgb(var(--color-text-500))] underline-offset-2 hover:underline"
+                    >
+                      {t('reportsPage.actions.openOwningScreen', { defaultValue: 'Open on its own screen' })}
+                      <ExternalLink className="h-3 w-3" />
+                    </Link>
                   ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -329,17 +342,14 @@ export default function ReportsHub({
                     </>
                   ) : null}
                   {rangeMode === 'monthly' ? (
-                    <Input
+                    // The app's own select, not `<input type="month">`: one calendar widget family
+                    // across the hub, and a month that cannot be emptied out from under the report.
+                    <MonthSelect
                       id="reports-month"
-                      type="month"
                       value={month}
-                      // A month input can be cleared, and a hub with no month would hand the report
-                      // nothing and let it fall back to its own picker — two month controls side by
-                      // side. The last chosen month stands until another one is picked.
-                      onChange={(event) => {
-                        if (event.target.value) setMonth(event.target.value);
-                      }}
-                      className="w-[150px]"
+                      onChange={setMonth}
+                      className="w-[170px]"
+                      label={t('reportsPage.dateRange.month', { defaultValue: 'Month' })}
                     />
                   ) : null}
                   <PrintButton id="reports-print" size="sm" variant="outline" />
@@ -347,11 +357,7 @@ export default function ReportsHub({
                   {/* The pop-out the ticket asked for: this report on its own, in a new window. */}
                   <Button id="reports-popout" asChild size="sm" variant="outline">
                     <a
-                      href={
-                        selected?.kind === 'link' && selected.href
-                          ? selected.href
-                          : `/msp/reports/${selected?.id ?? ''}`
-                      }
+                      href={`/msp/reports/${selected?.id ?? ''}`}
                       target="_blank"
                       rel="noreferrer"
                       aria-label={t('reportsPage.actions.popOut', { defaultValue: 'Open in a new window' })}
@@ -368,18 +374,7 @@ export default function ReportsHub({
               ) : null}
             </CardHeader>
             <CardContent>
-              {!selected ? null : selected.kind === 'link' ? (
-                <div className="space-y-3">
-                  <p className="text-sm text-[rgb(var(--color-text-600))]">
-                    {t(selected.descriptionKey, { defaultValue: selected.descriptionDefault })}
-                  </p>
-                  <Button id={`reports-open-${selected.id}`} asChild size="sm">
-                    <Link href={selected.href ?? '#'}>
-                      {t('reportsPage.actions.openReport', { defaultValue: 'Open report' })}
-                    </Link>
-                  </Button>
-                </div>
-              ) : Module ? (
+              {!selected ? null : Module ? (
                 <ReportCsvProvider register={register}>
                   <Suspense fallback={<LoadingReport />}>
                     <Module
@@ -390,9 +385,24 @@ export default function ReportsHub({
                   </Suspense>
                 </ReportCsvProvider>
               ) : (
-                <p className="text-sm text-[rgb(var(--color-text-500))]">
-                  {t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' })}
-                </p>
+                // Every catalogued report has a module (pinned by reportModules' coverage test), so this
+                // is the chunk-failed path: offer the screen that owns the report rather than a blank pane.
+                <div className="space-y-3">
+                  <p className="text-sm text-[rgb(var(--color-text-600))]">
+                    {t(selected.descriptionKey, { defaultValue: selected.descriptionDefault })}
+                  </p>
+                  {selected.href ? (
+                    <Button id={`reports-open-${selected.id}`} asChild size="sm">
+                      <Link href={selected.href}>
+                        {t('reportsPage.actions.openReport', { defaultValue: 'Open report' })}
+                      </Link>
+                    </Button>
+                  ) : (
+                    <p className="text-sm text-[rgb(var(--color-text-500))]">
+                      {t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' })}
+                    </p>
+                  )}
+                </div>
               )}
             </CardContent>
           </Card>

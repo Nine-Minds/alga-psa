@@ -46,7 +46,8 @@
       "requiresTier": "Richiede {{tier}}",
       "comingSoon": "In arrivo",
       "popOut": "Apri in una nuova finestra",
-      "refresh": "Aggiorna"
+      "refresh": "Aggiorna",
+      "openOwningScreen": "Apri nella sua schermata"
     },
     "errors": {
       "loadReport": "Impossibile caricare il report."
@@ -70,7 +71,10 @@
       "customFrom": "Dal",
       "customTo": "Al",
       "agingSnapshotNote": "I conteggi e le fasce di anzianità mostrano i ticket aperti in questo momento. L'intervallo di date filtra solo l'elenco dei ticket aperti più vecchi.",
-      "selectRange": "Seleziona intervallo di date"
+      "selectRange": "Seleziona intervallo di date",
+      "month": "Mese",
+      "contractBook": "Portafoglio contratti attuale, ricavi da inizio anno",
+      "pipelineSnapshot": "Pipeline aperta ora, trattative vinte in questo trimestre, chiusure nei prossimi 30 giorni"
     },
     "units": {
       "daysWithCount": "{{count}} giorni"
@@ -312,7 +316,12 @@
     "loading": {
       "slaDashboard": "Caricamento della dashboard SLA…"
     },
-    "selfOnly": "Viene mostrato solo il tuo lavoro. Per vedere tutto il team serve l’autorizzazione a leggere tutti i fogli ore."
+    "selfOnly": "Viene mostrato solo il tuo lavoro. Per vedere tutto il team serve l’autorizzazione a leggere tutti i fogli ore.",
+    "spendByBillingProfile": {
+      "client": "Cliente",
+      "pickClient": "Scegli un cliente",
+      "chooseClientHint": "Scegli un cliente per confrontare la spesa tra i suoi profili di fatturazione."
+    }
   },
   "contractReports": {
     "title": "Report contratti",
@@ -584,7 +593,8 @@
     "csv": {
       "client": "Cliente",
       "currency": "Valuta"
-    }
+    },
+    "month": "Mese"
   },
   "errors": {
     "report": {

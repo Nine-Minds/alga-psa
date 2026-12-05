@@ -46,7 +46,8 @@
       "requiresTier": "Vereist {{tier}}",
       "comingSoon": "Binnenkort",
       "popOut": "In een nieuw venster openen",
-      "refresh": "Vernieuwen"
+      "refresh": "Vernieuwen",
+      "openOwningScreen": "Openen op eigen scherm"
     },
     "errors": {
       "loadReport": "Rapport kon niet worden geladen."
@@ -70,7 +71,10 @@
       "customFrom": "Van",
       "customTo": "Tot",
       "agingSnapshotNote": "Aantallen en leeftijdsgroepen tonen de tickets die nu open staan. Het datumbereik filtert alleen de lijst met oudste open tickets.",
-      "selectRange": "Selecteer een datumbereik"
+      "selectRange": "Selecteer een datumbereik",
+      "month": "Maand",
+      "contractBook": "Huidige contractportefeuille, omzet dit jaar tot nu toe",
+      "pipelineSnapshot": "Open salesfunnel nu, gewonnen dit kwartaal, sluiting in de komende 30 dagen"
     },
     "units": {
       "daysWithCount": "{{count}} dagen"
@@ -312,7 +316,12 @@
     "loading": {
       "slaDashboard": "SLA-dashboard laden…"
     },
-    "selfOnly": "Alleen uw eigen werk wordt weergegeven. Om het hele team te zien, hebt u toestemming nodig om alle urenstaten te lezen."
+    "selfOnly": "Alleen uw eigen werk wordt weergegeven. Om het hele team te zien, hebt u toestemming nodig om alle urenstaten te lezen.",
+    "spendByBillingProfile": {
+      "client": "Klant",
+      "pickClient": "Kies een klant",
+      "chooseClientHint": "Kies een klant om de besteding over zijn facturatieprofielen te vergelijken."
+    }
   },
   "contractReports": {
     "title": "Contractrapporten",
@@ -584,7 +593,8 @@
     "csv": {
       "client": "Klant",
       "currency": "Valuta"
-    }
+    },
+    "month": "Maand"
   },
   "errors": {
     "report": {

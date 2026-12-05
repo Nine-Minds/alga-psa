@@ -2,8 +2,11 @@
 
 import { useCallback } from 'react';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { formatLocalYMD } from '@alga-psa/ui/components/DateRangePicker';
+import { resolveReportRange } from '@alga-psa/reporting/actions/reportRange';
 import { formatHours } from '../reportPrimitives';
 import type { ReportBucket, ReportRangeEcho } from '@alga-psa/reporting/actions/helpdeskReportActions';
+import type { ReportRangeInput } from '@alga-psa/reporting/actions/reportRange';
 
 /**
  * The pieces every hub report module shares: the window subtitle, the bar-chart primitives, and the
@@ -33,6 +36,37 @@ export function rangeSubtitle(window: ReportRangeEcho, t: TranslateFn, formatDay
 export function useFormatDay(): FormatDayFn {
   const { formatCalendarDate } = useFormatters();
   return useCallback((day: string) => formatCalendarDate(day), [formatCalendarDate]);
+}
+
+/** A `YYYY-MM` month named in the viewer's language ("November 2026"), for a month-scoped report. */
+export function useFormatMonth(): (month: string) => string {
+  const { formatCalendarDate } = useFormatters();
+  return useCallback(
+    (month: string) =>
+      /^\d{4}-\d{2}$/.test(month)
+        ? formatCalendarDate(`${month}-01`, { year: 'numeric', month: 'long' })
+        : month,
+    [formatCalendarDate],
+  );
+}
+
+/**
+ * The hub's window as the calendar days a report's own filters speak in.
+ *
+ * The reports that also have a screen of their own take `from`/`to` strings, not the hub's preset-or-span
+ * union, so the preset is resolved here — once — into the window it stands for: the last N days ending
+ * today, inclusive.
+ */
+export function hostedWindow(
+  range: ReportRangeInput | undefined,
+  today: Date = new Date(),
+): { from: string; to: string } {
+  const window = resolveReportRange(range);
+  if (window.range) return window.range;
+  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const start = new Date(end);
+  start.setDate(start.getDate() - (window.rangeDays - 1));
+  return { from: formatLocalYMD(start), to: formatLocalYMD(end) };
 }
 
 /** Tells the page which window a report really covered once it has loaded. */

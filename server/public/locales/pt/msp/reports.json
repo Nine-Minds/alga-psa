@@ -46,7 +46,8 @@
       "requiresTier": "Requer {{tier}}",
       "comingSoon": "Em breve",
       "popOut": "Abrir em uma nova janela",
-      "refresh": "Atualizar"
+      "refresh": "Atualizar",
+      "openOwningScreen": "Abrir na sua própria tela"
     },
     "errors": {
       "loadReport": "Falha ao carregar o relatório."
@@ -70,7 +71,10 @@
       "customFrom": "Data de início",
       "customTo": "Data de término",
       "agingSnapshotNote": "As contagens e faixas de idade mostram os tickets abertos neste momento. O intervalo de datas filtra apenas a lista dos tickets abertos mais antigos.",
-      "selectRange": "Selecione um intervalo de datas"
+      "selectRange": "Selecione um intervalo de datas",
+      "month": "Mês",
+      "contractBook": "Carteira de contratos atual, receita no ano até à data",
+      "pipelineSnapshot": "Pipeline aberto agora, ganhos neste trimestre, fechos nos próximos 30 dias"
     },
     "units": {
       "daysWithCount": "{{count}} dias"
@@ -312,7 +316,12 @@
     "loading": {
       "slaDashboard": "Carregando o painel de SLA…"
     },
-    "selfOnly": "Mostrando apenas seu próprio trabalho. Para ver toda a equipe, é necessária permissão para ler todas as planilhas de horas."
+    "selfOnly": "Mostrando apenas seu próprio trabalho. Para ver toda a equipe, é necessária permissão para ler todas as planilhas de horas.",
+    "spendByBillingProfile": {
+      "client": "Cliente",
+      "pickClient": "Escolha um cliente",
+      "chooseClientHint": "Escolha um cliente para comparar a despesa entre os seus perfis de faturação."
+    }
   },
   "contractReports": {
     "title": "Relatórios de contrato",
@@ -584,7 +593,8 @@
     "csv": {
       "client": "Cliente",
       "currency": "Moeda"
-    }
+    },
+    "month": "Mês"
   },
   "errors": {
     "report": {

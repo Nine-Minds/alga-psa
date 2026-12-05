@@ -46,7 +46,8 @@
       "requiresTier": "Wymaga {{tier}}",
       "comingSoon": "Wkrótce",
       "popOut": "Otwórz w nowym oknie",
-      "refresh": "Odśwież"
+      "refresh": "Odśwież",
+      "openOwningScreen": "Otwórz na własnym ekranie"
     },
     "errors": {
       "loadReport": "Nie udało się załadować raportu."
@@ -70,7 +71,10 @@
       "customFrom": "Od",
       "customTo": "Do",
       "agingSnapshotNote": "Liczby i grupy wiekowe pokazują zgłoszenia otwarte w tej chwili. Zakres dat filtruje tylko listę najstarszych otwartych zgłoszeń.",
-      "selectRange": "Wybierz zakres dat"
+      "selectRange": "Wybierz zakres dat",
+      "month": "Miesiąc",
+      "contractBook": "Aktualny portfel umów, przychód od początku roku",
+      "pipelineSnapshot": "Otwarty lej teraz, wygrane w tym kwartale, zamknięcia w ciągu najbliższych 30 dni"
     },
     "units": {
       "daysWithCount": "{{count}} dni"
@@ -312,7 +316,12 @@
     "loading": {
       "slaDashboard": "Ładowanie pulpitu SLA…"
     },
-    "selfOnly": "Pokazywana jest tylko Twoja praca. Widok całego zespołu wymaga uprawnienia do czytania wszystkich kart pracy."
+    "selfOnly": "Pokazywana jest tylko Twoja praca. Widok całego zespołu wymaga uprawnienia do czytania wszystkich kart pracy.",
+    "spendByBillingProfile": {
+      "client": "Klient",
+      "pickClient": "Wybierz klienta",
+      "chooseClientHint": "Wybierz klienta, aby porównać wydatki w jego profilach rozliczeniowych."
+    }
   },
   "contractReports": {
     "title": "Raporty kontraktów",
@@ -584,7 +593,8 @@
     "csv": {
       "client": "Klient",
       "currency": "Waluta"
-    }
+    },
+    "month": "Miesiąc"
   },
   "errors": {
     "report": {

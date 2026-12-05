@@ -6,10 +6,12 @@ import type { ReportRangeInput } from '@alga-psa/reporting/actions/helpdeskRepor
 import type { OnWindowLoaded } from './modules/reportShared';
 
 /**
- * Which component renders each embedded report.
+ * Which component renders each report.
  *
- * Adding a report is its catalog entry plus one line here — nothing else in the hub changes. Every module
- * is lazy, so opening Ticket Workload does not pull the billing or SLA bundles down with it.
+ * Every catalogued report is mounted in the hub — none of them sends the reader off to another screen —
+ * so this map covers the catalog exactly, which `reportModules.coverage.test.ts` pins. Adding a report is
+ * its catalog entry plus one line here, nothing else. Every module is lazy, so opening Ticket Workload
+ * does not pull the billing, survey or inventory bundles down with it.
  */
 
 export interface ReportModuleProps {
@@ -28,7 +30,7 @@ type ReportModule = LazyExoticComponent<ComponentType<ReportModuleProps>>;
 const asModule = (loader: () => Promise<{ default: ComponentType<any> }>): ReportModule =>
   lazy(loader) as ReportModule;
 
-export const REPORT_MODULES: Partial<Record<ReportId, ReportModule>> = {
+export const REPORT_MODULES: Record<ReportId, ReportModule> = {
   'ticket-workload': asModule(() => import('./modules/TicketWorkloadReport')),
   'ticket-aging': asModule(() => import('./modules/TicketAgingReport')),
   'email-channel-health': asModule(() => import('./modules/EmailChannelHealthReport')),
@@ -37,18 +39,23 @@ export const REPORT_MODULES: Partial<Record<ReportId, ReportModule>> = {
   'employee-utilization': asModule(() => import('./modules/EmployeeUtilizationReport')),
   'project-hours': asModule(() => import('./ProjectHoursReport')),
   // Reports that live in their own package: the hub mounts the same component the owning screen does,
-  // so there is one implementation and the deep link keeps working.
-  sla: asModule(() => import('@alga-psa/sla/components/dashboard/SlaDashboardView')),
+  // so there is one implementation and the deep link keeps working. Each wrapper hands the component
+  // the hub's window, so the header's range control drives every report the same way.
+  sla: asModule(() => import('./modules/SlaAttainmentReport')),
+  'csat-dashboard': asModule(() => import('./modules/CsatDashboardReport')),
+  'csat-analytics': asModule(() => import('./modules/CsatAnalyticsReport')),
   'deferred-revenue': asModule(
     () => import('@alga-psa/reporting/components/deferred-revenue/DeferredRevenueReport'),
   ),
   'contract-reports': asModule(
     () => import('@alga-psa/billing/components/billing-dashboard/reports/ContractReports'),
   ),
-  profitability: asModule(
-    () => import('@alga-psa/billing/components/billing-dashboard/reports/ProfitabilityReport'),
-  ),
+  profitability: asModule(() => import('./modules/ProfitabilityReport')),
+  'spend-by-billing-profile': asModule(() => import('./modules/SpendByBillingProfileReport')),
   'opportunity-pipeline': asModule(() => import('./modules/OpportunityPipelineReport')),
+  'inventory-margin': asModule(() => import('./modules/InventoryMarginReport')),
+  'inventory-write-offs': asModule(() => import('./modules/InventoryWriteOffsReport')),
+  'inventory-ghost-usage': asModule(() => import('./modules/InventoryGhostUsageReport')),
 };
 
 export function reportModuleFor(reportId: ReportId): ReportModule | undefined {

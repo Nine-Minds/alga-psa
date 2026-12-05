@@ -46,7 +46,8 @@
       "requiresTier": "Requires {{tier}}",
       "comingSoon": "Coming soon",
       "popOut": "Open in a new window",
-      "refresh": "Refresh"
+      "refresh": "Refresh",
+      "openOwningScreen": "Open on its own screen"
     },
     "errors": {
       "loadReport": "Failed to load report."
@@ -70,7 +71,10 @@
       "customFrom": "From date",
       "customTo": "To date",
       "agingSnapshotNote": "Counts and age groups show tickets open right now. The date range only filters the oldest open tickets list.",
-      "selectRange": "Select date range"
+      "selectRange": "Select date range",
+      "month": "Month",
+      "contractBook": "Live contract book, revenue year to date",
+      "pipelineSnapshot": "Open pipeline now, won this quarter, closing in the next 30 days"
     },
     "units": {
       "daysWithCount": "{{count}} days"
@@ -312,7 +316,12 @@
     "loading": {
       "slaDashboard": "Loading SLA dashboard…"
     },
-    "selfOnly": "Showing your own work only. Seeing the whole team needs permission to read all timesheets."
+    "selfOnly": "Showing your own work only. Seeing the whole team needs permission to read all timesheets.",
+    "spendByBillingProfile": {
+      "client": "Client",
+      "pickClient": "Choose a client",
+      "chooseClientHint": "Choose a client to compare spend across its billing profiles."
+    }
   },
   "contractReports": {
     "title": "Contract Reports",
@@ -584,7 +593,8 @@
     "csv": {
       "client": "Client",
       "currency": "Currency"
-    }
+    },
+    "month": "Month"
   },
   "errors": {
     "report": {

@@ -81,7 +81,6 @@ const entry = {
   products: ['psa'],
   minimumTier: 'pro',
   requiredPermissions: [{ resource: 'reports', action: 'read' }],
-  kind: 'embedded',
   rangeMode: 'none',
   clientScope: 'narrowed',
   employeeScope: 'none',

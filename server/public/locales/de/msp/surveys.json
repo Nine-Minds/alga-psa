@@ -347,7 +347,8 @@
         "assignedTo": "Zugewiesen an: {{name}}",
         "project": "Projekt {{project}}"
       }
-    }
+    },
+    "loadFailed": "Umfragedaten konnten nicht geladen werden."
   },
   "analytics": {
     "filters": {

@@ -60,7 +60,6 @@ const workload: ReportCatalogEntry = {
   products: ['psa'],
   minimumTier: 'solo',
   requiredPermissions: [{ resource: 'reports', action: 'read' }],
-  kind: 'embedded',
   rangeMode: 'days',
   clientScope: 'narrowed',
   employeeScope: 'none',
@@ -76,9 +75,8 @@ const margin: ReportCatalogEntry = {
   category: 'inventory',
   icon: 'percent',
   requiredPermissions: [{ resource: 'inventory', action: 'read' }],
-  kind: 'link',
+  // Mounted in the hub like every other report; the inventory screen that also hosts it stays reachable.
   href: '/msp/inventory/margin',
-  rangeMode: 'none',
 };
 
 const deferredRevenue: ReportCatalogEntry = {
@@ -161,20 +159,20 @@ describe('ReportsHub deep links', () => {
     });
   });
 
-  it('keeps the month a monthly report was opened with when the input is cleared', async () => {
+  it('picks a month from the app\'s own select, which cannot be emptied', async () => {
     window.history.replaceState({}, '', '/msp/reports/deferred-revenue?month=2026-03');
     renderHub({
       reports: [deferredRevenue],
       selectedReportId: 'deferred-revenue',
       initialMonth: '2026-03',
     });
-    const user = userEvent.setup();
 
-    const input = document.querySelector('#reports-month') as HTMLInputElement;
-    await user.clear(input);
-
-    // An empty month would hand the report nothing and bring its own picker back alongside the hub's.
-    expect(input.value).toBe('2026-03');
+    // A select, not `<input type="month">`: the browser's own month calendar was the one control on
+    // the hub that was not the app's, and a month input can be cleared, which no monthly report
+    // has an answer for.
+    const control = document.querySelector('#reports-month');
+    expect(control).toBeTruthy();
+    expect((control as HTMLElement).tagName).not.toBe('INPUT');
     expect(screen.getByTestId('mounted-report').textContent).toContain('2026-03');
     expect(currentUrl()).toBe('/msp/reports/deferred-revenue?month=2026-03');
   });
@@ -185,13 +183,48 @@ describe('ReportsHub deep links', () => {
     expect(document.querySelector('#reports-select-ticket-workload')?.getAttribute('href')).toBe(
       '/msp/reports/ticket-workload',
     );
-    // A link-kind report points at the screen that owns it.
+    // Every report, including one with a screen of its own, stays inside the hub: the side list
+    // never navigates the reader out of it.
     expect(document.querySelector('#reports-select-inventory-margin')?.getAttribute('href')).toBe(
-      '/msp/inventory/margin',
+      '/msp/reports/inventory-margin',
     );
     const popOut = document.querySelector('#reports-popout');
     expect(popOut?.getAttribute('href')).toBe('/msp/reports/ticket-workload');
     expect(popOut?.getAttribute('target')).toBe('_blank');
+  });
+
+  it('mounts a report that also has a screen of its own, and links to that screen', async () => {
+    window.history.replaceState({}, '', '/msp/reports/inventory-margin');
+    renderHub({ selectedReportId: 'inventory-margin' });
+
+    // The report itself, in the pane — not an "Open report" button that navigates away from the hub.
+    await waitFor(() => {
+      expect(screen.getByTestId('mounted-report')).toBeTruthy();
+    });
+    expect(document.querySelector('#reports-open-inventory-margin')).toBeNull();
+    expect(
+      document.querySelector('#reports-owning-screen-inventory-margin')?.getAttribute('href'),
+    ).toBe('/msp/inventory/margin');
+  });
+
+  it('says which window a report with no range control covers', () => {
+    window.history.replaceState({}, '', '/msp/reports/pipeline');
+    const pipeline: ReportCatalogEntry = {
+      ...workload,
+      id: 'opportunity-pipeline',
+      titleKey: 'reportsPage.reportCatalog.opportunityPipeline.title',
+      titleDefault: 'Opportunity Pipeline',
+      category: 'sales',
+      icon: 'trending-up',
+      rangeMode: 'none',
+      fixedWindowKey: 'reportsPage.dateRange.pipelineSnapshot',
+      fixedWindowDefault: 'Open pipeline now, won this quarter, closing in the next 30 days',
+    };
+    renderHub({ reports: [pipeline], selectedReportId: 'opportunity-pipeline' });
+
+    // No picker to show, so the header says what the numbers cover instead of leaving a gap.
+    expect(document.querySelector('#reports-range-30')).toBeNull();
+    expect(screen.getByText('Open pipeline now, won this quarter, closing in the next 30 days')).toBeTruthy();
   });
 
   it('keeps Export CSV disabled until a report registers a payload', () => {

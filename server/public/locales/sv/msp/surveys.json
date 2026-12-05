@@ -347,7 +347,8 @@
         "assignedTo": "Tilldelat till: {{name}}",
         "project": "Projekt {{project}}"
       }
-    }
+    },
+    "loadFailed": "Kunde inte läsa in enkätdata."
   },
   "analytics": {
     "filters": {

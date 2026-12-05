@@ -46,7 +46,8 @@
       "requiresTier": "Requiert {{tier}}",
       "comingSoon": "Bientôt disponible",
       "popOut": "Ouvrir dans une nouvelle fenêtre",
-      "refresh": "Actualiser"
+      "refresh": "Actualiser",
+      "openOwningScreen": "Ouvrir sur son propre écran"
     },
     "errors": {
       "loadReport": "Impossible de charger le rapport."
@@ -70,7 +71,10 @@
       "customFrom": "Du",
       "customTo": "Au",
       "agingSnapshotNote": "Les totaux et tranches d’ancienneté montrent les tickets ouverts en ce moment. La période ne filtre que la liste des tickets ouverts les plus anciens.",
-      "selectRange": "Sélectionner une période"
+      "selectRange": "Sélectionner une période",
+      "month": "Mois",
+      "contractBook": "Portefeuille de contrats en cours, revenus depuis le début de l’année",
+      "pipelineSnapshot": "Pipeline ouvert actuel, affaires gagnées ce trimestre, clôtures dans les 30 prochains jours"
     },
     "units": {
       "daysWithCount": "{{count}} jours"
@@ -312,7 +316,12 @@
     "loading": {
       "slaDashboard": "Chargement du tableau de bord SLA…"
     },
-    "selfOnly": "Seul votre propre travail est affiché. Voir toute l'équipe nécessite l'autorisation de lire toutes les feuilles de temps."
+    "selfOnly": "Seul votre propre travail est affiché. Voir toute l'équipe nécessite l'autorisation de lire toutes les feuilles de temps.",
+    "spendByBillingProfile": {
+      "client": "Client",
+      "pickClient": "Choisir un client",
+      "chooseClientHint": "Choisissez un client pour comparer les dépenses entre ses profils de facturation."
+    }
   },
   "contractReports": {
     "title": "Rapports de contrats",
@@ -584,7 +593,8 @@
     "csv": {
       "client": "Client",
       "currency": "Devise"
-    }
+    },
+    "month": "Mois"
   },
   "errors": {
     "report": {

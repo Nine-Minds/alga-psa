@@ -223,10 +223,11 @@ export const ROUTE_NAMESPACES = {
   '/msp/tickets': ['common', 'msp/core', 'msp/settings', 'features/tickets', 'msp/time-entry', 'msp/user-activities', 'msp/schedule', 'features/documents'],
   '/msp/projects': ['common', 'msp/core', 'features/projects', 'features/tickets', 'msp/time-entry', 'msp/user-activities', 'msp/schedule', 'features/documents'],
   '/msp/billing/credits': ['common', 'msp/core', 'features/billing', 'msp/credits', 'features/documents'],
-  // The hub mounts the billing, SLA and opportunity reports in its own detail pane, so it needs the
-  // namespaces those components translate through as well as its own.
-  // msp/settings is here because the SLA dashboard's cards, charts and tables translate through it.
-  '/msp/reports': ['common', 'msp/core', 'msp/reports', 'msp/settings', 'features/billing', 'msp/billing', 'msp/opportunities'],
+  // The hub mounts every catalogued report in its own detail pane, so it needs the namespaces those
+  // components translate through as well as its own: billing (contract/profitability/spend), SLA
+  // (msp/settings, where the dashboard's cards, charts and tables live), opportunities, surveys for
+  // CSAT and features/inventory for the margin, write-off and ghost-usage reports.
+  '/msp/reports': ['common', 'msp/core', 'msp/reports', 'msp/settings', 'features/billing', 'msp/billing', 'msp/opportunities', 'msp/surveys', 'features/inventory'],
   '/msp/billing': ['common', 'msp/core', 'features/billing', 'msp/quotes', 'msp/reports', 'msp/billing', 'msp/contract-lines', 'msp/contracts', 'msp/invoicing', 'msp/billing-settings'],
   '/msp/quote-approvals': ['common', 'msp/core', 'features/billing', 'msp/quotes'],
   '/msp/quote-document-templates': ['common', 'msp/core', 'features/billing', 'msp/quotes'],

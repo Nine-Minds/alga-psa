@@ -46,7 +46,8 @@
       "requiresTier": "Kräver {{tier}}",
       "comingSoon": "Kommer snart",
       "popOut": "Öppna i nytt fönster",
-      "refresh": "Uppdatera"
+      "refresh": "Uppdatera",
+      "openOwningScreen": "Öppna på egen sida"
     },
     "errors": {
       "loadReport": "Det gick inte att läsa in rapporten."
@@ -70,7 +71,10 @@
       "customFrom": "Från datum",
       "customTo": "Till datum",
       "agingSnapshotNote": "Antal och åldersgrupper visar ärenden som är öppna just nu. Datumintervallet filtrerar bara listan över de äldsta öppna ärendena.",
-      "selectRange": "Välj datumintervall"
+      "selectRange": "Välj datumintervall",
+      "month": "Månad",
+      "contractBook": "Aktuell avtalsportfölj, intäkter för året till dags dato",
+      "pipelineSnapshot": "Öppen pipeline nu, vunna detta kvartal, avslut inom de närmaste 30 dagarna"
     },
     "units": {
       "daysWithCount": "{{count}} d"
@@ -312,7 +316,12 @@
     "loading": {
       "slaDashboard": "Läser in SLA-panelen…"
     },
-    "selfOnly": "Endast ditt eget arbete visas. Att se hela teamet kräver behörighet att läsa alla tidrapporter."
+    "selfOnly": "Endast ditt eget arbete visas. Att se hela teamet kräver behörighet att läsa alla tidrapporter.",
+    "spendByBillingProfile": {
+      "client": "Kund",
+      "pickClient": "Välj en kund",
+      "chooseClientHint": "Välj en kund för att jämföra kostnader mellan dess faktureringsprofiler."
+    }
   },
   "contractReports": {
     "title": "Avtalsrapporter",
@@ -584,7 +593,8 @@
     "csv": {
       "client": "Kund",
       "currency": "Valuta"
-    }
+    },
+    "month": "Månad"
   },
   "errors": {
     "report": {
