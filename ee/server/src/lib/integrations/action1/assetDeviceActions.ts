@@ -1,7 +1,7 @@
 import logger from '@alga-psa/core/logger';
 import { tenantDb } from '@alga-psa/db';
 import type { RmmAssetDeviceActions, RmmAssetDeviceRef, RmmRemoteConnectionType } from '@alga-psa/integrations/lib/rmm/assetDeviceActions';
-import { Action1Error } from './contracts';
+import { Action1Error, action1BaseUrlOverride } from './contracts';
 import { buildAction1Client, refreshAction1Endpoint, ACTION1_PROVIDER } from './service';
 
 /** Action1 remote desktop is browser-based and Windows-only; the shared
@@ -50,13 +50,20 @@ async function resolveAction1Target(ref: RmmAssetDeviceRef) {
   };
 }
 
-/** Opened in the technician's browser, so only an https Action1 URL is passed
- * on. The URL itself is never stored or logged. */
+/**
+ * Opened in the technician's browser, so only an https Action1 URL is passed
+ * on. The URL itself is never stored or logged. A deployment that sets
+ * ACTION1_API_BASE_URL (the emulator override, server environment only) also
+ * accepts that origin; with the variable unset nothing but https action1.com
+ * is ever opened.
+ */
 export function validateAction1RemoteUrl(value: string | null | undefined): string {
+  const override = action1BaseUrlOverride();
   try {
     const url = new URL(String(value ?? '').trim());
-    if (url.protocol !== 'https:' || url.username || url.password
-      || !(url.hostname === 'action1.com' || url.hostname.endsWith('.action1.com'))) {
+    const action1Host = url.protocol === 'https:'
+      && (url.hostname === 'action1.com' || url.hostname.endsWith('.action1.com'));
+    if (url.username || url.password || !(action1Host || (override !== null && url.origin === override))) {
       throw new Error('invalid');
     }
     return url.toString();

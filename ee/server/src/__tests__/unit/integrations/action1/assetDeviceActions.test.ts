@@ -153,6 +153,25 @@ describe('Action1 remote URL validation', () => {
     'accepts the Action1 session URL %s', value => {
       expect(validateAction1RemoteUrl(value)).toContain('action1.com');
     });
+
+  /** The emulator override is server environment only; it widens the session
+   * URL check to exactly that origin and nothing else. */
+  it('accepts the ACTION1_API_BASE_URL origin only while the variable is set', () => {
+    const previous = process.env.ACTION1_API_BASE_URL;
+    try {
+      expect(() => validateAction1RemoteUrl('http://127.0.0.1:4110/remote?id=a')).toThrow('will not open');
+      process.env.ACTION1_API_BASE_URL = 'http://127.0.0.1:4110';
+      expect(validateAction1RemoteUrl('http://127.0.0.1:4110/remote?id=a')).toBe('http://127.0.0.1:4110/remote?id=a');
+      // Still only that origin, and still never a credentialed URL.
+      expect(() => validateAction1RemoteUrl('http://127.0.0.1:9999/remote')).toThrow('will not open');
+      expect(() => validateAction1RemoteUrl('http://user:pass@127.0.0.1:4110/remote')).toThrow('will not open');
+      // An https action1.com URL keeps working with the override set.
+      expect(validateAction1RemoteUrl('https://remote.action1.com/remote?id=a')).toContain('action1.com');
+    } finally {
+      if (previous === undefined) delete process.env.ACTION1_API_BASE_URL;
+      else process.env.ACTION1_API_BASE_URL = previous;
+    }
+  });
 });
 
 describe('Action1 console deep link fallback', () => {

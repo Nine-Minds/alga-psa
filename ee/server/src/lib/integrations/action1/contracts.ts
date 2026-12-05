@@ -23,6 +23,29 @@ export const ACTION1_REGIONS = action1RegionSchema.options;
 /** v3 is the only version with a public spec; v4 lives at /api/4.0 on the same hosts. */
 export const ACTION1_API_PATH = '/api/3.0';
 
+/**
+ * Deployment-level override for the Action1 origin, following the convention
+ * LEVELIO_API_BASE_URL and HUNTRESS_API_BASE_URL already set. It is read from
+ * the server environment only: never tenant input, never stored in
+ * `rmm_integrations`, never shown or editable in the settings UI, so no
+ * customer-supplied value can redirect a credential. When it is set, the token
+ * call, every API call and the remote-session URL check accept that origin
+ * (plain http included, for a local emulator). When it is unset — which is
+ * every production deployment — the only reachable hosts are the five fixed
+ * https action1.com origins above.
+ */
+export function action1BaseUrlOverride(): string | null {
+  const raw = process.env.ACTION1_API_BASE_URL?.trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
 export class Action1Error extends Error {
   /** HTTP status behind the failure, when there was one. Lets a caller branch
    * (a permission refusal falls back to the console deep link) without any
@@ -139,6 +162,31 @@ export const ACTION1_REQUESTS_PER_MINUTE_MIN = 5;
 export const ACTION1_REQUESTS_PER_MINUTE_MAX = 30;
 export const ACTION1_SOFTWARE_PER_RUN_DEFAULT = 50;
 
+/**
+ * The four condition signals derived by polling the endpoint listing — the
+ * same five-signal family Action1's own Jira and HaloPSA connectors derive,
+ * minus failed automations, which needs extra fan-out calls. Every signal is
+ * off by default because workstation-offline tickets are noise for most MSPs.
+ */
+export const ACTION1_ALERT_SIGNALS = [
+  { id: 'ENDPOINT_OFFLINE', conditionKey: 'action1_endpoint_offline', defaultGraceMinutes: 24 * 60, requiresPatchCounts: false },
+  { id: 'REBOOT_REQUIRED', conditionKey: 'action1_reboot_required', defaultGraceMinutes: 72 * 60, requiresPatchCounts: false },
+  { id: 'MISSING_CRITICAL_UPDATES', conditionKey: 'action1_missing_critical_updates', defaultGraceMinutes: 0, requiresPatchCounts: true },
+  { id: 'CRITICAL_VULNERABILITIES', conditionKey: 'action1_critical_vulnerabilities', defaultGraceMinutes: 0, requiresPatchCounts: true },
+] as const satisfies ReadonlyArray<{ id: string; conditionKey: string; defaultGraceMinutes: number; requiresPatchCounts: boolean }>;
+
+export type Action1AlertSignalId = (typeof ACTION1_ALERT_SIGNALS)[number]['id'];
+export const ACTION1_ALERT_SIGNAL_IDS = ACTION1_ALERT_SIGNALS.map(signal => signal.id) as Action1AlertSignalId[];
+
+export interface Action1AlertSignalSettings {
+  enabled: boolean;
+  graceMinutes: number;
+}
+
+/** A week is the longest grace a condition can usefully carry; past that the
+ * reconciliation window and the alert-poll interval stop lining up. */
+const ACTION1_MAX_GRACE_MINUTES = 7 * 24 * 60;
+
 export interface Action1Settings {
   requestsPerMinute: number;
   softwarePerRun: number;
@@ -146,6 +194,9 @@ export interface Action1Settings {
   /** Set when a live tenant shows the session URL is unusable without a
    * console login; remote launch then returns the console deep link. */
   consoleDeepLinkFallback: boolean;
+  alerts: Record<Action1AlertSignalId, Action1AlertSignalSettings>;
+  /** Mirrors the shared alert-polling schedule, clamped by the job. */
+  alertPollingIntervalMinutes: number;
 }
 
 export function parseAction1Settings(raw: unknown): Action1Settings {
@@ -153,6 +204,19 @@ export function parseAction1Settings(raw: unknown): Action1Settings {
   const own = (settings.action1 ?? {}) as Record<string, unknown>;
   const rpm = Number(own.requestsPerMinute);
   const perRun = Number(own.softwarePerRun);
+  const rawAlerts = (own.alerts ?? {}) as Record<string, unknown>;
+  const alerts = {} as Record<Action1AlertSignalId, Action1AlertSignalSettings>;
+  for (const signal of ACTION1_ALERT_SIGNALS) {
+    const configured = (rawAlerts[signal.id] ?? {}) as Record<string, unknown>;
+    const grace = Number(configured.graceMinutes);
+    alerts[signal.id] = {
+      enabled: configured.enabled === true,
+      graceMinutes: Number.isFinite(grace)
+        ? Math.min(ACTION1_MAX_GRACE_MINUTES, Math.max(0, Math.round(grace)))
+        : signal.defaultGraceMinutes,
+    };
+  }
+  const pollInterval = Number((settings.alertPolling as Record<string, unknown> | undefined)?.intervalMinutes);
   return {
     requestsPerMinute: Number.isFinite(rpm)
       ? Math.min(ACTION1_REQUESTS_PER_MINUTE_MAX, Math.max(ACTION1_REQUESTS_PER_MINUTE_MIN, Math.round(rpm)))
@@ -160,6 +224,8 @@ export function parseAction1Settings(raw: unknown): Action1Settings {
     softwarePerRun: Number.isFinite(perRun) ? Math.min(500, Math.max(0, Math.round(perRun))) : ACTION1_SOFTWARE_PER_RUN_DEFAULT,
     includePatchCounts: own.includePatchCounts !== false,
     consoleDeepLinkFallback: own.consoleDeepLinkFallback === true,
+    alerts,
+    alertPollingIntervalMinutes: Number.isFinite(pollInterval) && pollInterval > 0 ? Math.round(pollInterval) : 15,
   };
 }
 

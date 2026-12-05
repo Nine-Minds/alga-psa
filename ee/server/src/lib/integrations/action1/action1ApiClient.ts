@@ -2,10 +2,10 @@ import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios';
 import { z } from 'zod';
 import {
   ACTION1_API_PATH, ACTION1_REGION_ORIGINS, ACTION1_REQUESTS_PER_MINUTE_DEFAULT, ACTION1_REQUESTS_PER_MINUTE_MAX,
-  ACTION1_REQUESTS_PER_MINUTE_MIN, Action1Error, action1EndpointSchema, action1Id, action1OrganizationSchema,
-  action1PageSchema, action1RemoteSessionSchema, action1SoftwareRowSchema, validateAction1ClientId,
-  validateAction1ClientSecret, type Action1Endpoint, type Action1Organization, type Action1RemoteSession,
-  type Action1Region, type Action1SoftwareRow,
+  ACTION1_REQUESTS_PER_MINUTE_MIN, Action1Error, action1BaseUrlOverride, action1EndpointSchema, action1Id,
+  action1OrganizationSchema, action1PageSchema, action1RemoteSessionSchema, action1SoftwareRowSchema,
+  validateAction1ClientId, validateAction1ClientSecret, type Action1Endpoint, type Action1Organization,
+  type Action1RemoteSession, type Action1Region, type Action1SoftwareRow,
 } from './contracts';
 
 /** Interactive work (a connection test, a remote session, one asset refresh)
@@ -25,8 +25,15 @@ const tokenSchema = z.object({
   expires_in: z.coerce.number().int().min(1).max(86_400).optional(),
 });
 
-/** Never a free-form host: the region enum is the only source of an origin. */
+/**
+ * Never a free-form host: the region enum is the only source of an origin a
+ * tenant can influence. ACTION1_API_BASE_URL, when the deployment sets it,
+ * replaces the origin outright — it comes from the server environment, so no
+ * stored or typed value reaches this decision.
+ */
 export function normalizeAction1Origin(value: string | null | undefined): string {
+  const override = action1BaseUrlOverride();
+  if (override) return override;
   const candidate = value?.trim();
   const known = Object.values(ACTION1_REGION_ORIGINS).find(origin => origin === candidate);
   if (!known) throw new Action1Error('Select an Action1 region before connecting.');

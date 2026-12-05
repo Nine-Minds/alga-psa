@@ -64,6 +64,47 @@ describe('Action1 client construction', () => {
   });
 });
 
+/**
+ * The deployment-level emulator override. It is read from the server
+ * environment only, so no tenant value can reach it; with it unset the five
+ * fixed https action1.com origins are the only reachable hosts, which the
+ * refusal cases above pin.
+ */
+describe('ACTION1_API_BASE_URL override', () => {
+  const previous = process.env.ACTION1_API_BASE_URL;
+  afterEach(() => {
+    if (previous === undefined) delete process.env.ACTION1_API_BASE_URL;
+    else process.env.ACTION1_API_BASE_URL = previous;
+  });
+
+  it('with the variable unset, every non-region host is still refused', () => {
+    delete process.env.ACTION1_API_BASE_URL;
+    for (const value of ['http://127.0.0.1:4110', 'https://app.evil.example', 'http://app.action1.com', 'mars', '']) {
+      expect(() => normalizeAction1Origin(value)).toThrow('region');
+    }
+    expect(normalizeAction1Origin('https://app.eu.action1.com')).toBe('https://app.eu.action1.com');
+  });
+
+  it('sends the token call and every API call to the override origin, plain http included', async () => {
+    process.env.ACTION1_API_BASE_URL = 'http://127.0.0.1:4110/ignored/path';
+    route({ data: () => page([]) });
+    const client = new Action1ApiClient({ region: 'eu', clientId: 'id', clientSecret: 'secret' });
+    expect(client.regionOrigin).toBe('http://127.0.0.1:4110');
+    expect(axios.create).toHaveBeenCalledWith(expect.objectContaining({
+      baseURL: 'http://127.0.0.1:4110/api/3.0', maxRedirects: 0,
+    }));
+    await settle(client.listOrganizations());
+    expect(request.mock.calls.some(call => String(call[0].url).includes('/oauth2/token'))).toBe(true);
+  });
+
+  it('ignores a value that is not an http(s) URL rather than widening the allowlist', () => {
+    for (const value of ['not a url', 'ftp://example.test', 'javascript:alert(1)']) {
+      process.env.ACTION1_API_BASE_URL = value;
+      expect(() => normalizeAction1Origin('http://127.0.0.1:4110')).toThrow('region');
+    }
+  });
+});
+
 describe('Action1 bearer token', () => {
   it('fetches one token for two sequential requests and a second after expiry', async () => {
     route({ data: () => page([]) });
