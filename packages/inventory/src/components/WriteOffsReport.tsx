@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -127,13 +127,13 @@ export function WriteOffsReport({ initialData, hostedRange }: { initialData: Wri
   }, [from, to, t]);
 
   // Mount only matters when hosted: standalone the page arrives with its data and "Run" applies a window.
-  React.useEffect(() => {
+  useEffect(() => {
     if (hosted) void run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hostedRange?.from, hostedRange?.to]);
 
   useRegisterReportCsv(
-    React.useMemo(() => (data ? () => buildWriteOffsCsv(data, t) : null), [data, t]),
+    useMemo(() => (data ? () => buildWriteOffsCsv(data, t) : null), [data, t]),
   );
 
   const userColumns: ColumnDefinition<WriteOffByUser>[] = [
