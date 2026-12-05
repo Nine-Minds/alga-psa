@@ -624,6 +624,7 @@
     }
   },
   "reports": {
+    "title": "Lejek sprzedaży",
     "csv": {
       "currency": "Waluta",
       "stage": "Etap",

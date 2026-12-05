@@ -592,6 +592,7 @@
     }
   },
   "reports": {
+    "title": "Pipeline commercial",
     "csv": {
       "currency": "Devise",
       "stage": "Étape",

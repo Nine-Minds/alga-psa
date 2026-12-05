@@ -592,6 +592,7 @@
     }
   },
   "reports": {
+    "title": "Embudo de ventas",
     "csv": {
       "currency": "Moneda",
       "stage": "Etapa",

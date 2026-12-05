@@ -592,6 +592,7 @@
     }
   },
   "reports": {
+    "title": "Pipeline di vendita",
     "csv": {
       "currency": "Valuta",
       "stage": "Fase",

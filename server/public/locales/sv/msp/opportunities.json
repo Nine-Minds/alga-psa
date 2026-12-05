@@ -592,6 +592,7 @@
     }
   },
   "reports": {
+    "title": "Säljpipeline",
     "csv": {
       "currency": "Valuta",
       "stage": "Steg",

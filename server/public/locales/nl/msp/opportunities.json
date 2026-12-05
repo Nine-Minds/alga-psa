@@ -592,6 +592,7 @@
     }
   },
   "reports": {
+    "title": "Salesfunnel",
     "csv": {
       "currency": "Valuta",
       "stage": "Fase",

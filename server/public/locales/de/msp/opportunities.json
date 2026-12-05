@@ -592,6 +592,7 @@
     }
   },
   "reports": {
+    "title": "Pipeline",
     "csv": {
       "currency": "Währung",
       "stage": "Phase",
