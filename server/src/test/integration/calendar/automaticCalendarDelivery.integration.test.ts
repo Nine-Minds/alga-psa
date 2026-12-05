@@ -532,9 +532,8 @@ it.each([IEditScope.SINGLE, IEditScope.FUTURE])('keeps the mapped Google month-d
   expect(await instances()).toEqual(expected);
 });
 
-async function seedLegacyOutlookSeries(ownerTenant = tenant, recipient = userId) {
+async function seedMappedOutlookSeries(ownerTenant: string, recipient: string, recurrence: object) {
   const start = new Date('2027-03-07T14:15:00Z');
-  const original = [0, 1, 14, 15, 28, 29].map((days) => new Date(+start + days * 86_400_000));
   const through = new Date('2027-05-03T00:00:00Z');
   const microsoft = fixture.providers[1];
   const entry = await ScheduleEntry.create(db, ownerTenant, {
@@ -551,10 +550,7 @@ async function seedLegacyOutlookSeries(ownerTenant = tenant, recipient = userId)
       subject: entry.title,
       start: { dateTime: start.toISOString(), timeZone: 'UTC' },
       end: { dateTime: new Date(+start + 3_600_000).toISOString(), timeZone: 'UTC' },
-      recurrence: {
-        pattern: { type: 'weekly', interval: 2, daysOfWeek: ['sunday', 'monday'], firstDayOfWeek: 'sunday' },
-        range: { type: 'numbered', numberOfOccurrences: 6, startDate: '2027-03-07', recurrenceTimeZone: 'UTC' },
-      },
+      recurrence,
       singleValueExtendedProperties: [{
         id: 'String {66f5a359-4659-4830-9070-00047ec6ac6e} Name AlgaRRULE',
         value: 'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO;COUNT=6',
@@ -573,6 +569,16 @@ async function seedLegacyOutlookSeries(ownerTenant = tenant, recipient = userId)
     tenant: ownerTenant, id: mappingId, schedule_entry_id: entry.entry_id, calendar_provider_id: microsoft.id,
     external_event_id: masterId, sync_status: 'synced', sync_direction: 'to_external',
   });
+  return { start, through, microsoft, entry, headers, masterId, mappingId, owner };
+}
+
+async function seedLegacyOutlookSeries(ownerTenant = tenant, recipient = userId) {
+  const seeded = await seedMappedOutlookSeries(ownerTenant, recipient, {
+    pattern: { type: 'weekly', interval: 2, daysOfWeek: ['sunday', 'monday'], firstDayOfWeek: 'sunday' },
+    range: { type: 'numbered', numberOfOccurrences: 6, startDate: '2027-03-07', recurrenceTimeZone: 'UTC' },
+  });
+  const { start, through, masterId, headers, mappingId, owner } = seeded;
+  const original = [0, 1, 14, 15, 28, 29].map((days) => new Date(+start + days * 86_400_000));
   const mapping = () => owner.table('calendar_event_mappings').where('id', mappingId).first();
   const instanceStarts = async () => {
     const params = new URLSearchParams({ startDateTime: start.toISOString(), endDateTime: through.toISOString() });
@@ -586,7 +592,7 @@ async function seedLegacyOutlookSeries(ownerTenant = tenant, recipient = userId)
   };
   const before = original.map((date) => date.toISOString());
   expect(await instanceStarts()).toEqual(before);
-  return { start, through, original, before, microsoft, entry, headers, masterId, mappingId, mapping, instanceStarts };
+  return { ...seeded, original, before, mapping, instanceStarts };
 }
 
 it('keeps unrelated entries visible while Outlook week recovery is unavailable', async () => {
@@ -650,6 +656,43 @@ function reminderDeliveries(ownerTenant: string, entryId: string) {
       .whereRaw("metadata->>'entryId' = ?", [entryId]).select('*'),
   };
 }
+
+it.each(['active', 'inactive'] as const)('delivers the stored Alga weekly recurrence with an %s Outlook connection', async (connection) => {
+  const ownerTenant = await createTenant(db, 'Legacy Alga Outlook export');
+  const recipient = await createUser(db, ownerTenant);
+  await grantReminderRead(ownerTenant, recipient);
+  const { entry, masterId, microsoft, owner } = await seedMappedOutlookSeries(ownerTenant, recipient, {
+    pattern: { type: 'daily', interval: 1 },
+    range: { type: 'noEnd', startDate: '2027-03-07T14:15:00.000Z' },
+  });
+  const start = new Date('2027-03-15T14:15:00.000Z');
+  const now = reminderDue(start);
+  const { notifications, claims } = reminderDeliveries(ownerTenant, entry.entry_id);
+  const masterReads = () => graphMasterReads.filter((id) => id === masterId);
+
+  if (connection === 'active') {
+    expect(await selectScheduleReminderTenants(owner, now)).not.toContainEqual({ tenant: ownerTenant });
+    await recoverOutlookWeekStartBatch(db);
+    expect(masterReads()).toHaveLength(1);
+    expect((await ScheduleEntry.get(db, ownerTenant, entry.entry_id))?.recurrence_pattern?.weekStartsOn).toBe(0);
+  } else {
+    await owner.table('calendar_providers').where('id', microsoft.id).update({ is_active: false });
+  }
+
+  expect(await selectScheduleReminderTenants(owner, now)).toContainEqual({ tenant: ownerTenant });
+  // March 8 would follow the first Sunday under a Sunday-based week or a daily pattern.
+  await scanScheduleReminders(db, ownerTenant, reminderDue(new Date('2027-03-08T14:15:00.000Z')));
+  expect(await notifications()).toEqual([]);
+  expect(await claims()).toEqual([]);
+  await scanScheduleReminders(db, ownerTenant, now);
+  await scanScheduleReminders(db, ownerTenant, now);
+  const delivered = await notifications();
+  expect(delivered).toMatchObject([{ user_id: recipient, metadata: { occurrenceStart: start.toISOString(), leadMinutes: 15 } }]);
+  expect(await claims()).toMatchObject([{
+    state: 'sent', attempts: 1, occurrence_start: start, notification_id: delivered[0].internal_notification_id,
+  }]);
+  expect(masterReads()).toHaveLength(connection === 'active' ? 1 : 0);
+});
 
 it('discovers and delivers healthy reminders while Outlook recovery waits for Graph', async () => {
   const affectedTenant = await createTenant(db, 'Outlook recovery tenant');

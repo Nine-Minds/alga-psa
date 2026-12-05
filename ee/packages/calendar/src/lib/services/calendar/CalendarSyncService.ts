@@ -217,8 +217,11 @@ export class CalendarSyncService {
         }
         const master = await adapter.getEvent(mapping.external_event_id);
         const pattern = convertRecurrenceLinesToPattern(master.recurrence, new Date());
-        if (pattern && !pattern.unsupported && pattern.pattern.weekStartsOn !== undefined) {
-          resolved.set(mapping.schedule_entry_id, pattern.pattern.weekStartsOn);
+        if (pattern && !pattern.unsupported && pattern.pattern.frequency === 'weekly') {
+          // The adapter supplies WKST for native Outlook weeks. A weekly
+          // AlgaRRULE paired with the old daily placeholder uses the RRULE
+          // default of Monday when WKST is absent.
+          resolved.set(mapping.schedule_entry_id, pattern.pattern.weekStartsOn ?? 0);
         }
       } catch (error) {
         if (isProviderEventGone(error)) continue;

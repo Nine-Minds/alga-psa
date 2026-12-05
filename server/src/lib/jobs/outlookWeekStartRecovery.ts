@@ -32,7 +32,7 @@ export async function recoverOutlookWeekStartBatch(knex: Knex, cursor?: Recovery
   let last: RecoveryCursor | undefined;
   for (const entry of entries) {
     last = { tenant: entry.tenant, entry_id: entry.entry_id };
-    if (!mapped.get(entry.tenant)?.get(entry.entry_id)) continue;
+    if (!mapped.get(entry.tenant)?.has(entry.entry_id)) continue;
     try {
       await resolveScheduleWeekStarts(knex, entry.tenant, [entry], AbortSignal.timeout(SERIES_TIMEOUT_MS));
     } catch (error) {

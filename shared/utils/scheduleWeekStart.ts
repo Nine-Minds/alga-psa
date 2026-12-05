@@ -30,10 +30,10 @@ function legacyWeeklyPattern(entry: EntryWithPattern): IRecurrencePattern | unde
   }
 }
 
-/** Values indicate whether at least one Outlook provider can attempt recovery. */
-export async function unresolvedOutlookWeekStarts(db: TenantDb, entries: TenantEntryWithPattern[]): Promise<Map<string, Map<string, boolean>>> {
+/** Find legacy weekly entries whose active Outlook mapping still needs recovery. */
+export async function unresolvedOutlookWeekStarts(db: TenantDb, entries: TenantEntryWithPattern[]): Promise<Map<string, Set<string>>> {
   const candidates = entries.filter(legacyWeeklyPattern);
-  const unresolved = new Map<string, Map<string, boolean>>();
+  const unresolved = new Map<string, Set<string>>();
   // Read schedule entries and mappings separately. Some Citus deployments have
   // colocated schedule rows and coordinator-local calendar tables.
   const pageSize = 500;
@@ -42,11 +42,12 @@ export async function unresolvedOutlookWeekStarts(db: TenantDb, entries: TenantE
     const mappings = db.unscoped('calendar_event_mappings as mapping', 'look up Outlook mappings for selected tenant and entry pairs');
     db.tenantJoin(mappings, 'calendar_providers as outlook', 'outlook.id', 'mapping.calendar_provider_id');
     const rows = await mappings.where('outlook.provider_type', 'microsoft')
+      .where('outlook.is_active', true)
       .whereIn(['mapping.tenant', 'mapping.schedule_entry_id'], keys)
-      .distinct('mapping.tenant', 'mapping.schedule_entry_id', 'outlook.is_active');
-    for (const { tenant, schedule_entry_id, is_active } of rows) {
-      const entriesForTenant = unresolved.get(tenant) ?? new Map<string, boolean>();
-      entriesForTenant.set(schedule_entry_id, Boolean(is_active || entriesForTenant.get(schedule_entry_id)));
+      .distinct('mapping.tenant', 'mapping.schedule_entry_id');
+    for (const { tenant, schedule_entry_id } of rows) {
+      const entriesForTenant = unresolved.get(tenant) ?? new Set<string>();
+      entriesForTenant.add(schedule_entry_id);
       unresolved.set(tenant, entriesForTenant);
     }
   }
