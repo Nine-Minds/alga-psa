@@ -50,6 +50,10 @@
     "./lib/tenantDefaultCompanyName": {
       "types": "./src/lib/tenantDefaultCompanyName.ts",
       "import": "./src/lib/tenantDefaultCompanyName.ts"
+    },
+    "./lib/tenantSupportContact": {
+      "types": "./src/lib/tenantSupportContact.ts",
+      "import": "./src/lib/tenantSupportContact.ts"
     }
   },
   "scripts": {
