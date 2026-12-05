@@ -3,10 +3,11 @@ import type { WriteOffReportData } from '@alga-psa/inventory/actions';
 import { WriteOffsReport } from '@alga-psa/inventory/components';
 import { getSession } from '@alga-psa/auth';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { enforceServerProductRoute } from '@/lib/serverProductRouteGuard';
+import { loadAccessibleReports } from '@/lib/reportsHubAccess';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
@@ -25,6 +26,13 @@ export default async function WriteOffsPage() {
   const session = await getSession();
   if (!session?.user) {
     redirect('/auth/msp/signin');
+  }
+
+  // The hub hides this report from anyone without inventory access; the page itself has to agree, or
+  // "hidden" would just mean "not linked". Same 404 for no-access as for no-such-page.
+  const reports = await loadAccessibleReports();
+  if (!reports.some((report) => report.id === 'inventory-write-offs')) {
+    notFound();
   }
 
   let initialData: WriteOffReportData | null = null;

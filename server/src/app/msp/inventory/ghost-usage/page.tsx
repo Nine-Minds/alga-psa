@@ -8,10 +8,11 @@ import {
   runGhostUsageClassification,
 } from '@/lib/actions/ghostUsageAiActions';
 import { getSession } from '@alga-psa/auth';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { enforceServerProductRoute } from '@/lib/serverProductRouteGuard';
+import { loadAccessibleReports } from '@/lib/reportsHubAccess';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
@@ -30,6 +31,13 @@ export default async function GhostUsagePage() {
   const session = await getSession();
   if (!session?.user) {
     redirect('/auth/msp/signin');
+  }
+
+  // The hub hides this report from anyone without inventory access; the page itself has to agree, or
+  // "hidden" would just mean "not linked". Same 404 for no-access as for no-such-page.
+  const reports = await loadAccessibleReports();
+  if (!reports.some((report) => report.id === 'inventory-ghost-usage')) {
+    notFound();
   }
 
   return (
