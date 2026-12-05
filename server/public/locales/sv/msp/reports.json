@@ -622,6 +622,7 @@
     },
     "pausedReason": {
       "manual": "Pausad manuellt",
+      "reportMissing": "Rapporten kan inte längre skickas med e-post.",
       "ownerMissing": "Ägaren till det här schemat finns inte längre.",
       "ownerInactive": "Ägaren till det här schemat har inaktiverats.",
       "ownerLostPermission": "Ägaren har inte längre behörighet att läsa rapporten.",
@@ -667,6 +668,8 @@
       "contactOtherClient": "Den kontakten hör till en annan kund än rapporten.",
       "notShareable": "Den här rapporten kan inte delas med kundens kontakter.",
       "financialReport": "En finansiell rapport skickas aldrig till kundens kontakter.",
+      "notificationDisabled": "E-post för schemalagda rapporter är avstängd för den här arbetsytan.",
+      "notificationOptedOut": "Mottagaren har stängt av e-post för schemalagda rapporter i sin profil.",
       "sendFailed": "Meddelandet kunde inte levereras."
     },
     "runError": {

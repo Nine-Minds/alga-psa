@@ -26,6 +26,7 @@ const RUNS = 'report_schedule_runs';
 
 const PAUSED_REASONS = [
   'manual',
+  'report_missing',
   'owner_missing',
   'owner_inactive',
   'owner_lost_permission',

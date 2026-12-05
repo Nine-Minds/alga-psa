@@ -122,6 +122,7 @@ describe('pause policy constants', () => {
   it('names a reason for every way the system stops a schedule', () => {
     expect(PAUSED_REASONS).toEqual([
       'manual',
+      'report_missing',
       'owner_missing',
       'owner_inactive',
       'owner_lost_permission',

@@ -622,6 +622,7 @@
     },
     "pausedReason": {
       "manual": "Pausado manualmente",
+      "reportMissing": "Este relatório não pode mais ser enviado por e-mail.",
       "ownerMissing": "O proprietário deste agendamento não existe mais.",
       "ownerInactive": "O proprietário deste agendamento foi desativado.",
       "ownerLostPermission": "O proprietário não tem mais permissão para ler este relatório.",
@@ -667,6 +668,8 @@
       "contactOtherClient": "Esse contato pertence a um cliente diferente do relatório.",
       "notShareable": "Este relatório não pode ser compartilhado com contatos do cliente.",
       "financialReport": "Um relatório financeiro nunca é enviado para contatos do cliente.",
+      "notificationDisabled": "Os e-mails de relatórios agendados estão desativados neste espaço de trabalho.",
+      "notificationOptedOut": "Esse destinatário desativou os e-mails de relatórios agendados no perfil.",
       "sendFailed": "Não foi possível entregar a mensagem."
     },
     "runError": {

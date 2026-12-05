@@ -622,6 +622,7 @@
     },
     "pausedReason": {
       "manual": "Handmatig gepauzeerd",
+      "reportMissing": "Dit rapport kan niet meer per e-mail worden verzonden.",
       "ownerMissing": "De eigenaar van deze planning bestaat niet meer.",
       "ownerInactive": "De eigenaar van deze planning is gedeactiveerd.",
       "ownerLostPermission": "De eigenaar mag dit rapport niet meer lezen.",
@@ -667,6 +668,8 @@
       "contactOtherClient": "Dat contact hoort bij een andere klant dan het rapport.",
       "notShareable": "Dit rapport kan niet met klantcontacten worden gedeeld.",
       "financialReport": "Een financieel rapport wordt nooit naar klantcontacten gemaild.",
+      "notificationDisabled": "E-mails voor geplande rapporten zijn uitgeschakeld voor deze werkruimte.",
+      "notificationOptedOut": "Deze ontvanger heeft e-mails voor geplande rapporten in het profiel uitgeschakeld.",
       "sendFailed": "Het bericht kon niet worden bezorgd."
     },
     "runError": {

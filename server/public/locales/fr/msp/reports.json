@@ -622,6 +622,7 @@
     },
     "pausedReason": {
       "manual": "Mis en pause manuellement",
+      "reportMissing": "Ce rapport ne peut plus être envoyé par e-mail.",
       "ownerMissing": "Le propriétaire de cette planification n’existe plus.",
       "ownerInactive": "Le propriétaire de cette planification a été désactivé.",
       "ownerLostPermission": "Le propriétaire n’a plus le droit de lire ce rapport.",
@@ -667,6 +668,8 @@
       "contactOtherClient": "Ce contact appartient à un autre client que celui du rapport.",
       "notShareable": "Ce rapport ne peut pas être partagé avec les contacts du client.",
       "financialReport": "Un rapport financier n’est jamais envoyé aux contacts du client.",
+      "notificationDisabled": "Les e-mails de rapports planifiés sont désactivés pour cet espace de travail.",
+      "notificationOptedOut": "Ce destinataire a désactivé les e-mails de rapports planifiés dans son profil.",
       "sendFailed": "Le message n’a pas pu être remis."
     },
     "runError": {

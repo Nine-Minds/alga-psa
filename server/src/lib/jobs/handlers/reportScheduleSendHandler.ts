@@ -5,6 +5,11 @@ import { getUserWithRoles, localDateForInstant, resolveEffectiveTimeZone } from 
 import { TenantEmailService } from '@alga-psa/email';
 import { LanguageAwareTemplateProcessor } from '@alga-psa/email/templateProcessors';
 import { getTenantDefaultLocale, resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
+import {
+  resolveEmailNotificationGate,
+  resolveRecipientEmailNotificationBlock,
+  type EmailNotificationBlock,
+} from '@alga-psa/notifications/notifications/emailNotificationGate';
 import { resolveTenantAppBase } from '@alga-psa/tenancy/server';
 import type { IUserWithRoles } from '@alga-psa/types';
 import {
@@ -22,6 +27,7 @@ import {
   resolveTenantEntitlement,
   setSchedulePaused,
   type PausedReason,
+  type RecipientRefusalCode,
   type RecipientResult,
   type ReportDocument,
   type ScheduleFormats,
@@ -50,6 +56,17 @@ export interface ReportScheduleSendSummary {
 
 /** The i18n namespace the report labels and the email copy both live in. */
 const REPORTS_NAMESPACE = 'msp/reports';
+
+/**
+ * The notification subtype this mail belongs to — the same name the template's
+ * seeding migration registers, which is what the profile screen switches.
+ */
+const NOTIFICATION_SUBTYPE_NAME = 'Scheduled Report Delivery';
+
+/** A refused notification switch, as the code recorded against the recipient. */
+function refusalCodeForBlock(block: EmailNotificationBlock): RecipientRefusalCode {
+  return block === 'opted_out' ? 'notification_opted_out' : 'notification_disabled';
+}
 
 function parseJson<T>(value: unknown, fallback: T): T {
   if (value === null || value === undefined) return fallback;
@@ -129,7 +146,9 @@ function attachmentBaseName(name: string, stamp: string): string {
  *   3. a mid-run refusal sends NOTHING — half a report mailed out is worse than
  *      a paused schedule that says why;
  *   4. every recipient is re-qualified at send time and SKIPPED (not fatal) if
- *      they no longer qualify, with the reason recorded on the run.
+ *      they no longer qualify, with the reason recorded on the run — including
+ *      the notification switches, so a subtype someone turned off on their
+ *      profile really does stop arriving.
  *
  * Nothing rendered is persisted: the PDF and CSV exist as buffers for the
  * length of the send and are then dropped.
@@ -207,7 +226,7 @@ export async function reportScheduleSendHandler(
       if (!report) {
         return await finish({
           error: say('scheduledReports.runError.unknownReport', 'This schedule names a report that no longer exists ({{reportId}}).', { reportId: row.report_id }),
-          pause: 'manual',
+          pause: 'report_missing',
         });
       }
 
@@ -263,12 +282,12 @@ export async function reportScheduleSendHandler(
       if (!runner) {
         return await finish({
           error: say('scheduledReports.runError.noRunner', 'This report cannot be rendered for email yet ({{reportId}}).', { reportId: row.report_id }),
-          pause: 'manual',
+          pause: 'report_missing',
         });
       }
 
       const run = await runWithApiKeyUser(owner, () =>
-        runner.run({ range, month, clientId, filters: parameters.filters ?? {}, t }),
+        runner.run({ range, month, clientId, filters: parameters.filters ?? {}, t, locale: documentLocale }),
       );
       if (!run.ok) {
         // The report itself refused under the owner's access (permission, client
@@ -318,13 +337,57 @@ export async function reportScheduleSendHandler(
         });
       }
 
+      const sendTo = [
+        ...qualified.users.map((recipient) => ({
+          kind: 'user' as const,
+          id: recipient.userId,
+          email: recipient.email!,
+          name: recipient.name,
+          internal: true,
+        })),
+        ...qualified.contacts.map((recipient) => ({
+          kind: 'contact' as const,
+          id: recipient.contactId,
+          email: recipient.email!,
+          name: recipient.name,
+          internal: false,
+        })),
+      ];
+
+      // The notification switches this mail answers to: the workspace's own,
+      // its category's, the subtype's, and each recipient's personal one on
+      // their profile screen. Resolved once; only the personal half is per
+      // recipient, and an administrator switch is answered before anything is
+      // rendered for a mail that cannot go out.
+      const notificationGate = await resolveEmailNotificationGate(knex, tenant, NOTIFICATION_SUBTYPE_NAME);
+      if (notificationGate.blocked) {
+        const code = refusalCodeForBlock(notificationGate.blocked);
+        for (const recipient of sendTo) {
+          recipientResults.push({
+            kind: recipient.kind,
+            id: recipient.id,
+            email: recipient.email,
+            status: 'skipped',
+            reason: `Notification switch refused: ${notificationGate.blocked}`,
+            reasonCode: code,
+          });
+        }
+        // Not a failed run: the schedule is fine, an administrator turned these
+        // emails off. The run says so for every recipient.
+        return await finish({ error: null });
+      }
+
       const stamp = today;
       const baseName = attachmentBaseName(row.name, stamp);
-      const attachments: Array<{ filename: string; content: Buffer | string; contentType: string }> = [];
+      const attachments: Array<{ filename: string; content: Buffer; contentType: string }> = [];
       if (formats.csv) {
         attachments.push({
           filename: `${baseName}.csv`,
-          content: renderReportCsv(document),
+          // A Buffer, not the string: the Resend provider base64-encodes
+          // attachment content with `content.toString('base64')`, which is a
+          // no-op on a string and would hand Resend raw CSV in a field it
+          // decodes. Every provider reads a Buffer correctly.
+          content: Buffer.from(renderReportCsv(document), 'utf8'),
           contentType: 'text/csv; charset=utf-8',
         });
       }
@@ -343,25 +406,25 @@ export async function reportScheduleSendHandler(
       const reportLink = row.include_link ? `${baseUrl}/msp/reports` : '';
 
       const emailService = TenantEmailService.getInstance(tenant);
-      const sendTo = [
-        ...qualified.users.map((recipient) => ({
-          kind: 'user' as const,
-          id: recipient.userId,
-          email: recipient.email!,
-          name: recipient.name,
-          internal: true,
-        })),
-        ...qualified.contacts.map((recipient) => ({
-          kind: 'contact' as const,
-          id: recipient.contactId,
-          email: recipient.email!,
-          name: recipient.name,
-          internal: false,
-        })),
-      ];
 
       for (const recipient of sendTo) {
         try {
+          const block = await resolveRecipientEmailNotificationBlock(knex, tenant, notificationGate, {
+            ...(recipient.kind === 'user' ? { userId: recipient.id } : { contactId: recipient.id }),
+          });
+          if (block) {
+            // Switched off, not failed: the schedule is healthy and the run
+            // says who asked not to be mailed.
+            recipientResults.push({
+              kind: recipient.kind,
+              id: recipient.id,
+              email: recipient.email,
+              status: 'skipped',
+              reason: `Notification switch refused: ${block}`,
+              reasonCode: refusalCodeForBlock(block),
+            });
+            continue;
+          }
           const locale = await resolveEmailLocale(tenant, {
             email: recipient.email,
             ...(recipient.kind === 'user' ? { userId: recipient.id } : {}),
@@ -373,6 +436,12 @@ export async function reportScheduleSendHandler(
             mailClass: 'general',
             locale,
             attachments,
+            // Attributes the send in `email_sending_logs` to this subtype, the
+            // way every notification sender does.
+            ...(notificationGate.subtypeId !== null
+              ? { notificationSubtypeId: notificationGate.subtypeId }
+              : {}),
+            ...(recipient.kind === 'contact' ? { contactId: recipient.id } : { userId: recipient.id }),
             templateProcessor: new LanguageAwareTemplateProcessor(knex, 'scheduled-report', () => ({})),
             templateData: {
               recipientName: recipient.name,

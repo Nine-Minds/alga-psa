@@ -35,6 +35,8 @@ const mocks = vi.hoisted(() => ({
   setSchedulePaused: vi.fn(async () => undefined),
   findReportRunner: vi.fn(),
   getBrowser: vi.fn(),
+  resolveEmailNotificationGate: vi.fn(async () => ({ subtypeId: 7, blocked: null })),
+  resolveRecipientEmailNotificationBlock: vi.fn(async () => null),
 }));
 
 vi.mock('@alga-psa/core/logger', () => ({
@@ -63,6 +65,11 @@ vi.mock('@alga-psa/email/templateProcessors', () => ({
 vi.mock('@alga-psa/notifications/notifications/emailLocaleResolver', () => ({
   getTenantDefaultLocale: mocks.getTenantDefaultLocale,
   resolveEmailLocale: mocks.resolveEmailLocale,
+}));
+vi.mock('@alga-psa/notifications/notifications/emailNotificationGate', () => ({
+  resolveEmailNotificationGate: (...args: unknown[]) => mocks.resolveEmailNotificationGate(...args),
+  resolveRecipientEmailNotificationBlock: (...args: unknown[]) =>
+    mocks.resolveRecipientEmailNotificationBlock(...args),
 }));
 vi.mock('@alga-psa/tenancy/server', () => ({
   resolveTenantAppBase: mocks.resolveTenantAppBase,
@@ -185,6 +192,8 @@ beforeEach(() => {
   mocks.findScheduleRow.mockResolvedValue(scheduleRow());
   mocks.qualifyRecipients.mockResolvedValue(qualified());
   mocks.sendEmail.mockResolvedValue({ success: true } as never);
+  mocks.resolveEmailNotificationGate.mockResolvedValue({ subtypeId: 7, blocked: null } as never);
+  mocks.resolveRecipientEmailNotificationBlock.mockResolvedValue(null as never);
   mocks.getServerTranslation.mockResolvedValue({
     t: (key: string, options?: Record<string, unknown>) =>
       String(options?.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (_m, name) => String(options?.[name] ?? '')),
@@ -211,13 +220,21 @@ describe('a successful send', () => {
     expect(sent.attachments).toHaveLength(1);
     expect(sent.attachments[0].filename).toBe('Weekly-workload-2026-03-11.csv');
     expect(sent.attachments[0].contentType).toBe('text/csv; charset=utf-8');
+    // A Buffer, never the raw string: the Resend provider base64-encodes
+    // attachment content with `content.toString('base64')`, a no-op on a string
+    // that would hand the provider undecodable CSV text.
+    expect(Buffer.isBuffer(sent.attachments[0].content)).toBe(true);
     // The real renderer, so the content is the report's own data.
-    expect(sent.attachments[0].content).toContain('Ticket Workload');
-    expect(sent.attachments[0].content).toContain('Created');
-    expect(sent.attachments[0].content).toContain('New,5');
+    const csv = (sent.attachments[0].content as Buffer).toString('utf8');
+    expect(csv).toContain('Ticket Workload');
+    expect(csv).toContain('Created');
+    expect(csv).toContain('New,5');
     // An internal recipient gets the live-report link.
     expect(sent.templateData.reportLink).toBe('https://app.example.test/msp/reports');
     expect(sent.templateData.reportTitle).toBe('Ticket Workload');
+    // Attributed to the notification subtype, so the send is accounted for in
+    // email_sending_logs like every other notification.
+    expect(sent.notificationSubtypeId).toBe(7);
 
     expect(mocks.recordRun).toHaveBeenCalledWith(
       expect.anything(),
@@ -472,6 +489,86 @@ describe('recipients re-validated at send time', () => {
         ],
       }),
     );
+  });
+});
+
+describe('the notification switches', () => {
+  it('skips a recipient who turned this subtype off, and still mails the others', async () => {
+    mocks.qualifyRecipients.mockResolvedValue(
+      qualified({
+        users: [
+          { userId: 'u-1', email: 'reader@example.test', name: 'Reader One', locale: null },
+          { userId: 'u-2', email: 'quiet@example.test', name: 'Quiet Two', locale: null },
+        ],
+      }),
+    );
+    mocks.resolveRecipientEmailNotificationBlock.mockImplementation(
+      async (_knex: unknown, _tenant: string, _gate: unknown, recipient: { userId?: string }) =>
+        (recipient.userId === 'u-2' ? 'opted_out' : null) as never,
+    );
+
+    const summary = await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
+
+    // An opt-out is a skip, not a failure: the schedule itself is healthy.
+    expect(summary).toMatchObject({ sent: 1, skipped: 1, error: null, paused: null });
+    expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
+    expect((mocks.sendEmail.mock.calls[0][0] as Record<string, any>).to).toBe('reader@example.test');
+    expect(mocks.recordRun).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      expect.objectContaining({
+        recipientResults: expect.arrayContaining([
+          expect.objectContaining({
+            id: 'u-2',
+            status: 'skipped',
+            reasonCode: 'notification_opted_out',
+          }),
+        ]),
+      }),
+    );
+  });
+
+  it('sends nothing when an administrator disabled the category', async () => {
+    mocks.resolveEmailNotificationGate.mockResolvedValue({ subtypeId: 7, blocked: 'category_disabled' } as never);
+    mocks.findScheduleRow.mockResolvedValue(scheduleRow({ formats: { pdf: true, csv: true } }));
+
+    const summary = await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
+
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+    // Answered before anything is rendered: no PDF is produced for a mail that
+    // cannot go out.
+    expect(mocks.getBrowser).not.toHaveBeenCalled();
+    expect(summary).toMatchObject({ sent: 0, skipped: 1 });
+    expect(mocks.recordRun).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      expect.objectContaining({
+        recipientResults: [
+          expect.objectContaining({ id: 'u-1', status: 'skipped', reasonCode: 'notification_disabled' }),
+        ],
+      }),
+    );
+    // An administrator switch is not a broken schedule, so nothing pauses.
+    expect(mocks.setSchedulePaused).not.toHaveBeenCalled();
+  });
+
+  it('asks the gate about a contact as a contact, not as a user', async () => {
+    mocks.qualifyRecipients.mockResolvedValue(
+      qualified({
+        users: [],
+        contacts: [{ contactId: 'c-1', email: 'alice@client-a.test', name: 'Alice A', clientId: 'client-a' }],
+      }),
+    );
+
+    await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
+
+    expect(mocks.resolveRecipientEmailNotificationBlock).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      expect.objectContaining({ subtypeId: 7 }),
+      { contactId: 'c-1' },
+    );
+    expect((mocks.sendEmail.mock.calls[0][0] as Record<string, any>).contactId).toBe('c-1');
   });
 });
 

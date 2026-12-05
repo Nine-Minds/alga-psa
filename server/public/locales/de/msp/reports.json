@@ -622,6 +622,7 @@
     },
     "pausedReason": {
       "manual": "Manuell pausiert",
+      "reportMissing": "Dieser Bericht kann nicht mehr per E-Mail versendet werden.",
       "ownerMissing": "Der Eigentümer dieses Zeitplans existiert nicht mehr.",
       "ownerInactive": "Der Eigentümer dieses Zeitplans wurde deaktiviert.",
       "ownerLostPermission": "Der Eigentümer darf diesen Bericht nicht mehr lesen.",
@@ -667,6 +668,8 @@
       "contactOtherClient": "Dieser Kontakt gehört zu einem anderen Kunden als der Bericht.",
       "notShareable": "Dieser Bericht kann nicht mit Kundenkontakten geteilt werden.",
       "financialReport": "Ein Finanzbericht wird nie an Kundenkontakte gesendet.",
+      "notificationDisabled": "E-Mails für geplante Berichte sind für diesen Arbeitsbereich deaktiviert.",
+      "notificationOptedOut": "Dieser Empfänger hat E-Mails für geplante Berichte im Profil deaktiviert.",
       "sendFailed": "Die Nachricht konnte nicht zugestellt werden."
     },
     "runError": {

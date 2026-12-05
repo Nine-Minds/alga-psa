@@ -622,6 +622,7 @@
     },
     "pausedReason": {
       "manual": "Pausado manualmente",
+      "reportMissing": "Este informe ya no se puede enviar por correo electrónico.",
       "ownerMissing": "El propietario de esta programación ya no existe.",
       "ownerInactive": "El propietario de esta programación ha sido desactivado.",
       "ownerLostPermission": "El propietario ya no tiene permiso para leer este informe.",
@@ -667,6 +668,8 @@
       "contactOtherClient": "Ese contacto pertenece a un cliente distinto del informe.",
       "notShareable": "Este informe no se puede compartir con contactos del cliente.",
       "financialReport": "Un informe financiero nunca se envía a contactos del cliente.",
+      "notificationDisabled": "Los correos de informes programados están desactivados en este espacio de trabajo.",
+      "notificationOptedOut": "Ese destinatario desactivó los correos de informes programados en su perfil.",
       "sendFailed": "No se pudo entregar el mensaje."
     },
     "runError": {

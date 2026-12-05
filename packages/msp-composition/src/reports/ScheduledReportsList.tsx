@@ -51,6 +51,10 @@ const WEEKDAY_LABELS = [
 /** Every system pause reason says what to fix; `manual` just says who paused it. */
 const PAUSED_REASON_LABELS: Record<PausedReason, { key: string; defaultValue: string }> = {
   manual: { key: 'scheduledReports.pausedReason.manual', defaultValue: 'Paused by hand' },
+  report_missing: {
+    key: 'scheduledReports.pausedReason.reportMissing',
+    defaultValue: 'This report can no longer be delivered by email.',
+  },
   owner_missing: {
     key: 'scheduledReports.pausedReason.ownerMissing',
     defaultValue: 'The owner of this schedule no longer exists.',

@@ -622,6 +622,7 @@
     },
     "pausedReason": {
       "manual": "Paused by hand",
+      "reportMissing": "This report can no longer be delivered by email.",
       "ownerMissing": "The owner of this schedule no longer exists.",
       "ownerInactive": "The owner of this schedule has been deactivated.",
       "ownerLostPermission": "The owner no longer has permission to read this report.",
@@ -667,6 +668,8 @@
       "contactOtherClient": "That contact belongs to a different client than the report.",
       "notShareable": "This report is not shareable with client contacts.",
       "financialReport": "A financial report is never emailed to client contacts.",
+      "notificationDisabled": "Scheduled report emails are switched off for this workspace.",
+      "notificationOptedOut": "That recipient turned scheduled report emails off on their profile.",
       "sendFailed": "The message could not be delivered."
     },
     "runError": {

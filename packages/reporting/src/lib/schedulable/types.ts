@@ -62,6 +62,7 @@ export type ScheduleParameters = z.infer<typeof scheduleParametersSchema>;
  */
 export const PAUSED_REASONS = [
   'manual',
+  'report_missing',
   'owner_missing',
   'owner_inactive',
   'owner_lost_permission',
@@ -162,6 +163,8 @@ export const RECIPIENT_REFUSAL_CODES = [
   'contact_other_client',
   'not_shareable',
   'financial_report',
+  'notification_disabled',
+  'notification_opted_out',
   'send_failed',
 ] as const;
 
@@ -203,6 +206,14 @@ export const RECIPIENT_REFUSAL_LABELS: Record<
   financial_report: {
     key: 'scheduledReports.recipientRefusal.financialReport',
     defaultValue: 'A financial report is never emailed to client contacts.',
+  },
+  notification_disabled: {
+    key: 'scheduledReports.recipientRefusal.notificationDisabled',
+    defaultValue: 'Scheduled report emails are switched off for this workspace.',
+  },
+  notification_opted_out: {
+    key: 'scheduledReports.recipientRefusal.notificationOptedOut',
+    defaultValue: 'That recipient turned scheduled report emails off on their profile.',
   },
   send_failed: {
     key: 'scheduledReports.recipientRefusal.sendFailed',

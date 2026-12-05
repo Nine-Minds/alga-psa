@@ -622,6 +622,7 @@
     },
     "pausedReason": {
       "manual": "Wstrzymany ręcznie",
+      "reportMissing": "Tego raportu nie można już wysłać e-mailem.",
       "ownerMissing": "Właściciel tego harmonogramu już nie istnieje.",
       "ownerInactive": "Właściciel tego harmonogramu został dezaktywowany.",
       "ownerLostPermission": "Właściciel nie ma już uprawnienia do odczytu tego raportu.",
@@ -667,6 +668,8 @@
       "contactOtherClient": "Ten kontakt należy do innego klienta niż raport.",
       "notShareable": "Tego raportu nie można udostępniać kontaktom klienta.",
       "financialReport": "Raport finansowy nigdy nie jest wysyłany do kontaktów klienta.",
+      "notificationDisabled": "Wiadomości e-mail z zaplanowanymi raportami są wyłączone w tej przestrzeni roboczej.",
+      "notificationOptedOut": "Ten odbiorca wyłączył w swoim profilu wiadomości e-mail z zaplanowanymi raportami.",
       "sendFailed": "Nie udało się dostarczyć wiadomości."
     },
     "runError": {
