@@ -46,6 +46,10 @@ vi.mock('next-auth/react', () => ({
   useSession: () => ({ data: { user: { id: 'user-1' } } }),
 }));
 
+vi.mock('../../templates/useTicketTemplatePermissions', () => ({
+  useTicketTemplatePermissions: () => ({ read: false, create: false, update: false, delete: false, loaded: true }),
+}));
+
 vi.mock('react-hot-toast', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
@@ -286,6 +290,7 @@ vi.mock('../../../actions/comment-actions/clipboardImageDraftActions', () => ({
 }));
 
 vi.mock('../TicketInfo', () => ({ __esModule: true, default: () => <div data-testid="ticket-info" /> }));
+vi.mock('../bento/TicketBentoLayout', () => ({ __esModule: true, default: () => null }));
 vi.mock('../TicketProperties', () => ({
   __esModule: true,
   default: ({
