@@ -1,14 +1,17 @@
 
 exports.up = function up(knex) {
-  return knex.schema.alterTable('schedule_entries', (table) => {
-    // A replacement can outlive the original schedule row.
-    table.uuid('recurrence_series_id');
-    table.timestamp('recurrence_occurrence_start', { useTz: true });
-  });
+  // A replacement can outlive the original schedule row.
+  return knex.raw(`
+    ALTER TABLE schedule_entries
+      ADD COLUMN IF NOT EXISTS recurrence_series_id uuid,
+      ADD COLUMN IF NOT EXISTS recurrence_occurrence_start timestamptz
+  `);
 };
 
 exports.down = function down(knex) {
-  return knex.schema.alterTable('schedule_entries', (table) => {
-    table.dropColumns('recurrence_series_id', 'recurrence_occurrence_start');
-  });
+  return knex.raw(`
+    ALTER TABLE schedule_entries
+      DROP COLUMN IF EXISTS recurrence_series_id,
+      DROP COLUMN IF EXISTS recurrence_occurrence_start
+  `);
 };

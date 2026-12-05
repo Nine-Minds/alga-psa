@@ -2,9 +2,7 @@ const { randomUUID } = require('node:crypto');
 const { tenantDb } = require('./utils/tenantDb.cjs');
 
 exports.up = async function up(knex) {
-  await knex.schema.alterTable('schedule_entries', (table) => {
-    table.jsonb('recurrence_delivery_ranges');
-  });
+  await knex.raw('ALTER TABLE schedule_entries ADD COLUMN IF NOT EXISTS recurrence_delivery_ranges jsonb');
 
   // Existing unchanged splits shared a single series key. Their stored starts
   // mark the partition boundaries, including where an earlier rule was extended.
@@ -25,12 +23,14 @@ exports.up = async function up(knex) {
     .where('is_recurring', true)
     .whereNotNull('scheduled_start')
     .whereNull('recurrence_occurrence_start')
-    .select('tenant', 'entry_id', 'scheduled_start', knex.raw(`
+    .select('tenant', 'entry_id', 'scheduled_start', 'recurrence_delivery_ranges', knex.raw(`
       COALESCE(recurrence_series_id, entry_id) AS series_id,
       lag(scheduled_start) OVER (${bySeries}) AS previous_start,
       lead(scheduled_start) OVER (${bySeries}) AS next_start
     `));
-  const rows = await knex.from(segments.as('segments')).whereNotNull('previous_start').orWhereNotNull('next_start');
+  const rows = await knex.from(segments.as('segments'))
+    .whereNull('recurrence_delivery_ranges')
+    .andWhere((query) => query.whereNotNull('previous_start').orWhereNotNull('next_start'));
 
   for (const segment of rows) {
     const ranges = [];
@@ -43,12 +43,11 @@ exports.up = async function up(knex) {
     }
     await tenantDb(knex, segment.tenant).table('schedule_entries')
       .where('entry_id', segment.entry_id)
+      .whereNull('recurrence_delivery_ranges')
       .update({ recurrence_delivery_ranges: JSON.stringify(ranges) });
   }
 };
 
 exports.down = function down(knex) {
-  return knex.schema.alterTable('schedule_entries', (table) => {
-    table.dropColumn('recurrence_delivery_ranges');
-  });
+  return knex.raw('ALTER TABLE schedule_entries DROP COLUMN IF EXISTS recurrence_delivery_ranges');
 };

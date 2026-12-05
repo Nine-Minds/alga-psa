@@ -48,6 +48,9 @@ it('keeps the historical delivery key with the live segment when older splits sh
       expect(getScheduleOccurrenceDeliveryEntryId(liveRow, start)).toBe(root);
       expect(new Set([rootRow, emptyRow, liveRow].map((row) => getScheduleOccurrenceDeliveryEntryId(row, start))).size).toBe(3);
       expect(otherRow.recurrence_delivery_ranges).toBeNull();
+
+      await migration.up(trx);
+      expect(await entries().orderBy(['tenant', 'entry_id'])).toEqual([rootRow, liveRow, emptyRow, otherRow]);
     });
   } finally {
     await db.destroy();
