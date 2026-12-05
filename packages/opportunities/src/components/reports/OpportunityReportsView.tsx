@@ -11,6 +11,11 @@ import { PrintableSummary } from '@alga-psa/ui/components/PrintableSummary';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import { BentoEyebrow, BentoStat, BentoTile, BentoTileSkeleton } from '@alga-psa/ui/components/bento';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import {
+  getErrorMessage,
+  isActionMessageError,
+  isActionPermissionError,
+} from '@alga-psa/ui/lib/errorHandling';
 import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
@@ -40,16 +45,22 @@ export function OpportunityReportsView({
   const { t } = useTranslation('msp/opportunities');
   const [report, setReport] = useState<IOpportunityPipelineReport | null>(null);
   const [failed, setFailed] = useState(false);
+  const [noAccess, setNoAccess] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     getOpportunityPipelineReport()
       .then((result) => {
-        if (active) {
-          setReport(result);
-          setExpanded(result.by_currency[0]?.currency_code ?? null);
+        if (!active) return;
+        // The report catalog refuses this report by returning its sentence, so a viewer who may not see the
+        // pipeline reads why rather than "temporarily unavailable".
+        if (isActionMessageError(result) || isActionPermissionError(result)) {
+          setNoAccess(getErrorMessage(result));
+          return;
         }
+        setReport(result);
+        setExpanded(result.by_currency[0]?.currency_code ?? null);
       })
       .catch(() => {
         if (active) setFailed(true);
@@ -63,6 +74,14 @@ export function OpportunityReportsView({
   useRegisterReportCsv(
     useMemo(() => (report ? () => buildPipelineCsv(report, t) : null), [report, t]),
   );
+
+  if (noAccess) {
+    return (
+      <p id="opportunity-pipeline-no-access" className="text-sm text-[rgb(var(--color-text-600))]">
+        {noAccess}
+      </p>
+    );
+  }
 
   if (failed) {
     return (

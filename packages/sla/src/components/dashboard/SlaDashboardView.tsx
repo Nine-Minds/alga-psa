@@ -81,26 +81,32 @@ export function SlaDashboardView({
 
     setLoading(true);
     try {
-      const [overview, trend, breachByPriority, recentBreaches, atRisk] = await Promise.all([
+      const results = await Promise.all([
         getSlaOverview(filters),
         getSlaTrend(filters, days),
         getBreachRateByPriority(filters),
         getRecentBreaches(filters, 10),
         getTicketsAtRisk(10),
       ]);
+      // The reporting actions *return* their refusal (a thrown message would not survive the server-action
+      // boundary), so the catalogued sentence is in the resolved value, not in a caught error.
+      const refused = results.find(
+        (result) => isActionMessageError(result) || isActionPermissionError(result),
+      );
+      if (refused) {
+        setNoAccess(getErrorMessage(refused));
+        setData(null);
+        onData?.(null);
+        return;
+      }
+      const [overview, trend, breachByPriority, recentBreaches, atRisk] = results;
       const loaded: SlaDashboardData = { overview, trend, breachByPriority, recentBreaches, atRisk };
       setNoAccess(null);
       setData(loaded);
       onData?.(loaded);
     } catch (error) {
-      // The catalogued refusal (not for this role / not for a client-restricted viewer) carries its own
-      // localised sentence; anything else is a plain load failure.
-      const refusal = isActionMessageError(error) || isActionPermissionError(error) ? getErrorMessage(error) : null;
       console.error('Failed to load the SLA dashboard:', error);
-      setNoAccess(
-        refusal ??
-          t('reportsPage.errors.loadReport', { defaultValue: 'Failed to load report.' }),
-      );
+      setNoAccess(t('reportsPage.errors.loadReport', { defaultValue: 'Failed to load report.' }));
       setData(null);
       onData?.(null);
     } finally {

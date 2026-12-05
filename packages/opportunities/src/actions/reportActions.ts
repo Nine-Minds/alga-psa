@@ -1,10 +1,11 @@
 'use server';
 
-import { createTenantKnex, resolveEffectiveTimeZone, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, resolveEffectiveTimeZone } from '@alga-psa/db';
 import { hasPermission, withAuth } from '@alga-psa/auth';
-import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
 import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
 import type { IOpportunityDashboardSnapshot, IUserWithRoles } from '@alga-psa/types';
+import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
   closingWindowRange,
   currentQuarterRange,
@@ -25,7 +26,12 @@ export const getOpportunityDashboardSnapshot = withAuth(async (
   const userId = (user as { user_id?: string } | null)?.user_id;
   if (!userId) throw new Error('user is not logged in');
   const { knex } = await createTenantKnex();
-  const db = tenantDb(knex, tenant);
+  // Narrowed through the same handle as the Reports tab: the dashboard and the pipeline report read the
+  // same rows, so a client-restricted viewer must not get the whole tenant's pipeline on one and their own
+  // slice on the other.
+  const db = await clientScopedTenantDb(knex, tenant, user as IUserWithRoles, {
+    reportId: 'opportunity-pipeline',
+  });
   const pipelineRows = await db.table('opportunities')
     .where({ status: 'open' })
     .groupBy('stage', 'currency_code')
@@ -72,15 +78,14 @@ function asDateString(value: unknown): string | null {
 export const getOpportunityPipelineReport = withAuth(async (
   user,
   { tenant },
-): Promise<IOpportunityPipelineReport> => {
-  if (!await hasPermission(user as any, 'opportunities', 'read')) {
-    throw new Error('Permission denied: opportunities read required');
-  }
+): Promise<IOpportunityPipelineReport | ActionPermissionError | ActionMessageError> => {
   const { knex } = await createTenantKnex();
   // The pipeline is a catalog report, so the entry adds internal-only and the tier floor on top of
   // opportunities:read, and every row is narrowed to the clients the viewer may read (opportunities are
-  // client-keyed, so the whole report narrows rather than being refused).
-  await assertReportAccess(user as IUserWithRoles, tenant, 'opportunity-pipeline', knex);
+  // client-keyed, so the whole report narrows rather than being refused). Returned rather than thrown so the
+  // Reports tab can show the catalogued sentence instead of "temporarily unavailable".
+  const refused = await reportAccessRefusal(user as IUserWithRoles, tenant, 'opportunity-pipeline', knex);
+  if (refused) return refused;
   const db = await clientScopedTenantDb(knex, tenant, user as IUserWithRoles, {
     reportId: 'opportunity-pipeline',
   });

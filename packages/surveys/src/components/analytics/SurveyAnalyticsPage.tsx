@@ -5,11 +5,22 @@ import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import FilterPanel from './FilterPanel';
 import ResponseAnalyticsChart from './ResponseAnalyticsChart';
 import ExportOptions from './ExportOptions';
+import {
+  getErrorMessage,
+  isActionMessageError,
+  isActionPermissionError,
+} from '@alga-psa/ui/lib/errorHandling';
 import SurveyPrintReport from '../SurveyPrintReport';
+import SurveyReportNoAccess from '../SurveyReportNoAccess';
 
 export default async function SurveyAnalyticsPage() {
   const dashboardData = await getSurveyDashboardData();
   const { t } = await getServerTranslation(undefined, 'msp/surveys');
+
+  if (isActionMessageError(dashboardData) || isActionPermissionError(dashboardData)) {
+    return <SurveyReportNoAccess message={getErrorMessage(dashboardData)} />;
+  }
+
   const chartData = dashboardData.trend.map((point) => ({
     label: point.date,
     averageRating: point.averageRating ?? 0,

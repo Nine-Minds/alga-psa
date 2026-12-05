@@ -8,22 +8,27 @@ import {
 } from '@alga-psa/types';
 import { createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
 import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
+import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import SurveyDashboardService from '../../services/SurveyDashboardService';
 
 /**
  * The CSAT dashboard used to answer any signed-in session. It is a report, so it now goes through the
  * report catalog like every other: internal users holding `reports.read` + `ticket.read`, at or above the
  * entry's tier, and a client-restricted viewer sees only their own clients' responses.
+ *
+ * The refusal is returned, not thrown: these screens are server components, and a throw there is an error
+ * page rather than a sentence explaining that the report is not for this role.
  */
 export const getSurveyDashboardData = withAuth(async (
   user,
   { tenant },
   filters?: SurveyDashboardFilters
-): Promise<SurveyDashboardData> => {
+): Promise<SurveyDashboardData | ActionPermissionError | ActionMessageError> => {
   const { knex } = await createTenantKnex();
-  await assertReportAccess(user, tenant, 'csat-dashboard', knex);
+  const refused = await reportAccessRefusal(user, tenant, 'csat-dashboard', knex);
+  if (refused) return refused;
   const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'csat-dashboard' });
   return SurveyDashboardService.getDashboardData({ conn: knex, db }, tenant, filters);
 });

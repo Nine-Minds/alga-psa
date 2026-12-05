@@ -11,7 +11,13 @@ import ChartSkeleton from '@alga-psa/ui/components/skeletons/ChartSkeleton';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import {
+  getErrorMessage,
+  isActionMessageError,
+  isActionPermissionError,
+} from '@alga-psa/ui/lib/errorHandling';
 import SurveyPrintReport from '../SurveyPrintReport';
+import SurveyReportNoAccess from '../SurveyReportNoAccess';
 
 type SurveyDashboardProps = {
   filters?: SurveyDashboardFilters;
@@ -20,6 +26,12 @@ type SurveyDashboardProps = {
 export default async function SurveyDashboard({ filters }: SurveyDashboardProps) {
   const data = await getSurveyDashboardData(filters);
   const { t } = await getServerTranslation(undefined, 'msp/surveys');
+
+  // CSAT is a catalog report now, so a role that may not read it gets the catalogued sentence instead of
+  // the render crashing on a refusal payload.
+  if (isActionMessageError(data) || isActionPermissionError(data)) {
+    return <SurveyReportNoAccess message={getErrorMessage(data)} />;
+  }
 
   return (
     <div className="space-y-8">
