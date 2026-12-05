@@ -2,10 +2,12 @@ import 'server-only';
 
 import { checkAccountManagementPermission } from '@alga-psa/auth/actions/permission-actions';
 import { isExperimentalFeatureEnabled } from '@alga-psa/tenancy/actions/tenant-settings-actions/tenantSettingsActions';
-import { getCurrentUser, getCurrentUserPermissions, getUserAvatarUrlAction, getUserPreferencesBatch } from '@alga-psa/user-composition/actions';
+import { getCurrentUser, getCurrentUserPermissions, getThemePreferenceAction, getUserAvatarUrlAction, getUserPreferencesBatch } from '@alga-psa/user-composition/actions';
 import { KEYBOARD_SHORTCUTS_PREFERENCE_KEY, migrateShortcutPreferences } from '@alga-psa/ui/keyboard-shortcuts';
 import { DATA_TABLE_PAGE_SIZES_PREFERENCE_KEY, type DataTablePageSizes } from '@alga-psa/ui/components/DataTablePreferences';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { isEnterprise } from '@alga-psa/core/features';
+import { getTelephonyCallLinkState } from '@alga-psa/integrations/actions/integrations/telephonyActions';
 import { getLicenseStatus } from '@/lib/actions/licenseManagementActions';
 
 import { getMyStopwatch } from '@alga-psa/scheduling/actions';
@@ -14,6 +16,7 @@ import { getActivePlatformNotifications } from '@enterprise/lib/platformNotifica
 import { getIntegrationHealthAlerts } from '@alga-psa/integrations/actions';
 import { getNotificationsAction } from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
 
+// LEVERAGE: pattern shell-seed-once — licenseStatus, userAvatar, callLinkState, themePreference, inbox and stopwatch are each a shell promise a client consumer reads once, falling back to its own fetch; a seeded-read hook/registry would replace the per-consumer ref+fallback
 export function loadDirectoryShell(userId: string, tenant: string, selfHost: Promise<boolean>) {
   const preferences = getUserPreferencesBatch(userId, [
     KEYBOARD_SHORTCUTS_PREFERENCE_KEY,
@@ -51,6 +54,10 @@ export function loadDirectoryShell(userId: string, tenant: string, selfHost: Pro
     userAvatar: getUserAvatarUrlAction(userId, tenant)
       .then((url) => ({ userId, tenant, url }))
       .catch(() => null),
+    // Click-to-call state. Teams/telephony are Enterprise-only, so CE makes no read and no seed.
+    callLinkState: isEnterprise ? getTelephonyCallLinkState().catch(() => null) : null,
+    // The caller's saved theme: `undefined` when the read failed, so the client asks again.
+    themePreference: getThemePreferenceAction().then((preference) => ({ preference })).catch(() => null),
     canManageAccount: checkAccountManagementPermission().catch(() => false),
     permissions: getCurrentUserPermissions().catch(() => []),
     // One status read serves the sidebar flag and seeds the license banner, which would otherwise

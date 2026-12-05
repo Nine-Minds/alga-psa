@@ -232,7 +232,7 @@ export function MspLayoutClient({
       <MspBrandingProvider branding={mspBranding}>
       <ProductProvider productCode={productCode} surfaceKind={surfaceKind}>
         <TierProvider selfHostLicensing={selfHostLicensing}>
-          <MspCallLinkProvider>
+          <MspCallLinkProvider initialState={directoryShell?.callLinkState}>
           <IncomingCallProvider tenant={session?.user?.tenant} userId={session?.user?.id}>
           <PostHogUserIdentifier />
           <TagProvider>

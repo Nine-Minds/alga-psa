@@ -1,0 +1,37 @@
+/** @vitest-environment jsdom */
+import { cleanup, renderHook, waitFor } from '@testing-library/react';
+import React from 'react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+const theme = vi.hoisted(() => ({ setTheme: vi.fn(), current: 'light' }));
+vi.mock('next-themes', () => ({ useTheme: () => ({ theme: theme.current, setTheme: theme.setTheme, resolvedTheme: theme.current }) }));
+vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'authenticated' }) }));
+import { ThemeActionsProvider, useAppTheme } from '../../../../../packages/ui/src/hooks/useAppTheme';
+
+const getPreference = vi.fn();
+const actions = { getPreference, savePreference: vi.fn().mockResolvedValue(undefined) };
+const wrapper = ({ children }: { children: React.ReactNode }) => <ThemeActionsProvider actions={actions}>{children}</ThemeActionsProvider>;
+
+beforeEach(() => { theme.setTheme.mockReset(); getPreference.mockReset().mockResolvedValue('dark'); theme.current = 'light'; });
+afterEach(cleanup);
+
+it('applies the seeded preference without calling the action', async () => {
+  const { result } = renderHook(() => useAppTheme(Promise.resolve({ preference: 'dark' as const })), { wrapper });
+  await waitFor(() => expect(result.current.hasLoadedFromDb).toBe(true));
+  expect(theme.setTheme).toHaveBeenCalledWith('dark');
+  expect(getPreference).not.toHaveBeenCalled();
+});
+
+it('a seeded null means no saved preference: system', async () => {
+  const { result } = renderHook(() => useAppTheme(Promise.resolve({ preference: null })), { wrapper });
+  await waitFor(() => expect(result.current.hasLoadedFromDb).toBe(true));
+  expect(theme.setTheme).toHaveBeenCalledWith('system');
+  expect(getPreference).not.toHaveBeenCalled();
+});
+
+it('asks the action when the shell could not read it', async () => {
+  const { result } = renderHook(() => useAppTheme(Promise.resolve(null)), { wrapper });
+  await waitFor(() => expect(result.current.hasLoadedFromDb).toBe(true));
+  expect(getPreference).toHaveBeenCalledTimes(1);
+  expect(theme.setTheme).toHaveBeenCalledWith('dark');
+});

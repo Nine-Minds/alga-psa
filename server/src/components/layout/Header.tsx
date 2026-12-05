@@ -682,6 +682,7 @@ export default function Header({
         <QuickCreateMenu t={t} />
         <ResourcesMenu t={t} userEmail={userData?.email} />
         <ThemeToggle
+          initialPreference={directoryShell?.themePreference}
           labels={{
             ariaLabel: t('header.themeToggle.ariaLabel', { defaultValue: 'Theme toggle' }),
             light: t('header.themeToggle.light', { defaultValue: 'Light' }),

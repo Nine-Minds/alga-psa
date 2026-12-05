@@ -31,13 +31,21 @@ export function ThemeActionsProvider({
   );
 }
 
-export function useAppTheme() {
+/** The saved preference the server already read for this render; `null` means it could not be read. */
+export type ThemePreferenceSeed = { preference: ThemePreference | null } | null;
+
+/**
+ * `seed` answers the first preference load only; a missing or failed seed (and every later load)
+ * asks the action as before.
+ */
+export function useAppTheme(seed?: PromiseLike<ThemePreferenceSeed>) {
   const themeApi = useTheme();
   const { theme, setTheme } = themeApi;
   const { status } = useSession();
   const actions = useContext(ThemeActionsContext);
   const [hasLoadedFromDb, setHasLoadedFromDb] = useState(false);
   const lastSyncedTheme = useRef<ThemePreference | null>(null);
+  const pendingSeed = useRef(seed);
 
   useEffect(() => {
     if (!actions) return;
@@ -47,7 +55,10 @@ export function useAppTheme() {
 
     const loadPreference = async () => {
       try {
-        const preference = await actions.getPreference();
+        const first = pendingSeed.current;
+        pendingSeed.current = undefined;
+        const seeded = first ? await Promise.resolve(first).catch(() => null) : null;
+        const preference = seeded ? seeded.preference : await actions.getPreference();
         if (isThemePreference(preference) && preference !== theme) {
           setTheme(preference);
         } else if (preference === null && theme !== 'system') {
