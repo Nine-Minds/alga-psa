@@ -340,8 +340,8 @@ export const getCurrentUserPermissions = withOptionalAuth(async (
     let rolesWithPermissions: IRoleWithPermissions[];
     try {
       const { knex } = await createTenantKnex();
-      rolesWithPermissions = await withTransaction(knex, (trx: Knex.Transaction) =>
-        User.getUserRolesWithPermissions(trx, currentUser.user_id));
+      // One SELECT: no transaction needed around it.
+      rolesWithPermissions = await User.getUserRolesWithPermissions(knex, currentUser.user_id);
     } catch (error) {
       logger.error(`Failed to fetch roles with permissions for user with id ${currentUser.user_id}:`, error);
       if (!isExpectedUserQueryError(error)) throw error;
