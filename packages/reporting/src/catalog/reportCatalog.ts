@@ -245,7 +245,9 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     descriptionDefault: 'Compliance rate, breaches by priority, technician and client, and the tickets at risk now.',
     category: 'service',
     icon: 'shield-check',
-    products: ['psa', 'algadesk'],
+    // SLA is not an AlgaDesk capability and `/msp/settings/sla` does not exist for that product, so the
+    // hub must not offer a report for a feature the tenant has no way to configure.
+    products: ['psa'],
     minimumTier: 'pro',
     requiredPermissions: [READ_REPORTS, READ_TICKETS],
     kind: 'embedded',
@@ -263,7 +265,9 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     descriptionDefault: 'Survey response rate, satisfaction distribution and the issues customers raise most.',
     category: 'service',
     icon: 'smile',
-    products: ['psa', 'algadesk'],
+    // Surveys are a PSA capability: `/msp/surveys` is an upgrade boundary for AlgaDesk, so listing CSAT
+    // for that product would send the viewer from the hub into an upgrade wall.
+    products: ['psa'],
     minimumTier: 'pro',
     requiredPermissions: [READ_REPORTS, READ_TICKETS],
     // A React server component that reads its own data; the hub links out rather than faking a client mount.
@@ -281,7 +285,8 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     descriptionDefault: 'Response trend, rating distribution and the full response log with filters.',
     category: 'service',
     icon: 'trending-up',
-    products: ['psa', 'algadesk'],
+    // Same surface as the CSAT dashboard, so the same product.
+    products: ['psa'],
     minimumTier: 'pro',
     requiredPermissions: [READ_REPORTS, READ_TICKETS],
     kind: 'link',
