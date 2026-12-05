@@ -6,10 +6,13 @@
  * tenant, both directions.
  *
  * `external_realm_id` carries the Hudu company id as a string, or the literal
- * `'global'` for central-KB articles that belong to no company. Like the asset
- * and contact rows this keeps the (not entity-type-scoped)
- * idx_unique_external_mapping index disjoint from the client mapping rows,
- * whose realm is null.
+ * `'global'` for central-KB articles that belong to no company.
+ * idx_unique_external_mapping IS scoped by alga_entity_type (migration
+ * 20260611130000), so the realm is not there to keep the index disjoint — it
+ * records WHICH Hudu KB an article lives in. The push reads it to make sure a
+ * client's documentation is never copied into a second KB: a document mapped
+ * in one realm is skipped by every other realm's run rather than created
+ * again (which is how one client document became N central-KB articles).
  */
 
 import type { Knex } from 'knex';
@@ -225,6 +228,29 @@ export async function updateHuduKbMappingMetadata(
   return tenantDb(knex, tenant).table(HUDU_MAPPING_TABLE)
     .where({ ...scope, id: mappingId })
     .update(update);
+}
+
+/**
+ * Realm of each already-mapped document, whatever realm that is. The push uses
+ * it to refuse to create a SECOND article for a document that is already
+ * linked to another Hudu KB (its own realm's run keeps it in sync).
+ */
+export async function getHuduKbMappingRealmsForDocuments(
+  knex: Knex,
+  tenant: string,
+  documentIds: string[]
+): Promise<Map<string, string | null>> {
+  if (documentIds.length === 0) return new Map();
+  const rows = await tenantDb(knex, tenant).table(HUDU_MAPPING_TABLE)
+    .where(scope)
+    .whereIn('alga_entity_id', documentIds)
+    .select('alga_entity_id', 'external_realm_id');
+  return new Map(
+    (rows as Array<{ alga_entity_id: string; external_realm_id: string | null }>).map((row) => [
+      String(row.alga_entity_id),
+      row.external_realm_id,
+    ])
+  );
 }
 
 /** Hudu article ids already imported, for the Documents tab's "Imported" badge. */

@@ -22,6 +22,7 @@
  */
 
 import logger from '@alga-psa/core/logger';
+import { publishEvent } from '@alga-psa/event-bus/publishers';
 import { createTenantKnex } from 'server/src/lib/db';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
@@ -41,6 +42,7 @@ import {
   type HuduKbSyncSettings,
 } from './kbSyncConfig';
 import {
+  getHuduKbMappingRealmsForDocuments,
   getHuduKbMappingRows,
   HUDU_KB_GLOBAL_REALM,
   huduKbRealm,
@@ -175,7 +177,7 @@ export async function syncHuduKbRealmCore(
           }
 
           const body = await loadArticleBody(client, article);
-          const pullHash = huduPayloadHash({ name: article.name, content: body });
+          const pullHash = articlePullHash(article.name, body);
 
           if (!mapping) {
             const blocks = await huduHtmlToBlocks(body);
@@ -187,6 +189,7 @@ export async function syncHuduKbRealmCore(
               article.name,
               blocks
             );
+            const written = await readDocument(knex, tenant, documentId);
             const write = await setHuduKbMappingRow(knex, tenant, {
               documentId,
               huduArticleId: article.id,
@@ -197,8 +200,13 @@ export async function syncHuduKbRealmCore(
                 url: buildHuduRecordUrl(article, config.baseUrl),
                 draft: article.draft ?? null,
                 last_pull_hash: pullHash,
-                hudu_updated_at: article.updated_at ?? null,
-                alga_updated_at: syncedAt,
+                // The round trip is lossy by design, so the body we would push
+                // back is NOT the body we received. Fingerprint it now or the
+                // next two_way run reads our own import as a local edit and
+                // overwrites Hudu's HTML with the degraded version.
+                last_push_hash: documentPushHash(article.name, blocks),
+                hudu_updated_at: isoOrNull(article.updated_at),
+                alga_updated_at: isoOrNull(written?.updated_at) ?? syncedAt,
               },
             });
             if (!write.ok) {
@@ -207,21 +215,22 @@ export async function syncHuduKbRealmCore(
             }
             mappingByArticleId.set(String(article.id), write.mapping);
             mappingByDocumentId.set(documentId, write.mapping);
+            await publishDocumentUpdated(tenant, documentId, actorUserId, ['document_name', 'content']);
             counts.created += 1;
             continue;
           }
 
-          // ECHO SUPPRESSION: our own push, or an unchanged body.
-          if (
-            mapping.metadata?.last_push_hash === pullHash ||
-            mapping.metadata?.last_pull_hash === pullHash
-          ) {
+          // ECHO SUPPRESSION: the article is byte-identical to the body we last
+          // applied, so there is nothing new on the Hudu side. (The pull only
+          // ever compares the PULL fingerprint — a push-shaped hash lives in a
+          // different namespace and could never match.)
+          if (mapping.metadata?.last_pull_hash === pullHash) {
             counts.skipped += 1;
             await updateHuduKbMappingMetadata(
               knex,
               tenant,
               mapping.id,
-              { hudu_updated_at: article.updated_at ?? null, stale: false },
+              { hudu_updated_at: isoOrNull(article.updated_at), stale: false },
               syncedAt
             );
             continue;
@@ -261,7 +270,12 @@ export async function syncHuduKbRealmCore(
 
           const blocks = await huduHtmlToBlocks(body);
           await writeDocumentContent(knex, tenant, actorUserId, document.document_id, article.name, blocks);
+          await publishDocumentUpdated(tenant, document.document_id, actorUserId, [
+            'document_name',
+            'content',
+          ]);
           counts.updated += 1;
+          const written = await readDocument(knex, tenant, document.document_id);
           await updateHuduKbMappingMetadata(
             knex,
             tenant,
@@ -271,8 +285,10 @@ export async function syncHuduKbRealmCore(
               stale: false,
               conflict: false,
               last_pull_hash: pullHash,
-              hudu_updated_at: article.updated_at ?? null,
-              alga_updated_at: new Date().toISOString(),
+              // See the create path: stamp the PUSH shape from what we wrote.
+              last_push_hash: documentPushHash(article.name, blocks),
+              hudu_updated_at: isoOrNull(article.updated_at),
+              alga_updated_at: isoOrNull(written?.updated_at) ?? new Date().toISOString(),
             },
             syncedAt
           );
@@ -290,16 +306,18 @@ export async function syncHuduKbRealmCore(
 
     // ---- Push: in-app document → Hudu article ----
     if (directionPushes(config.settings.direction)) {
-      const documents = await listPushableDocuments(knex, tenant, clientId, {
+      const pushable = await listPushableDocuments(knex, tenant, clientId, realm, {
         mappedDocumentIds: [...mappingByDocumentId.keys()],
         includeUnmapped: config.settings.push_unmapped,
       });
+      counts.skipped += pushable.ownedElsewhere;
 
-      for (const document of documents) {
+      for (const document of pushable.documents) {
         try {
           const mapping = mappingByDocumentId.get(document.document_id) ?? null;
-          const content = blocksToHuduHtml(parseBlockData(document.block_data));
-          const pushHash = huduPayloadHash({ name: document.document_name, content });
+          const blocks = parseBlockData(document.block_data);
+          const content = blocksToHuduHtml(blocks);
+          const pushHash = documentPushHash(document.document_name, blocks);
 
           if (!mapping) {
             const created = await client.createArticle({
@@ -315,7 +333,8 @@ export async function syncHuduKbRealmCore(
                 hudu_article_name: created.name,
                 url: buildHuduRecordUrl(created, config.baseUrl),
                 last_push_hash: pushHash,
-                hudu_updated_at: created.updated_at ?? null,
+                last_pull_hash: articlePullHash(created.name ?? document.document_name, created.content ?? content),
+                hudu_updated_at: isoOrNull(created.updated_at),
                 alga_updated_at: isoOrNull(document.updated_at),
               },
             });
@@ -329,15 +348,17 @@ export async function syncHuduKbRealmCore(
             continue;
           }
 
-          if (
-            mapping.metadata?.last_push_hash === pushHash ||
-            mapping.metadata?.last_pull_hash === pushHash
-          ) {
+          const article = articleById.get(mapping.external_entity_id) ?? null;
+          // ECHO SUPPRESSION: our body is byte-identical to the one we last
+          // pushed AND the article has not moved since. A drifted article is
+          // re-asserted, which is what a push direction means.
+          const huduUnchanged =
+            !article || isoOrNull(article.updated_at) === (mapping.metadata?.hudu_updated_at ?? null);
+          if (mapping.metadata?.last_push_hash === pushHash && huduUnchanged) {
             counts.skipped += 1;
             continue;
           }
 
-          const article = articleById.get(mapping.external_entity_id) ?? null;
           if (config.settings.direction === 'two_way') {
             const winner = resolveSyncWinner({
               algaUpdatedAt: document.updated_at,
@@ -369,7 +390,10 @@ export async function syncHuduKbRealmCore(
               stale: false,
               conflict: false,
               last_push_hash: pushHash,
-              hudu_updated_at: updated.updated_at ?? null,
+              // Stamp the PULL shape from Hudu's own response: what we just
+              // wrote must not read as a remote change on the next pull.
+              last_pull_hash: articlePullHash(updated.name ?? document.document_name, updated.content ?? content),
+              hudu_updated_at: isoOrNull(updated.updated_at),
               alga_updated_at: isoOrNull(document.updated_at),
             },
             syncedAt
@@ -460,33 +484,68 @@ async function readDocument(
 }
 
 /**
- * Documents the push considers: everything already mapped, plus (opt-in) the
- * unmapped block documents filed under the Hudu KB folder for this realm.
+ * Documents the push considers: everything already mapped IN THIS REALM, plus
+ * (opt-in) the unmapped block documents filed under the Hudu KB folder that
+ * belong to this realm.
+ *
+ * "Belong to this realm" is the part that matters. A client realm takes only
+ * documents associated with that client; the CENTRAL realm takes only
+ * documents with no client association at all — a client's documentation must
+ * never be copied into Hudu's shared central KB. And a document already mapped
+ * in another realm is skipped outright, because creating a second article for
+ * it is exactly how one document turns into a new copy on every run.
  */
 async function listPushableDocuments(
   knex: Knex,
   tenant: string,
   clientId: string | null,
+  realm: string,
   options: { mappedDocumentIds: string[]; includeUnmapped: boolean }
-): Promise<AlgaDocumentRow[]> {
+): Promise<{ documents: AlgaDocumentRow[]; ownedElsewhere: number }> {
   const db = tenantDb(knex, tenant);
   const ids = new Set(options.mappedDocumentIds);
+  let ownedElsewhere = 0;
 
   if (options.includeUnmapped) {
-    const query = db.table('documents as d')
-      .where('d.folder_path', HUDU_KB_FOLDER_PATH)
-      .select('d.document_id');
-    if (clientId) {
-      db.tenantJoin(query, 'document_associations as a', 'a.document_id', 'd.document_id', {
-        type: 'inner',
-      });
-      query.andWhere({ 'a.entity_type': 'client', 'a.entity_id': clientId });
+    const folderRows = await db.table('documents')
+      .where('folder_path', HUDU_KB_FOLDER_PATH)
+      .select('document_id');
+    const candidates = (folderRows as Array<{ document_id: string }>).map((row) =>
+      String(row.document_id)
+    );
+
+    if (candidates.length > 0) {
+      const associations = await db.table('document_associations')
+        .whereIn('document_id', candidates)
+        .andWhere({ entity_type: 'client' })
+        .select('document_id', 'entity_id');
+      const clientsByDocument = new Map<string, Set<string>>();
+      for (const row of associations as Array<{ document_id: string; entity_id: string }>) {
+        const key = String(row.document_id);
+        const set = clientsByDocument.get(key) ?? new Set<string>();
+        set.add(String(row.entity_id));
+        clientsByDocument.set(key, set);
+      }
+      for (const documentId of candidates) {
+        const clients = clientsByDocument.get(documentId);
+        const belongs = clientId ? clients?.has(clientId) === true : !clients || clients.size === 0;
+        if (belongs) ids.add(documentId);
+      }
     }
-    const rows = await query;
-    for (const row of rows as Array<{ document_id: string }>) ids.add(String(row.document_id));
   }
 
-  if (ids.size === 0) return [];
+  if (ids.size > 0) {
+    // Drop anything linked to a different Hudu KB.
+    const realms = await getHuduKbMappingRealmsForDocuments(knex, tenant, [...ids]);
+    for (const [documentId, mappedRealm] of realms) {
+      if (mappedRealm !== null && mappedRealm !== undefined && mappedRealm !== realm) {
+        ids.delete(documentId);
+        ownedElsewhere += 1;
+      }
+    }
+  }
+
+  if (ids.size === 0) return { documents: [], ownedElsewhere };
 
   const documents = await db.table('documents')
     .whereIn('document_id', [...ids])
@@ -502,12 +561,15 @@ async function listPushableDocuments(
   );
 
   // A document with no block content is a file upload, not a KB article.
-  return (documents as Array<Omit<AlgaDocumentRow, 'block_data'>>)
-    .filter((document) => blockByDocument.has(String(document.document_id)))
-    .map((document) => ({
-      ...document,
-      block_data: blockByDocument.get(String(document.document_id)) ?? null,
-    }));
+  return {
+    documents: (documents as Array<Omit<AlgaDocumentRow, 'block_data'>>)
+      .filter((document) => blockByDocument.has(String(document.document_id)))
+      .map((document) => ({
+        ...document,
+        block_data: blockByDocument.get(String(document.document_id)) ?? null,
+      })),
+    ownedElsewhere,
+  };
 }
 
 async function createDocumentFromArticle(
@@ -554,6 +616,41 @@ async function createDocumentFromArticle(
   });
 }
 
+/**
+ * Keep the search index in step with the import. Document.insert and the
+ * block-content writes below fire no events of their own, so without this a
+ * pulled article stays unsearchable until the nightly search:reconcile run
+ * (the same gap clientNoteActions/contactNoteActions close for notes).
+ * Best-effort: a failed publish must never fail the sync.
+ */
+async function publishDocumentUpdated(
+  tenant: string,
+  documentId: string,
+  actorUserId: string,
+  changedFields: string[]
+): Promise<void> {
+  try {
+    const occurredAt = new Date().toISOString();
+    await publishEvent({
+      eventType: 'DOCUMENT_UPDATED',
+      payload: {
+        tenantId: tenant,
+        occurredAt,
+        documentId,
+        updatedByUserId: actorUserId,
+        updatedAt: occurredAt,
+        changedFields,
+      },
+    });
+  } catch (error) {
+    logger.warn('[HuduKbSyncCore] DOCUMENT_UPDATED search event failed', {
+      tenant,
+      documentId,
+      error: toErrorMessage(error),
+    });
+  }
+}
+
 async function writeDocumentContent(
   knex: Knex,
   tenant: string,
@@ -583,6 +680,16 @@ async function writeDocumentContent(
       .where({ document_id: documentId })
       .update({ document_name: name, edited_by: actorUserId, updated_at: trx.fn.now() });
   });
+}
+
+/** PULL fingerprint: the Hudu article body as Hudu reports it. */
+function articlePullHash(name: string, content: string | null | undefined): string {
+  return huduPayloadHash({ name, content: content ?? '' });
+}
+
+/** PUSH fingerprint: the HTML our blocks serialize to, lossy round trip included. */
+function documentPushHash(name: string, blocks: unknown): string {
+  return huduPayloadHash({ name, content: blocksToHuduHtml(blocks) });
 }
 
 function isoOrNull(value: Date | string | null | undefined): string | null {
