@@ -71,7 +71,7 @@ beforeEach(() => {
   actions.options.mockResolvedValue({ stagedEntityTypes: [], assetTypes: [], packageAssetTypeNames: [], packageAssetCustomFields: [] });
   actions.cancel.mockResolvedValue(undefined);
   actions.summary.mockResolvedValue([{ entityType: 'work_items', created: 1, skipped: 0, failed: 0 }]);
-  actions.records.mockResolvedValue([{ stagedRecordId: 'row-1', sourceRecordId: 'SOURCE-123', entityType: 'work_items', action: 'created', targetEntityType: 'project_tasks', targetEntityId: 'TARGET-123', errors: [] }]);
+  actions.records.mockResolvedValue([{ stagedRecordId: 'row-1', sourceRecordId: 'SOURCE-123', entityType: 'work_items', action: 'created', targetEntityType: 'project_tasks', targetEntityId: 'TARGET-123', errors: [], warnings: [] }]);
   actions.provenance.mockResolvedValue(null);
   // The results panel claims nothing about retention until this resolves; null
   // is the same "no claim" default the provenance report takes.
@@ -115,7 +115,7 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
     actions.jobs.mockResolvedValue([dated]);
     actions.details.mockResolvedValue(dated);
     actions.preflight.mockResolvedValue({ preflightedAt: timestamp, issues: [], plan: [] });
-    actions.records.mockResolvedValue([{ stagedRecordId: 'row-1', sourceRecordId: 'SOURCE-123', entityType: 'contacts', action: 'created', targetEntityType: 'contacts', targetEntityId: 'TARGET-123', createdAt: timestamp, errors: [] }]);
+    actions.records.mockResolvedValue([{ stagedRecordId: 'row-1', sourceRecordId: 'SOURCE-123', entityType: 'contacts', action: 'created', targetEntityType: 'contacts', targetEntityId: 'TARGET-123', createdAt: timestamp, errors: [], warnings: [] }]);
     try {
       render(<MigrationJobsHome onSelectJob={vi.fn()} />);
       expect(await screen.findByText(expected)).toBeTruthy();
