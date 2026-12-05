@@ -123,18 +123,24 @@ exports.up = async function up(knex) {
       .where({ tenant: template.tenant, template_id: template.template_id, version_number: 1 })
       .first();
 
-    const versionId = existing
-      ? existing.version_id
-      : (
-          await knex(VERSIONS)
-            .insert({
-              tenant: template.tenant,
-              template_id: template.template_id,
-              version_number: 1,
-              form_schema_snapshot: snapshot,
-            })
-            .returning('version_id')
-        )[0].version_id;
+    let versionId = existing ? existing.version_id : null;
+    if (!versionId) {
+      // The lint's chronological audit resolves "existing table" by execution
+      // order, so it sees survey_form_versions as already existing here; its
+      // PR-diff mode reads the table as new and reports the annotation below as
+      // unused (a warning, not a gate). Keep the annotation: the audit is the
+      // mode that fails without it.
+      // migration-lint: allow 5 - survey_form_versions is created empty by the sibling 20261204130000 that runs immediately before this file, so there are no stored rows to batch around; this writes one version-1 row per survey template, a handful per tenant, each carrying that template's own wording
+      const inserted = await knex(VERSIONS)
+        .insert({
+          tenant: template.tenant,
+          template_id: template.template_id,
+          version_number: 1,
+          form_schema_snapshot: snapshot,
+        })
+        .returning('version_id');
+      versionId = inserted[0].version_id;
+    }
 
     await knex(TEMPLATES)
       .where({ tenant: template.tenant, template_id: template.template_id })
