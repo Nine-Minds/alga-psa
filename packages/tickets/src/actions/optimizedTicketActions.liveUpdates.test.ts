@@ -211,6 +211,7 @@ vi.mock('@alga-psa/shared/services/tickets/ticketSlaStageEvents', () => ({
 
 vi.mock('../lib/validateTicketClosure', () => ({
   enforceTicketCloseRules: vi.fn(async () => undefined),
+  assertCloseResolutionComment: vi.fn(async () => undefined),
 }));
 
 vi.mock('./ticketBundleUtils', () => ({
@@ -361,8 +362,8 @@ function buildTrx(params: {
     },
     where(whereArgs: Record<string, unknown>) {
       if ('ticket_id' in whereArgs) {
-        return {
-          forUpdate: vi.fn().mockReturnThis(),
+        const query = {
+          forUpdate: vi.fn(() => query),
           first: vi.fn(async () => ({ ...currentTicket })),
           update: vi.fn((data: Record<string, unknown>) => {
             ticketUpdates.push(data);
@@ -370,6 +371,7 @@ function buildTrx(params: {
             return makeUpdateResult(1, [{ ...currentTicket }]);
           }),
         };
+        return query;
       }
 
       if ('master_ticket_id' in whereArgs) {
@@ -1042,6 +1044,49 @@ describe('updateTicketWithCache live updates', () => {
     );
     // The resolution subscriber publishes the stage once for every close surface.
     expect(publishWorkflowEventMock.mock.calls.filter(([event]) => event.eventType.startsWith('TICKET_SLA_STAGE_'))).toEqual([]);
+  });
+
+  it('validates and publishes the specific resolution paired with a close', async () => {
+    const { updateTicketInTransaction } = await import('./optimizedTicketActions');
+    const { withTransaction } = await import('@alga-psa/db');
+    const { assertCloseResolutionComment } = await import('../lib/validateTicketClosure');
+    await expect(withTransaction({} as any, trx => updateTicketInTransaction(
+      trx, currentUser, 'tenant-1', 'ticket-1',
+      { status_id: 'closed-status-1' }, { resolutionCommentId: 'comment-1' },
+    ))).resolves.toBe('success');
+
+    expect(assertCloseResolutionComment).toHaveBeenCalledWith(
+      expect.anything(), 'tenant-1', 'ticket-1', 'comment-1', 'user-1',
+    );
+    expect(publishWorkflowEventMock).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'TICKET_CLOSED',
+      payload: expect.objectContaining({ resolutionCommentId: 'comment-1' }),
+    }));
+  });
+
+  it('creates and pairs a resolution within the close transaction', async () => {
+    const { resolveTicketWithComment } = await import('./optimizedTicketActions');
+    await expect(resolveTicketWithComment(
+      'ticket-1',
+      'closed-status-1',
+      { content: '[{"type":"paragraph","content":"Resolved"}]', isInternal: false },
+    )).resolves.toBe('success');
+    expect(withTransactionMock).toHaveBeenCalledTimes(1);
+    expect(publishWorkflowEventMock).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'TICKET_CLOSED',
+      payload: expect.objectContaining({ resolutionCommentId: 'comment-1' }),
+    }));
+  });
+
+  it('rejects a paired resolution when the update does not close the ticket', async () => {
+    const { updateTicketInTransaction } = await import('./optimizedTicketActions');
+    const { withTransaction } = await import('@alga-psa/db');
+    await expect(withTransaction({} as any, trx => updateTicketInTransaction(
+      trx, currentUser, 'tenant-1', 'ticket-1',
+      { title: 'Updated' }, { resolutionCommentId: 'comment-1' },
+    ))).rejects.toThrow('A paired resolution comment requires a user-initiated ticket close');
+    expect(ticketUpdates).toEqual([]);
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
   });
 
   it.each(['lookup failure', 'record outside bundle scope'] as const)(
