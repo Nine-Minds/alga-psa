@@ -6,8 +6,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReportCatalogEntry } from '@alga-psa/reporting/catalog';
 
-const replace = vi.fn();
-
 // Same stub as the other report render tests: the server suite's shared setup strips DOM ids off UI
 // Buttons, and this test locates controls by id.
 vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({
@@ -18,7 +16,7 @@ vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace, push: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -83,6 +81,19 @@ const margin: ReportCatalogEntry = {
   rangeMode: 'none',
 };
 
+const deferredRevenue: ReportCatalogEntry = {
+  ...workload,
+  id: 'deferred-revenue',
+  titleKey: 'reportsPage.reportCatalog.deferredRevenue.title',
+  titleDefault: 'Deferred Revenue',
+  descriptionKey: 'reportsPage.reportCatalog.deferredRevenue.description',
+  descriptionDefault: 'Prepaid liability across clients.',
+  category: 'billing',
+  icon: 'hand-coins',
+  rangeMode: 'monthly',
+  clientScope: { mode: 'unrestricted-only', reason: 'unnarrowable_report' },
+};
+
 function renderHub(props: Partial<React.ComponentProps<typeof ReportsHub>> = {}) {
   return render(
     <ReportsHub
@@ -97,9 +108,10 @@ function renderHub(props: Partial<React.ComponentProps<typeof ReportsHub>> = {})
 }
 
 beforeEach(() => {
-  replace.mockReset();
   window.history.replaceState({}, '', '/msp/reports/ticket-workload');
 });
+
+const currentUrl = () => `${window.location.pathname}${window.location.search}`;
 
 afterEach(cleanup);
 
@@ -132,7 +144,7 @@ describe('ReportsHub deep links', () => {
     await user.click(document.querySelector('#reports-range-7') as HTMLElement);
 
     await waitFor(() => {
-      expect(replace).toHaveBeenCalledWith('/msp/reports/ticket-workload?days=7', { scroll: false });
+      expect(currentUrl()).toBe('/msp/reports/ticket-workload?days=7');
     });
   });
 
@@ -145,8 +157,26 @@ describe('ReportsHub deep links', () => {
     await user.click(document.querySelector('#reports-range-30') as HTMLElement);
 
     await waitFor(() => {
-      expect(replace).toHaveBeenCalledWith('/msp/reports/ticket-workload', { scroll: false });
+      expect(currentUrl()).toBe('/msp/reports/ticket-workload');
     });
+  });
+
+  it('keeps the month a monthly report was opened with when the input is cleared', async () => {
+    window.history.replaceState({}, '', '/msp/reports/deferred-revenue?month=2026-03');
+    renderHub({
+      reports: [deferredRevenue],
+      selectedReportId: 'deferred-revenue',
+      initialMonth: '2026-03',
+    });
+    const user = userEvent.setup();
+
+    const input = document.querySelector('#reports-month') as HTMLInputElement;
+    await user.clear(input);
+
+    // An empty month would hand the report nothing and bring its own picker back alongside the hub's.
+    expect(input.value).toBe('2026-03');
+    expect(screen.getByTestId('mounted-report').textContent).toContain('2026-03');
+    expect(currentUrl()).toBe('/msp/reports/deferred-revenue?month=2026-03');
   });
 
   it('gives every report its own link, and a pop-out of the selected one', () => {
