@@ -170,6 +170,16 @@ function normalizeNullableString(value: unknown): string | null {
 // a conscious admin decision.
 const TEAMS_CAPABILITIES_OPT_IN: readonly TeamsCapability[] = ['group_chat_bot', 'channel_bot', 'guest_ticket_submission'];
 
+/**
+ * For callers that do not surface the bot-connector fields at all. Never
+ * returned to a settings surface — `getTeamsIntegrationStatusImpl` and the save
+ * path resolve the real status.
+ */
+const UNRESOLVED_BOT_CONNECTOR_STATUS: TeamsBotConnectorStatus = {
+  configured: false,
+  credentialSource: 'env',
+};
+
 function defaultTeamsIntegrationState(botConnector: TeamsBotConnectorStatus) {
   return {
     selectedProfileId: null,
@@ -348,7 +358,12 @@ export async function getTeamsIntegrationExecutionStateImpl(
 
   const { knex } = await createTenantKnex();
   const row = await getTeamsIntegrationRow(knex, tenant);
-  const integration = mapTeamsIntegrationRow(row, await resolveTeamsBotConnectorStatus(tenant));
+  // The execution state carries none of the bot-connector fields, and this runs
+  // on every inbound activity, so the credential resolver is deliberately not
+  // consulted here: in profile mode that would be a profile row plus a
+  // tenant-secret read per activity for a value nobody reads. Senders resolve
+  // their own credentials and fail closed on their own.
+  const integration = mapTeamsIntegrationRow(row, UNRESOLVED_BOT_CONNECTOR_STATUS);
 
   return {
     selectedProfileId: integration.selectedProfileId,
