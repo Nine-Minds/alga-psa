@@ -64,16 +64,26 @@ function createFixture(): { fixtureRoot: string; fixtureServer: string } {
   // fixture app must exercise the same @ee fallback context as production.
   fs.copyFileSync(path.join(repoRoot, 'tsconfig.base.json'), path.join(fixtureRoot, 'tsconfig.base.json'));
   fs.copyFileSync(path.join(serverDir, 'tsconfig.json'), path.join(fixtureServer, 'tsconfig.json'));
-  for (const source of [
-    'packages/product-service-principals/types.ts',
-    'packages/product-service-principals/oss/entry.ts',
-    'packages/product-service-principals/ee/entry.ts',
-    'ee/server/src/lib/service-principals/index.ts',
-  ]) {
-    const target = path.join(fixtureRoot, source);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.copyFileSync(path.join(repoRoot, source), target);
-  }
+  // Keep the resolver's real module graph available. Both edition entries
+  // re-export the shared delegation guard, and the EE entry has lazy imports
+  // into several service-principal modules; omitting those files makes a valid
+  // configured alias look broken during Turbopack compilation.
+  fs.cpSync(path.join(repoRoot, 'packages/product-service-principals'), path.join(fixtureRoot, 'packages/product-service-principals'), { recursive: true });
+  const fixtureServicePrincipals = path.join(fixtureRoot, 'ee/server/src/lib/service-principals');
+  fs.mkdirSync(fixtureServicePrincipals, { recursive: true });
+  // The resolver check is about edition entry selection, so keep the lazily
+  // imported boundary graph inert instead of copying its full application
+  // dependencies into this isolated build fixture.
+  fs.writeFileSync(path.join(fixtureServicePrincipals, 'boundary.ts'), `
+    export async function resolveServicePrincipalApiContext() { return null; }
+    export async function servicePrincipalKeyGate() { return false; }
+  `);
+  fs.writeFileSync(path.join(fixtureServicePrincipals, 'errors.ts'), `
+    export function mapServicePrincipalError<T>(error: T): T { return error; }
+  `);
+  fs.writeFileSync(path.join(fixtureServicePrincipals, 'timeEntryAttribution.ts'), `
+    export async function stampTimeEntryAttribution() { return {}; }
+  `);
 
   fs.writeFileSync(path.join(fixtureServer, 'package.json'), JSON.stringify({
     private: true,
