@@ -610,6 +610,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'comment_attachment_drafts', deletion: 'ordered' },
   { table: 'ticket_comment_email_deliveries', deletion: 'ordered' },
   { table: 'ticket_close_email_deliveries', deletion: 'ordered' },
+  { table: 'ticket_email_event_deliveries', deletion: 'ordered' },
   { table: 'comment_reactions', deletion: 'ordered' },
   { table: 'vectors', deletion: 'ordered' },
   { table: 'email_reply_tokens', deletion: 'ordered', clientKeyed: { by: 'alternatives', parents: [[{ column: 'ticket_id', table: 'tickets' }], [{ column: 'project_id', table: 'projects' }], [{ column: 'comment_id', table: 'comments' }, { column: 'ticket_id', table: 'tickets' }]] } },

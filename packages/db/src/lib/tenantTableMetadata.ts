@@ -203,6 +203,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   comment_attachment_drafts: { scope: 'tenant' },
   ticket_comment_email_deliveries: { scope: 'tenant' },
   ticket_close_email_deliveries: { scope: 'tenant' },
+  ticket_email_event_deliveries: { scope: 'tenant' },
   ticket_comment_attachment_challenges: { scope: 'tenant' },
 
   comment_reactions: { scope: 'tenant' },
