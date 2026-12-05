@@ -650,6 +650,46 @@ describe('Action1 against the emulator', { shuffle: false, concurrent: false }, 
       .toHaveLength(0);
   });
 
+  it('re-offers a condition recorded with no rule once a rule exists', { timeout: TEST_TIMEOUT }, async () => {
+    const id = await integrationId();
+    registerRmmAlertFetcher('action1', createAction1AlertFetcher());
+    // An admin who turned the signals on before writing any alert rule.
+    const rule = await tenantTable('rmm_alert_rules').where({ rule_id: ruleId }).first();
+    await tenantTable('rmm_alert_rules').where({ rule_id: ruleId }).del();
+    const subject = (await seed('endpoint', {
+      organization_id: organizationIds['Northwind Traders'], name: 'NORULE-OFFLINE', platform: 'Windows',
+      status: 'Disconnected', lastSeenMinutesAgo: 5 * 24 * 60,
+    })).endpoint;
+
+    const first = await runRmmAlertReconciliation({ knex: db }, { tenantId, integrationId: id, provider: 'action1' });
+    expect(first.recordedWithoutTicket, JSON.stringify(first.warnings)).toBeGreaterThanOrEqual(1);
+    expect(first.ticketed).toBe(0);
+    const recorded = await tenantTable('rmm_alerts')
+      .where({ external_device_id: subject.id, activity_type: 'ENDPOINT_OFFLINE' })
+      .first('alert_id', 'ticket_id', 'status');
+    expect(recorded, 'the condition should be recorded even with no rule to ticket it').toBeTruthy();
+    expect(recorded.status).toBe('active');
+    expect(recorded.ticket_id).toBeNull();
+
+    // The schedule alone never revisits it: the outage is current and its
+    // transition is spent, so the poll holds it.
+    const polled = await runRmmAlertReconciliation({ knex: db }, { tenantId, integrationId: id, provider: 'action1' });
+    expect(polled.ingested).toBe(0);
+    expect(polled.resetsSynthesized).toBe(0);
+
+    // The rule arrives, and the card's own check is the retry: it re-offers
+    // what was recorded, so the ticket opens without waiting for a recovery.
+    await tenantTable('rmm_alert_rules').insert(rule);
+    const retried = unwrap(await actions.runAction1AlertCheck(user, ctx));
+    expect(retried.opened).toBeGreaterThanOrEqual(1);
+    const ticketed = await tenantTable('rmm_alerts').where({ alert_id: recorded.alert_id }).first('ticket_id');
+    expect(ticketed.ticket_id, 'the recorded condition should have been ticketed on the retry').toBeTruthy();
+
+    await emulatorAction('endpoint-online', { endpointId: subject.id });
+    await runRmmAlertReconciliation({ knex: db }, { tenantId, integrationId: id, provider: 'action1' });
+    await emulatorAction('remove-endpoint', { endpointId: subject.id });
+  });
+
   it('acquires the reconciliation schedule from the signals and runs through the job handler', { timeout: TEST_TIMEOUT }, async () => {
     const id = await integrationId();
     const jobs = await import('@alga-psa/jobs/handlers/rmmAlertPollingHandlers');

@@ -862,5 +862,21 @@
     "featureIds": [
       "F078"
     ]
+  },
+  {
+    "id": "T103",
+    "description": "Against the emulator: a condition observed with no alert rule is recorded without a ticket, a second scheduled poll leaves it alone, and Check conditions now after the rule is added re-offers it and opens the ticket",
+    "implemented": true,
+    "featureIds": [
+      "F079"
+    ]
+  },
+  {
+    "id": "T104",
+    "description": "The shared pipeline re-evaluates the rules for a live alert with no ticket only when the caller re-offers it, still skips a redelivery that has an open ticket, and reconciliation reports tickets apart from conditions recorded without one",
+    "implemented": true,
+    "featureIds": [
+      "F079"
+    ]
   }
 ]

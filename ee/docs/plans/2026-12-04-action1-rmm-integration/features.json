@@ -647,5 +647,13 @@
     "prdRefs": [
       "Organization mapping"
     ]
+  },
+  {
+    "id": "F079",
+    "description": "A condition recorded while no alert rule matched it is not stuck: Check conditions now re-offers every outage whose alert has no ticket, so a rule added afterwards opens the ticket, and the result message separates tickets opened from conditions recorded without one and names the missing rule",
+    "implemented": true,
+    "prdRefs": [
+      "Alert tickets (phase 3)"
+    ]
   }
 ]

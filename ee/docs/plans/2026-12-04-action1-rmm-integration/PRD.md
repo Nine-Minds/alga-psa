@@ -112,7 +112,7 @@ and source URLs are in `SCRATCHPAD.md`.
 | Scheduled refresh | `rmm-device-sync` job, `RmmDeviceSyncSettings`, schedule reconciler | One `deviceSyncStrategy.ts`, two list entries |
 | Software inventory | `shared/rmm/softwareInventory.ts` (`syncAssetSoftwareList`), extracted by #4620 | Budgeted rotation |
 | Remote desktop | `RmmAssetDeviceActions.remoteControlTypes` / `remoteControlUrl`, `RemoteAccessButton`, `rmm:execute_command` gate | Start session, poll, validate URL |
-| Alert tickets (phase 3) | `reconcileConditionObservations` and the `rmm-alert-reconciliation` job, as UniFi uses them | Observation builder for four signals |
+| Alert tickets (phase 3) | `reconcileConditionObservations` and the `rmm-alert-reconciliation` job, as UniFi uses them | Observation builder for four signals; an opt-in re-offer of outages recorded with no ticket |
 | Provider registration | The hand-maintained lists the Xcitium PR touches | Mechanical; listed under Requirements |
 
 Not reusable: the Xcitium alert seam (`alertAdapter.ts`, `alertIngestion.ts`,
@@ -462,3 +462,6 @@ Phase 3:
 - Each enabled signal opens one ticket per endpoint through alert rules, and
   the ticket auto-resolves on recovery when the rule allows it.
 - A failed listing neither opens nor resolves anything.
+- A condition that no rule matches is recorded without a ticket, says so in
+  the on-demand check's result, and is re-offered by the next on-demand check
+  so a rule written afterwards still opens the ticket.

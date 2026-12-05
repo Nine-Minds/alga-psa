@@ -205,7 +205,15 @@ Rules that hold for all four:
   poll running.
 - **Check conditions now** runs one cycle immediately — the same cycle the
   schedule runs — so you can see what a signal finds without waiting a quarter
-  of an hour. It reports how many conditions it opened and resolved.
+  of an hour. It reports how many tickets it opened and resolved, and, apart
+  from those, how many conditions it recorded with no ticket.
+- A condition that no alert rule matches is recorded as an alert without a
+  ticket, exactly as it is for every other provider. Because a derived
+  condition does not fire again until it recovers and breaks anew, **Check
+  conditions now** is also the retry: it re-offers every outage whose alert
+  has no ticket, so writing the rule afterwards and running the check once
+  opens the tickets. The schedule deliberately does not re-offer — it would
+  re-walk the same unticketed conditions every 15 minutes forever.
 - Only mapped organizations are a scope. An endpoint in an unmapped
   organization never produces an observation, so it can never open or close
   anything.

@@ -316,10 +316,20 @@ export default function Action1IntegrationSettings(): React.JSX.Element {
                 signal work the moment they save it. */}
             <Button id="action1-check-alerts" size="sm" variant="outline" disabled={busy || !settings?.isActive}
               onClick={() => void perform(runAction1AlertCheck,
-                data => t('integrations.rmm.action1.alertsChecked', {
-                  defaultValue: 'Condition check complete: {{opened}} opened, {{resolved}} resolved.',
-                  opened: data.opened, resolved: data.resolved,
-                }))}>
+                data => [
+                  t('integrations.rmm.action1.alertsChecked', {
+                    defaultValue: 'Condition check complete: {{opened}} ticket(s) opened, {{resolved}} resolved.',
+                    opened: data.opened, resolved: data.resolved,
+                  }),
+                  // A condition with no matching rule opens nothing. Saying so
+                  // is the difference between "nothing is wrong" and "no rule
+                  // covers this yet"; running the check again after adding one
+                  // re-offers these conditions.
+                  data.recorded > 0 ? t('integrations.rmm.action1.alertsCheckedRecorded', {
+                    defaultValue: '{{recorded}} condition(s) were recorded without a ticket because no alert rule matched them. Add an alert rule below, then run this check again.',
+                    recorded: data.recorded,
+                  }) : '',
+                ].filter(Boolean).join(' '))}>
               <RefreshCw className="h-4 w-4 mr-2" aria-hidden="true" />{t('integrations.rmm.action1.checkAlerts', { defaultValue: 'Check conditions now' })}
             </Button>
           </div>

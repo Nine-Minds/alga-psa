@@ -71,7 +71,7 @@ beforeEach(() => {
   h.save.mockResolvedValue({ success: true, data: { saved: true } });
   h.update.mockResolvedValue({ success: true, data: { saved: true } });
   h.saveAlerts.mockResolvedValue({ success: true, data: { saved: true } });
-  h.checkAlerts.mockResolvedValue({ success: true, data: { opened: 2, resolved: 1, warnings: 0 } });
+  h.checkAlerts.mockResolvedValue({ success: true, data: { opened: 2, recorded: 0, resolved: 1, warnings: 0 } });
 });
 
 describe('Action1 settings', () => {
@@ -193,7 +193,15 @@ describe('Action1 settings', () => {
     await screen.findByText('Condition Alerts');
     fireEvent.click(screen.getByRole('button', { name: 'Check conditions now' }));
     await waitFor(() => expect(h.checkAlerts).toHaveBeenCalled());
-    expect(await screen.findByText('Condition check complete: 2 opened, 1 resolved.')).toBeInTheDocument();
+    expect(await screen.findByText('Condition check complete: 2 ticket(s) opened, 1 resolved.')).toBeInTheDocument();
+  });
+  it('names the missing alert rule when a condition is recorded without a ticket', async () => {
+    h.checkAlerts.mockResolvedValue({ success: true, data: { opened: 0, recorded: 13, resolved: 0, warnings: 0 } });
+    render(<Action1IntegrationSettings />);
+    await screen.findByText('Condition Alerts');
+    fireEvent.click(screen.getByRole('button', { name: 'Check conditions now' }));
+    expect(await screen.findByText(/13 condition\(s\) were recorded without a ticket because no alert rule matched them\./))
+      .toBeInTheDocument();
   });
   it('mounts the shared alert rules panel only for an active, configured integration', async () => {
     render(<Action1IntegrationSettings />);

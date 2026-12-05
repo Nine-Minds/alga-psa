@@ -1,19 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { locals, processRmmAlertEvent } = vi.hoisted(() => {
+const { locals, outcomes, processRmmAlertEvent } = vi.hoisted(() => {
   const locals = [{
     external_alert_id: 'datto-open-1',
     status: 'active',
     metadata: { __alga_ingest_source: 'reconciliation' },
   }];
+  /** What the pipeline reports back for a triggered event. */
+  const outcomes = { triggered: 'ticket_created' };
   const processRmmAlertEvent = vi.fn(async (_ctx: any, event: any) => {
     if (event.kind === 'reset') {
       const alert = locals.find((row) => row.external_alert_id === event.externalAlertId);
       if (alert) alert.status = 'resolved';
+      return { outcome: 'resolved', warnings: [] };
     }
-    return { outcome: 'resolved', warnings: [] };
+    return { outcome: outcomes.triggered, warnings: [] };
   });
-  return { locals, processRmmAlertEvent };
+  return { locals, outcomes, processRmmAlertEvent };
 });
 vi.mock('./processRmmAlertEvent', () => ({ processRmmAlertEvent }));
 vi.mock('@alga-psa/db', () => ({
@@ -35,6 +38,7 @@ describe('active alert snapshot held IDs', () => {
   beforeEach(() => {
     processRmmAlertEvent.mockClear();
     locals[0].status = 'active';
+    outcomes.triggered = 'ticket_created';
   });
 
   it('keeps a held native-feed alert open when its site is unmapped or muted', async () => {
@@ -66,5 +70,49 @@ describe('active alert snapshot held IDs', () => {
       expect.objectContaining({ kind: 'reset', externalAlertId: 'datto-open-1' }),
     );
     expect(locals[0].status).toBe('resolved');
+  });
+});
+
+describe('reconciliation outcome counts', () => {
+  const triggered = (id: string) => ({
+    tenantId: 'tenant-a', integrationId: 'integration-a', provider: 'counts-test',
+    kind: 'triggered', externalAlertId: id, severity: 'major', occurredAt: '2026-12-05T00:00:00.000Z', raw: {},
+  });
+  const fetchArgs: Array<Record<string, unknown>> = [];
+
+  beforeEach(() => {
+    processRmmAlertEvent.mockClear();
+    fetchArgs.length = 0;
+    locals[0].status = 'active';
+    registerRmmAlertFetcher('counts-test', {
+      async fetchActiveAlerts() { return []; },
+      async fetchActiveAlertSnapshot(args: any) {
+        fetchArgs.push(args);
+        return { events: [triggered('counts-1'), triggered('counts-2')] as any, heldExternalAlertIds: [] };
+      },
+    });
+  });
+
+  it('counts the alerts a rule ticketed', async () => {
+    outcomes.triggered = 'ticket_created';
+    const result = await runRmmAlertReconciliation(
+      { knex: {} as any },
+      { tenantId: 'tenant-a', integrationId: 'integration-a', provider: 'counts-test' },
+    );
+    expect(result).toMatchObject({ ingested: 2, ticketed: 2, recordedWithoutTicket: 0 });
+    expect(fetchArgs[0]).toMatchObject({ retryUnticketed: false });
+  });
+
+  it('counts an alert no rule ticketed apart, and carries the retry to both seams', async () => {
+    outcomes.triggered = 'recorded_only';
+    const result = await runRmmAlertReconciliation(
+      { knex: {} as any },
+      { tenantId: 'tenant-a', integrationId: 'integration-a', provider: 'counts-test', retryUnticketed: true },
+    );
+    expect(result).toMatchObject({ ingested: 2, ticketed: 0, recordedWithoutTicket: 2 });
+    // The fetcher needs it to re-offer; the pipeline needs it to stop treating
+    // the live row as a settled redelivery.
+    expect(fetchArgs[0]).toMatchObject({ retryUnticketed: true });
+    expect(processRmmAlertEvent.mock.calls[0][2]).toMatchObject({ reprocessSuppressed: true, retryUnticketed: true });
   });
 });

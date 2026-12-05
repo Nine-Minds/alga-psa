@@ -24,15 +24,26 @@ export interface RmmActiveAlertSnapshot {
   heldExternalAlertIds: string[];
 }
 
+export interface RmmActiveAlertFetchArgs {
+  tenantId: string;
+  integrationId: string;
+  /**
+   * Set for a check a person asked for. A fetcher that derives its alerts from
+   * observed conditions re-offers the outages it already recorded without a
+   * ticket, so an alert rule added afterwards can still ticket them.
+   */
+  retryUnticketed?: boolean;
+}
+
 export interface RmmActiveAlertFetcher {
   /** Returns every currently-active alert in the RMM as a triggered event. */
-  fetchActiveAlerts(args: { tenantId: string; integrationId: string }): Promise<NormalizedRmmAlertEvent[]>;
+  fetchActiveAlerts(args: RmmActiveAlertFetchArgs): Promise<NormalizedRmmAlertEvent[]>;
   /**
    * Optional richer form for fetchers that filter what they ingest. When
    * present, reconciliation uses it instead of fetchActiveAlerts so filtered
    * alerts still count as active for stale detection.
    */
-  fetchActiveAlertSnapshot?(args: { tenantId: string; integrationId: string }): Promise<RmmActiveAlertSnapshot>;
+  fetchActiveAlertSnapshot?(args: RmmActiveAlertFetchArgs): Promise<RmmActiveAlertSnapshot>;
 }
 
 const fetchers = new Map<string, RmmActiveAlertFetcher>();
@@ -49,6 +60,10 @@ export interface ReconciliationResult {
   skipped: boolean;
   remoteActive: number;
   ingested: number;
+  /** Ingested alerts a rule turned into a ticket, new or appended to an open one. */
+  ticketed: number;
+  /** Ingested alerts no ticket-creating rule matched. */
+  recordedWithoutTicket: number;
   resetsSynthesized: number;
   warnings: string[];
 }
@@ -64,24 +79,34 @@ export interface ReconciliationResult {
  *    resets — catching missed reset webhooks, the main source of stale
  *    tickets. Alerts the fetcher held back from ingestion still count as
  *    active here: filtered out is not the same as cleared.
+ *
+ * `retryUnticketed` additionally re-offers alerts the pipeline recorded
+ * without a ticket, so a rule added after the fact still opens one. Callers
+ * pass it for a check a person asked for, not for every poll.
  */
 export async function runRmmAlertReconciliation(
   ctx: RmmAlertProcessingContext,
-  args: { tenantId: string; integrationId: string; provider: string }
+  args: { tenantId: string; integrationId: string; provider: string; retryUnticketed?: boolean }
 ): Promise<ReconciliationResult> {
   const warnings: string[] = [];
   const fetcher = getRmmAlertFetcher(args.provider);
   if (!fetcher) {
-    return { skipped: true, remoteActive: 0, ingested: 0, resetsSynthesized: 0, warnings };
+    return { skipped: true, remoteActive: 0, ingested: 0, ticketed: 0, recordedWithoutTicket: 0, resetsSynthesized: 0, warnings };
   }
 
-  const fetchArgs = { tenantId: args.tenantId, integrationId: args.integrationId };
+  const fetchArgs = {
+    tenantId: args.tenantId,
+    integrationId: args.integrationId,
+    retryUnticketed: args.retryUnticketed === true,
+  };
   const snapshot: RmmActiveAlertSnapshot = fetcher.fetchActiveAlertSnapshot
     ? await fetcher.fetchActiveAlertSnapshot(fetchArgs)
     : { events: await fetcher.fetchActiveAlerts(fetchArgs), heldExternalAlertIds: [] };
   const remote = snapshot.events;
 
   let ingested = 0;
+  let ticketed = 0;
+  let recordedWithoutTicket = 0;
   for (const event of remote) {
     const stamped: NormalizedRmmAlertEvent = {
       ...event,
@@ -89,7 +114,10 @@ export async function runRmmAlertReconciliation(
     };
     // One bad alert must not abort the cycle for every alert behind it.
     try {
-      const result = await processRmmAlertEvent(ctx, stamped, { reprocessSuppressed: true });
+      const result = await processRmmAlertEvent(ctx, stamped, {
+        reprocessSuppressed: true,
+        retryUnticketed: args.retryUnticketed === true,
+      });
       if (stamped.raw.__alga_condition_lifecycle === true && stamped.raw.transitionId && result.outcome !== 'deferred') {
         await acknowledgeConditionTransition(ctx, {
           tenantId: args.tenantId, integrationId: args.integrationId, transitionId: String(stamped.raw.transitionId),
@@ -97,6 +125,8 @@ export async function runRmmAlertReconciliation(
       }
       warnings.push(...result.warnings);
       if (result.outcome !== 'skipped' && result.outcome !== 'deferred') ingested += 1;
+      if (result.outcome === 'ticket_created' || result.outcome === 'occurrence_appended') ticketed += 1;
+      if (result.outcome === 'recorded_only') recordedWithoutTicket += 1;
     } catch (error) {
       warnings.push(`Failed to ingest alert ${event.externalAlertId}: ${errorMessage(error)}`);
     }
@@ -157,7 +187,15 @@ export async function runRmmAlertReconciliation(
     }
   }
 
-  return { skipped: false, remoteActive: remote.length, ingested, resetsSynthesized, warnings };
+  return {
+    skipped: false,
+    remoteActive: remote.length,
+    ingested,
+    ticketed,
+    recordedWithoutTicket,
+    resetsSynthesized,
+    warnings,
+  };
 }
 
 function errorMessage(error: unknown): string {

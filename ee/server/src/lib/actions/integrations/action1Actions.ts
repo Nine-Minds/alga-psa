@@ -119,7 +119,9 @@ export const updateAction1AlertSettings = action('update', async (_user, tenant,
  * One reconciliation cycle on demand. The derived schedule runs every fifteen
  * minutes, which is right for steady state and useless as feedback: an admin
  * who has just enabled a signal needs to see whether it finds anything. Same
- * cycle the job runs, so it opens and resolves exactly what the schedule would.
+ * cycle the job runs, so it opens and resolves exactly what the schedule would
+ * — plus the re-offer of outages recorded without a ticket, which makes this
+ * the retry an admin reaches for after writing their first alert rule.
  */
 export const runAction1AlertCheck = action('update', async (_user, tenant) => {
   const { knex } = await createTenantKnex();
@@ -141,9 +143,14 @@ export const runAction1AlertCheck = action('update', async (_user, tenant) => {
   alerts.registerRmmAlertFetcher(ACTION1_PROVIDER, action1AlertFetcher);
   const result = await alerts.runRmmAlertReconciliation(
     { knex, deps: buildRmmAlertPipelineDeps() },
-    { tenantId: tenant, integrationId: integration.integration_id, provider: ACTION1_PROVIDER },
+    { tenantId: tenant, integrationId: integration.integration_id, provider: ACTION1_PROVIDER, retryUnticketed: true },
   );
-  return { opened: result.ingested, resolved: result.resetsSynthesized, warnings: result.warnings.length };
+  return {
+    opened: result.ticketed,
+    recorded: result.recordedWithoutTicket,
+    resolved: result.resetsSynthesized,
+    warnings: result.warnings.length,
+  };
 });
 
 export const saveAction1Configuration = action('update', async (_user, tenant, input: { region: string; clientId?: string; clientSecret?: string }) => {

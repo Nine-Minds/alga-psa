@@ -313,13 +313,20 @@ describe('Action1 on-demand condition check', () => {
     settings: { action1: { alerts: { ENDPOINT_OFFLINE: { enabled, graceMinutes: 0 } } } },
   });
 
-  it('runs one reconciliation cycle and reports what it opened and resolved', async () => {
+  it('counts the tickets it opened, not the conditions it recorded', async () => {
     h.existing = withSignal(true);
-    h.reconcileAlerts.mockResolvedValue({ ingested: 2, resetsSynthesized: 1, warnings: [], remoteActive: 2 });
-    expect(await invoke(runAction1AlertCheck)).toEqual({ success: true, data: { opened: 2, resolved: 1, warnings: 0 } });
+    // Three conditions ingested, two of them with no rule to ticket them.
+    h.reconcileAlerts.mockResolvedValue({
+      ingested: 3, ticketed: 1, recordedWithoutTicket: 2, resetsSynthesized: 1, warnings: [], remoteActive: 3,
+    });
+    expect(await invoke(runAction1AlertCheck)).toEqual({
+      success: true, data: { opened: 1, recorded: 2, resolved: 1, warnings: 0 },
+    });
     expect(h.registerFetcher).toHaveBeenCalledWith('action1', expect.anything());
+    // The retry is what makes this the admin's way out of a condition that was
+    // recorded before any rule existed.
     expect(h.reconcileAlerts).toHaveBeenCalledWith(expect.anything(), {
-      tenantId: 'tenant-a', integrationId: 'integration-1', provider: 'action1',
+      tenantId: 'tenant-a', integrationId: 'integration-1', provider: 'action1', retryUnticketed: true,
     });
   });
   it('refuses before the connection has been tested', async () => {

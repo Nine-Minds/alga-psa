@@ -17,6 +17,7 @@
 import type {
   NormalizedRmmAlertEvent,
   NormalizedRmmAlertSeverity,
+  RmmActiveAlertFetchArgs,
   RmmActiveAlertFetcher,
   RmmActiveAlertSnapshot,
 } from '@alga-psa/shared/rmm/alerts';
@@ -202,10 +203,8 @@ export function createAction1AlertFetcher(overrides: Partial<Action1AlertFetcher
   const fetchSnapshot = async ({
     tenantId,
     integrationId,
-  }: {
-    tenantId: string;
-    integrationId: string;
-  }): Promise<RmmActiveAlertSnapshot> => {
+    retryUnticketed,
+  }: RmmActiveAlertFetchArgs): Promise<RmmActiveAlertSnapshot> => {
     const knex = await deps.getKnex();
     const db = tenantDb(knex, tenantId);
     const rows: Array<{ external_organization_id: string; external_organization_name: string | null }> = await db
@@ -301,6 +300,9 @@ export function createAction1AlertFetcher(overrides: Partial<Action1AlertFetcher
         failedScopes,
         scopeObservationTimes,
         graceMs: signalGraceMs,
+        // An outage already recorded without a ticket is re-offered only for a
+        // check a person asked for; the schedule would do it every 15 minutes.
+        reofferUnticketed: retryUnticketed === true,
         maxEvidenceGapMs: Math.max(MIN_EVIDENCE_GAP_MS, signalGraceMs * 2, settings.alertPollingIntervalMinutes * 120_000),
         now: new Date(observedAt),
       });
