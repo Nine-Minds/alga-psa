@@ -1,0 +1,8 @@
+[
+  {"id": "T001", "description": "DB: revise a sent quote with a live link, delete the v2 draft: v2 gone, v1 back to sent, link resolves ok, revision_discarded activity recorded, v1 can be revised again (packages/billing/src/services/quoteAccessLinks.db.test.ts)", "implemented": true, "featureIds": ["F002", "F003", "F005", "F007"]},
+  {"id": "T002", "description": "DB: legacy supersession without previous_status reinstates from decision timestamps (accepted)", "implemented": true, "featureIds": ["F004"]},
+  {"id": "T003", "description": "DB: a duplicated draft deletes", "implemented": true, "featureIds": ["F002"]},
+  {"id": "T004", "description": "Unit: deletion config excludes the full draft-local activity list (packages/core/src/config/deletion/index.test.ts)", "implemented": true, "featureIds": ["F001", "F002"]},
+  {"id": "T005", "description": "Unit: superseded -> revisable allowed only with system + discardedRevisionQuoteId, and emits no event (shared/lib/quotes/quoteLifecycleEvents.test.ts)", "implemented": true, "featureIds": ["F005", "F006"]},
+  {"id": "T006", "description": "Unit: Quote.delete calls reinstatement only for a revision, with the acting user (packages/billing/tests/quote/quoteModelDelete.test.ts)", "implemented": true, "featureIds": ["F003", "F008"]}
+]

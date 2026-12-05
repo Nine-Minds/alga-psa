@@ -10,6 +10,7 @@ import { canTransitionQuoteStatus } from '../schemas/quoteSchemas';
 import { recalculateQuoteFinancials } from '../services/quoteCalculationService';
 import { prepareQuoteTermsForDb } from '../lib/quoteTermsContent';
 import { revoke as revokeQuoteAccessLinks } from '../services/quoteAccessLinks';
+import { reinstateVersionSupersededBy } from '../services/quoteRevisionDiscard';
 
 function formatDisplayQuoteNumber(quote: Pick<IQuote, 'quote_number' | 'quote_id' | 'version'>): string {
   const baseNumber = quote.quote_number ?? `Draft ${quote.quote_id}`;
@@ -378,7 +379,8 @@ const Quote = {
   async delete(
     knexOrTrx: Knex,
     tenant: string,
-    quoteId: string
+    quoteId: string,
+    performedBy?: string | null
   ) {
     if (!tenant) {
       throw new Error('Tenant context is required for deleting quote');
@@ -386,6 +388,10 @@ const Quote = {
 
     return deleteEntityWithValidation('quote', quoteId, knexOrTrx, tenant, async (trx, tenantId) => {
       const db = tenantDb(trx, tenantId);
+      const deleted = await db.table<IQuote>('quotes')
+        .select('quote_id', 'version', 'parent_quote_id')
+        .where({ quote_id: quoteId })
+        .first();
       // FK CASCADE doesn't reach quote_activities while it's a Citus-local table; delete explicitly.
       await db.table('quote_activities')
         .where({ quote_id: quoteId })
@@ -397,6 +403,11 @@ const Quote = {
       await db.table('quotes')
         .where({ quote_id: quoteId })
         .del();
+      // Only drafts reach this point (deletion validation refuses any other
+      // status), so a deleted revision is a discarded one.
+      if (deleted?.parent_quote_id) {
+        await reinstateVersionSupersededBy(trx, tenantId, deleted, performedBy);
+      }
     });
   },
 

@@ -365,7 +365,7 @@ export class QuoteService extends BaseService<IQuote> {
     const { knex } = await this.getKnex();
 
     const result = await withTransaction(knex, async (trx) => {
-      return Quote.delete(trx, context.tenant, id);
+      return Quote.delete(trx, context.tenant, id, context.userId);
     }).catch(throwQuoteApiError);
 
     if (!result.deleted) {

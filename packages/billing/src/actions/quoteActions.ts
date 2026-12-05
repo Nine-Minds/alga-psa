@@ -1147,7 +1147,7 @@ export const deleteQuote = withAuth(async (
     quoteId,
     'Permission denied: Cannot delete quote'
   );
-  return await Quote.delete(knex, tenant, quoteId);
+  return await Quote.delete(knex, tenant, quoteId, getActorUserId(user));
   });
 });
 

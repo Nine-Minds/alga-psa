@@ -3,11 +3,12 @@ import {
   buildWorkflowPayload,
 } from '@alga-psa/event-schemas';
 import { QUOTE_ALLOWED_STATUS_TRANSITIONS } from './quoteStatusTransitions';
-import type {
-  IQuote,
-  IQuoteActivity,
-  QuoteStatus,
-  WorkflowActor,
+import {
+  REVISABLE_QUOTE_STATUSES,
+  type IQuote,
+  type IQuoteActivity,
+  type QuoteStatus,
+  type WorkflowActor,
 } from '@alga-psa/types';
 import { registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { v5 as uuidv5 } from 'uuid';
@@ -47,6 +48,10 @@ export function quoteLifecycleEventFor(
   details: { system?: boolean } = {}
 ): QuoteLifecycleEventType | null {
   if (!before || !after || before === after) return null;
+  // Leaving `superseded` only happens when the revision that superseded the
+  // quote is discarded: the version is reinstated as it was, not re-sent or
+  // re-accepted, so it must not replay that status's lifecycle event.
+  if (before === 'superseded') return null;
   if (before === 'converted' && after === 'accepted') {
     return details.system ? 'QUOTE_CONVERSION_REVERTED' : null;
   }
@@ -184,6 +189,8 @@ export interface QuoteLifecycleOptions {
     releasedInvoiceId?: string;
     supersededByQuoteId?: string;
     nextVersion?: number;
+    /** The draft revision whose deletion reinstates this superseded version. */
+    discardedRevisionQuoteId?: string;
     salesOrderId?: string;
   };
   workflowRunId?: string;
@@ -209,9 +216,17 @@ export function assertQuoteLifecycleTransition(
     options.system &&
     to === 'superseded' &&
     options.details?.supersededByQuoteId &&
-    ['sent', 'rejected', 'expired', 'cancelled', 'accepted'].includes(
-      before.status ?? ''
-    )
+    !!before.status &&
+    REVISABLE_QUOTE_STATUSES.includes(before.status)
+  )
+    return;
+  // The mirror of supersession: when the draft revision is deleted, the
+  // version it superseded goes back to the status it was revised from.
+  if (
+    options.system &&
+    before.status === 'superseded' &&
+    options.details?.discardedRevisionQuoteId &&
+    REVISABLE_QUOTE_STATUSES.includes(to)
   )
     return;
   if (

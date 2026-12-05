@@ -1,0 +1,10 @@
+[
+  {"id": "F001", "description": "Origin activity types (created, created_revision, duplicated, created_from_quote) and updated are defined once in @alga-psa/types as QUOTE_ORIGIN_ACTIVITY_TYPES / QUOTE_DRAFT_LOCAL_ACTIVITY_TYPES", "implemented": true, "prdRefs": ["FR1"]},
+  {"id": "F002", "description": "Quote deletion guard ignores every draft-local activity type, so revised, duplicated and template drafts are deletable", "implemented": true, "prdRefs": ["FR1"]},
+  {"id": "F003", "description": "Quote.delete reinstates the superseded predecessor when the deleted draft is a revision, in the same transaction", "implemented": true, "prdRefs": ["FR2", "FR3"]},
+  {"id": "F004", "description": "Restored status comes from the supersession's previous_status, else from the latest decision timestamp for pre-2026-10-27 rows", "implemented": true, "prdRefs": ["FR4"]},
+  {"id": "F005", "description": "Lifecycle rules allow superseded -> revisable status only as a system transition naming the discarded revision; it writes a revision_discarded activity", "implemented": true, "prdRefs": ["FR5"]},
+  {"id": "F006", "description": "Transitions out of superseded emit no quote lifecycle event", "implemented": true, "prdRefs": ["FR6"]},
+  {"id": "F007", "description": "Access links revoked for supersession are restored on reinstatement; other revocations stay", "implemented": true, "prdRefs": ["FR7"]},
+  {"id": "F008", "description": "deleteQuote server action and QuoteService.delete pass the acting user to Quote.delete", "implemented": true, "prdRefs": ["FR8"]}
+]

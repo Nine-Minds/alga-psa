@@ -398,7 +398,7 @@ describe('deletion configs', () => {
     expect(DELETION_CONFIGS.asset.dependencies).toEqual([]);
   });
 
-  it('quote activity dependency ignores created/updated rows so edited drafts stay deletable', async () => {
+  it('quote activity dependency ignores origin and edit rows so revised, duplicated and edited drafts stay deletable', async () => {
     const dep = DELETION_CONFIGS.quote.dependencies.find((d) => d.type === 'quote_activity');
     const { trx, builder } = makeTrx();
 
@@ -409,7 +409,11 @@ describe('deletion configs', () => {
     expect(trx).toHaveBeenCalledWith('quote_activities');
     expect(builder.where).toHaveBeenNthCalledWith(1, 'quote_activities.tenant', 'tenant-1');
     expect(builder.where).toHaveBeenNthCalledWith(2, { quote_id: 'quote-1' });
-    expect(builder.whereNotIn).toHaveBeenCalledWith('activity_type', ['created', 'updated']);
+    // A v2 revision is born with 'created_revision' and a copy with
+    // 'duplicated'; listing only 'created' made every one undeletable.
+    expect(builder.whereNotIn).toHaveBeenCalledWith('activity_type', [
+      'created', 'created_revision', 'duplicated', 'created_from_quote', 'updated',
+    ]);
   });
 });
 

@@ -114,6 +114,69 @@ describe('quote access links (real DB)', () => {
     expect(row.revoked_reason).toBe('superseded');
   });
 
+  it('deleting the draft revision reinstates the version it superseded, links and all', async () => {
+    const quote = await createQuote(tenantA);
+    const { token } = await mint(db, tenantA, { quote, recipient });
+    const revision = await db.transaction((trx) => Quote.createRevision(trx, tenantA, quote.quote_id, null));
+    expect(revision.version).toBe(2);
+
+    // The revision is born with a `created_revision` activity; that must not
+    // block the delete the way real business history does.
+    const result = await Quote.delete(db, tenantA, revision.quote_id);
+    expect(result).toMatchObject({ deleted: true });
+    expect(await db('quotes').where({ tenant: tenantA, quote_id: revision.quote_id }).first()).toBeUndefined();
+
+    const reinstated = await db('quotes').where({ tenant: tenantA, quote_id: quote.quote_id }).first();
+    expect(reinstated.status).toBe('sent');
+    expect((await resolve(token, {}, db)).status).toBe('ok');
+
+    const discard = await db('quote_activities')
+      .where({ tenant: tenantA, quote_id: quote.quote_id, activity_type: 'revision_discarded' })
+      .first();
+    expect(discard.metadata).toMatchObject({
+      previous_status: 'superseded',
+      next_status: 'sent',
+      discardedRevisionQuoteId: revision.quote_id,
+    });
+
+    // The family has a current version again, so it can be revised again.
+    const again = await db.transaction((trx) => Quote.createRevision(trx, tenantA, quote.quote_id, null));
+    expect(again.version).toBe(2);
+    expect(await resolve(token, {}, db)).toEqual({ status: 'superseded' });
+  });
+
+  it('reinstates from decision timestamps when the supersession predates previous_status', async () => {
+    const quote = await createQuote(tenantA, {
+      status: 'superseded',
+      sent_at: '2026-09-01T00:00:00Z',
+      accepted_at: '2026-09-02T00:00:00Z',
+    });
+    const [revision] = await db('quotes')
+      .insert({
+        tenant: tenantA, title: 'Links test', status: 'draft', version: 2,
+        parent_quote_id: quote.quote_id, quote_number: quote.quote_number,
+      })
+      .returning('*');
+    await db('quote_activities').insert([
+      { tenant: tenantA, quote_id: quote.quote_id, activity_type: 'superseded',
+        description: 'Quote superseded by version 2', metadata: { next_version: 2, revised_quote_id: revision.quote_id } },
+      { tenant: tenantA, quote_id: revision.quote_id, activity_type: 'created_revision',
+        description: 'Quote revision created from version 1', metadata: { source_quote_id: quote.quote_id } },
+    ]);
+
+    expect(await Quote.delete(db, tenantA, revision.quote_id)).toMatchObject({ deleted: true });
+    expect((await db('quotes').where({ tenant: tenantA, quote_id: quote.quote_id }).first()).status).toBe('accepted');
+  });
+
+  it('deletes a duplicated draft', async () => {
+    const quote = await createQuote(tenantA, { status: 'draft' });
+    await db('quote_activities').insert({
+      tenant: tenantA, quote_id: quote.quote_id, activity_type: 'duplicated',
+      description: 'Quote duplicated', metadata: {},
+    });
+    expect(await Quote.delete(db, tenantA, quote.quote_id)).toMatchObject({ deleted: true });
+  });
+
   it('cancelling a quote revokes its links', async () => {
     const quote = await createQuote(tenantA);
     const { token } = await mint(db, tenantA, { quote, recipient });

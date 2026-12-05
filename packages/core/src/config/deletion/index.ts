@@ -1,5 +1,5 @@
 import { predicateReferencesValue, type PredicateNode } from '@alga-psa/predicates';
-import type { EntityDeletionConfig } from '@alga-psa/types';
+import { QUOTE_DRAFT_LOCAL_ACTIVITY_TYPES, type EntityDeletionConfig } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { isCapabilityServed } from '../../lib/capability';
 import { countLiveCoManagedSeatArrangementsForClient } from './seatArrangementClientGuard';
@@ -833,11 +833,14 @@ export const DELETION_CONFIGS: Record<string, EntityDeletionConfig> = {
         table: 'quote_activities',
         label: 'quote activity',
         countQuery: async (trx, options) => {
-          // Every save writes an 'updated' row; only real history (sent, status
-          // changes, conversions...) should block a hard delete of a draft.
+          // Every quote row is born with one origin activity (created, revision,
+          // duplicate, template-from-quote) and every save writes 'updated'.
+          // Only real history (sent, status changes, conversions...) should
+          // block a hard delete. Listing only 'created' here made every v2+
+          // revision and every duplicate undeletable.
           const query = tenantScopedTable(trx, options.tenant, 'quote_activities')
             .where({ quote_id: options.entityId })
-            .whereNotIn('activity_type', ['created', 'updated']);
+            .whereNotIn('activity_type', [...QUOTE_DRAFT_LOCAL_ACTIVITY_TYPES]);
 
           const quote = await tenantScopedTable(trx, options.tenant, 'quotes')
             .select('status')

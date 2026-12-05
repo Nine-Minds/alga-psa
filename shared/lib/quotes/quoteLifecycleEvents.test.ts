@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn(async () => {}) }));
 import { QUOTE_ALLOWED_STATUS_TRANSITIONS } from './quoteStatusTransitions';
-import { quoteLifecycleEventFor } from './quoteLifecycleEvents';
+import { assertQuoteLifecycleTransition, quoteLifecycleEventFor } from './quoteLifecycleEvents';
 
 describe('quote lifecycle transition classification', () => {
   it('classifies every allowed status transition and suppresses unchanged statuses', () => {
@@ -25,6 +25,20 @@ describe('quote lifecycle transition classification', () => {
     expect(quoteLifecycleEventFor('converted', 'accepted', { system: true })).toBe('QUOTE_CONVERSION_REVERTED');
     expect(quoteLifecycleEventFor('accepted', 'superseded')).toBe('QUOTE_SUPERSEDED');
     expect(quoteLifecycleEventFor(null, 'sent')).toBeNull();
+  });
+
+  it('reinstates a superseded version only as the system discard of its revision, without replaying events', () => {
+    const superseded = { quote_id: 'q1', status: 'superseded', is_template: false } as any;
+    const discard = { system: true, details: { discardedRevisionQuoteId: 'q2' } };
+
+    for (const to of ['sent', 'accepted', 'rejected', 'expired', 'cancelled'] as const) {
+      expect(() => assertQuoteLifecycleTransition(superseded, to, discard)).not.toThrow();
+      // Reinstating is not a new send or acceptance; workflows must not fire again.
+      expect(quoteLifecycleEventFor('superseded', to, discard)).toBeNull();
+    }
+    expect(() => assertQuoteLifecycleTransition(superseded, 'draft', discard)).toThrow(/Invalid quote status transition/);
+    expect(() => assertQuoteLifecycleTransition(superseded, 'sent', { system: true })).toThrow(/Invalid quote status transition/);
+    expect(() => assertQuoteLifecycleTransition(superseded, 'sent', { details: discard.details })).toThrow(/Invalid quote status transition/);
   });
 });
 

@@ -322,4 +322,26 @@ export async function revoke(
   return Number(count);
 }
 
-export const QuoteAccessLinks = { mint, resolve, revoke };
+/**
+ * Undo a supersession revoke when the revision that superseded the quote is
+ * discarded. A quote is superseded at most once at a time (the status is
+ * terminal until reinstated, and reinstating restores these links), so every
+ * link still carrying the `superseded` reason was live at that supersession.
+ * Links revoked for any other reason stay revoked.
+ */
+export async function restoreSuperseded(
+  knexOrTrx: Knex | Knex.Transaction,
+  tenant: string,
+  quoteId: string
+): Promise<number> {
+  if (!tenant) {
+    throw new Error('Tenant context is required for restoring quote access links');
+  }
+  const count = await links(knexOrTrx, tenant)
+    .where({ quote_id: quoteId, revoked_reason: 'superseded' })
+    .whereNotNull('revoked_at')
+    .update({ revoked_at: null, revoked_reason: null } as any);
+  return Number(count);
+}
+
+export const QuoteAccessLinks = { mint, resolve, revoke, restoreSuperseded };

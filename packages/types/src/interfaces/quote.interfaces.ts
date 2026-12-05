@@ -24,6 +24,28 @@ export const REVISABLE_QUOTE_STATUSES: ReadonlyArray<QuoteStatus> = [
   'accepted',
 ] as const;
 
+/**
+ * `quote_activities.activity_type` values that record how a quote row came
+ * into existence: a fresh create, a revision of an earlier version, a
+ * duplicate, or a template made from a quote. Every new quote row gets one.
+ */
+export const QUOTE_ORIGIN_ACTIVITY_TYPES = [
+  'created',
+  'created_revision',
+  'duplicated',
+  'created_from_quote',
+] as const;
+
+/**
+ * Activity types that describe a draft's own making and editing rather than
+ * business history that must outlive it. They never block a hard delete; the
+ * delete removes them with the quote.
+ */
+export const QUOTE_DRAFT_LOCAL_ACTIVITY_TYPES: ReadonlyArray<string> = [
+  ...QUOTE_ORIGIN_ACTIVITY_TYPES,
+  'updated',
+];
+
 export interface IQuoteItem extends TenantEntity {
   quote_item_id: string;
   quote_id: string;
