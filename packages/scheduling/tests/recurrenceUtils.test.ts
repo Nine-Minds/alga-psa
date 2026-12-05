@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { generateOccurrences, applyTimeToDate } from '@alga-psa/shared/utils/recurrenceUtils';
+import { generateOccurrences, applyTimeToDate, rescheduleScheduleSeries } from '@alga-psa/shared/utils/recurrenceUtils';
 import type { IScheduleEntry, IRecurrencePattern } from '@alga-psa/types';
 
 /**
@@ -662,6 +662,23 @@ describe('time-zone anchored series', () => {
       '2026-11-05',
       '2027-01-07',
     ]);
+  });
+
+  it('moves a legacy exclusion across UTC midnight without excluding the next slot', () => {
+    const first = new Date('2027-03-10T00:30:00Z');
+    const original = {
+      scheduled_start: first,
+      is_all_day: false,
+      recurrence_pattern: makePattern({
+        startDate: first, count: 3, timeZone: 'America/New_York',
+        exceptions: [new Date('2027-03-11T00:00:00Z')],
+      }),
+    };
+    const movedStart = new Date('2027-03-09T23:30:00Z');
+    const moved = rescheduleScheduleSeries(original, first, { ...original, scheduled_start: movedStart });
+    expect(generateOccurrences(
+      { ...original, ...moved }, movedStart, new Date('2027-03-12T00:00:00Z'), { includeMaster: true },
+    )).toEqual([movedStart, new Date('2027-03-11T23:30:00Z')]);
   });
 
   it('clamps an unbounded zoned series to the requested window', () => {

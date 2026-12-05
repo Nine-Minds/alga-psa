@@ -143,6 +143,7 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     workType?: string;
     workId?: string;
     pattern?: IRecurrencePattern;
+    title?: string;
   } = {}) {
     const owner = options.owner ?? tenant;
     const start = options.start === undefined ? START : options.start;
@@ -150,7 +151,7 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     await table('schedule_entries', owner).insert({
       tenant: owner,
       entry_id: entryId,
-      title: 'Confirm VPN access',
+      title: options.title ?? 'Confirm VPN access',
       scheduled_start: start,
       scheduled_end: start && shift(start, options.allDay ? 1440 : 60),
       status: options.status ?? 'scheduled',
@@ -188,6 +189,7 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
   it('T002 persists both bell items per assignee with ticket routing, metadata and localized messages', async () => {
     const french = await recipient();
     await grantRead('ticket');
+    await grantRead('interaction');
     await table('tenant_settings').insert({ tenant, settings: { timezone: 'Europe/Paris' } });
     await table('user_preferences').insert({ tenant, user_id: french, setting_name: 'locale', setting_value: JSON.stringify('fr') });
     await setScheduleReminderLeadMinutes(db, tenant, user, [15, 0]);
@@ -256,6 +258,7 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
   });
 
   it('T004 reads the interaction edit, reassignment, closure, deletion and missing work without events', async () => {
+    await grantRead('interaction');
     const moved = await interactionFixture();
     const otherUser = await recipient();
     const newStart = shift(START, 180);
@@ -315,6 +318,40 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
       });
     }
     expect((await ledgers()).map((row) => [row.entry_id, row.occurrence_start])).toEqual([[entryId, START], [entryId, week(3)]]);
+  });
+
+  it.each([IEditScope.ALL, IEditScope.FUTURE])('keeps a deleted slot cancelled after a %s reschedule across DST', async (scope) => {
+    // The deleted March 13 and following March 14 evening share a UTC date.
+    const starts = [
+      new Date('2027-03-12T00:30:00Z'),
+      new Date('2027-03-13T00:30:00Z'),
+      new Date('2027-03-14T00:30:00Z'),
+      new Date('2027-03-14T23:30:00Z'),
+    ];
+    const [first, second, deleted, last] = starts;
+    const pattern = await importNewYorkRecurrence('FREQ=DAILY;COUNT=4', first);
+    const entryId = await entry({ start: first, pattern });
+    await setScheduleReminderLeadMinutes(db, tenant, user, [0]);
+    await ScheduleEntry.delete(db, tenant, `${entryId}_${deleted.getTime()}`, IEditScope.SINGLE);
+
+    // The editor sends its recurrence pattern even when only the start time moved.
+    const split = scope === IEditScope.FUTURE;
+    const edited = split ? second : last;
+    const moved = await ScheduleEntry.update(db, tenant, `${entryId}_${edited.getTime()}`, {
+      scheduled_start: shift(edited, 60), scheduled_end: shift(edited, 120), recurrence_pattern: pattern,
+    }, scope);
+    const expected = [split ? first : shift(first, 60), shift(second, 60), shift(last, 60)];
+    const schedule = await ScheduleEntry.getAll(db, tenant, first, shift(last, 61));
+    expect(schedule.map((row) => row.scheduled_start)).toEqual(expected);
+    for (const start of starts) {
+      await scan(start);
+      await scan(shift(start, 60));
+    }
+    expect(await ledgers()).toMatchObject(expected.map((start, index) => ({
+      entry_id: split && index === 0 ? entryId : moved!.entry_id, occurrence_start: start, state: 'sent',
+    })));
+    expect(await notifications()).toHaveLength(3);
+    expect(broadcast).toHaveBeenCalledTimes(3);
   });
 
   it('T007 includes both lateness boundaries and rejects early or stale fire times', async () => {
@@ -482,6 +519,7 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
   });
 
   it('T008 applies calendar visibility and omits linked ticket text the assignee cannot read', async () => {
+    await grantRead('interaction');
     const calendarId = randomUUID();
     const manager = await recipient();
     const denied = await createUser(db, tenant);
@@ -497,13 +535,16 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     expect(rows).toHaveLength(2);
     expect(rows.find((row) => row.metadata.entryId === archivedEntry)).toMatchObject({ user_id: manager });
     const interaction = rows.find((row) => row.metadata.entryId === entryId);
-    expect(interaction).toMatchObject({ user_id: user, link: recordPath('ticket', ticketId) });
-    expect(interaction.message).not.toContain('Reset VPN access');
+    expect(interaction).toMatchObject({ user_id: user, link: buildScheduleEntryLink(entryId) });
+    expect(JSON.stringify(interaction)).not.toContain('Reset VPN access');
+    expect(JSON.stringify(interaction)).not.toContain(ticketId);
     expect(await ledgers()).toHaveLength(2);
   });
 
   it('delivers shared IT ticket reminders only to in-scope seat assignees', async () => {
     await grantRead('ticket');
+    await grantRead('interaction');
+    const staff = await recipient();
     const outOfScope = await recipient();
     const clientId = await createClient(db, tenant, 'Shared IT client');
     const otherClientId = await createClient(db, tenant, 'Other client');
@@ -532,6 +573,14 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     ]);
     const entryId = await entry({ workType: 'ticket', workId: ticketId, users: [user, outOfScope] });
     await entry({ workType: 'ticket', workId: privateTicketId });
+    const interactionId = randomUUID();
+    const privateTitle = 'MSP management discussion';
+    const { type_id: typeId } = await db('system_interaction_types').where({ type_name: 'Call' }).first('type_id');
+    await table('interactions').insert({
+      tenant, interaction_id: interactionId, ticket_id: ticketId, client_id: clientId, user_id: staff, type_id: typeId,
+      title: privateTitle, interaction_date: START.toISOString(),
+    });
+    const followUpId = await entry({ workType: 'interaction', workId: interactionId, title: privateTitle, users: [user, staff] });
 
     vi.stubEnv('FORCE_CAPABILITIES', '');
     registerCapabilityParticipation('co-managed-seat', async ({ tenantIds }) => tenantIds.filter((id) => id === tenant));
@@ -539,19 +588,27 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
       await scan();
       await scan();
       const rows = await notifications();
-      expect(rows).toMatchObject([{ user_id: user, link: recordPath('ticket', ticketId), metadata: { entryId, ticketId } }]);
-      expect(rows[0].message).toContain('Shared VPN repair');
-      expect(await ledgers()).toMatchObject([{
-        user_id: user, entry_id: entryId, state: 'sent', notification_id: rows[0].internal_notification_id,
+      const seatRows = rows.filter((row) => row.user_id === user);
+      expect(seatRows).toMatchObject([{ link: recordPath('ticket', ticketId), metadata: { entryId, ticketId } }]);
+      expect(seatRows[0].message).toContain('Shared VPN repair');
+      expect(JSON.stringify(seatRows)).not.toContain(privateTitle);
+      expect(JSON.stringify(seatRows)).not.toContain(interactionId);
+      expect(rows.filter((row) => row.user_id === staff)).toMatchObject([{
+        title: expect.stringContaining(privateTitle), metadata: { entryId: followUpId, workItemId: interactionId },
       }]);
-      expect(broadcast).toHaveBeenCalledOnce();
+      expect(rows).toHaveLength(2);
+      expect(await ledgers()).toHaveLength(2);
+      expect(await ledgers()).toEqual(expect.arrayContaining([expect.objectContaining({
+        user_id: user, entry_id: entryId, state: 'sent', notification_id: seatRows[0].internal_notification_id,
+      })]));
+      expect(broadcast).toHaveBeenCalledTimes(2);
     } finally {
       registerCapabilityParticipation('co-managed-seat', null);
       vi.unstubAllEnvs();
     }
   });
 
-  it('uses the linked task title only for an assignee who can read the project', async () => {
+  it('delivers a task reminder only to an assignee who can read the project', async () => {
     const scheduleOnly = await recipient();
     const projectRole = randomUUID();
     await table('roles').insert({ tenant, role_id: projectRole, role_name: 'Project reader', msp: true, client: false });
@@ -587,17 +644,14 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     await scan();
     const rows = await notifications();
     const link = recordPath('project_task', taskId, { projectId, phaseId });
-    expect(rows).toHaveLength(2);
-    expect(rows.find((row) => row.user_id === user)).toMatchObject({
-      link, message: expect.stringMatching(/Run the staging VPN checklist$/),
-    });
-    expect(rows.find((row) => row.user_id === scheduleOnly)).toMatchObject({
-      link, message: expect.stringMatching(/Confirm VPN access$/),
-    });
+    expect(rows).toMatchObject([{
+      user_id: user, link, message: expect.stringMatching(/Run the staging VPN checklist$/),
+    }]);
   });
 
   it('uses the appointment descriptor even when an interaction on the same ticket is also due', async () => {
     await grantRead('ticket');
+    await grantRead('interaction');
     const interaction = await interactionFixture();
     const serviceTypeId = randomUUID();
     const serviceId = randomUUID();

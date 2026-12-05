@@ -25,7 +25,7 @@ import { v4 as uuidv4, validate as isUuid } from 'uuid';
 import { toCalendarDateString } from '@alga-psa/core';
 import {
   addScheduleOccurrenceException, generateOccurrences, hasRemainingScheduleOccurrence,
-  partitionScheduleExceptions, type ScheduleRecurrenceEntry,
+  partitionScheduleExceptions, rescheduleScheduleExceptions, rescheduleScheduleSeries, type ScheduleRecurrenceEntry,
 } from '../utils/recurrenceUtils';
 
 /** All-day dates use UTC-midnight boundaries and an exclusive end date. */
@@ -643,19 +643,19 @@ const ScheduleEntry = {
 
             // Create new master starting at the current instance
             const newStartDate = futureStart!;
-            const newPattern = entry.recurrence_pattern
-              ? {
-                  ...entry.recurrence_pattern,
+            const newPattern = rescheduleScheduleExceptions(
+              { ...originalEntry, recurrence_pattern: { ...originalPattern, ...exceptions.after } },
+              virtualTimestamp,
+              {
+                scheduled_start: newStartDate,
+                is_all_day: entry.is_all_day ?? originalEntry.is_all_day,
+                recurrence_pattern: {
+                  ...(entry.recurrence_pattern ?? originalPattern),
                   startDate: newStartDate,
-                  exceptions: [],
-                  occurrenceExceptions: [],
-                }
-              : {
-                  ...originalPattern,
-                  startDate: newStartDate,
-                  endDate: originalPattern.endDate,
-                  ...exceptions.after,
-                };
+                  timeZone: entry.recurrence_pattern?.timeZone ?? originalPattern.timeZone,
+                },
+              },
+            );
 
             const newMasterEntry = {
               entry_id: newMasterId,
@@ -698,6 +698,8 @@ const ScheduleEntry = {
 
           case 'all': {
             // ALL: Update the master entry directly, preserving exceptions
+            const editedStart = entry.scheduled_start || originalEntry.scheduled_start;
+            const allDay = entry.is_all_day ?? originalEntry.is_all_day;
             const allUpdatePattern = entry.recurrence_pattern
               ? {
                   frequency: entry.recurrence_pattern.frequency,
@@ -707,8 +709,6 @@ const ScheduleEntry = {
                   endDateKind: entry.recurrence_pattern.endDate
                     ? entry.recurrence_pattern.endDateKind : originalPattern.endDateKind,
                   timeZone: entry.recurrence_pattern.timeZone ?? originalPattern.timeZone,
-                  exceptions: originalPattern.exceptions || [],
-                  occurrenceExceptions: originalPattern.occurrenceExceptions,
                   daysOfWeek: entry.recurrence_pattern.daysOfWeek || originalPattern.daysOfWeek,
                   dayOfMonth: entry.recurrence_pattern.dayOfMonth || originalPattern.dayOfMonth,
                   monthOfYear:
@@ -717,19 +717,27 @@ const ScheduleEntry = {
                 }
               : originalPattern;
 
+            const series = rescheduleScheduleSeries(
+              { ...originalEntry, recurrence_pattern: originalPattern },
+              entry.scheduled_start && virtualTimestamp ? virtualTimestamp : new Date(originalEntry.scheduled_start),
+              { scheduled_start: editedStart, is_all_day: allDay, recurrence_pattern: allUpdatePattern },
+            );
+            const duration = entry.scheduled_end
+              ? new Date(entry.scheduled_end).getTime() - new Date(editedStart).getTime()
+              : new Date(originalEntry.scheduled_end).getTime() - new Date(originalEntry.scheduled_start).getTime();
             const [updatedMasterEntry] = await tenantScopedTable(knexOrTrx, 'schedule_entries', tenant)
               .where('entry_id', masterEntryId)
               .update({
                 title: entry.title || originalEntry.title,
-                scheduled_start: entry.scheduled_start || originalEntry.scheduled_start,
-                scheduled_end: entry.scheduled_end || originalEntry.scheduled_end,
+                scheduled_start: series.scheduled_start,
+                scheduled_end: new Date(series.scheduled_start.getTime() + duration),
                 notes: entry.notes || originalEntry.notes,
                 status: entry.status || originalEntry.status,
                 work_item_id: entry.work_item_id || originalEntry.work_item_id,
                 work_item_type: entry.work_item_type || originalEntry.work_item_type,
-                recurrence_pattern: JSON.stringify(allUpdatePattern),
+                recurrence_pattern: JSON.stringify(series.recurrence_pattern),
                 is_recurring: true,
-                is_all_day: entry.is_all_day ?? originalEntry.is_all_day,
+                is_all_day: allDay,
                 calendar_id: entry.calendar_id !== undefined ? entry.calendar_id : (originalEntry.calendar_id ?? null),
               })
               .returning('*');

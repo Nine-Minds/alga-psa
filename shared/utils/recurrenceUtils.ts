@@ -157,6 +157,8 @@ function isCalendarDate(value: Date | string): value is string {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
+const DAY_MS = 86_400_000;
+
 function recurrenceEnd(
   pattern: IRecurrencePattern,
   dayOf: (date: Date) => Date,
@@ -168,7 +170,7 @@ function recurrenceEnd(
   // Older imports encoded date-only UNTIL as UTC midnight without a kind.
   // An old exact midnight is indistinguishable, so interpret it as a date.
   const legacyDate = !pattern.endDateKind &&
-    (isCalendarDate(pattern.endDate) || date.getTime() % 86_400_000 === 0);
+    (isCalendarDate(pattern.endDate) || date.getTime() % DAY_MS === 0);
   if (pattern.endDateKind === 'date' || legacyDate) {
     return { day: new Date(utcDateKey(date) + 'T00:00:00Z') };
   }
@@ -189,6 +191,7 @@ export interface GenerateOccurrencesOptions {
 
 function scheduleCalendar(entry: ScheduleRecurrenceEntry) {
   const allDay = entry.is_all_day === true;
+  const master = new Date(entry.scheduled_start);
   const zone = entry.recurrence_pattern?.timeZone;
   const timeZone = !allDay && zone && isSupportedTimeZone(zone) ? zone : undefined;
   const dayOf = (instant: Date): Date => {
@@ -198,7 +201,26 @@ function scheduleCalendar(entry: ScheduleRecurrenceEntry) {
     }
     return new Date(formatDateString(instant, allDay) + 'T00:00:00Z');
   };
-  return { allDay, timeZone, dayOf };
+  const masterDay = dayOf(master).getTime();
+  const masterTime = timeZone ? zoneParts(master, timeZone) : undefined;
+  const startOn = (day: Date): Date => {
+    if (allDay) return day;
+    if (day.getTime() === masterDay) return master;
+    const year = day.getUTCFullYear();
+    const month = day.getUTCMonth();
+    const date = day.getUTCDate();
+    if (timeZone && masterTime) {
+      return instantFromZoneParts({
+        ...masterTime, year, month: month + 1, day: date,
+      }, timeZone, master.getUTCMilliseconds());
+    }
+    return applyTimeToDate(new Date(year, month, date), master);
+  };
+  return { dayOf, startOn };
+}
+
+function recurrenceStartDay(pattern: IRecurrencePattern, dayOf: (instant: Date) => Date): Date {
+  return isCalendarDate(pattern.startDate) ? new Date(pattern.startDate + 'T00:00:00Z') : dayOf(new Date(pattern.startDate));
 }
 
 function compileExceptionMatcher(pattern: IRecurrencePattern) {
@@ -251,6 +273,84 @@ export function partitionScheduleExceptions(entry: ScheduleRecurrenceEntry, star
   return { before, after };
 }
 
+/** Rebase exclusions from the edited occurrence onto the updated schedule's calendar. */
+export function rescheduleScheduleExceptions(
+  original: ScheduleRecurrenceEntry,
+  originalAnchor: Date,
+  updated: ScheduleRecurrenceEntry & { recurrence_pattern: IRecurrencePattern },
+): IRecurrencePattern {
+  const pattern = original.recurrence_pattern;
+  const nextAnchor = new Date(updated.scheduled_start);
+  const withStoredExceptions = {
+    ...updated.recurrence_pattern, exceptions: pattern?.exceptions, occurrenceExceptions: pattern?.occurrenceExceptions,
+  };
+  if (!pattern || (!pattern.occurrenceExceptions?.length && !pattern.exceptions?.length) ||
+      (nextAnchor.getTime() === originalAnchor.getTime() && original.is_all_day === updated.is_all_day &&
+        pattern.timeZone === updated.recurrence_pattern.timeZone)) return withStoredExceptions;
+
+  const previous = scheduleCalendar(original);
+  const next = scheduleCalendar(updated);
+  const dayShift = next.dayOf(nextAnchor).getTime() - previous.dayOf(originalAnchor).getTime();
+  const shiftedDay = (day: Date) => new Date(day.getTime() + dayShift);
+  const movedOccurrence = (day: Date): ScheduleOccurrenceException => ({
+    kind: 'instant', value: next.startOn(shiftedDay(day)).toISOString(),
+  });
+  const occurrenceExceptions = (pattern.occurrenceExceptions ?? []).map((exception): ScheduleOccurrenceException => {
+    if (exception.kind === 'date') {
+      if (!dayShift) return exception;
+      const day = new Date(exception.value + 'T00:00:00Z');
+      return Number.isFinite(day.getTime()) ? { kind: 'date', value: utcDateKey(shiftedDay(day)) } : exception;
+    }
+    const instant = new Date(exception.value);
+    if (!Number.isFinite(instant.getTime())) return exception;
+    const day = previous.dayOf(instant);
+    // An imported exact EXDATE at another time did not cancel this series' slot.
+    if (previous.startOn(day).getTime() !== instant.getTime()) return exception;
+    return movedOccurrence(day);
+  });
+
+  // A legacy UTC date may cover two local slots. Carry each historical match
+  // forward as an exact start so the moved date cannot catch a different slot.
+  const exceptions = pattern.exceptions?.filter((value) => {
+    const utcStart = new Date(value);
+    utcStart.setUTCHours(0, 0, 0, 0);
+    if (!Number.isFinite(utcStart.getTime())) return true;
+    const utcEnd = utcStart.getTime() + DAY_MS;
+    const lastDay = previous.dayOf(new Date(utcEnd - 1)).getTime();
+    const before = occurrenceExceptions.length;
+    for (let date = previous.dayOf(utcStart).getTime(); date <= lastDay; date += DAY_MS) {
+      const day = new Date(date);
+      const start = previous.startOn(day).getTime();
+      if (start >= utcStart.getTime() && start < utcEnd) occurrenceExceptions.push(movedOccurrence(day));
+    }
+    return occurrenceExceptions.length === before;
+  });
+  return { ...updated.recurrence_pattern, exceptions, occurrenceExceptions };
+}
+
+/** Edit All may be initiated from any occurrence. Keep the series anchored at its first slot. */
+export function rescheduleScheduleSeries(
+  original: ScheduleRecurrenceEntry & { recurrence_pattern: IRecurrencePattern },
+  originalAnchor: Date,
+  updated: ScheduleRecurrenceEntry & { recurrence_pattern: IRecurrencePattern },
+) {
+  const previous = scheduleCalendar(original);
+  const next = scheduleCalendar(updated);
+  const dayShift = next.dayOf(new Date(updated.scheduled_start)).getTime() - previous.dayOf(originalAnchor).getTime();
+  const oldStart = new Date(original.scheduled_start);
+  const scheduled_start = next.startOn(new Date(previous.dayOf(oldStart).getTime() + dayShift));
+  const oldRuleDay = recurrenceStartDay(original.recurrence_pattern, previous.dayOf);
+  const newRuleDay = new Date(oldRuleDay.getTime() + dayShift);
+  const currentRuleDay = recurrenceStartDay(updated.recurrence_pattern, next.dayOf);
+  const recurrence_pattern = newRuleDay.getTime() === currentRuleDay.getTime()
+    ? updated.recurrence_pattern
+    : { ...updated.recurrence_pattern, startDate: next.startOn(newRuleDay) };
+  return {
+    scheduled_start,
+    recurrence_pattern: rescheduleScheduleExceptions(original, oldStart, { ...updated, scheduled_start, recurrence_pattern }),
+  };
+}
+
 /**
  * The rule runs on calendar days stored in UTC fields. Materialization applies
  * the master's wall-clock time in the same calendar. Count, end dates and
@@ -261,10 +361,8 @@ function compileScheduleRecurrence(entry: ScheduleRecurrenceEntry) {
   const master = new Date(entry.scheduled_start);
   if (!pattern || !Number.isFinite(master.getTime())) return null;
 
-  const { allDay, timeZone, dayOf } = scheduleCalendar(entry);
-  const dtstart = isCalendarDate(pattern.startDate)
-    ? new Date(pattern.startDate + 'T00:00:00Z')
-    : dayOf(new Date(pattern.startDate));
+  const { dayOf, startOn } = scheduleCalendar(entry);
+  const dtstart = recurrenceStartDay(pattern, dayOf);
   const { day: until, instant: endInstant } = recurrenceEnd(pattern, dayOf);
   const freq = RRule[pattern.frequency?.toUpperCase() as keyof typeof RRule];
   if (typeof freq !== 'number' || !Number.isFinite(dtstart.getTime()) ||
@@ -283,7 +381,6 @@ function compileScheduleRecurrence(entry: ScheduleRecurrenceEntry) {
     count: pattern.count,
   });
   const masterDay = dayOf(master).getTime();
-  const masterTime = timeZone ? zoneParts(master, timeZone) : undefined;
   const isExcepted = compileExceptionMatcher(pattern);
 
   return {
@@ -295,22 +392,7 @@ function compileScheduleRecurrence(entry: ScheduleRecurrenceEntry) {
       if (day.getTime() === masterDay && !options?.includeMaster) return null;
       if (options?.holidays?.length && isHolidayCalendarDay(utcDateKey(day), options.holidays)) return null;
 
-      let start: Date;
-      if (allDay) start = day;
-      else if (day.getTime() === masterDay) start = master;
-      else if (timeZone && masterTime) {
-        start = instantFromZoneParts({
-          ...masterTime,
-          year: day.getUTCFullYear(),
-          month: day.getUTCMonth() + 1,
-          day: day.getUTCDate(),
-        }, timeZone, master.getUTCMilliseconds());
-      } else {
-        start = applyTimeToDate(
-          new Date(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()),
-          master
-        );
-      }
+      const start = startOn(day);
       if (endInstant && start > endInstant) return null;
       return isExcepted(start, day) ? null : start;
     },

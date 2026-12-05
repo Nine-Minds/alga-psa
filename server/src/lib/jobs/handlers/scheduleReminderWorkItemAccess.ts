@@ -1,16 +1,17 @@
 import type { Knex } from 'knex';
-import { resolveClientReadScope } from '@alga-psa/authorization/clientReadScope';
 import { createInteractionRelationshipSqlAdapter } from '@alga-psa/authorization/clientScopeSqlAdapters';
+import { matchRulesForAction } from '@alga-psa/authorization/kernel';
 import { createProjectReadDecider, type ProjectAuthorizationFields } from '@alga-psa/authorization/projectReadAuthorization';
 import { hasPermission } from '@alga-psa/authorization/rbac';
-import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
+import { applyReadScope, resolveNarrowedReadScope } from '@alga-psa/authorization/readScope';
+import { isReadFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { createTicketReadScope, narrowTicketQueryToReadable } from '@alga-psa/authorization/ticketReadAuthorization';
 import { tenantDb } from '@alga-psa/db';
 import User from '@alga-psa/db/models/user';
 import type { FoundScheduleWorkItem } from '@alga-psa/scheduling/lib/scheduleWorkItemDescriptor';
 
 /** The entry has already passed the assignee's schedule and calendar access checks. */
-export async function canReadReminderWorkItemTitle(
+export async function canReadReminderWorkItem(
   trx: Knex.Transaction,
   tenant: string,
   userId: string,
@@ -54,13 +55,16 @@ export async function canReadReminderWorkItemTitle(
     case 'interaction': {
       if (!entryWorkItemId || !await hasPermission(recipient, 'interaction', 'read', trx)) return false;
       const interaction = db.table('interactions as i').where('i.interaction_id', entryWorkItemId);
-      const scope = await resolveClientReadScope(trx, {
-        tenant,
-        user: recipient,
-        resourceType: 'interaction',
-        createAdapter: () => createInteractionRelationshipSqlAdapter('i'),
-      });
-      scope.apply(interaction);
+      const scope = await resolveNarrowedReadScope(trx, { tenant, user: recipient, resourceType: 'interaction' });
+      if (scope) {
+        const redactions = matchRulesForAction(scope.bundleRules, 'interaction', 'read')
+          .flatMap((rule) => rule.redactedFields ?? []);
+        if (isReadFieldHidden(redactions, ['interaction_id', 'title', 'type_id', 'ticket_id'])) return false;
+        applyReadScope(interaction, scope, {
+          resourceType: 'interaction',
+          adapter: createInteractionRelationshipSqlAdapter('i'),
+        });
+      }
       return Boolean(await interaction.first('i.interaction_id'));
     }
     case 'opportunity_step':

@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/authorization/rbac';
 import { createScheduleEntryReadScope, unreadableScheduleEntryIds } from '@alga-psa/authorization/scheduleEntryReadAuthorization';
+import { buildScheduleEntryLink } from '@alga-psa/core';
 import logger from '@alga-psa/core/logger';
 import { normalizeLocale } from '@alga-psa/core/i18n/config';
 import { resolveEffectiveTimeZone, runWithTenant, tenantDb, withTransaction, type TenantDb } from '@alga-psa/db';
@@ -28,7 +29,7 @@ import {
 } from '@alga-psa/shared/models/scheduleEntry';
 import { SCHEDULE_REMINDER_SCAN_SCHEDULE, type IScheduleEntry } from '@alga-psa/types';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
-import { canReadReminderWorkItemTitle } from './scheduleReminderWorkItemAccess';
+import { canReadReminderWorkItem } from './scheduleReminderWorkItemAccess';
 
 const MINUTE_MS = 60_000;
 const RETENTION_MS = 30 * 24 * 60 * MINUTE_MS;
@@ -158,16 +159,15 @@ export async function scanScheduleReminders(knex: Knex, tenant: string, now = ne
   });
   const ticketRef = (ticketId: string) => ({ work_item_type: 'ticket', work_item_id: ticketId });
   const tickets = await describeScheduleWorkItems(knex, tenant, reminders.flatMap(({ work }) =>
-    work.workItemType === 'interaction' && work.ticketId ? [ticketRef(work.ticketId)] : [],
+    work.workItemType !== 'ticket' && work.ticketId ? [ticketRef(work.ticketId)] : [],
   ));
 
   const failures: unknown[] = [];
   for (const { occurrence, work } of reminders) {
-    const ticket = work.workItemType === 'interaction' && work.ticketId &&
-      tickets.get(scheduleWorkItemKey(ticketRef(work.ticketId)));
+    const ticket = work.ticketId ? tickets.get(scheduleWorkItemKey(ticketRef(work.ticketId))) : undefined;
     for (const { userId, leadMinutes } of occurrence.due) {
       try {
-        await deliverReminder(knex, tenant, occurrence, work, userId, leadMinutes, ticket && !ticket.missing ? ticket : work);
+        await deliverReminder(knex, tenant, occurrence, work, userId, leadMinutes, ticket && !ticket.missing ? ticket : undefined);
       } catch (error) {
         if (error === SUPPRESSED) continue;
         logger.warn('[maintenance] Schedule reminder delivery failed', {
@@ -187,7 +187,7 @@ async function deliverReminder(
   work: FoundScheduleWorkItem,
   userId: string,
   leadMinutes: number,
-  linkedWork: FoundScheduleWorkItem,
+  linkedTicket?: FoundScheduleWorkItem,
 ): Promise<void> {
   const entryId = entry.entry_id;
   const occurrenceStart = start.toISOString();
@@ -195,6 +195,16 @@ async function deliverReminder(
   await runWithTenant(tenant, () => withTransaction(knex, async (trx) => {
     if (!await claimDelivery(trx, SCHEDULE_REMINDER_LEDGER, tenant, key)) return;
     if (!await canReadReminderEntry(trx, tenant, userId, entry)) throw SUPPRESSED;
+    if (!await canReadReminderWorkItem(trx, tenant, userId, work, entry.work_item_id)) throw SUPPRESSED;
+
+    const readableTicket = work.workItemType === 'ticket' ? work
+      : linkedTicket && await canReadReminderWorkItem(trx, tenant, userId, linkedTicket, linkedTicket.ticketId ?? null)
+        ? linkedTicket : undefined;
+    const linkedWork = work.workItemType === 'interaction' && readableTicket ? readableTicket : work;
+    const link = work.workItemType === 'interaction' && work.ticketId && !readableTicket
+      ? buildScheduleEntryLink(entryId, entry.is_recurring ? start : undefined)
+      : work.link;
+    const ticketId = readableTicket?.ticketId;
 
     const [locale, timeZone] = await Promise.all([
       getUserLocale(trx, tenant, userId),
@@ -208,24 +218,22 @@ async function deliverReminder(
       style: 'unit',
       unit: leadMinutes === 60 ? 'hour' : 'minute',
     }).format(leadMinutes === 60 ? 1 : leadMinutes);
-    const linkedTitle = linkedWork.title &&
-      await canReadReminderWorkItemTitle(trx, tenant, userId, linkedWork, entry.work_item_id)
-      ? linkedWork.title
-      : entry.title;
     const notification = await createNotificationFromTemplateInternal(trx, {
       tenant,
       user_id: userId,
       template_name: leadMinutes === 0 ? 'schedule-entry-reminder-now' : 'schedule-entry-reminder',
       category: 'schedule',
-      link: work.link,
-      ...(work.ticketId ? { ticketAudience: { ticketId: work.ticketId, audience: 'shared_it' } } : {}),
+      link,
+      ...(ticketId ? { ticketAudience: {
+        ticketId, audience: work.workItemType === 'ticket' ? 'shared_it' : 'organization_private',
+      } } : {}),
       data: {
         workLabel: label(work),
         entryTitle: entry.title,
         leadMinutes,
         leadLabel,
         startTime: new Intl.DateTimeFormat(locale, { timeZone, timeStyle: 'short' }).format(start),
-        linkedRecord: `${label(linkedWork)} ${linkedTitle}`,
+        linkedRecord: `${label(linkedWork)} ${linkedWork.title || entry.title}`,
       },
       metadata: {
         entryId,
@@ -233,7 +241,7 @@ async function deliverReminder(
         leadMinutes,
         workItemType: entry.work_item_type,
         workItemId: entry.work_item_id,
-        ...(work.ticketId ? { ticketId: work.ticketId } : {}),
+        ...(ticketId ? { ticketId } : {}),
       },
     });
     // The notification helper applies tenant/user enablement and recipient
