@@ -744,8 +744,8 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                       onClick={() => {
                         // Each audience is written only when it changed, so saving a
                         // group never re-prompts (or clears) the requester contact.
-                        if (selectedContactId !== null && selectedContactId !== (contactInfo?.contact_name_id ?? null)) {
-                          onChangeContact(selectedContactId);
+                        if (selectedContactId !== null && (selectedContactId || null) !== (contactInfo?.contact_name_id ?? null)) {
+                          onChangeContact(selectedContactId || null);
                         }
                         if (canEditContactGroup && selectedContactGroupId !== (ticket.contact_group_id ?? null)) {
                           void onChangeContactGroup?.(selectedContactGroupId);
@@ -768,7 +768,26 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
             ) : null}
             {ticket.contact_group_id ? (
               <div className="mt-2 border-t border-[rgb(var(--color-border-100))] pt-2" id={`${id}-contact-group`}>
-                <h5 className="text-sm font-medium">{t('properties.contactGroup', 'Contact group')}</h5>
+                <div className="flex items-center justify-between">
+                  <h5 className="text-sm font-medium">{t('properties.contactGroup', 'Contact group')}</h5>
+                  {showContactPicker && canEditContactGroup ? (
+                    <Button
+                      {...withDataAutomationId({ id: `${id}-remove-contact-group-btn` })}
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        void onChangeContactGroup?.(null);
+                        setShowContactPicker(false);
+                        setSelectedContactId(null);
+                      }}
+                      className="p-1 h-auto text-red-500 hover:text-red-700"
+                      aria-label={t('bento.tiles.clearContactGroup', 'Clear contact group')}
+                      title={t('bento.tiles.clearContactGroup', 'Clear contact group')}
+                    >
+                      <X className="h-3 w-3" />
+                    </Button>
+                  ) : null}
+                </div>
                 <ContactGroupTicketInfo
                   id={`${id}-contact-group-info`}
                   groupId={ticket.contact_group_id}
