@@ -110,7 +110,7 @@ layout, the pop-out and per-role report hiding shipped.
 ## Operator review items from the round before
 
 - *"Can we display these here instead of linking, but keep the old locations?"* — done: the six
-  `link`-kind entries are mounted in the detail pane, and `/msp/surveys/dashboard`,
+  reports that used to be links are mounted in the detail pane, and `/msp/surveys/dashboard`,
   `/msp/surveys/analytics`, `/msp/inventory/{margin,write-offs,ghost-usage}` and the client billing view
   are all unchanged.
 - *"Deferred revenue uses the wrong calendar picker"* — the native month input is gone, in the hub header

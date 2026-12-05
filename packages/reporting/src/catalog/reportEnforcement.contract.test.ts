@@ -12,8 +12,7 @@ const read = (relativePath: string) => readFileSync(resolve(repoRoot, relativePa
  * Where each catalog entry is enforced on the server.
  *
  * The point of the catalog is that permissions are decided once and applied everywhere, so this table
- * is the proof: every embedded or linked report names the module whose data action has to assert against
- * its id. A new report added without wiring its action in fails the completeness check below.
+ * is the proof: every report names the module whose data action has to assert against its id. A new report added without wiring its action in fails the completeness check below.
  */
 const ENFORCED_IN: Record<ReportId, string> = {
   'ticket-workload': 'packages/reporting/src/actions/helpdeskReportActions.ts',
