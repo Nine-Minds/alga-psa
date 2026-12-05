@@ -55,7 +55,12 @@ vi.mock('@alga-psa/core/logger', () => {
   return { default: stub, logger: stub };
 });
 
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+// Keep the real module's other exports: this file dynamically imports the
+// report engine, which calls `unstable_cache` at module scope.
+vi.mock('next/cache', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  revalidatePath: vi.fn(),
+}));
 
 let mockDb: Knex;
 let mockCurrentUser: any = null;
