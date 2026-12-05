@@ -6,7 +6,7 @@ import { createAuthorizationKernel, BuiltinAuthorizationKernelProvider, BundleAu
   type AuthorizationRecord, type AuthorizationSubject } from '@alga-psa/authorization';
 import ScheduleEntry, { validateAllDayInterval } from '@alga-psa/shared/models/scheduleEntry';
 import { generateOccurrences, scheduleRecurrenceEndsBeforeStart } from '@alga-psa/shared/utils/recurrenceUtils';
-import type { IEditScope, ScheduleOccurrenceException } from '@alga-psa/types';
+import type { IEditScope, IRecurrencePattern, ScheduleOccurrenceException } from '@alga-psa/types';
 import { retainCoManagedWorkspace } from './nativeWorkspace';
 import { hasNativeTimeReferences } from './nativeTimeReferences';
 import { retainScheduleSource, isScheduleFieldHidden, scheduleView } from './nativeScheduleRead';
@@ -39,7 +39,7 @@ function occurrenceException(value: unknown): ScheduleOccurrenceException {
     return invalid();
   }
 }
-function recurrence(value: unknown, isAllDay: boolean) {
+function recurrence(value: unknown, isAllDay: boolean): IRecurrencePattern | null {
   if (value == null || value === '') return null;
   let pattern: any; try { pattern = typeof value === 'string' ? JSON.parse(value) : value; } catch { return invalid(); }
   if (!pattern || typeof pattern !== 'object' || Array.isArray(pattern) || !['daily', 'weekly', 'monthly', 'yearly'].includes(pattern.frequency) || !Number.isSafeInteger(pattern.interval) || pattern.interval < 1) return invalid();
@@ -53,10 +53,10 @@ function recurrence(value: unknown, isAllDay: boolean) {
   if (pattern.exceptions !== undefined && !Array.isArray(pattern.exceptions)) return invalid();
   if (pattern.occurrenceExceptions !== undefined && !Array.isArray(pattern.occurrenceExceptions)) return invalid();
   if (pattern.workdaysOnly !== undefined && typeof pattern.workdaysOnly !== 'boolean') return invalid();
-  const result = { frequency: pattern.frequency, interval: pattern.interval, startDate, ...(endDate ? { endDate } : {}),
+  const result: IRecurrencePattern = { frequency: pattern.frequency, interval: pattern.interval, startDate, ...(endDate ? { endDate } : {}),
     ...(endDateKind ? { endDateKind } : {}),
     ...Object.fromEntries(['dayOfMonth', 'monthOfYear', 'count', 'workdaysOnly', 'weekOfMonth', 'timeZone'].filter(key => pattern[key] != null).map(key => [key, pattern[key]])),
-    ...(pattern.daysOfWeek ? { daysOfWeek: [...new Set(pattern.daysOfWeek)] } : {}),
+    ...(pattern.daysOfWeek ? { daysOfWeek: [...new Set<number>(pattern.daysOfWeek)] } : {}),
     ...(pattern.exceptions ? { exceptions: pattern.exceptions.map(instant) } : {}),
     ...(pattern.occurrenceExceptions ? { occurrenceExceptions: pattern.occurrenceExceptions.map(occurrenceException) } : {}),
   };
