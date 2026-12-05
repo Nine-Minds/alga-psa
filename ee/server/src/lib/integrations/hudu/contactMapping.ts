@@ -1,0 +1,369 @@
+/**
+ * Hudu People-asset ↔ AlgaPSA contact mapping (Phase 3, EE-only).
+ *
+ * Sibling of assetMapping.ts on the SHARED CE table
+ * `tenant_external_entity_mappings` (`integration_type='hudu'`,
+ * `alga_entity_type='contact'`). One-to-one per tenant, both directions;
+ * replace is explicit clear+set only.
+ *
+ * IMPORTANT: idx_unique_external_mapping is NOT scoped by alga_entity_type, so
+ * a Hudu People-asset id that numerically equals a mapped Hudu company id (or
+ * device-asset id) would collide with the client/asset rows. Contact rows
+ * therefore carry `external_realm_id = String(hudu company id)` — the same
+ * trick asset rows use — which keeps the external unique index disjoint for
+ * device assets only by id, so the id space is shared with assets on purpose:
+ * one Hudu asset is either a device OR a person, never both.
+ *
+ * The sync fingerprints (last_pull_hash / last_push_hash / *_updated_at) live
+ * in the row's metadata jsonb; they are what makes the two-way sync idempotent
+ * (echo suppression) and newest-wins decidable.
+ */
+
+import type { Knex } from 'knex';
+import { tenantDb } from '@alga-psa/db';
+import { HUDU_INTEGRATION_TYPE, HUDU_MAPPING_TABLE } from './contracts';
+import { HUDU_MAPPING_SYNC_STATUS, huduNameSimilarity } from './companyMapping';
+
+export const HUDU_CONTACT_MAPPING_ENTITY_TYPE = 'contact' as const;
+
+/** Name-similarity floor for a fuzzy contact suggestion (people names are short). */
+export const HUDU_CONTACT_FUZZY_THRESHOLD = 0.85;
+export const HUDU_CONTACT_EMAIL_CONFIDENCE = 1.0;
+
+export interface HuduContactMappingMetadata {
+  hudu_name?: string | null;
+  hudu_email?: string | null;
+  hudu_company_id?: string | number | null;
+  asset_layout_id?: number | null;
+  url?: string | null;
+  stale?: boolean;
+  /** Hash of the last payload applied FROM Hudu into AlgaPSA. */
+  last_pull_hash?: string | null;
+  /** Hash of the last payload pushed FROM AlgaPSA into Hudu. */
+  last_push_hash?: string | null;
+  hudu_updated_at?: string | null;
+  alga_updated_at?: string | null;
+  /** Set when both sides advanced since the last sync (two-way only). */
+  conflict?: boolean;
+  conflict_at?: string | null;
+}
+
+export interface HuduContactMappingRow {
+  id: string;
+  tenant: string;
+  integration_type: string;
+  alga_entity_type: string;
+  alga_entity_id: string;
+  external_entity_id: string;
+  external_realm_id: string | null;
+  sync_status: string | null;
+  last_synced_at: Date | string | null;
+  metadata: HuduContactMappingMetadata | null;
+  created_at: Date | string;
+  updated_at: Date | string;
+}
+
+export type HuduContactMappingErrorCode =
+  | 'contact_already_mapped'
+  | 'hudu_asset_already_mapped'
+  | 'mapping_conflict'
+  | 'not_found';
+
+export type HuduContactMappingWriteResult =
+  | { ok: true; mapping: HuduContactMappingRow }
+  | { ok: false; code: HuduContactMappingErrorCode; message: string };
+
+export interface SetHuduContactMappingInput {
+  contactId: string;
+  huduAssetId: string | number;
+  huduCompanyId: string | number;
+  metadata?: HuduContactMappingMetadata;
+}
+
+const scope = {
+  integration_type: HUDU_INTEGRATION_TYPE,
+  alga_entity_type: HUDU_CONTACT_MAPPING_ENTITY_TYPE,
+};
+
+/**
+ * Create a mapping row. Rejects (typed) when the AlgaPSA contact OR the Hudu
+ * People asset is already mapped for this tenant — replace requires an
+ * explicit clear first.
+ */
+export async function setHuduContactMappingRow(
+  knex: Knex,
+  tenant: string,
+  input: SetHuduContactMappingInput
+): Promise<HuduContactMappingWriteResult> {
+  const externalId = String(input.huduAssetId);
+  const db = tenantDb(knex, tenant);
+
+  const contactTaken = await db.table(HUDU_MAPPING_TABLE)
+    .where({ ...scope, alga_entity_id: input.contactId })
+    .first('id', 'external_entity_id');
+  if (contactTaken) {
+    return {
+      ok: false,
+      code: 'contact_already_mapped',
+      message: `Contact is already mapped to Hudu asset ${contactTaken.external_entity_id}. Clear that mapping first.`,
+    };
+  }
+
+  const huduAssetTaken = await db.table(HUDU_MAPPING_TABLE)
+    .where({ ...scope, external_entity_id: externalId })
+    .first('id', 'alga_entity_id');
+  if (huduAssetTaken) {
+    return {
+      ok: false,
+      code: 'hudu_asset_already_mapped',
+      message: `Hudu asset ${externalId} is already mapped to another contact. Clear that mapping first.`,
+    };
+  }
+
+  try {
+    const [row] = await db.table(HUDU_MAPPING_TABLE)
+      .insert({
+        tenant,
+        ...scope,
+        alga_entity_id: input.contactId,
+        external_entity_id: externalId,
+        external_realm_id: String(input.huduCompanyId),
+        sync_status: HUDU_MAPPING_SYNC_STATUS,
+        metadata: JSON.stringify({
+          hudu_name: input.metadata?.hudu_name ?? null,
+          hudu_email: input.metadata?.hudu_email ?? null,
+          hudu_company_id: String(input.huduCompanyId),
+          asset_layout_id: input.metadata?.asset_layout_id ?? null,
+          url: input.metadata?.url ?? null,
+          stale: input.metadata?.stale ?? false,
+          last_pull_hash: input.metadata?.last_pull_hash ?? null,
+          last_push_hash: input.metadata?.last_push_hash ?? null,
+          hudu_updated_at: input.metadata?.hudu_updated_at ?? null,
+          alga_updated_at: input.metadata?.alga_updated_at ?? null,
+        }),
+      })
+      .returning('*');
+    return { ok: true, mapping: row as HuduContactMappingRow };
+  } catch (error) {
+    if ((error as { code?: string })?.code === '23505') {
+      return {
+        ok: false,
+        code: 'mapping_conflict',
+        message: 'This contact or Hudu asset was just mapped by someone else. Refresh and try again.',
+      };
+    }
+    throw error;
+  }
+}
+
+export interface ClearHuduContactMappingRef {
+  mappingId?: string;
+  huduAssetId?: string | number;
+  contactId?: string;
+}
+
+/** Delete a mapping row by mapping id, Hudu asset id or contact id. Returns rows cleared. */
+export async function clearHuduContactMappingRow(
+  knex: Knex,
+  tenant: string,
+  ref: ClearHuduContactMappingRef
+): Promise<number> {
+  if (!ref.mappingId && ref.huduAssetId === undefined && !ref.contactId) {
+    throw new Error('clearHuduContactMappingRow requires mappingId, huduAssetId or contactId');
+  }
+
+  const query = tenantDb(knex, tenant).table(HUDU_MAPPING_TABLE).where(scope);
+  if (ref.mappingId) {
+    query.andWhere({ id: ref.mappingId });
+  } else if (ref.huduAssetId !== undefined) {
+    query.andWhere({ external_entity_id: String(ref.huduAssetId) });
+  } else {
+    query.andWhere({ alga_entity_id: ref.contactId });
+  }
+  return query.del();
+}
+
+export interface GetHuduContactMappingRowsFilter {
+  /** Restrict to one Hudu company's people (rows carry it as external_realm_id). */
+  huduCompanyId?: string | number;
+}
+
+/** The tenant's Hudu contact mappings, with the mapped contact's name/email joined on. */
+export async function getHuduContactMappingRows(
+  knex: Knex,
+  tenant: string,
+  filter: GetHuduContactMappingRowsFilter = {}
+): Promise<
+  Array<HuduContactMappingRow & { contact_name: string | null; contact_email: string | null }>
+> {
+  const db = tenantDb(knex, tenant);
+  const query = db.table(`${HUDU_MAPPING_TABLE} as m`);
+  db.tenantJoin(query, 'contacts as c', 'c.tenant', 'm.tenant', {
+    type: 'left',
+    on(join) {
+      join.andOn(knex.raw('c.contact_name_id::text = m.alga_entity_id'));
+    },
+  });
+  query
+    .where({
+      'm.integration_type': HUDU_INTEGRATION_TYPE,
+      'm.alga_entity_type': HUDU_CONTACT_MAPPING_ENTITY_TYPE,
+    })
+    .select('m.*', 'c.full_name as contact_name', 'c.email as contact_email');
+  if (filter.huduCompanyId !== undefined) {
+    query.andWhere({ 'm.external_realm_id': String(filter.huduCompanyId) });
+  }
+  return query;
+}
+
+/**
+ * Merge a metadata patch into a mapping row (sibling keys preserved) and
+ * optionally stamp last_synced_at. Returns rows updated.
+ */
+export async function updateHuduContactMappingMetadata(
+  knex: Knex,
+  tenant: string,
+  mappingId: string,
+  patch: HuduContactMappingMetadata,
+  syncedAt?: Date | string
+): Promise<number> {
+  const update: Record<string, unknown> = {
+    metadata: knex.raw(`coalesce(metadata, '{}'::jsonb) || ?::jsonb`, JSON.stringify(patch)),
+  };
+  if (syncedAt !== undefined) {
+    update.last_synced_at = syncedAt;
+  }
+  return tenantDb(knex, tenant).table(HUDU_MAPPING_TABLE)
+    .where({ ...scope, id: mappingId })
+    .update(update);
+}
+
+// ============ Resolvers ============
+
+export async function resolveContactIdForHuduAsset(
+  knex: Knex,
+  tenant: string,
+  huduAssetId: string | number
+): Promise<string | null> {
+  const row = await tenantDb(knex, tenant).table(HUDU_MAPPING_TABLE)
+    .where({ ...scope, external_entity_id: String(huduAssetId) })
+    .first('alga_entity_id');
+  return row?.alga_entity_id ?? null;
+}
+
+export async function resolveHuduAssetIdForContact(
+  knex: Knex,
+  tenant: string,
+  contactId: string
+): Promise<string | null> {
+  const row = await tenantDb(knex, tenant).table(HUDU_MAPPING_TABLE)
+    .where({ ...scope, alga_entity_id: contactId })
+    .first('external_entity_id');
+  return row?.external_entity_id ?? null;
+}
+
+// ============ Suggestion matcher (pure) ============
+
+export type HuduContactSuggestionSource = 'mapping' | 'email' | 'fuzzy_name';
+
+export interface HuduContactMappingSuggestion {
+  contact_id: string;
+  contact_name: string;
+  source: HuduContactSuggestionSource;
+  confidence: number;
+}
+
+export interface HuduMatcherPerson {
+  id: number;
+  name: string;
+  email?: string | null;
+}
+
+export interface AlgaMatcherContact {
+  contact_name_id: string;
+  full_name: string;
+  email?: string | null;
+}
+
+export interface HuduContactExistingMappingRef {
+  contact_id: string;
+  hudu_asset_id: string | number;
+}
+
+function normalizeEmail(value: string | null | undefined): string {
+  return (value ?? '').trim().toLowerCase();
+}
+
+/**
+ * Suggest a contact for each unmapped Hudu People asset. Priority per person:
+ * (1) an existing mapping row → 'mapping', 1.0 (so callers can show the link
+ * without a second query); (2) exact case-insensitive email → 'email', 1.0;
+ * (3) fuzzy full-name ≥ HUDU_CONTACT_FUZZY_THRESHOLD → 'fuzzy_name', score.
+ * Each contact is claimed by at most one suggestion.
+ */
+export function suggestHuduContactMappings(
+  people: HuduMatcherPerson[],
+  contacts: AlgaMatcherContact[],
+  existingMappings: HuduContactExistingMappingRef[] = []
+): Map<number, HuduContactMappingSuggestion> {
+  const suggestions = new Map<number, HuduContactMappingSuggestion>();
+  const contactById = new Map(contacts.map((contact) => [contact.contact_name_id, contact]));
+
+  const mappedAssetIds = new Set(existingMappings.map((m) => String(m.hudu_asset_id)));
+  const claimedContactIds = new Set(existingMappings.map((m) => m.contact_id));
+
+  for (const mapping of existingMappings) {
+    const person = people.find((p) => String(p.id) === String(mapping.hudu_asset_id));
+    if (!person) continue;
+    suggestions.set(person.id, {
+      contact_id: mapping.contact_id,
+      contact_name: contactById.get(mapping.contact_id)?.full_name ?? person.name,
+      source: 'mapping',
+      confidence: 1,
+    });
+  }
+
+  const candidates = people.filter((person) => !mappedAssetIds.has(String(person.id)));
+  const available = () => contacts.filter((c) => !claimedContactIds.has(c.contact_name_id));
+
+  const claim = (
+    personId: number,
+    contact: AlgaMatcherContact,
+    source: HuduContactSuggestionSource,
+    confidence: number
+  ) => {
+    suggestions.set(personId, {
+      contact_id: contact.contact_name_id,
+      contact_name: contact.full_name,
+      source,
+      confidence: Number(confidence.toFixed(4)),
+    });
+    claimedContactIds.add(contact.contact_name_id);
+  };
+
+  // Pass 1: exact email.
+  for (const person of candidates) {
+    if (suggestions.has(person.id)) continue;
+    const email = normalizeEmail(person.email);
+    if (!email) continue;
+    const match = available().find((c) => normalizeEmail(c.email) === email);
+    if (match) claim(person.id, match, 'email', HUDU_CONTACT_EMAIL_CONFIDENCE);
+  }
+
+  // Pass 2: fuzzy full name, best pairs first (greedy one-to-one).
+  const pairs: Array<{ person: HuduMatcherPerson; contact: AlgaMatcherContact; score: number }> = [];
+  for (const person of candidates) {
+    if (suggestions.has(person.id)) continue;
+    for (const contact of available()) {
+      const score = huduNameSimilarity(person.name, contact.full_name);
+      if (score >= HUDU_CONTACT_FUZZY_THRESHOLD) pairs.push({ person, contact, score });
+    }
+  }
+  pairs.sort((a, b) => b.score - a.score);
+  for (const pair of pairs) {
+    if (suggestions.has(pair.person.id) || claimedContactIds.has(pair.contact.contact_name_id)) continue;
+    claim(pair.person.id, pair.contact, 'fuzzy_name', pair.score);
+  }
+
+  return suggestions;
+}
