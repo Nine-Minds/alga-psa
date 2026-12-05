@@ -7,8 +7,10 @@
  * Provides metrics, compliance rates, breach statistics, and trend data.
  */
 
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
+import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
 import { Knex } from 'knex';
 import {
   ISlaReportingFilters,
@@ -66,14 +68,15 @@ function applyFilters(
  * Get SLA compliance rate metrics.
  */
 export const getSlaComplianceRate = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters: ISlaReportingFilters = {}
 ): Promise<ISlaComplianceRate> => {
   const { knex: db } = await createTenantKnex();
+  await assertReportAccess(user, tenant, 'sla', db);
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
 
     // Get tickets with SLA tracking that have been closed/resolved
     let query = scopedDb.table<any>('tickets as t')
@@ -131,14 +134,15 @@ export const getSlaComplianceRate = withAuth(async (
  * Get average response and resolution time metrics.
  */
 export const getAverageTimesMetrics = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters: ISlaReportingFilters = {}
 ): Promise<ISlaAverageTimeMetrics> => {
   const { knex: db } = await createTenantKnex();
+  await assertReportAccess(user, tenant, 'sla', db);
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
 
     // Get average actual times
     let query = scopedDb.table<any>('tickets as t')
@@ -192,14 +196,15 @@ export const getAverageTimesMetrics = withAuth(async (
  * Get breach rate grouped by priority.
  */
 export const getBreachRateByPriority = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters: ISlaReportingFilters = {}
 ): Promise<ISlaBreachRateByDimension[]> => {
   const { knex: db } = await createTenantKnex();
+  await assertReportAccess(user, tenant, 'sla', db);
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id')
       .where(function() {
@@ -236,14 +241,15 @@ export const getBreachRateByPriority = withAuth(async (
  * Get breach rate grouped by technician.
  */
 export const getBreachRateByTechnician = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters: ISlaReportingFilters = {}
 ): Promise<ISlaBreachRateByDimension[]> => {
   const { knex: db } = await createTenantKnex();
+  await assertReportAccess(user, tenant, 'sla', db);
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id')
       .whereNotNull('t.assigned_to')
@@ -282,14 +288,15 @@ export const getBreachRateByTechnician = withAuth(async (
  * Get breach rate grouped by client.
  */
 export const getBreachRateByClient = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters: ISlaReportingFilters = {}
 ): Promise<ISlaBreachRateByDimension[]> => {
   const { knex: db } = await createTenantKnex();
+  await assertReportAccess(user, tenant, 'sla', db);
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id')
       .where(function() {
@@ -331,15 +338,16 @@ export const getBreachRateByClient = withAuth(async (
  * Get SLA compliance trend over time.
  */
 export const getSlaTrend = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters: ISlaReportingFilters = {},
   days: number = 30
 ): Promise<ISlaTrendDataPoint[]> => {
   const { knex: db } = await createTenantKnex();
+  await assertReportAccess(user, tenant, 'sla', db);
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
     const dateFrom = filters.dateFrom || new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
     let query = scopedDb.table<any>('tickets as t')
@@ -392,15 +400,16 @@ export const getSlaTrend = withAuth(async (
  * Get recent SLA breaches.
  */
 export const getRecentBreaches = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters: ISlaReportingFilters = {},
   limit: number = 10
 ): Promise<ISlaRecentBreach[]> => {
   const { knex: db } = await createTenantKnex();
+  await assertReportAccess(user, tenant, 'sla', db);
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id')
       .where(function() {
@@ -450,14 +459,15 @@ export const getRecentBreaches = withAuth(async (
  * Get tickets that are at risk of breaching SLA.
  */
 export const getTicketsAtRisk = withAuth(async (
-  _user,
+  user,
   { tenant },
   limit: number = 10
 ): Promise<ISlaTicketAtRisk[]> => {
   const { knex: db } = await createTenantKnex();
+  await assertReportAccess(user, tenant, 'sla', db);
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
     const now = new Date();
 
     // Get open tickets with SLA tracking
@@ -572,14 +582,15 @@ export const getTicketsAtRisk = withAuth(async (
  * Get combined SLA overview for dashboard.
  */
 export const getSlaOverview = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters: ISlaReportingFilters = {}
 ): Promise<ISlaOverview> => {
   const { knex: db } = await createTenantKnex();
+  await assertReportAccess(user, tenant, 'sla', db);
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
 
     // Get compliance metrics - call the wrapped functions directly with just filters
     // (they get user/tenant from session automatically)

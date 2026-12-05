@@ -21,6 +21,11 @@ export interface EmployeeUtilizationReport {
   rangeDays: UtilizationRangeDays;
   /** The custom window that was asked for, or null for a rolling preset. */
   range: ReportDateRange | null;
+  /**
+   * True when the caller lacks `time_sheet:read_all`, so the roster is just them. The hub labels the
+   * report accordingly rather than letting a one-row utilization table read as the whole team's.
+   */
+  selfOnly: boolean;
   summary: {
     activeUsers: number;
     usersWithoutCapacity: number;
@@ -102,6 +107,7 @@ export function buildEmployeeUtilizationReport(
   rangeDays: UtilizationRangeDays,
   rangeEndDate: string,
   range: ReportDateRange | null = null,
+  selfOnly = false,
 ): EmployeeUtilizationReport {
   const byUser = rows.map((row) => {
     const workedHours = minutesToHours(row.workedMinutes);
@@ -142,6 +148,7 @@ export function buildEmployeeUtilizationReport(
   return {
     rangeDays,
     range,
+    selfOnly,
     summary: {
       activeUsers: byUser.length,
       usersWithoutCapacity: byUser.length - withCapacity.length,

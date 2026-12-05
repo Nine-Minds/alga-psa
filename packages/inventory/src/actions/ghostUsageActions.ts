@@ -4,6 +4,9 @@ import type { Knex } from 'knex';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { resolveReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
+import type { IUserWithRoles } from '@alga-psa/types';
 import {
   actionError,
   permissionError,
@@ -34,8 +37,18 @@ export const getGhostUsageReport = withAuth(async (
     return permissionError('Permission denied: inventory:read required', 'features/inventory:errors.permissions.inventoryRead');
   }
   const { knex: db } = await createTenantKnex();
+  // Unlike margin and write-offs, every ghost-usage row IS a client's closed ticket, so this report
+  // narrows rather than being refused: the scope's predicate goes onto the ticket root each funnel
+  // count and row list is built from.
+  const refused = await reportAccessRefusal(_user as IUserWithRoles, _tenant, 'inventory-ghost-usage', db);
+  if (refused) return refused;
+  const scope = await resolveReportClientScope(db, { tenant: _tenant, user: _user as IUserWithRoles });
+  const narrow = scope.narrowed
+    ? (builder: Knex.QueryBuilder, alias: string) =>
+        scope.narrowAnchors(builder, [{ table: 'tickets', alias }])
+    : undefined;
   return withTransaction(db, async (trx: Knex.Transaction) =>
-    queryGhostUsageReport(trx, _tenant, _filters),
+    queryGhostUsageReport(trx, _tenant, _filters, 500, narrow),
   );
 });
 

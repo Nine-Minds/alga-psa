@@ -13,7 +13,7 @@ describe('employee utilization report tenant-scoped query contract', () => {
   it('gates on report read permission and scopes every query through tenantDb', () => {
     const section = employeeUtilizationSection();
 
-    expect(section).toContain('await assertCanReadReports(user, knex)');
+    expect(section).toContain("await assertReportAccess(user, tenant, 'employee-utilization', knex)");
     // The handle is tenantDb narrowed to the subject's clients (a no-op for a subject nothing narrows).
     expect(section).toContain('const scopedDb = await clientScopedTenantDb(knex, tenant, user, {');
     expect(section).toContain("reportId: 'helpdesk.employee_utilization'");
@@ -45,7 +45,7 @@ describe('employee utilization report tenant-scoped query contract', () => {
     const section = employeeUtilizationSection();
 
     expect(section).toContain('SELECT CURRENT_DATE::text AS today');
-    expect(section).toContain('buildEmployeeUtilizationReport(inputRows, reportWindow.rangeDays, rangeEndDate, reportWindow.range)');
+    expect(section).toContain('buildEmployeeUtilizationReport(inputRows, reportWindow.rangeDays, rangeEndDate, reportWindow.range, roster.selfOnly)');
   });
 
   it('restricts the roster to active internal users and windows time entries by calendar day', () => {
@@ -83,6 +83,6 @@ describe('employee utilization report tenant-scoped query contract', () => {
 
   it('delegates utilization math to the pure builder', () => {
     const section = employeeUtilizationSection();
-    expect(section).toContain('return buildEmployeeUtilizationReport(inputRows, reportWindow.rangeDays, rangeEndDate, reportWindow.range);');
+    expect(section).toContain('return buildEmployeeUtilizationReport(inputRows, reportWindow.rangeDays, rangeEndDate, reportWindow.range, roster.selfOnly);');
   });
 });

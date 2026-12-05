@@ -8,17 +8,29 @@ import {
 } from '@alga-psa/types';
 import { createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
+import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
 import SurveyDashboardService from '../../services/SurveyDashboardService';
 
+/**
+ * The CSAT dashboard used to answer any signed-in session. It is a report, so it now goes through the
+ * report catalog like every other: internal users holding `reports.read` + `ticket.read`, at or above the
+ * entry's tier, and a client-restricted viewer sees only their own clients' responses.
+ */
 export const getSurveyDashboardData = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters?: SurveyDashboardFilters
 ): Promise<SurveyDashboardData> => {
   const { knex } = await createTenantKnex();
-  return SurveyDashboardService.getDashboardData(knex, tenant, filters);
+  await assertReportAccess(user, tenant, 'csat-dashboard', knex);
+  const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'csat-dashboard' });
+  return SurveyDashboardService.getDashboardData({ conn: knex, db }, tenant, filters);
 });
 
+// The two summaries below are the satisfaction cards on a client and on a ticket, not reports: they are
+// deliberately left on their own pages' gates rather than pulled behind the CSAT report entry, which would
+// hide them from every role that can open a ticket but holds no `reports.read`.
 export const getSurveyClientSummary = withAuth(async (
   _user,
   { tenant },

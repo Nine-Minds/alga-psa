@@ -4,13 +4,15 @@ import { Knex } from 'knex';
 import { withTransaction, createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { IPurchaseOrder, ISalesOrder } from '@alga-psa/types';
+import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { IPurchaseOrder, ISalesOrder, type IUserWithRoles } from '@alga-psa/types';
 import {
   actionError,
   permissionError,
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { reportingActionErrorFrom } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
 import { resolveTenantCurrency } from '../lib/tenantCurrency';
 
 /**
@@ -27,6 +29,10 @@ async function requireInvRead(user: any): Promise<void> {
 export type InventoryReportingActionError = ActionMessageError | ActionPermissionError;
 
 function inventoryReportingActionErrorFrom(error: unknown): InventoryReportingActionError | null {
+  // A client-restricted viewer asking for a report over MSP-owned stock is refused with the catalogued
+  // reason, which carries its own localised message.
+  const catalogued = reportingActionErrorFrom(error);
+  if (catalogued) return catalogued;
   if (error instanceof Error) {
     if (error.message.startsWith('Permission denied') || error.message === 'user is not logged in') {
       return permissionError(error.message);
@@ -197,6 +203,7 @@ export const marginReport = withAuth(
     return withInventoryReportingActionErrors(async () => {
       await requireInvRead(user);
       const { knex: db } = await createTenantKnex();
+      await assertReportAccess(user as IUserWithRoles, tenant, 'inventory-margin', db);
       return withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
       const from = normalizeReportBoundary(filter?.from, false);
@@ -419,6 +426,7 @@ export const writeOffReport = withAuth(
     return withInventoryReportingActionErrors(async () => {
       await requireInvRead(user);
       const { knex: db } = await createTenantKnex();
+      await assertReportAccess(user as IUserWithRoles, tenant, 'inventory-write-offs', db);
       return withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
       const currency_code = await resolveTenantCurrency(trx, tenant);

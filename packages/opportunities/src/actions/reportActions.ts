@@ -2,7 +2,9 @@
 
 import { createTenantKnex, resolveEffectiveTimeZone, tenantDb } from '@alga-psa/db';
 import { hasPermission, withAuth } from '@alga-psa/auth';
-import type { IOpportunityDashboardSnapshot } from '@alga-psa/types';
+import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
+import type { IOpportunityDashboardSnapshot, IUserWithRoles } from '@alga-psa/types';
 import {
   closingWindowRange,
   currentQuarterRange,
@@ -75,7 +77,13 @@ export const getOpportunityPipelineReport = withAuth(async (
     throw new Error('Permission denied: opportunities read required');
   }
   const { knex } = await createTenantKnex();
-  const db = tenantDb(knex, tenant);
+  // The pipeline is a catalog report, so the entry adds internal-only and the tier floor on top of
+  // opportunities:read, and every row is narrowed to the clients the viewer may read (opportunities are
+  // client-keyed, so the whole report narrows rather than being refused).
+  await assertReportAccess(user as IUserWithRoles, tenant, 'opportunity-pipeline', knex);
+  const db = await clientScopedTenantDb(knex, tenant, user as IUserWithRoles, {
+    reportId: 'opportunity-pipeline',
+  });
   const now = new Date();
   // Quarter and 30-day boundaries live on the tenant's calendar, same as the
   // work queue, falling back to UTC when no timezone is configured.

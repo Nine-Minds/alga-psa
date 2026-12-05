@@ -22,6 +22,15 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
 
+// This suite is about the report's SQL shape and its currency fallback. The catalog gate in front of
+// it (internal-only, inventory:read, tier, and the refusal for a client-restricted viewer) has its own
+// coverage in packages/reporting/src/catalog, so it is stubbed to "allowed" here rather than having
+// every case drag a product lookup and a licence read along with it.
+vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
+  assertReportAccess: vi.fn(async () => undefined),
+  reportAccessRefusal: vi.fn(async () => null),
+}));
+
 vi.mock('@alga-psa/db', async () => {
   const actual = await vi.importActual<typeof import('@alga-psa/db')>('@alga-psa/db');
   return {
@@ -128,7 +137,7 @@ describe('marginReport currency', () => {
     createTenantKnexMock.mockResolvedValue({ knex: trx });
 
     const report = await (marginReport as any)(
-      { user_id: 'user-1' },
+      { user_id: 'user-1', user_type: 'internal' },
       { tenant: TENANT },
       {},
     );
@@ -146,7 +155,7 @@ describe('marginReport currency', () => {
     createTenantKnexMock.mockResolvedValue({ knex: trx });
 
     const report = await (marginReport as any)(
-      { user_id: 'user-1' },
+      { user_id: 'user-1', user_type: 'internal' },
       { tenant: TENANT },
       {},
     );
