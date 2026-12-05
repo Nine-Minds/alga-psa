@@ -17,6 +17,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createTenantKnex = vi.fn();
+const reportAccessRefusal = vi.fn(async () => null);
 
 vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, _tenant: string) => ({
@@ -44,6 +45,21 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
+
+// The reports hub's access gate (internal-only, product, tier, permissions) and its client-scope
+// narrowing are DB-backed and covered by their own contract tests in `packages/reporting`. These suites
+// pin the contract-report arithmetic against a stubbed knex, so the gate is stubbed open and the report
+// gets the plain tenant handle a subject nothing narrows is given.
+vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
+  reportAccessRefusal: (...args: any[]) => reportAccessRefusal(...args),
+}));
+
+vi.mock('@alga-psa/reporting/lib/reports/clientScope', async () => {
+  const { tenantDb } = await import('@alga-psa/db');
+  return {
+    clientScopedTenantDb: async (conn: any, tenant: string) => tenantDb(conn, tenant),
+  };
+});
 
 function buildThenableQuery(result: any[]) {
   const builder: any = {};
