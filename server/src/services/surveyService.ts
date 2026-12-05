@@ -1,7 +1,6 @@
 'use server';
 
-import { tenantDb, withTransaction } from '@alga-psa/db';
-import { appendFileSync } from 'node:fs';
+import { resolveEffectiveTimeZone, tenantDb, withTransaction } from '@alga-psa/db';
 import process from 'node:process';
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
@@ -18,6 +17,12 @@ import {
   buildSurveyReminderSentPayload,
   buildSurveySentPayload,
 } from '@alga-psa/workflow-streams';
+import {
+  buildRatingButtonsHtml,
+  buildRatingLinksText,
+  buildRatingOptions,
+  isCompactRatingScale,
+} from './surveyRatingTiles';
 
 const SURVEY_TEMPLATE_TABLE = 'survey_templates';
 const SURVEY_INVITATION_TABLE = 'survey_invitations';
@@ -99,31 +104,12 @@ export interface SendSurveyInvitationResult {
   contactEmail: string;
 }
 
-function appendDebug(step: string, data: Record<string, unknown>) {
-  try {
-    appendFileSync(
-      'survey-debug.log',
-      JSON.stringify({
-        step,
-        timestamp: new Date().toISOString(),
-        ...data,
-      }) + '\n'
-    );
-  } catch (error) {
-    logger.warn('[SurveyService] Failed to write survey debug log', {
-      step,
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
-  }
-}
-
 export async function sendSurveyInvitation(params: SendSurveyInvitationParams): Promise<SendSurveyInvitationResult> {
   if (Boolean(params.ticketId) === Boolean(params.projectId)) throw new Error('Exactly one survey subject is required');
   const isProject = Boolean(params.projectId);
   const subjectId = params.projectId ?? params.ticketId!;
   const subjectColumn = isProject ? 'project_id' : 'ticket_id';
   const subjectIds = isProject ? { projectId: subjectId } : { ticketId: subjectId };
-  appendDebug('start', { params });
   return runWithTenant(params.tenantId, async () => {
     logger.info('[SurveyService] sendSurveyInvitation invoked', {
       tenantId: params.tenantId,
@@ -144,20 +130,12 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
       tenant,
       reminderNumber,
     } = await withTransaction(knex, async (trx) => {
-      appendDebug('transaction-begin', { tenantId: params.tenantId, ...subjectIds });
 
       const templateRow = await loadTemplate(trx, params.tenantId, params.templateId);
-      appendDebug('loaded-template', { templateId: templateRow.template_id, enabled: templateRow.enabled });
 
       const subjectRow = await loadSubject(trx, params.tenantId, subjectId, isProject);
-      appendDebug('loaded-subject', {
-        ...subjectIds,
-        contactId: subjectRow?.contact_name_id,
-        clientId: subjectRow?.client_id,
-      });
 
       if (!subjectRow) {
-        appendDebug('subject-missing', subjectIds);
         throw new Error(`${isProject ? 'Project' : 'Ticket'} not found for survey invitation`);
       }
 
@@ -167,20 +145,12 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
       const contactRow = resolvedContactId
         ? await loadContact(trx, params.tenantId, resolvedContactId)
         : null;
-      appendDebug('loaded-contact', {
-        contactId: contactRow?.contact_name_id,
-        email: contactRow?.email,
-      });
 
       if (!contactRow || !isValidEmail(contactRow.email)) {
-        appendDebug('contact-missing-email', {
-          contactId: contactRow?.contact_name_id,
-        });
         throw new Error('Survey invitations require an active contact with an email address');
       }
 
       const tenantRow = await loadTenant(trx, params.tenantId);
-      appendDebug('loaded-tenant', { tenantName: tenantRow?.name });
 
       const [{ count: previousCountRaw } = { count: 0 }] = (await tenantDb(trx, params.tenantId)
         .table(SURVEY_INVITATION_TABLE)
@@ -210,13 +180,8 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
         .returning('*');
 
       if (!invitationRow) {
-        appendDebug('invitation-insert-failed', {});
         throw new Error('Failed to persist survey invitation');
       }
-
-      appendDebug('invitation-inserted', {
-        invitationId: invitationRow.invitation_id,
-      });
 
       return {
         invitation: invitationRow,
@@ -230,9 +195,9 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
 
     const surveyUrl = buildSurveyUrl(plainToken);
     const ratingLabels = normaliseLabels(template.rating_labels);
-    const ratingLinks = buildRatingLinks(plainToken, template.rating_scale, ratingLabels);
-    const ratingButtonsHtml = buildRatingButtonsHtml(ratingLinks, template.rating_type, template.rating_scale);
-    const ratingLinksText = buildRatingLinksText(ratingLinks, template.rating_type, template.rating_scale);
+    const ratingOptions = buildRatingOptions(surveyUrl, template.rating_scale, template.rating_type, ratingLabels);
+    const ratingButtonsHtml = buildRatingButtonsHtml(ratingOptions, template.rating_scale);
+    const ratingLinksText = buildRatingLinksText(ratingOptions);
     const technicianName = formatFullName(subject.technician_first_name, subject.technician_last_name);
     const tenantDisplayName = tenant?.client_name || tenant?.name || 'Your Team';
     // Resolve contact locale when caller didn't pass one — surveys always go to
@@ -246,6 +211,12 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
             clientId: subject.client_id ?? undefined,
           })
         : undefined);
+    // Date only, in the tenant's own zone when one is configured: a timestamp
+    // read by a client contact is about the day the work closed, and an ISO
+    // string in their inbox was the defect this replaces.
+    const closedAt = subject.closed_at
+      ? formatClosedDate(subject.closed_at, locale, await resolveEffectiveTimeZone(knex, params.tenantId))
+      : '';
 
     const templateData = {
       tenant_name: tenantDisplayName,
@@ -256,6 +227,10 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
       rating_scale: template.rating_scale,
       rating_type: template.rating_type,
       rating_labels: ratingLabels,
+      rating_options: ratingOptions,
+      rating_compact: isCompactRatingScale(template.rating_scale),
+      rating_low_label: ratingOptions[0]?.label ?? '',
+      rating_high_label: ratingOptions[ratingOptions.length - 1]?.label ?? '',
       rating_buttons_html: ratingButtonsHtml,
       rating_links_text: ratingLinksText,
       prompt_text: template.prompt_text,
@@ -264,8 +239,7 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
       contact_name: contact.full_name ?? '',
       company_name: subject.client_name ?? '',
       expires_at: expiresAt.toISOString(),
-      ...(isProject ? { project_closed_at: subject.closed_at ? toIsoString(subject.closed_at) : '' }
-        : { ticket_closed_at: subject.closed_at ? toIsoString(subject.closed_at) : '' }),
+      ...(isProject ? { project_closed_at: closedAt } : { ticket_closed_at: closedAt }),
     };
 
     if (!contact.email) {
@@ -283,7 +257,6 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
     try {
       const processor = new DatabaseTemplateProcessor(knex, isProject ? 'SURVEY_PROJECT_CLOSED' : SURVEY_EMAIL_TEMPLATE_CODE);
       const emailService = TenantEmailService.getInstance(params.tenantId);
-      appendDebug('before-email-send', { contactEmail: contact.email });
 
       // TODO: Queue invitation delivery through Temporal survey workflow once available.
       const sendResult = await emailService.sendEmail({
@@ -302,23 +275,12 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
         throw new Error(sendResult.error || 'Failed to send survey invitation email');
       }
 
-      appendDebug('email-sent', {
-        invitationId: invitation.invitation_id,
-        contactEmail: contact.email,
-        messageId: sendResult.messageId,
-      });
     } catch (error) {
       logger.error('[SurveyService] Failed to send survey invitation email', {
         tenantId: params.tenantId,
         ...subjectIds,
         contactId: contact.contact_name_id,
         error: error instanceof Error ? error.message : 'Unknown error',
-      });
-      appendDebug('email-error', {
-        tenantId: params.tenantId,
-        ...subjectIds,
-        contactId: contact.contact_name_id,
-        error: error instanceof Error ? error.message : error,
       });
 
       await removeInvitationSafe(params.tenantId, invitation.invitation_id);
@@ -483,92 +445,6 @@ function buildSurveyUrl(token: string): string {
   return `${baseUrl}/surveys/respond/${encodeURIComponent(token)}`;
 }
 
-function buildRatingLinks(
-  token: string,
-  scale: number,
-  labels: Record<string, string>
-): Array<{ rating: number; label: string; url: string }> {
-  const base = buildSurveyUrl(token);
-
-  return Array.from({ length: scale }, (_, idx) => {
-    const rating = idx + 1;
-    const url = `${base}?rating=${rating}`;
-    const label = labels[String(rating)] ?? String(rating);
-    return { rating, label, url };
-  });
-}
-
-const EMAIL_EMOJI_MAP: Record<number, string> = {
-  1: '\u{1F61E}', // 😞
-  2: '\u{1F615}', // 😕
-  3: '\u{1F610}', // 😐
-  4: '\u{1F642}', // 🙂
-  5: '\u{1F600}', // 😀
-  6: '\u{1F603}', // 😃
-  7: '\u{1F604}', // 😄
-  8: '\u{1F601}', // 😁
-  9: '\u{1F60D}', // 😍
-  10: '\u{1F929}', // 🤩
-};
-
-function getEmojiForRating(rating: number, scale: number): string {
-  if (scale === 10) return EMAIL_EMOJI_MAP[rating] ?? '\u{1F610}';
-  if (scale === 5) return EMAIL_EMOJI_MAP[rating] ?? '\u{1F610}';
-  if (scale === 3) {
-    const mapped = rating === 1 ? 1 : rating === 2 ? 3 : 5;
-    return EMAIL_EMOJI_MAP[mapped] ?? '\u{1F610}';
-  }
-  const mapped = Math.round(1 + ((rating - 1) * 9) / (scale - 1));
-  return EMAIL_EMOJI_MAP[Math.max(1, Math.min(10, mapped))] ?? '\u{1F610}';
-}
-
-function getRatingButtonContent(rating: number, ratingType: string, scale: number): string {
-  if (ratingType === 'emojis') return getEmojiForRating(rating, scale);
-  if (ratingType === 'stars') return `${rating} \u2605`;
-  return String(rating);
-}
-
-function buildRatingButtonsHtml(
-  links: Array<{ rating: number; label: string; url: string }>,
-  ratingType: string,
-  scale: number
-): string {
-  return links
-    .map(
-      ({ rating, label, url }) => `
-      <a
-        href="${url}"
-        title="${label}"
-        style="
-          display:inline-block;
-          margin:0 6px;
-          padding:12px 18px;
-          border-radius:9999px;
-          background:#fbbf24;
-          color:#1f2937;
-          text-decoration:none;
-          font-weight:600;
-          font-family:Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-          font-size:${ratingType === 'emojis' ? '20px' : '14px'};
-        "
-      >
-        ${getRatingButtonContent(rating, ratingType, scale)}
-      </a>`
-    )
-    .join('');
-}
-
-function buildRatingLinksText(
-  links: Array<{ rating: number; label: string; url: string }>,
-  ratingType: string,
-  scale: number
-): string {
-  return links.map(({ rating, url }) => {
-    const display = getRatingButtonContent(rating, ratingType, scale);
-    return `${display}: ${url}`;
-  }).join('\n');
-}
-
 function normaliseLabels(input: TemplateRow['rating_labels']): Record<string, string> {
   if (!input) {
     return {};
@@ -597,8 +473,23 @@ function formatFullName(first?: string | null, last?: string | null): string | n
   return parts.join(' ');
 }
 
-function toIsoString(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+/**
+ * Date only, in the language the email is actually written in and in the
+ * tenant's configured zone (UTC when it has none) — never the host's.
+ */
+function formatClosedDate(value: Date | string, locale: string | undefined, timeZone: string): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat(locale || 'en', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      timeZone,
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
 }
 
 function addHours(date: Date, hours: number): Date {

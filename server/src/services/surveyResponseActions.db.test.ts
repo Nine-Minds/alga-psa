@@ -226,10 +226,10 @@ it('installs all project email translations idempotently and rolls back without 
   const { DatabaseTemplateProcessor } = await import('@alga-psa/email');
   for (const row of projects) {
     const rendered = await new DatabaseTemplateProcessor(trx, 'SURVEY_PROJECT_CLOSED').process({ locale: row.language_code,
-      templateData: { project_number: 'P-123', project_name: 'Migration project', project_closed_at: '', contact_name: 'Customer', technician_name: 'Technician', prompt_text: 'Rate your project', thank_you_text: 'Thanks', tenant_name: 'Team', survey_url: 'https://example.test/survey', rating_buttons_html: '<a href="https://example.test/survey">5</a>', rating_links_text: '5: https://example.test/survey' },
+      templateData: { project_number: 'P-123', project_name: 'Migration project', project_closed_at: '', contact_name: 'Customer', technician_name: 'Technician', prompt_text: 'Rate your project', thank_you_text: 'Thanks', tenant_name: 'Team', survey_url: 'https://example.test/survey', rating_buttons_html: '<a href="https://example.test/survey">5</a>', rating_links_text: '5: https://example.test/survey', rating_compact: false, rating_scale: 5, rating_low_label: 'Poor', rating_high_label: 'Great', rating_options: [{ rating: 5, label: 'Great', display: '5', url: 'https://example.test/survey?rating=5' }] },
     });
-    expect(rendered.subject).toContain('P-123');
-    expect(rendered.html).toContain('Migration project');
+    expect(rendered.subject).toContain('Migration project');
+    expect(rendered.html).toContain('P-123');
     expect(rendered.html).not.toContain('{{');
     expect(rendered.text).not.toContain('{{');
   }

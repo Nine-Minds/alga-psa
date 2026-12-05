@@ -6,14 +6,14 @@ import { DatabaseTemplateProcessor } from '@alga-psa/email';
 
 const TEMPLATE_NAME = 'SURVEY_TICKET_CLOSED';
 const SUPPORTED_LOCALES = [
-  { code: 'en', subject: "We'd love your feedback on ticket {{ticket_number}}" },
-  { code: 'fr', subject: 'Votre avis sur le ticket {{ticket_number}} nous intéresse' },
-  { code: 'es', subject: 'Queremos conocer su opinión sobre el ticket {{ticket_number}}' },
-  { code: 'de', subject: 'Wir freuen uns über Ihr Feedback zu Ticket {{ticket_number}}' },
-  { code: 'nl', subject: 'We horen graag uw feedback over ticket {{ticket_number}}' },
-  { code: 'it', subject: 'Ci farebbe piacere il tuo feedback sul ticket {{ticket_number}}' },
-  { code: 'pt', subject: 'Queremos sua opinião sobre o ticket {{ticket_number}}' },
-  { code: 'pl', subject: 'Chętnie poznamy Twoją opinię o zgłoszeniu {{ticket_number}}' },
+  { code: 'en', subject: 'How did we do? • {{ticket_subject}}' },
+  { code: 'fr', subject: 'Comment avons-nous fait ? • {{ticket_subject}}' },
+  { code: 'es', subject: '¿Cómo lo hicimos? • {{ticket_subject}}' },
+  { code: 'de', subject: 'Wie haben wir uns geschlagen? • {{ticket_subject}}' },
+  { code: 'nl', subject: 'Hoe hebben we het gedaan? • {{ticket_subject}}' },
+  { code: 'it', subject: 'Come siamo andati? • {{ticket_subject}}' },
+  { code: 'pt', subject: 'Como nos saímos? • {{ticket_subject}}' },
+  { code: 'pl', subject: 'Jak nam poszło? • {{ticket_subject}}' },
 ];
 
 // A locale the product will never ship a template for — 'pt' stopped being a
@@ -39,7 +39,11 @@ describe('Survey email templates', () => {
 
       expect(template, `expected template for locale ${locale.code}`).toBeTruthy();
       expect(template.subject).toBe(locale.subject);
-      expect(template.html_content).toContain('{{rating_buttons_html}}');
+      // The rating row is rendered by the stored template now, so branding and
+      // the template editor can reach the tiles; the plain-text list of raw
+      // URLs stays in the text part only.
+      expect(template.html_content).toContain('{{#each rating_options}}');
+      expect(template.html_content).not.toContain('rating_links_text');
       expect(template.text_content).toContain('{{rating_links_text}}');
     }
   });
@@ -56,11 +60,17 @@ describe('Survey email templates', () => {
       rating_links_text: '5 ★: https://example.com/rate/5',
       rating_scale: 5,
       rating_type: 'stars',
+      rating_compact: false,
+      rating_low_label: 'Very Poor',
+      rating_high_label: 'Excellent',
+      rating_options: [
+        { rating: 5, label: 'Excellent', display: '5 ★', url: 'https://example.com/rate/5' },
+      ],
       prompt_text: 'How would you rate your support experience?',
       comment_prompt: 'Share additional feedback (optional).',
       thank_you_text: 'Thank you for helping us improve!',
       expires_at: new Date().toISOString(),
-      ticket_closed_at: new Date().toISOString(),
+      ticket_closed_at: '12 May 2026',
     };
 
     const french = await processor.process({
@@ -69,9 +79,9 @@ describe('Survey email templates', () => {
     });
     const frenchTemplate = SUPPORTED_LOCALES.find((locale) => locale.code === 'fr');
     expect(frenchTemplate).toBeDefined();
-    const expectedFrenchSubject = frenchTemplate!.subject.replace('{{ticket_number}}', templateData.ticket_number);
+    const expectedFrenchSubject = frenchTemplate!.subject.replace('{{ticket_subject}}', templateData.ticket_subject);
     expect(french.subject).toBe(expectedFrenchSubject);
-    expect(french.html).toContain(templateData.rating_buttons_html);
+    expect(french.html).toContain('Excellent');
 
     const fallback = await processor.process({
       locale: UNSUPPORTED_LOCALE,
@@ -80,7 +90,7 @@ describe('Survey email templates', () => {
 
     const englishTemplate = SUPPORTED_LOCALES.find((locale) => locale.code === 'en');
     expect(englishTemplate).toBeDefined();
-    const expectedEnglishSubject = englishTemplate!.subject.replace('{{ticket_number}}', templateData.ticket_number);
+    const expectedEnglishSubject = englishTemplate!.subject.replace('{{ticket_subject}}', templateData.ticket_subject);
     expect(fallback.subject).toBe(expectedEnglishSubject);
     expect(fallback.text).toContain('5 ★: https://example.com/rate/5');
   });

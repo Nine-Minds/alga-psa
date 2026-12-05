@@ -1,196 +1,275 @@
 /**
  * Source-of-truth: survey-ticket-closed email template.
  *
- * This template has its own HTML structure (not using the shared emailLayout)
- * because the survey email has a unique layout with inline rating buttons and
- * a fallback survey link.
+ * On the shared layout like every other client-facing email (sibling to
+ * tickets/ticketClosedClient.cjs): gradient header, white card, standard
+ * footer, palette tokens only.
+ *
+ * The rating row is rendered *here*, from the `rating_options` array, rather
+ * than injected as pre-built HTML from the service. That is what lets the
+ * tenant palette rewrite and the template editor reach the tiles — a hardcoded
+ * amber built in code could never be recoloured. `rating_buttons_html` is still
+ * populated for tenant copies that were customised around it.
  *
  * Supports all 9 languages: en, fr, es, de, nl, it, pl, pt, sv.
  */
+
+const { wrapEmailLayout } = require('../../_shared/emailLayout.cjs');
+const {
+  BRAND_DARK,
+  INFO_BOX_BG,
+  INFO_BOX_BORDER,
+} = require('../../_shared/constants.cjs');
 
 const TEMPLATE_NAME = 'SURVEY_TICKET_CLOSED';
 const SUBTYPE_NAME = 'survey-ticket-closed';
 const SURVEY_CATEGORY_NAME = 'Surveys';
 
-const SUBJECTS = {
-  en: "We'd love your feedback on ticket {{ticket_number}}",
-  fr: 'Votre avis sur le ticket {{ticket_number}} nous int\u00e9resse',
-  es: 'Queremos conocer su opini\u00f3n sobre el ticket {{ticket_number}}',
-  de: 'Wir freuen uns \u00fcber Ihr Feedback zu Ticket {{ticket_number}}',
-  nl: 'We horen graag uw feedback over ticket {{ticket_number}}',
-  it: 'Ci farebbe piacere il tuo feedback sul ticket {{ticket_number}}',
-  pl: 'Ch\u0119tnie poznamy Twoj\u0105 opini\u0119 o zg\u0142oszeniu {{ticket_number}}',
-};
-
 /* eslint-disable max-len */
 const COPY = {
   en: {
-    salutation: 'Hi {{contact_name}},',
-    summary: 'Ticket #{{ticket_number}} \u00b7 {{ticket_subject}}',
-    technicianLine: 'Technician: {{technician_name}}',
-    ratingIntro: '{{prompt_text}}',
-    buttonHelp: 'Choose a score below to let us know how we did:',
-    fallback: 'If the buttons do not load, open this secure survey link:',
-    thankYou: '{{thank_you_text}}',
+    headerLabel: 'Feedback Request',
+    askPrefix: 'How did we do?',
+    intro: 'Hi {{contact_name}}, your ticket has been resolved and closed.',
+    projectIntro: 'Hi {{contact_name}}, your project has been completed and closed.',
+    badgePrefix: 'Ticket #',
+    projectBadgePrefix: 'Project #',
+    help: 'Pick a rating, then confirm it on the next page.',
+    closed: 'Closed',
+    assignedTo: 'Assigned To',
+    fallbackPrefix: 'Buttons not working?',
+    fallbackLink: 'Open the survey',
+    footer: 'Powered by AlgaPSA &middot; Keeping teams aligned',
   },
   fr: {
-    salutation: 'Bonjour {{contact_name}},',
-    summary: 'Ticket n\u00b0{{ticket_number}} \u00b7 {{ticket_subject}}',
-    technicianLine: 'Technicien : {{technician_name}}',
-    ratingIntro: '{{prompt_text}}',
-    buttonHelp: 'S\u00e9lectionnez une note ci-dessous pour nous donner votre avis :',
-    fallback: "Si les boutons ne s'affichent pas correctement, utilisez ce lien s\u00e9curis\u00e9 :",
-    thankYou: '{{thank_you_text}}',
+    headerLabel: 'Demande d’avis',
+    askPrefix: 'Comment avons-nous fait ?',
+    intro: 'Bonjour {{contact_name}}, votre ticket a été résolu et fermé.',
+    projectIntro: 'Bonjour {{contact_name}}, votre projet a été terminé et clôturé.',
+    badgePrefix: 'Ticket n°',
+    projectBadgePrefix: 'Projet n°',
+    help: 'Choisissez une note, puis confirmez-la sur la page suivante.',
+    closed: 'Fermé',
+    assignedTo: 'Assigné à',
+    fallbackPrefix: 'Les boutons ne fonctionnent pas ?',
+    fallbackLink: 'Ouvrir l’enquête',
+    footer: 'Powered by AlgaPSA &middot; Gardons les équipes alignées',
   },
   es: {
-    salutation: 'Hola {{contact_name}},',
-    summary: 'Ticket #{{ticket_number}} \u00b7 {{ticket_subject}}',
-    technicianLine: 'T\u00e9cnico: {{technician_name}}',
-    ratingIntro: '{{prompt_text}}',
-    buttonHelp: 'Elija una calificaci\u00f3n para contarnos c\u00f3mo fue su experiencia:',
-    fallback: 'Si los botones no funcionan, abra este enlace seguro de la encuesta:',
-    thankYou: '{{thank_you_text}}',
+    headerLabel: 'Solicitud de opinión',
+    askPrefix: '¿Cómo lo hicimos?',
+    intro: 'Hola {{contact_name}}: su ticket se ha resuelto y cerrado.',
+    projectIntro: 'Hola {{contact_name}}: su proyecto se ha completado y cerrado.',
+    badgePrefix: 'Ticket #',
+    projectBadgePrefix: 'Proyecto #',
+    help: 'Elija una calificación y confírmela en la página siguiente.',
+    closed: 'Cerrado',
+    assignedTo: 'Asignado a',
+    fallbackPrefix: '¿Los botones no funcionan?',
+    fallbackLink: 'Abrir la encuesta',
+    footer: 'Powered by AlgaPSA &middot; Manteniendo a los equipos alineados',
   },
   de: {
-    salutation: 'Hallo {{contact_name}},',
-    summary: 'Ticket Nr. {{ticket_number}} \u00b7 {{ticket_subject}}',
-    technicianLine: 'Techniker: {{technician_name}}',
-    ratingIntro: '{{prompt_text}}',
-    buttonHelp: 'W\u00e4hlen Sie unten eine Bewertung, um uns Ihr Erlebnis mitzuteilen:',
-    fallback: 'Wenn die Schaltfl\u00e4chen nicht funktionieren, \u00f6ffnen Sie diesen sicheren Link:',
-    thankYou: '{{thank_you_text}}',
+    headerLabel: 'Feedback-Anfrage',
+    askPrefix: 'Wie haben wir uns geschlagen?',
+    intro: 'Hallo {{contact_name}}, Ihr Ticket wurde gelöst und geschlossen.',
+    projectIntro: 'Hallo {{contact_name}}, Ihr Projekt wurde abgeschlossen und geschlossen.',
+    badgePrefix: 'Ticket Nr. ',
+    projectBadgePrefix: 'Projekt Nr. ',
+    help: 'Wählen Sie eine Bewertung und bestätigen Sie sie auf der nächsten Seite.',
+    closed: 'Geschlossen',
+    assignedTo: 'Zugewiesen an',
+    fallbackPrefix: 'Schaltflächen funktionieren nicht?',
+    fallbackLink: 'Umfrage öffnen',
+    footer: 'Powered by AlgaPSA &middot; Teams auf Kurs halten',
   },
   nl: {
-    salutation: 'Hallo {{contact_name}},',
-    summary: 'Ticket #{{ticket_number}} \u00b7 {{ticket_subject}}',
-    technicianLine: 'Technicus: {{technician_name}}',
-    ratingIntro: '{{prompt_text}}',
-    buttonHelp: 'Kies hieronder een score om te laten weten hoe wij het hebben gedaan:',
-    fallback: 'Werken de knoppen niet? Gebruik dan deze beveiligde link:',
-    thankYou: '{{thank_you_text}}',
+    headerLabel: 'Feedbackverzoek',
+    askPrefix: 'Hoe hebben we het gedaan?',
+    intro: 'Hallo {{contact_name}}, uw ticket is opgelost en gesloten.',
+    projectIntro: 'Hallo {{contact_name}}, uw project is afgerond en gesloten.',
+    badgePrefix: 'Ticket #',
+    projectBadgePrefix: 'Project #',
+    help: 'Kies een score en bevestig deze op de volgende pagina.',
+    closed: 'Gesloten',
+    assignedTo: 'Toegewezen aan',
+    fallbackPrefix: 'Werken de knoppen niet?',
+    fallbackLink: 'Enquête openen',
+    footer: 'Powered by AlgaPSA &middot; Teams op één lijn houden',
   },
   it: {
-    salutation: 'Ciao {{contact_name}},',
-    summary: 'Ticket n. {{ticket_number}} \u00b7 {{ticket_subject}}',
-    technicianLine: 'Tecnico: {{technician_name}}',
-    ratingIntro: '{{prompt_text}}',
-    buttonHelp: "Scegli una valutazione qui sotto per dirci com\u2019\u00e8 andata:",
-    fallback: 'Se i pulsanti non funzionano, apri questo link sicuro:',
-    thankYou: '{{thank_you_text}}',
+    headerLabel: 'Richiesta di feedback',
+    askPrefix: 'Come siamo andati?',
+    intro: 'Buongiorno {{contact_name}}, il suo ticket è stato risolto e chiuso.',
+    projectIntro: 'Buongiorno {{contact_name}}, il suo progetto è stato completato e chiuso.',
+    badgePrefix: 'Ticket n. ',
+    projectBadgePrefix: 'Progetto n. ',
+    help: 'Scelga una valutazione e la confermi nella pagina successiva.',
+    closed: 'Chiuso',
+    assignedTo: 'Assegnato a',
+    fallbackPrefix: 'I pulsanti non funzionano?',
+    fallbackLink: 'Apri il sondaggio',
+    footer: 'Powered by AlgaPSA &middot; Manteniamo i team allineati',
   },
   pl: {
-    salutation: 'Cze\u015b\u0107 {{contact_name}},',
-    summary: 'Zg\u0142oszenie #{{ticket_number}} \u00b7 {{ticket_subject}}',
-    technicianLine: 'Technik: {{technician_name}}',
-    ratingIntro: '{{prompt_text}}',
-    buttonHelp: 'Wybierz ocen\u0119 poni\u017cej, aby da\u0107 nam zna\u0107, jak nam posz\u0142o:',
-    fallback: 'Je\u015bli przyciski si\u0119 nie za\u0142aduj\u0105, otw\u00f3rz ten bezpieczny link do ankiety:',
-    thankYou: '{{thank_you_text}}',
-    ticketLabel: 'Zg\u0142oszenie',
+    headerLabel: 'Prośba o opinię',
+    askPrefix: 'Jak nam poszło?',
+    intro: 'Cześć {{contact_name}}, Twoje zgłoszenie zostało rozwiązane i zamknięte.',
+    projectIntro: 'Cześć {{contact_name}}, Twój projekt został ukończony i zamknięty.',
+    badgePrefix: 'Zgłoszenie #',
+    projectBadgePrefix: 'Projekt #',
+    help: 'Wybierz ocenę, a następnie potwierdź ją na następnej stronie.',
+    closed: 'Zamknięte',
+    assignedTo: 'Przypisane do',
+    fallbackPrefix: 'Przyciski nie działają?',
+    fallbackLink: 'Otwórz ankietę',
+    footer: 'Powered by AlgaPSA',
+  },
+  pt: {
+    headerLabel: 'Pedido de opinião',
+    askPrefix: 'Como nos saímos?',
+    intro: 'Olá {{contact_name}}, seu ticket foi resolvido e encerrado.',
+    projectIntro: 'Olá {{contact_name}}, seu projeto foi concluído e encerrado.',
+    badgePrefix: 'Ticket #',
+    projectBadgePrefix: 'Projeto #',
+    help: 'Escolha uma nota e confirme na próxima página.',
+    closed: 'Encerrado',
+    assignedTo: 'Atribuído a',
+    fallbackPrefix: 'Os botões não funcionam?',
+    fallbackLink: 'Abrir a pesquisa',
+    footer: 'Powered by AlgaPSA &middot; Mantendo as equipes alinhadas',
+  },
+  sv: {
+    headerLabel: 'Begäran om återkoppling',
+    askPrefix: 'Hur gick det för oss?',
+    intro: 'Hej {{contact_name}}, ditt ärende har lösts och stängts.',
+    projectIntro: 'Hej {{contact_name}}, ditt projekt har slutförts och stängts.',
+    badgePrefix: 'Ärende #',
+    projectBadgePrefix: 'Projekt #',
+    help: 'Välj ett betyg och bekräfta det på nästa sida.',
+    closed: 'Stängt',
+    assignedTo: 'Tilldelat till',
+    fallbackPrefix: 'Fungerar inte knapparna?',
+    fallbackLink: 'Öppna enkäten',
+    footer: 'Drivs av AlgaPSA &middot; För samspelta team',
   },
 };
-SUBJECTS.pt = 'Queremos sua opinião sobre o ticket {{ticket_number}}';
-SUBJECTS.sv = 'Vi vill gärna höra vad du tycker om ärende {{ticket_number}}';
-COPY.pt = {
-  salutation: 'Olá {{contact_name}},',
-  summary: 'Ticket #{{ticket_number}} · {{ticket_subject}}',
-  technicianLine: 'Técnico: {{technician_name}}',
-  ratingIntro: '{{prompt_text}}',
-  buttonHelp: 'Escolha uma nota abaixo para nos contar como foi o atendimento:',
-  fallback: 'Se os botões não carregarem, abra este link seguro da pesquisa:',
-  thankYou: '{{thank_you_text}}',
-};
-COPY.sv = {
-  salutation: 'Hej {{contact_name}},',
-  summary: 'Ärende #{{ticket_number}} · {{ticket_subject}}',
-  technicianLine: 'Tekniker: {{technician_name}}',
-  ratingIntro: '{{prompt_text}}',
-  buttonHelp: 'Välj ett betyg nedan för att berätta hur du upplevde vår service:',
-  fallback: 'Om knapparna inte visas kan du öppna den här säkra länken till enkäten:',
-  thankYou: '{{thank_you_text}}',
-  ticketLabel: 'Ärende',
-};
-
 /* eslint-enable max-len */
 
-function buildBodyHtml(lang, c, subject) {
-  return `<!DOCTYPE html>
-<html lang="${lang}">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${subject}</title>
-</head>
-<body style="margin:0;padding:0;background-color:#f8fafc;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#0f172a;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f8fafc;padding:24px 0;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:12px;box-shadow:0 10px 30px rgba(15,23,42,0.08);overflow:hidden;">
-          <tr>
-            <td bgcolor="#8A4DEA" style="background-color:#8A4DEA;background:linear-gradient(135deg,#8A4DEA,#40CFF9);padding:28px 32px;color:#ffffff;">
-              <h1 style="margin:0;font-size:24px;font-weight:600;">${subject}</h1>
-              <p style="margin:8px 0 0 0;font-size:14px;opacity:0.85;">${c.summary}</p>
-              <p style="margin:8px 0 0 0;font-size:14px;opacity:0.85;">${c.technicianLine}</p>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:32px;">
-              <p style="margin:0 0 16px 0;font-size:16px;">${c.salutation}</p>
-              <p style="margin:0 0 16px 0;font-size:16px;line-height:1.6;">${c.ratingIntro}</p>
-              <p style="margin:0 0 20px 0;font-size:15px;color:#475569;">${c.buttonHelp}</p>
-              <div style="text-align:center;margin:24px 0;">
-                {{{rating_buttons_html}}}
-              </div>
-              <div style="background-color:#f1f5f9;border-radius:10px;padding:16px 20px;margin:24px 0;">
-                <p style="margin:0;font-size:14px;color:#475569;">${c.fallback}</p>
-                <p style="margin:12px 0 0 0;font-size:14px;color:#2563eb;word-break:break-all;">
-                  <a href="{{survey_url}}" style="color:#2563eb;text-decoration:none;">{{survey_url}}</a>
-                </p>
-              </div>
-              <p style="margin:0 0 20px 0;font-size:14px;color:#475569;white-space:pre-line;">{{rating_links_text}}</p>
-              <p style="margin:0;font-size:16px;line-height:1.6;">${c.thankYou}</p>
-              <p style="margin:20px 0 0 0;font-size:12px;color:#94a3b8;">
-                {{tenant_name}} \u00b7 ${c.ticketLabel || 'Ticket'} #${c.subjectNumber || '{{ticket_number}}'} \u00b7 ${c.closedAt || '{{ticket_closed_at}}'}
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+/** The ticket variant's subject tokens; the project module passes its own. */
+const TICKET_TOKENS = {
+  titleVar: '{{ticket_subject}}',
+  numberVar: '{{ticket_number}}',
+  closedAtVar: '{{ticket_closed_at}}',
+  closedAtName: 'ticket_closed_at',
+  intro: (c) => c.intro,
+  badgePrefix: (c) => c.badgePrefix,
+};
+
+const TILE_STYLE = `border-radius:10px;background:${INFO_BOX_BG};border:1px solid ${INFO_BOX_BORDER};color:${BRAND_DARK};text-decoration:none;font-weight:600;text-align:center;`;
+
+/**
+ * The rating row, as a table of equal cells.
+ *
+ * No flex, no grid, no inline-block: Outlook drops all three. The outer table
+ * is fluid up to 600px and every cell carries an equal percentage width, so a
+ * ten-option row compresses proportionally on a phone (~29px a tile at a 360px
+ * viewport, ~25.6px at 320px, both clear of the 22px mark) instead of wrapping
+ * into a ragged second row. Media queries are not an option here either, hence
+ * the percentage widths and the stripped padding on the compact variant.
+ */
+function buildRatingRowHtml() {
+  const cell = (markSize, padding, labelHtml, width) => `<td align="center" valign="top"${width ? ` width="${width}"` : ''} style="padding:0;">
+                      <a href="{{this.url}}" style="display:block;padding:${padding};${TILE_STYLE}">
+                        <span style="font-size:${markSize};line-height:1.1;">{{this.display}}</span>
+                        <span style="display:block;margin-top:4px;font-size:${markSize === '30px' ? '12px' : '11px'};font-weight:600;">${labelHtml}</span>
+                      </a>
+                    </td>`;
+
+  return `{{#if rating_compact}}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;border-collapse:collapse;margin:4px 0 10px 0;">
+                  <tr>
+                    {{#each rating_options}}${cell('22px', '6px 0', '{{this.rating}}', '10%')}{{/each}}
+                  </tr>
+                </table>
+                <p style="margin:0 0 4px 0;font-size:12px;color:#475467;">1 = {{rating_low_label}} &middot; {{rating_scale}} = {{rating_high_label}}</p>{{else}}<table role="presentation" width="100%" cellpadding="0" cellspacing="6" style="width:100%;max-width:600px;border-collapse:separate;margin:4px 0 10px 0;">
+                  <tr>
+                    {{#each rating_options}}${cell('30px', '12px 4px', '{{this.label}}')}{{/each}}
+                  </tr>
+                </table>{{/if}}`;
 }
 
-function buildText(c, subject) {
-  return `${subject}
+function buildBodyHtml(c, tokens = TICKET_TOKENS) {
+  return `<p style="margin:0 0 16px 0;font-size:15px;color:#1f2933;line-height:1.5;">${tokens.intro(c)}</p>
+                <p style="margin:0 0 12px 0;font-size:16px;font-weight:600;color:#0f172a;line-height:1.5;">{{prompt_text}}</p>
+                ${buildRatingRowHtml()}
+                <p style="margin:0 0 24px 0;font-size:13px;color:#475467;">${c.help}</p>
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;color:#1f2933;">
+                  {{#if ${tokens.closedAtName}}}<tr>
+                    <td style="padding:12px 0;width:160px;font-weight:600;color:#475467;">${c.closed}</td>
+                    <td style="padding:12px 0;">${tokens.closedAtVar}</td>
+                  </tr>{{/if}}
+                  {{#if technician_name}}<tr>
+                    <td style="padding:12px 0;border-top:1px solid #eef2ff;width:160px;font-weight:600;color:#475467;">${c.assignedTo}</td>
+                    <td style="padding:12px 0;border-top:1px solid #eef2ff;">{{technician_name}}</td>
+                  </tr>{{/if}}
+                </table>
+                <p style="margin:24px 0 0 0;font-size:13px;color:#475467;">${c.fallbackPrefix} <a href="{{survey_url}}" style="color:${BRAND_DARK};font-weight:600;text-decoration:underline;">${c.fallbackLink}</a></p>`;
+}
 
-${c.salutation}
-${c.summary}
-${c.technicianLine}
+function buildText(c, tokens = TICKET_TOKENS) {
+  return `${c.askPrefix}
 
-${c.ratingIntro}
-${c.buttonHelp}
+${tokens.intro(c)}
+{{prompt_text}}
 
-${c.fallback}
+${c.help}
 {{rating_links_text}}
 
-${c.thankYou}
+${c.closed}: ${tokens.closedAtVar}
+{{#if technician_name}}${c.assignedTo}: {{technician_name}}
+{{/if}}
+${c.fallbackLink}: {{survey_url}}
 
-{{tenant_name}} \u00b7 ${c.ticketLabel || 'Ticket'} #${c.subjectNumber || '{{ticket_number}}'} \u00b7 ${c.closedAt || '{{ticket_closed_at}}'}`;
+{{tenant_name}}`;
 }
 
-function getTemplate() {
+/** Builds one template definition; shared with the project variant. */
+function buildSurveyTemplate({ templateName, subtypeName, tokens }) {
   return {
-    templateName: TEMPLATE_NAME,
-    subtypeName: SUBTYPE_NAME,
+    templateName,
+    subtypeName,
     translations: Object.entries(COPY).map(([lang, copy]) => ({
       language: lang,
-      subject: SUBJECTS[lang],
-      htmlContent: buildBodyHtml(lang, copy, SUBJECTS[lang]),
-      textContent: buildText(copy, SUBJECTS[lang]),
+      subject: `${copy.askPrefix} • ${tokens.titleVar}`,
+      htmlContent: wrapEmailLayout({
+        language: lang,
+        headerLabel: copy.headerLabel,
+        headerTitle: tokens.titleVar,
+        headerMeta: `${tokens.badgePrefix(copy)}${tokens.numberVar}`,
+        bodyHtml: buildBodyHtml(copy, tokens),
+        footerText: copy.footer,
+      }),
+      textContent: buildText(copy, tokens),
     })),
   };
 }
 
-module.exports = { TEMPLATE_NAME, SUBTYPE_NAME, SURVEY_CATEGORY_NAME, getTemplate, COPY, buildBodyHtml, buildText };
+function getTemplate() {
+  return buildSurveyTemplate({
+    templateName: TEMPLATE_NAME,
+    subtypeName: SUBTYPE_NAME,
+    tokens: TICKET_TOKENS,
+  });
+}
+
+module.exports = {
+  TEMPLATE_NAME,
+  SUBTYPE_NAME,
+  SURVEY_CATEGORY_NAME,
+  getTemplate,
+  COPY,
+  TICKET_TOKENS,
+  buildSurveyTemplate,
+  buildBodyHtml,
+  buildText,
+};
