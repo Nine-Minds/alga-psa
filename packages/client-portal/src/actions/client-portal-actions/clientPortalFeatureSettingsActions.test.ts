@@ -51,6 +51,10 @@ describe('client portal feature settings actions', () => {
     await expect(getClientPortalFeatureSettings()).resolves.toEqual({
       appointmentsEnabled: true,
       invitationValidityDays: 7,
+      // The portal service summary is opt-in; its section switches default on.
+      serviceSummaryEnabled: false,
+      serviceSummarySlaEnabled: true,
+      serviceSummaryHoursEnabled: true,
     });
   });
 
@@ -68,6 +72,9 @@ describe('client portal feature settings actions', () => {
     })).resolves.toEqual({
       appointmentsEnabled: false,
       invitationValidityDays: 7,
+      serviceSummaryEnabled: false,
+      serviceSummarySlaEnabled: true,
+      serviceSummaryHoursEnabled: true,
     });
 
     expect(storedSettings).toEqual({
@@ -90,6 +97,9 @@ describe('client portal feature settings actions', () => {
     })).resolves.toEqual({
       appointmentsEnabled: true,
       invitationValidityDays: 14,
+      serviceSummaryEnabled: false,
+      serviceSummarySlaEnabled: true,
+      serviceSummaryHoursEnabled: true,
     });
     expect(storedSettings).toEqual({ clientPortal: { invitationValidityDays: 14 } });
 
@@ -98,6 +108,9 @@ describe('client portal feature settings actions', () => {
     })).resolves.toEqual({
       appointmentsEnabled: true,
       invitationValidityDays: 30,
+      serviceSummaryEnabled: false,
+      serviceSummarySlaEnabled: true,
+      serviceSummaryHoursEnabled: true,
     });
     expect(storedSettings).toEqual({ clientPortal: { invitationValidityDays: 30 } });
   });

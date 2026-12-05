@@ -18,10 +18,10 @@ describe('client portal feature settings', () => {
   it('disables appointments only when explicitly configured as false', () => {
     expect(resolveClientPortalFeatureSettings({
       clientPortal: { appointmentsEnabled: false },
-    })).toEqual({ appointmentsEnabled: false, invitationValidityDays: 7 });
+    })).toEqual({ ...DEFAULT_CLIENT_PORTAL_FEATURE_SETTINGS, appointmentsEnabled: false });
     expect(resolveClientPortalFeatureSettings({
       clientPortal: { appointmentsEnabled: true },
-    })).toEqual({ appointmentsEnabled: true, invitationValidityDays: 7 });
+    })).toEqual({ ...DEFAULT_CLIENT_PORTAL_FEATURE_SETTINGS, appointmentsEnabled: true });
   });
 
   it('reports the tenant\'s invitation validity, clamped to the allowed range', () => {
@@ -36,10 +36,29 @@ describe('client portal feature settings', () => {
     }).invitationValidityDays).toBe(7);
   });
 
+  it('leaves the service summary off until the MSP turns it on', () => {
+    // Opt-in per report: the role grant opens the Reports section, each report
+    // still has to be switched on, and its sections are opt-out from there.
+    expect(resolveClientPortalFeatureSettings({ clientPortal: {} }).serviceSummaryEnabled).toBe(false);
+    expect(resolveClientPortalFeatureSettings({
+      clientPortal: { serviceSummaryEnabled: 'yes' },
+    }).serviceSummaryEnabled).toBe(false);
+    expect(resolveClientPortalFeatureSettings({
+      clientPortal: { serviceSummaryEnabled: true },
+    }).serviceSummaryEnabled).toBe(true);
+    expect(resolveClientPortalFeatureSettings({
+      clientPortal: { serviceSummarySlaEnabled: false, serviceSummaryHoursEnabled: false },
+    })).toMatchObject({ serviceSummarySlaEnabled: false, serviceSummaryHoursEnabled: false });
+  });
+
   it('normalizes JSON strings and ignores malformed settings', () => {
     expect(resolveClientPortalFeatureSettings(
       JSON.stringify({ clientPortal: { appointmentsEnabled: false, invitationValidityDays: 3 } }),
-    )).toEqual({ appointmentsEnabled: false, invitationValidityDays: 3 });
+    )).toEqual({
+      ...DEFAULT_CLIENT_PORTAL_FEATURE_SETTINGS,
+      appointmentsEnabled: false,
+      invitationValidityDays: 3,
+    });
     expect(normalizeTenantSettings('{not-json')).toEqual({});
   });
 });

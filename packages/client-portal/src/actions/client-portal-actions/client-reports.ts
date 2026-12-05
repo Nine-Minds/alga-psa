@@ -1,0 +1,170 @@
+'use server';
+
+/* eslint-disable custom-rules/no-feature-to-feature-imports -- The portal service summary must be the same builder the MSP prints, so it composes @alga-psa/reporting's client summary core rather than re-deriving the numbers; same reason the portal dashboard composes the ticket visibility helpers. */
+
+/**
+ * The client portal side of the client service summary.
+ *
+ * Never takes a client id: the client is resolved from the signed-in contact,
+ * so a user of client A cannot ask for client B however the call is shaped.
+ * Three independent things have to be true before any number is returned:
+ *   1. the portal role holds `client_report:read` (a client-only permission —
+ *      `reports:read` stays MSP-only, see the catalog entry),
+ *   2. the MSP switched this report on for the portal (off by default),
+ *   3. the tenant's tier includes the feature.
+ * Beyond that each section carries its own gate, and a contact who only sees
+ * their own tickets gets no client-wide ticket, SLA or satisfaction figures.
+ */
+
+import { createTenantKnex, resolveEffectiveTimeZone, localDateForInstant, tenantDb, withTransaction } from '@alga-psa/db';
+import type { Knex } from 'knex';
+import { hasPermission, withAuth, type AuthContext } from '@alga-psa/auth';
+import type { IUserWithRoles } from '@alga-psa/types';
+import { isClientUserType, TIER_FEATURES } from '@alga-psa/types';
+import { assertTenantTierAccess } from '@alga-psa/licensing';
+import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
+import {
+  buildClientServiceSummary,
+  type ClientServiceSummary,
+  type ClientServiceSummaryOmission,
+  type ClientServiceSummarySection,
+} from '@alga-psa/reporting/actions/report-actions/clientServiceSummary';
+import {
+  clampReportRangeToToday,
+  REPORT_RANGE_PROBLEMS,
+  ReportRangeError,
+  resolveReportRange,
+  type ReportRangeInput,
+} from '@alga-psa/reporting/actions/reportRange';
+import { getClientContactVisibilityContext } from './visibilityResolver';
+import { clientPortalActionErrorFrom, type ClientPortalActionError } from './clientPortalActionErrors';
+import { hasClientProjectReadPermission } from './clientProjectPermissions';
+import { hasClientBillingReadPermission } from './clientBillingPermissions';
+import { getClientPortalFeatureSettingsForTenant } from '../../lib/clientPortalFeatureSettingsDb';
+
+export type { ClientServiceSummary } from '@alga-psa/reporting/actions/report-actions/clientServiceSummary';
+
+export const getClientPortalServiceSummary = withAuth(async (
+  user: IUserWithRoles,
+  { tenant }: AuthContext,
+  rangeInput?: ReportRangeInput,
+): Promise<ClientServiceSummary | ClientPortalActionError> => {
+  try {
+    if (!isClientUserType(user.user_type)) {
+      throw new Error('Unauthorized: Invalid user type for client portal');
+    }
+    if (!user.contact_id) {
+      throw new Error('Unauthorized: Contact information not found');
+    }
+
+    const requestedWindow = resolveReportRange(rangeInput);
+    const { knex } = await createTenantKnex();
+
+    // The portal's own report permission. Enforced here and not merely in the
+    // nav, so a hand-made call is refused too.
+    if (!(await hasPermission(user, 'client_report', 'read', knex))) {
+      return permissionError(
+        'Unauthorized to view client portal reports',
+        'client-portal:errors.access.reports',
+      );
+    }
+
+    // Tier is asserted in the action, not just where the nav is drawn.
+    await assertTenantTierAccess(tenant, TIER_FEATURES.CLIENT_SERVICE_SUMMARY);
+
+    const featureSettings = await getClientPortalFeatureSettingsForTenant(knex, tenant);
+    if (!featureSettings.serviceSummaryEnabled) {
+      return permissionError(
+        'This report is not available in your portal',
+        'client-portal:errors.access.reportDisabled',
+      );
+    }
+
+    const timeZone = requestedWindow.range
+      ? await resolveEffectiveTimeZone(knex, tenant, user.user_id)
+      : 'UTC';
+    const reportWindow = requestedWindow.range
+      ? clampReportRangeToToday(requestedWindow, localDateForInstant(new Date(), timeZone).toString())
+      : requestedWindow;
+
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const scopedDb = tenantDb(trx, tenant);
+      const contact = await scopedDb.table('contacts')
+        .where({ contact_name_id: user.contact_id })
+        .select('client_id')
+        .first();
+      if (!contact?.client_id) {
+        throw new Error('Unauthorized: Client information not found');
+      }
+      const clientId = contact.client_id as string;
+
+      const visibility = await getClientContactVisibilityContext(trx, tenant, user.contact_id as string);
+      const seesWholeClientTickets = visibility.effectiveTicketScope === 'client';
+      const seesWholeClientProjects = visibility.effectiveProjectScope === 'client';
+
+      const [canReadTickets, canReadBilling, canReadProjects] = await Promise.all([
+        hasPermission(user, 'ticket', 'read', trx),
+        hasClientBillingReadPermission(trx, user, tenant),
+        hasClientProjectReadPermission(trx, user, tenant),
+      ]);
+
+      const sections: ClientServiceSummarySection[] = [];
+      const omitted: ClientServiceSummaryOmission[] = [];
+      const include = (
+        section: ClientServiceSummarySection,
+        allowed: boolean,
+        reason: ClientServiceSummaryOmission['reason'],
+      ) => {
+        if (allowed) sections.push(section);
+        else omitted.push({ section, reason });
+      };
+
+      // A contact scoped to their own tickets must not read client-wide ticket
+      // counts through a report; the permission gate comes first so the reason
+      // the surface shows is the honest one.
+      if (!canReadTickets) {
+        omitted.push({ section: 'tickets', reason: 'permission' });
+        omitted.push({ section: 'sla', reason: 'permission' });
+        omitted.push({ section: 'csat', reason: 'permission' });
+      } else if (!seesWholeClientTickets) {
+        omitted.push({ section: 'tickets', reason: 'scope' });
+        omitted.push({ section: 'sla', reason: 'scope' });
+        omitted.push({ section: 'csat', reason: 'scope' });
+      } else {
+        sections.push('tickets');
+        include('sla', featureSettings.serviceSummarySlaEnabled, 'setting');
+        // Every rating is attached to a ticket, so satisfaction follows exactly
+        // the gate the ticket figures do.
+        sections.push('csat');
+      }
+
+      const hoursExposed = canReadBilling && featureSettings.serviceSummaryHoursEnabled;
+      const hoursReason: ClientServiceSummaryOmission['reason'] = canReadBilling ? 'setting' : 'permission';
+      include('hours', hoursExposed, hoursReason);
+      include('buckets', hoursExposed, hoursReason);
+
+      include(
+        'projects',
+        canReadProjects && seesWholeClientProjects,
+        canReadProjects ? 'scope' : 'permission',
+      );
+
+      return await buildClientServiceSummary(trx, tenant, clientId, reportWindow, timeZone, {
+        sections,
+        omitted,
+        // Portal surfaces carry aggregates and the fields portal pages already
+        // show; no per-ticket rows, no hours-vs-estimate, no internal detail.
+        detail: false,
+      });
+    });
+  } catch (error) {
+    if (error instanceof ReportRangeError) {
+      const { message, key, params } = REPORT_RANGE_PROBLEMS[error.problem];
+      return actionError(message, `msp/reports:${key}`, params);
+    }
+    const expected = clientPortalActionErrorFrom(error);
+    if (expected) return expected;
+    console.error(`Error building client portal service summary in tenant ${tenant}:`, error);
+    throw error;
+  }
+});

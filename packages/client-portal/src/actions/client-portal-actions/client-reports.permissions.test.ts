@@ -1,0 +1,254 @@
+/**
+ * Access gates on the client portal service summary.
+ *
+ * The three things that have to line up before a client sees a number — the
+ * portal-only `client_report:read` grant, the per-report tenant switch, and the
+ * tier — plus the per-section gates, including the one that keeps a
+ * contact-scoped portal user from reading client-wide ticket, SLA and
+ * satisfaction figures.
+ */
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+let currentUser: any;
+let granted: Set<string>;
+let billingGranted: boolean;
+let projectGranted: boolean;
+let tierAllowed: boolean;
+let featureSettings: Record<string, boolean>;
+let visibility: Record<string, string>;
+let buildCalls: any[];
+
+const BUILD_RESULT = { marker: 'portal-summary' } as any;
+
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (action: any) => async (...args: any[]) =>
+    action(currentUser, { tenant: currentUser.tenant }, ...args),
+  hasPermission: async (_user: any, resource: string, action: string) =>
+    granted.has(`${resource}:${action}`),
+}));
+
+vi.mock('@alga-psa/db', () => ({
+  createTenantKnex: async () => ({ knex: {} as any, tenant: currentUser.tenant }),
+  resolveEffectiveTimeZone: async () => 'UTC',
+  localDateForInstant: () => ({ toString: () => '2026-12-31' }),
+  withTransaction: async (_db: any, callback: (trx: any) => Promise<any>) => callback({} as any),
+  tenantDb: () => ({
+    table: (table: string) => {
+      if (table !== 'contacts') throw new Error(`Unexpected table: ${table}`);
+      return {
+        where: () => ({ select: () => ({ first: async () => ({ client_id: 'client-a' }) }) }),
+      };
+    },
+  }),
+}));
+
+vi.mock('@alga-psa/licensing', () => ({
+  assertTenantTierAccess: async () => {
+    if (!tierAllowed) {
+      const error: any = new Error('This feature requires the Professional plan or higher.');
+      error.name = 'TierAccessError';
+      throw error;
+    }
+  },
+}));
+
+vi.mock('@alga-psa/reporting/actions/report-actions/clientServiceSummary', () => ({
+  buildClientServiceSummary: async (...args: any[]) => {
+    buildCalls.push(args);
+    return BUILD_RESULT;
+  },
+}));
+
+vi.mock('./visibilityResolver', () => ({
+  getClientContactVisibilityContext: async () => visibility,
+}));
+
+vi.mock('./clientBillingPermissions', () => ({
+  hasClientBillingReadPermission: async () => billingGranted,
+  getClientIdFromPortalUser: vi.fn(),
+}));
+
+vi.mock('./clientProjectPermissions', () => ({
+  hasClientProjectReadPermission: async () => projectGranted,
+}));
+
+vi.mock('../../lib/clientPortalFeatureSettingsDb', () => ({
+  getClientPortalFeatureSettingsForTenant: async () => featureSettings,
+}));
+
+function lastOptions(): any {
+  return buildCalls.at(-1)?.[5];
+}
+
+function sectionsOf(): string[] {
+  return lastOptions()?.sections ?? [];
+}
+
+function omittedOf(): Array<{ section: string; reason: string }> {
+  return lastOptions()?.omitted ?? [];
+}
+
+function omissionReason(section: string): string | undefined {
+  return omittedOf().find((entry) => entry.section === section)?.reason;
+}
+
+describe('getClientPortalServiceSummary access gates', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.resetModules();
+    currentUser = {
+      user_id: 'portal-user-1',
+      user_type: 'client',
+      contact_id: 'contact-1',
+      tenant: 'tenant-1',
+    };
+    granted = new Set(['client_report:read', 'ticket:read']);
+    billingGranted = true;
+    projectGranted = true;
+    tierAllowed = true;
+    featureSettings = {
+      serviceSummaryEnabled: true,
+      serviceSummarySlaEnabled: true,
+      serviceSummaryHoursEnabled: true,
+    };
+    visibility = { effectiveTicketScope: 'client', effectiveProjectScope: 'client' };
+    buildCalls = [];
+  });
+
+  it('builds the summary for the signed-in user’s own client only', async () => {
+    const { getClientPortalServiceSummary } = await import('./client-reports');
+
+    const result = await getClientPortalServiceSummary(90);
+
+    expect(result).toBe(BUILD_RESULT);
+    // The resolved client is the contact's own; the action takes no client id.
+    expect(buildCalls.at(-1)?.[2]).toBe('client-a');
+    expect(getClientPortalServiceSummary.length).toBeLessThanOrEqual(1);
+    expect(sectionsOf()).toEqual(['tickets', 'sla', 'csat', 'hours', 'buckets', 'projects']);
+    // Portal copies never carry the internal detail.
+    expect(lastOptions()?.detail).toBe(false);
+  });
+
+  it('refuses a portal role without client_report:read', async () => {
+    granted.delete('client_report:read');
+    const { getClientPortalServiceSummary } = await import('./client-reports');
+
+    const result: any = await getClientPortalServiceSummary(90);
+
+    expect(result.permissionError).toBe('Unauthorized to view client portal reports');
+    expect(result.messageKey).toBe('client-portal:errors.access.reports');
+    expect(buildCalls).toHaveLength(0);
+  });
+
+  it('refuses when the MSP switch is off, even with the role grant', async () => {
+    featureSettings.serviceSummaryEnabled = false;
+    const { getClientPortalServiceSummary } = await import('./client-reports');
+
+    const result: any = await getClientPortalServiceSummary(90);
+
+    expect(result.permissionError).toBe('This report is not available in your portal');
+    expect(result.messageKey).toBe('client-portal:errors.access.reportDisabled');
+    expect(buildCalls).toHaveLength(0);
+  });
+
+  it('refuses a tenant below the feature tier', async () => {
+    tierAllowed = false;
+    const { getClientPortalServiceSummary } = await import('./client-reports');
+
+    await expect(getClientPortalServiceSummary(90)).rejects.toThrow(/Professional plan/);
+    expect(buildCalls).toHaveLength(0);
+  });
+
+  it('refuses an internal user', async () => {
+    currentUser = { ...currentUser, user_type: 'internal' };
+    const { getClientPortalServiceSummary } = await import('./client-reports');
+
+    const result: any = await getClientPortalServiceSummary(90);
+
+    expect(result.permissionError).toContain('Invalid user type for client portal');
+    expect(buildCalls).toHaveLength(0);
+  });
+
+  it('drops tickets, SLA and satisfaction for a contact-scoped visibility-group member', async () => {
+    visibility = { effectiveTicketScope: 'contact', effectiveProjectScope: 'client' };
+    const { getClientPortalServiceSummary } = await import('./client-reports');
+
+    await getClientPortalServiceSummary(90);
+
+    expect(sectionsOf()).toEqual(['hours', 'buckets', 'projects']);
+    // Every rating hangs off a ticket, so CSAT goes exactly when tickets do.
+    expect(omissionReason('tickets')).toBe('scope');
+    expect(omissionReason('sla')).toBe('scope');
+    expect(omissionReason('csat')).toBe('scope');
+  });
+
+  it('drops tickets, SLA and satisfaction without ticket:read', async () => {
+    granted.delete('ticket:read');
+    const { getClientPortalServiceSummary } = await import('./client-reports');
+
+    await getClientPortalServiceSummary(90);
+
+    expect(sectionsOf()).toEqual(['hours', 'buckets', 'projects']);
+    expect(omissionReason('tickets')).toBe('permission');
+    expect(omissionReason('sla')).toBe('permission');
+    expect(omissionReason('csat')).toBe('permission');
+  });
+
+  it('drops SLA alone when the MSP switched that section off', async () => {
+    featureSettings.serviceSummarySlaEnabled = false;
+    const { getClientPortalServiceSummary } = await import('./client-reports');
+
+    await getClientPortalServiceSummary(90);
+
+    expect(sectionsOf()).toContain('tickets');
+    expect(sectionsOf()).not.toContain('sla');
+    expect(omissionReason('sla')).toBe('setting');
+  });
+
+  it('drops hours and buckets when the MSP switched that section off', async () => {
+    featureSettings.serviceSummaryHoursEnabled = false;
+    const { getClientPortalServiceSummary } = await import('./client-reports');
+
+    await getClientPortalServiceSummary(90);
+
+    expect(sectionsOf()).not.toContain('hours');
+    expect(sectionsOf()).not.toContain('buckets');
+    expect(omissionReason('hours')).toBe('setting');
+    expect(omissionReason('buckets')).toBe('setting');
+  });
+
+  it('drops hours and buckets without portal billing access', async () => {
+    billingGranted = false;
+    const { getClientPortalServiceSummary } = await import('./client-reports');
+
+    await getClientPortalServiceSummary(90);
+
+    expect(omissionReason('hours')).toBe('permission');
+    expect(omissionReason('buckets')).toBe('permission');
+  });
+
+  it('drops projects without portal project access or under contact scope', async () => {
+    projectGranted = false;
+    const { getClientPortalServiceSummary } = await import('./client-reports');
+
+    await getClientPortalServiceSummary(90);
+    expect(omissionReason('projects')).toBe('permission');
+
+    vi.resetModules();
+    projectGranted = true;
+    visibility = { effectiveTicketScope: 'client', effectiveProjectScope: 'contact' };
+    const reimported = await import('./client-reports');
+    await reimported.getClientPortalServiceSummary(90);
+    expect(omissionReason('projects')).toBe('scope');
+  });
+
+  it('refuses a malformed custom window instead of quietly reporting 30 days', async () => {
+    const { getClientPortalServiceSummary } = await import('./client-reports');
+
+    const result: any = await getClientPortalServiceSummary({ from: 'not-a-date', to: '2026-12-01' } as any);
+
+    expect(result.actionError).toContain('could not be read');
+    expect(buildCalls).toHaveLength(0);
+  });
+});

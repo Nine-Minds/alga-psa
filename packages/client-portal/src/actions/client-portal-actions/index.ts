@@ -8,6 +8,7 @@ export * from './client-documents';
 export * from './client-project-details';
 export * from './client-project-billing';
 export * from './client-projects';
+export * from './client-reports';
 export * from './client-tickets';
 export * from './clientUserActions';
 export * from './visibilityGroupActions';
