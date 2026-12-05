@@ -175,7 +175,7 @@
   },
   {
     "id": "F023",
-    "description": "Diagnostics bot_id_consistency step passes in profile mode with a message that manifest and runtime bot IDs come from the same profile; env mode unchanged",
+    "description": "Diagnostics bot_id_consistency step compares the manifest bot id with the resolved credentials in profile mode too (pass names the shared profile, drift fails with regenerate guidance); env mode unchanged",
     "implemented": true,
     "prdRefs": [
       "FR20"
@@ -217,7 +217,7 @@
   },
   {
     "id": "F028",
-    "description": "New banner, diagnostics and validation strings are added to msp/integrations.json for all shipped locales and pseudo-locales",
+    "description": "New banner and diagnostics-recommendation strings are added to msp/integrations.json for all shipped locales and pseudo-locales, and the diagnostics panel resolves them through t()",
     "implemented": true,
     "prdRefs": [
       "FR20"
