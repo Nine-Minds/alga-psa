@@ -46,6 +46,13 @@ import { clientPortalActionErrorFrom, type ClientPortalActionError } from './cli
 
 const DEFAULT_AUDIT_LIMIT = 25;
 const MAX_AUDIT_LIMIT = 100;
+/**
+ * Device rows the warranty report carries, matching the MSP twin's cap. The
+ * group counts are aggregated over every matching device regardless, so a
+ * large fleet reads a truthful total with a bounded payload — the portal device
+ * list makes the same split between its per-type counts and its page.
+ */
+const WARRANTY_ROW_LIMIT = 500;
 
 /** A device as a portal report shows it. Deliberately no financial columns. */
 export interface ClientReportDeviceRow {
@@ -82,6 +89,8 @@ export interface ClientWarrantyReportData {
   without_warranty: number;
   /** Every group, in soonest-first order, including the empty ones. */
   buckets: ClientWarrantyReportBucket[];
+  /** True when more devices carry a warranty date than the groups list rows for. */
+  truncated: boolean;
 }
 
 export interface ClientSharedAuditSummary {
@@ -240,10 +249,20 @@ export const getClientWarrantyReport = withAuth(async (
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const visibility = await resolveAssetVisibility(trx, user, tenant);
 
-      const [rows, withoutWarrantyRow] = await Promise.all([
+      const [rows, dateCounts, withoutWarrantyRow] = await Promise.all([
         portalDeviceQuery(trx, tenant, visibility)
           .whereNotNull('assets.warranty_end_date')
-          .orderBy('assets.warranty_end_date', 'asc'),
+          .orderBy('assets.warranty_end_date', 'asc')
+          .limit(WARRANTY_ROW_LIMIT + 1),
+        // Counted over every device the contact may see, not just the rows
+        // listed: a group total that moved with the row cap would be worse than
+        // no total. Grouped by the date itself rather than bucketed in SQL, so
+        // the shared bucket spec stays the only definition of a boundary.
+        scopedAssets(trx, tenant, visibility)
+          .whereNotNull('assets.warranty_end_date')
+          .groupBy('assets.warranty_end_date')
+          .select<Array<{ warranty_end_date: unknown; count: string }>>('assets.warranty_end_date')
+          .count('* as count'),
         scopedAssets(trx, tenant, visibility)
           .whereNull('assets.warranty_end_date')
           .count<{ count: string }>('assets.asset_id as count')
@@ -254,8 +273,7 @@ export const getClientWarrantyReport = withAuth(async (
       const grouped = new Map<WarrantyAgingBucket, ClientWarrantyReportRow[]>(
         WARRANTY_AGING_BUCKETS.map((bucket) => [bucket, []]),
       );
-      let total = 0;
-      for (const row of rows as Array<Record<string, unknown>>) {
+      for (const row of (rows as Array<Record<string, unknown>>).slice(0, WARRANTY_ROW_LIMIT)) {
         const warrantyEndDate = warrantyCalendarDate(row.warranty_end_date);
         const bucket = bucketFor(warrantyEndDate, asOf);
         if (!warrantyEndDate || !bucket) continue;
@@ -265,7 +283,18 @@ export const getClientWarrantyReport = withAuth(async (
           days_remaining: warrantyDaysUntil(warrantyEndDate, asOf) ?? 0,
           bucket,
         });
-        total += 1;
+      }
+
+      const bucketCounts = new Map<WarrantyAgingBucket, number>(
+        WARRANTY_AGING_BUCKETS.map((bucket) => [bucket, 0]),
+      );
+      let total = 0;
+      for (const row of dateCounts) {
+        const bucket = bucketFor(warrantyCalendarDate(row.warranty_end_date), asOf);
+        if (!bucket) continue;
+        const count = Number(row.count ?? 0) || 0;
+        bucketCounts.set(bucket, (bucketCounts.get(bucket) ?? 0) + count);
+        total += count;
       }
 
       return {
@@ -274,9 +303,10 @@ export const getClientWarrantyReport = withAuth(async (
         without_warranty: Number(withoutWarrantyRow?.count ?? 0),
         buckets: WARRANTY_AGING_BUCKETS.map((bucket) => ({
           bucket,
-          count: grouped.get(bucket)!.length,
+          count: bucketCounts.get(bucket) ?? 0,
           rows: grouped.get(bucket)!,
         })),
+        truncated: rows.length > WARRANTY_ROW_LIMIT,
       };
     });
   } catch (error) {

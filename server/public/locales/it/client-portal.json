@@ -1208,6 +1208,7 @@
       "asOf": "Garanzia residua al {{date}}",
       "empty": "Nessuno dei tuoi dispositivi ha ancora una data di garanzia registrata.",
       "bucketEmpty": "Nessun dispositivo in questo gruppo.",
+      "truncated": "Sono mostrati i {{count}} dispositivi con la scadenza più vicina; i totali sopra coprono tutti i dispositivi.",
       "buckets": {
         "expired": "Scaduta",
         "d30": "Entro 30 giorni",

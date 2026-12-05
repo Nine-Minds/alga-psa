@@ -1208,6 +1208,7 @@
       "asOf": "Garantie restante au {{date}}",
       "empty": "Aucun de vos appareils n’a encore de date de garantie enregistrée.",
       "bucketEmpty": "Aucun appareil dans ce groupe.",
+      "truncated": "Les {{count}} appareils dont la garantie se termine le plus tôt sont affichés ; les totaux ci-dessus couvrent tous les appareils.",
       "buckets": {
         "expired": "Expirée",
         "d30": "Sous 30 jours",

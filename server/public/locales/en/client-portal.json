@@ -1208,6 +1208,7 @@
       "asOf": "Warranty cover remaining as of {{date}}",
       "empty": "None of your devices has a warranty date on file yet.",
       "bucketEmpty": "No devices in this group.",
+      "truncated": "Showing the {{count}} devices closest to expiry; the counts above cover every device.",
       "buckets": {
         "expired": "Expired",
         "d30": "Within 30 days",

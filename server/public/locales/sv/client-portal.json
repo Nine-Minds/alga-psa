@@ -1208,6 +1208,7 @@
       "asOf": "Återstående garanti per {{date}}",
       "empty": "Ingen av dina enheter har något garantidatum registrerat än.",
       "bucketEmpty": "Inga enheter i den här gruppen.",
+      "truncated": "Visar de {{count}} enheter som löper ut först; siffrorna ovan omfattar alla enheter.",
       "buckets": {
         "expired": "Utgången",
         "d30": "Inom 30 dagar",

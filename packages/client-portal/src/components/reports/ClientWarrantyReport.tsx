@@ -171,11 +171,12 @@ export function ClientWarrantyReport({ id = 'client-warranty-report' }: { id?: s
         csvCell(typeLabel(row.asset_type)),
         csvCell([row.serial_number, row.asset_tag].filter(Boolean).join(' / ')),
         csvCell(row.location),
-        csvCell(row.warranty_end_date),
+        csvCell(formatCalendarDate(row.warranty_end_date)),
       ]),
     );
+    // The filename keeps the sortable ISO day on purpose.
     downloadCsv(`warranty-expiry-${report.as_of}.csv`, header, rows);
-  }, [report, t, bucketLabel, typeLabel]);
+  }, [report, t, bucketLabel, typeLabel, formatCalendarDate]);
 
   if (error) {
     return (
@@ -207,6 +208,14 @@ export function ClientWarrantyReport({ id = 'client-warranty-report' }: { id?: s
   const emptyText = t('reports.warranty.empty', {
     defaultValue: 'None of your devices has a warranty date on file yet.',
   });
+  // The groups list a capped number of devices while the counts cover the whole
+  // fleet, so say which is which rather than let a reader add up the rows.
+  const truncatedNote = report.truncated
+    ? t('reports.warranty.truncated', {
+        defaultValue: 'Showing the {{count}} devices closest to expiry; the counts above cover every device.',
+        count: report.buckets.reduce((sum, bucket) => sum + bucket.rows.length, 0),
+      })
+    : null;
 
   return (
     <div id={id} className="space-y-4">
@@ -222,6 +231,12 @@ export function ClientWarrantyReport({ id = 'client-warranty-report' }: { id?: s
       </div>
 
       <PortalReportMetrics metrics={metrics} />
+
+      {truncatedNote ? (
+        <p id={`${id}-truncated`} className="text-xs text-[rgb(var(--color-text-500))]">
+          {truncatedNote}
+        </p>
+      ) : null}
 
       {report.total === 0 ? (
         <Card>
@@ -287,6 +302,7 @@ export function ClientWarrantyReport({ id = 'client-warranty-report' }: { id?: s
       <PortalReportPrintRoot>
         <PortalReportPrintHeader title={title} subtitle={subtitle} />
         <PortalReportPrintMetrics metrics={metrics} />
+        {truncatedNote ? <p>{truncatedNote}</p> : null}
         {report.buckets.map((bucket) => (
           <PrintableTable
             key={bucket.bucket}

@@ -1208,6 +1208,7 @@
       "asOf": "Resterende garantie op {{date}}",
       "empty": "Voor geen van uw apparaten is al een garantiedatum vastgelegd.",
       "bucketEmpty": "Geen apparaten in deze groep.",
+      "truncated": "De {{count}} apparaten met de eerstvolgende einddatum worden getoond; de aantallen hierboven dekken alle apparaten.",
       "buckets": {
         "expired": "Verlopen",
         "d30": "Binnen 30 dagen",

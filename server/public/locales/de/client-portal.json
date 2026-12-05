@@ -1204,6 +1204,7 @@
       "asOf": "Verbleibende Garantie zum {{date}}",
       "empty": "Für keines Ihrer Geräte ist bisher ein Garantiedatum hinterlegt.",
       "bucketEmpty": "Keine Geräte in dieser Gruppe.",
+      "truncated": "Angezeigt werden die {{count}} Geräte mit dem nächsten Ablauf; die Zahlen oben umfassen alle Geräte.",
       "buckets": {
         "expired": "Abgelaufen",
         "d30": "Innerhalb von 30 Tagen",

@@ -57,7 +57,7 @@ function device(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function report(rows: any[], withoutWarranty = 0) {
+function report(rows: any[], withoutWarranty = 0, overrides: Record<string, unknown> = {}) {
   const order = ['expired', 'd30', 'd60', 'd90', 'y1', 'm18', 'later'];
   return {
     as_of: '2026-12-04',
@@ -67,6 +67,8 @@ function report(rows: any[], withoutWarranty = 0) {
       const inBucket = rows.filter((row) => row.bucket === bucket);
       return { bucket, count: inBucket.length, rows: inBucket };
     }),
+    truncated: false,
+    ...overrides,
   };
 }
 
@@ -117,6 +119,33 @@ describe('ClientWarrantyReport', () => {
       await screen.findByText('None of your devices has a warranty date on file yet.'),
     ).toBeTruthy();
     expect(container.querySelector('[id^="client-warranty-report-bucket-"]')).toBeNull();
+  });
+
+  it('says the rows are capped while the group counts still cover the fleet', async () => {
+    // One listed row, but the group count reports the whole fleet behind it.
+    const capped = report([device()], 0, { truncated: true, total: 900 });
+    capped.buckets = capped.buckets.map((bucket) =>
+      bucket.bucket === 'd30' ? { ...bucket, count: 900 } : bucket,
+    );
+    reportMock.mockResolvedValue(capped);
+
+    const { container } = render(<ClientWarrantyReport />);
+
+    // On screen and again in the print region, so a printed copy carries it too.
+    expect(
+      await screen.findAllByText('Showing the 1 devices closest to expiry; the counts above cover every device.'),
+    ).toHaveLength(2);
+    expect(container.querySelector('#client-warranty-report-truncated')).toBeTruthy();
+    expect(screen.getAllByText('900').length).toBeGreaterThan(0);
+  });
+
+  it('keeps the cap note off an uncapped report', async () => {
+    reportMock.mockResolvedValue(report([device()]));
+
+    const { container } = render(<ClientWarrantyReport />);
+    await screen.findAllByText('Emerald Workstation');
+
+    expect(container.querySelector('#client-warranty-report-truncated')).toBeNull();
   });
 
   it('exports what it shows, group label included and no financial column', async () => {
