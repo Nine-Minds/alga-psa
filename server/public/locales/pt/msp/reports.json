@@ -27,7 +27,7 @@
         "placeholder": "[Espaço reservado para gráfico de desempenho da equipe]"
       }
     },
-    "description": "Todos os relatórios do espaço de trabalho num só lugar. Cada um tem o seu próprio link para guardar ou compartilhar.",
+    "description": "Todos os relatórios do espaço de trabalho em um só lugar. Cada um tem seu próprio link, que você pode favoritar ou compartilhar.",
     "categories": {
       "helpdesk": "Suporte técnico",
       "operations": "Operações",
@@ -45,7 +45,7 @@
       "openReport": "Abrir relatório",
       "requiresTier": "Requer {{tier}}",
       "comingSoon": "Em breve",
-      "popOut": "Abrir numa nova janela",
+      "popOut": "Abrir em uma nova janela",
       "refresh": "Atualizar"
     },
     "errors": {
@@ -60,7 +60,7 @@
       "noCapacity": "n/d — sem capacidade definida",
       "noEstimate": "n/d — sem estimativa definida",
       "noOverruns": "Nenhuma tarefa ultrapassou sua estimativa.",
-      "noReportsForRole": "A sua função não inclui acesso a nenhum relatório. Fale com um administrador se precisar de um."
+      "noReportsForRole": "Sua função não inclui acesso a nenhum relatório. Fale com um administrador se precisar de algum."
     },
     "fallbackTitle": "Relatório",
     "dateRange": {
@@ -117,7 +117,7 @@
       "actualHours": "Horas reais",
       "projectsOverEstimate": "Acima da estimativa",
       "projectsOverBudget": "Acima do orçamento",
-      "slaOverallRate": "Cumprimento global %",
+      "slaOverallRate": "Cumprimento geral %",
       "slaResponseRate": "Cumprimento de resposta %",
       "slaResolutionRate": "Cumprimento de resolução %",
       "slaTrackedTickets": "Tickets monitorados"
@@ -136,7 +136,7 @@
       "entriesByWorkType": "Lançamentos por tipo de trabalho",
       "contractRevenue": "Receita do contrato",
       "upcomingRenewals": "Próximas renovações",
-      "bucketUsage": "Uso do intervalo",
+      "bucketUsage": "Uso do banco de horas",
       "performanceByAssignee": "Desempenho por responsável",
       "closedByAssignee": "Fechados por responsável",
       "utilizationByUser": "Utilização por usuário",
@@ -147,10 +147,10 @@
       "hourBlockUsage": "Utilização de blocos de horas",
       "profitabilityByClient": "Rentabilidade por cliente",
       "profitabilityByAgreement": "Rentabilidade por contrato",
-      "slaBreachByPriority": "Taxa de incumprimento por prioridade",
+      "slaBreachByPriority": "Taxa de descumprimento por prioridade",
       "slaTrend": "Tendência de cumprimento",
       "slaTicketsAtRisk": "Tickets em risco",
-      "slaRecentBreaches": "Incumprimentos recentes"
+      "slaRecentBreaches": "Descumprimentos recentes"
     },
     "reportCatalog": {
       "ticketWorkload": {
@@ -159,7 +159,7 @@
       },
       "ticketAging": {
         "title": "Envelhecimento do ticket",
-        "description": "Intervalos de idade de tickets abertos, responsável pela resposta e tickets ativos mais antigos."
+        "description": "Faixas de idade dos tickets abertos, responsabilidade pela resposta e tickets ativos mais antigos."
       },
       "emailChannelHealth": {
         "title": "Integridade do canal de e-mail",
@@ -171,7 +171,7 @@
       },
       "teamPerformance": {
         "title": "Desempenho da equipe",
-        "description": "Produtividade e responsável pela resposta em nível de equipe para espaços de trabalho multiusuários."
+        "description": "Produtividade e responsabilidade pela resposta em nível de equipe para espaços de trabalho com vários usuários."
       },
       "employeeUtilization": {
         "title": "Utilização de funcionários",
@@ -179,7 +179,7 @@
       },
       "contractReports": {
         "title": "Relatórios de contrato",
-        "description": "Receita de contratos, renovações a vencer, utilização de pacotes e consumo de blocos de horas."
+        "description": "Receita de contratos, renovações a vencer, utilização do banco de horas e consumo de blocos de horas."
       },
       "deferredRevenue": {
         "title": "Receita diferida",
@@ -203,11 +203,11 @@
       },
       "sla": {
         "title": "Cumprimento de SLA",
-        "description": "Taxa de cumprimento, incumprimentos por prioridade, técnico e cliente, e os tickets em risco agora."
+        "description": "Taxa de cumprimento, descumprimentos por prioridade, técnico e cliente, e os tickets em risco agora."
       },
       "csatDashboard": {
         "title": "Painel de CSAT",
-        "description": "Taxa de resposta às pesquisas, distribuição da satisfação e os problemas que os clientes mais levantam."
+        "description": "Taxa de resposta às pesquisas, distribuição da satisfação e os problemas mais relatados pelos clientes."
       },
       "csatAnalytics": {
         "title": "Análise de CSAT",
@@ -219,11 +219,11 @@
       },
       "spendByBillingProfile": {
         "title": "Despesa por perfil de faturamento",
-        "description": "O que foi cobrado a cada perfil de faturamento e os encargos por trás do total."
+        "description": "O que foi cobrado de cada perfil de faturamento e as cobranças por trás do total."
       },
       "opportunityPipeline": {
         "title": "Funil de vendas de oportunidades",
-        "description": "Funil de vendas ponderado e previsão por fase e moeda, com os negócios por trás de cada total."
+        "description": "Funil de vendas ponderado e previsão por estágio e moeda, com os negócios por trás de cada total."
       }
     },
     "table": {
@@ -258,17 +258,17 @@
       "variance": "Variação",
       "estimateUsed": "Estimativa utilizada",
       "tasksClosedOfTotal": "{{closed}}/{{total}} tarefas concluídas",
-      "label": "Etiqueta",
+      "label": "Rótulo",
       "count": "Contagem",
       "metric": "Métrica",
       "value": "Valor",
       "hours": "Horas",
       "title": "Título",
-      "scope": "Âmbito",
+      "scope": "Escopo",
       "total": "Total",
       "date": "Data",
-      "provider": "Fornecedor",
-      "failed": "Falhados",
+      "provider": "Provedor",
+      "failed": "Com falha",
       "lastSync": "Última sincronização",
       "ticketsCreated": "Tickets criados",
       "openTasks": "Tarefas abertas",
@@ -277,22 +277,22 @@
       "currency": "Moeda",
       "monthlyRecurring": "Recorrente mensal",
       "billedYtd": "Faturado no ano",
-      "endDate": "Data de fim",
+      "endDate": "Data de término",
       "daysUntil": "Dias restantes",
       "monthlyValue": "Valor mensal",
       "usedHours": "Horas usadas",
       "remainingHours": "Horas restantes",
-      "overageHours": "Horas excedidas",
+      "overageHours": "Horas excedentes",
       "revenue": "Receita",
       "laborCost": "Custo de mão de obra",
-      "materialCost": "Custo de materiais",
+      "materialCost": "Custo de material",
       "margin": "Margem",
       "marginPercent": "Margem %",
-      "breached": "Incumpridos",
-      "breachRate": "Taxa de incumprimento %",
+      "breached": "Descumpridos",
+      "breachRate": "Taxa de descumprimento %",
       "complianceRate": "Cumprimento %",
       "dueAt": "Prazo",
-      "breachedAt": "Incumprido em"
+      "breachedAt": "Descumprido em"
     },
     "statusValues": {
       "connected": "Conectado",
@@ -312,7 +312,7 @@
     "loading": {
       "slaDashboard": "Carregando o painel de SLA…"
     },
-    "selfOnly": "Mostrando apenas o seu próprio trabalho. Ver toda a equipe requer permissão para ler todas as planilhas de horas."
+    "selfOnly": "Mostrando apenas seu próprio trabalho. Para ver toda a equipe, é necessária permissão para ler todas as planilhas de horas."
   },
   "contractReports": {
     "title": "Relatórios de contrato",
@@ -359,8 +359,8 @@
       },
       "bucketUsage": {
         "title": "Utilização de horas de intervalo",
-        "description": "Monitore o uso de horas de intervalo e identifique situações de excedente. Os blocos de horas pré-pagas (contratuais e avulsos) são listados com seu consumo.",
-        "empty": "Nenhum contrato baseado em horas de intervalo encontrado"
+        "description": "Monitore o uso do banco de horas e identifique situações de excedente. Os blocos de horas pré-pagas (contratuais e avulsos) são listados com seu consumo.",
+        "empty": "Nenhum contrato com banco de horas encontrado"
       },
       "profitability": {
         "title": "Relatório de rentabilidade",
@@ -428,7 +428,7 @@
         "margin": "Margem",
         "marginPct": "Margem %",
         "hours": "Horas",
-        "ehr": "Taxa ef.",
+        "ehr": "Taxa/h ef.",
         "client": "Cliente",
         "agreement": "Contrato",
         "ticket": "Ticket",
@@ -538,9 +538,9 @@
       "hours": "Horas pré-pagas",
       "total": "Saldo final total",
       "opening": "Saldo inicial",
-      "issued": "Emitidos",
-      "applied": "Aplicados",
-      "expired": "Expirados",
+      "issued": "Emitido",
+      "applied": "Aplicado",
+      "expired": "Expirado",
       "adjustments": "Ajust.",
       "closing": "Saldo final",
       "currencyHeading": "Moeda",
