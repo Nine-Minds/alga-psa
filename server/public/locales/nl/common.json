@@ -933,6 +933,8 @@
     "checkEmail": {
       "resendSuccess": "E-mail verzonden! Controleer uw inbox.",
       "resendFailed": "E-mail opnieuw verzenden is mislukt. Probeer het opnieuw.",
+      "rateLimited_one": "Te veel verzoeken om opnieuw in te stellen voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuut en probeer het opnieuw.",
+      "rateLimited_other": "Te veel verzoeken om opnieuw in te stellen voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuten en probeer het opnieuw.",
       "whatsNext": "Wat nu?",
       "didntReceive": "E-mail niet ontvangen?"
     },
