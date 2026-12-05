@@ -133,12 +133,20 @@ export function ServiceRequestFormRenderer({
   const isVisible = (element: BasicFormField): boolean =>
     !visibleFieldKeys || visibleFieldKeys.has(element.key);
 
+  // The one display-side answer to "is this question required?". A question of a type this build
+  // cannot render is an inert row and never required, exactly as on the server (formValidation,
+  // submissionService), so it must not be marked. A missing type reads as short-text and stays
+  // required. Every marker and required attribute below reads this, never `element.required`.
+  // LEVERAGE: pattern effective-required — the same rule is written in formValidation.ts and submissionService.ts
+  const isEffectivelyRequired = (element: BasicFormField): boolean =>
+    Boolean(element.required) && !isUnsupportedFieldType(element.type);
+
   const renderLabel = (element: BasicFormField): React.ReactNode => {
     const text = element.label || element.key;
     const body = renderLabelText ? renderLabelText(element, text) : text;
     // The marker is part of the accessible name, as it has always been: a screen reader
     // announces "Reason star" rather than leaving required-ness unspoken.
-    return element.required ? (
+    return isEffectivelyRequired(element) ? (
       <>
         {body} {labels.requiredMarker ?? '*'}
       </>
@@ -227,7 +235,7 @@ export function ServiceRequestFormRenderer({
               : undefined
           }
           placeholder={element.placeholder}
-          required={Boolean(element.required)}
+          required={isEffectivelyRequired(element)}
           disabled={disabled}
           name={postFieldNames ? key : undefined}
           label={isCheckbox ? renderLabel(element) : undefined}

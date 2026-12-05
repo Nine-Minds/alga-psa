@@ -375,7 +375,10 @@ describe("RequestServiceForm lookup fields", () => {
       />,
     );
 
-    expect(screen.getByText("Satisfaction score *")).toBeInTheDocument();
+    // A required question the form cannot ask is not marked required.
+    expect(screen.getByText("Satisfaction score")).toBeInTheDocument();
+    expect(screen.queryByText(/Satisfaction score \*/)).toBeNull();
+    expect(screen.queryByText("*", { exact: false })).toBeNull();
     expect(screen.getByText("This question is not available.")).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: /Satisfaction score/ })).toBeNull();
 
