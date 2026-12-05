@@ -10,10 +10,12 @@ describe('RMM provider registry', () => {
     expect(getAvailableRmmProviderRegistry({ isEnterprise: false }).map(p => p.id)).not.toContain('xcitium');
     expect(getAvailableRmmProviderRegistry({ isEnterprise: true }).map(p => p.id)).toContain('xcitium');
   });
-  it('exposes Action1 only in EE, with remote desktop but no alert support', () => {
+  // Action1 has no alerts API; `events` is true because the four conditions
+  // are derived by polling the endpoint listing, not pushed by the vendor.
+  it('exposes Action1 only in EE, with remote desktop and derived condition alerts', () => {
     expect(getRmmProviderMetadata('action1')).toMatchObject({
       title: 'Action1', icon: 'action1', badge: { label: 'Enterprise', variant: 'secondary' },
-      requiresEnterprise: true, capabilities: { connection: true, scopeSync: true, deviceSync: true, events: false, remoteActions: true },
+      requiresEnterprise: true, capabilities: { connection: true, scopeSync: true, deviceSync: true, events: true, remoteActions: true },
     });
     expect(getAvailableRmmProviderRegistry({ isEnterprise: false }).map(p => p.id)).not.toContain('action1');
     expect(getAvailableRmmProviderRegistry({ isEnterprise: true }).map(p => p.id)).toContain('action1');
