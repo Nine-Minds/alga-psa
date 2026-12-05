@@ -42,6 +42,7 @@ function createFirstRowKnex(row: unknown, ownerRows: OwnerRow[] = []) {
   const joinBuilder = {
     on: vi.fn().mockReturnThis(),
     andOn: vi.fn().mockReturnThis(),
+    andOnVal: vi.fn().mockReturnThis(),
   };
   const queryBuilder = {
     join: vi.fn((_table: string, joinCallback: (this: typeof joinBuilder) => void) => {
@@ -300,6 +301,9 @@ describe('search entity indexers', () => {
       title: 'Exchange outage',
       client_id: 'client-1',
       client_name: 'ACME Corp',
+      // Recorded by an importer or a mirror: the number the ticket had in the
+      // system it came from.
+      origin_external_id: 'SR-77421',
       updated_at: '2026-05-13T10:00:00.000Z',
     });
 
@@ -318,16 +322,23 @@ describe('search entity indexers', () => {
       '11111111-1111-4111-8111-111111111111',
     );
     expect(queryBuilder.andWhere).toHaveBeenCalledWith('t.ticket_id', 'ticket-1');
+    // One generic origin-link join, no special case per source system.
+    expect(queryBuilder.leftJoin).toHaveBeenCalledWith('external_entity_links as oel', expect.any(Function));
+    expect(joinBuilder.andOnVal).toHaveBeenCalledWith('oel.entity_type', 'ticket');
+    expect(joinBuilder.andOnVal).toHaveBeenCalledWith('oel.relationship', 'origin');
+    expect(joinBuilder.andOnVal).toHaveBeenCalledWith('oel.portal_visible', true);
     expect(doc).toMatchObject({
       objectType: 'ticket',
       objectId: 'ticket-1',
       title: 'Exchange outage',
-      subtitle: 'ACME Corp | TIC-1023',
+      // The old number is searchable text and searchable metadata.
+      subtitle: 'ACME Corp | TIC-1023 | SR-77421',
       url: '/msp/tickets/ticket-1',
-      metadata: { identifier: 'TIC-1023' },
+      metadata: { identifier: 'TIC-1023', originIdentifier: 'SR-77421' },
       acl: { requiredPermission: 'ticket:read', clientScopeId: 'client-1' },
     });
     expect((queryBuilder.select as any).mock.calls.flat()).toContain('t.client_id');
+    expect((queryBuilder.select as any).mock.calls.flat()).toContain('oel.external_id as origin_external_id');
   });
 
   it('T032 ticket-comment indexer marks internal comments as internal-only', async () => {

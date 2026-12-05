@@ -1853,6 +1853,7 @@
       "boardInactive": "El tablero de destino está inactivo. Elija un tablero activo."
     },
     "bundle": {
+      "ambiguousNumber": "Más de un ticket coincide con este número. Seleccione un ticket de las sugerencias.",
       "masterAlreadyBundleMaster": "El ticket {{tickets}} ya es un ticket principal de agrupación y no puede añadirse como ticket secundario. Deshaga la agrupación primero o utilícelo como principal.",
       "masterAlreadyBundleMasters": "Los tickets {{tickets}} ya son tickets principales de agrupación y no pueden añadirse como tickets secundarios. Deshaga las agrupaciones primero o utilice uno de ellos como principal.",
       "selectChild": "Seleccione al menos un ticket secundario distinto del principal.",
@@ -2583,6 +2584,7 @@
       "externalId": "ID externo",
       "externalIdPlaceholder": "p. ej., 42 o 1234567890",
       "realm": "Ámbito",
+      "sourceSystem": "Sistema de origen",
       "url": "URL",
       "urlOptional": "Anulación opcional",
       "urlRequired": "https://...",
@@ -2624,7 +2626,8 @@
       "internal": "Solo interno",
       "shared": "Visible en el portal del cliente",
       "help": "Los clientes con acceso a este ticket pueden ver este enlace. Compartir el enlace no concede acceso al sistema externo."
-    }
+    },
+    "previousPsa": "PSA anterior"
   },
   "smartSearch": {
     "run": "Búsqueda inteligente",
