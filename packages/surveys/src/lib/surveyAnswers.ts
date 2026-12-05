@@ -1,5 +1,5 @@
 /**
- * Reading a designed response back.
+ * A designed response: what to store when one arrives, and how to read it back.
  *
  * Every answer is described against the schema that asked for it — the version
  * the invitation pinned — so a later publish never relabels an answer somebody
@@ -9,10 +9,17 @@
  *
  * Pure: the service around it does the reading, these functions do the telling.
  */
-import { describeFormAnswer, type BasicFormSchema } from '@alga-psa/forms';
+import {
+  describeFormAnswer,
+  validateFormAnswers,
+  visibleFieldKeysForAnswers,
+  type BasicFormSchema,
+} from '@alga-psa/forms';
 import type { SurveyAnswerSummary, SurveyQuestionDistribution } from '@alga-psa/types';
 
 import {
+  getSurveyCommentElement,
+  getSurveyRatingElement,
   SURVEY_COMMENT_ELEMENT_KEY,
   SURVEY_RATING_TYPE,
   SURVEY_RESPONSE_COLUMN_BINDING,
@@ -63,6 +70,61 @@ export function describeSurveyAnswers(
     summaries.push({ key: field.key, label: field.label || field.key, value });
   }
   return summaries;
+}
+
+export interface SubmittedSurveyAnswersInput {
+  rating: number;
+  /** The comment the page posts outside `answers`, as the respond page always has. */
+  comment?: string | null;
+  answers?: Record<string, unknown> | null;
+}
+
+export type SubmittedSurveyAnswers =
+  | { ok: true; answers: Record<string, unknown> | null }
+  | { ok: false; label: string; rule: string };
+
+/**
+ * The answers to store, or the reason the pinned schema refuses them.
+ *
+ * The score and the bound comment are folded in from their own inputs, because
+ * the page may send them either way and the columns are what every existing
+ * reader reads. The comment is folded in only when the form's own conditions
+ * ask for it: an author may make the comment block conditional ("tell us more"
+ * only for a low score), and on a page that never showed the box an injected
+ * empty answer would be refused as an answer to a hidden element — the visitor
+ * could never submit. A comment that arrived anyway is still folded in, so a
+ * page that disagrees with the published schema is refused rather than quietly
+ * trimmed.
+ */
+export function resolveSubmittedSurveyAnswers(
+  schema: BasicFormSchema | undefined,
+  input: SubmittedSurveyAnswersInput
+): SubmittedSurveyAnswers {
+  if (!schema) {
+    const posted = input.answers && Object.keys(input.answers).length > 0 ? input.answers : null;
+    return { ok: true, answers: posted };
+  }
+
+  const ratingElement = getSurveyRatingElement(schema.fields);
+  const commentElement = getSurveyCommentElement(schema.fields);
+  const typed = input.comment?.trim() ? input.comment.trim() : null;
+
+  const submitted: Record<string, unknown> = { ...(input.answers ?? {}) };
+  if (ratingElement) {
+    submitted[ratingElement.key] = input.rating;
+  }
+  if (commentElement && !(commentElement.key in submitted)) {
+    if (typed !== null || visibleFieldKeysForAnswers(schema, submitted).includes(commentElement.key)) {
+      submitted[commentElement.key] = typed ?? '';
+    }
+  }
+
+  const result = validateFormAnswers({ schema, answers: submitted });
+  const first = result.issues[0];
+  if (first) {
+    return { ok: false, label: first.label, rule: first.issue.rule };
+  }
+  return { ok: true, answers: result.answers };
 }
 
 export interface SurveyAnsweredResponse {

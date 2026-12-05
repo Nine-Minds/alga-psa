@@ -13,6 +13,7 @@ import {
   collectSurveyQuestionDistributions,
   describeSurveyAnswers,
   readSurveyAnswers,
+  resolveSubmittedSurveyAnswers,
 } from './surveyAnswers';
 import { buildDefaultSurveyFormSchema } from './surveyFormSchema';
 
@@ -145,5 +146,64 @@ describe('answers by question', () => {
   it('has nothing to show when no designed answer has arrived', () => {
     expect(collectSurveyQuestionDistributions([])).toEqual([]);
     expect(collectSurveyQuestionDistributions([{ schema, answers: null }])).toEqual([]);
+  });
+});
+
+describe('resolving a submission', () => {
+  /** "Tell us more" only for a low score — the condition the designer offers. */
+  const conditionalComment = normalizeBasicFormSchema({
+    fields: [
+      base.fields[0]!,
+      {
+        ...base.fields[1]!,
+        visibleWhen: [{ source: 'rating', operator: 'at-most', value: '2' }],
+      },
+    ],
+    settings: base.settings,
+  });
+
+  it('keeps the score and the comment the page posted outside the answers', () => {
+    expect(
+      resolveSubmittedSurveyAnswers(schema, { rating: 4, comment: '  Thanks  ' })
+    ).toEqual({ ok: true, answers: { rating: 4, comment: 'Thanks' } });
+  });
+
+  it('records an empty answer for a comment box the form actually showed', () => {
+    expect(resolveSubmittedSurveyAnswers(schema, { rating: 5 })).toEqual({
+      ok: true,
+      answers: { rating: 5, comment: '' },
+    });
+  });
+
+  it('accepts a high score when the comment block is conditional and hidden', () => {
+    expect(resolveSubmittedSurveyAnswers(conditionalComment, { rating: 5 })).toEqual({
+      ok: true,
+      answers: { rating: 5 },
+    });
+  });
+
+  it('asks for the comment again once the condition is met', () => {
+    expect(
+      resolveSubmittedSurveyAnswers(conditionalComment, { rating: 1, comment: 'Too slow' })
+    ).toEqual({ ok: true, answers: { rating: 1, comment: 'Too slow' } });
+  });
+
+  it('refuses a comment the form did not ask for', () => {
+    expect(
+      resolveSubmittedSurveyAnswers(conditionalComment, { rating: 5, comment: 'Unasked' })
+    ).toEqual({ ok: false, label: 'Anything else?', rule: 'hidden-field' });
+  });
+
+  it('refuses an answer to a question the published form does not have', () => {
+    expect(
+      resolveSubmittedSurveyAnswers(schema, { rating: 3, answers: { nonesuch: 'x' } })
+    ).toEqual({ ok: false, label: 'nonesuch', rule: 'unknown-field' });
+  });
+
+  it('keeps what the page sent when the invitation pinned no form', () => {
+    expect(resolveSubmittedSurveyAnswers(undefined, { rating: 3 })).toEqual({
+      ok: true,
+      answers: null,
+    });
   });
 });

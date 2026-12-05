@@ -58,6 +58,34 @@ const ANONYMOUS_CONTEXT: VisibilityContext = {
   contactId: null,
 };
 
+/**
+ * The keys this schema's own conditions ask for, given the answers so far.
+ *
+ * `validateFormAnswers` uses it to decide what to check; a caller that folds an
+ * answer in from outside `answers` (the survey's bound comment) uses it to ask
+ * first, because an answer to a hidden element is a refusal.
+ */
+export function visibleFieldKeysForAnswers(
+  schema: unknown,
+  answers: Record<string, unknown>,
+  context?: VisibilityContext
+): string[] {
+  return visibleKeysOf(normalizeBasicFormSchema(schema).fields, answers, context);
+}
+
+function visibleKeysOf(
+  fields: ReadonlyArray<BasicFormField>,
+  answers: Record<string, unknown>,
+  context?: VisibilityContext
+): string[] {
+  return computeVisibleFieldKeys(
+    fields,
+    collectElementVisibilityRules(fields),
+    answers,
+    context ?? ANONYMOUS_CONTEXT
+  );
+}
+
 function optionValues(field: BasicFormField): Set<string> | null {
   if (!getFieldType(field.type)?.supportsOptions) return null;
   return new Set((field.options ?? []).map((option) => option.value));
@@ -94,12 +122,7 @@ export function validateFormAnswers(
     coerced[key] = definition ? definition.coerce(value) : value;
   }
 
-  const visibleFieldKeys = computeVisibleFieldKeys(
-    fields,
-    collectElementVisibilityRules(fields),
-    coerced,
-    input.context ?? ANONYMOUS_CONTEXT
-  );
+  const visibleFieldKeys = visibleKeysOf(fields, coerced, input.context);
   const visible = new Set(visibleFieldKeys);
 
   for (const key of Object.keys(coerced)) {

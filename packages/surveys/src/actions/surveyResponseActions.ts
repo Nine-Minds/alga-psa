@@ -21,12 +21,8 @@ import {
   type ActionMessageError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { localizeActionError } from '@alga-psa/auth';
-import { validateFormAnswers } from '@alga-psa/forms';
 import { isNegativeRating, negativeRatingThreshold } from '../lib/negativeRating';
-import {
-  getSurveyCommentElement,
-  getSurveyRatingElement,
-} from '../lib/surveyFormSchema';
+import { resolveSubmittedSurveyAnswers } from '../lib/surveyAnswers';
 
 const SURVEY_INVITATIONS_TABLE = 'survey_invitations';
 const SURVEY_RESPONSES_TABLE = 'survey_responses';
@@ -429,37 +425,22 @@ async function submitSurveyResponseInternal(input: SubmitSurveyResponseInput): P
 
 /**
  * The answers to store, refusing a submission the pinned schema does not
- * accept. The score and the bound comment are folded in from their own inputs,
- * because the page may send them either way and the columns are what every
- * existing reader reads.
+ * accept. The rules are pure (`resolveSubmittedSurveyAnswers`); this turns a
+ * refusal into the error the visitor's message is built from.
  */
 function resolveSubmittedAnswers(
   invitation: SurveyInvitationDetails,
   parsed: z.output<typeof submitResponseSchema>,
 ): Record<string, unknown> | null {
-  const schema = invitation.form?.schema;
-  if (!schema) {
-    return parsed.answers && Object.keys(parsed.answers).length > 0 ? parsed.answers : null;
+  const outcome = resolveSubmittedSurveyAnswers(invitation.form?.schema, {
+    rating: parsed.rating,
+    comment: parsed.comment,
+    answers: parsed.answers,
+  });
+  if (!outcome.ok) {
+    throw new SurveyAnswerValidationError(outcome.label, outcome.rule);
   }
-
-  const ratingElement = getSurveyRatingElement(schema.fields);
-  const commentElement = getSurveyCommentElement(schema.fields);
-  const comment = parsed.comment?.trim();
-
-  const submitted: Record<string, unknown> = { ...(parsed.answers ?? {}) };
-  if (ratingElement) {
-    submitted[ratingElement.key] = parsed.rating;
-  }
-  if (commentElement && !(commentElement.key in submitted)) {
-    submitted[commentElement.key] = comment && comment.length > 0 ? comment : '';
-  }
-
-  const result = validateFormAnswers({ schema, answers: submitted });
-  if (result.issues.length > 0) {
-    const first = result.issues[0]!;
-    throw new SurveyAnswerValidationError(first.label, first.issue.rule);
-  }
-  return result.answers;
+  return outcome.answers;
 }
 
 /** A submission the pinned schema refused; the label names the question. */
