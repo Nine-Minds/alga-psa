@@ -112,8 +112,13 @@ export function BillingSegmentsTab({ formatCurrency, formatDate, clientName }: B
 
   useEffect(() => {
     if (selectedSegment === ALL_SEGMENTS) {
+      // Collapsing the drill-down ends the wait, whether or not the fetch it
+      // started has answered yet: that reply is now stale and will leave the
+      // flag alone, so this is the only place it can come back down. Without
+      // it the export and print buttons stay disabled for good.
       chargesRequestRef.current = null;
       setCharges([]);
+      setChargesLoading(false);
       return;
     }
     void loadCharges(selectedSegment);

@@ -225,6 +225,29 @@ describe('BillingSegmentsTab export', () => {
     expect(downloads[0].body).not.toContain('Alpha retainer');
   });
 
+  it('re-enables the exports when the drill-down is collapsed mid-fetch', async () => {
+    const { container } = renderTab();
+    await waitFor(() => expect(screen.queryAllByText('Alpha Division').length).toBeGreaterThan(0));
+
+    // Open a segment, then go back to the whole organisation before the charge
+    // lines arrive. The reply is stale by the time it lands, so nothing but the
+    // collapse itself can end the wait — and if it does not, both buttons are
+    // dead with no charge card on screen to explain why.
+    selectSegment(container, 'p-a');
+    await waitFor(() => expect(chargeFetches).toHaveLength(1));
+    selectSegment(container, '__all__');
+    await act(async () => chargeFetches[0].resolve(alphaCharges));
+
+    expect(exportButton()).not.toBeDisabled();
+    expect(screen.getByText('Print')).not.toBeDisabled();
+
+    fireEvent.click(exportButton());
+    expect(downloads).toHaveLength(1);
+    expect(downloads[0].body).toContain('Alpha Division,100.00,33,USD');
+    expect(downloads[0].body).toContain('Beta Division,200.00,67,USD');
+    expect(downloads[0].body).not.toContain('Alpha retainer');
+  });
+
   it('names the file for the period it reports and heads it with the client', async () => {
     const { container } = renderTab();
     await waitFor(() => expect(screen.queryAllByText('Alpha Division').length).toBeGreaterThan(0));
