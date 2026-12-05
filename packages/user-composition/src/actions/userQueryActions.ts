@@ -418,10 +418,17 @@ export const getMultipleUsersWithRoles = withAuth(async (
 });
 
 // User Preferences Actions
+// One unfiltered read per (tenant, user) per request: the directory shell and the page bootstrap ask
+// for different keys but share this query. React cache() is scoped to the request, never beyond it.
+const loadAllUserPreferences = cache(async (tenant: string | null, userId: string) => {
+  const {knex} = await createTenantKnex();
+  return UserPreferences.getAllForUser(knex, userId);
+});
+
 async function readUserPreference(userId: string, settingName: string): Promise<any> {
   try {
-    const {knex} = await createTenantKnex();
-    const preference = await UserPreferences.get(knex, userId, settingName);
+    const {tenant} = await createTenantKnex();
+    const preference = (await loadAllUserPreferences(tenant, userId)).find((pref) => pref.setting_name === settingName);
     if (!preference?.setting_value) return null;
 
     try {
@@ -439,13 +446,6 @@ async function readUserPreference(userId: string, settingName: string): Promise<
     throw error;
   }
 }
-
-// One unfiltered read per (tenant, user) per request: the directory shell and the page bootstrap ask
-// for different keys but share this query. React cache() is scoped to the request, never beyond it.
-const loadAllUserPreferences = cache(async (tenant: string | null, userId: string) => {
-  const {knex} = await createTenantKnex();
-  return UserPreferences.getAllForUser(knex, userId);
-});
 
 async function readUserPreferencesBatch(userId: string, settingNames: string[]): Promise<Record<string, any>> {
   try {
