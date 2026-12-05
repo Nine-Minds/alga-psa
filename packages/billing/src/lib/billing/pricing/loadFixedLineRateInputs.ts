@@ -9,6 +9,7 @@
 
 import type { Knex } from "knex";
 import { onlyPublishedPriceBookRows } from "../../catalog/priceBooks";
+import { priceBookCreatedCatalogItemIds } from "../../catalog/publishedPriceBookRows";
 import { tenantDb } from "@alga-psa/db";
 import type {
   ContractLineRateRow,
@@ -229,9 +230,15 @@ export async function loadFixedLineRateInputs(
     usageTiers.set(key, values);
   }
 
+  const priceBookCreatedIds = await priceBookCreatedCatalogItemIds(
+    trx,
+    tenant,
+    [...new Set((planServiceRows as any[]).map((row) => String(row.service_id)))],
+  );
   const planServicesByLine = new Map<string, PlanServiceRateRow[]>();
   const serviceIdsByLine = new Map<string, Set<string>>();
   for (const row of planServiceRows as any[]) {
+    row.legacy_catalog_rate_eligible = !priceBookCreatedIds.has(String(row.service_id));
     row.user_type_rate_count = userTypeRateCounts.get(String(row.config_id)) ?? 0;
     row.user_type_rates = userTypeRates.get(String(row.config_id)) ?? [];
     row.usage_tier_count = usageTierCounts.get(String(row.config_id)) ?? 0;

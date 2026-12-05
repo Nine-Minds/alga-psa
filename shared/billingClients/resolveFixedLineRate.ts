@@ -95,6 +95,8 @@ export interface PlanServiceRateRow {
   service_line_custom_rate?: number | string | null;
   /** `service_catalog.default_rate` (cents, currency-untagged legacy). */
   default_rate?: number | string | null;
+  /** Pricebook imports use default_rate only as a provisional mirror, not as legacy pricing. */
+  legacy_catalog_rate_eligible?: boolean;
   pricing_basis?: string | null;
   /**
    * `service_catalog.item_kind`. `product` members never treat the wizard's
@@ -294,6 +296,7 @@ function eligibleLegacyDefaultRate(
   input: Pick<ResolveFixedLineRateInput, "period" | "currency" | "catalogPrices" | "tenantDefaultCurrency">,
   service: PlanServiceRateRow,
 ): number | null {
+  if (service.legacy_catalog_rate_eligible === false) return null;
   if (!input.tenantDefaultCurrency || input.tenantDefaultCurrency !== input.currency) {
     return null;
   }

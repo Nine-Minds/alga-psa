@@ -187,6 +187,19 @@ import { reconcileAutomaticInvoiceAdjustments } from "./reconcileAutomaticInvoic
 
 
 
+/** A pricebook-created item's default_rate is a provisional mirror, not a legacy price. */
+function priceBookCreatedCatalogItemFlag(knex: Knex): Knex.Raw {
+  return knex.raw(`exists (
+    select 1 from migration_record_outcomes outcome
+    join migration_jobs job on job.tenant = outcome.tenant and job.migration_job_id = outcome.migration_job_id
+    where outcome.tenant = sc.tenant
+      and outcome.action = 'created'
+      and outcome.target_entity_type = 'service'
+      and outcome.target_entity_id = sc.service_id
+      and job.price_book_id is not null
+  ) as price_book_created_catalog_item`);
+}
+
 type ResolvedRecurringChargeTiming = {
   servicePeriodRecordId: string | null;
   duePosition: "arrears" | "advance";
@@ -4180,6 +4193,7 @@ export class BillingEngine {
           [currency, tenantDefaultCurrency],
         ),
         this.knex.raw("case when esp.is_retired then null else esp.rate end as currency_rate"),
+        priceBookCreatedCatalogItemFlag(this.knex),
         "esp.is_retired as currency_price_retired",
         "sc.tax_rate_id",
         "cls.quantity as service_quantity",
@@ -4388,6 +4402,7 @@ export class BillingEngine {
           [clientContractLine.currency_code || tenantDefaultCurrency || "", tenantDefaultCurrency],
         ),
         this.knex.raw("case when esp.is_retired then null else esp.rate end as currency_rate"),
+        priceBookCreatedCatalogItemFlag(this.knex),
         "esp.is_retired as currency_price_retired",
         "esp.price_id as currency_price_id",
         "esp.effective_date as currency_price_effective_date",
@@ -5109,7 +5124,9 @@ export class BillingEngine {
           // configured tenant default; otherwise an inherited foreign-currency
           // contract could bill the tenant's legacy amount as its own currency.
           const legacyRateForCurrency =
-            !service.currency_price_retired && tenantDefaultCurrency === contractCurrency
+            !service.currency_price_retired &&
+            !service.price_book_created_catalog_item &&
+            tenantDefaultCurrency === contractCurrency
               ? service.default_rate
               : null;
           const catalogRate = service.currency_rate ?? legacyRateForCurrency ?? null;
@@ -5139,6 +5156,7 @@ export class BillingEngine {
               base_rate_basis: service.base_rate_basis,
               service_line_custom_rate: service.service_line_custom_rate,
               default_rate: service.default_rate,
+              legacy_catalog_rate_eligible: !service.price_book_created_catalog_item,
               pricing_basis: service.pricing_basis,
             },
           );
