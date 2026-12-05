@@ -3213,6 +3213,89 @@ describe('AMP migration pipeline integration', () => {
       sessionUser.value = null;
     }, HOOK_TIMEOUT);
 
+    it('public preview and Apply allow a valid update beside a rejected blank product without creation setup', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const existingId = await seedProduct(fixture, typeId, 'MIXED-PUBLIC-UPDATE', 'Mixed public update', 1000);
+      const imported = await stageImport(fixture,
+        'Type,SKU,Name,Price,Currency\nproduct,MIXED-PUBLIC-UPDATE,Mixed public update,15.00,CAD\nproduct,MIXED-PUBLIC-BLANK,Rejected blank product,,CAD\n',
+        { name: 'Mixed public update and rejected blank', date: FUTURE_DATE });
+
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      permissionGrants.allowed = new Set(['import_export:manage', 'billing:read', 'service:update']);
+      const actions = await import('../../lib/migrations/migrationActions');
+      const dispatch = vi.spyOn(actions, 'executeMigrationJob').mockImplementation(async (jobId) => ({ jobId }));
+      try {
+        const { previewPriceBookImport, applyPriceBookImport } = await import('../../lib/migrations/priceBookImportActions');
+        const preview = await previewPriceBookImport(imported.migrationJobId);
+        if ('error' in preview) throw new Error(preview.error);
+        expect(preview.state).toBe('ready');
+        expect(preview.issues.map((issue) => issue.code)).not.toContain('CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED');
+        expect(preview.rows.map((row) => row.outcome)).toEqual(['update', 'invalid']);
+        expect(preview.createsItems).toBe(false);
+
+        expect(await applyPriceBookImport(imported.migrationJobId, preview.previewFingerprint))
+          .toEqual({ jobId: imported.migrationJobId });
+        expect(dispatch).toHaveBeenCalledTimes(1);
+      } finally {
+        dispatch.mockRestore();
+        sessionUser.value = null;
+      }
+
+      const result = await apply(fixture, imported.migrationJobId);
+      expect(result).toMatchObject({ cancelled: false, failed: 0 });
+      expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'MIXED-PUBLIC-BLANK' })).toHaveLength(0);
+      expect((await pricesOf(fixture, existingId).where({ currency_code: 'CAD', price_book_id: imported.priceBookId }))
+        .map((row: any) => Number(row.rate))).toContain(1500);
+    }, HOOK_TIMEOUT);
+
+    it('still requires product setup and create permission for a genuinely new priced product', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const imported = await stageImport(fixture,
+        'Type,SKU,Name,Price,Currency\nproduct,NEW-PUBLIC-PRICED,New public priced product,12.50,CAD\n',
+        { name: 'New priced product requirements', date: FUTURE_DATE });
+
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      permissionGrants.allowed = new Set(['import_export:manage', 'billing:read', 'service:update']);
+      const { previewPriceBookImport, applyPriceBookImport, updatePriceBookJobConfiguration } = await import('../../lib/migrations/priceBookImportActions');
+      let preview = await previewPriceBookImport(imported.migrationJobId);
+      if ('error' in preview) throw new Error(preview.error);
+      expect(preview.state).toBe('blocked');
+      expect(preview.issues.map((issue) => issue.code)).toContain('CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED');
+      expect(preview.createsItems).toBe(true);
+
+      expect(await updatePriceBookJobConfiguration(imported.migrationJobId, { products: { serviceTypeId: typeId } }))
+        .toEqual({ success: true });
+      preview = await previewPriceBookImport(imported.migrationJobId);
+      if ('error' in preview) throw new Error(preview.error);
+      expect(preview.state).toBe('ready');
+      expect(preview.createsItems).toBe(true);
+
+      const actions = await import('../../lib/migrations/migrationActions');
+      const dispatch = vi.spyOn(actions, 'executeMigrationJob').mockImplementation(async (jobId) => ({ jobId }));
+      try {
+        expect(await applyPriceBookImport(imported.migrationJobId, preview.previewFingerprint))
+          .toEqual({ error: expect.stringMatching(/service:create/) });
+        expect(dispatch).not.toHaveBeenCalled();
+
+        permissionGrants.allowed.add('service:create');
+        expect(await applyPriceBookImport(imported.migrationJobId, preview.previewFingerprint))
+          .toEqual({ jobId: imported.migrationJobId });
+        expect(dispatch).toHaveBeenCalledTimes(1);
+      } finally {
+        dispatch.mockRestore();
+        sessionUser.value = null;
+      }
+
+      const result = await apply(fixture, imported.migrationJobId);
+      expect(result).toMatchObject({ cancelled: false, failed: 0 });
+      const created = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'NEW-PUBLIC-PRICED' }).first();
+      expect(created).toBeDefined();
+      expect((await pricesOf(fixture, created.service_id).where({ price_book_id: imported.priceBookId }))
+        .map((row: any) => Number(row.rate))).toContain(1250);
+    }, HOOK_TIMEOUT);
+
     it('requires a fresh reviewed impact when contract quantities or prior catalog rates change', async () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');

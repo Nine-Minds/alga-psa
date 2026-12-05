@@ -527,6 +527,7 @@ export class MigrationPlanner {
     let skuMatchedCount = 0;
     const db = tenantDb(this.knex, this.tenant);
     const staged = () => db.table('migration_staged_records').where({ migration_job_id: migrationJobId });
+    const validStaged = () => staged().where({ validation_state: 'valid' });
     // payloadKey is a fixed literal (never user data). The payload side is
     // trimmed like normalizeProductSku (JS String.trim: any whitespace); the
     // catalog side is btrim'd exactly as findProductBySkuCore does.
@@ -534,7 +535,7 @@ export class MigrationPlanner {
       `EXISTS (SELECT 1 FROM service_catalog sc WHERE sc.tenant = ? AND sc.item_kind = 'product' AND btrim(sc.sku) = regexp_replace(${alias}.payload ->> '${payloadKey}', '^[[:space:]]+|[[:space:]]+$', '', 'g'))`;
 
     if ((stagedCounts.products ?? 0) > 0) {
-      const matched = await staged()
+      const matched = await validStaged()
         .where({ entity_type: 'products' })
         .whereRaw(`COALESCE(btrim(payload ->> 'sku'), '') <> ''`)
         .whereRaw(existingSku('migration_staged_records', 'sku'), [this.tenant])
@@ -561,29 +562,31 @@ export class MigrationPlanner {
         });
       }
 
-      const unmatchedRow = await staged()
+      const unmatchedRow = await validStaged()
         .where({ entity_type: 'products' })
         .whereRaw(`NOT (COALESCE(btrim(payload ->> 'sku'), '') <> '' AND ${existingSku('migration_staged_records', 'sku')})`, [this.tenant])
         .count({ count: '*' })
         .first();
       const toCreate = Number(unmatchedRow?.count ?? 0);
       const serviceTypeId = configuration.products?.serviceTypeId;
-      if (toCreate > 0 && !serviceTypeId) {
-        issues.push({
-          severity: 'blocking',
-          code: 'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED',
-          message: `${toCreate} new product(s) need a service type; choose one in Configure.`,
-          entityType: 'products',
-        });
-      } else if (serviceTypeId) {
-        const type = await db.table('service_types').where({ id: serviceTypeId, is_active: true }).first();
-        if (!type) {
+      if (toCreate > 0) {
+        if (!serviceTypeId) {
           issues.push({
             severity: 'blocking',
-            code: 'CONFIG_PRODUCT_SERVICE_TYPE_NOT_FOUND',
-            message: 'The configured product service type does not exist or is inactive in this tenant.',
+            code: 'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED',
+            message: `${toCreate} new product(s) need a service type; choose one in Configure.`,
             entityType: 'products',
           });
+        } else {
+          const type = await db.table('service_types').where({ id: serviceTypeId, is_active: true }).first();
+          if (!type) {
+            issues.push({
+              severity: 'blocking',
+              code: 'CONFIG_PRODUCT_SERVICE_TYPE_NOT_FOUND',
+              message: 'The configured product service type does not exist or is inactive in this tenant.',
+              entityType: 'products',
+            });
+          }
         }
       }
     }
@@ -623,7 +626,7 @@ export class MigrationPlanner {
     // blank: every vendor offer needs a cost currency, and every product that
     // will be created (not SKU-matched) needs one for cost, plus one for the
     // price when it has a price. Flag exactly those rows.
-    const needsTenantCurrency = await staged()
+    const needsTenantCurrency = await validStaged()
       .whereIn('entity_type', ['products', 'vendor_products'])
       .where((query) =>
         query

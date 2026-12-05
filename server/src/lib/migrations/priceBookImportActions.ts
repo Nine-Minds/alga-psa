@@ -95,6 +95,10 @@ export interface PriceBookImportPreview {
   previewFingerprint: string;
 }
 
+function rowCreatesCatalogItem(row: CatalogPricePlanRow): boolean {
+  return row.outcome === 'create' && row.itemAction === 'create' && !row.matchedItemId;
+}
+
 export async function updatePriceBookJobConfiguration(
   migrationJobId: string,
   patch: Pick<MigrationJobConfiguration, 'services' | 'products'>,
@@ -172,7 +176,7 @@ async function preparePriceBookReview(
   const nameOf = (id: string) => nameById.get(id) ?? '';
   const impact = await previewCatalogPriceChanges(knex, tenant, changes, effectiveDate);
 
-  const createsItems = rows.some((row) => row.itemAction === 'create' && !row.matchedItemId);
+  const createsItems = rows.some(rowCreatesCatalogItem);
   const preview = {
     state: preflight.state,
     issues: preflight.issues,
@@ -213,7 +217,7 @@ export async function applyPriceBookImport(migrationJobId: string, reviewedFinge
   const { knex } = source;
   if (!reviewedFingerprint) {
     const plan = await new MigrationReportService(knex, first.tenant).getCatalogPricePlan(migrationJobId);
-    if (plan?.rows.some((row) => row.itemAction === 'create' && !row.matchedItemId)) {
+    if (plan?.rows.some(rowCreatesCatalogItem)) {
       const create = await authorize([['service', 'create']]);
       if ('error' in create) return create;
     }
