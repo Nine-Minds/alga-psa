@@ -120,6 +120,31 @@ describe('reportScheduleDispatchHandler', () => {
   });
 });
 
+/**
+ * The two names have to agree or the enqueue lands on a queue nobody serves —
+ * a silent "no handler for job" at every send. Read as source text because
+ * registerAllHandlers pulls the whole handler graph.
+ */
+describe('job name wiring', () => {
+  it('registers a handler under the exact name the dispatcher enqueues', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { REPORT_SCHEDULE_SEND_JOB, REPORT_SCHEDULE_DISPATCH_JOB } = await import(
+      '../../../../../packages/reporting/src/lib/schedulable/jobNames'
+    );
+    const handlers = readFileSync(
+      new URL('../../../lib/jobs/registerAllHandlers.ts', import.meta.url),
+      'utf8',
+    );
+    expect(handlers).toContain(`name: '${REPORT_SCHEDULE_SEND_JOB}',`);
+
+    const names = readFileSync(
+      new URL('../../../lib/jobs/serverMaintenanceJobNames.ts', import.meta.url),
+      'utf8',
+    );
+    expect(names).toContain(`reportScheduleDispatch: '${REPORT_SCHEDULE_DISPATCH_JOB}',`);
+  });
+});
+
 describe('tenantsWithDueReportSchedules', () => {
   it('narrows the fan-out to tenants with an unpaused schedule already due', async () => {
     const seen: Array<[string, unknown]> = [];
