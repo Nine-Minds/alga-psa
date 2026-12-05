@@ -58,6 +58,8 @@ export interface ContractLineEditDraft {
   line: {
     billing_timing?: IContractLine['billing_timing'];
     cadence_owner?: IContractLine['cadence_owner'];
+    /** 'line' = contract line schedule; only meaningful with cadence_owner 'contract'. */
+    cadence_anchor?: IContractLine['cadence_anchor'];
     /**
      * Only meaningful when the line bills on the contract's own schedule, or
      * when the editor moves a line onto the client schedule (then it must state
@@ -117,7 +119,7 @@ export const getContractLineEditVersion = withAuth(async (
 });
 
 const LINE_FIELDS = [
-  'billing_timing', 'cadence_owner', 'billing_frequency', 'minimum_billable_time', 'round_up_to_nearest',
+  'billing_timing', 'cadence_owner', 'cadence_anchor', 'billing_frequency', 'minimum_billable_time', 'round_up_to_nearest',
   'location_id', 'invoice_line_description', 'invoice_line_subtitle', 'start_date', 'end_date',
 ] as const;
 
@@ -311,6 +313,13 @@ export const saveContractLineEdit = withAuth(async (
       for (const key of LINE_FIELDS) {
         if (key in draft.line) (linePatch as Record<string, unknown>)[key] = (draft.line as Record<string, unknown>)[key];
       }
+      if (
+        linePatch.cadence_anchor !== undefined
+        && linePatch.cadence_anchor !== 'assignment'
+        && linePatch.cadence_anchor !== 'line'
+      ) {
+        throw new Error(`Invalid cadence anchor "${String(linePatch.cadence_anchor)}"; expected "assignment" or "line".`);
+      }
 
       // `billing_frequency` and `cadence_owner` are resolved by the shared
       // recurring authoring policy inside updateContractLineInTransaction:
@@ -323,6 +332,7 @@ export const saveContractLineEdit = withAuth(async (
       const before = {
         billing_timing: lineRow.billing_timing,
         cadence_owner: lineRow.cadence_owner,
+        cadence_anchor: lineRow.cadence_anchor,
         billing_frequency: lineRow.billing_frequency,
         start_date: normalizeContractLineDate(lineRow.start_date),
         end_date: normalizeContractLineDate(lineRow.end_date),
@@ -391,6 +401,7 @@ export const saveContractLineEdit = withAuth(async (
         membershipChanged ||
         before.billing_timing !== after.billing_timing ||
         before.cadence_owner !== after.cadence_owner ||
+        before.cadence_anchor !== after.cadence_anchor ||
         // Contract cadence derives its boundaries from the line's frequency.
         // Under client cadence the frequency is a label the engine never reads,
         // so confirming it (a flagged mismatch, including on a billed line)

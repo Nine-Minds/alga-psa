@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import path from 'path';
 
-const read = (relative: string) => readFileSync(path.resolve(__dirname, relative), 'utf8');
+const read = (relative: string) => readFileSync(path.resolve(__dirname, relative), 'utf8').replace(/\r\n/g, '\n');
 
 /**
  * Every place a recurring billing frequency is authored has to go through the
@@ -93,7 +93,7 @@ describe('client-cadence frequency: every write path is wired', () => {
 
   it('the line editor can send a frequency, and a frequency change reshapes periods', () => {
     const source = read('../src/actions/contractLineSaveAction.ts');
-    expect(source).toContain("'billing_timing', 'cadence_owner', 'billing_frequency'");
+    expect(source).toMatch(/'billing_timing',\s*'cadence_owner',\s*'cadence_anchor',\s*'billing_frequency'/);
     expect(source).toContain('before.billing_frequency !== after.billing_frequency');
   });
 
