@@ -1,0 +1,238 @@
+/**
+ * Inventory value at cost, against the real database.
+ *
+ * Checks the valuation the accountant would redo by hand: non-serialized
+ * quantity × average cost, serialized units at their own costs, a missing
+ * average cost counted as zero rather than skipped, stock filed at no
+ * location still counted (the older by-location query dropped it), and
+ * currencies totalled separately.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Knex } from 'knex';
+import { randomUUID } from 'node:crypto';
+
+import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
+import { tenantDb } from '@alga-psa/db';
+
+vi.mock('server/src/lib/utils/getSecret', () => ({
+  getSecret: vi.fn(async (_key: string, envVar?: string, fallback?: string) =>
+    (envVar && process.env[envVar]) || fallback || ''),
+}));
+
+vi.mock('@alga-psa/core/secrets', () => ({
+  getSecret: vi.fn(async (_key: string, envVar?: string, fallback?: string) =>
+    (envVar && process.env[envVar]) || fallback || ''),
+  getSecretProviderInstance: vi.fn(async () => ({ getAppSecret: async () => '' })),
+  secretProvider: {
+    getSecret: vi.fn(async (_key: string, envVar?: string, fallback?: string) =>
+      (envVar && process.env[envVar]) || fallback || ''),
+  },
+}));
+
+vi.mock('@alga-psa/core/logger', () => {
+  const stub = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
+  return { default: stub, logger: stub };
+});
+
+let currentUser: any = null;
+let mockDb: Knex;
+let mockTenant: string;
+let grantedPermissions = new Set<string>(['reports.read', 'inventory.read']);
+let tenantTier = 'pro';
+
+vi.mock('@alga-psa/auth', () => {
+  const withAuth = (action: any) => async (...args: any[]) => {
+    if (!currentUser) throw new Error('User not authenticated');
+    const { runWithTenant } = await import('@alga-psa/db');
+    return runWithTenant(currentUser.tenant, () =>
+      action(currentUser, { tenant: currentUser.tenant }, ...args));
+  };
+  return {
+    withAuth,
+    withOptionalAuth: withAuth,
+    getSession: async () => ({ user: currentUser }),
+    hasPermission: async (_user: any, resource: string, action: string) =>
+      grantedPermissions.has(`${resource}.${action}`),
+  };
+});
+
+vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: vi.fn(async (_user: any, resource: string, action: string) =>
+    grantedPermissions.has(`${resource}.${action}`)),
+}));
+
+vi.mock('@alga-psa/licensing', () => ({
+  resolveTenantTier: vi.fn(async () => tenantTier),
+}));
+
+vi.mock('@alga-psa/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/db')>();
+  return {
+    ...actual,
+    createTenantKnex: vi.fn(async () => ({ knex: mockDb, tenant: mockTenant })),
+  };
+});
+
+describe('inventory value report (real DB)', () => {
+  let db: Knex;
+  let tenantId: string;
+  let userId: string;
+  let warehouse: string;
+  let van: string;
+  let widgetId: string;
+  let laptopId: string;
+  let noCostId: string;
+  let inventoryValueDetailReport: any;
+  let inventoryValueReport: any;
+  let UNASSIGNED_LOCATION_ID: string;
+
+  beforeAll(async () => {
+    db = await createTestDbConnection();
+    mockDb = db;
+    tenantId = await createTenant(db, 'Inventory value report tenant');
+    mockTenant = tenantId;
+    userId = await createUser(db, tenantId, {
+      email: `inv-value-${randomUUID().slice(0, 8)}@example.com`,
+      first_name: 'Ivan',
+      last_name: 'Value',
+      user_type: 'internal',
+    });
+    currentUser = { user_id: userId, tenant: tenantId, user_type: 'internal', roles: [] };
+
+    const scopedDb = tenantDb(db, tenantId);
+
+    let serviceTypeId = (await scopedDb.table('service_types').first('id'))?.id;
+    if (!serviceTypeId) {
+      serviceTypeId = randomUUID();
+      await scopedDb.table('service_types').insert({
+        id: serviceTypeId,
+        tenant: tenantId,
+        name: `Inventory value type ${randomUUID().slice(0, 6)}`,
+        is_active: true,
+      });
+    }
+
+    widgetId = randomUUID();
+    laptopId = randomUUID();
+    noCostId = randomUUID();
+    await scopedDb.table('service_catalog').insert([
+      { tenant: tenantId, service_id: widgetId, service_name: 'Widget', sku: 'WDG-1', billing_method: 'fixed', custom_service_type_id: serviceTypeId },
+      { tenant: tenantId, service_id: laptopId, service_name: 'Laptop', sku: 'LAP-1', billing_method: 'fixed', custom_service_type_id: serviceTypeId },
+      { tenant: tenantId, service_id: noCostId, service_name: 'Cable', sku: 'CBL-1', billing_method: 'fixed', custom_service_type_id: serviceTypeId },
+    ]);
+    await scopedDb.table('product_inventory_settings').insert([
+      { tenant: tenantId, service_id: widgetId, track_stock: true, is_serialized: false, average_cost: 1500 },
+      { tenant: tenantId, service_id: laptopId, track_stock: true, is_serialized: true, average_cost: null },
+      // A tracked product with no average cost yet: counted at zero, not dropped.
+      { tenant: tenantId, service_id: noCostId, track_stock: true, is_serialized: false, average_cost: null },
+    ]);
+
+    warehouse = randomUUID();
+    van = randomUUID();
+    await scopedDb.table('stock_locations').insert([
+      { tenant: tenantId, location_id: warehouse, name: 'Warehouse', location_type: 'warehouse' },
+      { tenant: tenantId, location_id: van, name: 'Van 1', location_type: 'van' },
+    ]);
+
+    await scopedDb.table('stock_levels').insert([
+      { tenant: tenantId, service_id: widgetId, location_id: warehouse, quantity_on_hand: 10 },
+      { tenant: tenantId, service_id: widgetId, location_id: van, quantity_on_hand: 3 },
+      { tenant: tenantId, service_id: noCostId, location_id: warehouse, quantity_on_hand: 7 },
+    ]);
+
+    await scopedDb.table('stock_units').insert([
+      { tenant: tenantId, unit_id: randomUUID(), service_id: laptopId, serial_number: `SN-${randomUUID().slice(0, 6)}`, status: 'in_stock', location_id: warehouse, unit_cost: 90000, cost_currency: 'USD' },
+      { tenant: tenantId, unit_id: randomUUID(), service_id: laptopId, serial_number: `SN-${randomUUID().slice(0, 6)}`, status: 'in_stock', location_id: warehouse, unit_cost: 110000, cost_currency: 'USD' },
+      // A unit bought in euros: its own currency total, never added to USD.
+      { tenant: tenantId, unit_id: randomUUID(), service_id: laptopId, serial_number: `SN-${randomUUID().slice(0, 6)}`, status: 'in_stock', location_id: van, unit_cost: 80000, cost_currency: 'EUR' },
+      // No location: still owned stock.
+      { tenant: tenantId, unit_id: randomUUID(), service_id: laptopId, serial_number: `SN-${randomUUID().slice(0, 6)}`, status: 'in_stock', location_id: null, unit_cost: 50000, cost_currency: 'USD' },
+      // Delivered / consumed units are not on hand.
+      { tenant: tenantId, unit_id: randomUUID(), service_id: laptopId, serial_number: `SN-${randomUUID().slice(0, 6)}`, status: 'delivered', location_id: warehouse, unit_cost: 999999, cost_currency: 'USD' },
+    ]);
+
+    ({ inventoryValueDetailReport, inventoryValueReport, UNASSIGNED_LOCATION_ID } =
+      await import('@alga-psa/inventory/actions/inventoryReportingActions'));
+  }, 240_000);
+
+  beforeEach(() => {
+    grantedPermissions = new Set(['reports.read', 'inventory.read']);
+    tenantTier = 'pro';
+    currentUser = { user_id: userId, tenant: tenantId, user_type: 'internal', roles: [] };
+  });
+
+  afterAll(async () => {
+    await db?.destroy();
+  });
+
+  const findRow = (report: any, serviceId: string, locationId: string, currency = 'USD') =>
+    report.rows.find((row: any) =>
+      row.service_id === serviceId && row.location_id === locationId && row.currency_code === currency);
+
+  it('values non-serialized stock at quantity × average cost, per location', async () => {
+    const report = await inventoryValueDetailReport();
+
+    expect(findRow(report, widgetId, warehouse)).toMatchObject({
+      service_name: 'Widget',
+      sku: 'WDG-1',
+      is_serialized: false,
+      quantity: 10,
+      unit_cost: 1500,
+      value_cents: 15000,
+    });
+    expect(findRow(report, widgetId, van)).toMatchObject({ quantity: 3, value_cents: 4500 });
+    // No average cost yet: zero value, but the quantity is still reported.
+    expect(findRow(report, noCostId, warehouse)).toMatchObject({ quantity: 7, value_cents: 0 });
+  });
+
+  it('values serialized units at their own costs, counts unlocated units, and ignores units that are not on hand', async () => {
+    const report = await inventoryValueDetailReport();
+
+    expect(findRow(report, laptopId, warehouse)).toMatchObject({
+      is_serialized: true,
+      quantity: 2,
+      unit_cost: null,
+      value_cents: 200000,
+    });
+    expect(findRow(report, laptopId, UNASSIGNED_LOCATION_ID)).toMatchObject({
+      quantity: 1,
+      value_cents: 50000,
+    });
+    // The delivered unit's 999999 appears nowhere.
+    const allValues = report.rows.map((row: any) => row.value_cents);
+    expect(allValues).not.toContain(999999);
+  });
+
+  it('totals per currency and never adds one currency to another', async () => {
+    const report = await inventoryValueDetailReport();
+    const byCurrency = Object.fromEntries(report.totals.map((total: any) => [total.currency_code, total]));
+
+    // USD: widgets 15000 + 4500, cable 0, laptops 200000 + unlocated 50000
+    expect(byCurrency.USD.value_cents).toBe(15000 + 4500 + 0 + 200000 + 50000);
+    expect(byCurrency.EUR.value_cents).toBe(80000);
+    expect(byCurrency.EUR.quantity).toBe(1);
+    expect(report.totals).toHaveLength(2);
+  });
+
+  it('counts unlocated serialized units in the by-location summary too', async () => {
+    const summary = await inventoryValueReport();
+    const unassigned = summary.by_location.find((row: any) => row.location_id === UNASSIGNED_LOCATION_ID);
+    expect(unassigned?.total_value).toBe(50000);
+    expect(summary.grand_total).toBe(
+      summary.by_location.reduce((sum: number, row: any) => sum + row.total_value, 0),
+    );
+  });
+
+  it('refuses a reader without reports:read, without inventory:read, or a portal user', async () => {
+    grantedPermissions = new Set(['inventory.read']);
+    expect(await inventoryValueDetailReport()).toMatchObject({ permissionError: expect.any(String) });
+
+    grantedPermissions = new Set(['reports.read']);
+    expect(await inventoryValueDetailReport()).toMatchObject({ permissionError: expect.any(String) });
+
+    grantedPermissions = new Set(['reports.read', 'inventory.read']);
+    currentUser = { user_id: userId, tenant: tenantId, user_type: 'client', roles: [] };
+    expect(await inventoryValueDetailReport()).toMatchObject({ permissionError: expect.any(String) });
+  });
+});

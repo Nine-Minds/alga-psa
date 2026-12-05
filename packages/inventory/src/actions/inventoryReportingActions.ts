@@ -4,7 +4,9 @@ import { Knex } from 'knex';
 import { withTransaction, createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { IPurchaseOrder, ISalesOrder } from '@alga-psa/types';
+import { resolveTenantTier } from '@alga-psa/licensing';
+import { refuseWhenClientRestricted } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
+import { IPurchaseOrder, ISalesOrder, tierAtLeast } from '@alga-psa/types';
 import {
   actionError,
   permissionError,
@@ -81,6 +83,13 @@ export const getAccountingInventoryAlignment = withAuth(
   },
 );
 
+/**
+ * Stock that is on hand but filed at no location. Reported as its own row: it
+ * is inventory the business paid for, and leaving it out of the valuation makes
+ * the report disagree with the balance sheet.
+ */
+export const UNASSIGNED_LOCATION_ID = 'unassigned';
+
 export interface InventoryValueLocationRow {
   location_id: string;
   location_name: string;
@@ -122,17 +131,19 @@ export const inventoryValueReport = withAuth(async (user, { tenant }): Promise<I
       valueByLocation.set(r.location_id, (valueByLocation.get(r.location_id) ?? 0) + Number(r.value ?? 0));
     }
 
-    // Serialized: sum of in_stock units' unit_cost at each location.
+    // Serialized: sum of in_stock units' unit_cost at each location. A unit with
+    // no location is still stock the business owns and paid for, so it is
+    // reported under an unassigned row rather than dropped from the valuation.
     const serialized = await scopedDb.table('stock_units')
       .where({ status: 'in_stock' })
-      .whereNotNull('location_id')
-      .select<{ location_id: string; value: string }[]>(
+      .select<{ location_id: string | null; value: string }[]>(
         'location_id',
         trx.raw('SUM(COALESCE(unit_cost, 0)) as value'),
       )
       .groupBy('location_id');
     for (const r of serialized) {
-      valueByLocation.set(r.location_id, (valueByLocation.get(r.location_id) ?? 0) + Number(r.value ?? 0));
+      const key = r.location_id ?? UNASSIGNED_LOCATION_ID;
+      valueByLocation.set(key, (valueByLocation.get(key) ?? 0) + Number(r.value ?? 0));
     }
 
     const locations = await scopedDb.table('stock_locations')
@@ -152,6 +163,188 @@ export const inventoryValueReport = withAuth(async (user, { tenant }): Promise<I
     });
   });
 });
+
+export interface InventoryValueDetailRow {
+  service_id: string;
+  service_name: string | null;
+  sku: string | null;
+  location_id: string;
+  location_name: string;
+  is_serialized: boolean;
+  quantity: number;
+  /** Per-unit cost basis in cents; null for serialized rows, whose units each carry their own cost. */
+  unit_cost: number | null;
+  value_cents: number;
+  currency_code: string;
+}
+
+export interface InventoryValueCurrencyTotal {
+  currency_code: string;
+  quantity: number;
+  value_cents: number;
+}
+
+export interface InventoryValueDetailReport {
+  rows: InventoryValueDetailRow[];
+  /** One total per currency; values in different currencies are never added together. */
+  totals: InventoryValueCurrencyTotal[];
+}
+
+// LEVERAGE: pattern report-access-guard — one of three copies (arAgingReportActions.ts in @alga-psa/billing,
+// slaBreachReportActions.ts in @alga-psa/sla); hub card 7f92a0e2's per-report permission definitions absorb all three.
+/**
+ * One access rule for the inventory value report: internal users holding BOTH
+ * `reports:read` and `inventory:read`. The tier floor matches its sibling
+ * inventory reports, so the hub entry, the page and the action agree.
+ */
+async function assertCanReadInventoryValueReport(user: any, tenant: string): Promise<void> {
+  if (user.user_type !== 'internal') {
+    throw new Error('Permission denied: this report is for internal users only');
+  }
+  if (!(await hasPermission(user, 'reports', 'read'))) {
+    throw new Error('Permission denied: Cannot read reports');
+  }
+  await requireInvRead(user);
+  if (!tierAtLeast(await resolveTenantTier(tenant), 'solo')) {
+    throw new Error('Permission denied: inventory reporting is not available on this plan');
+  }
+}
+
+/**
+ * Stock on hand valued at cost, by product and location (F-INV1).
+ *
+ * Non-serialized products are on-hand quantity × the product's average cost;
+ * serialized products are the sum of each in-stock unit's own cost, because a
+ * serial's cost is a fact about that unit and averaging it away loses the
+ * expensive one. Units filed at no location are reported, not dropped.
+ *
+ * Totals are per currency: a serialized unit records the currency it was bought
+ * in, and a single "stock value" mixing them is a number that is true in no
+ * currency.
+ */
+export const inventoryValueDetailReport = withAuth(
+  async (user, { tenant }): Promise<InventoryValueDetailReport | InventoryReportingActionError> => {
+    return withInventoryReportingActionErrors(async () => {
+      const { knex: db } = await createTenantKnex();
+      await assertCanReadInventoryValueReport(user, tenant);
+      // Tenant-wide stock has no per-client row to narrow to, so a client-restricted
+      // reader is refused rather than shown everyone's inventory.
+      const refused = await refuseWhenClientRestricted(db, tenant, user, 'inventory.value');
+      if (refused) return refused;
+
+      return withTransaction(db, async (trx: Knex.Transaction) => {
+        const scopedDb = tenantDb(trx, tenant);
+        const tenantCurrency = await resolveTenantCurrency(trx, tenant);
+
+        const locations = await scopedDb.table('stock_locations')
+          .select<{ location_id: string; name: string }[]>('location_id', 'name');
+        const nameById = new Map(locations.map((l) => [l.location_id, l.name]));
+
+        const nonSerializedQuery = scopedDb.table('stock_levels as sl');
+        scopedDb.tenantJoin(nonSerializedQuery, 'product_inventory_settings as pis', 'sl.service_id', 'pis.service_id');
+        scopedDb.tenantJoin(nonSerializedQuery, 'service_catalog as sc', 'sl.service_id', 'sc.service_id');
+        const nonSerialized = await nonSerializedQuery
+          .where('pis.is_serialized', false)
+          .andWhere('sl.quantity_on_hand', '>', 0)
+          .select<Array<{
+            service_id: string;
+            service_name: string | null;
+            sku: string | null;
+            location_id: string;
+            quantity: string;
+            unit_cost: string | null;
+            value: string;
+          }>>(
+            'sl.service_id',
+            'sc.service_name',
+            'sc.sku',
+            'sl.location_id',
+            trx.raw('SUM(sl.quantity_on_hand) as quantity'),
+            trx.raw('MAX(COALESCE(pis.average_cost, 0)) as unit_cost'),
+            trx.raw('SUM(sl.quantity_on_hand * COALESCE(pis.average_cost, 0)) as value'),
+          )
+          .groupBy('sl.service_id', 'sc.service_name', 'sc.sku', 'sl.location_id');
+
+        const serializedQuery = scopedDb.table('stock_units as su');
+        scopedDb.tenantJoin(serializedQuery, 'service_catalog as sc', 'su.service_id', 'sc.service_id');
+        const serialized = await serializedQuery
+          .where('su.status', 'in_stock')
+          .select<Array<{
+            service_id: string;
+            service_name: string | null;
+            sku: string | null;
+            location_id: string | null;
+            cost_currency: string | null;
+            quantity: string;
+            value: string;
+          }>>(
+            'su.service_id',
+            'sc.service_name',
+            'sc.sku',
+            'su.location_id',
+            'su.cost_currency',
+            trx.raw('COUNT(*) as quantity'),
+            trx.raw('SUM(COALESCE(su.unit_cost, 0)) as value'),
+          )
+          .groupBy('su.service_id', 'sc.service_name', 'sc.sku', 'su.location_id', 'su.cost_currency');
+
+        const locationName = (locationId: string): string =>
+          locationId === UNASSIGNED_LOCATION_ID ? UNASSIGNED_LOCATION_ID : (nameById.get(locationId) ?? locationId);
+
+        const rows: InventoryValueDetailRow[] = [
+          ...nonSerialized.map((row): InventoryValueDetailRow => ({
+            service_id: row.service_id,
+            service_name: row.service_name ?? null,
+            sku: row.sku ?? null,
+            location_id: row.location_id,
+            location_name: locationName(row.location_id),
+            is_serialized: false,
+            quantity: Number(row.quantity ?? 0),
+            unit_cost: Number(row.unit_cost ?? 0),
+            value_cents: Math.round(Number(row.value ?? 0)),
+            currency_code: tenantCurrency,
+          })),
+          ...serialized.map((row): InventoryValueDetailRow => {
+            const locationId = row.location_id ?? UNASSIGNED_LOCATION_ID;
+            return {
+              service_id: row.service_id,
+              service_name: row.service_name ?? null,
+              sku: row.sku ?? null,
+              location_id: locationId,
+              location_name: locationName(locationId),
+              is_serialized: true,
+              quantity: Number(row.quantity ?? 0),
+              unit_cost: null,
+              value_cents: Math.round(Number(row.value ?? 0)),
+              currency_code: row.cost_currency || tenantCurrency,
+            };
+          }),
+        ].sort(
+          (a, b) =>
+            (a.service_name ?? '').localeCompare(b.service_name ?? '') ||
+            a.location_name.localeCompare(b.location_name),
+        );
+
+        const totalsByCurrency = new Map<string, InventoryValueCurrencyTotal>();
+        for (const row of rows) {
+          const total = totalsByCurrency.get(row.currency_code) ?? {
+            currency_code: row.currency_code,
+            quantity: 0,
+            value_cents: 0,
+          };
+          total.quantity += row.quantity;
+          total.value_cents += row.value_cents;
+          totalsByCurrency.set(row.currency_code, total);
+        }
+
+        return {
+          rows,
+          totals: [...totalsByCurrency.values()].sort((a, b) => a.currency_code.localeCompare(b.currency_code)),
+        };
+      });
+    });
+  },
+);
 
 export interface MarginReportRow {
   service_id: string;
