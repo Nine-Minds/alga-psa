@@ -1,6 +1,10 @@
-import { createLocalJWKSet, jwtVerify, type JWTPayload } from 'jose';
+import { createLocalJWKSet, decodeJwt, jwtVerify, type JWTPayload } from 'jose';
 import { isTeamsEmulatorModeEnabled } from '../emulatorMode';
-import { readBotCredentialsFromEnv } from './teamsBotConnector';
+import {
+  listActiveTeamsBotIdentities,
+  readBotCredentialsFromEnv,
+  teamsBotCredentialSource,
+} from './teamsBotCredentials';
 
 const BOT_FRAMEWORK_OPENID_URL =
   'https://login.botframework.com/v1/.well-known/openidconfiguration';
@@ -96,7 +100,17 @@ async function loadJwksContext(): Promise<CachedJwksContext> {
 }
 
 export type TeamsBotVerificationResult =
-  | { status: 'verified'; payload: JWTPayload }
+  | {
+      status: 'verified';
+      payload: JWTPayload;
+      /**
+       * The PSA tenants whose Teams integration selects the Microsoft profile
+       * this token's audience belongs to. Null in environment-variable mode,
+       * where the deployment has a single bot identity and the audience says
+       * nothing about which tenant an activity belongs to.
+       */
+      allowedPsaTenants: string[] | null;
+    }
   | { status: 'unconfigured' }
   | { status: 'rejected'; reason: string };
 
@@ -106,22 +120,29 @@ function extractBearer(authHeader: string | null): string | null {
   return match ? match[1].trim() : null;
 }
 
-export async function verifyTeamsBotRequest(
-  authHeader: string | null
+/**
+ * The audience claim of the *unverified* token, used only to pick which app id
+ * the signature is then verified against. A token whose audience matches no
+ * active Teams integration is rejected before any tenant work happens, and
+ * nothing is ever processed on the strength of this claim alone.
+ */
+function readUnverifiedAudience(token: string): string | null {
+  let payload: JWTPayload;
+  try {
+    payload = decodeJwt(token);
+  } catch {
+    return null;
+  }
+  const audience = Array.isArray(payload.aud) ? payload.aud[0] : payload.aud;
+  const normalized = typeof audience === 'string' ? audience.trim() : '';
+  return normalized || null;
+}
+
+async function verifyAgainstAudience(
+  token: string,
+  audience: string,
+  allowedPsaTenants: string[] | null
 ): Promise<TeamsBotVerificationResult> {
-  const credentials = readBotCredentialsFromEnv();
-  if (!credentials) {
-    // Without bot credentials there is no audience to validate against, so no
-    // inbound request can ever be verified. Callers must fail closed on this
-    // status; processing unauthenticated activities is never acceptable.
-    return { status: 'unconfigured' };
-  }
-
-  const token = extractBearer(authHeader);
-  if (!token) {
-    return { status: 'rejected', reason: 'missing_bearer_token' };
-  }
-
   let context: CachedJwksContext;
   try {
     context = await loadJwksContext();
@@ -135,13 +156,71 @@ export async function verifyTeamsBotRequest(
   try {
     const { payload } = await jwtVerify(token, context.jwks, {
       issuer: context.issuer,
-      audience: credentials.appId,
+      audience,
     });
-    return { status: 'verified', payload };
+    return { status: 'verified', payload, allowedPsaTenants };
   } catch (err) {
     return {
       status: 'rejected',
       reason: err instanceof Error ? err.message : 'invalid_token',
     };
   }
+}
+
+export async function verifyTeamsBotRequest(
+  authHeader: string | null
+): Promise<TeamsBotVerificationResult> {
+  const envCredentials = readBotCredentialsFromEnv();
+  const token = extractBearer(authHeader);
+
+  if (envCredentials) {
+    if (!token) {
+      return { status: 'rejected', reason: 'missing_bearer_token' };
+    }
+    return verifyAgainstAudience(token, envCredentials.appId, null);
+  }
+
+  if (teamsBotCredentialSource() === 'env') {
+    // Without bot credentials there is no audience to validate against, so no
+    // inbound request can ever be verified. Callers must fail closed on this
+    // status; processing unauthenticated activities is never acceptable.
+    return { status: 'unconfigured' };
+  }
+
+  if (!token) {
+    return { status: 'rejected', reason: 'missing_bearer_token' };
+  }
+
+  const audience = readUnverifiedAudience(token);
+  if (!audience) {
+    return { status: 'rejected', reason: 'missing_audience_claim' };
+  }
+
+  let identities: Awaited<ReturnType<typeof listActiveTeamsBotIdentities>>;
+  try {
+    identities = await listActiveTeamsBotIdentities();
+  } catch (err) {
+    return {
+      status: 'rejected',
+      reason: `bot_audience_lookup_failed: ${err instanceof Error ? err.message : 'unknown'}`,
+    };
+  }
+
+  if (identities.length === 0) {
+    // No tenant has finished Teams setup, so this deployment has no bot
+    // identity at all — the same fail-closed state as missing variables.
+    return { status: 'unconfigured' };
+  }
+
+  const wanted = audience.toLowerCase();
+  const matched = identities.filter((identity) => identity.clientId.toLowerCase() === wanted);
+  if (matched.length === 0) {
+    return { status: 'rejected', reason: 'bot_audience_not_recognized' };
+  }
+
+  return verifyAgainstAudience(
+    token,
+    matched[0].clientId,
+    matched.map((identity) => identity.tenant)
+  );
 }
