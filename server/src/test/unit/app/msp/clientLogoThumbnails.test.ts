@@ -67,3 +67,25 @@ it('omits a stream that exceeds the source byte limit', async () => {
 
   await expect(loadClientLogoThumbnails(['client-allowed'])).resolves.toEqual({});
 });
+
+it('keeps every worker busy: a skipped or failing logo never stops the rest, and reads stay at four at a time', async () => {
+  const png = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#3662aa' } }).png().toBuffer();
+  const ids = Array.from({ length: 10 }, (_, i) => `c${i}000000-0000-4000-8000-000000000000`);
+  mocks.logoUrls.mockResolvedValue(new Map(ids.map((id, i) => [`client-${i}`, `/api/documents/view/${id}`])));
+  mocks.select.mockResolvedValue(ids.map((id) => ({ file_id: id, mime_type: 'image/png', storage_path: id })));
+  // Logos 0 (denied) and 1 (unreadable) are skipped; the other eight must still load.
+  mocks.authorize.mockImplementation(async (_t, _tn, _u, fileId) => (fileId === ids[0] ? null : { document_id: 'd' }));
+  let active = 0;
+  let peak = 0;
+  mocks.read.mockImplementation(async (path: string) => {
+    active += 1;
+    peak = Math.max(peak, active);
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    active -= 1;
+    if (path === ids[1]) throw new Error('unreadable');
+    return Readable.from([png]);
+  });
+  const result = await loadClientLogoThumbnails(ids.map((_, i) => `client-${i}`));
+  expect(Object.keys(result).sort()).toEqual(Array.from({ length: 8 }, (_, i) => `client-${i + 2}`));
+  expect(peak).toBeLessThanOrEqual(4);
+});

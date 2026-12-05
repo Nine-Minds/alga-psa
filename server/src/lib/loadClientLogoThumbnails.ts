@@ -38,37 +38,41 @@ export const loadClientLogoThumbnails = withAuth(async (
   ]);
 
   const result: Record<string, string> = {};
-  // Bound concurrent storage reads and image decodes for larger pages.
-  for (let index = 0; index < entries.length; index += 4) {
-    await Promise.all(entries.slice(index, index + 4).map(async ({ clientId, fileId }) => {
-      const file = filesById.get(fileId);
-      if (!file || !ALLOWED_TYPES.has(file.mime_type)) return;
-      try {
-        const document = await withTransaction(knex, (trx) => getAuthorizedDocumentByFileId(trx, tenant, user, fileId));
-        if (!document) return;
+  // Bound concurrent storage reads and image decodes to four workers that each take the next logo as
+  // soon as they finish one, so a single slow logo never holds back a whole batch.
+  const loadOne = async ({ clientId, fileId }: { clientId: string; fileId: string }) => {
+    const file = filesById.get(fileId);
+    if (!file || !ALLOWED_TYPES.has(file.mime_type)) return;
+    try {
+      const document = await withTransaction(knex, (trx) => getAuthorizedDocumentByFileId(trx, tenant, user, fileId));
+      if (!document) return;
 
-        const stream = await provider.getReadStream(file.storage_path);
-        const chunks: Buffer[] = [];
-        let size = 0;
-        for await (const chunk of stream) {
-          const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-          size += bytes.length;
-          if (size > MAX_SOURCE_BYTES) return;
-          chunks.push(bytes);
-        }
-
-        const thumbnail = await sharp(Buffer.concat(chunks), { limitInputPixels: 16_000_000 })
-          .rotate()
-          .resize(96, 96, { fit: 'cover', withoutEnlargement: true })
-          .webp({ quality: 70 })
-          .toBuffer();
-        if (thumbnail.length <= MAX_THUMBNAIL_BYTES) {
-          result[clientId] = `data:image/webp;base64,${thumbnail.toString('base64')}`;
-        }
-      } catch {
-        // A missing or unreadable logo leaves the initials in place.
+      const stream = await provider.getReadStream(file.storage_path);
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of stream) {
+        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        size += bytes.length;
+        if (size > MAX_SOURCE_BYTES) return;
+        chunks.push(bytes);
       }
-    }));
-  }
+
+      const thumbnail = await sharp(Buffer.concat(chunks), { limitInputPixels: 16_000_000 })
+        .rotate()
+        .resize(96, 96, { fit: 'cover', withoutEnlargement: true })
+        .webp({ quality: 70 })
+        .toBuffer();
+      if (thumbnail.length <= MAX_THUMBNAIL_BYTES) {
+        result[clientId] = `data:image/webp;base64,${thumbnail.toString('base64')}`;
+      }
+    } catch {
+      // A missing or unreadable logo leaves the initials in place.
+    }
+  };
+  let next = 0;
+  const worker = async () => {
+    for (let index = next++; index < entries.length; index = next++) await loadOne(entries[index]);
+  };
+  await Promise.all(Array.from({ length: Math.min(4, entries.length) }, worker));
   return result;
 });
