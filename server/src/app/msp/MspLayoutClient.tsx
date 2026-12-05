@@ -4,7 +4,6 @@ import React from "react";
 import dynamic from "next/dynamic";
 import { AppSessionProvider } from "@alga-psa/auth/client";
 import DefaultLayout from "@/components/layout/DefaultLayout";
-import CoManagedCustomerShell from '@/components/co-managed/CoManagedCustomerShell';
 import CoManagedWorkspaceNotice, { type CoManagedWorkspaceNoticeState } from '@/components/co-managed/CoManagedWorkspaceNotice';
 import { TagProvider } from "@alga-psa/tags/context";
 import { PostHogUserIdentifier } from "@alga-psa/ui/components/analytics/PostHogUserIdentifier";
@@ -45,6 +44,8 @@ import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
 // AlgaDesk-only shell (document editor providers and all): its own chunk, so the PSA shell that serves Clients
 // and Contacts does not carry it. Still server-rendered on the AlgaDesk branch.
 const AlgaDeskMspShell = dynamic(() => import("@/components/layout/AlgaDeskMspShell"));
+// Likewise the co-managed customer shell (its password-change form included).
+const CoManagedCustomerShell = dynamic(() => import('@/components/co-managed/CoManagedCustomerShell'));
 
 interface Props {
   children: React.ReactNode;
