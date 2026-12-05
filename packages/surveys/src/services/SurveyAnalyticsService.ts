@@ -19,7 +19,13 @@ const TICKETS_TABLE = 'tickets';
 const CLIENTS_TABLE = 'clients';
 const CONTACTS_TABLE = 'contacts';
 const USERS_TABLE = 'users';
-const NEGATIVE_RATING_THRESHOLD = 2;
+
+/**
+ * The negative rule, as SQL. Integer division on both operands, so it lands on
+ * exactly the same boundary as negativeRatingThreshold() in JS: 1 of 3,
+ * 1-2 of 5, 1-4 of 10.
+ */
+const NEGATIVE_RATING_SQL = 'sr.rating <= (sr.rating_scale * 2) / 5';
 
 type SurveyTrendRow = {
   date: Date | string | null;
@@ -65,7 +71,7 @@ const SurveyAnalyticsService = {
         .first(),
       baseResponseQuery(knex, tenantId, filters)
         .clone()
-        .where('sr.rating', '<=', NEGATIVE_RATING_THRESHOLD)
+        .whereRaw(NEGATIVE_RATING_SQL)
         .count<{ count: string }>('sr.response_id as count')
         .first(),
     ]);
@@ -170,7 +176,7 @@ const SurveyAnalyticsService = {
     });
 
     const rows = await query
-      .where('sr.rating', '<=', NEGATIVE_RATING_THRESHOLD)
+      .whereRaw(NEGATIVE_RATING_SQL)
       .select(
         'sr.response_id as response_id',
         'sr.rating as rating',

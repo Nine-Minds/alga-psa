@@ -286,7 +286,7 @@
         "responseRate": "Response Rate",
         "averageRating": "Average Rating",
         "outstanding": "Outstanding Invitations",
-        "negative": "Negative Responses (<= 2 stars)"
+        "negative": "Negative Responses (bottom 40% of scale)"
       },
       "badges": {
         "awaitingResponses": "Awaiting responses",

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -147,7 +147,15 @@ export function TemplateForm({ template, onSuccess, onDeleteSuccess, onCancel }:
     setFormState((prev) => ({ ...prev, [key]: value }));
   };
 
+  // Only an actual change of type or scale reseeds the labels. Running this on
+  // mount overwrote a template's saved custom labels the moment it was opened.
+  const previousRatingShape = useRef<{ type: RatingType; scale: number } | null>(null);
   useEffect(() => {
+    const previous = previousRatingShape.current;
+    previousRatingShape.current = { type: formState.ratingType, scale: formState.ratingScale };
+    if (!previous) return;
+    if (previous.type === formState.ratingType && previous.scale === formState.ratingScale) return;
+
     const defaultLabels = getDefaultRatingLabels(formState.ratingType, formState.ratingScale, t);
     setFormState((prev) => ({
       ...prev,

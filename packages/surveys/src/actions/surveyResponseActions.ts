@@ -21,13 +21,13 @@ import {
   type ActionMessageError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { localizeActionError } from '@alga-psa/auth';
+import { isNegativeRating, negativeRatingThreshold } from '../lib/negativeRating';
 
 const SURVEY_INVITATIONS_TABLE = 'survey_invitations';
 const SURVEY_RESPONSES_TABLE = 'survey_responses';
 const TICKETS_TABLE = 'tickets';
 const CLIENTS_TABLE = 'clients';
 const CONTACTS_TABLE = 'contacts';
-const NEGATIVE_RATING_THRESHOLD = 2;
 
 const submitResponseSchema = z.object({
   token: z.string().min(1),
@@ -67,6 +67,8 @@ type ResponseRow = {
   contact_id: string | null;
   template_id: string;
   rating: number;
+  /** The scale the rating was given on — what makes the negative rule scale-aware. */
+  rating_scale: number;
   comment: string | null;
   survey_token_hash: string;
   token_expires_at: Date | string;
@@ -245,6 +247,7 @@ async function submitSurveyResponseInternal(input: SubmitSurveyResponseInput): P
           client_id: invitation.clientId ?? invitationRow.client_id,
           contact_id: invitation.contactId ?? invitationRow.contact_id,
           rating: parsed.rating,
+          rating_scale: invitation.template.ratingScale,
           comment,
           survey_token_hash: hashedToken,
           token_expires_at: invitation.tokenExpiresAt,
@@ -307,7 +310,7 @@ async function submitSurveyResponseInternal(input: SubmitSurveyResponseInput): P
     },
   });
 
-  if (response.rating <= NEGATIVE_RATING_THRESHOLD) {
+  if (isNegativeRating(response.rating, invitation.template.ratingScale)) {
     await publishEvent({
       eventType: 'SURVEY_NEGATIVE_RESPONSE',
       payload: {
@@ -352,14 +355,14 @@ async function submitSurveyResponseInternal(input: SubmitSurveyResponseInput): P
       },
     });
 
-    if (response.rating <= NEGATIVE_RATING_THRESHOLD) {
+    if (isNegativeRating(response.rating, invitation.template.ratingScale)) {
       const assignedTo = subject?.assigned_to ?? undefined;
       await publishWorkflowEvent({
         eventType: 'CSAT_ALERT_TRIGGERED',
         payload: buildCsatAlertTriggeredPayload({
           window: 'daily',
           score: response.rating,
-          threshold: NEGATIVE_RATING_THRESHOLD,
+          threshold: negativeRatingThreshold(invitation.template.ratingScale),
           triggeredAt: respondedAt,
           scopeType: assignedTo ? 'agent' : 'org',
           ...(assignedTo ? { scopeId: assignedTo } : {}),

@@ -286,7 +286,7 @@
         "responseRate": "Taux de réponse",
         "averageRating": "Note moyenne",
         "outstanding": "Invitations en attente",
-        "negative": "Réponses négatives (<= 2 étoiles)"
+        "negative": "Réponses négatives (40 % inférieurs de l'échelle)"
       },
       "badges": {
         "awaitingResponses": "En attente de réponses",

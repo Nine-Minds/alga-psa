@@ -286,7 +286,7 @@
         "responseRate": "Antwortquote",
         "averageRating": "Durchschnittliche Bewertung",
         "outstanding": "Ausstehende Einladungen",
-        "negative": "Negative Antworten (<= 2 Sterne)"
+        "negative": "Negative Antworten (unterste 40 % der Skala)"
       },
       "badges": {
         "awaitingResponses": "Antworten ausstehend",

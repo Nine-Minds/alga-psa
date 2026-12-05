@@ -286,7 +286,7 @@
         "responseRate": "Tasa de respuesta",
         "averageRating": "Valoración media",
         "outstanding": "Invitaciones pendientes",
-        "negative": "Respuestas negativas (<= 2 estrellas)"
+        "negative": "Respuestas negativas (40 % inferior de la escala)"
       },
       "badges": {
         "awaitingResponses": "Esperando respuestas",

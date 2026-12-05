@@ -286,7 +286,7 @@
         "responseRate": "Tasso di risposta",
         "averageRating": "Valutazione media",
         "outstanding": "Inviti in sospeso",
-        "negative": "Risposte negative (<= 2 stelle)"
+        "negative": "Risposte negative (40% inferiore della scala)"
       },
       "badges": {
         "awaitingResponses": "In attesa di risposte",

@@ -286,7 +286,7 @@
         "responseRate": "Wskaźnik odpowiedzi",
         "averageRating": "Średnia ocena",
         "outstanding": "Oczekujące zaproszenia",
-        "negative": "Negatywne odpowiedzi (<= 2 gwiazdki)"
+        "negative": "Negatywne odpowiedzi (dolne 40% skali)"
       },
       "badges": {
         "awaitingResponses": "Oczekiwanie na odpowiedzi",

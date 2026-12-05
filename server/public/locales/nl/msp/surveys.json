@@ -286,7 +286,7 @@
         "responseRate": "Responspercentage",
         "averageRating": "Gemiddelde beoordeling",
         "outstanding": "Openstaande uitnodigingen",
-        "negative": "Negatieve reacties (<= 2 sterren)"
+        "negative": "Negatieve reacties (onderste 40% van de schaal)"
       },
       "badges": {
         "awaitingResponses": "Wacht op reacties",

@@ -286,7 +286,7 @@
         "responseRate": "Svarsfrekvens",
         "averageRating": "Genomsnittligt betyg",
         "outstanding": "Obesvarade inbjudningar",
-        "negative": "Negativa svar (högst 2 stjärnor)"
+        "negative": "Negativa svar (nedersta 40 % av skalan)"
       },
       "badges": {
         "awaitingResponses": "Väntar på svar",
