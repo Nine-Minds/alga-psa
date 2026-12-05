@@ -12,6 +12,13 @@
  * schedule and sends nothing rather than mailing half a report.
  */
 import {
+  getActionErrorMessageKey,
+  getActionErrorMessageParams,
+  isActionMessageError,
+  isActionPermissionError,
+  isActionResultError,
+} from '@alga-psa/ui/lib/errorHandling';
+import {
   getEmailChannelHealthReport,
   getEmployeeUtilizationReport,
   getTeamPerformanceReport,
@@ -39,27 +46,64 @@ export interface ReportRunContext {
   t: Translate;
 }
 
+/** Why a report would not run, in the form the send handler records and localizes. */
+export interface ReportRunRefusal {
+  /** The message the action produced, for the run log. */
+  reason: string;
+  /** The catalogue key the action attached, when it had one. */
+  messageKey?: string;
+  messageParams?: Record<string, string | number>;
+}
+
 export type ReportRunResult =
   | { ok: true; document: ReportDocument }
-  | { ok: false; reason: string };
+  | ({ ok: false } & ReportRunRefusal);
 
 export interface SchedulableReportRunner {
   reportId: string;
   run(context: ReportRunContext): Promise<ReportRunResult>;
 }
 
-/** A `ReportingActionError`-shaped payload from one of the report actions. */
-function actionErrorMessage(value: unknown): string | null {
-  if (!value || typeof value !== 'object') return null;
-  const payload = value as { success?: unknown; error?: unknown; message?: unknown };
-  if (payload.success === false) {
-    return typeof payload.error === 'string'
-      ? payload.error
-      : typeof payload.message === 'string'
-        ? payload.message
-        : 'The report refused to run';
-  }
-  return null;
+/**
+ * A refusal returned by one of the report actions, or null when the payload is a
+ * report.
+ *
+ * The report actions answer in the repo's returned-payload shapes —
+ * `{ actionError }` and `{ permissionError }` (a `ReportingActionError`), plus
+ * the older `{ success: false, error }` channel — never a bare success flag.
+ * Reading the wrong shape here is not a cosmetic miss: the refusal payload would
+ * be used as report data and the first field access would throw
+ * "Cannot read properties of undefined", which is what the owner would then see
+ * as their last error instead of the real reason.
+ *
+ * `withAuth` has already localized the message and resolved its params by the
+ * time a payload reaches here, so the key is carried on only so the handler can
+ * re-translate it into the tenant's own language.
+ */
+export function reportActionRefusal(value: unknown): ReportRunRefusal | null {
+  const reason = isActionPermissionError(value)
+    ? value.permissionError
+    : isActionMessageError(value)
+      ? value.actionError
+      : isActionResultError(value)
+        ? value.error
+        : null;
+  if (reason === null) return null;
+
+  const messageKey = getActionErrorMessageKey(value);
+  const params = getActionErrorMessageParams(value);
+  const messageParams = params
+    ? Object.fromEntries(
+        Object.entries(params).filter(
+          ([, param]) => typeof param === 'string' || typeof param === 'number',
+        ) as Array<[string, string | number]>,
+      )
+    : undefined;
+  return {
+    reason,
+    ...(messageKey ? { messageKey } : {}),
+    ...(messageParams && Object.keys(messageParams).length > 0 ? { messageParams } : {}),
+  };
 }
 
 /** The range argument the helpdesk actions take: a custom window, else 30 days. */
@@ -143,8 +187,8 @@ const RUNNERS: SchedulableReportRunner[] = [
     reportId: 'ticket-workload',
     async run(context) {
       const data = await getTicketWorkloadReport(rangeInput(context));
-      const refusal = actionErrorMessage(data);
-      if (refusal) return { ok: false, reason: refusal };
+      const refusal = reportActionRefusal(data);
+      if (refusal) return { ok: false, ...refusal };
       const report = data as Awaited<ReturnType<typeof getTicketWorkloadReport>> & { summary: any };
       const { t } = context;
       return {
@@ -171,8 +215,8 @@ const RUNNERS: SchedulableReportRunner[] = [
     reportId: 'ticket-aging',
     async run(context) {
       const data = await getTicketAgingReport(rangeInput(context));
-      const refusal = actionErrorMessage(data);
-      if (refusal) return { ok: false, reason: refusal };
+      const refusal = reportActionRefusal(data);
+      if (refusal) return { ok: false, ...refusal };
       const report = data as any;
       const { t } = context;
       return {
@@ -209,8 +253,8 @@ const RUNNERS: SchedulableReportRunner[] = [
     reportId: 'email-channel-health',
     async run(context) {
       const data = await getEmailChannelHealthReport(rangeInput(context));
-      const refusal = actionErrorMessage(data);
-      if (refusal) return { ok: false, reason: refusal };
+      const refusal = reportActionRefusal(data);
+      if (refusal) return { ok: false, ...refusal };
       const report = data as any;
       const { t } = context;
       const na = notAvailable(t);
@@ -256,8 +300,8 @@ const RUNNERS: SchedulableReportRunner[] = [
     reportId: 'time-utilization',
     async run(context) {
       const data = await getTimeUtilizationReport(rangeInput(context));
-      const refusal = actionErrorMessage(data);
-      if (refusal) return { ok: false, reason: refusal };
+      const refusal = reportActionRefusal(data);
+      if (refusal) return { ok: false, ...refusal };
       const report = data as any;
       const { t } = context;
       return {
@@ -294,8 +338,8 @@ const RUNNERS: SchedulableReportRunner[] = [
     reportId: 'team-performance',
     async run(context) {
       const data = await getTeamPerformanceReport(rangeInput(context));
-      const refusal = actionErrorMessage(data);
-      if (refusal) return { ok: false, reason: refusal };
+      const refusal = reportActionRefusal(data);
+      if (refusal) return { ok: false, ...refusal };
       const report = data as any;
       const { t } = context;
       const na = notAvailable(t);
@@ -338,8 +382,8 @@ const RUNNERS: SchedulableReportRunner[] = [
     reportId: 'employee-utilization',
     async run(context) {
       const data = await getEmployeeUtilizationReport(rangeInput(context));
-      const refusal = actionErrorMessage(data);
-      if (refusal) return { ok: false, reason: refusal };
+      const refusal = reportActionRefusal(data);
+      if (refusal) return { ok: false, ...refusal };
       const report = data as any;
       const { t } = context;
       const na = notAvailable(t);
@@ -382,8 +426,8 @@ const RUNNERS: SchedulableReportRunner[] = [
     reportId: 'project-hours',
     async run(context) {
       const data = await getProjectHoursReport();
-      const refusal = actionErrorMessage(data);
-      if (refusal) return { ok: false, reason: refusal };
+      const refusal = reportActionRefusal(data);
+      if (refusal) return { ok: false, ...refusal };
       const report = data as any;
       const { t } = context;
       const na = notAvailable(t);
@@ -447,8 +491,8 @@ const RUNNERS: SchedulableReportRunner[] = [
     async run(context) {
       if (!context.month) return { ok: false, reason: 'Deferred revenue needs a month' };
       const data = await getDeferredRevenueReport({ month: context.month });
-      const refusal = actionErrorMessage(data);
-      if (refusal) return { ok: false, reason: refusal };
+      const refusal = reportActionRefusal(data);
+      if (refusal) return { ok: false, ...refusal };
       const report = data as any;
       const { t } = context;
       // Minor units are the report's own storage; presented as a plain decimal

@@ -532,6 +532,7 @@
   "scheduledReports": {
     "title": "Relatórios agendados",
     "description": "Relatórios enviados por e-mail em uma cadência. Cada um é executado com o acesso de quem o criou.",
+    "timezoneNote": "Os horários da cadência são do fuso horário do espaço de trabalho; os horários de execução aparecem no seu.",
     "loading": "Carregando relatórios agendados…",
     "empty": "Ainda não há nada agendado. Use «Agendar» em um relatório acima.",
     "never": "—",
@@ -634,7 +635,49 @@
       "loadFailed": "Não foi possível carregar os relatórios agendados.",
       "saveFailed": "Não foi possível salvar o agendamento.",
       "recipientRefused": "Um destinatário não pode receber este relatório: {{reason}}",
-      "notOwner": "Só o proprietário do agendamento ou um administrador pode alterá-lo."
+      "notOwner": "Só o proprietário do agendamento ou um administrador pode alterá-lo.",
+      "cannotRead": "Você não tem permissão para ver relatórios.",
+      "cannotCreate": "Você não tem permissão para agendar relatórios.",
+      "cannotUpdate": "Você não tem permissão para alterar relatórios agendados.",
+      "cannotDelete": "Você não tem permissão para excluir relatórios agendados.",
+      "notFound": "Esse agendamento não existe mais.",
+      "notAvailable": "Esse agendamento não está disponível para você.",
+      "invalidPayload": "Este agendamento está incompleto: {{detail}}",
+      "unknownReport": "Esse relatório não pode ser agendado.",
+      "rangeNotOffered": "Este relatório não usa intervalo de datas.",
+      "rangeNotAccepted": "Este relatório não oferece esse período.",
+      "clientRequired": "Este relatório trata de um único cliente, então é preciso escolher um cliente.",
+      "clientNotAllowed": "Este relatório abrange todo o espaço de trabalho e não usa cliente."
+    },
+    "accessRefusal": {
+      "notInternal": "Relatórios agendados são apenas para usuários internos.",
+      "inactive": "Esse usuário está desativado.",
+      "missingPermission": "Esse usuário não pode ler este relatório.",
+      "productNotIncluded": "Este relatório não faz parte do produto do espaço de trabalho.",
+      "tierNotIncluded": "Este relatório não está incluído no plano do espaço de trabalho.",
+      "clientNotInScope": "Esse cliente está fora do escopo de clientes desse usuário.",
+      "clientNarrowedUser": "Este relatório abrange todo o espaço de trabalho, o que o escopo de clientes desse usuário não faz."
+    },
+    "recipientRefusal": {
+      "userMissing": "Esse usuário não existe mais.",
+      "userNoEmail": "Esse usuário não tem endereço de e-mail.",
+      "contactMissing": "Esse contato não existe mais.",
+      "contactInactive": "Esse contato está inativo.",
+      "contactNoEmail": "Esse contato não tem endereço de e-mail.",
+      "contactOtherClient": "Esse contato pertence a um cliente diferente do relatório.",
+      "notShareable": "Este relatório não pode ser compartilhado com contatos do cliente.",
+      "financialReport": "Um relatório financeiro nunca é enviado para contatos do cliente.",
+      "sendFailed": "Não foi possível entregar a mensagem."
+    },
+    "runError": {
+      "unknownReport": "Este agendamento indica um relatório que não existe mais ({{reportId}}).",
+      "ownerMissing": "O proprietário deste agendamento não existe mais.",
+      "ownerAccess": "O proprietário do agendamento não pode mais executar este relatório: {{reason}}",
+      "noRunner": "Este relatório ainda não pode ser gerado para e-mail ({{reportId}}).",
+      "reportRefused": "O relatório não pôde ser executado para o proprietário: {{reason}}",
+      "noRecipients": "Nenhum destinatário deste agendamento ainda pode recebê-lo.",
+      "deliveryFailed": "A entrega falhou: {{reason}}",
+      "unknownCause": "nenhum motivo informado"
     }
   }
 }

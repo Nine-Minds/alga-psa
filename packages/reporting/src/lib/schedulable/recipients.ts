@@ -17,7 +17,14 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { permitsContactRecipients, type SchedulableReportMeta } from './catalog';
-import { checkScheduledReportAccess, type TenantEntitlement } from './reportAccess';
+import {
+  checkScheduledReportAccess,
+  createReportAccessCaches,
+  permissionCacheKey,
+  type ReportAccessCaches,
+  type TenantEntitlement,
+} from './reportAccess';
+import type { RecipientRefusalCode } from './types';
 
 export interface ResolvedUserRecipient {
   userId: string;
@@ -36,8 +43,10 @@ export interface ResolvedContactRecipient {
 export interface RecipientRefusal {
   kind: 'user' | 'contact';
   id: string;
-  /** English detail, recorded on the run and shown as the skip reason. */
+  /** English detail, recorded on the run for the log. */
   reason: string;
+  /** The same refusal as a code, so every surface can say it in its own language. */
+  code: RecipientRefusalCode;
 }
 
 export interface QualifiedRecipients {
@@ -68,6 +77,47 @@ export interface QualifyRecipientsInput {
   entitlement: TenantEntitlement;
   userIds: readonly string[];
   contactIds: readonly string[];
+  caches?: ReportAccessCaches;
+}
+
+/**
+ * Answer "does this user hold the report's permissions?" for a whole set of
+ * users in one statement per permission, and seed the access rule's cache with
+ * the result.
+ *
+ * The rule still decides; this only saves it from reading one person's roles at
+ * a time. Opening the recipient picker in a 200-user workspace asked 200 role
+ * questions before this existed.
+ */
+async function prefillPermissionCache(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  report: SchedulableReportMeta,
+  userIds: readonly string[],
+  caches: ReportAccessCaches,
+): Promise<void> {
+  if (!caches.permissions || userIds.length === 0) return;
+  for (const permission of report.requiredPermissions) {
+    const [resource, action] = permission.split(':');
+    const db = tenantDb(knex, tenant);
+    const query = db.table('user_roles as ur');
+    db.tenantJoin(query, 'roles as r', 'ur.role_id', 'r.role_id');
+    db.tenantJoin(query, 'role_permissions as rp', 'r.role_id', 'rp.role_id');
+    db.tenantJoin(query, 'permissions as p', 'rp.permission_id', 'p.permission_id');
+    const rows = await query
+      .whereIn('ur.user_id', [...userIds])
+      // MSP roles and MSP permissions only: the same portal filter hasPermission
+      // applies for an internal user.
+      .where('r.msp', true)
+      .where('p.msp', true)
+      .where('p.resource', resource)
+      .where('p.action', action)
+      .distinct('ur.user_id');
+    const holders = new Set((rows as Array<{ user_id: string }>).map((row) => row.user_id));
+    for (const userId of userIds) {
+      caches.permissions.set(permissionCacheKey(userId, permission), holders.has(userId));
+    }
+  }
 }
 
 /**
@@ -81,6 +131,7 @@ export async function qualifyRecipients(
 ): Promise<QualifiedRecipients> {
   const db = tenantDb(knex, input.tenant);
   const result: QualifiedRecipients = { users: [], contacts: [], refused: [] };
+  const caches = input.caches ?? createReportAccessCaches();
 
   if (input.userIds.length > 0) {
     const rows: UserRow[] = await db
@@ -88,15 +139,26 @@ export async function qualifyRecipients(
       .whereIn('user_id', [...input.userIds])
       .select('user_id', 'email', 'first_name', 'last_name', 'user_type', 'is_inactive', 'tenant');
     const byId = new Map(rows.map((row) => [row.user_id, row]));
+    await prefillPermissionCache(knex, input.tenant, input.report, rows.map((row) => row.user_id), caches);
 
     for (const userId of input.userIds) {
       const row = byId.get(userId);
       if (!row) {
-        result.refused.push({ kind: 'user', id: userId, reason: 'The user no longer exists' });
+        result.refused.push({
+          kind: 'user',
+          id: userId,
+          code: 'user_missing',
+          reason: 'The user no longer exists',
+        });
         continue;
       }
       if (!row.email) {
-        result.refused.push({ kind: 'user', id: userId, reason: 'The user has no email address' });
+        result.refused.push({
+          kind: 'user',
+          id: userId,
+          code: 'user_no_email',
+          reason: 'The user has no email address',
+        });
         continue;
       }
       const access = await checkScheduledReportAccess(knex, {
@@ -105,9 +167,10 @@ export async function qualifyRecipients(
         report: input.report,
         clientId: input.clientId,
         entitlement: input.entitlement,
+        caches,
       });
       if (!access.ok) {
-        result.refused.push({ kind: 'user', id: userId, reason: access.detail });
+        result.refused.push({ kind: 'user', id: userId, code: access.reason, reason: access.detail });
         continue;
       }
       result.users.push({
@@ -125,6 +188,7 @@ export async function qualifyRecipients(
         result.refused.push({
           kind: 'contact',
           id: contactId,
+          code: input.report.financial ? 'financial_report' : 'not_shareable',
           reason: input.report.financial
             ? `${input.report.reportId} is a financial report and is never emailed to client contacts`
             : `${input.report.reportId} is not shareable with client contacts`,
@@ -142,21 +206,37 @@ export async function qualifyRecipients(
     for (const contactId of input.contactIds) {
       const row = byId.get(contactId);
       if (!row) {
-        result.refused.push({ kind: 'contact', id: contactId, reason: 'The contact no longer exists' });
+        result.refused.push({
+          kind: 'contact',
+          id: contactId,
+          code: 'contact_missing',
+          reason: 'The contact no longer exists',
+        });
         continue;
       }
       if (row.is_inactive) {
-        result.refused.push({ kind: 'contact', id: contactId, reason: 'The contact is inactive' });
+        result.refused.push({
+          kind: 'contact',
+          id: contactId,
+          code: 'contact_inactive',
+          reason: 'The contact is inactive',
+        });
         continue;
       }
       if (!row.email) {
-        result.refused.push({ kind: 'contact', id: contactId, reason: 'The contact has no email address' });
+        result.refused.push({
+          kind: 'contact',
+          id: contactId,
+          code: 'contact_no_email',
+          reason: 'The contact has no email address',
+        });
         continue;
       }
       if (!input.clientId || row.client_id !== input.clientId) {
         result.refused.push({
           kind: 'contact',
           id: contactId,
+          code: 'contact_other_client',
           reason: 'The contact belongs to a different client than the report',
         });
         continue;
@@ -185,6 +265,7 @@ export async function listEligibleUserRecipients(
     report: SchedulableReportMeta;
     clientId: string | null;
     entitlement: TenantEntitlement;
+    caches?: ReportAccessCaches;
   },
 ): Promise<ResolvedUserRecipient[]> {
   const rows: UserRow[] = await tenantDb(knex, input.tenant)
@@ -194,6 +275,11 @@ export async function listEligibleUserRecipients(
     .orderBy(['first_name', 'last_name'])
     .select('user_id', 'email', 'first_name', 'last_name', 'user_type', 'is_inactive', 'tenant');
 
+  // One statement per required permission and one shared authorization probe for
+  // the whole roster, instead of both per person.
+  const caches = input.caches ?? createReportAccessCaches();
+  await prefillPermissionCache(knex, input.tenant, input.report, rows.map((row) => row.user_id), caches);
+
   const eligible: ResolvedUserRecipient[] = [];
   for (const row of rows) {
     const access = await checkScheduledReportAccess(knex, {
@@ -202,6 +288,7 @@ export async function listEligibleUserRecipients(
       report: input.report,
       clientId: input.clientId,
       entitlement: input.entitlement,
+      caches,
     });
     if (access.ok) {
       eligible.push({ userId: row.user_id, email: row.email, name: displayName(row), locale: null });

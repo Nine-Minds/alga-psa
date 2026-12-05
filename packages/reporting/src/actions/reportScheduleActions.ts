@@ -31,7 +31,11 @@ import {
   listEligibleUserRecipients,
   qualifyRecipients,
 } from '../lib/schedulable/recipients';
-import { checkScheduledReportAccess } from '../lib/schedulable/reportAccess';
+import {
+  checkScheduledReportAccess,
+  createReportAccessCaches,
+  type ReportAccessRefusal,
+} from '../lib/schedulable/reportAccess';
 import {
   deleteScheduleRow,
   findScheduleRow,
@@ -44,18 +48,65 @@ import {
   updateScheduleRow,
   type ReportScheduleRow,
 } from '../lib/schedulable/store';
-import { parseScheduleInput, type ReportScheduleInput } from '../lib/schedulable/types';
+import {
+  parseScheduleInput,
+  RECIPIENT_REFUSAL_LABELS,
+  REPORT_ACCESS_REFUSAL_LABELS,
+  SCHEDULE_INPUT_PROBLEM_LABELS,
+  type ReportScheduleInput,
+  type ScheduleInputRefusal,
+} from '../lib/schedulable/types';
 import { reportingActionErrorFrom, type ReportingActionError } from './report-actions/reportingActionErrors';
 
-/** Guard: the `reports` verb the operation needs. */
-async function assertReportVerb(
+/** The namespace every message key below lives in. */
+const NS = 'msp/reports';
+
+/** Copy per `reports` verb, so a refusal says what is missing in the user's language. */
+const VERB_REFUSALS: Record<'read' | 'create' | 'update' | 'delete', { key: string; defaultValue: string }> = {
+  read: {
+    key: 'scheduledReports.errors.cannotRead',
+    defaultValue: 'You do not have permission to view reports.',
+  },
+  create: {
+    key: 'scheduledReports.errors.cannotCreate',
+    defaultValue: 'You do not have permission to schedule reports.',
+  },
+  update: {
+    key: 'scheduledReports.errors.cannotUpdate',
+    defaultValue: 'You do not have permission to change scheduled reports.',
+  },
+  delete: {
+    key: 'scheduledReports.errors.cannotDelete',
+    defaultValue: 'You do not have permission to delete scheduled reports.',
+  },
+};
+
+/**
+ * Guard: the `reports` verb the operation needs, as a localized refusal rather
+ * than a thrown English string — these land in a fully translated screen, and
+ * only an MSP Admin holds create/update/delete today, so a technician who opens
+ * the dialog anyway must not be answered in raw English.
+ */
+async function reportVerbRefusal(
   user: IUserWithRoles,
   knex: Knex,
   action: 'read' | 'create' | 'update' | 'delete',
-): Promise<void> {
-  if (!(await hasPermission(user, 'reports', action, knex))) {
-    throw new Error(`Permission denied: Cannot ${action} reports`);
-  }
+): Promise<ReportingActionError | null> {
+  if (await hasPermission(user, 'reports', action, knex)) return null;
+  const copy = VERB_REFUSALS[action];
+  return permissionError(copy.defaultValue, `${NS}:${copy.key}`);
+}
+
+/** An access refusal as a localized permission error, keyed off its reason code. */
+function accessRefusalError(refusal: ReportAccessRefusal): ReportingActionError {
+  const copy = REPORT_ACCESS_REFUSAL_LABELS[refusal.reason];
+  return permissionError(refusal.detail, `${NS}:${copy.key}`);
+}
+
+/** A rejected payload as a localized action error, keyed off its problem code. */
+function scheduleInputError(refusal: ScheduleInputRefusal): ReportingActionError {
+  const copy = SCHEDULE_INPUT_PROBLEM_LABELS[refusal.problem];
+  return actionError(refusal.reason, `${NS}:${copy.key}`, refusal.params);
 }
 
 /**
@@ -74,11 +125,14 @@ async function validateWrite(
   | { ok: true; value: ReportScheduleInput; nextRunAt: Date }
 > {
   const parsed = parseScheduleInput(input);
-  if (!parsed.ok) return { ok: false, error: actionError(parsed.reason) };
+  if (!parsed.ok) return { ok: false, error: scheduleInputError(parsed) };
 
   const { value, report } = parsed;
   const clientId = value.parameters.clientId ?? null;
   const entitlement = await resolveTenantEntitlement(knex, tenant);
+  // One cache for the whole write: the caller and every recipient are asked the
+  // same tenant-level questions.
+  const caches = createReportAccessCaches();
 
   const access = await checkScheduledReportAccess(knex, {
     tenant,
@@ -86,25 +140,30 @@ async function validateWrite(
     report,
     clientId,
     entitlement,
+    caches,
   });
-  if (!access.ok) return { ok: false, error: permissionError(access.detail) };
+  if (!access.ok) return { ok: false, error: accessRefusalError(access) };
 
   const recipients = await qualifyRecipients(knex, {
     tenant,
     report,
     clientId,
     entitlement,
+    caches,
     userIds: value.recipients.userIds,
     contactIds: value.recipients.contactIds,
   });
   if (recipients.refused.length > 0) {
     const first = recipients.refused[0];
+    const copy = RECIPIENT_REFUSAL_LABELS[first.code];
     return {
       ok: false,
       error: actionError(
         `This recipient cannot receive ${report.reportId}: ${first.reason}`,
-        'msp/reports:scheduledReports.errors.recipientRefused',
-        { reason: first.reason },
+        `${NS}:scheduledReports.errors.recipientRefused`,
+        // The reason is itself a catalogue entry, resolved by the action
+        // boundary, so the sentence is translated end to end.
+        { reason: { messageKey: `${NS}:${copy.key}`, defaultValue: copy.defaultValue } },
       ),
     };
   }
@@ -121,6 +180,11 @@ async function visibleSchedules(knex: Knex, tenant: string, user: IUserWithRoles
   if (rows.length === 0) return [];
   const entitlement = await resolveTenantEntitlement(knex, tenant);
   const warnings = await latestRunWarnings(knex, tenant, rows.map((row) => row.schedule_id));
+  // One cache for the whole page: the same viewer is asked about every row.
+  const caches = createReportAccessCaches();
+  // Management also needs the update verb; without it the list would offer
+  // buttons whose action refuses.
+  const canChange = await hasPermission(user, 'reports', 'update', knex);
 
   const visible: Array<{ row: ReportScheduleRow & { owner_name: string | null }; canManage: boolean }> = [];
   for (const row of rows) {
@@ -133,19 +197,48 @@ async function visibleSchedules(knex: Knex, tenant: string, user: IUserWithRoles
       report,
       clientId: parameters?.clientId ?? null,
       entitlement,
+      caches,
     });
     if (!access.ok) continue;
-    visible.push({ row, canManage: await canManageSchedule(knex, tenant, row, user) });
+    visible.push({
+      row,
+      canManage: canChange && (await canManageSchedule(knex, tenant, row, user)),
+    });
   }
   return visible.map(({ row, canManage }) =>
     mapScheduleRow(row, { canManage, lastRunWarnings: warnings.get(row.schedule_id) ?? [] }),
   );
 }
 
+/**
+ * What the caller may do with schedules at all, so the hub does not offer a
+ * "Schedule" button that leads to a refusal.
+ *
+ * The stock grants give `reports:create` to the MSP Admin role only — Finance,
+ * Manager, Technician, Project Manager and Dispatcher get read — so most people
+ * who can see the reports page cannot schedule one. Asked once per page, not per
+ * card.
+ */
+export const getReportScheduleCapabilities = withAuth(async (user) => {
+  try {
+    const { knex } = await createTenantKnex();
+    const [canRead, canCreate] = await Promise.all([
+      hasPermission(user, 'reports', 'read', knex),
+      hasPermission(user, 'reports', 'create', knex),
+    ]);
+    return { canRead, canCreate };
+  } catch (error) {
+    const expected = reportingActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
 export const listReportSchedules = withAuth(async (user, { tenant }) => {
   try {
     const { knex } = await createTenantKnex();
-    await assertReportVerb(user, knex, 'read');
+    const refused = await reportVerbRefusal(user, knex, 'read');
+    if (refused) return refused;
     return await visibleSchedules(knex, tenant, user);
   } catch (error) {
     const expected = reportingActionErrorFrom(error);
@@ -157,10 +250,16 @@ export const listReportSchedules = withAuth(async (user, { tenant }) => {
 export const getReportSchedule = withAuth(async (user, { tenant }, scheduleId: string) => {
   try {
     const { knex } = await createTenantKnex();
-    await assertReportVerb(user, knex, 'read');
+    const refused = await reportVerbRefusal(user, knex, 'read');
+    if (refused) return refused;
     const schedules = await visibleSchedules(knex, tenant, user);
     const found = schedules.find((schedule) => schedule.scheduleId === scheduleId);
-    if (!found) return permissionError('That schedule is not available to you.');
+    if (!found) {
+      return permissionError(
+        'That schedule is not available to you.',
+        `${NS}:scheduledReports.errors.notAvailable`,
+      );
+    }
     return found;
   } catch (error) {
     const expected = reportingActionErrorFrom(error);
@@ -172,7 +271,8 @@ export const getReportSchedule = withAuth(async (user, { tenant }, scheduleId: s
 export const createReportSchedule = withAuth(async (user, { tenant }, input: unknown) => {
   try {
     const { knex } = await createTenantKnex();
-    await assertReportVerb(user, knex, 'create');
+    const refused = await reportVerbRefusal(user, knex, 'create');
+    if (refused) return refused;
     const validated = await validateWrite(knex, tenant, user, input);
     if (!validated.ok) return validated.error;
 
@@ -198,10 +298,23 @@ async function loadManageable(
   scheduleId: string,
 ): Promise<{ ok: true; row: ReportScheduleRow } | { ok: false; error: ReportingActionError }> {
   const row = await findScheduleRow(knex, tenant, scheduleId);
-  if (!row) return { ok: false, error: actionError('That schedule no longer exists.') };
+  if (!row) {
+    return {
+      ok: false,
+      error: actionError('That schedule no longer exists.', `${NS}:scheduledReports.errors.notFound`),
+    };
+  }
 
   const report = findSchedulableReport(row.report_id);
-  if (!report) return { ok: false, error: actionError(`Unknown report "${row.report_id}".`) };
+  if (!report) {
+    return {
+      ok: false,
+      error: actionError(
+        `Unknown report "${row.report_id}".`,
+        `${NS}:${SCHEDULE_INPUT_PROBLEM_LABELS.unknown_report.key}`,
+      ),
+    };
+  }
 
   const parameters = typeof row.parameters === 'string' ? JSON.parse(row.parameters) : row.parameters;
   const entitlement = await resolveTenantEntitlement(knex, tenant);
@@ -212,14 +325,22 @@ async function loadManageable(
     clientId: parameters?.clientId ?? null,
     entitlement,
   });
-  if (!access.ok) return { ok: false, error: permissionError('That schedule is not available to you.') };
+  if (!access.ok) {
+    return {
+      ok: false,
+      error: permissionError(
+        'That schedule is not available to you.',
+        `${NS}:scheduledReports.errors.notAvailable`,
+      ),
+    };
+  }
 
   if (!(await canManageSchedule(knex, tenant, row, user))) {
     return {
       ok: false,
       error: permissionError(
         'Only the schedule owner or an administrator can change it.',
-        'msp/reports:scheduledReports.errors.notOwner',
+        `${NS}:scheduledReports.errors.notOwner`,
       ),
     };
   }
@@ -230,7 +351,8 @@ export const updateReportSchedule = withAuth(
   async (user, { tenant }, scheduleId: string, input: unknown) => {
     try {
       const { knex } = await createTenantKnex();
-      await assertReportVerb(user, knex, 'update');
+      const refused = await reportVerbRefusal(user, knex, 'update');
+      if (refused) return refused;
       const existing = await loadManageable(knex, tenant, user, scheduleId);
       if (!existing.ok) return existing.error;
 
@@ -262,7 +384,8 @@ export const setReportSchedulePaused = withAuth(
   async (user, { tenant }, scheduleId: string, paused: boolean) => {
     try {
       const { knex } = await createTenantKnex();
-      await assertReportVerb(user, knex, 'update');
+      const refused = await reportVerbRefusal(user, knex, 'update');
+      if (refused) return refused;
       const existing = await loadManageable(knex, tenant, user, scheduleId);
       if (!existing.ok) return existing.error;
 
@@ -310,7 +433,8 @@ export const setReportSchedulePaused = withAuth(
 export const deleteReportSchedule = withAuth(async (user, { tenant }, scheduleId: string) => {
   try {
     const { knex } = await createTenantKnex();
-    await assertReportVerb(user, knex, 'delete');
+    const refused = await reportVerbRefusal(user, knex, 'delete');
+    if (refused) return refused;
     const existing = await loadManageable(knex, tenant, user, scheduleId);
     if (!existing.ok) return existing.error;
     await deleteScheduleRow(knex, tenant, scheduleId);
@@ -325,7 +449,8 @@ export const deleteReportSchedule = withAuth(async (user, { tenant }, scheduleId
 export const sendReportScheduleNow = withAuth(async (user, { tenant }, scheduleId: string) => {
   try {
     const { knex } = await createTenantKnex();
-    await assertReportVerb(user, knex, 'update');
+    const refused = await reportVerbRefusal(user, knex, 'update');
+    if (refused) return refused;
     const existing = await loadManageable(knex, tenant, user, scheduleId);
     if (!existing.ok) return existing.error;
 
@@ -347,7 +472,8 @@ export const sendReportScheduleNow = withAuth(async (user, { tenant }, scheduleI
 export const listReportScheduleRuns = withAuth(async (user, { tenant }, scheduleId: string) => {
   try {
     const { knex } = await createTenantKnex();
-    await assertReportVerb(user, knex, 'read');
+    const refused = await reportVerbRefusal(user, knex, 'read');
+    if (refused) return refused;
     // Run history names recipients, so it follows the manage gate, not the read one.
     const existing = await loadManageable(knex, tenant, user, scheduleId);
     if (!existing.ok) return existing.error;
@@ -367,9 +493,15 @@ export const listReportScheduleRecipientOptions = withAuth(
   async (user, { tenant }, reportId: string, clientId?: string | null) => {
     try {
       const { knex } = await createTenantKnex();
-      await assertReportVerb(user, knex, 'read');
+      const refused = await reportVerbRefusal(user, knex, 'read');
+      if (refused) return refused;
       const report = findSchedulableReport(reportId);
-      if (!report) return actionError(`Unknown report "${reportId}".`);
+      if (!report) {
+        return actionError(
+          `Unknown report "${reportId}".`,
+          `${NS}:${SCHEDULE_INPUT_PROBLEM_LABELS.unknown_report.key}`,
+        );
+      }
       const entitlement = await resolveTenantEntitlement(knex, tenant);
       const access = await checkScheduledReportAccess(knex, {
         tenant,
@@ -378,7 +510,7 @@ export const listReportScheduleRecipientOptions = withAuth(
         clientId: clientId ?? null,
         entitlement,
       });
-      if (!access.ok) return permissionError(access.detail);
+      if (!access.ok) return accessRefusalError(access);
       return await listEligibleUserRecipients(knex, {
         tenant,
         report,
@@ -403,7 +535,8 @@ export const listReportScheduleContactOptions = withAuth(
   async (user, { tenant }, reportId: string, clientId: string) => {
     try {
       const { knex } = await createTenantKnex();
-      await assertReportVerb(user, knex, 'read');
+      const refused = await reportVerbRefusal(user, knex, 'read');
+      if (refused) return refused;
       const report = findSchedulableReport(reportId);
       if (!report || !permitsContactRecipients(report) || !clientId) return [];
       const entitlement = await resolveTenantEntitlement(knex, tenant);
@@ -414,7 +547,7 @@ export const listReportScheduleContactOptions = withAuth(
         clientId,
         entitlement,
       });
-      if (!access.ok) return permissionError(access.detail);
+      if (!access.ok) return accessRefusalError(access);
       return await listClientContactOptions(knex, tenant, clientId);
     } catch (error) {
       const expected = reportingActionErrorFrom(error);

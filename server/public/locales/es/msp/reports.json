@@ -532,6 +532,7 @@
   "scheduledReports": {
     "title": "Informes programados",
     "description": "Informes enviados por correo con una periodicidad. Cada uno se ejecuta con el acceso de quien lo creó.",
+    "timezoneNote": "Las horas de la cadencia son de la zona horaria del espacio de trabajo; las horas de ejecución se muestran en la suya.",
     "loading": "Cargando informes programados…",
     "empty": "Todavía no hay nada programado. Use «Programar» en un informe de arriba.",
     "never": "—",
@@ -634,7 +635,49 @@
       "loadFailed": "No se pudieron cargar los informes programados.",
       "saveFailed": "No se pudo guardar la programación.",
       "recipientRefused": "Un destinatario no puede recibir este informe: {{reason}}",
-      "notOwner": "Solo el propietario de la programación o un administrador puede cambiarla."
+      "notOwner": "Solo el propietario de la programación o un administrador puede cambiarla.",
+      "cannotRead": "No tiene permiso para ver informes.",
+      "cannotCreate": "No tiene permiso para programar informes.",
+      "cannotUpdate": "No tiene permiso para cambiar informes programados.",
+      "cannotDelete": "No tiene permiso para eliminar informes programados.",
+      "notFound": "Esa programación ya no existe.",
+      "notAvailable": "Esa programación no está disponible para usted.",
+      "invalidPayload": "Esta programación está incompleta: {{detail}}",
+      "unknownReport": "Ese informe no se puede programar.",
+      "rangeNotOffered": "Este informe no usa ningún rango de fechas.",
+      "rangeNotAccepted": "Este informe no ofrece ese período.",
+      "clientRequired": "Este informe trata de un solo cliente, así que hay que elegir un cliente.",
+      "clientNotAllowed": "Este informe abarca todo el espacio de trabajo y no usa ningún cliente."
+    },
+    "accessRefusal": {
+      "notInternal": "Los informes programados son solo para usuarios internos.",
+      "inactive": "Ese usuario está desactivado.",
+      "missingPermission": "Ese usuario no puede leer este informe.",
+      "productNotIncluded": "Este informe no forma parte del producto del espacio de trabajo.",
+      "tierNotIncluded": "Este informe no está incluido en el plan del espacio de trabajo.",
+      "clientNotInScope": "Ese cliente queda fuera del alcance de clientes de ese usuario.",
+      "clientNarrowedUser": "Este informe abarca todo el espacio de trabajo, y el alcance de clientes de ese usuario no."
+    },
+    "recipientRefusal": {
+      "userMissing": "Ese usuario ya no existe.",
+      "userNoEmail": "Ese usuario no tiene dirección de correo.",
+      "contactMissing": "Ese contacto ya no existe.",
+      "contactInactive": "Ese contacto está inactivo.",
+      "contactNoEmail": "Ese contacto no tiene dirección de correo.",
+      "contactOtherClient": "Ese contacto pertenece a un cliente distinto del informe.",
+      "notShareable": "Este informe no se puede compartir con contactos del cliente.",
+      "financialReport": "Un informe financiero nunca se envía a contactos del cliente.",
+      "sendFailed": "No se pudo entregar el mensaje."
+    },
+    "runError": {
+      "unknownReport": "Esta programación nombra un informe que ya no existe ({{reportId}}).",
+      "ownerMissing": "El propietario de esta programación ya no existe.",
+      "ownerAccess": "El propietario de la programación ya no puede ejecutar este informe: {{reason}}",
+      "noRunner": "Este informe todavía no se puede generar para correo ({{reportId}}).",
+      "reportRefused": "El informe no se pudo ejecutar para su propietario: {{reason}}",
+      "noRecipients": "Ningún destinatario de esta programación puede recibirla ya.",
+      "deliveryFailed": "La entrega falló: {{reason}}",
+      "unknownCause": "sin motivo indicado"
     }
   }
 }

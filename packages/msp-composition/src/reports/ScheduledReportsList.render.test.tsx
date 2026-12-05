@@ -4,7 +4,7 @@ import React from 'react';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReportSchedule } from '@alga-psa/reporting/lib/schedulable';
+import type { ReportSchedule } from '@alga-psa/reporting/lib/schedulable/types';
 
 const listReportSchedules = vi.fn();
 const setReportSchedulePaused = vi.fn();
@@ -130,9 +130,39 @@ describe('ScheduledReportsList', () => {
     render(<ScheduledReportsList />);
 
     await waitFor(() => expect(screen.getByText(/Last error: SMTP 550/)).toBeTruthy());
+    // No reasonCode on this row: a run recorded before the codes existed still
+    // shows the English detail rather than nothing.
     expect(
       screen.getByText(/A recipient was skipped: Missing the reports:read permission/),
     ).toBeTruthy();
+  });
+
+  it('names a skip from its code, so the reason is in the viewer’s language', async () => {
+    listReportSchedules.mockResolvedValue([
+      schedule({
+        lastRunWarnings: [
+          {
+            kind: 'contact',
+            id: 'c-1',
+            email: null,
+            status: 'skipped',
+            // What the job logged, in the workspace's language…
+            reason: 'The contact belongs to a different client than the report',
+            // …and the code the screen translates for THIS viewer.
+            reasonCode: 'contact_other_client',
+          },
+        ],
+      }),
+    ]);
+    render(<ScheduledReportsList />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          /A recipient was skipped: That contact belongs to a different client than the report./,
+        ),
+      ).toBeTruthy(),
+    );
   });
 
   it('offers no controls on a schedule the caller may not manage', async () => {

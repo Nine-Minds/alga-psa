@@ -36,7 +36,8 @@ describe('reportScheduleActions permission verbs', () => {
 
   for (const [name, verb] of expected) {
     it(`${name} asks for reports:${verb}`, () => {
-      expect(actionBody(name)).toContain(`await assertReportVerb(user, knex, '${verb}')`);
+      expect(actionBody(name)).toContain(`await reportVerbRefusal(user, knex, '${verb}')`);
+      expect(actionBody(name)).toContain('if (refused) return refused;');
     });
   }
 
@@ -44,12 +45,41 @@ describe('reportScheduleActions permission verbs', () => {
     expect(source).toContain("hasPermission(user, 'reports', action, knex)");
   });
 
+  it('answers a missing verb with a localized refusal, not a thrown English string', () => {
+    // Only the MSP Admin role holds create/update/delete, so these refusals are
+    // what most of the workspace would see; raw English in a translated screen
+    // is the bug this pins.
+    const guard = source.slice(
+      source.indexOf('async function reportVerbRefusal'),
+      source.indexOf('/** An access refusal'),
+    );
+    expect(guard).toContain('return permissionError(copy.defaultValue, `${NS}:${copy.key}`);');
+    expect(guard).not.toContain('throw new Error');
+    for (const verb of ['cannotRead', 'cannotCreate', 'cannotUpdate', 'cannotDelete']) {
+      expect(source).toContain(`scheduledReports.errors.${verb}`);
+    }
+  });
+
+  it('keys every refusal it returns, so none reaches the screen in English', () => {
+    // actionError / permissionError calls with only a message and no catalogue
+    // key render untranslated wherever the dialog or the list shows them.
+    const unkeyed = [...source.matchAll(/(?:action|permission)Error\(\s*(?:'[^']*'|`[^`]*`)\s*\)/g)];
+    expect(unkeyed.map((match) => match[0])).toEqual([]);
+  });
+
   it('wraps every exported action in withAuth', () => {
     const exported = [...source.matchAll(/^export const (\w+) =/gm)].map((match) => match[1]);
-    expect(exported.length).toBe(expected.length);
+    // The verb table plus the capability probe the hub reads.
+    expect(exported.length).toBe(expected.length + 1);
     for (const name of exported) {
       expect(actionBody(name), name).toContain('withAuth(');
     }
+  });
+
+  it('tells the hub whether the caller may create a schedule at all', () => {
+    const body = actionBody('getReportScheduleCapabilities');
+    expect(body).toContain("hasPermission(user, 'reports', 'create', knex)");
+    expect(body).toContain('return { canRead, canCreate };');
   });
 });
 
@@ -92,7 +122,7 @@ describe('the management gate', () => {
 
   it('is the owner or an MSP Admin, and nobody else', () => {
     expect(source).toContain('await canManageSchedule(knex, tenant, row, user)');
-    expect(source).toContain("'msp/reports:scheduledReports.errors.notOwner'");
+    expect(source).toContain('`${NS}:scheduledReports.errors.notOwner`');
   });
 
   it('refuses a schedule whose report the caller may not see, before the manage check', () => {
@@ -107,7 +137,10 @@ describe('the management gate', () => {
     const visible = source.slice(source.indexOf('async function visibleSchedules'));
     expect(visible).toContain('checkScheduledReportAccess');
     expect(visible).toContain('if (!access.ok) continue;');
-    expect(visible).toContain('canManage: await canManageSchedule(knex, tenant, row, user)');
+    expect(visible).toContain('canManage: canChange && (await canManageSchedule(knex, tenant, row, user))');
+    // Management needs the update verb too, or the list offers buttons whose
+    // action refuses.
+    expect(visible).toContain("hasPermission(user, 'reports', 'update', knex)");
     // The single read reuses the filtered set rather than reading the row raw.
     expect(actionBody('getReportSchedule')).toContain('await visibleSchedules(knex, tenant, user)');
   });

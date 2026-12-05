@@ -15,18 +15,13 @@
  */
 import type { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/auth';
+import { RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
 import { tierAtLeast, type ProductCode, type TenantTier, type IUserWithRoles } from '@alga-psa/types';
 import { resolveReportClientScope } from '../reports/clientScope/reportClientScope';
 import type { SchedulableReportMeta } from './catalog';
+import type { ReportAccessRefusalReason } from './types';
 
-export type ReportAccessRefusalReason =
-  | 'not_internal'
-  | 'inactive'
-  | 'missing_permission'
-  | 'product_not_included'
-  | 'tier_not_included'
-  | 'client_not_in_scope'
-  | 'client_narrowed_user';
+export type { ReportAccessRefusalReason };
 
 export interface ReportAccessRefusal {
   ok: false;
@@ -43,6 +38,30 @@ export interface TenantEntitlement {
   tier: TenantTier;
 }
 
+/**
+ * Work the rule may reuse when it is asked the same question about many people.
+ *
+ * Nothing is remembered between calls unless a caller hands one of these in, so
+ * the answer for one user is never reused for another. Opening the recipient
+ * picker asks about every internal user in the workspace, and without this each
+ * of them costs their own roles read plus their own tenant-authorization probe.
+ */
+export interface ReportAccessCaches {
+  /** Shared across calls so the tenant-authorization probe runs once, not per user. */
+  authorization?: AuthorizationRequestCache;
+  /** `${userId}|${resource}:${action}` → granted. Prefillable in one batch query. */
+  permissions?: Map<string, boolean>;
+}
+
+/** The cache key a prefill has to use for `permissions`. */
+export function permissionCacheKey(userId: string, permission: string): string {
+  return `${userId}|${permission}`;
+}
+
+export function createReportAccessCaches(): Required<ReportAccessCaches> {
+  return { authorization: new RequestLocalAuthorizationCache(), permissions: new Map() };
+}
+
 export interface CheckScheduledReportAccessInput {
   tenant: string;
   user: Pick<IUserWithRoles, 'user_id' | 'tenant' | 'user_type' | 'is_inactive'> & Partial<IUserWithRoles>;
@@ -50,6 +69,7 @@ export interface CheckScheduledReportAccessInput {
   /** The client the report is about; required for a per-client report. */
   clientId?: string | null;
   entitlement: TenantEntitlement;
+  caches?: ReportAccessCaches;
 }
 
 function refuse(reason: ReportAccessRefusalReason, detail: string): ReportAccessRefusal {
@@ -75,7 +95,13 @@ export async function checkScheduledReportAccess(
 
   for (const permission of report.requiredPermissions) {
     const [resource, action] = permission.split(':');
-    if (!(await hasPermission(user as IUserWithRoles, resource, action, knex))) {
+    const cacheKey = permissionCacheKey(user.user_id, permission);
+    let granted = input.caches?.permissions?.get(cacheKey);
+    if (granted === undefined) {
+      granted = await hasPermission(user as IUserWithRoles, resource, action, knex);
+      input.caches?.permissions?.set(cacheKey, granted);
+    }
+    if (!granted) {
       return refuse('missing_permission', `Missing the ${permission} permission`);
     }
   }
@@ -93,7 +119,11 @@ export async function checkScheduledReportAccess(
   // Client scope last: it is the only check that costs a statement for a tenant
   // that uses no client-narrowing bundles (one cached probe), and the cheaper
   // refusals above have already run.
-  const scope = await resolveReportClientScope(knex, { tenant, user });
+  const scope = await resolveReportClientScope(knex, {
+    tenant,
+    user,
+    requestCache: input.caches?.authorization,
+  });
   if (report.perClient) {
     const clientId = input.clientId;
     if (!clientId) {

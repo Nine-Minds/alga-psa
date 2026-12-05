@@ -532,6 +532,7 @@
   "scheduledReports": {
     "title": "Rapports planifiés",
     "description": "Rapports envoyés par e-mail selon une fréquence. Chacun s’exécute avec les droits de la personne qui l’a créé.",
+    "timezoneNote": "Les heures de la cadence sont dans le fuseau horaire de l’espace de travail ; les heures d’exécution sont affichées dans le vôtre.",
     "loading": "Chargement des rapports planifiés…",
     "empty": "Rien n’est encore planifié. Utilisez « Planifier » sur un rapport ci-dessus.",
     "never": "—",
@@ -634,7 +635,49 @@
       "loadFailed": "Les rapports planifiés n’ont pas pu être chargés.",
       "saveFailed": "La planification n’a pas pu être enregistrée.",
       "recipientRefused": "Un destinataire ne peut pas recevoir ce rapport : {{reason}}",
-      "notOwner": "Seul le propriétaire de la planification ou un administrateur peut la modifier."
+      "notOwner": "Seul le propriétaire de la planification ou un administrateur peut la modifier.",
+      "cannotRead": "Vous n’avez pas l’autorisation de consulter les rapports.",
+      "cannotCreate": "Vous n’avez pas l’autorisation de planifier des rapports.",
+      "cannotUpdate": "Vous n’avez pas l’autorisation de modifier les rapports planifiés.",
+      "cannotDelete": "Vous n’avez pas l’autorisation de supprimer les rapports planifiés.",
+      "notFound": "Cette planification n’existe plus.",
+      "notAvailable": "Cette planification n’est pas disponible pour vous.",
+      "invalidPayload": "Cette planification est incomplète : {{detail}}",
+      "unknownReport": "Ce rapport ne peut pas être planifié.",
+      "rangeNotOffered": "Ce rapport n’utilise aucune plage de dates.",
+      "rangeNotAccepted": "Ce rapport ne propose pas cette période.",
+      "clientRequired": "Ce rapport porte sur un seul client ; il faut donc choisir un client.",
+      "clientNotAllowed": "Ce rapport couvre tout l’espace de travail et n’utilise aucun client."
+    },
+    "accessRefusal": {
+      "notInternal": "Les rapports planifiés sont réservés aux utilisateurs internes.",
+      "inactive": "Cet utilisateur est désactivé.",
+      "missingPermission": "Cet utilisateur n’a pas le droit de lire ce rapport.",
+      "productNotIncluded": "Ce rapport ne fait pas partie du produit de l’espace de travail.",
+      "tierNotIncluded": "Ce rapport n’est pas inclus dans le forfait de l’espace de travail.",
+      "clientNotInScope": "Ce client est en dehors du périmètre client de cet utilisateur.",
+      "clientNarrowedUser": "Ce rapport couvre tout l’espace de travail, contrairement au périmètre client de cet utilisateur."
+    },
+    "recipientRefusal": {
+      "userMissing": "Cet utilisateur n’existe plus.",
+      "userNoEmail": "Cet utilisateur n’a pas d’adresse e-mail.",
+      "contactMissing": "Ce contact n’existe plus.",
+      "contactInactive": "Ce contact est inactif.",
+      "contactNoEmail": "Ce contact n’a pas d’adresse e-mail.",
+      "contactOtherClient": "Ce contact appartient à un autre client que celui du rapport.",
+      "notShareable": "Ce rapport ne peut pas être partagé avec les contacts du client.",
+      "financialReport": "Un rapport financier n’est jamais envoyé aux contacts du client.",
+      "sendFailed": "Le message n’a pas pu être remis."
+    },
+    "runError": {
+      "unknownReport": "Cette planification désigne un rapport qui n’existe plus ({{reportId}}).",
+      "ownerMissing": "Le propriétaire de cette planification n’existe plus.",
+      "ownerAccess": "Le propriétaire de la planification ne peut plus exécuter ce rapport : {{reason}}",
+      "noRunner": "Ce rapport ne peut pas encore être généré pour l’e-mail ({{reportId}}).",
+      "reportRefused": "Le rapport n’a pas pu s’exécuter pour son propriétaire : {{reason}}",
+      "noRecipients": "Aucun destinataire de cette planification n’a plus le droit de la recevoir.",
+      "deliveryFailed": "La remise a échoué : {{reason}}",
+      "unknownCause": "aucune raison indiquée"
     }
   }
 }

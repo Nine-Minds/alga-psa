@@ -532,6 +532,7 @@
   "scheduledReports": {
     "title": "Zaplanowane raporty",
     "description": "Raporty wysyłane e-mailem w ustalonym rytmie. Każdy działa z uprawnieniami osoby, która go utworzyła.",
+    "timezoneNote": "Godziny cyklu są w strefie czasowej przestrzeni roboczej; godziny uruchomień pokazujemy w Twojej.",
     "loading": "Ładowanie zaplanowanych raportów…",
     "empty": "Nic jeszcze nie zaplanowano. Użyj „Zaplanuj” przy raporcie powyżej.",
     "never": "—",
@@ -634,7 +635,49 @@
       "loadFailed": "Nie udało się wczytać zaplanowanych raportów.",
       "saveFailed": "Nie udało się zapisać harmonogramu.",
       "recipientRefused": "Odbiorca nie może otrzymać tego raportu: {{reason}}",
-      "notOwner": "Tylko właściciel harmonogramu lub administrator może go zmienić."
+      "notOwner": "Tylko właściciel harmonogramu lub administrator może go zmienić.",
+      "cannotRead": "Nie masz uprawnień do przeglądania raportów.",
+      "cannotCreate": "Nie masz uprawnień do planowania raportów.",
+      "cannotUpdate": "Nie masz uprawnień do zmiany zaplanowanych raportów.",
+      "cannotDelete": "Nie masz uprawnień do usuwania zaplanowanych raportów.",
+      "notFound": "Ten harmonogram już nie istnieje.",
+      "notAvailable": "Ten harmonogram nie jest dla Ciebie dostępny.",
+      "invalidPayload": "Ten harmonogram jest niekompletny: {{detail}}",
+      "unknownReport": "Tego raportu nie można zaplanować.",
+      "rangeNotOffered": "Ten raport nie korzysta z zakresu dat.",
+      "rangeNotAccepted": "Ten raport nie oferuje tego okresu.",
+      "clientRequired": "Ten raport dotyczy jednego klienta, więc trzeba wybrać klienta.",
+      "clientNotAllowed": "Ten raport obejmuje całą przestrzeń roboczą i nie korzysta z klienta."
+    },
+    "accessRefusal": {
+      "notInternal": "Zaplanowane raporty są tylko dla użytkowników wewnętrznych.",
+      "inactive": "Ten użytkownik jest dezaktywowany.",
+      "missingPermission": "Ten użytkownik nie może czytać tego raportu.",
+      "productNotIncluded": "Ten raport nie należy do produktu tej przestrzeni roboczej.",
+      "tierNotIncluded": "Ten raport nie jest objęty planem tej przestrzeni roboczej.",
+      "clientNotInScope": "Ten klient jest poza zakresem klientów tego użytkownika.",
+      "clientNarrowedUser": "Ten raport obejmuje całą przestrzeń roboczą, a zakres klientów tego użytkownika nie."
+    },
+    "recipientRefusal": {
+      "userMissing": "Ten użytkownik już nie istnieje.",
+      "userNoEmail": "Ten użytkownik nie ma adresu e-mail.",
+      "contactMissing": "Ten kontakt już nie istnieje.",
+      "contactInactive": "Ten kontakt jest nieaktywny.",
+      "contactNoEmail": "Ten kontakt nie ma adresu e-mail.",
+      "contactOtherClient": "Ten kontakt należy do innego klienta niż raport.",
+      "notShareable": "Tego raportu nie można udostępniać kontaktom klienta.",
+      "financialReport": "Raport finansowy nigdy nie jest wysyłany do kontaktów klienta.",
+      "sendFailed": "Nie udało się dostarczyć wiadomości."
+    },
+    "runError": {
+      "unknownReport": "Ten harmonogram wskazuje raport, który już nie istnieje ({{reportId}}).",
+      "ownerMissing": "Właściciel tego harmonogramu już nie istnieje.",
+      "ownerAccess": "Właściciel harmonogramu nie może już uruchomić tego raportu: {{reason}}",
+      "noRunner": "Tego raportu nie można jeszcze przygotować do wysyłki e-mail ({{reportId}}).",
+      "reportRefused": "Raport nie uruchomił się dla swojego właściciela: {{reason}}",
+      "noRecipients": "Żaden odbiorca tego harmonogramu nie może go już otrzymać.",
+      "deliveryFailed": "Dostarczenie nie udało się: {{reason}}",
+      "unknownCause": "brak podanej przyczyny"
     }
   }
 }

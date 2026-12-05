@@ -532,6 +532,7 @@
   "scheduledReports": {
     "title": "Schemalagda rapporter",
     "description": "Rapporter som skickas med e-post enligt ett intervall. Varje rapport körs med behörigheten hos den som skapade den.",
+    "timezoneNote": "Kadenstiderna gäller arbetsytans tidszon; körtiderna visas i din.",
     "loading": "Laddar schemalagda rapporter…",
     "empty": "Inget är schemalagt än. Använd ”Schemalägg” på en rapport ovan.",
     "never": "—",
@@ -634,7 +635,49 @@
       "loadFailed": "Schemalagda rapporter kunde inte laddas.",
       "saveFailed": "Schemat kunde inte sparas.",
       "recipientRefused": "En mottagare kan inte ta emot rapporten: {{reason}}",
-      "notOwner": "Bara schemats ägare eller en administratör kan ändra det."
+      "notOwner": "Bara schemats ägare eller en administratör kan ändra det.",
+      "cannotRead": "Du har inte behörighet att se rapporter.",
+      "cannotCreate": "Du har inte behörighet att schemalägga rapporter.",
+      "cannotUpdate": "Du har inte behörighet att ändra schemalagda rapporter.",
+      "cannotDelete": "Du har inte behörighet att ta bort schemalagda rapporter.",
+      "notFound": "Det schemat finns inte längre.",
+      "notAvailable": "Det schemat är inte tillgängligt för dig.",
+      "invalidPayload": "Det här schemat är ofullständigt: {{detail}}",
+      "unknownReport": "Den rapporten kan inte schemaläggas.",
+      "rangeNotOffered": "Den här rapporten använder inget datumintervall.",
+      "rangeNotAccepted": "Den här rapporten erbjuder inte den perioden.",
+      "clientRequired": "Den här rapporten gäller en enda kund, så en kund måste väljas.",
+      "clientNotAllowed": "Den här rapporten täcker hela arbetsytan och använder ingen kund."
+    },
+    "accessRefusal": {
+      "notInternal": "Schemalagda rapporter är bara för interna användare.",
+      "inactive": "Den användaren är avaktiverad.",
+      "missingPermission": "Den användaren får inte läsa den här rapporten.",
+      "productNotIncluded": "Den här rapporten hör inte till arbetsytans produkt.",
+      "tierNotIncluded": "Den här rapporten ingår inte i arbetsytans plan.",
+      "clientNotInScope": "Den kunden ligger utanför användarens kundområde.",
+      "clientNarrowedUser": "Den här rapporten täcker hela arbetsytan, vilket användarens kundområde inte gör."
+    },
+    "recipientRefusal": {
+      "userMissing": "Den användaren finns inte längre.",
+      "userNoEmail": "Den användaren har ingen e-postadress.",
+      "contactMissing": "Den kontakten finns inte längre.",
+      "contactInactive": "Den kontakten är inaktiv.",
+      "contactNoEmail": "Den kontakten har ingen e-postadress.",
+      "contactOtherClient": "Den kontakten hör till en annan kund än rapporten.",
+      "notShareable": "Den här rapporten kan inte delas med kundens kontakter.",
+      "financialReport": "En finansiell rapport skickas aldrig till kundens kontakter.",
+      "sendFailed": "Meddelandet kunde inte levereras."
+    },
+    "runError": {
+      "unknownReport": "Det här schemat pekar på en rapport som inte finns längre ({{reportId}}).",
+      "ownerMissing": "Ägaren till det här schemat finns inte längre.",
+      "ownerAccess": "Schemats ägare kan inte längre köra den här rapporten: {{reason}}",
+      "noRunner": "Den här rapporten kan inte skapas för e-post än ({{reportId}}).",
+      "reportRefused": "Rapporten kunde inte köras för sin ägare: {{reason}}",
+      "noRecipients": "Ingen mottagare av det här schemat får längre ta emot det.",
+      "deliveryFailed": "Leveransen misslyckades: {{reason}}",
+      "unknownCause": "ingen orsak angiven"
     }
   }
 }

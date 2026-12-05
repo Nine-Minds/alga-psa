@@ -93,6 +93,8 @@ vi.mock('@alga-psa/reporting/lib/schedulable', async () => {
     ...catalog,
     ...document,
     MAX_CONSECUTIVE_FAILURES: types.MAX_CONSECUTIVE_FAILURES,
+    REPORT_ACCESS_REFUSAL_LABELS: types.REPORT_ACCESS_REFUSAL_LABELS,
+    createReportAccessCaches: () => ({ authorization: undefined, permissions: new Map() }),
     findScheduleRow: mocks.findScheduleRow,
     checkScheduledReportAccess: mocks.checkScheduledReportAccess,
     resolveTenantEntitlement: mocks.resolveTenantEntitlement,
@@ -292,18 +294,27 @@ describe('a successful send', () => {
 });
 
 describe('the owner check', () => {
+  /**
+   * Each refusal reason, the pause it causes, and the copy the schedule records.
+   * The recorded message is the refusal's CATALOGUE entry, not the rule's
+   * English detail: `last_error` is read on a translated screen.
+   */
   const cases: Array<[string, string, string]> = [
-    ['inactive', 'owner_inactive', 'The user is deactivated'],
-    ['missing_permission', 'owner_lost_permission', 'Missing the reports:read permission'],
-    ['tier_not_included', 'tier_not_included', 'needs the pro tier'],
-    ['product_not_included', 'product_not_included', 'not part of the algadesk product'],
-    ['client_not_in_scope', 'owner_lost_client_access', 'outside the user’s client scope'],
+    ['inactive', 'owner_inactive', 'That user is deactivated.'],
+    ['missing_permission', 'owner_lost_permission', 'not allowed to read this report'],
+    ['tier_not_included', 'tier_not_included', 'not included in the workspace plan'],
+    ['product_not_included', 'product_not_included', 'not part of the workspace product'],
+    ['client_not_in_scope', 'owner_lost_client_access', 'outside their client scope'],
     ['client_narrowed_user', 'owner_lost_client_access', 'covers the whole workspace'],
   ];
 
   for (const [reason, pausedReason, detail] of cases) {
     it(`pauses with ${pausedReason} when the owner is refused for ${reason}`, async () => {
-      mocks.checkScheduledReportAccess.mockResolvedValue({ ok: false, reason, detail } as never);
+      mocks.checkScheduledReportAccess.mockResolvedValue({
+        ok: false,
+        reason,
+        detail: 'the rule’s own English detail, which must NOT be what is recorded',
+      } as never);
 
       const summary = await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
 
@@ -349,13 +360,55 @@ describe('the owner check', () => {
     expect(summary.error).toContain('totals the ledgers');
     expect(mocks.sendEmail).not.toHaveBeenCalled();
   });
+
+  it('prefers the refusing action’s own catalogue key over its English message', async () => {
+    // The report actions attach a messageKey to their refusals; recording the
+    // key's copy is what puts the reason in the workspace's language.
+    mocks.findReportRunner.mockReturnValue({
+      reportId: 'ticket-workload',
+      run: vi.fn(async () => ({
+        ok: false,
+        reason: 'The custom date range starts after today, so there is nothing to report yet.',
+        messageKey: 'msp/reports:errors.report.range.startsInFuture',
+      })),
+    });
+
+    const summary = await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
+
+    expect(summary.paused).toBe('owner_refused_mid_run');
+    const translated = mocks.getServerTranslation.mock.results.length;
+    expect(translated).toBeGreaterThan(0);
+    // The stub translator echoes defaultValue, so the key's fallback shows up.
+    expect(summary.error).toContain('starts after today');
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('resolves the report window in the OWNER’s zone, not the workspace’s', async () => {
+    // The report action re-clamps a custom window against the owner's own
+    // effective zone; resolving it anywhere else refuses a month-to-date
+    // schedule outright on the 1st and shortens every other window by a day.
+    await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
+
+    expect(mocks.resolveEffectiveTimeZone).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      OWNER.user_id,
+    );
+  });
 });
 
 describe('recipients re-validated at send time', () => {
   it('skips a recipient who no longer qualifies and records why', async () => {
     mocks.qualifyRecipients.mockResolvedValue(
       qualified({
-        refused: [{ kind: 'user', id: 'u-2', reason: 'Missing the reports:read permission' }],
+        refused: [
+          {
+            kind: 'user',
+            id: 'u-2',
+            code: 'missing_permission',
+            reason: 'Missing the reports:read permission',
+          },
+        ],
       }),
     );
 
@@ -375,6 +428,8 @@ describe('recipients re-validated at send time', () => {
             email: null,
             status: 'skipped',
             reason: 'Missing the reports:read permission',
+            // The code travels with the row so the list can translate the skip.
+            reasonCode: 'missing_permission',
           },
         ]),
       }),
@@ -386,7 +441,12 @@ describe('recipients re-validated at send time', () => {
       qualified({
         users: [],
         refused: [
-          { kind: 'contact', id: 'c-1', reason: 'The contact belongs to a different client than the report' },
+          {
+            kind: 'contact',
+            id: 'c-1',
+            code: 'contact_other_client',
+            reason: 'The contact belongs to a different client than the report',
+          },
         ],
       }),
     );
@@ -407,6 +467,7 @@ describe('recipients re-validated at send time', () => {
             email: null,
             status: 'skipped',
             reason: 'The contact belongs to a different client than the report',
+            reasonCode: 'contact_other_client',
           },
         ],
       }),

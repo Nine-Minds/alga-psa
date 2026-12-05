@@ -5,12 +5,14 @@ const tenantDbMock = vi.fn();
 
 vi.mock('./reportAccess', () => ({
   checkScheduledReportAccess: (...args: unknown[]) => checkAccessMock(...args),
+  createReportAccessCaches: () => ({ authorization: undefined, permissions: new Map() }),
+  permissionCacheKey: (userId: string, permission: string) => `${userId}|${permission}`,
 }));
 vi.mock('@alga-psa/db', () => ({
   tenantDb: (...args: unknown[]) => tenantDbMock(...args),
 }));
 
-const { listClientContactOptions, qualifyRecipients } = await import('./recipients');
+const { listClientContactOptions, listEligibleUserRecipients, qualifyRecipients } = await import('./recipients');
 const { findSchedulableReport } = await import('./catalog');
 
 const TENANT = '11111111-1111-1111-1111-111111111111';
@@ -59,8 +61,17 @@ function fakeTenantDb(tables: Record<string, Array<Record<string, unknown>>>) {
         select() {
           return Promise.resolve(rows);
         },
+        // The batched permission prefill joins and selects distinct user ids;
+        // this fake has no role tables, so it answers with nothing and the
+        // mocked access rule (which ignores the cache) decides as before.
+        distinct() {
+          return Promise.resolve([]);
+        },
       };
       return builder;
+    },
+    tenantJoin() {
+      return undefined;
     },
   };
 }
@@ -111,7 +122,12 @@ describe('qualifyRecipients: internal users', () => {
     });
     expect(result.users).toEqual([]);
     expect(result.refused).toEqual([
-      { kind: 'user', id: 'u-ok', reason: 'Missing the reports:read permission' },
+      {
+        kind: 'user',
+        id: 'u-ok',
+        code: 'missing_permission',
+        reason: 'Missing the reports:read permission',
+      },
     ]);
   });
 
@@ -130,7 +146,11 @@ describe('qualifyRecipients: internal users', () => {
       userIds: ['u-ok'],
       contactIds: [],
     });
-    expect(result.refused[0]).toMatchObject({ kind: 'user', id: 'u-ok' });
+    expect(result.refused[0]).toMatchObject({
+      kind: 'user',
+      id: 'u-ok',
+      code: 'client_narrowed_user',
+    });
   });
 
   it('refuses a user who no longer exists or has no address, without asking the rule', async () => {
@@ -145,6 +165,7 @@ describe('qualifyRecipients: internal users', () => {
     });
     expect(result.users).toEqual([]);
     expect(result.refused.map((refusal) => refusal.id)).toEqual(['u-gone', 'u-noemail']);
+    expect(result.refused.map((refusal) => refusal.code)).toEqual(['user_missing', 'user_no_email']);
     expect(checkAccessMock).not.toHaveBeenCalled();
   });
 });
@@ -185,7 +206,12 @@ describe('qualifyRecipients: client contacts', () => {
     });
     expect(result.contacts).toEqual([]);
     expect(result.refused).toEqual([
-      { kind: 'contact', id: 'c-b', reason: 'The contact belongs to a different client than the report' },
+      {
+        kind: 'contact',
+        id: 'c-b',
+        code: 'contact_other_client',
+        reason: 'The contact belongs to a different client than the report',
+      },
     ]);
   });
 
@@ -205,6 +231,11 @@ describe('qualifyRecipients: client contacts', () => {
       'The contact has no email address',
       'The contact no longer exists',
     ]);
+    expect(result.refused.map((refusal) => refusal.code)).toEqual([
+      'contact_inactive',
+      'contact_no_email',
+      'contact_missing',
+    ]);
   });
 
   it('never lets a financial report reach a client contact', async () => {
@@ -218,6 +249,7 @@ describe('qualifyRecipients: client contacts', () => {
       contactIds: ['c-a'],
     });
     expect(result.contacts).toEqual([]);
+    expect(result.refused[0]).toMatchObject({ code: 'financial_report' });
     expect(result.refused[0].reason).toContain('financial report');
     // Refused before any contact row is even read.
     expect(tenantDbMock).toHaveBeenCalledTimes(1);
@@ -232,7 +264,68 @@ describe('qualifyRecipients: client contacts', () => {
       userIds: [],
       contactIds: ['c-a'],
     });
+    expect(result.refused[0]).toMatchObject({ code: 'not_shareable' });
     expect(result.refused[0].reason).toContain('not shareable with client contacts');
+  });
+});
+
+describe('listEligibleUserRecipients', () => {
+  const ROSTER = [
+    { user_id: 'u-1', email: 'one@example.com', first_name: 'One', last_name: 'A', user_type: 'internal', is_inactive: false, tenant: TENANT },
+    { user_id: 'u-2', email: 'two@example.com', first_name: 'Two', last_name: 'B', user_type: 'internal', is_inactive: false, tenant: TENANT },
+    { user_id: 'u-3', email: 'three@example.com', first_name: 'Three', last_name: 'C', user_type: 'internal', is_inactive: false, tenant: TENANT },
+  ];
+
+  /** Records which tables were read, so the query count can be asserted. */
+  function countingTenantDb(rows: Array<Record<string, unknown>>, reads: string[]) {
+    return {
+      table(name: string) {
+        reads.push(name);
+        const builder: any = {
+          where: () => builder,
+          whereIn: () => builder,
+          whereNot: () => builder,
+          whereNotNull: () => builder,
+          orderBy: () => builder,
+          select: () => Promise.resolve(name === 'users' ? rows : []),
+          distinct: () => Promise.resolve([]),
+        };
+        return builder;
+      },
+      tenantJoin: () => undefined,
+    };
+  }
+
+  it('asks the permission question once for the whole roster, not once per user', async () => {
+    const reads: string[] = [];
+    tenantDbMock.mockReturnValue(countingTenantDb(ROSTER, reads));
+    const eligible = await listEligibleUserRecipients({} as never, {
+      tenant: TENANT,
+      report: WORKLOAD,
+      clientId: null,
+      entitlement,
+    });
+    expect(eligible.map((option) => option.userId)).toEqual(['u-1', 'u-2', 'u-3']);
+    // One roster read plus one join per required permission — three users do not
+    // mean three role reads.
+    expect(reads.filter((table) => table === 'user_roles as ur')).toHaveLength(
+      WORKLOAD.requiredPermissions.length,
+    );
+    expect(reads.filter((table) => table === 'users')).toHaveLength(1);
+  });
+
+  it('shares one access-rule cache across the roster', async () => {
+    const reads: string[] = [];
+    tenantDbMock.mockReturnValue(countingTenantDb(ROSTER, reads));
+    await listEligibleUserRecipients({} as never, {
+      tenant: TENANT,
+      report: WORKLOAD,
+      clientId: null,
+      entitlement,
+    });
+    const caches = checkAccessMock.mock.calls.map((call) => (call[1] as { caches?: unknown }).caches);
+    expect(caches).toHaveLength(ROSTER.length);
+    expect(new Set(caches).size).toBe(1);
   });
 });
 

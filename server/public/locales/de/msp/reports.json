@@ -532,6 +532,7 @@
   "scheduledReports": {
     "title": "Geplante Berichte",
     "description": "Berichte, die regelmäßig per E-Mail verschickt werden. Jeder läuft mit den Rechten der Person, die ihn eingerichtet hat.",
+    "timezoneNote": "Die Zeiten des Rhythmus gelten in der Zeitzone des Arbeitsbereichs; Laufzeiten werden in Ihrer angezeigt.",
     "loading": "Geplante Berichte werden geladen…",
     "empty": "Noch nichts geplant. Nutzen Sie „Planen“ bei einem Bericht oben.",
     "never": "—",
@@ -634,7 +635,49 @@
       "loadFailed": "Geplante Berichte konnten nicht geladen werden.",
       "saveFailed": "Der Zeitplan konnte nicht gespeichert werden.",
       "recipientRefused": "Ein Empfänger kann diesen Bericht nicht erhalten: {{reason}}",
-      "notOwner": "Nur der Eigentümer des Zeitplans oder ein Administrator kann ihn ändern."
+      "notOwner": "Nur der Eigentümer des Zeitplans oder ein Administrator kann ihn ändern.",
+      "cannotRead": "Sie haben keine Berechtigung, Berichte anzuzeigen.",
+      "cannotCreate": "Sie haben keine Berechtigung, Berichte zu planen.",
+      "cannotUpdate": "Sie haben keine Berechtigung, Zeitpläne für Berichte zu ändern.",
+      "cannotDelete": "Sie haben keine Berechtigung, Zeitpläne für Berichte zu löschen.",
+      "notFound": "Dieser Zeitplan existiert nicht mehr.",
+      "notAvailable": "Dieser Zeitplan ist für Sie nicht verfügbar.",
+      "invalidPayload": "Dieser Zeitplan ist unvollständig: {{detail}}",
+      "unknownReport": "Dieser Bericht kann nicht geplant werden.",
+      "rangeNotOffered": "Dieser Bericht verwendet keinen Zeitraum.",
+      "rangeNotAccepted": "Dieser Bericht bietet diesen Zeitraum nicht an.",
+      "clientRequired": "Dieser Bericht betrifft einen einzelnen Kunden, daher muss ein Kunde ausgewählt werden.",
+      "clientNotAllowed": "Dieser Bericht umfasst den gesamten Arbeitsbereich und verwendet keinen Kunden."
+    },
+    "accessRefusal": {
+      "notInternal": "Geplante Berichte sind nur für interne Benutzer.",
+      "inactive": "Dieser Benutzer ist deaktiviert.",
+      "missingPermission": "Dieser Benutzer darf diesen Bericht nicht lesen.",
+      "productNotIncluded": "Dieser Bericht gehört nicht zum Produkt des Arbeitsbereichs.",
+      "tierNotIncluded": "Dieser Bericht ist im Tarif des Arbeitsbereichs nicht enthalten.",
+      "clientNotInScope": "Dieser Kunde liegt außerhalb des Kundenbereichs dieses Benutzers.",
+      "clientNarrowedUser": "Dieser Bericht umfasst den gesamten Arbeitsbereich, der Kundenbereich dieses Benutzers nicht."
+    },
+    "recipientRefusal": {
+      "userMissing": "Dieser Benutzer existiert nicht mehr.",
+      "userNoEmail": "Dieser Benutzer hat keine E-Mail-Adresse.",
+      "contactMissing": "Dieser Kontakt existiert nicht mehr.",
+      "contactInactive": "Dieser Kontakt ist inaktiv.",
+      "contactNoEmail": "Dieser Kontakt hat keine E-Mail-Adresse.",
+      "contactOtherClient": "Dieser Kontakt gehört zu einem anderen Kunden als der Bericht.",
+      "notShareable": "Dieser Bericht kann nicht mit Kundenkontakten geteilt werden.",
+      "financialReport": "Ein Finanzbericht wird nie an Kundenkontakte gesendet.",
+      "sendFailed": "Die Nachricht konnte nicht zugestellt werden."
+    },
+    "runError": {
+      "unknownReport": "Dieser Zeitplan verweist auf einen Bericht, der nicht mehr existiert ({{reportId}}).",
+      "ownerMissing": "Der Eigentümer dieses Zeitplans existiert nicht mehr.",
+      "ownerAccess": "Der Eigentümer des Zeitplans kann diesen Bericht nicht mehr ausführen: {{reason}}",
+      "noRunner": "Dieser Bericht kann noch nicht per E-Mail erstellt werden ({{reportId}}).",
+      "reportRefused": "Der Bericht konnte für seinen Eigentümer nicht laufen: {{reason}}",
+      "noRecipients": "Kein Empfänger dieses Zeitplans darf ihn noch erhalten.",
+      "deliveryFailed": "Zustellung fehlgeschlagen: {{reason}}",
+      "unknownCause": "kein Grund angegeben"
     }
   }
 }

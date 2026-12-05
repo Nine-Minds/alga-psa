@@ -532,6 +532,7 @@
   "scheduledReports": {
     "title": "Geplande rapporten",
     "description": "Rapporten die volgens een ritme per e-mail worden verzonden. Elk rapport loopt met de rechten van wie het heeft ingesteld.",
+    "timezoneNote": "De tijden van de cadans staan in de tijdzone van de werkruimte; uitvoertijden staan in de uwe.",
     "loading": "Geplande rapporten worden geladen…",
     "empty": "Er is nog niets gepland. Gebruik „Plannen” bij een rapport hierboven.",
     "never": "—",
@@ -634,7 +635,49 @@
       "loadFailed": "Geplande rapporten konden niet worden geladen.",
       "saveFailed": "De planning kon niet worden opgeslagen.",
       "recipientRefused": "Een ontvanger kan dit rapport niet ontvangen: {{reason}}",
-      "notOwner": "Alleen de eigenaar van de planning of een beheerder kan deze wijzigen."
+      "notOwner": "Alleen de eigenaar van de planning of een beheerder kan deze wijzigen.",
+      "cannotRead": "U hebt geen rechten om rapporten te bekijken.",
+      "cannotCreate": "U hebt geen rechten om rapporten te plannen.",
+      "cannotUpdate": "U hebt geen rechten om geplande rapporten te wijzigen.",
+      "cannotDelete": "U hebt geen rechten om geplande rapporten te verwijderen.",
+      "notFound": "Deze planning bestaat niet meer.",
+      "notAvailable": "Deze planning is niet voor u beschikbaar.",
+      "invalidPayload": "Deze planning is onvolledig: {{detail}}",
+      "unknownReport": "Dit rapport kan niet worden gepland.",
+      "rangeNotOffered": "Dit rapport gebruikt geen datumbereik.",
+      "rangeNotAccepted": "Dit rapport biedt die periode niet.",
+      "clientRequired": "Dit rapport gaat over één klant, dus er moet een klant worden gekozen.",
+      "clientNotAllowed": "Dit rapport dekt de hele werkruimte en gebruikt geen klant."
+    },
+    "accessRefusal": {
+      "notInternal": "Geplande rapporten zijn alleen voor interne gebruikers.",
+      "inactive": "Die gebruiker is gedeactiveerd.",
+      "missingPermission": "Die gebruiker mag dit rapport niet lezen.",
+      "productNotIncluded": "Dit rapport hoort niet bij het product van de werkruimte.",
+      "tierNotIncluded": "Dit rapport zit niet in het abonnement van de werkruimte.",
+      "clientNotInScope": "Die klant valt buiten het klantbereik van die gebruiker.",
+      "clientNarrowedUser": "Dit rapport dekt de hele werkruimte, het klantbereik van die gebruiker niet."
+    },
+    "recipientRefusal": {
+      "userMissing": "Die gebruiker bestaat niet meer.",
+      "userNoEmail": "Die gebruiker heeft geen e-mailadres.",
+      "contactMissing": "Dat contact bestaat niet meer.",
+      "contactInactive": "Dat contact is inactief.",
+      "contactNoEmail": "Dat contact heeft geen e-mailadres.",
+      "contactOtherClient": "Dat contact hoort bij een andere klant dan het rapport.",
+      "notShareable": "Dit rapport kan niet met klantcontacten worden gedeeld.",
+      "financialReport": "Een financieel rapport wordt nooit naar klantcontacten gemaild.",
+      "sendFailed": "Het bericht kon niet worden bezorgd."
+    },
+    "runError": {
+      "unknownReport": "Deze planning noemt een rapport dat niet meer bestaat ({{reportId}}).",
+      "ownerMissing": "De eigenaar van deze planning bestaat niet meer.",
+      "ownerAccess": "De eigenaar van de planning mag dit rapport niet meer uitvoeren: {{reason}}",
+      "noRunner": "Dit rapport kan nog niet voor e-mail worden opgemaakt ({{reportId}}).",
+      "reportRefused": "Het rapport kon niet voor de eigenaar lopen: {{reason}}",
+      "noRecipients": "Geen enkele ontvanger van deze planning mag die nog ontvangen.",
+      "deliveryFailed": "Bezorging mislukt: {{reason}}",
+      "unknownCause": "geen reden gegeven"
     }
   }
 }
