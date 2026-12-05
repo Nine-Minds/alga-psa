@@ -117,7 +117,7 @@ import {
   writeTicketActivity,
 } from '@alga-psa/shared/lib/ticketActivity';
 import { applyMatchingChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
-import { enforceTicketCloseRules, type CloseRuleBypassSource } from '../lib/validateTicketClosure';
+import { assertCloseResolutionComment, enforceTicketCloseRules, type CloseRuleBypassSource } from '../lib/validateTicketClosure';
 import { maybeReopenBundleMasterFromChildReply, mirrorCommentToChild } from './ticketBundleUtils';
 import { BUNDLE_CHILD_LOCKED_FIELDS, isChildWorkflowLocked } from '../lib/bundleWorkflowLock';
 import {
@@ -2949,6 +2949,8 @@ export interface UpdateTicketInTransactionOptions {
   suppressContactNotifications?: boolean;
   /** Also skip internal staff notifications; requires suppressContactNotifications. */
   suppressInternalNotifications?: boolean;
+  /** Resolution comment created for this close, not a prior resolution. */
+  resolutionCommentId?: string;
   /**
    * Server-internal reason for `suppressContactNotifications`: a customer-visible
    * comment written on this same transaction carries the customer's copy of this
@@ -2987,6 +2989,7 @@ export async function updateTicketInTransaction(
         'overrideCloseRulesReason',
         'suppressContactNotifications',
         'suppressInternalNotifications',
+        'resolutionCommentId',
         'bypassCloseRules',
         'propagateToChildren',
         'contactNotificationCarriedByComment',
@@ -3182,6 +3185,12 @@ export async function updateTicketInTransaction(
           .first()
       : oldStatus;
     const isClosingTicket = Boolean(newStatus?.is_closed && !oldStatus?.is_closed);
+    if (options?.resolutionCommentId !== undefined) {
+      if (!isClosingTicket || isSystemActor || collaborator || !user.user_id) {
+        throw new Error('A paired resolution comment requires a user-initiated ticket close');
+      }
+      await assertCloseResolutionComment(trx, tenant, id, options.resolutionCommentId, user.user_id);
+    }
 
     // Server-owned audit stamp; system actors (auto-close) and co-managed
     // collaborators (not a local user) write NULL explicitly.
@@ -3495,6 +3504,7 @@ export async function updateTicketInTransaction(
               ? {}
               : { userId: user.user_id, closedByUserId: user.user_id }),
             closedAt: occurredAt,
+            resolutionCommentId: options?.resolutionCommentId,
             changes: eventChanges,
             suppressContactNotifications,
             suppressInternalNotifications,
@@ -4308,6 +4318,62 @@ export const addTicketCommentWithCache = withAuth(async (
       return expected;
     }
     console.error('Failed to add ticket comment:', error);
+    throw error;
+  }
+});
+
+/** Save a resolution and close together, as bulk status changes do. */
+export const resolveTicketWithComment = withAuth(async (
+  user,
+  { tenant },
+  ticketId: string,
+  statusId: string,
+  resolution: {
+    content: string;
+    isInternal: boolean;
+    emailRecipients?: CommentEmailRecipientsInput | null;
+    audienceId?: NativeCommentAudience | null;
+  },
+  options?: Pick<UpdateTicketInTransactionOptions,
+    'overrideCloseRules' | 'overrideCloseRulesReason' | 'suppressContactNotifications' |
+    'suppressInternalNotifications' | 'propagateToChildren'>,
+): Promise<'success' | TicketActionError> => {
+  try {
+    assertAllowedTicketUpdateOptions(options, [
+      'overrideCloseRules', 'overrideCloseRulesReason', 'suppressContactNotifications',
+      'suppressInternalNotifications', 'propagateToChildren',
+    ]);
+    if (user.user_type !== 'internal') {
+      return permissionError('Permission denied: operation not available in client portal');
+    }
+    const { knex } = await createTenantKnex();
+    return await withTransaction(knex, async (trx) => {
+      if (!await hasPermission(user, 'ticket', 'update', trx)) {
+        throw new Error('Permission denied: Cannot update ticket');
+      }
+      await authorizeTicketRecordAccess({ trx, tenant, user, ticketId, action: 'update' });
+      const ticket = await tenantScopedTable(trx, 'tickets', tenant)
+        .where({ ticket_id: ticketId }).forUpdate().first('ticket_id');
+      if (!ticket) throw new Error('Ticket not found');
+      const comment = await addTicketCommentInTransaction(trx, user, tenant, {
+        ticketId,
+        content: resolution.content,
+        isInternal: resolution.isInternal,
+        isResolution: true,
+        closesTicket: true,
+        notificationSuppression: options,
+        emailRecipients: resolution.emailRecipients,
+        audienceId: resolution.audienceId,
+      });
+      if (!comment.comment_id) throw new Error('Resolution comment was saved without an ID');
+      return updateTicketInTransaction(trx, user, tenant, ticketId, { status_id: statusId }, {
+        ...options,
+        resolutionCommentId: comment.comment_id,
+      });
+    });
+  } catch (error) {
+    const expected = ticketActionErrorFrom(error);
+    if (expected) return expected;
     throw error;
   }
 });

@@ -170,13 +170,28 @@ const PARAGRAPH = (text: string) => JSON.stringify([
 ]);
 
 describe('ticketActions bulk status resolution comment', () => {
+  let currentStatusClosed: boolean;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    currentStatusClosed = false;
     hasPermissionMock.mockResolvedValue(true);
     updateTicketInTransactionMock.mockResolvedValue('success');
     addTicketCommentInTransactionMock.mockResolvedValue({ comment_id: 'comment-1' });
     // A distinct trx per withTransaction call, like the real per-ticket transactions.
-    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback({ trxId: Symbol('trx') }));
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => {
+      const trx = (table: string) => {
+        const query = {
+          where: () => query,
+          forUpdate: () => query,
+          first: async () => table === 'tickets'
+            ? { status_id: 'current-status' }
+            : { is_closed: currentStatusClosed },
+        };
+        return query;
+      };
+      return callback(trx);
+    });
   });
 
   it('writes the resolution on each ticket before the closing status change', async () => {
@@ -214,7 +229,7 @@ describe('ticketActions bulk status resolution comment', () => {
       'tenant-1',
       'ticket-1',
       { status_id: 'status-closed' },
-      { suppressContactNotifications: true, suppressInternalNotifications: true },
+      { suppressContactNotifications: true, suppressInternalNotifications: true, resolutionCommentId: 'comment-1' },
     );
   });
 
@@ -238,6 +253,26 @@ describe('ticketActions bulk status resolution comment', () => {
         closesTicket: true,
         notificationSuppression: { suppressContactNotifications: undefined, suppressInternalNotifications: undefined },
       },
+    );
+  });
+
+  it('keeps already-closed tickets successful and treats their resolution as an ordinary comment', async () => {
+    currentStatusClosed = true;
+    createTenantKnexMock.mockResolvedValue({ knex: createKnexWithStatus({ status_id: 'status-closed', is_closed: true }) });
+
+    const { bulkUpdateTicketStatus } = await import('./ticketActions');
+    const result = await bulkUpdateTicketStatus(['ticket-1'], 'status-closed', {
+      resolutionComment: { text: 'Follow-up.' },
+    });
+
+    expect(result).toEqual({ updatedIds: ['ticket-1'], failed: [] });
+    expect(addTicketCommentInTransactionMock).toHaveBeenCalledWith(
+      expect.anything(), expect.anything(), 'tenant-1',
+      expect.objectContaining({ ticketId: 'ticket-1', isResolution: true, closesTicket: false }),
+    );
+    expect(updateTicketInTransactionMock).toHaveBeenCalledWith(
+      expect.anything(), expect.anything(), 'tenant-1', 'ticket-1',
+      { status_id: 'status-closed' }, {},
     );
   });
 
@@ -334,7 +369,7 @@ describe('ticketActions bulk status resolution comment', () => {
       'tenant-1',
       'ticket-2',
       { status_id: 'status-closed' },
-      {},
+      { resolutionCommentId: 'comment-1' },
     );
   });
 

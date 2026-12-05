@@ -400,6 +400,31 @@ describe("TicketResolutionDialog", () => {
     ).not.toBeChecked();
   });
 
+  it("preserves the draft when navigating to a close-rule action", () => {
+    const props = {
+      id: "ticket-resolution-close",
+      ticketId: "ticket-1",
+      statusOptions: [
+        { value: "resolved", label: "Resolved" },
+        { value: "closed", label: "Closed" },
+      ],
+      onClose: vi.fn(),
+      onConfirm: vi.fn().mockResolvedValue(true),
+    };
+    const { rerender } = render(<TicketResolutionDialog {...props} isOpen />);
+    fireEvent.change(screen.getByLabelText("Close status"), { target: { value: "closed" } });
+    fireEvent.change(screen.getByLabelText("Resolution"), { target: { value: "Retained draft" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Don't notify the customer" }));
+    uploadSessionMock.resetDraftTracking.mockClear();
+
+    rerender(<TicketResolutionDialog {...props} isOpen={false} preserveDraftOnReopen />);
+    rerender(<TicketResolutionDialog {...props} isOpen preserveDraftOnReopen />);
+    expect(screen.getByLabelText("Close status")).toHaveValue("closed");
+    expect(screen.getByLabelText("Resolution")).toHaveValue("Retained draft");
+    expect(screen.getByRole("checkbox", { name: "Don't notify the customer" })).toBeChecked();
+    expect(uploadSessionMock.resetDraftTracking).not.toHaveBeenCalled();
+  });
+
   it("preselects the only available close status", () => {
     render(
       <TicketResolutionDialog

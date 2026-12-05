@@ -128,6 +128,7 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
     deleteComment: lazy(commentActionsCommentActionsModule, 'deleteComment'),
     addTicketCommentWithCache: lazy(optimizedTicketActionsModule, 'addTicketCommentWithCache'),
     addTicketCommentWithCacheForCurrentUser: lazy(optimizedTicketActionsModule, 'addTicketCommentWithCacheForCurrentUser'),
+    resolveTicketWithComment: lazy(optimizedTicketActionsModule, 'resolveTicketWithComment'),
     cancelScheduledComment: lazy(commentActionsCommentActionsModule, 'cancelScheduledComment'),
     rescheduleScheduledComment: lazy(commentActionsCommentActionsModule, 'rescheduleScheduledComment'),
     deleteDraftClipboardImages: lazy(commentActionsClipboardImageDraftActionsModule, 'deleteDraftClipboardImages'),

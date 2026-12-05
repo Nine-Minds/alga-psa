@@ -70,6 +70,21 @@ function tenantScopedTable(
   return tenantDb(conn, tenant).table(table);
 }
 
+export async function assertCloseResolutionComment(
+  trx: Knex.Transaction,
+  tenant: string,
+  ticketId: string,
+  commentId: string,
+  authorId: string,
+): Promise<void> {
+  const comment = await tenantScopedTable(trx, 'comments', tenant)
+    .where({ ticket_id: ticketId, comment_id: commentId, user_id: authorId, is_resolution: true })
+    .first('metadata');
+  if (comment?.metadata?.closes_ticket !== true) {
+    throw new Error('The paired resolution comment must belong to this ticket and be written by the closing user');
+  }
+}
+
 /**
  * Evaluates the board's enabled gates against a ticket and returns the
  * failures (empty = closable). Non-throwing variant used by the UI's

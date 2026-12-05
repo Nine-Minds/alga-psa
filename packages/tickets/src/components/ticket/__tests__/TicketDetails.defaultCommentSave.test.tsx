@@ -24,6 +24,7 @@ const createCommentMock = vi.fn();
 const findCommentsByTicketIdMock = vi.fn();
 const updateTicketMock = vi.fn();
 const updateTicketWithCacheMock = vi.fn();
+const resolveTicketWithCommentMock = vi.fn();
 const checkTicketClosureMock = vi.fn();
 const previewBundlePropagationMock = vi.fn();
 const findBoardByIdMock = vi.fn();
@@ -208,6 +209,7 @@ vi.mock('../../../actions/optimizedTicketActions', () => ({
   updateTicketWithCache: (...args: unknown[]) => updateTicketWithCacheMock(...args),
   addTicketCommentWithCache: (...args: unknown[]) => addTicketCommentWithCacheMock(...args),
   addTicketCommentWithCacheForCurrentUser: (...args: unknown[]) => addTicketCommentForCurrentUserMock(...args),
+  resolveTicketWithComment: (...args: unknown[]) => resolveTicketWithCommentMock(...args),
 }));
 
 vi.mock('../../../actions/ticketActions', () => ({
@@ -329,6 +331,7 @@ describe('TicketDetails default comment save (hosts that supply no handler)', ()
     addTicketCommentForCurrentUserMock.mockResolvedValue({ comment_id: 'comment-1', note: '[]' });
     updateTicketMock.mockResolvedValue('success');
     updateTicketWithCacheMock.mockResolvedValue('success');
+    resolveTicketWithCommentMock.mockResolvedValue('success');
     checkTicketClosureMock.mockResolvedValue({ wouldClose: false, allowed: true, failures: [], canOverride: false });
     previewBundlePropagationMock.mockResolvedValue({
       mode: 'none',
@@ -432,14 +435,16 @@ describe('TicketDetails default comment save (hosts that supply no handler)', ()
       expect(await conversationProps.onAddNewComment(isInternal, true, 'status-closed', suppression)).toBe(true);
     });
 
-    expect(addTicketCommentForCurrentUserMock).toHaveBeenCalledTimes(1);
-    const call = addTicketCommentForCurrentUserMock.mock.calls[0];
-    expect(call[2]).toBe(isInternal);
-    expect(call[3]).toBe(true); // isResolution
-    expect(call[4]).toBe(true); // closesTicket: the close email carries the resolution
-    expect(call[9]).toBeUndefined(); // retain the existing separate close flow
+    // The resolution and close commit in one call; the close email carries the resolution.
     expect(checkTicketClosureMock).toHaveBeenCalledWith('ticket-1', 'status-closed');
-    expect(updateTicketMock).toHaveBeenCalledExactlyOnceWith('ticket-1', { status_id: 'status-closed' }, suppression);
+    expect(resolveTicketWithCommentMock).toHaveBeenCalledExactlyOnceWith(
+      'ticket-1',
+      'status-closed',
+      { content: JSON.stringify(commentBlocks), isInternal, emailRecipients: undefined, audienceId: undefined },
+      { ...suppression, propagateToChildren: undefined },
+    );
+    expect(addTicketCommentForCurrentUserMock).not.toHaveBeenCalled();
+    expect(updateTicketMock).not.toHaveBeenCalled();
     expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
     expect(createCommentMock).not.toHaveBeenCalled();
   });
