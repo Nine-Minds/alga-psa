@@ -27,7 +27,7 @@
         "placeholder": "[Marcador de posición del gráfico de rendimiento del equipo]"
       }
     },
-    "description": "Todos los informes del espacio de trabajo en un solo lugar. Cada uno tiene su propio enlace que puede guardar o compartir.",
+    "description": "Todos los informes del espacio de trabajo en un solo lugar. Cada uno tiene su propio enlace que puede guardar en favoritos o compartir.",
     "categories": {
       "helpdesk": "Mesa de ayuda",
       "operations": "Operaciones",
@@ -70,7 +70,7 @@
       "customFrom": "Desde",
       "customTo": "Hasta",
       "agingSnapshotNote": "Los recuentos y grupos de antigüedad muestran los tickets abiertos ahora mismo. El rango de fechas solo filtra la lista de tickets abiertos más antiguos.",
-      "selectRange": "Seleccione un intervalo de fechas"
+      "selectRange": "Seleccionar rango de fechas"
     },
     "units": {
       "daysWithCount": "{{count}} días"
@@ -135,7 +135,7 @@
       "billableHoursByService": "Horas facturables por servicio",
       "entriesByWorkType": "Entradas por tipo de trabajo",
       "contractRevenue": "Ingresos de contratos",
-      "upcomingRenewals": "Renovaciones próximas",
+      "upcomingRenewals": "Próximas renovaciones",
       "bucketUsage": "Uso de bolsa",
       "performanceByAssignee": "Rendimiento por asignado",
       "closedByAssignee": "Cerrados por asignado",
@@ -179,7 +179,7 @@
       },
       "contractReports": {
         "title": "Informes de contratos",
-        "description": "Ingresos de contratos, renovaciones pendientes, uso de bolsas y consumo de bloques de horas."
+        "description": "Ingresos de contratos, renovaciones pendientes, utilización de bolsas de horas y consumo de bloques de horas."
       },
       "deferredRevenue": {
         "title": "Ingresos diferidos",
@@ -215,7 +215,7 @@
       },
       "profitability": {
         "title": "Rentabilidad",
-        "description": "Ingresos, costes y margen por cliente, acuerdo y ticket."
+        "description": "Ingresos, costos y margen por cliente, acuerdo y ticket."
       },
       "spendByBillingProfile": {
         "title": "Gasto por perfil de facturación",
@@ -268,7 +268,7 @@
       "total": "Total",
       "date": "Fecha",
       "provider": "Proveedor",
-      "failed": "Con error",
+      "failed": "Fallidos",
       "lastSync": "Última sincronización",
       "ticketsCreated": "Tickets creados",
       "openTasks": "Tareas abiertas",
@@ -276,16 +276,16 @@
       "contract": "Contrato",
       "currency": "Moneda",
       "monthlyRecurring": "Recurrente mensual",
-      "billedYtd": "Facturado en el año",
+      "billedYtd": "Facturado (YTD)",
       "endDate": "Fecha de fin",
       "daysUntil": "Días restantes",
       "monthlyValue": "Valor mensual",
       "usedHours": "Horas usadas",
       "remainingHours": "Horas restantes",
-      "overageHours": "Horas excedidas",
+      "overageHours": "Horas de exceso",
       "revenue": "Ingresos",
-      "laborCost": "Coste de mano de obra",
-      "materialCost": "Coste de materiales",
+      "laborCost": "Costo de mano de obra",
+      "materialCost": "Costo de materiales",
       "margin": "Margen",
       "marginPercent": "Margen %",
       "breached": "Incumplidos",
