@@ -1,9 +1,14 @@
 /**
- * Compile-only SQL-shape test (no DB): the completed-payments aggregate must be
+ * Compile-only SQL-shape test (no DB): the net-payments aggregate must be
  * joined on `tenant` as well as `invoice_id`. Citus can only push the join down
  * to a single shard when the distribution key is part of it — without it the
  * query reaches for a connection on another node mid-transaction, which is how
  * the client screen's invoice lists started failing in production (2026-10).
+ *
+ * It also pins that the aggregate filters no payment status: refunds and
+ * reversals are negative rows stamped 'refunded' / 'reversed', so a
+ * 'completed'-only sum leaves refunded money counted as paid and this tab
+ * disagrees with the AR aging report about the same invoice.
  */
 import { describe, expect, it, vi } from 'vitest';
 import knexFactory from 'knex';
@@ -35,7 +40,7 @@ vi.mock('../../lib/reports/clientScope/reportClientScope', () => ({
 import { getRecentClientInvoices } from './getRecentClientInvoices';
 
 describe('getRecentClientInvoices SQL shape', () => {
-  it('joins the completed-payments aggregate on the tenant distribution key', async () => {
+  it('joins the net-payments aggregate on the tenant distribution key', async () => {
     const knex = knexFactory({ client: 'pg' });
     const statements: string[] = [];
     (knex.client as any).runner = (builder: any) => ({
@@ -55,6 +60,8 @@ describe('getRecentClientInvoices SQL shape', () => {
     expect(invoices).toContain('"ip"."tenant" = "i"."tenant"');
     // The aggregate can only be joined on the key if it carries it.
     expect(invoices).toContain('group by "tenant", "invoice_id"');
+    // Net paid is every row: no status predicate anywhere in the statement.
+    expect(invoices).not.toContain('"status" = ');
 
     log.mockRestore();
   });
