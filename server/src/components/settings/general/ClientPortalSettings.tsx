@@ -184,6 +184,20 @@ const ClientPortalSettings = () => {
   const [logoInfo, setLogoInfo] = useState<TenantLogoInfo | null>(null);
   const { refreshBranding } = useBranding();
 
+  // The company location a blank support field falls back to is read on mount,
+  // so a save has to read it again: the first save by a tenant that never had a
+  // branding record is also the first payload carrying it, and an edit to that
+  // company's location then lands without a full reload. A failure here only
+  // costs the preview its fallback lines.
+  const refreshSupportContactFallback = useCallback(async () => {
+    try {
+      const branding = await getTenantBrandingAction();
+      setSupportContactFallback(branding?.supportContactFallback ?? null);
+    } catch (error) {
+      console.error('Failed to refresh support contact fallback', error);
+    }
+  }, []);
+
   // The names are a convenience next to the previews, so a failure here is
   // logged and the slots simply stay nameless.
   const refreshLogoInfo = useCallback(async () => {
@@ -497,6 +511,7 @@ const ClientPortalSettings = () => {
       });
       // Refresh branding context after saving
       await refreshBranding();
+      await refreshSupportContactFallback();
 
       // Re-check custom domain status
       try {

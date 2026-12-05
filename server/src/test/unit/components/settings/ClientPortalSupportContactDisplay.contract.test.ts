@@ -47,6 +47,14 @@ describe('client portal support contact display choice', () => {
     expect(settingsSource).toContain('.filter(({ key }) => supportContactDisplay[key] && resolved[key].length > 0)');
   });
 
+  it('reads the company fallback again after a save, so the preview is never stale', () => {
+    // Mount is not the only moment the fallback can appear: the first save of a
+    // tenant that never had a branding record, or an edit to that company's
+    // location, has to reach the preview without a full reload.
+    expect(settingsSource).toContain('setSupportContactFallback(branding?.supportContactFallback ?? null)');
+    expect(settingsSource).toMatch(/await refreshBranding\(\);\s*\n\s*await refreshSupportContactFallback\(\);/);
+  });
+
   it('keeps the display translations in every MSP locale', () => {
     const localeRoot = path.resolve(process.cwd(), 'public/locales');
 
