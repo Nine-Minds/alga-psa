@@ -1585,7 +1585,8 @@
         "unmapped": "Não mapeado",
         "previous": "Anterior",
         "next": "Próximo",
-        "pageLabel": "Página"
+        "pageLabel": "Página",
+        "imported": "Importado"
       },
       "mapping": {
         "title": "Mapeamentos de empresas",
@@ -1692,7 +1693,8 @@
             "create": "Falha ao criar um tipo de ativo neste layout.",
             "slugConflict": "Já existe um tipo de ativo com este nome. Escolha-o na lista."
           }
-        }
+        },
+        "contactsOption": "Importar como contatos"
       },
       "settings": {
         "title": "Hudu",
@@ -1769,6 +1771,117 @@
             "completed": "Concluída",
             "error": "Erro"
           }
+        }
+      },
+      "contactSync": {
+        "title": "Sincronização de contatos",
+        "description": "Sincronize os ativos People do Hudu com os contatos do AlgaPSA. Contatos que pertencem à sincronização do Entra nunca recebem alterações de campos do Hudu.",
+        "loading": "Carregando as configurações de sincronização de contatos...",
+        "directionLabel": "Direção",
+        "layoutLabel": "Layout People",
+        "layoutDefault": "Usar os layouts marcados como “Importar como contatos”",
+        "deactivationLabel": "Desativações",
+        "winnerLabel": "Quando os dois lados mudaram",
+        "fieldMapLabel": "Mapeamento de campos",
+        "fieldMapHint": "Digite o rótulo do campo do Hudu exatamente como aparece no layout.",
+        "fieldPlaceholder": "Rótulo do campo do Hudu",
+        "conflictBadge": "Conflito",
+        "staleBadge": "Desatualizado",
+        "syncedBadge": "Sincronizado",
+        "direction": {
+          "pull": "Do Hudu para o AlgaPSA",
+          "push": "Do AlgaPSA para o Hudu",
+          "twoWay": "Bidirecional"
+        },
+        "deactivation": {
+          "mirror": "Espelhar as desativações",
+          "ignore": "Manter os registros ativos"
+        },
+        "winner": {
+          "alga": "O AlgaPSA vence",
+          "hudu": "O Hudu vence"
+        },
+        "fields": {
+          "email": "Email",
+          "phone": "Telefone",
+          "role": "Papel",
+          "notes": "Notas"
+        },
+        "buttons": {
+          "suggest": "Sugerir a partir do layout",
+          "suggesting": "Sugerindo...",
+          "save": "Salvar sincronização de contatos",
+          "saving": "Salvando...",
+          "run": "Sincronizar contatos agora",
+          "running": "Sincronizando...",
+          "clear": "Desvincular"
+        },
+        "table": {
+          "contact": "Contato",
+          "huduPerson": "Pessoa do Hudu",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Configurações de sincronização de contatos salvas.",
+          "suggested": "Mapeamento de campos sugerido a partir do layout do Hudu.",
+          "ran": "{{created}} contatos criados · {{updated}} atualizados · {{pushed}} enviados ao Hudu · {{conflicts}} conflitos · {{failed}} com falha",
+          "ranDisabled": "Nada a sincronizar: ative primeiro a sincronização de contatos e indique um layout People."
+        },
+        "errors": {
+          "load": "Não foi possível carregar as configurações de sincronização de contatos do Hudu.",
+          "save": "Não foi possível salvar as configurações de sincronização de contatos do Hudu.",
+          "suggest": "Não foi possível ler os campos do layout do Hudu.",
+          "run": "Não foi possível executar a sincronização de contatos do Hudu.",
+          "clear": "Não foi possível remover o vínculo do contato do Hudu.",
+          "noLayout": "Escolha primeiro um layout People do Hudu."
+        }
+      },
+      "kbSync": {
+        "title": "Sincronização da base de conhecimento",
+        "description": "Sincronize os artigos do Hudu com os documentos do aplicativo. As imagens hospedadas no Hudu permanecem como links e os blocos que o Hudu não consegue representar são reduzidos a texto no envio.",
+        "loading": "Carregando as configurações da base de conhecimento...",
+        "directionLabel": "Direção",
+        "winnerLabel": "Quando os dois lados mudaram",
+        "includeCentralLabel": "Incluir a base de conhecimento central",
+        "includeCentralHint": "Também sincroniza os artigos do Hudu que não pertencem a nenhuma empresa, como documentos de todo o tenant.",
+        "includeDraftsLabel": "Incluir rascunhos",
+        "includeDraftsHint": "Também traz os rascunhos de artigos do Hudu. Eles chegam como documentos comuns.",
+        "pushUnmappedLabel": "Enviar novos documentos",
+        "pushUnmappedHint": "Cria artigos no Hudu para os documentos da pasta Hudu KB que ainda não estão vinculados.",
+        "conflictBadge": "Conflito",
+        "staleBadge": "Desatualizado",
+        "syncedBadge": "Sincronizado",
+        "direction": {
+          "pull": "Do Hudu para o AlgaPSA",
+          "push": "Do AlgaPSA para o Hudu",
+          "twoWay": "Bidirecional"
+        },
+        "winner": {
+          "alga": "O AlgaPSA vence",
+          "hudu": "O Hudu vence"
+        },
+        "buttons": {
+          "save": "Salvar sincronização da base de conhecimento",
+          "saving": "Salvando...",
+          "run": "Sincronizar a base de conhecimento agora",
+          "running": "Sincronizando...",
+          "clear": "Desvincular"
+        },
+        "table": {
+          "document": "Documento",
+          "article": "Artigo do Hudu",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Configurações da base de conhecimento salvas.",
+          "ran": "{{created}} documentos criados · {{updated}} atualizados · {{pushed}} enviados ao Hudu · {{conflicts}} conflitos · {{failed}} com falha",
+          "ranDisabled": "Nada a sincronizar: ative primeiro a sincronização da base de conhecimento."
+        },
+        "errors": {
+          "load": "Não foi possível carregar as configurações da base de conhecimento do Hudu.",
+          "save": "Não foi possível salvar as configurações da base de conhecimento do Hudu.",
+          "run": "Não foi possível executar a sincronização da base de conhecimento do Hudu.",
+          "clear": "Não foi possível remover o vínculo do artigo do Hudu."
         }
       }
     },

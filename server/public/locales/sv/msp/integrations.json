@@ -1585,7 +1585,8 @@
         "unmapped": "Inte mappad",
         "previous": "Föregående",
         "next": "Nästa",
-        "pageLabel": "Sida"
+        "pageLabel": "Sida",
+        "imported": "Importerad"
       },
       "mapping": {
         "title": "Företagsmappningar",
@@ -1692,7 +1693,8 @@
             "create": "Det gick inte att skapa en tillgångstyp från den här layouten.",
             "slugConflict": "En tillgångstyp med det här namnet finns redan. Välj den i listan i stället."
           }
-        }
+        },
+        "contactsOption": "Importera som kontakter"
       },
       "settings": {
         "title": "Hudu",
@@ -1769,6 +1771,117 @@
             "completed": "Slutförd",
             "error": "Fel"
           }
+        }
+      },
+      "contactSync": {
+        "title": "Kontaktsynkronisering",
+        "description": "Synkronisera Hudus People-tillgångar med kontakterna i AlgaPSA. Kontakter som ägs av Entra-synkroniseringen tar aldrig emot fältändringar från Hudu.",
+        "loading": "Läser in inställningarna för kontaktsynkronisering...",
+        "directionLabel": "Riktning",
+        "layoutLabel": "People-layout",
+        "layoutDefault": "Använd layouter märkta ”Importera som kontakter”",
+        "deactivationLabel": "Inaktiveringar",
+        "winnerLabel": "När båda sidor har ändrats",
+        "fieldMapLabel": "Fältmappning",
+        "fieldMapHint": "Ange Hudus fältetikett exakt som den står i layouten.",
+        "fieldPlaceholder": "Hudus fältetikett",
+        "conflictBadge": "Konflikt",
+        "staleBadge": "Föråldrad",
+        "syncedBadge": "Synkroniserad",
+        "direction": {
+          "pull": "Från Hudu till AlgaPSA",
+          "push": "Från AlgaPSA till Hudu",
+          "twoWay": "Tvåvägs"
+        },
+        "deactivation": {
+          "mirror": "Spegla inaktiveringar",
+          "ignore": "Låt posterna vara aktiva"
+        },
+        "winner": {
+          "alga": "AlgaPSA vinner",
+          "hudu": "Hudu vinner"
+        },
+        "fields": {
+          "email": "E-post",
+          "phone": "Telefon",
+          "role": "Roll",
+          "notes": "Anteckningar"
+        },
+        "buttons": {
+          "suggest": "Föreslå utifrån layouten",
+          "suggesting": "Föreslår...",
+          "save": "Spara kontaktsynkroniseringen",
+          "saving": "Sparar...",
+          "run": "Synkronisera kontakter nu",
+          "running": "Synkroniserar...",
+          "clear": "Koppla bort"
+        },
+        "table": {
+          "contact": "Kontakt",
+          "huduPerson": "Person i Hudu",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Inställningarna för kontaktsynkronisering har sparats.",
+          "suggested": "Fältmappning föreslagen utifrån Hudu-layouten.",
+          "ran": "{{created}} kontakter skapade · {{updated}} uppdaterade · {{pushed}} skickade till Hudu · {{conflicts}} konflikter · {{failed}} misslyckade",
+          "ranDisabled": "Inget att synkronisera: aktivera kontaktsynkroniseringen och ange en People-layout först."
+        },
+        "errors": {
+          "load": "Inställningarna för Hudus kontaktsynkronisering kunde inte läsas in.",
+          "save": "Inställningarna för Hudus kontaktsynkronisering kunde inte sparas.",
+          "suggest": "Fälten i Hudu-layouten kunde inte läsas.",
+          "run": "Hudus kontaktsynkronisering kunde inte köras.",
+          "clear": "Kopplingen till Hudu-kontakten kunde inte tas bort.",
+          "noLayout": "Välj en People-layout i Hudu först."
+        }
+      },
+      "kbSync": {
+        "title": "Synkronisering av kunskapsbasen",
+        "description": "Synkronisera Hudu-artiklar med dokument i appen. Bilder som ligger hos Hudu förblir länkar, och block som Hudu inte kan återge plattas till text när de skickas.",
+        "loading": "Läser in inställningarna för kunskapsbasen...",
+        "directionLabel": "Riktning",
+        "winnerLabel": "När båda sidor har ändrats",
+        "includeCentralLabel": "Ta med den centrala kunskapsbasen",
+        "includeCentralHint": "Synkroniserar även Hudu-artiklar som inte hör till något företag, som dokument för hela organisationen.",
+        "includeDraftsLabel": "Ta med utkast",
+        "includeDraftsHint": "Hämtar även artikelutkast från Hudu. De kommer in som vanliga dokument.",
+        "pushUnmappedLabel": "Skicka nya dokument",
+        "pushUnmappedHint": "Skapar Hudu-artiklar för dokument i mappen Hudu KB som ännu inte är kopplade.",
+        "conflictBadge": "Konflikt",
+        "staleBadge": "Föråldrad",
+        "syncedBadge": "Synkroniserad",
+        "direction": {
+          "pull": "Från Hudu till AlgaPSA",
+          "push": "Från AlgaPSA till Hudu",
+          "twoWay": "Tvåvägs"
+        },
+        "winner": {
+          "alga": "AlgaPSA vinner",
+          "hudu": "Hudu vinner"
+        },
+        "buttons": {
+          "save": "Spara synkroniseringen av kunskapsbasen",
+          "saving": "Sparar...",
+          "run": "Synkronisera kunskapsbasen nu",
+          "running": "Synkroniserar...",
+          "clear": "Koppla bort"
+        },
+        "table": {
+          "document": "Dokument",
+          "article": "Hudu-artikel",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Inställningarna för kunskapsbasen har sparats.",
+          "ran": "{{created}} dokument skapade · {{updated}} uppdaterade · {{pushed}} skickade till Hudu · {{conflicts}} konflikter · {{failed}} misslyckade",
+          "ranDisabled": "Inget att synkronisera: aktivera synkroniseringen av kunskapsbasen först."
+        },
+        "errors": {
+          "load": "Inställningarna för Hudus kunskapsbas kunde inte läsas in.",
+          "save": "Inställningarna för Hudus kunskapsbas kunde inte sparas.",
+          "run": "Synkroniseringen av Hudus kunskapsbas kunde inte köras.",
+          "clear": "Kopplingen till Hudu-artikeln kunde inte tas bort."
         }
       }
     },

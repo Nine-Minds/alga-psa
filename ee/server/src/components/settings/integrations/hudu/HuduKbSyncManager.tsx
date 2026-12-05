@@ -1,0 +1,408 @@
+'use client';
+
+/**
+ * Hudu knowledge-base sync settings card (Phase 3).
+ *
+ * Direction selector, the central-KB / drafts / push-unmapped scope toggles,
+ * the conflict-winner policy, a run-now button with the run summary, and the
+ * article↔document link table with stale/conflict indicators.
+ */
+
+import React, { useCallback, useEffect, useState, useTransition } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Button } from '@alga-psa/ui/components/Button';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Badge } from '@alga-psa/ui/components/Badge';
+import { Switch } from '@alga-psa/ui/components/Switch';
+import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { BookOpen, ExternalLink, RefreshCw, Save } from 'lucide-react';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import {
+  clearHuduKbMapping,
+  getHuduKbSync,
+  listHuduKbMappings,
+  setHuduKbSync,
+  syncAllHuduKb,
+} from '../../../../lib/actions/integrations/huduKbSyncActions';
+import type {
+  HuduKbMappingView,
+  HuduKbSyncActionResult,
+} from '../../../../lib/actions/integrations/huduKbSyncActions';
+// Pure constants from the client-safe module (never ./syncSettings, which pulls
+// huduIntegrationRepository -> @alga-psa/db into the browser bundle).
+import { DEFAULT_HUDU_KB_SYNC } from '../../../../lib/integrations/hudu/kbSyncConfig';
+import type { HuduKbSyncSettings } from '../../../../lib/integrations/hudu/kbSyncConfig';
+
+// The EE tsconfig is non-strict, so `!result.success` alone does not narrow.
+function isFailure<T>(
+  result: HuduKbSyncActionResult<T>
+): result is Extract<HuduKbSyncActionResult<T>, { success: false }> {
+  return !result.success;
+}
+
+export default function HuduKbSyncManager() {
+  const { t } = useTranslation('msp/integrations');
+
+  const [settings, setSettings] = useState<HuduKbSyncSettings>(DEFAULT_HUDU_KB_SYNC);
+  const [mappings, setMappings] = useState<HuduKbMappingView[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [isSaving, startSaving] = useTransition();
+  const [isRunning, startRunning] = useTransition();
+  const busy = isSaving || isRunning;
+
+  const directionOptions = [
+    {
+      value: 'pull',
+      label: t('integrations.hudu.kbSync.direction.pull', { defaultValue: 'Hudu to AlgaPSA' }),
+    },
+    {
+      value: 'push',
+      label: t('integrations.hudu.kbSync.direction.push', { defaultValue: 'AlgaPSA to Hudu' }),
+    },
+    {
+      value: 'two_way',
+      label: t('integrations.hudu.kbSync.direction.twoWay', { defaultValue: 'Two-way' }),
+    },
+  ];
+
+  const winnerOptions = [
+    { value: 'alga', label: t('integrations.hudu.kbSync.winner.alga', { defaultValue: 'AlgaPSA wins' }) },
+    { value: 'hudu', label: t('integrations.hudu.kbSync.winner.hudu', { defaultValue: 'Hudu wins' }) },
+  ];
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const result = await getHuduKbSync();
+      if (isFailure(result)) {
+        setError(
+          result.error ||
+            t('integrations.hudu.kbSync.errors.load', {
+              defaultValue: 'Failed to load the Hudu knowledge base settings.',
+            })
+        );
+      } else {
+        setSettings(result.data.settings);
+      }
+      const mappingResult = await listHuduKbMappings();
+      if (!isFailure(mappingResult)) {
+        setMappings(mappingResult.data.mappings);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : t('integrations.hudu.kbSync.errors.load', {
+              defaultValue: 'Failed to load the Hudu knowledge base settings.',
+            })
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleSave = () => {
+    startSaving(async () => {
+      setError(null);
+      setSuccessMessage(null);
+      const result = await setHuduKbSync(settings);
+      if (isFailure(result)) {
+        setError(
+          result.error ||
+            t('integrations.hudu.kbSync.errors.save', {
+              defaultValue: 'Failed to save the Hudu knowledge base settings.',
+            })
+        );
+        return;
+      }
+      setSettings(result.data.settings);
+      setSuccessMessage(
+        t('integrations.hudu.kbSync.success.saved', { defaultValue: 'Knowledge base settings saved.' })
+      );
+    });
+  };
+
+  const handleRun = () => {
+    startRunning(async () => {
+      setError(null);
+      setSuccessMessage(null);
+      const result = await syncAllHuduKb();
+      if (isFailure(result)) {
+        setError(
+          result.error ||
+            t('integrations.hudu.kbSync.errors.run', {
+              defaultValue: 'Failed to run the Hudu knowledge base sync.',
+            })
+        );
+        return;
+      }
+      const counts = result.data.kb;
+      setSuccessMessage(
+        counts
+          ? t('integrations.hudu.kbSync.success.ran', {
+              defaultValue:
+                '{{created}} documents created · {{updated}} updated · {{pushed}} sent to Hudu · {{conflicts}} conflicts · {{failed}} failed',
+              created: counts.created,
+              updated: counts.updated,
+              pushed: counts.pushedCreated + counts.pushedUpdated,
+              conflicts: counts.conflicts,
+              failed: counts.failed,
+            })
+          : t('integrations.hudu.kbSync.success.ranDisabled', {
+              defaultValue: 'Nothing to sync: enable the knowledge base sync first.',
+            })
+      );
+      await load();
+    });
+  };
+
+  const handleClear = (mappingId: string) => {
+    startSaving(async () => {
+      setError(null);
+      const result = await clearHuduKbMapping({ mappingId });
+      if (isFailure(result)) {
+        setError(
+          result.error ||
+            t('integrations.hudu.kbSync.errors.clear', {
+              defaultValue: 'Failed to clear the Hudu article link.',
+            })
+        );
+        return;
+      }
+      setMappings((prev) => prev.filter((mapping) => mapping.mapping_id !== mappingId));
+    });
+  };
+
+  if (isLoading) {
+    return (
+      <Card id="hudu-kb-sync-manager">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <BookOpen className="h-5 w-5" />
+            {t('integrations.hudu.kbSync.title', { defaultValue: 'Knowledge base sync' })}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-center py-8 text-muted-foreground">
+            {t('integrations.hudu.kbSync.loading', { defaultValue: 'Loading knowledge base settings...' })}
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const toggleRows: Array<{ id: string; key: keyof HuduKbSyncSettings; label: string; hint: string }> = [
+    {
+      id: 'hudu-kb-include-central',
+      key: 'include_central',
+      label: t('integrations.hudu.kbSync.includeCentralLabel', { defaultValue: 'Include the central KB' }),
+      hint: t('integrations.hudu.kbSync.includeCentralHint', {
+        defaultValue: 'Also sync Hudu articles that belong to no company, as tenant-level documents.',
+      }),
+    },
+    {
+      id: 'hudu-kb-include-drafts',
+      key: 'include_drafts',
+      label: t('integrations.hudu.kbSync.includeDraftsLabel', { defaultValue: 'Include drafts' }),
+      hint: t('integrations.hudu.kbSync.includeDraftsHint', {
+        defaultValue: 'Pull Hudu draft articles too. They arrive as ordinary documents.',
+      }),
+    },
+    {
+      id: 'hudu-kb-push-unmapped',
+      key: 'push_unmapped',
+      label: t('integrations.hudu.kbSync.pushUnmappedLabel', { defaultValue: 'Push new documents' }),
+      hint: t('integrations.hudu.kbSync.pushUnmappedHint', {
+        defaultValue: 'Create Hudu articles for documents in the Hudu KB folder that are not linked yet.',
+      }),
+    },
+  ];
+
+  return (
+    <Card id="hudu-kb-sync-manager">
+      <CardHeader>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <BookOpen className="h-5 w-5" />
+              {t('integrations.hudu.kbSync.title', { defaultValue: 'Knowledge base sync' })}
+            </CardTitle>
+            <CardDescription>
+              {t('integrations.hudu.kbSync.description', {
+                defaultValue:
+                  'Sync Hudu articles with in-app documents. Hudu-hosted images stay as links, and blocks Hudu cannot represent are flattened to text when pushing.',
+              })}
+            </CardDescription>
+          </div>
+          <Switch
+            id="hudu-kb-sync-enabled"
+            checked={settings.enabled}
+            onCheckedChange={(enabled) => setSettings((prev) => ({ ...prev, enabled }))}
+            disabled={busy}
+          />
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {successMessage && (
+          <Alert id="hudu-kb-sync-success" variant="success">
+            <AlertDescription>{successMessage}</AlertDescription>
+          </Alert>
+        )}
+        {error && (
+          <Alert id="hudu-kb-sync-error" variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1">
+            <p className="text-sm font-medium">
+              {t('integrations.hudu.kbSync.directionLabel', { defaultValue: 'Direction' })}
+            </p>
+            <CustomSelect
+              id="hudu-kb-sync-direction"
+              options={directionOptions}
+              value={settings.direction}
+              onValueChange={(value) =>
+                setSettings((prev) => ({ ...prev, direction: value as HuduKbSyncSettings['direction'] }))
+              }
+              disabled={busy}
+              className="w-full"
+            />
+          </div>
+          <div className="space-y-1">
+            <p className="text-sm font-medium">
+              {t('integrations.hudu.kbSync.winnerLabel', { defaultValue: 'When both sides changed' })}
+            </p>
+            <CustomSelect
+              id="hudu-kb-sync-winner"
+              options={winnerOptions}
+              value={settings.conflict_winner}
+              onValueChange={(value) =>
+                setSettings((prev) => ({
+                  ...prev,
+                  conflict_winner: value as HuduKbSyncSettings['conflict_winner'],
+                }))
+              }
+              disabled={busy || settings.direction !== 'two_way'}
+              className="w-full"
+            />
+          </div>
+        </div>
+
+        {toggleRows.map((row) => (
+          <div key={row.id} className="flex items-center justify-between gap-4 rounded-md border p-3">
+            <div>
+              <p className="text-sm font-medium">{row.label}</p>
+              <p className="text-xs text-muted-foreground">{row.hint}</p>
+            </div>
+            <Switch
+              id={row.id}
+              checked={settings[row.key] === true}
+              onCheckedChange={(checked) => setSettings((prev) => ({ ...prev, [row.key]: checked }))}
+              disabled={busy}
+            />
+          </div>
+        ))}
+
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+          <Button id="hudu-kb-sync-run-btn" size="sm" variant="outline" onClick={handleRun} disabled={busy}>
+            <RefreshCw className={`mr-2 h-4 w-4 ${isRunning ? 'animate-spin' : ''}`} />
+            {isRunning
+              ? t('integrations.hudu.kbSync.buttons.running', { defaultValue: 'Syncing...' })
+              : t('integrations.hudu.kbSync.buttons.run', { defaultValue: 'Sync knowledge base now' })}
+          </Button>
+          <Button id="hudu-kb-sync-save-btn" size="sm" onClick={handleSave} disabled={busy}>
+            <Save className="mr-2 h-4 w-4" />
+            {isSaving
+              ? t('integrations.hudu.kbSync.buttons.saving', { defaultValue: 'Saving...' })
+              : t('integrations.hudu.kbSync.buttons.save', { defaultValue: 'Save knowledge base sync' })}
+          </Button>
+        </div>
+
+        {mappings.length > 0 && (
+          <div className="rounded-lg border">
+            <table id="hudu-kb-mappings-table" className="w-full text-sm">
+              <thead>
+                <tr className="border-b bg-muted/50 text-left">
+                  <th className="px-4 py-2 font-medium">
+                    {t('integrations.hudu.kbSync.table.document', { defaultValue: 'Document' })}
+                  </th>
+                  <th className="px-4 py-2 font-medium">
+                    {t('integrations.hudu.kbSync.table.article', { defaultValue: 'Hudu article' })}
+                  </th>
+                  <th className="px-4 py-2 font-medium">
+                    {t('integrations.hudu.kbSync.table.status', { defaultValue: 'Status' })}
+                  </th>
+                  <th className="px-4 py-2" />
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {mappings.map((mapping) => (
+                  <tr key={mapping.mapping_id} id={`hudu-kb-mapping-${mapping.mapping_id}`}>
+                    <td className="px-4 py-2 font-medium">
+                      {mapping.document_name ?? mapping.document_id}
+                    </td>
+                    <td className="px-4 py-2">
+                      {mapping.url ? (
+                        <a
+                          id={`hudu-kb-mapping-link-${mapping.mapping_id}`}
+                          href={mapping.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[rgb(var(--color-primary-600))] hover:underline"
+                        >
+                          {mapping.hudu_article_name ?? mapping.hudu_article_id}
+                          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                        </a>
+                      ) : (
+                        <span>{mapping.hudu_article_name ?? mapping.hudu_article_id}</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2">
+                      <div className="flex flex-wrap gap-1">
+                        {mapping.conflict && (
+                          <Badge id={`hudu-kb-conflict-${mapping.mapping_id}`} variant="warning">
+                            {t('integrations.hudu.kbSync.conflictBadge', { defaultValue: 'Conflict' })}
+                          </Badge>
+                        )}
+                        {mapping.stale && (
+                          <Badge id={`hudu-kb-stale-${mapping.mapping_id}`} variant="secondary">
+                            {t('integrations.hudu.kbSync.staleBadge', { defaultValue: 'Stale' })}
+                          </Badge>
+                        )}
+                        {!mapping.conflict && !mapping.stale && (
+                          <Badge id={`hudu-kb-synced-${mapping.mapping_id}`} variant="success">
+                            {t('integrations.hudu.kbSync.syncedBadge', { defaultValue: 'Synced' })}
+                          </Badge>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-2 text-right">
+                      <Button
+                        id={`hudu-kb-clear-${mapping.mapping_id}`}
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleClear(mapping.mapping_id)}
+                        disabled={busy}
+                      >
+                        {t('integrations.hudu.kbSync.buttons.clear', { defaultValue: 'Unlink' })}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

@@ -18,6 +18,8 @@ import type { HuduActionResult, HuduConnectionStatusData } from '../../../lib/ac
 import type { HuduErrorKind } from '../../../lib/integrations/hudu/huduClient';
 import HuduCompanyMappingManager from './hudu/HuduCompanyMappingManager';
 import HuduAssetLayoutMapManager from './hudu/HuduAssetLayoutMapManager';
+import HuduContactSyncManager from './hudu/HuduContactSyncManager';
+import HuduKbSyncManager from './hudu/HuduKbSyncManager';
 import HuduSyncAutomationManager from './hudu/HuduSyncAutomationManager';
 
 type ConnectionBadgeState = 'not_connected' | 'connected' | 'error';
@@ -408,6 +410,20 @@ export default function HuduIntegrationSettings() {
     {isConnected && (
       <div className="mt-6">
         <HuduAssetLayoutMapManager />
+      </div>
+    )}
+
+    {/* Contacts <-> Hudu People assets (Phase 3) - shown when connected */}
+    {isConnected && (
+      <div className="mt-6">
+        <HuduContactSyncManager />
+      </div>
+    )}
+
+    {/* Knowledge base <-> Hudu articles (Phase 3) - shown when connected */}
+    {isConnected && (
+      <div className="mt-6">
+        <HuduKbSyncManager />
       </div>
     )}
 

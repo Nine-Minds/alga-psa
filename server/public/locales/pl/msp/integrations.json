@@ -1593,7 +1593,8 @@
         "unmapped": "Niezmapowany",
         "previous": "Poprzednia",
         "next": "Następna",
-        "pageLabel": "Strona"
+        "pageLabel": "Strona",
+        "imported": "Zaimportowane"
       },
       "mapping": {
         "title": "Mapowania firm",
@@ -1700,7 +1701,8 @@
             "create": "Nie udało się utworzyć typu zasobu z tego układu.",
             "slugConflict": "Typ zasobu o tej nazwie już istnieje. Wybierz go z listy."
           }
-        }
+        },
+        "contactsOption": "Importuj jako kontakty"
       },
       "settings": {
         "title": "Hudu",
@@ -1777,6 +1779,117 @@
             "completed": "Zakończono",
             "error": "Błąd"
           }
+        }
+      },
+      "contactSync": {
+        "title": "Synchronizacja kontaktów",
+        "description": "Synchronizuj zasoby People z Hudu z kontaktami w AlgaPSA. Kontakty należące do synchronizacji Entra nigdy nie przyjmują zmian pól z Hudu.",
+        "loading": "Wczytywanie ustawień synchronizacji kontaktów...",
+        "directionLabel": "Kierunek",
+        "layoutLabel": "Układ People",
+        "layoutDefault": "Użyj układów oznaczonych „Importuj jako kontakty”",
+        "deactivationLabel": "Dezaktywacje",
+        "winnerLabel": "Gdy obie strony się zmieniły",
+        "fieldMapLabel": "Mapowanie pól",
+        "fieldMapHint": "Wpisz etykietę pola Hudu dokładnie tak, jak widnieje w układzie.",
+        "fieldPlaceholder": "Etykieta pola Hudu",
+        "conflictBadge": "Konflikt",
+        "staleBadge": "Nieaktualne",
+        "syncedBadge": "Zsynchronizowane",
+        "direction": {
+          "pull": "Z Hudu do AlgaPSA",
+          "push": "Z AlgaPSA do Hudu",
+          "twoWay": "Dwukierunkowo"
+        },
+        "deactivation": {
+          "mirror": "Odzwierciedlaj dezaktywacje",
+          "ignore": "Pozostaw rekordy aktywne"
+        },
+        "winner": {
+          "alga": "Wygrywa AlgaPSA",
+          "hudu": "Wygrywa Hudu"
+        },
+        "fields": {
+          "email": "E-mail",
+          "phone": "Telefon",
+          "role": "Rola",
+          "notes": "Notatki"
+        },
+        "buttons": {
+          "suggest": "Zaproponuj z układu",
+          "suggesting": "Proponowanie...",
+          "save": "Zapisz synchronizację kontaktów",
+          "saving": "Zapisywanie...",
+          "run": "Synchronizuj kontakty teraz",
+          "running": "Synchronizowanie...",
+          "clear": "Odłącz"
+        },
+        "table": {
+          "contact": "Kontakt",
+          "huduPerson": "Osoba w Hudu",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Ustawienia synchronizacji kontaktów zapisane.",
+          "suggested": "Mapowanie pól zaproponowane na podstawie układu Hudu.",
+          "ran": "Utworzono {{created}} kontaktów · zaktualizowano {{updated}} · wysłano do Hudu {{pushed}} · konflikty: {{conflicts}} · niepowodzenia: {{failed}}",
+          "ranDisabled": "Brak danych do synchronizacji: najpierw włącz synchronizację kontaktów i wskaż układ People."
+        },
+        "errors": {
+          "load": "Nie udało się wczytać ustawień synchronizacji kontaktów Hudu.",
+          "save": "Nie udało się zapisać ustawień synchronizacji kontaktów Hudu.",
+          "suggest": "Nie udało się odczytać pól układu Hudu.",
+          "run": "Nie udało się uruchomić synchronizacji kontaktów Hudu.",
+          "clear": "Nie udało się usunąć powiązania kontaktu Hudu.",
+          "noLayout": "Najpierw wybierz układ People w Hudu."
+        }
+      },
+      "kbSync": {
+        "title": "Synchronizacja bazy wiedzy",
+        "description": "Synchronizuj artykuły Hudu z dokumentami w aplikacji. Obrazy hostowane w Hudu pozostają odnośnikami, a bloki, których Hudu nie potrafi odwzorować, są przy wysyłaniu spłaszczane do tekstu.",
+        "loading": "Wczytywanie ustawień bazy wiedzy...",
+        "directionLabel": "Kierunek",
+        "winnerLabel": "Gdy obie strony się zmieniły",
+        "includeCentralLabel": "Uwzględnij centralną bazę wiedzy",
+        "includeCentralHint": "Synchronizuje także artykuły Hudu, które nie należą do żadnej firmy, jako dokumenty na poziomie organizacji.",
+        "includeDraftsLabel": "Uwzględnij szkice",
+        "includeDraftsHint": "Pobiera także szkice artykułów z Hudu. Pojawiają się jako zwykłe dokumenty.",
+        "pushUnmappedLabel": "Wysyłaj nowe dokumenty",
+        "pushUnmappedHint": "Tworzy artykuły Hudu dla dokumentów w folderze Hudu KB, które nie są jeszcze powiązane.",
+        "conflictBadge": "Konflikt",
+        "staleBadge": "Nieaktualne",
+        "syncedBadge": "Zsynchronizowane",
+        "direction": {
+          "pull": "Z Hudu do AlgaPSA",
+          "push": "Z AlgaPSA do Hudu",
+          "twoWay": "Dwukierunkowo"
+        },
+        "winner": {
+          "alga": "Wygrywa AlgaPSA",
+          "hudu": "Wygrywa Hudu"
+        },
+        "buttons": {
+          "save": "Zapisz synchronizację bazy wiedzy",
+          "saving": "Zapisywanie...",
+          "run": "Synchronizuj bazę wiedzy teraz",
+          "running": "Synchronizowanie...",
+          "clear": "Odłącz"
+        },
+        "table": {
+          "document": "Dokument",
+          "article": "Artykuł Hudu",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Ustawienia bazy wiedzy zapisane.",
+          "ran": "Utworzono {{created}} dokumentów · zaktualizowano {{updated}} · wysłano do Hudu {{pushed}} · konflikty: {{conflicts}} · niepowodzenia: {{failed}}",
+          "ranDisabled": "Brak danych do synchronizacji: najpierw włącz synchronizację bazy wiedzy."
+        },
+        "errors": {
+          "load": "Nie udało się wczytać ustawień bazy wiedzy Hudu.",
+          "save": "Nie udało się zapisać ustawień bazy wiedzy Hudu.",
+          "run": "Nie udało się uruchomić synchronizacji bazy wiedzy Hudu.",
+          "clear": "Nie udało się usunąć powiązania artykułu Hudu."
         }
       }
     },

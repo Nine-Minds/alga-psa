@@ -1585,7 +1585,8 @@
         "unmapped": "Non mappé",
         "previous": "Précédent",
         "next": "Suivant",
-        "pageLabel": "Page"
+        "pageLabel": "Page",
+        "imported": "Importé"
       },
       "mapping": {
         "title": "Mappages d'entreprises",
@@ -1692,7 +1693,8 @@
             "create": "Échec de la création d'un type d'actif à partir de ce modèle.",
             "slugConflict": "Un type d'actif portant ce nom existe déjà. Sélectionnez-le plutôt dans la liste."
           }
-        }
+        },
+        "contactsOption": "Importer comme contacts"
       },
       "settings": {
         "title": "Hudu",
@@ -1769,6 +1771,117 @@
             "completed": "Terminée",
             "error": "Erreur"
           }
+        }
+      },
+      "contactSync": {
+        "title": "Synchronisation des contacts",
+        "description": "Synchronisez les actifs People de Hudu avec les contacts AlgaPSA. Les contacts gérés par la synchronisation Entra ne reçoivent jamais de modifications de champs depuis Hudu.",
+        "loading": "Chargement des paramètres de synchronisation des contacts...",
+        "directionLabel": "Direction",
+        "layoutLabel": "Modèle People",
+        "layoutDefault": "Utiliser les modèles marqués « Importer comme contacts »",
+        "deactivationLabel": "Désactivations",
+        "winnerLabel": "Quand les deux côtés ont changé",
+        "fieldMapLabel": "Correspondance des champs",
+        "fieldMapHint": "Saisissez le libellé du champ Hudu exactement tel qu’il apparaît sur le modèle.",
+        "fieldPlaceholder": "Libellé du champ Hudu",
+        "conflictBadge": "Conflit",
+        "staleBadge": "Obsolète",
+        "syncedBadge": "Synchronisé",
+        "direction": {
+          "pull": "De Hudu vers AlgaPSA",
+          "push": "D’AlgaPSA vers Hudu",
+          "twoWay": "Bidirectionnel"
+        },
+        "deactivation": {
+          "mirror": "Répercuter les désactivations",
+          "ignore": "Laisser les enregistrements actifs"
+        },
+        "winner": {
+          "alga": "AlgaPSA l’emporte",
+          "hudu": "Hudu l’emporte"
+        },
+        "fields": {
+          "email": "E-mail",
+          "phone": "Téléphone",
+          "role": "Rôle",
+          "notes": "Notes"
+        },
+        "buttons": {
+          "suggest": "Proposer depuis le modèle",
+          "suggesting": "Proposition en cours...",
+          "save": "Enregistrer la synchronisation des contacts",
+          "saving": "Enregistrement...",
+          "run": "Synchroniser les contacts maintenant",
+          "running": "Synchronisation...",
+          "clear": "Dissocier"
+        },
+        "table": {
+          "contact": "Contact",
+          "huduPerson": "Personne Hudu",
+          "status": "Statut"
+        },
+        "success": {
+          "saved": "Paramètres de synchronisation des contacts enregistrés.",
+          "suggested": "Correspondance des champs proposée à partir du modèle Hudu.",
+          "ran": "{{created}} contacts créés · {{updated}} mis à jour · {{pushed}} envoyés vers Hudu · {{conflicts}} conflits · {{failed}} en échec",
+          "ranDisabled": "Rien à synchroniser : activez d’abord la synchronisation des contacts et désignez un modèle People."
+        },
+        "errors": {
+          "load": "Impossible de charger les paramètres de synchronisation des contacts Hudu.",
+          "save": "Impossible d’enregistrer les paramètres de synchronisation des contacts Hudu.",
+          "suggest": "Impossible de lire les champs du modèle Hudu.",
+          "run": "Impossible d’exécuter la synchronisation des contacts Hudu.",
+          "clear": "Impossible de dissocier le contact Hudu.",
+          "noLayout": "Choisissez d’abord un modèle People de Hudu."
+        }
+      },
+      "kbSync": {
+        "title": "Synchronisation de la base de connaissances",
+        "description": "Synchronisez les articles Hudu avec les documents de l’application. Les images hébergées par Hudu restent des liens et les blocs que Hudu ne sait pas représenter sont réduits à du texte lors de l’envoi.",
+        "loading": "Chargement des paramètres de la base de connaissances...",
+        "directionLabel": "Direction",
+        "winnerLabel": "Quand les deux côtés ont changé",
+        "includeCentralLabel": "Inclure la base de connaissances centrale",
+        "includeCentralHint": "Synchronise aussi les articles Hudu qui n’appartiennent à aucune société, comme documents de toute l’organisation.",
+        "includeDraftsLabel": "Inclure les brouillons",
+        "includeDraftsHint": "Récupère aussi les brouillons d’articles Hudu. Ils arrivent comme des documents ordinaires.",
+        "pushUnmappedLabel": "Envoyer les nouveaux documents",
+        "pushUnmappedHint": "Crée des articles Hudu pour les documents du dossier Hudu KB qui ne sont pas encore liés.",
+        "conflictBadge": "Conflit",
+        "staleBadge": "Obsolète",
+        "syncedBadge": "Synchronisé",
+        "direction": {
+          "pull": "De Hudu vers AlgaPSA",
+          "push": "D’AlgaPSA vers Hudu",
+          "twoWay": "Bidirectionnel"
+        },
+        "winner": {
+          "alga": "AlgaPSA l’emporte",
+          "hudu": "Hudu l’emporte"
+        },
+        "buttons": {
+          "save": "Enregistrer la synchronisation de la base de connaissances",
+          "saving": "Enregistrement...",
+          "run": "Synchroniser la base de connaissances maintenant",
+          "running": "Synchronisation...",
+          "clear": "Dissocier"
+        },
+        "table": {
+          "document": "Document",
+          "article": "Article Hudu",
+          "status": "Statut"
+        },
+        "success": {
+          "saved": "Paramètres de la base de connaissances enregistrés.",
+          "ran": "{{created}} documents créés · {{updated}} mis à jour · {{pushed}} envoyés vers Hudu · {{conflicts}} conflits · {{failed}} en échec",
+          "ranDisabled": "Rien à synchroniser : activez d’abord la synchronisation de la base de connaissances."
+        },
+        "errors": {
+          "load": "Impossible de charger les paramètres de la base de connaissances Hudu.",
+          "save": "Impossible d’enregistrer les paramètres de la base de connaissances Hudu.",
+          "run": "Impossible d’exécuter la synchronisation de la base de connaissances Hudu.",
+          "clear": "Impossible de dissocier l’article Hudu."
         }
       }
     },

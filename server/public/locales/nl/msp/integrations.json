@@ -1585,7 +1585,8 @@
         "unmapped": "Niet toegewezen",
         "previous": "Vorige",
         "next": "Volgende",
-        "pageLabel": "Pagina"
+        "pageLabel": "Pagina",
+        "imported": "Geïmporteerd"
       },
       "mapping": {
         "title": "Bedrijfstoewijzingen",
@@ -1692,7 +1693,8 @@
             "create": "Kan geen assettype aanmaken op basis van deze layout.",
             "slugConflict": "Er bestaat al een assettype met deze naam. Kies het in plaats daarvan uit de lijst."
           }
-        }
+        },
+        "contactsOption": "Importeren als contacten"
       },
       "settings": {
         "title": "Hudu",
@@ -1769,6 +1771,117 @@
             "completed": "Voltooid",
             "error": "Fout"
           }
+        }
+      },
+      "contactSync": {
+        "title": "Contactsynchronisatie",
+        "description": "Synchroniseer Hudu People-assets met AlgaPSA-contacten. Contacten die bij de Entra-synchronisatie horen nemen nooit veldwijzigingen uit Hudu over.",
+        "loading": "Instellingen voor contactsynchronisatie worden geladen...",
+        "directionLabel": "Richting",
+        "layoutLabel": "People-layout",
+        "layoutDefault": "Gebruik de layouts met „Importeren als contacten”",
+        "deactivationLabel": "Deactiveringen",
+        "winnerLabel": "Als beide kanten zijn gewijzigd",
+        "fieldMapLabel": "Veldtoewijzing",
+        "fieldMapHint": "Voer het Hudu-veldlabel exact in zoals het op de layout staat.",
+        "fieldPlaceholder": "Hudu-veldlabel",
+        "conflictBadge": "Conflict",
+        "staleBadge": "Verouderd",
+        "syncedBadge": "Gesynchroniseerd",
+        "direction": {
+          "pull": "Van Hudu naar AlgaPSA",
+          "push": "Van AlgaPSA naar Hudu",
+          "twoWay": "Tweerichting"
+        },
+        "deactivation": {
+          "mirror": "Deactiveringen overnemen",
+          "ignore": "Records actief laten"
+        },
+        "winner": {
+          "alga": "AlgaPSA wint",
+          "hudu": "Hudu wint"
+        },
+        "fields": {
+          "email": "E-mail",
+          "phone": "Telefoon",
+          "role": "Rol",
+          "notes": "Notities"
+        },
+        "buttons": {
+          "suggest": "Voorstellen op basis van layout",
+          "suggesting": "Voorstel wordt gemaakt...",
+          "save": "Contactsynchronisatie opslaan",
+          "saving": "Opslaan...",
+          "run": "Contacten nu synchroniseren",
+          "running": "Synchroniseren...",
+          "clear": "Ontkoppelen"
+        },
+        "table": {
+          "contact": "Contact",
+          "huduPerson": "Hudu-persoon",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Instellingen voor contactsynchronisatie opgeslagen.",
+          "suggested": "Veldtoewijzing voorgesteld op basis van de Hudu-layout.",
+          "ran": "{{created}} contacten aangemaakt · {{updated}} bijgewerkt · {{pushed}} naar Hudu gestuurd · {{conflicts}} conflicten · {{failed}} mislukt",
+          "ranDisabled": "Niets om te synchroniseren: schakel eerst de contactsynchronisatie in en wijs een People-layout aan."
+        },
+        "errors": {
+          "load": "De instellingen voor Hudu-contactsynchronisatie konden niet worden geladen.",
+          "save": "De instellingen voor Hudu-contactsynchronisatie konden niet worden opgeslagen.",
+          "suggest": "De velden van de Hudu-layout konden niet worden gelezen.",
+          "run": "De Hudu-contactsynchronisatie kon niet worden uitgevoerd.",
+          "clear": "De koppeling met het Hudu-contact kon niet worden verwijderd.",
+          "noLayout": "Kies eerst een Hudu People-layout."
+        }
+      },
+      "kbSync": {
+        "title": "Kennisbanksynchronisatie",
+        "description": "Synchroniseer Hudu-artikelen met documenten in de app. Afbeeldingen die bij Hudu staan blijven koppelingen en blokken die Hudu niet kan weergeven worden bij het versturen platgeslagen naar tekst.",
+        "loading": "Instellingen voor de kennisbank worden geladen...",
+        "directionLabel": "Richting",
+        "winnerLabel": "Als beide kanten zijn gewijzigd",
+        "includeCentralLabel": "Centrale kennisbank meenemen",
+        "includeCentralHint": "Synchroniseert ook Hudu-artikelen zonder bedrijf, als documenten op tenantniveau.",
+        "includeDraftsLabel": "Concepten meenemen",
+        "includeDraftsHint": "Haalt ook conceptartikelen uit Hudu op. Ze komen binnen als gewone documenten.",
+        "pushUnmappedLabel": "Nieuwe documenten versturen",
+        "pushUnmappedHint": "Maakt Hudu-artikelen voor documenten in de map Hudu KB die nog niet gekoppeld zijn.",
+        "conflictBadge": "Conflict",
+        "staleBadge": "Verouderd",
+        "syncedBadge": "Gesynchroniseerd",
+        "direction": {
+          "pull": "Van Hudu naar AlgaPSA",
+          "push": "Van AlgaPSA naar Hudu",
+          "twoWay": "Tweerichting"
+        },
+        "winner": {
+          "alga": "AlgaPSA wint",
+          "hudu": "Hudu wint"
+        },
+        "buttons": {
+          "save": "Kennisbanksynchronisatie opslaan",
+          "saving": "Opslaan...",
+          "run": "Kennisbank nu synchroniseren",
+          "running": "Synchroniseren...",
+          "clear": "Ontkoppelen"
+        },
+        "table": {
+          "document": "Document",
+          "article": "Hudu-artikel",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Instellingen voor de kennisbank opgeslagen.",
+          "ran": "{{created}} documenten aangemaakt · {{updated}} bijgewerkt · {{pushed}} naar Hudu gestuurd · {{conflicts}} conflicten · {{failed}} mislukt",
+          "ranDisabled": "Niets om te synchroniseren: schakel eerst de kennisbanksynchronisatie in."
+        },
+        "errors": {
+          "load": "De instellingen voor de Hudu-kennisbank konden niet worden geladen.",
+          "save": "De instellingen voor de Hudu-kennisbank konden niet worden opgeslagen.",
+          "run": "De Hudu-kennisbanksynchronisatie kon niet worden uitgevoerd.",
+          "clear": "De koppeling met het Hudu-artikel kon niet worden verwijderd."
         }
       }
     },

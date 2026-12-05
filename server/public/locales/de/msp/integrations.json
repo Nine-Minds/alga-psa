@@ -1585,7 +1585,8 @@
         "unmapped": "Nicht zugeordnet",
         "previous": "Zurück",
         "next": "Weiter",
-        "pageLabel": "Seite"
+        "pageLabel": "Seite",
+        "imported": "Importiert"
       },
       "mapping": {
         "title": "Unternehmenszuordnungen",
@@ -1692,7 +1693,8 @@
             "create": "Aus diesem Layout konnte kein Asset-Typ erstellt werden.",
             "slugConflict": "Ein Asset-Typ mit diesem Namen existiert bereits. Wählen Sie ihn stattdessen aus der Liste aus."
           }
-        }
+        },
+        "contactsOption": "Als Kontakte importieren"
       },
       "settings": {
         "title": "Hudu",
@@ -1769,6 +1771,117 @@
             "completed": "Abgeschlossen",
             "error": "Fehler"
           }
+        }
+      },
+      "contactSync": {
+        "title": "Kontaktsynchronisierung",
+        "description": "Synchronisieren Sie Hudu-People-Assets mit AlgaPSA-Kontakten. Kontakte, die der Entra-Synchronisierung gehören, übernehmen niemals Feldänderungen aus Hudu.",
+        "loading": "Einstellungen der Kontaktsynchronisierung werden geladen...",
+        "directionLabel": "Richtung",
+        "layoutLabel": "People-Layout",
+        "layoutDefault": "Layouts mit „Als Kontakte importieren“ verwenden",
+        "deactivationLabel": "Deaktivierungen",
+        "winnerLabel": "Wenn beide Seiten geändert wurden",
+        "fieldMapLabel": "Feldzuordnung",
+        "fieldMapHint": "Geben Sie die Hudu-Feldbezeichnung genau so ein, wie sie im Layout steht.",
+        "fieldPlaceholder": "Hudu-Feldbezeichnung",
+        "conflictBadge": "Konflikt",
+        "staleBadge": "Veraltet",
+        "syncedBadge": "Synchronisiert",
+        "direction": {
+          "pull": "Hudu zu AlgaPSA",
+          "push": "AlgaPSA zu Hudu",
+          "twoWay": "Beidseitig"
+        },
+        "deactivation": {
+          "mirror": "Deaktivierungen spiegeln",
+          "ignore": "Datensätze aktiv lassen"
+        },
+        "winner": {
+          "alga": "AlgaPSA gewinnt",
+          "hudu": "Hudu gewinnt"
+        },
+        "fields": {
+          "email": "E-Mail",
+          "phone": "Telefon",
+          "role": "Rolle",
+          "notes": "Notizen"
+        },
+        "buttons": {
+          "suggest": "Aus Layout vorschlagen",
+          "suggesting": "Wird vorgeschlagen...",
+          "save": "Kontaktsynchronisierung speichern",
+          "saving": "Wird gespeichert...",
+          "run": "Kontakte jetzt synchronisieren",
+          "running": "Wird synchronisiert...",
+          "clear": "Verknüpfung lösen"
+        },
+        "table": {
+          "contact": "Kontakt",
+          "huduPerson": "Hudu-Person",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Einstellungen der Kontaktsynchronisierung gespeichert.",
+          "suggested": "Feldzuordnung aus dem Hudu-Layout vorgeschlagen.",
+          "ran": "{{created}} Kontakte erstellt · {{updated}} aktualisiert · {{pushed}} an Hudu gesendet · {{conflicts}} Konflikte · {{failed}} fehlgeschlagen",
+          "ranDisabled": "Nichts zu synchronisieren: Aktivieren Sie zuerst die Kontaktsynchronisierung und legen Sie ein People-Layout fest."
+        },
+        "errors": {
+          "load": "Die Einstellungen der Hudu-Kontaktsynchronisierung konnten nicht geladen werden.",
+          "save": "Die Einstellungen der Hudu-Kontaktsynchronisierung konnten nicht gespeichert werden.",
+          "suggest": "Die Hudu-Layout-Felder konnten nicht gelesen werden.",
+          "run": "Die Hudu-Kontaktsynchronisierung konnte nicht ausgeführt werden.",
+          "clear": "Die Hudu-Kontaktverknüpfung konnte nicht gelöst werden.",
+          "noLayout": "Wählen Sie zuerst ein Hudu-People-Layout."
+        }
+      },
+      "kbSync": {
+        "title": "Wissensdatenbank-Synchronisierung",
+        "description": "Synchronisieren Sie Hudu-Artikel mit In-App-Dokumenten. In Hudu gehostete Bilder bleiben Links, und Blöcke, die Hudu nicht darstellen kann, werden beim Senden zu Text vereinfacht.",
+        "loading": "Einstellungen der Wissensdatenbank werden geladen...",
+        "directionLabel": "Richtung",
+        "winnerLabel": "Wenn beide Seiten geändert wurden",
+        "includeCentralLabel": "Zentrale Wissensdatenbank einbeziehen",
+        "includeCentralHint": "Synchronisiert auch Hudu-Artikel ohne Firmenzuordnung als mandantenweite Dokumente.",
+        "includeDraftsLabel": "Entwürfe einbeziehen",
+        "includeDraftsHint": "Holt auch Hudu-Artikelentwürfe. Sie kommen als gewöhnliche Dokumente an.",
+        "pushUnmappedLabel": "Neue Dokumente senden",
+        "pushUnmappedHint": "Erstellt Hudu-Artikel für Dokumente im Hudu-KB-Ordner, die noch nicht verknüpft sind.",
+        "conflictBadge": "Konflikt",
+        "staleBadge": "Veraltet",
+        "syncedBadge": "Synchronisiert",
+        "direction": {
+          "pull": "Hudu zu AlgaPSA",
+          "push": "AlgaPSA zu Hudu",
+          "twoWay": "Beidseitig"
+        },
+        "winner": {
+          "alga": "AlgaPSA gewinnt",
+          "hudu": "Hudu gewinnt"
+        },
+        "buttons": {
+          "save": "Wissensdatenbank-Synchronisierung speichern",
+          "saving": "Wird gespeichert...",
+          "run": "Wissensdatenbank jetzt synchronisieren",
+          "running": "Wird synchronisiert...",
+          "clear": "Verknüpfung lösen"
+        },
+        "table": {
+          "document": "Dokument",
+          "article": "Hudu-Artikel",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Einstellungen der Wissensdatenbank gespeichert.",
+          "ran": "{{created}} Dokumente erstellt · {{updated}} aktualisiert · {{pushed}} an Hudu gesendet · {{conflicts}} Konflikte · {{failed}} fehlgeschlagen",
+          "ranDisabled": "Nichts zu synchronisieren: Aktivieren Sie zuerst die Wissensdatenbank-Synchronisierung."
+        },
+        "errors": {
+          "load": "Die Hudu-Wissensdatenbank-Einstellungen konnten nicht geladen werden.",
+          "save": "Die Hudu-Wissensdatenbank-Einstellungen konnten nicht gespeichert werden.",
+          "run": "Die Hudu-Wissensdatenbank-Synchronisierung konnte nicht ausgeführt werden.",
+          "clear": "Die Hudu-Artikelverknüpfung konnte nicht gelöst werden."
         }
       }
     },

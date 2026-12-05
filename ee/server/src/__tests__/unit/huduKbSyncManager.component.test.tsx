@@ -1,0 +1,277 @@
+// @vitest-environment jsdom
+/**
+ * HuduKbSyncManager component (Phase 3).
+ *
+ * Same jsdom harness as huduContactSyncManager.component: the KB-sync server
+ * actions, UI primitives and i18n are mocked (CustomSelect as a native
+ * <select>, Switch as a checkbox); assertions run against the DOM.
+ */
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import HuduKbSyncManager from '@ee/components/settings/integrations/hudu/HuduKbSyncManager';
+
+const { getHuduKbSyncMock, setHuduKbSyncMock, listHuduKbMappingsMock, clearHuduKbMappingMock, syncAllHuduKbMock } =
+  vi.hoisted(() => ({
+    getHuduKbSyncMock: vi.fn(),
+    setHuduKbSyncMock: vi.fn(),
+    listHuduKbMappingsMock: vi.fn(),
+    clearHuduKbMappingMock: vi.fn(),
+    syncAllHuduKbMock: vi.fn(),
+  }));
+
+vi.mock('@ee/lib/actions/integrations/huduKbSyncActions', () => ({
+  getHuduKbSync: getHuduKbSyncMock,
+  setHuduKbSync: setHuduKbSyncMock,
+  listHuduKbMappings: listHuduKbMappingsMock,
+  clearHuduKbMapping: clearHuduKbMappingMock,
+  syncAllHuduKb: syncAllHuduKbMock,
+}));
+
+vi.mock('@alga-psa/ui/lib/i18n/client', () => {
+  const t = (key: string, options?: Record<string, unknown>) => {
+    const template = (options?.defaultValue as string | undefined) ?? key;
+    return template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(options?.[name] ?? ''));
+  };
+  return { useTranslation: () => ({ t }) };
+});
+
+vi.mock('@alga-psa/ui/components/Card', () => ({
+  Card: ({ children, id }: { children: React.ReactNode; id?: string }) => <div id={id}>{children}</div>,
+  CardHeader: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  CardTitle: ({ children }: { children: React.ReactNode }) => <h2>{children}</h2>,
+  CardDescription: ({ children }: { children: React.ReactNode }) => <p>{children}</p>,
+  CardContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+
+vi.mock('@alga-psa/ui/components/Button', () => ({
+  Button: ({ children, id, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { id?: string }) => (
+    <button id={id} {...props}>
+      {children}
+    </button>
+  ),
+}));
+
+vi.mock('@alga-psa/ui/components/Alert', () => ({
+  Alert: ({ children, id, variant }: { children: React.ReactNode; id?: string; variant?: string }) => (
+    <div id={id} role="alert" data-variant={variant}>
+      {children}
+    </div>
+  ),
+  AlertDescription: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+
+vi.mock('@alga-psa/ui/components/Badge', () => ({
+  Badge: ({ children, id }: { children: React.ReactNode; id?: string }) => <span id={id}>{children}</span>,
+}));
+
+vi.mock('@alga-psa/ui/components/Switch', () => ({
+  Switch: ({
+    id,
+    checked,
+    onCheckedChange,
+    disabled,
+  }: {
+    id?: string;
+    checked?: boolean;
+    onCheckedChange?: (checked: boolean) => void;
+    disabled?: boolean;
+  }) => (
+    <input
+      type="checkbox"
+      id={id}
+      data-testid={id}
+      checked={checked ?? false}
+      onChange={(event) => onCheckedChange?.(event.target.checked)}
+      disabled={disabled}
+    />
+  ),
+}));
+
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
+  default: ({
+    id,
+    options,
+    value,
+    onValueChange,
+    disabled,
+  }: {
+    id?: string;
+    options: Array<{ value: string; label: string }>;
+    value?: string | null;
+    onValueChange: (value: string) => void;
+    disabled?: boolean;
+  }) => (
+    <select
+      id={id}
+      data-testid={id}
+      value={value ?? ''}
+      onChange={(event) => onValueChange(event.target.value)}
+      disabled={disabled}
+    >
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  ),
+}));
+
+const settings = {
+  enabled: true,
+  direction: 'pull' as const,
+  include_central: false,
+  include_drafts: false,
+  push_unmapped: false,
+  conflict_winner: 'alga' as const,
+};
+
+const mapping = {
+  mapping_id: 'kbmap-1',
+  document_id: 'doc-1',
+  document_name: 'VPN Setup Guide',
+  hudu_article_id: '5',
+  hudu_article_name: 'VPN Setup Guide',
+  realm: '1',
+  url: 'https://hudu.example.com/a/kb-1',
+  stale: false,
+  conflict: false,
+  last_synced_at: '2026-12-04T10:00:00.000Z',
+};
+
+describe('HuduKbSyncManager', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getHuduKbSyncMock.mockResolvedValue({ success: true, data: { settings, importedCount: 1 } });
+    listHuduKbMappingsMock.mockResolvedValue({ success: true, data: { mappings: [mapping] } });
+  });
+
+  it('prefills the direction and the three scope toggles', async () => {
+    render(<HuduKbSyncManager />);
+
+    await screen.findByTestId('hudu-kb-sync-direction');
+    expect((screen.getByTestId('hudu-kb-sync-direction') as HTMLSelectElement).value).toBe('pull');
+    expect((screen.getByTestId('hudu-kb-sync-enabled') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByTestId('hudu-kb-include-central') as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByTestId('hudu-kb-include-drafts') as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByTestId('hudu-kb-push-unmapped') as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('disables the conflict-winner picker unless the direction is two-way', async () => {
+    render(<HuduKbSyncManager />);
+    expect(((await screen.findByTestId('hudu-kb-sync-winner')) as HTMLSelectElement).disabled).toBe(true);
+
+    fireEvent.change(screen.getByTestId('hudu-kb-sync-direction'), { target: { value: 'two_way' } });
+    await waitFor(() => {
+      expect((screen.getByTestId('hudu-kb-sync-winner') as HTMLSelectElement).disabled).toBe(false);
+    });
+  });
+
+  it('saves the toggled scope flags and reports success', async () => {
+    setHuduKbSyncMock.mockResolvedValue({
+      success: true,
+      data: { settings: { ...settings, include_central: true, push_unmapped: true } },
+    });
+
+    render(<HuduKbSyncManager />);
+    await screen.findByTestId('hudu-kb-sync-direction');
+
+    fireEvent.click(screen.getByTestId('hudu-kb-include-central'));
+    fireEvent.click(screen.getByTestId('hudu-kb-push-unmapped'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save knowledge base sync' }));
+
+    await waitFor(() => {
+      expect(setHuduKbSyncMock).toHaveBeenCalledTimes(1);
+    });
+    expect(setHuduKbSyncMock).toHaveBeenCalledWith(
+      expect.objectContaining({ include_central: true, push_unmapped: true, include_drafts: false })
+    );
+    await screen.findByText('Knowledge base settings saved.');
+  });
+
+  it('runs the sync and renders the per-phase summary', async () => {
+    syncAllHuduKbMock.mockResolvedValue({
+      success: true,
+      data: {
+        kb: {
+          created: 4,
+          updated: 1,
+          pushedCreated: 0,
+          pushedUpdated: 2,
+          skipped: 3,
+          stale: 0,
+          conflicts: 1,
+          failed: 0,
+        },
+      },
+    });
+
+    render(<HuduKbSyncManager />);
+    await screen.findByTestId('hudu-kb-sync-direction');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sync knowledge base now' }));
+
+    await screen.findByText('4 documents created · 1 updated · 2 sent to Hudu · 1 conflicts · 0 failed');
+  });
+
+  it('tells the admin nothing ran when the phase was disabled', async () => {
+    syncAllHuduKbMock.mockResolvedValue({ success: true, data: { clients: 0 } });
+
+    render(<HuduKbSyncManager />);
+    await screen.findByTestId('hudu-kb-sync-direction');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sync knowledge base now' }));
+
+    await screen.findByText('Nothing to sync: enable the knowledge base sync first.');
+  });
+
+  it('lists links with a synced badge, and conflict/stale badges when flagged', async () => {
+    listHuduKbMappingsMock.mockResolvedValue({
+      success: true,
+      data: {
+        mappings: [
+          mapping,
+          { ...mapping, mapping_id: 'kbmap-2', document_name: 'Onboarding', conflict: true, stale: true },
+        ],
+      },
+    });
+
+    render(<HuduKbSyncManager />);
+
+    await waitFor(() => {
+      expect(document.getElementById('hudu-kb-mapping-kbmap-2')).not.toBeNull();
+    });
+    expect(document.getElementById('hudu-kb-synced-kbmap-1')?.textContent).toBe('Synced');
+    expect(document.getElementById('hudu-kb-conflict-kbmap-2')?.textContent).toBe('Conflict');
+    expect(document.getElementById('hudu-kb-stale-kbmap-2')?.textContent).toBe('Stale');
+  });
+
+  it('unlinks a link and drops the row', async () => {
+    clearHuduKbMappingMock.mockResolvedValue({ success: true, data: { cleared: 1 } });
+
+    render(<HuduKbSyncManager />);
+    await waitFor(() => {
+      expect(document.getElementById('hudu-kb-mapping-kbmap-1')).not.toBeNull();
+    });
+
+    fireEvent.click(document.getElementById('hudu-kb-clear-kbmap-1') as HTMLButtonElement);
+
+    await waitFor(() => {
+      expect(clearHuduKbMappingMock).toHaveBeenCalledWith({ mappingId: 'kbmap-1' });
+    });
+    await waitFor(() => {
+      expect(document.getElementById('hudu-kb-mapping-kbmap-1')).toBeNull();
+    });
+  });
+
+  it('surfaces a load failure as an error alert', async () => {
+    getHuduKbSyncMock.mockResolvedValue({ success: false, error: 'boom' });
+
+    render(<HuduKbSyncManager />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('boom');
+    });
+  });
+});
