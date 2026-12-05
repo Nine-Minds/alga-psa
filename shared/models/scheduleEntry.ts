@@ -247,7 +247,7 @@ const ScheduleEntry = {
     // Get master recurring entries that might have occurrences in the range
     const masterQuery = tenantScopedTable(knexOrTrx, 'schedule_entries', tenant);
     applyVisibilityFilter(knexOrTrx, masterQuery, tenant, visibility);
-    const masterEntries = await constrainScheduleRecurrenceMasters(masterQuery, 'schedule_entries', end)
+    const masterEntries = await constrainScheduleRecurrenceMasters(masterQuery, 'schedule_entries', start, end)
       .select('*') as unknown as IScheduleEntry[];
 
     if (masterEntries.length === 0) return [];
@@ -629,18 +629,10 @@ const ScheduleEntry = {
             const newMasterId = uuidv4();
 
             // Truncate original master to end before the current instance
-            const originalEndDate = new Date(virtualTimestamp);
-            if (originalEntry.is_all_day) {
-              originalEndDate.setUTCDate(originalEndDate.getUTCDate() - 1);
-              originalEndDate.setUTCHours(23, 59, 59, 999);
-            } else {
-              originalEndDate.setDate(originalEndDate.getDate() - 1);
-              originalEndDate.setHours(23, 59, 59, 999);
-            }
-
             const futureOriginalPattern = {
               ...originalPattern,
-              endDate: originalEndDate,
+              endDate: new Date(virtualTimestamp.getTime() - 1),
+              endDateKind: 'instant',
               exceptions: originalPattern.exceptions?.filter(
                 (d) => new Date(d) < virtualTimestamp
               ),
@@ -716,6 +708,9 @@ const ScheduleEntry = {
                   interval: entry.recurrence_pattern.interval,
                   startDate: originalPattern.startDate,
                   endDate: entry.recurrence_pattern.endDate || originalPattern.endDate,
+                  endDateKind: entry.recurrence_pattern.endDate
+                    ? entry.recurrence_pattern.endDateKind : originalPattern.endDateKind,
+                  timeZone: entry.recurrence_pattern.timeZone ?? originalPattern.timeZone,
                   exceptions: originalPattern.exceptions || [],
                   daysOfWeek: entry.recurrence_pattern.daysOfWeek || originalPattern.daysOfWeek,
                   dayOfMonth: entry.recurrence_pattern.dayOfMonth || originalPattern.dayOfMonth,
@@ -972,18 +967,10 @@ const ScheduleEntry = {
           case 'future': {
             if (virtualTimestamp) {
               // Truncate series to end before this instance
-              const endDate = new Date(virtualTimestamp);
-              if (originalEntry.is_all_day) {
-                endDate.setUTCDate(endDate.getUTCDate() - 1);
-                endDate.setUTCHours(23, 59, 59, 999);
-              } else {
-                endDate.setDate(endDate.getDate() - 1);
-                endDate.setHours(23, 59, 59, 999);
-              }
-
               const updatedPattern = {
                 ...originalPattern,
-                endDate,
+                endDate: new Date(virtualTimestamp.getTime() - 1),
+                endDateKind: 'instant',
                 exceptions:
                   originalPattern.exceptions?.filter(
                     (d) => new Date(d) < virtualTimestamp
@@ -1147,11 +1134,26 @@ const ScheduleEntry = {
 };
 
 /** Select candidate masters. The recurrence engine resolves their calendar bounds. */
-export function constrainScheduleRecurrenceMasters(query: Knex.QueryBuilder, table: string, through: Date): Knex.QueryBuilder {
+export function constrainScheduleRecurrenceMasters(
+  query: Knex.QueryBuilder,
+  table: string,
+  from: Date,
+  through: Date,
+): Knex.QueryBuilder {
+  // Allow for both UTC-to-calendar conversion of legacy bounds and
+  // calendar-to-UTC conversion of occurrences, including offset changes.
+  const earliestEndDay = new Date(from.getTime() - 3 * 86_400_000).toISOString().slice(0, 10);
   return query.where(`${table}.is_recurring`, true)
     .whereNotNull(`${table}.recurrence_pattern`)
     .whereNull(`${table}.original_entry_id`)
-    .where(`${table}.scheduled_start`, '<=', through);
+    .where(`${table}.scheduled_start`, '<=', through)
+    // Keep this expression aligned with idx_schedule_entries_recurrence_end_day.
+    // Unbounded and noncanonical values pass through to the recurrence engine.
+    .whereRaw(`
+      COALESCE(substring(??->>'endDate' FROM
+        '^([0-9]{4}-[0-9]{2}-[0-9]{2})(T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+){0,1}Z){0,1}$'),
+        '9999-12-31') COLLATE "C" >= ?
+    `, [`${table}.recurrence_pattern`, earliestEndDay]);
 }
 
 /** Expand all virtual starts, including the first occurrence of a timed or all-day series. */

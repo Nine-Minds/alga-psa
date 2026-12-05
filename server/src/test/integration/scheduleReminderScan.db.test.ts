@@ -6,7 +6,7 @@ import { buildAppointmentRequestReviewPath, buildScheduleEntryLink } from '@alga
 import { tenantDb } from '@alga-psa/db';
 import { setScheduleReminderLeadMinutes } from '@alga-psa/db/models/scheduleReminderPreferences';
 import * as deliveryLedger from '@alga-psa/shared/lib/deliveryLedger';
-import ScheduleEntry from '@alga-psa/shared/models/scheduleEntry';
+import ScheduleEntry, { constrainScheduleRecurrenceMasters } from '@alga-psa/shared/models/scheduleEntry';
 import { deleteInteractionScheduleEntries, syncInteractionScheduleEntries } from '@alga-psa/clients/actions/interactionCreateHelper';
 import { recordPath, type IInteraction, type IRecurrencePattern } from '@alga-psa/types';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
@@ -326,7 +326,7 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
     const entryId = await entry({
       start: master,
       pattern: {
-        startDate: master, endDate: new Date('2027-01-04T23:59:59Z'),
+        startDate: master, endDate: new Date('2027-01-04T00:00:00Z'), endDateKind: 'date',
         frequency: 'daily', interval: 1, timeZone: 'America/New_York',
       },
     });
@@ -347,6 +347,58 @@ describe('schedule entry reminder scan (PostgreSQL)', () => {
       metadata: { entryId, occurrenceStart: finalStart.toISOString(), leadMinutes: 0 },
     }]);
     expect(await selector(shift(finalStart, 6))).not.toContainEqual({ tenant });
+  });
+
+  it.each([
+    { until: '20270104', legacy: false, delivers: true },
+    { until: '20270104', legacy: true, delivers: true },
+    { until: '20270104T000000Z', legacy: false, delivers: false },
+    { until: '20270105T025959Z', legacy: false, delivers: false },
+    { until: '20270105T025959Z', legacy: true, delivers: false },
+    { until: '20270105T030000Z', legacy: false, delivers: true },
+  ])('applies imported UNTIL=$until (legacy storage: $legacy)', async ({ until, legacy, delivers }) => {
+    const { convertRecurrenceLinesToPattern } = await import(fileURLToPath(new URL(
+      '../../../../ee/packages/calendar/src/lib/utils/calendar/recurrenceConverter.ts', import.meta.url
+    ))) as {
+      convertRecurrenceLinesToPattern: (rule: string, start: Date, timeZone: string) =>
+        { pattern: IRecurrencePattern } | { unsupported: true } | null;
+    };
+    const master = new Date('2027-01-04T03:00:00Z');
+    const finalStart = new Date('2027-01-05T03:00:00Z');
+    const imported = convertRecurrenceLinesToPattern(`FREQ=DAILY;UNTIL=${until}`, master, 'America/New_York');
+    if (!imported || !('pattern' in imported)) throw new Error('Expected an imported recurrence pattern');
+    if (legacy) delete imported.pattern.endDateKind; // Reproduce the old serialized import.
+
+    const entryId = await entry({ start: master, pattern: imported.pattern });
+    await setScheduleReminderLeadMinutes(db, tenant, user, [0]);
+    const candidateQuery = constrainScheduleRecurrenceMasters(
+      table('schedule_entries'), 'schedule_entries', shift(finalStart, -5), shift(finalStart, 70),
+    ).pluck('entry_id');
+    await entry({
+      start: new Date('2025-01-01T00:00:00Z'),
+      pattern: { frequency: 'daily', interval: 1, startDate: new Date('2025-01-01T00:00:00Z'), endDate: new Date('2025-01-31T00:00:00Z') },
+    });
+    expect(await candidateQuery).toEqual([entryId]);
+
+    expect((await selector(finalStart)).some((candidate) => candidate.tenant === tenant)).toBe(delivers);
+    const occurrences = await ScheduleEntry.getAll(db, tenant, shift(finalStart, -1), shift(finalStart, 1));
+    if (delivers) {
+      expect(occurrences).toMatchObject([{ original_entry_id: entryId, scheduled_start: finalStart }]);
+    } else {
+      expect(occurrences).toEqual([]);
+    }
+
+    await scan(finalStart);
+    if (delivers) {
+      expect(await notifications()).toMatchObject([{
+        link: buildScheduleEntryLink(entryId, finalStart),
+        metadata: { entryId, occurrenceStart: finalStart.toISOString(), leadMinutes: 0 },
+      }]);
+      expect(await ledgers()).toMatchObject([{ entry_id: entryId, occurrence_start: finalStart, state: 'sent' }]);
+    } else {
+      expect(await notifications()).toEqual([]);
+      expect(await ledgers()).toEqual([]);
+    }
   });
 
   it('T008 excludes ineligible entries and recipients and preserves enablement precedence', async () => {

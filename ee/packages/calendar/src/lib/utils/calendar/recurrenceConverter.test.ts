@@ -53,13 +53,15 @@ describe('convertRecurrenceLinesToPattern', () => {
     expect(pattern(['RRULE:FREQ=DAILY;COUNT=5']).count).toBe(5);
   });
 
-  it('parses UNTIL in both date and date-time forms', () => {
-    expect(pattern(['RRULE:FREQ=WEEKLY;UNTIL=20270101']).endDate?.toISOString()).toBe(
-      '2027-01-01T00:00:00.000Z'
-    );
-    expect(pattern(['RRULE:FREQ=WEEKLY;UNTIL=20270101T045959Z']).endDate?.toISOString()).toBe(
-      '2027-01-01T04:59:59.000Z'
-    );
+  it.each([
+    ['20270101', '2027-01-01T00:00:00.000Z'],
+    ['20270101T000000Z', '2027-01-01T00:00:00.000Z'],
+    ['20270101T045959Z', '2027-01-01T04:59:59.000Z'],
+  ])('round-trips UNTIL=%s through schedule storage', (until, isoDate) => {
+    const rule = `FREQ=WEEKLY;UNTIL=${until}`;
+    const parsed = pattern(rule, 'America/New_York');
+    expect(parsed.endDate?.toISOString()).toBe(isoDate);
+    expect(convertRecurrencePatternToRRULE(JSON.parse(JSON.stringify(parsed)))).toBe(rule);
   });
 
   it('parses BYMONTHDAY', () => {

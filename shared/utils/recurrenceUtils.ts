@@ -153,6 +153,32 @@ function utcDateKey(date: Date): string {
   return date.toISOString().split('T')[0];
 }
 
+function isCalendarDate(value: Date | string): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+function recurrenceEnd(
+  pattern: IRecurrencePattern,
+  dayOf: (date: Date) => Date,
+): { day?: Date; instant?: Date } {
+  if (!pattern.endDate) return {};
+  const date = new Date(pattern.endDate);
+  if (!Number.isFinite(date.getTime())) return { day: date };
+
+  // Older imports encoded date-only UNTIL as UTC midnight without a kind.
+  // An old exact midnight is indistinguishable, so interpret it as a date.
+  const legacyDate = !pattern.endDateKind &&
+    (isCalendarDate(pattern.endDate) || date.getTime() % 86_400_000 === 0);
+  if (pattern.endDateKind === 'date' || legacyDate) {
+    return { day: new Date(utcDateKey(date) + 'T00:00:00Z') };
+  }
+  // The provider importer is the producer of zoned legacy patterns.
+  if (pattern.endDateKind === 'instant' || (!pattern.endDateKind && pattern.timeZone)) {
+    return { day: dayOf(date), instant: date };
+  }
+  return { day: dayOf(date) };
+}
+
 export type ScheduleRecurrenceEntry = Pick<IScheduleEntry, 'scheduled_start' | 'recurrence_pattern' | 'is_all_day'>;
 
 export interface GenerateOccurrencesOptions {
@@ -182,13 +208,10 @@ function compileScheduleRecurrence(entry: ScheduleRecurrenceEntry) {
     }
     return new Date(formatDateString(instant, allDay) + 'T00:00:00Z');
   };
-  const patternDay = (value: Date | string): Date =>
-    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
-      ? new Date(value + 'T00:00:00Z')
-      : dayOf(new Date(value));
-
-  const dtstart = patternDay(pattern.startDate);
-  const until = pattern.endDate ? patternDay(pattern.endDate) : undefined;
+  const dtstart = isCalendarDate(pattern.startDate)
+    ? new Date(pattern.startDate + 'T00:00:00Z')
+    : dayOf(new Date(pattern.startDate));
+  const { day: until, instant: endInstant } = recurrenceEnd(pattern, dayOf);
   const freq = RRule[pattern.frequency?.toUpperCase() as keyof typeof RRule];
   if (typeof freq !== 'number' || !Number.isFinite(dtstart.getTime()) ||
       (until && !Number.isFinite(until.getTime()))) {
@@ -238,6 +261,7 @@ function compileScheduleRecurrence(entry: ScheduleRecurrenceEntry) {
           master
         );
       }
+      if (endInstant && start > endInstant) return null;
       return exceptions.has(utcDateKey(start)) ? null : start;
     },
   };

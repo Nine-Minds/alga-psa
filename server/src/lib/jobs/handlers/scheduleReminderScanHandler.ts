@@ -66,7 +66,7 @@ export async function selectScheduleReminderTenants(db: TenantDb, now: Date): Pr
   const eligible = eligibleAssignments(db, entries);
   const [standalone, masters] = await Promise.all([
     constrainStandaloneEntries(eligible.clone(), from, through).distinct('e.tenant'),
-    constrainScheduleRecurrenceMasters(eligible, 'e', through)
+    constrainScheduleRecurrenceMasters(eligible, 'e', from, through)
       .distinct('e.tenant', 'e.scheduled_start', 'e.recurrence_pattern'),
   ]);
   const tenants = new Set<string>(standalone.map(({ tenant }) => tenant));
@@ -107,7 +107,7 @@ export async function scanScheduleReminders(knex: Knex, tenant: string, now = ne
   const rows: Array<IScheduleEntry & { assignee_id: string }> = await eligibleAssignments(db, db.table('schedule_entries as e'))
     .andWhere(function () {
       this.where((query) => constrainStandaloneEntries(query, from, through))
-        .orWhere((query) => constrainScheduleRecurrenceMasters(query, 'e', through));
+        .orWhere((query) => constrainScheduleRecurrenceMasters(query, 'e', from, through));
     })
     .select('e.*', { assignee_id: 'a.user_id' });
   if (rows.length === 0) return;

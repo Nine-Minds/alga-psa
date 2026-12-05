@@ -16,6 +16,8 @@ export interface IRecurrencePattern {
   monthOfYear?: number;
   startDate: Date;
   endDate?: Date;
+  /** A calendar date is stored at UTC midnight and includes the whole day in the series calendar. */
+  endDateKind?: 'date' | 'instant';
   exceptions?: Date[];
   count?: number;
   workdaysOnly?: boolean;

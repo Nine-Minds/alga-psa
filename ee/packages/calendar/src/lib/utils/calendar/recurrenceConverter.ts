@@ -70,8 +70,12 @@ export function convertRecurrencePatternToRRULE(pattern: IRecurrencePattern): st
 
   if (pattern.endDate) {
     const untilDate = new Date(pattern.endDate);
-    untilDate.setUTCHours(23, 59, 59, 999);
-    parts.push(`UNTIL=${formatRRULEDate(untilDate)}`);
+    if (pattern.endDateKind === 'date') {
+      parts.push(`UNTIL=${formatRRULEDate(untilDate).slice(0, 8)}`);
+    } else {
+      if (!pattern.endDateKind) untilDate.setUTCHours(23, 59, 59, 999);
+      parts.push(`UNTIL=${formatRRULEDate(untilDate)}`);
+    }
   }
 
   if (pattern.workdaysOnly && (pattern.frequency === 'daily' || pattern.frequency === 'weekly')) {
@@ -297,10 +301,12 @@ function parseRRULEBody(
     }
   }
 
-  if (rruleMap['UNTIL']) {
-    const untilDate = parseRRULEDate(rruleMap['UNTIL']);
+  const until = rruleMap['UNTIL'];
+  if (until) {
+    const untilDate = parseRRULEDate(until);
     if (untilDate) {
       pattern.endDate = untilDate;
+      pattern.endDateKind = /^(?:\d{8}|\d{4}-\d{2}-\d{2})$/.test(until) ? 'date' : 'instant';
     }
   }
 
