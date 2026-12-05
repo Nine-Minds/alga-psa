@@ -64,8 +64,11 @@ describe('Client Service Summary print variant fields', () => {
     expect(printStart).toBeGreaterThan(0);
     expect(printSection).toContain('reportsPage.serviceSummary.printTitle');
     expect(printSection).toContain('client: report.clientName');
-    expect(printSection).toContain('start: report.period.from');
-    expect(printSection).toContain('end: report.period.to');
+    // The window reads as locale dates, not the ISO days the server echoed:
+    // this header is a translated sentence on a page handed to the client.
+    expect(printSection).toContain('start: formatCalendarDate(report.period.from)');
+    expect(printSection).toContain('end: formatCalendarDate(report.period.to)');
+    expect(printSection).not.toContain('start: report.period.from');
   });
 
   it('prints tickets, hours, buckets and projects only through the section echo', () => {

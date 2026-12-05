@@ -1191,7 +1191,10 @@
   "reports": {
     "units": {
       "hours": "{{value}} Std.",
-      "dash": "—"
+      "dash": "—",
+      "durationMinutes": "{{minutes}} Min.",
+      "durationHoursMinutes": "{{hours}} Std. {{minutes}} Min.",
+      "durationHours": "{{hours}} Std."
     },
     "errors": {
       "load": "Dieser Bericht konnte nicht geladen werden."

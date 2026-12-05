@@ -100,6 +100,11 @@ export interface ClientServiceSummaryHours {
 }
 
 export interface ClientServiceSummaryBucket {
+  /**
+   * Stable identity for list rendering. Two contract lines may name their pool
+   * the same thing, so the label alone is not unique on one client.
+   */
+  bucketKey: string;
   label: string;
   serviceName: string;
   purchasedHours: number;
@@ -514,6 +519,7 @@ async function buildBuckets(
   const rows = await queryClientBucketUsage(conn, tenant, clientId, bounds.toDay);
 
   return rows.map((row) => ({
+    bucketKey: `${row.contract_line_id}:${row.service_id}`,
     label: row.display_label,
     serviceName: row.service_name,
     purchasedHours: Math.round(((row.total_minutes + row.rolled_over_minutes) / 60) * 100) / 100,

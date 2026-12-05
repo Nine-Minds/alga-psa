@@ -96,6 +96,7 @@ function summary(overrides: Record<string, unknown> = {}) {
     },
     buckets: [
       {
+        bucketKey: 'line-1:svc-1',
         label: 'Managed block',
         serviceName: 'Remote support',
         purchasedHours: 100,

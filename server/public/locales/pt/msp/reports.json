@@ -67,7 +67,10 @@
       "agingSnapshotNote": "As contagens e faixas de idade mostram os tickets abertos neste momento. O intervalo de datas filtra apenas a lista dos tickets abertos mais antigos."
     },
     "units": {
-      "daysWithCount": "{{count}} dias"
+      "daysWithCount": "{{count}} dias",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
     },
     "metrics": {
       "created": "Criado",

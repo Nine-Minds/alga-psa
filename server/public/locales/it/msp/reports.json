@@ -67,7 +67,10 @@
       "agingSnapshotNote": "I conteggi e le fasce di anzianità mostrano i ticket aperti in questo momento. L'intervallo di date filtra solo l'elenco dei ticket aperti più vecchi."
     },
     "units": {
-      "daysWithCount": "{{count}} giorni"
+      "daysWithCount": "{{count}} giorni",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
     },
     "metrics": {
       "created": "Creati",

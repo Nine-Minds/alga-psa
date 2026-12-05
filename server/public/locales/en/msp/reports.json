@@ -67,7 +67,10 @@
       "agingSnapshotNote": "Counts and age groups show tickets open right now. The date range only filters the oldest open tickets list."
     },
     "units": {
-      "daysWithCount": "{{count}} days"
+      "daysWithCount": "{{count}} days",
+      "durationMinutes": "{{minutes}}m",
+      "durationHoursMinutes": "{{hours}}h {{minutes}}m",
+      "durationHours": "{{hours}}h"
     },
     "metrics": {
       "created": "Created",

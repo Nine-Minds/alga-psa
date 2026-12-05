@@ -67,7 +67,10 @@
       "agingSnapshotNote": "Antal och åldersgrupper visar ärenden som är öppna just nu. Datumintervallet filtrerar bara listan över de äldsta öppna ärendena."
     },
     "units": {
-      "daysWithCount": "{{count}} d"
+      "daysWithCount": "{{count}} d",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
     },
     "metrics": {
       "created": "Skapade",

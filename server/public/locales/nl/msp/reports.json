@@ -67,7 +67,10 @@
       "agingSnapshotNote": "Aantallen en leeftijdsgroepen tonen de tickets die nu open staan. Het datumbereik filtert alleen de lijst met oudste open tickets."
     },
     "units": {
-      "daysWithCount": "{{count}} dagen"
+      "daysWithCount": "{{count}} dagen",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} u {{minutes}} min",
+      "durationHours": "{{hours}} u"
     },
     "metrics": {
       "created": "Aangemaakt",

@@ -67,7 +67,10 @@
       "agingSnapshotNote": "Los recuentos y grupos de antigüedad muestran los tickets abiertos ahora mismo. El rango de fechas solo filtra la lista de tickets abiertos más antiguos."
     },
     "units": {
-      "daysWithCount": "{{count}} días"
+      "daysWithCount": "{{count}} días",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
     },
     "metrics": {
       "created": "Creados",

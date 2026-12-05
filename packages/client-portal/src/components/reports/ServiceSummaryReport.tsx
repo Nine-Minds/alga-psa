@@ -44,12 +44,20 @@ function formatHours(value: number, t: TranslateFn): string {
   });
 }
 
-function formatMinutes(value: number, dash: string): string {
+/**
+ * A response/resolution time, in the viewer's language — the unit markers are
+ * translated, not the English "h"/"m", using the key shapes the SLA badge uses.
+ */
+function formatMinutes(value: number, dash: string, t: TranslateFn): string {
   if (!value || value <= 0) return dash;
-  if (value < 60) return `${Math.round(value)}m`;
+  if (value < 60) {
+    return t('reports.units.durationMinutes', { defaultValue: '{{minutes}}m', minutes: Math.round(value) });
+  }
   const hours = Math.floor(value / 60);
   const minutes = Math.round(value % 60);
-  return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+  return minutes > 0
+    ? t('reports.units.durationHoursMinutes', { defaultValue: '{{hours}}h {{minutes}}m', hours, minutes })
+    : t('reports.units.durationHours', { defaultValue: '{{hours}}h', hours });
 }
 
 function Metric({ label, value }: { label: string; value: string | number }) {
@@ -210,8 +218,8 @@ export function ServiceSummaryReport() {
               <div className="grid gap-3 md:grid-cols-4">
                 <Metric label={t('reports.serviceSummary.metrics.responseRate', { defaultValue: 'Response on time' })} value={`${report.sla.responseRate}%`} />
                 <Metric label={t('reports.serviceSummary.metrics.resolutionRate', { defaultValue: 'Resolved on time' })} value={`${report.sla.resolutionRate}%`} />
-                <Metric label={t('reports.serviceSummary.metrics.avgResponse', { defaultValue: 'Average response' })} value={formatMinutes(report.sla.avgResponseMinutes, dash)} />
-                <Metric label={t('reports.serviceSummary.metrics.avgResolution', { defaultValue: 'Average resolution' })} value={formatMinutes(report.sla.avgResolutionMinutes, dash)} />
+                <Metric label={t('reports.serviceSummary.metrics.avgResponse', { defaultValue: 'Average response' })} value={formatMinutes(report.sla.avgResponseMinutes, dash, t)} />
+                <Metric label={t('reports.serviceSummary.metrics.avgResolution', { defaultValue: 'Average resolution' })} value={formatMinutes(report.sla.avgResolutionMinutes, dash, t)} />
               </div>
             </SummarySection>
           ) : null}
@@ -251,7 +259,7 @@ export function ServiceSummaryReport() {
               ) : (
                 <ul className="space-y-2">
                   {report.buckets.map((row) => (
-                    <li key={row.label} className="flex flex-wrap justify-between gap-3 text-sm">
+                    <li key={row.bucketKey} className="flex flex-wrap justify-between gap-3 text-sm">
                       <span className="truncate text-[rgb(var(--color-text-700))]">{row.label}</span>
                       <span className="text-[rgb(var(--color-text-900))]">
                         {t('reports.serviceSummary.bucketLine', {

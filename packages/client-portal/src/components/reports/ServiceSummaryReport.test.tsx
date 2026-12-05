@@ -87,6 +87,7 @@ function summary(overrides: Record<string, unknown> = {}) {
     },
     buckets: [
       {
+        bucketKey: 'line-1:svc-1',
         label: 'Managed block',
         serviceName: 'Remote support',
         purchasedHours: 100,
@@ -230,6 +231,44 @@ describe('client portal ServiceSummaryReport', () => {
     // screen never loads: asking for them left the message English everywhere.
     expect(requestedKeys).toContain('reports.range.errors.backwards');
     expect(requestedKeys.some((key) => key.startsWith('errors.report.range.'))).toBe(false);
+  });
+
+  it('lists two prepaid pools that share a name', async () => {
+    // Two contract lines may each call their pool "Managed block", so the
+    // label is not an identity; keying rows by it dropped one of the two.
+    getClientPortalServiceSummary.mockResolvedValue(
+      summary({
+        buckets: [
+          {
+            bucketKey: 'line-1:svc-1',
+            label: 'Managed block',
+            serviceName: 'Remote support',
+            purchasedHours: 100,
+            usedHours: 64,
+            rolloverHours: 0,
+            remainingHours: 36,
+            periodStart: '2026-11-01',
+            periodEnd: '2026-12-01',
+          },
+          {
+            bucketKey: 'line-2:svc-2',
+            label: 'Managed block',
+            serviceName: 'Onsite support',
+            purchasedHours: 20,
+            usedHours: 5,
+            rolloverHours: 0,
+            remainingHours: 15,
+            periodStart: '2026-11-01',
+            periodEnd: '2026-12-01',
+          },
+        ],
+      }),
+    );
+
+    render(<ServiceSummaryReport />);
+
+    await screen.findByText('Prepaid hours');
+    expect(screen.getAllByText('Managed block')).toHaveLength(2);
   });
 
   it('never renders hours-vs-estimate or ticket detail for a client', async () => {

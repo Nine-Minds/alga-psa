@@ -1195,7 +1195,10 @@
   "reports": {
     "units": {
       "hours": "{{value}} tim",
-      "dash": "—"
+      "dash": "—",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
     },
     "errors": {
       "load": "Rapporten kunde inte läsas in."

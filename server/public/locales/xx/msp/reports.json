@@ -67,7 +67,10 @@
       "agingSnapshotNote": "⟦Ƈȯŭƞŧş ȧƞḓ ȧɠḗ ɠřȯŭƥş şħȯẇ ŧīƈķḗŧş ȯƥḗƞ řīɠħŧ ƞȯẇ. Ŧħḗ ḓȧŧḗ řȧƞɠḗ ȯƞŀẏ ƒīŀŧḗřş ŧħḗ ȯŀḓḗşŧ ȯƥḗƞ ŧīƈķḗŧş ŀīşŧ.⟧"
     },
     "units": {
-      "daysWithCount": "⟦{{count}} ḓȧẏş⟧"
+      "daysWithCount": "⟦{{count}} ḓȧẏş⟧",
+      "durationMinutes": "⟦{{minutes}}ḿ⟧",
+      "durationHoursMinutes": "⟦{{hours}}ħ {{minutes}}ḿ⟧",
+      "durationHours": "⟦{{hours}}ħ⟧"
     },
     "metrics": {
       "created": "⟦Ƈřḗȧŧḗḓ⟧",

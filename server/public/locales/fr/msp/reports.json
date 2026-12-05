@@ -67,7 +67,10 @@
       "agingSnapshotNote": "Les totaux et tranches d’ancienneté montrent les tickets ouverts en ce moment. La période ne filtre que la liste des tickets ouverts les plus anciens."
     },
     "units": {
-      "daysWithCount": "{{count}} jours"
+      "daysWithCount": "{{count}} jours",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
     },
     "metrics": {
       "created": "Créés",

@@ -67,7 +67,10 @@
       "agingSnapshotNote": "Liczby i grupy wiekowe pokazują zgłoszenia otwarte w tej chwili. Zakres dat filtruje tylko listę najstarszych otwartych zgłoszeń."
     },
     "units": {
-      "daysWithCount": "{{count}} dni"
+      "daysWithCount": "{{count}} dni",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} godz. {{minutes}} min",
+      "durationHours": "{{hours}} godz."
     },
     "metrics": {
       "created": "Utworzone",

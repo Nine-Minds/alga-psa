@@ -67,7 +67,10 @@
       "agingSnapshotNote": "Anzahlen und Altersgruppen zeigen die aktuell offenen Tickets. Der Zeitraum filtert nur die Liste der ältesten offenen Tickets."
     },
     "units": {
-      "daysWithCount": "{{count}} Tage"
+      "daysWithCount": "{{count}} Tage",
+      "durationMinutes": "{{minutes}} Min.",
+      "durationHoursMinutes": "{{hours}} Std. {{minutes}} Min.",
+      "durationHours": "{{hours}} Std."
     },
     "metrics": {
       "created": "Erstellt",

@@ -17,7 +17,7 @@ import { DateRangePicker, formatLocalYMD, type DateRange } from '@alga-psa/ui/co
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { getClientServiceSummaryReport } from '@alga-psa/reporting/actions/clientServiceSummaryActions';
 import type {
@@ -53,12 +53,21 @@ export interface ClientServiceSummaryReportProps {
   onWindowLoaded?: (window: ReportRangeEcho) => void;
 }
 
-function formatMinutes(value: number | null, emptyText: string): string {
+/**
+ * An SLA duration, in the viewer's language. The unit markers are translated
+ * (German reads "2 Std. 15 Min.") using the same key shapes the SLA badge
+ * already uses elsewhere.
+ */
+function formatMinutes(value: number | null, emptyText: string, t: TranslateFn): string {
   if (value === null || value <= 0) return emptyText;
-  if (value < 60) return `${Math.round(value)}m`;
+  if (value < 60) {
+    return t('reportsPage.units.durationMinutes', { defaultValue: '{{minutes}}m', minutes: Math.round(value) });
+  }
   const hours = Math.floor(value / 60);
   const minutes = Math.round(value % 60);
-  return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+  return minutes > 0
+    ? t('reportsPage.units.durationHoursMinutes', { defaultValue: '{{hours}}h {{minutes}}m', hours, minutes })
+    : t('reportsPage.units.durationHours', { defaultValue: '{{hours}}h', hours });
 }
 
 function formatRating(value: number | null, emptyText: string): string {
@@ -130,6 +139,9 @@ function SummaryBody({
 }) {
   const emptyText = t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' });
   const dash = t('units.dash', { defaultValue: '—' });
+  // The print page is handed to the client, so its window reads as dates in the
+  // viewer's locale rather than as the ISO days the server echoed.
+  const { formatCalendarDate } = useFormatters();
 
   const printMetrics: PrintMetric[] = [];
   if (report.tickets) {
@@ -158,16 +170,16 @@ function SummaryBody({
     { key: 'title', header: t('reportsPage.serviceSummary.table.title', { defaultValue: 'Title' }), render: (row) => row.title },
     { key: 'priority', header: t('reportsPage.serviceSummary.table.priority', { defaultValue: 'Priority' }), render: (row) => row.priority || dash },
     { key: 'status', header: t('reportsPage.serviceSummary.table.status', { defaultValue: 'Status' }), render: (row) => row.status || dash },
-    { key: 'opened', header: t('reportsPage.serviceSummary.table.opened', { defaultValue: 'Opened' }), render: (row) => row.openedAt.slice(0, 10) },
-    { key: 'closed', header: t('reportsPage.serviceSummary.table.closed', { defaultValue: 'Closed' }), render: (row) => (row.closedAt ? row.closedAt.slice(0, 10) : dash) },
+    { key: 'opened', header: t('reportsPage.serviceSummary.table.opened', { defaultValue: 'Opened' }), render: (row) => formatCalendarDate(row.openedAt) },
+    { key: 'closed', header: t('reportsPage.serviceSummary.table.closed', { defaultValue: 'Closed' }), render: (row) => (row.closedAt ? formatCalendarDate(row.closedAt) : dash) },
   ];
 
   type ProjectRow = NonNullable<ClientServiceSummary['projects']>['rows'][number];
   const projectColumns: PrintableTableColumn<ProjectRow>[] = [
     { key: 'name', header: t('reportsPage.serviceSummary.table.project', { defaultValue: 'Project' }), render: (row) => row.projectName },
     { key: 'status', header: t('reportsPage.serviceSummary.table.status', { defaultValue: 'Status' }), render: (row) => row.statusName || dash },
-    { key: 'start', header: t('reportsPage.serviceSummary.table.start', { defaultValue: 'Start' }), render: (row) => row.startDate ?? dash },
-    { key: 'end', header: t('reportsPage.serviceSummary.table.end', { defaultValue: 'End' }), render: (row) => row.endDate ?? dash },
+    { key: 'start', header: t('reportsPage.serviceSummary.table.start', { defaultValue: 'Start' }), render: (row) => (row.startDate ? formatCalendarDate(row.startDate) : dash) },
+    { key: 'end', header: t('reportsPage.serviceSummary.table.end', { defaultValue: 'End' }), render: (row) => (row.endDate ? formatCalendarDate(row.endDate) : dash) },
     {
       key: 'hours',
       header: t('reportsPage.serviceSummary.table.hoursVsBudget', { defaultValue: 'Hours / budget' }),
@@ -218,11 +230,11 @@ function SummaryBody({
               />
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.avgResponse', { defaultValue: 'Avg response' })}
-                value={`${formatMinutes(report.sla.avgResponseMinutes, dash)} / ${formatMinutes(report.sla.targetResponseMinutes, dash)}`}
+                value={`${formatMinutes(report.sla.avgResponseMinutes, dash, t)} / ${formatMinutes(report.sla.targetResponseMinutes, dash, t)}`}
               />
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.avgResolution', { defaultValue: 'Avg resolution' })}
-                value={`${formatMinutes(report.sla.avgResolutionMinutes, dash)} / ${formatMinutes(report.sla.targetResolutionMinutes, dash)}`}
+                value={`${formatMinutes(report.sla.avgResolutionMinutes, dash, t)} / ${formatMinutes(report.sla.targetResolutionMinutes, dash, t)}`}
               />
             </div>
           </SectionCard>
@@ -258,7 +270,7 @@ function SummaryBody({
             ) : (
               <ul className="space-y-1">
                 {report.buckets.map((row) => (
-                  <li key={row.label} className="flex justify-between gap-3 text-sm">
+                  <li key={row.bucketKey} className="flex justify-between gap-3 text-sm">
                     <span className="truncate text-[rgb(var(--color-text-700))]">{row.label}</span>
                     <span className="font-medium text-[rgb(var(--color-text-900))]">
                       {t('reportsPage.serviceSummary.bucketLine', {
@@ -317,8 +329,8 @@ function SummaryBody({
           })}
           subtitle={t('reportsPage.dateRange.customRange', {
             defaultValue: '{{start}} to {{end}}',
-            start: report.period.from,
-            end: report.period.to,
+            start: formatCalendarDate(report.period.from),
+            end: formatCalendarDate(report.period.to),
           })}
         />
         <PrintSummary metrics={printMetrics} />
@@ -335,11 +347,11 @@ function SummaryBody({
               },
               {
                 label: t('reportsPage.serviceSummary.metrics.avgResponse', { defaultValue: 'Avg response' }),
-                value: `${formatMinutes(report.sla.avgResponseMinutes, dash)} / ${formatMinutes(report.sla.targetResponseMinutes, dash)}`,
+                value: `${formatMinutes(report.sla.avgResponseMinutes, dash, t)} / ${formatMinutes(report.sla.targetResponseMinutes, dash, t)}`,
               },
               {
                 label: t('reportsPage.serviceSummary.metrics.avgResolution', { defaultValue: 'Avg resolution' }),
-                value: `${formatMinutes(report.sla.avgResolutionMinutes, dash)} / ${formatMinutes(report.sla.targetResolutionMinutes, dash)}`,
+                value: `${formatMinutes(report.sla.avgResolutionMinutes, dash, t)} / ${formatMinutes(report.sla.targetResolutionMinutes, dash, t)}`,
               },
             ]}
           />
@@ -358,7 +370,7 @@ function SummaryBody({
             title={t('reportsPage.serviceSummary.sections.buckets', { defaultValue: 'Prepaid hours' })}
             rows={report.buckets}
             columns={bucketColumns}
-            getRowKey={(row) => row.label}
+            getRowKey={(row) => row.bucketKey}
             emptyMessage={t('reportsPage.serviceSummary.empty.noBuckets', { defaultValue: 'This client has no prepaid hour pools.' })}
           />
         ) : null}

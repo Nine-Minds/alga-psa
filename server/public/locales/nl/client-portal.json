@@ -1195,7 +1195,10 @@
   "reports": {
     "units": {
       "hours": "{{value}} u",
-      "dash": "—"
+      "dash": "—",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} u {{minutes}} min",
+      "durationHours": "{{hours}} u"
     },
     "errors": {
       "load": "Dit rapport kon niet worden geladen."

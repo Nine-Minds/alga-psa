@@ -1199,7 +1199,10 @@
   "reports": {
     "units": {
       "hours": "{{value}} godz.",
-      "dash": "—"
+      "dash": "—",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} godz. {{minutes}} min",
+      "durationHours": "{{hours}} godz."
     },
     "errors": {
       "load": "Nie udało się wczytać tego raportu."

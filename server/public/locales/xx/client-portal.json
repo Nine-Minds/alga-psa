@@ -1195,7 +1195,10 @@
   "reports": {
     "units": {
       "hours": "⟦{{value}} ħ⟧",
-      "dash": "⟦—⟧"
+      "dash": "⟦—⟧",
+      "durationMinutes": "⟦{{minutes}}ḿ⟧",
+      "durationHoursMinutes": "⟦{{hours}}ħ {{minutes}}ḿ⟧",
+      "durationHours": "⟦{{hours}}ħ⟧"
     },
     "errors": {
       "load": "⟦Ŧħīş řḗƥȯřŧ ƈȯŭŀḓ ƞȯŧ ƀḗ ŀȯȧḓḗḓ.⟧"
