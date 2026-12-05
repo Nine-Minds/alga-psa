@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createRequire } from 'node:module';
 
 const inserts: string[] = [];
 const sendEmail = vi.fn();
@@ -72,6 +73,32 @@ describe('sendEventEmail replyContext.issueReplyToken', () => {
     inserts.length = 0;
     sendEmail.mockReset();
     sendEmail.mockResolvedValue({ success: true, messageId: 'm1', rfcMessageId: '<m1@msp.test>' });
+  });
+
+  it('refuses to roll back the event delivery ledger without touching the database', async () => {
+    const require = createRequire(import.meta.url);
+    const migration = require('../../../../migrations/20261204200603_create_ticket_email_event_deliveries.cjs');
+    const schema = { dropTable: vi.fn(), dropTableIfExists: vi.fn() };
+    await expect(migration.down({ schema })).rejects.toThrow(/forward-only/);
+    expect(schema.dropTable).not.toHaveBeenCalled();
+    expect(schema.dropTableIfExists).not.toHaveBeenCalled();
+  });
+
+  it('reports To, Cc and Bcc only when the email service accepts the envelope', async () => {
+    const params = {
+      ...baseParams,
+      cc: [{ email: 'copy@msp.test' }],
+      bcc: [{ email: 'blind-copy@msp.test' }],
+    };
+    await expect(sendEventEmail(params)).resolves.toEqual([
+      params.to, 'copy@msp.test', 'blind-copy@msp.test',
+    ]);
+    sendEmail.mockResolvedValueOnce({ success: true, queued: true });
+    await expect(sendEventEmail(params)).resolves.toEqual([
+      params.to, 'copy@msp.test', 'blind-copy@msp.test',
+    ]);
+    sendEmail.mockResolvedValueOnce({ success: false, error: 'Email service is disabled or not configured' });
+    await expect(sendEventEmail(params)).resolves.toEqual([]);
   });
 
   it('mints a token, adds markers and persists it by default', async () => {
