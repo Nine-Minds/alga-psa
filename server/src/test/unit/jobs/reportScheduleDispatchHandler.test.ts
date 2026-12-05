@@ -143,6 +143,23 @@ describe('job name wiring', () => {
     );
     expect(names).toContain(`reportScheduleDispatch: '${REPORT_SCHEDULE_DISPATCH_JOB}',`);
   });
+
+  it('registers the send with the Temporal worker too, or EE never delivers', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { REPORT_SCHEDULE_SEND_JOB } = await import(
+      '../../../../../packages/reporting/src/lib/schedulable/jobNames'
+    );
+    // registerAllHandlers is the CE half. On EE the runner is Temporal, which
+    // resolves handlers from its own map: without a registration there the
+    // dispatcher claims the schedule, advances next_run_at, and the send job
+    // fails with "No handler registered for job type" — no run row, no error on
+    // the schedule, no mail, and a "Next run" that keeps marching forward.
+    const worker = readFileSync(
+      new URL('../../../../../ee/temporal-workflows/src/activities/job-activities.ts', import.meta.url),
+      'utf8',
+    );
+    expect(worker).toContain(`registerForwardedJobHandler('${REPORT_SCHEDULE_SEND_JOB}')`);
+  });
 });
 
 describe('tenantsWithDueReportSchedules', () => {

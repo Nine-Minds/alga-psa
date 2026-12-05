@@ -1,3 +1,4 @@
+import type { BrowserContext, Page } from 'puppeteer';
 import logger from '@alga-psa/core/logger';
 import { runWithApiKeyUser } from '@alga-psa/auth';
 import { getUserWithRoles, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
@@ -7,6 +8,8 @@ import { getTenantDefaultLocale, resolveEmailLocale } from '@alga-psa/notificati
 import { resolveTenantAppBase } from '@alga-psa/tenancy/server';
 import type { IUserWithRoles } from '@alga-psa/types';
 import {
+  checkScheduledReportAccess,
+  createReportAccessCaches,
   findSchedulableReport,
   findScheduleRow,
   MAX_CONSECUTIVE_FAILURES,
@@ -15,9 +18,9 @@ import {
   recordRunOutcome,
   renderReportCsv,
   renderReportHtml,
+  REPORT_ACCESS_REFUSAL_LABELS,
   resolveTenantEntitlement,
   setSchedulePaused,
-  checkScheduledReportAccess,
   type PausedReason,
   type RecipientResult,
   type ReportDocument,
@@ -86,8 +89,8 @@ async function renderPdf(html: string): Promise<Buffer> {
   ]);
   const isolatedHtml = await prepareHtmlForIsolatedRendering(html);
   const browser = await browserPoolService.getBrowser();
-  let context: Awaited<ReturnType<typeof browser.createBrowserContext>> | null = null;
-  let page: Awaited<ReturnType<NonNullable<typeof context>['newPage']>> | null = null;
+  let context: BrowserContext | null = null;
+  let page: Page | null = null;
   try {
     // A fresh context per render: pooled browsers must never carry a document's
     // cookies, cache or storage from one tenant's report into another's.
@@ -151,6 +154,17 @@ export async function reportScheduleSendHandler(
 
     const formats = parseJson<ScheduleFormats>(row.formats, { pdf: true, csv: false });
 
+    // The attachment and everything recorded on the run are written in the
+    // tenant's default internal language: one document is rendered and attached
+    // to every recipient's mail, so it cannot be in each of their languages at
+    // once, and `last_error` is read on a schedule, not per viewer. The email
+    // body around the attachment IS per-recipient.
+    const documentLocale = await getTenantDefaultLocale(tenant, 'internal');
+    const { t } = await getServerTranslation(documentLocale as never, REPORTS_NAMESPACE);
+    /** A recorded message, in the workspace's own language rather than English. */
+    const say = (key: string, defaultValue: string, params: Record<string, string | number> = {}) =>
+      t(key, { defaultValue, ...params });
+
     /** Record the run, bump the failure counters, and pause when told to. */
     const finish = async (
       outcome: { error: string | null; pause?: PausedReason | null },
@@ -191,7 +205,10 @@ export async function reportScheduleSendHandler(
     try {
       const report = findSchedulableReport(row.report_id);
       if (!report) {
-        return await finish({ error: `Unknown report "${row.report_id}"`, pause: 'manual' });
+        return await finish({
+          error: say('scheduledReports.runError.unknownReport', 'This schedule names a report that no longer exists ({{reportId}}).', { reportId: row.report_id }),
+          pause: 'manual',
+        });
       }
 
       const parameters = parseJson<ScheduleParameters>(row.parameters, { filters: {} });
@@ -199,25 +216,44 @@ export async function reportScheduleSendHandler(
 
       const owner = (await getUserWithRoles(row.owner_user_id, tenant)) as IUserWithRoles | null;
       if (!owner) {
-        return await finish({ error: 'The schedule owner no longer exists', pause: 'owner_missing' });
+        return await finish({
+          error: say('scheduledReports.runError.ownerMissing', 'The owner of this schedule no longer exists.'),
+          pause: 'owner_missing',
+        });
       }
 
       const entitlement = await resolveTenantEntitlement(knex, tenant);
+      // One cache for this send: the owner and every recipient are asked the
+      // same tenant-level questions.
+      const caches = createReportAccessCaches();
       const ownerAccess = await checkScheduledReportAccess(knex, {
         tenant,
         user: owner,
         report,
         clientId,
         entitlement,
+        caches,
       });
       if (!ownerAccess.ok) {
+        const detail = REPORT_ACCESS_REFUSAL_LABELS[ownerAccess.reason];
         return await finish({
-          error: `The schedule owner can no longer run this report: ${ownerAccess.detail}`,
+          error: say(
+            'scheduledReports.runError.ownerAccess',
+            'The schedule owner can no longer run this report: {{reason}}',
+            { reason: say(detail.key, detail.defaultValue) },
+          ),
           pause: pausedReasonFor(ownerAccess.reason),
         });
       }
 
-      const timeZone = await resolveEffectiveTimeZone(knex, tenant);
+      // The window is resolved in the OWNER's effective zone — their own
+      // setting, falling back to the workspace's — because the report action
+      // re-clamps a custom window against exactly that zone. Resolving it in the
+      // workspace zone instead makes a month-to-date schedule refuse outright on
+      // the 1st for an owner whose day has not turned yet, and silently shortens
+      // every other window by a day while the PDF still prints the longer one.
+      // The cadence (which day, what time) stays on the workspace clock.
+      const timeZone = await resolveEffectiveTimeZone(knex, tenant, row.owner_user_id);
       const today = localDateForInstant(startedAt, timeZone).toString();
       const range = parameters.rangeToken ? resolveRelativeRange(parameters.rangeToken, today) : null;
       const month =
@@ -225,24 +261,26 @@ export async function reportScheduleSendHandler(
 
       const runner = findReportRunner(row.report_id);
       if (!runner) {
-        return await finish({ error: `No runner for report "${row.report_id}"`, pause: 'manual' });
+        return await finish({
+          error: say('scheduledReports.runError.noRunner', 'This report cannot be rendered for email yet ({{reportId}}).', { reportId: row.report_id }),
+          pause: 'manual',
+        });
       }
-
-      // Attachments are written in the tenant's default internal language: one
-      // document is rendered and attached to every recipient's mail, so it
-      // cannot be in each of their languages at once. The email body around it
-      // IS per-recipient.
-      const documentLocale = await getTenantDefaultLocale(tenant, 'internal');
-      const { t } = await getServerTranslation(documentLocale as never, REPORTS_NAMESPACE);
 
       const run = await runWithApiKeyUser(owner, () =>
         runner.run({ range, month, clientId, filters: parameters.filters ?? {}, t }),
       );
       if (!run.ok) {
-        // The report itself refused under the owner's access (permission,
-        // client scope). Nothing is sent: a partial report is not a report.
+        // The report itself refused under the owner's access (permission, client
+        // scope, a window it will not accept). Nothing is sent: a partial report
+        // is not a report. The action's own catalogue key is preferred over its
+        // English message so the reason reads in the workspace's language.
         return await finish({
-          error: `The report refused to run for its owner: ${run.reason}`,
+          error: say(
+            'scheduledReports.runError.reportRefused',
+            'The report refused to run for its owner: {{reason}}',
+            { reason: run.messageKey ? say(run.messageKey, run.reason, run.messageParams) : run.reason },
+          ),
           pause: 'owner_refused_mid_run',
         });
       }
@@ -257,6 +295,7 @@ export async function reportScheduleSendHandler(
         report,
         clientId,
         entitlement,
+        caches,
         userIds: stored.userIds,
         contactIds: stored.contactIds,
       });
@@ -267,11 +306,16 @@ export async function reportScheduleSendHandler(
           email: null,
           status: 'skipped',
           reason: refusal.reason,
+          // The code travels with the row so the list names the skip in the
+          // viewer's language rather than echoing this English detail.
+          reasonCode: refusal.code,
         });
       }
 
       if (qualified.users.length === 0 && qualified.contacts.length === 0) {
-        return await finish({ error: 'No recipient of this schedule still qualifies to receive it' });
+        return await finish({
+          error: say('scheduledReports.runError.noRecipients', 'No recipient of this schedule still qualifies to receive it.'),
+        });
       }
 
       const stamp = today;
@@ -347,6 +391,7 @@ export async function reportScheduleSendHandler(
             email: recipient.email,
             status: result.success ? 'sent' : 'failed',
             reason: result.success ? null : result.error ?? 'The provider rejected the message',
+            ...(result.success ? {} : { reasonCode: 'send_failed' as const }),
           });
         } catch (error) {
           recipientResults.push({
@@ -355,13 +400,19 @@ export async function reportScheduleSendHandler(
             email: recipient.email,
             status: 'failed',
             reason: error instanceof Error ? error.message : String(error),
+            reasonCode: 'send_failed',
           });
         }
       }
 
       const failed = recipientResults.filter((result) => result.status === 'failed');
       return await finish({
-        error: failed.length === sendTo.length ? `Delivery failed: ${failed[0]?.reason ?? 'unknown'}` : null,
+        error:
+          failed.length === sendTo.length
+            ? say('scheduledReports.runError.deliveryFailed', 'Delivery failed: {{reason}}', {
+                reason: failed[0]?.reason ?? say('scheduledReports.runError.unknownCause', 'no reason given'),
+              })
+            : null,
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
