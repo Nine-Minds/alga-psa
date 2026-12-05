@@ -10,8 +10,12 @@
  * Numbers are written as plain dot-decimal strings rather than the locale
  * currency the screen renders: a spreadsheet parses `1234.50` as a number and
  * `$1,234.50` as text, and the client's next step with this file is arithmetic.
+ * Money goes through core's shared minor-unit helper rather than a local `/100`,
+ * so a currency with its own exponent — JPY has none, BHD has three — is not
+ * quietly moved by two decimal places on its way into the file.
  */
 
+import { minorUnitsToPlainDecimalText } from '@alga-psa/core/formatters';
 import type {
   ClientHoursByServiceResult,
   ClientUsageMetricResult,
@@ -188,6 +192,7 @@ export interface SegmentsCsvInput {
   /** The rows the list is showing — one per segment, or one when a segment is selected. */
   rows: PortalSegmentSpendRow[];
   organizationTotal: number;
+  /** The currency the screen formatted these amounts in — never a guess. */
   currencyCode: string;
   /** Charges behind the open drill-down; absent when no segment is selected. */
   charges?: PortalSegmentChargeRow[];
@@ -197,6 +202,10 @@ export function segmentsCsv(
   { rows, organizationTotal, currencyCode, charges = [] }: SegmentsCsvInput,
   t: CsvTranslate,
 ): string {
+  // The amounts arrive in minor units, the same figures the screen hands to
+  // `formatCurrency`; this writes them as the currency's own major-unit decimal.
+  const amount = (minorUnits: number) => minorUnitsToPlainDecimalText(minorUnits, 'en-US', currencyCode);
+
   const lines: CsvCell[][] = [
     [
       t('billing.segments.columns.segment', { defaultValue: 'Segment' }),
@@ -206,7 +215,7 @@ export function segmentsCsv(
     ],
     ...rows.map((row) => [
       row.name,
-      (row.total / 100).toFixed(2),
+      amount(row.total),
       organizationTotal > 0 ? String(Math.round((row.total / organizationTotal) * 100)) : '',
       currencyCode,
     ]),
@@ -226,7 +235,7 @@ export function segmentsCsv(
         charge.description ?? '',
         charge.invoiceNumber ?? '',
         charge.invoiceDate ?? '',
-        (charge.netAmount / 100).toFixed(2),
+        amount(charge.netAmount),
       ]),
     );
   }

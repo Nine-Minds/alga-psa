@@ -222,6 +222,19 @@ describe('segmentsCsv', () => {
     expect(out[1]).toBe('"North, Ltd",-100.00,-25,USD');
   });
 
+  it('writes each amount in its own currency exponent', () => {
+    // 10000 minor units is ¥10,000 and 10.000 BHD; a flat `/100` would report
+    // a hundredth of the yen figure and ten times the dinar one.
+    const yen = lines(segmentsCsv({ rows: [rows[0]], organizationTotal: 10000, currencyCode: 'JPY' }, t));
+    expect(yen[1]).toBe('"North, Ltd",10000,100,JPY');
+
+    const dinar = lines(
+      segmentsCsv({ rows: [rows[0]], organizationTotal: 10000, currencyCode: 'BHD', charges }, t),
+    );
+    expect(dinar[1]).toBe('"North, Ltd",10.000,100,BHD');
+    expect(dinar[5]).toBe('"Onsite visit, half day",INV-001,2026-02-01,25.000');
+  });
+
   it('leaves the share blank rather than dividing by zero', () => {
     const out = lines(segmentsCsv({ rows: [rows[0]], organizationTotal: 0, currencyCode: 'EUR' }, t));
     expect(out[1]).toBe('"North, Ltd",100.00,,EUR');
