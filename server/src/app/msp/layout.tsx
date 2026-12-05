@@ -5,7 +5,7 @@ import { getSession, getSessionWithRevocationCheck } from "@alga-psa/auth";
 import { isLicensedUserType } from "@alga-psa/types";
 import { getTenantSettings } from "@alga-psa/tenancy/actions/tenant-settings-actions/tenantSettingsActions";
 import { getWorkspaceSetupAccess } from "@alga-psa/onboarding/actions/onboarding-actions/onboardingActions";
-import { getHierarchicalLocaleAction } from "@alga-psa/tenancy/actions/locale-actions/getHierarchicalLocale";
+import { getRenderHierarchicalLocale } from "@/lib/i18n/getRenderHierarchicalLocale";
 import { MspLayoutClient } from "./MspLayoutClient";
 import { TimeEntryModeProvider } from "@alga-psa/scheduling/context/TimeEntryModeContext";
 import { timeEntryModeForSurfaceKind } from "@alga-psa/scheduling/lib/timeEntryMode";
@@ -168,7 +168,7 @@ export default async function MspLayout({
     productCode !== 'algadesk' && productCode !== 'co_managed' && session.user.id && session.user.tenant
       ? (await import('@/lib/loadDirectoryShell')).loadDirectoryShell(session.user.id, session.user.tenant, selfHostRequest)
       : undefined;
-  const localeRequest = getHierarchicalLocaleAction().then(async (locale) => ({
+  const localeRequest = getRenderHierarchicalLocale().then(async (locale) => ({
     locale,
     preloadedLocaleResources: await preloadLocaleResources(locale).catch(() => undefined),
   }));

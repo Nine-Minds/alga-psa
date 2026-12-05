@@ -24,7 +24,7 @@ import { AppThemeProvider } from '@/components/providers/AppThemeProvider';
 import { ThemeBridge } from '@/components/providers/ThemeBridge';
 import { ClientUIStateProvider } from '@alga-psa/ui/ui-reflection/ClientUIStateProvider';
 import { getServerLocale, getServerTranslation, registerServerLocaleResolver } from "@alga-psa/ui/lib/i18n/serverOnly";
-import { getHierarchicalLocaleAction } from '@alga-psa/tenancy/actions/locale-actions/getHierarchicalLocale';
+import { getRenderHierarchicalLocale } from '@/lib/i18n/getRenderHierarchicalLocale';
 import { registerPublicQuoteRouteLocale } from '@/lib/quote/publicQuoteRouteLocale';
 import { cookies, headers } from 'next/headers.js';
 import { generateBrandingStyles } from "@alga-psa/tenancy";
@@ -71,7 +71,7 @@ export const dynamic = 'force-dynamic';
 // it `getServerLocale()` reaches no caller-supplied options either, so the DB
 // hierarchy is skipped entirely and every server-rendered string falls back to
 // the browser's Accept-Language.
-registerServerLocaleResolver(() => getHierarchicalLocaleAction());
+registerServerLocaleResolver(() => getRenderHierarchicalLocale());
 // Token-addressed routes speak their recipient's language, not the session's.
 registerPublicQuoteRouteLocale();
 
