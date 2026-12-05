@@ -17,10 +17,18 @@
  * Invariants that keep a two-way sync honest:
  * - ENTRA-WON: a contact with an active entra_contact_links row never takes
  *   field writes from Hudu (counted as entraSkipped). Entra owns those fields.
- * - ECHO SUPPRESSION: a write is skipped when its payload hash equals the
- *   fingerprint stored for that direction, so our own write never re-triggers
- *   the opposite direction on the next run.
- * - NO DELETES: a missing or archived Hudu person flags the mapping `stale`.
+ * - ECHO SUPPRESSION: every write stamps BOTH fingerprints — the shape the pull
+ *   compares (the Hudu projection) and the shape the push compares (the Hudu
+ *   write payload) — so the record we just wrote cannot read back as a remote
+ *   change on the next run. A direction only ever compares its own shape; the
+ *   two hashes are never compared against each other (they never match).
+ * - NO DELETES, NO RESURRECTIONS: a missing or archived Hudu person flags the
+ *   mapping `stale`; a contact a tenant deactivated is only reactivated on a
+ *   real archived→live transition in Hudu, under the `mirror` policy.
+ * - NO SILENT FUZZY LINKS: the unattended sync auto-links on an exact email
+ *   match only. A fuzzy-name candidate is parked as a `suggested` mapping row
+ *   (inert in both directions, counted as needsReview) for a human to confirm,
+ *   because writing Hudu's fields onto a same-ish name is unrecoverable.
  */
 
 import logger from '@alga-psa/core/logger';
@@ -29,9 +37,10 @@ import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { ContactModel } from '@alga-psa/shared/models/contactModel';
 import { queueContactCreated, trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
+import { normalizePhoneForSearch } from '@alga-psa/shared/models/contactPhoneValue';
 import type { ContactPhoneNumberInput } from '@alga-psa/types';
 import { createHuduClient, HuduRequestError } from './huduClient';
-import type { HuduErrorKind } from './huduClient';
+import type { HuduClient, HuduErrorKind } from './huduClient';
 import { getHuduIntegration } from './huduIntegrationRepository';
 import { resolveHuduCompanyIdForClient } from './companyMapping';
 import { contactDesignatedLayoutIds, parseAssetLayoutTypeMap } from './assetLayoutMapShared';
@@ -46,6 +55,8 @@ import {
 } from './contactFieldMap';
 import {
   getHuduContactMappingRows,
+  isPendingHuduContactMapping,
+  realignHuduContactMappingRealm,
   setHuduContactMappingRow,
   suggestHuduContactMappings,
   updateHuduContactMappingMetadata,
@@ -72,6 +83,8 @@ export interface HuduContactSyncCounts {
   stale: number;
   /** Records where both sides changed since the last sync. */
   conflicts: number;
+  /** Fuzzy-name candidates parked for a human to confirm (never written to). */
+  needsReview: number;
   /** Per-record failures that did not abort the client. */
   failed: number;
 }
@@ -93,6 +106,7 @@ export function emptyContactSyncCounts(): HuduContactSyncCounts {
     entraSkipped: 0,
     stale: 0,
     conflicts: 0,
+    needsReview: 0,
     failed: 0,
   };
 }
@@ -158,11 +172,22 @@ export function projectHuduPerson(
   };
   return {
     full_name: String(asset.name ?? '').trim(),
-    email: read(fieldMap.email) ?? asPlainText(asset.primary_mail) ?? null,
+    email: read(fieldMap.email) ?? (asPlainText(asset.primary_mail) || null),
     phone: read(fieldMap.phone),
     role: read(fieldMap.role),
     notes: read(fieldMap.notes),
   };
+}
+
+/** An existing contact_phone_numbers row, in the shape ContactModel takes back. */
+export interface AlgaContactPhoneRow {
+  contact_phone_number_id: string;
+  phone_number: string;
+  extension: string | null;
+  canonical_type: string | null;
+  custom_type: string | null;
+  is_default: boolean;
+  display_order: number;
 }
 
 interface AlgaContactRow {
@@ -174,29 +199,86 @@ interface AlgaContactRow {
   is_inactive: boolean | null;
   updated_at: Date | string | null;
   default_phone_number?: string | null;
+  phone_rows?: AlgaContactPhoneRow[];
 }
 
-/** The AlgaPSA-side payload a push sends (also the push fingerprint input). */
+/**
+ * The AlgaPSA-side payload a push sends (also the push fingerprint input).
+ *
+ * `allowedLabels` is the set of labels the target Hudu layout actually defines
+ * (normalized Hudu-style). Hudu RAISES on an unknown custom-field label rather
+ * than ignoring it, which would fail every push for the client; a label the
+ * layout no longer has is therefore dropped here and reported by the caller.
+ */
 export function buildContactPushPayload(
   contact: AlgaContactRow,
-  fieldMap: HuduContactFieldMap
-): { name: string; custom_fields: Record<string, unknown> } {
+  fieldMap: HuduContactFieldMap,
+  allowedLabels?: ReadonlySet<string>
+): { name: string; custom_fields: Record<string, unknown>; droppedLabels: string[] } {
   const custom: Record<string, unknown> = {};
+  const droppedLabels: string[] = [];
   const put = (label: string | undefined, value: string | null | undefined) => {
     if (!label) return;
     if (value === null || value === undefined || value === '') return;
+    if (allowedLabels && !allowedLabels.has(deriveAssetFieldKey(label))) {
+      droppedLabels.push(label);
+      return;
+    }
     custom[label] = value;
   };
   put(fieldMap.email, contact.email);
   put(fieldMap.phone, contact.default_phone_number ?? null);
   put(fieldMap.role, contact.role);
   put(fieldMap.notes, contact.notes);
-  return { name: contact.full_name, custom_fields: custom };
+  return { name: contact.full_name, custom_fields: custom, droppedLabels };
 }
 
 function phoneRows(phone: string | null): ContactPhoneNumberInput[] | undefined {
   if (!phone) return undefined;
   return [{ phone_number: phone, canonical_type: 'mobile', is_default: true }];
+}
+
+/** A stored row back in ContactModel's input shape (its own id preserved). */
+function toPhoneInput(row: AlgaContactPhoneRow, isDefault: boolean, order: number): ContactPhoneNumberInput {
+  return {
+    contact_phone_number_id: row.contact_phone_number_id,
+    phone_number: row.phone_number,
+    ...(row.extension ? { extension: row.extension } : {}),
+    // Exactly one of the two, which is what validatePhoneNumbers enforces.
+    ...(row.custom_type
+      ? { custom_type: row.custom_type }
+      : { canonical_type: (row.canonical_type ?? 'mobile') as ContactPhoneNumberInput['canonical_type'] }),
+    is_default: isDefault,
+    display_order: order,
+  } as ContactPhoneNumberInput;
+}
+
+/**
+ * Merge Hudu's single phone value into the contact's existing rows.
+ *
+ * ContactModel.replacePhoneNumbers REPLACES the whole set, so handing it one
+ * row would delete every other number the contact has (an office DID, a
+ * direct line) with no record and no undo. Instead:
+ * - the number already on the contact ⇒ `undefined` (no write at all);
+ * - a new number ⇒ it is ADDED as the default and every existing row is kept,
+ *   demoted to non-default.
+ */
+export function mergeHuduPhoneNumbers(
+  existing: AlgaContactPhoneRow[] | undefined,
+  huduPhone: string | null
+): ContactPhoneNumberInput[] | undefined {
+  if (!huduPhone) return undefined;
+  const rows = [...(existing ?? [])].sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
+  if (rows.length === 0) return phoneRows(huduPhone);
+
+  const target = normalizePhoneForSearch(huduPhone);
+  // Already on the contact (under any type, in any slot) ⇒ no write at all.
+  if (rows.some((row) => normalizePhoneForSearch(row.phone_number) === target)) return undefined;
+
+  return [
+    { phone_number: huduPhone, canonical_type: 'mobile', is_default: true, display_order: 0 },
+    ...rows.map((row, index) => toPhoneInput(row, false, index + 1)),
+  ];
 }
 
 // ============ Entra ownership ============
@@ -268,6 +350,13 @@ export async function syncHuduClientContactsCore(
     const { direction, field_map: fieldMap, deactivation, conflict_winner } = config.settings;
     const counts = emptyContactSyncCounts();
     const syncedAt = new Date().toISOString();
+    // Parked fuzzy links are counted once per record, not once per direction.
+    const reviewed = new Set<string>();
+    const countReview = (mappingId: string): void => {
+      if (reviewed.has(mappingId)) return;
+      reviewed.add(mappingId);
+      counts.needsReview += 1;
+    };
 
     // Hudu side: one request per designated layout, sequential (300 req/min).
     const client = await createHuduClient(tenant);
@@ -279,8 +368,15 @@ export async function syncHuduClientContactsCore(
     const personById = new Map(people.map((person) => [String(person.id), person]));
 
     // AlgaPSA side.
-    const mappingRows = await getHuduContactMappingRows(knex, tenant, { huduCompanyId });
     const contacts: AlgaAlgaContactRows = await listClientContacts(knex, tenant, clientId);
+    // Realm-scoped rows PLUS this client's own contacts and this company's own
+    // people whatever their realm, so a client re-mapped to a different Hudu
+    // company re-uses (and re-aligns) its links instead of duplicating people.
+    const mappingRows = await getHuduContactMappingRows(knex, tenant, {
+      huduCompanyId,
+      contactIds: contacts.map((contact) => contact.contact_name_id),
+      huduAssetIds: people.map((person) => person.id),
+    });
     const contactById = new Map(contacts.map((contact) => [contact.contact_name_id, contact]));
     const entraOwned = await entraOwnedContactIds(
       knex,
@@ -316,12 +412,17 @@ export async function syncHuduClientContactsCore(
 
       for (const person of people) {
         try {
-          const mapping = mappingByPersonId.get(String(person.id)) ?? null;
+          const mapping = await alignRealm(
+            knex,
+            tenant,
+            mappingByPersonId.get(String(person.id)) ?? null,
+            huduCompanyId
+          );
           if (person.archived === true) {
             if (mapping) {
               counts.stale += 1;
-              await flagStale(knex, tenant, mapping, syncedAt);
-              if (deactivation === 'mirror') {
+              await stampFingerprints(knex, tenant, mapping, { stale: true, hudu_archived: true }, syncedAt);
+              if (deactivation === 'mirror' && !isPendingHuduContactMapping(mapping)) {
                 const contact = contactById.get(mapping.alga_entity_id);
                 if (contact && contact.is_inactive !== true && !entraOwned.has(contact.contact_name_id)) {
                   await applyContactPatch(knex, tenant, actorUserId, contact, { is_inactive: true });
@@ -341,11 +442,41 @@ export async function syncHuduClientContactsCore(
           // Resolve (or create) the AlgaPSA contact this person maps to.
           let contactId = mapping?.alga_entity_id ?? null;
           let mappingRow: HuduContactMappingRow | null = mapping;
+          let justCreated = false;
           if (!contactId) {
             const suggestion = suggestions.get(person.id);
-            if (suggestion && suggestion.source !== 'mapping') {
+            // NO SILENT FUZZY LINKS: park the candidate and move on. Creating a
+            // second contact for a near-identical name is just as wrong as
+            // overwriting the wrong one, so neither happens here.
+            if (suggestion?.source === 'fuzzy_name') {
+              const parked = await setHuduContactMappingRow(knex, tenant, {
+                contactId: suggestion.contact_id,
+                huduAssetId: person.id,
+                huduCompanyId,
+                pending: true,
+                metadata: {
+                  hudu_name: person.name,
+                  hudu_email: projection.email,
+                  asset_layout_id: person.asset_layout_id ?? null,
+                  url: buildHuduRecordUrl(person, config.baseUrl),
+                  hudu_updated_at: isoOrNull(person.updated_at),
+                  match_source: suggestion.source,
+                  match_confidence: suggestion.confidence,
+                },
+              });
+              if (parked.ok) {
+                mappingByPersonId.set(String(person.id), parked.mapping);
+                mappingByContactId.set(suggestion.contact_id, parked.mapping);
+                countReview(parked.mapping.id);
+              } else {
+                countReview(`person-${person.id}`);
+              }
+              continue;
+            }
+            if (suggestion) {
+              // 'email' (exact, 1.0) or an existing link found in another realm.
               contactId = suggestion.contact_id;
-            } else if (!suggestion) {
+            } else {
               contactId = await createContactFromHuduPerson(
                 knex,
                 tenant,
@@ -354,6 +485,7 @@ export async function syncHuduClientContactsCore(
                 projection
               );
               counts.created += 1;
+              justCreated = true;
             }
             if (!contactId) {
               counts.skipped += 1;
@@ -368,7 +500,9 @@ export async function syncHuduClientContactsCore(
                 hudu_email: projection.email,
                 asset_layout_id: person.asset_layout_id ?? null,
                 url: buildHuduRecordUrl(person, config.baseUrl),
-                hudu_updated_at: person.updated_at ?? null,
+                hudu_updated_at: isoOrNull(person.updated_at),
+                match_source: justCreated ? null : 'email',
+                match_confidence: justCreated ? null : 1,
               },
             });
             if (!write.ok) {
@@ -378,6 +512,12 @@ export async function syncHuduClientContactsCore(
             mappingRow = write.mapping;
             mappingByPersonId.set(String(person.id), write.mapping);
             mappingByContactId.set(contactId, write.mapping);
+          }
+
+          // A parked fuzzy link is inert until a human confirms it.
+          if (isPendingHuduContactMapping(mappingRow)) {
+            countReview(mappingRow!.id);
+            continue;
           }
 
           const contact = contactById.get(contactId) ?? (await readContact(knex, tenant, contactId));
@@ -391,18 +531,23 @@ export async function syncHuduClientContactsCore(
           if (entraOwned.has(contactId)) {
             counts.entraSkipped += 1;
             await stampFingerprints(knex, tenant, mappingRow, {
-              hudu_updated_at: person.updated_at ?? null,
+              hudu_archived: false,
+              hudu_updated_at: isoOrNull(person.updated_at),
               alga_updated_at: isoOrNull(contact.updated_at),
             }, syncedAt);
             continue;
           }
 
           const pullHash = huduPayloadHash(projection);
-          // ECHO SUPPRESSION: this is our own push coming back.
-          if (mappingRow?.metadata?.last_push_hash === pullHash) {
+          // ECHO SUPPRESSION (two_way only — a pull-only sync never writes to
+          // Hudu, so there is no echo to suppress and Hudu stays authoritative
+          // over local edits). The Hudu record is byte-identical to the one we
+          // last applied, so there is nothing new on that side.
+          if (direction === 'two_way' && mappingRow?.metadata?.last_pull_hash === pullHash) {
             counts.skipped += 1;
             await stampFingerprints(knex, tenant, mappingRow, {
-              hudu_updated_at: person.updated_at ?? null,
+              hudu_archived: false,
+              hudu_updated_at: isoOrNull(person.updated_at),
               alga_updated_at: isoOrNull(contact.updated_at),
             }, syncedAt);
             continue;
@@ -432,22 +577,32 @@ export async function syncHuduClientContactsCore(
             }
           }
 
-          const patch = contactPullPatch(contact, projection);
+          // A person that went archived→live in Hudu is the ONLY thing that
+          // reactivates a contact, and only under the mirror policy: a tenant
+          // that deactivated a contact on purpose must not have it resurrected
+          // on every run.
+          const reactivate =
+            deactivation === 'mirror' && mappingRow?.metadata?.hudu_archived === true;
+          const patch = contactPullPatch(contact, projection, { reactivate });
           if (Object.keys(patch).length === 0) {
-            counts.skipped += 1;
+            if (!justCreated) counts.skipped += 1;
           } else {
             await applyContactPatch(knex, tenant, actorUserId, contact, patch);
             counts.updated += 1;
           }
-          const refreshed = await readContact(knex, tenant, contactId);
-          if (refreshed) contactById.set(contactId, refreshed);
+          const refreshed = (await readContact(knex, tenant, contactId)) ?? contact;
+          contactById.set(contactId, refreshed);
           await stampFingerprints(knex, tenant, mappingRow, {
             hudu_name: person.name,
             hudu_email: projection.email,
             stale: false,
+            hudu_archived: false,
             last_pull_hash: pullHash,
-            hudu_updated_at: person.updated_at ?? null,
-            alga_updated_at: isoOrNull(refreshed?.updated_at ?? contact.updated_at),
+            // Stamp the PUSH shape too: the record we just wrote must not read
+            // as a local change on the next push.
+            last_push_hash: contactPushHash(refreshed, fieldMap),
+            hudu_updated_at: isoOrNull(person.updated_at),
+            alga_updated_at: isoOrNull(refreshed.updated_at),
             conflict: false,
           }, syncedAt);
         } catch (error) {
@@ -465,15 +620,35 @@ export async function syncHuduClientContactsCore(
     // ---- Push: contact → Hudu person (create/update) ----
     if (directionPushes(direction)) {
       const pushLayoutId = config.layoutIds[0];
+      // Hudu RAISES on a custom-field label the layout does not define, which
+      // would fail every push for this client. Read the layout once and drop
+      // unknown labels instead (reported in the log, counted as a failure only
+      // when the write itself fails).
+      const allowedLabels = await allowedPushLabels(client, pushLayoutId, tenant);
+      const droppedReport = new Set<string>();
+
       for (const contact of contacts) {
         try {
-          const mapping = mappingByContactId.get(contact.contact_name_id) ?? null;
-          const payload = buildContactPushPayload(contact, fieldMap);
+          const mapping = await alignRealm(
+            knex,
+            tenant,
+            mappingByContactId.get(contact.contact_name_id) ?? null,
+            huduCompanyId
+          );
+          // A parked fuzzy link is inert until a human confirms it.
+          if (isPendingHuduContactMapping(mapping)) {
+            countReview(mapping!.id);
+            continue;
+          }
+          const payload = buildContactPushPayload(contact, fieldMap, allowedLabels);
+          for (const label of payload.droppedLabels) droppedReport.add(label);
           if (!payload.name) {
             counts.skipped += 1;
             continue;
           }
-          const pushHash = huduPayloadHash(payload);
+          // Fingerprint the AlgaPSA-side values, unfiltered, so it stays
+          // comparable whatever the layout currently defines.
+          const pushHash = contactPushHash(contact, fieldMap);
 
           if (!mapping) {
             if (contact.is_inactive === true) {
@@ -496,7 +671,9 @@ export async function syncHuduClientContactsCore(
                 asset_layout_id: pushLayoutId,
                 url: buildHuduRecordUrl(created, config.baseUrl),
                 last_push_hash: pushHash,
-                hudu_updated_at: created.updated_at ?? null,
+                last_pull_hash: huduPayloadHash(projectHuduPerson(created, fieldMap)),
+                hudu_archived: created.archived === true,
+                hudu_updated_at: isoOrNull(created.updated_at),
                 alga_updated_at: isoOrNull(contact.updated_at),
               },
             });
@@ -515,19 +692,19 @@ export async function syncHuduClientContactsCore(
             if (person && person.archived !== true) {
               await client.archiveAsset(Number(huduCompanyId), Number(mapping.external_entity_id));
               counts.pushedUpdated += 1;
-              await stampFingerprints(knex, tenant, mapping, { stale: true }, syncedAt);
+              await stampFingerprints(knex, tenant, mapping, { stale: true, hudu_archived: true }, syncedAt);
             } else {
               counts.skipped += 1;
             }
             continue;
           }
 
-          // ECHO SUPPRESSION: identical to what we already pushed, or to what we
-          // just pulled from Hudu.
-          if (
-            mapping.metadata?.last_push_hash === pushHash ||
-            mapping.metadata?.last_pull_hash === pushHash
-          ) {
+          // ECHO SUPPRESSION: our values are byte-identical to the ones we last
+          // pushed AND the Hudu record has not moved since. If Hudu drifted we
+          // re-assert, which is the whole point of a push direction.
+          const huduUnchanged =
+            !person || isoOrNull(person.updated_at) === (mapping.metadata?.hudu_updated_at ?? null);
+          if (mapping.metadata?.last_push_hash === pushHash && huduUnchanged) {
             counts.skipped += 1;
             continue;
           }
@@ -558,8 +735,12 @@ export async function syncHuduClientContactsCore(
           await stampFingerprints(knex, tenant, mapping, {
             hudu_name: updated.name,
             stale: false,
+            hudu_archived: updated.archived === true,
             last_push_hash: pushHash,
-            hudu_updated_at: updated.updated_at ?? null,
+            // Stamp the PULL shape too, from Hudu's own response: what we just
+            // wrote must not read as a remote change on the next pull.
+            last_pull_hash: huduPayloadHash(projectHuduPerson(updated, fieldMap)),
+            hudu_updated_at: isoOrNull(updated.updated_at),
             alga_updated_at: isoOrNull(contact.updated_at),
             conflict: false,
           }, syncedAt);
@@ -572,6 +753,15 @@ export async function syncHuduClientContactsCore(
             error: toErrorMessage(error),
           });
         }
+      }
+
+      if (droppedReport.size > 0) {
+        logger.warn('[HuduContactSyncCore] field-map labels are not on the Hudu layout', {
+          tenant,
+          clientId,
+          layoutId: pushLayoutId,
+          labels: [...droppedReport],
+        });
       }
     }
 
@@ -630,33 +820,90 @@ async function readContact(
   return hydrated;
 }
 
-/** Attach each contact's default phone number (the single value the push carries). */
+/**
+ * Attach each contact's phone rows: the default number the push carries, and
+ * the full set the pull has to preserve (it cannot hand ContactModel one row —
+ * see mergeHuduPhoneNumbers).
+ */
 async function withDefaultPhones(
   knex: Knex,
   tenant: string,
   contacts: AlgaAlgaContactRows
 ): Promise<AlgaAlgaContactRows> {
   if (contacts.length === 0) return contacts;
-  const rows = await tenantDb(knex, tenant).table('contact_phone_numbers')
+  const db = tenantDb(knex, tenant);
+  const rows = await db.table('contact_phone_numbers')
     .whereIn('contact_name_id', contacts.map((contact) => contact.contact_name_id))
     .orderBy([{ column: 'is_default', order: 'desc' }, { column: 'display_order', order: 'asc' }])
-    .select('contact_name_id', 'phone_number');
-  const phoneByContact = new Map<string, string>();
-  for (const row of rows as Array<{ contact_name_id: string; phone_number: string }>) {
-    if (!phoneByContact.has(row.contact_name_id)) {
-      phoneByContact.set(row.contact_name_id, row.phone_number);
+    .select(
+      'contact_name_id',
+      'contact_phone_number_id',
+      'phone_number',
+      'extension',
+      'canonical_type',
+      'custom_phone_type_id',
+      'is_default',
+      'display_order'
+    );
+
+  // Custom types are stored by id; the label is what ContactModel's input shape
+  // takes back, so resolve the few that are in play (none in the common case).
+  const typeIds = [
+    ...new Set(
+      (rows as Array<{ custom_phone_type_id?: string | null }>)
+        .map((row) => row.custom_phone_type_id)
+        .filter((id): id is string => Boolean(id))
+    ),
+  ];
+  const labelByTypeId = new Map<string, string>();
+  if (typeIds.length > 0) {
+    const definitions = await db.table('contact_phone_type_definitions')
+      .whereIn('contact_phone_type_id', typeIds)
+      .select('contact_phone_type_id', 'label');
+    for (const definition of definitions as Array<{ contact_phone_type_id: string; label: string }>) {
+      labelByTypeId.set(String(definition.contact_phone_type_id), definition.label);
     }
   }
-  return contacts.map((contact) => ({
-    ...contact,
-    default_phone_number: phoneByContact.get(contact.contact_name_id) ?? null,
-  }));
+
+  const rowsByContact = new Map<string, AlgaContactPhoneRow[]>();
+  for (const row of rows as Array<
+    AlgaContactPhoneRow & { contact_name_id: string; custom_phone_type_id?: string | null }
+  >) {
+    const list = rowsByContact.get(row.contact_name_id) ?? [];
+    list.push({
+      contact_phone_number_id: row.contact_phone_number_id,
+      phone_number: row.phone_number,
+      extension: row.extension ?? null,
+      canonical_type: row.canonical_type ?? null,
+      custom_type: row.custom_phone_type_id
+        ? labelByTypeId.get(String(row.custom_phone_type_id)) ?? null
+        : null,
+      is_default: row.is_default === true,
+      display_order: Number(row.display_order ?? 0),
+    });
+    rowsByContact.set(row.contact_name_id, list);
+  }
+  return contacts.map((contact) => {
+    const phones = rowsByContact.get(contact.contact_name_id) ?? [];
+    return {
+      ...contact,
+      phone_rows: phones,
+      default_phone_number: phones[0]?.phone_number ?? null,
+    };
+  });
 }
 
-/** Only the fields the Hudu pull owns, and only where they actually differ. */
+/**
+ * Only the fields the Hudu pull owns, and only where they actually differ.
+ *
+ * Two things this deliberately does NOT do: it never deletes a phone number
+ * the contact already has, and it never flips `is_inactive` back to false
+ * except on a real archived→live transition (`reactivate`).
+ */
 export function contactPullPatch(
   contact: AlgaContactRow,
-  projection: HuduContactProjection
+  projection: HuduContactProjection,
+  options: { reactivate?: boolean } = {}
 ): Record<string, unknown> {
   const patch: Record<string, unknown> = {};
   if (projection.full_name && projection.full_name !== contact.full_name) {
@@ -671,11 +918,11 @@ export function contactPullPatch(
   if (projection.notes && projection.notes !== (contact.notes ?? null)) {
     patch.notes = projection.notes;
   }
-  if (projection.phone && projection.phone !== (contact.default_phone_number ?? null)) {
-    patch.phone_numbers = phoneRows(projection.phone);
+  const phones = mergeHuduPhoneNumbers(contact.phone_rows, projection.phone);
+  if (phones) {
+    patch.phone_numbers = phones;
   }
-  if (contact.is_inactive === true) {
-    // A person that is live in Hudu again reactivates the contact.
+  if (options.reactivate && contact.is_inactive === true) {
     patch.is_inactive = false;
   }
   return patch;
@@ -751,6 +998,60 @@ async function stampFingerprints(
 ): Promise<void> {
   if (!mapping) return;
   await updateHuduContactMappingMetadata(knex, tenant, mapping.id, patch, syncedAt);
+}
+
+/** Push fingerprint: the AlgaPSA-side payload, layout-independent. */
+function contactPushHash(contact: AlgaContactRow, fieldMap: HuduContactFieldMap): string {
+  const { name, custom_fields: customFields } = buildContactPushPayload(contact, fieldMap);
+  return huduPayloadHash({ name, custom_fields: customFields });
+}
+
+/**
+ * Normalized labels the push layout actually defines. `undefined` means "could
+ * not read the layout" — the payload is then sent exactly as configured rather
+ * than silently stripped.
+ */
+async function allowedPushLabels(
+  client: HuduClient,
+  layoutId: number,
+  tenant: string
+): Promise<Set<string> | undefined> {
+  try {
+    const layout = await client.getAssetLayout(Number(layoutId));
+    const keys = (layout?.fields ?? [])
+      .map((field) => deriveAssetFieldKey(field?.label))
+      .filter((key) => key.length > 0);
+    return keys.length > 0 ? new Set(keys) : undefined;
+  } catch (error) {
+    logger.warn('[HuduContactSyncCore] could not read the push layout fields', {
+      tenant,
+      layoutId,
+      error: toErrorMessage(error),
+    });
+    return undefined;
+  }
+}
+
+/**
+ * Re-stamp a mapping row found outside the client's current Hudu company. The
+ * link is kept (the person is the same person); only the recorded realm moves,
+ * so the row stays visible to its own realm's query next run.
+ */
+async function alignRealm(
+  knex: Knex,
+  tenant: string,
+  mapping: HuduContactMappingRow | null,
+  huduCompanyId: string
+): Promise<HuduContactMappingRow | null> {
+  if (!mapping || mapping.external_realm_id === String(huduCompanyId)) return mapping;
+  await realignHuduContactMappingRealm(knex, tenant, mapping.id, huduCompanyId);
+  logger.info('[HuduContactSyncCore] re-aligned a contact mapping to the client’s Hudu company', {
+    tenant,
+    mappingId: mapping.id,
+    from: mapping.external_realm_id,
+    to: String(huduCompanyId),
+  });
+  return { ...mapping, external_realm_id: String(huduCompanyId) };
 }
 
 async function flagStale(

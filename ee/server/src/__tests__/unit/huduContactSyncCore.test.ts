@@ -25,12 +25,14 @@ const FIELD_MAP = {
 const createTenantKnexMock = vi.fn();
 const resolveHuduCompanyIdForClientMock = vi.fn();
 const getAssetsMock = vi.fn();
+const getAssetLayoutMock = vi.fn();
 const createAssetMock = vi.fn();
 const updateAssetMock = vi.fn();
 const archiveAssetMock = vi.fn();
 const getHuduContactMappingRowsMock = vi.fn();
 const setHuduContactMappingRowMock = vi.fn();
 const updateMetadataMock = vi.fn();
+const realignRealmMock = vi.fn();
 const createContactMock = vi.fn();
 const updateContactMock = vi.fn();
 const getContactByIdMock = vi.fn();
@@ -115,6 +117,7 @@ vi.mock('@ee/lib/integrations/hudu/huduClient', async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   createHuduClient: async () => ({
     getAssets: getAssetsMock,
+    getAssetLayout: getAssetLayoutMock,
     createAsset: createAssetMock,
     updateAsset: updateAssetMock,
     archiveAsset: archiveAssetMock,
@@ -131,6 +134,7 @@ vi.mock('@ee/lib/integrations/hudu/contactMapping', async (importOriginal) => ({
   getHuduContactMappingRows: getHuduContactMappingRowsMock,
   setHuduContactMappingRow: setHuduContactMappingRowMock,
   updateHuduContactMappingMetadata: updateMetadataMock,
+  realignHuduContactMappingRealm: realignRealmMock,
 }));
 
 vi.mock('@ee/lib/integrations/hudu/referenceData', async (importOriginal) => ({
@@ -204,8 +208,16 @@ beforeEach(() => {
   createTenantKnexMock.mockResolvedValue({ knex: knexMock, tenant: TENANT });
   resolveHuduCompanyIdForClientMock.mockResolvedValue(HUDU_COMPANY);
   getAssetsMock.mockResolvedValue([]);
+  // The push reads the layout's live field labels; by default every label the
+  // field map names is present, so nothing is filtered.
+  getAssetLayoutMock.mockResolvedValue({
+    id: LAYOUT,
+    name: 'People',
+    fields: Object.values(FIELD_MAP).map((label, index) => ({ label, position: index })),
+  });
   getHuduContactMappingRowsMock.mockResolvedValue([]);
   updateMetadataMock.mockResolvedValue(1);
+  realignRealmMock.mockResolvedValue(1);
   setHuduContactMappingRowMock.mockImplementation(async (_knex, _tenant, input) => ({
     ok: true,
     mapping: mappingRow({
@@ -360,10 +372,12 @@ describe('pull', () => {
     expect(result).toMatchObject({ state: 'ok', updated: 1, entraSkipped: 0 });
   });
 
-  it('ECHO SUPPRESSION: skips a person whose payload equals our last push', async () => {
+  it('ECHO SUPPRESSION (two_way): a person identical to our last pull is skipped', async () => {
     const { huduPayloadHash } = await import('@ee/lib/integrations/hudu/syncFingerprint');
-    const person = huduPerson();
-    const projectionHash = huduPayloadHash({
+    // The PULL fingerprint is the projection shape — the only shape the pull
+    // ever compares. (A push-shaped hash must never match here: the two live in
+    // separate namespaces, which is why each direction stamps both.)
+    const pullHash = huduPayloadHash({
       full_name: 'Sarah Chen',
       email: 'sarah.chen@example.com',
       phone: '(555) 200-3001',
@@ -371,9 +385,15 @@ describe('pull', () => {
       notes: 'Primary billing contact.',
     });
 
-    getAssetsMock.mockResolvedValue([person]);
+    getAssetsMock.mockResolvedValue([huduPerson()]);
     getHuduContactMappingRowsMock.mockResolvedValue([
-      mappingRow({ metadata: { last_push_hash: projectionHash } }),
+      mappingRow({
+        metadata: {
+          last_pull_hash: pullHash,
+          hudu_updated_at: '2026-12-02T10:00:00.000Z',
+          alga_updated_at: '2026-12-01T10:00:00.000Z',
+        },
+      }),
     ]);
     contactRows = [
       {
@@ -389,10 +409,255 @@ describe('pull', () => {
     ];
 
     const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, {
+      config: config('two_way'),
+    });
+
+    // Both halves of the two_way run stand down: the pull because Hudu is
+    // identical to what we applied, the push because Hudu is the newer side.
+    expect(result).toMatchObject({ state: 'ok', skipped: 2, updated: 0 });
+    expect(updateContactMock).not.toHaveBeenCalled();
+    expect(updateAssetMock).not.toHaveBeenCalled();
+  });
+
+  it('a pull stamps the PUSH fingerprint too, so the write cannot bounce back', async () => {
+    const { huduPayloadHash } = await import('@ee/lib/integrations/hudu/syncFingerprint');
+    getAssetsMock.mockResolvedValue([huduPerson()]);
+    getHuduContactMappingRowsMock.mockResolvedValue([mappingRow()]);
+    contactRows = [
+      {
+        contact_name_id: 'contact-1',
+        client_id: CLIENT,
+        full_name: 'Sarah Chen',
+        email: 'sarah.chen@example.com',
+        role: 'Accountant',
+        notes: 'Primary billing contact.',
+        is_inactive: false,
+        updated_at: '2026-12-01T10:00:00.000Z',
+      },
+    ];
+    phoneRows = [{ contact_name_id: 'contact-1', phone_number: '(555) 200-3001' }];
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    // The contact row the fake serves is unchanged by the write, so the push
+    // fingerprint is the payload for exactly those values.
+    const expectedPushHash = huduPayloadHash({
+      name: 'Sarah Chen',
+      custom_fields: {
+        'Email Address': 'sarah.chen@example.com',
+        'Cell Phone Number': '(555) 200-3001',
+        Title: 'Accountant',
+        Notes: 'Primary billing contact.',
+      },
+    });
+    expect(updateMetadataMock).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      'map-1',
+      expect.objectContaining({
+        last_pull_hash: expect.any(String),
+        last_push_hash: expectedPushHash,
+        alga_updated_at: '2026-12-01T10:00:00.000Z',
+      }),
+      expect.anything()
+    );
+  });
+
+  it('NO RESURRECTION: a contact the tenant deactivated stays inactive', async () => {
+    getAssetsMock.mockResolvedValue([huduPerson()]);
+    getHuduContactMappingRowsMock.mockResolvedValue([mappingRow()]);
+    contactRows = [
+      {
+        contact_name_id: 'contact-1',
+        client_id: CLIENT,
+        full_name: 'Sarah Chen',
+        email: 'sarah.chen@example.com',
+        role: 'Finance Manager',
+        notes: 'Primary billing contact.',
+        is_inactive: true,
+        updated_at: '2026-12-01T10:00:00.000Z',
+      },
+    ];
+    phoneRows = [{ contact_name_id: 'contact-1', phone_number: '(555) 200-3001' }];
+
+    const { syncHuduClientContactsCore } = await loadCore();
     const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
 
-    expect(result).toMatchObject({ state: 'ok', skipped: 1, updated: 0 });
+    expect(result).toMatchObject({ state: 'ok', updated: 0 });
     expect(updateContactMock).not.toHaveBeenCalled();
+  });
+
+  it('reactivates only on a real archived→live transition under mirror', async () => {
+    getAssetsMock.mockResolvedValue([huduPerson()]);
+    getHuduContactMappingRowsMock.mockResolvedValue([
+      mappingRow({ metadata: { hudu_archived: true, stale: true } }),
+    ]);
+    contactRows = [
+      {
+        contact_name_id: 'contact-1',
+        client_id: CLIENT,
+        full_name: 'Sarah Chen',
+        email: 'sarah.chen@example.com',
+        role: 'Finance Manager',
+        notes: 'Primary billing contact.',
+        is_inactive: true,
+        updated_at: '2026-12-01T10:00:00.000Z',
+      },
+    ];
+    phoneRows = [{ contact_name_id: 'contact-1', phone_number: '(555) 200-3001' }];
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    expect(result).toMatchObject({ state: 'ok', updated: 1 });
+    expect(updateContactMock).toHaveBeenCalledWith(
+      'contact-1',
+      { is_inactive: false },
+      TENANT,
+      expect.anything()
+    );
+  });
+
+  it('keeps the contact’s other phone numbers when Hudu adds one', async () => {
+    getAssetsMock.mockResolvedValue([huduPerson()]);
+    getHuduContactMappingRowsMock.mockResolvedValue([mappingRow()]);
+    contactRows = [
+      {
+        contact_name_id: 'contact-1',
+        client_id: CLIENT,
+        full_name: 'Sarah Chen',
+        email: 'sarah.chen@example.com',
+        role: 'Finance Manager',
+        notes: 'Primary billing contact.',
+        is_inactive: false,
+        updated_at: '2026-12-01T10:00:00.000Z',
+      },
+    ];
+    phoneRows = [
+      {
+        contact_name_id: 'contact-1',
+        contact_phone_number_id: 'phone-work',
+        phone_number: '(555) 100-9000',
+        extension: '204',
+        canonical_type: 'work',
+        is_default: true,
+        display_order: 0,
+      },
+    ];
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    expect(result).toMatchObject({ state: 'ok', updated: 1 });
+    expect(updateContactMock).toHaveBeenCalledWith(
+      'contact-1',
+      {
+        phone_numbers: [
+          { phone_number: '(555) 200-3001', canonical_type: 'mobile', is_default: true, display_order: 0 },
+          {
+            contact_phone_number_id: 'phone-work',
+            phone_number: '(555) 100-9000',
+            extension: '204',
+            canonical_type: 'work',
+            is_default: false,
+            display_order: 1,
+          },
+        ],
+      },
+      TENANT,
+      expect.anything()
+    );
+  });
+
+  it('NO SILENT FUZZY LINKS: a near-name match is parked for review, never written', async () => {
+    getAssetsMock.mockResolvedValue([huduPerson({ id: 31, name: 'Sarah Chenn', fields: [] })]);
+    contactRows = [
+      {
+        contact_name_id: 'contact-1',
+        client_id: CLIENT,
+        full_name: 'Sarah Chen',
+        email: 'sarah.chen@example.com',
+        role: 'Finance Manager',
+        notes: null,
+        is_inactive: false,
+        updated_at: '2026-12-01T10:00:00.000Z',
+      },
+    ];
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    expect(result).toMatchObject({ state: 'ok', needsReview: 1, created: 0, updated: 0 });
+    expect(updateContactMock).not.toHaveBeenCalled();
+    expect(createContactMock).not.toHaveBeenCalled();
+    expect(setHuduContactMappingRowMock).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      expect.objectContaining({
+        contactId: 'contact-1',
+        huduAssetId: 31,
+        pending: true,
+        metadata: expect.objectContaining({ match_source: 'fuzzy_name' }),
+      })
+    );
+  });
+
+  it('a parked link stays inert on the next run', async () => {
+    getAssetsMock.mockResolvedValue([huduPerson()]);
+    getHuduContactMappingRowsMock.mockResolvedValue([
+      mappingRow({ sync_status: 'suggested', metadata: { match_source: 'fuzzy_name' } }),
+    ]);
+    contactRows = [
+      {
+        contact_name_id: 'contact-1',
+        client_id: CLIENT,
+        full_name: 'Sarah Chen',
+        email: 'other@example.com',
+        role: 'Accountant',
+        notes: null,
+        is_inactive: false,
+        updated_at: '2026-12-01T10:00:00.000Z',
+      },
+    ];
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, {
+      config: config('two_way'),
+    });
+
+    // Counted once for the record, not once per direction.
+    expect(result).toMatchObject({ state: 'ok', needsReview: 1, updated: 0, pushedUpdated: 0 });
+    expect(updateContactMock).not.toHaveBeenCalled();
+    expect(updateAssetMock).not.toHaveBeenCalled();
+  });
+
+  it('re-aligns a mapping left in the client’s PREVIOUS Hudu company', async () => {
+    getAssetsMock.mockResolvedValue([huduPerson()]);
+    getHuduContactMappingRowsMock.mockResolvedValue([mappingRow({ external_realm_id: '99' })]);
+    contactRows = [
+      {
+        contact_name_id: 'contact-1',
+        client_id: CLIENT,
+        full_name: 'Sarah Chen',
+        email: 'sarah.chen@example.com',
+        role: 'Finance Manager',
+        notes: 'Primary billing contact.',
+        is_inactive: false,
+        updated_at: '2026-12-01T10:00:00.000Z',
+      },
+    ];
+    phoneRows = [{ contact_name_id: 'contact-1', phone_number: '(555) 200-3001' }];
+    updateAssetMock.mockResolvedValue({ id: 23, name: 'Sarah Chen', updated_at: '2026-12-03T11:00:00.000Z' });
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    // The existing link is reused and re-stamped — no duplicate person.
+    expect(realignRealmMock).toHaveBeenCalledWith(expect.anything(), TENANT, 'map-1', HUDU_COMPANY);
+    expect(createAssetMock).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ state: 'ok', failed: 0 });
   });
 
   it('archived in Hudu ⇒ stale mapping + deactivated contact under mirror policy', async () => {
@@ -518,19 +783,27 @@ describe('push', () => {
     expect(createAssetMock).not.toHaveBeenCalled();
   });
 
-  it('ECHO SUPPRESSION: skips a contact whose payload equals our last push', async () => {
+  const pushHashFor = async (fields: Record<string, string>) => {
     const { huduPayloadHash } = await import('@ee/lib/integrations/hudu/syncFingerprint');
-    const pushHash = huduPayloadHash({
-      name: 'Sarah Chen',
-      custom_fields: {
-        'Email Address': 'sarah.chen@example.com',
-        Title: 'Finance Manager',
-        Notes: 'Primary billing contact.',
-      },
-    });
+    return huduPayloadHash({ name: 'Sarah Chen', custom_fields: fields });
+  };
+
+  const liveFields = {
+    'Email Address': 'sarah.chen@example.com',
+    Title: 'Finance Manager',
+    Notes: 'Primary billing contact.',
+  };
+
+  it('ECHO SUPPRESSION: skips a contact whose payload AND Hudu person are unchanged', async () => {
     contactRows = [liveContact];
     getHuduContactMappingRowsMock.mockResolvedValue([
-      mappingRow({ metadata: { last_push_hash: pushHash } }),
+      mappingRow({
+        metadata: {
+          last_push_hash: await pushHashFor(liveFields),
+          // What Hudu reported the last time we wrote it.
+          hudu_updated_at: '2026-12-02T10:00:00.000Z',
+        },
+      }),
     ]);
     getAssetsMock.mockResolvedValue([huduPerson()]);
 
@@ -539,6 +812,54 @@ describe('push', () => {
 
     expect(result).toMatchObject({ state: 'ok', skipped: 1, pushedUpdated: 0 });
     expect(updateAssetMock).not.toHaveBeenCalled();
+  });
+
+  it('re-asserts when the Hudu person drifted since our last push', async () => {
+    contactRows = [liveContact];
+    getHuduContactMappingRowsMock.mockResolvedValue([
+      mappingRow({
+        metadata: {
+          last_push_hash: await pushHashFor(liveFields),
+          hudu_updated_at: '2026-11-01T10:00:00.000Z', // someone edited Hudu after that
+        },
+      }),
+    ]);
+    getAssetsMock.mockResolvedValue([huduPerson()]);
+    updateAssetMock.mockResolvedValue({ id: 23, name: 'Sarah Chen', updated_at: '2026-12-03T11:00:00.000Z' });
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    expect(result).toMatchObject({ state: 'ok', pushedUpdated: 1 });
+    expect(updateAssetMock).toHaveBeenCalled();
+  });
+
+  it('drops a field-map label the Hudu layout no longer defines (Hudu raises on it)', async () => {
+    contactRows = [liveContact];
+    getAssetLayoutMock.mockResolvedValue({
+      id: LAYOUT,
+      name: 'People',
+      // "Notes" was removed from the layout in Hudu.
+      fields: [
+        { label: 'Email Address', position: 0 },
+        { label: 'Cell Phone Number', position: 1 },
+        { label: 'Title', position: 2 },
+      ],
+    });
+    createAssetMock.mockResolvedValue({ id: 77, name: 'Sarah Chen', updated_at: '2026-12-03T11:00:00.000Z' });
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    expect(result).toMatchObject({ state: 'ok', pushedCreated: 1, failed: 0 });
+    expect(createAssetMock).toHaveBeenCalledWith(1, {
+      name: 'Sarah Chen',
+      asset_layout_id: LAYOUT,
+      custom_fields: {
+        'Email Address': 'sarah.chen@example.com',
+        Title: 'Finance Manager',
+      },
+    });
   });
 
   it('a deactivated contact archives the Hudu person under the mirror policy', async () => {

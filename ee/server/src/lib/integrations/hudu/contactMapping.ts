@@ -6,17 +6,23 @@
  * `alga_entity_type='contact'`). One-to-one per tenant, both directions;
  * replace is explicit clear+set only.
  *
- * IMPORTANT: idx_unique_external_mapping is NOT scoped by alga_entity_type, so
- * a Hudu People-asset id that numerically equals a mapped Hudu company id (or
- * device-asset id) would collide with the client/asset rows. Contact rows
- * therefore carry `external_realm_id = String(hudu company id)` — the same
- * trick asset rows use — which keeps the external unique index disjoint for
- * device assets only by id, so the id space is shared with assets on purpose:
- * one Hudu asset is either a device OR a person, never both.
+ * idx_unique_external_mapping IS scoped by alga_entity_type (migration
+ * 20260611130000), so a Hudu People-asset id that numerically equals a mapped
+ * company or device-asset id cannot collide with the client/asset rows.
+ * `external_realm_id = String(hudu company id)` is carried for a different
+ * reason: it records which Hudu company a person belongs to, so a client that
+ * is later re-mapped to a different Hudu company can be detected (and the row
+ * re-aligned) instead of the sync treating the contact as unmapped and
+ * creating a duplicate person on every run.
  *
  * The sync fingerprints (last_pull_hash / last_push_hash / *_updated_at) live
  * in the row's metadata jsonb; they are what makes the two-way sync idempotent
  * (echo suppression) and newest-wins decidable.
+ *
+ * A row's `sync_status` separates a CONFIRMED link from a PENDING one: the
+ * unattended sync only ever auto-links on an exact email match, and a
+ * fuzzy-name candidate is parked as `suggested` (no field writes in either
+ * direction) until a human confirms it. See DECISIONS.md §2a.
  */
 
 import type { Knex } from 'knex';
@@ -25,6 +31,13 @@ import { HUDU_INTEGRATION_TYPE, HUDU_MAPPING_TABLE } from './contracts';
 import { HUDU_MAPPING_SYNC_STATUS, huduNameSimilarity } from './companyMapping';
 
 export const HUDU_CONTACT_MAPPING_ENTITY_TYPE = 'contact' as const;
+
+/**
+ * sync_status of a link the sync created from a FUZZY name match. It is inert:
+ * neither direction reads or writes fields through it until a human confirms
+ * the link (confirmHuduContactMappingRow) or clears it.
+ */
+export const HUDU_CONTACT_MAPPING_PENDING_STATUS = 'suggested' as const;
 
 /** Name-similarity floor for a fuzzy contact suggestion (people names are short). */
 export const HUDU_CONTACT_FUZZY_THRESHOLD = 0.85;
@@ -37,6 +50,11 @@ export interface HuduContactMappingMetadata {
   asset_layout_id?: number | null;
   url?: string | null;
   stale?: boolean;
+  /** Last known archived flag on the Hudu person (drives the archived→live transition). */
+  hudu_archived?: boolean;
+  /** How the link was established, for the review table. */
+  match_source?: HuduContactSuggestionSource | null;
+  match_confidence?: number | null;
   /** Hash of the last payload applied FROM Hudu into AlgaPSA. */
   last_pull_hash?: string | null;
   /** Hash of the last payload pushed FROM AlgaPSA into Hudu. */
@@ -78,6 +96,8 @@ export interface SetHuduContactMappingInput {
   huduAssetId: string | number;
   huduCompanyId: string | number;
   metadata?: HuduContactMappingMetadata;
+  /** Park the link as `suggested` (inert) instead of confirming it. */
+  pending?: boolean;
 }
 
 const scope = {
@@ -128,7 +148,9 @@ export async function setHuduContactMappingRow(
         alga_entity_id: input.contactId,
         external_entity_id: externalId,
         external_realm_id: String(input.huduCompanyId),
-        sync_status: HUDU_MAPPING_SYNC_STATUS,
+        sync_status: input.pending
+          ? HUDU_CONTACT_MAPPING_PENDING_STATUS
+          : HUDU_MAPPING_SYNC_STATUS,
         metadata: JSON.stringify({
           hudu_name: input.metadata?.hudu_name ?? null,
           hudu_email: input.metadata?.hudu_email ?? null,
@@ -136,6 +158,9 @@ export async function setHuduContactMappingRow(
           asset_layout_id: input.metadata?.asset_layout_id ?? null,
           url: input.metadata?.url ?? null,
           stale: input.metadata?.stale ?? false,
+          hudu_archived: input.metadata?.hudu_archived ?? false,
+          match_source: input.metadata?.match_source ?? null,
+          match_confidence: input.metadata?.match_confidence ?? null,
           last_pull_hash: input.metadata?.last_pull_hash ?? null,
           last_push_hash: input.metadata?.last_push_hash ?? null,
           hudu_updated_at: input.metadata?.hudu_updated_at ?? null,
@@ -186,6 +211,15 @@ export async function clearHuduContactMappingRow(
 export interface GetHuduContactMappingRowsFilter {
   /** Restrict to one Hudu company's people (rows carry it as external_realm_id). */
   huduCompanyId?: string | number;
+  /**
+   * Also return rows for these AlgaPSA contacts whatever their realm. A client
+   * re-mapped to a different Hudu company leaves its contact rows stamped with
+   * the OLD company id; without this the sync would read them as unmapped and
+   * create a duplicate person per contact on every run.
+   */
+  contactIds?: string[];
+  /** Also return rows for these Hudu asset ids whatever their realm (same reason). */
+  huduAssetIds?: Array<string | number>;
 }
 
 /** The tenant's Hudu contact mappings, with the mapped contact's name/email joined on. */
@@ -210,10 +244,64 @@ export async function getHuduContactMappingRows(
       'm.alga_entity_type': HUDU_CONTACT_MAPPING_ENTITY_TYPE,
     })
     .select('m.*', 'c.full_name as contact_name', 'c.email as contact_email');
+
+  const contactIds = filter.contactIds ?? [];
+  const assetIds = (filter.huduAssetIds ?? []).map(String);
   if (filter.huduCompanyId !== undefined) {
-    query.andWhere({ 'm.external_realm_id': String(filter.huduCompanyId) });
+    if (contactIds.length === 0 && assetIds.length === 0) {
+      query.andWhere({ 'm.external_realm_id': String(filter.huduCompanyId) });
+    } else {
+      // Realm OR either side's own id, so a realm-drifted row is still found.
+      query.andWhere((builder) => {
+        builder.where('m.external_realm_id', String(filter.huduCompanyId));
+        if (contactIds.length > 0) builder.orWhereIn('m.alga_entity_id', contactIds);
+        if (assetIds.length > 0) builder.orWhereIn('m.external_entity_id', assetIds);
+      });
+    }
   }
   return query;
+}
+
+/** Whether a row is a parked fuzzy suggestion (inert until confirmed). */
+export function isPendingHuduContactMapping(
+  row: Pick<HuduContactMappingRow, 'sync_status'> | null | undefined
+): boolean {
+  return row?.sync_status === HUDU_CONTACT_MAPPING_PENDING_STATUS;
+}
+
+/**
+ * Promote a parked fuzzy suggestion to a confirmed link. Returns rows updated
+ * (0 when the row is gone or already confirmed).
+ */
+export async function confirmHuduContactMappingRow(
+  knex: Knex,
+  tenant: string,
+  mappingId: string
+): Promise<number> {
+  return tenantDb(knex, tenant).table(HUDU_MAPPING_TABLE)
+    .where({ ...scope, id: mappingId, sync_status: HUDU_CONTACT_MAPPING_PENDING_STATUS })
+    .update({ sync_status: HUDU_MAPPING_SYNC_STATUS });
+}
+
+/**
+ * Re-stamp a row's realm after the client was re-mapped to a different Hudu
+ * company. The link itself (contact ↔ person) is unchanged; only the recorded
+ * company moves, so the next run finds the row in its own realm again.
+ */
+export async function realignHuduContactMappingRealm(
+  knex: Knex,
+  tenant: string,
+  mappingId: string,
+  huduCompanyId: string | number
+): Promise<number> {
+  return tenantDb(knex, tenant).table(HUDU_MAPPING_TABLE)
+    .where({ ...scope, id: mappingId })
+    .update({
+      external_realm_id: String(huduCompanyId),
+      metadata: knex.raw(`coalesce(metadata, '{}'::jsonb) || ?::jsonb`, JSON.stringify({
+        hudu_company_id: String(huduCompanyId),
+      })),
+    });
 }
 
 /**
