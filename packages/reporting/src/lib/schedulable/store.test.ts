@@ -5,7 +5,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (...args: unknown[]) => tenantDbMock(...args),
 }));
 
-const { claimDueSchedules, latestRunWarnings, mapScheduleRow } = await import('./store');
+const { claimDueSchedules, latestRunWarnings, mapScheduleRow, pruneScheduleRuns, RUN_HISTORY_LIMIT } = await import('./store');
 
 const TENANT = '11111111-1111-1111-1111-111111111111';
 const NOW = new Date('2026-03-11T07:01:00Z');
@@ -95,7 +95,10 @@ function fakeStore(initial: Row[]) {
   return db;
 }
 
-const knex = { fn: { now: () => 'now()' } } as never;
+const knex = {
+  fn: { now: () => 'now()' },
+  raw: (sql: string) => ({ sql }),
+} as never;
 
 beforeEach(() => {
   tenantDbMock.mockReset();
@@ -222,27 +225,34 @@ describe('mapScheduleRow', () => {
 
 describe('latestRunWarnings', () => {
   it('surfaces only the undelivered recipients of the LATEST run per schedule', async () => {
+    // One row per schedule comes back: the DISTINCT ON does the picking in the
+    // database, so the newest run is the only one read.
     const runs = [
       {
         schedule_id: 's-1',
-        started_at: new Date('2026-03-11T07:00:00Z'),
         recipient_results: [
           { kind: 'user', id: 'u-1', email: 'a@b.test', status: 'sent', reason: null },
-          { kind: 'user', id: 'u-2', email: null, status: 'skipped', reason: 'Missing the reports:read permission' },
+          {
+            kind: 'user',
+            id: 'u-2',
+            email: null,
+            status: 'skipped',
+            reason: 'Missing the reports:read permission',
+            reasonCode: 'missing_permission',
+          },
         ],
       },
-      {
-        schedule_id: 's-1',
-        started_at: new Date('2026-03-04T07:00:00Z'),
-        recipient_results: [{ kind: 'contact', id: 'c-9', email: null, status: 'skipped', reason: 'stale' }],
-      },
     ];
+    const selected: unknown[] = [];
     tenantDbMock.mockReturnValue({
       table() {
         const builder: any = {
           whereIn: () => builder,
           orderBy: () => builder,
-          select: () => Promise.resolve(runs),
+          select: (...args: unknown[]) => {
+            selected.push(...args);
+            return Promise.resolve(runs);
+          },
         };
         return builder;
       },
@@ -250,12 +260,70 @@ describe('latestRunWarnings', () => {
 
     const warnings = await latestRunWarnings(knex, TENANT, ['s-1']);
     expect(warnings.get('s-1')).toEqual([
-      { kind: 'user', id: 'u-2', email: null, status: 'skipped', reason: 'Missing the reports:read permission' },
+      {
+        kind: 'user',
+        id: 'u-2',
+        email: null,
+        status: 'skipped',
+        reason: 'Missing the reports:read permission',
+        reasonCode: 'missing_permission',
+      },
     ]);
+    expect(selected).toEqual([{ sql: 'DISTINCT ON (schedule_id) schedule_id, recipient_results' }]);
   });
 
   it('costs no statement when there is nothing to look up', async () => {
     expect((await latestRunWarnings(knex, TENANT, [])).size).toBe(0);
     expect(tenantDbMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('pruneScheduleRuns', () => {
+  /** A runs table that answers the cutoff probe and records the delete. */
+  function fakeRuns(cutoff: Date | null) {
+    const calls: Array<{ offset?: number; deletedBelow?: Date }> = [];
+    const db = {
+      calls,
+      table() {
+        const state: { offset?: number; cutoff?: Date } = {};
+        const builder: any = {
+          where(column: unknown, operator?: unknown, value?: unknown) {
+            if (column === 'started_at' && operator === '<=') state.cutoff = value as Date;
+            return builder;
+          },
+          orderBy: () => builder,
+          offset(value: number) {
+            state.offset = value;
+            return builder;
+          },
+          limit: () => builder,
+          first() {
+            calls.push({ offset: state.offset });
+            return Promise.resolve(cutoff ? { started_at: cutoff } : undefined);
+          },
+          del() {
+            calls.push({ deletedBelow: state.cutoff });
+            return Promise.resolve(3);
+          },
+        };
+        return builder;
+      },
+    };
+    return db;
+  }
+
+  it('deletes everything at or before the oldest kept run', async () => {
+    const cutoff = new Date('2025-01-01T07:00:00Z');
+    const runs = fakeRuns(cutoff);
+    tenantDbMock.mockReturnValue(runs);
+    expect(await pruneScheduleRuns(knex, TENANT, 's-1')).toBe(3);
+    expect(runs.calls).toEqual([{ offset: RUN_HISTORY_LIMIT }, { deletedBelow: cutoff }]);
+  });
+
+  it('deletes nothing while the history is under the limit', async () => {
+    const runs = fakeRuns(null);
+    tenantDbMock.mockReturnValue(runs);
+    expect(await pruneScheduleRuns(knex, TENANT, 's-1')).toBe(0);
+    expect(runs.calls).toEqual([{ offset: RUN_HISTORY_LIMIT }]);
   });
 });

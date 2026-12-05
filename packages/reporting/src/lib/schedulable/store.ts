@@ -256,6 +256,9 @@ export async function recordRun(
     recipient_results: JSON.stringify(run.recipientResults),
     formats: JSON.stringify(run.formats),
   });
+  // Pruned here rather than by the caller: a run row is only ever written from
+  // this one place, so the history cannot grow unbounded by someone forgetting.
+  await pruneScheduleRuns(knex, tenant, run.scheduleId);
 }
 
 /** Outcome bookkeeping on the schedule itself, so the list can explain the last run. */
@@ -302,7 +305,14 @@ export async function listRunsForSchedule(
   }));
 }
 
-/** The recipients the latest run of each schedule could not deliver to. */
+/**
+ * The recipients the latest run of each schedule could not deliver to.
+ *
+ * `DISTINCT ON` so the database returns one row per schedule: the list needs the
+ * newest run of each, and reading every run row (each carrying its whole
+ * recipient_results document) to throw all but one away grows with history
+ * rather than with the number of schedules on screen.
+ */
 export async function latestRunWarnings(
   knex: Knex | Knex.Transaction,
   tenant: string,
@@ -313,8 +323,11 @@ export async function latestRunWarnings(
   const rows = await tenantDb(knex, tenant)
     .table(REPORT_SCHEDULE_RUNS_TABLE)
     .whereIn('schedule_id', [...scheduleIds])
-    .orderBy('started_at', 'desc')
-    .select('schedule_id', 'recipient_results', 'started_at');
+    .orderBy([
+      { column: 'schedule_id' },
+      { column: 'started_at', order: 'desc' },
+    ])
+    .select(knex.raw('DISTINCT ON (schedule_id) schedule_id, recipient_results'));
   for (const row of rows as any[]) {
     if (warnings.has(row.schedule_id)) continue;
     warnings.set(
@@ -323,4 +336,37 @@ export async function latestRunWarnings(
     );
   }
   return warnings;
+}
+
+/** Runs kept per schedule. The list shows the latest; the rest is history. */
+export const RUN_HISTORY_LIMIT = 50;
+
+/**
+ * Drop a schedule's oldest runs past {@link RUN_HISTORY_LIMIT}.
+ *
+ * Run rows are written every cadence tick forever, so without this a weekly
+ * schedule accumulates rows (with their recipient snapshots) for the life of the
+ * tenant. Two plain statements rather than one with a subquery: a `NOT IN
+ * (SELECT …)` over a distributed table is the shape Citus refuses.
+ */
+export async function pruneScheduleRuns(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  scheduleId: string,
+  keep: number = RUN_HISTORY_LIMIT,
+): Promise<number> {
+  const db = tenantDb(knex, tenant);
+  const cutoff = await db
+    .table(REPORT_SCHEDULE_RUNS_TABLE)
+    .where({ schedule_id: scheduleId })
+    .orderBy('started_at', 'desc')
+    .offset(keep)
+    .limit(1)
+    .first('started_at');
+  if (!cutoff?.started_at) return 0;
+  return db
+    .table(REPORT_SCHEDULE_RUNS_TABLE)
+    .where({ schedule_id: scheduleId })
+    .where('started_at', '<=', cutoff.started_at)
+    .del();
 }
