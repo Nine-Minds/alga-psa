@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   team: null as { team_name: string } | null,
   seats: [] as Array<Record<string, unknown>>,
   resolution: null as Record<string, unknown> | null,
+  contactGroupRecipients: [] as Array<{ contact_name_id: string; full_name: string; email: string }>,
   failAddress: null as string | null,
   notificationsDisabled: false,
   enqueue: vi.fn(async (_params: SendEmailParams, _options: { retryAfterMs?: number }) => undefined),
@@ -41,6 +42,7 @@ const MASTER_ROW = {
   client_id: 'client-1',
   client_name: 'Acme',
   contact_name_id: 'contact-1',
+  contact_group_id: null,
   contact_name: 'Rosa',
   contact_email: 'requester@example.com',
   contact_phone: null,
@@ -139,8 +141,7 @@ vi.mock('../../../lib/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/db')>()),
   createTenantKnex: async (tenant?: string) => ({ knex: fakeKnex, tenant }),
 }));
-vi.mock('../../../lib/notifications/sendEventEmail', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../lib/notifications/sendEventEmail')>()),
+vi.mock('../../../lib/notifications/sendEventEmail', () => ({
   sendEventEmail: vi.fn(async (params: any) => {
     if (state.failAddress === params.to) {
       state.failAddress = null;
@@ -162,9 +163,13 @@ vi.mock('../../../lib/notifications/EventEmailRetryQueue', () => ({
     getInstance: () => ({ isReady: () => true, enqueue: state.enqueue }),
   },
 }));
+vi.mock('@shared/models/contactGroups', () => ({
+  resolveActiveContactGroupRecipients: async () => state.contactGroupRecipients,
+}));
 
 let handleTicketClosed: (event: any) => Promise<void>;
 let handleTicketAssigned: (event: any) => Promise<void>;
+let handleTicketCreated: (event: any) => Promise<void>;
 
 // Portal link building validates the tenant is a UUID, so the fixture uses one.
 const TENANT = '11111111-1111-4111-8111-111111111111';
@@ -183,7 +188,7 @@ function closedEvent(): any {
 
 describe('ticket closed details and team assignment email delivery', () => {
   beforeAll(async () => {
-    ({ ticketEmailSubscriberTestHarness: { handleTicketClosed, handleTicketAssigned } } = await import(
+    ({ ticketEmailSubscriberTestHarness: { handleTicketClosed, handleTicketAssigned, handleTicketCreated } } = await import(
       '../../../lib/eventBus/subscribers/ticketEmailSubscriber'
     ));
   });
@@ -203,6 +208,7 @@ describe('ticket closed details and team assignment email delivery', () => {
     state.team = null;
     state.seats = [];
     state.resolution = null;
+    state.contactGroupRecipients = [];
     state.failAddress = null;
     state.notificationsDisabled = false;
     state.enqueue.mockClear();
@@ -243,6 +249,84 @@ describe('ticket closed details and team assignment email delivery', () => {
     });
     expect(state.sends.filter(send => send.to === 'requester@example.com')).toEqual([]);
     expect(state.sends.filter(send => send.to === 'lead@example.com')).toHaveLength(1);
+  });
+
+  it('sends ticket-created mail to the contact group when no primary or internal recipient exists', async () => {
+    state.assignee = {
+      contact_email: null,
+      client_email: null,
+      contact_group_id: 'group-1',
+      assigned_to_email: null,
+      attributes: {},
+    };
+    state.contactGroupRecipients = [
+      { contact_name_id: 'group-contact', full_name: 'Group Member', email: 'group@example.com' },
+    ];
+
+    await handleTicketCreated({
+      id: 'group-only-created',
+      eventType: 'TICKET_CREATED',
+      payload: { tenantId: TENANT, ticketId: 'ticket-master' },
+    });
+
+    expect(state.sends.filter((send) => send.to === 'group@example.com')).toEqual([
+      expect.objectContaining({ template: 'ticket-created-client', contactId: 'group-contact' }),
+    ]);
+  });
+
+  it('sends team-assignment mail to the contact group when there is no primary email', async () => {
+    state.team = { team_name: 'Support' };
+    state.assignee = {
+      contact_email: null,
+      client_email: null,
+      contact_group_id: 'group-1',
+      assigned_to: 'lead',
+      assigned_to_name: 'Team Lead',
+      assigned_to_email: 'lead@example.com',
+    };
+    state.contactGroupRecipients = [
+      { contact_name_id: 'group-contact', full_name: 'Group Member', email: 'group@example.com' },
+    ];
+
+    await handleTicketAssigned({
+      id: 'group-only-assignment',
+      eventType: 'TICKET_ASSIGNED',
+      payload: {
+        ...buildTicketAssignedPayload({ ticketId: 'ticket-master', userId: 'lead', assignedByUserId: 'creator', assignedTeamId: 'team' }),
+        tenantId: TENANT,
+      },
+    });
+
+    expect(state.sends.filter((send) => send.to === 'group@example.com')).toEqual([
+      expect.objectContaining({ template: 'ticket-team-assigned', contactId: 'group-contact' }),
+    ]);
+  });
+
+  it('sends first-agent-assignment mail to the contact group when there is no primary email', async () => {
+    state.assignee = {
+      contact_email: null,
+      client_email: null,
+      contact_group_id: 'group-1',
+      assigned_to: 'lead',
+      assigned_to_name: 'Team Lead',
+      assigned_to_email: 'lead@example.com',
+    };
+    state.contactGroupRecipients = [
+      { contact_name_id: 'group-contact', full_name: 'Group Member', email: 'group@example.com' },
+    ];
+
+    await handleTicketAssigned({
+      id: 'group-only-agent-assignment',
+      eventType: 'TICKET_ASSIGNED',
+      payload: {
+        ...buildTicketAssignedPayload({ ticketId: 'ticket-master', userId: 'lead', assignedByUserId: 'creator' }),
+        tenantId: TENANT,
+      },
+    });
+
+    expect(state.sends.filter((send) => send.to === 'group@example.com')).toEqual([
+      expect.objectContaining({ template: 'ticket-agent-assigned-client', contactId: 'group-contact' }),
+    ]);
   });
 
   it('formats master, child and internal sends for each actual recipient without exposing materials to clients', async () => {
