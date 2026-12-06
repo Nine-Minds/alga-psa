@@ -9,6 +9,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import knexLib from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CodedError } from '@alga-psa/ui/lib/errorHandling';
+import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
 import { marginReport } from './inventoryReportingActions';
 
 const createTenantKnexMock = vi.hoisted(() => vi.fn());
@@ -161,5 +163,59 @@ describe('marginReport currency', () => {
     );
 
     expect(report.currency_code).toBe('USD');
+  });
+});
+
+/**
+ * Which sentence a failure reads as. The shared reporting mapper claims some of the same Postgres codes
+ * these reports do, and it answers them in terms of "report records" — so the order the two are tried in
+ * decides whether the reader is told which control on *this* screen to fix.
+ */
+describe('inventory report error messages', () => {
+  const TENANT = '00000000-0000-0000-0000-000000000001';
+  const user = { user_id: 'user-1', user_type: 'internal' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(hasPermission).mockResolvedValue(true);
+    withTransactionMock.mockImplementation(async (knex: unknown, callback: any) => callback(knex));
+  });
+
+  it('names the date range for a malformed window, not a "report record"', async () => {
+    createTenantKnexMock.mockRejectedValue(Object.assign(new Error('invalid input syntax'), { code: '22P02' }));
+
+    const result = await (marginReport as any)(user, { tenant: TENANT }, {});
+
+    expect(result).toEqual({
+      actionError: 'Choose a valid report date range.',
+      messageKey: 'features/inventory:errors.reporting.invalidDateRange',
+    });
+  });
+
+  it('names an inventory record for a vanished reference', async () => {
+    createTenantKnexMock.mockRejectedValue(Object.assign(new Error('fk violation'), { code: '23503' }));
+
+    const result = await (marginReport as any)(user, { tenant: TENANT }, {});
+
+    expect(result).toMatchObject({
+      messageKey: 'features/inventory:errors.shared.inventoryRecordInvalid',
+    });
+  });
+
+  it('still lets a catalogued refusal keep its own key', async () => {
+    createTenantKnexMock.mockResolvedValue({ knex: makeReportTransaction({ currencyCode: 'USD' }) });
+    vi.mocked(assertReportAccess).mockRejectedValueOnce(
+      new CodedError(
+        'Permission denied: this report is not included in the tenant plan',
+        'PERMISSION_DENIED',
+        'msp/reports:errors.report.access.planRequired',
+      ),
+    );
+
+    const result = await (marginReport as any)(user, { tenant: TENANT }, {});
+
+    expect(result).toMatchObject({
+      messageKey: 'msp/reports:errors.report.access.planRequired',
+    });
   });
 });
