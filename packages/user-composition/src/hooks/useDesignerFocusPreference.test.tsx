@@ -87,7 +87,7 @@ describe('useDesignerFocusPreference', () => {
     await settle();
 
     expect(screen.getByTestId('probe-state')).toHaveTextContent('not-focused');
-    expect(getUserPreference).toHaveBeenCalledWith('user-1', 'designer_focus_mode_invoice_layout');
+    expect(getUserPreference).toHaveBeenCalledWith('designer_focus_mode_invoice_layout');
   });
 
   it('is focused once the account value loads as true', async () => {
@@ -127,7 +127,7 @@ describe('useDesignerFocusPreference', () => {
     expect(screen.getByTestId('probe-state')).toHaveTextContent('focused');
 
     await settle();
-    expect(setUserPreference).toHaveBeenCalledWith('user-1', 'designer_focus_mode_quote_layout', true);
+    expect(setUserPreference).toHaveBeenCalledWith('designer_focus_mode_quote_layout', true);
   });
 
   it('setFocused(false) from focused clears focus and saves false', async () => {
@@ -139,7 +139,7 @@ describe('useDesignerFocusPreference', () => {
     expect(screen.getByTestId('probe-state')).toHaveTextContent('not-focused');
 
     await settle();
-    expect(setUserPreference).toHaveBeenCalledWith('user-1', 'designer_focus_mode_quote_layout', false);
+    expect(setUserPreference).toHaveBeenCalledWith('designer_focus_mode_quote_layout', false);
   });
 
   it('toggling updates the local cache under the same key', async () => {
@@ -178,7 +178,7 @@ describe('useDesignerFocusPreference', () => {
 
     expect(screen.getByTestId('invoice-state')).toHaveTextContent('focused');
     expect(screen.getByTestId('quote-state')).toHaveTextContent('not-focused');
-    expect(setUserPreference).toHaveBeenCalledWith('user-1', 'designer_focus_mode_invoice_layout', true);
+    expect(setUserPreference).toHaveBeenCalledWith('designer_focus_mode_invoice_layout', true);
     expect(setUserPreference).not.toHaveBeenCalledWith(
       'user-1',
       'designer_focus_mode_quote_layout',
@@ -205,7 +205,7 @@ describe('useDesignerFocusPreference', () => {
     await settle();
 
     expect(screen.getByTestId('probe-state')).toHaveTextContent('focused');
-    expect(setUserPreference).toHaveBeenCalledWith('user-1', 'designer_focus_mode_workflow', true);
+    expect(setUserPreference).toHaveBeenCalledWith('designer_focus_mode_workflow', true);
   });
 
   it('saves a toggle made before a first-ever load resolves to nothing', async () => {
@@ -229,7 +229,7 @@ describe('useDesignerFocusPreference', () => {
     await settle();
 
     expect(screen.getByTestId('probe-state')).toHaveTextContent('focused');
-    expect(setUserPreference).toHaveBeenCalledWith('user-1', 'designer_focus_mode_quote_layout', true);
+    expect(setUserPreference).toHaveBeenCalledWith('designer_focus_mode_quote_layout', true);
   });
 
   it('falls back to the cached value when the account value cannot be loaded', async () => {

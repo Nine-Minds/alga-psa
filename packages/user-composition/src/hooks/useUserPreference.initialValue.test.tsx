@@ -85,14 +85,14 @@ describe('useUserPreference with a server-read initial value', () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
 
-    expect(setUserPreference).toHaveBeenCalledWith('user-1', KEY, 100);
+    expect(setUserPreference).toHaveBeenCalledWith(KEY, 100);
     expect(localStorage.getItem(KEY)).toBe('100');
   });
 
   it('reads the preference from the server when no value is given', async () => {
     const view = render(<Probe />);
 
-    await waitFor(() => expect(getUserPreference).toHaveBeenCalledWith('user-1', KEY));
+    await waitFor(() => expect(getUserPreference).toHaveBeenCalledWith(KEY));
     await waitFor(() => expect(view.getByTestId('value').textContent).toBe('50'));
   });
 });

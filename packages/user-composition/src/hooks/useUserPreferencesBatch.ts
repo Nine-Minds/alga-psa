@@ -70,7 +70,7 @@ export function useUserPreferencesBatch<T extends Record<string, any>>(
         userIdRef.current = user.user_id;
 
         const keys = configsRef.current.map(c => c.key);
-        const serverValues = await getUserPreferencesBatch(user.user_id, keys);
+        const serverValues = await getUserPreferencesBatch(keys);
         if (stale) return;
 
         const updates: Record<string, any> = {};
@@ -130,7 +130,7 @@ export function useUserPreferencesBatch<T extends Record<string, any>>(
             const userId = userIdRef.current;
             if (!userId) return;
             try {
-              await setUserPreference(userId, config.key, nextValue);
+              await setUserPreference(config.key, nextValue);
               lastSavedRef.current[config.key] = nextValue;
             } catch {
               toast({

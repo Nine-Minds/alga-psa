@@ -106,7 +106,6 @@ describe('document layout editor focus mode', () => {
     expect(surface().getAttribute('data-focus-mode')).toBe('on');
     await waitFor(() =>
       expect(preferences.setUserPreference).toHaveBeenCalledWith(
-        'user-1',
         'designer_focus_mode_document_layout',
         true
       )
@@ -149,7 +148,7 @@ describe('document layout editor focus mode', () => {
   });
 
   it('opens focused for one document type from a preference saved while editing another', async () => {
-    preferences.getUserPreference.mockImplementation(async (_userId: string, key: string) =>
+    preferences.getUserPreference.mockImplementation(async (key: string) =>
       key === 'designer_focus_mode_document_layout' ? true : null
     );
 

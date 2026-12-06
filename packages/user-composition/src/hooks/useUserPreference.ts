@@ -140,7 +140,7 @@ export function useUserPreference<T>(
         }
 
         if (userId && !abortControllerRef.current.signal.aborted) {
-          const serverValue = await getUserPreference(userId, preferenceKey);
+          const serverValue = await getUserPreference(preferenceKey);
 
           if (!abortControllerRef.current.signal.aborted) {
             if (serverValue !== null) {
@@ -212,7 +212,7 @@ export function useUserPreference<T>(
       }
 
       if (userId) {
-        await setUserPreference(userId, preferenceKey, newValue);
+        await setUserPreference(preferenceKey, newValue);
         lastSavedValueRef.current = newValue;
       }
     } catch (err) {

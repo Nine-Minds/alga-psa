@@ -371,7 +371,7 @@ describe('WorkflowDesigner focus mode', () => {
     expect(surface()?.getAttribute('data-focus-mode')).toBe('on');
     expect(surface()?.className).toContain('fixed');
     await waitFor(() =>
-      expect(setUserPreferenceMock).toHaveBeenCalledWith('user-1', 'designer_focus_mode_workflow', true)
+      expect(setUserPreferenceMock).toHaveBeenCalledWith('designer_focus_mode_workflow', true)
     );
   });
 
