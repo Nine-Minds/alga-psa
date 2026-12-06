@@ -321,6 +321,9 @@ const servicePeriodPostInventoryRefs = new Set([
   'shared/billingClients/bucketUsageService.ts',
   'packages/billing/tests/accounting/accountingExportInvoiceSelector.preview.test.ts',
   'packages/billing/tests/accounting/accountingExportValidation.rules.test.ts',
+  // Accounting-export charge-expansion fixtures carry invoice-line service-period
+  // bounds for delegated-tax cases; this suite landed after the pass-0 snapshot.
+  'packages/billing/tests/accounting/accountingExportChargeExpansion.delegatedTax.test.ts',
   'packages/billing/tests/automaticInvoices.groupedParentRows.test.tsx',
   'packages/billing/tests/recurringApprovalBlockers.servicePeriodBoundary.test.ts',
   'server/src/test/unit/accounting/xeroInvoiceMapping.test.ts',

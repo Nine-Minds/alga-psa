@@ -1827,6 +1827,7 @@ async function persistFixedInvoiceCharges(
     const detailIds = planEntry.details.map(() => uuidv4());
     const bundlePresentation = buildBundleSnapshot({
       subtitle: planInfo.invoice_line_subtitle ?? null,
+      invoiceLineDescription: planInfo.invoice_line_description ?? null,
       previousPeriod: previousBundlePeriods.get(planEntry.sourceClientContractLineId) ?? null,
       details: planEntry.details
         .map((detail, index): BundleSnapshotDetailInput | null => detail.serviceId ? ({
