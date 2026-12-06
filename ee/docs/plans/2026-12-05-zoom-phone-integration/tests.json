@@ -1,0 +1,13 @@
+[
+  { "id": "T001", "description": "Unit: signature verifier accepts a known-good v0 vector and rejects a tampered body, wrong secret, missing headers and a stale timestamp", "implemented": false, "featureIds": ["F008", "F009"] },
+  { "id": "T002", "description": "Unit: url_validation returns the expected plainToken/encryptedToken pair for a known vector", "implemented": false, "featureIds": ["F010"] },
+  { "id": "T003", "description": "Unit: call_element_completed payloads (inbound answered, inbound missed, outbound) map to the expected CanonicalCallRecord", "implemented": false, "featureIds": ["F013"] },
+  { "id": "T004", "description": "Unit: token client caches, re-requests after expiry and after a 401", "implemented": false, "featureIds": ["F004", "F005"] },
+  { "id": "T005", "description": "Route: unknown tenant, inactive provider, tier below pro and CE each refuse without enqueuing", "implemented": false, "featureIds": ["F007", "F011", "F012"] },
+  { "id": "T006", "description": "Integration (DB): a signed call event creates one telephony_call_records row and a Call interaction matched to the contact; redelivery and a second element for the same call_id create no duplicate", "implemented": false, "featureIds": ["F013", "F014"] },
+  { "id": "T007", "description": "Integration (DB): voicemail event stores the audio document and voicemail artifact; with the policy on a ticket is created with the attachment, and the later transcript lands on that ticket", "implemented": false, "featureIds": ["F017", "F018", "F019", "F020", "F021"] },
+  { "id": "T008", "description": "Integration (DB): voicemail with the policy off creates the artifact and no ticket", "implemented": false, "featureIds": ["F020"] },
+  { "id": "T009", "description": "Unit: ringing event for a mapped extension broadcasts a card to that user only; unmapped extension broadcasts nothing", "implemented": false, "featureIds": ["F015", "F016"] },
+  { "id": "T010", "description": "Emulator E2E: connect with emulator credentials, pass Test, send a signed call and voicemail, and see the interaction and voicemail ticket in the UI", "implemented": false, "featureIds": ["F006", "F023", "F026"] },
+  { "id": "T011", "description": "Unit: provider registry and EE loader expose zoom-phone with the PBX_TELEPHONY tier requirement", "implemented": false, "featureIds": ["F002", "F003"] }
+]
