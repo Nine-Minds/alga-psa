@@ -193,3 +193,31 @@ describe('ServiceRequestFormRenderer layout', () => {
     expect(document.getElementById('request-service-field-full_name')).not.toBeNull();
   });
 });
+
+describe('ServiceRequestFormRenderer unsupported types', () => {
+  // The portal and the builder canvas/preview both draw through this renderer, so this is the
+  // builder-path proof as well as the portal one.
+  it('never marks an unsupported-type question required, and keeps supported and untyped ones required', () => {
+    const { container } = renderForm(
+      [
+        { key: 'rating', type: 'rating' as BasicFormField['type'], label: 'Satisfaction score', required: true },
+        { key: 'name', type: 'short-text', label: 'Full name', required: true },
+        { key: 'legacy', label: 'Legacy reason', required: true } as unknown as BasicFormField,
+      ],
+      { labels: { ...labels, unsupportedField: 'This question is not available.' } }
+    );
+
+    expect(screen.getByText('Satisfaction score')).toBeInTheDocument();
+    expect(screen.queryByText(/Satisfaction score \*/)).toBeNull();
+    const row = document.getElementById('request-service-field-rating');
+    expect(row).toHaveTextContent('This question is not available.');
+    const inert = row!.parentElement!;
+    expect(inert.textContent).not.toContain('*');
+    expect(inert.querySelector('[required], [aria-required]')).toBeNull();
+
+    expect(screen.getByRole('textbox', { name: 'Full name *' })).toBeRequired();
+    // An untyped field is read as short-text (not unsupported), so it keeps its marker.
+    expect(screen.getByText('Legacy reason *')).toBeInTheDocument();
+    expect(container).toBeTruthy();
+  });
+});

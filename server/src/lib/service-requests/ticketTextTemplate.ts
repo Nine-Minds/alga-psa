@@ -11,7 +11,7 @@
 
 import { listTokens } from '@alga-psa/tickets/lib/titleTokens';
 import { describeFormAnswer } from './formSchema';
-import { isInputFieldType } from '@alga-psa/ui/form-fields';
+import { isInputFieldType, resolveFieldType } from '@alga-psa/ui/form-fields';
 
 export interface ServiceRequestTemplateField {
   key: string;
@@ -24,6 +24,9 @@ export interface ServiceRequestTemplateFormat {
   locale: string;
   yes: string;
   no: string;
+  /** Display labels for lookup answers by field key; the stored answer is an id and is never shown. */
+  referenceLabels?: Record<string, string>;
+  unresolved?: string;
 }
 
 interface SchemaField extends ServiceRequestTemplateField {
@@ -50,7 +53,8 @@ function readSchemaFields(formSchema: unknown): SchemaField[] {
       : [];
     result.push({
       key: field.key,
-      type: typeof field.type === 'string' ? field.type : 'short-text',
+      // Read the way the portal and the required check read it: a missing type is plain text.
+      type: resolveFieldType(field.type),
       label: typeof field.label === 'string' && field.label.trim() ? field.label : field.key,
       options,
     });

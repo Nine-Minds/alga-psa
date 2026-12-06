@@ -252,6 +252,7 @@ function SubmitOnBehalfFlow({
                   fields={fields}
                   settings={formSchema.settings}
                   initialValues={formView.form.initialValues}
+                  lookupOptions={formView.lookupOptions ?? {}}
                   visibility={{
                     enabled: rules.length > 0,
                     rules,
