@@ -542,6 +542,7 @@
       "ratingConditional": "Pytania o ocenę nie można wyświetlać warunkowo.",
       "unsupportedType": "Formularz ankiety nie może używać pytania typu „{{type}}”: strona odpowiedzi jest publiczna.",
       "unsupportedOptionSource": "Formularz ankiety nie może pobierać opcji z danych Twojej organizacji: strona odpowiedzi jest publiczna.",
+      "permission": "Nie masz uprawnień do zarządzania formularzami ankiet.",
       "invalid": "Ten formularz ankiety jest nieprawidłowy. Sprawdź pytania i spróbuj ponownie."
     }
   }

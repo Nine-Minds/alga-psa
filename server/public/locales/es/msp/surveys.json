@@ -542,6 +542,7 @@
       "ratingConditional": "La pregunta de valoración no se puede mostrar de forma condicional.",
       "unsupportedType": "Un formulario de encuesta no puede usar una pregunta «{{type}}»: la página de respuesta es pública.",
       "unsupportedOptionSource": "Un formulario de encuesta no puede tomar sus opciones de los datos de su organización: la página de respuesta es pública.",
+      "permission": "No tiene permiso para gestionar los formularios de encuesta.",
       "invalid": "Este formulario de encuesta no es válido. Revise las preguntas e inténtelo de nuevo."
     }
   }

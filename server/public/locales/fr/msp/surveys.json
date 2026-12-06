@@ -542,6 +542,7 @@
       "ratingConditional": "La question de notation ne peut pas être affichée sous condition.",
       "unsupportedType": "Un formulaire d'enquête ne peut pas utiliser une question « {{type}} » : la page de réponse est publique.",
       "unsupportedOptionSource": "Un formulaire d'enquête ne peut pas tirer ses options des données de votre organisation : la page de réponse est publique.",
+      "permission": "Vous n'avez pas la permission de gérer les formulaires d'enquête.",
       "invalid": "Ce formulaire d'enquête n'est pas valide. Vérifiez les questions et réessayez."
     }
   }

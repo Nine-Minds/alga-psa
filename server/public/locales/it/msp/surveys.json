@@ -542,6 +542,7 @@
       "ratingConditional": "La domanda di valutazione non può essere mostrata in modo condizionale.",
       "unsupportedType": "Un modulo di sondaggio non può usare una domanda «{{type}}»: la pagina di risposta è pubblica.",
       "unsupportedOptionSource": "Un modulo di sondaggio non può prendere le opzioni dai dati della tua organizzazione: la pagina di risposta è pubblica.",
+      "permission": "Non hai il permesso di gestire i moduli di sondaggio.",
       "invalid": "Questo modulo di sondaggio non è valido. Controlla le domande e riprova."
     }
   }

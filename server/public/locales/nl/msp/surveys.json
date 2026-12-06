@@ -542,6 +542,7 @@
       "ratingConditional": "De beoordelingsvraag kan niet voorwaardelijk worden getoond.",
       "unsupportedType": "Een enquêteformulier kan geen vraag van het type ‘{{type}}’ gebruiken: de antwoordpagina is openbaar.",
       "unsupportedOptionSource": "Een enquêteformulier kan zijn opties niet uit de gegevens van uw organisatie halen: de antwoordpagina is openbaar.",
+      "permission": "U heeft geen toestemming om enquêteformulieren te beheren.",
       "invalid": "Dit enquêteformulier is niet geldig. Controleer de vragen en probeer het opnieuw."
     }
   }

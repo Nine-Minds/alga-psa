@@ -14,7 +14,7 @@
  *    it through a `messageKey`; the action has to translate its own list, or
  *    the designer shows an English sentence inside a translated screen.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BasicFormSchema } from '@alga-psa/forms';
 
@@ -28,6 +28,7 @@ const GERMAN: Record<string, string> = {
   'rating.defaults.5.4': 'Gut',
   'rating.defaults.5.5': 'Ausgezeichnet',
   'errors.form.ratingMissing': 'Ein Umfrageformular muss eine Bewertungsfrage enthalten.',
+  'errors.form.permission': 'Sie haben keine Berechtigung, Umfrageformulare zu verwalten.',
   'errors.template.notFound': 'Diese Umfragevorlage existiert nicht mehr.',
 };
 
@@ -43,12 +44,14 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
   },
 }));
 
+const permission = { granted: true };
+
 vi.mock('@alga-psa/auth', () => ({
   withAuth:
     (fn: any) =>
     (...args: unknown[]) =>
       fn({ user_id: 'author-1' }, { tenant: 'tenant-1' }, ...args),
-  hasPermission: async () => true,
+  hasPermission: async () => permission.granted,
 }));
 
 const inserted: Array<Record<string, unknown>> = [];
@@ -110,7 +113,12 @@ vi.mock('@alga-psa/reference-data/actions/priorityActions', () => ({ getAllPrior
 vi.mock('@alga-psa/core/server', () => ({ deleteEntityWithValidation: vi.fn() }));
 
 import { createSurveyTemplate } from '@alga-psa/surveys/actions/surveyActions';
-import { validateSurveyFormForPublishAction } from '@alga-psa/surveys/actions/surveyFormActions';
+import {
+  getSurveyFormEditorDataAction,
+  publishSurveyFormAction,
+  replaceSurveyFormSchemaAction,
+  validateSurveyFormForPublishAction,
+} from '@alga-psa/surveys/actions/surveyFormActions';
 
 describe('a new survey template', () => {
   beforeEach(() => {
@@ -170,6 +178,39 @@ describe('a new survey template', () => {
     expect(
       published.at(-1)!.schema.fields.find((field) => field.type === 'rating')?.rating?.labels,
     ).toMatchObject({ '1': 'Very Poor', '5': 'Excellent' });
+  });
+});
+
+describe('a designer the caller may not open', () => {
+  beforeEach(() => {
+    translations.current = GERMAN;
+    editorState.current = null;
+    permission.granted = false;
+  });
+
+  afterEach(() => {
+    permission.granted = true;
+  });
+
+  it('returns the refusal so the author can read it, keyed for their language', async () => {
+    // Thrown, this never reached the browser: Next does not serialize a
+    // non-Error object, so the author saw a generic transport message instead.
+    for (const refuse of [
+      () => getSurveyFormEditorDataAction('template-1'),
+      () => replaceSurveyFormSchemaAction('template-1', []),
+      () => publishSurveyFormAction('template-1'),
+    ]) {
+      expect(await refuse()).toEqual({
+        permissionError: 'You do not have permission to manage survey forms.',
+        messageKey: 'msp/surveys:errors.form.permission',
+      });
+    }
+  });
+
+  it("tells the publish pre-flight, which has no error channel, in the author's language", async () => {
+    expect(await validateSurveyFormForPublishAction('template-1')).toEqual({
+      errors: ['Sie haben keine Berechtigung, Umfrageformulare zu verwalten.'],
+    });
   });
 });
 

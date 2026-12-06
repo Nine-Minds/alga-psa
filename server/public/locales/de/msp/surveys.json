@@ -542,6 +542,7 @@
       "ratingConditional": "Die Bewertungsfrage kann nicht bedingt angezeigt werden.",
       "unsupportedType": "Ein Umfrageformular kann keine Frage vom Typ „{{type}}“ verwenden: die Antwortseite ist öffentlich.",
       "unsupportedOptionSource": "Ein Umfrageformular kann seine Optionen nicht aus den Daten Ihrer Organisation beziehen: die Antwortseite ist öffentlich.",
+      "permission": "Sie haben keine Berechtigung, Umfrageformulare zu verwalten.",
       "invalid": "Dieses Umfrageformular ist nicht gültig. Prüfen Sie die Fragen und versuchen Sie es erneut."
     }
   }

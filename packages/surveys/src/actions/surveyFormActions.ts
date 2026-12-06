@@ -52,6 +52,10 @@ const SURVEY_I18N_NAMESPACE = 'msp/surveys';
 const SETTINGS_READ = 'read';
 const SETTINGS_UPDATE = 'update';
 
+/** The refusal when the caller may not manage survey forms. */
+const PERMISSION_MESSAGE = 'You do not have permission to manage survey forms.';
+const PERMISSION_I18N_KEY = `${SURVEY_I18N_NAMESPACE}:errors.form.permission`;
+
 /**
  * The designer is a settings surface, so it asks for `settings`, as every other
  * settings screen does. That is narrower than the module around it — the rest
@@ -59,15 +63,22 @@ const SETTINGS_UPDATE = 'update';
  * each export — and the S20 contract will not let a new action join that list,
  * so the check stays and `canDesignSurveyFormAction` below lets the UI ask
  * first rather than offer a button that refuses.
+ *
+ * The refusal is *returned*, never thrown: `withAuth` localizes a returned
+ * payload through its `messageKey`, and Next does not serialize a thrown
+ * non-Error object to the browser — a throw reached the author as a generic
+ * transport message, in English, whatever their language. Someone who opens the
+ * designer from a bookmark or a shared link is exactly who needs to read it.
  */
-async function assertSurveySettingsPermission(
+async function surveySettingsRefusal(
   user: Parameters<Parameters<typeof withAuth>[0]>[0],
   action: typeof SETTINGS_READ | typeof SETTINGS_UPDATE,
   knex: Parameters<typeof tenantDb>[0]
-): Promise<void> {
-  if (!(await hasPermission(user, 'settings', action, knex as never))) {
-    throw permissionError('You do not have permission to manage survey forms.');
+): Promise<ActionPermissionError | null> {
+  if (await hasPermission(user, 'settings', action, knex as never)) {
+    return null;
   }
+  return permissionError(PERMISSION_MESSAGE, PERMISSION_I18N_KEY);
 }
 
 /**
@@ -138,7 +149,8 @@ function describeSurveyFormIssue(issue: SurveyFormIssue): SurveyFormIssueMessage
 export const getSurveyFormEditorDataAction = withAuth(
   async (user, { tenant }, templateId: string): Promise<SurveyFormEditorData | null | SurveyFormActionError> => {
     const { knex } = await createTenantKnex();
-    await assertSurveySettingsPermission(user, SETTINGS_READ, knex);
+    const refusal = await surveySettingsRefusal(user, SETTINGS_READ, knex);
+    if (refusal) return refusal;
 
     const row = (await tenantDb(knex, tenant)
       .table<TemplateNameRow>(SURVEY_TEMPLATES_TABLE)
@@ -198,7 +210,8 @@ export const replaceSurveyFormSchemaAction = withAuth(
     settings?: BasicFormSettings
   ): Promise<{ saved: true } | SurveyFormActionError> => {
     const { knex } = await createTenantKnex();
-    await assertSurveySettingsPermission(user, SETTINGS_UPDATE, knex);
+    const refusal = await surveySettingsRefusal(user, SETTINGS_UPDATE, knex);
+    if (refusal) return refusal;
 
     const schema = assembleSchema(elements, settings);
     const issues = collectIssues(schema);
@@ -243,7 +256,15 @@ async function localizeIssues(issues: SurveyFormIssueMessage[]): Promise<string[
 export const validateSurveyFormForPublishAction = withAuth(
   async (user, { tenant }, templateId: string): Promise<{ errors: string[] }> => {
     const { knex } = await createTenantKnex();
-    await assertSurveySettingsPermission(user, SETTINGS_READ, knex);
+    // A pre-flight has no error channel, so the refusal is reported as the one
+    // thing standing between this author and a publish — in their language.
+    if (await surveySettingsRefusal(user, SETTINGS_READ, knex)) {
+      return {
+        errors: await localizeIssues([
+          { message: PERMISSION_MESSAGE, i18nKey: PERMISSION_I18N_KEY },
+        ]),
+      };
+    }
 
     const state = await loadSurveyFormEditorState(knex, tenant, templateId);
     if (!state) {
@@ -267,7 +288,8 @@ export const publishSurveyFormAction = withAuth(
     templateId: string
   ): Promise<{ versionId: string; versionNumber: number } | SurveyFormActionError> => {
     const { knex } = await createTenantKnex();
-    await assertSurveySettingsPermission(user, SETTINGS_UPDATE, knex);
+    const refusal = await surveySettingsRefusal(user, SETTINGS_UPDATE, knex);
+    if (refusal) return refusal;
 
     const state = await loadSurveyFormEditorState(knex, tenant, templateId);
     if (!state) {

@@ -542,6 +542,7 @@
       "ratingConditional": "The rating question cannot be shown conditionally.",
       "unsupportedType": "A survey form cannot use a \"{{type}}\" question: the response page is public.",
       "unsupportedOptionSource": "A survey form cannot take its options from your organization's data: the response page is public.",
+      "permission": "You do not have permission to manage survey forms.",
       "invalid": "This survey form is not valid. Review the questions and try again."
     }
   }

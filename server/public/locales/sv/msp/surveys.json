@@ -542,6 +542,7 @@
       "ratingConditional": "Betygsfrågan kan inte visas villkorligt.",
       "unsupportedType": "Ett enkätformulär kan inte använda en fråga av typen ”{{type}}”: svarssidan är offentlig.",
       "unsupportedOptionSource": "Ett enkätformulär kan inte hämta sina alternativ från din organisations data: svarssidan är offentlig.",
+      "permission": "Du har inte behörighet att hantera enkätformulär.",
       "invalid": "Det här enkätformuläret är inte giltigt. Se över frågorna och försök igen."
     }
   }

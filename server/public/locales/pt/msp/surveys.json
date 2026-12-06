@@ -542,6 +542,7 @@
       "ratingConditional": "A pergunta de avaliação não pode ser mostrada condicionalmente.",
       "unsupportedType": "Um formulário de inquérito não pode usar uma pergunta «{{type}}»: a página de resposta é pública.",
       "unsupportedOptionSource": "Um formulário de inquérito não pode obter as opções dos dados da sua organização: a página de resposta é pública.",
+      "permission": "Não tem permissão para gerir os formulários de inquérito.",
       "invalid": "Este formulário de inquérito não é válido. Reveja as perguntas e tente novamente."
     }
   }
