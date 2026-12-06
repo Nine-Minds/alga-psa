@@ -864,9 +864,9 @@
       "unfinalize": "Desfinalizar",
       "viewSourceQuote": "Ver cotação da fonte",
       "applyCredit": "Aplicar crédito",
-      "driftAccept": "Aceite a versão QuickBooks",
-      "driftReexport": "Reexportar para QuickBooks",
-      "syncNow": "Sincronizar com QuickBooks",
+      "driftAccept": "Aceite a versão {{provider}}",
+      "driftReexport": "Reexportar para {{provider}}",
+      "syncNow": "Sincronizar com {{provider}}",
       "viewInQbo": "Ver em QuickBooks",
       "voidInvoice": "Anular fatura",
       "delegateTax": "Usar o imposto do sistema contábil",
@@ -937,7 +937,9 @@
       "refusedPaid": "Faturas pagas não são sincronizadas com {{provider}}.",
       "refusedCancelled": "Faturas anuladas ou canceladas não são sincronizadas com {{provider}}.",
       "cycleFailed": "Falha na sincronização com {{provider}}: {{reason}} A fatura não foi enviada; ela permanece na fila e será reenviada na próxima sincronização.",
-      "cycleFailedNoReason": "Falha na sincronização com {{provider}}. A fatura não foi enviada; ela permanece na fila e será reenviada na próxima sincronização."
+      "cycleFailedNoReason": "Falha na sincronização com {{provider}}. A fatura não foi enviada; ela permanece na fila e será reenviada na próxima sincronização.",
+      "driftReexportQueued": "Reexportação para {{provider}} na fila.",
+      "driftAccepted": "Versão {{provider}} aceita."
     },
     "paymentLink": {
       "copy": "Copiar link de pagamento",

@@ -1126,6 +1126,15 @@ export async function persistManualInvoiceCharges(
 ): Promise<number> {
   const sourceSnapshots = await validateManualTicketSources(tx, tenant, invoiceId, client.client_id, manualItems);
   await validateManualChargeAttribution(tx, tenant, client.client_id, manualItems);
+  // Tax delegated to the accounting system means a null internal rate is a
+  // mapping to resolve, not an exemption. Read the invoice's tax source so an
+  // unconfigured service line is marked taxable (resolvable by the provider)
+  // rather than silently non-taxable.
+  const invoiceTaxSourceRow = await tenantScopedTable(tx, tenant, 'invoices')
+    .where({ invoice_id: invoiceId, tenant })
+    .first('tax_source');
+  const invoiceDelegatesTax =
+    invoiceTaxSourceRow?.tax_source === 'pending_external' || invoiceTaxSourceRow?.tax_source === 'external';
   let subtotal = 0;
   const serviceToItemMap = new Map<string, string>(); // Maps service_id to item_id for discount resolution
   const now = Temporal.Now.instant().toString();
@@ -1194,25 +1203,36 @@ export async function persistManualInvoiceCharges(
       : service?.tax_rate_id ?? null;
     let serviceTaxRegion: string | null = null;
     let serviceIsTaxable = true; // Default for purely manual items if no service
+    let taxTreatment: 'taxable' | 'non_taxable' = 'taxable';
     if (effectiveTaxRateId) {
       serviceTaxRegion = await resolveTaxRegionCodeForRate(tx, tenant, effectiveTaxRateId);
       if (serviceTaxRegion) {
         serviceIsTaxable = true; // A valid tax_rate_id means taxable
+        taxTreatment = 'taxable';
       } else {
         // tax_rate_id exists but doesn't link to a valid rate? Treat as non-taxable.
         console.warn(`Manual charge references tax_rate_id ${effectiveTaxRateId} but no matching tax_rate found.`);
         serviceIsTaxable = false;
+        taxTreatment = 'non_taxable';
       }
     } else if (hasExplicitTaxTreatment) {
       // Explicit Non-taxable selection: authoritative even when the linked
       // service is taxable.
       serviceIsTaxable = false;
+      taxTreatment = 'non_taxable';
     } else if (service) {
-      // Service exists but tax_rate_id is NULL, so it's non-taxable
-      serviceIsTaxable = false;
+      // Service exists but tax_rate_id is NULL. Under tax delegation this is a
+      // line for the provider to tax via its realm-scoped mapping, so it must
+      // stay taxable rather than be inferred exempt from the missing rate.
+      serviceIsTaxable = invoiceDelegatesTax;
+      taxTreatment = invoiceDelegatesTax ? 'taxable' : 'non_taxable';
+      if (invoiceDelegatesTax) {
+        serviceTaxRegion = client.region_code ?? null;
+      }
     } else {
       // No service and no explicit treatment: purely manual fallback.
       serviceIsTaxable = requestItem.is_taxable ?? true;
+      taxTreatment = serviceIsTaxable ? 'taxable' : 'non_taxable';
       serviceTaxRegion = client.region_code ?? null;
     }
     // --- End Determine Tax Info ---
@@ -1265,6 +1285,9 @@ export async function persistManualInvoiceCharges(
       // which are quantity-independent, keep the default false.
       is_manual_credit: isCredit,
       is_taxable: isCredit ? false : serviceIsTaxable, // Use derived taxable status
+      // Durable intent so delegated export can distinguish an explicit
+      // exemption from a taxable line whose external tax mapping is missing.
+      tax_treatment: isCredit ? 'non_taxable' : taxTreatment,
       discount_type: isCredit ? 'fixed' : undefined, // Credits are like fixed discounts
       applies_to_item_id: null, // Manual non-discounts don't apply to others
       applies_to_service_id: null,

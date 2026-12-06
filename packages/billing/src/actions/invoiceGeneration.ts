@@ -81,6 +81,7 @@ import { getClientDefaultTaxRegionCode } from '@alga-psa/shared/billingClients';
 import { applyCreditToInvoice } from './creditActions';
 import { getCurrencySymbol } from '@alga-psa/core';
 import { getInitialInvoiceTaxSource, shouldUseTaxDelegation } from './taxSourceActions';
+import { enqueueInvoiceAutoExport } from '../services/accountingSync/syncProducers';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { finalizeInvoiceWithKnex } from './invoiceModification';
 import {
@@ -4368,6 +4369,12 @@ export async function createInvoiceFromBillingResultImpl(
 
   if (!newInvoice) {
     throw new Error('Invoice creation completed without returning an invoice.');
+  }
+
+  // A delegated-tax draft is ready as soon as it is generated: queue it so the
+  // next scheduled cycle exports it for tax calculation without Sync Now.
+  if (taxSource === 'pending_external') {
+    await enqueueInvoiceAutoExport(knex, tenant, newInvoice.invoice_id);
   }
 
   const invoicedScheduleRows = await knex('project_billing_schedule_entries as entry')

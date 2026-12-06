@@ -1,0 +1,15 @@
+
+ RUN  v4.1.12 /home/alga/alga-psa/server
+      Running tests with seed "1796532065890"
+
+Environment file path: /home/alga/alga-psa/.env.localtest
+Environment file path: /home/alga/alga-psa/.env.localtest
+ ✓ |node| src/test/unit/accounting/xeroAdapter.spec.ts (16 tests) 53ms 86 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/syncProducers.test.ts (39 tests) 49ms 70 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/driftDetector.test.ts (11 tests) 20ms 67 MB heap used
+
+ Test Files  3 passed (3)
+      Tests  66 passed (66)
+   Start at  04:41:21
+   Duration  7.71s (transform 2.40s, setup 371ms, import 6.73s, tests 122ms, environment 0ms)
+

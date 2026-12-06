@@ -864,9 +864,9 @@
       "unfinalize": "⟦Ŭƞƒīƞȧŀīẑḗ⟧",
       "viewSourceQuote": "⟦Ṽīḗẇ Şȯŭřƈḗ Ɋŭȯŧḗ⟧",
       "applyCredit": "⟦Ȧƥƥŀẏ Ƈřḗḓīŧ⟧",
-      "driftAccept": "⟦Ȧƈƈḗƥŧ ɊŭīƈķƁȯȯķş Ṽḗřşīȯƞ⟧",
-      "driftReexport": "⟦Řḗ-ḗẋƥȯřŧ ŧȯ ɊŭīƈķƁȯȯķş⟧",
-      "syncNow": "⟦Şẏƞƈ ŧȯ ɊŭīƈķƁȯȯķş⟧",
+      "driftAccept": "⟦Ȧƈƈḗƥŧ {{provider}} Ṽḗřşīȯƞ⟧",
+      "driftReexport": "⟦Řḗ-ḗẋƥȯřŧ ŧȯ {{provider}}⟧",
+      "syncNow": "⟦Şẏƞƈ ŧȯ {{provider}}⟧",
       "viewInQbo": "⟦Ṽīḗẇ īƞ ɊŭīƈķƁȯȯķş⟧",
       "voidInvoice": "⟦Ṽȯīḓ Īƞṽȯīƈḗ⟧",
       "delegateTax": "⟦Ŭşḗ ȧƈƈȯŭƞŧīƞɠ şẏşŧḗḿ ŧȧẋ⟧",
@@ -937,7 +937,9 @@
       "refusedPaid": "⟦Ƥȧīḓ īƞṽȯīƈḗş ȧřḗ ƞȯŧ şẏƞƈḗḓ ŧȯ {{provider}}.⟧",
       "refusedCancelled": "⟦Ṽȯīḓḗḓ ȯř ƈȧƞƈḗŀŀḗḓ īƞṽȯīƈḗş ȧřḗ ƞȯŧ şẏƞƈḗḓ ŧȯ {{provider}}.⟧",
       "cycleFailed": "⟦{{provider}} şẏƞƈ ƒȧīŀḗḓ: {{reason}} Ŧħḗ īƞṽȯīƈḗ ẇȧş ƞȯŧ şḗƞŧ; īŧ şŧȧẏş ʠŭḗŭḗḓ ȧƞḓ īş řḗŧřīḗḓ ȯƞ ŧħḗ ƞḗẋŧ şẏƞƈ.⟧",
-      "cycleFailedNoReason": "⟦{{provider}} şẏƞƈ ƒȧīŀḗḓ. Ŧħḗ īƞṽȯīƈḗ ẇȧş ƞȯŧ şḗƞŧ; īŧ şŧȧẏş ʠŭḗŭḗḓ ȧƞḓ īş řḗŧřīḗḓ ȯƞ ŧħḗ ƞḗẋŧ şẏƞƈ.⟧"
+      "cycleFailedNoReason": "⟦{{provider}} şẏƞƈ ƒȧīŀḗḓ. Ŧħḗ īƞṽȯīƈḗ ẇȧş ƞȯŧ şḗƞŧ; īŧ şŧȧẏş ʠŭḗŭḗḓ ȧƞḓ īş řḗŧřīḗḓ ȯƞ ŧħḗ ƞḗẋŧ şẏƞƈ.⟧",
+      "driftReexportQueued": "⟦Řḗ-ḗẋƥȯřŧ ŧȯ {{provider}} ʠŭḗŭḗḓ.⟧",
+      "driftAccepted": "⟦{{provider}} ṽḗřşīȯƞ ȧƈƈḗƥŧḗḓ.⟧"
     },
     "paymentLink": {
       "copy": "⟦Ƈȯƥẏ ƥȧẏḿḗƞŧ ŀīƞķ⟧",

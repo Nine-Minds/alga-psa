@@ -333,9 +333,19 @@ export const updateInvoiceTaxSource = withAuth(async (
     return { success: false, error: 'No tenant context' };
   }
 
-  return withTransaction(knex, (trx: Knex.Transaction) =>
+  const result = await withTransaction(knex, (trx: Knex.Transaction) =>
     changeInvoiceTaxSourceInternal(trx, tenant, invoiceId, newTaxSource)
   );
+
+  // Switching to delegation is the event that makes the invoice ready for the
+  // provider's tax calculation; queue it after commit so the next scheduled
+  // cycle exports it. Lazy import avoids an action-initialization module cycle.
+  if (result.success && newTaxSource === 'pending_external') {
+    const { enqueueInvoiceAutoExport } = await import('../services/accountingSync/syncProducers');
+    await enqueueInvoiceAutoExport(knex, tenant, invoiceId);
+  }
+
+  return result;
 });
 
 /**

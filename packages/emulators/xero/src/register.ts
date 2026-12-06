@@ -74,6 +74,35 @@ export function register(reg: ControlRegistry, core: XeroEmulatorCore): void {
   });
 
   reg.action({
+    name: 'edit-invoice-tax',
+    description: 'Out-of-band tax edit as if a Xero user changed line tax: updates only tax fields and recomputes tax/totals, advancing UpdatedDateUTC',
+    params: z.object({
+      invoiceId: z.string().min(1),
+      xeroTenantId: z.string().optional(),
+      lineAmountType: z.enum(['Exclusive', 'Inclusive', 'NoTax']).optional(),
+      lineTaxTypes: z.array(z.string()).optional(),
+      lineTaxAmounts: z.array(z.number()).optional(),
+    }),
+    run: ({ invoiceId, xeroTenantId, ...rest }) =>
+      core.editInvoiceTax(xeroTenantId ?? core.defaultTenantId, invoiceId, rest),
+  });
+
+  reg.action({
+    name: 'edit-invoice',
+    description: 'Out-of-band material edit (line net amounts, document number, status), recomputing tax and advancing UpdatedDateUTC',
+    params: z.object({
+      invoiceId: z.string().min(1),
+      xeroTenantId: z.string().optional(),
+      lineAmounts: z.array(z.number()).optional(),
+      invoiceNumber: z.string().optional(),
+      status: z.string().optional(),
+      lineAmountType: z.enum(['Exclusive', 'Inclusive', 'NoTax']).optional(),
+    }),
+    run: ({ invoiceId, xeroTenantId, ...rest }) =>
+      core.editInvoice(xeroTenantId ?? core.defaultTenantId, invoiceId, rest),
+  });
+
+  reg.action({
     name: 'expire-access-tokens',
     description: 'Expire every issued access token so the next API call 401s (exercises token refresh)',
     run: () => ({ expired: core.expireAccessTokens() }),
@@ -107,5 +136,17 @@ export function register(reg: ControlRegistry, core: XeroEmulatorCore): void {
     name: 'contacts',
     description: 'Stored contacts across all organisations (each row carries its xeroTenantId)',
     get: () => core.contacts(),
+  });
+
+  reg.stateView({
+    name: 'received-requests',
+    description: 'Accounting API requests received (method, path, query, If-Modified-Since, body) for asserting outbound payloads',
+    get: () => core.receivedRequests,
+  });
+
+  reg.stateView({
+    name: 'tax-rates',
+    description: 'Modelled tax-type catalog with effective rates and components',
+    get: () => core.taxRates(),
   });
 }

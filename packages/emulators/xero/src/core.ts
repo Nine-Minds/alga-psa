@@ -33,6 +33,52 @@ interface OrgData {
   contacts: Map<string, Record<string, unknown>>;
 }
 
+/**
+ * Deterministic tax-type catalog. Xero's real tax types are org-configured;
+ * the emulator models the common GST/VAT codes so delegated-tax exports can be
+ * asserted end to end. `AUTOMATIC_TAX_TYPE` is the code Alga maps a
+ * "tax authority calculates it" region onto when no internal rate exists.
+ */
+export interface XeroTaxTypeModel {
+  name: string;
+  /** Decimal fraction, e.g. 0.0825 for 8.25%. */
+  rate: number;
+}
+
+export const XERO_TAX_TYPE_CATALOG: Record<string, XeroTaxTypeModel> = {
+  OUTPUT: { name: 'Tax on Sales', rate: 0.0825 },
+  OUTPUT2: { name: 'Reduced Rate on Sales', rate: 0.05 },
+  ZERORATEDOUTPUT: { name: 'Zero Rated', rate: 0 },
+  EXEMPTOUTPUT: { name: 'Exempt', rate: 0 },
+  NONE: { name: 'No Tax', rate: 0 },
+};
+
+/** The catalog entry used when Alga delegates tax without an explicit rate. */
+export const AUTOMATIC_TAX_TYPE = 'OUTPUT';
+
+export type XeroLineAmountType = 'Exclusive' | 'Inclusive' | 'NoTax';
+
+export interface XeroReceivedRequest {
+  method: string;
+  path: string;
+  query: Record<string, string>;
+  ifModifiedSince: string | null;
+  body: unknown;
+}
+
+function roundMoney(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function toFiniteNumber(value: unknown): number | null {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function normalizeLineAmountType(value: unknown): XeroLineAmountType | null {
+  return value === 'Exclusive' || value === 'Inclusive' || value === 'NoTax' ? value : null;
+}
+
 export interface XeroTokenResponse {
   access_token: string;
   refresh_token?: string;
@@ -62,6 +108,8 @@ export class XeroEmulatorCore implements EmulatorCore {
   private orgData = new Map<string, OrgData>();
   private invoiceNumberCounter = 0;
   private idCounter = 0;
+  private lastMutationMs = 0;
+  receivedRequests: XeroReceivedRequest[] = [];
 
   constructor(readonly env: HostEnv) {
     this.reset();
@@ -77,6 +125,8 @@ export class XeroEmulatorCore implements EmulatorCore {
     this.organisations = [];
     this.orgData.clear();
     this.invoiceNumberCounter = 0;
+    this.lastMutationMs = 0;
+    this.receivedRequests = [];
     this.accessTokenTtlSeconds = 1800;
     // Seed an organisation; fixtures must explicitly grant application consent.
     this.seedOrganisation({ tenantName: 'Alga Emulated Org' });
@@ -90,6 +140,26 @@ export class XeroEmulatorCore implements EmulatorCore {
 
   private nowMs(): number {
     return this.env.clock.now().getTime();
+  }
+
+  /**
+   * Advance the document mutation clock. Xero's `UpdatedDateUTC` must move on
+   * every write or a later `If-Modified-Since` poll cannot observe the change;
+   * a fixed test clock must not collapse two edits onto one timestamp.
+   */
+  private nextUpdatedAt(): string {
+    const next = Math.max(this.nowMs(), this.lastMutationMs + 1);
+    this.lastMutationMs = next;
+    return new Date(next).toISOString();
+  }
+
+  recordRequest(request: XeroReceivedRequest): void {
+    this.receivedRequests.push(request);
+    // Bound memory for long-lived control sessions; the newest requests are the
+    // ones a test asserts on.
+    if (this.receivedRequests.length > 500) {
+      this.receivedRequests.splice(0, this.receivedRequests.length - 500);
+    }
   }
 
   // --- OAuth (identity.xero.com authorize + connect/token) ---
@@ -290,20 +360,20 @@ export class XeroEmulatorCore implements EmulatorCore {
   }
 
   taxRates(): Array<Record<string, unknown>> {
-    return [
-      {
-        TaxRateID: 'taxrate-output',
-        Name: 'Tax on Sales',
-        TaxType: 'OUTPUT',
-        Status: 'ACTIVE',
-        EffectiveRate: 8.25,
-        TaxComponents: [
-          { Name: 'State Tax', Rate: 6.25 },
-          { Name: 'Local Tax', Rate: 2 },
-        ],
-      },
-      { TaxRateID: 'taxrate-none', Name: 'No Tax', TaxType: 'NONE', Status: 'ACTIVE', EffectiveRate: 0, TaxComponents: [] },
-    ];
+    return Object.entries(XERO_TAX_TYPE_CATALOG).map(([taxType, model]) => ({
+      TaxRateID: `taxrate-${taxType.toLowerCase()}`,
+      Name: model.name,
+      TaxType: taxType,
+      Status: 'ACTIVE',
+      EffectiveRate: roundMoney(model.rate * 100),
+      TaxComponents:
+        taxType === 'OUTPUT'
+          ? [
+              { Name: 'State Tax', Rate: 6.25 },
+              { Name: 'Local Tax', Rate: 2 },
+            ]
+          : [],
+    }));
   }
 
   items(): Array<Record<string, unknown>> {
@@ -359,20 +429,227 @@ export class XeroEmulatorCore implements EmulatorCore {
       this.invoiceNumberCounter += 1;
       invoiceNumber = `INV-${String(this.invoiceNumberCounter).padStart(4, '0')}`;
     }
+    const lineAmountType = normalizeLineAmountType(payload.LineAmountTypes) ?? 'Exclusive';
+    const tax = this.calculateTax(
+      lineAmountType,
+      Array.isArray(payload.LineItems) ? (payload.LineItems as Array<Record<string, unknown>>) : [],
+    );
     const invoice: Record<string, unknown> = {
       ...existing,
       ...payload,
       InvoiceID: invoiceId,
       InvoiceNumber: invoiceNumber,
       Status: payload.Status ?? existing?.Status ?? 'DRAFT',
-      LineItems: (Array.isArray(payload.LineItems) ? payload.LineItems : []).map((line: Record<string, unknown>) => ({
+      LineAmountTypes: lineAmountType,
+      LineItems: tax.lines.map((line) => ({
         ...line,
         LineItemID: typeof line.LineItemID === 'string' ? line.LineItemID : this.newId('line'),
       })),
-      UpdatedDateUTC: this.env.clock.now().toISOString(),
+      SubTotal: tax.subTotal,
+      TotalTax: tax.totalTax,
+      Total: tax.total,
+      UpdatedDateUTC: this.nextUpdatedAt(),
     };
     data.invoices.set(invoiceId, invoice);
     return invoice;
+  }
+
+  /**
+   * Model Xero's tax arithmetic on upsert. `NoTax` forces every line to NONE and
+   * zero tax; a configured (non-NONE) TaxType is treated as Xero-authoritative
+   * and recalculated from the catalog, matching delegated-tax exports where
+   * Alga omits tax amounts. An explicit TaxAmount is preserved only when the
+   * caller is the authority (no non-NONE TaxType supplied).
+   */
+  private calculateTax(
+    lineAmountType: XeroLineAmountType,
+    rawLines: Array<Record<string, unknown>>,
+  ): { lines: Array<Record<string, unknown>>; subTotal: number; totalTax: number; total: number } {
+    let subTotal = 0;
+    let totalTax = 0;
+    const lines = rawLines.map((line) => {
+      const quantity = toFiniteNumber(line.Quantity) ?? 1;
+      const unitAmount = toFiniteNumber(line.UnitAmount) ?? 0;
+      const suppliedLineAmount = toFiniteNumber(line.LineAmount);
+      const lineAmount = suppliedLineAmount ?? roundMoney(quantity * unitAmount);
+
+      const suppliedTaxType = typeof line.TaxType === 'string' && line.TaxType !== '' ? line.TaxType : undefined;
+      if (suppliedTaxType && !(suppliedTaxType in XERO_TAX_TYPE_CATALOG)) {
+        const message = `TaxType '${suppliedTaxType}' is not a valid tax type for this organisation`;
+        throw new XeroWireError(400, {
+          Type: 'ValidationException',
+          Title: 'A validation exception occurred',
+          Status: 400,
+          Detail: message,
+          Elements: [{ ValidationErrors: [{ Message: message }] }],
+        });
+      }
+
+      let taxType: string;
+      let taxAmount: number;
+      let netAmount: number;
+      if (lineAmountType === 'NoTax') {
+        taxType = 'NONE';
+        taxAmount = 0;
+        netAmount = roundMoney(lineAmount);
+      } else if (suppliedTaxType && suppliedTaxType !== 'NONE') {
+        taxType = suppliedTaxType;
+        const rate = XERO_TAX_TYPE_CATALOG[taxType].rate;
+        if (lineAmountType === 'Inclusive') {
+          taxAmount = roundMoney((lineAmount * rate) / (1 + rate));
+          netAmount = roundMoney(lineAmount - taxAmount);
+        } else {
+          netAmount = roundMoney(lineAmount);
+          taxAmount = roundMoney(netAmount * rate);
+        }
+      } else {
+        taxType = 'NONE';
+        taxAmount = toFiniteNumber(line.TaxAmount) ?? 0;
+        netAmount = roundMoney(lineAmount);
+      }
+
+      subTotal = roundMoney(subTotal + netAmount);
+      totalTax = roundMoney(totalTax + taxAmount);
+      return {
+        ...line,
+        Quantity: quantity,
+        UnitAmount: unitAmount,
+        LineAmount: lineAmount,
+        NetAmount: netAmount,
+        TaxType: taxType,
+        TaxAmount: taxAmount,
+      };
+    });
+
+    return { lines, subTotal, totalTax, total: roundMoney(subTotal + totalTax) };
+  }
+
+  /**
+   * Out-of-band tax edit, as if a Xero user changed a line's tax type or amount.
+   * Only tax fields change; net amounts and the document identity are untouched.
+   */
+  editInvoiceTax(
+    xeroTenantId: string,
+    invoiceId: string,
+    params: {
+      lineTaxTypes?: string[];
+      lineTaxAmounts?: number[];
+      lineAmountType?: XeroLineAmountType;
+    },
+  ): Record<string, unknown> {
+    const data = this.org(xeroTenantId);
+    const existing = data.invoices.get(invoiceId);
+    if (!existing) {
+      throw new XeroWireError(404, { Type: null, Title: 'Not Found', Status: 404, Detail: `Invoice ${invoiceId} not found` });
+    }
+
+    const lineAmountType = params.lineAmountType ?? normalizeLineAmountType(existing.LineAmountTypes) ?? 'Exclusive';
+    const currentLines = Array.isArray(existing.LineItems)
+      ? (existing.LineItems as Array<Record<string, unknown>>).map((line) => ({ ...line }))
+      : [];
+
+    currentLines.forEach((line, index) => {
+      const type = params.lineTaxTypes?.[index];
+      if (typeof type === 'string') line.TaxType = type;
+      if (params.lineTaxAmounts && typeof params.lineTaxAmounts[index] === 'number') {
+        // Explicit authority override: drop any rate-derived type so the amount
+        // survives the recalculated upsert path below.
+        line.TaxType = 'NONE';
+        line.TaxAmount = params.lineTaxAmounts[index];
+      }
+    });
+
+    const tax = this.calculateTax(lineAmountType, currentLines);
+    const updated: Record<string, unknown> = {
+      ...existing,
+      LineAmountTypes: lineAmountType,
+      LineItems: tax.lines,
+      SubTotal: tax.subTotal,
+      TotalTax: tax.totalTax,
+      Total: tax.total,
+      UpdatedDateUTC: this.nextUpdatedAt(),
+    };
+    data.invoices.set(invoiceId, updated);
+    return updated;
+  }
+
+  /**
+   * Out-of-band material edit (net amount, document number, status) used to
+   * prove that non-tax changes stay in drift. Recalculates tax for the new net
+   * amounts.
+   */
+  editInvoice(
+    xeroTenantId: string,
+    invoiceId: string,
+    params: {
+      lineAmounts?: number[];
+      invoiceNumber?: string;
+      status?: string;
+      lineAmountType?: XeroLineAmountType;
+    },
+  ): Record<string, unknown> {
+    const data = this.org(xeroTenantId);
+    const existing = data.invoices.get(invoiceId);
+    if (!existing) {
+      throw new XeroWireError(404, { Type: null, Title: 'Not Found', Status: 404, Detail: `Invoice ${invoiceId} not found` });
+    }
+
+    const lineAmountType = params.lineAmountType ?? normalizeLineAmountType(existing.LineAmountTypes) ?? 'Exclusive';
+    const currentLines = Array.isArray(existing.LineItems)
+      ? (existing.LineItems as Array<Record<string, unknown>>).map((line) => ({ ...line }))
+      : [];
+    params.lineAmounts?.forEach((amount, index) => {
+      const line = currentLines[index];
+      if (!line) return;
+      line.Quantity = 1;
+      line.UnitAmount = amount;
+      line.LineAmount = amount;
+    });
+
+    const tax = this.calculateTax(lineAmountType, currentLines);
+    const updated: Record<string, unknown> = {
+      ...existing,
+      LineAmountTypes: lineAmountType,
+      LineItems: tax.lines,
+      SubTotal: tax.subTotal,
+      TotalTax: tax.totalTax,
+      Total: tax.total,
+      InvoiceNumber: params.invoiceNumber ?? existing.InvoiceNumber,
+      Status: params.status ?? existing.Status,
+      UpdatedDateUTC: this.nextUpdatedAt(),
+    };
+    data.invoices.set(invoiceId, updated);
+    return updated;
+  }
+
+  /**
+   * `If-Modified-Since` + page invoice polling, the surface the real Xero
+   * client pages through. Xero caps a page at 100 records; `hasMore` mirrors
+   * the client's "a full page means there may be another" contract.
+   */
+  listChangedInvoices(
+    xeroTenantId: string,
+    modifiedAfter: string | null,
+    page: number,
+  ): { invoices: Array<Record<string, unknown>>; hasMore: boolean } {
+    const data = this.org(xeroTenantId);
+    const sinceMs = modifiedAfter ? Date.parse(modifiedAfter) : Number.NEGATIVE_INFINITY;
+    const threshold = Number.isNaN(sinceMs) ? Number.NEGATIVE_INFINITY : sinceMs;
+    const matching = [...data.invoices.values()]
+      .filter((invoice) => {
+        const updated = Date.parse(String(invoice.UpdatedDateUTC));
+        return Number.isNaN(updated) ? false : updated > threshold;
+      })
+      .sort((a, b) => {
+        const diff = Date.parse(String(a.UpdatedDateUTC)) - Date.parse(String(b.UpdatedDateUTC));
+        return diff !== 0 ? diff : String(a.InvoiceID).localeCompare(String(b.InvoiceID));
+      });
+
+    const pageSize = 100;
+    const safePage = Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
+    const start = (safePage - 1) * pageSize;
+    const invoices = matching.slice(start, start + pageSize);
+    return { invoices, hasMore: start + invoices.length < matching.length };
   }
 
   /**
