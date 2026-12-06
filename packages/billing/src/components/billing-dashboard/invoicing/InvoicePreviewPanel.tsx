@@ -673,6 +673,14 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
           </Alert>
         )}
 
+        {!syncHidden && syncStatus?.state === 'error' && syncStatus.error && (
+          <Alert id="invoice-sync-failed-alert" variant="destructive" className="mb-4">
+            <AlertDescription className="text-sm">
+              {t('invoicePreview.syncFeedback.failed', { provider: syncProviderLabel, reason: syncStatus.error, defaultValue: '{{provider}} sync failed: {{reason}}' })}
+            </AlertDescription>
+          </Alert>
+        )}
+
         {!syncHidden && invoiceId && syncStatus && !isInvoiceSyncBlockedStatus(invoiceStatus) && (
           <div className="flex flex-wrap gap-2 mb-4">
             <Button

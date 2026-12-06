@@ -348,6 +348,54 @@ export const updateInvoiceTaxSource = withAuth(async (
   return result;
 });
 
+export type LegacyLineTaxRepairResult =
+  | { success: true; linesUpdated: number }
+  | { success: false; error: string };
+
+/**
+ * Explicit, per-invoice remediation for lines recorded before per-line tax
+ * intent existed (`tax_treatment IS NULL` and `is_taxable = false`). Ordinary
+ * export keeps such lines exempt; this is the only path that makes them
+ * taxable. Draft invoices only. The operator pairs it with
+ * `updateInvoiceTaxSource(invoiceId, 'pending_external')`, which re-queues the
+ * export so the provider recalculates tax on the same document.
+ */
+export const markLegacyInvoiceLinesTaxable = withAuth(async (
+  _user,
+  { tenant },
+  invoiceId: string
+): Promise<LegacyLineTaxRepairResult | TaxSourceActionError> => {
+  if (!await hasPermission(_user, 'billing', 'update')) {
+    return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
+  }
+  const { knex } = await createTenantKnex();
+
+  if (!tenant) {
+    return { success: false, error: 'No tenant context' };
+  }
+
+  return withTransaction(knex, async (trx: Knex.Transaction): Promise<LegacyLineTaxRepairResult> => {
+    const db = tenantDb(trx, tenant);
+    const invoice = await db.table('invoices')
+      .where({ invoice_id: invoiceId })
+      .select('status')
+      .forUpdate()
+      .first();
+    if (!invoice) {
+      return { success: false, error: 'Invoice not found' };
+    }
+    if (invoice.status !== 'draft') {
+      return { success: false, error: 'Legacy line tax can only be repaired on a draft invoice' };
+    }
+    const linesUpdated = await db.table('invoice_charges')
+      .where({ invoice_id: invoiceId, is_taxable: false })
+      .andWhere((q) => q.where('is_discount', false).orWhereNull('is_discount'))
+      .whereNull('tax_treatment')
+      .update({ tax_treatment: 'taxable', is_taxable: true, updated_at: trx.fn.now() });
+    return { success: true, linesUpdated: Number(linesUpdated) };
+  });
+});
+
 /**
  * Check if client is allowed to override tax source.
  * This is controlled by the tenant setting allow_external_tax_override.

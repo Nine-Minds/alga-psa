@@ -227,11 +227,14 @@ async function applyTaxOnlyRefresh(
   const newSubtotal = computed.reduce((sum, line) => sum + line.netAmountCents, 0);
   const newTax = computed.reduce((sum, line) => sum + line.taxAmountCents, 0);
   const newTotal = newSubtotal + newTax;
+  // exported_total is stored in major units (the external document Total), so
+  // compare and persist the baseline in major units, never cents.
+  const newTotalMajor = newTotal / 100;
 
   if (
     metadata.exported_total !== null &&
     metadata.exported_total !== undefined &&
-    Math.abs(Number(metadata.exported_total) - newTotal) <= 0.005 &&
+    Math.abs(Number(metadata.exported_total) - newTotalMajor) <= 0.005 &&
     change.syncToken !== undefined &&
     change.syncToken === metadata.sync_token
   ) {
@@ -344,7 +347,7 @@ async function applyTaxOnlyRefresh(
     syncStatus: MAPPING_SYNC_STATUS.synced,
     metadata: {
       ...metadata,
-      exported_total: newTotal,
+      exported_total: newTotalMajor,
       sync_token: change.syncToken ?? metadata.sync_token,
       line_baseline: computed.map((line) => ({
         ...line,

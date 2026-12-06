@@ -535,7 +535,8 @@
       "dueDate": "Date d'échéance",
       "status": "Statut",
       "actions": "Actes",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Finaliser",
@@ -607,6 +608,7 @@
       "status": "Statut",
       "actions": "Actes",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Paiement automatique"
     },
     "actions": {

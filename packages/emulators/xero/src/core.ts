@@ -50,11 +50,13 @@ export const XERO_TAX_TYPE_CATALOG: Record<string, XeroTaxTypeModel> = {
   OUTPUT2: { name: 'Reduced Rate on Sales', rate: 0.05 },
   ZERORATEDOUTPUT: { name: 'Zero Rated', rate: 0 },
   EXEMPTOUTPUT: { name: 'Exempt', rate: 0 },
+  /** Automatic (tax-engine) type: Xero calculates the amount, Alga supplies none. */
+  AVALARA: { name: 'Avalara Automated Tax', rate: 0.07 },
   NONE: { name: 'No Tax', rate: 0 },
 };
 
 /** The catalog entry used when Alga delegates tax without an explicit rate. */
-export const AUTOMATIC_TAX_TYPE = 'OUTPUT';
+export const AUTOMATIC_TAX_TYPE = 'AVALARA';
 
 export type XeroLineAmountType = 'Exclusive' | 'Inclusive' | 'NoTax';
 

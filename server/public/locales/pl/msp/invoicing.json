@@ -557,7 +557,8 @@
       "dueDate": "Termin",
       "status": "Status",
       "actions": "Działania",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Sfinalizować",
@@ -637,6 +638,7 @@
       "status": "Status",
       "actions": "Działania",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Płatność automatyczna"
     },
     "actions": {

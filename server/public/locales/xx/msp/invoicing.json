@@ -535,7 +535,8 @@
       "dueDate": "⟦Ḓŭḗ Ḓȧŧḗ⟧",
       "status": "⟦Şŧȧŧŭş⟧",
       "actions": "⟦Ȧƈŧīȯƞş⟧",
-      "quickbooks": "⟦ɊŭīƈķƁȯȯķş⟧"
+      "quickbooks": "⟦ɊŭīƈķƁȯȯķş⟧",
+      "xero": "⟦Ẋḗřȯ⟧"
     },
     "actions": {
       "finalize": "⟦Ƒīƞȧŀīẑḗ⟧",
@@ -607,6 +608,7 @@
       "status": "⟦Şŧȧŧŭş⟧",
       "actions": "⟦Ȧƈŧīȯƞş⟧",
       "quickbooks": "⟦ɊŭīƈķƁȯȯķş⟧",
+      "xero": "⟦Ẋḗřȯ⟧",
       "autopay": "⟦Ȧŭŧȯ-ƥȧẏ⟧"
     },
     "actions": {

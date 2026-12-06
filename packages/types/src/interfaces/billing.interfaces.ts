@@ -234,6 +234,13 @@ export interface IBillingCharge extends TenantEntity {
   tax_rate: number;
   tax_region?: string;
   is_taxable?: boolean;
+  /**
+   * True when the engine deliberately treats this charge as non-taxable by
+   * configuration (e.g. a project milestone marked non-taxable), as opposed to
+   * a service that merely has no internal tax rate. Delegated-tax invoices keep
+   * such lines non-taxable.
+   */
+  non_taxable_explicit?: boolean;
   client_contract_id?: string; // Reference to the client contract assignment
   contract_name?: string; // Contract name
   location_id?: string | null;

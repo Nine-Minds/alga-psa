@@ -535,7 +535,8 @@
       "dueDate": "Scadenza",
       "status": "Stato",
       "actions": "Azioni",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Finalizzare",
@@ -607,6 +608,7 @@
       "status": "Stato",
       "actions": "Azioni",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Pagamento automatico"
     },
     "actions": {

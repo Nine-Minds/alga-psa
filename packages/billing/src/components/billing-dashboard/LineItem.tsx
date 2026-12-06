@@ -94,6 +94,12 @@ interface LineItemProps {
    * manual-invoice generator.
    */
   taxRateOptions?: SelectOption[];
+  /**
+   * True when the invoice's tax is calculated by the connected accounting
+   * system. A line with no internal tax rate is then not "Non-Taxable": the
+   * provider decides, so the collapsed row makes no taxability claim.
+   */
+  delegatesTax?: boolean;
 }
 
 export const LineItem: React.FC<LineItemProps> = ({
@@ -110,6 +116,7 @@ export const LineItem: React.FC<LineItemProps> = ({
   locationOptions,
   billingProfileOptions,
   taxRateOptions,
+  delegatesTax = false,
 }) => {
   const { t } = useTranslation('msp/billing');
   const currencySymbol = getCurrencySymbol(currencyCode);
@@ -380,11 +387,13 @@ export const LineItem: React.FC<LineItemProps> = ({
               {/* Reflect the effective per-line tax treatment, which can differ
                   from the selected service's default (an explicit override or a
                   freeform line with its own chosen rate). */}
-              <span className="text-xs text-muted-foreground ml-1">
-                {!!editState.tax_rate_id
-                  ? t('lineItem.collapsed.taxable', { defaultValue: '(Taxable)' })
-                  : t('lineItem.collapsed.nonTaxable', { defaultValue: '(Non-Taxable)' })}
-              </span>
+              {(!!editState.tax_rate_id || !delegatesTax) && (
+                <span className="text-xs text-muted-foreground ml-1">
+                  {!!editState.tax_rate_id
+                    ? t('lineItem.collapsed.taxable', { defaultValue: '(Taxable)' })
+                    : t('lineItem.collapsed.nonTaxable', { defaultValue: '(Non-Taxable)' })}
+                </span>
+              )}
               <span className="mx-2 text-muted-foreground">|</span>
               <span className="text-muted-foreground">{editState.description}</span>
             </>

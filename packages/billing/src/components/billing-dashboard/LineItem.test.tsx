@@ -341,3 +341,27 @@ it('reflects the effective tax treatment on the collapsed row', () => {
   render(collapsed(null));
   expect(screen.getByText('(Non-Taxable)')).toBeTruthy();
 });
+
+it('does not label a null-rate service "(Non-Taxable)" when tax is delegated to the accounting system (Xero)', () => {
+  const collapsed = (delegatesTax: boolean) => (
+    <LineItem
+      item={{ ...baseItem, service_id: 'svc-1', tax_rate_id: null }}
+      index={0}
+      isExpanded={false}
+      serviceOptions={serviceOptions}
+      onRemove={vi.fn()}
+      onChange={vi.fn()}
+      onToggleExpand={vi.fn()}
+      currencyCode="USD"
+      delegatesTax={delegatesTax}
+    />
+  );
+
+  const delegated = render(collapsed(true));
+  expect(screen.getByText('Support')).toBeTruthy();
+  expect(screen.queryByText('(Non-Taxable)')).toBeNull();
+  delegated.unmount();
+
+  render(collapsed(false));
+  expect(screen.getByText('(Non-Taxable)')).toBeTruthy();
+});

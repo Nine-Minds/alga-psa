@@ -564,6 +564,13 @@ async function persistProjectScheduleCharges(
     if (charge.total !== 0 || (charge.tax_amount || 0) !== 0) {
       exportServiceIds ??= await ensureProjectScheduleExportServices(trx, tenant);
       itemId = uuidv4();
+      const projectTaxTreatment = deriveGeneratedChargeTaxTreatment({
+        invoiceDelegatesTax: projectInvoiceDelegatesTax,
+        isTaxable: charge.is_taxable,
+        isDiscount: false,
+        clientIsTaxExempt: Boolean((client as { is_tax_exempt?: boolean | null } | undefined)?.is_tax_exempt),
+        explicitlyNonTaxable: charge.non_taxable_explicit,
+      });
       const unit = resolveUnitOfMeasure({
         catalog: charge.unit_code ? { code: charge.unit_code, label: charge.unit_label } : null,
         fallback: charge.type === 'time' ? 'HUR' : 'C62',
@@ -584,12 +591,8 @@ async function persistProjectScheduleCharges(
         total_price: charge.total + (charge.tax_amount || 0),
         is_manual: false,
         is_discount: false,
-        is_taxable: projectInvoiceDelegatesTax ? true : (charge.is_taxable ?? false),
-        tax_treatment: deriveGeneratedChargeTaxTreatment({
-          invoiceDelegatesTax: projectInvoiceDelegatesTax,
-          isTaxable: charge.is_taxable,
-          isDiscount: false,
-        }),
+        is_taxable: projectInvoiceDelegatesTax ? projectTaxTreatment === 'taxable' : (charge.is_taxable ?? false),
+        tax_treatment: projectTaxTreatment,
         billing_profile_id: charge.billing_profile_id ?? null,
         billing_profile_source: charge.billing_profile_source ?? null,
         created_by: userId,

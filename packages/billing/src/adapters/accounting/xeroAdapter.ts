@@ -569,27 +569,35 @@ export class XeroAdapter implements AccountingExportAdapter {
         const explicitNonTaxable = charge.tax_treatment === 'non_taxable';
         const explicitTaxable = charge.tax_treatment === 'taxable';
 
+        // A legacy line (no persisted intent) recorded as non-taxable keeps its
+        // historical exemption on ordinary export, even when the client region
+        // now maps to a tax type. It becomes taxable only through the explicit
+        // per-invoice remediation action that persists tax_treatment='taxable'.
+        const legacyExempt =
+          !explicitTaxable && !explicitNonTaxable && !charge.is_discount && charge.is_taxable === false;
+
         if (xeroComputesTax) {
-          if (explicitNonTaxable) {
-            // Deliberate exemption: never let Xero tax it.
+          if (explicitNonTaxable || legacyExempt) {
+            // Deliberate (or historical) exemption: never let Xero tax it.
             taxType = 'NONE';
           } else if (taxType && taxType !== 'NONE') {
             // A resolved external tax type lets Xero calculate the tax.
           } else if (charge.is_discount) {
             // Discount lines inherit the donor line's tax type below.
             taxType = undefined;
-          } else if (!explicitTaxable && charge.is_taxable === false) {
-            // Legacy non-taxable line (no persisted intent): preserve the
-            // historical exemption instead of inventing a taxable line. New
-            // delegated lines carry an explicit 'taxable' marker and reach the
-            // actionable error below when no mapping resolves.
-            taxType = 'NONE';
           } else {
             const lineLabel = charge.description?.trim() || charge.item_id;
+            let serviceLabel: string | null = null;
+            if (charge.service_id) {
+              const serviceRow = await tenantDb(knex, tenantId).table('service_catalog')
+                .where({ service_id: charge.service_id })
+                .first('service_name');
+              serviceLabel = (serviceRow?.service_name as string | undefined)?.trim() || null;
+            }
             throw new AppError(
               'XERO_TAX_TYPE_UNRESOLVED',
               `Invoice ${invoice.invoice_number ?? invoiceId} line "${lineLabel}"` +
-                (charge.service_id ? ` (service ${charge.service_id})` : '') +
+                (serviceLabel ? ` (service "${serviceLabel}")` : '') +
                 ` cannot be taxed by Xero: no tax type is configured` +
                 (chargeTaxRegion ? ` for tax region ${chargeTaxRegion}` : '') +
                 `. Map the region to a Xero tax type, or mark the line explicitly non-taxable.`,

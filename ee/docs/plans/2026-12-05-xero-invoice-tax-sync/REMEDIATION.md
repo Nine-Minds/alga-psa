@@ -23,9 +23,15 @@ An invoice is a candidate only when **all** are true:
 - `invoices.status = 'draft'` (see "Not repaired here" for anything else), and
 - `invoices.tax_source = 'external'` and its latest successful
   `external_tax_imports.imported_external_tax = 0`, and
-- at least one line is intended taxable — `invoice_charges.tax_treatment =
-  'taxable'`, or legacy `tax_treatment IS NULL AND is_taxable = TRUE` — and the
-  Xero result for that line has tax code `NONE`, and
+- at least one line is intended taxable and the Xero result for that line has
+  tax code `NONE`. Intent is one of: `invoice_charges.tax_treatment =
+  'taxable'`; legacy `tax_treatment IS NULL AND is_taxable = TRUE`; or the
+  customer's **legacy zero-tax shape**, `tax_treatment IS NULL AND is_taxable =
+  FALSE` on a line whose service has no internal tax rate (the line was
+  recorded exempt only because the rate was unconfigured). The operator must
+  confirm that last case line by line: ordinary export deliberately keeps such
+  lines exempt, and `tax_treatment = 'non_taxable'` lines are never candidates.
+  And
 - the client's tax region now has a realm-scoped Xero tax-code mapping (the
   configuration fault that caused the zero tax has been fixed), and
 - the invoice has no payments and no applied credit.
@@ -47,24 +53,35 @@ ORDER BY t.imported_at DESC;
 
 1. A human confirms the invoice and its Xero draft are the intended pair and
    that the Xero document is still a draft.
-2. Fix the root cause first: the Xero tax-code mapping for the client's region
-   (or the line's explicit taxable treatment). A line whose mapping is still
-   missing will fail export with a message naming the line and the mapping; that
-   failure leaves the invoice untouched, not zero-taxed.
-3. On that one draft, switch the tax source back to *accounting system tax*
+2. Fix the root cause first: the Xero tax-code mapping for the client's region.
+   A line whose mapping is still missing will fail export with a message naming
+   the invoice, line, service and region; that failure leaves the invoice
+   untouched, not zero-taxed.
+3. If the invoice has legacy zero-tax lines (`tax_treatment IS NULL AND
+   is_taxable = FALSE`), run the explicit per-invoice server action
+   `markLegacyInvoiceLinesTaxable(invoiceId)` (`taxSourceActions`). It requires
+   billing-update permission, works on draft invoices only, and sets
+   `tax_treatment = 'taxable'` and `is_taxable = TRUE` on that invoice's legacy
+   non-discount lines only. It is the only path that makes a legacy line
+   taxable; ordinary export and the scheduled cycle never do.
+4. On that one draft, switch the tax source back to *accounting system tax*
    (the existing per-invoice tax-source action, `updateInvoiceTaxSource(
    invoiceId, 'pending_external')`, the same one behind "Use accounting system
    tax"). This is the explicit consent step; it is recorded by the invoice's own
    change history and requires billing-update permission.
-4. The switch queues one export for that invoice. The next scheduled cycle (or
+5. The switch queues one export for that invoice. The next scheduled cycle (or
    *Sync to Xero*) updates the **same** mapped Xero draft (`InvoiceID` and line
    identities preserved), Xero recalculates tax, and Alga imports it. The
    invoice returns to `external` only after a valid import.
 
 `xeroDelegatedTaxSync.integration.test.ts` › `F020` runs exactly this against
-the Xero emulator: a zero-tax export, the per-invoice switch, then one cycle.
-It asserts the same `InvoiceID`, no duplicate, nonzero tax in Xero and in Alga,
-and that exactly one write reached Xero.
+the Xero emulator: it seeds the production legacy state (NULL treatment,
+`is_taxable = FALSE`), exports it as zero tax, then repairs it with
+`markLegacyInvoiceLinesTaxable` and `updateInvoiceTaxSource` only, followed by
+one cycle. It asserts the same `InvoiceID`, no duplicate, nonzero tax in Xero
+and in Alga, and that exactly one write reached Xero. `F020b` asserts the
+action refuses a non-draft invoice; `T004d` asserts ordinary export does not
+tax a legacy line.
 
 ## Not repaired here (decision, open question 4)
 
@@ -83,7 +100,9 @@ Do not:
 - run any bulk re-export or loop the action over a list of invoices;
 - delete or recreate the Xero invoice to force a refresh;
 - edit `invoices`, `invoice_charges`, or `external_tax_imports` by hand;
-- mark a line non-taxable merely to clear the error when it should be taxed.
+- mark a line non-taxable merely to clear the error when it should be taxed;
+- run `markLegacyInvoiceLinesTaxable` on an invoice whose exempt lines are
+  genuinely exempt (for example a tax-exempt client).
 
 ## After repair
 

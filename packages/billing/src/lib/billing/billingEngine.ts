@@ -2434,6 +2434,7 @@ export class BillingEngine {
           tax_rate: taxRate,
           tax_region: effectiveTaxRegion,
           is_taxable: config.is_taxable,
+          non_taxable_explicit: config.is_taxable === false,
           billing_profile_id: scheduleChargeProfile.billingProfileId,
           billing_profile_source: scheduleChargeProfile.source,
         } as ProjectScheduleCharge);

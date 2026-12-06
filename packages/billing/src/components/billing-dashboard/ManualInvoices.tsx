@@ -15,6 +15,7 @@ import {
 import { getInvoiceAdjustmentSnapshot, getInvoiceLineItems } from '@alga-psa/billing/actions/invoiceQueries';
 import { getActiveClientLocationsForBillingRecoverable } from '@alga-psa/billing/actions/billingClientLocationActions';
 import { getTaxRates } from '@alga-psa/billing/actions/taxRateActions';
+import { getEffectiveTaxSourceForClient } from '@alga-psa/billing/actions/taxSourceActions';
 import type { ManualInvoiceUpdate } from '@alga-psa/billing/actions/invoiceActions'; // Import the specific type
 import type { ManualInvoiceItem as ManualInvoiceItemForAction } from '@alga-psa/billing/actions/manualInvoiceActions'; // Import and alias
 import type {
@@ -314,6 +315,30 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
   // Currency, region and name of the client this invoice is for: the host-provided client when
   // it matches, otherwise a by-id lookup (the picker no longer carries a tenant client list).
   const activeClientId = currentInvoiceData?.client_id || invoice?.client_id || selectedClient;
+  // Whether the client's tax is calculated by the connected accounting system;
+  // such an invoice must not label null-rate services "Non-Taxable".
+  const [clientDelegatesTax, setClientDelegatesTax] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    if (!activeClientId) {
+      setClientDelegatesTax(false);
+      return () => { cancelled = true; };
+    }
+    getEffectiveTaxSourceForClient(activeClientId)
+      .then((result) => {
+        if (!cancelled) {
+          setClientDelegatesTax(Boolean(result && 'taxSource' in result && result.taxSource === 'external'));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setClientDelegatesTax(false);
+      });
+    return () => { cancelled = true; };
+  }, [activeClientId]);
+  const invoiceDelegatesTax =
+    clientDelegatesTax ||
+    (currentInvoiceData as { taxSource?: string } | undefined)?.taxSource === 'pending_external' ||
+    (currentInvoiceData as { taxSource?: string } | undefined)?.taxSource === 'external';
   const providedMatches = Boolean(providedClient && providedClient.client_id === activeClientId);
   const { client: lookedUpClient, prime: primeLookedUpClient } = useBillingClient(
     providedMatches ? null : activeClientId,
@@ -1930,6 +1955,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                       locationOptions={isDraftAdjustments ? locationOptions : undefined}
                       billingProfileOptions={isDraftAdjustments ? billingProfileOptions : undefined}
                       taxRateOptions={isDraftAdjustments ? taxRateOptions : undefined}
+                      delegatesTax={invoiceDelegatesTax}
                     />
                   ))}
                 </div>

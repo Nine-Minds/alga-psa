@@ -118,6 +118,21 @@ describe('xero emulator tax and changed-invoice protocol', { shuffle: false }, (
     expect(invoice.Total).toBe(158.25);
   });
 
+  it('AVALARA is a real automatic tax type: Xero calculates tax when Alga omits TaxAmount', async () => {
+    const invoice = await createInvoice({
+      InvoiceNumber: 'TAX-AVALARA',
+      LineAmountTypes: 'Exclusive',
+      LineItems: [{ Description: 'Auto', Quantity: 1, UnitAmount: 200, LineAmount: 200, TaxType: 'AVALARA' }],
+    });
+    expect(invoice.LineItems[0].TaxType).toBe('AVALARA');
+    expect(invoice.LineItems[0].TaxAmount).toBe(14);
+    expect(invoice.Total).toBe(214);
+    const rates = (await (await fetch(api('/TaxRates'), { headers: authed() })).json()) as any;
+    expect(rates.TaxRates.map((rate: any) => rate.TaxType)).toEqual(expect.arrayContaining(['OUTPUT', 'AVALARA']));
+    // OUTPUT is unchanged.
+    expect(rates.TaxRates.find((rate: any) => rate.TaxType === 'OUTPUT').EffectiveRate).toBe(8.25);
+  });
+
   it('out-of-band tax edit changes only tax and advances UpdatedDateUTC', async () => {
     const invoice = await createInvoice({
       InvoiceNumber: 'TAX-EDIT',
