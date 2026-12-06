@@ -632,7 +632,7 @@ export class ContractLineServiceConfigurationService {
     const priceFieldsSent =
       baseConfig?.custom_rate !== undefined ||
       (typeConfig !== undefined && Object.values(typeConfig).some((v) => v !== undefined)) ||
-      (rateTiers !== undefined && rateTiers.length > 0);
+      rateTiers !== undefined;
     if (priceFieldsSent) {
       throw new MidPeriodTrueUpError('VALIDATION_ERROR', 'Mid-period changes accept quantity only; price fields are not allowed.');
     }

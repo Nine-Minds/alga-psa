@@ -1,5 +1,5 @@
 import { generateInvoiceForCycle } from '../../../test-utils/billingTestHelpers';
-import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -104,8 +104,8 @@ async function hostLineWithSeats(quantity = 20) {
     { name: 'Managed User', rateCents: 10000 },
   ]);
   const client = await createSeatClient(db, tenantId);
-  await client.addMonthlyCycle(JANUARY_START, FEBRUARY_START);
-  await client.addMonthlyCycle(FEBRUARY_START, MARCH_START);
+  const januaryCycle = await client.addMonthlyCycle(JANUARY_START, FEBRUARY_START);
+  const februaryCycle = await client.addMonthlyCycle(FEBRUARY_START, MARCH_START);
   const result: any = await createClientContractFromWizard({
     contract_name: `Mid-period host ${uuidv4().slice(0, 6)}`,
     client_id: client.clientId,
@@ -133,7 +133,7 @@ async function hostLineWithSeats(quantity = 20) {
     resolveMidPeriodServicePeriod({ trx, tenant: tenantId, contractLineId: lineId, midDate: '2025-01-15' }),
   );
   expect(period, 'fixture needs an unbilled period around 2025-01-15').toBeTruthy();
-  return { lineId, serviceId: user.serviceId, configId: config.config_id as string, service, period: period! };
+  return { lineId, serviceId: user.serviceId, configId: config.config_id as string, service, period: period!, januaryCycle, februaryCycle };
 }
 
 const revisions = (lineId: string) =>
@@ -183,6 +183,11 @@ describe('contract line API: mid-period quantity true-ups', () => {
     ({ BillingEngine, ContractLineServiceConfigurationService } = await import('@alga-psa/billing/services'));
   }, HOOK_TIMEOUT);
 
+  // Spies on shared prototypes (recalculateInvoice, updateConfigurationWithResult) must not leak between tests.
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   afterAll(async () => {
     vi.restoreAllMocks();
     await db?.destroy();
@@ -201,6 +206,19 @@ describe('contract line API: mid-period quantity true-ups', () => {
     expect(parse(mid({ type_config: { base_rate: 500 } })).success).toBe(false);
     expect(parse(mid({ expected_version: 0 })).success).toBe(false);
   });
+
+  it.each([
+    ['custom_rate', { custom_rate: 500 }],
+    ['type_config', { type_config: { base_rate: 500 } }],
+    ['rate_tiers', { rate_tiers: [{ min_quantity: 0, rate: 5 }] }],
+    ['user_type_rates', { user_type_rates: [{ user_type: 'internal', rate: 5 }] }],
+  ])('schema: rejects %s on a mid-period request with a VALIDATION_ERROR issue on that field', (field, extra) => {
+    const result = schemas.updatePlanServiceSchema.safeParse(mid(extra));
+    expect(result.success).toBe(false);
+    const issue = result.success ? undefined : result.error.issues.find((i) => i.path[0] === field);
+    expect(issue?.message).toMatch(/quantity only/i);
+    // Without the opt-in the same fields stay valid.
+    expect(schemas.updatePlanServiceSchema.safeParse({ quantity: 3, ...extra }).success).toBe(true);  });
 
   it('produces the same revision and charge as the web scheduling path; standing quantity changes at period end', async () => {
     const api = await hostLineWithSeats();
@@ -367,5 +385,62 @@ describe('contract line API: mid-period quantity true-ups', () => {
     recalc.mockRejectedValueOnce(new Error('recalc boom'));
     await expect(service.updatePlanService(lineId, serviceId, mid() as any, apiContext as any)).rejects.toThrow(/recalc boom/);
     expect(await snapshot(lineId)).toBe(before);
+  }, HOOK_TIMEOUT);
+
+  it('a late retry of the original key after a replace gets REVISION_EXISTS, with no new charge', async () => {
+    const { service, lineId, serviceId } = await hostLineWithSeats();
+    await service.updatePlanService(lineId, serviceId, mid({ idempotency_key: 'key-A' }) as any, apiContext as any);
+    await service.updatePlanService(lineId, serviceId, mid({ quantity: 30, expected_version: 1, idempotency_key: 'key-B' }) as any, apiContext as any);
+    const before = await snapshot(lineId);
+    const [adjBefore] = await adjustments(lineId);
+
+    await expectRejected(
+      service.updatePlanService(lineId, serviceId, mid({ idempotency_key: 'key-A' }) as any, apiContext as any),
+      409, 'REVISION_EXISTS',
+    );
+    expect(await adjustments(lineId)).toHaveLength(1);
+    expect(Number((await adjustments(lineId))[0].amount_cents)).toBe(Number(adjBefore.amount_cents));
+    expect(await snapshot(lineId)).toBe(before);
+    // The replacing key still replays.
+    const replay: any = await service.updatePlanService(lineId, serviceId, mid({ quantity: 30, expected_version: 1, idempotency_key: 'key-B' }) as any, apiContext as any);
+    expect(replay.replayed).toBe(true);
+  }, HOOK_TIMEOUT);
+
+  it('reprices a real settled draft invoice in the same transaction after a replace', async () => {
+    const { service, lineId, serviceId, januaryCycle } = await hostLineWithSeats();
+    await service.updatePlanService(lineId, serviceId, mid() as any, apiContext as any);
+    const [pending] = await adjustments(lineId);
+    expect(pending.status).toBe('pending');
+
+    // Generating the cycle's invoice settles the pending true-up onto the editable draft.
+    const generated: any = await generateInvoiceForCycle(januaryCycle);
+    expect(generated, JSON.stringify(generated)).toHaveProperty('invoice_id');
+    const invoiceId = generated.invoice_id as string;
+    const [settled] = await adjustments(lineId);
+    expect(settled.status).toBe('settled');
+    expect(settled.settled_invoice_id).toBe(invoiceId);
+    const invoice = () => tenantTable(db, tenantId, 'invoices').where({ tenant: tenantId, invoice_id: invoiceId }).first();
+    const trueUpCharge = () => tenantTable(db, tenantId, 'invoice_charges')
+      .where({ tenant: tenantId, invoice_id: invoiceId, adjustment_source_kind: 'contract_change' }).first();
+    const chargeBefore = await trueUpCharge();
+    const invoiceBefore = await invoice();
+    expect(chargeBefore).toBeTruthy();
+    expect(invoiceBefore.status).toBe('draft');
+    expect(Number(chargeBefore.total_price ?? chargeBefore.net_amount)).toBe(Number(settled.amount_cents));
+
+    const recalc = vi.spyOn(BillingEngine.prototype, 'recalculateInvoice');
+    await service.updatePlanService(lineId, serviceId, mid({ quantity: 30, expected_version: 1 }) as any, apiContext as any);
+    expect(recalc).toHaveBeenCalledTimes(1);
+    expect(recalc.mock.calls[0][0]).toBe(invoiceId);
+
+    const [updated] = await adjustments(lineId);
+    expect(updated.settled_invoice_id).toBe(invoiceId);
+    expect(Number(updated.amount_cents)).toBeGreaterThan(Number(settled.amount_cents));
+    const chargeAfter = await trueUpCharge();
+    expect(Number(chargeAfter.total_price ?? chargeAfter.net_amount)).toBe(Number(updated.amount_cents));
+    const invoiceAfter = await invoice();
+    const delta = Number(updated.amount_cents) - Number(settled.amount_cents);
+    expect(Number(invoiceAfter.subtotal) - Number(invoiceBefore.subtotal)).toBe(delta);
+    expect(Number(invoiceAfter.total_amount ?? invoiceAfter.total)).toBeGreaterThan(Number(invoiceBefore.total_amount ?? invoiceBefore.total));
   }, HOOK_TIMEOUT);
 });

@@ -15,7 +15,7 @@ Without `allow_mid_period: true` the request behaves as before: the change takes
 | `expected_version` | integer, optional | Version of the revision to replace. |
 | `idempotency_key` | string, optional | Retry key, scoped to (contract line, service, config). |
 
-Price fields (`custom_rate`, `type_config`) are rejected on a mid-period request.
+Price fields (`custom_rate`, `type_config`, `rate_tiers`, `user_type_rates`) are rejected with `400 VALIDATION_ERROR` on a mid-period request.
 
 ## Errors
 
@@ -38,5 +38,7 @@ One revision exists per boundary (contract line, service, config, period end).
 1. Same `idempotency_key` and same request: `200` with `replayed: true`; no new charge.
 2. No key, values identical to the existing revision: `200` with `unchanged: true`.
 3. Different change at the same boundary: `409 REVISION_EXISTS`, unless `expected_version` matches, in which case the revision is replaced in place (version + 1, a history row, and the same adjustment rewritten, not duplicated). A stale version returns `409 REVISION_VERSION_CONFLICT`.
+
+The key is stored on the revision. A replace stamps the replacing request's key (or clears it if that request had none), so the original key is forgotten. A late retry of the original request then gets `409 REVISION_EXISTS` instead of a `200` replay. It never double-charges.
 
 REST never overwrites a revision unconditionally. An editable draft invoice holding the true-up is recalculated in the same transaction.

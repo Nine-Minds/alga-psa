@@ -412,14 +412,16 @@ export const updatePlanServiceSchema = z.object({
   if (value.mid_period_effective_date === undefined) {
     ctx.addIssue({ code: 'custom', path: ['mid_period_effective_date'], message: 'mid_period_effective_date is required when allow_mid_period is true' });
   }
-  const priceFieldPresent =
-    value.custom_rate !== undefined ||
-    (value.type_config !== undefined &&
-      typeof value.type_config === 'object' &&
-      value.type_config !== null &&
-      Object.keys(value.type_config).some((key) => value.type_config && (value.type_config as Record<string, unknown>)[key] !== undefined));
-  if (priceFieldPresent) {
-    ctx.addIssue({ code: 'custom', path: ['custom_rate'], message: 'Mid-period changes accept quantity only; remove custom_rate and type_config' });
+  const priceFields: Array<[string, boolean]> = [
+    ['custom_rate', value.custom_rate !== undefined],
+    ['type_config', value.type_config !== undefined && Object.values(value.type_config as Record<string, unknown>).some((v) => v !== undefined)],
+    ['rate_tiers', value.rate_tiers !== undefined],
+    ['user_type_rates', value.user_type_rates !== undefined],
+  ];
+  for (const [field, present] of priceFields) {
+    if (present) {
+      ctx.addIssue({ code: 'custom', path: [field], message: `Mid-period changes accept quantity only; remove ${field}` });
+    }
   }
 });
 
