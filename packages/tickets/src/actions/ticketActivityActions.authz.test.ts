@@ -10,6 +10,11 @@ const hasPermissionMock = vi.fn();
 const authorizeMock = vi.fn();
 const buildTimelineMock = vi.fn();
 const readActivityMock = vi.fn();
+const canSearchTicketOriginsMock = vi.fn();
+
+vi.mock('@alga-psa/authorization/ticketSearchAuthorization', () => ({
+  canSearchTicketOrigins: (...args: any[]) => canSearchTicketOriginsMock(...args),
+}));
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => async (...args: any[]) =>
@@ -39,6 +44,7 @@ describe.each(actions)('%s record-level authorization', (_name, run) => {
   beforeEach(() => {
     currentUser = { user_id: 'u1', user_type: 'internal' };
     calls.length = 0;
+    canSearchTicketOriginsMock.mockReset().mockResolvedValue(true);
     hasPermissionMock.mockReset().mockImplementation(async () => { calls.push('rbac'); return true; });
     authorizeMock.mockReset().mockImplementation(async (i: any) => { calls.push('kernel'); return { ticket_id: i.ticketId }; });
     buildTimelineMock.mockReset().mockImplementation(async () => { calls.push('builder'); return [{ id: 'row' }]; });
@@ -77,6 +83,22 @@ describe.each(actions)('%s record-level authorization', (_name, run) => {
     expect(result).toEqual([{ id: 'row' }]);
     const used = [buildTimelineMock, readActivityMock].find((b) => b.mock.calls.length)!;
     expect(used.mock.calls[0][2]).toBe('authorized-id');
+  });
+
+  it.each([true, false])('passes the identity policy (%s) to the activity reader', async (readable) => {
+    canSearchTicketOriginsMock.mockResolvedValue(readable);
+    await run('t1');
+    expect(canSearchTicketOriginsMock).toHaveBeenCalledWith(
+      { isTransaction: true }, 'tenant-1', currentUser,
+    );
+    const used = builders().find((b) => b.mock.calls.length)!;
+    expect(used.mock.calls[0][3]).toMatchObject({ includeExternalLinkActivity: readable });
+  });
+
+  it('fails closed if identity policy resolution fails', async () => {
+    canSearchTicketOriginsMock.mockRejectedValue(new Error('Policy unavailable'));
+    await expect(run('t1')).rejects.toThrow('Policy unavailable');
+    builders().forEach((b) => expect(b).not.toHaveBeenCalled());
   });
 
   it('rejects client principals before the kernel is consulted', async () => {

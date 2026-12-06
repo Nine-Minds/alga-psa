@@ -13,6 +13,7 @@ import MigrationConfigurePanel from './MigrationConfigurePanel';
 import MigrationPreflightPanel from './MigrationPreflightPanel';
 import MigrationRunPanel from './MigrationRunPanel';
 import MigrationResultsPanel from './MigrationResultsPanel';
+import { translateMigrationMessage } from './migrationMessages';
 import {
   MIGRATION_STEPS,
   migrationStepLabel,
@@ -164,7 +165,7 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
 
               {details.error && details.state !== 'failed' && (
                 <Alert variant="destructive">
-                  <AlertDescription>{details.error}</AlertDescription>
+                  <AlertDescription>{translateMigrationMessage(details.error, t)}</AlertDescription>
                 </Alert>
               )}
 

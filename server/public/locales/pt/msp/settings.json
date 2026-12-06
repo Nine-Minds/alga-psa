@@ -2624,6 +2624,13 @@
         "loadJobs": "Não foi possível carregar os trabalhos de migração.",
         "loadJob": "Não foi possível carregar o trabalho de migração.",
         "jobNotFound": "Trabalho de migração não encontrado.",
+        "cwFilesInvalid": "Selecione os seis arquivos CSV do ConnectWise não vazios com os nomes documentados.",
+        "cwFeedUnknown": "Arquivos não reconhecidos: {{files}}. Use apenas os seis nomes de arquivos CSV do ConnectWise listados.",
+        "mspFilesInvalid": "Selecione os oito arquivos não vazios com os nomes originais.",
+        "mspFeedMissing": "Feeds ausentes: {{files}}. Adicione esses arquivos e selecione novamente o conjunto completo.",
+        "mspFeedDuplicate": "Feeds duplicados: {{files}}. Selecione apenas um arquivo por feed, mesmo com formatos diferentes.",
+        "mspFeedUnknown": "Arquivos não reconhecidos: {{files}}. Use apenas os oito feeds indicados com os nomes originais.",
+        "mspAccountInvalid": "Use de 1 a 80 letras, dígitos, pontos, sublinhados ou hífens, começando com uma letra ou um dígito.",
         "notAuthenticated": "Nenhum usuário autenticado encontrado.",
         "noTenant": "Nenhum tenant encontrado.",
         "configurationState": "A configuração não pode ser alterada enquanto o trabalho estiver no estado “{{state}}”.",
@@ -2631,6 +2638,15 @@
         "cancelState": "Não é possível cancelar um trabalho no estado “{{state}}”.",
         "cleanPreflightRequired": "Somente um trabalho com verificação prévia sem erros pode ser executado. Execute a verificação primeiro.",
         "schedulingFailed": "O agendamento do trabalho de migração foi concluído sem retornar um ID de trabalho."
+      },
+      "carried": {
+        "title": "Histórico mantido",
+        "description": "Contagens verificadas nos registos guardados desta importação, incluindo os reutilizados numa nova execução. Valores com falhas ou descartados são excluídos.",
+        "ticketCreatedAt": "Tickets que preservam a data de abertura original",
+        "ticketClosedAt": "Tickets que preservam a data de fechamento original",
+        "ticketSourceNumber": "Tickets que preservam o número do sistema de origem",
+        "commentCreatedAt": "Comentários que preservam a data original",
+        "commentAuthor": "Comentários que preservam o nome do autor"
       },
       "preflight": {
         "title": "Verificação prévia",
@@ -2854,6 +2870,68 @@
         "inspectingRefresh": ". Esta visualização é atualizada automaticamente.",
         "rejectedBody": "Este pacote foi rejeitado durante a inspeção; nenhum registro foi preparado e nada será importado dele. Corrija o pacote no sistema de origem e envie um novo.",
         "rejectionDetails": "Detalhes da rejeição"
+      },
+      "connectWise": {
+        "instructions": "Selecione juntos os seis arquivos CSV exportados do ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use os cabeçalhos de coluna documentados. As datas e os números originais dos chamados, as datas dos comentários, as referências a contatos e a visibilidade são preservados.",
+        "omissions": "Registros de tempo, contratos, faturas, anexos, documentos, quadros, técnicos e regras de fluxo de trabalho não são importados. Mapeie os status, prioridades e categorias dos chamados durante a configuração.",
+        "accountHelp": "Reutilize esta chave em cada exportação da mesma conta do ConnectWise, incluindo correções. Use outra chave apenas para outra conta. Registros já importados são ignorados, não atualizados."
+      },
+      "mspManager": {
+        "source": "Origem da importação",
+        "generic": "Pacote AMP ou CSV/XLSX genérico",
+        "instructions": "Selecione juntos os oito arquivos do MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses e Users. Mantenha os nomes originais com .csv, .xlsx ou .json. Datas, números dos tickets, autores e visibilidade dos comentários são preservados.",
+        "omissions": "Users fornece apenas nomes de autores; nenhum usuário Alga é criado. Registros de tempo, anexos, itens da base de conhecimento (incluindo credenciais), serviços, faturas, projetos, filas e atribuições de técnicos não são importados.",
+        "accountLabel": "Chave da conta de origem",
+        "accountHelp": "Reutilize esta chave em cada exportação da mesma conta do MSP Manager, incluindo correções. Use outra chave apenas para outra conta. Registros já importados são ignorados, não atualizados."
+      },
+      "boardMapping": {
+        "selectBoard": "Selecione um quadro para ver seus status, prioridades e categorias válidos.",
+        "reset": "Quadro alterado. Selecione novamente os mapeamentos e padrões de status, prioridades e categorias.",
+        "defaultStatusId": "Status padrão para tickets sem status de origem",
+        "defaultPriorityId": "Prioridade padrão para tickets sem prioridade de origem",
+        "categories": "Mapeamento de categorias",
+        "categoryHint": "Opcional. Categorias de origem não mapeadas permanecem nos atributos do ticket.",
+        "defaultCategory": "Categoria padrão",
+        "category": "Categoria",
+        "subcategory": "Subcategoria"
+      },
+      "messages": {
+        "BOARD_REQUIRED": "Selecione um quadro de destino neste tenant.",
+        "BOARD_STATUS_INVALID": "O estado selecionado não é válido para o quadro de destino. Selecione-o novamente.",
+        "BOARD_PRIORITY_INVALID": "A prioridade selecionada não é válida para o quadro de destino. Selecione-a novamente.",
+        "BOARD_CATEGORY_INVALID": "A categoria selecionada não é válida para o quadro de destino. Selecione-a novamente.",
+        "BOARD_SUBCATEGORY_INVALID": "A subcategoria deve pertencer à categoria selecionada no quadro de destino.",
+        "TICKET_SOURCE_DATES_UNUSABLE": "As datas do ticket não podem ser mantidas: devem ser válidas, não futuras, cronológicas e compatíveis com o estado associado. Será usada a hora da importação.",
+        "COMMENT_SOURCE_DATE_UNUSABLE": "A data do comentário não pode ser mantida: deve ser válida, não futura e igual ou posterior à abertura efetiva do ticket. Será usada a hora da importação.",
+        "CONTACT_LOCATION_NOT_APPLIED": "A localização do contato {{locationId}} não foi importada. O contato foi importado sem ela.",
+        "SOURCE_NUMBER_CONFLICT": "O número do ticket de origem está em conflito com um link existente. O ticket foi importado sem esse número.",
+        "PRODUCT_SKU_MATCHED": "O produto existente “{{productName}}” foi correspondido pelo SKU {{sku}}; ele não foi alterado.",
+        "MIGRATION_DIRECT_DATABASE_REQUIRED": "A aplicação da migração exige uma conexão direta com o PostgreSQL. Peça ao administrador para configurar DB_HOST_ADMIN e DB_PORT_ADMIN apontando para o PostgreSQL, e não para o PgBouncer.",
+        "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "O contato de origem não foi importado. O comentário mantém o nome do autor de origem como texto.",
+        "COMMENT_AUTHOR_UNAVAILABLE": "O contato de origem não foi importado e a origem não informa um nome de autor. O comentário fica sem atribuição de autor."
+      },
+      "sourceHistory": {
+        "title": "Histórico no pacote de origem",
+        "description": "Contagens antes da importação. Datas inválidas ou números em conflito podem não ser mantidos; consulte os avisos e resultados.",
+        "ticketCreatedAt": "Tickets com data de abertura",
+        "ticketClosedAt": "Tickets com data de fecho",
+        "ticketSourceNumber": "Tickets com número de origem",
+        "commentCreatedAt": "Comentários com data",
+        "commentAuthor": "Comentários com informações do autor"
+      },
+      "conversion": {
+        "row": "Linha {{row}}",
+        "invalidValue": "Valor inválido em {{column}}; o valor foi omitido.",
+        "emptyRichText": "O texto formatado não contém texto legível e foi omitido.",
+        "richText": "Os textos formatados foram convertidos em texto simples. A formatação e as imagens incorporadas não são mantidas.",
+        "noUsers": "A exportação Users está ausente. Os autores usam o nome ou endereço do remetente de cada nota.",
+        "emptyRow": "A linha vazia foi ignorada.",
+        "missingRequired": "Faltam campos obrigatórios: {{columns}}. A linha foi ignorada.",
+        "duplicate": "Um ID de registro de origem repetido foi ignorado.",
+        "unmapped": "A coluna {{column}} foi mantida como valor de campo personalizado.",
+        "unresolved": "A referência {{column}} não corresponde a um registro exportado. Corrija-a antes de importar.",
+        "rowIds": "Faltavam IDs de origem para {{count}} linhas. Foram usados números de linha; mantenha a exportação inalterada.",
+        "tooLarge": "Um valor excedeu o tamanho permitido e foi omitido."
       },
       "entities": {
         "organizations": "Organizações",
