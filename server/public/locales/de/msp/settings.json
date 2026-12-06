@@ -3222,7 +3222,6 @@
       "entityFallback": "diese Rolle"
     },
     "adminDeleteDisabled": "Administratorrollen können nicht gelöscht werden, da sie Systemrollen sind",
-    "seatRoleLocked": "Die Rolle „Seat Technician“ wird über Co-Managed-Plätze verwaltet und kann nicht geändert werden.",
     "errors": {
       "createFailed": "Rolle konnte nicht erstellt werden",
       "updateFailed": "Rolle konnte nicht aktualisiert werden",
@@ -3674,7 +3673,6 @@
   "permissions": {
     "messages": {
       "adminLocked": "Berechtigungen der Administratorrolle können nicht geändert werden",
-      "seatRoleLocked": "Die Rolle „Seat Technician“ wird über Co-Managed-Plätze verwaltet und kann nicht geändert werden.",
       "permissionsUpdated": "Berechtigungen erfolgreich aktualisiert"
     },
     "title": "Berechtigungen verwalten",
@@ -4495,7 +4493,6 @@
       "missingFieldNamed": "Erforderliches Feld der Benutzerrolle fehlt: {{field}}.",
       "nameRequired": "Rollenname ist erforderlich.",
       "builtInRename": "Integrierte Rollen können nicht umbenannt werden.",
-      "seatRoleLocked": "Die Rolle „Seat Technician“ wird über Co-Managed-Plätze verwaltet und kann nicht geändert werden.",
       "duplicateName": "Eine Rolle mit dem Namen „{{name}}“ existiert für dieses Portal bereits.",
       "lastMspAdmin": "Ein Mandant muss mindestens einen aktiven MSP-Admin-Benutzer behalten.",
       "lastRole": "Ein Benutzer muss mindestens eine Rolle behalten. Weisen Sie zuerst eine andere Rolle zu und entfernen Sie dann diese.",

@@ -3222,7 +3222,6 @@
       "entityFallback": "deze rol"
     },
     "adminDeleteDisabled": "Beheerdersrollen kunnen niet worden verwijderd omdat het systeemrollen zijn",
-    "seatRoleLocked": "De rol Seat Technician wordt beheerd via co-managed seats en kan niet worden gewijzigd.",
     "errors": {
       "createFailed": "Kan de rol niet maken",
       "updateFailed": "Kan de rol niet bijwerken",
@@ -3674,7 +3673,6 @@
   "permissions": {
     "messages": {
       "adminLocked": "Machtigingen van de beheerdersrol kunnen niet worden gewijzigd",
-      "seatRoleLocked": "De rol Seat Technician wordt beheerd via co-managed seats en kan niet worden gewijzigd.",
       "permissionsUpdated": "Machtigingen succesvol bijgewerkt"
     },
     "title": "Machtigingen beheren",
@@ -4495,7 +4493,6 @@
       "missingFieldNamed": "Er ontbreekt een verplicht veld van de gebruikersrol: {{field}}.",
       "nameRequired": "Rolnaam is verplicht.",
       "builtInRename": "Ingebouwde rollen kunnen niet worden hernoemd.",
-      "seatRoleLocked": "De rol Seat Technician wordt beheerd via co-managed seats en kan niet worden gewijzigd.",
       "duplicateName": "Er bestaat al een rol met de naam \"{{name}}\" voor dit portaal.",
       "lastMspAdmin": "Een tenant moet ten minste één actieve MSP-Admin-gebruiker houden.",
       "lastRole": "Een gebruiker moet ten minste één rol houden. Wijs eerst een andere rol toe en verwijder daarna deze.",

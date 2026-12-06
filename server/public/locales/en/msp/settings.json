@@ -3222,7 +3222,6 @@
       "entityFallback": "this role"
     },
     "adminDeleteDisabled": "Admin roles cannot be deleted because they are system roles",
-    "seatRoleLocked": "The Seat Technician role is managed by co-managed seats and cannot be changed.",
     "errors": {
       "createFailed": "Failed to create role",
       "updateFailed": "Failed to update role",
@@ -3674,7 +3673,6 @@
   "permissions": {
     "messages": {
       "adminLocked": "Admin role permissions cannot be modified",
-      "seatRoleLocked": "The Seat Technician role is managed by co-managed seats and cannot be changed.",
       "permissionsUpdated": "Permissions updated successfully"
     },
     "title": "Manage Permissions",
@@ -4495,7 +4493,6 @@
       "missingFieldNamed": "Missing required user role field: {{field}}.",
       "nameRequired": "Role name is required.",
       "builtInRename": "Built-in roles cannot be renamed.",
-      "seatRoleLocked": "The Seat Technician role is managed by co-managed seats and cannot be changed.",
       "duplicateName": "A role named \"{{name}}\" already exists for this portal.",
       "lastMspAdmin": "A tenant must keep at least one active MSP Admin user.",
       "lastRole": "A user must keep at least one role. Assign another role first, then remove this one.",
