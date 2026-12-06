@@ -193,8 +193,10 @@ vi.mock('@alga-psa/db', async () => {
     }),
     createSystemContext: (tenant: string) => ({ tenant, userId: 'system' }),
     tenantDb,
-    // The floors and the seat guard have their own suites; here they allow the
-    // change so the flag derivation is what the assertions see.
+    // The floors, the seat guard and the role-assignment policy have their own suites
+    // (roleAssignmentPolicy.db.test.ts); here they allow the change so the flag
+    // derivation is what the assertions see.
+    authorizeRoleAssignment: async () => ({ allowed: true }),
     assertUserRoleFloor: async () => ({ ok: true }),
     isUserRoleFloorRejected: (result: any) => result?.ok === false,
     assertSeatTechnicianWrite: async () => undefined,

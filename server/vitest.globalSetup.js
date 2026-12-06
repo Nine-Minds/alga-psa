@@ -19,6 +19,11 @@ export default function () {
   console.log('Environment file path:', envPath);
   dotenv.config({ path: envPath });
 
+  // The token signer has no default key (a literal fallback would let anyone forge
+  // registration and password-reset tokens), so test lanes that mint tokens must supply one.
+  // A secrets/ directory or a real TOKEN_SECRET_KEY still wins when present.
+  process.env.TOKEN_SECRET_KEY ||= 'localtest-token-secret-key';
+
   // devServerStartup.integration.test.ts boots Next against throwaway fixture
   // apps at the repo root. Next's dev watcher outlives close(), so the test
   // cannot remove them itself without an unhandled ENOENT; sweep them here,

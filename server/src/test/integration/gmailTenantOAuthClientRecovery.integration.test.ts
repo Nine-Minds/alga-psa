@@ -121,6 +121,9 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
 vi.mock('@alga-psa/user-composition/actions', () => ({
   getCurrentUser: async () => ({ tenant: sessionMock.tenant, user_id: 'u1' }),
 }));
+// The persistence-time permission re-check needs an ambient tenant context; the state, session
+// and client bindings this suite exercises are enforced before and independently of it.
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('../../lib/db', () => ({
   createTenantKnex: async () => ({ knex: testDb, tenant: testTenant }),
   runWithTenant: async (_t: string, fn: () => Promise<unknown>) => fn(),
@@ -233,9 +236,17 @@ describeDb('Gmail tenant OAuth client + error recovery (DB-backed)', () => {
       configureGmailProvider: async () => ({ success: true, warnings: [] }),
     }));
     const { GET } = await import('../../app/api/auth/google/callback/route');
-    const state = Buffer.from(
-      JSON.stringify({ tenant: testTenant, providerId, redirectUri: 'https://psa.example.test/api/auth/google/callback' })
-    ).toString('base64');
+    // The callback only accepts the server's signed, single-use state bound to the session user,
+    // the provider and the tenant's OAuth client; mint it through the real issuer.
+    const redirectUri = 'https://psa.example.test/api/auth/google/callback';
+    const { issueGoogleEmailOAuthState } = await import('@alga-psa/integrations/utils/email/googleEmailOAuthState');
+    const state = await issueGoogleEmailOAuthState({
+      tenant: testTenant,
+      userId: 'u1',
+      providerId,
+      clientId: 'tenant-client',
+      redirectUri,
+    });
     await GET({ nextUrl: new URL(`https://psa.example.test/api/auth/google/callback?code=abc&state=${encodeURIComponent(state)}`) } as any);
 
     // The code was exchanged with the tenant's client, never the env client.
@@ -258,6 +269,18 @@ describeDb('Gmail tenant OAuth client + error recovery (DB-backed)', () => {
     adapter.refreshToken = 'new-refresh';
     await expect(adapter.refreshAccessToken()).rejects.toThrow(/client changed/i);
     expect(gmailMock.refreshAccessToken).not.toHaveBeenCalled();
+  });
+
+  it('T003: an unsigned (plain base64) state is rejected before any Google call', async () => {
+    const providerId = await seedGoogleProvider({ status: 'connected', clientId: null });
+    const { GET } = await import('../../app/api/auth/google/callback/route');
+    const forged = Buffer.from(
+      JSON.stringify({ tenant: testTenant, providerId, redirectUri: 'https://psa.example.test/api/auth/google/callback' })
+    ).toString('base64');
+    const response = await GET({ nextUrl: new URL(`https://psa.example.test/api/auth/google/callback?code=abc&state=${encodeURIComponent(forged)}`) } as any);
+    expect(await response.text()).toContain('Invalid or expired state parameter');
+    expect(axiosMock.post).not.toHaveBeenCalled();
+    expect((await googleCfg(providerId)).client_id ?? null).toBeNull();
   });
 
   it('T005: renewal recovers a status=error provider and enqueues the missed interval once', async () => {
