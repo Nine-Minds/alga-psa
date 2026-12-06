@@ -2655,7 +2655,11 @@
       "invalidReplayRange": "The replay range is not valid. Choose a range that ends after it starts and covers no more than 120 billing periods.",
       "scenarioInvalid": "This scenario can't be simulated because its setup is incomplete. Reload the page and try again.",
       "scenarioReferenceInvalid": "This scenario refers to something that is no longer available, such as a contract line, service, tax rate or client location. Reload the page to start from the current contract.",
-      "unexpected": "The simulator couldn't run because of an unexpected error. Try again; if it keeps happening, contact support."
+      "horizonTooLong": "A simulation can span at most {{maxPeriods}} whole billing periods. Choose a shorter horizon.",
+      "unexpected": "The simulator couldn't run because of an unexpected error. Try again; if it keeps happening, contact support.",
+      "permissionDenied": "You don't have access to the contract simulator. Ask an administrator if you need it.",
+      "tierRequired": "The contract simulator isn't included in your current plan.",
+      "genericFailure": "The simulator couldn't complete that request. Try again; if it keeps happening, contact support."
     },
     "diagnostics": {
       "title": "Simulation notes",
