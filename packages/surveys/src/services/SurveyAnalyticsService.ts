@@ -1,3 +1,5 @@
+import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
+
 import { surveyConn, surveyDb, type SurveyQuerySource } from './surveyScope';
 
 import type {
@@ -37,7 +39,10 @@ const SurveyAnalyticsService = {
       invitationsQuery.andWhere('si.sent_at', '>=', filters.startDate);
     }
     if (filters?.endDate) {
-      invitationsQuery.andWhere('si.sent_at', '<=', filters.endDate);
+      // The reports hub hands over the window's last calendar day, inclusive. `sent_at` is a timestamptz,
+      // so comparing `<=` against a bare day reads it as that day's midnight and drops every invitation
+      // sent on it — which, on a window that ends today, also moves the response-rate denominator.
+      invitationsQuery.andWhere('si.sent_at', '<', exclusiveEndBound(filters.endDate));
     }
 
     const outstandingInvitationsQuery = invitationsQuery.clone().where('si.responded', false);
@@ -458,7 +463,9 @@ function baseResponseQuery(knex: SurveyQuerySource, tenantId: string, filters?: 
     query.andWhere('sr.submitted_at', '>=', filters.startDate);
   }
   if (filters?.endDate) {
-    query.andWhere('sr.submitted_at', '<=', filters.endDate);
+    // Same inclusive last day as the invitations above: without the step to the following midnight,
+    // today's responses are missing from the ratings, the trend and "Recent responses".
+    query.andWhere('sr.submitted_at', '<', exclusiveEndBound(filters.endDate));
   }
   if (filters?.clientId) {
     query.andWhere('sr.client_id', filters.clientId);

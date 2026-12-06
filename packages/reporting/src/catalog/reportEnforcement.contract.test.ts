@@ -63,6 +63,27 @@ describe('every catalog report is enforced in its data action', () => {
   });
 });
 
+describe('the hosted reports cover the last day of the window they name', () => {
+  /**
+   * The bounds the hub hands a hosted report are *inclusive* calendar days, and these two paths take
+   * them as query parameters instead of going through `rangeConditionSql`. A bare `YYYY-MM-DD` compared
+   * `<=` against a timestamptz column is promoted to that day's midnight, so the figures quietly
+   * excluded the last day of the window the header named — on the default preset, today.
+   */
+  const END_BOUND = [
+    ['packages/sla/src/actions/slaReportingActions.ts', 'filters.dateTo', 2],
+    ['packages/surveys/src/services/SurveyAnalyticsService.ts', 'filters.endDate', 2],
+  ] as const;
+
+  it.each(END_BOUND)('%s compares its end bound exclusively', (relativePath, bound, occurrences) => {
+    const source = read(relativePath);
+    const pattern = new RegExp(`'<', exclusiveEndBound\\(${bound.replace('.', '\\.')}\\)`, 'g');
+    expect(source.match(pattern) ?? [], relativePath).toHaveLength(occurrences);
+    // The form that drops the day: a bare inclusive day on the closed side of the comparison.
+    expect(source, relativePath).not.toContain(`'<=', ${bound}`);
+  });
+});
+
 describe('client-scope narrowing per the catalog declaration', () => {
   const NARROWED_BY = {
     'packages/reporting/src/actions/helpdeskReportActions.ts': 'clientScopedTenantDb',
@@ -123,8 +144,10 @@ describe('roster-or-self on the people reports', () => {
     expect(source.match(/resolveRosterScope\(user, knex\)/g) ?? []).toHaveLength(3);
   });
 
-  it('tells the viewer when the figures are their own work only', () => {
-    expect(source.match(/selfOnly: roster\.selfOnly/g) ?? []).toHaveLength(2);
-    expect(source).toContain('roster.selfOnly);');
+  it('echoes whose work the figures cover, so a narrowed pane can say so', () => {
+    // Not just "self": a team approver's figures are their team's, which reads as the tenant's
+    // unless the payload carries the distinction out to the UI.
+    expect(source.match(/rosterScope: roster\.scope/g) ?? []).toHaveLength(2);
+    expect(source).toContain('roster.scope);');
   });
 });

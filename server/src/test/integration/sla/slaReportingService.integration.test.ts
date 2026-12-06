@@ -739,8 +739,8 @@ describe('SLA Reporting Service Integration Tests', () => {
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
       const sixtyDaysAgo = new Date(today);
       sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
-      // dateTo is a date-only string (midnight), so keep the recent ticket
-      // strictly inside the window rather than "now"
+      // dateTo is an inclusive calendar day, so a ticket entered on it does count. The recent ticket
+      // sits mid-window anyway, so the assertion does not depend on the database session's timezone.
       const fiveDaysAgo = new Date(today);
       fiveDaysAgo.setDate(fiveDaysAgo.getDate() - 5);
 

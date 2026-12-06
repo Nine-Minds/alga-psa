@@ -23,6 +23,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
+import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 import { Knex } from 'knex';
 import {
   ISlaReportingFilters,
@@ -51,7 +52,10 @@ function applyFilters(
     query.where(`${tableAlias}.entered_at`, '>=', filters.dateFrom);
   }
   if (filters.dateTo) {
-    query.where(`${tableAlias}.entered_at`, '<=', filters.dateTo);
+    // `dateTo` is the window's last calendar day, inclusive. `entered_at` is a timestamptz, so a bare day
+    // compared `<=` would be read as that day's midnight and every ticket entered on it — on the default
+    // window, today's — would fall out of the figures the header says it is showing.
+    query.where(`${tableAlias}.entered_at`, '<', exclusiveEndBound(filters.dateTo));
   }
   if (filters.boardId) {
     query.where(`${tableAlias}.board_id`, filters.boardId);
@@ -381,7 +385,9 @@ export const getSlaTrend = withAuth(async (
       .where('t.closed_at', '>=', dateFrom);
 
     if (filters.dateTo) {
-      query.where('t.closed_at', '<=', filters.dateTo);
+      // Inclusive last day again: without the step to the following midnight the trend's final point —
+      // today's — is always missing from a window that ends today.
+      query.where('t.closed_at', '<', exclusiveEndBound(filters.dateTo));
     }
     if (filters.boardId) {
       query.where('t.board_id', filters.boardId);
