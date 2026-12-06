@@ -109,3 +109,28 @@ it('a failed save clears the confirmed value so the next change saves', async ()
   await waitFor(() => expect(actions.savePreference).toHaveBeenLastCalledWith('light'));
   errorSpy.mockRestore();
 });
+
+it('a switch back while the previous save is still in flight is saved too', async () => {
+  actions.savePreference.mockClear();
+  theme.current = 'light';
+  const view = renderHook(() => useAppTheme(Promise.resolve({ preference: 'light' as const })), { wrapper });
+  await waitFor(() => expect(view.result.current.hasLoadedFromDb).toBe(true));
+
+  let resolveDark: () => void = () => undefined;
+  actions.savePreference.mockImplementationOnce(() => new Promise<void>((resolve) => { resolveDark = resolve; }));
+  theme.current = 'dark';
+  view.rerender();
+  await waitFor(() => expect(actions.savePreference).toHaveBeenCalledTimes(1));
+
+  theme.current = 'light'; // the Dark save has not resolved yet
+  view.rerender();
+  await waitFor(() => expect(actions.savePreference).toHaveBeenCalledTimes(2));
+  expect(actions.savePreference).toHaveBeenLastCalledWith('light');
+
+  resolveDark(); // a late older save must not mark Dark as confirmed
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  theme.current = 'dark';
+  view.rerender();
+  await waitFor(() => expect(actions.savePreference).toHaveBeenCalledTimes(3));
+  expect(actions.savePreference).toHaveBeenLastCalledWith('dark');
+});

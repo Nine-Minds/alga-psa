@@ -108,9 +108,12 @@ export function useAppTheme(seed?: PromiseLike<ThemePreferenceSeed>) {
     lastSyncedTheme.current = currentTheme;
 
     const persistPreference = async () => {
+      // While a save is pending the server's value is unknown, so a change back to the previous value still saves.
+      confirmedServerTheme.current = undefined;
       try {
         await actions.savePreference(currentTheme);
-        confirmedServerTheme.current = currentTheme; // the server now holds this value, not the seed
+        // Only the latest requested theme is known to be on the server; an older save resolving late is not.
+        if (lastSyncedTheme.current === currentTheme) confirmedServerTheme.current = currentTheme;
       } catch (error) {
         confirmedServerTheme.current = undefined; // unknown server state: the next change always saves
         console.error('Failed to save theme preference:', error);
