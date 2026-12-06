@@ -667,35 +667,33 @@ async function readContactList(
 
     const contactIds = contacts.map((contact) => contact.contact_name_id);
     const clientIds = Array.from(new Set(contacts.map((contact) => contact.client_id).filter(Boolean))) as string[];
-    const [listTags, locatedContacts] = await Promise.all([
+    // Image URLs come from the same batch helpers every contact consumer uses, started beside the tag and
+    // location reads so a listed page adds no wave. A failed lookup leaves that image to the initials.
+    const [listTags, locatedContacts, avatarUrlsMap, clientLogoMap] = await Promise.all([
       mode ? loadListTagMappings(contactIds, 'contact').then(groupContactTags) : Promise.resolve<ContactListPage['tags']>({}),
       sortByLocation ? contacts :
         attachContactLocations(db, tenant, contacts, (contact) => contact.contact_name_id),
+      contactIds.length === 0 ? new Map<string, string | null>() :
+        getContactAvatarUrlsBatch(contactIds, tenant).catch((error) => {
+          console.warn('Failed to fetch contact avatars:', error);
+          return new Map<string, string | null>();
+        }),
+      clientIds.length === 0 ? new Map<string, string | null>() :
+        getClientLogoUrlsBatch(clientIds, tenant).catch((error) => {
+          console.warn('Failed to fetch contact client logos:', error);
+          return new Map<string, string | null>();
+        }),
     ]);
 
-    // The directory uses initials. Other consumers of getAllContacts still
-    // receive image URLs and display tags.
-    let result = locatedContacts as IContact[];
-    if (!mode) {
-      const [avatarUrlsMap, clientLogoMap] = await Promise.all([
-        contactIds.length === 0 ? new Map<string, string | null>() :
-          getContactAvatarUrlsBatch(contactIds, tenant).catch((error) => {
-            console.warn('Failed to fetch contact avatars:', error);
-            return new Map<string, string | null>();
-          }),
-        clientIds.length === 0 ? new Map<string, string | null>() :
-          getClientLogoUrlsBatch(clientIds, tenant).catch((error) => {
-            console.warn('Failed to fetch contact client logos:', error);
-            return new Map<string, string | null>();
-          }),
-      ]);
-      const contactsWithAvatars = result.map((contact) => ({
-        ...contact,
-        avatarUrl: avatarUrlsMap.get(contact.contact_name_id) || null,
-        client_logo_url: contact.client_id ? clientLogoMap.get(contact.client_id) ?? null : null,
-      }));
-      result = await attachDisplayTags(db, tenant, user, 'contact', contactsWithAvatars, (contact) => contact.contact_name_id);
-    }
+    const contactsWithAvatars = (locatedContacts as IContact[]).map((contact) => ({
+      ...contact,
+      avatarUrl: avatarUrlsMap.get(contact.contact_name_id) || null,
+      client_logo_url: contact.client_id ? clientLogoMap.get(contact.client_id) ?? null : null,
+    }));
+    // Listed pages carry their tags in `tags`; other consumers of getAllContacts get display tags on the rows.
+    const result = mode
+      ? contactsWithAvatars
+      : await attachDisplayTags(db, tenant, user, 'contact', contactsWithAvatars, (contact) => contact.contact_name_id);
     const visibleTags = mode ? Object.fromEntries(contactIds.map((id) => [id, listTags[id] ?? []])) : {};
     return { contacts: result, tags: visibleTags, totalCount, page };
   } catch (err) {

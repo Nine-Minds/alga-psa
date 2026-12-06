@@ -184,7 +184,7 @@ describe('page bootstrap waves (modelled, not observed latency)', () => {
   it('loadClientsPage: the page query starts without waiting for a slow identity lookup', async () => {
     userDelay = RTT_MS * 4;
     const { loadClientsPage } = await import('./clientListPageActions');
-    const m = await measure(() => loadClientsPage(undefined, false));
+    const m = await measure(() => loadClientsPage(undefined));
     const pageCall = calls.find((c) => c.name === 'page')!;
     const userCall = calls.find((c) => c.name === 'user')!;
     expect(pageCall.end).toBeLessThan(userCall.end);
@@ -193,7 +193,7 @@ describe('page bootstrap waves (modelled, not observed latency)', () => {
 
   it('loadClientsPage: ticket counts are off the critical path', async () => {
     const { loadClientsPage } = await import('./clientListPageActions');
-    const m = await measure(() => loadClientsPage(undefined, false));
+    const m = await measure(() => loadClientsPage(undefined));
     expect(m!.waves).toBeLessThanOrEqual(2);
     expect(m!.wallMs).toBeLessThan(RTT_MS * 2 + 150);
     const page = m!.result!.page!;

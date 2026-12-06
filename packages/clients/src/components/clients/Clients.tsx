@@ -74,10 +74,7 @@ import {
   DEFAULT_CLIENTS_LIST_PAGE_SIZE,
 } from '../../lib/clientListPreferences';
 
-type ClientListPage = Awaited<ReturnType<typeof loadClientListPage>> & {
-  /** One promise per client with a logo; each resolves to a thumbnail data URL, or null to keep the initials. */
-  logoThumbnails?: PromiseLike<Record<string, PromiseLike<string | null>>>;
-};
+type ClientListPage = Awaited<ReturnType<typeof loadClientListPage>>;
 type ClientsPageData = Omit<NonNullable<Awaited<ReturnType<typeof loadClientsPage>>>, 'page'> & {
   page?: ClientListPage;
 };
@@ -201,7 +198,6 @@ const ClientResults = memo(({
   const totalCount = page?.totalCount ?? 0;
   const [isLoading, setIsLoading] = useState(!initial?.page);
   const [openTicketCounts, setOpenTicketCounts] = useState<Record<string, number>>({});
-  const [thumbnails, setThumbnails] = useState<{ page: ClientListPage; urls: Record<string, string> }>();
 
   const query = useMemo(() => ({
     page: currentPage,
@@ -267,27 +263,7 @@ const ClientResults = memo(({
     return () => { cancelled = true; };
   }, [clients, viewMode, page]);
 
-  useEffect(() => {
-    if (!page?.logoThumbnails) return;
-    let active = true;
-    // Each logo is applied the moment its own promise resolves; a page the user has left is ignored.
-    void Promise.resolve(page.logoThumbnails).then((streams) => {
-      for (const [clientId, logo] of Object.entries(streams ?? {})) {
-        void Promise.resolve(logo).then((url) => {
-          if (!active || !url) return;
-          setThumbnails((current) => ({
-            page,
-            urls: { ...(current?.page === page ? current.urls : {}), [clientId]: url },
-          }));
-        }).catch(() => {});
-      }
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [page]);
-
-  const filteredClients = useMemo(() => thumbnails && thumbnails.page === page
-    ? clients.map((client) => ({ ...client, logoUrl: thumbnails.urls[client.client_id] ?? client.logoUrl }))
-    : clients, [clients, thumbnails, page]);
+  const filteredClients = clients;
 
   if (isLoading) {
     return (

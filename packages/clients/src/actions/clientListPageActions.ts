@@ -15,7 +15,7 @@ import {
 } from '../lib/clientListPreferences';
 import { getCurrentUserAsync } from '../lib/usersHelpers';
 
-export async function loadClientsPage(requestedView?: string, loadLogos = true) {
+export async function loadClientsPage(requestedView?: string) {
   // Wave 1: identity, preferences and list views are independent. The preference read resolves the
   // caller inside its own authenticated action, so it no longer waits for the user lookup.
   const tagPermissions = loadListTagPermissions('client');
@@ -62,7 +62,7 @@ export async function loadClientsPage(requestedView?: string, loadLogos = true) 
     sortBy: live.sort.by,
     sortDirection: live.sort.direction,
   } as const;
-  const pageRequest = loadClientListPage({ ...query, loadLogos }, viewMode !== 'list').catch((error) => {
+  const pageRequest = loadClientListPage(query, viewMode !== 'list').catch((error) => {
     console.error('Error loading initial clients page:', error);
     return undefined;
   });

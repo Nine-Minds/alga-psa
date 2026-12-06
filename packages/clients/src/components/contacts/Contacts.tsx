@@ -552,7 +552,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
           <ContactAvatar
             contactId={record.contact_name_id}
             contactName={record.full_name}
-            avatarUrl={paginated ? null : record.avatarUrl ?? null}
+            avatarUrl={record.avatarUrl ?? null}
             size="sm"
             className="mr-2"
           />
@@ -657,7 +657,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
         };
 
         return (
-          <ClientNameCell clientId={clientId} clientName={clientName} logoUrl={paginated ? null : record.client_logo_url ?? null}>
+          <ClientNameCell clientId={clientId} clientName={clientName} logoUrl={record.client_logo_url ?? null}>
             {/* Plain click keeps the drawer; modified and middle clicks are the
                 browser's, so the client page can open in a new tab. */}
             <Link

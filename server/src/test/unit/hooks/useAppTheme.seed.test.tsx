@@ -75,3 +75,37 @@ it('a theme change while the seed is pending does not fall through to the action
   await waitFor(() => expect(view.result.current.hasLoadedFromDb).toBe(true));
   expect(getPreference).not.toHaveBeenCalled();
 });
+
+it('saves a switch back to the seeded theme after a different one was saved', async () => {
+  actions.savePreference.mockClear();
+  theme.current = 'light';
+  const view = renderHook(() => useAppTheme(Promise.resolve({ preference: 'light' as const })), { wrapper });
+  await waitFor(() => expect(view.result.current.hasLoadedFromDb).toBe(true));
+  expect(actions.savePreference).not.toHaveBeenCalled();
+
+  theme.current = 'dark';
+  view.rerender();
+  await waitFor(() => expect(actions.savePreference).toHaveBeenCalledTimes(1));
+  expect(actions.savePreference).toHaveBeenLastCalledWith('dark');
+
+  theme.current = 'light';
+  view.rerender();
+  await waitFor(() => expect(actions.savePreference).toHaveBeenCalledTimes(2));
+  expect(actions.savePreference).toHaveBeenLastCalledWith('light');
+});
+
+it('a failed save clears the confirmed value so the next change saves', async () => {
+  actions.savePreference.mockClear();
+  theme.current = 'light';
+  const view = renderHook(() => useAppTheme(Promise.resolve({ preference: 'light' as const })), { wrapper });
+  await waitFor(() => expect(view.result.current.hasLoadedFromDb).toBe(true));
+  const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  actions.savePreference.mockRejectedValueOnce(new Error('offline'));
+  theme.current = 'dark';
+  view.rerender();
+  await waitFor(() => expect(errorSpy).toHaveBeenCalled());
+  theme.current = 'light';
+  view.rerender();
+  await waitFor(() => expect(actions.savePreference).toHaveBeenLastCalledWith('light'));
+  errorSpy.mockRestore();
+});

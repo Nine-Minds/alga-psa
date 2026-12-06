@@ -1,7 +1,4 @@
 import { Suspense } from 'react';
-import { loadClientLogoThumbnailStreams } from '@/lib/loadClientLogoThumbnails';
-import { loadDirectoryClientPage } from './loadDirectoryClientPage';
-import { withoutInlineLogos } from './projectDirectoryClientRows';
 import { loadClientsPage } from '@alga-psa/clients/actions';
 import { Clients } from '@alga-psa/clients';
 import type { Metadata } from 'next';
@@ -18,22 +15,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 async function ClientsContent({ view }: { view?: string }) {
-  const initial = await loadClientsPage(view, false).catch((error) => {
+  const initial = await loadClientsPage(view).catch((error) => {
     console.error('Error bootstrapping Clients:', error);
     return undefined;
   });
-  const initialPage = initial?.page;
-  const seeded = initial && initialPage ? {
-    ...initial,
-    page: {
-      ...initialPage,
-      clients: withoutInlineLogos(initialPage.clients),
-      logoThumbnails: loadClientLogoThumbnailStreams(initialPage.clients.map((client) => client.client_id)).catch(() => ({})),
-    },
-  } : initial;
   return (
     <DirectoryListProviders>
-      <Clients initial={seeded} loadPageAction={loadDirectoryClientPage} />
+      <Clients initial={initial} />
     </DirectoryListProviders>
   );
 }
