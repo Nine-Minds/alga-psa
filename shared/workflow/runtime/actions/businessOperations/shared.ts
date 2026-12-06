@@ -8,6 +8,14 @@ import type { ActionContext } from '../../registries/actionRegistry';
 import type { ContactCreateActor } from '../../../../models/contactCreateCommand';
 import { coManagedWorkflowTicketSeam } from '../../../../lib/coManagedDelivery';
 import { isBoardFieldRuleError } from '../../../../lib/tickets/boardFieldRules';
+import {
+  createHostPolicy,
+  FetchHostNotAllowedError,
+  safeFetchStream,
+  UnsafeUrlError,
+  UrlFetchError,
+} from '../../../../lib/net/safeFetch';
+import { loadEffectiveFetchHosts } from '../../../../lib/net/fetchHostPolicy';
 
 export type TenantTxContext = {
   tenantId: string;
@@ -402,8 +410,16 @@ export function parseAttachmentMaxBytes(raw: string | undefined, fallback: numbe
   return bytes;
 }
 
-/** Total time a url attachment may take to download (headers and body), via AbortController. */
+/** Total deadline for a url attachment download (all redirect hops and the body), enforced by safeFetchStream. */
 export const ATTACHMENT_URL_FETCH_TIMEOUT_MS = 60_000;
+
+function attachmentNameFromUrl(rawUrl: string): string {
+  try {
+    return new URL(rawUrl).pathname.split('/').filter(Boolean).pop() ?? 'attachment.bin';
+  } catch {
+    return 'attachment.bin';
+  }
+}
 
 export async function attachDocumentToTicket(
   ctx: ActionContext,
@@ -478,11 +494,6 @@ export async function attachDocumentToTicket(
       });
     }
   } else if (input.source.url) {
-    const url = new URL(input.source.url);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-      throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'Only http(s) URLs are allowed for attachment ingest' });
-    }
-
     // The policy is the provider's: size ceiling and MIME allowlist, same as manual upload. Narrow
     // subpaths only (never the barrel): the native workflow-worker runtime cannot resolve it.
     const { getUploadPolicy } = await import('@alga-psa/storage/config/storage');
@@ -490,33 +501,29 @@ export async function attachDocumentToTicket(
     const { ingestToWriteSession } = await import('@alga-psa/storage/ingest/pipeline');
     const { isUploadContentTypeError, isUploadSizeLimitError } = await import('@alga-psa/storage/ingest/errors');
     const { StorageProviderFactory, generateStoragePath } = await import('@alga-psa/storage/StorageProviderFactory');
-    const { Readable } = await import('node:stream');
 
     const policy = await getUploadPolicy();
     const cap = effectiveBufferedCap(getMaxAttachmentBytes(), policy.maxFileSize, 'WORKFLOW_ACTION_ATTACHMENT_MAX_BYTES');
-    const filename = input.filename ?? new URL(input.source.url).pathname.split('/').filter(Boolean).pop() ?? 'attachment.bin';
+    const filename = input.filename ?? attachmentNameFromUrl(input.source.url);
     const provider = await StorageProviderFactory.createProvider();
     const storagePath = generateStoragePath(tx.tenantId, '', filename);
-
-    // LEVERAGE: friction safe-fetch-in-shared — server/src/lib/net/safeFetch (SSRF policy, host allowlist, pinned DNS, byte guard) is the fetch the REST url source uses, but shared/ cannot import server/; this is a bare fetch with only a byte guard and timeout. Moving safeFetch into shared/ would give workflows the same policy.
-    const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), ATTACHMENT_URL_FETCH_TIMEOUT_MS);
-    let ingested: Awaited<ReturnType<typeof ingestToWriteSession>>;
-    let contentType: string | null = null;
+    let ingested!: Awaited<ReturnType<typeof ingestToWriteSession>>;
+    let body: import('node:stream').Readable | undefined;
     try {
-      const response = await (globalThis as any).fetch(input.source.url, { signal: abort.signal });
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-      contentType = response.headers.get('content-type');
-      const declaredLength = Number(response.headers.get('content-length'));
-      if (Number.isFinite(declaredLength) && declaredLength > cap) {
-        await response.body?.cancel?.().catch?.(() => undefined);
-        throw Object.assign(new Error('Attachment too large'), { tooLarge: true });
-      }
-      // Streamed into the ingest: the byte guard aborts past the cap, so the body is never held whole.
+      // Same SSRF policy as the REST url source: https only, tenant download-host allowlist,
+      // public addresses only with the connection pinned, every redirect re-validated, connect
+      // and total deadlines, and a streaming byte guard. Nothing is written before it passes.
+      const allowedHosts = await loadEffectiveFetchHosts(tx.trx, tx.tenantId);
+      const response = await safeFetchStream(input.source.url, {
+        maxBytes: cap,
+        hostPolicy: createHostPolicy(allowedHosts),
+        totalTimeoutMs: ATTACHMENT_URL_FETCH_TIMEOUT_MS,
+      });
+      body = response.stream;
+      const contentType = response.headers.get('content-type');
+      // Streamed into the ingest: both byte guards abort past the cap, so the body is never held whole.
       ingested = await ingestToWriteSession(
-        response.body ? Readable.fromWeb(response.body) : Readable.from([]),
+        response.stream,
         provider,
         storagePath,
         {
@@ -526,7 +533,18 @@ export async function attachDocumentToTicket(
         }
       );
     } catch (error) {
-      if (isUploadSizeLimitError(error) || (error as any)?.tooLarge) {
+      if (error instanceof FetchHostNotAllowedError) {
+        throwActionError(ctx, {
+          category: 'ValidationError',
+          code: 'VALIDATION_ERROR',
+          message: error.message,
+          details: { hostname: error.hostname, via_redirect: error.viaRedirect },
+        });
+      }
+      if (error instanceof UnsafeUrlError) {
+        throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: error.message });
+      }
+      if (isUploadSizeLimitError(error) || (error instanceof UrlFetchError && error.reason === 'too_large')) {
         throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'Attachment too large' });
       }
       if (isUploadContentTypeError(error)) {
@@ -536,14 +554,11 @@ export async function attachDocumentToTicket(
         category: 'TransientError',
         code: 'TRANSIENT_FAILURE',
         message: 'Failed to download attachment URL',
-        details: {
-          url: input.source.url,
-          error: abort.signal.aborted ? 'Timed out' : error instanceof Error ? error.message : String(error)
-        }
+        details: { error: error instanceof Error ? error.message : String(error) }
       });
     } finally {
-      clearTimeout(timer);
-      abort.abort();
+      // Idempotent: cancels an abandoned transfer and stops the fetch deadline timer.
+      body?.destroy();
     }
 
     const uploadPath = ingested.upload.path ?? storagePath;
