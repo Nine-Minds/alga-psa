@@ -76,6 +76,12 @@ describeDb('role-assignment policy', () => {
       t.text('tenant'); t.text('user_id'); t.text('role_id');
       t.primary(['tenant', 'user_id', 'role_id']);
     });
+    // changePassword revokes remember-device tokens (F007) once the authorization check passes.
+    await db.schema.createTable('remember_device_tokens', (t) => {
+      t.text('tenant').notNullable(); t.text('user_id').notNullable(); t.text('token_hash').notNullable();
+      t.text('user_agent'); t.timestamp('created_at').defaultTo(db.fn.now()); t.timestamp('expires_at').notNullable();
+      t.timestamp('last_used_at'); t.timestamp('revoked_at');
+    });
   });
 
   afterAll(async () => {
