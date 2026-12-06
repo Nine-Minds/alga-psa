@@ -1,8 +1,6 @@
-// DB-backed (throwaway database on the dev Postgres): F007 / T001.
+// DB-backed (throwaway database on the test Postgres, configured via DB_HOST/DB_PORT/DB_USER_ADMIN/DB_PASSWORD_ADMIN): F007 / T001.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import { fileURLToPath } from 'url';
 import knexFactory, { type Knex } from 'knex';
 import { randomUUID } from 'crypto';
 
@@ -38,10 +36,13 @@ import {
 } from './rememberDevice';
 import { completePasswordLoginSecondFactor, TwoFactorRequiredError } from './passwordLoginGate';
 
-const adminUrl = () => {
-  const pw = fs.readFileSync(path.join(os.homedir(), 'alga-psa/secrets/postgres_password'), 'utf8').trim();
-  return (db: string) => ({ client: 'pg', connection: { host: '127.0.0.1', port: 5432, user: 'postgres', password: pw, database: db } });
-};
+const adminUrl = () => (database: string) => ({ client: 'pg', connection: {
+  host: process.env.DB_HOST || '127.0.0.1',
+  port: Number(process.env.DB_PORT || 5432),
+  user: process.env.DB_USER_ADMIN || 'postgres',
+  password: process.env.DB_PASSWORD_ADMIN,
+  database,
+} });
 
 const dbName = `rd_test_${randomUUID().replace(/-/g, '').slice(0, 10)}`;
 const tenant = randomUUID();
@@ -61,7 +62,7 @@ beforeAll(async () => {
   await admin.raw(`CREATE DATABASE ${dbName}`);
   await admin.destroy();
   holder.knex = knexFactory(cfg(dbName));
-  const migration = await import(path.join(os.homedir(), 'alga-psa/server/migrations/20261206130000_create_remember_device_tokens.cjs'));
+  const migration = await import(fileURLToPath(new URL('../../../../server/migrations/20261206130000_create_remember_device_tokens.cjs', import.meta.url)));
   await (migration.default ?? migration).up(holder.knex);
 });
 

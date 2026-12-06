@@ -1,8 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
 
 /**
@@ -38,10 +36,15 @@ const sha = (v: string) => crypto.createHash('sha256').update(v).digest('hex');
 const RACERS = 8;
 
 function connect(database: string): Knex {
-  const password = fs.readFileSync(path.resolve(__dirname, '../../../../../secrets/postgres_password'), 'utf8').trim();
   return knexFactory({
     client: 'pg',
-    connection: { host: '127.0.0.1', port: 5432, user: 'postgres', password, database },
+    connection: {
+      host: process.env.DB_HOST || '127.0.0.1',
+      port: Number(process.env.DB_PORT || 5432),
+      user: process.env.DB_USER_ADMIN || 'postgres',
+      password: process.env.DB_PASSWORD_ADMIN,
+      database,
+    },
     pool: { min: 0, max: 6 },
   });
 }

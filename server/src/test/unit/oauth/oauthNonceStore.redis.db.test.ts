@@ -3,12 +3,13 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { createClient } from 'redis';
 
-const passwordFile = `${homedir()}/alga-psa/secrets/redis_password`;
+const passwordFile = process.env.EMAIL_RATE_LIMIT_TEST_REDIS_PASSWORD_FILE || `${homedir()}/alga-psa/secrets/redis_password`;
 const redisPassword = (() => {
+  if (process.env.REDIS_PASSWORD) return process.env.REDIS_PASSWORD;
   try {
     return readFileSync(passwordFile, 'utf8').trim();
   } catch {
-    return process.env.REDIS_PASSWORD ?? '';
+    return '';
   }
 })();
 

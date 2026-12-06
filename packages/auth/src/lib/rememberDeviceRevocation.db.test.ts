@@ -1,9 +1,7 @@
 // DB-backed (throwaway database on the dev Postgres): remember-device tokens are revoked on
 // password change/reset and 2FA enable/disable/re-enroll, so an old token no longer skips TOTP.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import { fileURLToPath } from 'url';
 import knexFactory, { type Knex } from 'knex';
 import { randomUUID } from 'crypto';
 
@@ -28,8 +26,13 @@ import { completePasswordLoginSecondFactor, TwoFactorRequiredError } from './pas
 import { revokeRememberDeviceTokens } from '@alga-psa/db';
 import User from '@alga-psa/db/models/user';
 
-const pw = fs.readFileSync(path.join(os.homedir(), 'alga-psa/secrets/postgres_password'), 'utf8').trim();
-const cfg = (db: string) => ({ client: 'pg', connection: { host: '127.0.0.1', port: 5432, user: 'postgres', password: pw, database: db } });
+const cfg = (database: string) => ({ client: 'pg', connection: {
+  host: process.env.DB_HOST || '127.0.0.1',
+  port: Number(process.env.DB_PORT || 5432),
+  user: process.env.DB_USER_ADMIN || 'postgres',
+  password: process.env.DB_PASSWORD_ADMIN,
+  database,
+} });
 const dbName = `rd_rev_${randomUUID().replace(/-/g, '').slice(0, 10)}`;
 const tenant = randomUUID();
 
@@ -67,7 +70,7 @@ beforeAll(async () => {
     t.uuid('user_id').notNullable(); t.uuid('tenant').notNullable(); t.text('hashed_password');
     t.primary(['tenant', 'user_id']);
   });
-  const migration = await import(path.join(os.homedir(), 'alga-psa/server/migrations/20261206130000_create_remember_device_tokens.cjs'));
+  const migration = await import(fileURLToPath(new URL('../../../../server/migrations/20261206130000_create_remember_device_tokens.cjs', import.meta.url)));
   await (migration.default ?? migration).up(holder.knex);
 });
 

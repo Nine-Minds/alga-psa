@@ -1,8 +1,5 @@
 // DB-backed (throwaway database): F008 / T003. Real policy store + real break-glass lookup.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
 import knexFactory, { type Knex } from 'knex';
 import { randomUUID } from 'crypto';
 
@@ -13,8 +10,13 @@ vi.mock('@alga-psa/core/logger', () => ({ default: { warn: vi.fn(), info: vi.fn(
 import { isSessionRevokedByLoginPolicy } from './passwordLoginGate';
 import { invalidateTenantAuthPolicyCache, loadTenantAuthPolicy } from './authPolicyStore';
 
-const pw = fs.readFileSync(path.join(os.homedir(), 'alga-psa/secrets/postgres_password'), 'utf8').trim();
-const cfg = (database: string) => ({ client: 'pg', connection: { host: '127.0.0.1', port: 5432, user: 'postgres', password: pw, database } });
+const cfg = (database: string) => ({ client: 'pg', connection: {
+  host: process.env.DB_HOST || '127.0.0.1',
+  port: Number(process.env.DB_PORT || 5432),
+  user: process.env.DB_USER_ADMIN || 'postgres',
+  password: process.env.DB_PASSWORD_ADMIN,
+  database,
+} });
 const dbName = `sp_test_${randomUUID().replace(/-/g, '').slice(0, 10)}`;
 const tenant = randomUUID();
 const [bg, plain] = [randomUUID(), randomUUID()];
