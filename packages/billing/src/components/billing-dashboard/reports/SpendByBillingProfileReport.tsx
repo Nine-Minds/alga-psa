@@ -139,10 +139,13 @@ function precedingWindow(range: { start: string; end: string }): { start: string
 export function SpendByBillingProfileReport({ clientId, hostedRange }: SpendByBillingProfileReportProps) {
   const { t } = useTranslation('msp/billing');
   const { formatCurrency, formatCalendarDate } = useFormatters();
-  const { isSegmented, isLoading: profilesLoading } = useClientBillingProfiles(
-    clientId,
-    loadBillingProfiles,
-  );
+  const {
+    profiles,
+    isSegmented,
+    isLoading: profilesLoading,
+    error: profilesError,
+    refresh: refreshProfiles,
+  } = useClientBillingProfiles(clientId, loadBillingProfiles);
 
   // Hosted in the reports hub the window is the hub's (and the URL's); standalone this report keeps
   // its own from/to pickers and defaults to the last complete month.
@@ -347,8 +350,52 @@ export function SpendByBillingProfileReport({ clientId, hostedRange }: SpendByBi
   ];
 
   // F058 — no report for a client that has nothing to compare.
-  if (profilesLoading || !isSegmented) {
-    return null;
+  //
+  // On a client's billing view that means rendering nothing at all: a client with one billing profile
+  // must not see the feature exist. In the reports hub this report *is* the pane — the reader picked it
+  // by name and then named a client — so vanishing reads as a hung screen, with Print and Export CSV
+  // stuck disabled and no word why. Hosted, the pane says which case it is instead.
+  if (profilesLoading) {
+    return hosted ? <Skeleton className="h-40 w-full" /> : null;
+  }
+  if (!isSegmented) {
+    if (!hosted) return null;
+    return (
+      <Card className="border-0 p-0 shadow-none">
+        {profilesError ? (
+          // A read that failed is not a client with one profile, and must not be reported as one.
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription className="flex flex-wrap items-center gap-3">
+              {t('spendByProfile.profilesFailed', {
+                defaultValue: "This client's billing profiles could not be loaded, so there is nothing to compare yet.",
+              })}
+              <Button
+                id="retry-spend-by-profile-profiles"
+                variant="outline"
+                size="sm"
+                onClick={() => void refreshProfiles()}
+              >
+                <RefreshCw className="mr-1 h-4 w-4" />
+                {t('common.refresh', { defaultValue: 'Refresh' })}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <p id="spend-by-profile-single-profile" className="text-sm text-[rgb(var(--color-text-600))]">
+            {profiles.length === 1
+              ? t('spendByProfile.singleProfile', {
+                  defaultValue:
+                    'Every charge for this client is billed through its only profile, {{profile}}, so there is nothing to compare. Pick a client billed through more than one profile.',
+                  profile: profiles[0].name,
+                })
+              : t('spendByProfile.noProfiles', {
+                  defaultValue: 'This client has no billing profile yet, so there is no spend to break down.',
+                })}
+          </p>
+        )}
+      </Card>
+    );
   }
 
   // The catalog refusing this role, this plan, or this client as one outside the viewer's scope: the

@@ -318,7 +318,7 @@
     "spendByBillingProfile": {
       "client": "Kunde",
       "pickClient": "Kunden auswählen",
-      "chooseClientHint": "Wählen Sie einen Kunden, um die Ausgaben über seine Abrechnungsprofile zu vergleichen."
+      "chooseClientHint": "Wählen Sie einen Kunden, um die Ausgaben über seine Abrechnungsprofile zu vergleichen. Nur Kunden, die über mehr als ein Profil abgerechnet werden, haben etwas zu vergleichen."
     }
   },
   "contractReports": {

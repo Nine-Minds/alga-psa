@@ -14,7 +14,10 @@ import type { ReportModuleProps } from '../reportModules';
  * This is the one report that means nothing until a client is named — it compares the sites and
  * entities *within* one client — so the pane carries the picker, which is the report's own filter and
  * not a window. Elsewhere it lives on a client's billing view, where the client is already chosen.
- * The report itself renders nothing for a client with a single profile, so the hint stays visible.
+ *
+ * A client billed through a single profile has nothing to compare, and most clients are that client, so
+ * the hint says so before the first pick and the hosted report says which case it is after one. The
+ * report used to simply render nothing there — correct on a billing view, a silent pane here.
  */
 export default function SpendByBillingProfileReport({ range }: ReportModuleProps) {
   const { t } = useTranslation('msp/reports');
@@ -39,7 +42,8 @@ export default function SpendByBillingProfileReport({ range }: ReportModuleProps
       ) : (
         <p className="text-sm text-[rgb(var(--color-text-500))]">
           {t('reportsPage.spendByBillingProfile.chooseClientHint', {
-            defaultValue: 'Choose a client to compare spend across its billing profiles.',
+            defaultValue:
+              'Choose a client to compare spend across its billing profiles. Only clients billed through more than one profile have something to compare.',
           })}
         </p>
       )}

@@ -318,7 +318,7 @@
     "spendByBillingProfile": {
       "client": "Kund",
       "pickClient": "Välj en kund",
-      "chooseClientHint": "Välj en kund för att jämföra kostnader mellan dess faktureringsprofiler."
+      "chooseClientHint": "Välj en kund för att jämföra kostnader mellan dess faktureringsprofiler. Endast kunder som faktureras via mer än en profil har något att jämföra."
     }
   },
   "contractReports": {

@@ -318,7 +318,7 @@
     "spendByBillingProfile": {
       "client": "Cliente",
       "pickClient": "Escolha um cliente",
-      "chooseClientHint": "Escolha um cliente para comparar a despesa entre os seus perfis de faturação."
+      "chooseClientHint": "Escolha um cliente para comparar a despesa entre os seus perfis de faturação. Apenas os clientes faturados através de mais de um perfil têm algo a comparar."
     }
   },
   "contractReports": {

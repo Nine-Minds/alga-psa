@@ -318,7 +318,7 @@
     "spendByBillingProfile": {
       "client": "Client",
       "pickClient": "Choose a client",
-      "chooseClientHint": "Choose a client to compare spend across its billing profiles."
+      "chooseClientHint": "Choose a client to compare spend across its billing profiles. Only clients billed through more than one profile have something to compare."
     }
   },
   "contractReports": {

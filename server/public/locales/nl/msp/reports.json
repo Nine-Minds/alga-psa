@@ -318,7 +318,7 @@
     "spendByBillingProfile": {
       "client": "Klant",
       "pickClient": "Kies een klant",
-      "chooseClientHint": "Kies een klant om de besteding over zijn facturatieprofielen te vergelijken."
+      "chooseClientHint": "Kies een klant om de besteding over zijn facturatieprofielen te vergelijken. Alleen klanten die via meer dan één profiel worden gefactureerd hebben iets te vergelijken."
     }
   },
   "contractReports": {
