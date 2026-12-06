@@ -594,6 +594,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       code: string;
       message: string;
       counts?: Record<string, number>;
+      descriptions?: Record<string, string>;
     };
   }>({
     isOpen: false,
@@ -621,7 +622,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         ? Object.entries(deleteDialog.blockingError.counts).map(([key, count]) => ({
             type: key,
             count,
-            label: countLabel(key, count)
+            label: countLabel(key, count),
+            description: deleteDialog.blockingError?.descriptions?.[key]
           }))
         : [];
 
@@ -1132,7 +1134,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
               message: BOARD_DELETE_BLOCKING_MESSAGE_KEYS[result.code]
                 ? t(BOARD_DELETE_BLOCKING_MESSAGE_KEYS[result.code])
                 : (result.message || 'Cannot delete board'),
-              counts: result.counts
+              counts: result.counts,
+              descriptions: result.descriptions
             }
           });
           break;
