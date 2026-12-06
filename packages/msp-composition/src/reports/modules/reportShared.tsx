@@ -7,6 +7,7 @@ import { resolveReportRange } from '@alga-psa/reporting/actions/reportRange';
 import { formatHours } from '../reportPrimitives';
 import type { ReportBucket, ReportRangeEcho } from '@alga-psa/reporting/actions/helpdeskReportActions';
 import type { ReportRangeInput } from '@alga-psa/reporting/actions/reportRange';
+import type { ReportRosterScope } from '@alga-psa/reporting/catalog';
 
 /**
  * The pieces every hub report module shares: the window subtitle, the bar-chart primitives, and the
@@ -71,6 +72,34 @@ export function hostedWindow(
 
 /** Tells the page which window a report really covered once it has loaded. */
 export type OnWindowLoaded = (window: ReportRangeEcho) => void;
+
+/**
+ * Whose work a `roster-or-self` report covered, said out loud whenever that is not everyone.
+ *
+ * The summary above this line is computed over exactly the rows the viewer was allowed to read, so an
+ * unmarked pane would present one manager's team throughput — or one technician's own hours — as the
+ * whole company's. The sentence names the rule, not a permission the reader cannot grant themselves:
+ * seeing someone else's time is what `time_sheet:approve` governs, and the same approver is limited to
+ * the people they manage until `time_sheet:read_all` widens it.
+ */
+export function RosterScopeNote({ scope, t }: { scope: ReportRosterScope; t: TranslateFn }) {
+  if (scope === 'all') return null;
+  return (
+    <p
+      id="reports-roster-scope"
+      className="rounded-md bg-[rgb(var(--color-border-100))] px-3 py-2 text-xs text-[rgb(var(--color-text-600))]"
+    >
+      {scope === 'self'
+        ? t('reportsPage.rosterScope.self', {
+            defaultValue:
+              "Showing your own work only. Seeing other people's hours needs timesheet approval permission.",
+          })
+        : t('reportsPage.rosterScope.managed', {
+            defaultValue: 'Showing your own work and the people you manage, not the whole company.',
+          })}
+    </p>
+  );
+}
 
 export function formatDurationMinutes(value: number | null, emptyText: string): string {
   if (value === null) return emptyText;

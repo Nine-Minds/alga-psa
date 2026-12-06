@@ -36,15 +36,10 @@
       "service": "Poziomy usług",
       "sales": "Sprzedaż"
     },
-    "badges": {
-      "planned": "Planowane"
-    },
     "actions": {
       "viewReport": "Zobacz raport",
       "openInBilling": "Otwórz w rozliczeniach",
       "openReport": "Otwórz raport",
-      "requiresTier": "Wymaga {{tier}}",
-      "comingSoon": "Wkrótce",
       "popOut": "Otwórz w nowym oknie",
       "refresh": "Odśwież",
       "openOwningScreen": "Otwórz na własnym ekranie"
@@ -316,7 +311,10 @@
     "loading": {
       "slaDashboard": "Ładowanie pulpitu SLA…"
     },
-    "selfOnly": "Pokazywana jest tylko Twoja praca. Widok całego zespołu wymaga uprawnienia do czytania wszystkich kart pracy.",
+    "rosterScope": {
+      "self": "Pokazywana jest tylko Twoja praca. Widok godzin innych osób wymaga uprawnienia do zatwierdzania arkuszy czasu pracy.",
+      "managed": "Pokazywana jest Twoja praca oraz praca osób, którymi zarządzasz, a nie wszystkich."
+    },
     "spendByBillingProfile": {
       "client": "Klient",
       "pickClient": "Wybierz klienta",

@@ -18,7 +18,13 @@ import {
 } from '../actions/report-actions/reportingActionErrors';
 import { resolveReportClientScope } from '../lib/reports/clientScope/reportClientScope';
 import { ClientScopeRefusedError } from '../lib/reports/clientScope/refusal';
-import { findReport, isUnrestrictedOnly, type ReportCatalogEntry, type ReportId } from './reportCatalog';
+import {
+  findReport,
+  isUnrestrictedOnly,
+  type ReportCatalogEntry,
+  type ReportId,
+  type ReportRosterScope,
+} from './reportCatalog';
 
 /**
  * The server side of the catalog: the same definition the hub filters by, enforced where it counts.
@@ -157,8 +163,8 @@ export async function reportAccessRefusal(
 
 /** Which people's rows a `roster-or-self` report may show; `userIds: null` means the whole roster. */
 export interface RosterScope {
-  /** The caller's own rows are the only ones in scope, which the payload tells the viewer. */
-  selfOnly: boolean;
+  /** Whose work the figures cover, which the payload passes on so the viewer is told. */
+  scope: ReportRosterScope;
   /** The user ids in scope, or `null` for everyone. */
   userIds: string[] | null;
 }
@@ -179,10 +185,10 @@ export interface RosterScope {
  */
 export async function resolveRosterScope(user: IUserWithRoles, knex: Knex): Promise<RosterScope> {
   if (!(await hasPermission(user, 'time_sheet', 'approve', knex))) {
-    return { selfOnly: true, userIds: [user.user_id] };
+    return { scope: 'self', userIds: [user.user_id] };
   }
   if (await hasPermission(user, 'time_sheet', 'read_all', knex)) {
-    return { selfOnly: false, userIds: null };
+    return { scope: 'all', userIds: null };
   }
 
   const scopedDb = tenantDb(knex, user.tenant);
@@ -195,6 +201,8 @@ export async function resolveRosterScope(user: IUserWithRoles, knex: Knex): Prom
   for (const userId of await User.getReportsToSubordinateIds(knex, user.user_id)) managed.add(userId);
 
   const userIds = [...managed];
-  // An approver who manages nobody is looking at their own work and nothing else, so the payload says so.
-  return { selfOnly: userIds.length === 1, userIds };
+  // An approver who manages nobody is looking at their own work and nothing else; one who manages a team
+  // is looking at that team and not the tenant. Either way the figures are narrower than the report's
+  // title promises, so the payload says which it is.
+  return { scope: userIds.length === 1 ? 'self' : 'managed', userIds };
 }

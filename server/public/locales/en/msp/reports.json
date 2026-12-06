@@ -36,15 +36,10 @@
       "service": "Service levels",
       "sales": "Sales"
     },
-    "badges": {
-      "planned": "Planned"
-    },
     "actions": {
       "viewReport": "View report",
       "openInBilling": "Open in billing",
       "openReport": "Open report",
-      "requiresTier": "Requires {{tier}}",
-      "comingSoon": "Coming soon",
       "popOut": "Open in a new window",
       "refresh": "Refresh",
       "openOwningScreen": "Open on its own screen"
@@ -316,7 +311,10 @@
     "loading": {
       "slaDashboard": "Loading SLA dashboard…"
     },
-    "selfOnly": "Showing your own work only. Seeing the whole team needs permission to read all timesheets.",
+    "rosterScope": {
+      "self": "Showing your own work only. Seeing other people's hours needs timesheet approval permission.",
+      "managed": "Showing your own work and the people you manage, not everyone."
+    },
     "spendByBillingProfile": {
       "client": "Client",
       "pickClient": "Choose a client",

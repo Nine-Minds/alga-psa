@@ -36,15 +36,10 @@
       "service": "Niveaux de service",
       "sales": "Ventes"
     },
-    "badges": {
-      "planned": "Planifié"
-    },
     "actions": {
       "viewReport": "Voir le rapport",
       "openInBilling": "Ouvrir dans la facturation",
       "openReport": "Ouvrir le rapport",
-      "requiresTier": "Requiert {{tier}}",
-      "comingSoon": "Bientôt disponible",
       "popOut": "Ouvrir dans une nouvelle fenêtre",
       "refresh": "Actualiser",
       "openOwningScreen": "Ouvrir sur son propre écran"
@@ -316,7 +311,10 @@
     "loading": {
       "slaDashboard": "Chargement du tableau de bord SLA…"
     },
-    "selfOnly": "Seul votre propre travail est affiché. Voir toute l'équipe nécessite l'autorisation de lire toutes les feuilles de temps.",
+    "rosterScope": {
+      "self": "Seul votre propre travail est affiché. Voir les heures des autres personnes nécessite l'autorisation d'approbation des feuilles de temps.",
+      "managed": "Votre propre travail et celui des personnes que vous encadrez sont affichés, pas celui de tout le monde."
+    },
     "spendByBillingProfile": {
       "client": "Client",
       "pickClient": "Choisir un client",

@@ -36,15 +36,10 @@
       "service": "Serviceniveaus",
       "sales": "Verkoop"
     },
-    "badges": {
-      "planned": "Gepland"
-    },
     "actions": {
       "viewReport": "Rapport bekijken",
       "openInBilling": "Openen in facturatie",
       "openReport": "Rapport openen",
-      "requiresTier": "Vereist {{tier}}",
-      "comingSoon": "Binnenkort",
       "popOut": "In een nieuw venster openen",
       "refresh": "Vernieuwen",
       "openOwningScreen": "Openen op eigen scherm"
@@ -316,7 +311,10 @@
     "loading": {
       "slaDashboard": "SLA-dashboard laden…"
     },
-    "selfOnly": "Alleen uw eigen werk wordt weergegeven. Om het hele team te zien, hebt u toestemming nodig om alle urenstaten te lezen.",
+    "rosterScope": {
+      "self": "Alleen uw eigen werk wordt weergegeven. Voor de uren van andere personen hebt u de rechten voor goedkeuring van urenstaten nodig.",
+      "managed": "Uw eigen werk en dat van de personen die u beheert wordt weergegeven, niet dat van iedereen."
+    },
     "spendByBillingProfile": {
       "client": "Klant",
       "pickClient": "Kies een klant",

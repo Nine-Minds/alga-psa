@@ -45,7 +45,7 @@ describe('employee utilization report tenant-scoped query contract', () => {
     const section = employeeUtilizationSection();
 
     expect(section).toContain('SELECT CURRENT_DATE::text AS today');
-    expect(section).toContain('buildEmployeeUtilizationReport(inputRows, reportWindow.rangeDays, rangeEndDate, reportWindow.range, roster.selfOnly)');
+    expect(section).toContain('buildEmployeeUtilizationReport(inputRows, reportWindow.rangeDays, rangeEndDate, reportWindow.range, roster.scope)');
   });
 
   it('restricts the roster to active internal users and windows time entries by calendar day', () => {
@@ -83,6 +83,6 @@ describe('employee utilization report tenant-scoped query contract', () => {
 
   it('delegates utilization math to the pure builder', () => {
     const section = employeeUtilizationSection();
-    expect(section).toContain('return buildEmployeeUtilizationReport(inputRows, reportWindow.rangeDays, rangeEndDate, reportWindow.range, roster.selfOnly);');
+    expect(section).toContain('return buildEmployeeUtilizationReport(inputRows, reportWindow.rangeDays, rangeEndDate, reportWindow.range, roster.scope);');
   });
 });

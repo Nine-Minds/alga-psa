@@ -36,15 +36,10 @@
       "service": "Service-Level",
       "sales": "Vertrieb"
     },
-    "badges": {
-      "planned": "Geplant"
-    },
     "actions": {
       "viewReport": "Bericht anzeigen",
       "openInBilling": "In Abrechnung öffnen",
       "openReport": "Bericht öffnen",
-      "requiresTier": "Erfordert {{tier}}",
-      "comingSoon": "Demnächst",
       "popOut": "In neuem Fenster öffnen",
       "refresh": "Aktualisieren",
       "openOwningScreen": "Auf eigener Seite öffnen"
@@ -316,7 +311,10 @@
     "loading": {
       "slaDashboard": "SLA-Dashboard wird geladen…"
     },
-    "selfOnly": "Es wird nur Ihre eigene Arbeit angezeigt. Für das gesamte Team ist die Berechtigung zum Lesen aller Zeiterfassungen nötig.",
+    "rosterScope": {
+      "self": "Es wird nur Ihre eigene Arbeit angezeigt. Für die Stunden anderer Personen ist die Berechtigung zur Genehmigung von Stundenzetteln nötig.",
+      "managed": "Es wird Ihre eigene Arbeit und die der von Ihnen geführten Personen angezeigt, nicht die aller."
+    },
     "spendByBillingProfile": {
       "client": "Kunde",
       "pickClient": "Kunden auswählen",

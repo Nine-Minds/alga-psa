@@ -48,9 +48,10 @@ describe('Employee Utilization report wiring', () => {
     expect(view).toContain('report.summary.overallUtilizationPercent === null');
   });
 
-  it('says when the figures cover the caller alone rather than the roster', () => {
-    expect(view).toContain('{report.selfOnly ? (');
-    expect(view).toContain("t('reportsPage.selfOnly'");
+  it('says when the figures cover less than the roster', () => {
+    // Both narrowed cases are marked, not just the self-only one: a manager's team utilization is
+    // not the tenant's either, and the summary above the table is summed over that subset.
+    expect(view).toContain('<RosterScopeNote scope={report.rosterScope} t={t} />');
   });
 
   it('provides a print variant and a CSV of the same payload', () => {

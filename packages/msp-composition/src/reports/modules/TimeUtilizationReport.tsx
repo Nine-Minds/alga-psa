@@ -20,7 +20,7 @@ import {
   type ReportRangeInput,
   type TimeUtilizationReport,
 } from '@alga-psa/reporting/actions/helpdeskReportActions';
-import { BucketList, PrintBarChart, rangeSubtitle, useFormatDay, type OnWindowLoaded , type FormatDayFn, type TranslateFn } from './reportShared';
+import { BucketList, PrintBarChart, rangeSubtitle, RosterScopeNote, useFormatDay, type OnWindowLoaded , type FormatDayFn, type TranslateFn } from './reportShared';
 
 export default function TimeUtilizationView({ range, onWindowLoaded }: { range: ReportRangeInput; onWindowLoaded?: OnWindowLoaded }) {
   const { t } = useTranslation('msp/reports');
@@ -76,13 +76,7 @@ export default function TimeUtilizationView({ range, onWindowLoaded }: { range: 
   return (
     <>
       <div className="space-y-4">
-      {report.selfOnly ? (
-        <p id="reports-self-only" className="rounded-md bg-[rgb(var(--color-border-100))] px-3 py-2 text-xs text-[rgb(var(--color-text-600))]">
-          {t('reportsPage.selfOnly', {
-            defaultValue: 'Showing your own work only. Seeing the whole team needs permission to read all timesheets.',
-          })}
-        </p>
-      ) : null}
+      <RosterScopeNote scope={report.rosterScope} t={t} />
         <div className="grid gap-3 md:grid-cols-5">
           <MetricCard label={t('reportsPage.metrics.totalHours', { defaultValue: 'Total hours' })} value={formatHours(report.summary.totalHours)} />
           <MetricCard label={t('reportsPage.metrics.billableHours', { defaultValue: 'Billable hours' })} value={formatHours(report.summary.billableHours)} />

@@ -69,11 +69,28 @@ export type ReportClientScopeRule =
 /**
  * Whether the report shows a roster of people.
  *
- * `roster-or-self`: the full roster needs `time_sheet:read_all` (the permission timesheet approval already
- * uses); without it the action narrows every per-person query to the caller and flags the payload `selfOnly`
- * so the hub can say so. `none`: the report shows no per-person breakdown.
+ * `roster-or-self`: whose hours the viewer may see follows the rule timesheet approval already applies —
+ * `time_sheet:approve` for the people they manage, widened to everyone by `time_sheet:read_all`, and
+ * otherwise themselves alone. The action narrows every per-person query to that set and echoes which of
+ * the three it was ({@link ReportRosterScope}) so the hub can say whose work the figures cover.
+ * `none`: the report shows no per-person breakdown.
  */
 export type ReportEmployeeScope = 'none' | 'roster-or-self';
+
+/**
+ * Whose rows a `roster-or-self` report actually covered.
+ *
+ * Echoed in the payload because a narrowed report must not read as the whole tenant's: a manager's
+ * "Avg. resolution time" over their own team is a different number from the company's, and only the
+ * server knows which one it just computed.
+ */
+export type ReportRosterScope =
+  /** Everyone in the tenant. */
+  | 'all'
+  /** The viewer and the people they manage. */
+  | 'managed'
+  /** The viewer alone. */
+  | 'self';
 
 export interface ReportCatalogEntry {
   id: ReportId;

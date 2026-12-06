@@ -36,15 +36,10 @@
       "service": "Servicenivåer",
       "sales": "Försäljning"
     },
-    "badges": {
-      "planned": "Planerad"
-    },
     "actions": {
       "viewReport": "Visa rapport",
       "openInBilling": "Öppna i fakturering",
       "openReport": "Öppna rapport",
-      "requiresTier": "Kräver {{tier}}",
-      "comingSoon": "Kommer snart",
       "popOut": "Öppna i nytt fönster",
       "refresh": "Uppdatera",
       "openOwningScreen": "Öppna på egen sida"
@@ -316,7 +311,10 @@
     "loading": {
       "slaDashboard": "Läser in SLA-panelen…"
     },
-    "selfOnly": "Endast ditt eget arbete visas. Att se hela teamet kräver behörighet att läsa alla tidrapporter.",
+    "rosterScope": {
+      "self": "Endast ditt eget arbete visas. För att se andra personers timmar krävs behörighet att godkänna tidrapporter.",
+      "managed": "Ditt eget arbete och arbetet för de personer du ansvarar för visas, inte allas."
+    },
     "spendByBillingProfile": {
       "client": "Kund",
       "pickClient": "Välj en kund",

@@ -220,7 +220,7 @@ describe('resolveRosterScope', () => {
   it('shows the whole roster to a tenant-wide approver (approve + read_all)', async () => {
     holding('time_sheet:approve', 'time_sheet:read_all');
 
-    await expect(resolveRosterScope(user(), knex)).resolves.toEqual({ selfOnly: false, userIds: null });
+    await expect(resolveRosterScope(user(), knex)).resolves.toEqual({ scope: 'all', userIds: null });
     expect(hasPermissionMock).toHaveBeenCalledWith(expect.anything(), 'time_sheet', 'approve', knex);
     expect(hasPermissionMock).toHaveBeenCalledWith(expect.anything(), 'time_sheet', 'read_all', knex);
   });
@@ -231,7 +231,8 @@ describe('resolveRosterScope', () => {
     reportsToIds.mockResolvedValue(['tech-b', 'tech-c']);
 
     const scope = await resolveRosterScope(user(), knex);
-    expect(scope.selfOnly).toBe(false);
+    // Narrower than the tenant and wider than the caller, which the pane has to mark as such.
+    expect(scope.scope).toBe('managed');
     expect([...(scope.userIds ?? [])].sort()).toEqual(['tech-a', 'tech-b', 'tech-c', 'user-1']);
   });
 
@@ -239,7 +240,7 @@ describe('resolveRosterScope', () => {
     holding('time_sheet:approve');
 
     await expect(resolveRosterScope(user(), knex)).resolves.toEqual({
-      selfOnly: true,
+      scope: 'self',
       userIds: ['user-1'],
     });
   });
@@ -251,7 +252,7 @@ describe('resolveRosterScope', () => {
     holding('time_sheet:read_all', 'reports:read');
 
     await expect(resolveRosterScope(user(), knex)).resolves.toEqual({
-      selfOnly: true,
+      scope: 'self',
       userIds: ['user-1'],
     });
     // No point asking the roster tables: the caller is not an approver of anyone.

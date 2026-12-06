@@ -4,6 +4,7 @@ import { withAuth } from '@alga-psa/auth';
 import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
 import { clientScopedTenantDb } from '../lib/reports/clientScope';
 import { assertReportAccess, resolveRosterScope, type RosterScope } from '../catalog/assertReportAccess';
+import type { ReportRosterScope } from '../catalog/reportCatalog';
 import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import {
@@ -101,12 +102,17 @@ export interface EmailChannelHealthReport extends ReportRangeEcho {
   }>;
 }
 
-/** Set when the caller may not see anyone else's time, so the figures cover only their own work. */
-export interface SelfOnlyEcho {
-  selfOnly: boolean;
+/**
+ * Whose work the figures cover, when the caller may not see everyone's time.
+ *
+ * Echoed so the hub can mark a narrowed report as narrowed. `managed` matters as much as `self`: a
+ * manager's team throughput is not the tenant's, and an unmarked summary would read as if it were.
+ */
+export interface RosterScopeEcho {
+  rosterScope: ReportRosterScope;
 }
 
-export interface TimeUtilizationReport extends ReportRangeEcho, SelfOnlyEcho {
+export interface TimeUtilizationReport extends ReportRangeEcho, RosterScopeEcho {
   summary: {
     totalHours: number;
     billableHours: number;
@@ -125,7 +131,7 @@ export interface TimeUtilizationReport extends ReportRangeEcho, SelfOnlyEcho {
   byWorkType: ReportBucket[];
 }
 
-export interface TeamPerformanceReport extends ReportRangeEcho, SelfOnlyEcho {
+export interface TeamPerformanceReport extends ReportRangeEcho, RosterScopeEcho {
   summary: {
     createdTickets: number;
     closedTickets: number;
@@ -370,7 +376,7 @@ export const getTimeUtilizationReport = withAuth(
       return {
         rangeDays: reportWindow.rangeDays,
         range: reportWindow.range,
-        selfOnly: roster.selfOnly,
+        rosterScope: roster.scope,
         summary: {
           totalHours,
           billableHours,
@@ -506,7 +512,7 @@ export const getTeamPerformanceReport = withAuth(
       return {
         rangeDays: reportWindow.rangeDays,
         range: reportWindow.range,
-        selfOnly: roster.selfOnly,
+        rosterScope: roster.scope,
         summary: {
           createdTickets: toCount((summaryRow as any)?.created_tickets),
           closedTickets: toCount((summaryRow as any)?.closed_tickets),
@@ -851,7 +857,7 @@ export const getEmployeeUtilizationReport = withAuth(
       const rangeEndDate = reportWindow.range
         ? reportWindow.range.to
         : String((todayRow as any)?.today ?? '').slice(0, 10);
-      return buildEmployeeUtilizationReport(inputRows, reportWindow.rangeDays, rangeEndDate, reportWindow.range, roster.selfOnly);
+      return buildEmployeeUtilizationReport(inputRows, reportWindow.rangeDays, rangeEndDate, reportWindow.range, roster.scope);
     } catch (error) {
       const expected = reportingActionErrorFrom(error);
       if (expected) return expected;

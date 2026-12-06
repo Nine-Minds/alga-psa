@@ -96,7 +96,7 @@ describe('report CSV builders', () => {
   it('time utilization: per-person hours and both splits', () => {
     const report: TimeUtilizationReport = {
       ...window30,
-      selfOnly: false,
+      rosterScope: 'all',
       summary: { totalHours: 40, billableHours: 32, nonBillableHours: 8, billablePercent: 80, entries: 21 },
       byUser: [{ userId: 'u1', name: 'Grace Hopper', totalHours: 40, billableHours: 32, entries: 21 }],
       byService: [{ label: 'Managed IT', count: 32 }],
@@ -113,7 +113,7 @@ describe('report CSV builders', () => {
   it('team performance: the per-assignee table, with a blank where there is no average', () => {
     const report: TeamPerformanceReport = {
       ...window30,
-      selfOnly: false,
+      rosterScope: 'all',
       summary: {
         createdTickets: 10,
         closedTickets: 7,
@@ -140,7 +140,7 @@ describe('report CSV builders', () => {
     const report: EmployeeUtilizationReport = {
       rangeDays: 30,
       range: null,
-      selfOnly: true,
+      rosterScope: 'self',
       summary: {
         activeUsers: 1,
         usersWithoutCapacity: 1,

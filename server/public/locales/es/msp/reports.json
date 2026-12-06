@@ -36,15 +36,10 @@
       "service": "Niveles de servicio",
       "sales": "Ventas"
     },
-    "badges": {
-      "planned": "Planificado"
-    },
     "actions": {
       "viewReport": "Ver informe",
       "openInBilling": "Abrir en facturación",
       "openReport": "Abrir informe",
-      "requiresTier": "Requiere {{tier}}",
-      "comingSoon": "Próximamente",
       "popOut": "Abrir en una ventana nueva",
       "refresh": "Actualizar",
       "openOwningScreen": "Abrir en su propia pantalla"
@@ -316,7 +311,10 @@
     "loading": {
       "slaDashboard": "Cargando el panel de SLA…"
     },
-    "selfOnly": "Se muestra únicamente su propio trabajo. Para ver todo el equipo se necesita permiso para leer todas las hojas de horas.",
+    "rosterScope": {
+      "self": "Se muestra únicamente su propio trabajo. Para ver las horas de otras personas se necesita permiso de aprobación de hojas de horas.",
+      "managed": "Se muestra su propio trabajo y el de las personas que usted gestiona, no el de todos."
+    },
     "spendByBillingProfile": {
       "client": "Cliente",
       "pickClient": "Elija un cliente",

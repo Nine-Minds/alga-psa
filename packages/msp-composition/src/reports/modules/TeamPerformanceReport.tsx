@@ -19,7 +19,7 @@ import {
   type ReportRangeInput,
   type TeamPerformanceReport,
 } from '@alga-psa/reporting/actions/helpdeskReportActions';
-import { BucketList, formatHoursDuration, PrintBarChart, rangeSubtitle, useFormatDay, type OnWindowLoaded , type FormatDayFn, type TranslateFn } from './reportShared';
+import { BucketList, formatHoursDuration, PrintBarChart, rangeSubtitle, RosterScopeNote, useFormatDay, type OnWindowLoaded , type FormatDayFn, type TranslateFn } from './reportShared';
 
 export default function TeamPerformanceView({ range, onWindowLoaded }: { range: ReportRangeInput; onWindowLoaded?: OnWindowLoaded }) {
   const { t } = useTranslation('msp/reports');
@@ -73,13 +73,7 @@ export default function TeamPerformanceView({ range, onWindowLoaded }: { range: 
   return (
     <>
       <div className="space-y-4">
-      {report.selfOnly ? (
-        <p id="reports-self-only" className="rounded-md bg-[rgb(var(--color-border-100))] px-3 py-2 text-xs text-[rgb(var(--color-text-600))]">
-          {t('reportsPage.selfOnly', {
-            defaultValue: 'Showing your own work only. Seeing the whole team needs permission to read all timesheets.',
-          })}
-        </p>
-      ) : null}
+      <RosterScopeNote scope={report.rosterScope} t={t} />
         <div className="grid gap-3 md:grid-cols-5">
           <MetricCard label={t('reportsPage.metrics.created', { defaultValue: 'Created' })} value={report.summary.createdTickets} />
           <MetricCard label={t('reportsPage.metrics.closed', { defaultValue: 'Closed' })} value={report.summary.closedTickets} />
