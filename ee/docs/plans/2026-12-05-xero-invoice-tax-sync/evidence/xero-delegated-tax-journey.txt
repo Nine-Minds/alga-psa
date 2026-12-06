@@ -1,0 +1,28 @@
+
+ RUN  v4.1.12 /home/alga/alga-psa/server
+      Running tests with seed "1796533644586"
+
+Environment file path: /home/alga/alga-psa/.env.localtest
+Environment file path: /home/alga/alga-psa/.env.localtest
+Warning: A vi.mock("next-auth/next") call in "/home/alga/alga-psa/server/test-utils/testMocks.ts" is not at the top level of the module. Although it appears nested, it will be hoisted and executed before any tests run. Move it to the top level to reflect its actual execution order. This will become an error in a future version.
+See: https://vitest.dev/guide/mocking/modules#how-it-works
+Warning: A vi.mock("@/app/api/auth/[...nextauth]/options") call in "/home/alga/alga-psa/server/test-utils/testMocks.ts" is not at the top level of the module. Although it appears nested, it will be hoisted and executed before any tests run. Move it to the top level to reflect its actual execution order. This will become an error in a future version.
+See: https://vitest.dev/guide/mocking/modules#how-it-works
+Warning: A vi.mock("next/cache") call in "/home/alga/alga-psa/server/test-utils/testMocks.ts" is not at the top level of the module. Although it appears nested, it will be hoisted and executed before any tests run. Move it to the top level to reflect its actual execution order. This will become an error in a future version.
+See: https://vitest.dev/guide/mocking/modules#how-it-works
+[algasim] xero vendor surface listening {"port":45647}
+[algasim] control API listening {"port":39825}
+ ✓ |node| src/test/integration/accounting/xeroDelegatedTaxSync.integration.test.ts (7 tests) 33884ms 196 MB heap used
+     ✓ T002/T003: a scheduled cycle exports a ready delegated draft with mapped TaxType and imports nonzero tax  4105ms 198 MB heap used
+     ✓ T002: auto-sync off does not enqueue a delegated draft  3756ms 195 MB heap used
+     ✓ T004: explicit non-taxable stays zero and unresolved intended-taxable fails without export/import  4533ms 196 MB heap used
+     ✓ T004b: the generated/non-manual path persists delegated tax intent and fails without a mapping  3937ms 193 MB heap used
+     ✓ T005: a later tax-only Xero edit imports exactly once across overlapping polls  4162ms 194 MB heap used
+     ✓ T006: a material Xero edit stays drift and leaves Alga amounts intact  4650ms 208 MB heap used
+     ✓ T008: re-export updates the same Xero draft with line identity, no duplicate  3816ms 196 MB heap used
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  05:07:41
+   Duration  51.20s (transform 12.23s, setup 195ms, import 16.90s, tests 33.88s, environment 0ms)
+

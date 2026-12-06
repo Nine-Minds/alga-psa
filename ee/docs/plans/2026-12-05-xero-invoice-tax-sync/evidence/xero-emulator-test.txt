@@ -5,33 +5,33 @@
 
  RUN  v4.1.12 /home/alga/alga-psa/packages/emulators/xero
 
-[algasim] xero vendor surface listening {"port":46127}
-[algasim] control API listening {"port":39083}
-[algasim] xero vendor surface listening {"port":39011}
-[algasim] control API listening {"port":33035}
-[algasim] xero vendor surface listening {"port":41563}
-[algasim] xero vendor surface listening {"port":41367}
-[algasim] control API listening {"port":32973}
-[algasim] control API listening {"port":41217}
-[algasim] xero vendor surface listening {"port":38715}
-[algasim] control API listening {"port":45985}
-[algasim] xero vendor surface listening {"port":45083}
-[algasim] control API listening {"port":43525}
-[algasim] xero vendor surface listening {"port":36415}
-[algasim] control API listening {"port":41471}
-[algasim] xero vendor surface listening {"port":37519}
-[algasim] control API listening {"port":44617}
-[algasim] xero vendor surface listening {"port":35441}
-[algasim] control API listening {"port":40201}
-[algasim] xero vendor surface listening {"port":33391}
-[algasim] control API listening {"port":34301}
-[algasim] xero vendor surface listening {"port":37057}
-[algasim] control API listening {"port":33839}
-[algasim] xero vendor surface listening {"port":38193}
-[algasim] control API listening {"port":43431}
+[algasim] xero vendor surface listening {"port":36875}
+[algasim] control API listening {"port":35223}
+[algasim] xero vendor surface listening {"port":44951}
+[algasim] xero vendor surface listening {"port":42657}
+[algasim] control API listening {"port":43165}
+[algasim] control API listening {"port":35409}
+[algasim] xero vendor surface listening {"port":34615}
+[algasim] control API listening {"port":36447}
+[algasim] xero vendor surface listening {"port":34679}
+[algasim] control API listening {"port":39763}
+[algasim] xero vendor surface listening {"port":41159}
+[algasim] control API listening {"port":46129}
+[algasim] xero vendor surface listening {"port":45411}
+[algasim] control API listening {"port":33903}
+[algasim] xero vendor surface listening {"port":43221}
+[algasim] control API listening {"port":37337}
+[algasim] xero vendor surface listening {"port":43831}
+[algasim] control API listening {"port":41931}
+[algasim] xero vendor surface listening {"port":34999}
+[algasim] control API listening {"port":36937}
+[algasim] xero vendor surface listening {"port":38385}
+[algasim] control API listening {"port":37021}
+[algasim] xero vendor surface listening {"port":44191}
+[algasim] control API listening {"port":33033}
 
  Test Files  5 passed (5)
       Tests  32 passed (32)
-   Start at  23:40:59
-   Duration  2.24s (transform 1.31s, setup 0ms, import 3.83s, tests 1.10s, environment 1ms)
+   Start at  00:04:54
+   Duration  2.33s (transform 1.41s, setup 0ms, import 3.88s, tests 1.12s, environment 1ms)
 

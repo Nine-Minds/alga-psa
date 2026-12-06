@@ -676,6 +676,28 @@ export async function resolveTaxRegionCodeForRate(
   return (rate?.region_code as string | null) ?? null;
 }
 
+export type GeneratedChargeTaxTreatment = 'taxable' | 'non_taxable';
+
+/**
+ * Derive the durable per-line tax intent for a generated (non-manual) charge.
+ *
+ * On an invoice that delegates tax to the accounting system, a line whose
+ * service has no internal rate is still intended taxable: the provider
+ * calculates it from its realm-scoped mapping. Marking it taxable (rather than
+ * inferring exemption from the missing rate) makes an unresolved mapping fail
+ * loudly at export instead of silently sending NoTax. Discounts/credits and
+ * internally-taxed lines keep their existing decision.
+ */
+export function deriveGeneratedChargeTaxTreatment(params: {
+  invoiceDelegatesTax: boolean;
+  isTaxable?: boolean | null;
+  isDiscount?: boolean | null;
+}): GeneratedChargeTaxTreatment {
+  if (params.isDiscount) return 'non_taxable';
+  if (params.invoiceDelegatesTax) return 'taxable';
+  return params.isTaxable === true ? 'taxable' : 'non_taxable';
+}
+
 export function calculateNetAmount(
   requestItem: NetAmountItem,
   currentSubtotal: number,
@@ -1481,6 +1503,7 @@ export async function persistManualInvoiceCharges(
       is_manual: true,
       is_discount: true,
       is_taxable: false, // Discounts are never taxable
+      tax_treatment: 'non_taxable',
       discount_type: requestItem.discount_type || 'fixed',
       discount_percentage: requestItem.discount_type === 'percentage' ? requestItem.discount_percentage : undefined,
       applies_to_item_id: applicableItemId,
@@ -1536,6 +1559,20 @@ async function persistFixedInvoiceCharges(
 ): Promise<number> {
   let fixedSubtotal = 0;
   const now = Temporal.Now.instant().toString();
+  // Mirror the manual-path delegated-tax derivation for generated fixed lines.
+  const fixedInvoiceTaxSourceRow = await tenantScopedTable(tx, tenant, 'invoices')
+    .where({ invoice_id: invoiceId, tenant })
+    .first('tax_source');
+  const fixedInvoiceDelegatesTax =
+    fixedInvoiceTaxSourceRow?.tax_source === 'pending_external' ||
+    fixedInvoiceTaxSourceRow?.tax_source === 'external';
+  const fixedClientTaxRegion = (client?.region_code ?? client?.tax_region ?? null) as string | null;
+  const fixedTaxTreatmentFor = (charge: IFixedPriceCharge) =>
+    deriveGeneratedChargeTaxTreatment({
+      invoiceDelegatesTax: fixedInvoiceDelegatesTax,
+      isTaxable: charge.is_taxable,
+      isDiscount: (charge as { is_discount?: boolean | null }).is_discount,
+    });
   const isRecurringFixedCharge = (charge: IFixedPriceCharge) =>
     Boolean(
       charge.client_contract_line_id &&
@@ -1665,12 +1702,13 @@ async function persistFixedInvoiceCharges(
         unit_price: charge.rate, // The custom rate
         net_amount: netAmount,
         tax_amount: charge.tax_amount || 0, // Use tax from charge if available
-        tax_region: charge.ticket_fixed_fee_id ? charge.tax_region : client.tax_region,
+        tax_region: charge.tax_region ?? fixedClientTaxRegion,
         tax_rate: charge.tax_rate || 0, // Use rate from charge if available
         total_price: netAmount + (charge.tax_amount || 0),
         is_manual: false,
         is_discount: false,
-        is_taxable: charge.is_taxable,
+        is_taxable: fixedInvoiceDelegatesTax ? true : charge.is_taxable,
+        tax_treatment: fixedTaxTreatmentFor(charge),
         discount_type: undefined,
         discount_percentage: undefined,
         applies_to_item_id: null,
@@ -1879,11 +1917,16 @@ async function persistFixedInvoiceCharges(
       net_amount: planNetTotal,
       tax_amount: planTaxTotal,
       total_price: planNetTotal + planTaxTotal,
-      tax_region: planTaxRegion ?? client.tax_region ?? null,
+      tax_region: planTaxRegion ?? fixedClientTaxRegion,
       tax_rate: aggregatedTaxRate,
       is_manual: false,
       is_discount: false,
-      is_taxable: planIsTaxable,
+      is_taxable: fixedInvoiceDelegatesTax ? true : planIsTaxable,
+      tax_treatment: deriveGeneratedChargeTaxTreatment({
+        invoiceDelegatesTax: fixedInvoiceDelegatesTax,
+        isTaxable: planIsTaxable,
+        isDiscount: false,
+      }),
       client_contract_id: planEntry.consolidatedItem.client_contract_id ?? null,
       location_id: planLocationId,
       billing_profile_id: planBillingProfileId,
@@ -2146,6 +2189,22 @@ export async function persistInvoiceCharges(
   let otherSubtotal = 0;
   const now = Temporal.Now.instant().toString();
 
+  // Generated recurring/service charges need the same durable tax intent as
+  // manual lines, or a delegated null-rate line silently exports as NoTax.
+  const invoiceTaxSourceRow = await tenantScopedTable(tx, tenant, 'invoices')
+    .where({ invoice_id: invoiceId, tenant })
+    .first('tax_source');
+  const invoiceDelegatesTax =
+    invoiceTaxSourceRow?.tax_source === 'pending_external' ||
+    invoiceTaxSourceRow?.tax_source === 'external';
+  const clientTaxRegion = (client?.region_code ?? client?.tax_region ?? null) as string | null;
+  const taxTreatmentFor = (charge: IBillingCharge & { is_discount?: boolean | null }) =>
+    deriveGeneratedChargeTaxTreatment({
+      invoiceDelegatesTax,
+      isTaxable: charge.is_taxable,
+      isDiscount: charge.is_discount,
+    });
+
   // Snapshot the resolved unit onto every generated charge (catalog first,
   // usage config second — D4). Charges the engine already resolved (bucket
   // overage) keep their unit. Batched reads avoid one catalog query per line.
@@ -2244,12 +2303,13 @@ export async function persistInvoiceCharges(
       unit_price: charge.rate ?? 0,
       net_amount: netAmount,
       tax_amount: charge.tax_amount || 0,
-      tax_region: charge.tax_region || client.tax_region, // Use charge region or default
+      tax_region: charge.tax_region ?? clientTaxRegion, // Use charge region or client default
       tax_rate: charge.tax_rate || 0,
       total_price: netAmount + (charge.tax_amount || 0), // Will be updated by tax calculation
       is_manual: false,
       is_discount: false,
-      is_taxable: charge.is_taxable ?? false,
+      is_taxable: invoiceDelegatesTax ? true : (charge.is_taxable ?? false),
+      tax_treatment: taxTreatmentFor(charge),
       discount_type: undefined,
       discount_percentage: undefined,
       applies_to_item_id: null,

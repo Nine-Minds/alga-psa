@@ -200,7 +200,7 @@ async function applyTaxOnlyRefresh(
     return false;
   }
 
-  const refreshed = await knex.transaction(async (trx) => {
+  const runRefresh = async (trx: Knex.Transaction): Promise<boolean> => {
     const invoice = await tenantDb(trx, deps.tenantId).table('invoices')
       .where({ invoice_id: mapping.alga_entity_id })
       .forUpdate()
@@ -271,7 +271,15 @@ async function applyTaxOnlyRefresh(
     });
 
     return true;
-  });
+  };
+
+  // Reuse a caller-owned transaction (test harness / nested unit of work)
+  // instead of starting a second one; otherwise own a short transaction.
+  const maybeTrx = knex as unknown as { commit?: unknown; rollback?: unknown };
+  const refreshed =
+    typeof maybeTrx.commit === 'function' && typeof maybeTrx.rollback === 'function'
+      ? await runRefresh(knex as unknown as Knex.Transaction)
+      : await knex.transaction(runRefresh);
 
   if (!refreshed) {
     return false;

@@ -135,6 +135,11 @@ export function wire(router: Router, core: XeroEmulatorCore, _env: HostEnv): voi
     res.json({ Invoices: [core.getInvoice(String(res.locals.xeroTenantId), String(req.params.invoiceId))] });
   });
 
+  // The real client's change poll fetches all three feeds; an export-only
+  // journey needs the empty collections to complete a cycle.
+  api.get('/Payments', (_req, res) => res.json({ Payments: [] }));
+  api.get('/CreditNotes', (_req, res) => res.json({ CreditNotes: [] }));
+
   api.get('/Contacts', (req, res) => {
     const where = req.query.where === undefined ? undefined : String(req.query.where);
     res.json({ Contacts: core.queryContacts(String(res.locals.xeroTenantId), where) });

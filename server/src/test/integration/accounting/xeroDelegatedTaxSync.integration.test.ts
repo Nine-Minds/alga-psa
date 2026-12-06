@@ -1,0 +1,629 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { v4 as uuidv4 } from 'uuid';
+import { EmulatorHost } from '@alga-psa/emulator-host';
+import xeroEmulator from '@alga-psa/emulator-xero';
+import { XeroAdapter } from '@alga-psa/billing/services';
+import { runAccountingSyncCycle } from '@alga-psa/billing/services';
+import {
+  enqueueEligibleTaxPendingDraftExports,
+  enqueueInvoiceAutoExport,
+} from '../../../../../packages/billing/src/services/accountingSync/syncProducers';
+import { updateAccountingSyncSettings } from '../../../../../packages/billing/src/services/accountingSync/accountingSyncSettings';
+import { persistInvoiceCharges } from '../../../../../packages/billing/src/services/invoiceService';
+
+// This suite owns a disposable database on the workspace Postgres so it never
+// touches the application `server` DB. Env must be set before dbConfig loads.
+const databaseName = `xero_tax_gate_${process.pid}`;
+if (!process.env.CI) {
+  // The workspace `.env.localtest` points at a stale host/port. Override it to
+  // the workspace Postgres, but let a developer pick another port explicitly.
+  const secretsDir = path.resolve(process.cwd(), '..', 'secrets');
+  const port = process.env.XERO_TAX_TEST_DB_PORT || '5432';
+  process.env.TEST_DB_NAME = databaseName;
+  process.env.DB_HOST = '127.0.0.1';
+  process.env.DB_PORT = port;
+  process.env.TEST_DB_PORT = port;
+  process.env.DB_USER_ADMIN = 'postgres';
+  process.env.DB_USER_SERVER = 'app_user';
+  process.env.DB_PASSWORD_ADMIN = fs.readFileSync(path.join(secretsDir, 'postgres_password'), 'utf8').trim();
+  process.env.DB_PASSWORD_SERVER = fs.readFileSync(path.join(secretsDir, 'db_password_server'), 'utf8').trim();
+}
+process.env.EDITION = 'ee';
+process.env.NEXT_PUBLIC_EDITION = 'enterprise';
+
+const TENANT_SECRET = (tenantId: string) => `TENANT_${tenantId}_xero_credentials`;
+const REALM = 'xero-conn-tax-gate';
+const REGION = 'US-CA';
+const UNMAPPED_REGION = 'US-NY';
+const XERO_CLIENT_ID = 'xero-tax-gate-app';
+const XERO_CLIENT_SECRET = 'xero-tax-gate-secret';
+const SCOPE = 'offline_access accounting.invoices accounting.contacts accounting.settings.read';
+
+const { TestContext } = await import('../../../../test-utils/testContext');
+const { createMockUser, mockGetCurrentUser, setupCommonMocks } = await import('../../../../test-utils/testMocks');
+const { createTestService } = await import('../../../../test-utils/billingTestHelpers');
+
+const helpers = TestContext.createHelpers();
+const HOOK_TIMEOUT = 240_000;
+
+let host: EmulatorHost;
+let base: string;
+let control: string;
+let xeroTenantId: string;
+let contactId: string;
+let xeroAccessToken: string;
+let xeroRefreshToken: string;
+let ctx: InstanceType<typeof TestContext>;
+
+async function controlPost(pathname: string, body?: unknown): Promise<any> {
+  const response = await fetch(`${control}${pathname}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body ?? {}),
+  });
+  return response.json();
+}
+
+async function controlState(name: string): Promise<any> {
+  return (await (await fetch(`${control}/control/xero/state/${name}`)).json()).result;
+}
+
+async function mintToken(): Promise<{ accessToken: string; refreshToken: string }> {
+  const authorize = new URL(`${base}/identity/connect/authorize`);
+  authorize.search = new URLSearchParams({
+    response_type: 'code',
+    client_id: XERO_CLIENT_ID,
+    redirect_uri: 'http://localhost/callback',
+    scope: SCOPE,
+  }).toString();
+  const redirect = await fetch(authorize, { redirect: 'manual' });
+  const code = new URL(redirect.headers.get('location')!).searchParams.get('code')!;
+  const response = await fetch(`${base}/connect/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: 'http://localhost/callback',
+      client_id: XERO_CLIENT_ID,
+      client_secret: XERO_CLIENT_SECRET,
+    }),
+  });
+  const tokens = await response.json();
+  return { accessToken: tokens.access_token, refreshToken: tokens.refresh_token };
+}
+
+function publishXeroConnection(tenantId: string, accessToken: string, refreshToken: string): void {
+  process.env[TENANT_SECRET(tenantId)] = JSON.stringify({
+    [REALM]: {
+      connectionId: REALM,
+      xeroTenantId,
+      tenantName: 'Tax Gate Org',
+      accessToken,
+      refreshToken,
+      accessTokenExpiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      refreshTokenExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      scope: SCOPE,
+    },
+  });
+}
+
+async function seedMappings(serviceId: string, region: string | null): Promise<void> {
+  const now = new Date().toISOString();
+  const rows: Array<Record<string, unknown>> = [
+    {
+      id: uuidv4(),
+      tenant: ctx.tenantId,
+      integration_type: 'xero',
+      alga_entity_type: 'service',
+      alga_entity_id: serviceId,
+      external_entity_id: 'CONSULT',
+      external_realm_id: REALM,
+      metadata: { xeroTargetKind: 'item' },
+      sync_status: 'synced',
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: uuidv4(),
+      tenant: ctx.tenantId,
+      integration_type: 'xero',
+      alga_entity_type: 'client',
+      alga_entity_id: ctx.clientId,
+      external_entity_id: contactId,
+      external_realm_id: REALM,
+      sync_status: 'synced',
+      created_at: now,
+      updated_at: now,
+    },
+  ];
+  if (region) {
+    rows.push({
+      id: uuidv4(),
+      tenant: ctx.tenantId,
+      integration_type: 'xero',
+      alga_entity_type: 'tax_code',
+      alga_entity_id: region,
+      external_entity_id: 'OUTPUT',
+      external_realm_id: REALM,
+      sync_status: 'synced',
+      created_at: now,
+      updated_at: now,
+    });
+  }
+  await ctx.db('tenant_external_entity_mappings').insert(rows).onConflict().ignore();
+}
+
+interface SeedInvoiceOptions {
+  taxTreatment: 'taxable' | 'non_taxable' | null;
+  region?: string | null;
+  clientRegion?: string | null;
+  isTaxable?: boolean;
+  taxAmount?: number;
+  mapRegion?: boolean;
+  updatedAt?: string;
+}
+
+async function seedDelegatedInvoice(options: SeedInvoiceOptions): Promise<{
+  invoiceId: string;
+  invoiceNumber: string;
+  serviceId: string;
+  chargeId: string;
+}> {
+  const now = new Date().toISOString();
+  const clientRegion = options.clientRegion === undefined ? REGION : options.clientRegion;
+  await ctx.db('clients').where({ client_id: ctx.clientId }).update({
+    region_code: clientRegion,
+    is_tax_exempt: false,
+    updated_at: now,
+  });
+
+  const serviceId = await createTestService(ctx, {
+    service_name: `Delegated service ${uuidv4().slice(0, 6)}`,
+    billing_method: 'fixed',
+    default_rate: 5000,
+    unit_of_measure: 'unit',
+  });
+  // createTestService must leave an unconfigured internal rate for this journey.
+  await ctx.db('service_catalog').where({ service_id: serviceId }).update({ tax_rate_id: null });
+
+  const taxRegion = options.region === undefined ? null : options.region;
+  await seedMappings(serviceId, options.mapRegion === false ? null : REGION);
+
+  const invoiceId = uuidv4();
+  const invoiceNumber = `INV-${uuidv4().slice(0, 8)}`;
+  const chargeId = uuidv4();
+  await ctx.db('invoices').insert({
+    invoice_id: invoiceId,
+    tenant: ctx.tenantId,
+    client_id: ctx.clientId,
+    invoice_number: invoiceNumber,
+    invoice_date: now,
+    due_date: now,
+    subtotal: 5000,
+    tax: 0,
+    total_amount: 5000,
+    currency_code: 'USD',
+    status: 'draft',
+    tax_source: 'pending_external',
+    is_manual: false,
+    created_at: now,
+    updated_at: options.updatedAt ?? new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+  });
+  await ctx.db('invoice_charges').insert({
+    item_id: chargeId,
+    tenant: ctx.tenantId,
+    invoice_id: invoiceId,
+    service_id: serviceId,
+    description: 'Delegated taxable line',
+    quantity: 1,
+    unit_price: 5000,
+    net_amount: 5000,
+    tax_amount: options.taxAmount ?? 0,
+    total_price: 5000 + (options.taxAmount ?? 0),
+    tax_region: taxRegion,
+    is_manual: false,
+    is_discount: false,
+    is_taxable: options.isTaxable ?? false,
+    tax_treatment: options.taxTreatment,
+    created_at: now,
+    updated_at: now,
+  });
+
+  return { invoiceId, invoiceNumber, serviceId, chargeId };
+}
+
+async function runCycle(): Promise<void> {
+  await runAccountingSyncCycle({
+    knex: ctx.db,
+    tenantId: ctx.tenantId,
+    adapterType: 'xero',
+    targetRealm: REALM,
+    adapter: new XeroAdapter(),
+    refreshTokenExpiresAt: null,
+  });
+}
+
+async function emulatorInvoiceByNumber(invoiceNumber: string): Promise<any | undefined> {
+  const invoices = await controlState('invoices');
+  return invoices.find(
+    (invoice: any) => invoice.xeroTenantId === xeroTenantId && invoice.InvoiceNumber === invoiceNumber,
+  );
+}
+
+beforeAll(async () => {
+  host = new EmulatorHost({ emulators: [xeroEmulator], controlPort: 0, ports: { xero: 0 } });
+  const started = await host.start();
+  base = `http://127.0.0.1:${started.ports.xero}`;
+  control = `http://127.0.0.1:${started.controlPort}`;
+
+  process.env.XERO_CLIENT_ID = XERO_CLIENT_ID;
+  process.env.XERO_CLIENT_SECRET = XERO_CLIENT_SECRET;
+  process.env.XERO_OAUTH_TOKEN_URL = `${base}/connect/token`;
+  process.env.XERO_API_BASE_URL = `${base}/api.xro/2.0`;
+  process.env.XERO_CONNECTIONS_URL = `${base}/connections`;
+  process.env.XERO_REVOCATION_URL = `${base}/connect/revocation`;
+
+  expect((await controlPost('/control/xero/seed/application', {
+    type: 'confidential',
+    clientId: XERO_CLIENT_ID,
+    clientSecret: XERO_CLIENT_SECRET,
+    redirectUris: ['http://localhost/callback'],
+  })).ok).toBe(true);
+  const org = (await controlPost('/control/xero/seed/organisation', { tenantName: 'Tax Gate Org' })).result;
+  xeroTenantId = org.tenantId;
+  expect((await controlPost('/control/xero/actions/set-connections', {
+    clientId: XERO_CLIENT_ID,
+    xeroTenantIds: [xeroTenantId],
+  })).ok).toBe(true);
+  ctx = await helpers.beforeAll({
+    cleanupTables: [
+      'accounting_export_errors',
+      'accounting_export_lines',
+      'accounting_export_batches',
+      'accounting_sync_operations',
+      'accounting_sync_cycles',
+      'external_tax_imports',
+      'tenant_external_entity_mappings',
+      'invoice_charges',
+      'invoices',
+      'service_catalog',
+    ],
+  });
+
+  const tokens = await mintToken();
+  xeroAccessToken = tokens.accessToken;
+  xeroRefreshToken = tokens.refreshToken;
+  publishXeroConnection(ctx.tenantId, xeroAccessToken, xeroRefreshToken);
+
+  const createdContact = await fetch(`${base}/api.xro/2.0/Contacts`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${xeroAccessToken}`,
+      'xero-tenant-id': xeroTenantId,
+    },
+    body: JSON.stringify({ Contacts: [{ Name: 'Tax Gate Client' }] }),
+  });
+  expect(createdContact.status).toBe(200);
+  contactId = (await createdContact.json()).Contacts[0].ContactID;
+}, HOOK_TIMEOUT);
+
+afterAll(async () => {
+  await host?.stop();
+  await helpers.afterAll();
+}, HOOK_TIMEOUT);
+
+beforeEach(async () => {
+  ctx = await helpers.beforeEach();
+  const financeUser = createMockUser('internal', {
+    user_id: ctx.user.user_id,
+    tenant: ctx.tenantId,
+    roles: [{ role_id: 'finance-admin-role', tenant: ctx.tenantId, role_name: 'Finance Admin', permissions: [] }],
+  });
+  setupCommonMocks({
+    tenantId: ctx.tenantId,
+    userId: financeUser.user_id,
+    user: financeUser,
+    permissionCheck: () => true,
+  });
+  mockGetCurrentUser(financeUser);
+
+  const publishModule = await import('server/src/lib/eventBus/publishers');
+  vi.spyOn(publishModule, 'publishEvent').mockResolvedValue();
+
+  const dbModule = await import('server/src/lib/db');
+  vi.spyOn(dbModule, 'createTenantKnex').mockResolvedValue({ knex: ctx.db, tenant: ctx.tenantId });
+  const algaDbModule = await import('@alga-psa/db');
+  vi.spyOn(algaDbModule, 'createTenantKnex').mockResolvedValue({ knex: ctx.db, tenant: ctx.tenantId });
+
+  publishXeroConnection(ctx.tenantId, xeroAccessToken, xeroRefreshToken);
+  await updateAccountingSyncSettings(ctx.db, ctx.tenantId, { autoSyncEnabled: true, autoSyncStartDate: null });
+}, HOOK_TIMEOUT);
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await helpers.afterEach();
+}, HOOK_TIMEOUT);
+
+describe('Xero delegated-tax invoice lifecycle (emulator over the wire)', () => {
+  it('T002/T003: a scheduled cycle exports a ready delegated draft with mapped TaxType and imports nonzero tax', async () => {
+    const seeded = await seedDelegatedInvoice({ taxTreatment: 'taxable', region: null, isTaxable: false });
+
+    const enqueued = await enqueueEligibleTaxPendingDraftExports(
+      ctx.db, ctx.tenantId, 'xero', REALM, { quietPeriodMs: 0 },
+    );
+    // Second reconciliation overlap must not create a second pending op.
+    await enqueueEligibleTaxPendingDraftExports(
+      ctx.db, ctx.tenantId, 'xero', REALM, { quietPeriodMs: 0 },
+    );
+    expect(enqueued).toBe(1);
+    const pendingOps = await ctx.db('accounting_sync_operations')
+      .where({ tenant: ctx.tenantId, alga_entity_id: seeded.invoiceId, operation: 'export_invoice' });
+    expect(pendingOps).toHaveLength(1);
+
+    await runCycle();
+
+    const invoice = await ctx.db('invoices').where({ invoice_id: seeded.invoiceId }).first();
+    expect(invoice.tax_source).toBe('external');
+    expect(Number(invoice.tax)).toBeGreaterThan(0);
+
+    const mapping = await ctx.db('tenant_external_entity_mappings')
+      .where({ tenant: ctx.tenantId, alga_entity_type: 'invoice', alga_entity_id: seeded.invoiceId })
+      .first();
+    expect(mapping).toBeTruthy();
+    expect(mapping.external_realm_id).toBe(REALM);
+
+    const emulatorInvoice = await emulatorInvoiceByNumber(seeded.invoiceNumber);
+    expect(emulatorInvoice).toBeTruthy();
+    expect(emulatorInvoice.TotalTax).toBeGreaterThan(0);
+
+    const requests = await controlState('received-requests');
+    const post = requests
+      .filter((request: any) => request.method === 'POST' && request.path.includes('/Invoices'))
+      .reverse()
+      .find((request: any) => request.body?.Invoices?.[0]?.InvoiceNumber === seeded.invoiceNumber);
+    expect(post).toBeTruthy();
+    expect(post.body.Invoices[0].LineAmountTypes).toBe('Exclusive');
+    expect(post.body.Invoices[0].LineItems[0].TaxType).toBe('OUTPUT');
+    expect(post.body.Invoices[0].LineItems[0].TaxAmount).toBeUndefined();
+  }, HOOK_TIMEOUT);
+
+  it('T002: auto-sync off does not enqueue a delegated draft', async () => {
+    await updateAccountingSyncSettings(ctx.db, ctx.tenantId, { autoSyncEnabled: false });
+    const seeded = await seedDelegatedInvoice({ taxTreatment: 'taxable', region: null });
+    const enqueued = await enqueueEligibleTaxPendingDraftExports(
+      ctx.db, ctx.tenantId, 'xero', REALM, { quietPeriodMs: 0 },
+    );
+    expect(enqueued).toBe(0);
+    const ops = await ctx.db('accounting_sync_operations').where({ tenant: ctx.tenantId, alga_entity_id: seeded.invoiceId });
+    expect(ops).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+
+  it('T004: explicit non-taxable stays zero and unresolved intended-taxable fails without export/import', async () => {
+    const nonTaxable = await seedDelegatedInvoice({ taxTreatment: 'non_taxable', region: null, isTaxable: false });
+    await enqueueInvoiceAutoExport(ctx.db, ctx.tenantId, nonTaxable.invoiceId);
+    await runCycle();
+    const exportedNonTaxable = await emulatorInvoiceByNumber(nonTaxable.invoiceNumber);
+    expect(exportedNonTaxable).toBeTruthy();
+    expect(exportedNonTaxable.TotalTax).toBe(0);
+    const nonTaxableMapping = await ctx.db('tenant_external_entity_mappings')
+      .where({ tenant: ctx.tenantId, alga_entity_type: 'invoice', alga_entity_id: nonTaxable.invoiceId })
+      .first();
+    expect(nonTaxableMapping).toBeTruthy();
+    const nonTaxableInvoice = await ctx.db('invoices').where({ invoice_id: nonTaxable.invoiceId }).first();
+    expect(Number(nonTaxableInvoice.tax)).toBe(0);
+    expect(nonTaxableInvoice.tax_source).toBe('external');
+
+    const unresolved = await seedDelegatedInvoice({
+      taxTreatment: 'taxable',
+      region: null,
+      clientRegion: UNMAPPED_REGION,
+      isTaxable: false,
+      mapRegion: false,
+    });
+    await enqueueInvoiceAutoExport(ctx.db, ctx.tenantId, unresolved.invoiceId);
+    await runCycle();
+
+    expect(await emulatorInvoiceByNumber(unresolved.invoiceNumber)).toBeUndefined();
+    const unresolvedMapping = await ctx.db('tenant_external_entity_mappings')
+      .where({ tenant: ctx.tenantId, alga_entity_type: 'invoice', alga_entity_id: unresolved.invoiceId })
+      .first();
+    expect(unresolvedMapping).toBeFalsy();
+    const successfulImports = await ctx.db('external_tax_imports')
+      .where({ tenant: ctx.tenantId, invoice_id: unresolved.invoiceId, import_status: 'success' });
+    expect(successfulImports).toHaveLength(0);
+    const op = await ctx.db('accounting_sync_operations')
+      .where({ tenant: ctx.tenantId, alga_entity_id: unresolved.invoiceId })
+      .first();
+    expect(op).toBeTruthy();
+    expect(op.status).not.toBe('done');
+  }, HOOK_TIMEOUT);
+
+  it('T004b: the generated/non-manual path persists delegated tax intent and fails without a mapping', async () => {
+    const now = new Date().toISOString();
+    await ctx.db('clients').where({ client_id: ctx.clientId }).update({
+      region_code: UNMAPPED_REGION,
+      is_tax_exempt: false,
+      updated_at: now,
+    });
+    const serviceId = await createTestService(ctx, {
+      service_name: `Generated delegated ${uuidv4().slice(0, 6)}`,
+      billing_method: 'fixed',
+      default_rate: 5000,
+      unit_of_measure: 'unit',
+    });
+    await ctx.db('service_catalog').where({ service_id: serviceId }).update({ tax_rate_id: null });
+
+    const invoiceId = uuidv4();
+    const invoiceNumber = `INV-${uuidv4().slice(0, 8)}`;
+    await ctx.db('invoices').insert({
+      invoice_id: invoiceId,
+      tenant: ctx.tenantId,
+      client_id: ctx.clientId,
+      invoice_number: invoiceNumber,
+      invoice_date: now,
+      due_date: now,
+      subtotal: 0,
+      tax: 0,
+      total_amount: 0,
+      currency_code: 'USD',
+      status: 'draft',
+      tax_source: 'pending_external',
+      is_manual: false,
+      created_at: now,
+      updated_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+    });
+
+    const clientRow = await ctx.db('clients').where({ client_id: ctx.clientId }).first();
+    const session = {
+      user: {
+        id: ctx.user.user_id,
+        email: ctx.user.email,
+        name: ctx.user.username,
+        username: ctx.user.username,
+        image: null,
+        tenant: ctx.tenantId,
+        user_type: 'internal',
+      },
+      expires: new Date(Date.now() + 86_400_000).toISOString(),
+    };
+    await persistInvoiceCharges(
+      ctx.db,
+      invoiceId,
+      [{
+        type: 'fixed',
+        serviceId,
+        serviceName: 'Generated delegated line',
+        quantity: 1,
+        rate: 5000,
+        total: 5000,
+        tax_amount: 0,
+        tax_rate: 0,
+        is_taxable: false,
+      } as any],
+      clientRow,
+      session as any,
+      ctx.tenantId,
+      { requireRecurringServicePeriodLinkage: false },
+    );
+
+    const persistedCharge = await ctx.db('invoice_charges')
+      .where({ invoice_id: invoiceId })
+      .first();
+    expect(persistedCharge.tax_treatment).toBe('taxable');
+    expect(persistedCharge.is_taxable).toBe(true);
+    expect(persistedCharge.tax_region).toBe(UNMAPPED_REGION);
+    await ctx.db('invoices').where({ invoice_id: invoiceId }).update({ subtotal: 5000, total_amount: 5000 });
+
+    await seedMappings(serviceId, null);
+    await enqueueInvoiceAutoExport(ctx.db, ctx.tenantId, invoiceId);
+    await runCycle();
+
+    expect(await emulatorInvoiceByNumber(invoiceNumber)).toBeUndefined();
+    const successfulImports = await ctx.db('external_tax_imports')
+      .where({ tenant: ctx.tenantId, invoice_id: invoiceId, import_status: 'success' });
+    expect(successfulImports).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+
+  it('T005: a later tax-only Xero edit imports exactly once across overlapping polls', async () => {
+    const seeded = await seedDelegatedInvoice({ taxTreatment: 'taxable', region: null, isTaxable: false });
+    await enqueueInvoiceAutoExport(ctx.db, ctx.tenantId, seeded.invoiceId);
+    await runCycle();
+
+    const mapping = await ctx.db('tenant_external_entity_mappings')
+      .where({ tenant: ctx.tenantId, alga_entity_type: 'invoice', alga_entity_id: seeded.invoiceId })
+      .first();
+    const edited = await controlPost('/control/xero/actions/edit-invoice-tax', {
+      invoiceId: mapping.external_entity_id,
+      xeroTenantId,
+      lineTaxTypes: ['OUTPUT2'],
+    });
+    expect(edited.ok).toBe(true);
+
+    await runCycle();
+    await runCycle();
+
+    const invoice = await ctx.db('invoices').where({ invoice_id: seeded.invoiceId }).first();
+    // 5% of $50.00 = $2.50
+    expect(Number(invoice.tax)).toBe(250);
+    expect(Number(invoice.total_amount)).toBe(5250);
+
+    const refreshes = await ctx.db('external_tax_imports')
+      .where({ tenant: ctx.tenantId, invoice_id: seeded.invoiceId })
+      .whereRaw("(metadata->>'reason') = 'scheduled_tax_only_refresh'");
+    expect(refreshes).toHaveLength(1);
+
+    const refreshedMapping = await ctx.db('tenant_external_entity_mappings')
+      .where({ tenant: ctx.tenantId, alga_entity_type: 'invoice', alga_entity_id: seeded.invoiceId })
+      .first();
+    expect(refreshedMapping.sync_status).toBe('synced');
+    expect(refreshedMapping.metadata.sync_token).toBe(edited.result.UpdatedDateUTC);
+  }, HOOK_TIMEOUT);
+
+  it('T006: a material Xero edit stays drift and leaves Alga amounts intact', async () => {
+    const seeded = await seedDelegatedInvoice({ taxTreatment: 'taxable', region: null, isTaxable: false });
+    await enqueueInvoiceAutoExport(ctx.db, ctx.tenantId, seeded.invoiceId);
+    await runCycle();
+
+    const mapping = await ctx.db('tenant_external_entity_mappings')
+      .where({ tenant: ctx.tenantId, alga_entity_type: 'invoice', alga_entity_id: seeded.invoiceId })
+      .first();
+    const invoiceBefore = await ctx.db('invoices').where({ invoice_id: seeded.invoiceId }).first();
+
+    const edited = await controlPost('/control/xero/actions/edit-invoice', {
+      invoiceId: mapping.external_entity_id,
+      xeroTenantId,
+      lineAmounts: [6000],
+    });
+    expect(edited.ok).toBe(true);
+
+    await runCycle();
+
+    const invoiceAfter = await ctx.db('invoices').where({ invoice_id: seeded.invoiceId }).first();
+    expect(Number(invoiceAfter.total_amount)).toBe(Number(invoiceBefore.total_amount));
+    const mappingAfter = await ctx.db('tenant_external_entity_mappings')
+      .where({ tenant: ctx.tenantId, alga_entity_type: 'invoice', alga_entity_id: seeded.invoiceId })
+      .first();
+    expect(mappingAfter.sync_status).toBe('drift');
+  }, HOOK_TIMEOUT);
+
+  it('T008: re-export updates the same Xero draft with line identity, no duplicate', async () => {
+    const seeded = await seedDelegatedInvoice({ taxTreatment: 'taxable', region: null, isTaxable: false });
+    await enqueueInvoiceAutoExport(ctx.db, ctx.tenantId, seeded.invoiceId);
+    await runCycle();
+
+    const mapping = await ctx.db('tenant_external_entity_mappings')
+      .where({ tenant: ctx.tenantId, alga_entity_type: 'invoice', alga_entity_id: seeded.invoiceId })
+      .first();
+    const externalId = mapping.external_entity_id;
+    const before = await emulatorInvoiceByNumber(seeded.invoiceNumber);
+    const beforeCount = (await controlState('invoices')).filter(
+      (invoice: any) => invoice.xeroTenantId === xeroTenantId && invoice.InvoiceNumber === seeded.invoiceNumber,
+    ).length;
+
+    const { SyncOperationsRepository } = await import(
+      '../../../../../packages/billing/src/services/accountingSync/syncOperationsRepository'
+    );
+    await new SyncOperationsRepository(ctx.db).enqueue({
+      tenant: ctx.tenantId,
+      adapterType: 'xero',
+      targetRealm: REALM,
+      operation: 'export_invoice',
+      algaEntityType: 'invoice',
+      algaEntityId: seeded.invoiceId,
+    });
+    await runCycle();
+
+    const after = await emulatorInvoiceByNumber(seeded.invoiceNumber);
+    const afterCount = (await controlState('invoices')).filter(
+      (invoice: any) => invoice.xeroTenantId === xeroTenantId && invoice.InvoiceNumber === seeded.invoiceNumber,
+    ).length;
+    expect(afterCount).toBe(beforeCount);
+    expect(after.InvoiceID).toBe(before.InvoiceID);
+    expect(after.InvoiceID).toBe(externalId);
+    expect(after.LineItems[0].LineItemID).toBe(before.LineItems[0].LineItemID);
+  }, HOOK_TIMEOUT);
+});

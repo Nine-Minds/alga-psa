@@ -203,17 +203,27 @@ export async function enqueueInvoiceAutoExport(
 }
 
 /**
+ * A delegated draft must sit unchanged for this long before scheduled
+ * reconciliation exports it, so a multi-save edit in progress is not shipped
+ * half-finished. Event-time enqueue (create/finalize/tax-source switch) is not
+ * subject to this delay.
+ */
+export const DRAFT_EXPORT_QUIET_PERIOD_MS = 5 * 60 * 1000;
+
+/**
  * Scheduled reconciliation: recover delegated-tax drafts whose event-time
  * enqueue was missed. Scoped to the cycle's adapter/realm so a tenant connected
  * to multiple providers never gets an operation against the wrong one. Only
- * unmapped drafts are reconciled — mapped drafts are updated by their own
- * edit/finalize events.
+ * unmapped drafts (with at least one real charge) are reconciled — mapped
+ * drafts are updated by their own edit/finalize events. A quiet-period guard
+ * avoids exporting an invoice while an operator is still editing it.
  */
 export async function enqueueEligibleTaxPendingDraftExports(
   knex: Knex,
   tenantId: string,
   adapterType: string,
-  targetRealm: string
+  targetRealm: string,
+  options: { now?: Date; quietPeriodMs?: number } = {}
 ): Promise<number> {
   try {
     if (!isEnterpriseEdition()) {
@@ -224,13 +234,24 @@ export async function enqueueEligibleTaxPendingDraftExports(
       return 0;
     }
 
+    const quietPeriodMs = options.quietPeriodMs ?? DRAFT_EXPORT_QUIET_PERIOD_MS;
+    const quietBefore = (options.now ?? new Date()).getTime() - quietPeriodMs;
+
     const candidates = await tenantDb(knex, tenantId).table('invoices')
       .where({ status: 'draft', tax_source: 'pending_external' })
       .whereRaw('COALESCE(total_amount, 0) > 0')
-      .select('invoice_id', 'invoice_type', 'invoice_date', 'status', 'tax_source')
+      .select('invoice_id', 'invoice_type', 'invoice_date', 'status', 'tax_source', 'updated_at')
       .limit(200);
 
-    const eligible = candidates.filter((row) => isInvoiceEligibleForAutoExport(row, settings));
+    const eligible = candidates.filter((row) => {
+      if (!isInvoiceEligibleForAutoExport(row, settings)) return false;
+      // Editing in progress: a recently touched draft waits for the next cycle.
+      const updatedAt = row.updated_at ? new Date(row.updated_at).getTime() : null;
+      if (updatedAt !== null && Number.isFinite(updatedAt) && updatedAt > quietBefore) {
+        return false;
+      }
+      return true;
+    });
     if (eligible.length === 0) {
       return 0;
     }
@@ -249,10 +270,20 @@ export async function enqueueEligibleTaxPendingDraftExports(
       .pluck('alga_entity_id');
     const mappedIds = new Set(mapped.map((id) => String(id)));
 
+    // Require at least one real (non-discount) charge so an empty/partial
+    // draft shell is never exported.
+    const withCharges = await tenantDb(knex, tenantId).table('invoice_charges')
+      .whereIn('invoice_id', invoiceIds)
+      .whereRaw('COALESCE(is_discount, false) = false')
+      .whereRaw('COALESCE(net_amount, 0) <> 0')
+      .pluck('invoice_id');
+    const chargeIds = new Set(withCharges.map((id) => String(id)));
+
     let enqueued = 0;
     for (const row of eligible) {
       const invoiceId = row.invoice_id as string;
       if (mappedIds.has(invoiceId)) continue;
+      if (!chargeIds.has(invoiceId)) continue;
       const operation = invoiceExportOperation(row.invoice_type);
       if (!operation) continue;
       await new SyncOperationsRepository(knex).enqueue({

@@ -11,7 +11,7 @@
   {
     "id": "T002",
     "description": "DB-backed integration: a ready tax-pending draft with auto-sync on is queued once and the scheduled cycle exports it; auto-sync off and cutoff/blocked states do not",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F003",
       "F004",
@@ -23,7 +23,7 @@
   {
     "id": "T003",
     "description": "Wire-level emulator journey: generate a tax-delegated draft, run scheduled sync, assert Xero receives the mapped automatic TaxType and compatible LineAmountTypes, and assert Alga imports nonzero tax before finalization",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F004",
       "F008",
@@ -38,7 +38,7 @@
   {
     "id": "T004",
     "description": "DB-backed validation: explicit non-taxable treatment stays zero while an unresolved intended taxable line fails without an external export or successful import",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F008",
       "F009",
@@ -50,7 +50,7 @@
   {
     "id": "T005",
     "description": "Wire-level emulator journey: change only Xero tax out of band, poll twice with overlap, and assert Alga tax and totals update exactly once with a refreshed baseline",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F014",
       "F015",
@@ -61,7 +61,7 @@
   {
     "id": "T006",
     "description": "DB-backed guard: change a Xero line net amount or document number and assert drift is filed while Alga invoice amounts remain intact",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F014",
       "F016"
@@ -80,7 +80,7 @@
   {
     "id": "T008",
     "description": "DB-backed recovery: repeat an export after a draft edit and assert it updates the mapped Xero draft without a duplicate invoice or stale tax import",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F006",
       "F013"
