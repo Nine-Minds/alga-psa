@@ -353,4 +353,18 @@ describe('user-mentioned template', () => {
     expect(en.htmlContent).toContain('Powered by AlgaPSA &middot; Keeping teams aligned');
     expect(en.htmlContent).not.toMatch(/\{\{mention(Footer|Intro|HeaderLabel)\}\}/);
   });
+
+  // Only Swedish translates the "Powered by" half of the footer repo-wide; every
+  // other locale keeps the English attribution and translates the tagline. Guard
+  // the half that drifted before: a locale shipping the bare attribution.
+  it.each(['fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv'])(
+    'gives %s the stock attribution and a translated tagline',
+    (language) => {
+      const translation = getTemplate().translations.find((t: { language: string }) => t.language === language);
+      const attribution = language === 'sv' ? 'Drivs av AlgaPSA' : 'Powered by AlgaPSA';
+      const footer = new RegExp(`${attribution} &middot; ([^<]+)`).exec(translation.htmlContent);
+      expect(footer, `${language} footer is missing the stock tagline`).not.toBeNull();
+      expect(footer![1].trim()).not.toBe(attribution);
+    },
+  );
 });
