@@ -501,7 +501,14 @@ export const getBucketUsageReport = withAuth(async (user, { tenant }): Promise<B
     // unweighted, unscoped, and include entries that never drew from the pool.
     const todayISO = new Date().toISOString().slice(0, 10);
 
-    const dataQuery = db.table('contracts as c')
+    // Rooted at the ASSIGNMENT, not at the contract: a row is one client's draw
+    // on one pool (`bucket_usage` is keyed per `cc.client_id`), so the client
+    // this row belongs to is `cc.client_id`. Narrowing a `contracts` root would
+    // use `contracts.owner_client_id` instead, which is the wrong grain in both
+    // directions — a pooled contract shared across clients has no owner at all
+    // (NULL, so a restricted viewer would see none of their own pools), and an
+    // owned contract carries every OTHER client's assignment through the joins.
+    const dataQuery = db.table('client_contracts as cc')
       .select(
         'c.contract_id',
         'c.contract_name',
@@ -512,9 +519,9 @@ export const getBucketUsageReport = withAuth(async (user, { tenant }): Promise<B
         'bu.overage_minutes as overage_minutes',
         'bu.rolled_over_minutes as rolled_over_minutes'
       );
+    db.tenantJoin(dataQuery, 'contracts as c', 'cc.contract_id', 'c.contract_id');
     db.tenantJoin(dataQuery, 'contract_lines as cl_line', 'c.contract_id', 'cl_line.contract_id', { type: 'left' });
     db.tenantJoin(dataQuery, 'contract_line_buckets as clb', 'cl_line.contract_line_id', 'clb.contract_line_id', { type: 'left' });
-    db.tenantJoin(dataQuery, 'client_contracts as cc', 'c.contract_id', 'cc.contract_id', { type: 'left' });
     db.tenantJoin(dataQuery, 'clients as cl', 'cc.client_id', 'cl.client_id', { type: 'left' });
     // Current-period ledger row for this pool and this client assignment.
     // period_start/period_end are stored as inclusive calendar dates by

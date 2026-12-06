@@ -33,6 +33,13 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { tenantDb } from '@alga-psa/db';
 import {
+  createAuthorizationBundle,
+  createBundleAssignment,
+  publishBundleRevision,
+  upsertBundleRule,
+} from '@alga-psa/authorization/bundles/service';
+import { setUserClientPortfolio } from '@alga-psa/authorization/portfolios/service';
+import {
   findOrCreateCurrentBucketUsageRecord,
   updateBucketUsageMinutes,
 } from '@alga-psa/shared/billingClients/bucketUsageService';
@@ -110,6 +117,9 @@ describe('bucket usage report reads the period-scoped weighted ledger (real DB)'
   let db: Knex;
   let tenantId: string;
   let userId: string;
+  /** An internal user a bundle rule limits to client A's portfolio. */
+  let restrictedUserId: string;
+  let clientIdA: string;
   let getBucketUsageReport: any;
 
   // Fixture A: clean weighted pool — 120-min cap, one 30-min entry at 2x → 60
@@ -284,6 +294,31 @@ describe('bucket usage report reads the period-scoped weighted ledger (real DB)'
       minutes_used: 999, overage_minutes: 500, rolled_over_minutes: 0,
     });
 
+    // A client-restricted viewer: a published bundle narrowing `client:read` by portfolio, assigned to
+    // a second internal user whose portfolio is client A alone. Real bundle service, real kernel — the
+    // narrowing below is the predicate the database actually receives.
+    clientIdA = fixtureA.clientId;
+    restrictedUserId = await createUser(db, tenantId, {
+      user_type: 'internal', first_name: 'Nora', last_name: 'Narrowed',
+    });
+    const bundle = await createAuthorizationBundle(db, {
+      tenant: tenantId, name: `bucket-portfolio-${randomUUID().slice(0, 8)}`, actorUserId: userId,
+    });
+    await upsertBundleRule(db, {
+      tenant: tenantId, bundleId: bundle.bundleId, revisionId: bundle.revisionId,
+      resourceType: 'client', action: 'read', templateKey: 'client_portfolio', actorUserId: userId,
+    });
+    await publishBundleRevision(db as any, {
+      tenant: tenantId, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: userId,
+    });
+    await createBundleAssignment(db, {
+      tenant: tenantId, bundleId: bundle.bundleId, targetType: 'user', targetId: restrictedUserId,
+      actorUserId: userId,
+    });
+    await setUserClientPortfolio(db, {
+      tenant: tenantId, userId: restrictedUserId, clientIds: [clientIdA],
+    });
+
     mockCurrentUser = {
       user_id: userId,
       tenant: tenantId,
@@ -296,6 +331,11 @@ describe('bucket usage report reads the period-scoped weighted ledger (real DB)'
     if (!db) return;
     const scopedDb = tenantDb(db, tenantId);
     for (const table of [
+      'user_client_portfolios',
+      'authorization_bundle_assignments',
+      'authorization_bundle_rules',
+      'authorization_bundle_revisions',
+      'authorization_bundles',
       'bucket_usage',
       'time_entries',
       'contract_line_bucket_services',
@@ -376,5 +416,30 @@ describe('bucket usage report reads the period-scoped weighted ledger (real DB)'
     expect(rowC.remaining_hours).toBe(0);
     expect(rowC.overage_hours).toBe(0.5);
     expect(rowC.utilization_percentage).toBe(125);
+  });
+
+  it('shows a client-restricted viewer their own pooled rows, and only those', async () => {
+    const unrestricted = mockCurrentUser;
+    mockCurrentUser = { user_id: restrictedUserId, tenant: tenantId, user_type: 'internal' };
+    try {
+      const report = await getBucketUsageReport();
+
+      // Every fixture contract leaves `contracts.owner_client_id` NULL and reaches its client through
+      // `client_contracts` — the ordinary shape for a pooled-hours product. Narrowing a `contracts` root
+      // on `owner_client_id` would drop all of them (`IN` excludes NULL) and the viewer's own pools would
+      // vanish; the report is anchored on the assignment instead, so A's two pools are still here.
+      const rowsA = report.filter((row: any) => row.contract_name === CONTRACT_A);
+      expect(rowsA).toHaveLength(2);
+      expect(rowsA.every((row: any) => row.client_name === CLIENT_A)).toBe(true);
+      const activeA = rowsA.find((row: any) => row.total_hours === 2);
+      expect(activeA.used_hours).toBe(1);
+
+      // And nothing from a client outside the portfolio.
+      expect(report.map((row: any) => row.contract_name)).not.toContain(CONTRACT_B);
+      expect(report.map((row: any) => row.contract_name)).not.toContain(CONTRACT_C);
+      expect(report.map((row: any) => row.client_name)).not.toContain(CLIENT_B);
+    } finally {
+      mockCurrentUser = unrestricted;
+    }
   });
 });
