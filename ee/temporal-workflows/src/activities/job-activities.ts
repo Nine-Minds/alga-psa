@@ -42,6 +42,7 @@ const MIGRATION_APPLY_JOB = 'migration_apply';
 const PUBLISH_SCHEDULED_COMMENT_JOB = 'publish-scheduled-comment';
 const RECOVER_COMMENT_PUBLICATIONS_JOB = 'recover-comment-publications';
 const FINALIZE_LINK_ACCEPTED_QUOTE_JOB = 'finalize-link-accepted-quote';
+const QUOTE_DECISION_MSP_NOTIFICATION_JOB = 'quote-decision-msp-notification';
 const SYSTEM_TENANT_ID = '00000000-0000-0000-0000-000000000000';
 const SERVER_JOB_EXECUTION_TIMEOUT_MS = 9 * 60 * 1000;
 
@@ -304,6 +305,11 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
     FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
     forwardJobToServerAndAwait(FINALIZE_LINK_ACCEPTED_QUOTE_JOB),
   );
+
+  // MSP quote-decision notifications are enqueued after a client accepts or
+  // rejects a quote. The handler lives server-side (billing/notifications/db),
+  // so the worker forwards it over the event bus, like invoice_email.
+  registerForwardedJobHandler(QUOTE_DECISION_MSP_NOTIFICATION_JOB);
 
   // User-defined workflow schedules: after the pg-boss → Temporal cutover these
   // arrive as Temporal Schedules (TemporalJobRunner.scheduleJobAt /
