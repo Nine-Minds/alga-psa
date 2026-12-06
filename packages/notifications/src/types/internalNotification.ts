@@ -1,3 +1,4 @@
+import type { AudienceSource } from '@alga-psa/shared/lib/notificationAudience';
 /**
  * Internal Notification Types
  *
@@ -25,6 +26,8 @@ export interface InternalNotificationSubtype {
   is_default_enabled: boolean;
   available_for_client_portal: boolean;
   display_title?: string;
+  /** Web shows a live toast when this subtype arrives while the app is open (S4 consumer). */
+  toast_on_arrival?: boolean;
   /** System default priority for this subtype (from internal_notification_subtypes). */
   default_priority?: InternalNotificationPriority;
   /** Tenant admin override, if any (from tenant_internal_notification_subtype_settings). NULL = inherit default. */
@@ -90,6 +93,15 @@ export interface CreateInternalNotificationRequest {
   category?: string;
   link?: string;
   metadata?: Record<string, any>;
+  /**
+   * The ticket this notification is about and the audience of anything it quotes: `requester`
+   * for ticket-level facts, the comment's stored audience when it previews a comment.
+   *
+   * It decides what a seat technician may be told (`@alga-psa/shared/lib/notificationAudience`):
+   * only an in-scope ticket, only content their audience admits. A notification that does not
+   * declare it is never created for a seat technician. No other recipient is affected.
+   */
+  ticketAudience?: { ticketId: string; audience: AudienceSource };
 }
 
 export interface GetInternalNotificationsRequest {

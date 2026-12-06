@@ -1,10 +1,10 @@
 # Workflow URL attachment security
 
-The workflow `Add Ticket Attachment` action uses the shared `safeFetch` boundary for URL sources. It retains HTTPS-only requests, public-address validation, DNS connection pinning, manually followed redirects, strict timeouts, streamed byte limits, and IPv6 reserved-range protections.
+The workflow `Add Ticket Attachment` action uses the shared `safeFetchStream` boundary (`shared/lib/net/safeFetch.ts`) for URL sources and pipes its body into the storage ingest pipeline. It retains HTTPS-only requests, global-unicast address validation (`shared/lib/net/publicAddress.ts`), DNS connection pinning, manually followed redirects, a per-hop connect timeout and a 60 s total deadline (`ATTACHMENT_URL_FETCH_TIMEOUT_MS`) covering every hop and the body, and a streaming byte cap enforced before anything is committed to storage.
 
 URL sources must also match the effective download-host policy for the workflow transaction's tenant. The policy comes from `document_fetch_hosts` plus the built-in hosts in `shared/lib/net/fetchHosts.ts` (re-exported by the server document service). Effective entries are enabled built-ins plus tenant custom entries, minus disabled built-ins. Exact and leading `*.` patterns use the shared hostname normalization and matching rules.
 
-The worker loads this policy with the current `tx.tenantId` before calling `safeFetch`. The shared fetch boundary checks the initial hostname before DNS and checks every redirect destination before contacting it. A permitted first host does not permit a redirect to another host unless that destination is also allowed. Empty tenant rows retain the built-in hosts. Malformed patterns do not match; policy lookup errors fail the action before any outbound request. These failures cannot create storage objects, external-file records, document records, or ticket associations.
+The worker loads this policy with the current `tx.tenantId` before calling `safeFetchStream`. The shared fetch boundary checks the initial hostname before DNS and checks every redirect destination before contacting it. A permitted first host does not permit a redirect to another host unless that destination is also allowed. Empty tenant rows retain the built-in hosts. Malformed patterns do not match; policy lookup errors fail the action before any outbound request. These failures cannot create storage objects, external-file records, document records, or ticket associations.
 
 Tenant administrators manage entries at **Settings → MCP Server → Allowed download hosts**. Add the exact public HTTPS hostname used by the workflow, or a narrowly scoped wildcard when needed. Shared hosting suffixes are refused by the settings validator; do not use broad shared-storage patterns.
 
@@ -25,6 +25,9 @@ Use an isolated review tenant, an accessible test ticket and a workflow containi
 Remove only the review entries you added and restore any entries you removed. Passing review requires downloadable bytes for allowed sources and existing files, and no persisted attachment for either unlisted initial hosts or unlisted redirect destinations in the relevant tenant.
 
 ## Automated verification
+
+On December 6, 2026, after merging `main` (which moved the action onto streaming ingest and the server guard onto the shared global-unicast policy), the guard, workflow attachment, email attachment, resolveSource stream and shared net suites passed **194 tests**. The redirect-deadline regression now advances past the action's own 60 s deadline. The shared typecheck and production workflow-worker build passed. The earlier counts below are historical.
+
 
 On November 21, 2026, the shared guard and workflow attachment suites passed **129 tests** (105 guard, 22 native attachment, 2 audio attachment). The existing document-host integration suite passed **12 tests**. The shared package typecheck and production workflow-worker build passed, including runtime and native-storage import validation. DNS and HTTP responses in the workflow suite are injected; the real policy loader, host matcher, redirect guard and upload validation run.
 

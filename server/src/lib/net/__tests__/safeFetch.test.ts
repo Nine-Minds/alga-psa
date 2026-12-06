@@ -51,6 +51,8 @@ describe('safeFetch URL policy', () => {
     ['deprecated ORCHID', 'https://[2001:10::1]/a'],
     ['Segment Routing SID', 'https://[5f00::1]/a'],
     ['reserved non-global IPv6', 'https://[4000::1]/a'],
+    ['2001::1', 'https://[2001::1]/a'],
+    ['6to4 embedding loopback', 'https://[2002:7f00:1::1]/a'],
     ['decimal-encoded loopback', 'https://2130706433/a'],
     ['userinfo', 'https://user:pw@example.com/a'],
     ['non-default port', 'https://example.com:8443/a'],
@@ -75,7 +77,7 @@ describe('safeFetch URL policy', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it.each(['64:ff9b:1::a00:1', 'fec0::1', '100::1', '100:0:0:1::1', '2001:10::1', '5f00::1', '4000::1'])(
+  it.each(['64:ff9b:1::a00:1', 'fec0::1', '100::1', '100:0:0:1::1', '2001:10::1', '5f00::1', '4000::1', '2001::1', '2002:7f00:1::1'])(
     'rejects DNS answer %s before transport',
     async (address) => {
       const fetch = okFetch();
@@ -86,6 +88,31 @@ describe('safeFetch URL policy', () => {
       expect(fetch).not.toHaveBeenCalled();
     },
   );
+
+  it('accepts and pins a public IPv6 DNS answer', async () => {
+    const pin = { address: '2606:4700::1111', family: 6 };
+    const fetch = vi.fn(async (_url: string, _init: unknown, _pin: ResolvedAddress) => new Response('ok'));
+
+    await safeFetch('https://public-v6.example.com/a', opts, {
+      lookup: async () => [pin],
+      fetch,
+    });
+
+    expect(fetch.mock.calls[0]![2]).toEqual(pin);
+  });
+
+  it('fetches a public IPv6 literal without DNS and pins its address', async () => {
+    const pin: ResolvedAddress = { address: '2606:4700::1111', family: 6 };
+    const lookup = vi.fn(lookupPublic);
+    const fetch = vi.fn(async (_url: string, _init: unknown, _pin: ResolvedAddress) => new Response('public IPv6'));
+
+    const result = await safeFetch('https://[2606:4700::1111]/a', opts, { lookup, fetch });
+
+    expect(result.bytes.toString()).toBe('public IPv6');
+    expect(lookup).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0]![2]).toEqual(pin);
+  });
 
   it('fails closed when DNS resolution fails', async () => {
     const lookup = async () => {
@@ -116,7 +143,7 @@ describe('isBlockedAddress', () => {
     '192.0.0.1', '192.0.2.1', '192.168.1.1', '198.18.0.1', '198.51.100.1', '203.0.113.1', '224.0.0.1',
     '240.0.0.1', '255.255.255.255', '::', '::1', 'fc00::1', 'fd12::1', 'fe80::1', 'ff02::1',
     '64:ff9b::1', '64:ff9b:1::1', '100::1', '100:0:0:1::1', '2001:10::1', '2001:db8::1',
-    '2001::1', '2002::1', '3fff::1', '5f00::1', 'fec0::1', '4000::1',
+    '2001::1', '2002::1', '2002:7f00:1::1', '3fff::1', '5f00::1', 'fec0::1', '4000::1',
     '::ffff:10.0.0.1', '::ffff:a00:1', '::127.0.0.1',
   ])('blocks %s', (address) => {
     expect(isBlockedAddress(address)).toBe(true);

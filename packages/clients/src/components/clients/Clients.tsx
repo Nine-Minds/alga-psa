@@ -36,13 +36,13 @@ import { useSearchParams } from 'next/navigation';
 import ClientsGrid from './ClientsGrid';
 import ClientsList from './ClientsList';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
-import { TrashIcon, MoreVertical, CloudDownload, Upload, LayoutGrid, List, Search, XCircle, Power, RotateCcw, Printer, Settings2, Share2 } from 'lucide-react';
+import { TrashIcon, MoreVertical, CloudDownload, Upload, LayoutGrid, List, XCircle, Power, RotateCcw, Printer, Settings2, Share2 } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
 import ClientsImportDialog from './ClientsImportDialog';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import Drawer from '@alga-psa/ui/components/Drawer';
 import ClientQuickView from './ClientQuickView';
@@ -83,35 +83,6 @@ const formatClientPrintAddress = (client: IClient): string => {
     client.country_name ?? client.country,
   ].filter(Boolean).join(', ');
 };
-
-// Memoized search input component to prevent re-renders
-const SearchInput = memo(({
-  value,
-  onChange,
-  placeholder,
-}: {
-  value: string;
-  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  placeholder: string;
-}) => {
-  return (
-    <div className="relative p-0.5">
-      <Input
-        id="search-clients"
-        data-automation-id="search-clients"
-        type="text"
-        placeholder={placeholder}
-        className="border-2 border-[rgb(var(--color-border-200))] focus:border-[rgb(var(--color-primary-500))] rounded-md pl-10 pr-4 py-2 w-64 outline-none bg-[rgb(var(--color-card))]"
-        value={value}
-        onChange={onChange}
-        preserveCursor={true}
-      />
-      <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-[rgb(var(--color-text-400))]" />
-    </div>
-  );
-});
-
-SearchInput.displayName = 'SearchInput';
 
 // Client results component that handles its own loading state
 interface ClientResultsProps {
@@ -488,7 +459,6 @@ const Clients: React.FC = () => {
   const [isDeleteValidating, setIsDeleteValidating] = useState(false);
   const [isDeleteProcessing, setIsDeleteProcessing] = useState(false);
 
-
   // Quick View state
   const [quickViewClient, setQuickViewClient] = useState<IClient | null>(null);
   const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
@@ -611,7 +581,6 @@ const Clients: React.FC = () => {
     };
   }, [t]);
 
-
   // Debounce search input
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -659,7 +628,6 @@ const Clients: React.FC = () => {
     setViewModePreference(newMode);
     setCurrentPage(1); // Reset to first page when changing view
   };
-
 
   const handleClientAdded = (newClient: IClient) => {
     // Store tags for the new client if provided (for immediate display)
@@ -757,8 +725,6 @@ const Clients: React.FC = () => {
     setQuickViewClient(client);
     setIsQuickViewOpen(true);
   };
-
-
 
   const runDeleteValidation = useCallback(async (clientId: string) => {
     setIsDeleteValidating(true);
@@ -1542,6 +1508,9 @@ const Clients: React.FC = () => {
         {/* Filter row */}
         <div className="flex items-center mb-3 gap-4">
             <SearchInput
+              id="search-clients"
+              className="w-64 h-9 text-sm"
+              onClear={() => setSearchInput('')}
               value={searchInput}
               onChange={handleSearchInputChange}
               placeholder={t('clientsPage.searchPlaceholder', { defaultValue: 'Search clients, notes, documents, and interactions' })}
@@ -1959,7 +1928,6 @@ const Clients: React.FC = () => {
           />
         )}
       </Drawer>
-
 
     </div>
   );

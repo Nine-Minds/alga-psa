@@ -17,10 +17,18 @@ export interface ServiceRequestExecutionContext {
   definitionId: string;
   definitionVersionId: string;
   submissionId: string;
-  requesterUserId: string;
+  /** The requester's portal user; null for a contact with no portal login. */
+  requesterUserId: string | null;
+  /** The MSP user who filed this on the requester's behalf; null/omitted when self-filed. */
+  submittedByUserId?: string | null;
   clientId: string;
   contactId?: string | null;
   payload: Record<string, unknown>;
+  /**
+   * The published version's form schema snapshot, which matches `payload`. Lets a provider
+   * present the answers in the order and grouping the form asked them.
+   */
+  formSchema: Record<string, unknown>;
   config: Record<string, unknown>;
 }
 
@@ -43,7 +51,7 @@ export interface ServiceRequestExecutionProvider {
 
 export interface ServiceRequestFormBehaviorContext {
   tenant: string;
-  requesterUserId: string;
+  requesterUserId: string | null;
   clientId: string;
   contactId?: string | null;
 }
@@ -66,7 +74,7 @@ export interface ServiceRequestFormBehaviorProvider {
 
 export interface ServiceRequestVisibilityContext {
   tenant: string;
-  requesterUserId: string;
+  requesterUserId: string | null;
   clientId: string;
   contactId?: string | null;
 }

@@ -8,6 +8,8 @@ import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import type { Knex } from 'knex';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import type { AssetTypeField } from '@alga-psa/types';
+import { loadTicketBoardChoices, validateTicketBoardConfiguration, type TicketBoardChoices } from './ticketBoardConfiguration';
+import { reconcileMigrationRunnerFailure } from './migrationRunnerRecovery';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
 import { MigrationReportService } from './MigrationReportService';
 import {
@@ -41,7 +43,11 @@ export async function listMigrationJobs(): Promise<MigrationJobSummary[]> {
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
-  const jobs = await db.table('migration_jobs').orderBy('created_at', 'desc').limit(100);
+  let jobs = await db.table('migration_jobs').orderBy('created_at', 'desc').limit(100);
+  for (const job of jobs.filter(row => ['queued', 'applying'].includes(row.state) && row.job_id)) {
+    await reconcileMigrationRunnerFailure(knex, tenant, job.migration_job_id);
+  }
+  jobs = await db.table('migration_jobs').orderBy('created_at', 'desc').limit(100);
   const entities = await db
     .table('migration_job_entities')
     .whereIn(
@@ -57,6 +63,7 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
+  await reconcileMigrationRunnerFailure(knex, tenant, migrationJobId);
   const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
   if (!job) {
     throw new Error('Migration job not found');
@@ -75,10 +82,9 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
 
 export interface MigrationConfigurationOptions {
   boards: Array<{ id: string; name: string }>;
-  statuses: Array<{ id: string; name: string }>;
-  priorities: Array<{ id: string; name: string }>;
+  ticketChoicesByBoard: Record<string, TicketBoardChoices>;
+  packageCategoryNames: string[];
   assetTypes: Array<{ slug: string; name: string; isBuiltin: boolean; fields: AssetTypeField[] }>;
-  clients: Array<{ id: string; name: string }>;
   serviceTypes: Array<{ id: string; name: string }>;
   users: Array<{ id: string; name: string }>;
   packageStatusNames: string[];
@@ -116,16 +122,10 @@ export async function loadMigrationConfigurationOptions(
     return rows.map((row: { value: string }) => row.value);
   };
 
-  const [boards, statuses, priorities, assetTypes, clients, serviceTypes, users, stagedTypes] = await Promise.all([
+  // Clients are picked by server search in the panel, so they are not listed here.
+  const [boards, assetTypes, serviceTypes, users, stagedTypes] = await Promise.all([
     db.table('boards').select('board_id', 'board_name').orderBy('board_name'),
-    db
-      .table('statuses')
-      .where({ status_type: 'ticket' })
-      .select('status_id', 'name')
-      .orderBy('order_number'),
-    db.table('priorities').select('priority_id', 'priority_name').orderBy('order_number'),
     db.table('asset_type_registry').select('slug', 'name', 'is_builtin', 'fields_schema').orderBy('name'),
-    db.table('clients').where({ is_inactive: false }).select('client_id', 'client_name').orderBy('client_name'),
     db.table('service_types').where({ is_active: true }).select('id', 'name').orderBy('name'),
     db
       .table('users')
@@ -138,10 +138,11 @@ export async function loadMigrationConfigurationOptions(
       .distinct('entity_type'),
   ]);
 
-  const [packageStatusNames, packagePriorityNames, packageAssetTypeNames] = await Promise.all([
+  const [packageStatusNames, packagePriorityNames, packageAssetTypeNames, packageCategoryNames] = await Promise.all([
     distinctPayloadValues('tickets', 'status_name'),
     distinctPayloadValues('tickets', 'priority_name'),
     distinctPayloadValues('assets', 'asset_type_name'),
+    distinctPayloadValues('tickets', 'category_name'),
   ]);
   const customFieldQuery = await knex.raw(`
     SELECT s.payload->>'asset_type_name' AS "assetTypeName", field.key AS "fieldName",
@@ -154,15 +155,14 @@ export async function loadMigrationConfigurationOptions(
 
   return {
     boards: boards.map((row) => ({ id: row.board_id, name: row.board_name })),
-    statuses: statuses.map((row) => ({ id: row.status_id, name: row.name })),
-    priorities: priorities.map((row) => ({ id: row.priority_id, name: row.priority_name })),
+    ticketChoicesByBoard: Object.fromEntries(await Promise.all(boards.map(async (board) => [board.board_id, await loadTicketBoardChoices(knex, tenant, board.board_id)]))),
+    packageCategoryNames,
     assetTypes: assetTypes.map((row) => ({
       slug: row.slug,
       name: row.name,
       isBuiltin: Boolean(row.is_builtin),
       fields: (typeof row.fields_schema === 'string' ? JSON.parse(row.fields_schema) : row.fields_schema ?? []) as AssetTypeField[],
     })),
-    clients: clients.map((row) => ({ id: row.client_id, name: row.client_name })),
     serviceTypes: serviceTypes.map((row) => ({ id: row.id, name: row.name })),
     users: users.map((row) => ({
       id: row.user_id,
@@ -197,6 +197,11 @@ export async function saveMigrationConfiguration(
     throw new Error(`Configuration cannot change while the job is ${job.state}.`);
   }
 
+  if (configuration.tickets) {
+    const errors = await validateTicketBoardConfiguration(knex, tenant, configuration.tickets);
+    if (errors.length) throw new Error(errors.join(' '));
+  }
+
   await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
     configuration: JSON.stringify(configuration),
     // Changing configuration invalidates any prior plan.
@@ -220,7 +225,7 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
   const staleAfterMs = 5 * 60 * 1000;
   const staleInFlight =
     job.state === 'preflighting' && Date.now() - new Date(job.updated_at).getTime() > staleAfterMs;
-  if (!['needs_configuration', 'blocked', 'ready'].includes(job.state) && !staleInFlight) {
+  if (!['needs_configuration', 'blocked', 'ready', 'failed'].includes(job.state) && !staleInFlight) {
     throw new Error(`Job in state ${job.state} cannot be preflighted.`);
   }
 
@@ -266,20 +271,42 @@ export async function executeMigrationJob(migrationJobId: string): Promise<{ job
   // be consumed by an unrelated CE worker in an enterprise deployment.
   await initializeJobRunner();
   const runner = await getJobRunner();
-  const { jobId } = await runner.scheduleJob('migration_apply', {
-    tenantId: tenant,
-    metadata: { user_id: userId, migrationJobId },
-    migrationJobId,
-    userId,
-  });
-  if (!jobId) {
-    throw new Error('Migration job scheduling completed without returning a job id.');
+  // A runner may start the handler before scheduleJob returns. Claim the ready
+  // migration first so the worker sees a runnable state and concurrent Apply
+  // requests cannot dispatch it twice.
+  const queuedAt = new Date();
+  const claimed = await db.table('migration_jobs')
+    .where({ migration_job_id: migrationJobId, state: 'ready' })
+    .update({ state: 'queued', job_id: null, queued_at: queuedAt, started_at: null, completed_at: null, error: null, cancel_requested_at: null, updated_at: knex.fn.now() });
+  if (!claimed) {
+    throw new Error('Only a job with a clean preflight can run. Preflight it first.');
   }
 
-  await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
-    state: 'queued',
+  let jobId: string;
+  try {
+    const scheduled = await runner.scheduleJob('migration_apply', {
+      tenantId: tenant,
+      metadata: { user_id: userId, migrationJobId },
+      migrationJobId,
+      migrationQueuedAt: queuedAt.toISOString(),
+      userId,
+    });
+    if (!scheduled.jobId) {
+      throw new Error('Migration job scheduling completed without returning a job id.');
+    }
+    jobId = scheduled.jobId;
+  } catch (error) {
+    // A worker may already have started even when dispatch reports an error.
+    // Restore only our still-queued claim, never a worker's newer state.
+    await db.table('migration_jobs')
+      .where({ migration_job_id: migrationJobId, state: 'queued', queued_at: queuedAt })
+      .update({ state: 'ready', job_id: job.job_id ?? null, queued_at: job.queued_at ?? null, updated_at: knex.fn.now() });
+    throw error;
+  }
+
+  // Link the runner without overwriting applying/completed (or a newer run).
+  await db.table('migration_jobs').where({ migration_job_id: migrationJobId, queued_at: queuedAt }).update({
     job_id: jobId,
-    queued_at: knex.fn.now(),
     updated_at: knex.fn.now(),
   });
 
@@ -329,6 +356,12 @@ export async function getMigrationPreflightReport(
   const { tenant } = await requirePermission('read');
   const { knex } = await createTenantKnex(tenant);
   return new MigrationReportService(knex, tenant).getPreflightReport(migrationJobId);
+}
+
+export async function getMigrationRetainedHistory(migrationJobId: string) {
+  const { tenant } = await requirePermission('read');
+  const { knex } = await createTenantKnex(tenant);
+  return new MigrationReportService(knex, tenant).getRetainedHistory(migrationJobId);
 }
 
 export async function getMigrationOutcomeSummary(
@@ -400,6 +433,7 @@ export async function getMigrationReportCsv(
       target_entity_type: record.targetEntityType ?? '',
       target_entity_id: record.targetEntityId ?? '',
       errors: record.errors.join('; '),
+      warnings: record.warnings.join('; '),
       created_at: record.createdAt,
     }))
   );

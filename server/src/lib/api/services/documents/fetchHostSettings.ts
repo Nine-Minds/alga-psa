@@ -128,10 +128,6 @@ async function writeAudit(
   ctx: Ctx,
   entry: { operation: string; recordId: string; before: FetchHostRow | null; after: FetchHostRow | null; note: string | null },
 ): Promise<void> {
-  // audit_logs is protected by an RLS policy keyed on app.current_tenant. Set it for this
-  // transaction only, so the insert can never be skipped for a missing GUC (which is what
-  // makes lib/logging/auditLog.ts best-effort) and never leaks to the pooled connection.
-  await trx.raw("select set_config('app.current_tenant', ?, true)", [ctx.tenant]);
   await tenantDb(trx, ctx.tenant).table('audit_logs').insert({
     audit_id: uuidv4(),
     tenant: ctx.tenant,

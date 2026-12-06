@@ -1,10 +1,12 @@
 'use server';
 
+import { assertContractLineClientScope, assertContractConfigurationClientScope } from '../lib/billing/contractLineClientScope';
+
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import { withTransaction } from '@alga-psa/db';
 import { upsertBucketOverlayInTransaction } from './bucketOverlayActions';
-import { ContractLineServiceConfigurationService } from '../services/contractLineServiceConfigurationService';
+import { ContractLineServiceConfigurationService, type ConfigurationRebindInput } from '../services/contractLineServiceConfigurationService';
 import {
   IContractLineServiceConfiguration,
   IContractLineServiceHourlyConfig,
@@ -12,13 +14,16 @@ import {
   IContractLineServiceBucketConfig,
   IContractLineServiceRateTierInput,
   IUserTypeRate,
-  UsageMeasurementMode
+  ContractLineServiceConfigurationMutableValues,
+  UsageMeasurementMode,
+  IUserWithRoles
 } from '@alga-psa/types';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import {
   actionError,
   permissionError,
+  getActionErrorMessageKey,
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
@@ -30,11 +35,20 @@ export type ContractLineServiceConfigActionError = ActionMessageError | ActionPe
 
 function contractLineServiceConfigActionErrorFrom(error: unknown): ContractLineServiceConfigActionError | null {
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-    return permissionError(error.message);
+    return permissionError(error.message, getActionErrorMessageKey(error));
   }
 
   if (error instanceof Error) {
     if (error.message === 'System-managed default contracts are attribution-only; contract-line service configuration authoring is disabled.') {
+      return actionError(error.message);
+    }
+    if (
+      error.message.startsWith('This item has scheduled recurring quantity/price revisions.') ||
+      error.message.startsWith('This item appears on an issued invoice.') ||
+      error.message.startsWith('Configuration type ') ||
+      error.message.includes('is inactive and cannot be attached to contract lines.') ||
+      error.message === 'Products can only be added to fixed-fee contract lines.'
+    ) {
       return actionError(error.message);
     }
     if (error.message.includes('not found')) {
@@ -232,7 +246,7 @@ export const updateConfiguration = withAuth(async (
   user,
   { tenant },
   configId: string,
-  baseConfig?: Partial<IContractLineServiceConfiguration>,
+  baseConfig?: ContractLineServiceConfigurationMutableValues,
   typeConfig?: Partial<IContractLineServiceUsageConfig | IContractLineServiceBucketConfig | Record<string, unknown>>,
   rateTiers?: IContractLineServiceRateTierInput[]
 ) => {
@@ -241,6 +255,7 @@ export const updateConfiguration = withAuth(async (
       return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
     }
     const { knex } = await createTenantKnex();
+    await assertContractConfigurationClientScope(knex, tenant, user, configId);
     if (!tenant) {
       throw new Error('tenant context not found');
     }
@@ -255,6 +270,26 @@ export const updateConfiguration = withAuth(async (
     if (expected) {
       return expected;
     }
+    throw error;
+  }
+});
+
+export const rebindConfiguration = withAuth(async (
+  user,
+  { tenant },
+  configId: string,
+  input: ConfigurationRebindInput,
+) => {
+  try {
+    const { knex } = await createTenantKnex();
+    await assertContractConfigurationClientScope(knex, tenant, user, configId);
+    if (!tenant) throw new Error('tenant context not found');
+    const service = new ContractLineServiceConfigurationService(knex, tenant);
+    return await service.rebindConfiguration(user as IUserWithRoles, configId, input);
+  } catch (error) {
+    console.error(`Error rebinding service configuration ${configId}:`, error);
+    const expected = contractLineServiceConfigActionErrorFrom(error);
+    if (expected) return expected;
     throw error;
   }
 });
@@ -297,12 +332,13 @@ export const upsertPlanServiceHourlyConfiguration = withAuth(async (
       return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
     }
     const { knex } = await createTenantKnex();
+    await assertContractLineClientScope(knex, tenant, user, contractLineId);
     if (!tenant) {
       throw new Error('tenant context not found');
     }
     await assertContractLineIsAuthorableByLineId(knex, tenant, contractLineId);
     const service = new ContractLineServiceConfigurationService(knex, tenant);
-    return service.upsertPlanServiceHourlyConfiguration(contractLineId, serviceId, hourlyConfigData);
+    return service.upsertPlanServiceHourlyConfiguration(contractLineId, serviceId, hourlyConfigData, user as IUserWithRoles);
   } catch (error) {
     console.error(`Error upserting hourly configuration for contract line ${contractLineId} and service ${serviceId}:`, error);
     const expected = contractLineServiceConfigActionErrorFrom(error);
@@ -325,6 +361,7 @@ export const upsertPlanServiceBucketConfigurationAction = withAuth(async (
       return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
     }
     const { knex } = await createTenantKnex();
+    await assertContractLineClientScope(knex, tenant, user, contractLineId);
     if (!tenant) {
       throw new Error('tenant context not found');
     }
@@ -347,7 +384,7 @@ export const upsertPlanServiceBucketConfigurationAction = withAuth(async (
         overage_rate: overageRate,
         allow_rollover: bucketConfigData.allow_rollover ?? false,
         billing_period: bucketConfigData.billing_period ?? 'monthly',
-      });
+      }, user as IUserWithRoles);
       return { configId };
     }
     let configId = '';
@@ -416,6 +453,7 @@ export const upsertPlanServiceConfiguration = withAuth(async (
       return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
     }
     const { knex } = await createTenantKnex();
+    await assertContractLineClientScope(knex, tenant, user, payload.contractLineId);
     if (!tenant) {
       throw new Error('tenant context not found');
     }
@@ -433,7 +471,7 @@ export const upsertPlanServiceConfiguration = withAuth(async (
         unit_of_measure: payload.unit_of_measure,
         enable_tiered_pricing: payload.enable_tiered_pricing,
         minimum_usage: payload.minimum_usage,
-      });
+      }, user as IUserWithRoles);
     }
 
     const usageConfig: Partial<IContractLineServiceUsageConfig> = {

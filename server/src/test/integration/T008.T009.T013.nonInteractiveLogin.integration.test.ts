@@ -141,7 +141,17 @@ describe('T008/T009/T013: non-interactive users never log in', () => {
   });
 
   describe('T013 (password half): setNewPassword', () => {
-    async function tokenFor(email: string, userType: string) {
+    // Reset links carry PasswordResetService tokens; setNewPassword refuses anything else.
+    async function serviceTokenFor(user: { id: string; email: string }, userType: string) {
+      const { PasswordResetService } = await import('../../../../packages/auth/src/services/PasswordResetService');
+      return PasswordResetService.issueToken({
+        tenant,
+        user_id: user.id,
+        email: user.email.trim().toLowerCase(),
+        user_type: userType as never,
+      });
+    }
+    async function jwtFor(email: string, userType?: string) {
       const { createToken } = await import('../../../../packages/auth/src/lib/tokenizer');
       return createToken({ username: '', email, password: '', clientName: '', user_type: userType as never });
     }
@@ -149,16 +159,18 @@ describe('T008/T009/T013: non-interactive users never log in', () => {
     it('refuses to set a password for a service user and leaves the hash untouched', async () => {
       const { setNewPassword } = await import('@alga-psa/auth/actions/useRegister');
       for (const type of ['service', 'internal', 'client']) {
-        await expect(setNewPassword('Brand-New-Pass-1!', await tokenFor(service.email, type))).resolves.toBe(false);
+        // No reset token can be minted for a service user under any claimed type...
+        await expect(serviceTokenFor(service, type)).resolves.toBeNull();
+        // ...and a JWT naming one is refused.
+        await expect(setNewPassword('Brand-New-Pass-1!', await jwtFor(service.email, type))).resolves.toBe(false);
       }
       expect(await User.getPasswordHash(service.id, tenant)).toBe(hash);
     });
 
     it('refuses a token without a user type', async () => {
       const { setNewPassword } = await import('@alga-psa/auth/actions/useRegister');
-      const { createToken } = await import('../../../../packages/auth/src/lib/tokenizer');
-      const token = await createToken({ username: '', email: internal.email, password: '', clientName: '' } as never);
-      await expect(setNewPassword('Brand-New-Pass-1!', token)).resolves.toBe(false);
+      await expect(serviceTokenFor(internal, undefined as never)).resolves.toBeNull();
+      await expect(setNewPassword('Brand-New-Pass-1!', await jwtFor(internal.email))).resolves.toBe(false);
       expect(await User.getPasswordHash(internal.id, tenant)).toBe(hash);
     });
 
@@ -166,8 +178,9 @@ describe('T008/T009/T013: non-interactive users never log in', () => {
       const { setNewPassword } = await import('@alga-psa/auth/actions/useRegister');
       // A dedicated user keeps this independent of test order (the suite shuffles).
       const id = await createUser(db, tenant, { user_type: 'internal', hashed_password: hash });
-      const email = await emailOf(id);
-      await expect(setNewPassword('Brand-New-Pass-1!', await tokenFor(email, 'internal'))).resolves.toBe(true);
+      const token = await serviceTokenFor({ id, email: await emailOf(id) }, 'internal');
+      expect(token).toBeTruthy();
+      await expect(setNewPassword('Brand-New-Pass-1!', token!)).resolves.toBe(true);
       expect(await User.getPasswordHash(id, tenant)).not.toBe(hash);
     });
   });

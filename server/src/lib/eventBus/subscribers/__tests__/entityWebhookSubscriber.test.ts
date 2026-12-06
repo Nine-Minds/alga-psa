@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   listForEventType: vi.fn(),
   enqueue: vi.fn(),
+  getByEntity: vi.fn(),
+  getConnection: vi.fn(),
   handlers: new Map<string, Set<(e: unknown) => Promise<void>>>(),
 }));
 
@@ -21,13 +23,19 @@ vi.mock('@/lib/webhooks/webhookModel', () => ({
 vi.mock('@/lib/webhooks/WebhookDeliveryQueue', () => ({
   WebhookDeliveryQueue: { getInstance: () => ({ enqueue: (...a: unknown[]) => state.enqueue(...a) }) },
 }));
+vi.mock('@/lib/db/db', () => ({
+  getConnection: (...a: unknown[]) => state.getConnection(...a),
+}));
+vi.mock('@alga-psa/tags/models/tagMapping', () => ({
+  default: { getByEntity: (...a: unknown[]) => state.getByEntity(...a) },
+}));
 
 import {
   clientLocationWebhookSubscriber,
   clientWebhookSubscriber,
   contactWebhookSubscriber,
 } from '../entityWebhookSubscribers';
-import { matchesEntityIdFilter } from '../entityWebhookSubscriber';
+import { matchesEntityIds } from '@/lib/webhooks/eventFilter';
 import { buildEntityWebhookPayload, toSnakeFieldPath } from '../webhook/webhookEntityPayload';
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
@@ -52,10 +60,16 @@ const sub = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const TAG_DB = { tag: 'knex' };
+
 beforeEach(() => {
   state.listForEventType.mockReset();
   state.enqueue.mockReset();
+  state.getByEntity.mockReset();
+  state.getConnection.mockReset();
   state.listForEventType.mockResolvedValue([sub()]);
+  state.getConnection.mockResolvedValue(TAG_DB);
+  state.getByEntity.mockResolvedValue([]);
 });
 
 type Row = [
@@ -222,8 +236,8 @@ describe('entity_ids filter', () => {
   });
 
   it('a client-less contact matches only its own id (parent filter cannot match)', () => {
-    expect(matchesEntityIdFilter({ entity_ids: [CLIENT] }, [CONTACT, undefined])).toBe(false);
-    expect(matchesEntityIdFilter({ entity_ids: [CONTACT] }, [CONTACT, undefined])).toBe(true);
+    expect(matchesEntityIds([CLIENT], [CONTACT, undefined])).toBe(false);
+    expect(matchesEntityIds([CONTACT], [CONTACT, undefined])).toBe(true);
   });
 
   it('merge uses the source client id for the filter', async () => {
@@ -235,6 +249,122 @@ describe('entity_ids filter', () => {
       busEvent('CLIENT_MERGED', { sourceClientId: CLIENT, targetClientId: OTHER_CLIENT }),
     );
     expect(state.enqueue.mock.calls.map((c) => c[0].webhookId)).toEqual(['source']);
+  });
+});
+
+describe('conditions filter', () => {
+  it('gates the enqueue on the full payload (AND across conditions)', async () => {
+    state.listForEventType.mockResolvedValue([
+      sub({
+        webhookId: 'client-match',
+        eventFilter: { conditions: [{ field: 'client_id', operator: 'equals', value: CLIENT }] },
+      }),
+      sub({
+        webhookId: 'client-miss',
+        eventFilter: { conditions: [{ field: 'client_id', operator: 'equals', value: OTHER_CLIENT }] },
+      }),
+      sub({
+        webhookId: 'changed-fields',
+        eventFilter: { conditions: [{ field: 'changed_fields', operator: 'contains', value: 'full_name' }] },
+      }),
+      sub({
+        webhookId: 'both',
+        eventFilter: {
+          conditions: [
+            { field: 'client_id', operator: 'equals', value: CLIENT },
+            { field: 'changed_fields', operator: 'contains', value: 'email' },
+          ],
+        },
+      }),
+      sub({
+        webhookId: 'absent-field',
+        eventFilter: { conditions: [{ field: 'nope', operator: 'not_equals', value: 'x' }] },
+      }),
+    ]);
+
+    await contactWebhookSubscriber.handle(
+      busEvent('CONTACT_UPDATED', { contactId: CONTACT, clientId: CLIENT, updatedFields: ['fullName'] }),
+    );
+
+    expect(state.enqueue.mock.calls.map((c) => c[0].webhookId).sort()).toEqual(
+      ['changed-fields', 'client-match'],
+    );
+  });
+
+  it('is evaluated before the payload allowlist strips the field', async () => {
+    state.listForEventType.mockResolvedValue([
+      sub({
+        webhookId: 'ids-only',
+        payloadFields: { contact: [] },
+        eventFilter: { conditions: [{ field: 'client_id', operator: 'equals', value: CLIENT }] },
+      }),
+    ]);
+
+    await contactWebhookSubscriber.handle(
+      busEvent('CONTACT_UPDATED', { contactId: CONTACT, clientId: CLIENT, updatedFields: ['fullName'] }),
+    );
+
+    expect(state.enqueue).toHaveBeenCalledTimes(1);
+    expect(state.enqueue.mock.calls[0][0].payload).toEqual({ contact_id: CONTACT });
+  });
+});
+
+describe('tags filter', () => {
+  it('resolves contact tags tenant-scoped and delivers on any-of, case-insensitively', async () => {
+    state.getByEntity.mockResolvedValue([{ tag_text: 'VIP' }, { tag_text: 'billing' }]);
+    state.listForEventType.mockResolvedValue([
+      sub({ webhookId: 'vip', eventFilter: { tags: ['vip'] } }),
+      sub({ webhookId: 'other', eventFilter: { tags: ['onsite'] } }),
+      sub({ webhookId: 'any-of', eventFilter: { tags: ['onsite', 'BILLING'] } }),
+      sub({ webhookId: 'no-tag-filter', eventFilter: null }),
+    ]);
+
+    await contactWebhookSubscriber.handle(busEvent('CONTACT_CREATED', { contactId: CONTACT, clientId: CLIENT }));
+
+    expect(state.enqueue.mock.calls.map((c) => c[0].webhookId).sort()).toEqual(
+      ['any-of', 'no-tag-filter', 'vip'],
+    );
+    // One lookup for the whole event, memoized across subscribers.
+    expect(state.getByEntity).toHaveBeenCalledTimes(1);
+    expect(state.getByEntity).toHaveBeenCalledWith(TAG_DB, TENANT, CONTACT, 'contact');
+    expect(state.getConnection).toHaveBeenCalledWith(TENANT);
+  });
+
+  it('does not touch the database when no subscriber has a tags filter', async () => {
+    state.listForEventType.mockResolvedValue([
+      sub({ eventFilter: { entity_ids: [CLIENT] } }),
+      sub({ webhookId: 'w2', eventFilter: null }),
+    ]);
+
+    await clientWebhookSubscriber.handle(busEvent('CLIENT_CREATED', { clientId: CLIENT }));
+
+    expect(state.enqueue).toHaveBeenCalledTimes(2);
+    expect(state.getConnection).not.toHaveBeenCalled();
+    expect(state.getByEntity).not.toHaveBeenCalled();
+  });
+
+  it('resolves client tags against the client tagged_type', async () => {
+    state.getByEntity.mockResolvedValue([{ tag_text: 'Strategic' }]);
+    state.listForEventType.mockResolvedValue([sub({ eventFilter: { tags: ['strategic'] } })]);
+
+    await clientWebhookSubscriber.handle(busEvent('CLIENT_UPDATED', { clientId: CLIENT }));
+
+    expect(state.getByEntity).toHaveBeenCalledWith(TAG_DB, TENANT, CLIENT, 'client');
+    expect(state.enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  it('never delivers for client_location, which is not taggable', async () => {
+    state.listForEventType.mockResolvedValue([
+      sub({ webhookId: 'tagged', eventFilter: { tags: ['vip'] } }),
+      sub({ webhookId: 'untagged', eventFilter: null }),
+    ]);
+
+    await clientLocationWebhookSubscriber.handle(
+      busEvent('CLIENT_LOCATION_CREATED', { locationId: LOCATION, clientId: CLIENT }),
+    );
+
+    expect(state.enqueue.mock.calls.map((c) => c[0].webhookId)).toEqual(['untagged']);
+    expect(state.getByEntity).not.toHaveBeenCalled();
   });
 });
 

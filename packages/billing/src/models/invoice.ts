@@ -27,6 +27,7 @@ import type {
   InvoiceViewModel,
 } from '@alga-psa/types';
 import { getClientDocumentLogoUrl } from '@alga-psa/formatting/avatarUtils';
+import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { isValidInvoiceTimeSnapshot } from '../lib/billing/invoiceTimeSnapshot';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 
@@ -74,11 +75,6 @@ type InvoiceClientDetailsRow = InvoiceLocationAddressColumns & {
 
 type InvoiceContactRow = {
   full_name?: string | null;
-};
-
-type InvoiceTenantClientDetailsRow = InvoiceLocationAddressColumns & {
-  client_id?: string | null;
-  client_name?: string | null;
 };
 
 type RecurringInvoiceSummaryRow = {
@@ -185,6 +181,7 @@ function attachTimeEntrySnapshots(
   });
 }
 
+// LEVERAGE: pattern recurring-detail-period-projection — third copy of the detail-period projection; the shared definition is projectAccountingExportRecurringPeriods in packages/billing/src/services/accountingExportServicePeriods.ts. Not deduped here: dedupe would change invoice API/template output.
 function attachCanonicalRecurringDetailPeriods(
   charges: IInvoiceCharge[],
   detailRows: InvoiceChargeDetailPeriodRow[]
@@ -253,6 +250,61 @@ function attachCanonicalRecurringDetailPeriods(
  * Invoice model with tenant-explicit methods.
  * All methods require an explicit tenant parameter for multi-tenant safety.
  */
+/**
+ * Opt-in extras for {@link Invoice.getInvoiceCharges}. Defaults keep the shape
+ * REST (/api/v1/invoices/{id}/items) and MCP already return.
+ */
+export interface InvoiceChargeLoadOptions {
+  /** Select `invoice_charges.bundle_presentation` (names/quantities, no amounts). */
+  includeBundlePresentation?: boolean;
+  /**
+   * Load per-component `allocated_amount` and detail `rate`. Only request this
+   * when the resolved template binds component prices.
+   */
+  includeBundleComponentAmounts?: boolean;
+}
+
+async function attachBundleComponentAmounts(
+  knexOrTrx: Knex | Knex.Transaction,
+  tenant: string,
+  charges: IInvoiceCharge[],
+): Promise<IInvoiceCharge[]> {
+  const itemIds = charges.map((charge) => charge.item_id).filter(Boolean) as string[];
+  if (itemIds.length === 0) {
+    return charges;
+  }
+  const db = tenantDb(knexOrTrx, tenant);
+  const query = db.table('invoice_charge_details as icd');
+  db.tenantJoin(query, 'invoice_charge_fixed_details as icfd', 'icfd.item_detail_id', 'icd.item_detail_id');
+  const rows = (await query
+    .select(
+      'icd.item_id',
+      'icd.item_detail_id',
+      knexOrTrx.raw('CAST(icfd.allocated_amount AS BIGINT) as allocated_amount'),
+      knexOrTrx.raw('CAST(icd.rate AS BIGINT) as rate'),
+    )
+    .whereIn('icd.item_id', itemIds)) as Array<{
+    item_id: string;
+    item_detail_id: string;
+    allocated_amount: number | string | null;
+    rate: number | string | null;
+  }>;
+
+  const byItem = new Map<string, Record<string, { allocated_amount: number; rate: number }>>();
+  for (const row of rows) {
+    const bucket = byItem.get(row.item_id) ?? {};
+    bucket[row.item_detail_id] = {
+      allocated_amount: Number(row.allocated_amount ?? 0),
+      rate: Number(row.rate ?? 0),
+    };
+    byItem.set(row.item_id, bucket);
+  }
+  return charges.map((charge) => {
+    const amounts = charge.item_id ? byItem.get(charge.item_id) : undefined;
+    return amounts ? { ...charge, bundle_component_amounts: amounts } : charge;
+  });
+}
+
 const Invoice = {
   /**
    * Create a new invoice.
@@ -405,7 +457,8 @@ const Invoice = {
   getFullInvoiceById: async (
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
-    invoiceId: string
+    invoiceId: string,
+    chargeOptions: InvoiceChargeLoadOptions = {}
   ): Promise<InvoiceViewModel> => {
     if (!tenant) {
       throw new Error('Tenant context is required for getting full invoice details');
@@ -483,20 +536,8 @@ const Invoice = {
       },
     });
 
-    const tenantClientQuery = db.table('tenant_companies as tc');
-    db.tenantJoin(tenantClientQuery, 'clients as c', 'tc.client_id', 'c.client_id');
-    db.tenantJoin(tenantClientQuery, 'client_locations as cl', 'c.client_id', 'cl.client_id', {
-      type: 'left',
-      on(join) {
-        join.andOn(function () {
-          this.on('cl.is_billing_address', '=', knexOrTrx.raw('true'))
-            .orOn('cl.is_default', '=', knexOrTrx.raw('true'));
-        });
-      },
-    });
-
-    const [invoiceChargesRaw, client, contact, logoUrl, tenantClientDetails, recurringInvoiceSummaryRows] = await Promise.all([
-      Invoice.getInvoiceCharges(knexOrTrx, tenant, invoiceId),
+    const [invoiceChargesRaw, client, contact, logoUrl, tenantParty, recurringInvoiceSummaryRows] = await Promise.all([
+      Invoice.getInvoiceCharges(knexOrTrx, tenant, invoiceId, chargeOptions),
       clientQuery
         .select(
           'c.client_name',
@@ -519,24 +560,8 @@ const Invoice = {
         .where({ client_id: invoice.client_id })
         .first() as unknown as Promise<InvoiceContactRow | undefined>,
       getClientDocumentLogoUrl(invoice.client_id, tenant).catch(() => null),
-      tenantClientQuery
-        .select(
-          'tc.client_id',
-          'c.client_name',
-          'cl.address_line1',
-          'cl.address_line2',
-          'cl.address_line3',
-          'cl.city',
-          'cl.state_province',
-          'cl.postal_code',
-          'cl.country_name'
-        )
-        .where({
-          'tc.is_default': true
-        })
-        .whereNull('tc.deleted_at')
-        .orderByRaw('cl.is_billing_address DESC NULLS LAST, cl.is_default DESC NULLS LAST')
-        .first() as unknown as Promise<InvoiceTenantClientDetailsRow | undefined>,
+      // Same tenant-party rule as the PDF path: Settings > Branding logo first.
+      fetchTenantParty(knexOrTrx, tenant),
       tenantScopedTable<RecurringInvoiceSummaryRow>(knexOrTrx, tenant, 'recurring_service_periods')
         .select(
           'service_period_start',
@@ -607,38 +632,13 @@ const Invoice = {
       clientProperties = client.properties as { logo?: string };
     }
 
-    const resolveTenantNameFallback = async (): Promise<InvoiceViewModel['tenantClient']> => {
-      const tenantRecord = await tenantScopedTable(knexOrTrx, tenant, 'tenants')
-        .select('client_name')
-        .first();
-      const fallbackName = asTrimmedString(tenantRecord?.client_name);
-      if (fallbackName.length === 0) {
-        return null;
+    const tenantClient: InvoiceViewModel['tenantClient'] = tenantParty
+      ? {
+        name: tenantParty.name,
+        address: tenantParty.address,
+        logoUrl: tenantParty.logo_url,
       }
-      return {
-        name: fallbackName,
-        address: null,
-        logoUrl: null,
-      };
-    };
-
-    let tenantClient: InvoiceViewModel['tenantClient'] = null;
-    if (tenantClientDetails?.client_id) {
-      const tenantLogoUrl = await getClientDocumentLogoUrl(tenantClientDetails.client_id, tenant).catch(() => null);
-      const tenantClientName = asTrimmedString(tenantClientDetails.client_name);
-      const tenantClientAddress = formatLocationAddress(tenantClientDetails);
-
-      if (tenantClientName.length > 0 || tenantClientAddress.length > 0 || tenantLogoUrl) {
-        tenantClient = {
-          name: tenantClientName.length > 0 ? tenantClientName : null,
-          address: tenantClientAddress.length > 0 ? tenantClientAddress : null,
-          logoUrl: tenantLogoUrl || null,
-        };
-      }
-    }
-    if (!tenantClient) {
-      tenantClient = await resolveTenantNameFallback();
-    }
+      : null;
 
     const recurringSummaryRows = Array.isArray(recurringInvoiceSummaryRows) ? recurringInvoiceSummaryRows : [];
     const recurringServicePeriodStarts = recurringSummaryRows
@@ -790,7 +790,8 @@ const Invoice = {
   getInvoiceCharges: async (
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
-    invoiceId: string
+    invoiceId: string,
+    options: InvoiceChargeLoadOptions = {}
   ): Promise<IInvoiceCharge[]> => {
     if (!tenant) {
       throw new Error('Tenant context is required for getting invoice items');
@@ -840,6 +841,11 @@ const Invoice = {
           'ic.location_id'
         )
         .where('ic.invoice_id', invoiceId);
+      // Opt-in only: REST /invoices/{id}/items and MCP share this loader and
+      // must keep returning today's shape.
+      if (options.includeBundlePresentation) {
+        query.select('ic.bundle_presentation');
+      }
 
       const items = (await query) as InvoiceChargeDisplayRow[];
       if (items.length === 0) {
@@ -875,12 +881,15 @@ const Invoice = {
               .whereIn('item_id', itemIds)
           );
 
-      return sortInvoiceChargesForDisplay(
-        attachTimeEntrySnapshots(
-          attachCanonicalRecurringDetailPeriods(items, detailRows),
-          snapshotRows,
-        ),
+      const attached = attachTimeEntrySnapshots(
+        attachCanonicalRecurringDetailPeriods(items, detailRows),
+        snapshotRows,
       );
+      const withBundleAmounts = options.includeBundleComponentAmounts
+        ? await attachBundleComponentAmounts(knexOrTrx, tenant, attached)
+        : attached;
+
+      return sortInvoiceChargesForDisplay(withBundleAmounts);
     } catch (error) {
       console.error(`Error getting invoice items for invoice ${invoiceId} in tenant ${tenant}:`, error);
       throw new Error(`Failed to get invoice items: ${error instanceof Error ? error.message : 'Unknown error'}`);

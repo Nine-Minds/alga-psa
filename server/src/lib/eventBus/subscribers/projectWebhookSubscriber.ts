@@ -17,6 +17,8 @@ import {
   type ProjectWebhookSourceEvent,
 } from './webhook/webhookProjectPayload';
 import { applyPayloadAllowlist, webhookEntityForEventType } from '../../webhooks/payloadFields';
+import { matchesEventFilter } from '../../webhooks/eventFilter';
+import { fetchTagTextsForEntity } from '../../webhooks/entityTags';
 import { webhookModel } from '../../webhooks/webhookModel';
 import { WebhookDeliveryQueue } from '../../webhooks/WebhookDeliveryQueue';
 
@@ -99,20 +101,43 @@ export async function handleProjectEvent(event: unknown): Promise<void> {
     let phasesPromise: Promise<ProjectWebhookPayload['phases']> | null = null;
     let taskCountsPromise: Promise<ProjectWebhookPayload['task_counts']> | null = null;
 
+    // Task payloads carry a tag snapshot; project-level ones do not, so an
+    // `event_filter.tags` filter resolves them once per event, lazily.
+    let tagsPromise: Promise<string[]> | null = null;
+    const resolveTagsForFilter = (): Promise<readonly string[]> | readonly string[] => {
+      const carried = (basePayload as { tags?: unknown }).tags;
+      if (Array.isArray(carried)) return carried as string[];
+      tagsPromise ??= taskEvent
+        ? fetchTagTextsForEntity(knex, tenantId, entityId, 'project_task')
+        : fetchTagTextsForEntity(knex, tenantId, internalEvent.payload.projectId, 'project');
+      return tagsPromise;
+    };
+
     for (const publicEventType of publicEvents) {
       const subscribers = await webhookModel.listForEventType(tenantId, publicEventType);
       if (subscribers.length === 0) {
         continue;
       }
 
-      const matchingSubscribers = subscribers.filter((subscriber) =>
-        matchesEntityIdFilter(subscriber.eventFilter, entityId),
-      );
+      const entity = webhookEntityForEventType(publicEventType);
+
+      // Filters run against the full payload, before the per-subscriber allowlist.
+      const matchingSubscribers: typeof subscribers = [];
+      for (const subscriber of subscribers) {
+        const matches = await matchesEventFilter(subscriber.eventFilter, {
+          entityType: entity,
+          candidateIds: [entityId],
+          payload: basePayload,
+          getTags: resolveTagsForFilter,
+        });
+        if (matches) {
+          matchingSubscribers.push(subscriber);
+        }
+      }
       if (matchingSubscribers.length === 0) {
         continue;
       }
 
-      const entity = webhookEntityForEventType(publicEventType);
       const allowlistFor = (sub: {
         payloadFields: Record<string, string[] | null> | null | undefined;
       }): string[] | null => {
@@ -231,19 +256,6 @@ function toProjectWebhookSourceEvent(event: unknown): ProjectWebhookBusEvent | n
 function resolveTaskId(event: ProjectWebhookSourceEvent): string | null {
   const taskId = event.payload.projectTaskId ?? event.payload.taskId;
   return typeof taskId === 'string' && taskId.length > 0 ? taskId : null;
-}
-
-function matchesEntityIdFilter(
-  eventFilter: Record<string, unknown> | null,
-  entityId: string,
-): boolean {
-  const entityIds = eventFilter?.entity_ids;
-
-  if (!Array.isArray(entityIds) || entityIds.length === 0) {
-    return true;
-  }
-
-  return entityIds.includes(entityId);
 }
 
 function addOptInProjectSections(

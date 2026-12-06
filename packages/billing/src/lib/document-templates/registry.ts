@@ -1,4 +1,4 @@
-import type { TemplateAst } from '@alga-psa/types';
+import { isLabelClass, type TemplateAst } from '@alga-psa/types';
 
 import type { TemplatePrintGeometry } from '../invoice-template-ast/printSettings';
 
@@ -61,8 +61,12 @@ export interface DocumentTypeRegistryEntry {
   getStandardTemplateAstByCode: (code: string) => TemplateAst | null;
   /** The binding catalog the designer exposes for this type. */
   buildBindings: () => NonNullable<TemplateAst['bindings']>;
-  /** A representative render model for designer preview (rendered against the template). */
-  buildSampleViewModel: () => Record<string, unknown>;
+  /**
+   * A representative render model for designer preview (rendered against the template). `variant` lets a
+   * type with several shapes pick the right sample: `work-tag` passes the template's label class, so a
+   * product template previews a product rather than a ticket tag.
+   */
+  buildSampleViewModel: (variant?: string) => Record<string, unknown>;
   /** The print path this type reaches paper through; the designer preview frames content to match it. */
   printGeometry: TemplatePrintGeometry;
 }
@@ -106,7 +110,8 @@ export const DOCUMENT_TYPE_REGISTRY: Record<DocumentType, DocumentTypeRegistryEn
     standardCodes: Object.keys(STANDARD_LABEL_TEMPLATE_ASTS),
     getStandardTemplateAstByCode: getStandardLabelTemplateAstByCode,
     buildBindings: buildLabelTemplateBindings,
-    buildSampleViewModel: () => buildSampleLabelViewModel() as unknown as Record<string, unknown>,
+    buildSampleViewModel: (variant?: string) =>
+      buildSampleLabelViewModel(isLabelClass(variant) ? variant : undefined) as unknown as Record<string, unknown>,
     // Printed by the label batch path: one clipped cell per label, never the single-document PDF path.
     printGeometry: 'label-cell',
   },

@@ -48,7 +48,7 @@ export async function initializeApp() {
     // packages (@alga-psa/integrations, @alga-psa/clients, etc.) can check
     // feature flags via @alga-psa/core without importing from server.
     const { featureFlags } = await import('./feature-flags/featureFlags');
-    registerFeatureFlagChecker((flag, ctx) => featureFlags.isEnabled(flag, ctx));
+    registerFeatureFlagChecker((flag, ctx) => featureFlags.evaluate(flag, ctx));
 
     await bootstrapInboundWebhookActions();
     logger.info('Inbound webhook actions bootstrapped');
@@ -68,6 +68,52 @@ export async function initializeApp() {
       logger.info('Inbound auth-pause notifications registered');
     } catch (error) {
       logger.error('Failed to register inbound auth-pause notifications:', error);
+    }
+
+    // SLA integration for the tickets package: the ITIL policy setup a new ITIL board needs, and
+    // the cancellation a closed ticket needs. Registered here rather than from an MSP layout, so a
+    // server action reaches it without any page having rendered (F122).
+    try {
+      const { registerSlaIntegration } = await import(
+        '@alga-psa/msp-composition/tickets/registerSlaIntegration'
+      );
+      registerSlaIntegration();
+      const { assertSlaIntegrationRegistered } = await import('@alga-psa/tickets/lib/slaIntegrationHooks');
+      assertSlaIntegrationRegistered('server/initializeApp');
+      logger.info('SLA integration registered');
+    } catch (error) {
+      logger.error('Failed to register the SLA integration:', error);
+    }
+
+    // The one board create, for the callers that cannot import the tickets package: the
+    // reference-data board import creates a board through this registration rather than inserting
+    // one of its own (F111).
+    try {
+      const { registerBoardLifecycle } = await import('@alga-psa/tickets/services/registerBoardLifecycle');
+      registerBoardLifecycle();
+      const { isBoardCreatorRegistered } = await import('@alga-psa/reference-data/lib/boardCreator');
+      if (!isBoardCreatorRegistered()) {
+        logger.error('Board create is not registered; the reference-data board import will refuse');
+      }
+      logger.info('Board lifecycle registered');
+    } catch (error) {
+      logger.error('Failed to register the board lifecycle:', error);
+    }
+
+    // Admin notifications for quarantined inbound email. The quarantine row is
+    // persisted by the shared code regardless; this hook only notifies.
+    try {
+      const { registerInboundQuarantineNotifications } = await import(
+        '../services/email/inboundQuarantineNotificationService'
+      );
+      registerInboundQuarantineNotifications();
+      const { assertInboundQuarantineNotifierRegistered } = await import(
+        '@alga-psa/shared/services/email/inboundQuarantine'
+      );
+      assertInboundQuarantineNotifierRegistered('server/initializeApp');
+      logger.info('Inbound quarantine notifications registered');
+    } catch (error) {
+      logger.error('Failed to register inbound quarantine notifications:', error);
     }
 
 
@@ -443,6 +489,7 @@ function logConfiguration() {
   logger.info('Storage Configuration:', {
     STORAGE_LOCAL_BASE_PATH: process.env.STORAGE_LOCAL_BASE_PATH,
     STORAGE_LOCAL_MAX_FILE_SIZE: process.env.STORAGE_LOCAL_MAX_FILE_SIZE,
+    STORAGE_S3_MAX_FILE_SIZE: process.env.STORAGE_S3_MAX_FILE_SIZE,
     STORAGE_LOCAL_ALLOWED_MIME_TYPES: process.env.STORAGE_LOCAL_ALLOWED_MIME_TYPES,
     STORAGE_LOCAL_RETENTION_DAYS: process.env.STORAGE_LOCAL_RETENTION_DAYS
   });

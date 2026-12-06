@@ -1,15 +1,17 @@
 'use server'
 
-import { getRoleAssignmentViolation, isMspPrincipalUserType } from '@alga-psa/types';
+import { lockClientPortalMutations, syncContactClientAdminFlagsForRole } from '@alga-psa/db';
+import { getRoleAssignmentViolation, isManagedRoleOwnershipError, ManagedRoleOwnershipError, isMspPrincipalUserType, MANAGED_ROLE_ERROR_LOCALE_KEY } from '@alga-psa/types';
 import { IPermission, IRole, IPolicy, IUserRole, IUserWithRoles, ICondition, DeletionValidationResult } from '@alga-psa/types';
 import { ITicket } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
 import { PolicyEngine } from '../lib/policy/PolicyEngine';
 import { USER_ATTRIBUTES, TICKET_ATTRIBUTES } from '../lib/attributes/EntityAttributes';
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorRejected, removeUserRoles, tenantDb, withTransaction, type UserRoleFloorViolation } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth } from '../lib/withAuth';
-import { filterPermissionsByServedCapabilities } from '../lib/permissionCapabilities';
+import { isManagedRole } from '../lib/managedRoles';
+import { filterPermissionsByServedCapabilities, filterRolesByServedCapabilities, omitManagedRoles } from '../lib/permissionCapabilities';
 import { hasPermission } from '../lib/rbac';
 import { isBuiltInRoleName } from '../lib/policy/builtInRoles';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
@@ -56,6 +58,12 @@ function isAuthActionError(value: unknown): value is AuthActionError {
 function authActionErrorFrom(error: unknown): AuthActionError | null {
   if (isAuthActionError(error)) {
     return error;
+  }
+
+  // A capability-owned role: its definition, grants and membership are not general administration.
+  // LEVERAGE: pattern managed-role-error-mapping — each action module maps the guard's refusal to its own error shape (policyActions, users roleActions, userActions)
+  if (isManagedRoleOwnershipError(error)) {
+    return actionError(error.message, MANAGED_ROLE_ERROR_LOCALE_KEY);
   }
 
   if (error instanceof Error) {
@@ -191,6 +199,20 @@ async function checkClientPortalRoleScope(
   return null;
 }
 
+/**
+ * Role-floor refusals are reported in the caller's own namespace: a client
+ * portal admin never sees msp/settings copy.
+ */
+function userRoleFloorActionError(
+  currentUser: IUserWithRoles,
+  violation: UserRoleFloorViolation,
+  message: string
+): AuthActionMessageError {
+  const namespace = isClientUserType(currentUser.user_type) ? 'client-portal:errors' : 'msp/settings:errors';
+  const key = violation === 'last_msp_admin' ? 'roles.lastMspAdmin' : 'roles.lastRole';
+  return actionError(message, `${namespace}.${key}`);
+}
+
 // Role actions
 export const createRole = withAuth(async (user, { tenant }, roleName: string, description: string, msp: boolean = true, client: boolean = false): Promise<IRole | AuthActionError> => {
   try {
@@ -223,6 +245,7 @@ export const updateRole = withAuth(async (
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
         await assertSecuritySettingsPermission(user, 'update', trx);
+        await lockClientPortalMutations(trx, tenant);
         const existing = await tenantScopedTable(trx, 'roles', tenant)
             .where({ role_id: roleId })
             .first();
@@ -268,6 +291,7 @@ export const updateRole = withAuth(async (
             .where({ role_id: roleId })
             .update(update)
             .returning('*');
+        await syncContactClientAdminFlagsForRole(trx, tenant, roleId);
         return updatedRole;
     });
   } catch (error) {
@@ -297,6 +321,18 @@ export const deleteRole = withAuth(async (
         canDelete: false,
         code: 'NOT_FOUND',
         message: 'Role not found',
+        dependencies: [],
+        alternatives: []
+      };
+    }
+
+    // A capability-owned role has no delete path here; answer before validation, as the guard would refuse the delete.
+    if (isManagedRole(role)) {
+      return {
+        success: false,
+        canDelete: false,
+        code: 'PERMISSION_DENIED',
+        message: new ManagedRoleOwnershipError('MANAGED_ROLE_DEFINITION', role.managed_by).message,
         dependencies: [],
         alternatives: []
       };
@@ -342,12 +378,31 @@ export const deleteRole = withAuth(async (
   }
 });
 
+const ROLE_LIST_COLUMNS = ['role_id', 'role_name', 'description', 'tenant', 'msp', 'client', 'managed_by'] as const;
+
+/**
+ * The roles an administrator may edit or assign by hand: every ordinary role. A capability-owned
+ * role (`managed_by`) is never offered here, served or not; see `getInspectableRoles`.
+ */
 export const getRoles = withAuth(async (_user, { tenant }): Promise<IRole[]> => {
     const { knex: db } = await createTenantKnex();
-    return withTransaction(db, async (trx: Knex.Transaction) => {
-        return await tenantScopedTable(trx, 'roles', tenant)
-            .select('role_id', 'role_name', 'description', 'tenant', 'msp', 'client');
+    const roles = await withTransaction(db, async (trx: Knex.Transaction) => {
+        return await tenantScopedTable(trx, 'roles', tenant).select(...ROLE_LIST_COLUMNS);
     });
+    return omitManagedRoles(roles);
+});
+
+/**
+ * The roles an administrator may inspect: every ordinary role, plus a capability-owned role
+ * (marked by `managed_by`, to be shown read-only) in tenants served for its capability. Never
+ * feed this to a picker or an editable list.
+ */
+export const getInspectableRoles = withAuth(async (_user, { tenant }): Promise<IRole[]> => {
+    const { knex: db } = await createTenantKnex();
+    const roles = await withTransaction(db, async (trx: Knex.Transaction) => {
+        return await tenantScopedTable(trx, 'roles', tenant).select(...ROLE_LIST_COLUMNS);
+    });
+    return filterRolesByServedCapabilities(tenant, roles);
 });
 
 // Role-Permission actions
@@ -463,9 +518,19 @@ export const assignRoleToUser = withAuth(async (currentUser, { tenant }, userId:
             return actionError('Cannot assign an MSP role to a client portal user.', 'msp/settings:errors.roles.mspRoleOnPortalUser');
         }
 
-        const [userRole] = await tenantScopedTable(trx, 'user_roles', tenant)
-            .insert({ user_id: userId, role_id: roleId, tenant })
-            .returning('*');
+        // A live seat technician holds the seat role and no other. No message key: the refusal has no locale string yet.
+        try {
+            await assertSeatTechnicianWrite(trx, tenant, [userId], { roleIds: [roleId] });
+        } catch (error) {
+            if (isSeatTechnicianGuardError(error)) return actionError(error.message);
+            throw error;
+        }
+
+        // The shared write re-derives contacts.is_client_admin from the role set
+        // in this transaction (client users only).
+        // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+        const [userRole] = await addUserRoles(trx, tenant, userId, [roleId]);
+
         return userRole;
     });
     } catch (error) {
@@ -505,7 +570,16 @@ export const removeRoleFromUser = withAuth(async (currentUser, { tenant }, userI
             return clientScopeError;
         }
 
-        await tenantScopedTable(trx, 'user_roles', tenant).where({ user_id: userId, role_id: roleId }).del();
+        // LEVERAGE: pattern user-role-floor — the same guard runs in users roleActions.removeRoleFromUser and every other role/user write path
+        const floor = await assertUserRoleFloor(trx, tenant, { kind: 'remove_roles', userId, roleIds: [roleId] });
+        if (isUserRoleFloorRejected(floor)) {
+            return userRoleFloorActionError(currentUser, floor.violation, floor.message);
+        }
+
+        // The shared write re-derives contacts.is_client_admin from what is left
+        // in this transaction (client users only).
+        // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+        await removeUserRoles(trx, tenant, userId, [roleId]);
     });
     } catch (error) {
         const expected = authActionErrorFrom(error);

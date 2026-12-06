@@ -111,7 +111,7 @@ Ticket webhooks support these event types in v1:
 - `ticket.assigned`
 - `ticket.closed`
 - `ticket.comment.added`
-- `ticket.response_state_changed` (payload adds `previous_response_state` / `new_response_state`, and `response_state` always reflects the current state — equal to `new_response_state` on this event; `comment` and `comments[]` entries now also carry `author_type`, and `contact_id` / `contact_name` when a contact wrote them)
+- `ticket.response_state_changed` fires when a ticket's response-tracking state transitions between `awaiting_client` and `awaiting_internal`. It is emitted by all comment paths: the MSP UI, the REST API, the client portal, and inbound email replies. Only one event fires per state transition; a reply that does not change the state produces no event. Response-state tracking must be enabled in **Settings → Ticketing** for the event to fire. The payload includes `previous_response_state`, `new_response_state`, and `response_state` (always equal to `new_response_state`); `comment` and `comments[]` entries carry `author_type`, and `contact_id` / `contact_name` when a contact wrote them.
 
 ### Notification Suppression
 
@@ -697,6 +697,8 @@ Use `payload_fields` to drop the optional keys (`client_id` on contacts and loca
 
 For contact and client location events, an `entity_ids` filter matches either the record's own id or its parent `client_id`. Filter on a client id to receive every contact and location event for that client.
 
+`event_filter` also supports `entity_types`, `conditions`, and `tags`; see "Event Filters" under Shared Webhook Mechanics. Client and contact records are taggable, client locations are not.
+
 ### Deactivated, Deleted, and Merge Semantics
 
 - **Deactivated.** The record still exists and is marked inactive. Deactivating a client with "deactivate contacts" cascades: every previously active contact sends its own `contact.deactivated`. Only the `false` to `true` change fires `*.deactivated`. Turning the flag back off fires no `*.deactivated` and no separate event; look for `is_inactive` or `is_active` in `changed_fields` on the matching `*.updated` event.
@@ -725,7 +727,7 @@ Use `event_filter.entity_ids` to match either the quote ID or its client ID. Use
 
 Acceptance includes `accepted_by_name`, `accepted_on_behalf`, and `selected_optional_item_ids`. Optional selections contain IDs only. Rejection includes `rejection_reason`. Conversion includes `conversion_targets` and destination IDs; a converted contract may still be a draft. Fetch `GET /api/v1/quotes/{id}` for line items, prices, and terms.
 
-Treat `quote.conversion_reverted` and `quote.superseded` as retractions of earlier facts. The former includes `released_invoice_id`; the latter identifies `superseded_by_quote_id` and `next_version`. A later conversion has a new event ID. There is no generic `quote.status_changed` event, and submitting a quote for internal approval or requesting approval changes emits no event in this version.
+Treat `quote.conversion_reverted` and `quote.superseded` as retractions of earlier facts. The former includes `released_invoice_id`; the latter identifies `superseded_by_quote_id` and `next_version`. A later conversion has a new event ID. There is no generic `quote.status_changed` event, and submitting a quote for internal approval, requesting approval changes, or archiving a quote (`POST /api/v1/quotes/{id}/archive`) emits no event in this version.
 
 ```json
 {
@@ -749,6 +751,68 @@ Event IDs are stable for the tenant and recorded transition. Successful outbound
 ## Shared Webhook Mechanics
 
 Signature, verification, delivery semantics, retry, and outbound rate limits apply to all webhook events regardless of family (ticket, project, client, contact, client location).
+
+### Event Filters
+
+`event_filter` narrows which events reach a webhook. Its four parts are AND-ed, and an absent or empty part is not a restriction:
+
+| Part | Meaning |
+| --- | --- |
+| `entity_types` | Deliver only for these payload entities (`ticket`, `project`, `client`, `contact`, `client_location`, `quote`). |
+| `entity_ids` | Deliver only when the event names one of these ids (the record itself or, where the event declares one, its parent). |
+| `conditions` | Deliver only when **every** condition holds. |
+| `tags` | Deliver only when the entity carries **at least one** of these tags. |
+
+Filters are evaluated against the full event payload, before the per-subscriber `payload_fields` allowlist is applied, so narrowing the delivered payload never widens the filter. You can filter on a field you do not receive.
+
+A filter that could never match is rejected with `400` rather than accepted and left to mute the webhook silently: an unknown entity in `entity_types`, an entity no subscribed event produces, an unknown condition field, a `value` whose type the operator cannot use, or a `tags` filter with nothing taggable subscribed. The same check runs when you change `event_types` on an existing webhook, so narrowing a subscription away from its stored filter fails loudly instead of quietly stopping delivery.
+
+```json
+{
+  "event_types": ["ticket.created", "ticket.status_changed"],
+  "event_filter": {
+    "conditions": [
+      { "field": "board_id", "operator": "in", "value": ["b-1", "b-2"] },
+      { "field": "is_closed", "operator": "equals", "value": false },
+      { "field": "title", "operator": "contains", "value": "vpn" }
+    ],
+    "tags": ["escalated", "vip"]
+  }
+}
+```
+
+#### Condition fields
+
+`field` is a dot-path into the delivery's `data` object. Its first segment must be a payload field of one of the subscribed entities — the same names listed inline in `payload_fields` on the `POST /api/v1/webhooks` request schema, plus the always-included correlation key (`ticket_id`, `project_id`, `client_id`, `contact_id`, `location_id`, `quote_id`). Later segments reach into nested groups, so `comment.is_internal` and `changes.status_id.new` both work. An unknown first segment is rejected with `400` at create and update instead of being accepted and ignored.
+
+The opt-in sections `comments`, `phases`, and `task_counts` are hydrated after filtering and cannot be used as condition fields.
+
+A field the event did not carry fails the condition — including `not_equals`, `not_contains`, and `not_in`. A filter never delivers on data that is absent. On a webhook subscribed to several entities, a condition therefore also blocks the entities whose payload has no such field: a `board_id` condition on a webhook subscribed to both `ticket.*` and `client.*` stops every client event. Use one webhook per entity when you need per-entity conditions.
+
+#### Operators
+
+Comparisons never coerce types; a mismatch fails rather than guessing. The request is rejected with `400` when `value` has a type the operator cannot use.
+
+| Operator | Matches when | `value` |
+| --- | --- | --- |
+| `equals` / `not_equals` | Strict scalar comparison. `"5"` never equals `5`. | string, number, boolean, or null |
+| `contains` / `not_contains` | Case-insensitive substring of a string field, or an element of an array field (strings compared case-insensitively). Any other field type fails **both** forms. | string or number |
+| `greater_than` / `less_than` | Number with number, or string with string (lexicographic, so ISO-8601 timestamps order correctly). Mixed types never match. | number or string |
+| `in` / `not_in` | Membership of the supplied array by strict equality. | non-empty array of scalars |
+
+#### Tag filter
+
+`tags` matches when the entity carries at least one of the listed tags, compared case-insensitively. Only `ticket`, `project`, `client`, and `contact` records are taggable; a `tags` filter on a webhook that subscribes to nothing taggable (a `client_location`- or `quote`-only webhook) is rejected with `400`, and an entity with no tags never matches.
+
+Tag lookups are lazy: a webhook without a `tags` filter never pays for one, and ticket and project-task deliveries reuse the tag set already in the payload.
+
+A deletion event (`ticket.deleted`, `client.deleted`, and the `client.deleted` a merge emits for the source client) never matches a `tags` filter: the record's tags are gone by the time the event is delivered.
+
+#### Editing a filtered webhook in the UI
+
+Settings → Security → Webhooks edits only the entity id list (its "Ticket Filter"). `entity_types`, `conditions`, and `tags` are API-only and are preserved when an admin saves the webhook there, so a UI edit cannot silently widen delivery. To change them, send a `PUT /api/v1/webhooks/{id}` with the `event_filter` you want.
+
+Because that screen cannot show those parts, it does not block a save that makes them unmatchable (unticking every ticket event on a webhook whose conditions are about tickets, for example). The save goes through with the filter intact and the server logs a warning naming the webhook and the reason; the webhook delivers nothing until the filter is updated through the API.
 
 ### Signature Headers
 
@@ -897,6 +961,25 @@ Webhook delivery also has an outbound cap per webhook. The default is
 
 Test deliveries sent through `POST /api/v1/webhooks/{id}/test` do not consume
 that outbound bucket.
+
+### Outbound URL Restrictions
+
+AlgaPSA validates the webhook URL before each delivery attempt and at the test endpoint. Deliveries to the following destination ranges are blocked and recorded with `error_type: ssrf`:
+
+| Blocked range | Examples |
+| --- | --- |
+| Loopback | `127.0.0.0/8`, `::1` |
+| RFC 1918 private | `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` |
+| Link-local | `169.254.0.0/16`, `fe80::/10` |
+| Carrier-grade NAT | `100.64.0.0/10` |
+| Instance metadata | `169.254.169.254` |
+| IPv4-mapped IPv6 | `::ffff:0:0/96` (evaluated against the inner IPv4 address) |
+
+Redirect chains are checked hop-by-hop: each redirect target is validated against the same blocklist before following. A maximum of 3 redirect hops is allowed; deeper chains are abandoned. HTTPS → HTTP downgrades are refused regardless of the final destination.
+
+When a delivery is blocked by SSRF protection, the delivery record is marked `failed` with `error_type: ssrf` and the attempt counts toward the auto-disable threshold.
+
+**Escape hatch (self-hosted).** On-premise deployments may set the environment variable `WEBHOOK_SSRF_ALLOW_PRIVATE=true` to disable private-range blocking. Do not set this in production environments that face the public internet.
 
 ### Subscriptions with Retired Event Names
 

@@ -4,14 +4,15 @@ const mocks = vi.hoisted(() => {
   const requestUse = vi.fn();
   const tokenPost = vi.fn();
   const dbUpdate = vi.fn().mockResolvedValue(1);
+  const dbPluck = vi.fn();
   const client = {
-    interceptors: { request: { use: requestUse } },
+    interceptors: { request: { use: requestUse }, response: { use: vi.fn() } },
     get: vi.fn(),
     post: vi.fn(),
     patch: vi.fn(),
     delete: vi.fn(),
   };
-  return { client, requestUse, tokenPost, dbUpdate };
+  return { client, requestUse, tokenPost, dbUpdate, dbPluck };
 });
 
 vi.mock('axios', () => ({
@@ -25,7 +26,9 @@ vi.mock('@alga-psa/shared/db/admin', () => ({
   getAdminConnection: vi.fn(async () => {
     const query: any = {
       where: vi.fn().mockReturnThis(),
+      whereIn: vi.fn().mockReturnThis(),
       update: mocks.dbUpdate,
+      pluck: mocks.dbPluck,
     };
     return vi.fn(() => query);
   }),
@@ -75,6 +78,7 @@ describe('MicrosoftGraphAdapter subscription hygiene', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllEnvs();
   });
 
   it('keeps creation and renewal expirations within the Graph 4230-minute cap', async () => {
@@ -95,6 +99,65 @@ describe('MicrosoftGraphAdapter subscription hygiene', () => {
     expect(creationLifetimeMs).toBeLessThanOrEqual(graphMaximumLifetimeMs);
     expect(renewalLifetimeMs).toBeLessThanOrEqual(graphMaximumLifetimeMs);
     expect(renewalLifetimeMs).toBe(creationLifetimeMs);
+  });
+
+  it('moves an existing subscription to the configured callback while renewing after a hostname change', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('APP_ENV', 'production');
+    vi.stubEnv('NGROK_URL', 'https://stale-tunnel.ngrok.test');
+    vi.stubEnv('PUBLIC_WEBHOOK_BASE_URL', 'https://psa.new-customer.example');
+    vi.stubEnv('APPLICATION_URL', 'http://alga-core.msp.svc.cluster.local:3000');
+
+    const providerConfig = config();
+    providerConfig.webhook_notification_url = 'https://psa.old-customer.example/api/email/webhooks/microsoft';
+    const adapter = new MicrosoftGraphAdapter(providerConfig);
+
+    await adapter.renewWebhookSubscription();
+
+    expect(mocks.client.patch).toHaveBeenCalledWith(
+      '/subscriptions/old-subscription',
+      expect.objectContaining({
+        expirationDateTime: expect.any(String),
+        notificationUrl: 'https://psa.new-customer.example/api/email/webhooks/microsoft',
+      }),
+    );
+    expect(providerConfig.webhook_notification_url)
+      .toBe('https://psa.new-customer.example/api/email/webhooks/microsoft');
+    expect(mocks.dbUpdate).toHaveBeenCalledTimes(1);
+    expect(mocks.dbUpdate).toHaveBeenCalledWith(expect.objectContaining({
+      webhook_expires_at: expect.any(String),
+      last_subscription_renewal: expect.any(String),
+    }));
+    expect(mocks.dbUpdate.mock.calls[0][0]).not.toHaveProperty('webhook_notification_url');
+  });
+
+  it('renews expiration only when no public webhook override is configured', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('APP_ENV', 'production');
+    vi.stubEnv('NGROK_URL', 'https://stale-tunnel.ngrok.test');
+    vi.stubEnv('PUBLIC_WEBHOOK_BASE_URL', '');
+    vi.stubEnv('APPLICATION_URL', 'http://alga-core.msp.svc.cluster.local:3000');
+    vi.stubEnv('NEXT_PUBLIC_BASE_URL', '');
+    vi.stubEnv('NEXTAUTH_URL', '');
+
+    const providerConfig = config();
+    providerConfig.webhook_notification_url = 'https://existing-hosted.example/api/email/webhooks/microsoft';
+    const adapter = new MicrosoftGraphAdapter(providerConfig);
+
+    await adapter.renewWebhookSubscription();
+
+    expect(mocks.client.patch).toHaveBeenCalledTimes(1);
+    expect(mocks.client.patch).toHaveBeenCalledWith(
+      '/subscriptions/old-subscription',
+      { expirationDateTime: expect.any(String) },
+    );
+    expect(providerConfig.webhook_notification_url)
+      .toBe('https://existing-hosted.example/api/email/webhooks/microsoft');
+    expect(mocks.dbUpdate).toHaveBeenCalledTimes(1);
+    expect(mocks.dbUpdate).toHaveBeenCalledWith(expect.objectContaining({
+      webhook_expires_at: expect.any(String),
+      last_subscription_renewal: expect.any(String),
+    }));
   });
 
   it('best-effort deletes the previous subscription before creating its replacement', async () => {
@@ -121,21 +184,147 @@ describe('MicrosoftGraphAdapter subscription hygiene', () => {
     );
   });
 
-  it('deletes only same-notification-url subscriptions that are not the DB cursor', async () => {
-    mocks.client.get.mockResolvedValue({
-      data: {
-        value: [
-          { id: 'old-subscription', notificationUrl: config().webhook_notification_url },
-          { id: 'orphan', notificationUrl: config().webhook_notification_url },
-          { id: 'other-app-url', notificationUrl: 'https://other.example.test/webhook' },
-        ],
-      },
-    });
-    const adapter = new MicrosoftGraphAdapter(config());
+  describe('cleanupOrphanedSubscriptions', () => {
+    const webhookUrl = config().webhook_notification_url;
+    const mailboxes = {
+      sales: 'sales@example.test',
+      'service-desk': 'service-desk@example.test',
+    } as const;
+    const resourceFor = (mailbox: string) =>
+      `/users/${encodeURIComponent(mailbox)}/mailFolders/inbox/messages`;
+    const future = () => new Date(Date.now() + 48 * 3600 * 1000).toISOString();
+    const past = () => new Date(Date.now() - 3600 * 1000).toISOString();
 
-    await expect(adapter.cleanupOrphanedSubscriptions()).resolves.toBe(1);
-    expect(mocks.client.delete).toHaveBeenCalledTimes(1);
-    expect(mocks.client.delete).toHaveBeenCalledWith('/subscriptions/orphan');
+    beforeEach(() => {
+      mocks.dbPluck.mockReset();
+      mocks.dbPluck.mockResolvedValue([]);
+      mocks.client.get.mockReset();
+    });
+
+    it.each([
+      ['sales', 'service-desk'],
+      ['service-desk', 'sales'],
+    ] as const)('never deletes a live sibling subscription (%s checked, %s sibling)', async (current, sibling) => {
+      const row = (name: string) => ({
+        id: `sub-${name}`,
+        notificationUrl: webhookUrl,
+        changeType: 'created',
+        resource: `/users/${name}@example.test/mailFolders('inbox')/messages`,
+      });
+      mocks.client.get.mockResolvedValue({ data: { value: [row(current), row(sibling)] } });
+      const adapter = new MicrosoftGraphAdapter({
+        ...config(),
+        mailbox: `${current}@example.test`,
+        webhook_subscription_id: `sub-${current}`,
+      });
+
+      await adapter.cleanupOrphanedSubscriptions();
+
+      expect(mocks.client.delete.mock.calls).toEqual([]);
+    });
+
+    it.each([
+      ['sales', 'service-desk', 'set'],
+      ['sales', 'service-desk', 'null'],
+      ['sales', 'service-desk', 'undefined'],
+      ['service-desk', 'sales', 'set'],
+      ['service-desk', 'sales', 'null'],
+      ['service-desk', 'sales', 'undefined'],
+    ] as const)(
+      'keeps live Graph-shaped subscriptions across repeated cleanup (%s checked, %s other, id %s)',
+      async (checked, other, idState) => {
+        const liveRow = (id: string, mailbox: string) => ({
+          id,
+          resource: resourceFor(mailbox),
+          changeType: 'created',
+          notificationUrl: webhookUrl,
+          expirationDateTime: future(),
+          clientState: 'secret',
+        });
+        mocks.client.get.mockResolvedValue({
+          data: {
+            value: [liveRow(`${checked}-live`, mailboxes[checked]), liveRow(`${other}-live`, mailboxes[other])],
+          },
+        });
+        const provider: any = { ...config(), mailbox: mailboxes[checked] };
+        if (idState === 'set') provider.webhook_subscription_id = `${checked}-live`;
+        else if (idState === 'null') provider.webhook_subscription_id = null;
+        else delete provider.webhook_subscription_id;
+        const adapter = new MicrosoftGraphAdapter(provider);
+
+        await expect(adapter.cleanupOrphanedSubscriptions()).resolves.toBe(0);
+        await expect(adapter.cleanupOrphanedSubscriptions()).resolves.toBe(0);
+        expect(mocks.client.delete).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps other subscriptions when mailboxes share the same webhook URL', async () => {
+      const provider = { ...config(), mailbox: 'support@example.test' };
+      const mailboxSubscription = {
+        notificationUrl: provider.webhook_notification_url,
+        changeType: 'created',
+        resource: 'users/support%40example.test/mailFolders/inbox/messages',
+        expirationDateTime: past(),
+      };
+      mocks.dbPluck.mockResolvedValue(['tracked-by-another-provider']);
+      mocks.client.get.mockResolvedValue({
+        data: {
+          value: [
+            { ...mailboxSubscription, id: 'old-subscription' },
+            { ...mailboxSubscription, id: 'orphan' },
+            { ...mailboxSubscription, id: 'live-untracked', expirationDateTime: future() },
+            { ...mailboxSubscription, id: 'tracked-by-another-provider' },
+            { ...mailboxSubscription, id: 'other-app-url', notificationUrl: 'https://other.example.test/webhook' },
+            { ...mailboxSubscription, id: 'other-mailbox', resource: 'users/sales%40example.test/mailFolders/inbox/messages' },
+          ],
+        },
+      });
+      const adapter = new MicrosoftGraphAdapter(provider);
+
+      await expect(adapter.cleanupOrphanedSubscriptions()).resolves.toBe(1);
+      expect(mocks.client.delete).toHaveBeenCalledTimes(1);
+      expect(mocks.client.delete).toHaveBeenCalledWith('/subscriptions/orphan');
+    });
+
+    it('deletes an owned, untracked, expired subscription exactly once', async () => {
+      mocks.client.get.mockResolvedValue({
+        data: {
+          value: [{
+            id: 'expired-orphan',
+            notificationUrl: webhookUrl,
+            changeType: 'created',
+            resource: resourceFor('sales@example.test'),
+            expirationDateTime: past(),
+          }],
+        },
+      });
+      const adapter = new MicrosoftGraphAdapter({ ...config(), mailbox: 'sales@example.test' });
+
+      await expect(adapter.cleanupOrphanedSubscriptions()).resolves.toBe(1);
+      expect(mocks.client.delete).toHaveBeenCalledTimes(1);
+      expect(mocks.client.delete).toHaveBeenCalledWith('/subscriptions/expired-orphan');
+    });
+
+    it.each([
+      ['missing', undefined],
+      ['unparseable', 'not-a-date'],
+    ])('does not delete a row with a %s expirationDateTime', async (_label, expirationDateTime) => {
+      mocks.client.get.mockResolvedValue({
+        data: {
+          value: [{
+            id: 'unproven',
+            notificationUrl: webhookUrl,
+            changeType: 'created',
+            resource: resourceFor('sales@example.test'),
+            expirationDateTime,
+          }],
+        },
+      });
+      const adapter = new MicrosoftGraphAdapter({ ...config(), mailbox: 'sales@example.test' });
+
+      await expect(adapter.cleanupOrphanedSubscriptions()).resolves.toBe(0);
+      expect(mocks.client.delete).not.toHaveBeenCalled();
+    });
   });
 
   it('T017: deletes the explicitly supplied stored Graph subscription', async () => {

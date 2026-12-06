@@ -22,6 +22,32 @@ export class ValidationError extends Error implements ApiError {
   }
 }
 
+/** 413: the payload is larger than this endpoint accepts. The message should say where large files go. */
+export class PayloadTooLargeError extends Error implements ApiError {
+  statusCode = 413;
+  code = 'PAYLOAD_TOO_LARGE';
+  details: any;
+
+  constructor(message: string, details?: any) {
+    super(message);
+    this.name = 'PayloadTooLargeError';
+    this.details = details;
+  }
+}
+
+/** 411: the endpoint buffers the body, so it needs a declared Content-Length to bound it before reading. */
+export class LengthRequiredError extends Error implements ApiError {
+  statusCode = 411;
+  code = 'LENGTH_REQUIRED';
+  details: any;
+
+  constructor(message: string, details?: any) {
+    super(message);
+    this.name = 'LengthRequiredError';
+    this.details = details;
+  }
+}
+
 export class UnauthorizedError extends Error implements ApiError {
   statusCode = 401;
   code = 'UNAUTHORIZED';
@@ -115,6 +141,21 @@ export class TooManyRequestsError extends Error implements ApiError {
   constructor(message: string = 'Too many requests', details?: any) {
     super(message);
     this.name = 'TooManyRequestsError';
+    this.details = details;
+  }
+}
+
+/** An API error with an explicit status and machine-readable code (e.g. 409 REVISION_EXISTS). */
+export class CodedApiError extends Error implements ApiError {
+  statusCode: number;
+  code: string;
+  details: any;
+
+  constructor(statusCode: number, code: string, message: string, details?: any) {
+    super(message);
+    this.name = 'CodedApiError';
+    this.statusCode = statusCode;
+    this.code = code;
     this.details = details;
   }
 }

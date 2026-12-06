@@ -1,11 +1,10 @@
 'use server'
 
-import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import { PasswordResetService } from '@alga-psa/auth';
-import { hashPassword } from '@alga-psa/core/encryption';
 import { isInteractiveUserType } from '@alga-psa/types';
 
 import { recoverPassword } from '../useRegister';
+import { redeemResetToken } from '../../lib/passwordReset';
 
 export interface RequestResetResult {
   success: boolean;
@@ -49,7 +48,17 @@ export async function requestPasswordReset(
   // Only interactive types map to a portal; anything else is a no-op with the same
   // enumeration-safe result rather than being coerced to the MSP portal.
   if (isInteractiveUserType(userType)) {
-    await recoverPassword(email, userType === 'client' ? 'client' : 'msp');
+    const result = await recoverPassword(email, userType === 'client' ? 'client' : 'msp');
+    // Budget state depends only on the address's request count, never on whether an
+    // account exists, so reporting it discloses nothing about accounts.
+    if (result.status === 'rate_limited') {
+      const minutes = result.retryAfterMinutes;
+      return {
+        success: false,
+        message: `Too many requests for this address. Please try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`,
+        error: 'rate_limited'
+      };
+    }
   }
   return {
     success: true,
@@ -87,6 +96,9 @@ export async function verifyPasswordResetToken(token: string): Promise<VerifyRes
 /**
  * Complete password reset by setting new password
  * This is a public action that doesn't require authentication
+ *
+ * Same redemption as the set-new-password page (setNewPassword): single use,
+ * scoped to the tenant and user the token row names.
  */
 export async function completePasswordReset(
   token: string,
@@ -102,107 +114,18 @@ export async function completePasswordReset(
       return { success: false, message: 'Password must be at least 8 characters long', error: 'Password too short' };
     }
 
-    // Verify token first and derive tenant from it
-    const verificationResult = await PasswordResetService.verifyToken(token);
-    if (!verificationResult.valid || !verificationResult.user || !verificationResult.tenant) {
+    // One redemption path for every reset surface: the token is claimed, the
+    // password written to the token's own tenant and user, and every other
+    // outstanding token of that user spent, all in one transaction.
+    const completed = await redeemResetToken(token, newPassword);
+    if (!completed) {
       return { success: false, message: 'Invalid or expired reset token', error: 'Invalid token' };
     }
 
-    const tenantFromToken = verificationResult.tenant;
-    const user = verificationResult.user;
-
-    if (!isInteractiveUserType(user.user_type)) {
-      return { success: false, message: 'Invalid or expired reset token', error: 'Invalid token' };
-    }
-
-    // Run the password update in the token's tenant context
-    const result = await runWithTenant(tenantFromToken, async () => {
-      const { knex, tenant } = await createTenantKnex(tenantFromToken);
-
-      if (!tenant) {
-        return { success: false, message: 'System error', error: 'Tenant context is required' } as CompleteResetResult;
-      }
-
-      try {
-        // Hash the new password
-        const hashedPassword = await hashPassword(newPassword);
-
-        // Update user's password
-        await tenantDb(knex, tenant).table('users')
-          .where({ 
-            user_id: user.user_id 
-          })
-          .update({ 
-            hashed_password: hashedPassword,
-            updated_at: knex.raw('now()')
-          });
-
-        // Mark token as used
-        const tokenMarked = await PasswordResetService.markTokenAsUsed(token);
-        if (!tokenMarked) {
-          console.warn('Failed to mark reset token as used');
-        }
-
-        // Update user preferences to indicate password has been reset
-        try {
-          const UserPreferences = await import('@alga-psa/db').then(m => m.UserPreferences);
-          await UserPreferences.upsert(knex, {
-            user_id: user.user_id,
-            setting_name: 'has_reset_password',
-            setting_value: true,
-            updated_at: new Date()
-          });
-          
-          // Clear any "must change password" flag
-          await UserPreferences.upsert(knex, {
-            user_id: user.user_id,
-            setting_name: 'must_change_password',
-            setting_value: false,
-            updated_at: new Date()
-          });
-        } catch (prefError) {
-          console.warn('Failed to update password reset preferences:', prefError);
-        }
-
-        // Trigger token cleanup
-        await PasswordResetService.cleanupExpiredTokens();
-
-        // Log security event
-        try {
-          await tenantDb(knex, tenant).table('audit_logs').insert({
-            audit_id: knex.raw('gen_random_uuid()'),
-            tenant: tenant,
-            table_name: 'users',
-            operation: 'PASSWORD_RESET',
-            record_id: user.user_id,
-            changed_data: {},
-            details: { 
-              operation: 'password_reset_completed',
-              user_type: user.user_type
-            },
-            user_id: user.user_id,
-            timestamp: knex.fn.now()
-          });
-        } catch (auditError) {
-          console.warn('Failed to log password reset audit:', auditError);
-        }
-
-        return { 
-          success: true, 
-          message: 'Your password has been successfully reset. You can now sign in with your new password.' 
-        } as CompleteResetResult;
-
-      } catch (error) {
-        console.error('Error updating password:', error);
-        return { 
-          success: false, 
-          message: 'Failed to reset password', 
-          error: 'Failed to update password' 
-        } as CompleteResetResult;
-      }
-    });
-
-    return result;
+    return {
+      success: true,
+      message: 'Your password has been successfully reset. You can now sign in with your new password.'
+    };
 
   } catch (error) {
     console.error('Error completing password reset:', error);

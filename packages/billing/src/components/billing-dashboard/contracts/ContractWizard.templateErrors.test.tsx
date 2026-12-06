@@ -44,7 +44,7 @@ vi.mock('@alga-psa/billing/actions/billingSettingsActions', () => ({
   getDefaultBillingSettings: vi.fn().mockResolvedValue({}),
 }));
 vi.mock('@alga-psa/billing/actions/billingClientsActions', () => ({
-  getClientByIdForBilling: vi.fn().mockResolvedValue(null),
+  getClientByIdForBilling: vi.fn().mockResolvedValue({ billing_cycle: 'monthly' }),
 }));
 
 vi.mock('./wizard-steps/ContractBasicsStep', () => ({ ContractBasicsStep: () => <div>basics</div> }));
@@ -131,6 +131,7 @@ describe('ContractWizard template mode', () => {
   async function openAtTemplateLines() {
     render(<ContractWizard open onOpenChange={() => {}} editingContract={editing} />);
     await waitFor(() => expect(mocks.getView).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByText('fill-rate');
   }
@@ -146,6 +147,7 @@ describe('ContractWizard template mode', () => {
   it('shows the keyed error on the visible step and does not create when Finish is hit with a missing amount', async () => {
     await openAtTemplateLines();
     fireEvent.click(screen.getByText('fill-rate'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByRole('button', { name: 'Finish Setup' });
 

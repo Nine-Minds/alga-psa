@@ -108,10 +108,17 @@
     "ticketsTemplates": "Ärendemallar",
     "assetsCustody": "Utrustning i förvar",
     "ticketsCannedResponses": "Färdiga svar",
+    "ticketsCustomer": "Kundärenden",
     "profile": "Profil",
     "signOut": "Logga ut",
     "coManaged": "Samförvaltad IT",
-    "coManagedAdministration": "Åtkomst och administration"
+    "coManagedArchive": "Arkiv för samförvaltning",
+    "coManagedSla": "SLA-prioritetsmappningar",
+    "coManagedExport": "Exportera arbetsyta",
+    "coManagedAdministration": "Åtkomst och administration",
+    "assetsAudits": "Platsgranskningar",
+    "serviceRequestsManage": "Hantera förfrågningar",
+    "serviceRequestsSubmit": "Skicka in på uppdrag av…"
   },
   "marketing": {
     "dialogs": {
@@ -566,6 +573,10 @@
         "product": {
           "label": "Produkt",
           "description": "Lägg till en ny produkt i din katalog"
+        },
+        "serviceRequest": {
+          "label": "Servicebegäran",
+          "description": "Skicka in en servicebegäran för en kundkontakt"
         }
       }
     },
@@ -591,6 +602,7 @@
       "descriptionPlaceholder": "Ange vad du förväntade dig, vad som hände och vilken kund eller faktura det gäller.",
       "replyTo": "Svar skickas till {{email}}",
       "success": "Skickat till Nine Minds support. Svar skickas till {{email}}.",
+      "successWithTicket": "Skickat till Nine Minds support som ärende {{ticketNumber}}. Svar skickas till {{email}}.",
       "submit": "Skicka till Nine Minds",
       "sending": "Skickar…",
       "cancel": "Avbryt",

@@ -3,7 +3,7 @@ import path from 'path';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(path.resolve(__dirname, 'queryActions.ts'), 'utf8');
-const searchSqlSource = readFileSync(path.resolve(__dirname, '../lib/listSearchSql.ts'), 'utf8');
+const searchSqlSource = readFileSync(path.resolve(__dirname, '../../../../shared/ticketClients/listSearchSql.ts'), 'utf8');
 
 function sectionOf(content: string, startMarker: string, endMarker: string): string {
   const start = content.indexOf(startMarker);
@@ -64,7 +64,7 @@ describe('queryActions tenant-scoped query contract', () => {
     expect(getAllContactsSection).not.toContain("trx('clients')");
     expect(getAllContactsSection).not.toContain(".where('tenant', tenant)");
 
-    expect(createOrFindSection).toContain("tenantScopedTable(trx, 'clients', tenant)");
+    expect(createOrFindSection).toContain('findOrCreateContactAs(trx');
     expect(createOrFindSection).not.toContain("trx('clients')");
     expect(createOrFindSection).not.toContain('tenant })');
   });

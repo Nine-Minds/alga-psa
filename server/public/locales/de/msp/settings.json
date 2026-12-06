@@ -34,8 +34,8 @@
     "loadingExperimental": "Experimentelle Funktionskonfiguration wird geladen...",
     "loadingInteractions": "Interaktionseinstellungen werden geladen...",
     "keyboardShortcuts": "Tastenkürzel",
-    "mcpServer": "MCP-Server",
     "opportunities": "Verkaufschancen",
+    "mcpServer": "MCP-Server",
     "settingsFallback": "Einstellungen",
     "tags": "Tags"
   },
@@ -269,6 +269,7 @@
         "sendInvitation": "Einladung konnte nicht gesendet werden",
         "sendInvitationManual": "Einladung konnte nicht gesendet werden. Sie können sie manuell aus der Benutzerliste senden.",
         "createClientPortalUser": "Kundenportal-Benutzer konnte nicht erstellt werden",
+        "portalRoleNotConfigured": "Für diese Organisation ist keine Kundenportalrolle konfiguriert. Konfigurieren Sie eine Kundenportalrolle und versuchen Sie es erneut.",
         "clipboardUnavailable": "Zwischenablage-API ist in diesem Browser nicht verfügbar.",
         "copyPortalLink": "Portal-Anmeldelink konnte nicht kopiert werden",
         "fillRequiredFields": "Bitte füllen Sie alle Pflichtfelder aus",
@@ -286,6 +287,8 @@
         "contactNotFound": "Kontakt nicht gefunden.",
         "contactMissingEmailGeneric": "Der Kontakt hat keine E-Mail-Adresse. Bitte fügen Sie dem Kontakt eine E-Mail-Adresse hinzu, bevor Sie eine Einladung senden.",
         "contactInvalidEmail": "Der Kontakt hat eine ungültige E-Mail-Adresse. Bitte aktualisieren Sie den Kontakt mit einer gültigen E-Mail-Adresse, bevor Sie eine Einladung senden.",
+        "contactInactive": "Dieser Kontakt ist inaktiv. Aktivieren Sie den Kontakt wieder, bevor Sie ihn zum Kundenportal einladen.",
+        "invitationRateLimited": "Zu viele Einladungsversuche für diesen Kontakt. Bitte versuchen Sie es später erneut.",
         "invalidEmail": "Bitte geben Sie eine gültige E-Mail-Adresse ein",
         "noDefaultClient": "Kein Standard-Client für diesen Mandanten konfiguriert. Bitte legen Sie in den allgemeinen Einstellungen einen Standard-Client fest.",
         "noDefaultLocation": "Der Standard-Client muss einen Standard-Standort konfiguriert haben, um Portaleinladungen zu senden.",
@@ -307,7 +310,44 @@
       "description": "Eingeladene Teammitglieder, die ihr Konto noch nicht eingerichtet haben.",
       "expiresPrefix": "Läuft ab:",
       "revoke": "Widerrufen",
-      "revoking": "Wird widerrufen..."
+      "revoking": "Wird widerrufen...",
+      "validityLabel": "Gültigkeit der Einladung",
+      "validityHelp": "Wie lange ein Einladungslink für Teammitglieder nutzbar bleibt. Gilt für ab jetzt versendete Einladungen; bereits versendete Einladungen behalten ihren bisherigen Zeitraum. Beim erneuten Senden erhält eine Einladung wieder den vollen Zeitraum. Eine ausstehende Einladung belegt eine Benutzerlizenz, bis sie angenommen wird oder abläuft; ein längerer Zeitraum belegt diese Lizenz also länger.",
+      "validityOption_one": "{{count}} Tag",
+      "validityOption_other": "{{count}} Tage",
+      "validityUpdated_one": "Neue Einladungen bleiben {{count}} Tag gültig",
+      "validityUpdated_other": "Neue Einladungen bleiben {{count}} Tage gültig",
+      "validityUpdateFailed": "Die Gültigkeit der Teameinladungen konnte nicht aktualisiert werden"
+    },
+    "seatTechnicians": {
+      "title": "Seat-Techniker",
+      "description": "Personen, die über den Co-Managed-Seat eines Kunden in Ihrer PSA arbeiten. Sie zählen nicht zu Ihren lizenzierten Benutzern.",
+      "clientUnavailable": "Kunde nicht verfügbar",
+      "effectiveAccess": "Effektiver Zugriff",
+      "columns": {
+        "name": "Name",
+        "email": "E-Mail",
+        "client": "Kunde",
+        "status": "Status",
+        "actions": "Aktionen"
+      },
+      "state": {
+        "active": "Aktiv",
+        "invited": "Einladung ausstehend"
+      },
+      "dialog": {
+        "title": "Effektiver Zugriff für {{name}}",
+        "help": "Wählen Sie ein Ticket, um zu sehen, ob dieser Seat-Techniker es lesen kann und warum.",
+        "ticket": "Ticket",
+        "ticketPlaceholder": "Ticket auswählen ...",
+        "checking": "Zugriff wird geprüft ...",
+        "allowed": "{{name}} kann dieses Ticket lesen.",
+        "denied": "{{name}} kann dieses Ticket nicht lesen.",
+        "noReasons": "Es wurden keine weiteren Details gemeldet.",
+        "error": "Der Zugriff konnte nicht geprüft werden. Versuchen Sie es erneut.",
+        "close": "Schließen",
+        "unavailable": "Der effektive Zugriff kann für dieses Ticket in dieser Edition oder Konfiguration nicht geprüft werden."
+      }
     }
   },
   "userDetails": {
@@ -388,13 +428,13 @@
         "removeRoleFailed": "Rolle konnte nicht entfernt werden. Bitte versuchen Sie es erneut.",
         "updateUserNotFound": "Benutzer konnte nicht aktualisiert werden. Benutzer nicht gefunden.",
         "updateFailed": "Benutzer konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
-        "passwordTooShort": "Das Passwort muss mindestens 8 Zeichen lang sein",
-        "passwordChangeFailed": "Passwort konnte nicht geändert werden",
-        "passwordChangeError": "Beim Ändern des Passworts ist ein Fehler aufgetreten",
         "emailAlreadyExists": "Ein Benutzer mit dieser E-Mail-Adresse existiert bereits",
         "reportsToSelf": "Ein Benutzer kann sich nicht selbst als Vorgesetzten zuweisen",
         "reportsToCycle": "Dies würde eine zirkuläre Berichtskette erzeugen",
         "invalidTimezone": "Wählen Sie eine Zeitzone mit Stadtbezug, z. B. America/New_York.",
+        "passwordTooShort": "Das Passwort muss mindestens 8 Zeichen lang sein",
+        "passwordChangeFailed": "Passwort konnte nicht geändert werden",
+        "passwordChangeError": "Beim Ändern des Passworts ist ein Fehler aufgetreten",
         "permissionDenied": "Sie haben keine Berechtigung, Benutzerrollen zu ändern.",
         "invalidCapacity": "Die Wochenkapazität muss eine positive Zahl sein.",
         "invalidWorkSchedule": "Arbeitszeiten müssen gültige Zeiträume sein, die nach ihrem Beginn enden."
@@ -607,7 +647,8 @@
         "down": "Nach unten",
         "remove": "Entfernen",
         "addStatus": "Status hinzufügen",
-        "back": "Zurück zu Boards"
+        "back": "Zurück zu Boards",
+        "changeBoardType": "Board-Typ ändern"
       },
       "fields": {
         "boardName": {
@@ -640,6 +681,7 @@
           "label": "Standardpriorität",
           "placeholder": "Standardpriorität auswählen",
           "help": "Neue Tickets in diesem Board verwenden standardmäßig diese Priorität",
+          "mismatch": "Die gespeicherte Standardpriorität gehört nicht zu den Prioritäten dieses Boards und wird daher ignoriert. Wählen Sie eine Priorität für dieses Board.",
           "none": "Keine"
         },
         "slaPolicy": {
@@ -696,6 +738,12 @@
         "defaultBoard": {
           "label": "Standard-Board für Tickets aus dem Kundenportal",
           "help": "Neue Tickets, die über das Kundenportal eingereicht werden, landen auf diesem Board. Nur ein Board kann das Standard-Board sein."
+        },
+        "boardType": {
+          "label": "Board-Typ",
+          "itil": "Standardmäßige ITIL-Kategorien und -Prioritäten",
+          "custom": "Eigene Kategorien und Prioritäten dieses Arbeitsbereichs",
+          "mixed": "Kategorien: {{categories}}. Prioritäten: {{priorities}}."
         }
       },
       "dialog": {
@@ -714,12 +762,25 @@
         "conflictsTitle": "Importkonflikte lösen",
         "conflictsDescription": "Die folgenden Elemente haben Konflikte, die gelöst werden müssen:",
         "nameConflict": "Name existiert bereits",
+        "orderConflict": "Reihenfolge {{order}} wird bereits verwendet",
         "skipItem": "Dieses Element überspringen",
         "importNewName": "Mit anderem Namen importieren:",
-        "importWithResolutions": "Mit Auflösungen importieren",
-        "orderConflict": "Reihenfolge {{order}} wird bereits verwendet",
         "importWithOrder": "Mit Reihenfolge {{order}} importieren",
-        "removesIntro": "Beim Löschen dieses Boards wird außerdem Folgendes entfernt:"
+        "importWithResolutions": "Mit Auflösungen importieren",
+        "removesIntro": "Beim Löschen dieses Boards wird außerdem Folgendes entfernt:",
+        "changeBoardTypeTitle": "Board-Typ ändern",
+        "changeBoardTypeConfirm": "Board-Typ ändern",
+        "changeBoardTypeLoading": "Inhalte dieses Boards werden geprüft…",
+        "changeBoardTypeToItil": "Board „{{board}}“ verwendet künftig die standardmäßigen ITIL-Kategorien und -Prioritäten.",
+        "changeBoardTypeToCustom": "Board „{{board}}“ verwendet künftig die eigenen Kategorien und Prioritäten dieses Arbeitsbereichs.",
+        "changeBoardTypeKeeps": "Auf dem Board wird nichts überschrieben. Folgende Einträge behalten eine Priorität, die das Board nicht mehr anbietet, und erfordern Aufmerksamkeit:",
+        "changeBoardTypeTickets": "{{count}} offene Tickets",
+        "changeBoardTypeInboundDefaults": "{{count}} Standardwerte für eingehende E-Mails",
+        "changeBoardTypeTemplates": "{{count}} Ticketvorlagen",
+        "changeBoardTypeSchedules": "{{count}} wiederkehrende Zeitpläne",
+        "changeBoardTypeSlaNone": "Dieses Board hat keine SLA-Richtlinie, daher erhalten neue Tickets keine Fälligkeitstermine.",
+        "changeBoardTypeSlaNoTargets": "Die Richtlinie „{{policy}}“ hat keine Ziele für die Prioritäten dieses Boards, daher erhalten neue Tickets keine Fälligkeitstermine.",
+        "changeBoardTypeSlaOk": "Die Richtlinie „{{policy}}“ bleibt diesem Board zugewiesen."
       },
       "importTable": {
         "active": "Aktiv"
@@ -771,7 +832,10 @@
           "created": "Board erfolgreich erstellt",
           "updated": "Board erfolgreich aktualisiert",
           "deleted": "Board erfolgreich gelöscht",
-          "imported": "Boards erfolgreich importiert"
+          "imported": "Boards erfolgreich importiert",
+          "deletedWithCategories": "Board gelöscht. Gelöschte Kategorien: {{deletedCount}}. Für Tickets auf anderen Boards beibehaltene Kategorien: {{retainedCount}}.",
+          "itilPrioritiesDeleted": "Gelöschte ITIL-Prioritäten: {{count}}.",
+          "itilPrioritiesRetained": "Einige ITIL-Prioritäten wurden beibehalten, da sie noch verwendet werden."
         },
         "error": {
           "fetchFailed": "Boards konnten nicht geladen werden",
@@ -816,6 +880,9 @@
         "inactivityDaysLabel": "Inaktivitätstage",
         "warningDaysLabel": "Warntage vor Schließung",
         "warningDaysPlaceholder": "Keine Warnung",
+        "suppressContactNotificationsLabel": "Kunden nicht benachrichtigen",
+        "suppressContactNotificationsHelp": "Überspringt die Warn-E-Mail, die Abschluss-E-Mail, die Umfrage-Einladung und die Kundenportal-Benachrichtigung.",
+        "suppressInternalNotificationsLabel": "Auch Agenten und Beobachter nicht benachrichtigen",
         "ruleEnabledLabel": "Aktiv",
         "removeRule": "Entfernen",
         "messages": {
@@ -824,10 +891,7 @@
           "autoCloseDaysInvalid": "Die Inaktivitätstage für den automatischen Abschluss müssen eine positive ganze Zahl sein",
           "autoCloseWarningInvalid": "Die Warnvorlaufzeit muss kleiner als die Inaktivitätstage sein",
           "autoCloseSuppressionInvalid": "Benachrichtigungen an Agenten und Beobachter können nur übersprungen werden, wenn Kundenbenachrichtigungen übersprungen werden."
-        },
-        "suppressContactNotificationsLabel": "Kunden nicht benachrichtigen",
-        "suppressContactNotificationsHelp": "Überspringt die Warn-E-Mail, die Abschluss-E-Mail, die Umfrage-Einladung und die Kundenportal-Benachrichtigung.",
-        "suppressInternalNotificationsLabel": "Auch Agenten und Beobachter nicht benachrichtigen"
+        }
       },
       "editor": {
         "sections": {
@@ -838,7 +902,7 @@
           "assignment": "Zuweisung & SLA",
           "assignmentHelp": "Standard-Routing, SLA und Board-Manager",
           "notifications": "Benachrichtigungen",
-          "notificationsHelp": "Techniker über neue Tickets und Statusänderungen informieren und Standardbeobachter festlegen",
+          "notificationsHelp": "Techniker über neue Tickets, Statusänderungen und Kundenantworten auf nicht zugewiesene Tickets informieren und Standardbeobachter festlegen",
           "notificationsRulesLabel": "Benachrichtigungsregeln",
           "notificationsRulesHelp": "Empfänger erhalten pro Ereignis eine Benachrichtigung. Sie werden nicht als Beobachter hinzugefügt.",
           "notificationsAddRule": "Regel hinzufügen",
@@ -846,16 +910,21 @@
           "notificationsRuleEnabled": "Aktiviert",
           "notificationsRemoveRule": "Regel entfernen",
           "notificationsOnCreate": "Wenn ein Ticket auf diesem Board erstellt wird",
+          "notificationsOnClientReplyUnassigned": "Wenn ein Kunde auf ein nicht zugewiesenes Ticket antwortet",
           "notificationsOnStatus": "Wenn ein Ticket in den Status wechselt",
           "notificationsNoStatuses": "Status können ausgewählt werden, sobald das Board gespeichert wurde.",
           "notificationsRecipients": "Benachrichtigen",
           "notificationsRecipientsPlaceholder": "Benutzer und Teams auswählen...",
           "notificationsRecipientsHelp": "Teammitglieder werden bei jedem Versand einer Benachrichtigung neu ermittelt.",
+          "notificationsEmails": "E-Mail-Adressen",
+          "notificationsEmailsPlaceholder": "Verteilerliste oder gemeinsames Postfach hinzufügen...",
+          "notificationsEmailsHelp": "Diese Adressen erhalten die vollständigen Ticketdetails zu jedem passenden Ticket dieses Boards, obwohl sie keine Alga-Benutzer sind und keine Berechtigungsprüfung erfolgt. Verwenden Sie dies für Verteilerlisten, die Sie kontrollieren. Um eine Person mit Alga-Konto zu benachrichtigen, wählen Sie sie stattdessen oben aus.",
+          "notificationsEmailInvalid": "Korrigieren oder entfernen Sie die ungültigen E-Mail-Adressen in den Benachrichtigungsregeln.",
           "notificationsDefaultWatchers": "Standardbeobachter",
           "notificationsDefaultWatchersPlaceholder": "Benutzer auswählen...",
           "notificationsDefaultWatchersHelp": "Werden zur Beobachterliste jedes neuen Tickets auf diesem Board hinzugefügt und über jede spätere Aktualisierung benachrichtigt.",
-          "notificationsTriggerRequired": "Jede Benachrichtigungsregel benötigt mindestens einen Auslöser: die Ticketerstellung oder einen Status.",
-          "notificationsRecipientRequired": "Jede Benachrichtigungsregel benötigt mindestens einen Benutzer oder ein Team, das benachrichtigt wird.",
+          "notificationsTriggerRequired": "Jede Benachrichtigungsregel benötigt mindestens einen Auslöser: die Ticketerstellung, eine Kundenantwort auf ein nicht zugewiesenes Ticket oder einen Status.",
+          "notificationsRecipientRequired": "Jede Benachrichtigungsregel benötigt mindestens einen Benutzer, ein Team oder eine E-Mail-Adresse, die benachrichtigt wird.",
           "notificationsFetchFailed": "Benachrichtigungseinstellungen konnten nicht geladen werden",
           "notificationsStatusRemapFailed": "Das Board wurde erstellt, aber der Status einer Benachrichtigungsregel konnte dem neuen Board nicht zugeordnet werden. Fügen Sie die Benachrichtigungsregeln erneut hinzu.",
           "inbound": "E-Mail & eingehende Antworten",
@@ -896,14 +965,14 @@
       "empty": "Keine Boards gefunden.",
       "searchPlaceholder": "Boards suchen…",
       "emailSender": {
-        "useDefault": "Ticket-Standard verwenden",
-        "duplicateRoute": "Diese Absenderroute ist bereits vorhanden.",
-        "saveFailed": "Ticket-Absender konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
         "label": "Absender für ausgehende E-Mails",
         "inboundWarning": "Dieser Absender wird für ausgehende Ticket-E-Mails verwendet. Die Einstellungen für eingehende E-Mails bleiben unverändert.",
         "displayName": "Anzeigename",
         "save": "Absender speichern",
-        "saved": "Absender gespeichert"
+        "saved": "Absender gespeichert",
+        "useDefault": "Ticket-Standard verwenden",
+        "duplicateRoute": "Diese Absenderroute ist bereits vorhanden.",
+        "saveFailed": "Ticket-Absender konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
       },
       "deleteDependencies": {
         "categories_one": "Kategorie",
@@ -946,6 +1015,9 @@
         "cannedResponses_other": "Board-Textbausteine",
         "cannedResponses_few": "Board-Textbausteine",
         "cannedResponses_many": "Board-Textbausteine"
+      },
+      "errors": {
+        "noCustomPriorities": "Diese Organisation hat keine eigenen Ticketprioritäten. Daher kann ein Board nicht von den ITIL-Prioritäten umgestellt werden. Erstellen Sie zuerst eine Priorität."
       }
     },
     "priorities": {
@@ -1171,6 +1243,8 @@
           "client_id": "Kunde",
           "client_tags": "Kunden-Tags",
           "contact_tags": "Kontakt-Tags",
+          "location_id": "Standort",
+          "contact_locations": "Standort des Anfragenden",
           "ticket_origin": "Ticketquelle",
           "title_folded": "Titel",
           "description_folded": "Beschreibung",
@@ -1396,7 +1470,13 @@
       "appointmentsHelp": "Erlauben Sie Kunden, Termine im Kundenportal anzuzeigen und anzufragen.",
       "appointmentsEnabled": "Termine sind jetzt im Kundenportal verfügbar",
       "appointmentsDisabled": "Termine sind jetzt im Kundenportal ausgeblendet",
-      "updateFailed": "Die Funktionen des Kundenportals konnten nicht aktualisiert werden"
+      "updateFailed": "Die Funktionen des Kundenportals konnten nicht aktualisiert werden",
+      "invitationValidityLabel": "Gültigkeit der Einladung",
+      "invitationValidityHelp": "Wie lange ein Einladungslink für das Kundenportal nutzbar bleibt. Gilt für ab jetzt versendete Einladungen; bereits versendete Einladungen behalten ihren bisherigen Zeitraum. Beim erneuten Senden erhält eine Einladung wieder den vollen Zeitraum.",
+      "invitationValidityOption_one": "{{count}} Tag",
+      "invitationValidityOption_other": "{{count}} Tage",
+      "invitationValidityUpdated_one": "Neue Einladungen bleiben {{count}} Tag gültig",
+      "invitationValidityUpdated_other": "Neue Einladungen bleiben {{count}} Tage gültig"
     },
     "branding": {
       "title": "Branding & Erscheinungsbild",
@@ -1412,6 +1492,7 @@
         "secondaryColor": "Sekundärfarbe",
         "supportEmail": "Support-E-Mail",
         "supportPhone": "Support-Telefon",
+        "supportContactDisplay": "Im Kundenportal anzeigen",
         "heroGradient": "Dashboard-Hintergrundverlauf",
         "sidebarStyle": "Farbe der Seitenleiste",
         "sidebarColor": "Eigene Farbe der Seitenleiste",
@@ -1427,13 +1508,19 @@
         "companyLogoWideDark": "Optional. Wird verwendet, solange der Hintergrund des Seitenbereichs dunkel ist. Fällt auf das breite Logo zurück.",
         "primaryColor": "Wird für Schaltflächen, Links und Hervorhebungen verwendet",
         "secondaryColor": "Wird für Akzente und sekundäre Aktionen verwendet",
-        "supportEmail": "Wird Kunden in Terminbestätigungen und anderen ausgehenden E-Mails als Kontaktadresse für den Support angezeigt.",
-        "supportPhone": "Optional. Wird neben der Support-E-Mail in E-Mails an Kunden angezeigt.",
+        "supportEmail": "Wird in ausgehenden E-Mails wie Terminbestätigungen verwendet und im Bereich „Benötigen Sie Hilfe?“ des Kundenportals angezeigt, sobald Sie sie daneben auswählen. Bleibt das Feld leer, verwendet das Portal die E-Mail-Adresse des Standorts Ihres eigenen Unternehmens.",
+        "supportPhone": "Optional. Wird in E-Mails an Kunden verwendet und im Bereich „Benötigen Sie Hilfe?“ des Kundenportals angezeigt, sobald Sie es daneben auswählen. Bleibt das Feld leer, verwendet das Portal die Telefonnummer des Standorts Ihres eigenen Unternehmens.",
+        "supportContactDisplay": "Wählen Sie aus, was der Bereich „Benötigen Sie Hilfe?“ des Kundenportals Ihren Kunden anzeigt. Solange keine Zeile ausgewählt ist, wird nichts angezeigt. Die Adresse stammt immer vom Standort Ihres eigenen Unternehmens.",
         "heroGradient": "Steuert den Verlauf des Willkommensbanners im Kunden-Dashboard.",
         "sidebarStyle": "Färbt die Seitenleiste des Kundenportals in Ihrer Primär- oder Sekundärfarbe.",
         "sidebarColor": "Eine beliebige Farbe. Das Panel verwendet einen abgedunkelten Farbton davon, damit der helle Text der Seitenleiste lesbar bleibt.",
         "followTheme": "Wenn aktiviert, verwendet das Kundenportal das unter Einstellungen → Erscheinungsbild gewählte Design. Wenn deaktiviert, überschreiben die Farben unten dieses Design.",
         "followThemeActive": "Die Farben unten bleiben gespeichert, werden aber nicht angewendet, solange das Portal dem Organisationsdesign folgt."
+      },
+      "supportContactDisplay": {
+        "phone": "Telefon",
+        "email": "E-Mail",
+        "address": "Adresse"
       },
       "cropHelp": "Ziehen und zoomen Sie, um den Ausschnitt zu wählen, der im Seitenbereich des Portals und in allen runden Rahmen erscheint. Ihr breites Logo bleibt unverändert.",
       "cropHelpFromSquare": "Ziehen und zoomen Sie, um den Ausschnitt zu wählen, der im Seitenbereich des Portals und in allen runden Rahmen erscheint. Nur das Zeichen wird geändert, sodass Sie es später erneut anpassen können.",
@@ -1490,6 +1577,7 @@
       "navProjects": "Projekte",
       "navServiceRequests": "Serviceanfragen",
       "navTickets": "Tickets",
+      "needHelp": "Benötigen Sie Hilfe?",
       "serviceRequests": "Serviceanfragen",
       "upcomingShort": "Anstehend",
       "upcomingVisits": "Anstehende Besuche",
@@ -1852,10 +1940,15 @@
         "label": "Benachrichtigungen aktivieren",
         "description": "Alle Benachrichtigungen für diesen Mandanten ein- oder ausschalten"
       },
+      "defaultDontNotifyCustomer": {
+        "label": "Tickets mit aktiviertem „Kunde nicht benachrichtigen“ beginnen",
+        "description": "Ticketkommentare, Status- und Kontaktänderungen sowie Abschlüsse beginnen ohne Kundenbenachrichtigung. Mitarbeiter können das Kästchen deaktivieren, um den Kunden bei einer einzelnen Aktion zu benachrichtigen."
+      },
       "loading": "Benachrichtigungseinstellungen werden geladen...",
       "loadError": "Einstellungen konnten nicht geladen werden",
       "save": "Änderungen speichern",
-      "saving": "Wird gespeichert..."
+      "saving": "Wird gespeichert...",
+      "saveError": "Benachrichtigungseinstellungen konnten nicht gespeichert werden"
     },
     "emailTemplatesUi": {
       "preview": {
@@ -1871,7 +1964,8 @@
         "loading": "E-Mail-Vorlagen werden geladen...",
         "templateCount": "({{templateCount}} Vorlagen)",
         "usingCustom": "Benutzerdefinierte Vorlage wird verwendet",
-        "usingStandard": "Standardvorlage wird verwendet"
+        "usingStandard": "Standardvorlage wird verwendet",
+        "notCurrentlySent": "Wird derzeit nicht gesendet"
       },
       "columns": {
         "name": "Name",
@@ -1895,7 +1989,8 @@
         "close": "Schließen",
         "cancel": "Abbrechen",
         "saving": "Wird gespeichert...",
-        "save": "Speichern"
+        "save": "Speichern",
+        "variableReference": "Variablenreferenz"
       },
       "description": "Jeder Ereignistyp verfügt über eine Standardvorlage, die angepasst werden kann. Sie können die Standardvorlage verwenden oder eine benutzerdefinierte Version erstellen.",
       "filter": {
@@ -1918,7 +2013,8 @@
         "notAvailable": "k. A."
       },
       "edit": {
-        "title": "Benutzerdefinierte Vorlage bearbeiten: {{name}}"
+        "title": "Benutzerdefinierte Vorlage bearbeiten: {{name}}",
+        "variableSuggestions": "Vorschläge für Vorlagenvariablen"
       },
       "languages": {
         "en": "Englisch",
@@ -1928,7 +2024,8 @@
         "nl": "Niederländisch",
         "it": "Italienisch",
         "pl": "Polnisch",
-        "pt": "Portugiesisch"
+        "pt": "Portugiesisch",
+        "sv": "Schwedisch"
       }
     },
     "emailBranding": {
@@ -2162,6 +2259,8 @@
       },
       "title": "Variablenreferenz für E-Mail-Vorlagen",
       "panelTitle": "Vorlagenvariablen",
+      "mspOnly": "Nur MSP",
+      "clientSafeHelp": "Wird an Kunden gesendet. Variablen nur für MSP sind nicht verfügbar.",
       "inferredContract": "Wird derzeit nicht gesendet. Dieser Vertrag wird aus der Vorlage abgeleitet.",
       "empty": "Keine passenden Variablen.",
       "example": "Beispiel:",
@@ -2493,31 +2592,119 @@
         "missingRequired": "Nicht zugeordnete Pflichtfelder: {{fields}}",
         "duplicate": "Ein benutzerdefiniertes Feld wurde mehrfach zugeordnet. Wählen Sie für jede Quelle ein eindeutiges Ziel.",
         "samples_few": "{{sample}} · {{count}} Datensätze",
-        "samples_many": "{{sample}} · {{count}} Datensätze"
+        "samples_many": "{{sample}} · {{count}} Datensätze",
+        "kinds": {
+          "text": "Text",
+          "number": "Zahl",
+          "boolean": "Boolescher Wert",
+          "date": "Datum",
+          "select": "Auswahl",
+          "url": "URL"
+        }
       },
       "actions": {
         "back": "Zurück zu Migrationen",
-        "upload": "Paket hochladen"
+        "upload": "Paket hochladen",
+        "close": "Schließen",
+        "cancel": "Abbrechen"
       },
       "errors": {
         "noImportableRecords": "Dieses Paket enthielt keine importierbaren Datensätze.",
         "permissionDenied": "Sie haben keine Berechtigung, Daten zu importieren oder zu exportieren.",
         "invalidSpreadsheet": "Diese Tabelle konnte nicht gelesen werden. Prüfen Sie, ob es sich um eine gültige CSV- oder XLSX-Datei handelt, und versuchen Sie es erneut.",
-        "notAmpPackage": "Diese Datei ist kein AMP-Paket. Laden Sie eine .amp- oder .sqlite-Datei hoch.",
+        "notAmpPackage": "Diese Datei ist kein AMP-Paket. Laden Sie eine .amp-Datei hoch.",
+        "unsupportedAmpFormat": "Dieses Paket verwendet ein älteres AMP-Format (eine reine SQLite-Datei, AMP 1.x), das nicht mehr unterstützt wird. Exportieren Sie es erneut als AMP-2-Paket.",
         "tooLarge": "Dieser Upload ist größer als die maximal zulässige Größe.",
         "sizeMismatch": "Der Upload wurde nicht abgeschlossen. Bitte versuchen Sie es erneut.",
         "noRecognizedHeaders": "Keine der Spalten in dieser Tabelle wurde erkannt. Prüfen Sie die Kopfzeile und versuchen Sie es erneut.",
         "storageRejected": "Der Server hat diesen Upload abgelehnt. Bitten Sie Ihren Administrator, die Speicherkonfiguration für Dateitypen zu prüfen.",
         "spreadsheetFailed": "Die Tabelle konnte nicht importiert werden. Bitte versuchen Sie es erneut.",
         "uploadFailed": "Das Paket konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut.",
-        "unknown": "Der Upload ist fehlgeschlagen. Bitte versuchen Sie es erneut."
+        "unknown": "Der Upload ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+        "loadJobs": "Migrationsjobs konnten nicht geladen werden.",
+        "loadJob": "Der Migrationsjob konnte nicht geladen werden.",
+        "jobNotFound": "Migrationsjob nicht gefunden.",
+        "cwFilesInvalid": "Wählen Sie alle sechs nicht leeren ConnectWise-CSV-Dateien mit den dokumentierten Dateinamen aus.",
+        "cwFeedUnknown": "Unbekannte Dateien: {{files}}. Verwenden Sie nur die sechs aufgeführten ConnectWise-CSV-Dateinamen.",
+        "mspFilesInvalid": "Wählen Sie die acht nicht leeren Dateien mit ihren Originalnamen aus.",
+        "mspFeedMissing": "Fehlende Feeds: {{files}}. Ergänzen Sie diese Dateien und wählen Sie den vollständigen Satz erneut aus.",
+        "mspFeedDuplicate": "Doppelte Feeds: {{files}}. Wählen Sie auch bei verschiedenen Formaten nur eine Datei pro Feed aus.",
+        "mspFeedUnknown": "Unbekannte Dateien: {{files}}. Verwenden Sie nur die acht angegebenen Feeds mit ihren Originalnamen.",
+        "mspAccountInvalid": "Verwenden Sie 1–80 Buchstaben, Ziffern, Punkte, Unterstriche oder Bindestriche, beginnend mit einem Buchstaben oder einer Ziffer.",
+        "notAuthenticated": "Kein authentifizierter Benutzer gefunden.",
+        "noTenant": "Kein Mandant gefunden.",
+        "configurationState": "Die Konfiguration kann im Jobstatus „{{state}}“ nicht geändert werden.",
+        "preflightState": "Ein Job im Status „{{state}}“ kann nicht vorab geprüft werden.",
+        "cancelState": "Ein Job im Status „{{state}}“ kann nicht abgebrochen werden.",
+        "cleanPreflightRequired": "Nur ein Job mit fehlerfreier Vorabprüfung kann ausgeführt werden. Führen Sie zuerst die Vorabprüfung durch.",
+        "schedulingFailed": "Die Planung des Migrationsjobs wurde ohne Rückgabe einer Job-ID abgeschlossen."
+      },
+      "carried": {
+        "title": "Übernommene Historie",
+        "description": "Anhand gespeicherter Datensätze dieses Imports geprüft, einschließlich bei Wiederholungen wiederverwendeter Datensätze. Fehlgeschlagene oder verworfene Werte sind ausgeschlossen.",
+        "ticketCreatedAt": "Tickets mit übernommenem ursprünglichem Eröffnungsdatum",
+        "ticketClosedAt": "Tickets mit übernommenem ursprünglichem Abschlussdatum",
+        "ticketSourceNumber": "Tickets mit übernommener Nummer aus dem Quellsystem",
+        "commentCreatedAt": "Kommentare mit übernommenem ursprünglichem Datum",
+        "commentAuthor": "Kommentare mit übernommenem Autorennamen"
       },
       "preflight": {
-        "title": "Vorprüfung"
+        "title": "Vorprüfung",
+        "description": "Ein Probelauf, der jeden bereitgestellten Datensatz anhand dieses Mandanten und Ihrer Konfiguration prüft. Bei der Vorprüfung wird nichts erstellt.",
+        "errors": {
+          "loadReport": "Der Vorprüfungsbericht konnte nicht geladen werden.",
+          "runFailed": "Die Vorprüfung konnte nicht ausgeführt werden.",
+          "startMigration": "Die Migration konnte nicht gestartet werden.",
+          "downloadCsv": "Die CSV-Datei der Vorprüfung konnte nicht heruntergeladen werden.",
+          "downloadJson": "Die JSON-Datei der Vorprüfung konnte nicht heruntergeladen werden."
+        },
+        "running": "Vorprüfung läuft…",
+        "runAgain": "Vorprüfung erneut ausführen",
+        "run": "Vorprüfung ausführen",
+        "empty": "Für diese Konfiguration wurde noch keine Vorprüfung ausgeführt. Führen Sie die Vorprüfung aus, um den Plan je Entität und mögliche Probleme anzuzeigen.",
+        "plan": "Plan",
+        "preflightedAt": "Vorprüfung durchgeführt: {{timestamp}}",
+        "downloadCsv": "CSV herunterladen",
+        "downloadJson": "JSON herunterladen",
+        "columns": {
+          "entity": "Entität",
+          "staged": "Bereitgestellt",
+          "toCreate": "Zu erstellen",
+          "toSkip": "Zu überspringen (bereits migriert)",
+          "blocked": "Blockiert"
+        },
+        "noStagedRecords": "Das Paket hat keine Datensätze bereitgestellt.",
+        "blockingIssues": "Blockierende Probleme ({{count}})",
+        "warnings": "Warnungen ({{count}})",
+        "blockedWithIssues_one": "Die Migration kann nicht ausgeführt werden: Zuerst muss {{count}} blockierendes Problem behoben werden.",
+        "blockedWithIssues_other": "Die Migration kann nicht ausgeführt werden: Zuerst müssen {{count}} blockierende Probleme behoben werden.",
+        "blockedNoPreflight": "Die Migration kann erst ausgeführt werden, wenn eine Vorprüfung ohne blockierende Probleme abgeschlossen wurde.",
+        "needsConfiguration": "Die Migration kann ausgeführt werden, sobald die gespeicherte Konfiguration die Vorprüfung bestanden hat.",
+        "starting": "Wird gestartet…",
+        "runMigration": "Migration ausführen",
+        "recordsAffected_one": "{{count}} Datensatz betroffen",
+        "recordsAffected_other": "{{count}} Datensätze betroffen",
+        "sampleRecords": "Beispieldatensätze:"
       },
       "run": {
         "queued": "Migration in Warteschlange",
-        "applying": "Migration läuft"
+        "applying": "Migration läuft",
+        "description": "Entitäten werden in der Reihenfolge ihrer Abhängigkeiten angewendet, jeweils eine Phase nach der anderen. Diese Ansicht wird alle paar Sekunden automatisch aktualisiert.",
+        "cancel": "Migration abbrechen",
+        "cancelError": "Abbruch konnte nicht angefordert werden.",
+        "waiting": "Warten auf die Fortschrittsmeldung des Hintergrundprozesses für die einzelnen Entitäten…",
+        "cancelTitle": "Diese Migration abbrechen?",
+        "cancelMessage": "Der Hintergrundprozess stoppt am nächsten Prüfpunkt. Bereits angewendete Datensätze bleiben erhalten und werden in den Ergebnissen aufgeführt; nichts wird rückgängig gemacht.",
+        "keepRunning": "Weiter ausführen",
+        "columns": {
+          "phase": "Phase",
+          "entity": "Entität",
+          "state": "Status",
+          "applied": "Angewendet",
+          "skipped": "Übersprungen",
+          "failed": "Fehlgeschlagen",
+          "planned": "Geplant"
+        }
       },
       "badges": {
         "nothingImported": "Nichts importiert"
@@ -2531,14 +2718,58 @@
         "claimedBySamePackage": "Bereits durch dieses Paket migriert",
         "claimedByOtherPackage": "Bereits migriert durch {{file}}",
         "claimedByExistingEntity": "Einer vorhandenen Entität zugeordnet",
-        "matchedBySku": "Vorhandenem Produkt per SKU zugeordnet"
+        "matchedBySku": "Vorhandenem Produkt per SKU zugeordnet",
+        "title": "Ergebnisse",
+        "errors": {
+          "loadSummary": "Die Ergebnisübersicht konnte nicht geladen werden.",
+          "loadRecords": "Ergebnisdatensätze konnten nicht geladen werden.",
+          "downloadCsv": "Die Ergebnis-CSV konnte nicht heruntergeladen werden."
+        },
+        "actions": {
+          "created": "Erstellt",
+          "skipped": "Übersprungen",
+          "failed": "Fehlgeschlagen"
+        },
+        "counts": {
+          "created": "erstellt",
+          "skipped": "übersprungen",
+          "failed": "fehlgeschlagen"
+        },
+        "finishedAt": "Abgeschlossen: {{timestamp}}.",
+        "noLongerRunning": "Der Job läuft nicht mehr.",
+        "preparing": "Wird vorbereitet…",
+        "downloadCsv": "Ergebnis-CSV herunterladen",
+        "failedLabel": "Die Migration ist fehlgeschlagen:",
+        "cancelled": "Die Migration wurde an einem Prüfpunkt abgebrochen. Vor dem Abbruch übernommene Datensätze bleiben erhalten und sind unten aufgeführt.",
+        "noRecordsWritten": "Für diesen Job wurden keine Ergebnisdatensätze geschrieben.",
+        "noRecordsMatch": "Keine Ergebnisdatensätze entsprechen diesen Filtern.",
+        "columns": {
+          "entity": "Entität",
+          "sourceRecord": "Quelldatensatz",
+          "action": "Aktion",
+          "result": "Ergebnis",
+          "at": "Zeitpunkt"
+        },
+        "filters": {
+          "allEntities": "Alle Entitäten",
+          "allActions": "Alle Aktionen"
+        },
+        "unknownError": "Unbekannter Fehler",
+        "recordLimitNotice": "Die ersten {{count}} passenden Datensätze werden angezeigt. Laden Sie die Ergebnis-CSV herunter, um die vollständige Liste zu erhalten."
       },
       "spreadsheet": {
         "entities": {
           "products": "Produkte (Katalog / Preisliste)",
-          "vendorProducts": "Lieferantenpreisliste (Distributorkosten)"
+          "vendorProducts": "Lieferantenpreisliste (Distributorkosten)",
+          "assets": "Assets (bisheriger Asset-Import)",
+          "organizations": "Organisationen",
+          "locations": "Standorte",
+          "contacts": "Kontakte",
+          "tickets": "Tickets",
+          "ticketComments": "Ticket-Kommentare"
         },
-        "productsHint": "Preise und Kosten werden als Dezimalbeträge gelesen (z. B. 1.299,50 bzw. 1,299.50), mit der Währungsspalte, falls vorhanden, sonst mit der Mandantenwährung. Negative, nicht numerische oder zu genaue Beträge werden verworfen und gemeldet; die Zeile wird trotzdem importiert. Produkte werden über die SKU mit vorhandenen Produkten abgeglichen; Lieferantenpreislisten verweisen per SKU auf ein Produkt und legen den Lieferanten per Name an oder ordnen ihn zu."
+        "productsHint": "Preise und Kosten werden als Dezimalbeträge gelesen (z. B. 1.299,50 bzw. 1,299.50), mit der Währungsspalte, falls vorhanden, sonst mit der Mandantenwährung. Negative, nicht numerische oder zu genaue Beträge werden verworfen und gemeldet; die Zeile wird trotzdem importiert. Produkte werden über die SKU mit vorhandenen Produkten abgeglichen; Lieferantenpreislisten verweisen per SKU auf ein Produkt und legen den Lieferanten per Name an oder ordnen ihn zu.",
+        "headersHint": "Standardisierte Spaltenüberschriften werden automatisch erkannt. Andere Spalten können bei der Konfiguration benutzerdefinierten Feldern des Asset-Typs zugeordnet werden. Für Kontakte werden gängige Schreibweisen wie Name, First Name, Last Name, Email, Phone, Title und Client akzeptiert; bisherige Asset-Spaltennamen wie Asset Name, Asset Type und Serial Number bleiben im AMP-Ablauf erhalten."
       },
       "configure": {
         "products": {
@@ -2546,7 +2777,327 @@
           "serviceType": "Servicetyp für neue Produkte",
           "serviceTypePlaceholder": "Servicetyp auswählen",
           "serviceTypeHelp": "Produkte, deren SKU bereits existiert, werden zugeordnet und nicht verändert; nur neue Produkte werden diesem Servicetyp zugeordnet."
-        }
+        },
+        "title": "Migration konfigurieren",
+        "description": "Ordnen Sie die Referenzdaten des Pakets diesem Mandanten zu. Die Vorprüfung validiert jede Zuordnung, bevor die Migration ausgeführt werden kann.",
+        "errors": {
+          "loadOptions": "Konfigurationsoptionen konnten nicht geladen werden.",
+          "save": "Die Konfiguration konnte nicht gespeichert werden.",
+          "optionsUnavailable": "Konfigurationsoptionen sind nicht verfügbar."
+        },
+        "clientPlaceholder": "Kunden auswählen",
+        "mappingPlaceholder": "Zuordnung auswählen",
+        "tickets": {
+          "title": "Tickets",
+          "board": "Board",
+          "boardPlaceholder": "Board auswählen",
+          "defaultRequester": "Standardkunde für Anfragen",
+          "defaultRequesterHelp": "Wird verwendet, wenn die Organisation eines Tickets nicht ermittelt werden kann.",
+          "defaultAssignee": "Standardmäßig zugewiesener Benutzer",
+          "defaultAssigneePlaceholder": "Tickets nicht zuweisen"
+        },
+        "statusMapping": {
+          "title": "Statuszuordnung",
+          "description": "Jeder Statusname im Paket muss einem Ticketstatus in diesem Mandanten zugeordnet werden.",
+          "empty": "Die Tickets im Paket enthalten keine Statusnamen."
+        },
+        "priorityMapping": {
+          "title": "Prioritätszuordnung",
+          "description": "Jeder Prioritätsname im Paket muss einer Priorität in diesem Mandanten zugeordnet werden.",
+          "empty": "Die Tickets im Paket enthalten keine Prioritätsnamen."
+        },
+        "assets": {
+          "title": "Assets"
+        },
+        "assetTypeMapping": {
+          "title": "Asset-Typ-Zuordnung",
+          "description": "Jeder Asset-Typ-Name im Paket muss einem Asset-Typ in diesem Mandanten zugeordnet werden.",
+          "empty": "Die Assets im Paket enthalten keine Asset-Typ-Namen."
+        },
+        "general": {
+          "title": "Allgemein",
+          "defaultClient": "Standardkunde für verwaiste Datensätze",
+          "defaultClientHelp": "Kontakte und Assets, deren Organisation nicht ermittelt werden kann, werden diesem Kunden zugeordnet.",
+          "clearDefaultClient": "Leeren"
+        },
+        "saved": "Konfiguration gespeichert. Führen Sie die Vorprüfung aus, um sie anhand der bereitgestellten Datensätze zu validieren.",
+        "saving": "Wird gespeichert…",
+        "save": "Konfiguration speichern"
+      },
+      "home": {
+        "title": "Migrationen",
+        "description": "Übertragen Sie Daten aus einem anderen PSA-System nach Alga, indem Sie ein AMP-Paket oder eine CSV-/XLSX-Tabelle hochladen. Jeder Upload wird geprüft, konfiguriert und einer Vorprüfung unterzogen, bevor etwas erstellt wird.",
+        "columns": {
+          "package": "Paket",
+          "sourceSystem": "Quellsystem",
+          "state": "Status",
+          "progress": "Fortschritt",
+          "created": "Erstellt"
+        },
+        "empty": {
+          "title": "Noch keine Migrationen",
+          "descriptionPrefix": "Ein Alga Migration Package (",
+          "descriptionSuffix": ") ist ein übertragbares, validiertes Archiv mit Organisationen, Standorten, Kontakten, Tickets, Kommentaren und Assets, die aus einem anderen System exportiert wurden. Laden Sie ein Paket hoch, um seinen Inhalt zu prüfen, seine Referenzdaten diesem Mandanten zuzuordnen und einen vorab geprüften Import auszuführen, der sich ohne Duplikate wiederholen lässt.",
+          "docsLink": "AMP-Paketreferenz lesen"
+        },
+        "failedCount_one": "{{count}} fehlgeschlagen",
+        "failedCount_other": "{{count}} fehlgeschlagen",
+        "failedCount_few": "{{count}} fehlgeschlagen",
+        "failedCount_many": "{{count}} fehlgeschlagen"
+      },
+      "upload": {
+        "title": "Migrationspaket hochladen",
+        "tooLarge": "Migrationspakete dürfen höchstens {{megabytes}} MB groß sein.",
+        "fileLabel": "Paket oder Tabelle",
+        "fileHint": "AMP (.amp) oder CSV/XLSX, bis zu {{megabytes}} MB. Tabellen werden vor der Bereitstellung in ein AMP-Paket umgewandelt; erst wenn Sie die Migration ausführen, werden Daten importiert.",
+        "entityLabel": "Datensätze der Tabelle stehen für",
+        "rejected": "Das Paket wurde abgelehnt und es wurden keine Daten bereitgestellt. Beheben Sie diese Probleme im Quellpaket und laden Sie es erneut hoch:",
+        "stagedWithDiagnostics": "Das Paket wurde bereitgestellt, aber einige Quelldaten müssen vor dem Import von Ihnen überprüft werden:",
+        "continueToConfigure": "Weiter zur Konfiguration",
+        "uploading": "Wird hochgeladen…",
+        "submit": "Hochladen",
+        "tableCaption": "(Tabelle: {{table}})",
+        "recordCaption": "(Datensatz: {{recordId}})"
+      },
+      "detail": {
+        "source": "Quelle: {{system}}",
+        "sourceNotDeclared": "Quellsystem nicht angegeben",
+        "producer": "Ersteller: {{producer}}",
+        "uploaded": "Hochgeladen: {{timestamp}}",
+        "lifecycleAria": "Migrationslebenszyklus",
+        "inspecting": "Das Paket wird geprüft und bereitgestellt",
+        "packageSuffix": "(Paket {{packageId}})",
+        "inspectingRefresh": ". Diese Ansicht wird automatisch aktualisiert.",
+        "rejectedBody": "Dieses Paket wurde bei der Prüfung abgelehnt; es wurden keine Daten bereitgestellt und es werden keine Daten daraus importiert. Korrigieren Sie das Paket im Quellsystem und laden Sie ein neues hoch.",
+        "rejectionDetails": "Details zur Ablehnung"
+      },
+      "connectWise": {
+        "instructions": "Wählen Sie alle sechs ConnectWise-CSV-Exporte zusammen aus: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Verwenden Sie die dokumentierten Spaltenüberschriften. Ticketdaten, ursprüngliche Nummern, Kommentardaten, Kontaktverweise und Sichtbarkeit bleiben erhalten.",
+        "omissions": "Zeiteinträge, Vereinbarungen, Rechnungen, Anhänge, Dokumente, Boards, Techniker und Workflow-Regeln werden nicht importiert. Ordnen Sie Ticketstatus, Prioritäten und Kategorien bei der Konfiguration zu.",
+        "accountHelp": "Verwenden Sie diesen Schlüssel für jeden Export desselben ConnectWise-Kontos, auch für Korrekturen. Verwenden Sie nur für ein anderes Konto einen anderen Schlüssel. Bereits importierte Datensätze werden übersprungen, nicht aktualisiert."
+      },
+      "mspManager": {
+        "source": "Importquelle",
+        "generic": "AMP-Paket oder generische CSV/XLSX-Datei",
+        "instructions": "Wählen Sie alle acht MSP-Manager-Dateien zusammen aus: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses und Users. Behalten Sie die Originalnamen mit .csv, .xlsx oder .json bei. Datum, Ticketnummern, Kommentarautoren und Sichtbarkeit bleiben erhalten.",
+        "omissions": "Users liefert nur Autorennamen; es werden keine Alga-Benutzer erstellt. Zeiteinträge, Anhänge, Wissensdatenbankeinträge (einschließlich Zugangsdaten), Leistungen, Rechnungen, Projekte, Warteschlangen und Technikerzuweisungen werden nicht importiert.",
+        "accountLabel": "Schlüssel des Quellkontos",
+        "accountHelp": "Verwenden Sie diesen Schlüssel für jeden Export desselben MSP Manager-Kontos, auch für Korrekturen. Verwenden Sie nur für ein anderes Konto einen anderen Schlüssel. Bereits importierte Datensätze werden übersprungen, nicht aktualisiert."
+      },
+      "boardMapping": {
+        "selectBoard": "Wählen Sie ein Board aus, um dessen gültige Status, Prioritäten und Kategorien zu sehen.",
+        "reset": "Board geändert. Wählen Sie Zuordnungen und Standardwerte für Status, Prioritäten und Kategorien erneut aus.",
+        "defaultStatusId": "Standardstatus für Tickets ohne Quellstatus",
+        "defaultPriorityId": "Standardpriorität für Tickets ohne Quellpriorität",
+        "categories": "Kategoriezuordnung",
+        "categoryHint": "Optional. Nicht zugeordnete Quellkategorien bleiben in den Ticketattributen erhalten.",
+        "defaultCategory": "Standardkategorie",
+        "category": "Kategorie",
+        "subcategory": "Unterkategorie"
+      },
+      "messages": {
+        "BOARD_REQUIRED": "Wählen Sie ein Ziel-Board in diesem Mandanten.",
+        "BOARD_STATUS_INVALID": "Der gewählte Status ist für das Ziel-Board ungültig. Wählen Sie ihn erneut.",
+        "BOARD_PRIORITY_INVALID": "Die gewählte Priorität ist für das Ziel-Board ungültig. Wählen Sie sie erneut.",
+        "BOARD_CATEGORY_INVALID": "Die gewählte Kategorie ist für das Ziel-Board ungültig. Wählen Sie sie erneut.",
+        "BOARD_SUBCATEGORY_INVALID": "Die Unterkategorie muss zur gewählten Kategorie auf dem Ziel-Board gehören.",
+        "TICKET_SOURCE_DATES_UNUSABLE": "Die Ticketdaten können nicht übernommen werden: Sie müssen gültig, nicht zukünftig, chronologisch und mit dem zugeordneten Status vereinbar sein. Stattdessen wird die Importzeit verwendet.",
+        "COMMENT_SOURCE_DATE_UNUSABLE": "Das Kommentardatum kann nicht übernommen werden: Es muss gültig, nicht zukünftig und frühestens das tatsächliche Eröffnungsdatum des Tickets sein. Stattdessen wird die Importzeit verwendet.",
+        "CONTACT_LOCATION_NOT_APPLIED": "Der Kontaktstandort {{locationId}} wurde nicht importiert. Der Kontakt wurde ohne diesen Standort importiert.",
+        "SOURCE_NUMBER_CONFLICT": "Die Quell-Ticketnummer steht im Konflikt mit einem bestehenden Link. Das Ticket wurde ohne diese Nummer importiert.",
+        "PRODUCT_SKU_MATCHED": "Das vorhandene Produkt „{{productName}}“ wurde über die SKU {{sku}} zugeordnet und nicht geändert.",
+        "MIGRATION_DIRECT_DATABASE_REQUIRED": "Das Anwenden der Migration erfordert eine direkte PostgreSQL-Verbindung. Bitten Sie Ihren Administrator, DB_HOST_ADMIN und DB_PORT_ADMIN auf PostgreSQL und nicht auf PgBouncer zu setzen.",
+        "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Der Quellkontakt wurde nicht importiert. Der Kommentar behält den Namen des Autors aus der Quelle als Text.",
+        "COMMENT_AUTHOR_UNAVAILABLE": "Der Quellkontakt wurde nicht importiert und die Quelle enthält keinen Autorennamen. Der Kommentar hat keine Autorenzuordnung."
+      },
+      "sourceHistory": {
+        "title": "Historie im Quellpaket",
+        "description": "Anzahlen vor dem Import. Ungültige Daten oder widersprüchliche Nummern werden möglicherweise nicht übernommen. Prüfen Sie Warnungen und Ergebnisse.",
+        "ticketCreatedAt": "Tickets mit Eröffnungsdatum",
+        "ticketClosedAt": "Tickets mit Abschlussdatum",
+        "ticketSourceNumber": "Tickets mit Quellnummer",
+        "commentCreatedAt": "Kommentare mit Datum",
+        "commentAuthor": "Kommentare mit Autorenangaben"
+      },
+      "conversion": {
+        "row": "Zeile {{row}}",
+        "invalidValue": "Ungültiger Wert in {{column}}; der Wert wurde ausgelassen.",
+        "emptyRichText": "Der formatierte Text enthält keinen lesbaren Inhalt und wurde ausgelassen.",
+        "richText": "Formatierte Texte wurden in Klartext umgewandelt. Formatierung und eingebettete Bilder werden nicht übernommen.",
+        "noUsers": "Der Users-Export fehlt. Als Autoren werden Absendername oder Adresse der jeweiligen Notiz verwendet.",
+        "emptyRow": "Die leere Zeile wurde übersprungen.",
+        "missingRequired": "Pflichtfelder fehlen: {{columns}}. Die Zeile wurde übersprungen.",
+        "duplicate": "Eine wiederholte Quelldatensatz-ID wurde übersprungen.",
+        "unmapped": "Spalte {{column}} wurde als benutzerdefinierter Feldwert beibehalten.",
+        "unresolved": "Der Verweis {{column}} entspricht keinem exportierten Datensatz. Beheben Sie dies vor dem Import.",
+        "rowIds": "Für {{count}} Zeilen fehlten Quell-IDs. Zeilennummern wurden verwendet; lassen Sie den Export unverändert.",
+        "tooLarge": "Ein Wert überschritt die zulässige Größe und wurde ausgelassen."
+      },
+      "entities": {
+        "organizations": "Organisationen",
+        "locations": "Standorte",
+        "contacts": "Kontakte",
+        "tickets": "Tickets",
+        "ticket_comments": "Ticket-Kommentare",
+        "assets": "Assets",
+        "products": "Produkte",
+        "vendor_products": "Lieferantenpreisliste",
+        "people": "Personen",
+        "work_boards": "Boards",
+        "work_statuses": "Status",
+        "work_priorities": "Prioritäten",
+        "projects": "Projekte",
+        "project_phases": "Projektphasen",
+        "project_states": "Projektstatus",
+        "work_items": "Aufgaben",
+        "work_dependencies": "Aufgabenabhängigkeiten",
+        "work_checklists": "Aufgabenchecklisten",
+        "work_messages": "Aufgabenkommentare",
+        "work_reactions": "Aufgabenreaktionen",
+        "time_periods": "Zeiträume",
+        "time_sheets": "Stundenzettel",
+        "time_records": "Zeiteinträge",
+        "time_comments": "Stundenzettelkommentare",
+        "calendar_entries": "Kalendereinträge",
+        "interactions": "Interaktionen",
+        "appointments": "Termine",
+        "meetings": "Besprechungen",
+        "document_types": "Dokumenttypen",
+        "documents": "Dokumente",
+        "document_revisions": "Dokumentrevisionen",
+        "document_text": "Dokumenttext",
+        "document_blocks": "Dokumentblöcke",
+        "knowledge_articles": "Wissensdatenbankartikel",
+        "knowledge_relations": "Wissensartikelbeziehungen",
+        "workflow_definitions": "Workflow-Definitionen",
+        "workflow_versions": "Workflow-Versionen",
+        "workflow_forms": "Workflow-Formulare",
+        "workflow_form_schemas": "Workflow-Formularschemata",
+        "workflow_task_types": "Workflow-Aufgabentypen",
+        "workflow_tasks": "Workflow-Aufgaben",
+        "workflow_history": "Workflow-Verlauf",
+        "teams": "Teams",
+        "roles": "Rollen",
+        "permissions": "Berechtigungen",
+        "ticket_checklists": "Ticket-Checklisten",
+        "ticket_reactions": "Ticket-Reaktionen",
+        "business_calendars": "Geschäftskalender",
+        "business_hours": "Geschäftszeiten",
+        "holidays": "Feiertage",
+        "service_policies": "Servicerichtlinien",
+        "service_targets": "Serviceziele",
+        "time_change_requests": "Änderungsanträge für Zeiteinträge",
+        "availability": "Verfügbarkeit",
+        "availability_exceptions": "Verfügbarkeitsausnahmen",
+        "document_folders": "Dokumentordner",
+        "knowledge_reviewers": "Wissensartikelprüfer",
+        "knowledge_templates": "Wissensartikelvorlagen",
+        "files": "Dateien",
+        "meeting_artifacts": "Besprechungsartefakte",
+        "document_links": "Dokumentverknüpfungen",
+        "interaction_kinds": "Interaktionstypen",
+        "service_types": "Servicetypen",
+        "services": "Dienste",
+        "team_memberships": "Teammitgliedschaften",
+        "person_roles": "Benutzerrollen",
+        "role_grants": "Rollenberechtigungen",
+        "calendar_assignees": "Kalenderzuweisungen",
+        "working_hours": "Arbeitszeiten",
+        "project_ticket_links": "Projekt-Ticket-Verknüpfungen",
+        "conversation_threads": "Gesprächsverläufe",
+        "conversation_files": "Gesprächsdateien",
+        "workspaces": "Arbeitsbereiche",
+        "work_categories": "Kategorien",
+        "ticket_assignments": "Ticket-Zuweisungen",
+        "work_assignments": "Aufgabenzuweisungen",
+        "checklist_templates": "Checklistenvorlagen",
+        "checklist_template_items": "Checklistenvorlagenpunkte",
+        "checklist_rules": "Checklistenregeln",
+        "time_rules": "Zeitraumregeln",
+        "asset_kinds": "Asset-Typen",
+        "asset_workstations": "Workstation-Assets",
+        "asset_servers": "Server-Assets",
+        "asset_network_devices": "Netzwerkgeräte-Assets",
+        "asset_printers": "Drucker-Assets",
+        "asset_mobile_devices": "Mobilgeräte-Assets",
+        "software": "Software",
+        "software_installations": "Softwareinstallationen",
+        "asset_facts": "Asset-Fakten",
+        "asset_changes": "Asset-Änderungen",
+        "asset_relationships": "Asset-Beziehungen",
+        "asset_service_records": "Asset-Serviceeinträge",
+        "asset_maintenance_rules": "Asset-Wartungsregeln",
+        "asset_maintenance_records": "Asset-Wartungseinträge",
+        "asset_maintenance_occurrences": "Asset-Wartungstermine",
+        "asset_documents": "Asset-Dokumente",
+        "asset_tickets": "Asset-Tickets",
+        "contact_phone_labels": "Kontakttelefonbezeichnungen",
+        "contact_email_labels": "Kontakt-E-Mail-Bezeichnungen",
+        "contact_phones": "Kontakttelefonnummern",
+        "contact_emails": "Kontakt-E-Mail-Adressen",
+        "historical_people": "Historische Personen",
+        "work_severities": "Schweregrade",
+        "work_urgencies": "Dringlichkeiten",
+        "work_impacts": "Auswirkungen",
+        "work_activity": "Ticket-Aktivität",
+        "handoff_activity": "Übergabeaktivität",
+        "asset_links": "Asset-Verknüpfungen",
+        "time_period_kinds": "Zeitraumtypen",
+        "service_policy_settings": "Servicerichtlinieneinstellungen",
+        "service_policy_alerts": "Servicerichtlinienwarnungen",
+        "service_categories": "Servicekategorien",
+        "document_folder_rules": "Dokumentordnerregeln"
+      },
+      "states": {
+        "uploaded": "Hochgeladen",
+        "inspecting": "Wird geprüft",
+        "needs_configuration": "Konfiguration erforderlich",
+        "rejected": "Abgelehnt",
+        "preflighting": "Vorabprüfung läuft",
+        "ready": "Bereit zur Ausführung",
+        "blocked": "Blockiert",
+        "queued": "In Warteschlange",
+        "applying": "Wird angewendet",
+        "completed": "Abgeschlossen",
+        "completed_with_errors": "Mit Fehlern abgeschlossen",
+        "failed": "Fehlgeschlagen",
+        "cancelled": "Abgebrochen",
+        "pending": "Ausstehend"
+      },
+      "steps": {
+        "inspect": "Prüfen",
+        "configure": "Konfigurieren",
+        "preflight": "Vorabprüfung",
+        "run": "Ausführen",
+        "results": "Ergebnisse"
+      },
+      "targetEntities": {
+        "client": "Kunde",
+        "client_location": "Kundenstandort",
+        "contact": "Kontakt",
+        "ticket": "Ticket",
+        "comment": "Kommentar",
+        "asset": "Asset",
+        "product": "Produkt",
+        "vendor": "Lieferant",
+        "audit_logs": "Audit-Protokolle"
+      },
+      "diagnostics": {
+        "CONFIG_TICKETS_MISSING": "Tickets sind bereitgestellt, aber es wurde keine Ticket-Konfiguration angegeben (Board, Status- und Prioritätszuordnungen, Standard-Anfragekunde).",
+        "CONFIG_BOARD_NOT_FOUND": "Das konfigurierte Ziel-Board existiert in diesem Mandanten nicht.",
+        "CONFIG_DEFAULT_REQUESTER_NOT_FOUND": "Der konfigurierte Standard-Anfragekunde existiert in diesem Mandanten nicht.",
+        "CONFIG_DEFAULT_ASSIGNEE_NOT_FOUND": "Der konfigurierte Standardbearbeiter existiert in diesem Mandanten nicht.",
+        "CONFIG_ASSETS_MISSING": "Assets sind bereitgestellt, aber es wurde keine Asset-Typ-Zuordnung angegeben.",
+        "CONFIG_ASSET_FIELD_MAPPING_INVALID": "Benutzerdefinierte Feldzuordnungen müssen auf Felder eines benutzerdefinierten Typs verweisen, der mindestens einem Quelltyp zugeordnet ist, ohne doppelte Zielschlüssel.",
+        "CONFIG_PRODUCT_SERVICE_TYPE_NOT_FOUND": "Der konfigurierte Produkt-Servicetyp existiert in diesem Mandanten nicht oder ist inaktiv.",
+        "CONFIG_TENANT_CURRENCY_MISSING": "Einige Produktbeträge haben keine Währung und dieser Mandant hat keine Standardabrechnungswährung. Legen Sie eine in den Abrechnungseinstellungen fest oder fügen Sie eine Währungsspalte hinzu.",
+        "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "Der konfigurierte Standardkunde existiert in diesem Mandanten nicht.",
+        "PRODUCT_SKU_MATCHES_EXISTING": "Produkte mit vorhandener SKU: {{count}}. Sie werden zugeordnet und unverändert belassen, nicht neu erstellt.",
+        "VENDOR_PRODUCT_UNRESOLVED": "Lieferantenpreislistenzeilen ohne vorhandenes oder bereitgestelltes Produkt mit passender SKU: {{count}}.",
+        "ORPHAN_NO_DEFAULT_CLIENT": "Datensätze ohne Organisation ({{entity}}): {{count}}. Konfigurieren Sie einen Standardkunden dafür.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Standortdatensätze mit fehlenden Pflichtadressfeldern: {{count}}.",
+        "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Asset-Datensätze mit fehlenden benutzerdefinierten Pflichtfeldern: {{count}}. Ergänzen Sie diese Felder beim Bearbeiten der Assets.",
+        "AMP_UNKNOWN_TABLE": "Die Tabelle „{{table}}“ ist nicht Teil von AMP 2.0."
       }
     },
     "jobDetails": {
@@ -2849,7 +3400,8 @@
         "preparingPreview": "Vorschau wird vorbereitet…",
         "linking": "Konten werden verknüpft…",
         "unlinking": "Verknüpfung der Konten wird aufgehoben…",
-        "bulkLabel": "SSO-Massenaktionen {{location}}"
+        "bulkLabel": "SSO-Massenaktionen {{location}}",
+        "disabledSelectUsers": "Wählen Sie zuerst mindestens einen Benutzer aus."
       },
       "table": {
         "email": "E-Mail",
@@ -2925,6 +3477,7 @@
     }
   },
   "profile": {
+    "pageTitle": "Ihr Profil",
     "tabs": {
       "profile": "Profil",
       "security": "Sicherheit",
@@ -2980,8 +3533,7 @@
     "validation": {
       "firstNameRequired": "Vorname ist erforderlich",
       "lastNameRequired": "Nachname ist erforderlich"
-    },
-    "pageTitle": "Ihr Profil"
+    }
   },
   "password": {
     "changePassword": "Passwort ändern",
@@ -3007,7 +3559,8 @@
     "rmmEnterpriseNote": "RMM-Integrationen sind in Pro verfügbar.",
     "categoryHeading": "{{label}}-Integrationen",
     "loading": {
-      "payments": "Zahlungseinstellungen werden geladen..."
+      "payments": "Zahlungseinstellungen werden geladen...",
+      "hudu": "Hudu-Integrationseinstellungen werden geladen..."
     },
     "categories": {
       "accounting": {
@@ -3099,6 +3652,11 @@
         "name": "Telefonie",
         "description": "Anrufe als Interaktionen protokollieren, Anrufer erkennen und aus einem Anruf ein Ticket erstellen"
       }
+    },
+    "addOnRequired": {
+      "heading": "{{featureName}} erfordert das Add-on {{addOnName}}",
+      "manageAddOns": "Add-ons verwalten",
+      "entraDescription": "Erwerben Sie das Enterprise-Add-on, um Microsoft Entra Sync zu aktivieren, einschließlich Mandantenerkennung, Kundenzuordnung, Kontaktsynchronisation und Abgleich-Workflows."
     }
   },
   "orgChart": {
@@ -3116,6 +3674,54 @@
     "messages": {
       "adminLocked": "Berechtigungen der Administratorrolle können nicht geändert werden",
       "permissionsUpdated": "Berechtigungen erfolgreich aktualisiert"
+    },
+    "title": "Berechtigungen verwalten",
+    "description": "Konfigurieren Sie Zugriffsberechtigungen für verschiedene Rollen und Ressourcen",
+    "selectPrompt": "Wählen Sie eine Rolle oder Ressource aus, um Berechtigungen zu verwalten",
+    "unsavedChanges": "Sie haben ungespeicherte Änderungen",
+    "adminLockedTooltip": "Berechtigungen der Administratorrolle sind vom System vorgegeben und können nicht geändert werden",
+    "none": "Keine",
+    "actionCount_one": "{{count}} Aktion",
+    "actionCount_other": "{{count}} Aktionen",
+    "views": {
+      "clientPortal": "Kundenportal"
+    },
+    "filters": {
+      "allResources": "Alle Ressourcen",
+      "allRoles": "Alle Rollen",
+      "selectRole": "Rolle auswählen",
+      "filterByResource": "Nach Ressource filtern"
+    },
+    "columns": {
+      "resource": "Ressource",
+      "role": "Rolle",
+      "create": "Erstellen",
+      "read": "Lesen",
+      "update": "Aktualisieren",
+      "delete": "Löschen",
+      "specialActions": "Spezielle Aktionen"
+    },
+    "actions": {
+      "cancel": "Abbrechen",
+      "saveChanges": "Änderungen speichern",
+      "saving": "Wird gespeichert..."
+    },
+    "confirm": {
+      "title": "Berechtigungsänderungen bestätigen",
+      "message": "Möchten Sie diese Berechtigungsänderungen wirklich speichern?",
+      "confirmLabel": "Änderungen speichern"
+    },
+    "stats": {
+      "empty": "Wählen Sie eine Rolle oder Ressource aus, um Berechtigungen anzuzeigen",
+      "rolesForResource_one": "{{count}} Rolle für {{resource}}",
+      "rolesForResource_other": "{{count}} Rollen für {{resource}}",
+      "resourcesAndPermissions": "{{count}} Ressourcen • {{assigned}}/{{total}} Berechtigungen"
+    },
+    "errors": {
+      "fetchPermissions": "Berechtigungen konnten nicht abgerufen werden",
+      "fetchRoles": "Rollen konnten nicht abgerufen werden",
+      "fetchRolePermissions": "Rollenberechtigungen konnten nicht abgerufen werden",
+      "savePermissions": "Berechtigungen konnten nicht gespeichert werden"
     }
   },
   "sla": {
@@ -3404,6 +4010,91 @@
         "timerPaused": "SLA-Zeitgeber: pausiert"
       },
       "unknown": "Unbekannt"
+    },
+    "businessHours": {
+      "title": "Geschäftszeitenpläne",
+      "description": "Legen Sie für die SLA-Berechnung fest, wann Ihr Supportteam verfügbar ist",
+      "loading": "Geschäftszeitenpläne werden geladen...",
+      "default": "Standard",
+      "recurring": "Wiederkehrend",
+      "openMenu": "Menü öffnen",
+      "workingHours": "Arbeitszeiten",
+      "dailyHours": "Tägliche Arbeitszeiten",
+      "closed": "Geschlossen",
+      "alwaysOpen": "Dies ist ein 24/7-Zeitplan – täglich rund um die Uhr verfügbar.",
+      "holidays": "Feiertage",
+      "noHolidays": "Für diesen Zeitplan sind keine Feiertage festgelegt.",
+      "timezoneLabel": "Zeitzone: {{timezone}}",
+      "days": {
+        "0": "Sonntag",
+        "1": "Montag",
+        "2": "Dienstag",
+        "3": "Mittwoch",
+        "4": "Donnerstag",
+        "5": "Freitag",
+        "6": "Samstag"
+      },
+      "columns": {
+        "name": "Name",
+        "timezone": "Zeitzone",
+        "actions": "Aktionen",
+        "holidayName": "Feiertagsname",
+        "date": "Datum",
+        "day": "Tag",
+        "enabled": "Aktiviert",
+        "startTime": "Startzeit",
+        "endTime": "Endzeit"
+      },
+      "empty": {
+        "title": "Keine Geschäftszeitenpläne",
+        "description": "Erstellen Sie Ihren ersten Geschäftszeitenplan, um SLA-Zeiten zu berechnen."
+      },
+      "actions": {
+        "edit": "Bearbeiten",
+        "viewDetails": "Details anzeigen",
+        "delete": "Löschen",
+        "cancel": "Abbrechen",
+        "close": "Schließen",
+        "create": "Erstellen",
+        "update": "Aktualisieren",
+        "saving": "Wird gespeichert...",
+        "adding": "Wird hinzugefügt...",
+        "createDefault": "Standardzeitplan erstellen",
+        "createCustom": "Benutzerdefinierten Zeitplan erstellen",
+        "addSchedule": "Zeitplan hinzufügen",
+        "addHoliday": "Feiertag hinzufügen"
+      },
+      "fields": {
+        "scheduleName": "Zeitplanname *",
+        "scheduleNamePlaceholder": "z. B. Reguläre Geschäftszeiten",
+        "timezone": "Zeitzone *",
+        "is24x7": "24/7-Zeitplan (immer verfügbar)",
+        "isDefault": "Als Standardzeitplan festlegen",
+        "holidayName": "Feiertagsname *",
+        "holidayNamePlaceholder": "z. B. Erster Weihnachtsfeiertag",
+        "holidayDate": "Datum *",
+        "holidayDatePlaceholder": "Datum auswählen",
+        "isRecurring": "Wiederholt sich jährlich"
+      },
+      "dialog": {
+        "editTitle": "Zeitplan bearbeiten",
+        "createTitle": "Zeitplan erstellen",
+        "deleteScheduleTitle": "Zeitplan löschen",
+        "deleteScheduleMessage": "Möchten Sie „{{name}}“ wirklich löschen? Dabei werden auch alle zugehörigen Feiertage gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.",
+        "deleteHolidayTitle": "Feiertag löschen",
+        "deleteHolidayMessage": "Möchten Sie „{{name}}“ wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden."
+      },
+      "errors": {
+        "loadSchedules": "Geschäftszeitenpläne konnten nicht geladen werden",
+        "loadScheduleDetails": "Zeitplandetails konnten nicht geladen werden",
+        "nameRequired": "Zeitplanname ist erforderlich",
+        "invalidTimeRange": "Ungültiger Zeitraum für {{day}}: Die Endzeit muss nach der Startzeit liegen",
+        "saveSchedule": "Zeitplan konnte nicht gespeichert werden",
+        "deleteSchedule": "Zeitplan konnte nicht gelöscht werden",
+        "createDefaultSchedule": "Standardzeitplan konnte nicht erstellt werden",
+        "addHoliday": "Feiertag konnte nicht hinzugefügt werden",
+        "deleteHoliday": "Feiertag konnte nicht gelöscht werden"
+      }
     }
   },
   "clientPortalLanguage": {
@@ -3785,7 +4476,9 @@
     "users": {
       "invalidValue": "Einer der ausgewählten Benutzer ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "referenceMissing": "Einer der ausgewählten Benutzer existiert nicht mehr. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
-      "readClientInfoPermission": "Berechtigung verweigert: Kundeninformationen des Benutzers können nicht gelesen werden"
+      "readClientInfoPermission": "Berechtigung verweigert: Kundeninformationen des Benutzers können nicht gelesen werden",
+      "settingsReadPermission": "Berechtigung verweigert: Einstellungen können nicht gelesen werden",
+      "settingsUpdatePermission": "Berechtigung verweigert: Einstellungen können nicht aktualisiert werden"
     },
     "roles": {
       "userNotFound": "Benutzer nicht gefunden. Aktualisieren Sie die Benutzerliste und versuchen Sie es erneut.",
@@ -3800,7 +4493,10 @@
       "missingFieldNamed": "Erforderliches Feld der Benutzerrolle fehlt: {{field}}.",
       "nameRequired": "Rollenname ist erforderlich.",
       "builtInRename": "Integrierte Rollen können nicht umbenannt werden.",
-      "duplicateName": "Eine Rolle mit dem Namen „{{name}}“ existiert für dieses Portal bereits."
+      "duplicateName": "Eine Rolle mit dem Namen „{{name}}“ existiert für dieses Portal bereits.",
+      "lastMspAdmin": "Ein Mandant muss mindestens einen aktiven MSP-Admin-Benutzer behalten.",
+      "lastRole": "Ein Benutzer muss mindestens eine Rolle behalten. Weisen Sie zuerst eine andere Rolle zu und entfernen Sie dann diese.",
+      "managedRole": "Diese Rolle wird von Co-managed IT verwaltet und kann hier nicht geändert werden."
     },
     "secrets": {
       "tenantContextMissing": "Der Mandantenkontext fehlt. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -3883,6 +4579,61 @@
   "common": {
     "saving": "Wird gespeichert…",
     "cancel": "Abbrechen"
+  },
+  "loginPolicy": {
+    "title": "Anmelderichtlinie",
+    "description": "Legen Sie fest, wie sich Mitarbeitende und Kundenportal-Benutzer per Passwort oder Single Sign-on anmelden dürfen. Diese Regeln werden auf dem Server durchgesetzt.",
+    "requireSso": {
+      "title": "Single Sign-On für MSP-Mitarbeitende erzwingen",
+      "body": "Interne Benutzer müssen sich mit Google, Microsoft oder Ihrem Keycloak-Anbieter anmelden. Passwort-Anmeldung und Passwort-Zurücksetzen sind gesperrt, außer für die unten genannten Notfall-Administratoren.",
+      "signOutWarning": "Wenn Sie „Single Sign-On erzwingen“ aktivieren, werden alle internen Benutzer abgemeldet, die sich per Passwort angemeldet haben, außer Notfall-Administratoren. Eine Zwei-Faktor-Pflicht meldet niemanden ab; sie gilt ab der nächsten Anmeldung."
+    },
+    "require2faInternal": {
+      "title": "Zwei-Faktor-Authentifizierung für Passwort-Anmeldung von MSP-Mitarbeitenden erzwingen",
+      "body": "Mitarbeitende ohne Authenticator werden bei der nächsten Anmeldung aufgefordert, einen einzurichten."
+    },
+    "require2faClient": {
+      "title": "Zwei-Faktor-Authentifizierung für Passwort-Anmeldung im Kundenportal erzwingen",
+      "body": "Kundenportal-Benutzer ohne Authenticator werden bei der nächsten Anmeldung aufgefordert, einen einzurichten. Die Single-Sign-On-Pflicht gilt nie für Kundenportal-Benutzer."
+    },
+    "knownDeviceSkip": {
+      "title": "Bekannten Geräten das Überspringen des Codes erlauben",
+      "body": "Benutzer, die einem Gerät vertraut haben, werden auf diesem Gerät nicht nach einem Code gefragt. Notfall-Administratoren benötigen immer einen Code."
+    },
+    "breakGlass": {
+      "title": "Notfall-Administratoren",
+      "body": "Diese Administratoren können sich weiterhin per Passwort anmelden, wenn Single Sign-On erzwungen wird. Sie müssen aktive Administratoren mit aktivierter Zwei-Faktor-Authentifizierung sein und benötigen immer einen Code.",
+      "noEligible": "Keine geeigneten Administratoren. Ein Administrator muss aktiv sein und die Zwei-Faktor-Authentifizierung aktiviert haben.",
+      "noLongerEligible": "Nicht mehr berechtigt.",
+      "remove": "Entfernen",
+      "reasons": {
+        "no_two_factor": "Die Zwei-Faktor-Authentifizierung wurde zurückgesetzt oder fehlt.",
+        "inactive": "Der Benutzer ist deaktiviert.",
+        "not_admin": "Der Benutzer ist kein Administrator mehr.",
+        "not_internal": "Der Benutzer ist kein interner Benutzer.",
+        "not_found": "Der Benutzer existiert nicht mehr."
+      }
+    },
+    "clientPortalSso": {
+      "title": "Anmeldeoptionen im Kundenportal",
+      "body": "Wählen Sie, welche Single-Sign-on-Anbieter auf der Anmeldeseite Ihres Kundenportals erscheinen. Aufgeführt sind nur Anbieter, über die sich Ihre Organisation anmelden kann. Die Anmeldung per Passwort bleibt unverändert.",
+      "providers": {
+        "google": "Google",
+        "azure-ad": "Microsoft",
+        "keycloak": "Keycloak"
+      },
+      "noneAvailable": "Für Ihre Organisation ist kein Single-Sign-on-Anbieter konfiguriert. Richten Sie in den Single-Sign-on-Einstellungen einen ein, um ihn im Kundenportal anzubieten."
+    },
+    "guard": {
+      "sso_provider_required": "Richten Sie mindestens einen Single-Sign-On-Anbieter ein, bevor Sie Single Sign-On erzwingen.",
+      "break_glass_required": "Wählen Sie mindestens einen Notfall-Administrator aus, bevor Sie Single Sign-On erzwingen.",
+      "break_glass_invalid_user": "Notfall-Benutzer müssen aktive Administratoren mit aktivierter Zwei-Faktor-Authentifizierung sein.",
+      "client_portal_sso_provider_invalid": "Wählen Sie nur unterstützte Single-Sign-on-Anbieter."
+    },
+    "errors": {
+      "load": "Die Anmelderichtlinie konnte nicht geladen werden.",
+      "save": "Die Anmelderichtlinie konnte nicht gespeichert werden."
+    }
   },
   "featureFlags": {
     "categories": {
@@ -4064,6 +4815,125 @@
       "importSelected": "Ausgewählte importieren ({{count}})"
     }
   },
+  "servicePrincipals": {
+    "via": {
+      "label": "via {{principal}}"
+    },
+    "badge": {
+      "service": "Dienst"
+    },
+    "keyReveal": {
+      "copySuccess": "API-Schlüssel in die Zwischenablage kopiert!",
+      "copyFailed": "Kopieren des API-Schlüssels in die Zwischenablage fehlgeschlagen",
+      "downloadFailed": "Herunterladen des API-Schlüssels fehlgeschlagen",
+      "title": "API-Schlüssel generiert",
+      "warning": "Bitte kopieren Sie Ihren API-Schlüssel jetzt. Aus Sicherheitsgründen wird er nicht erneut angezeigt.",
+      "rotationNote": "Der vorherige Schlüssel funktioniert noch 5 Minuten weiter, sodass Sie umstellen können.",
+      "copy": "In die Zwischenablage kopieren",
+      "download": "Als .txt herunterladen",
+      "done": "Fertig"
+    },
+    "dialog": {
+      "nameRequired": "Ein Name ist erforderlich",
+      "rateLimitInvalid": "Geben Sie beide Ratenlimit-Werte innerhalb der angezeigten Höchstwerte ein oder lassen Sie beide leer.",
+      "saveFailed": "Dienstprinzipal konnte nicht gespeichert werden",
+      "editTitle": "Dienstprinzipal bearbeiten",
+      "createTitle": "Neuer Dienstprinzipal",
+      "cancel": "Abbrechen",
+      "save": "Speichern",
+      "name": "Name",
+      "description": "Beschreibung",
+      "roles": "Rollen",
+      "allowActAs": "Handeln im Namen eines Benutzers zulassen",
+      "rateLimit": "Ratenlimit überschreiben (optional)",
+      "rateLimitBurst": "Burst-Größe (max. {{max}})",
+      "rateLimitRefill": "Anfragen pro Minute (max. {{max}})",
+      "allowActAsHelp": "Wenn diese Option aktiviert ist, können Anfragen im Namen eines aktiven internen Benutzers ausgeführt werden. Jede Aktion muss sowohl für den Serviceprinzipal als auch für diesen Benutzer erlaubt sein."
+    },
+    "keys": {
+      "loadFailed": "Schlüssel konnten nicht geladen werden",
+      "issueFailed": "API-Schlüssel konnte nicht erstellt werden",
+      "revokeFailed": "API-Schlüssel konnte nicht widerrufen werden",
+      "columns": {
+        "description": "Beschreibung",
+        "status": "Status",
+        "lastUsed": "Zuletzt verwendet",
+        "expires": "Läuft ab"
+      },
+      "noDescription": "Keine Beschreibung",
+      "status": {
+        "active": "Aktiv",
+        "inactive": "Inaktiv"
+      },
+      "never": "Nie",
+      "noExpiry": "Kein Ablaufdatum",
+      "rotate": "Rotieren",
+      "revoke": "Widerrufen",
+      "title": "API-Schlüssel für {{name}}",
+      "descriptionLabel": "Schlüsselbeschreibung",
+      "create": "Schlüssel erstellen",
+      "revokeTitle": "API-Schlüssel widerrufen?",
+      "revokeMessage": "Alles, was diesen Schlüssel verwendet, funktioniert sofort nicht mehr."
+    },
+    "columns": {
+      "actions": "Aktionen",
+      "name": "Name",
+      "status": "Status",
+      "active": "Aktiv",
+      "roles": "Rollen",
+      "keys": "Aktive Schlüssel",
+      "lastUsed": "Zuletzt verwendet",
+      "createdBy": "Erstellt von",
+      "kind": "Typ",
+      "allowActAs": "Im Namen handeln"
+    },
+    "loadFailed": "Dienstprinzipale konnten nicht geladen werden",
+    "toggleFailed": "Dienstprinzipal konnte nicht aktualisiert werden",
+    "delete": {
+      "archived": "Dienstprinzipal archiviert. Sein Verlauf bleibt erhalten, damit frühere Aktivitäten weiterhin seinen Namen zeigen.",
+      "deleted": "Dienstprinzipal gelöscht.",
+      "failed": "Dienstprinzipal konnte nicht gelöscht werden",
+      "title": "Dienstprinzipal löschen?",
+      "message": "Seine API-Schlüssel funktionieren nicht mehr. Hat er einen Verlauf, wird er archiviert statt entfernt."
+    },
+    "status": {
+      "inactive": "Inaktiv",
+      "active": "Aktiv"
+    },
+    "actions": {
+      "edit": "Bearbeiten",
+      "keys": "Schlüssel",
+      "deactivate": "Deaktivieren",
+      "delete": "Löschen",
+      "new": "Neuer Dienstprinzipal"
+    },
+    "featureName": "Dienstprinzipale",
+    "title": "Dienstprinzipale",
+    "description": "Nicht-menschliche Identitäten mit eigenen Rollen und API-Schlüsseln für Integrationen und Agenten.",
+    "usage": {
+      "header": "{{used}} von {{limit}} Dienstprinzipalen",
+      "availableOnPro": "Verfügbar mit Pro",
+      "row": "{{used}} von {{limit}}",
+      "label": "Dienstprinzipale",
+      "seatNote": "Serviceprinzipale belegen keine Benutzerlizenzen.",
+      "settingsLink": "Serviceprincipal-Einstellungen",
+      "blockedAccess": "Der API- und MCP-Zugriff ist unter Pro gesperrt.",
+      "blockedCount": "{{used}} aktive Dienstprinzipale durch den Tarif blockiert"
+    },
+    "limitReached": "Sie haben Ihr Limit von {{limit}} aktiven Dienstprinzipalen erreicht. Deaktivieren oder löschen Sie einen, um einen weiteren hinzuzufügen.",
+    "mcp": {
+      "sharedLimit": "MCP-Agenten zählen zu Ihrem Dienstprinzipal-Limit: {{used}} von {{limit}} in Verwendung.",
+      "limitReached": "Sie haben Ihr Limit von {{limit}} aktiven Dienstprinzipalen erreicht. Deaktivieren oder entfernen Sie einen, um einen Agenten hinzuzufügen.",
+      "blockedAccess": "Der API- und MCP-Zugriff auf Dienstprinzipale wird unter Pro sofort gesperrt. Vorhandene Einträge bleiben zur Bereinigung verfügbar.",
+      "sharedLimitBlocked": "MCP-Agenten zählen zum gemeinsamen Limit für Dienstprinzipale: {{used}} von {{limit}}; aktive Einträge sind durch den Tarif gesperrt."
+    },
+    "kind": {
+      "api": "API",
+      "mcpAgent": "MCP-Agent"
+    },
+    "seatNote": "Serviceprinzipale belegen keine Benutzerlizenzen.",
+    "blockedAccess": "Der API- und MCP-Zugriff auf Dienstprinzipale wird unter Pro sofort gesperrt. Vorhandene Einträge bleiben zur Bereinigung verfügbar."
+  },
   "tagDisplay": {
     "title": "Auf Chips anzeigen",
     "subtitle": "Tags, die neben Kontakten und Kunden in Ticketlisten, Ticketköpfen und Auswahllisten angezeigt werden.",
@@ -4086,5 +4956,54 @@
       "title": "E-Mail- und Identitätsanbieter",
       "description": "Registrieren Sie Ihre eigene Google- oder Microsoft-Anwendung für eingehende E-Mails und die Anmeldung von Mitarbeitern. Diese Anmeldedaten gehören zu Ihrem Arbeitsbereich."
     }
+  },
+  "assets": {
+    "numbering": {
+      "title": "Asset-Nummerierung",
+      "description": "Eine mandantenweite Nummernfolge wird mit dem Präfix des jeweiligen Kunden formatiert. Vorschau und Druck vergeben keine Nummern. Nicht verwendete vergebene Nummern hinterlassen Lücken und werden nie erneut verwendet.",
+      "clientPrefixes": "Kundenpräfixe",
+      "prefixSaved": "Kundenpräfix gespeichert",
+      "uniquenessEnabled": "Eindeutige Asset-Tags sind aktiviert",
+      "legacyAudit": "Prüfung bestehender Tags",
+      "legacyAuditHelp": "Bestehende Tags bleiben erhalten. Bereinigen Sie Duplikate durch Bearbeiten der betroffenen Asset-Tags. Prüfen Sie leere Tags, ohne sie zu ändern, wenn sie absichtlich leer sind.",
+      "reconciliationNote": "Manuelle Bereinigungsnotiz",
+      "markReviewed": "Als geprüft markieren",
+      "noLegacyIssues": "Bei der Migration wurden keine leeren oder doppelten Tags gefunden.",
+      "activate": "Eindeutige Asset-Tags aktivieren",
+      "saveFailed": "Präfix konnte nicht gespeichert werden",
+      "activationFailed": "Bereinigen Sie doppelte Tags vor der Aktivierung",
+      "continuationReview": "Die Bestandsprüfung hat {{scanned}} gespeicherte Tags geprüft; {{numeric}} haben numerische Suffixe. Das höchste Suffix ist {{maximum}}; prüfen Sie den Startwert {{next}}. Dies ist nur ein Hinweis. Geben Sie oben den genehmigten Fortsetzungswert ein und speichern Sie ihn. Diese Prüfung verbraucht keinen Wert der Nummernfolge.",
+      "continuationExamples": "Beispiele: {{examples}}",
+      "blankTag": "(leerer Tag)",
+      "normalizedTag": "Normalisiert: {{tag}}",
+      "loadFailed": "Einstellungen zur Asset-Nummerierung konnten nicht geladen werden",
+      "readOnly": "Sie können die Asset-Nummerierung ansehen. Für Änderungen ist die Berechtigung zum Aktualisieren der Systemeinstellungen erforderlich.",
+      "columns": {
+        "client": "Kunde",
+        "prefix": "Präfix"
+      },
+      "addPrefix": "Präfix hinzufügen",
+      "addPrefixTitle": "Kundenpräfix hinzufügen",
+      "editPrefixTitle": "Kundenpräfix bearbeiten",
+      "prefixHelp": "Bis zu 10 Buchstaben, Ziffern oder Bindestriche.",
+      "edit": "Bearbeiten",
+      "remove": "Entfernen",
+      "removeTitle": "Präfix entfernen?",
+      "removeMessage": "Präfix für {{client}} entfernen? Neue Asset-Nummern für diesen Kunden erhalten kein Präfix. Vorhandene Tags bleiben unverändert.",
+      "prefixRemoved": "Kundenpräfix entfernt",
+      "noPrefixes": "Noch keine Kundenpräfixe.",
+      "openMenu": "Menü öffnen",
+      "inactive": "Inaktiv"
+    }
+  },
+  "managedRole": {
+    "badge": "Verwaltet von Co-managed IT",
+    "readOnlyNotice": "Alga verwaltet diese Rolle. Name, Berechtigungen und Mitglieder können hier nicht geändert werden.",
+    "scopeHint": "Um zu ändern, auf welche Boards und Projekte ein Techniker zugreifen kann, bearbeiten Sie die Co-Managed-Vereinbarung des Kunden.",
+    "openArrangement": "Co-managed IT öffnen",
+    "permissionsLocked": "Die Berechtigungen von {{role}} werden von Co-managed IT verwaltet und können hier nicht geändert werden.",
+    "viewDetails": "Berechtigungen anzeigen",
+    "detailsTitle": "{{role}} (schreibgeschützt)",
+    "assignedHint": "Über einen Co-Managed-Platz zugewiesen. Zugriffsänderungen erfolgen in der Vereinbarung des Kunden."
   }
 }

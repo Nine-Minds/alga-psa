@@ -25,10 +25,12 @@ import { getClientByIdForBilling } from '@alga-psa/billing/actions/billingClient
 import { getClientBillingProfilesForBilling } from '@alga-psa/billing/actions/billingProfileActions';
 import { useClientBillingProfiles } from '@alga-psa/ui/hooks/useClientBillingProfiles';
 import { getRecurringAuthoringPreview } from '../recurringAuthoringPreview';
+import { useClientCadencePeriodRateLabel, useFormatClientBillingCycle } from '../ClientCadenceFrequencyNotice';
 import { FirstInvoiceNotice } from './FirstInvoiceNotice';
 import { fixedLineDisplayName } from './firstInvoiceLines';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { meaningfulFixedLines } from '../../../../lib/contractWizardFixedLines';
+import { DEFAULT_HOURLY_MINUTES } from '../../../../constants/billing';
 import {
   fixedLinePeriodCents,
   hasBundleFixedService,
@@ -113,14 +115,26 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
     : null;
 
   const currencyCode = data.currency_code || 'USD';
+  const formatClientBillingCycle = useFormatClientBillingCycle();
+  const clientPeriodRateLabel = useClientCadencePeriodRateLabel(data.client_billing_cycle);
   const fixedLines = meaningfulFixedLines(data.fixed_lines);
+  // A base rate is charged once per billing period, and which period that is
+  // depends on the cadence: under client cadence it is the CLIENT's cycle (the
+  // engine never reads the line frequency there), otherwise the line's own
+  // frequency. A fixed "Monthly" label told a quarterly client the wrong period.
+  const baseRatePeriodNote = (line: (typeof fixedLines)[number]) =>
+    (line.cadence_owner ?? data.cadence_owner ?? 'client') === 'client'
+      ? clientPeriodRateLabel
+      : formatBillingPeriod(line.billing_frequency ?? data.billing_frequency);
+  const hasProductCadenceOverrides = data.product_services.some((product) => product.cadence_owner || product.billing_frequency);
   const previewForLine = (line: (typeof fixedLines)[number]) =>
     getRecurringAuthoringPreview({
-      cadenceOwner: data.cadence_owner,
+      cadenceOwner: line.cadence_owner ?? data.cadence_owner,
       billingTiming: line.billing_timing ?? data.billing_timing,
       billingFrequency: line.billing_frequency ?? data.billing_frequency,
       enableProration: line.enable_proration,
-    }, t);
+      clientBillingCycle: data.client_billing_cycle,
+    }, t, formatClientBillingCycle);
 
   // Same resolver the server uses. Hourly/usage lines are always arrears (never "inherited");
   // others show where the value came from when the line has no timing of its own.
@@ -252,30 +266,34 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
     ...fixedLines.map(
       (line): RecurringPeriodAmount => ({
         periodCents: fixedLinePeriodCents(line),
-        frequency: line.billing_frequency ?? data.billing_frequency,
+        frequency: (line.cadence_owner ?? data.cadence_owner ?? 'client') === 'client'
+          ? data.client_billing_cycle ?? line.billing_frequency ?? data.billing_frequency
+          : line.billing_frequency ?? data.billing_frequency,
       }),
     ),
     ...cadencePrepaidBlockPeriodAmounts(
       data.prepaid_block_drafts ?? [],
       data.hourly_billing_frequency ?? data.billing_frequency,
+      {
+        contractCadenceOwner: data.cadence_owner,
+        clientBillingCycle: data.client_billing_cycle,
+      },
     ),
-    // Products carry the contract cadence and are valued as one line, like the engine.
-    {
-      periodCents:
-        resolveFixedLinePeriodTotal({
-          custom_rate: null,
-          members: data.product_services
-            .filter((product) => product.service_id)
-            .map((product) => ({
-              item_kind: 'product',
-              quantity: product.quantity,
-              configuration_custom_rate: product.custom_rate,
-              price_rate: productCatalogRates[product.service_id]?.currency_rate ?? null,
-              default_rate: productCatalogRates[product.service_id]?.default_rate ?? null,
-            })),
-        }) ?? 0,
-      frequency: data.billing_frequency,
-    },
+    ...data.product_services.filter((product) => product.service_id).map((product) => ({
+      periodCents: resolveFixedLinePeriodTotal({
+        custom_rate: null,
+        members: [{
+          item_kind: 'product',
+          quantity: product.quantity,
+          configuration_custom_rate: product.custom_rate,
+          price_rate: productCatalogRates[product.service_id]?.currency_rate ?? null,
+          default_rate: productCatalogRates[product.service_id]?.default_rate ?? null,
+        }],
+      }) ?? 0,
+      frequency: (product.cadence_owner ?? data.cadence_owner ?? 'client') === 'client'
+        ? data.client_billing_cycle ?? product.billing_frequency ?? data.billing_frequency
+        : product.billing_frequency ?? data.billing_frequency,
+    })),
   ]);
   const isMixedFrequency = recurringSummary.groups.length > 1;
   const headlineFrequency = recurringSummary.singleFrequency ?? 'monthly';
@@ -298,8 +316,13 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
   );
   const hasUsageServices = !!(data.usage_services && data.usage_services.length > 0);
 
-  const recurringCadenceOwnerLabel =
-    data.cadence_owner === 'contract'
+  // The terms the hourly lines will actually be created with: a blank field is the
+  // shared default the server writes, an explicit 0 stays 0 ("none").
+  const effectiveMinimumBillableTime = data.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES;
+  const effectiveRoundUpToNearest = data.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES;
+
+  const recurringCadenceOwnerLabel = (cadenceOwner: 'client' | 'contract' | undefined) =>
+    cadenceOwner === 'contract'
       ? t('wizardReview.recurring.cadenceOwner.contractAnniversary', {
           defaultValue: 'Contract anniversary',
         })
@@ -565,12 +588,15 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
           </div>
           <div className="space-y-2 text-sm">
             {(hasBundleFixedService(lineServices) || lineServices.length === 0) && (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2" id={`review-fixed-line-${lineIndex}-base-rate`}>
                 <Coins className="h-4 w-4 text-[rgb(var(--color-text-300))]" />
                 <span className="font-medium">
-                  {t('wizardReview.fixed.monthlyBaseRate', { defaultValue: 'Monthly Base Rate:' })}
+                  {t('wizardReview.fixed.baseRate', { defaultValue: 'Recurring Base Rate:' })}
                 </span>
                 <span>{formatMinorCurrency(line.base_rate)}</span>
+                <span className="text-xs text-[rgb(var(--color-text-400))]">
+                  {baseRatePeriodNote(line)}
+                </span>
               </div>
             )}
             <ul className="list-disc list-inside space-y-1 ml-2">
@@ -619,7 +645,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                 <div className="text-[rgb(var(--color-text-500))] space-y-1">
                   <p>
                     <strong>{t('wizardReview.recurring.cadenceOwner.label', { defaultValue: 'Cadence owner:' })}</strong>{' '}
-                    {recurringCadenceOwnerLabel}
+                    {recurringCadenceOwnerLabel(line.cadence_owner ?? data.cadence_owner)}
                   </p>
                   <p>
                     <strong>{t('wizardReview.billingTiming.label', { defaultValue: 'Billing timing:' })}</strong>{' '}
@@ -627,7 +653,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                   </p>
                   <FirstInvoiceNotice
                     id={lineIndex === 0 ? "contract-wizard-review-first-invoice" : `contract-wizard-review-first-invoice-${lineIndex}`}
-                    cadenceOwner={data.cadence_owner}
+                    cadenceOwner={line.cadence_owner ?? data.cadence_owner}
                     billingTiming={line.billing_timing ?? data.billing_timing}
                     billingFrequency={line.billing_frequency ?? data.billing_frequency}
                     startDate={data.start_date}
@@ -724,6 +750,17 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                     })}
                   </span>
                 ) : null}
+                {hasProductCadenceOverrides && (
+                  <FirstInvoiceNotice
+                    id={`contract-wizard-review-product-${idx}-first-invoice`}
+                    cadenceOwner={product.cadence_owner ?? data.cadence_owner}
+                    billingTiming={resolveEffectiveBillingTiming('Product', data.product_billing_timing ?? data.billing_timing)}
+                    billingFrequency={product.billing_frequency ?? data.billing_frequency}
+                    startDate={data.start_date}
+                    clientId={data.client_id}
+                    className="space-y-1 text-sm text-muted-foreground mt-2"
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -731,15 +768,17 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
             <strong>{t('wizardReview.billingTiming.label', { defaultValue: 'Billing timing:' })}</strong>{' '}
             {reviewTimingLabel('Product', data.product_billing_timing)}
           </p>
-          <FirstInvoiceNotice
-            id="contract-wizard-review-products-first-invoice"
-            cadenceOwner={data.cadence_owner}
-            billingTiming={resolveEffectiveBillingTiming('Product', data.product_billing_timing ?? data.billing_timing)}
-            billingFrequency={data.billing_frequency}
-            startDate={data.start_date}
-            clientId={data.client_id}
-            className="space-y-1 text-sm text-[rgb(var(--color-text-500))] mt-2"
-          />
+          {!hasProductCadenceOverrides && (
+            <FirstInvoiceNotice
+              id="contract-wizard-review-products-first-invoice"
+              cadenceOwner={data.cadence_owner}
+              billingTiming={resolveEffectiveBillingTiming('Product', data.product_billing_timing ?? data.billing_timing)}
+              billingFrequency={data.billing_frequency}
+              startDate={data.start_date}
+              clientId={data.client_id}
+              className="space-y-1 text-sm text-[rgb(var(--color-text-500))] mt-2"
+            />
+          )}
         </Card>
       )}
 
@@ -796,46 +835,43 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                 ))}
               </ul>
             </div>
-            {(data.minimum_billable_time ||
-              data.round_up_to_nearest ||
-              (data.hourly_billing_frequency &&
-                data.hourly_billing_frequency !== data.billing_frequency)) && (
-              <div className="pt-2 border-t space-y-1">
-                {data.minimum_billable_time && (
-                  <p className="text-[rgb(var(--color-text-500))]">
-                    <strong>{t('wizardReview.hourly.minimumTimeLabel', { defaultValue: 'Minimum Time:' })}</strong>{' '}
-                    {t('wizardReview.hourly.minutesValue', {
-                      count: data.minimum_billable_time,
+            {/* The minimum and rounding always show: these lines bill under them whether or not
+                the user typed anything, and an explicit 0 is "none", not "unset". */}
+            <div className="pt-2 border-t space-y-1">
+              <p id="contract-wizard-review-hourly-minimum" className="text-[rgb(var(--color-text-500))]">
+                <strong>{t('wizardReview.hourly.minimumTimeLabel', { defaultValue: 'Minimum Time:' })}</strong>{' '}
+                {effectiveMinimumBillableTime === 0
+                  ? t('wizardReview.hourly.noMinimum', { defaultValue: 'No minimum' })
+                  : t('wizardReview.hourly.minutesValue', {
+                      count: effectiveMinimumBillableTime,
                       defaultValue: '{{count}} minutes',
                     })}
-                  </p>
-                )}
-                {data.round_up_to_nearest && (
-                  <p className="text-[rgb(var(--color-text-500))]">
-                    <strong>{t('wizardReview.hourly.roundUpLabel', { defaultValue: 'Round Up:' })}</strong>{' '}
-                    {t('wizardReview.hourly.minutesValue', {
-                      count: data.round_up_to_nearest,
+              </p>
+              <p id="contract-wizard-review-hourly-rounding" className="text-[rgb(var(--color-text-500))]">
+                <strong>{t('wizardReview.hourly.roundUpLabel', { defaultValue: 'Round Up:' })}</strong>{' '}
+                {effectiveRoundUpToNearest === 0
+                  ? t('wizardReview.hourly.noRounding', { defaultValue: 'No rounding' })
+                  : t('wizardReview.hourly.minutesValue', {
+                      count: effectiveRoundUpToNearest,
                       defaultValue: '{{count}} minutes',
                     })}
-                  </p>
+              </p>
+              {data.hourly_billing_frequency &&
+                data.hourly_billing_frequency !== data.billing_frequency && (
+                  <div className="flex items-center gap-2">
+                    <Repeat className="h-4 w-4 text-[rgb(var(--color-text-300))]" />
+                    <p className="text-[rgb(var(--color-text-500))]">
+                      <strong>
+                        {t('wizardReview.common.billingFrequencyOverrideLabel', {
+                          defaultValue: 'Billing Frequency Override:',
+                        })}
+                      </strong>{' '}
+                      {formatBillingFrequency(data.hourly_billing_frequency) ||
+                        data.hourly_billing_frequency}
+                    </p>
+                  </div>
                 )}
-                {data.hourly_billing_frequency &&
-                  data.hourly_billing_frequency !== data.billing_frequency && (
-                    <div className="flex items-center gap-2">
-                      <Repeat className="h-4 w-4 text-[rgb(var(--color-text-300))]" />
-                      <p className="text-[rgb(var(--color-text-500))]">
-                        <strong>
-                          {t('wizardReview.common.billingFrequencyOverrideLabel', {
-                            defaultValue: 'Billing Frequency Override:',
-                          })}
-                        </strong>{' '}
-                        {formatBillingFrequency(data.hourly_billing_frequency) ||
-                          data.hourly_billing_frequency}
-                      </p>
-                    </div>
-                  )}
-              </div>
-            )}
+            </div>
           </div>
         </Card>
       )}

@@ -20,6 +20,7 @@ import RenewalAutomationSettings from './RenewalAutomationSettings';
 import CostRatesSettings from './CostRatesSettings';
 import QuoteSettings from './QuoteSettings';
 import DefaultPaymentTermsSettings from './DefaultPaymentTermsSettings';
+import { DefaultBillingSettingsProvider } from './DefaultBillingSettingsProvider';
 
 // Payment Settings Skeleton Component
 const PaymentSettingsSkeleton: React.FC = () => {
@@ -86,6 +87,7 @@ const PaymentSettingsConfig = dynamic(
 );
 
 const DEFAULT_BILLING_SECTION = 'general';
+const billingSectionIds: readonly string[] = ['general', 'cost-rates', 'numbering', 'payments'];
 
 // Numbering cards start collapsed (and remember the user's choice) so the
 // Numbering tab reads as a compact list of document types.
@@ -123,7 +125,6 @@ const BillingSettings: React.FC = () => {
   const { t } = useTranslation('msp/billing-settings');
   const searchParams = useSearchParams();
   const sectionParam = searchParams?.get('section');
-  const billingSectionIds: readonly string[] = ['general', 'cost-rates', 'numbering', 'payments'];
 
   // Determine initial active tab based on URL parameter
   const [activeTab, setActiveTab] = useState<string>(() => {
@@ -133,16 +134,16 @@ const BillingSettings: React.FC = () => {
       : DEFAULT_BILLING_SECTION;
   });
 
-  // Update active tab when URL parameter changes
+  // Follow the URL when it changes (back/forward, deep links). A click sets the
+  // tab first and the router reports the new URL later, so this must not run on
+  // tab changes: it would put the old tab back and load both tabs again.
   useEffect(() => {
     const requestedTab = sectionParam?.toLowerCase();
     const targetTab = requestedTab && billingSectionIds.includes(requestedTab)
       ? requestedTab
       : DEFAULT_BILLING_SECTION;
-    if (targetTab !== activeTab) {
-      setActiveTab(targetTab);
-    }
-  }, [sectionParam, activeTab, billingSectionIds]);
+    setActiveTab((currentTab) => (currentTab === targetTab ? currentTab : targetTab));
+  }, [sectionParam]);
 
   const updateURL = (tabId: string) => {
     // Build new URL with tab and section parameters
@@ -168,6 +169,9 @@ const BillingSettings: React.FC = () => {
       id: 'general',
       label: t('tabs.general', { defaultValue: 'General' }),
       content: (
+        // Every card below reads the same tenant billing settings row; the
+        // provider reads it once for the tab instead of eight times over.
+        <DefaultBillingSettingsProvider>
         <div className="space-y-6">
           <Card>
             <CardHeader>
@@ -276,6 +280,7 @@ const BillingSettings: React.FC = () => {
             </CardContent>
           </Card>
         </div>
+        </DefaultBillingSettingsProvider>
       ),
     },
     {

@@ -20,6 +20,10 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: mocks.createTenantKnex,
+  // Loaded transitively by the co-managed seat domain, which reserves its role identity at import.
+  registerManagedRoleIdentity: vi.fn(),
+  registerManagedRoleRefusal: vi.fn(),
+  runAsRoleOwner: (_owner: string, fn: () => unknown) => fn(),
 }));
 
 vi.mock('@alga-psa/core/logger', () => ({
@@ -28,12 +32,18 @@ vi.mock('@alga-psa/core/logger', () => ({
   },
 }));
 
-vi.mock('@alga-psa/search/acl', () => ({
+vi.mock('@alga-psa/search/acl', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/search/acl')>()),
   resolveSearchAclPrincipal: mocks.resolveSearchAclPrincipal,
   verifyResultVisibility: mocks.verifyResultVisibility,
 }));
 
 vi.mock('@alga-psa/search/query', () => ({
+  // The full search reads its page and counts in one statement; the double composes the two halves.
+  runSearchPage: async (options: unknown) => ({
+    hits: await mocks.runSearchQuery(options),
+    countsByType: await mocks.countSearchMatchesByType(options),
+  }),
   runSearchQuery: mocks.runSearchQuery,
   runSearchTypeaheadQuery: mocks.runSearchTypeaheadQuery,
   countSearchMatches: mocks.countSearchMatches,
@@ -313,6 +323,7 @@ describe('search actions', () => {
       knex,
       expect.any(Object),
       { mode: 'scoped', clientIds: ['client-1'] },
+      expect.anything(),
     );
     expect(mocks.runSearchQuery).toHaveBeenCalledWith(expect.objectContaining({ acl }));
     expect(mocks.verifyResultVisibility).toHaveBeenCalledWith(knex, acl, hits);
