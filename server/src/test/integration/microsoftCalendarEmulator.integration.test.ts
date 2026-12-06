@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmulatorHost } from '@alga-psa/emulator-host';
 import msgraph, { registerTenantedClient, setSignedInUser, authorizeOverHttp, exchangeCodeOverHttp } from '@alga-psa/emulator-msgraph';
+import { parseCalendarDateTime } from '@alga-psa/core';
 import type { CalendarProviderConfig, ExternalCalendarEvent } from '@alga-psa/types';
 import { MicrosoftCalendarAdapter as SharedAdapter } from '@alga-psa/integrations/services/calendar/providers/MicrosoftCalendarAdapter';
 import { MicrosoftCalendarAdapter as EnterpriseAdapter } from '@alga-psa/ee-calendar/lib/services/calendar/providers/MicrosoftCalendarAdapter';
@@ -100,12 +101,18 @@ for (const { name, Adapter, authUrl } of [
       expect(await adapter.listCalendars()).toEqual([{ id: 'calendar', name: 'Calendar', primary: true }]);
       const created = await adapter.createEvent(example);
       expect(created.id).toBeTruthy();
-      expect(await adapter.getEvent(created.id)).toMatchObject({ ...example, id: created.id });
+      const reloaded: ExternalCalendarEvent = await adapter.getEvent(created.id);
+      expect(reloaded).toMatchObject({ ...example, id: created.id, start: { timeZone: 'UTC' }, end: { timeZone: 'UTC' } });
+      expect(parseCalendarDateTime(reloaded.start.dateTime!, reloaded.start.timeZone).toISOString()).toBe('2026-09-20T10:00:00.000Z');
+      expect(parseCalendarDateTime(reloaded.end.dateTime!, reloaded.end.timeZone).toISOString()).toBe('2026-09-20T11:00:00.000Z');
       expect(await events()).toEqual([expect.objectContaining({ id: created.id, subject: example.title, location: { displayName: example.location }, sensitivity: 'private' })]);
       expect(await adapter.listEvents(new Date('2026-09-20T00:00:00Z'), new Date('2026-09-21T00:00:00Z'))).toHaveLength(1);
       expect(await adapter.listEvents(new Date('2026-09-22T00:00:00Z'), new Date('2026-09-23T00:00:00Z'))).toEqual([]);
       await adapter.updateEvent(created.id, { title: 'Rescheduled visit', location: 'Remote', visibility: 'default', start: { dateTime: '2026-09-20T12:00:00Z', timeZone: 'UTC' }, end: { dateTime: '2026-09-20T13:00:00Z', timeZone: 'UTC' } });
-      expect(await adapter.getEvent(created.id)).toMatchObject({ title: 'Rescheduled visit', location: 'Remote', visibility: 'default', start: { dateTime: '2026-09-20T12:00:00Z' } });
+      const updated: ExternalCalendarEvent = await adapter.getEvent(created.id);
+      expect(updated).toMatchObject({ title: 'Rescheduled visit', location: 'Remote', visibility: 'default', start: { timeZone: 'UTC' }, end: { timeZone: 'UTC' } });
+      expect(parseCalendarDateTime(updated.start.dateTime!, updated.start.timeZone).toISOString()).toBe('2026-09-20T12:00:00.000Z');
+      expect(parseCalendarDateTime(updated.end.dateTime!, updated.end.timeZone).toISOString()).toBe('2026-09-20T13:00:00.000Z');
       await adapter.deleteEvent(created.id);
       expect(await events()).toEqual([]);
       await expect(adapter.getEvent(created.id)).rejects.toMatchObject({ status: 404, code: 'ErrorItemNotFound' });

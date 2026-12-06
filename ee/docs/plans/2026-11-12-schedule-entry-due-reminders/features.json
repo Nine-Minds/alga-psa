@@ -142,7 +142,7 @@
   {
     "id": "F018",
     "description": "schedule-reminder-scan maintenance job defined with defineJob, scope tenant, cron every minute, running on CE (pg-boss) and EE (Temporal fan-out)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Data / API / Integrations"
     ]
@@ -150,7 +150,7 @@
   {
     "id": "F019",
     "description": "Tenant selector fans out only to tenants with a timed entry starting within the scan horizon or an active recurring master",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Data / API / Integrations",
       "Requirements > Non-functional Requirements"
@@ -159,7 +159,7 @@
   {
     "id": "F020",
     "description": "Scan loads timed non-recurring entries in [now-5m, now+70m] with assignees, excluding null start, all-day, and closed/completed/cancelled status",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements > Functional Requirements > R2"
     ]
@@ -167,7 +167,7 @@
   {
     "id": "F021",
     "description": "Scan expands active recurring masters over the window with generateOccurrences, honouring exceptions and holidays, keyed by master entry_id + occurrence start",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements > Functional Requirements > R3"
     ]
@@ -175,7 +175,7 @@
   {
     "id": "F022",
     "description": "Candidates are (occurrence, assignee, lead) with fire_at = start - lead in [now-10m, now] and occurrence start no more than 5 minutes past; older ones are dropped",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements > Functional Requirements > R1",
       "Requirements > Functional Requirements > R4"
@@ -184,7 +184,7 @@
   {
     "id": "F023",
     "description": "Candidates whose work item is done or missing (descriptor) are skipped",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements > Functional Requirements > R6"
     ]
@@ -192,7 +192,7 @@
   {
     "id": "F024",
     "description": "Recipients are filtered to active users with a non-empty lead preference and the reminder subtype enabled (tenant and user level)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements > Functional Requirements > R8"
     ]
@@ -200,7 +200,7 @@
   {
     "id": "F025",
     "description": "Assignees are read at scan time, so reassignment before fire_at changes who is reminded",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements > Functional Requirements > R7"
     ]
@@ -208,7 +208,7 @@
   {
     "id": "F026",
     "description": "Each candidate is claimed in the ledger before delivery; a claimed key is never delivered again across concurrent scans or retries",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements > Functional Requirements > R5"
     ]
@@ -216,7 +216,7 @@
   {
     "id": "F027",
     "description": "Delivery creates the internal notification in the server process via createNotificationFromTemplateInternal with link and metadata {entryId, occurrenceStart, leadMinutes, workItemType, workItemId, ticketId?}",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements > Functional Requirements > R9"
     ]
@@ -224,7 +224,7 @@
   {
     "id": "F028",
     "description": "Notification text formats start time in the recipient's effective timezone and locale",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "UX / UI Notes"
     ]
@@ -232,7 +232,7 @@
   {
     "id": "F029",
     "description": "Scan purges ledger rows older than 30 days",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Data / API / Integrations"
     ]
@@ -240,7 +240,7 @@
   {
     "id": "F030",
     "description": "Fix generateOccurrences if timed recurring series omit their first occurrence (open question 5)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Open Questions"
     ]
