@@ -116,6 +116,17 @@ describe('T015: a seat subject against every resource type and action in the ker
     }
   }
 
+  it('T006: contact create is granted with exactly own_client, and every other contact write stays closed', async () => {
+    const entry = SEAT_AUTHORITY_POLICY.contact;
+    expect('granted' in entry && entry.granted).toEqual({ read: ['own_client'], create: ['own_client'] });
+    for (const action of BUNDLE_RULE_ACTIONS.filter((a) => a !== 'read' && a !== 'create')) {
+      const decision = await decide(seat, 'contact', action, goodRecord);
+      expect(decision.allowed, `contact:${action}`).toBe(false);
+    }
+    expect((await decide(seat, 'contact', 'update', goodRecord)).allowed).toBe(false);
+    expect((await decide(seat, 'contact', 'delete', goodRecord)).allowed).toBe(false);
+  });
+
   it('own client is a condition of every action the policy grants, except for a resource with no client', () => {
     for (const [resource, entry] of Object.entries(SEAT_AUTHORITY_POLICY)) {
       if (!('granted' in entry)) continue;

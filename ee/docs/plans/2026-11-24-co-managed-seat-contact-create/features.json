@@ -57,13 +57,13 @@
     "id": "F010",
     "description": "Grant create with the own_client condition on contact in the seat authority policy, and add contact:create to the Seat Technician role grants and the migration role catalog.",
     "prdRefs": ["Design / Seat authority"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F011",
     "description": "Add an additive, Citus-safe migration that gives contact:create to every existing Seat Technician role.",
     "prdRefs": ["Design / Seat authority"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F012",
