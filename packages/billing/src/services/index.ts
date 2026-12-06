@@ -67,7 +67,12 @@ export {
   type QuoteToInvoiceConversionResult,
   type QuoteToSalesOrderConversionResult,
 } from './quoteConversionService';
-export { ContractLineServiceConfigurationService } from './contractLineServiceConfigurationService';
+export {
+  ContractLineServiceConfigurationService,
+  MidPeriodTrueUpError,
+  type MidPeriodTrueUpRequest,
+  type UpdateConfigurationResult,
+} from './contractLineServiceConfigurationService';
 export { ClientContractServiceConfigurationService } from './clientContractServiceConfigurationService';
 export {
   computeEntryAmounts,

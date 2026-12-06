@@ -4,11 +4,13 @@ import { resolveUsageMeasurementRevision, setUsageMeasurementModeInTransaction }
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import {
   resolveNextUnbilledSeatBoundary,
+  resolveMidPeriodServicePeriod,
   resolveEffectiveRecurringUnitPricingInTransaction,
   scheduleRecurringUnitRevisionInTransaction,
   configurationDeletionGuard,
 } from '../lib/billing/seatRevisions';
 import { resolveRecurringUnitKind, type RecurringUnitKind } from '@alga-psa/shared/billingClients/recurringUnitPricing';
+import { createHash } from 'node:crypto';
 import { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { v4 as uuidv4 } from 'uuid';
@@ -34,6 +36,68 @@ import {
   assertServiceEligibleForContractLine,
   resolveContractLineServiceConfigurationType,
 } from '../lib/contractLineServiceConfigPolicy';
+
+/** Machine-readable failures of a REST mid-period true-up. `status` is the intended HTTP status. */
+export type MidPeriodTrueUpErrorCode =
+  | 'VALIDATION_ERROR'
+  | 'MID_PERIOD_DATE_NOT_ELIGIBLE'
+  | 'MID_PERIOD_BOUNDARY_MISMATCH'
+  | 'TRUE_UP_NOT_ELIGIBLE'
+  | 'REVISION_VERSION_CONFLICT'
+  | 'REVISION_EXISTS'
+  | 'IDEMPOTENCY_KEY_REUSED';
+
+const MID_PERIOD_ERROR_STATUS: Record<MidPeriodTrueUpErrorCode, number> = {
+  VALIDATION_ERROR: 400,
+  MID_PERIOD_DATE_NOT_ELIGIBLE: 422,
+  MID_PERIOD_BOUNDARY_MISMATCH: 422,
+  TRUE_UP_NOT_ELIGIBLE: 422,
+  REVISION_VERSION_CONFLICT: 409,
+  REVISION_EXISTS: 409,
+  IDEMPOTENCY_KEY_REUSED: 409,
+};
+
+export class MidPeriodTrueUpError extends Error {
+  readonly code: MidPeriodTrueUpErrorCode;
+  readonly status: number;
+  readonly details?: Record<string, unknown>;
+
+  constructor(code: MidPeriodTrueUpErrorCode, message: string, details?: Record<string, unknown>) {
+    super(message);
+    this.name = 'MidPeriodTrueUpError';
+    this.code = code;
+    this.status = MID_PERIOD_ERROR_STATUS[code];
+    this.details = details;
+  }
+}
+
+export type MidPeriodTrueUpRequest = {
+  allowMidPeriod?: boolean;
+  midPeriodEffectiveDate?: string;
+  /** The revision boundary (the end of the period containing the date), if the caller states it. */
+  effectivePeriodStart?: string;
+  expectedVersion?: number;
+  idempotencyKey?: string;
+  userId?: string | null;
+};
+
+export type UpdateConfigurationResult = {
+  updated: true;
+  /** Editable draft invoice whose materialized true-up changed; the caller must recalculate it. */
+  settledInvoiceId: string | null;
+  replayed: boolean;
+  unchanged: boolean;
+  revision?: Record<string, unknown> | null;
+};
+
+const isDateOnly = (value: unknown): value is string => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+};
+
+const dayString = (value: unknown): string | null =>
+  value == null ? null : value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
 
 export type ConfigurationRebindInput = {
   targetContractLineId: string;
@@ -346,12 +410,35 @@ export class ContractLineServiceConfigurationService {
      */
     expectedRevisionVersion: number | null | undefined = null,
   ): Promise<boolean> {
+    await this.updateConfigurationWithResult(configId, baseConfig, typeConfig, rateTiers, expectedRevisionVersion);
+    return true;
+  }
+
+  /**
+   * Same write as `updateConfiguration`, but reports the draft invoice whose
+   * true-up changed so the caller can recalculate it in the same transaction,
+   * and carries the optional REST mid-period request (quantity only, dated,
+   * idempotent, version-checked). Without `midPeriod.allowMidPeriod` the
+   * behavior is exactly `updateConfiguration`.
+   */
+  async updateConfigurationWithResult(
+    configId: string,
+    baseConfig?: ContractLineServiceConfigurationMutableValues,
+    typeConfig?: Partial<IContractLineServiceFixedConfig | IContractLineServiceHourlyConfig | IContractLineServiceUsageConfig | IContractLineServiceBucketConfig>,
+    rateTiers?: IContractLineServiceRateTier[],
+    expectedRevisionVersion: number | null | undefined = null,
+    midPeriod?: MidPeriodTrueUpRequest,
+  ): Promise<UpdateConfigurationResult> {
     await this.initKnex();
-    
+
     return await this.knex.transaction(async (trx) => {
       await lockTenantBilling(trx, this.tenant);
       const currentConfig = await new ContractLineServiceConfiguration(trx, this.tenant).getById(configId);
       if (!currentConfig) throw new Error(`Configuration with ID ${configId} not found`);
+      let settledInvoiceId: string | null = null;
+      if (midPeriod?.allowMidPeriod) {
+        return await this.applyMidPeriodTrueUp(trx, currentConfig, baseConfig, typeConfig, rateTiers, midPeriod);
+      }
       if (currentConfig.configuration_type === 'Usage' && (typeConfig !== undefined || baseConfig?.custom_rate !== undefined || rateTiers !== undefined)) {
         const incoming = (typeConfig ?? {}) as Partial<IContractLineServiceUsageConfig>;
         const transition = await setUsageMeasurementModeInTransaction({ trx, tenant: this.tenant, input: {
@@ -373,7 +460,7 @@ export class ContractLineServiceConfigurationService {
         if (transition.ok === false) throw new Error(transition.error);
         if (transition.effective_period_start) {
           // The dated revision owns the new price and mode; retain the baseline.
-          return true;
+          return { updated: true as const, settledInvoiceId, replayed: false, unchanged: false };
         }
         const { measurement_mode, effective_period_start, ...rest } = incoming;
         typeConfig = rest;
@@ -423,6 +510,7 @@ export class ContractLineServiceConfigurationService {
               expectedVersion: expectedRevisionVersion,
             });
             if (scheduled.ok === false) throw new Error(scheduled.error);
+            settledInvoiceId = scheduled.settledInvoiceId ?? null;
             const { quantity, custom_rate, ...restBase } = baseConfig ?? {};
             baseConfig = restBase;
             const { base_rate, base_rate_basis, effective_period_start, ...restFixed } = incoming ?? {};
@@ -506,8 +594,146 @@ export class ContractLineServiceConfigurationService {
       }
       // User type rates are plan-wide and not updated here.
       
-      return true;
+      return { updated: true as const, settledInvoiceId, replayed: false, unchanged: false };
     });
+  }
+
+  /**
+   * REST mid-period quantity true-up. Runs inside the caller's transaction
+   * (billing lock already held). Eligibility, proration and the one-time
+   * charge/credit all come from `scheduleRecurringUnitRevisionInTransaction`,
+   * the path the web scheduler uses; this method only resolves the target
+   * period, enforces the retry/conflict contract and stamps the idempotency
+   * key. Every rejection is thrown before any write.
+   */
+  private async applyMidPeriodTrueUp(
+    trx: Knex.Transaction,
+    currentConfig: IContractLineServiceConfiguration,
+    baseConfig: ContractLineServiceConfigurationMutableValues | undefined,
+    typeConfig: Partial<IContractLineServiceFixedConfig | IContractLineServiceHourlyConfig | IContractLineServiceUsageConfig | IContractLineServiceBucketConfig> | undefined,
+    rateTiers: IContractLineServiceRateTier[] | undefined,
+    request: MidPeriodTrueUpRequest,
+  ): Promise<UpdateConfigurationResult> {
+    const configId = currentConfig.config_id;
+    const lineId = currentConfig.contract_line_id;
+    const serviceId = currentConfig.service_id;
+    const midDate = request.midPeriodEffectiveDate;
+    const quantity = baseConfig?.quantity;
+
+    if (quantity === undefined || quantity === null || !Number.isInteger(Number(quantity)) || Number(quantity) < 0) {
+      throw new MidPeriodTrueUpError('VALIDATION_ERROR', 'A mid-period change requires quantity as a whole number of 0 or more.');
+    }
+    if (!isDateOnly(midDate)) {
+      throw new MidPeriodTrueUpError('VALIDATION_ERROR', 'mid_period_effective_date must be a valid date in YYYY-MM-DD format.');
+    }
+    if (request.effectivePeriodStart !== undefined && !isDateOnly(request.effectivePeriodStart)) {
+      throw new MidPeriodTrueUpError('VALIDATION_ERROR', 'effective_period_start must be a valid date in YYYY-MM-DD format.');
+    }
+    const priceFieldsSent =
+      baseConfig?.custom_rate !== undefined ||
+      (typeConfig !== undefined && Object.values(typeConfig).some((v) => v !== undefined)) ||
+      (rateTiers !== undefined && rateTiers.length > 0);
+    if (priceFieldsSent) {
+      throw new MidPeriodTrueUpError('VALIDATION_ERROR', 'Mid-period changes accept quantity only; price fields are not allowed.');
+    }
+    const requestedQuantity = Number(quantity);
+
+    if (currentConfig.configuration_type !== 'Fixed') {
+      throw new MidPeriodTrueUpError('TRUE_UP_NOT_ELIGIBLE', 'Only recurring unit-priced Fixed services can take a mid-period true-up.');
+    }
+    const fixed = await tenantDb(trx, this.tenant).table('contract_line_service_fixed_config').where('config_id', configId).first();
+    const kind = await this.resolveRecurringUnitKindForConfig(serviceId, fixed?.pricing_basis);
+    if (!kind) {
+      throw new MidPeriodTrueUpError('TRUE_UP_NOT_ELIGIBLE', 'This item is not a recurring product or unit-priced service, so it cannot take a mid-period true-up.');
+    }
+
+    const fingerprint = createHash('sha256')
+      .update(JSON.stringify({
+        contract_line_id: lineId,
+        service_id: serviceId,
+        config_id: configId,
+        quantity: requestedQuantity,
+        mid_period_effective_date: midDate,
+        effective_period_start: request.effectivePeriodStart ?? null,
+        expected_version: request.expectedVersion ?? null,
+      }))
+      .digest('hex');
+
+    const revisions = () => tenantDb(trx, this.tenant).table('contract_line_unit_pricing_revisions');
+    const scope = { tenant: this.tenant, contract_line_id: lineId, service_id: serviceId, config_id: configId };
+
+    // 1. Idempotent replay: same key + same fingerprint => the stored result, no new charge.
+    if (request.idempotencyKey) {
+      const keyed = await revisions().where({ ...scope, idempotency_key: request.idempotencyKey }).first();
+      if (keyed) {
+        if (keyed.request_fingerprint !== fingerprint) {
+          throw new MidPeriodTrueUpError('IDEMPOTENCY_KEY_REUSED', 'This idempotency_key was already used with a different request.');
+        }
+        return { updated: true, settledInvoiceId: null, replayed: true, unchanged: false, revision: keyed };
+      }
+    }
+
+    // 2. Locate the eligible unbilled period (reusing the web path's resolver).
+    const period = await resolveMidPeriodServicePeriod({ trx, tenant: this.tenant, contractLineId: lineId, midDate });
+    if (!period) {
+      throw new MidPeriodTrueUpError('MID_PERIOD_DATE_NOT_ELIGIBLE', 'That date is not inside an unbilled service period for this contract line.', { mid_period_effective_date: midDate });
+    }
+    if (request.effectivePeriodStart !== undefined && request.effectivePeriodStart !== period.end) {
+      throw new MidPeriodTrueUpError('MID_PERIOD_BOUNDARY_MISMATCH', `The date falls in a period whose standing quantity changes at ${period.end}, not ${request.effectivePeriodStart}.`, {
+        expected_effective_period_start: period.end,
+        period_start: period.start,
+      });
+    }
+
+    // 3. One revision per boundary: unchanged / exists / version conflict.
+    const existing = await revisions().where({ ...scope, effective_period_start: period.end }).first();
+    if (existing) {
+      const storedVersion = Number(existing.version ?? 1);
+      const identical =
+        Number(existing.quantity) === requestedQuantity && dayString(existing.mid_period_effective_date) === midDate;
+      if (identical) {
+        return { updated: true, settledInvoiceId: null, replayed: false, unchanged: true, revision: existing };
+      }
+      if (request.expectedVersion === undefined) {
+        throw new MidPeriodTrueUpError('REVISION_EXISTS', 'A different change already exists at this boundary. Resend with expected_version to replace it.', { current_revision: existing });
+      }
+      if (request.expectedVersion !== storedVersion) {
+        throw new MidPeriodTrueUpError('REVISION_VERSION_CONFLICT', 'The revision at this boundary was changed by someone else.', { current_revision: existing });
+      }
+    } else if (request.expectedVersion !== undefined) {
+      throw new MidPeriodTrueUpError('REVISION_VERSION_CONFLICT', 'No revision exists at this boundary for the supplied expected_version.', { expected_version: request.expectedVersion });
+    }
+
+    // 4. Quantity-only: keep the price policy and rate in force for the period.
+    const effective = await resolveEffectiveRecurringUnitPricingInTransaction({
+      trx, tenant: this.tenant, contractLineId: lineId, serviceId, configId, kind, boundary: period.start,
+    });
+    const scheduled = await scheduleRecurringUnitRevisionInTransaction({
+      trx, tenant: this.tenant, userId: request.userId ?? null,
+      contractLineId: lineId, serviceId, configId, kind,
+      quantity: requestedQuantity,
+      pricePolicy: effective.pricePolicy,
+      unitRateCents: effective.pricePolicy === 'override' ? effective.unitRateCents : null,
+      effectivePeriodStart: period.end,
+      allowMidPeriod: true,
+      midPeriodEffectiveDate: midDate,
+      expectedVersion: existing ? Number(existing.version ?? 1) : null,
+    });
+    if (scheduled.ok === false) {
+      throw new MidPeriodTrueUpError('TRUE_UP_NOT_ELIGIBLE', scheduled.error);
+    }
+
+    const [stamped] = await revisions()
+      .where({ tenant: this.tenant, revision_id: scheduled.revision.revision_id })
+      .update({ idempotency_key: request.idempotencyKey ?? null, request_fingerprint: fingerprint })
+      .returning('*');
+    return {
+      updated: true,
+      settledInvoiceId: scheduled.settledInvoiceId ?? null,
+      replayed: false,
+      unchanged: false,
+      revision: (stamped ?? scheduled.revision) as unknown as Record<string, unknown>,
+    };
   }
 
   /** Rebind a live configuration under the source-delete and target-create gates. */
