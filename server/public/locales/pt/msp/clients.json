@@ -1043,6 +1043,7 @@
   "clientQuickView": {
     "notFound": "Cliente não encontrado",
     "loadError": "Falha ao carregar detalhes do cliente",
+    "contactsLoadError": "Falha ao carregar os contatos do cliente",
     "unknownError": "Algo deu errado"
   },
   "clientServiceOverlapMatrix": {

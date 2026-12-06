@@ -23,6 +23,7 @@ import {
   parseTicketWatchListAttributes,
   type TicketWatchListRecipientInput,
 } from '../../lib/tickets/watchList';
+import { findValidClientDefaultContactId } from '../../models/clientDefaultContact';
 
 const COMMENT_RESPONSE_SOURCES = {
   USER: 'user',
@@ -413,39 +414,9 @@ export async function findValidClientPrimaryContactId(
 
   const { withAdminTransaction } = await import('@alga-psa/db');
 
-  return withAdminTransaction(async (trx: Knex.Transaction) => {
-    const db = tenantDb(trx, tenant);
-    const clientRow = await db.table('clients')
-      .select('properties')
-      .where({ client_id: clientId })
-      .first();
-
-    if (!clientRow) {
-      return null;
-    }
-
-    const properties = (clientRow as any)?.properties;
-    const primaryContactId =
-      properties && typeof properties === 'object'
-        ? (properties as any).primary_contact_id
-        : undefined;
-
-    if (typeof primaryContactId !== 'string' || !primaryContactId) {
-      return null;
-    }
-
-    const contactRow = await db.table('contacts')
-      .select('contact_name_id')
-      .where({
-        client_id: clientId,
-        contact_name_id: primaryContactId,
-        is_inactive: false,
-      })
-      .first();
-
-    const validatedId = (contactRow as any)?.contact_name_id;
-    return typeof validatedId === 'string' && validatedId ? validatedId : null;
-  });
+  return withAdminTransaction((trx: Knex.Transaction) =>
+    findValidClientDefaultContactId(trx, tenant, clientId)
+  );
 }
 
 const INBOUND_DEFAULTS_SELECT_COLUMNS = [
