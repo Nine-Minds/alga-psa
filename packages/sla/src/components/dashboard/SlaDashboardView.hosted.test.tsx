@@ -37,6 +37,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => ({
   }),
 }));
 
+const { formatLocalYMD } = await import('@alga-psa/ui/components/DateRangePicker');
 const { SlaDashboardView } = await import('./SlaDashboardView');
 
 const overview = {
@@ -96,9 +97,19 @@ describe('SlaDashboardView hosted in the reports hub', () => {
       expect(getSlaOverview).toHaveBeenCalled();
     });
 
-    // Standalone it owns the window, so the select is there and the end bound is left open.
+    // Standalone it owns the window, so the select is there.
     expect(document.querySelector('#sla-dashboard-range')).toBeTruthy();
-    expect(getSlaOverview.mock.calls[0][0].dateTo).toBeUndefined();
+
+    // ...and "Last 30 days" is the same 30 days the hub would ask for: counting a whole 30 days back
+    // from now covered 31, so the settings tab and the hub reported different compliance under one label.
+    const { dateFrom, dateTo } = getSlaOverview.mock.calls[0][0];
+    const today = new Date();
+    const expectedTo = formatLocalYMD(today);
+    const expectedFrom = formatLocalYMD(
+      new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29),
+    );
+    expect({ dateFrom, dateTo }).toEqual({ dateFrom: expectedFrom, dateTo: expectedTo });
+    expect(getSlaTrend.mock.calls[0][1]).toBe(30);
   });
 
   it('carries a print region, so the hub\'s Print button is not a blank sheet', async () => {
@@ -113,7 +124,8 @@ describe('SlaDashboardView hosted in the reports hub', () => {
     const region = document.querySelector('#sla-dashboard-print-region') as HTMLElement;
     expect(region.className).toContain('app-print-root');
     expect(region.textContent).toContain('SLA Attainment');
-    expect(region.textContent).toContain('2026-01-01 – 2026-01-31');
+    // The window named through the date formatter, not as a raw ISO pair.
+    expect(region.textContent).toContain('2026-01-01 to 2026-01-31');
     expect(region.textContent).toContain('92');
   });
 

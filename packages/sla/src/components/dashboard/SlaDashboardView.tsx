@@ -7,9 +7,10 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { PrintableDocument } from '@alga-psa/ui/components/PrintableDocument';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { inclusiveDayCount } from '@alga-psa/reporting/actions/reportRange';
+import { formatLocalYMD } from '@alga-psa/ui/components/DateRangePicker';
 import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import type {
@@ -35,6 +36,18 @@ import { SlaTicketsAtRisk } from './SlaTicketsAtRisk';
 import { SlaTrendChart } from './SlaTrendChart';
 
 export type SlaDashboardRangeOption = '7d' | '14d' | '30d' | '90d';
+
+/**
+ * The last `days` calendar days ending today, inclusive — the window "Last N days" names.
+ *
+ * Counting back a whole `days` from now would cover N+1 days and label them N, which is how the
+ * settings tab and the hub came to disagree about the same preset.
+ */
+function lastDaysWindow(days: number): { from: string; to: string } {
+  const end = new Date();
+  const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - (days - 1));
+  return { from: formatLocalYMD(start), to: formatLocalYMD(end) };
+}
 
 export interface SlaDashboardData {
   overview: ISlaOverview | null;
@@ -62,6 +75,7 @@ export function SlaDashboardView({
   defaultRange?: SlaDashboardRangeOption;
 } & HostedReportProps) {
   const { t } = useTranslation('msp/reports');
+  const { formatCalendarDate } = useFormatters();
   const [range, setRange] = useState<SlaDashboardRangeOption>(defaultRange);
   // In the hub the window comes from the header (and the URL), so the select below steps aside rather
   // than offering a second, disagreeing answer to "which window am I looking at?". The bounds are read
@@ -84,12 +98,14 @@ export function SlaDashboardView({
   );
 
   const fetchData = useCallback(async () => {
-    const days = hostedFrom && hostedTo
-      ? Math.max(1, inclusiveDayCount(hostedFrom, hostedTo))
-      : parseInt(range.replace('d', ''), 10);
-    const filters: ISlaReportingFilters = hostedFrom && hostedTo
-      ? { dateFrom: hostedFrom, dateTo: hostedTo }
-      : { dateFrom: new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().split('T')[0] };
+    // Hosted, the window is the hub's; standalone it is the select's preset, resolved to the same
+    // inclusive calendar bounds. Both mounts have to resolve "Last 30 days" to the same 30 days, or the
+    // settings tab and the hub report different compliance under the same label.
+    const window = hostedFrom && hostedTo
+      ? { from: hostedFrom, to: hostedTo }
+      : lastDaysWindow(parseInt(range.replace('d', ''), 10));
+    const days = Math.max(1, inclusiveDayCount(window.from, window.to));
+    const filters: ISlaReportingFilters = { dateFrom: window.from, dateTo: window.to };
 
     setLoading(true);
     try {
@@ -138,9 +154,15 @@ export function SlaDashboardView({
   );
   useRegisterReportCsv(useMemo(() => (exportDocument ? () => exportDocument : null), [exportDocument]));
 
+  // A custom span is named in the reader's own date format, the way the hub's header names it; an ISO
+  // pair on a printed page is the one bit of this report that would not be in their language.
   const windowLabel =
     hostedFrom && hostedTo
-      ? `${hostedFrom} – ${hostedTo}`
+      ? t('reportsPage.dateRange.customRange', {
+          defaultValue: '{{start}} to {{end}}',
+          start: formatCalendarDate(hostedFrom),
+          end: formatCalendarDate(hostedTo),
+        })
       : t('reportsPage.dateRange.lastDays', {
           defaultValue: 'Last {{count}} days',
           count: parseInt(range.replace('d', ''), 10),
