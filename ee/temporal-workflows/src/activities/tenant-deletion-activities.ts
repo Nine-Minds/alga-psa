@@ -334,6 +334,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'asset_type_registry',
   'asset_statuses',
   'asset_assignments',
+  'checkouts',
   'asset_group_members',
   'asset_group_contacts',
   'asset_groups',
