@@ -5,6 +5,7 @@ import { Calendar, RefreshCw } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { PrintableDocument } from '@alga-psa/ui/components/PrintableDocument';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
@@ -129,16 +130,21 @@ export function SlaDashboardView({
     void fetchData();
   }, [fetchData]);
 
-  // Export what is on screen: the compliance headline, the breach split, and both tables.
-  useRegisterReportCsv(
-    useMemo(
-      () =>
-        data
-          ? () => buildSlaCsv(data, hostedFrom && hostedTo ? `${hostedFrom}-${hostedTo}` : range, t)
-          : null,
-      [data, hostedFrom, hostedTo, range, t],
-    ),
+  // What is on screen as a document: the compliance headline, the breach split, and both tables. It is
+  // both the CSV and the printable page, so the file and the printout cannot say different things.
+  const exportDocument = useMemo(
+    () => (data ? buildSlaCsv(data, hostedFrom && hostedTo ? `${hostedFrom}-${hostedTo}` : range, t) : null),
+    [data, hostedFrom, hostedTo, range, t],
   );
+  useRegisterReportCsv(useMemo(() => (exportDocument ? () => exportDocument : null), [exportDocument]));
+
+  const windowLabel =
+    hostedFrom && hostedTo
+      ? `${hostedFrom} – ${hostedTo}`
+      : t('reportsPage.dateRange.lastDays', {
+          defaultValue: 'Last {{count}} days',
+          count: parseInt(range.replace('d', ''), 10),
+        });
 
   if (noAccess) {
     return (
@@ -208,6 +214,16 @@ export function SlaDashboardView({
         <SlaTicketsAtRisk data={data?.atRisk ?? []} loading={loading} />
         <SlaBreachesTable data={data?.recentBreaches ?? []} loading={loading} />
       </div>
+
+      {/* The printable page. The dashboard itself is charts and gauges, which print as nothing, and
+          without a print region the Print button beside this report would hide the whole document. */}
+      <PrintableDocument
+        id="sla-dashboard-print-region"
+        title={t('reportsPage.reportCatalog.sla.title', { defaultValue: 'SLA Attainment' })}
+        subtitle={windowLabel}
+        document={exportDocument}
+        emptyMessage={t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' })}
+      />
     </div>
   );
 }

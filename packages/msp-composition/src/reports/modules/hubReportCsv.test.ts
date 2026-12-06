@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 /**
- * CSV for the five hub reports whose builders live in the packages that own them.
+ * CSV for the six hub reports whose builders live in the packages that own them.
  *
  * `reportCsv.test.ts` covers the seven modules in this package; together they are every report the hub
  * offers a CSV for, so "CSV everywhere" is asserted rather than assumed. Only the pure builders are
@@ -33,6 +33,13 @@ vi.mock('@alga-psa/billing/actions/profitabilityReportActions', () => ({
 vi.mock('@alga-psa/opportunities/actions/reportActions', () => ({
   getOpportunityPipelineReport: vi.fn(),
 }));
+vi.mock('@alga-psa/billing/actions/billingProfileReportActions', () => ({
+  getSpendByBillingProfile: vi.fn(),
+  getChargesForBillingProfile: vi.fn(),
+}));
+vi.mock('@alga-psa/billing/actions/billingProfileActions', () => ({
+  getClientBillingProfilesForBilling: vi.fn(),
+}));
 vi.mock('@alga-psa/reporting/actions/report-actions/getDeferredRevenueReport', () => ({
   getDeferredRevenueReport: vi.fn(),
 }));
@@ -46,6 +53,7 @@ import { buildSlaCsv, type SlaDashboardData } from '@alga-psa/sla/components/das
 import { buildContractReportsCsv } from '@alga-psa/billing/components/billing-dashboard/reports/ContractReports';
 import { buildProfitabilityCsv } from '@alga-psa/billing/components/billing-dashboard/reports/ProfitabilityReport';
 import { buildPipelineCsv } from '@alga-psa/opportunities/components/reports/OpportunityReportsView';
+import { buildSpendByProfileCsv } from '@alga-psa/billing/components/billing-dashboard/reports/SpendByBillingProfileReport';
 import { buildDeferredRevenueCsv } from '@alga-psa/reporting/components/deferred-revenue/DeferredRevenueReport';
 
 /**
@@ -306,5 +314,52 @@ describe('deferred revenue CSV', () => {
     expect(csv).toContain('Globex,EUR,0,5000,0,0,0,5000,0,0,0,0,0,5000');
     expect(csv).toContain('Client,Currency,credits.opening');
     expect(buildDeferredRevenueCsv(report, '2026-11', t).filename).toBe('deferred-revenue-2026-11');
+  });
+});
+
+describe('spend by billing profile CSV', () => {
+  const profile = (name: string, total: number, fallback = 0) => ({
+    billingProfileId: name.toLowerCase(),
+    profileName: name,
+    isDefaultProfile: false,
+    netAmount: total,
+    taxAmount: 0,
+    total,
+    chargeCount: 2,
+    clientDefaultFallbackAmount: fallback,
+  });
+  const range = { start: '2026-10-01', end: '2026-11-01' };
+  const result = {
+    rows: [profile('Head office', 150000), profile('Warehouse', 40000, 40000)],
+    currencyCode: 'USD',
+    periodStart: range.start,
+    periodEnd: range.end,
+  } as unknown as Parameters<typeof buildSpendByProfileCsv>[0];
+
+  it('exports a row per profile, in major units, with the unattributed share', () => {
+    const csv = toCsv(buildSpendByProfileCsv(result, range, t));
+
+    expect(csv).toContain('Billing profile,Charges,Net,Tax,Total');
+    expect(csv).toContain('Head office,2,1500.00,0.00,1500.00,0.00');
+    // The part that landed on the default profile only because nothing claimed it is its own column.
+    expect(csv).toContain('Warehouse,2,400.00,0.00,400.00,400.00');
+    expect(buildSpendByProfileCsv(result, range, t).filename).toBe(
+      'spend-by-billing-profile-2026-10-01-to-2026-11-01',
+    );
+  });
+
+  it('adds the prior-period column only when a comparison was loaded', () => {
+    const withComparison = {
+      ...result,
+      comparison: { periodStart: '2026-09-01', periodEnd: '2026-10-01', rows: [profile('Head office', 90000)] },
+    } as unknown as Parameters<typeof buildSpendByProfileCsv>[0];
+
+    const csv = toCsv(buildSpendByProfileCsv(withComparison, range, t));
+
+    expect(csv).toContain('Prior period total');
+    expect(csv).toContain('Head office,2,1500.00,0.00,1500.00,0.00,900.00');
+    // A profile the prior period had nothing for reads as zero, not as a blank cell.
+    expect(csv).toContain('Warehouse,2,400.00,0.00,400.00,400.00,0.00');
+    expect(toCsv(buildSpendByProfileCsv(result, range, t))).not.toContain('Prior period total');
   });
 });

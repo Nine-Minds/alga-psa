@@ -10,6 +10,7 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Label } from '@alga-psa/ui/components/Label';
+import { PrintableDocument } from '@alga-psa/ui/components/PrintableDocument';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -48,6 +49,55 @@ import { billingProfileSourceSentence } from '@alga-psa/ui/lib/billingProfileAtt
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
+
+type Translator = ReturnType<typeof useTranslation>['t'];
+
+/**
+ * The spend table as a document: a row per billing profile with its charges, net, tax and total, the
+ * part that only landed there because nothing claimed it, and the prior period when the comparison is
+ * on. Pure, so the export can be asserted without a browser.
+ */
+export function buildSpendByProfileCsv(
+  result: SpendByProfileResult,
+  range: { start: string; end: string },
+  t: Translator,
+): CsvDocument {
+  const priorTotalByProfileId = new Map(
+    (result.comparison?.rows ?? []).map((row) => [row.billingProfileId, row.total] as const),
+  );
+
+  const headers = [
+    t('spendByProfile.columns.profile', { defaultValue: 'Billing profile' }),
+    t('spendByProfile.columns.charges', { defaultValue: 'Charges' }),
+    t('spendByProfile.columns.net', { defaultValue: 'Net' }),
+    t('spendByProfile.columns.tax', { defaultValue: 'Tax' }),
+    t('spendByProfile.columns.total', { defaultValue: 'Total' }),
+    t('spendByProfile.columns.unattributed', { defaultValue: 'Unattributed (fell back to default)' }),
+  ];
+  if (result.comparison) {
+    headers.push(t('spendByProfile.columns.priorTotal', { defaultValue: 'Prior period total' }));
+  }
+
+  const rows = result.rows.map((row) => {
+    const cells = [
+      row.profileName,
+      String(row.chargeCount),
+      (row.netAmount / 100).toFixed(2),
+      (row.taxAmount / 100).toFixed(2),
+      (row.total / 100).toFixed(2),
+      (row.clientDefaultFallbackAmount / 100).toFixed(2),
+    ];
+    if (result.comparison) {
+      cells.push(((priorTotalByProfileId.get(row.billingProfileId) ?? 0) / 100).toFixed(2));
+    }
+    return cells;
+  });
+
+  return {
+    filename: csvFilename(['spend-by-billing-profile', range.start, 'to', range.end]),
+    sections: [{ headers, rows }],
+  };
+}
 
 const loadBillingProfiles = (clientId: string) => getClientBillingProfilesForBilling(clientId);
 
@@ -174,53 +224,18 @@ export function SpendByBillingProfileReport({ clientId, hostedRange }: SpendByBi
 
   const grandTotal = (result?.rows ?? []).reduce((sum, row) => sum + row.total, 0);
 
-  const csvDocument = (): CsvDocument | null => {
-    if (!result) return null;
-    const header = [
-      t('spendByProfile.columns.profile', { defaultValue: 'Billing profile' }),
-      t('spendByProfile.columns.charges', { defaultValue: 'Charges' }),
-      t('spendByProfile.columns.net', { defaultValue: 'Net' }),
-      t('spendByProfile.columns.tax', { defaultValue: 'Tax' }),
-      t('spendByProfile.columns.total', { defaultValue: 'Total' }),
-      t('spendByProfile.columns.unattributed', { defaultValue: 'Unattributed (fell back to default)' }),
-    ];
-    if (result.comparison) {
-      header.push(t('spendByProfile.columns.priorTotal', { defaultValue: 'Prior period total' }));
-    }
-    const body = result.rows.map((row) => {
-      const cells = [
-        row.profileName,
-        String(row.chargeCount),
-        (row.netAmount / 100).toFixed(2),
-        (row.taxAmount / 100).toFixed(2),
-        (row.total / 100).toFixed(2),
-        (row.clientDefaultFallbackAmount / 100).toFixed(2),
-      ];
-      if (result.comparison) {
-        cells.push(((comparisonByProfileId.get(row.billingProfileId)?.total ?? 0) / 100).toFixed(2));
-      }
-      return cells;
-    });
-
-    return {
-      filename: csvFilename(['spend-by-billing-profile', range.start, 'to', range.end]),
-      sections: [{ headers: header, rows: body }],
-    };
-  };
+  // What is loaded, as a document: this screen's own Export button, the hub's Export CSV button and
+  // the printable page all read it, so none of the three can say something the others do not.
+  const exportDocument = useMemo(
+    () => (result ? buildSpendByProfileCsv(result, range, t) : null),
+    [result, range, t],
+  );
 
   const handleExport = () => {
-    const document = csvDocument();
-    if (document) downloadCsv(document);
+    if (exportDocument) downloadCsv(exportDocument);
   };
 
-  // The hub's Export CSV button exports exactly what this screen's own Export button does.
-  useRegisterReportCsv(
-    useMemo(
-      () => (result ? () => csvDocument() as CsvDocument : null),
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      [result, range.start, range.end, t],
-    ),
-  );
+  useRegisterReportCsv(useMemo(() => (exportDocument ? () => exportDocument : null), [exportDocument]));
 
   const columns: ColumnDefinition<SpendByProfileRow>[] = [
     {
@@ -454,6 +469,20 @@ export function SpendByBillingProfileReport({ clientId, hostedRange }: SpendByBi
           )}
         </div>
       )}
+
+      {/* The printable page. The table on screen is app chrome the print stylesheet strips, and with no
+          print region at all the hub's Print button beside this report would print a blank sheet. */}
+      <PrintableDocument
+        id="spend-by-billing-profile-print-region"
+        title={t('spendByProfile.title', { defaultValue: 'Spend by billing profile' })}
+        subtitle={
+          hostedRange ? `${hostedRange.from} – ${hostedRange.to}` : `${range.start} – ${range.end}`
+        }
+        document={exportDocument}
+        emptyMessage={t('spendByProfile.empty', {
+          defaultValue: 'No finalized charges for this client in the selected period.',
+        })}
+      />
     </Card>
   );
 }

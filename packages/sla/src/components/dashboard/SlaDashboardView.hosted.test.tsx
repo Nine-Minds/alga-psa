@@ -101,6 +101,22 @@ describe('SlaDashboardView hosted in the reports hub', () => {
     expect(getSlaOverview.mock.calls[0][0].dateTo).toBeUndefined();
   });
 
+  it('carries a print region, so the hub\'s Print button is not a blank sheet', async () => {
+    render(<SlaDashboardView hostedRange={{ from: '2026-01-01', to: '2026-01-31' }} />);
+
+    await waitFor(() => {
+      expect(document.querySelector('#sla-dashboard-print-region')).toBeTruthy();
+    });
+
+    // The print stylesheet hides everything outside a print region, so without one the hub's Print
+    // button printed an all-hidden document. The region carries the figures, not just a heading.
+    const region = document.querySelector('#sla-dashboard-print-region') as HTMLElement;
+    expect(region.className).toContain('app-print-root');
+    expect(region.textContent).toContain('SLA Attainment');
+    expect(region.textContent).toContain('2026-01-01 – 2026-01-31');
+    expect(region.textContent).toContain('92');
+  });
+
   it('says why rather than showing an empty dashboard when the report is refused', async () => {
     // The shape the reporting actions return a refusal in — returned, not thrown, so it survives the
     // server-action boundary.
