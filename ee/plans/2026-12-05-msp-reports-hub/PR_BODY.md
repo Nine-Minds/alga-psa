@@ -269,3 +269,19 @@ entry plus a module.
   localized window label, so es/pt/fr downloaded `time-utilization-ltimos-30-d-as.csv`. The window now goes
   into the filename as calendar days (`last-30d`, `2026-01-01-to-2026-01-31`) while the on-screen and print
   header keep the translated sentence.
+
+## Browser-check item fixed
+
+- **Spend by Billing Profile went silent in the hub once a client was picked.** The report applies the
+  billing-profile invisibility rule (decision D6/F058) by rendering nothing at all for a client billed
+  through a single profile — right on a client's billing view, where a profile feature must not exist for
+  a client that has no segments, and wrong in the hub, where this report *is* the detail pane. The reader
+  had chosen the report by name and named a client, and got a blank pane below the picker with Print and
+  Export CSV disabled forever and no word why; almost every client is a single-profile client, so that was
+  the common case, not an edge. Hosted, the pane now says which case it is: the client's only profile
+  named, a client with no profile at all, or a profile read that failed (with a Refresh, because that one
+  is a fault and not a boundary). Standalone the report still renders nothing, so the invisibility rule is
+  untouched where it belongs — pinned both ways by `spendByProfileSegmentation.test.tsx`. The hub's hint
+  before the first pick now also says only clients billed through more than one profile have anything to
+  compare, so the choice is informed rather than trial and error. Print and Export CSV stay disabled in
+  these states, which is correct — nothing loaded, nothing to export — and now explained.
