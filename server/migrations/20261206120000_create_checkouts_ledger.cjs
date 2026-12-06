@@ -32,6 +32,16 @@
  *   3. On-loan units with no client_id cannot be a client holder and are
  *      skipped (a NOTICE reports the count).
  *
+ * checkouts.client_id is the item's owning client (PRD A1), never the borrower:
+ *   - asset-backed loan: assets.client_id
+ *   - product loan: the tenant's own client record (tenant_companies.is_default),
+ *     since loaned units are MSP stock; falls back to the unit's client_id only
+ *     when the tenant has no default row (the column is NOT NULL).
+ * The borrower is the holder (holder_kind='client', holder_id = unit.client_id).
+ * After the loan inserts, assets with an open client-held asset checkout and no
+ * holder yet get assets.holder_kind/holder_id set to match (A6); contact_name_id
+ * is not touched.
+ *
  * Citus: the table is distributed by tenant (colocated with tenants) before
  * the backfill; the unique index includes the distribution column. Created
  * empty, so there is no stale local heap to truncate. The client FK is added
@@ -173,13 +183,14 @@ exports.up = async function up(knex) {
       checked_out_at, expected_checkin_at, source, state, origin_stock_location_id
     )
     SELECT u.tenant, md5('stock_units:' || u.unit_id::text)::uuid, 'asset', u.asset_id, 1,
-           'client', u.client_id, u.client_id,
+           'client', u.client_id, a.client_id,
            COALESCE(u.updated_at, u.created_at, now()), u.loan_due_at, 'system', 'open', u.location_id
     FROM (
       SELECT su.*, ROW_NUMBER() OVER (PARTITION BY su.tenant, su.asset_id ORDER BY su.unit_id) AS rn
       FROM stock_units su
       WHERE su.status = 'on_loan' AND su.asset_id IS NOT NULL AND su.client_id IS NOT NULL
     ) u
+    JOIN assets a ON a.tenant = u.tenant AND a.asset_id = u.asset_id
     WHERE u.rn = 1
       AND NOT EXISTS (
         SELECT 1 FROM ${TABLE} c WHERE c.tenant = u.tenant AND c.checkout_id = md5('stock_units:' || u.unit_id::text)::uuid
@@ -198,7 +209,11 @@ exports.up = async function up(knex) {
       checked_out_at, expected_checkin_at, checkout_note, source, state, origin_stock_location_id
     )
     SELECT u.tenant, md5('stock_units:' || u.unit_id::text)::uuid, 'product', u.service_id, 1,
-           'client', u.client_id, u.client_id,
+           'client', u.client_id,
+           COALESCE(
+             (SELECT tc.client_id FROM tenant_companies tc
+              WHERE tc.tenant = u.tenant AND tc.is_default = true LIMIT 1),
+             u.client_id),
            COALESCE(u.updated_at, u.created_at, now()), u.loan_due_at,
            CASE WHEN u.asset_id IS NOT NULL
                 THEN 'Backfilled from on-loan stock unit ' || u.unit_id::text
@@ -210,6 +225,17 @@ exports.up = async function up(knex) {
       AND NOT EXISTS (
         SELECT 1 FROM ${TABLE} c WHERE c.tenant = u.tenant AND c.checkout_id = md5('stock_units:' || u.unit_id::text)::uuid
       )
+  `);
+
+  // A6: keep the denormalised holder columns in step with client-held asset loans.
+  await knex.raw(`
+    UPDATE assets a
+    SET holder_kind = 'client', holder_id = c.holder_id
+    FROM ${TABLE} c
+    WHERE c.tenant = a.tenant AND c.item_id = a.asset_id
+      AND c.item_kind = 'asset' AND c.holder_kind = 'client'
+      AND c.checked_in_at IS NULL AND c.state <> 'requested'
+      AND a.holder_kind IS NULL
   `);
 
   const skipped = await knex.raw(
