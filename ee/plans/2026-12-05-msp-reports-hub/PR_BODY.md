@@ -246,3 +246,26 @@ entry plus a module.
   product and plan from the admin connection rather than from the suite's test database. Both probes are
   now stood in for, so the suite measures the client-scope rule it is about; deferred revenue's refusal
   still comes from the real assertion.
+
+## Review items fixed in the boundary round
+
+- **The two billing screens still read a refusal as a fault** — the round above fixed Profitability and the
+  inventory trio, but `ContractReports` and `SpendByBillingProfileReport` classified *any* returned action
+  error as a load failure and showed it under a destructive "Error Loading Reports" alert. That is the
+  screen behind access item 4's `/msp/billing?tab=reports` line, and the screen the client billing view
+  mounts Spend on, so an Enterprise tenant resolving below the floor (and a client-restricted viewer
+  picking a client outside their scope on Spend) got a red failure where the sentence belonged — and
+  because Profitability is a sub-tab *inside* `ContractReports`, its own boundary state was unreachable
+  there. Both now split refusals from failures with the shared `isReportAccessRefusal`, exactly as SLA,
+  CSAT, the inventory trio and Profitability do: the catalogued sentence stands in for the report, real
+  failures keep the alert and the pickers that can fix them.
+- **The reports mapper claimed two Postgres codes the inventory reports answer better** — the shared
+  `reportingActionErrorFrom` ran first in `inventoryReportingActions`, so a malformed window on Margin or
+  Write-offs read "One of the selected report records is invalid" instead of "Choose a valid report date
+  range", and a vanished reference spoke of "report records" rather than inventory ones. Both messages were
+  localised either way; neither named the control the reader has to touch. The two code branches now run
+  before the shared mapper, which still owns every catalogued refusal.
+- **CSV filenames carried a slugged translation** — the six helpdesk modules built the filename from the
+  localized window label, so es/pt/fr downloaded `time-utilization-ltimos-30-d-as.csv`. The window now goes
+  into the filename as calendar days (`last-30d`, `2026-01-01-to-2026-01-31`) while the on-screen and print
+  header keep the translated sentence.

@@ -372,6 +372,14 @@ export const getContractExpirationReport = withAuth(async (user, { tenant }): Pr
 
     const today = new Date();
 
+    // Rooted at the contract, so the narrowing predicate lands on
+    // `contracts.owner_client_id` while a row is one `client_contracts`
+    // assignment. The two agree for every row this query returns — a
+    // non-template assignment's client must equal the contract's owner
+    // (`assertContractOwnedByClient`, and docs/billing/billing.md step 4 of the
+    // contract lifecycle), and templates and NULL owners are excluded — so no
+    // other client's assignment can ride along. Should that invariant relax,
+    // re-root this at `client_contracts as cc` as the bucket report below does.
     const dataQuery = db.table('contracts as c')
       .where({ 'cc.is_active': true })
       .andWhere((builder) => builder.whereNull('c.is_template').orWhere('c.is_template', false))
