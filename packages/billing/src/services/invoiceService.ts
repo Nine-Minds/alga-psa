@@ -676,6 +676,26 @@ export async function resolveTaxRegionCodeForRate(
   return (rate?.region_code as string | null) ?? null;
 }
 
+/**
+ * Tax region stored on a generated charge that carries no region of its own.
+ *
+ * An internal-tax invoice keeps the original rule (`charge.tax_region ||
+ * client.tax_region`). Only an invoice that delegates tax to the accounting
+ * system prefers the client's `region_code`, whose realm-scoped mapping tells
+ * the provider which tax to apply.
+ */
+export function resolveGeneratedChargeTaxRegion(params: {
+  invoiceDelegatesTax: boolean;
+  chargeTaxRegion?: string | null;
+  client?: { region_code?: string | null; tax_region?: string | null } | null;
+}): string | null | undefined {
+  const { invoiceDelegatesTax, chargeTaxRegion, client } = params;
+  if (invoiceDelegatesTax) {
+    return chargeTaxRegion ?? client?.region_code ?? client?.tax_region ?? null;
+  }
+  return chargeTaxRegion || client?.tax_region;
+}
+
 export type GeneratedChargeTaxTreatment = 'taxable' | 'non_taxable';
 
 /**
@@ -1730,7 +1750,12 @@ async function persistFixedInvoiceCharges(
         unit_price: charge.rate, // The custom rate
         net_amount: netAmount,
         tax_amount: charge.tax_amount || 0, // Use tax from charge if available
-        tax_region: charge.tax_region ?? fixedClientTaxRegion,
+        // Non-delegated invoices keep the base rule: a non-ticket fixed line
+        // always takes the client region. The region_code-first fallback is
+        // for delegated invoices only.
+        tax_region: fixedInvoiceDelegatesTax
+          ? (charge.tax_region ?? fixedClientTaxRegion)
+          : (charge.ticket_fixed_fee_id ? charge.tax_region : client.tax_region),
         tax_rate: charge.tax_rate || 0, // Use rate from charge if available
         total_price: netAmount + (charge.tax_amount || 0),
         is_manual: false,
@@ -1952,7 +1977,9 @@ async function persistFixedInvoiceCharges(
       net_amount: planNetTotal,
       tax_amount: planTaxTotal,
       total_price: planNetTotal + planTaxTotal,
-      tax_region: planTaxRegion ?? fixedClientTaxRegion,
+      tax_region: fixedInvoiceDelegatesTax
+        ? (planTaxRegion ?? fixedClientTaxRegion)
+        : (planTaxRegion ?? client.tax_region ?? null),
       tax_rate: aggregatedTaxRate,
       is_manual: false,
       is_discount: false,
@@ -2228,7 +2255,6 @@ export async function persistInvoiceCharges(
   const invoiceDelegatesTax =
     invoiceTaxSourceRow?.tax_source === 'pending_external' ||
     invoiceTaxSourceRow?.tax_source === 'external';
-  const clientTaxRegion = (client?.region_code ?? client?.tax_region ?? null) as string | null;
   const taxTreatmentFor = (charge: IBillingCharge & { is_discount?: boolean | null }) =>
     deriveGeneratedChargeTaxTreatment({
       invoiceDelegatesTax,
@@ -2336,7 +2362,11 @@ export async function persistInvoiceCharges(
       unit_price: charge.rate ?? 0,
       net_amount: netAmount,
       tax_amount: charge.tax_amount || 0,
-      tax_region: charge.tax_region ?? clientTaxRegion, // Use charge region or client default
+      tax_region: resolveGeneratedChargeTaxRegion({
+        invoiceDelegatesTax,
+        chargeTaxRegion: charge.tax_region,
+        client,
+      }), // Use charge region or client default
       tax_rate: charge.tax_rate || 0,
       total_price: netAmount + (charge.tax_amount || 0), // Will be updated by tax calculation
       is_manual: false,

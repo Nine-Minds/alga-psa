@@ -64,7 +64,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import { auditLog } from '@alga-psa/db';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
-import { calculateAndDistributeTax, claimRecurringServicePeriodsForSelectionInputs, deriveGeneratedChargeTaxTreatment, describeTimeCharge, getClientDetails, persistInvoiceCharges, updateInvoiceTotalsAndRecordTransaction, validateClientBillingEmail } from '../services/invoiceService';
+import { calculateAndDistributeTax, claimRecurringServicePeriodsForSelectionInputs, deriveGeneratedChargeTaxTreatment, describeTimeCharge, resolveGeneratedChargeTaxRegion, getClientDetails, persistInvoiceCharges, updateInvoiceTotalsAndRecordTransaction, validateClientBillingEmail } from '../services/invoiceService';
 import { previewAutomaticInvoiceDiscounts, reconcileAutomaticInvoiceAdjustments } from '../services/invoiceAutomaticAdjustments';
 import {
   reconcileContractChangeAdjustmentsForInvoice,
@@ -554,7 +554,6 @@ async function persistProjectScheduleCharges(
   const projectInvoiceDelegatesTax =
     invoiceTaxSource?.tax_source === 'pending_external' ||
     invoiceTaxSource?.tax_source === 'external';
-  const projectClientTaxRegion = (client?.region_code ?? client?.tax_region ?? null) as string | null;
 
   for (const charge of charges) {
     const projectCharge = charge as IBillingCharge & {
@@ -586,7 +585,11 @@ async function persistProjectScheduleCharges(
         unit_price: charge.rate,
         net_amount: charge.total,
         tax_amount: charge.tax_amount || 0,
-        tax_region: charge.tax_region ?? projectClientTaxRegion,
+        tax_region: resolveGeneratedChargeTaxRegion({
+          invoiceDelegatesTax: projectInvoiceDelegatesTax,
+          chargeTaxRegion: charge.tax_region,
+          client,
+        }),
         tax_rate: charge.tax_rate || 0,
         total_price: charge.total + (charge.tax_amount || 0),
         is_manual: false,

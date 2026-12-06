@@ -638,6 +638,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
               parent_item_id: item.parent_item_id,
               is_manual: true,
               is_taxable: item.is_taxable,
+              tax_treatment: item.tax_treatment ?? null,
               tax_region: item.tax_region ?? undefined,
               manual_line_metadata: (item as IInvoiceCharge).manual_line_metadata ?? null,
               location_id: item.location_id ?? null,
@@ -1536,6 +1537,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
       explicitTaxRateId: item.tax_rate_id,
       metadataTaxRateId: item.manual_line_metadata?.tax_rate_id,
       isTaxable: item.is_taxable,
+      taxTreatment: item.tax_treatment ?? null,
       taxRegion: item.tax_region ?? null,
       serviceId: item.service_id ?? null,
       serviceTaxRateId: services.find((service) => service.service_id === item.service_id)?.tax_rate_id ?? null,
@@ -1552,6 +1554,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
       description: item.description,
       rate: item.rate, // Pass rate in cents
       tax_rate_id: resolveInitialTaxRateId(item),
+      tax_treatment: item.tax_treatment ?? null,
       isExisting: item.isExisting,
       isRemoved: item.isRemoved,
       is_discount: item.is_discount,

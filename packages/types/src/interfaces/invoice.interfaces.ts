@@ -208,6 +208,8 @@ export interface IInvoiceCharge extends TenantEntity, NetAmountItem {
   tax_rate?: number;
   is_manual: boolean;
   is_taxable?: boolean;
+  /** Durable per-line tax intent; null for legacy rows persisted before it existed. */
+  tax_treatment?: 'taxable' | 'non_taxable' | null;
   is_discount?: boolean;
   /**
    * True when a manual row's amount was derived from `quantity × unit_price`

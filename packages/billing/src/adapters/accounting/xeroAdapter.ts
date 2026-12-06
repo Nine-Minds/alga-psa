@@ -529,10 +529,14 @@ export class XeroAdapter implements AccountingExportAdapter {
         const shouldExcludeTax = context.excludeTaxFromExport || context.taxDelegationMode === 'delegate';
         const xeroComputesTax = shouldExcludeTax;
 
-        // Resolve the tax region from the line, else the client's configured
-        // region. A delegated line with no internal rate still has a client
-        // region whose realm-scoped mapping tells Xero which tax to apply.
-        const chargeTaxRegion = charge.tax_region ?? clientRow.region_code ?? null;
+        // Resolve the tax region from the line. Only a delegated export falls
+        // back to the client's configured region: a delegated line with no
+        // internal rate still has a client region whose realm-scoped mapping
+        // tells Xero which tax to apply. A non-delegated export resolves from
+        // the line alone, exactly as before delegation existed.
+        const chargeTaxRegion = xeroComputesTax
+          ? (charge.tax_region ?? clientRow.region_code ?? null)
+          : (charge.tax_region ?? null);
 
         const taxMapping = chargeTaxRegion
           ? await resolver.resolveTaxCodeMapping({

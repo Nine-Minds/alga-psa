@@ -45,10 +45,10 @@ beforeEach(() => {
 const invoice: any = {
   invoice_id: 'invoice-1', client_id: 'client-1', invoice_number: 'INV-1', currencyCode: 'USD', is_manual: false,
   draft_adjustment_revision: 1, subtotal: 5000, total_amount: 5000,
-  invoice_charges: [{ item_id: 'c1', invoice_id: 'invoice-1', service_id: 'svc-1', description: 'Managed', quantity: 1, unit_price: 5000, total_price: 5000, net_amount: 5000, tax_amount: 0, is_manual: true, is_discount: false, is_taxable: false, tax_rate_id: null }],
+  invoice_charges: [{ item_id: 'c1', invoice_id: 'invoice-1', service_id: 'svc-1', description: 'Managed', quantity: 1, unit_price: 5000, total_price: 5000, net_amount: 5000, tax_amount: 0, is_manual: true, is_discount: false, is_taxable: true, tax_treatment: 'taxable' }],
 };
 const services: any[] = [{ service_id: 'svc-1', service_name: 'Support', item_kind: 'service', is_active: true, default_rate: 5000, prices: [{ currency_code: 'USD', rate: 5000 }] }];
-const renderDraft = () => render(<ManualInvoices services={services} invoice={invoice} variant="draftAdjustments" onSaved={vi.fn()} onGenerateSuccess={vi.fn()} />);
+const renderDraft = (inv: any = invoice) => render(<ManualInvoices services={services} invoice={inv} variant="draftAdjustments" onSaved={vi.fn()} onGenerateSuccess={vi.fn()} />);
 
 describe('manual invoice editor taxability label', () => {
   it('omits "(Non-Taxable)" for a null-rate service when the client delegates tax (Xero)', async () => {
@@ -57,6 +57,15 @@ describe('manual invoice editor taxability label', () => {
     await waitFor(() => expect(taxSource).toHaveBeenCalledWith('client-1'));
     await screen.findByText('Support');
     expect(screen.queryByText('(Non-Taxable)')).toBeNull();
+  });
+
+  it('T012e: keeps "(Non-Taxable)" for a saved charge persisted as non_taxable on a delegated draft', async () => {
+    taxSource.mockResolvedValue({ taxSource: 'external', isOverride: false });
+    const saved = { ...invoice, invoice_charges: [{ ...invoice.invoice_charges[0], is_taxable: false, tax_treatment: 'non_taxable' }] };
+    mocks.snapshot.mockImplementation(async () => ({ ...saved }));
+    renderDraft(saved);
+    await waitFor(() => expect(taxSource).toHaveBeenCalledWith('client-1'));
+    expect(await screen.findByText('(Non-Taxable)')).toBeTruthy();
   });
 
   it('keeps "(Non-Taxable)" when the client uses internal tax', async () => {

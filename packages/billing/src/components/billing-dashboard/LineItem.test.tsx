@@ -342,10 +342,10 @@ it('reflects the effective tax treatment on the collapsed row', () => {
   expect(screen.getByText('(Non-Taxable)')).toBeTruthy();
 });
 
-it('does not label a null-rate service "(Non-Taxable)" when tax is delegated to the accounting system (Xero)', () => {
-  const collapsed = (delegatesTax: boolean) => (
+describe('collapsed taxability label under delegated tax (Xero)', () => {
+  const collapsed = (itemPatch: Record<string, unknown>, delegatesTax: boolean) => (
     <LineItem
-      item={{ ...baseItem, service_id: 'svc-1', tax_rate_id: null }}
+      item={{ ...baseItem, service_id: 'svc-1', ...itemPatch }}
       index={0}
       isExpanded={false}
       serviceOptions={serviceOptions}
@@ -357,11 +357,28 @@ it('does not label a null-rate service "(Non-Taxable)" when tax is delegated to 
     />
   );
 
-  const delegated = render(collapsed(true));
-  expect(screen.getByText('Support')).toBeTruthy();
-  expect(screen.queryByText('(Non-Taxable)')).toBeNull();
-  delegated.unmount();
+  it('T012a: shows "(Non-Taxable)" for an explicit Non-taxable selection (tax_rate_id null)', () => {
+    render(collapsed({ tax_rate_id: null }, true));
+    expect(screen.getByText('(Non-Taxable)')).toBeTruthy();
+  });
 
-  render(collapsed(false));
-  expect(screen.getByText('(Non-Taxable)')).toBeTruthy();
+  it('T012b: shows "(Non-Taxable)" for a loaded charge persisted as non_taxable', () => {
+    render(collapsed({ tax_rate_id: undefined, tax_treatment: 'non_taxable' }, true));
+    expect(screen.getByText('(Non-Taxable)')).toBeTruthy();
+  });
+
+  it.each([
+    ['no choice', { tax_rate_id: undefined }],
+    ['persisted taxable', { tax_rate_id: undefined, tax_treatment: 'taxable' }],
+    ['legacy null treatment', { tax_rate_id: undefined, tax_treatment: null }],
+  ])('T012c: provider-taxed no-rate line (%s) does not show "(Non-Taxable)"', (_label, patch) => {
+    render(collapsed(patch, true));
+    expect(screen.getByText('Support')).toBeTruthy();
+    expect(screen.queryByText('(Non-Taxable)')).toBeNull();
+  });
+
+  it('T012d: a non-delegated draft is unchanged', () => {
+    render(collapsed({ tax_rate_id: null }, false));
+    expect(screen.getByText('(Non-Taxable)')).toBeTruthy();
+  });
 });

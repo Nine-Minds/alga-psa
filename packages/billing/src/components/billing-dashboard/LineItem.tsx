@@ -44,6 +44,8 @@ export interface EditableItem { // Add export
    * `invoice_charges`) and echoed in `manual_line_metadata.tax_rate_id`.
    */
   tax_rate_id?: string | null;
+  /** Persisted intent of a loaded charge; `non_taxable` is an explicit exemption. */
+  tax_treatment?: 'taxable' | 'non_taxable' | null;
   /** Client location this one-time line is attributed to. */
   location_id?: string | null;
   /** Billing profile this one-time line is attributed to. */
@@ -170,6 +172,7 @@ export const LineItem: React.FC<LineItemProps> = ({
     discount_percentage: item.discount_percentage,
     applies_to_item_id: item.applies_to_item_id,
     tax_rate_id: item.tax_rate_id,
+    tax_treatment: item.tax_treatment,
     location_id: item.location_id,
     billing_profile_id: item.billing_profile_id,
     isRemoved: item.isRemoved,
@@ -323,6 +326,8 @@ export const LineItem: React.FC<LineItemProps> = ({
           newState.tax_rate_id = value === ACCOUNTING_SYSTEM_TAX_OPTION
             ? undefined
             : (value as string) || null;
+          // The operator's choice supersedes any persisted intent.
+          newState.tax_treatment = undefined;
           break;
         case 'is_discount':
           newState.is_discount = value as boolean;
@@ -398,7 +403,7 @@ export const LineItem: React.FC<LineItemProps> = ({
               {/* Reflect the effective per-line tax treatment, which can differ
                   from the selected service's default (an explicit override or a
                   freeform line with its own chosen rate). */}
-              {(!!editState.tax_rate_id || !delegatesTax) && (
+              {(!!editState.tax_rate_id || !delegatesTax || editState.tax_rate_id === null || editState.tax_treatment === 'non_taxable') && (
                 <span className="text-xs text-muted-foreground ml-1">
                   {!!editState.tax_rate_id
                     ? t('lineItem.collapsed.taxable', { defaultValue: '(Taxable)' })

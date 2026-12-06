@@ -272,6 +272,10 @@ async function generateDelegatedInvoice(options: {
  */
 async function generateEngineDelegatedInvoice(options: {
   profileTaxExempt: boolean | null;
+  /** Defaults to a delegated draft; `internal` produces an internal-tax invoice. */
+  taxSource?: 'pending_external' | 'internal';
+  /** Overrides on the client object handed to persistence (e.g. a differing tax_region). */
+  clientPatch?: Record<string, unknown>;
 }): Promise<{ invoiceId: string; invoiceNumber: string; serviceId: string; engineCharges: any[] }> {
   const now = new Date().toISOString();
   await ctx.db('clients').where({ client_id: ctx.clientId }).update({
@@ -313,7 +317,7 @@ async function generateEngineDelegatedInvoice(options: {
   await ctx.db('invoices').insert({
     invoice_id: invoiceId, tenant: ctx.tenantId, client_id: ctx.clientId, invoice_number: invoiceNumber,
     invoice_date: now, due_date: now, subtotal: 5000, tax: 0, total_amount: 5000, currency_code: 'USD',
-    status: 'draft', tax_source: 'pending_external', is_manual: false, created_at: now,
+    status: 'draft', tax_source: options.taxSource ?? 'pending_external', is_manual: false, created_at: now,
     updated_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
   });
   const clientRow = await ctx.db('clients').where({ client_id: ctx.clientId }).first();
@@ -322,7 +326,7 @@ async function generateEngineDelegatedInvoice(options: {
       image: null, tenant: ctx.tenantId, user_type: 'internal' },
     expires: new Date(Date.now() + 86_400_000).toISOString(),
   };
-  await persistInvoiceCharges(ctx.db, invoiceId, engineCharges as any, clientRow, session as any, ctx.tenantId,
+  await persistInvoiceCharges(ctx.db, invoiceId, engineCharges as any, { ...clientRow, ...(options.clientPatch ?? {}) }, session as any, ctx.tenantId,
     { requireRecurringServicePeriodLinkage: false });
   // One Xero item code backs one Alga service at a time in this fixture.
   await ctx.db('tenant_external_entity_mappings')
@@ -1332,5 +1336,123 @@ describe('Xero delegated-tax invoice lifecycle (emulator over the wire)', () => 
     expect(after.InvoiceID).toBe(before.InvoiceID);
     expect(after.InvoiceID).toBe(externalId);
     expect(after.LineItems[0].LineItemID).toBe(before.LineItems[0].LineItemID);
+  }, HOOK_TIMEOUT);
+});
+
+
+// ---------------------------------------------------------------------------
+// Round 6 (T011a-f): the client-region_code-first fallback is a delegated-tax
+// feature. Internal-tax invoices and non-delegated exports must behave exactly
+// as they did before delegation existed. The client below has region_code
+// US-CA but tax_region US-NY so any leak of the new fallback is visible.
+// ---------------------------------------------------------------------------
+const INTERNAL_CLIENT_PATCH = { region_code: 'US-CA', tax_region: 'US-NY' };
+
+/** Region-aware fake: 10% in US-NY (the client's tax_region), 7% in US-CA (its region_code). */
+function regionTaxService() {
+  return {
+    calculateTax: vi.fn(async (_clientId: string, net: number, _date: string, region?: string) => {
+      const rate = region === 'US-NY' ? 0.1 : region === 'US-CA' ? 0.07 : 0;
+      return { taxAmount: Math.round(net * rate), taxRate: rate * 100 };
+    }),
+  };
+}
+
+async function persistOnInternalInvoice(charges: any[]): Promise<{ invoiceId: string; client: any; serviceId: string }> {
+  const now = new Date().toISOString();
+  await ctx.db('clients').where({ client_id: ctx.clientId }).update({ region_code: 'US-CA', is_tax_exempt: false, updated_at: now });
+  const serviceId = await createTestService(ctx, {
+    service_name: `Internal region ${uuidv4().slice(0, 6)}`, billing_method: 'fixed', default_rate: 5000, unit_of_measure: 'unit',
+  });
+  const invoiceId = uuidv4();
+  await ctx.db('invoices').insert({
+    invoice_id: invoiceId, tenant: ctx.tenantId, client_id: ctx.clientId, invoice_number: `INV-${uuidv4().slice(0, 8)}`,
+    invoice_date: now, due_date: now, subtotal: 0, tax: 0, total_amount: 0, currency_code: 'USD',
+    status: 'draft', tax_source: 'internal', is_manual: false, created_at: now, updated_at: now,
+  });
+  const clientRow = await ctx.db('clients').where({ client_id: ctx.clientId }).first();
+  const client = { ...clientRow, ...INTERNAL_CLIENT_PATCH };
+  const session = {
+    user: { id: ctx.user.user_id, email: ctx.user.email, name: ctx.user.username, username: ctx.user.username,
+      image: null, tenant: ctx.tenantId, user_type: 'internal' },
+    expires: new Date(Date.now() + 86_400_000).toISOString(),
+  };
+  await persistInvoiceCharges(ctx.db, invoiceId, charges.map((charge) => ({ serviceId, ...charge })) as any, client, session as any,
+    ctx.tenantId, { requireRecurringServicePeriodLinkage: false });
+  return { invoiceId, client, serviceId };
+}
+
+async function internalTax(invoiceId: string, client: any): Promise<number> {
+  const { calculateAndDistributeTax } = await import('@alga-psa/billing/services/invoiceService');
+  const taxService = regionTaxService();
+  return ctx.db.transaction((trx: any) => calculateAndDistributeTax(trx, invoiceId, client, taxService as any, ctx.tenantId));
+}
+
+describe('Round 6: region fallback is scoped to delegated invoices', () => {
+  it('T011a: a recurring/service charge on an internal-tax invoice stores the client tax_region (base), not region_code', async () => {
+    const { invoiceId, client } = await persistOnInternalInvoice([{
+      type: 'usage', serviceName: 'Usage', quantity: 1, rate: 5000, total: 5000, tax_amount: 0, tax_rate: 0, is_taxable: true,
+    }]);
+    const rows = await ctx.db('invoice_charges').where({ invoice_id: invoiceId });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].tax_region).toBe('US-NY');
+    expect(await internalTax(invoiceId, client)).toBe(500); // 10% NY, not 7% CA
+  }, HOOK_TIMEOUT);
+
+  it('T011b: a non-ticket fixed charge on an internal-tax invoice always takes the client region, even if the charge carries one', async () => {
+    const { invoiceId, client } = await persistOnInternalInvoice([
+      { type: 'fixed', serviceName: 'Fixed no region', quantity: 1, rate: 5000, total: 5000, tax_amount: 0, tax_rate: 0, is_taxable: true },
+      { type: 'fixed', serviceName: 'Fixed own region', quantity: 1, rate: 5000, total: 5000, tax_amount: 0, tax_rate: 0, is_taxable: true, tax_region: 'US-TX' },
+    ]);
+    const rows = await ctx.db('invoice_charges').where({ invoice_id: invoiceId });
+    expect(rows).toHaveLength(2);
+    expect(rows.map((row: any) => row.tax_region)).toEqual(['US-NY', 'US-NY']);
+    expect(await internalTax(invoiceId, client)).toBe(1000);
+  }, HOOK_TIMEOUT);
+
+  it('T011c: a recurring fixed-plan line from the engine on an internal-tax invoice stores the client tax_region (base)', async () => {
+    const generated = await generateEngineDelegatedInvoice({
+      profileTaxExempt: null, taxSource: 'internal', clientPatch: INTERNAL_CLIENT_PATCH,
+    });
+    const rows = await ctx.db('invoice_charges').where({ invoice_id: generated.invoiceId });
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row.tax_region).toBe('US-NY');
+  }, HOOK_TIMEOUT);
+
+  async function seedExportInvoice(taxSource: 'internal' | 'pending_external') {
+    const seeded = await seedDelegatedInvoice({
+      taxTreatment: taxSource === 'internal' ? null : 'taxable',
+      region: null, clientRegion: REGION, isTaxable: true, taxAmount: taxSource === 'internal' ? 350 : 0,
+    });
+    await ctx.db('invoices').where({ invoice_id: seeded.invoiceId }).update({
+      tax_source: taxSource, status: taxSource === 'internal' ? 'sent' : 'draft',
+    });
+    // Service metadata carries its own taxType; the client region maps to OUTPUT.
+    await ctx.db('tenant_external_entity_mappings')
+      .where({ tenant: ctx.tenantId, integration_type: 'xero', alga_entity_type: 'service', alga_entity_id: seeded.serviceId })
+      .update({ metadata: { xeroTargetKind: 'item', taxType: 'OUTPUT2' } });
+    return seeded;
+  }
+
+  it('T011d: a non-delegated Xero export of a line with no tax_region ignores the client region mapping and sends the service metadata TaxType (base)', async () => {
+    const seeded = await seedExportInvoice('internal');
+    const { SyncOperationsRepository } = await import('../../../../../packages/billing/src/services/accountingSync/syncOperationsRepository');
+    await new SyncOperationsRepository(ctx.db).enqueue({
+      tenant: ctx.tenantId, adapterType: 'xero', targetRealm: REALM, operation: 'export_invoice',
+      algaEntityType: 'invoice', algaEntityId: seeded.invoiceId, payload: {},
+    });
+    await runCycle();
+    const post = await lastInvoicePost(seeded.invoiceNumber);
+    expect(post).toBeTruthy();
+    expect(post.body.Invoices[0].LineItems[0].TaxType).toBe('OUTPUT2');
+  }, HOOK_TIMEOUT);
+
+  it('T011e: the delegated counterpart still resolves the client-region mapping (OUTPUT) over service metadata', async () => {
+    const seeded = await seedExportInvoice('pending_external');
+    await enqueueInvoiceAutoExport(ctx.db, ctx.tenantId, seeded.invoiceId);
+    await runCycle();
+    const post = await lastInvoicePost(seeded.invoiceNumber);
+    expect(post).toBeTruthy();
+    expect(post.body.Invoices[0].LineItems[0].TaxType).toBe('OUTPUT');
   }, HOOK_TIMEOUT);
 });
