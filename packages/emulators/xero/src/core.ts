@@ -457,9 +457,9 @@ export class XeroEmulatorCore implements EmulatorCore {
   /**
    * Model Xero's tax arithmetic on upsert. `NoTax` forces every line to NONE and
    * zero tax; a configured (non-NONE) TaxType is treated as Xero-authoritative
-   * and recalculated from the catalog, matching delegated-tax exports where
-   * Alga omits tax amounts. An explicit TaxAmount is preserved only when the
-   * caller is the authority (no non-NONE TaxType supplied).
+   * and an omitted TaxAmount is calculated from the catalog rate, matching
+   * delegated-tax exports where Alga omits tax amounts. An explicit TaxAmount
+   * is kept as an override, as Xero does.
    */
   private calculateTax(
     lineAmountType: XeroLineAmountType,
@@ -495,7 +495,15 @@ export class XeroEmulatorCore implements EmulatorCore {
       } else if (suppliedTaxType && suppliedTaxType !== 'NONE') {
         taxType = suppliedTaxType;
         const rate = XERO_TAX_TYPE_CATALOG[taxType].rate;
-        if (lineAmountType === 'Inclusive') {
+        const suppliedTaxAmount = toFiniteNumber(line.TaxAmount);
+        if (suppliedTaxAmount !== null) {
+          // Xero honours an explicit line TaxAmount as an override of its own
+          // calculation; only an omitted amount is calculated from the rate.
+          taxAmount = roundMoney(suppliedTaxAmount);
+          netAmount = lineAmountType === 'Inclusive'
+            ? roundMoney(lineAmount - taxAmount)
+            : roundMoney(lineAmount);
+        } else if (lineAmountType === 'Inclusive') {
           taxAmount = roundMoney((lineAmount * rate) / (1 + rate));
           netAmount = roundMoney(lineAmount - taxAmount);
         } else {
@@ -551,6 +559,8 @@ export class XeroEmulatorCore implements EmulatorCore {
     currentLines.forEach((line, index) => {
       const type = params.lineTaxTypes?.[index];
       if (typeof type === 'string') line.TaxType = type;
+      // A rate-derived amount is recalculated for the (possibly new) type.
+      if (line.TaxType !== 'NONE') delete line.TaxAmount;
       if (params.lineTaxAmounts && typeof params.lineTaxAmounts[index] === 'number') {
         // Explicit authority override: drop any rate-derived type so the amount
         // survives the recalculated upsert path below.
@@ -609,6 +619,11 @@ export class XeroEmulatorCore implements EmulatorCore {
       line.UnitAmount = amount;
       line.LineAmount = amount;
     });
+
+    // Rate-derived amounts follow the edited net amounts.
+    for (const line of currentLines) {
+      if (line.TaxType !== 'NONE') delete line.TaxAmount;
+    }
 
     const removed = new Set(params.removeLineIndexes ?? []);
     const keptLines = currentLines.filter((_, index) => !removed.has(index));

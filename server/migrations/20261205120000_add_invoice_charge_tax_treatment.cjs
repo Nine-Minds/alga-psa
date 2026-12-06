@@ -26,6 +26,10 @@ exports.up = async function up(knex) {
 
   await knex.raw(`
     ALTER TABLE invoice_charges
+    DROP CONSTRAINT IF EXISTS invoice_charges_tax_treatment_check
+  `);
+  await knex.raw(`
+    ALTER TABLE invoice_charges
     ADD CONSTRAINT invoice_charges_tax_treatment_check
     CHECK (tax_treatment IS NULL OR tax_treatment IN ('taxable', 'non_taxable'))
   `);
