@@ -51,6 +51,14 @@ ORDER BY t.imported_at DESC;
 
 ## Targeted repair (per invoice, with consent)
 
+**How the steps are run.** This release adds no screen or API route for steps
+3 and 4. Both are authenticated server actions (`taxSourceActions`) that run
+as a signed-in user with billing-update permission, so they must be invoked
+by an engineer or support person acting for that user in a controlled
+session, one invoice at a time. An operator cannot run them from the
+invoice screens. If operators should run the repair themselves, that needs a
+follow-up UI action.
+
 1. A human confirms the invoice and its Xero draft are the intended pair and
    that the Xero document is still a draft.
 2. Fix the root cause first: the Xero tax-code mapping for the client's region.
@@ -65,10 +73,12 @@ ORDER BY t.imported_at DESC;
    non-discount lines only. It is the only path that makes a legacy line
    taxable; ordinary export and the scheduled cycle never do.
 4. On that one draft, switch the tax source back to *accounting system tax*
-   (the existing per-invoice tax-source action, `updateInvoiceTaxSource(
-   invoiceId, 'pending_external')`, the same one behind "Use accounting system
-   tax"). This is the explicit consent step; it is recorded by the invoice's own
-   change history and requires billing-update permission.
+   with the existing per-invoice tax-source server action,
+   `updateInvoiceTaxSource(invoiceId, 'pending_external')`. This is the
+   explicit consent step; it is recorded by the invoice's own change history
+   and requires billing-update permission. (The UI's "Use accounting system
+   tax" button calls the same action but is shown only on finalized invoices
+   with internal tax, so it does not appear on these drafts.)
 5. The switch queues one export for that invoice. The next scheduled cycle (or
    *Sync to Xero*) updates the **same** mapped Xero draft (`InvoiceID` and line
    identities preserved), Xero recalculates tax, and Alga imports it. The

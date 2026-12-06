@@ -56,3 +56,12 @@
 - **Evidence method.** `evidence/symptoms-before.txt` is the pre-fix failure of the `SYMPTOM-*` journeys run in a scratch checkout of `05be66cea5` (+ the Xero emulator and the journey test file); `symptoms-after.txt` is the same tests on this branch.
 - **Emulator** `edit-invoice` control also supports `addLines` / `removeLineIndexes` so line add/remove drift can be exercised over the wire.
 - **Known gap, not changed:** the invoice list column headers `draftsTab.columns.quickbooks` / `finalizedTab.columns.quickbooks` still read "QuickBooks" although they hold the sync badge for any provider. They are column labels, not action/feedback copy; left for a follow-up.
+
+## Review preparation fixes (round 4)
+
+Found while rehearsing the human review against the emulator; each has a test that fails without the fix.
+
+- **Tax-exempt client, manual line.** `persistManualInvoiceCharges` taxed a no-rate service line for a tax-exempt client under delegation, unlike generated charges. It now stays `non_taxable` (test: "under delegated tax, a no-rate service line is taxable for an ordinary client but stays non_taxable for a tax-exempt client").
+- **Line added in the draft editor.** Picking a service with no local rate seeded an explicit Non-taxable (`tax_rate_id: null`), so the added line was saved `non_taxable` and exported to Xero as `NONE` with zero tax. Under delegation the editor now seeds "no override" (`undefined`, shown as "Set by accounting system") and the server applies the delegation default (UI test: "a no-rate service added on a delegated (Xero) draft is saved with the matching tax intent").
+- **Line edited in the draft editor.** `updateInvoiceManualItems` changed `is_taxable`/`tax_region` but not `tax_treatment`, which is what the export reads, so switching an existing line to Non-taxable (or to a rate) did not change what Xero received. An explicit choice now rewrites `tax_treatment` (DB test: "draft adjustments on a delegated invoice: ...").
+- "Set by accounting system" appears only while a line has no override. Choosing Non-taxable or a rate replaces it; reselecting the service restores it.

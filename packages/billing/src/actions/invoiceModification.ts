@@ -2228,6 +2228,12 @@ async function updateManualInvoiceItemsInternal(
           adjustment_period_start: item.adjustment_period_start,
           adjustment_period_end: item.adjustment_period_end,
           is_taxable: hasExplicitTaxTreatment ? Boolean(explicitTaxRateId) : item.is_taxable,
+          // The durable intent the delegated export reads: without it an edited
+          // line kept its original treatment and Xero taxed (or skipped) it
+          // against the operator's choice.
+          tax_treatment: hasExplicitTaxTreatment
+            ? (explicitTaxRateId ? 'taxable' : 'non_taxable')
+            : undefined,
           tax_region: resolvedTaxRegion,
           manual_line_metadata: item.manual_line_metadata !== undefined
             ? (item.manual_line_metadata ? JSON.stringify(item.manual_line_metadata) : null)

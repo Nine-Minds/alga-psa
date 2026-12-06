@@ -1163,6 +1163,24 @@ export async function persistManualInvoiceCharges(
     .first('tax_source');
   const invoiceDelegatesTax =
     invoiceTaxSourceRow?.tax_source === 'pending_external' || invoiceTaxSourceRow?.tax_source === 'external';
+  // A tax-exempt client keeps its exemption under delegation: a no-rate service
+  // line is then non_taxable (exported as NONE), matching generated charges
+  // (deriveGeneratedChargeTaxTreatment). Read lazily, only when such a line
+  // exists, because callers pass differently shaped client objects.
+  let clientTaxExempt: boolean | undefined;
+  const isClientTaxExempt = async (): Promise<boolean> => {
+    if (clientTaxExempt === undefined) {
+      if (typeof client?.is_tax_exempt === 'boolean') {
+        clientTaxExempt = client.is_tax_exempt;
+      } else {
+        const clientRow = await tenantScopedTable(tx, tenant, 'clients')
+          .where({ client_id: client.client_id, tenant })
+          .first('is_tax_exempt');
+        clientTaxExempt = Boolean(clientRow?.is_tax_exempt);
+      }
+    }
+    return clientTaxExempt === true;
+  };
   let subtotal = 0;
   const serviceToItemMap = new Map<string, string>(); // Maps service_id to item_id for discount resolution
   const now = Temporal.Now.instant().toString();
@@ -1251,10 +1269,12 @@ export async function persistManualInvoiceCharges(
     } else if (service) {
       // Service exists but tax_rate_id is NULL. Under tax delegation this is a
       // line for the provider to tax via its realm-scoped mapping, so it must
-      // stay taxable rather than be inferred exempt from the missing rate.
-      serviceIsTaxable = invoiceDelegatesTax;
-      taxTreatment = invoiceDelegatesTax ? 'taxable' : 'non_taxable';
-      if (invoiceDelegatesTax) {
+      // stay taxable rather than be inferred exempt from the missing rate --
+      // unless the client itself is tax exempt.
+      const providerTaxes = invoiceDelegatesTax && !(await isClientTaxExempt());
+      serviceIsTaxable = providerTaxes;
+      taxTreatment = providerTaxes ? 'taxable' : 'non_taxable';
+      if (providerTaxes) {
         serviceTaxRegion = client.region_code ?? null;
       }
     } else {

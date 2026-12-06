@@ -155,18 +155,37 @@ const isBlankManualItem = (item: EditableInvoiceItem, defaultServiceId?: string)
   && !(item.description ?? '').trim()
   && (item.rate ?? 0) === 0;
 
+// Under tax delegation a new service line with no tax choice (undefined) is
+// taxed by the accounting system. Record it as taxable so re-resolving the row
+// does not turn the absent choice into an explicit Non-taxable, which the
+// server would honour and export as untaxed.
+const markDelegatedServiceLineTaxable = (
+  merged: EditableInvoiceItem,
+  edited: LineItemEditableItem,
+  delegatesTax: boolean,
+): EditableInvoiceItem => (
+  delegatesTax
+    && !merged.isExisting
+    && !merged.is_discount
+    && merged.service_id
+    && edited.tax_rate_id === undefined
+    ? { ...merged, is_taxable: true }
+    : merged
+);
+
 /** Merge editable fields from a LineItem draft while keeping row identity and
  * lifecycle under the parent editor's ownership. */
 const mergeLineItemDraft = (
   item: EditableInvoiceItem,
   draft: LineItemEditableItem,
-): EditableInvoiceItem => ({
+  delegatesTax: boolean,
+): EditableInvoiceItem => markDelegatedServiceLineTaxable({
   ...item,
   ...draft,
   item_id: item.item_id,
   isExisting: item.isExisting,
   isRemoved: item.isRemoved,
-});
+}, draft, delegatesTax);
 
 // Base structure for a default item, ensuring required fields for EditableInvoiceItem are present
 const baseDefaultItem: Omit<EditableInvoiceItem, 'invoice_id'> = {
@@ -917,7 +936,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
     const newItems = [...items];
     if (newItems[index].isExisting) {
       const draft = pendingLineItemDraftsRef.current.get(index);
-      const nextItem = draft ? mergeLineItemDraft(newItems[index], draft) : newItems[index];
+      const nextItem = draft ? mergeLineItemDraft(newItems[index], draft, invoiceDelegatesTax) : newItems[index];
       nextItem.isRemoved = !newItems[index].isRemoved;
       newItems[index] = nextItem;
       if (draft) {
@@ -1003,7 +1022,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
     }
     const itemsForSubmit = items.map((item, index) => {
       const draft = pendingLineItemDraftsRef.current.get(index);
-      return draft ? mergeLineItemDraft(item, draft) : item;
+      return draft ? mergeLineItemDraft(item, draft, invoiceDelegatesTax) : item;
     });
     const invalidQuantityItem = itemsForSubmit.find((item) =>
       !item.isRemoved
@@ -1550,10 +1569,13 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
       const newItems = [...items];
       if (index >= 0 && index < newItems.length) {
           // Merge updated fields back into the full EditableInvoiceItem structure
-          newItems[index] = {
-              ...newItems[index], // Keep existing fields like invoice_id, is_manual etc.
-              ...updatedLineItem, // Overwrite with changes from LineItem
-          };
+          // (keep existing fields like invoice_id, is_manual etc.).
+          const merged = markDelegatedServiceLineTaxable(
+              { ...newItems[index], ...updatedLineItem },
+              updatedLineItem,
+              invoiceDelegatesTax,
+          );
+          newItems[index] = merged;
           setItems(newItems);
       }
   };

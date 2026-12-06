@@ -65,4 +65,34 @@ describe('manual invoice editor taxability label', () => {
     await waitFor(() => expect(taxSource).toHaveBeenCalledWith('client-1'));
     expect(await screen.findByText('(Non-Taxable)')).toBeTruthy();
   });
+
+  it.each([
+    ['delegated (Xero)', 'external', true],
+    ['internal', 'internal', false],
+  ])('a no-rate service added on a %s draft is saved with the matching tax intent', async (_label, source, delegated) => {
+    taxSource.mockResolvedValue({ taxSource: source, isOverride: false });
+    mocks.update.mockImplementation(async () => ({ ...invoice, draft_adjustment_revision: 2 }));
+    renderDraft();
+    await waitFor(() => expect(taxSource).toHaveBeenCalledWith('client-1'));
+    await waitFor(() => expect(document.getElementById('add-line-item-button')).toBeTruthy());
+    fireEvent.click(document.getElementById('add-line-item-button')!);
+    let serviceSelect: HTMLSelectElement | null = null;
+    await waitFor(() => {
+      serviceSelect = document.querySelector('[id^="service-select-"]');
+      expect(serviceSelect).toBeTruthy();
+    });
+    fireEvent.change(serviceSelect!, { target: { value: 'svc-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
+    const [added] = mocks.update.mock.calls[0][1].newItems;
+    expect(added).toMatchObject({ service_id: 'svc-1' });
+    if (delegated) {
+      // No explicit choice: the server applies the delegation default (taxable).
+      expect(added.tax_rate_id).toBeUndefined();
+      expect(added.is_taxable).toBe(true);
+    } else {
+      expect(added.tax_rate_id).toBeNull();
+      expect(added.is_taxable).toBe(false);
+    }
+  });
 });

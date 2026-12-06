@@ -253,6 +253,7 @@
       "creditUnit": "Unit credit ({{currencySymbol}})",
       "taxTreatment": "Tax treatment",
       "nonTaxable": "Non-taxable",
+      "accountingSystemTax": "Set by accounting system",
       "location": "Location",
       "clientDefaultLocation": "Client default",
       "billingProfile": "Billing profile",

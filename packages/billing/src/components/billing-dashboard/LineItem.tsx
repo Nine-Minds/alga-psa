@@ -102,6 +102,9 @@ interface LineItemProps {
   delegatesTax?: boolean;
 }
 
+/** Select value for "no override" under tax delegation; never sent to the server. */
+const ACCOUNTING_SYSTEM_TAX_OPTION = '__accounting_system__';
+
 export const LineItem: React.FC<LineItemProps> = ({
   item,
   index,
@@ -136,6 +139,9 @@ export const LineItem: React.FC<LineItemProps> = ({
     discount_percentage: item.discount_percentage
     // is_taxable removed; derived from selectedService.tax_rate_id
   }));
+  // Under delegation a line with no tax choice (undefined) is taxed by the
+  // accounting system; show that state instead of rendering it as Non-taxable.
+  const showsAccountingSystemTax = delegatesTax && editState.tax_rate_id === undefined && !editState.is_discount;
   const editStateRef = useRef(editState);
   
   // Track raw discount amount input for display purposes
@@ -284,8 +290,11 @@ export const LineItem: React.FC<LineItemProps> = ({
             newState.rate = service.rate ?? 0; // Use service rate, default 0
             newState.description = service.label.toString();
             // Seed the tax treatment from the service default; the operator can
-            // still override it below.
-            newState.tax_rate_id = service.tax_rate_id ?? null;
+            // still override it below. Under tax delegation a service without a
+            // local rate is taxed by the accounting system, so it seeds "no
+            // override" (undefined) rather than an explicit Non-taxable (null),
+            // which the server would honour and export as untaxed.
+            newState.tax_rate_id = service.tax_rate_id ?? (delegatesTax ? undefined : null);
           } else {
             newState.tax_rate_id = null;
           }
@@ -311,7 +320,9 @@ export const LineItem: React.FC<LineItemProps> = ({
           newState[field] = (value as string) || null;
           break;
         case 'tax_rate_id':
-          newState.tax_rate_id = (value as string) || null;
+          newState.tax_rate_id = value === ACCOUNTING_SYSTEM_TAX_OPTION
+            ? undefined
+            : (value as string) || null;
           break;
         case 'is_discount':
           newState.is_discount = value as boolean;
@@ -701,9 +712,15 @@ export const LineItem: React.FC<LineItemProps> = ({
                  </label>
                  <CustomSelect
                    id='line-item-tax-treatment-select'
-                   value={editState.tax_rate_id || ''}
+                   value={showsAccountingSystemTax ? ACCOUNTING_SYSTEM_TAX_OPTION : editState.tax_rate_id || ''}
                    onValueChange={(value) => handleLocalChange('tax_rate_id', value)}
                    options={[
+                     ...(showsAccountingSystemTax
+                       ? [{
+                           value: ACCOUNTING_SYSTEM_TAX_OPTION,
+                           label: t('lineItem.fields.accountingSystemTax', { defaultValue: 'Set by accounting system' }),
+                         }]
+                       : []),
                      {
                        value: '',
                        label: t('lineItem.fields.nonTaxable', { defaultValue: 'Non-taxable' }),
