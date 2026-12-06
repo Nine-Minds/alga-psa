@@ -10,8 +10,8 @@ vi.mock('@ee/lib/mcp/oauth/clients', () => ({
   validateRedirectUri: vi.fn(() => true),
   ClientResolutionError: class extends Error {},
 }));
-vi.mock('@ee/lib/mcp/oauth/grants', async (orig) => ({
-  ...(await orig<typeof import('@ee/lib/mcp/oauth/grants')>()),
+vi.mock('@ee/lib/mcp/oauth/grants', async (orig: () => Promise<Record<string, unknown>>) => ({
+  ...(await orig()),
   upsertGrant: (...a: unknown[]) => upsertGrant(...(a as [])),
   issueAuthCode: (...a: unknown[]) => issueAuthCode(...(a as [])),
 }));

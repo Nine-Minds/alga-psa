@@ -139,7 +139,7 @@ export async function GET(request: NextRequest) {
       sessionUser,
       provider: boundProvider,
     });
-    if (!binding.ok) {
+    if (binding.ok === false) {
       return respondWithPostMessage({
         type: 'oauth-callback',
         provider: 'google',
