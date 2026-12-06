@@ -6,11 +6,37 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import InvoicePreviewPanel from './InvoicePreviewPanel';
 
+const localeRef = vi.hoisted(() => ({ current: null as string | null }));
 const queueMock = vi.hoisted(() => vi.fn());
 const runMock = vi.hoisted(() => vi.fn());
 const outcomeMock = vi.hoisted(() => vi.fn());
 const voidMock = vi.hoisted(() => vi.fn());
 
+// With no locale selected `t` returns the component's English defaultValue (the
+// original behaviour of this suite). Selecting a locale resolves keys from the
+// shipped msp/invoicing.json, so a missing translation shows up as English.
+vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const interpolate = (template: string, values: Record<string, unknown>) =>
+    template.replace(/\{\{(\w+)\}\}/g, (_m, name) => String(values[name] ?? ''));
+  return {
+    ...actual,
+    useTranslation: () => ({
+      t: (key: string, options: Record<string, unknown> = {}) => {
+        let template = typeof options.defaultValue === 'string' ? options.defaultValue : key;
+        if (localeRef.current) {
+          const file = path.resolve(__dirname, '../../../../../../server/public/locales', localeRef.current, 'msp/invoicing.json');
+          const resolved = key.split('.').reduce<any>((node, part) => node?.[part], JSON.parse(fs.readFileSync(file, 'utf8')));
+          if (typeof resolved === 'string') template = resolved;
+        }
+        return interpolate(template, options);
+      },
+      i18n: { language: localeRef.current ?? 'en' },
+    }),
+  };
+});
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => ({ enabled: false, value: false, loading: false }) }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -52,6 +78,7 @@ vi.mock('../../invoices/InvoiceTaxSourceBadge', () => ({ InvoiceTaxSourceBadge: 
 describe('InvoicePreviewPanel failed scheduled export', () => {
   beforeEach(() => {
     cleanup();
+    localeRef.current = null;
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
   });
   afterEach(() => {
@@ -74,5 +101,22 @@ describe('InvoicePreviewPanel failed scheduled export', () => {
     expect(alert.textContent).toContain('(service "Managed Services")');
     expect(alert.textContent).toContain('tax region US-NY');
     expect(screen.queryByText(/queued/i)).toBeNull();
+  });
+
+  it('renders the failed state in German with the provider substituted and no English default text', async () => {
+    localeRef.current = 'de';
+    render(
+      <InvoicePreviewPanel
+        invoiceId="inv-1"
+        templates={[]}
+        selectedTemplateId={null}
+        onTemplateChange={vi.fn()}
+        isFinalized={false}
+        invoiceSummary={{ status: 'draft' } as any}
+      />
+    );
+    const alert = await screen.findByText(/Xero-Synchronisierung fehlgeschlagen: Invoice INV-0042 line "Managed support"/);
+    expect(alert.textContent).toContain('tax region US-NY');
+    expect(screen.queryByText(/Xero sync failed/)).toBeNull();
   });
 });

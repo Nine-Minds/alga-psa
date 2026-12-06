@@ -897,6 +897,11 @@ export class BillingEngine {
    * Determines the tax region and taxability based on a service's tax_rate_id.
    * @param service - The service object, expected to have service_id and tax_rate_id.
    * @returns An object containing the taxRegion (string | null) and isTaxable (boolean).
+   *
+   * `isTaxable: false` here means "no usable internal rate", which covers an
+   * unconfigured service as well as a stale rate id. It is NOT evidence of a
+   * deliberate exemption, so callers must never set `non_taxable_explicit` from
+   * it (see compute/explicitTaxExemption.ts for the signal that is).
    */
   private async getTaxInfoFromService(
     service: any,

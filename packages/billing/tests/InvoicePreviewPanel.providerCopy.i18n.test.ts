@@ -58,4 +58,25 @@ describe('InvoicePreviewPanel provider-aware copy', () => {
     expect(getLeaf(en, 'invoicePreview.actions.viewInQbo')).toContain('QuickBooks');
     expect(getLeaf(en, 'invoicePreview.actions.viewInXero')).toContain('Xero');
   });
+
+  it('T002: every locale defines every syncFeedback key the panel uses, and the failed message keeps {{provider}} and {{reason}}', () => {
+    const source = read('../src/components/billing-dashboard/invoicing/InvoicePreviewPanel.tsx');
+    const usedKeys = Array.from(new Set(
+      Array.from(source.matchAll(/invoicePreview\.syncFeedback\.(\w+)/g), (match) => match[1]),
+    ));
+    expect(usedKeys).toContain('failed');
+    expect(usedKeys).toContain('failedNoReason');
+    const localesDir = path.resolve(__dirname, '../../../server/public/locales');
+    const locales = fs.readdirSync(localesDir).filter((name) => fs.existsSync(path.join(localesDir, name, 'msp/invoicing.json')));
+    expect(locales.sort()).toEqual(['de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy']);
+    for (const locale of locales) {
+      const json = readJson<Record<string, unknown>>(`../../../server/public/locales/${locale}/msp/invoicing.json`);
+      for (const key of usedKeys) {
+        expect(typeof getLeaf(json, `invoicePreview.syncFeedback.${key}`), `${locale}:${key}`).toBe('string');
+      }
+      const failed = getLeaf(json, 'invoicePreview.syncFeedback.failed') as string;
+      expect(failed, `${locale}:failed`).toContain('{{provider}}');
+      expect(failed, `${locale}:failed`).toContain('{{reason}}');
+    }
+  });
 });

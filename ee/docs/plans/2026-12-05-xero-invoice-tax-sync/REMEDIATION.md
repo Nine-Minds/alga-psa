@@ -67,10 +67,14 @@ follow-up UI action.
    untouched, not zero-taxed.
 3. If the invoice has legacy zero-tax lines (`tax_treatment IS NULL AND
    is_taxable = FALSE`), run the explicit per-invoice server action
-   `markLegacyInvoiceLinesTaxable(invoiceId)` (`taxSourceActions`). It requires
-   billing-update permission, works on draft invoices only, and sets
-   `tax_treatment = 'taxable'` and `is_taxable = TRUE` on that invoice's legacy
-   non-discount lines only. It is the only path that makes a legacy line
+   `markLegacyInvoiceLinesTaxable(invoiceId, chargeIds)` (`taxSourceActions`),
+   passing **only the charge IDs (`invoice_charges.item_id`) the operator has
+   confirmed line by line** as genuinely meant to be taxed. It requires
+   billing-update permission, works on draft invoices only, rejects an empty
+   list, and sets `tax_treatment = 'taxable'` and `is_taxable = TRUE` on exactly
+   those lines. Every ID must be a legacy, non-discount line of that invoice;
+   if any is not, the whole request is rejected, naming the IDs, and nothing
+   changes. Lines you did not list stay exempt. It is the only path that makes a legacy line
    taxable; ordinary export and the scheduled cycle never do.
 4. On that one draft, switch the tax source back to *accounting system tax*
    with the existing per-invoice tax-source server action,
@@ -87,21 +91,32 @@ follow-up UI action.
 `xeroDelegatedTaxSync.integration.test.ts` › `F020` runs exactly this against
 the Xero emulator: it seeds the production legacy state (NULL treatment,
 `is_taxable = FALSE`), exports it as zero tax, then repairs it with
-`markLegacyInvoiceLinesTaxable` and `updateInvoiceTaxSource` only, followed by
+`markLegacyInvoiceLinesTaxable(invoiceId, [chargeId])` and `updateInvoiceTaxSource` only, followed by
 one cycle. It asserts the same `InvoiceID`, no duplicate, nonzero tax in Xero
 and in Alga, and that exactly one write reached Xero. `F020b` asserts the
-action refuses a non-draft invoice; `T004d` asserts ordinary export does not
+action refuses a non-draft invoice; `F020c` repairs one of two legacy lines and
+asserts the other stays exempt (`TaxType` `NONE`, row untouched); `T004d` asserts ordinary export does not
 tax a legacy line.
 
 ## Not repaired here (decision, open question 4)
 
-- **Finalized, sent, overdue, or paid invoices.** The tax-source action refuses
-  to move a finalized invoice off external tax, and the automatic tax-only
-  refresh (below) refuses any invoice with credit applied, payments recorded,
-  a terminal status, or an export in flight. Such invoices keep their
-  imported tax and the change surfaces as drift. Correcting a posted invoice's
-  total is an accounting decision (credit note and reissue, or a Xero-side
-  adjustment) that must be made by a person, not by this release.
+- **Finalized, sent, overdue, or paid invoices.** One rule applies (it is the
+  same one stated under "Policy" below and enforced in
+  `packages/billing/src/services/accountingSync/driftDetector.ts`):
+  - *Finalized, sent and overdue invoices* (and `open`) with
+    `tax_source = 'external'` get the **automatic tax-only refresh** from Xero
+    when there is no credit applied, no recorded payment and no export in
+    progress. No operator step is needed for them.
+  - They are **not eligible for the legacy-line repair** above, which is
+    draft-only (`markLegacyInvoiceLinesTaxable` refuses any other status, and
+    the tax-source action refuses to move a finalized invoice off external tax).
+  - Paid, partially applied, partially paid, cancelled and void invoices
+    (`paid`, `partially_applied`, `partially_paid`, `cancelled`, `void`,
+    `voided`), and any invoice with `credit_applied > 0`, an `invoice_payments`
+    row, or an export in progress, are refused: they keep their imported tax and
+    the Xero change surfaces as drift. Correcting such an invoice's total is an
+    accounting decision (credit note and reissue, or a Xero-side adjustment)
+    that must be made by a person, not by this release.
 - Invoices whose Xero document is already authorised/paid: Xero will not let
   the draft be re-priced; handle in Xero.
 
@@ -111,8 +126,8 @@ Do not:
 - delete or recreate the Xero invoice to force a refresh;
 - edit `invoices`, `invoice_charges`, or `external_tax_imports` by hand;
 - mark a line non-taxable merely to clear the error when it should be taxed;
-- run `markLegacyInvoiceLinesTaxable` on an invoice whose exempt lines are
-  genuinely exempt (for example a tax-exempt client).
+- pass the ID of a genuinely exempt line (for example a tax-exempt client's
+  line) to `markLegacyInvoiceLinesTaxable`.
 
 ## After repair
 
@@ -131,11 +146,12 @@ the change is filed as drift (mapping `drift`, exception raised, the reason
 recorded as `tax_refresh_refused_reason`) and Alga amounts are not touched:
 
 - `tax_source = 'external'` (a pending import goes through the import path);
-- status is draft, finalized, sent, overdue, or open — not paid, partially
-  paid, cancelled, or void;
-- no credit applied (`credit_applied = 0`) and no recorded payment
-  (`invoice_payments`);
-- no accounting export is in progress for the invoice;
+- status is draft, finalized, sent, overdue, or open; the statuses paid,
+  partially_applied, partially_paid, cancelled, void and voided are refused
+  (recorded as `invoice_status_<status>`);
+- no credit applied (`credit_applied > 0` refuses), no recorded payment (an
+  `invoice_payments` row refuses);
+- no accounting export is in progress for the invoice (`export_in_progress`);
 - the change is classified tax-only against the export baseline (every line
   identity, net amount, account/item code, document number, contact, and
   status matches).

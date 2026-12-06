@@ -55,7 +55,7 @@
 - **Open question 4 — existing zero-tax exports (decided).** No script, no bulk action. Per-invoice, operator-consented repair using the existing tax-source action (draft only), proven by integration test `F020`. See `REMEDIATION.md`. Legacy mappings have no `line_baseline`, so they are never auto-refreshed; they drift, which is the safe default.
 - **Evidence method.** `evidence/symptoms-before.txt` is the pre-fix failure of the `SYMPTOM-*` journeys run in a scratch checkout of `05be66cea5` (+ the Xero emulator and the journey test file); `symptoms-after.txt` is the same tests on this branch.
 - **Emulator** `edit-invoice` control also supports `addLines` / `removeLineIndexes` so line add/remove drift can be exercised over the wire.
-- **Known gap, not changed:** the invoice list column headers `draftsTab.columns.quickbooks` / `finalizedTab.columns.quickbooks` still read "QuickBooks" although they hold the sync badge for any provider. They are column labels, not action/feedback copy; left for a follow-up.
+- **Invoice list column headers (resolved):** `InvoiceSyncColumnHeader` renders the provider-aware header for the `draftsTab` and `finalizedTab` sync columns, so they no longer read "QuickBooks" for other providers.
 
 ## Review preparation fixes (round 4)
 
