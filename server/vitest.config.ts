@@ -253,6 +253,9 @@ export default defineConfig({
       // every CI lane (e.g. workspace-unit never builds it).
       { find: /^@alga-psa\/db\/tenantDb$/, replacement: path.resolve(__dirname, '../packages/db/src/lib/tenantDb.ts') },
       { find: /^@alga-psa\/db\/writeAdmission$/, replacement: path.resolve(__dirname, '../packages/db/src/writeAdmission.ts') },
+      // ./atomicConsume maps to src/lib (claimSingleUse, imported by PortalDomainSessionToken and
+      // the MCP grants); without this alias lanes with no packages/db dist fail to resolve it.
+      { find: /^@alga-psa\/db\/atomicConsume$/, replacement: path.resolve(__dirname, '../packages/db/src/lib/atomicConsume.ts') },
       // Same as workDate: ./reassignTicketResources maps to src/lib, not a mirror path.
       { find: /^@alga-psa\/db\/reassignTicketResources$/, replacement: path.resolve(__dirname, '../packages/db/src/lib/reassignTicketResources.ts') },
 
