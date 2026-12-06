@@ -32,10 +32,11 @@ import { buildCsv as buildTimeCsv } from './TimeUtilizationReport';
 import { buildCsv as buildTeamCsv } from './TeamPerformanceReport';
 import { buildCsv as buildEmployeeCsv } from './EmployeeUtilizationReport';
 import { buildCsv as buildProjectHoursCsv } from '../ProjectHoursReport';
+import { rangeSubtitle } from './reportShared';
 
 /**
  * The i18n stub every builder gets: the English defaultValue with its placeholders filled, so the
- * assertions read exactly as the shipped UI does (and a range subtitle in a filename is a real label).
+ * assertions read exactly as the shipped UI does.
  */
 const t = (key: string, options?: Record<string, unknown>) => {
   const template = (options?.defaultValue as string | undefined) ?? key;
@@ -44,7 +45,6 @@ const t = (key: string, options?: Record<string, unknown>) => {
     options[token] === undefined ? match : String(options[token]),
   );
 };
-const formatDay = (day: string) => day;
 
 const window30 = { rangeDays: 30, range: null } as const;
 
@@ -58,14 +58,14 @@ describe('report CSV builders', () => {
       byAssignee: [{ label: 'Ada Lovelace', count: 4 }],
     };
 
-    const csv = toCsv(buildWorkloadCsv(report, t, formatDay));
+    const csv = toCsv(buildWorkloadCsv(report, t));
 
     expect(csv).toContain('Created,12');
     expect(csv).toContain('Awaiting internal,1');
     expect(csv).toContain('Open by status');
     expect(csv).toContain('In Progress,3');
     expect(csv).toContain('Ada Lovelace,4');
-    expect(buildWorkloadCsv(report, t, formatDay).filename).toBe('ticket-workload-last-30-days');
+    expect(buildWorkloadCsv(report, t).filename).toBe('ticket-workload-last-30d');
   });
 
   it('ticket aging: age buckets and the oldest open tickets as listed', () => {
@@ -86,7 +86,7 @@ describe('report CSV builders', () => {
       ],
     };
 
-    const csv = toCsv(buildAgingCsv(report, t, formatDay));
+    const csv = toCsv(buildAgingCsv(report, t));
 
     expect(csv).toContain('Over 30 days,1');
     expect(csv).toContain('Oldest open tickets');
@@ -103,7 +103,7 @@ describe('report CSV builders', () => {
       byWorkType: [{ label: 'ticket', count: 18 }],
     };
 
-    const csv = toCsv(buildTimeCsv(report, t, formatDay));
+    const csv = toCsv(buildTimeCsv(report, t));
 
     expect(csv).toContain('Billable %,80');
     expect(csv).toContain('Grace Hopper,40,32,21');
@@ -129,7 +129,7 @@ describe('report CSV builders', () => {
       closedByAssignee: [],
     };
 
-    const csv = toCsv(buildTeamCsv(report, t, formatDay));
+    const csv = toCsv(buildTeamCsv(report, t));
 
     expect(csv).toContain('Avg. resolution time,n/a');
     expect(csv).toContain('Ada,6,4,2,5.5');
@@ -163,7 +163,7 @@ describe('report CSV builders', () => {
       ],
     };
 
-    const csv = toCsv(buildEmployeeCsv(report, t, formatDay));
+    const csv = toCsv(buildEmployeeCsv(report, t));
 
     expect(csv).toContain('Utilization,n/a');
     expect(csv).toContain('Katherine,12,10,6,n/a,n/a');
@@ -201,7 +201,7 @@ describe('report CSV builders', () => {
       ],
     };
 
-    const csv = toCsv(buildEmailCsv(report, t, formatDay));
+    const csv = toCsv(buildEmailCsv(report, t));
 
     expect(csv).toContain('Avg. ticket creation time,n/a');
     expect(csv).toContain('support@acme.test,Microsoft 365,connected,100,70,1,2026-02-01T10:00:00.000Z');
@@ -265,8 +265,29 @@ describe('report CSV builders', () => {
       byAssignee: [],
     };
 
-    expect(buildWorkloadCsv(report, t, formatDay).filename).toBe(
+    expect(buildWorkloadCsv(report, t).filename).toBe(
       'ticket-workload-2026-01-01-to-2026-01-31',
     );
+  });
+
+  it('names the window in calendar days, in any language', () => {
+    // The file is named once and read anywhere, so the window goes in as dates rather than as the
+    // translated sentence the header shows — slugging that gave `…-ltimos-30-d-as.csv` in es/pt/fr.
+    const spanish = (key: string, options?: Record<string, unknown>) =>
+      key === 'reportsPage.dateRange.lastDays'
+        ? `Últimos ${options?.count} días`
+        : ((options?.defaultValue as string | undefined) ?? key);
+    const report: TicketWorkloadReport = {
+      ...window30,
+      summary: { created: 0, closed: 0, open: 0, awaitingCustomer: 0, awaitingInternal: 0 },
+      byStatus: [],
+      byPriority: [],
+      byAssignee: [],
+    };
+
+    expect(buildWorkloadCsv(report, spanish).filename).toBe('ticket-workload-last-30d');
+    // The label on screen and in the print header is still the translated sentence; only the filename
+    // is language-free.
+    expect(rangeSubtitle(report, spanish, (day) => day)).toBe('Últimos 30 días');
   });
 });

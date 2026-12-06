@@ -19,7 +19,7 @@ import {
   type ReportRangeInput,
   type TeamPerformanceReport,
 } from '@alga-psa/reporting/actions/helpdeskReportActions';
-import { BucketList, formatHoursDuration, PrintBarChart, rangeSubtitle, RosterScopeNote, useFormatDay, type OnWindowLoaded , type FormatDayFn, type TranslateFn } from './reportShared';
+import { BucketList, formatHoursDuration, PrintBarChart, rangeFilenamePart, rangeSubtitle, RosterScopeNote, useFormatDay, type OnWindowLoaded , type TranslateFn } from './reportShared';
 
 export default function TeamPerformanceView({ range, onWindowLoaded }: { range: ReportRangeInput; onWindowLoaded?: OnWindowLoaded }) {
   const { t } = useTranslation('msp/reports');
@@ -51,7 +51,7 @@ export default function TeamPerformanceView({ range, onWindowLoaded }: { range: 
   }, [range, t, onWindowLoaded]);
 
   // Export exactly the payload on screen, for the window the server echoed back.
-  useRegisterReportCsv(useMemo(() => (report ? () => buildCsv(report, t, formatDay) : null), [report, t, formatDay]));
+  useRegisterReportCsv(useMemo(() => (report ? () => buildCsv(report, t) : null), [report, t]));
 
   if (error) return <p className="text-sm text-[rgb(var(--color-destructive))]">{error}</p>;
   if (!report) return <LoadingReport />;
@@ -153,10 +153,10 @@ export default function TeamPerformanceView({ range, onWindowLoaded }: { range: 
 }
 
 /** Summary plus the per-assignee table exactly as the screen orders it. */
-export function buildCsv(report: TeamPerformanceReport, t: TranslateFn, formatDay: FormatDayFn): CsvDocument {
+export function buildCsv(report: TeamPerformanceReport, t: TranslateFn): CsvDocument {
   const empty = t('reportsPage.empty.notAvailable', { defaultValue: 'n/a' });
   return {
-    filename: csvFilename(['team-performance', rangeSubtitle(report, t, formatDay)]),
+    filename: csvFilename(['team-performance', rangeFilenamePart(report)]),
     sections: [
       {
         title: t('reportsPage.reportCatalog.teamPerformance.title', { defaultValue: 'Team Performance' }),

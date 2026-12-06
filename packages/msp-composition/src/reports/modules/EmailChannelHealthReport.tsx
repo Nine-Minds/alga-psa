@@ -20,7 +20,7 @@ import {
   type EmailChannelHealthReport,
   type ReportRangeInput,
 } from '@alga-psa/reporting/actions/helpdeskReportActions';
-import { BucketList, formatDurationMinutes, PrintBarChart, rangeSubtitle, useFormatDay, type OnWindowLoaded , type FormatDayFn, type TranslateFn } from './reportShared';
+import { BucketList, formatDurationMinutes, PrintBarChart, rangeFilenamePart, rangeSubtitle, useFormatDay, type OnWindowLoaded , type TranslateFn } from './reportShared';
 
 export default function EmailChannelHealthView({ range, onWindowLoaded }: { range: ReportRangeInput; onWindowLoaded?: OnWindowLoaded }) {
   const { t } = useTranslation('msp/reports');
@@ -52,7 +52,7 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
   }, [range, t, onWindowLoaded]);
 
   // Export exactly the payload on screen, for the window the server echoed back.
-  useRegisterReportCsv(useMemo(() => (report ? () => buildCsv(report, t, formatDay) : null), [report, t, formatDay]));
+  useRegisterReportCsv(useMemo(() => (report ? () => buildCsv(report, t) : null), [report, t]));
 
   if (error) return <p className="text-sm text-[rgb(var(--color-destructive))]">{error}</p>;
   if (!report) return <LoadingReport />;
@@ -205,10 +205,10 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
 }
 
 /** Summary, the status split, and the per-mailbox table. */
-export function buildCsv(report: EmailChannelHealthReport, t: TranslateFn, formatDay: FormatDayFn): CsvDocument {
+export function buildCsv(report: EmailChannelHealthReport, t: TranslateFn): CsvDocument {
   const empty = t('reportsPage.empty.notAvailable', { defaultValue: 'n/a' });
   return {
-    filename: csvFilename(['email-channel-health', rangeSubtitle(report, t, formatDay)]),
+    filename: csvFilename(['email-channel-health', rangeFilenamePart(report)]),
     sections: [
       {
         title: t('reportsPage.reportCatalog.emailChannelHealth.title', { defaultValue: 'Email Channel Health' }),

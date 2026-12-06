@@ -19,7 +19,7 @@ import {
   type TicketWorkloadReport,
 } from '@alga-psa/reporting/actions/helpdeskReportActions';
 import type { ReportBucket } from '@alga-psa/reporting/actions/helpdeskReportActions';
-import { BucketList, PrintBarChart, rangeSubtitle, useFormatDay, type OnWindowLoaded , type FormatDayFn, type TranslateFn } from './reportShared';
+import { BucketList, PrintBarChart, rangeFilenamePart, rangeSubtitle, useFormatDay, type OnWindowLoaded , type TranslateFn } from './reportShared';
 
 export default function TicketWorkloadView({ range, onWindowLoaded }: { range: ReportRangeInput; onWindowLoaded?: OnWindowLoaded }) {
   const { t } = useTranslation('msp/reports');
@@ -51,7 +51,7 @@ export default function TicketWorkloadView({ range, onWindowLoaded }: { range: R
   }, [range, t, onWindowLoaded]);
 
   // Export exactly the payload on screen, for the window the server echoed back.
-  useRegisterReportCsv(useMemo(() => (report ? () => buildCsv(report, t, formatDay) : null), [report, t, formatDay]));
+  useRegisterReportCsv(useMemo(() => (report ? () => buildCsv(report, t) : null), [report, t]));
 
   if (error) return <p className="text-sm text-[rgb(var(--color-destructive))]">{error}</p>;
   if (!report) return <LoadingReport />;
@@ -96,7 +96,7 @@ export default function TicketWorkloadView({ range, onWindowLoaded }: { range: R
 }
 
 /** Summary plus each open-ticket breakdown, as separate tables in one file. */
-export function buildCsv(report: TicketWorkloadReport, t: TranslateFn, formatDay: FormatDayFn): CsvDocument {
+export function buildCsv(report: TicketWorkloadReport, t: TranslateFn): CsvDocument {
   const bucketSection = (titleKey: string, titleDefault: string, buckets: ReportBucket[]) => ({
     title: t(titleKey, { defaultValue: titleDefault }),
     headers: [t('reportsPage.table.label', { defaultValue: 'Label' }), t('reportsPage.table.count', { defaultValue: 'Count' })],
@@ -104,7 +104,7 @@ export function buildCsv(report: TicketWorkloadReport, t: TranslateFn, formatDay
   });
 
   return {
-    filename: csvFilename(['ticket-workload', rangeSubtitle(report, t, formatDay)]),
+    filename: csvFilename(['ticket-workload', rangeFilenamePart(report)]),
     sections: [
       {
         title: t('reportsPage.reportCatalog.ticketWorkload.title', { defaultValue: 'Ticket Workload' }),

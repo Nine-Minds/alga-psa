@@ -20,7 +20,7 @@ import {
   type ReportRangeInput,
   type TicketAgingReport,
 } from '@alga-psa/reporting/actions/helpdeskReportActions';
-import { BucketList, PrintBarChart, rangeSubtitle, useFormatDay, type OnWindowLoaded , type FormatDayFn, type TranslateFn } from './reportShared';
+import { BucketList, PrintBarChart, rangeFilenamePart, rangeSubtitle, useFormatDay, type OnWindowLoaded , type TranslateFn } from './reportShared';
 
 export default function TicketAgingView({ range, onWindowLoaded }: { range: ReportRangeInput; onWindowLoaded?: OnWindowLoaded }) {
   const { t } = useTranslation('msp/reports');
@@ -52,7 +52,7 @@ export default function TicketAgingView({ range, onWindowLoaded }: { range: Repo
   }, [range, t, onWindowLoaded]);
 
   // Export exactly the payload on screen, for the window the server echoed back.
-  useRegisterReportCsv(useMemo(() => (report ? () => buildCsv(report, t, formatDay) : null), [report, t, formatDay]));
+  useRegisterReportCsv(useMemo(() => (report ? () => buildCsv(report, t) : null), [report, t]));
 
   if (error) return <p className="text-sm text-[rgb(var(--color-destructive))]">{error}</p>;
   if (!report) return <LoadingReport />;
@@ -164,9 +164,9 @@ export default function TicketAgingView({ range, onWindowLoaded }: { range: Repo
 }
 
 /** Age buckets, response ownership and the oldest open tickets as listed. */
-export function buildCsv(report: TicketAgingReport, t: TranslateFn, formatDay: FormatDayFn): CsvDocument {
+export function buildCsv(report: TicketAgingReport, t: TranslateFn): CsvDocument {
   return {
-    filename: csvFilename(['ticket-aging', rangeSubtitle(report, t, formatDay)]),
+    filename: csvFilename(['ticket-aging', rangeFilenamePart(report)]),
     sections: [
       {
         title: t('reportsPage.reportCatalog.ticketAging.title', { defaultValue: 'Ticket Aging' }),

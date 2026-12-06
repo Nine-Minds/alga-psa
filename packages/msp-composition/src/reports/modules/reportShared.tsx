@@ -33,6 +33,17 @@ export function rangeSubtitle(window: ReportRangeEcho, t: TranslateFn, formatDay
     : t('reportsPage.dateRange.lastDays', { defaultValue: 'Last {{count}} days', count: window.rangeDays });
 }
 
+/**
+ * The same window as a filename part, in calendar days rather than prose.
+ *
+ * A downloaded file is named once and read anywhere — in a folder, in an email, by someone whose
+ * language is not the exporter's — so the window goes in as the dates themselves, not as the sentence
+ * the header shows. Slugging the translated label instead gave `…-ltimos-30-d-as.csv`.
+ */
+export function rangeFilenamePart(window: ReportRangeEcho): string {
+  return window.range ? `${window.range.from}-to-${window.range.to}` : `last-${window.rangeDays}d`;
+}
+
 /** Locale-formatted YYYY-MM-DD calendar days, which never shift by the viewer's timezone. */
 export function useFormatDay(): FormatDayFn {
   const { formatCalendarDate } = useFormatters();

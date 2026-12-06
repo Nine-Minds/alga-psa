@@ -20,7 +20,7 @@ import {
   type ReportRangeInput,
   type TimeUtilizationReport,
 } from '@alga-psa/reporting/actions/helpdeskReportActions';
-import { BucketList, PrintBarChart, rangeSubtitle, RosterScopeNote, useFormatDay, type OnWindowLoaded , type FormatDayFn, type TranslateFn } from './reportShared';
+import { BucketList, PrintBarChart, rangeFilenamePart, rangeSubtitle, RosterScopeNote, useFormatDay, type OnWindowLoaded , type TranslateFn } from './reportShared';
 
 export default function TimeUtilizationView({ range, onWindowLoaded }: { range: ReportRangeInput; onWindowLoaded?: OnWindowLoaded }) {
   const { t } = useTranslation('msp/reports');
@@ -52,7 +52,7 @@ export default function TimeUtilizationView({ range, onWindowLoaded }: { range: 
   }, [range, t, onWindowLoaded]);
 
   // Export exactly the payload on screen, for the window the server echoed back.
-  useRegisterReportCsv(useMemo(() => (report ? () => buildCsv(report, t, formatDay) : null), [report, t, formatDay]));
+  useRegisterReportCsv(useMemo(() => (report ? () => buildCsv(report, t) : null), [report, t]));
 
   if (error) return <p className="text-sm text-[rgb(var(--color-destructive))]">{error}</p>;
   if (!report) return <LoadingReport />;
@@ -138,9 +138,9 @@ export default function TimeUtilizationView({ range, onWindowLoaded }: { range: 
 }
 
 /** Summary, per-person hours, and the service / work-type splits. */
-export function buildCsv(report: TimeUtilizationReport, t: TranslateFn, formatDay: FormatDayFn): CsvDocument {
+export function buildCsv(report: TimeUtilizationReport, t: TranslateFn): CsvDocument {
   return {
-    filename: csvFilename(['time-utilization', rangeSubtitle(report, t, formatDay)]),
+    filename: csvFilename(['time-utilization', rangeFilenamePart(report)]),
     sections: [
       {
         title: t('reportsPage.reportCatalog.timeUtilization.title', { defaultValue: 'Time Utilization' }),
