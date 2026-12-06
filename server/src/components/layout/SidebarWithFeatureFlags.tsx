@@ -20,11 +20,12 @@ import {
   type MenuEdition,
   type NavigationSection,
 } from '@/config/menuConfig';
-import { getCurrentUserPermissions } from '@alga-psa/user-composition/actions/userQueryActions';
+import { resolveCurrentUserGrants } from '@/lib/auth/currentUserGrants';
 import { useTier } from '@/context/TierContext';
 import { TIER_FEATURES } from '@alga-psa/types';
 import { useProduct } from '@/context/ProductContext';
 import { filterMenuSectionsByProduct } from '@/lib/productSurfaceRegistry';
+import { CO_MANAGED_SEAT_SURFACE } from '@shared/services/productSurfaceKinds';
 import { getLicenseStatus } from '@/lib/actions/licenseManagementActions';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
@@ -122,7 +123,8 @@ export function filterMenuItemsByPermission(
   permissions: readonly string[],
 ): MenuItem[] {
   return items.reduce<MenuItem[]>((visibleItems, item) => {
-    if (item.requiredPermission && !permissions.includes(item.requiredPermission)) {
+    const required = item.requiredPermission === undefined ? [] : [item.requiredPermission].flat();
+    if (!required.every((key) => permissions.includes(key))) {
       return visibleItems;
     }
 
@@ -138,6 +140,20 @@ export function filterMenuItemsByPermission(
     visibleItems.push(filteredSubItems ? { ...item, subItems: filteredSubItems } : item);
     return visibleItems;
   }, []);
+}
+
+/** Every `requiredPermission` key in the menu tree (plus `extra`), de-duplicated and sorted. */
+export function collectRequiredPermissionKeys(
+  sections: readonly NavigationSection[],
+  extra: readonly string[] = [],
+): string[] {
+  const keys = new Set<string>(extra);
+  const visit = (items: readonly MenuItem[]) => items.forEach((item) => {
+    if (item.requiredPermission !== undefined) [item.requiredPermission].flat().forEach((key) => keys.add(key));
+    if (item.subItems) visit(item.subItems);
+  });
+  sections.forEach((section) => visit(section.items));
+  return [...keys].sort();
 }
 
 export function filterNavigationSectionsByPermission(
@@ -216,20 +232,36 @@ export default function SidebarWithFeatureFlags(props: SidebarWithFeatureFlagsPr
     }
   }, [useNavigationSections]);
 
+  // Capability-gated contributions join before the edition → tier →
+  // permission → product chain, which then filters them like any menu item.
+  const contributedSections = useMemo<NavigationSection[]>(
+    () => resolveUiSlots<NavigationSection>('msp.navigation.group', servedCapabilities).flatMap((slot) => (slot.props ? [slot.props] : [])),
+    [servedCapabilities],
+  );
+
+  // Resolve exactly the permissions the menu gates on, through the server's hasPermission engine.
+  const requiredPermissionKeys = useMemo(
+    () => collectRequiredPermissionKeys([
+      ...originalSections,
+      { title: '', items: legacyMenuItems },
+      ...billingNavigationSections,
+      ...contributedSections,
+      ...(purchaseNavigation ? [purchaseNavigation] : []),
+    ], ['workflow:admin']).join('|'),
+    [contributedSections, purchaseNavigation],
+  );
+
   useEffect(() => {
     let isMounted = true;
-    const loadPermissions = async () => {
-      try {
-        const permissions = await getCurrentUserPermissions();
-        if (isMounted) {
-          setUserPermissions(permissions);
-        }
-      } catch (error) {
-        console.error('[Sidebar] Failed to load user permissions:', error);
-        if (isMounted) {
-          setUserPermissions([]);
-        }
-      }
+    const loadPermissions = () => {
+      resolveCurrentUserGrants(requiredPermissionKeys.split('|'))
+        .then((granted) => {
+          if (isMounted) setUserPermissions(granted);
+        })
+        .catch((error) => {
+          console.error('[Sidebar] Failed to load user permissions:', error);
+          if (isMounted) setUserPermissions([]);
+        });
     };
 
     loadPermissions();
@@ -239,15 +271,12 @@ export default function SidebarWithFeatureFlags(props: SidebarWithFeatureFlagsPr
       isMounted = false;
       window.removeEventListener(CO_MANAGED_ACCESS_CHANGED, loadPermissions);
     };
-  }, []);
+  }, [requiredPermissionKeys]);
 
   const canWorkflowAdmin = userPermissions.includes('workflow:admin');
 
   // Filter and modify menu items based on permissions
   const menuSections = useMemo<NavigationSection[]>(() => {
-    // Capability-gated contributions join before the edition → tier →
-    // permission → product chain, which then filters them like any menu item.
-    const contributedSections = resolveUiSlots<NavigationSection>('msp.navigation.group', servedCapabilities).flatMap((slot) => (slot.props ? [slot.props] : []));
     // The contribution joins the same chain; the served group's root is relieved of its permission only
     // when the server's commercial decision is open, and the archive row never is.
     const baseSections = mergeCoManagedPurchaseSection(useNavigationSections
@@ -278,14 +307,26 @@ export default function SidebarWithFeatureFlags(props: SidebarWithFeatureFlagsPr
 
     const editionSections = filterNavigationSectionsByEdition(filteredSections, edition);
 
-    return filterMenuSectionsByProduct(
+    const productSections = filterMenuSectionsByProduct(
       { productCode, surfaceKind },
       filterNavigationSectionsByPermission(
         filterNavigationSectionsByFeatureAccess(editionSections, hasFeature),
         userPermissions,
       ),
     );
-  }, [canWorkflowAdmin, userPermissions, useNavigationSections, hasFeature, productCode, surfaceKind, edition, marketingEnabled, credentialsVaultEnabled, coManagedServed, servedCapabilities, purchaseNavigation]);
+    if (surfaceKind !== CO_MANAGED_SEAT_SURFACE) return productSections;
+
+    // Seat technicians use one level of navigation. Keep the section's familiar
+    // label for its main destination and promote any other permitted links.
+    return productSections.map((section) => ({
+      ...section,
+      items: section.items.flatMap((item) => item.subItems
+        ? item.subItems.map((subItem, index) => index === 0
+          ? { ...subItem, name: item.name, translationKey: item.translationKey, icon: item.icon }
+          : subItem)
+        : [item]),
+    }));
+  }, [canWorkflowAdmin, userPermissions, useNavigationSections, hasFeature, productCode, surfaceKind, edition, marketingEnabled, credentialsVaultEnabled, coManagedServed, contributedSections, purchaseNavigation]);
 
   const settingsSections = useMemo<NavigationSection[]>(() => {
     const editionSections = filterNavigationSectionsByEdition(settingsNavigationSections, edition);

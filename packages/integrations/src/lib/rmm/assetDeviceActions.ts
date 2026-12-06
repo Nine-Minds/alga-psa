@@ -50,6 +50,14 @@ export async function resolveRmmAssetDeviceActions(
         return null;
       }
     }
+    case 'xcitium': {
+      try {
+        const mod = await import('@enterprise/lib/integrations/xcitium/assetDeviceActions');
+        return (mod.xcitiumAssetDeviceActions as RmmAssetDeviceActions | undefined) ?? null;
+      } catch {
+        return null;
+      }
+    }
     default:
       return null;
   }

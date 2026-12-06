@@ -225,7 +225,9 @@
       "emailPlaceholder": "Entrez votre e-mail",
       "sendResetButton": "Envoyer le lien de réinitialisation",
       "backToLogin": "← Retour à la connexion",
-      "resetLinkSent": "Si un compte existe avec cet email, un lien de réinitialisation du mot de passe a été envoyé."
+      "resetLinkSent": "Si un compte existe avec cet email, un lien de réinitialisation du mot de passe a été envoyé.",
+      "rateLimited_one": "Trop de demandes de réinitialisation pour cette adresse. Rien n'a été envoyé cette fois. Veuillez patienter {{count}} minute et réessayer.",
+      "rateLimited_other": "Trop de demandes de réinitialisation pour cette adresse. Rien n'a été envoyé cette fois. Veuillez patienter {{count}} minutes et réessayer."
     },
     "resetPassword": "Réinitialiser le mot de passe",
     "backToSignIn": "Retour à la connexion",
@@ -297,6 +299,7 @@
         "contactNotFound": "Contact introuvable.",
         "contactMissingEmail": "Le contact n'a pas d'adresse e-mail.",
         "contactInvalidEmail": "Le contact a une adresse e-mail invalide.",
+        "contactInactive": "Ce contact n'est plus actif. Veuillez contacter votre prestataire de services.",
         "userExistsForContact": "Un compte utilisateur existe déjà pour ce contact.",
         "portalUserAlreadyExists": "Un compte existe déjà pour cette adresse e-mail. Connectez-vous ou réinitialisez votre mot de passe depuis la page de connexion.",
         "noDefaultClient": "Aucun client par défaut n'est configuré pour ce locataire.",
@@ -306,7 +309,9 @@
         "invitationNotFound": "Invitation introuvable.",
         "revokeFailed": "Impossible de révoquer l'invitation. Veuillez réessayer.",
         "batchLimitExceeded": "Trop de contacts dans une seule demande. Veuillez inviter moins de contacts à la fois.",
-        "noTargetsSelected": "Sélectionnez au moins un contact à inviter."
+        "noTargetsSelected": "Sélectionnez au moins un contact à inviter.",
+        "invitationStateMismatch": "Cette invitation n'est plus valide. Veuillez en demander une nouvelle à votre prestataire de services.",
+        "rateLimited": "Trop de tentatives. Veuillez patienter quelques minutes puis réessayer."
       }
     },
     "features": {
@@ -351,6 +356,8 @@
       "submitting": "Envoi en cours...",
       "invalidEmail": "Veuillez saisir une adresse e-mail valide",
       "linksSent": "Consultez votre boîte de réception pour les liens de connexion",
+      "rateLimited_one": "Trop de demandes pour cette adresse. Rien n'a été envoyé cette fois. Veuillez patienter {{count}} minute et réessayer.",
+      "rateLimited_other": "Trop de demandes pour cette adresse. Rien n'a été envoyé cette fois. Veuillez patienter {{count}} minutes et réessayer.",
       "sent": {
         "title": "Consultez votre boîte de réception",
         "description": "Si un compte existe avec cette adresse e-mail, nous vous avons envoyé des liens de connexion pour chaque organisation à laquelle vous avez accès.",

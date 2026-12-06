@@ -1,7 +1,7 @@
 'use server'
 
-import { assertRecordCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
-import { queueContactCreated, queueContactUpdated } from '../../lib/contactEvents';
+import { checkClientPortalContactAvailability } from '@alga-psa/db';
+import { queueContactUpdated } from '../../lib/contactEvents';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 
 import type {
@@ -28,6 +28,7 @@ import {
   isMspUser,
 } from '../../lib/authHelpers';
 import type { IBoard } from '@alga-psa/types';
+import { assertContactCreateAllowed, createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
 import { assertContactIsNotSharedMailbox, deleteContactCascade, ContactModel, CreateContactInput, UpdateContactInput } from '@alga-psa/shared/models/contactModel';
 import { localizeActionError, withAuth } from '@alga-psa/auth';
 import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -54,6 +55,7 @@ import {
   normalizePhone,
   parseSubmittedFields
 } from '@alga-psa/validation';
+import { CONTACT_EMAIL_IN_USE_MESSAGE_KEY } from '../../lib/contactActionErrorCodes';
 import { collectReportContactIds } from '../../lib/managerSubtree';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { attachContactLocations } from '../../lib/contactLocations';
@@ -233,6 +235,11 @@ async function contactEmailConflictMessageFrom(error: unknown): Promise<string |
 }
 
 async function contactUpdateActionErrorFrom(error: unknown): Promise<ContactUpdateActionError | null> {
+  // Before the generic EMAIL_EXISTS handling: the create command's in-use refusal carries an English
+  // message and no key, and names no one.
+  if (isContactEmailInUseError(error)) {
+    return actionError(await contactText('errors.contact.emailInUse'), CONTACT_EMAIL_IN_USE_MESSAGE_KEY);
+  }
   const localized = localizedContactActionError(error);
   if (localized) return localized;
   if (isContactLocationClientMismatch(error)) {
@@ -317,21 +324,6 @@ async function contactActionResultErrorFrom(error: unknown, fallback: string): P
   return fallback;
 }
 
-/** The shared create gate for every MSP contact create: the candidate contact's client must be in the subject's scope. */
-async function assertContactCreateInScope(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: Parameters<typeof assertRecordCreateAllowed>[1]['user'],
-  clientId: string | null | undefined,
-): Promise<void> {
-  await assertRecordCreateAllowed(trx, {
-    tenant,
-    user,
-    resourceType: 'contact',
-    record: { clientId: clientId ?? null },
-  }, 'contact');
-}
-
 async function prefixedContactActionErrorFrom(error: unknown, fallback: string): Promise<string> {
   // Create and CSV import go through here, so the cross-client location refusal has to be named
   // on this path too — otherwise it reaches the caller as the generic "failed to create" fallback.
@@ -404,7 +396,7 @@ type ContactImportData = Omit<Partial<IContact>, 'additional_email_addresses' | 
 
 export type AddContactResult =
   | { success: true; contact: IContact }
-  | { success: false; error: string };
+  | { success: false; error: string; errorKey?: string };
 
 function getDerivedDefaultPhone(contact: Pick<IContact, 'default_phone_number' | 'phone_numbers'>): string {
   return contact.default_phone_number
@@ -633,7 +625,7 @@ export const getContactsEligibleForInvitation = withAuth(async (
         .whereNull('u.user_id')
         .modify((qb: Knex.QueryBuilder) => {
           if (clientId) qb.andWhere('c.client_id', clientId);
-          if (status !== 'all') qb.andWhere('c.is_inactive', status === 'inactive');
+          if (status !== 'all') qb.whereRaw('coalesce(c.is_inactive, false) = ?', [status === 'inactive']);
         })
         .select('c.*', 'comp.client_name')
         .orderBy('c.full_name', 'asc');
@@ -695,12 +687,10 @@ export const addContact = withAuth(async (
       work_arrangement: contactData.work_arrangement ?? undefined,
     };
 
-    // LEVERAGE: pattern contact-create-with-event
-    // Use the shared ContactModel to create the contact.
-    // The model handles validation and business rules.
+    // The create command owns permission, client scope, the duplicate check, the insert and the
+    // contact-created event, in that order.
     const created = await withTransaction(db, async (trx: Knex.Transaction) => {
-      await assertContactCreateInScope(trx, tenant, user, createInput.client_id);
-      const contact = await ContactModel.createContact(createInput, tenant, trx);
+      const contact = await createContactAs(trx, { tenant, actor: user, input: createInput });
       // Same transaction as the contact: a cross-client location rolls the contact back too.
       const locations = contactData.locations === undefined
         ? []
@@ -710,34 +700,18 @@ export const addContact = withAuth(async (
       return { ...contact, locations };
     });
 
-    const clientId = (created as any)?.client_id;
-    // Client-less contacts emit too: the webhook layer carries client_id only when present.
-    const occurredAt = (created as any)?.created_at ?? new Date().toISOString();
-    const actor = maybeUserActor(user);
-    await publishWorkflowEvent({
-      eventType: 'CONTACT_CREATED',
-      payload: buildContactCreatedPayload({
-        contactId: created.contact_name_id,
-        clientId,
-        fullName: created.full_name,
-        email: created.email || undefined,
-        primaryEmailCanonicalType: created.primary_email_canonical_type ?? null,
-        primaryEmailCustomTypeId: created.primary_email_custom_type_id ?? null,
-        primaryEmailType: created.primary_email_type ?? null,
-        additionalEmailAddresses: created.additional_email_addresses ?? [],
-        phoneNumbers: created.phone_numbers,
-        defaultPhoneNumber: created.default_phone_number || undefined,
-        defaultPhoneType: created.default_phone_type || undefined,
-        createdByUserId: user?.user_id,
-        createdAt: occurredAt,
-      }),
-      ctx: { tenantId: tenant, occurredAt, actor },
-      idempotencyKey: `contact_created:${created.contact_name_id}`,
-    });
-
     return { success: true, contact: created };
   } catch (err) {
     console.error('Error adding contact:', err);
+
+    if (isContactEmailInUseError(err)) {
+      // Keeps the EMAIL_EXISTS prefix for legacy callers; the key is what the form branches on.
+      return {
+        success: false,
+        error: `EMAIL_EXISTS: ${await contactText('errors.contact.emailInUse')}`,
+        errorKey: CONTACT_EMAIL_IN_USE_MESSAGE_KEY,
+      };
+    }
 
     return {
       success: false,
@@ -1407,6 +1381,9 @@ export const importContactsFromCSV = withAuth(async (
           }
 
           if (existingContact && !updateExisting) {
+            // Without update-existing a match is a failed create: the actor must be allowed to create
+            // here before the row may say whether the email or name is already taken.
+            await assertContactCreateAllowed(trx, { tenant, actor: user, clientId: contactData.client_id || undefined });
             const duplicateField = matchedByEmail ? 'email' : 'name';
             results.push({
               success: false,
@@ -1566,8 +1543,7 @@ export const importContactsFromCSV = withAuth(async (
                 contactData.primary_location_name,
               );
 
-            await assertContactCreateInScope(trx, tenant, user, contactToCreate.client_id);
-            savedContact = await ContactModel.createContact(contactToCreate, tenant, trx);
+            savedContact = await createContactAs(trx, { tenant, actor: user, input: contactToCreate });
             if (resolvedLocations !== undefined) {
               await replaceContactLocations(
                 trx,
@@ -1577,7 +1553,6 @@ export const importContactsFromCSV = withAuth(async (
                 { createdBy: user?.user_id ?? null },
               );
             }
-            queueContactCreated(trx, tenant, savedContact as any, { actorUserId: user?.user_id });
 
             if (hasImportedTags(contactData.tags)) {
               await writeImportedContactTags(trx, tenant, savedContact.contact_name_id, contactData.tags, false);
@@ -1712,13 +1687,24 @@ export const checkExistingEmails = withAuth(async (
     }
 
     const existingEmails = await withTransaction(db, async (trx: Knex.Transaction) => {
-      const primaryEmails = await tenantScopedTable(trx, 'contacts', tenant)
-        .select('email')
-        .whereIn('email', sanitizedEmails);
+      const narrowing = await (await createClientScopeContext(trx, tenant, user)).narrowing('contact', 'contacts');
 
-      const additionalEmails = await tenantScopedTable(trx, 'contact_additional_email_addresses', tenant)
-        .select('normalized_email_address')
-        .whereIn('normalized_email_address', sanitizedEmails);
+      const primaryQuery = tenantScopedTable(trx, 'contacts', tenant)
+        .select('contacts.email')
+        .whereIn('contacts.email', sanitizedEmails);
+      const primaryEmails = await narrowing.apply(primaryQuery);
+
+      // The additional-email leg is joined to its contact so the same contact read scope applies.
+      const additionalQuery = tenantScopedTable(trx, 'contact_additional_email_addresses', tenant)
+        .select('contact_additional_email_addresses.normalized_email_address')
+        .whereIn('contact_additional_email_addresses.normalized_email_address', sanitizedEmails);
+      tenantDb(trx, tenant).tenantJoin(
+        additionalQuery,
+        'contacts',
+        'contacts.contact_name_id',
+        'contact_additional_email_addresses.contact_name_id'
+      );
+      const additionalEmails = await narrowing.apply(additionalQuery);
 
       return [
         ...primaryEmails.map((contact: { email: string }) => contact.email),
@@ -1830,35 +1816,29 @@ export const createClientContact = withAuth(async (
       throw new Error(phoneRowError);
     }
 
-    const existingContact = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      return await tenantScopedTable(trx, 'contacts', tenant)
-        .where({ email: normalizedEmail })
-        .first();
-    });
-
-    if (existingContact) {
-      throw await contactError('errors.contact.emailExists', 'EMAIL_EXISTS: ');
-    }
-
     const contact = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      await assertContactCreateInScope(trx, tenant, user, clientId);
-      const created = await ContactModel.createContact({
-        full_name: structural.data.full_name,
-        email: normalizedEmail,
-        primary_email_canonical_type: primaryEmailCanonicalType,
-        primary_email_custom_type: primaryEmailCustomType,
-        additional_email_addresses: additionalEmailAddresses ?? [],
-        phone_numbers: resolvedPhoneNumbers,
-        client_id: clientId,
-        role: jobTitle,
-      }, tenant, trx);
-      queueContactCreated(trx, tenant, created as any, { actorUserId: user?.user_id });
-      return created;
+      return await createContactAs(trx, {
+        tenant,
+        actor: user,
+        input: {
+          full_name: structural.data.full_name,
+          email: normalizedEmail,
+          primary_email_canonical_type: primaryEmailCanonicalType,
+          primary_email_custom_type: primaryEmailCustomType,
+          additional_email_addresses: additionalEmailAddresses ?? [],
+          phone_numbers: resolvedPhoneNumbers,
+          client_id: clientId,
+          role: jobTitle,
+        },
+      });
     });
 
     return contact;
   } catch (error) {
     console.error('Error creating client contact:', error);
+    if (error instanceof Error && error.message.startsWith('EMAIL_EXISTS:')) {
+      throw await contactError('errors.contact.emailExists', 'EMAIL_EXISTS: ');
+    }
     throw error;
   }
 });
@@ -1888,6 +1868,19 @@ export const updateContactPortalAdminStatus = withAuth(async (
 
       if (isPortalAdmin) {
         await assertContactIsNotSharedMailbox(trx, tenant, contactId, await contactText('errors.contact.sharedMailboxAdmin'));
+      }
+
+      // contacts.is_client_admin is only a switch while the contact has no
+      // portal user: it is the invitation pre-seed that decides which role the
+      // account is created with. Once the user exists the flag is a mirror of
+      // their client 'Admin' role (alga-2026-0003347), and writing it here
+      // would disagree with the roles until the next role change. The UI hides
+      // the toggle in that state (ContactPortalTab); this is the action saying
+      // the same thing to any other caller.
+      const availability = await checkClientPortalContactAvailability(trx, tenant, contactId);
+
+      if (availability === 'occupied') {
+        throw await contactError('errors.contact.portalAdminRoleManaged');
       }
 
       const updated = await tenantScopedTable(trx, 'contacts', tenant)

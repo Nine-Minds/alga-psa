@@ -5,14 +5,24 @@
  * version is refused.
  */
 
-export const AMP_FORMAT_VERSION = '1.1.0';
+export const AMP_FORMAT_VERSION = '2.1.0';
 
 export const AMP_COMPATIBILITY = {
   /** Format major version this implementation understands. */
-  supportedMajor: 1,
+  supportedMajor: 2,
   /** Highest minor version this implementation understands within the major. */
   supportedMinor: 1,
 } as const;
+
+/**
+ * Columns added by a minor version after the one that introduced their table.
+ * A package written by an older producer legitimately lacks them, so the
+ * validator's exact column-set check treats them as optional and readers
+ * select only the columns a file actually has.
+ */
+export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  tickets: ['source_ticket_number'],
+};
 
 const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;
 

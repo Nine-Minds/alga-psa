@@ -79,6 +79,7 @@ type CreateContactData = Pick<IContact, 'full_name' | 'email' | 'role' | 'notes'
 };
 
 interface QuickAddClientProps {
+  initialClientName?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onClientAdded: (client: IClient) => void;
@@ -93,12 +94,13 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
   onClientAdded,
   trigger,
   initialLifecycleStatus = 'active',
+  initialClientName = '',
 }) => {
   const { t } = useTranslation('msp/clients');
   // Field messages live under common:clients.validation.*, not this page's namespace.
   const { t: tValidation } = useTranslation('common');
   const initialFormData: CreateClientData = {
-    client_name: '',
+    client_name: initialClientName,
     client_type: 'company',
     lifecycle_status: initialLifecycleStatus,
     url: '',
@@ -198,6 +200,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
 
   useEffect(() => {
     if (open) {
+      setFormData(previous => ({ ...previous, client_name: initialClientName }));
       const fetchUsers = async () => {
         if (isLoadingUsers || internalUsers.length > 0) return;
         setIsLoadingUsers(true);

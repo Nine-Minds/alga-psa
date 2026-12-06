@@ -54,6 +54,12 @@ export interface QueryDefinition {
   joins?: JoinDefinition[];       // Table joins
   fields?: string[];              // Fields to select
   aggregation?: AggregationType;  // Aggregation method
+  /** Normalize each per-period amount before aggregating, retaining structured client scope. */
+  monthlyRecurringFrequency?: {
+    cadenceOwnerField: string;
+    billingFrequencyField: string;
+    clientBillingCycleField: string;
+  };
   filters?: FilterDefinition[];   // Where conditions
   groupBy?: string[];             // Group by fields
   orderBy?: OrderDefinition[];    // Sorting

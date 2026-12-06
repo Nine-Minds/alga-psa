@@ -187,7 +187,7 @@ export interface ServiceListOptions {
   billing_method?: 'fixed' | 'hourly' | 'usage';
   category_id?: string | null;
   custom_service_type_id?: string;
-  sort?: 'service_name' | 'billing_method' | 'default_rate';
+  sort?: 'service_name' | 'billing_method' | 'default_rate' | 'sku';
   order?: 'asc' | 'desc';
 }
 
@@ -421,7 +421,7 @@ export const getServices = withAuth(async (
         const offset = (page - 1) * pageSize;
 
         type SortField = NonNullable<ServiceListOptions['sort']>;
-        const sortFields: SortField[] = ['service_name', 'billing_method', 'default_rate'];
+        const sortFields: SortField[] = ['service_name', 'billing_method', 'default_rate', 'sku'];
         const sortField: SortField = sortFields.includes(options.sort as SortField)
           ? (options.sort as SortField)
           : 'service_name';
@@ -429,7 +429,8 @@ export const getServices = withAuth(async (
         const defaultOrderForSort: Record<SortField, 'asc' | 'desc'> = {
           service_name: 'asc',
           billing_method: 'asc',
-          default_rate: 'asc'
+          default_rate: 'asc',
+          sku: 'asc'
         };
 
         const sortOrder: 'asc' | 'desc' =
@@ -491,7 +492,8 @@ export const getServices = withAuth(async (
         const sortColumnMap: Record<SortField, string> = {
           service_name: 'sc.service_name',
           billing_method: 'sc.billing_method',
-          default_rate: 'sc.default_rate'
+          default_rate: 'sc.default_rate',
+          sku: 'sc.sku'
         };
 
         const facade = tenantDb(trx, tenant);
@@ -538,8 +540,14 @@ export const getServices = withAuth(async (
               'st.name as service_type_name' // Add service type name
             )
         )
-          .orderBy(sortColumnMap[sanitizedOptions.sort], sanitizedOptions.order)
           .modify((queryBuilder) => {
+            if (sanitizedOptions.sort === 'sku') {
+              // SKU is optional, so products without one trail in both directions
+              // instead of heading the list on a descending sort.
+              queryBuilder.orderBy(sortColumnMap.sku, sanitizedOptions.order, 'last');
+            } else {
+              queryBuilder.orderBy(sortColumnMap[sanitizedOptions.sort], sanitizedOptions.order);
+            }
             if (sanitizedOptions.sort !== 'service_name') {
               queryBuilder.orderBy('sc.service_name', 'asc');
             }

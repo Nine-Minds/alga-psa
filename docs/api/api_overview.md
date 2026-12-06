@@ -176,7 +176,9 @@ Assets and tickets can be linked to each other (the same association surfaced in
 | `POST` | `/tickets/{id}/assets` | Link an asset to a ticket. Requires `asset_id`; accepts optional `relationship_type` (default `affected`) and `notes` |
 | `DELETE` | `/tickets/{id}/assets/{assetId}` | Remove the link between a ticket and an asset |
 
-**Permissions:** the asset-side routes require `asset:update` plus `ticket:read`; the ticket-side routes require `ticket:update` plus `asset:read`. In each case you need *update* on the resource whose links you are changing and *read* on the one you reference.
+**Permissions:** reading links from the asset side (`GET /assets/{id}/tickets`) requires `asset:read` plus `ticket:read`. Creating or removing a link from the asset side (`POST` and `DELETE /assets/{id}/tickets`) requires `asset:update` **and** `ticket:update`, because a link changes the ticket as well as the asset. Both record decisions are made inside the write transaction: the caller must be allowed to update this particular asset and this particular ticket under their client scope and authorization policies, with both rows locked. A ticket that does not exist and one the caller may not update both return `404`, so the response does not reveal whether the ticket exists. The ticket-side routes require `ticket:update` plus `asset:read`.
+
+**Asset documents.** `POST /assets/{id}/documents` requires `asset:update` and `document:update`, and the document itself must pass the shared document update policy in the same transaction as the asset check; a missing or refused document returns `404`. `GET /assets/{id}/documents` and the `documents` array in `GET /assets/{id}` pass every attached document through the document read policy: documents the caller cannot read are left out, and document fields the policy hides (file name, size, MIME type, upload time) are returned as `null`. Removing a document association still checks only the asset.
 
 #### Ticket Agents and Team Assignment
 
@@ -422,6 +424,15 @@ The request body is JSON. Identify the target entity with `entity_type` (`ticket
 - `{ "type": "base64", "content": "…" }` — base64-encoded content provided inline
 
 `file_name` and `mime_type` are optional. `POST /api/v1/documents` does not accept multipart; a multipart upload to a ticket goes through `POST /api/v1/tickets/{id}/documents`.
+
+**Client visibility:** documents attached through the API are internal-only by default. The optional boolean `is_client_visible` (default `false`) lets the caller make the document visible in the client portal. It is accepted in the `POST /api/v1/documents` JSON body, as a multipart form field on `POST /api/v1/tickets/{id}/documents` (the strings `true`/`false`; absent or empty means `false`), and on the `attach_file` MCP tool.
+
+- Only `ticket`, `project_task`, and `client` targets support `true`; no client portal page shows contact or asset documents, so `true` on a `contact` or `asset` target returns `400`.
+- `true` also requires `document:update`, the same rule the UI's visibility toggle applies, in addition to `document:create` and the target's update permission. Without it the request returns `403`.
+- A non-boolean value returns `400` (`AttachFileInputError` in MCP).
+- Both checks run in the shared `attachDocument` core before the upload to storage, so a refused request leaves no storage object.
+- A comment-attachment draft on the ticket multipart route is always client-visible; an explicit `false` does not override it.
+- The created document in the response carries the resulting `is_client_visible`.
 
 **Size limits:** every file is held to the default storage provider's per-file limit (`maxFileSize`, 500 MiB by default; see [file_storage_system.md](../architecture/file_storage_system.md#upload-size-limit)).
 

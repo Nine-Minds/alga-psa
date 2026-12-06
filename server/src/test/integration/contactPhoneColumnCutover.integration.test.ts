@@ -4,6 +4,8 @@ import { knex as createKnex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { createUser } from '../../../test-utils/testDataFactory';
+import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { ContactService } from '../../lib/api/services/ContactService';
 
 const migration = require('../../../migrations/20260309183000_drop_contacts_phone_number_column.cjs');
@@ -62,6 +64,13 @@ async function createTenant(db: Knex, tenantId: string) {
   });
 }
 
+/** A real internal user holding `contact:create`, as the REST route requires before the service's create command. */
+async function createContactCreator(db: Knex, tenantId: string): Promise<string> {
+  const userId = await createUser(db, tenantId, { user_type: 'internal' });
+  await grantUserPermissions(db, tenantId, userId, [{ resource: 'contact', action: 'create' }]);
+  return userId;
+}
+
 async function createClient(db: Knex, tenantId: string, clientId: string) {
   await db('clients').insert({
     tenant: tenantId,
@@ -113,6 +122,7 @@ describe.sequential('contact phone column cutover integration', () => {
 
     await createTenant(db, tenantId);
     await createClient(db, tenantId, clientId);
+    const creatorId = await createContactCreator(db, tenantId);
 
     const created = await service.create({
       full_name: 'Cutover Contact',
@@ -127,7 +137,7 @@ describe.sequential('contact phone column cutover integration', () => {
       role: 'Manager',
     }, {
       tenant: tenantId,
-      userId: 'cutover-user',
+      userId: creatorId,
     });
 
     expect(created.default_phone_number).toBe('555-3000');
@@ -151,7 +161,7 @@ describe.sequential('contact phone column cutover integration', () => {
       ],
     } as any, {
       tenant: tenantId,
-      userId: 'cutover-user',
+      userId: creatorId,
     });
 
     expect(updated.full_name).toBe('Cutover Contact Updated');
@@ -160,7 +170,7 @@ describe.sequential('contact phone column cutover integration', () => {
 
     const loaded = await service.getById(created.contact_name_id, {
       tenant: tenantId,
-      userId: 'cutover-user',
+      userId: creatorId,
     });
 
     expect(loaded).not.toBeNull();
@@ -180,6 +190,7 @@ describe.sequential('contact phone column cutover integration', () => {
 
     await createTenant(db, tenantId);
     await createClient(db, tenantId, clientId);
+    const creatorId = await createContactCreator(db, tenantId);
 
     await migration.up(adminDb);
     expect(await hasPhoneNumberColumn(adminDb)).toBe(false);
@@ -196,14 +207,14 @@ describe.sequential('contact phone column cutover integration', () => {
       }],
     }, {
       tenant: tenantId,
-      userId: 'migration-user',
+      userId: creatorId,
     });
 
     expect(created.default_phone_number).toBe('555-4000');
 
     const loaded = await service.getById(created.contact_name_id, {
       tenant: tenantId,
-      userId: 'migration-user',
+      userId: creatorId,
     });
     expect(loaded?.default_phone_number).toBe('555-4000');
 

@@ -1,5 +1,6 @@
 'use server';
 
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { withAuth, hasPermission } from '@alga-psa/auth';
@@ -219,7 +220,19 @@ export const getEmailLogs = withAuth(
 
       if (filters.ticketNumber) {
         const pattern = `%${filters.ticketNumber.trim()}%`;
-        baseQuery = baseQuery.whereRaw('t.ticket_number::text ILIKE ?', [pattern]);
+        const searchOrigins = await canSearchTicketOrigins(trx, tenant, user);
+        baseQuery = baseQuery.where((builder) => {
+          builder.whereRaw('t.ticket_number::text ILIKE ?', [pattern]);
+          if (searchOrigins) builder.orWhereExists(
+            db.table('external_entity_links as origin')
+              .select('origin.link_id')
+              .whereRaw('origin.tenant = t.tenant')
+              .whereRaw('origin.entity_id = t.ticket_id')
+              .whereRaw('origin.ticket_id = t.ticket_id')
+              .where({ 'origin.entity_type': 'ticket', 'origin.relationship': 'origin', 'origin.portal_visible': true })
+              .whereILike('origin.external_id', pattern)
+          );
+        });
       }
 
       const totalRow = await baseQuery

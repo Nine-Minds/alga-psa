@@ -1,0 +1,45 @@
+{
+  "@odata.context": "https://api.mspmanager.com/odata/$metadata#AssetsView",
+  "value": [
+    {
+      "AssetId": "d1111111-1111-4111-8111-111111111111",
+      "AssetClassId": "f0000000-0000-4000-8000-000000000001",
+      "AssetClassName": "Workstation",
+      "AssetName": "DENTAL-FRONT-01",
+      "CustomerId": "11111111-1111-4111-8111-111111111111",
+      "CustomerName": "Northwind Example Dental",
+      "LocationId": "a1111111-1111-4111-8111-111111111111",
+      "LocationName": "Main Surgery",
+      "SerialNumber": "SN-EX-0001",
+      "Manufacturer": "ExampleCorp",
+      "ModelNumber": "EX-7000",
+      "PurchaseDate": "2023-02-14T00:00:00Z",
+      "WarrantyExpiryDate": "2026-02-14T00:00:00Z",
+      "IpAddress": "10.10.0.21",
+      "MacAddress": "00:00:5E:00:53:01",
+      "OperatingSystem": "Example OS 11",
+      "Cpu": "ExampleCorp X4 2.6GHz",
+      "RamMb": 16384
+    },
+    {
+      "AssetId": "d2222222-2222-4222-8222-222222222222",
+      "AssetClassId": "f0000000-0000-4000-8000-000000000002",
+      "AssetClassName": "Firewall",
+      "AssetName": "DEPOT-EDGE-FW",
+      "CustomerId": "22222222-2222-4222-8222-222222222222",
+      "CustomerName": "Riverbend Example Logistics",
+      "LocationId": "a2222222-2222-4222-8222-222222222222",
+      "LocationName": "Depot",
+      "SerialNumber": "SN-EX-0002",
+      "Manufacturer": "ExampleNet",
+      "ModelNumber": "FW-120",
+      "PurchaseDate": "2024-06-30T00:00:00-04:00",
+      "WarrantyExpiryDate": null,
+      "IpAddress": "10.20.0.1",
+      "MacAddress": "00:00:5E:00:53:02",
+      "OperatingSystem": "ExampleNet OS 4.2",
+      "Cpu": null,
+      "RamMb": 4096
+    }
+  ]
+}

@@ -100,7 +100,7 @@ describeDb('revoking and converting seat technicians', { shuffle: false }, () =>
   };
 
   beforeAll(async () => {
-    db = await createTestDbConnection({ databaseName: 's10_seat_revoke_convert_test' });
+    db = await createTestDbConnection({ databaseName: process.env.TEST_DB_NAME || 's10_seat_revoke_convert_test' });
   }, 300_000);
   afterAll(async () => { await db?.destroy(); });
 
@@ -110,7 +110,8 @@ describeDb('revoking and converting seat technicians', { shuffle: false }, () =>
 
   // F022
   it('revokes an active seat: deactivates, strips the role and sessions, frees the seat', async () => {
-    const sponsor = await sponsorWithPool();
+    // The pool holds only the arrangement's seat, so the full arrangement has nothing to draw on.
+    const sponsor = await sponsorWithPool(0, 1);
     const arrangement = await arrange(sponsor, 1);
     const tech = await technician(sponsor, arrangement.arrangement_id);
     await signIn(sponsor, tech.user_id);

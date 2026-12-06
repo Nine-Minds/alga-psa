@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import type { IDocument } from '@alga-psa/types';
 import { Upload, X, FileUp, Check, AlertCircle, Ban, RotateCcw } from 'lucide-react';
@@ -15,6 +15,7 @@ import { formatBytes } from '@alga-psa/core/formatters';
 import { Progress } from '@alga-psa/ui/components/Progress';
 import { useDocumentUploads, type UploadItem, type UploadOutcome } from '../hooks/useDocumentUploads';
 import type { UploadTarget } from '../lib/uploadSessionClient';
+import { getDocumentAssociationEntityTypes } from '../actions/documentActions';
 
 /** Terminal counts for one bulk upload batch, passed to `onAllUploadsComplete`. */
 export interface DocumentUploadBatchSummary {
@@ -79,6 +80,23 @@ export default function DocumentUpload({
     const [selectedEntityId, setSelectedEntityId] = useState<string>('');
     const [selectedEntityLabel, setSelectedEntityLabel] = useState<string | undefined>();
     const canSelectAssociation = !entityId && !entityType;
+    // The types the viewer may attach a document to; none are offered until the server answers.
+    const [permittedEntityTypes, setPermittedEntityTypes] = useState<string[] | null>(null);
+    useEffect(() => {
+        if (!canSelectAssociation) return;
+        let cancelled = false;
+        getDocumentAssociationEntityTypes('create')
+            .then((types) => { if (!cancelled) setPermittedEntityTypes(types); })
+            .catch((loadError) => {
+                console.error('[DocumentUpload] Failed to load association entity types:', loadError);
+                if (!cancelled) setPermittedEntityTypes([]);
+            });
+        return () => { cancelled = true; };
+    }, [canSelectAssociation]);
+    const uploadEntityTypes = useMemo(() => {
+        const permitted = new Set(permittedEntityTypes ?? []);
+        return UPLOAD_ASSOCIATION_ENTITY_TYPES.filter((type) => permitted.has(type));
+    }, [permittedEntityTypes]);
     // Any in-flight work (file processing or the parent refresh that follows)
     // keeps selection controls disabled.
     const isBusy = isUploading || isFinalizing;
@@ -356,7 +374,7 @@ export default function DocumentUpload({
                             entityType={selectedEntityType}
                             entityId={selectedEntityId}
                             selectedEntityLabel={selectedEntityLabel}
-                            allowedEntityTypes={UPLOAD_ASSOCIATION_ENTITY_TYPES}
+                            allowedEntityTypes={uploadEntityTypes}
                             noEntityTypeLabel={t('documents.uploadSection.noAssociation', 'No association')}
                             entityTypeLabel={t('documents.uploadSection.associatedEntityTypeLabel', 'Associate With')}
                             disabled={isBusy}

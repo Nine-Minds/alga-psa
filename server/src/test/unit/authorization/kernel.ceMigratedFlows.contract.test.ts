@@ -8,13 +8,11 @@ const readSource = (relativePath: string) =>
   readFileSync(path.resolve(repoRoot, relativePath), 'utf8');
 
 describe('CE migrated flow kernel contracts', () => {
-  it('T028: selected migrated ticket/document/time/project/asset/billing paths use shared builtin kernel entry points', () => {
+  it('T028: selected migrated ticket/document/time/asset/billing paths use shared builtin kernel entry points', () => {
     const ticketSource = readSource('packages/tickets/src/actions/ticketActions.ts');
     const documentSource = readSource('packages/documents/src/actions/documentActions.ts');
     const documentAuthorizationSource = readSource('shared/lib/documentAuthorization.ts');
     const timeSource = readSource('packages/scheduling/src/actions/timeEntryDelegationAuth.ts');
-    const projectSource = readSource('packages/projects/src/actions/projectActions.ts');
-    const projectAuthorizationSource = readSource('packages/authorization/src/projectReadAuthorization.ts');
     const assetSource = readSource('packages/assets/src/actions/assetActions.ts');
     const billingSource = readSource('packages/billing/src/actions/quoteActions.ts');
 
@@ -31,12 +29,8 @@ describe('CE migrated flow kernel contracts', () => {
     expect(timeSource).toContain('createAuthorizationKernel({');
     expect(timeSource).toContain('assertCanActOnBehalf(');
 
-    // Project read authorization is shared by project, task, staging and export
-    // actions, so the kernel lives one layer below the action as well.
-    expect(projectSource).toContain("from '../lib/projectReadAuthorization'");
-    expect(projectSource).toContain('createProjectReadAuthorizer(');
-    expect(projectAuthorizationSource).toContain('BuiltinAuthorizationKernelProvider');
-    expect(projectAuthorizationSource).toContain('createAuthorizationKernel({');
+    // Project guards are exercised through the real kernel in
+    // packages/projects/src/lib/projectReadAuthorization.subjectScope.test.ts.
 
     expect(assetSource).toContain('BuiltinAuthorizationKernelProvider');
     expect(assetSource).toContain('createAuthorizationKernel({');

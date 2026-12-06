@@ -1,5 +1,7 @@
 'use server';
 
+import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
+
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -14,6 +16,7 @@ import {
 import {
   actionError,
   permissionError,
+  getActionErrorMessageKey,
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
@@ -62,7 +65,7 @@ class DraftRecalculationError extends Error {
  */
 function toActionError(error: unknown): UnitPricingActionError {
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-    return permissionError(error.message);
+    return permissionError(error.message, getActionErrorMessageKey(error));
   }
   const dbError = error as { code?: string };
   if (dbError?.code === '22P02') {
@@ -155,6 +158,7 @@ async function scheduleRecurringUnitPricingRevisionImpl(
       return actionError('The selected item is not a recurring product or unit-priced service on this contract line.');
     }
     const result = await knex.transaction(async (trx) => {
+      await assertContractLineClientScope(trx, tenant, user, input.contract_line_id);
       const scheduled = await scheduleRecurringUnitRevisionInTransaction({
         trx,
         tenant,

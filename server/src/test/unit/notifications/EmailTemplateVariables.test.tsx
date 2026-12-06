@@ -262,6 +262,7 @@ describe('ticket detail variable insertion', () => {
     expect(tokenForPath('ticket.title')).toBe('{{ticket.title}}');
     expect(tokenForPath('ticket.timeEntries[].date')).toBe('{{this.date}}');
     expect(tokenForPath('ticket.description')).toBe('{{{ticket.description}}}');
+    expect(tokenForPath('ticket.descriptionHtml')).toBe('{{{ticket.descriptionHtml}}}');
     expect(tokenForPath('credits.items')).toBe('{{credits.items}}');
   });
 });

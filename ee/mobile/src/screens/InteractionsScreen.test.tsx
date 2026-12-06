@@ -30,7 +30,8 @@ vi.mock("../ui/ThemeContext", async () => {
 vi.mock("../auth/AuthContext", () => ({ useAuth: () => authValue }));
 vi.mock("../config/appConfig", () => ({ getAppConfig: () => ({ ok: true, env: "dev", baseUrl: "https://algapsa.com" }) }));
 vi.mock("../api", () => ({ createApiClient: () => ({ request: vi.fn() }) }));
-vi.mock("../api/interactions", () => ({
+vi.mock("../api/interactions", async (importOriginal) => ({
+  pickableInteractionTypes: (await importOriginal<typeof import("../api/interactions")>()).pickableInteractionTypes,
   listInteractions: (...args: unknown[]) => listInteractionsMock(...args),
   listInteractionTypes: (...args: unknown[]) => listTypesMock(...args),
   listInteractionStatuses: (...args: unknown[]) => listStatusesMock(...args),

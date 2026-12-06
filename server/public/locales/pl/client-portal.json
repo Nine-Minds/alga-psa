@@ -225,7 +225,11 @@
       "emailPlaceholder": "Wpisz swój e-mail",
       "sendResetButton": "Wyślij link do resetu",
       "backToLogin": "← Wróć do logowania",
-      "resetLinkSent": "Jeśli konto istnieje, wysłano link do resetu hasła."
+      "resetLinkSent": "Jeśli konto istnieje, wysłano link do resetu hasła.",
+      "rateLimited_one": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minutę i spróbuj ponownie.",
+      "rateLimited_few": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie.",
+      "rateLimited_many": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minut i spróbuj ponownie.",
+      "rateLimited_other": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie."
     },
     "resetPassword": "Zresetuj hasło",
     "backToSignIn": "Wróć do logowania",
@@ -297,6 +301,7 @@
         "contactNotFound": "Nie znaleziono kontaktu.",
         "contactMissingEmail": "Kontakt nie ma adresu e-mail.",
         "contactInvalidEmail": "Kontakt ma nieprawidłowy adres e-mail.",
+        "contactInactive": "Ten kontakt nie jest już aktywny. Skontaktuj się z dostawcą usług.",
         "userExistsForContact": "Konto użytkownika już istnieje dla tego kontaktu.",
         "portalUserAlreadyExists": "Konto dla tego adresu e-mail już istnieje. Zaloguj się lub zresetuj hasło na stronie logowania.",
         "noDefaultClient": "Nie skonfigurowano domyślnego klienta dla tej organizacji.",
@@ -306,7 +311,9 @@
         "invitationNotFound": "Nie znaleziono zaproszenia.",
         "revokeFailed": "Nie udało się cofnąć zaproszenia. Spróbuj ponownie.",
         "batchLimitExceeded": "Zbyt wiele kontaktów w jednym żądaniu. Zaproś mniej kontaktów naraz.",
-        "noTargetsSelected": "Wybierz co najmniej jeden kontakt do zaproszenia."
+        "noTargetsSelected": "Wybierz co najmniej jeden kontakt do zaproszenia.",
+        "invitationStateMismatch": "To zaproszenie nie jest już ważne. Poproś dostawcę usług o nowe.",
+        "rateLimited": "Zbyt wiele prób. Odczekaj kilka minut i spróbuj ponownie."
       }
     },
     "features": {
@@ -351,6 +358,10 @@
       "submitting": "Wysyłanie...",
       "invalidEmail": "Wpisz prawidłowy adres e-mail",
       "linksSent": "Sprawdź swoją skrzynkę, aby znaleźć linki logowania",
+      "rateLimited_one": "Zbyt wiele żądań dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minutę i spróbuj ponownie.",
+      "rateLimited_few": "Zbyt wiele żądań dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie.",
+      "rateLimited_many": "Zbyt wiele żądań dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minut i spróbuj ponownie.",
+      "rateLimited_other": "Zbyt wiele żądań dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie.",
       "sent": {
         "title": "Sprawdź swoją skrzynkę",
         "description": "Jeśli konto z tym adresem e-mail istnieje, wysłaliśmy Ci linki logowania do każdej organizacji, do której masz dostęp.",

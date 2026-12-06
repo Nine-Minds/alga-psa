@@ -2590,12 +2590,14 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "true",
       "· {{count}} item",
       "Markdown",
       "Offline",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
       "RMA {{id}}",
+      "{{width}} × {{height}} mm",
       "AI",
       "API",
       "CSV",
@@ -2749,7 +2751,10 @@
       "Layout",
       "MacBook Air 13\"",
       "Dell Latitude 5450",
-      "Lenovo ThinkPad T14"
+      "Lenovo ThinkPad T14",
+      "Xcitium",
+      "{{devices}}; {{contacts}}.",
+      "Online"
     ],
     "caseInsensitive": [
       "api",

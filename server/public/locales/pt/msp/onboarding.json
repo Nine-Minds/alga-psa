@@ -334,7 +334,8 @@
     },
     "address": {
       "title": "Endereço da empresa",
-      "description": "Preenchido com os seus dados de faturação — reveja e corrija se necessário. Este endereço aparece nas suas faturas e orçamentos.",
+      "description": "Este endereço aparece nas suas faturas e orçamentos.",
+      "prefilledFromBilling": "Alguns destes valores foram preenchidos com os seus dados de faturação. Reveja-os.",
       "fields": {
         "addressLine1": {
           "label": "Endereço linha 1",
@@ -589,6 +590,7 @@
         "empty": "Este quadro já tem todas as categorias padrão."
       },
       "errors": {
+        "import": "Não foi possível importar as categorias. Tente novamente.",
         "missingParents": "Não é possível importar subcategorias sem suas categorias principais. Selecione também: {{parents}}",
         "duplicate": "A categoria já existe neste fórum",
         "create": "Falha ao criar categoria. Por favor, tente novamente.",

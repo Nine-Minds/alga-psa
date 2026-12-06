@@ -319,6 +319,7 @@ describe('search actions', () => {
       knex,
       expect.any(Object),
       { mode: 'scoped', clientIds: ['client-1'] },
+      expect.anything(),
     );
     expect(mocks.runSearchQuery).toHaveBeenCalledWith(expect.objectContaining({ acl }));
     expect(mocks.verifyResultVisibility).toHaveBeenCalledWith(knex, acl, hits);

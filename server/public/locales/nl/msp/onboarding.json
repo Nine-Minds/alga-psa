@@ -334,7 +334,8 @@
     },
     "address": {
       "title": "Bedrijfsadres",
-      "description": "Vooraf ingevuld op basis van uw factuurgegevens — controleer en corrigeer indien nodig. Dit adres verschijnt op uw facturen en offertes.",
+      "description": "Dit adres verschijnt op uw facturen en offertes.",
+      "prefilledFromBilling": "Een deel van deze waarden is ingevuld op basis van uw factuurgegevens. Controleer ze.",
       "fields": {
         "addressLine1": {
           "label": "Adresregel 1",
@@ -589,6 +590,7 @@
         "empty": "Dit bord heeft al alle standaardcategorieën."
       },
       "errors": {
+        "import": "Categorieën konden niet worden geïmporteerd. Probeer het opnieuw.",
         "missingParents": "Subcategorieën kunnen niet worden geïmporteerd zonder hun bovenliggende categorieën. Selecteer ook: {{parents}}",
         "duplicate": "Categorie bestaat al in dit bord",
         "create": "Categorie aanmaken mislukt. Probeer het opnieuw.",

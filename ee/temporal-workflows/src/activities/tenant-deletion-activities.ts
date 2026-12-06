@@ -136,6 +136,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'project_task_comments',
   'project_materials',
   'ticket_materials',
+  'ticket_fixed_fee_services',
   'project_template_checklist_items',
   'project_template_dependencies',
   'project_template_task_resources',
@@ -157,6 +158,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'opportunity_commitments',
   'opportunity_steps',
   'opportunity_step_templates',
+  'opportunity_evidence_citations',
   'opportunity_evidence',
   'opportunity_qbr_triggers',
   'opportunity_suggestions',
@@ -183,6 +185,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'hour_blocks',
   'contract_line_block_issuances',
   // Time tracking. Notes are children of time_sheets and must be deleted first.
+  'time_tracking_session_entries',
   'time_tracking_session_segments',
   'time_tracking_sessions',
   'time_entry_suggestion_dismissals',
@@ -202,6 +205,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'ticket_bundle_mirrors',
   'ticket_comment_attachment_challenges',
   'ticket_comment_attachments',
+  'comment_attachment_drafts',
   'ticket_comment_email_deliveries',
   'comment_reactions',
   'vectors',
@@ -267,6 +271,9 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'ticket_watchers',
   'document_fetch_hosts',
   'client_portal_visibility_group_boards',
+  'client_portal_notice_dismissals',
+  'client_portal_notice_targets',
+  'client_portal_notices',
   'import_job_items',
   'import_jobs',
   'migration_record_outcomes',
@@ -275,6 +282,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'migration_identity_mappings',
   'migration_reports',
   'migration_mapping_profiles',
+  'migration_staged_attachments',
   'migration_jobs',
   'job_details',
   'jobs',
@@ -492,8 +500,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'co_managed_provisioning_operations',
   'co_managed_purchase_operations',
   'co_managed_independent_upgrades',
-  'co_managed_upgrade_purchases',
   'portable_workspace_activations',
+  'co_managed_upgrade_purchases',
   'tenant_license_state',
   'co_managed_meeting_creation_operations',
   'co_management_relationship_events',
@@ -512,10 +520,10 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'co_managed_archive_files',
   'co_managed_project_task_references',
   'collaboration_actor_references',
-  'co_managed_participation_evidence',
   'portable_restore_suspensions',
   'portable_workspace_restores',
   'portable_workspace_restore_uploads',
+  'co_managed_participation_evidence',
   // Handoffs FK to ticket work, which FKs to relationships: children first. References and
   // receipts reference the client/board/relationship rows deleted later.
   'co_management_ticket_handoffs',
@@ -528,6 +536,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'co_management_command_receipts',
   // Delivery ledger rows cite tickets/users only by soft id; leaf, before relationships.
   'co_management_deliveries',
+  // Schedule reminder ledger: soft ids only (entry/user), leaf.
+  'schedule_entry_reminder_deliveries',
   'co_management_relationships',
 
   // === LEVEL 3: Mid-level entities ===
@@ -593,6 +603,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'tickets',
   'contact_locations',
   'client_locations',
+  'itil_category_remap',
   'categories',
   'boards',
   'statuses',

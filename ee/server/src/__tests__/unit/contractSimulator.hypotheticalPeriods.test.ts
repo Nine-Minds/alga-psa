@@ -12,6 +12,7 @@ import type {
   ScenarioLine,
   SimulationHorizon,
 } from '@alga-psa/types';
+import { ScenarioChargeSource } from '@ee/lib/billing/simulator/scenarioChargeSource';
 import { compareSimulations } from '@ee/lib/billing/simulator/compareSimulations';
 import {
   aggregateActivityAssumptions,
@@ -730,4 +731,48 @@ describe('historical activity assumptions', () => {
     });
     expect(assumptions['hourly-line:shared-service'].flat).toBe(1);
   });
+});
+
+
+it.each(['weekly', 'bi-weekly'] as const)('assigns client-owned %s service periods to all six invoice windows', (cycle) => {
+  const horizon = { start_date: '2026-11-02T00:00:00Z', period_count: 6 };
+  const schedule = {
+    billing_cycle: cycle,
+    // UTC midnight, the shape the schedule loader normalizes a stored reference
+    // date to; a date-only string parses as LOCAL midnight and is rejected.
+    anchor: { day_of_month: null, month_of_year: null, day_of_week: 1, reference_date: '2026-11-02T00:00:00Z' },
+  };
+  const records = generateLineServicePeriods({
+    line: buildLine({ cadence_owner: 'client', billing_frequency: 'quarterly', billing_timing: 'advance' }),
+    horizon, invoiceSchedule: schedule, contractStartDate: horizon.start_date, scenarioId: 'weekly-client',
+  }).flatMap((stream) => stream.records);
+  const windows = buildInvoicePeriods(horizon, schedule);
+  const assignments = assignServicePeriodsToInvoicePeriods(records, windows);
+  expect(assignments).toHaveLength(6);
+  for (const { periodIndex, record } of assignments) {
+    expect(record.servicePeriod).toMatchObject({
+      start: windows[periodIndex].startDate,
+      end: windows[periodIndex].endDateExclusive,
+    });
+  }
+  expect(windows[0].endDateExclusive).toBe(cycle === 'weekly' ? '2026-11-09' : '2026-11-16');
+});
+
+
+// The period a recurring charge bills is carried as structure, so the screen
+// renders it through its own locale keys; the label is only the locale-less
+// fallback. A count of weeks never reaches presentation as prose.
+it.each([
+  ['weekly', { unit: 'week', count: 1 }, '1 week'],
+  ['bi-weekly', { unit: 'week', count: 2 }, '2 weeks'],
+  ['quarterly', { unit: 'month', count: 3 }, '3 months'],
+])('states the billed period of a %s fixed charge', async (lineCycle, periodQuantity, quantityLabel) => {
+  const source = new ScenarioChargeSource({
+    scenario: { pricing_schedules: [] },
+    line: buildLine({ cadence_owner: 'client', billing_frequency: lineCycle, custom_rate: 90000 }),
+    lineFacts: {}, client: { client_id: 'client-1' }, billingPeriod: {},
+    lineCycle, taxPorts: {},
+  } as any);
+  const charge = await source.fixed({ servicePeriodStartExclusive: '2026-11-02', servicePeriodEndExclusive: '2026-11-09' } as any);
+  expect(charge?.metadata).toMatchObject({ lineCycle, periodQuantity, quantityLabel });
 });

@@ -24,7 +24,7 @@ import {
   UnknownCapabilityError,
   type CapabilityKey,
 } from './capability';
-import { clearCapabilityCache, resetCapabilityRegistry } from '../capability/testing';
+import { clearCapabilityCache, resetCapabilityRegistry, snapshotCapabilityRegistry } from '../capability/testing';
 
 const CAP: CapabilityKey = 'co-managed';
 const FLAG = 'release-v2-0-feature';
@@ -506,5 +506,32 @@ describe('FORCE_CAPABILITIES parser and client/server forced-value parity', () =
     const c = resolveClientCapability({ capability: CAP, bootstrap: {}, publicForceRaw: 'co-managed:on', production: true });
     expect(c).toMatchObject({ enabled: false, resolved: false });
     expect(logger.warn).toHaveBeenCalled();
+  });
+});
+
+describe('snapshotCapabilityRegistry', () => {
+  beforeEach(() => {
+    delete process.env.FORCE_CAPABILITIES;
+    delete process.env.DISABLE_FEATURE_FLAGS;
+    delete process.env.NEXT_PUBLIC_DISABLE_FEATURE_FLAGS;
+    process.env.CAPABILITY_CACHE_TTL_MS = '0';
+    resetCapabilityRegistry();
+  });
+
+  it('puts back the resolvers and flag checker a test registered over, so the next decision is the earlier one', async () => {
+    wire({ flag: false, eligible: null, participating: null });
+    const before = await evaluateCapability(CAP, 't1');
+    expect(before.served).toBe(false);
+
+    const restore = snapshotCapabilityRegistry();
+    wire({ flag: true, eligible: true, participating: ['t1'] });
+    const during = await evaluateCapability(CAP, 't1');
+    expect(during.served).toBe(true);
+
+    restore();
+    expect(capabilityResolverStatus(CAP)).toEqual({ eligibility: 'unregistered', participation: 'unregistered' });
+    const after = await evaluateCapability(CAP, 't1');
+    expect(after.reasons).toEqual(before.reasons);
+    expect(eligibility).toHaveBeenCalledTimes(1);
   });
 });
