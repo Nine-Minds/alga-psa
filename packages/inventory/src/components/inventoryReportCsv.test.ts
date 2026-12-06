@@ -1,17 +1,28 @@
 // @vitest-environment node
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { toCsv } from '@alga-psa/ui/lib/csv';
-import { buildMarginCsv } from './MarginReport';
-import { buildWriteOffsCsv } from './WriteOffsReport';
-import { buildGhostUsageCsv } from './GhostUsageReport';
 import type { MarginReport, WriteOffReportData } from '../actions';
 
 /**
  * The three inventory reports are mounted in the reports hub now, which means its Export CSV button
  * needs a document from each — these are the documents. Money stays in cents and percents stay
  * numbers: a spreadsheet can add those up, where "R 1 234,50" cannot.
+ *
+ * Only the pure builders are exercised, so the action module is stubbed the way
+ * MarginReport.hosted.test.tsx stubs it — importing it for real pulls withAuth, and with it
+ * next-auth's `import "next/server"`, into a package whose test lane does not alias it.
  */
+vi.mock('../actions', () => ({
+  marginReport: vi.fn(),
+  writeOffReport: vi.fn(),
+  getGhostUsageReport: vi.fn(),
+  setGhostUsageDisposition: vi.fn(),
+}));
+
+const { buildMarginCsv } = await import('./MarginReport');
+const { buildWriteOffsCsv } = await import('./WriteOffsReport');
+const { buildGhostUsageCsv } = await import('./GhostUsageReport');
 
 const t = ((key: string, fallback?: string) => fallback ?? key) as never;
 
