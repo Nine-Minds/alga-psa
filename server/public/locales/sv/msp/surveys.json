@@ -181,6 +181,7 @@
       },
       "noTemplates": "Skapa en enkätmall innan du lägger till utlösare.",
       "prioritiesMixed": "De valda tavlorna använder olika prioritetstyper. Alla prioriteter visas.",
+      "statusesScoped": "Endast statusar från de valda tavlorna visas.",
       "errors": {
         "reference": "Det gick inte att läsa in utlösaralternativen. Försök igen."
       }

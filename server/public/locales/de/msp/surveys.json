@@ -181,6 +181,7 @@
       },
       "noTemplates": "Erstellen Sie eine Umfragevorlage, bevor Sie Auslöser hinzufügen.",
       "prioritiesMixed": "Die ausgewählten Boards verwenden unterschiedliche Prioritätstypen. Es werden alle Prioritäten angezeigt.",
+      "statusesScoped": "Es werden nur Status der ausgewählten Boards aufgeführt.",
       "errors": {
         "reference": "Auslöseroptionen konnten nicht geladen werden. Bitte versuchen Sie es erneut."
       }

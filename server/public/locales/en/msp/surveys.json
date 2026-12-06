@@ -181,6 +181,7 @@
       },
       "noTemplates": "Create a survey template before adding triggers.",
       "prioritiesMixed": "Selected boards use different priority types. Showing all priorities.",
+      "statusesScoped": "Only statuses from the selected boards are listed.",
       "errors": {
         "reference": "Unable to load trigger options. Please try again."
       }

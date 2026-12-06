@@ -181,6 +181,7 @@
       },
       "noTemplates": "Maak een enquêtesjabloon voordat u triggers toevoegt.",
       "prioritiesMixed": "De geselecteerde borden gebruiken verschillende prioriteitstypen. Alle prioriteiten worden getoond.",
+      "statusesScoped": "Alleen statussen van de geselecteerde borden worden getoond.",
       "errors": {
         "reference": "Kan triggeropties niet laden. Probeer het opnieuw."
       }

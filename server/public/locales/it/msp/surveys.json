@@ -181,6 +181,7 @@
       },
       "noTemplates": "Crea un modello di sondaggio prima di aggiungere trigger.",
       "prioritiesMixed": "Le bacheche selezionate usano tipi di priorità diversi. Vengono mostrate tutte le priorità.",
+      "statusesScoped": "Vengono elencati solo gli stati delle bacheche selezionate.",
       "errors": {
         "reference": "Impossibile caricare le opzioni del trigger. Riprovi."
       }

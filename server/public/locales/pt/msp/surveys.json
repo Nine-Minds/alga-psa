@@ -181,6 +181,7 @@
       },
       "noTemplates": "Crie um modelo de pesquisa antes de adicionar gatilhos.",
       "prioritiesMixed": "Os painéis selecionados usam diferentes tipos de prioridade. Mostrando todas as prioridades.",
+      "statusesScoped": "Apenas os status dos painéis selecionados são listados.",
       "errors": {
         "reference": "Não foi possível carregar as opções do acionador. Por favor, tente novamente."
       }

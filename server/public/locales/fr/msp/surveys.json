@@ -181,6 +181,7 @@
       },
       "noTemplates": "Créez un modèle d'enquête avant d'ajouter des déclencheurs.",
       "prioritiesMixed": "Les tableaux sélectionnés utilisent des types de priorité différents. Toutes les priorités sont affichées.",
+      "statusesScoped": "Seuls les statuts des tableaux sélectionnés sont proposés.",
       "errors": {
         "reference": "Impossible de charger les options du déclencheur. Veuillez réessayer."
       }

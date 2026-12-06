@@ -181,6 +181,7 @@
       },
       "noTemplates": "Utwórz szablon ankiety przed dodaniem wyzwalaczy.",
       "prioritiesMixed": "Wybrane tablice używają różnych typów priorytetów. Wyświetlane są wszystkie priorytety.",
+      "statusesScoped": "Wyświetlane są tylko statusy wybranych tablic.",
       "errors": {
         "reference": "Nie udało się załadować opcji wyzwalacza. Proszę spróbować ponownie."
       }

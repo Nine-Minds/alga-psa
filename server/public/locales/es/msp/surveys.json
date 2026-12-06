@@ -181,6 +181,7 @@
       },
       "noTemplates": "Cree una plantilla de encuesta antes de agregar activadores.",
       "prioritiesMixed": "Los tableros seleccionados usan tipos de prioridad diferentes. Se muestran todas las prioridades.",
+      "statusesScoped": "Solo se muestran los estados de los tableros seleccionados.",
       "errors": {
         "reference": "No se pudieron cargar las opciones del activador. Inténtelo de nuevo."
       }
