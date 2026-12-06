@@ -4,6 +4,7 @@ import { formatCurrencyFromMinorUnits, isValidEmail } from '@alga-psa/core';
 import { getConnection, tenantDb } from '@alga-psa/db';
 import { createNotificationFromTemplateInternal } from '@alga-psa/notifications/actions';
 import { getEmailNotificationService } from '@alga-psa/notifications';
+import { getTenantDefaultLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { resolveTenantAppBase } from '@alga-psa/tenancy/server';
 import {
   claimDelivery,
@@ -136,6 +137,8 @@ async function loadFacts(
         .first<{ client_name: string | null } | undefined>('client_name')
     : undefined;
 
+  const locale = await getTenantDefaultLocale(tenant, 'internal', db);
+
   return {
     decision,
     quote,
@@ -143,7 +146,7 @@ async function loadFacts(
     displayNumber: displayQuoteNumber(quote),
     quoteTotal: formatCurrencyFromMinorUnits(
       Number(quote.total_amount ?? 0),
-      'en',
+      locale,
       quote.currency_code || 'USD',
     ),
     signerSummary: signerSummaryFor(decision),

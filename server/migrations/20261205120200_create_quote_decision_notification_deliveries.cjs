@@ -31,12 +31,9 @@ exports.up = async function up(knex) {
   await ensureTenantDistribution(knex, 'quote_decision_notification_deliveries');
 };
 
-exports.down = async function down(knex) {
-  if (!(await knex.schema.hasTable('quote_decision_notification_deliveries'))) return;
-  if (await knex('quote_decision_notification_deliveries').first()) {
-    throw new Error('Cannot remove retained quote decision notification deliveries');
-  }
-  await knex.schema.dropTable('quote_decision_notification_deliveries');
-};
-
 exports.config = { transaction: false };
+
+// Forward-only: the release still serving during blue/green may read this table, so a rollback must not drop it.
+exports.down = async function down() {
+  throw new Error('create_quote_decision_notification_deliveries is forward-only; drop the table in a later contract migration');
+};

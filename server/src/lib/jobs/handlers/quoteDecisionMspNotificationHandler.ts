@@ -1,11 +1,10 @@
 import logger from '@alga-psa/core/logger';
 import {
   notifyMspOfQuoteDecision,
-  QUOTE_DECISION_MSP_NOTIFICATION_JOB,
   type QuoteDecisionMspNotificationJobData,
 } from '@alga-psa/billing/services';
 
-export { QUOTE_DECISION_MSP_NOTIFICATION_JOB };
+export const QUOTE_DECISION_MSP_NOTIFICATION_JOB = 'quote-decision-msp-notification';
 export type { QuoteDecisionMspNotificationJobData };
 
 /**
