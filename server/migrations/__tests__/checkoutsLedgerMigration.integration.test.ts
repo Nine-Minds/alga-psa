@@ -209,6 +209,11 @@ describe('checkouts ledger migration (T001)', () => {
   });
 
   it('does not block deleting a client that owns backfilled checkouts (matches main)', async () => {
+    // Order-independent: build the ledger here (a no-op if already built) and
+    // restore the deleted client at the end.
+    await migration.up(db);
+    const before = await counts();
+
     // An earlier draft added the key with no delete rule; a re-run replaces it.
     await db.raw('ALTER TABLE checkouts DROP CONSTRAINT checkouts_client_fk');
     await db.raw(
@@ -226,5 +231,10 @@ describe('checkouts ledger migration (T001)', () => {
     await db('tenant_companies').where({ tenant, client_id: mspClientId }).delete();
     await db('clients').where({ tenant, client_id: mspClientId }).delete();
     expect(await db('checkouts').where({ tenant, client_id: mspClientId })).toHaveLength(0);
+
+    await db('clients').insert({ tenant, client_id: mspClientId, client_name: 'MSP Own Client' });
+    await db('tenant_companies').insert({ tenant, client_id: mspClientId, is_default: true });
+    await migration.up(db);
+    expect(await counts()).toEqual(before);
   });
 });
