@@ -12,11 +12,19 @@ import type { PreloadedNamespaceResources } from '@alga-psa/ui/lib/i18n/client';
  * network round-trips — the client seeds i18next from these resources.
  *
  * Namespaces are resolved from the middleware-stamped `x-pathname` header, so
- * the shared MSP layout preloads exactly what the concrete page needs.
+ * the shared MSP layout preloads exactly what the concrete page needs — unless
+ * the caller names them, which a page outside the MSP shell does (the public
+ * survey respond page mounts its own provider and wants its two namespaces,
+ * not the shell's).
  */
 export async function preloadLocaleResources(
   locale: string,
+  namespaces?: readonly string[],
 ): Promise<PreloadedNamespaceResources> {
+  if (namespaces) {
+    return readNamespaces(locale, Array.from(new Set(namespaces)));
+  }
+
   let pathname = '/';
   try {
     const headerList = await headers();
@@ -41,7 +49,16 @@ export async function preloadLocaleResources(
     'features/projects',
     'features/documents',
   ];
-  const namespaces = Array.from(new Set([...SHELL_NAMESPACES, ...getNamespacesForRoute(pathname)]));
+  return readNamespaces(
+    locale,
+    Array.from(new Set([...SHELL_NAMESPACES, ...getNamespacesForRoute(pathname)])),
+  );
+}
+
+async function readNamespaces(
+  locale: string,
+  namespaces: string[],
+): Promise<PreloadedNamespaceResources> {
   const localesDir = path.join(process.cwd(), 'public', 'locales', locale);
 
   const entries = await Promise.all(

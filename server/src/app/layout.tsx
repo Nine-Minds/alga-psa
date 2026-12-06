@@ -26,6 +26,7 @@ import { ClientUIStateProvider } from '@alga-psa/ui/ui-reflection/ClientUIStateP
 import { getServerLocale, getServerTranslation, registerServerLocaleResolver } from "@alga-psa/ui/lib/i18n/serverOnly";
 import { getHierarchicalLocaleAction } from '@alga-psa/tenancy/actions/locale-actions/getHierarchicalLocale';
 import { registerPublicQuoteRouteLocale } from '@/lib/quote/publicQuoteRouteLocale';
+import { registerSurveyRespondRouteLocale } from '@/lib/surveys/surveyRespondRouteLocale';
 import { cookies, headers } from 'next/headers.js';
 import { generateBrandingStyles } from "@alga-psa/tenancy";
 import { resolveDeploymentCapabilities } from '@/lib/deployment/deploymentProfile';
@@ -74,6 +75,7 @@ export const dynamic = 'force-dynamic';
 registerServerLocaleResolver(() => getHierarchicalLocaleAction());
 // Token-addressed routes speak their recipient's language, not the session's.
 registerPublicQuoteRouteLocale();
+registerSurveyRespondRouteLocale();
 
 export async function generateMetadata(): Promise<Metadata> {
   const headersList = await headers();

@@ -23,6 +23,8 @@ import {
 import { localizeActionError } from '@alga-psa/auth';
 import { isNegativeRating, negativeRatingThreshold } from '../lib/negativeRating';
 import { resolveSubmittedSurveyAnswers } from '../lib/surveyAnswers';
+import { resolveSurveyRecipientLocale } from '../lib/surveyRecipientLocale';
+import type { SupportedLocale } from '@alga-psa/core/i18n/config';
 
 const SURVEY_INVITATIONS_TABLE = 'survey_invitations';
 const SURVEY_RESPONSES_TABLE = 'survey_responses';
@@ -67,6 +69,11 @@ export type SurveyInvitationView = {
   form: SurveyInvitationDetails['form'];
   /** What the survey is about, for the author's own placeholders. */
   subject: SurveyInvitationDetails['subject'];
+  /**
+   * The language the invitation was written in, so the page the email links to
+   * speaks it too — chrome, score labels and refusals alike.
+   */
+  recipientLocale: SupportedLocale;
 };
 
 type ResponseRow = {
@@ -211,6 +218,11 @@ export async function getSurveyInvitationForToken(token: string): Promise<Survey
     template: invitation.template,
     form: invitation.form,
     subject: invitation.subject,
+    // The reader is the contact the token was issued to, not whoever holds the
+    // device: the page answers in the language the email was written in.
+    recipientLocale: await resolveSurveyRecipientLocale(tenant, {
+      clientId: invitation.clientId,
+    }),
   };
 }
 

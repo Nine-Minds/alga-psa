@@ -18,7 +18,7 @@ import { TenantEmailService } from '@alga-psa/email';
 import { AUTO_GENERATED_MAIL_HEADERS } from '@shared/lib/email/automatedMessage';
 import { isValidEmail } from '@alga-psa/core';
 import { LanguageAwareTemplateProcessor } from '@alga-psa/email';
-import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
+import { resolveSurveyRecipientLocale } from '@alga-psa/surveys/lib/surveyRecipientLocale';
 import { publishWorkflowEvent } from '../lib/eventBus/publishers';
 import {
   buildSurveyReminderSentPayload,
@@ -223,14 +223,15 @@ export async function sendSurveyInvitation(params: SendSurveyInvitationParams): 
     const technicianName = formatFullName(subject.technician_first_name, subject.technician_last_name);
     const tenantDisplayName = tenant?.client_name || tenant?.name || 'Your Team';
     // Resolve contact locale when caller didn't pass one — surveys always go to
-    // client-portal contacts, so the full hierarchy (user preference → client
-    // default → client portal default → tenant default → 'en') applies.
+    // client-portal contacts, so the client-portal hierarchy (client default →
+    // client portal default → tenant default → 'en') applies. The shared rule,
+    // off the invitation's own client, so the respond page the email links to
+    // lands on the very same language.
     const locale = params.locale
       ?? (contact.email
-        ? await resolveEmailLocale(params.tenantId, {
+        ? await resolveSurveyRecipientLocale(params.tenantId, {
             email: contact.email,
-            userType: 'client',
-            clientId: subject.client_id ?? undefined,
+            clientId: invitation.client_id,
           })
         : undefined);
     // Date only, in the tenant's own zone when one is configured: a timestamp

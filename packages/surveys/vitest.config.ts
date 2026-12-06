@@ -12,6 +12,10 @@ export default defineConfig({
       { find: /^@alga-psa\/forms$/, replacement: path.resolve(__dirname, '../forms/src/index.ts') },
       { find: /^@alga-psa\/forms\/(.*)$/, replacement: path.resolve(__dirname, '../forms/src/$1') },
       { find: /^@alga-psa\/core\/calendarDate$/, replacement: path.resolve(__dirname, '../core/src/lib/calendarDate.ts') },
+      { find: /^@alga-psa\/core\/i18n\/config$/, replacement: path.resolve(__dirname, '../core/src/lib/i18n/config.ts') },
+      // Deep specifiers the exports map does not publish either (the app resolves
+      // them through tsconfig paths / webpack aliases).
+      { find: /^@alga-psa\/notifications\/(.*)$/, replacement: path.resolve(__dirname, '../notifications/src/$1') },
     ],
   },
   test: {
