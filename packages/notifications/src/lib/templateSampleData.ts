@@ -1,4 +1,7 @@
-import { getFlatTemplateExampleData } from "./templateVariables";
+import {
+  getFalseSampleConditions,
+  getFlatTemplateExampleData,
+} from "./templateVariables";
 
 /** Get registry-backed sample data for a system email template. */
 export function getTemplateSampleData(
@@ -81,6 +84,27 @@ export function expandEachBlocksForPreview(
         },
       ),
   );
+}
+
+/**
+ * The `{{#if}}` answer a preview owes a template that branches on a flag.
+ *
+ * Handlebars tests the value, so a boolean the registry documents as `false`
+ * belongs in the else branch: the survey email's compact ten-point rating row
+ * is a different layout from its three/five-point row, and a preview that
+ * always takes the first branch shows a row no five-point tenant will ever
+ * receive. Pass `sampleData` where only fillable blocks may appear (test mail);
+ * leave it out where every optional block should be on show (the editor).
+ */
+export function previewConditionPredicate(
+  templateName: string,
+  sampleData?: Record<string, string>,
+): (condition: string) => boolean {
+  const falseConditions = getFalseSampleConditions(templateName);
+  return (condition) => {
+    if (falseConditions.has(condition)) return false;
+    return sampleData ? Object.hasOwn(sampleData, condition) : true;
+  };
 }
 
 /** Expand innermost conditionals first so nested preview blocks keep their surrounding content. */

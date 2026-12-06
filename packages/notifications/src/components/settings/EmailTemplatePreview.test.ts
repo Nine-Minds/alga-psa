@@ -7,7 +7,7 @@ import Handlebars from 'handlebars';
 import { replaceTemplateVariables } from './EmailTemplatePreview';
 import { getTemplateVariableToken } from './TemplateVariableReference';
 import { annotateHtmlSource } from './emailTemplateSourceMap';
-import { expandEachBlocksForPreview, expandIfBlocksForPreview, getSampleDataForPreview, replaceTemplateSampleVariables } from '../../lib/templateSampleData';
+import { expandEachBlocksForPreview, expandIfBlocksForPreview, getSampleDataForPreview, previewConditionPredicate, replaceTemplateSampleVariables } from '../../lib/templateSampleData';
 import { getNestedTemplateExampleData, templateVariableRegistry } from '../../lib/templateVariables';
 
 const require = createRequire(import.meta.url);
@@ -162,6 +162,30 @@ describe('replaceTemplateVariables #each handling', () => {
     expect(expandIfBlocksForPreview(expanded, () => true))
       .toBe('<ul><li>{{ticket.materials[].name}} {{ticket.materials[].name}} {{ticket.title}} Yes</li></ul>');
     expect(expandIfBlocksForPreview('{{#if missing}}Yes{{else}}No{{/if}}', () => false)).toBe('No');
+  });
+
+  it('previews the survey rating row its five-point sample row describes', () => {
+    for (const [templateName, file] of [
+      ['SURVEY_TICKET_CLOSED', 'surveys/surveyTicketClosed.cjs'],
+      ['SURVEY_PROJECT_CLOSED', 'surveys/surveyProjectClosed.cjs'],
+    ] as const) {
+      const { subject, html } = loadTemplate(file);
+      const data = getSampleDataForPreview(templateName, html, subject);
+      expect(data.rating_compact, templateName).toBe('false');
+
+      // The editor shows every optional block; the test send only fillable ones.
+      for (const show of [
+        previewConditionPredicate(templateName),
+        previewConditionPredicate(templateName, data),
+      ]) {
+        const rendered = replaceTemplateVariables(html, data, show);
+        expect(rendered, templateName).not.toContain('{{#if');
+        // The roomy tile carries the score's wording; the compact one a bare
+        // number under a legend, which must not appear against a 5-point row.
+        expect(rendered, templateName).toContain(data['rating_options[].label']);
+        expect(rendered, templateName).not.toContain(`1 = ${data.rating_low_label}`);
+      }
+    }
   });
 
   it('renders the same array values and conditional branches for HTML and text test mail', () => {
