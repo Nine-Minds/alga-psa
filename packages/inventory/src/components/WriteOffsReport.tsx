@@ -20,6 +20,7 @@ import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { writeOffReport, type WriteOffReportData, type WriteOffRow, type WriteOffByUser } from '../actions';
+import { isReportAccessRefusal } from '@alga-psa/reporting/catalog/reportRefusal';
 import InventoryReportNoAccess from './InventoryReportNoAccess';
 
 /**
@@ -128,11 +129,17 @@ export function WriteOffsReport({
     setLoading(true);
     try {
       const result = await writeOffReport({ from: from || null, to: to || null });
-      // The report catalog refuses by returning its sentence, so a viewer who may not see write-offs
-      // reads why, in place of the report, rather than a red toast over an empty screen.
-      if (isActionMessageError(result) || isActionPermissionError(result)) {
+      // A refusal from the report catalog stands in place of the report, with its own sentence, rather
+      // than as a red toast over an empty screen. An ordinary failure — an unparseable window — stays a
+      // toast, so the pickers that caused it are still on screen to correct.
+      if (isReportAccessRefusal(result)) {
         setData(null);
         setNoAccess(getErrorMessage(result));
+        return;
+      }
+      if (isActionMessageError(result) || isActionPermissionError(result)) {
+        setData(null);
+        toast.error(getErrorMessage(result));
         return;
       }
       setNoAccess(null);

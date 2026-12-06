@@ -19,6 +19,7 @@ import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { marginReport, type MarginReport as MarginReportData, type MarginReportRow } from '../actions';
 import { CurrencyFormatProvider, useCurrencyFormat } from './dashboard/shared';
+import { isReportAccessRefusal } from '@alga-psa/reporting/catalog/reportRefusal';
 import InventoryReportNoAccess from './InventoryReportNoAccess';
 
 /**
@@ -195,11 +196,17 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
     setLoading(true);
     try {
       const result = await marginReport({ from: from || undefined, to: to || undefined });
-      // The report catalog refuses by returning its sentence, so a viewer who may not see margin reads
-      // why, in place of the report, rather than a red toast over an empty screen.
-      if (isActionMessageError(result) || isActionPermissionError(result)) {
+      // A refusal from the report catalog stands in place of the report, with its own sentence, rather
+      // than as a red toast over an empty screen. An ordinary failure — an unparseable window — stays a
+      // toast, so the pickers that caused it are still on screen to correct.
+      if (isReportAccessRefusal(result)) {
         setReport(null);
         setNoAccess(getErrorMessage(result));
+        return;
+      }
+      if (isActionMessageError(result) || isActionPermissionError(result)) {
+        setReport(null);
+        toast.error(getErrorMessage(result));
         return;
       }
       setNoAccess(null);

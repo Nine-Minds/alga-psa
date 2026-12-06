@@ -32,6 +32,7 @@ import {
   type GhostRunResult,
   type GhostDisposition,
 } from '../actions';
+import { isReportAccessRefusal } from '@alga-psa/reporting/catalog/reportRefusal';
 import InventoryReportNoAccess from './InventoryReportNoAccess';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
@@ -181,11 +182,16 @@ export function GhostUsageReport({
     setLoading(true);
     try {
       const result = await getGhostUsageReport(filters);
-      // The report catalog refuses by returning its sentence, so a viewer who may not see the funnel
-      // reads why, in place of the report, rather than a red toast over an empty screen.
-      if (isGhostUsageActionError(result)) {
+      // A refusal from the report catalog stands in place of the report, with its own sentence, rather
+      // than as a red toast over an empty screen. An ordinary failure stays a toast, over the filters
+      // that are still on screen to change.
+      if (isReportAccessRefusal(result)) {
         setReport(null);
         setNoAccess(getErrorMessage(result));
+        return;
+      }
+      if (isGhostUsageActionError(result)) {
+        toast.error(getErrorMessage(result));
         return;
       }
       setNoAccess(null);

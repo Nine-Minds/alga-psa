@@ -19,6 +19,7 @@ import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
+import { isReportAccessRefusal } from '@alga-psa/reporting/catalog/reportRefusal';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { getAgreementProfitability, getClientProfitability, getProfitabilitySummary, getTicketProfitability } from '@alga-psa/billing/actions/profitabilityReportActions';
 import type { AgreementProfitabilityRow, ClientProfitabilityRow, ContractLineProfitabilityRow, ProfitabilityMetricFields, ProfitabilitySummary, TicketProfitabilityRow } from '@alga-psa/billing/actions/profitabilityReportActions';
@@ -205,10 +206,11 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
           (result) => isActionMessageError(result) || isActionPermissionError(result)
         );
         if (returnedError) {
-          // A refusal from the report catalog — a plan floor, a permission, a scope the report cannot be
-          // narrowed to — is a boundary, not a fault, so it reads as the catalogued sentence rather than
-          // under a destructive "Error Loading Profitability" banner.
-          if (isActionPermissionError(returnedError)) {
+          // A refusal from the report catalog — a plan floor, a permission, or the client scope this
+          // report cannot be narrowed to — is a boundary, not a fault, so it reads as the catalogued
+          // sentence rather than under a destructive "Error Loading Profitability" banner. Anything
+          // else is a real failure and keeps the alert.
+          if (isReportAccessRefusal(returnedError)) {
             setNoAccess(getErrorMessage(returnedError));
           } else {
             setError(getErrorMessage(returnedError));
