@@ -223,8 +223,12 @@ export const TagManager: React.FC<TagManagerProps> = ({
   };
 
   useEffect(() => {
-    if (existingOnly && !sharedChoices) void loadSeatChoices();
-  }, [existingOnly, entityType, !!sharedChoices]);
+    if (!existingOnly) return;
+    // A seat's picker gating needs its choices up front (as on main). With a screen-scoped catalog that is one
+    // request per screen: load() is a no-op once the catalog is loading or loaded. Same action as loadSeatChoices.
+    if (sharedChoices) sharedChoices.load();
+    else void loadSeatChoices();
+  }, [existingOnly, entityType, !!sharedChoices, sharedChoices?.load]);
 
   const handleAddTag = async (tagText: string) => {
     // Check if tag already exists on this entity
@@ -293,8 +297,11 @@ export const TagManager: React.FC<TagManagerProps> = ({
     if (updatedTags) {
       onTagsChange?.(updatedTags);
       // A seat that removed a definition's last use must still be offered it.
-      if (sharedChoices) sharedChoices.invalidate();
-      else if (existingOnly) void loadSeatChoices();
+      if (sharedChoices) {
+        sharedChoices.invalidate();
+        // invalidate() refetches only a catalog that had been requested; a seat must always have it reloaded.
+        if (existingOnly) sharedChoices.load();
+      } else if (existingOnly) void loadSeatChoices();
     }
   };
 
@@ -427,7 +434,7 @@ export const TagManager: React.FC<TagManagerProps> = ({
   const showPicker = !readOnly
     && (permissions.canAddExisting || permissions.canCreateNew)
     && !showEmptyChoices
-    && (!existingOnly || !!sharedChoices || (choicesLoaded && hasUnappliedChoice));
+    && (!existingOnly || (choicesLoaded && hasUnappliedChoice));
 
   const gapClass = size === 'sm' ? 'gap-0.5' : size === 'lg' ? 'gap-1.5' : 'gap-1';
 
