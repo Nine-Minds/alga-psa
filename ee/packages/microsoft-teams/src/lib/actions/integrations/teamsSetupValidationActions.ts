@@ -409,8 +409,11 @@ export async function validateTeamsBotConnectorImpl(
 
   // Validate what the profile holds right now: the admin typically clicks
   // Validate seconds after editing the profile, and a profile edit evicts
-  // nothing, so a cached read would judge the previous secret.
-  const credentials = await resolveBotCredentials(tenant, { fresh: true });
+  // nothing, so a cached read would judge the previous secret. The wizard step
+  // that calls this runs before Teams is activated — and after a Deactivate —
+  // so the still-`not_configured` install state must not be reported as
+  // missing profile credentials.
+  const credentials = await resolveBotCredentials(tenant, { fresh: true, includeUnconfigured: true });
   if (!credentials) {
     return { status: 'failed', reason: 'not_configured', message: teamsBotCredentialGuidance() };
   }

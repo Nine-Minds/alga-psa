@@ -113,13 +113,28 @@ interface MicrosoftProfileCredentialRow {
   is_archived: boolean | null;
 }
 
+interface ProfileCredentialRead {
+  credentials: ResolvedBotCredentials | null;
+  /**
+   * The install state lets the runtime act with these credentials too, so they
+   * may be shared through the cache. False for a read that only resolved
+   * because the caller asked about a `not_configured` integration.
+   */
+  cacheable: boolean;
+}
+
+const UNRESOLVED_PROFILE_READ: ProfileCredentialRead = { credentials: null, cacheable: false };
+
 /**
  * The database and secret-store modules are loaded only on the profile path.
  * Keeping them out of the module graph means a deployment with the variables
  * set performs no extra module work (NFR1), and the inbound JWT verifier —
  * which imports this module — stays importable wherever the connector is.
  */
-async function readProfileBotCredentials(tenant: string): Promise<ResolvedBotCredentials | null> {
+async function readProfileBotCredentials(
+  tenant: string,
+  includeUnconfigured: boolean
+): Promise<ProfileCredentialRead> {
   const [{ getAdminConnection, tenantDb }, { getSecretProviderInstance }] = await Promise.all([
     import('@alga-psa/db'),
     import('@alga-psa/core/secrets'),
@@ -130,11 +145,18 @@ async function readProfileBotCredentials(tenant: string): Promise<ResolvedBotCre
     .table<TeamsIntegrationCredentialRow>('teams_integrations')
     .first();
 
-  // Anything but `not_configured` is accepted, matching
-  // teamsMicrosoftProviderResolution: setup validation and diagnostics must be
-  // able to check the credentials before the integration is activated.
-  if (!integration || integration.install_status === 'not_configured' || !integration.selected_profile_id) {
-    return null;
+  if (!integration || !integration.selected_profile_id) {
+    return UNRESOLVED_PROFILE_READ;
+  }
+
+  // Runtime readers accept anything but `not_configured`, matching
+  // teamsMicrosoftProviderResolution. An admin-driven check asks about the
+  // profile rather than the install state, so it opts in to that state too:
+  // the guided wizard validates the connector before activation, and a
+  // Deactivate puts the row back to `not_configured` with the profile intact.
+  const cacheable = integration.install_status !== 'not_configured';
+  if (!cacheable && !includeUnconfigured) {
+    return UNRESOLVED_PROFILE_READ;
   }
 
   const profile = await db
@@ -142,23 +164,26 @@ async function readProfileBotCredentials(tenant: string): Promise<ResolvedBotCre
     .where({ profile_id: integration.selected_profile_id })
     .first();
   if (!profile || profile.is_archived) {
-    return null;
+    return UNRESOLVED_PROFILE_READ;
   }
 
   const appId = normalize(profile.client_id);
   const directoryId = normalize(profile.tenant_id);
   const secretRef = normalize(profile.client_secret_ref);
   if (!appId || !directoryId || !secretRef) {
-    return null;
+    return UNRESOLVED_PROFILE_READ;
   }
 
   const secretProvider = await getSecretProviderInstance();
   const password = normalize(await secretProvider.getTenantSecret(tenant, secretRef));
   if (!password) {
-    return null;
+    return UNRESOLVED_PROFILE_READ;
   }
 
-  return { appId, tenantId: directoryId, password, source: 'profile' };
+  return {
+    credentials: { appId, tenantId: directoryId, password, source: 'profile' },
+    cacheable,
+  };
 }
 
 export interface ResolveBotCredentialsOptions {
@@ -170,6 +195,17 @@ export interface ResolveBotCredentialsOptions {
    * holds now, not what an inbound activity cached up to a minute ago.
    */
   fresh?: boolean;
+  /**
+   * Also evaluate the selected profile while the Teams integration row is still
+   * `not_configured`. The guided setup wizard checks the Bot Framework
+   * connector before the admin activates Teams, and Deactivate puts the row
+   * back to `not_configured` without touching the profile, so an admin asking
+   * "are these bot credentials good?" must be answered about the profile and
+   * not about the install state. Senders never pass this, and credentials
+   * resolved under it are never cached, so the runtime still fails closed until
+   * Teams is configured.
+   */
+  includeUnconfigured?: boolean;
 }
 
 /**
@@ -201,9 +237,9 @@ export async function resolveBotCredentials(
     }
   }
 
-  let credentials: ResolvedBotCredentials | null = null;
+  let read: ProfileCredentialRead = UNRESOLVED_PROFILE_READ;
   try {
-    credentials = await readProfileBotCredentials(psaTenant);
+    read = await readProfileBotCredentials(psaTenant, Boolean(options.includeUnconfigured));
   } catch (error) {
     console.warn('[teams-bot] failed to read bot credentials from the selected Microsoft profile', {
       tenant: psaTenant,
@@ -219,16 +255,23 @@ export async function resolveBotCredentials(
   // editing the Microsoft profile, and no profile edit evicts this cache, so
   // caching it would keep the "cannot reply" banner and the diagnostics
   // failure up for another minute after the secret was supplied.
-  if (!credentials) {
+  if (!read.credentials) {
     profileCredentialsCache.delete(psaTenant);
     return null;
   }
 
+  if (!read.cacheable) {
+    // Teams is still `not_configured`: only the admin-facing check asked for
+    // this answer, and the senders must keep failing closed.
+    profileCredentialsCache.delete(psaTenant);
+    return read.credentials;
+  }
+
   profileCredentialsCache.set(psaTenant, {
-    credentials,
+    credentials: read.credentials,
     expiresAt: Date.now() + PROFILE_CACHE_TTL_MS,
   });
-  return credentials;
+  return read.credentials;
 }
 
 export async function isBotConnectorConfigured(

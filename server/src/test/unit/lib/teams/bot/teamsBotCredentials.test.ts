@@ -329,6 +329,31 @@ describe('teamsBotCredentials resolver', () => {
     await expect(resolveBotCredentials(TENANT_A)).resolves.toMatchObject({ source: 'profile' });
   });
 
+  it('T024: not_configured resolves only for a caller that asks for it, and is never cached', async () => {
+    vi.stubEnv('DEPLOYMENT_PROFILE', 'appliance');
+    // The state the guided wizard runs in: a complete profile is selected but
+    // Teams has not been activated (or was just deactivated).
+    seedReadyProfileTenant(TENANT_A, { integration: { install_status: 'not_configured' } });
+
+    await expect(resolveBotCredentials(TENANT_A)).resolves.toBeNull();
+
+    // Setup validation asks about the profile, not the install state, so it
+    // gets the credentials and can report what Microsoft says about them.
+    await expect(
+      resolveBotCredentials(TENANT_A, { fresh: true, includeUnconfigured: true })
+    ).resolves.toEqual({
+      appId: `client-${TENANT_A}`,
+      tenantId: `directory-${TENANT_A}`,
+      password: `secret-${TENANT_A}`,
+      source: 'profile',
+    });
+
+    // Senders stay closed: the admin-facing read must not seed the cache they
+    // share.
+    await expect(resolveBotCredentials(TENANT_A)).resolves.toBeNull();
+    await expect(isBotConnectorConfigured(TENANT_A)).resolves.toBe(false);
+  });
+
   it("T006: never returns another tenant's profile", async () => {
     vi.stubEnv('DEPLOYMENT_PROFILE', 'appliance');
     seedReadyProfileTenant(TENANT_A);

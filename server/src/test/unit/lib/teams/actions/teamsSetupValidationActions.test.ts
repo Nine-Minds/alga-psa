@@ -17,8 +17,12 @@ const hoisted = vi.hoisted(() => {
     profileCredentials: null as
       | { appId: string; tenantId: string; password: string; source: 'profile' }
       | null,
+    // Stands in for a Teams integration row that is still `not_configured`:
+    // the profile credentials exist, but only a caller that asks about that
+    // state is given them.
+    profileCredentialsNeedUnconfigured: false,
     // How the action asked for the credentials, and which tenants it evicted.
-    resolveCalls: [] as Array<{ tenant: string | null; fresh: boolean }>,
+    resolveCalls: [] as Array<{ tenant: string | null; fresh: boolean; includeUnconfigured: boolean }>,
     evictions: [] as Array<string | null>,
   };
 
@@ -58,9 +62,21 @@ vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsBotCredentials', async 
   >();
   return {
     ...original,
-    resolveBotCredentials: async (tenant?: string | null, options?: { fresh?: boolean }) => {
-      hoisted.state.resolveCalls.push({ tenant: tenant ?? null, fresh: Boolean(options?.fresh) });
-      return original.readBotCredentialsFromEnv() ?? hoisted.state.profileCredentials;
+    resolveBotCredentials: async (
+      tenant?: string | null,
+      options?: { fresh?: boolean; includeUnconfigured?: boolean }
+    ) => {
+      const includeUnconfigured = Boolean(options?.includeUnconfigured);
+      hoisted.state.resolveCalls.push({
+        tenant: tenant ?? null,
+        fresh: Boolean(options?.fresh),
+        includeUnconfigured,
+      });
+      const profileCredentials =
+        hoisted.state.profileCredentialsNeedUnconfigured && !includeUnconfigured
+          ? null
+          : hoisted.state.profileCredentials;
+      return original.readBotCredentialsFromEnv() ?? profileCredentials;
     },
     evictProfileBotCredentials: (tenant?: string | null) => {
       hoisted.state.evictions.push(tenant ?? null);
@@ -138,6 +154,7 @@ function stubBotEnv(overrides: Record<string, string> = {}) {
 beforeEach(() => {
   hoisted.state.hasPermission = true;
   hoisted.state.profileCredentials = null;
+  hoisted.state.profileCredentialsNeedUnconfigured = false;
   hoisted.state.resolveCalls = [];
   hoisted.state.evictions = [];
   hoisted.state.availability = { enabled: true, reason: 'enabled', message: undefined };
@@ -483,7 +500,9 @@ describe('validateTeamsBotConnector (T093)', () => {
 
     // Clicking Validate seconds after editing the profile must judge the new
     // secret, not one cached by an inbound activity.
-    expect(hoisted.state.resolveCalls).toEqual([{ tenant: TENANT, fresh: true }]);
+    expect(hoisted.state.resolveCalls).toEqual([
+      { tenant: TENANT, fresh: true, includeUnconfigured: true },
+    ]);
     // Microsoft rejected what we just read, so no other reader keeps serving it.
     expect(hoisted.state.evictions).toEqual([TENANT]);
   });
@@ -500,6 +519,33 @@ describe('validateTeamsBotConnector (T093)', () => {
     const result = await validateTeamsBotConnectorImpl(USER, { tenant: TENANT });
     expect(result).toMatchObject({ status: 'failed', reason: 'network_error' });
     expect(hoisted.state.evictions).toEqual([]);
+  });
+
+  // The wizard step that runs this sits before "Activate Teams", and
+  // Deactivate puts the row back to `not_configured`, so judging the install
+  // state here told admins to fix a profile that was already complete.
+  it('T024: validates the selected profile before Teams is activated', async () => {
+    vi.stubEnv('DEPLOYMENT_PROFILE', 'appliance');
+    hoisted.state.profileCredentials = {
+      appId: 'client-1',
+      tenantId: 'aad-tenant-1',
+      password: 'profile-secret',
+      source: 'profile',
+    };
+    hoisted.state.profileCredentialsNeedUnconfigured = true;
+    fetchMock.mockResolvedValueOnce(
+      aadErrorResponse('AADSTS7000215', 'Invalid client secret provided.')
+    );
+
+    const result = await validateTeamsBotConnectorImpl(USER, { tenant: TENANT });
+
+    // What Microsoft says about the profile, not "select a profile".
+    expect(result).toMatchObject({ status: 'failed', reason: 'invalid_password' });
+    expect((result as { message: string }).message).toContain('AADSTS7000215');
+    expect(hoisted.state.resolveCalls).toEqual([
+      { tenant: TENANT, fresh: true, includeUnconfigured: true },
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('T015: names the Microsoft profile in the not_configured guidance on an appliance', async () => {

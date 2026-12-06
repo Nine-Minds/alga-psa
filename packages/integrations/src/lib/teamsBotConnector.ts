@@ -38,8 +38,11 @@ export function isBotConnectorConfiguredFromEnv(): boolean {
 
 /**
  * Can the selected Microsoft profile supply bot credentials for this tenant?
- * Any install status except `not_configured` is accepted, matching the EE
- * resolver, so the banner clears as soon as a usable profile is selected.
+ * Any install status except `not_configured` is accepted, matching the rule the
+ * EE resolver applies to the runtime, so the banner clears as soon as a usable
+ * profile is selected. (Only the EE setup-validation action looks past
+ * `not_configured`, to check the profile before Teams is activated; nothing
+ * here reports on that state.)
  */
 async function isConfiguredFromSelectedProfile(knex: any, tenant: string): Promise<boolean> {
   const db = tenantDb(knex, tenant);
