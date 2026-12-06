@@ -140,9 +140,14 @@ export default function ReportsHub({
 
   const rangeMode = selected?.rangeMode ?? 'none';
 
-  // Keep the URL describing what is on screen, so the address bar is always a shareable link to it.
-  useEffect(() => {
-    if (!selected) return;
+  /**
+   * The window on screen, as a query string.
+   *
+   * One expression for all three places a URL is built — the address bar, the pop-out and the side
+   * list — so a report popped out or picked from the list opens on the window being read rather than
+   * back at the default. A report whose mode ignores a parameter simply does not receive it.
+   */
+  const windowQuery = useMemo(() => {
     const params = new URLSearchParams();
     if (rangeMode === 'days') {
       if (customPick && !customPick.problem) {
@@ -155,14 +160,22 @@ export default function ReportsHub({
       params.set('month', month);
     }
     const query = params.toString();
-    const next = `/msp/reports/${selected.id}${query ? `?${query}` : ''}`;
+    return query ? `?${query}` : '';
+  }, [rangeMode, rangeDays, customPick, month]);
+
+  const hrefFor = useCallback((reportId: string) => `/msp/reports/${reportId}${windowQuery}`, [windowQuery]);
+
+  // Keep the URL describing what is on screen, so the address bar is always a shareable link to it.
+  useEffect(() => {
+    if (!selected) return;
+    const next = `/msp/reports/${selected.id}${windowQuery}`;
     if (`${window.location.pathname}${window.location.search}` !== next) {
       // history.replaceState rather than router.replace: the window lives in client state, so a soft
       // navigation would re-run the route's access resolution and remount the report to arrive at the
       // same screen. The address bar still carries a shareable link.
       window.history.replaceState(window.history.state, '', next);
     }
-  }, [selected, rangeMode, rangeDays, customPick, month]);
+  }, [selected, windowQuery]);
 
   // A fresh report (or window) has not loaded anything yet, so there is nothing to export.
   useEffect(() => {
@@ -274,7 +287,7 @@ export default function ReportsHub({
                           <li key={report.id}>
                             <Link
                               id={`reports-select-${report.id}`}
-                              href={`/msp/reports/${report.id}`}
+                              href={hrefFor(report.id)}
                               className={`flex items-center gap-2 rounded-md px-2 py-2 text-sm ${
                                 isSelected
                                   // A neutral alpha tint under the resting ink rung: the primary ramp
@@ -369,10 +382,11 @@ export default function ReportsHub({
                   {/* Offered only when the pane holds a print region to print (see the effect above). */}
                   <PrintButton id="reports-print" size="sm" variant="outline" disabled={!canPrint} />
                   <CsvExportButton id="reports-export-csv" size="sm" variant="outline" getCsv={csvBuilder} />
-                  {/* The pop-out the ticket asked for: this report on its own, in a new window. */}
+                  {/* The pop-out the ticket asked for: this report on its own, in a new window, on the
+                      window being read — not back at the default. */}
                   <Button id="reports-popout" asChild size="sm" variant="outline">
                     <a
-                      href={`/msp/reports/${selected?.id ?? ''}`}
+                      href={hrefFor(selected?.id ?? '')}
                       target="_blank"
                       rel="noreferrer"
                       aria-label={t('reportsPage.actions.popOut', { defaultValue: 'Open in a new window' })}

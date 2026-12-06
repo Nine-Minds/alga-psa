@@ -194,6 +194,32 @@ describe('ReportsHub deep links', () => {
     expect(popOut?.getAttribute('target')).toBe('_blank');
   });
 
+  it('pops out, and lists, the window being read rather than the default', async () => {
+    renderHub({ initialRange: { from: '2026-01-01', to: '2026-01-31' } });
+
+    // A report read over a custom span and then popped out has to open on that span: a pop-out that
+    // silently reset to the last 30 days would show different numbers in the new window.
+    await waitFor(() => {
+      expect(document.querySelector('#reports-popout')?.getAttribute('href')).toBe(
+        '/msp/reports/ticket-workload?from=2026-01-01&to=2026-01-31',
+      );
+    });
+    // And the side list keeps the window while the reader moves between reports.
+    expect(document.querySelector('#reports-select-inventory-margin')?.getAttribute('href')).toBe(
+      '/msp/reports/inventory-margin?from=2026-01-01&to=2026-01-31',
+    );
+  });
+
+  it('carries a rolling preset into the pop-out too', async () => {
+    renderHub({ initialRangeDays: 90 });
+
+    await waitFor(() => {
+      expect(document.querySelector('#reports-popout')?.getAttribute('href')).toBe(
+        '/msp/reports/ticket-workload?days=90',
+      );
+    });
+  });
+
   it('mounts a report that also has a screen of its own, and links to that screen', async () => {
     window.history.replaceState({}, '', '/msp/reports/inventory-margin');
     renderHub({ selectedReportId: 'inventory-margin' });
