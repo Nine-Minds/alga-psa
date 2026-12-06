@@ -124,12 +124,25 @@ exports.up = async function up(knex) {
   `);
 
   await ensureTenantDistribution(knex, TABLE);
+  // ON DELETE CASCADE, like every other client-owned table (assets, contacts,
+  // client_locations, tenant_companies): deleteClient on main does not know
+  // this table, so a NO ACTION key would refuse a delete main allows (e.g. a
+  // former default company that owns product-loan checkouts). An earlier draft
+  // of this migration added the key without a delete rule; replace it.
+  const { rows: clientFk } = await knex.raw(
+    "SELECT confdeltype FROM pg_constraint WHERE conname = 'checkouts_client_fk' AND conrelid = ?::regclass",
+    [TABLE],
+  );
+  if (clientFk.length > 0 && clientFk[0].confdeltype !== 'c') {
+    await knex.raw(`ALTER TABLE ${TABLE} DROP CONSTRAINT IF EXISTS checkouts_client_fk`);
+  }
   await ensureCompositeFk(knex, {
     table: TABLE,
     constraint: 'checkouts_client_fk',
     columns: ['tenant', 'client_id'],
     referencedTable: 'clients',
     referencedColumns: ['tenant', 'client_id'],
+    onDelete: 'CASCADE',
   });
 
   // --- F002: holder columns on assets ---

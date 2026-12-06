@@ -152,7 +152,7 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'checklist_template_apply_rules', parent: 'checklist_templates', column: 'template_id', deleteRule: 'CASCADE', name: 'checklist_template_apply_rules_template_fkey' },
   { child: 'checklist_template_items', parent: 'checklist_templates', column: 'template_id', deleteRule: 'CASCADE', name: 'checklist_template_items_template_fkey' },
   { child: 'checklist_templates', parent: 'clients', column: 'client_id', deleteRule: 'NO ACTION', name: 'checklist_templates_client_foreign' },
-  { child: 'checkouts', parent: 'clients', column: 'client_id', deleteRule: 'NO ACTION', name: 'checkouts_client_fk' },
+  { child: 'checkouts', parent: 'clients', column: 'client_id', deleteRule: 'CASCADE', name: 'checkouts_client_fk' },
   { child: 'checkouts', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'checkouts_tenant_foreign' },
   { child: 'client_billing_cycles', parent: 'client_billing_profiles', column: 'billing_profile_id', deleteRule: 'RESTRICT', name: 'client_billing_cycles_billing_profile_foreign' },
   { child: 'client_billing_cycles', parent: 'clients', column: 'client_id', deleteRule: 'CASCADE', name: 'client_billing_cycles_client_id_foreign' },

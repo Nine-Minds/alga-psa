@@ -207,4 +207,24 @@ describe('checkouts ledger migration (T001)', () => {
     expect(await db('checkouts').where({ tenant })).toHaveLength(8);
     expect((await db('assets').where({ tenant }).whereNotNull('holder_kind')).length).toBe(4);
   });
+
+  it('does not block deleting a client that owns backfilled checkouts (matches main)', async () => {
+    // An earlier draft added the key with no delete rule; a re-run replaces it.
+    await db.raw('ALTER TABLE checkouts DROP CONSTRAINT checkouts_client_fk');
+    await db.raw(
+      'ALTER TABLE checkouts ADD CONSTRAINT checkouts_client_fk FOREIGN KEY (tenant, client_id) REFERENCES clients (tenant, client_id)',
+    );
+    await migration.up(db);
+    const fk = await db.raw(
+      "SELECT confdeltype FROM pg_constraint WHERE conname = 'checkouts_client_fk' AND conrelid = 'checkouts'::regclass",
+    );
+    expect(fk.rows).toEqual([{ confdeltype: 'c' }]);
+
+    // The MSP's own client owns the product-loan checkouts. Once it stops being the
+    // default company, main's deleteClient lets it go; the ledger must not refuse.
+    expect(await db('checkouts').where({ tenant, client_id: mspClientId })).not.toHaveLength(0);
+    await db('tenant_companies').where({ tenant, client_id: mspClientId }).delete();
+    await db('clients').where({ tenant, client_id: mspClientId }).delete();
+    expect(await db('checkouts').where({ tenant, client_id: mspClientId })).toHaveLength(0);
+  });
 });
