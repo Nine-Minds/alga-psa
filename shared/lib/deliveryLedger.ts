@@ -50,6 +50,12 @@ export const COMMENT_EMAIL_LEDGER: DeliveryLedger = {
   normalized: ['recipient'],
 };
 
+export const TICKET_EMAIL_EVENT_LEDGER: DeliveryLedger = {
+  table: 'ticket_email_event_deliveries',
+  keyColumns: ['event_id', 'recipient'],
+  normalized: ['recipient'],
+};
+
 function canonicalKeyValue(value: unknown): string | undefined {
   if (typeof value === 'string') return value.length > 0 ? value : undefined;
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? undefined : value.toISOString();

@@ -1,13 +1,29 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
+import { EventSchemas } from '@alga-psa/event-schemas';
+import { EmailProviderError } from '@alga-psa/types';
+import { buildTicketClosedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
+import { assertCloseResolutionComment } from '@alga-psa/tickets/lib/validateTicketClosure';
 import type { SendEmailParams } from '../../../lib/notifications/sendEventEmail';
+import { sendEventEmail } from '../../../lib/notifications/sendEventEmail';
 import { buildTicketAssignedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 
 // Drives handleTicketClosed end-to-end over a fake tenantDb facade so the
 // closed-ticket detail contract (delivery into send contexts, per-client
 // hour-block memoization, non-fatal builder failures) is proven behaviorally
 // rather than by grepping the subscriber source.
+
+type DeliveryRow = {
+  tenant?: string;
+  event_id?: string;
+  comment_id?: string;
+  recipient: string;
+  state: 'sent' | 'sending' | 'failed';
+  attempts?: number;
+  requires_reconciliation?: boolean;
+  error_code?: string | null;
+};
 
 const state = vi.hoisted(() => ({
   materials: [] as Record<string, unknown>[],
@@ -16,13 +32,64 @@ const state = vi.hoisted(() => ({
   sends: [] as any[],
   locales: {} as Record<string, 'en' | 'de' | 'fr'>,
   localeCalls: [] as Array<{ to: string; recipientUserId?: string; recipientClientId?: string }>,
-  assignee: {} as Record<string, string>,
+  assignee: {} as Record<string, unknown>,
   team: null as { team_name: string } | null,
   seats: [] as Array<Record<string, unknown>>,
   resolution: null as Record<string, unknown> | null,
+  pairedResolution: null as Record<string, unknown> | null,
   failAddress: null as string | null,
   notificationsDisabled: false,
+  users: [] as Array<{ user_id: string; email: string; user_type: string; first_name: string; last_name: string }>,
+  resources: [] as Array<{ user_id: string; email: string }>,
+  optedOutUsers: new Set<string>(),
+  skippedEmails: new Set<string>(),
+  deliveries: new Map<string, DeliveryRow>(),
+  commentDeliveries: new Map<string, DeliveryRow>(),
+  commentAttachments: false,
+  userBatchReads: 0,
+  provider: vi.fn(),
+  realMention: null as typeof import('../../../lib/notifications/mentionEmailDelivery')['deliverUserMentionEmail'] | null,
+  mentions: vi.fn<typeof import('../../../lib/notifications/mentionEmailDelivery')['deliverUserMentionEmail']>(async () => true),
   enqueue: vi.fn(async (_params: SendEmailParams, _options: { retryAfterMs?: number }) => undefined),
+}));
+
+vi.mock('../../../lib/notifications/mentionEmailDelivery', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../../lib/notifications/mentionEmailDelivery')>();
+  state.realMention = actual.deliverUserMentionEmail;
+  return { ...actual, deliverUserMentionEmail: state.mentions };
+});
+vi.mock('@alga-psa/email', () => ({
+  TenantEmailService: {
+    getInstance: () => ({
+      sendEmail: state.provider,
+      getAttachmentCapabilities: async () => ({ supportsAttachments: true }),
+    }),
+  },
+  StaticTemplateProcessor: class {
+    constructor(public subject: string, public html: string, public text: string) {}
+  },
+}));
+vi.mock('../../../lib/notifications/emailTemplateLookup', () => ({
+  lookupEmailTemplate: async (_db: unknown, name: string) => ({
+    source: 'system',
+    template: { id: 'template', subject: name, html_content: '<p>Ticket notification</p>' },
+  }),
+}));
+vi.mock('../../../lib/notifications/replyTokenPersistence', () => ({ persistReplyToken: async () => undefined }));
+vi.mock('@alga-psa/notifications/notifications/emailLocaleResolver', () => ({
+  getUserInfoForEmail: async () => null,
+  getTenantDefaultLocale: async () => 'en',
+  resolveEmailLocale: async (_tenant: string, recipient: { email: string }) => state.locales[recipient.email] ?? 'en',
+  resolveInternalUserEmailLocales: async (_db: Knex, _tenant: string, ids: string[]) =>
+    new Map(ids.map(id => [id, 'en'])),
+}));
+vi.mock('../../../lib/notifications/ticketCommentAttachmentEmail', () => ({
+  prepareCommentAttachmentEmail: async () => ({ html: '<p>Comment</p>', text: 'Comment', attachments: [], downloadLinks: [] }),
+  recipientCanReceiveCommentFiles: async () => true,
+}));
+vi.mock('@shared/lib/ticketCommentAttachments', () => ({ isPublicAttachmentComment: async () => true }));
+vi.mock('../../../lib/utils/notificationLinkResolver', () => ({
+  resolveNotificationLinks: async () => ({ internalUrl: '/msp/tickets/ticket-master' }),
 }));
 
 vi.mock('@alga-psa/shared/billingClients/hourBlockService', async (importOriginal) => ({
@@ -30,7 +97,19 @@ vi.mock('@alga-psa/shared/billingClients/hourBlockService', async (importOrigina
   getAvailableHourBlockMinutes: state.hours,
 }));
 
-const fakeKnex = { raw: (sql: string) => sql } as unknown as Knex;
+const fakeKnex = {
+  client: { config: { connection: { database: 'test' } } },
+  raw: (sql: string) => sql,
+  transaction: async (callback: (trx: Knex) => Promise<unknown>) => {
+    const snapshot = new Map([...state.deliveries].map(([key, row]) => [key, { ...row }]));
+    try {
+      return await callback(fakeKnex);
+    } catch (error) {
+      state.deliveries = snapshot;
+      throw error;
+    }
+  },
+} as unknown as Knex;
 
 const MASTER_ROW = {
   ticket_id: 'ticket-master',
@@ -74,7 +153,35 @@ const TIME_ROWS = [{
   technician_name: 'Alex Doe',
 }];
 
-function rowsFor(table: string, criteria: unknown, ticketIds: string[]): unknown[] {
+type InClause = { column: string; ids: string[] };
+
+// Filters on the column the query actually named (alias prefixes like `tm.` are
+// stripped), so a production query that targets the wrong column returns nothing
+// here and the dedup/replay tests fail instead of passing by coincidence.
+function matchesIn(row: Record<string, unknown>, inClauses: InClause[]): boolean {
+  return inClauses.every(({ column, ids }) => {
+    let key = column.includes('.') ? column.split('.')[1] : column;
+    // The production queries filter on the source column but SELECT it under the
+    // `ticket_id` alias, and the fake rows carry the aliased shape.
+    if (key === 'work_item_id' || key === 'entity_id') key = 'ticket_id';
+    const value = row[key];
+    return typeof value === 'string' && ids.some(id => id.toLowerCase() === value.toLowerCase());
+  });
+}
+
+function rowsFor(table: string, criteria: unknown, inClauses: InClause[]): unknown[] {
+  const where = (criteria ?? {}) as Record<string, unknown>;
+  if (table === 'ticket_email_event_deliveries' || table === 'ticket_comment_email_deliveries') {
+    const ledger = table === 'ticket_email_event_deliveries' ? state.deliveries : state.commentDeliveries;
+    return [...ledger.values()].filter(row =>
+    (!where.event_id || row.event_id === where.event_id)
+    && (!where.comment_id || row.comment_id === where.comment_id)
+    && (!where.recipient || row.recipient === where.recipient)
+    && (!where.state || row.state === where.state)
+    && matchesIn(row as Record<string, unknown>, inClauses),
+    );
+  }
+  if (table === 'ticket_comment_attachments') return state.commentAttachments ? [{ comment_id: 'comment-1' }] : [];
   if (table === 'tickets as t') {
     const where = (criteria ?? {}) as Record<string, unknown>;
     if ('t.ticket_id' in where) return [{ ...MASTER_ROW, ...state.assignee }];
@@ -83,40 +190,121 @@ function rowsFor(table: string, criteria: unknown, ticketIds: string[]): unknown
   }
   if (table === 'ticket_materials as tm') {
     if (state.materialsFail) throw new Error('Material lookup unavailable');
-    return state.materials.filter((row) => ticketIds.includes(row.ticket_id as string));
+    return state.materials.filter((row) => matchesIn(row as Record<string, unknown>, inClauses));
   }
-  if (table === 'time_entries as te') return TIME_ROWS.filter((row) => ticketIds.includes(row.ticket_id));
+  if (table === 'time_entries as te') return TIME_ROWS.filter((row) => matchesIn(row as Record<string, unknown>, inClauses));
   if (table === 'co_managed_seat_assignments as sa') return state.seats;
-  if (table === 'comments') return state.resolution ? [state.resolution] : [];
+  if (table === 'tickets') return [{ ...MASTER_ROW, ...state.assignee }];
+  if (table === 'ticket_resources as tr') return state.resources;
+  if (table === 'comments as cm') return [{
+    comment_user_id: 'author',
+    comment_author_type: 'internal',
+    comment_user_email: 'author@example.com',
+    comment_metadata: state.resolution?.metadata,
+  }];
+  if (table === 'users') {
+    if (inClauses.some(clause => clause.column === 'user_id')) state.userBatchReads += 1;
+    return state.users.filter(user =>
+    (!where.user_id || where.user_id === user.user_id)
+    && (!where.user_type || where.user_type === user.user_type)
+    && matchesIn(user as unknown as Record<string, unknown>, inClauses),
+    );
+  }
+  if (table === 'user_notification_preferences') {
+    // Single-user query (`.where({ user_id }).first()`): answer only that user.
+    // Batch query (`whereIn('user_id', ids)`): answer every opted-out user in the clause.
+    if (where.user_id) return state.optedOutUsers.has(String(where.user_id)) ? [{ is_enabled: false }] : [];
+    return [...state.optedOutUsers]
+      .filter(userId => matchesIn({ user_id: userId } as Record<string, unknown>, inClauses))
+      .map(userId => ({ user_id: userId, is_enabled: false }));
+  }
+  if (table === 'comments') {
+    if (where.comment_id) {
+      return [state.pairedResolution, state.resolution].filter(row =>
+        row?.comment_id === where.comment_id
+        && (!where.ticket_id || row.ticket_id === where.ticket_id)
+        && (!where.user_id || row.user_id === where.user_id)
+        && (!where.is_resolution || row.is_resolution === true),
+      );
+    }
+    return state.resolution ? [state.resolution] : [];
+  }
   if (table === 'teams') return state.team ? [state.team] : [];
   if (table === 'notification_settings' && state.notificationsDisabled) return [{ is_enabled: false }];
   if (table === 'notification_subtypes') return [{ id: 1, category_id: 1 }];
+  if (table === 'notification_categories') return [{ id: Number(where.id ?? 1), is_enabled: true }];
+  if (table === 'tenant_notification_subtype_settings') return [{ is_enabled: true }];
+  if (table === 'tenant_notification_category_settings') return [{ is_enabled: true }];
   return [];
 }
 
 function makeBuilder(table: string) {
   let criteria: unknown = {};
-  let ticketIds: string[] = [];
-  const rows = () => rowsFor(table, criteria, ticketIds);
+  let inClauses: InClause[] = [];
+  let exclusions: Array<{ column: string; value: unknown }> = [];
+  let insertRows: Record<string, unknown>[] | undefined;
+  const rows = () => rowsFor(table, criteria, inClauses).filter(row => exclusions.every(({ column, value }) =>
+    (row as Record<string, unknown>)[column.split('.').at(-1)!] !== value));
+  const insert = () => {
+    const inserted: DeliveryRow[] = [];
+    if (!insertRows) return rows();
+    if (table === 'ticket_email_event_deliveries' || table === 'ticket_comment_email_deliveries') {
+      const ledger = table === 'ticket_email_event_deliveries' ? state.deliveries : state.commentDeliveries;
+      for (const input of insertRows) {
+        const row = input as DeliveryRow;
+        const key = `${row.event_id ?? row.comment_id}:${row.recipient}`;
+        if (!ledger.has(key)) {
+          const stored = { attempts: 1, requires_reconciliation: false, ...row };
+          ledger.set(key, stored);
+          inserted.push(stored);
+        }
+      }
+    }
+    insertRows = undefined;
+    return inserted;
+  };
   const builder: any = {
     select: () => builder,
-    where: (added: unknown) => {
+    where: (added: unknown, value?: unknown) => {
+      if (typeof added === 'function') {
+        added.call(builder);
+        return builder;
+      }
+      if (typeof added === 'string') added = { [added]: value };
       criteria = { ...(criteria as object), ...(added as object) };
       return builder;
     },
-    whereIn: (_column: string, ids: string[]) => {
-      ticketIds = ids;
+    whereIn: (column: string, ids: string[]) => {
+      inClauses = [...inClauses, { column, ids }];
       return builder;
     },
-    whereNot: () => builder,
-    andWhere: () => builder,
+    whereNot: (column: string, value: unknown) => {
+      exclusions.push({ column, value });
+      return builder;
+    },
+    andWhere: (...args: unknown[]) => builder.where(...args),
+    orWhereIn: (column: string, ids: string[]) => builder.whereIn(column, ids),
     // The builder is itself thenable, so it works both when awaited directly
     // and when knex-style terminators are chained after it.
     orderBy: () => builder,
     first: () => Promise.resolve(rows()[0]),
-    insert: () => Promise.resolve(),
+    insert: (values: Record<string, unknown> | Record<string, unknown>[]) => {
+      insertRows = Array.isArray(values) ? values : [values];
+      return builder;
+    },
+    onConflict: () => builder,
+    ignore: () => builder,
+    returning: () => Promise.resolve(insert()),
+    update: (values: Record<string, unknown>) => {
+      const selected = rows();
+      for (const value of selected) {
+        const row = value as Record<string, unknown>;
+        Object.assign(row, values, values.attempts === 'attempts + 1' ? { attempts: Number(row.attempts) + 1 } : {});
+      }
+      return Promise.resolve(selected.length);
+    },
     then: (onOk: (rows: unknown[]) => unknown, onErr?: (error: unknown) => unknown) =>
-      Promise.resolve(rows()).then(onOk, onErr),
+      Promise.resolve(insertRows ? insert() : rows()).then(onOk, onErr),
   };
   return builder;
 }
@@ -139,24 +327,20 @@ vi.mock('../../../lib/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/db')>()),
   createTenantKnex: async (tenant?: string) => ({ knex: fakeKnex, tenant }),
 }));
-vi.mock('../../../lib/notifications/sendEventEmail', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../lib/notifications/sendEventEmail')>()),
-  sendEventEmail: vi.fn(async (params: any) => {
-    if (state.failAddress === params.to) {
-      state.failAddress = null;
-      state.notificationsDisabled = false;
-      throw Object.assign(new Error('Temporary provider failure'), {
-        name: 'EmailProviderError', isRetryable: true, metadata: { retryAfterMs: 1200 },
-      });
-    }
+vi.mock('../../../lib/notifications/sendEventEmail', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../../lib/notifications/sendEventEmail')>();
+  return {
+  ...actual,
+  sendEventEmail: vi.fn(async (params: SendEmailParams) => {
     state.sends.push(params);
-    return true;
+    return actual.sendEventEmail(params);
   }),
   resolveEventEmailLocale: vi.fn(async (params: { to: string; locale?: 'en' | 'de' | 'fr'; recipientUserId?: string; recipientClientId?: string }) => {
     state.localeCalls.push(params);
     return params.locale ?? state.locales[params.to] ?? 'en';
   }),
-}));
+  };
+});
 vi.mock('../../../lib/notifications/EventEmailRetryQueue', () => ({
   EventEmailRetryQueue: {
     getInstance: () => ({ isReady: () => true, enqueue: state.enqueue }),
@@ -164,7 +348,9 @@ vi.mock('../../../lib/notifications/EventEmailRetryQueue', () => ({
 }));
 
 let handleTicketClosed: (event: any) => Promise<void>;
+let dispatchTicketEmailHandlers: (event: any) => Promise<void>;
 let handleTicketAssigned: (event: any) => Promise<void>;
+let handleTicketCommentMentionEmails: typeof import('../../../lib/eventBus/subscribers/ticketEmailSubscriber')['ticketEmailSubscriberTestHarness']['handleTicketCommentMentionEmails'];
 
 // Portal link building validates the tenant is a UUID, so the fixture uses one.
 const TENANT = '11111111-1111-4111-8111-111111111111';
@@ -183,7 +369,7 @@ function closedEvent(): any {
 
 describe('ticket closed details and team assignment email delivery', () => {
   beforeAll(async () => {
-    ({ ticketEmailSubscriberTestHarness: { handleTicketClosed, handleTicketAssigned } } = await import(
+    ({ ticketEmailSubscriberTestHarness: { handleTicketClosed, handleTicketAssigned, dispatchTicketEmailHandlers, handleTicketCommentMentionEmails } } = await import(
       '../../../lib/eventBus/subscribers/ticketEmailSubscriber'
     ));
   });
@@ -203,9 +389,68 @@ describe('ticket closed details and team assignment email delivery', () => {
     state.team = null;
     state.seats = [];
     state.resolution = null;
+    state.pairedResolution = null;
     state.failAddress = null;
     state.notificationsDisabled = false;
+    state.users = [];
+    state.resources = [];
+    state.optedOutUsers.clear();
+    state.skippedEmails.clear();
+    state.deliveries.clear();
+    state.commentDeliveries.clear();
+    state.commentAttachments = false;
+    state.userBatchReads = 0;
+    state.mentions.mockReset().mockImplementation((...args) => {
+      if (!state.realMention) throw new Error('Real mention delivery has not been loaded');
+      return state.realMention(...args);
+    });
+    state.provider.mockReset().mockImplementation(async (params: { to: string }) => {
+      if (state.skippedEmails.has(params.to)) return { success: false, error: 'Email service is disabled or not configured' };
+      if (state.failAddress === params.to) {
+        state.failAddress = null;
+        throw new EmailProviderError('Temporary provider failure', 'test', 'test', true, 'RATE_LIMITED', {
+          retryAfterMs: 1200, definitelyNotSent: true,
+        });
+      }
+      return { success: true };
+    });
     state.enqueue.mockClear();
+  });
+
+  it('preserves the paired resolution through close-event validation', () => {
+    const resolutionCommentId = '33333333-3333-4333-8333-333333333333';
+    const occurredAt = '2026-12-04T00:00:00.000Z';
+    const event = EventSchemas.TICKET_CLOSED.parse({
+      id: '22222222-2222-4222-8222-222222222222',
+      eventType: 'TICKET_CLOSED',
+      timestamp: occurredAt,
+      payload: {
+        ...buildTicketClosedPayload({
+          ticketId: '44444444-4444-4444-8444-444444444444',
+          closedAt: occurredAt,
+          resolutionCommentId,
+        }),
+        tenantId: TENANT,
+        occurredAt,
+      },
+    });
+    expect(event.payload.resolutionCommentId).toBe(resolutionCommentId);
+  });
+
+  it('accepts only a resolution for the same ticket and author marked for this close', async () => {
+    const trx = fakeKnex as Knex.Transaction;
+    state.resolution = {
+      comment_id: 'comment-1',
+      ticket_id: 'ticket-master',
+      user_id: 'author',
+      is_resolution: true,
+      metadata: { closes_ticket: true },
+    };
+    await expect(assertCloseResolutionComment(trx, TENANT, 'ticket-master', 'comment-1', 'author')).resolves.toBeUndefined();
+    await expect(assertCloseResolutionComment(trx, TENANT, 'another-ticket', 'comment-1', 'author')).rejects.toThrow('paired resolution comment');
+    await expect(assertCloseResolutionComment(trx, TENANT, 'ticket-master', 'comment-1', 'another-author')).rejects.toThrow('paired resolution comment');
+    state.resolution.metadata = {};
+    await expect(assertCloseResolutionComment(trx, TENANT, 'ticket-master', 'comment-1', 'author')).rejects.toThrow('paired resolution comment');
   });
 
   it('selects the client team-assigned template for a team-aware creation assignment', async () => {
@@ -414,6 +659,270 @@ describe('ticket closed details and team assignment email delivery', () => {
       );
     } finally {
       warning.mockRestore();
+    }
+  });
+
+  function prepareMentionPost(isInternal: boolean) {
+    state.users = ['author', 'assigned', 'additional', 'watcher', 'copied', 'blind', 'unassigned'].map(user_id => ({
+      user_id,
+      email: `${user_id}@example.com`,
+      user_type: 'internal',
+      first_name: user_id,
+      last_name: 'User',
+    }));
+    state.assignee = {
+      assigned_to: 'assigned',
+      assigned_to_email: 'assigned@example.com',
+      attributes: { watch_list: [{ email: 'watcher@example.com', active: true }] },
+    };
+    state.resources = [{ user_id: 'additional', email: 'additional@example.com' }];
+    const content = JSON.stringify([{
+      type: 'paragraph',
+      content: state.users.map(user => ({ type: 'mention', props: { userId: user.user_id } })),
+    }]);
+    state.resolution = {
+      comment_id: 'comment-1',
+      ticket_id: 'ticket-master',
+      user_id: 'author',
+      is_resolution: true,
+      is_internal: isInternal,
+      note: content,
+      metadata: { email_recipients: {
+        cc: [{ email: 'copied@example.com' }],
+        bcc: [{ email: 'blind@example.com' }],
+      } },
+    };
+    return {
+      id: 'event-1',
+      eventType: 'TICKET_COMMENT_ADDED',
+      payload: {
+        tenantId: TENANT,
+        ticketId: 'ticket-master',
+        userId: 'author',
+        comment: { id: 'comment-1', content, isInternal, author: 'Author User' },
+      },
+    };
+  }
+
+  it.each([false, true])('deduplicates mention email against the standard post envelope (internal=%s)', async isInternal => {
+    const event = prepareMentionPost(isInternal);
+    await dispatchTicketEmailHandlers(event);
+
+    const recipients = state.sends.flatMap(send => [
+      send.to,
+      ...(send.cc ?? []).map((address: { email: string }) => address.email),
+      ...(send.bcc ?? []).map((address: { email: string }) => address.email),
+    ]);
+    expect(recipients).toEqual(expect.arrayContaining(['assigned@example.com', 'additional@example.com']));
+    if (!isInternal) {
+      expect(recipients).toEqual(expect.arrayContaining(['watcher@example.com', 'copied@example.com', 'blind@example.com']));
+    }
+    const mentioned = state.mentions.mock.calls.map(call => call[2]);
+    expect(mentioned).toEqual(isInternal ? ['watcher', 'copied', 'blind', 'unassigned'] : ['unassigned']);
+    expect(mentioned).not.toContain('author');
+  });
+
+  it('sends mentions when the standard post is opted out or skipped, but not when queued for retry', async () => {
+    const event = prepareMentionPost(false);
+    state.optedOutUsers.add('assigned');
+    state.skippedEmails.add('requester@example.com');
+    state.skippedEmails.add('watcher@example.com');
+    state.failAddress = 'additional@example.com';
+    await dispatchTicketEmailHandlers(event);
+
+    expect(state.mentions.mock.calls.map(call => call[2])).toEqual(['assigned', 'watcher', 'unassigned']);
+    expect(state.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'additional@example.com' }),
+      expect.anything(),
+    );
+  });
+
+  it.each([false, true])('defers close-paired post mentions until the close envelope is known (internal=%s)', async isInternal => {
+    const event = prepareMentionPost(isInternal);
+    state.resolution!.metadata = {
+      ...(state.resolution!.metadata as Record<string, unknown>),
+      closes_ticket: true,
+    };
+    await dispatchTicketEmailHandlers(event);
+    expect(state.sends).toEqual([]);
+    expect(state.mentions).not.toHaveBeenCalled();
+
+    const close = closedEvent();
+    close.payload.suppressInternalNotifications = false;
+    close.payload.resolutionCommentId = 'comment-1';
+    await handleTicketClosed(close);
+    expect(state.mentions.mock.calls.map(call => call[2])).toEqual(
+      isInternal ? ['copied', 'blind', 'unassigned'] : ['unassigned'],
+    );
+  });
+
+  it('does not send old mentions when the ticket is re-closed without a new resolution', async () => {
+    prepareMentionPost(false);
+    state.resolution!.metadata = { closes_ticket: true };
+    const close = closedEvent();
+    close.payload.suppressInternalNotifications = false;
+    await handleTicketClosed(close);
+    expect(state.sends.length).toBeGreaterThan(0);
+    expect(state.mentions).not.toHaveBeenCalled();
+  });
+
+  it('uses the resolution linked to the close rather than a newer resolution', async () => {
+    prepareMentionPost(false);
+    state.resolution!.metadata = { closes_ticket: true };
+    state.pairedResolution = state.resolution;
+    state.resolution = { comment_id: 'newer-comment', note: 'Later resolution', is_internal: false };
+    const close = closedEvent();
+    close.payload.suppressInternalNotifications = false;
+    close.payload.resolutionCommentId = 'comment-1';
+    await handleTicketClosed(close);
+    // Exact scope: only the paired comment's non-internal mentions may go out, and
+    // only to the recipients nobody else carried. The metadata rewrite above drops
+    // the resolution's Cc/Bcc, so copied and blind get no close copy and must be
+    // mentioned; a newer comment's mentions (or a wrong-audience pair) may not
+    // sneak in. Matches the deferral test's scope for the same flow.
+    expect(state.mentions.mock.calls.map(call => call[2])).toEqual(['copied', 'blind', 'unassigned']);
+  });
+
+  it('fails before sending when the paired resolution cannot be found', async () => {
+    const close = closedEvent();
+    close.payload.resolutionCommentId = 'missing-comment';
+    await expect(handleTicketClosed(close)).rejects.toThrow('Paired resolution comment missing-comment is missing or invalid');
+    expect(state.sends).toEqual([]);
+  });
+
+  it.each([false, true])('does not repeat standard envelopes when a mention fails and the event is replayed (internal=%s)', async isInternal => {
+    const event = prepareMentionPost(isInternal);
+    state.mentions.mockRejectedValueOnce(new Error('mention transport failed'));
+    await expect(dispatchTicketEmailHandlers(event)).rejects.toThrow('mention transport failed');
+    const standardSends = state.provider.mock.calls.filter(([send]) => send.templateProcessor.subject !== 'user-mentioned');
+    expect(standardSends.some(([send]) => send.to === 'assigned@example.com')).toBe(true);
+
+    await dispatchTicketEmailHandlers(event);
+    expect(state.provider.mock.calls.filter(([send]) => send.templateProcessor.subject !== 'user-mentioned')).toEqual(standardSends);
+    expect(state.mentions.mock.calls.filter(call => call[2] === (isInternal ? 'watcher' : 'unassigned'))).toHaveLength(2);
+    if (!isInternal) {
+      expect(state.mentions.mock.calls.map(call => call[2])).not.toEqual(expect.arrayContaining(['copied', 'blind']));
+    }
+  });
+
+  it('does not repeat successful mentions when another mentioned recipient fails', async () => {
+    const event = prepareMentionPost(true);
+    state.failAddress = 'unassigned@example.com';
+    await expect(dispatchTicketEmailHandlers(event)).rejects.toThrow('Temporary provider failure');
+    expect(state.deliveries.get(`${event.id}:unassigned@example.com`)).toMatchObject({ state: 'failed', attempts: 1 });
+    await dispatchTicketEmailHandlers(event);
+    expect(state.mentions.mock.calls.map(call => call[2])).toEqual(['watcher', 'copied', 'blind', 'unassigned', 'unassigned']);
+    expect(state.deliveries.get(`${event.id}:unassigned@example.com`)).toMatchObject({ state: 'sent', attempts: 2 });
+    expect(state.deliveries.get(`${event.id}:watcher@example.com`)).toMatchObject({ state: 'sent', attempts: 1 });
+  });
+
+  it('does not repeat paired-close envelopes when a resolution mention fails', async () => {
+    prepareMentionPost(false);
+    state.resolution!.metadata = { closes_ticket: true };
+    const event = closedEvent();
+    event.payload.suppressInternalNotifications = false;
+    event.payload.resolutionCommentId = 'comment-1';
+    state.mentions.mockRejectedValueOnce(new Error('mention transport failed'));
+    await expect(handleTicketClosed(event)).rejects.toThrow('mention transport failed');
+    const standardSends = state.provider.mock.calls.filter(([send]) => send.templateProcessor.subject !== 'user-mentioned');
+    await handleTicketClosed(event);
+    expect(state.provider.mock.calls.filter(([send]) => send.templateProcessor.subject !== 'user-mentioned')).toEqual(standardSends);
+  });
+
+  it('uses only the confirmed To from a prior comment delivery and withholds unresolved Cc/Bcc mentions', async () => {
+    const event = prepareMentionPost(false);
+    state.commentAttachments = true;
+    state.commentDeliveries.set('comment-1:requester@example.com', {
+      comment_id: 'comment-1', recipient: 'requester@example.com', state: 'sent',
+    });
+    await dispatchTicketEmailHandlers(event);
+    expect(state.provider.mock.calls.some(([params]) => params.to === 'requester@example.com')).toBe(false);
+    expect(state.mentions.mock.calls.map(call => call[2])).toEqual(['unassigned']);
+    for (const recipient of ['copied@example.com', 'blind@example.com']) {
+      expect(state.deliveries.get(`${event.id}:${recipient}`)).toMatchObject({
+        state: 'sending', requires_reconciliation: true, attempts: 1,
+      });
+    }
+    expect(state.deliveries.get(`${event.id}:requester@example.com`)).toMatchObject({ state: 'sent', attempts: 1 });
+  });
+
+  it('limits @everyone sends to five concurrent recipients and reads the recipient batch once', async () => {
+    const event = prepareMentionPost(true);
+    state.users = Array.from({ length: 13 }, (_, index) => ({
+      user_id: `user-${index}`, email: `user-${index}@example.com`, user_type: 'internal', first_name: 'User', last_name: `${index}`,
+    }));
+    event.payload.comment.content = JSON.stringify([{ type: 'paragraph', content: [{ type: 'mention', props: { userId: '@everyone' } }] }]);
+    let active = 0;
+    let maximum = 0;
+    let release!: () => void;
+    const ready = new Promise<void>(resolve => { release = resolve; });
+    state.provider.mockImplementation(async () => {
+      active += 1;
+      maximum = Math.max(maximum, active);
+      await ready;
+      active -= 1;
+      return { success: true };
+    });
+    const delivery = handleTicketCommentMentionEmails(event.payload, { reachedEmails: new Set(), unresolvedEmails: new Set() }, event.id);
+    try {
+      await vi.waitFor(() => expect(state.provider).toHaveBeenCalledTimes(5));
+    } finally {
+      release();
+      await delivery;
+    }
+    expect(maximum).toBe(5);
+    expect(state.provider).toHaveBeenCalledTimes(13);
+    expect(state.userBatchReads).toBe(1);
+  });
+
+  it('continues later mention batches before propagating a failed send', async () => {
+    const event = prepareMentionPost(true);
+    state.users = Array.from({ length: 8 }, (_, index) => ({
+      user_id: `user-${index}`, email: `user-${index}@example.com`, user_type: 'internal', first_name: 'User', last_name: `${index}`,
+    }));
+    event.payload.comment.content = JSON.stringify([{ type: 'paragraph', content: [{ type: 'mention', props: { userId: '@everyone' } }] }]);
+    state.failAddress = 'user-1@example.com';
+    await expect(handleTicketCommentMentionEmails(event.payload, { reachedEmails: new Set(), unresolvedEmails: new Set() }, event.id))
+      .rejects.toThrow('Temporary provider failure');
+    expect(state.provider).toHaveBeenCalledTimes(8);
+    expect(state.deliveries.get(`${event.id}:user-1@example.com`)).toMatchObject({ state: 'failed' });
+    expect(state.deliveries.get(`${event.id}:user-7@example.com`)).toMatchObject({ state: 'sent' });
+  });
+
+  it('persists new copied recipients for reconciliation when the To was already sent', async () => {
+    const params: SendEmailParams = {
+      tenantId: TENANT, ticketEmailEventId: 'changed-envelope', mailClass: 'ticket',
+      to: 'to@example.com', template: 'ticket-closed', subject: 'Ticket', context: {}, locale: 'en',
+    };
+    await sendEventEmail(params);
+    const changed = { ...params, cc: [{ email: 'copy@example.com' }], bcc: [{ email: 'blind@example.com' }] };
+    await expect(sendEventEmail(changed)).rejects.toMatchObject({ errorCode: 'TICKET_EMAIL_ENVELOPE_CHANGED' });
+    for (const recipient of ['copy@example.com', 'blind@example.com']) {
+      expect(state.deliveries.get(`changed-envelope:${recipient}`)).toMatchObject({
+        state: 'sending', requires_reconciliation: true, error_code: 'TICKET_EMAIL_ENVELOPE_CHANGED',
+      });
+    }
+    await expect(sendEventEmail(changed)).rejects.toMatchObject({ errorCode: 'TICKET_EMAIL_RECONCILIATION_REQUIRED' });
+    expect(state.provider).toHaveBeenCalledTimes(1);
+  });
+
+  it('withholds both standard and mention resends for unknown outcomes and flags reconciliation', async () => {
+    const event = prepareMentionPost(true);
+    for (const recipient of ['assigned@example.com', 'copied@example.com']) {
+      state.deliveries.set(`${event.id}:${recipient}`, { event_id: event.id, recipient, state: 'sending' });
+    }
+    const error = vi.spyOn(logger, 'error');
+    try {
+      await dispatchTicketEmailHandlers(event);
+      const recipients = state.sends.flatMap(send => [send.to, ...(send.cc ?? []).map((address: { email: string }) => address.email)]);
+      expect(state.sends.some(send => send.to === 'assigned@example.com')).toBe(false);
+      expect(state.mentions.mock.calls.map(call => call[2])).not.toEqual(expect.arrayContaining(['assigned', 'copied']));
+      expect(state.deliveries.get(`${event.id}:assigned@example.com`)?.requires_reconciliation).toBe(true);
+      expect(state.deliveries.get(`${event.id}:copied@example.com`)).toMatchObject({ state: 'sending', requires_reconciliation: true });
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('automatic resend withheld'), expect.objectContaining({ eventId: event.id }));
+      expect(recipients).toContain('additional@example.com');
+    } finally {
+      error.mockRestore();
     }
   });
 });
