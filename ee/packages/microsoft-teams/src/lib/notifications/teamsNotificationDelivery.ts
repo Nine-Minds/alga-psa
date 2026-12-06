@@ -854,6 +854,7 @@ async function deliverTeamsBotDmNotification(params: {
     });
 
     const sendResult = await sendBotActivity({
+      tenant: notification.tenant,
       serviceUrl: conversationReference.serviceUrl,
       conversationId: conversationReference.conversationId,
       activity: activity as unknown as SendBotActivityInput['activity'],

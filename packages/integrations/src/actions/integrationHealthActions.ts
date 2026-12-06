@@ -15,7 +15,10 @@ import { getStoredQboCredentialsMap } from '../lib/qbo/qboClientService';
 import type { QboTenantCredentials } from '../lib/qbo/types';
 import { getStoredXeroConnections, type XeroConnectionsStore } from '../lib/xero/xeroClientService';
 import { getTeamsAvailability } from '../lib/teamsAvailability';
-import { isBotConnectorConfiguredFromEnv } from '../lib/teamsBotConnector';
+import {
+  isBotConnectorConfiguredFromEnv,
+  resolveTeamsBotConnectorStatus,
+} from '../lib/teamsBotConnector';
 
 export type IntegrationHealthIntegration =
   | 'inbound_email'
@@ -386,6 +389,9 @@ const teamsBotSource: IntegrationHealthSource = async ({ user, tenant, knex }) =
     return [];
   }
 
+  // Deployment-level variables answer for free; only without them does the
+  // selected Microsoft profile have to be inspected, and only for a tenant
+  // that actually activated Teams.
   if (isBotConnectorConfiguredFromEnv()) {
     return [];
   }
@@ -394,6 +400,10 @@ const teamsBotSource: IntegrationHealthSource = async ({ user, tenant, knex }) =
     .table('teams_integrations')
     .first('install_status');
   if (row?.install_status !== 'active') {
+    return [];
+  }
+
+  if ((await resolveTeamsBotConnectorStatus({ knex, tenant })).configured) {
     return [];
   }
 
