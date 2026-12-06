@@ -53,6 +53,9 @@ import { useActionPolling } from '@alga-psa/ui/hooks';
 import StopwatchHeaderIndicator from './StopwatchHeaderIndicator';
 
 import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
+import type { PublicUser } from '@alga-psa/types';
+
+type HeaderIdentity = Pick<PublicUser, 'user_id' | 'user_type' | 'tenant' | 'contact_id' | 'email' | 'first_name' | 'last_name'>;
 
 // The support form loads the first time someone opens it, not with every page; it stays mounted afterwards.
 const VendorSupportDialog = lazy(() =>
@@ -541,7 +544,8 @@ export default function Header({
   setRightSidebarOpen: _setRightSidebarOpen,
 }: HeaderProps) {
   const { t } = useTranslation('msp/core');
-  const [userData, setUserData] = useState<Awaited<DirectoryShellSeed['identity']>>(null);
+  // The shell seed carries only these fields; the getCurrentUser() fallback returns the full public user.
+  const [userData, setUserData] = useState<HeaderIdentity | null>(null);
   const [canManageAccount, setCanManageAccount] = useState<boolean>(false);
   // Self-host/on-prem installs manage billing via the Nine Minds client portal,
   // not the in-app Stripe account page.
