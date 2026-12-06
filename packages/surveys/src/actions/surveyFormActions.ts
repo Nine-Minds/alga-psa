@@ -89,8 +89,14 @@ export interface SurveyFormIssueMessage {
   params?: Record<string, string>;
 }
 
-/** The wording for an invariant the author broke, keyed so the UI can translate it. */
-export function describeSurveyFormIssue(issue: SurveyFormIssue): SurveyFormIssueMessage {
+/**
+ * The wording for an invariant the author broke, keyed so the UI can translate it.
+ *
+ * Not exported: every export of a `'use server'` module has to be an async
+ * function, and a plain one breaks the whole action manifest — so this stays
+ * local and the issue list leaves the module through the actions below.
+ */
+function describeSurveyFormIssue(issue: SurveyFormIssue): SurveyFormIssueMessage {
   switch (issue.code) {
     case 'rating-missing':
       return {
