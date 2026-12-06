@@ -529,7 +529,7 @@ async function prepareProjectCapChargesForPersistence(
   return deltas;
 }
 
-async function persistProjectScheduleCharges(
+export async function persistProjectScheduleCharges(
   trx: Knex.Transaction,
   invoiceId: string,
   charges: IBillingCharge[],

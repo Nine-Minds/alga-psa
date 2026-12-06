@@ -1455,4 +1455,82 @@ describe('Round 6: region fallback is scoped to delegated invoices', () => {
     expect(post).toBeTruthy();
     expect(post.body.Invoices[0].LineItems[0].TaxType).toBe('OUTPUT');
   }, HOOK_TIMEOUT);
+
+  // The project-schedule path has its own persistence function, so the
+  // resolver-level T011f alone does not prove that the wiring is scoped.
+  async function seedApprovedProjectScheduleEntry(): Promise<string> {
+    const suffix = uuidv4().slice(0, 8);
+    let statusRow = await ctx.db('statuses')
+      .where({ tenant: ctx.tenantId, status_type: 'project', item_type: 'project' })
+      .first();
+    if (!statusRow) {
+      const maxOrder = await ctx.db('statuses')
+        .where({ tenant: ctx.tenantId, status_type: 'project' })
+        .max({ max_order: 'order_number' })
+        .first();
+      const statusId = uuidv4();
+      await ctx.db('statuses').insert({
+        tenant: ctx.tenantId, status_id: statusId, name: `Region Planned ${suffix}`,
+        status_type: 'project', item_type: 'project', order_number: Number(maxOrder?.max_order ?? 0) + 1,
+      });
+      statusRow = { status_id: statusId };
+    }
+    const projectId = uuidv4();
+    await ctx.db('projects').insert({
+      tenant: ctx.tenantId, project_id: projectId, client_id: ctx.clientId,
+      project_name: `Region project ${suffix}`, project_number: `PB-${suffix}`,
+      status: statusRow.status_id, wbs_code: `PB-${suffix}`,
+    });
+    const configId = uuidv4();
+    await ctx.db('project_billing_configs').insert({
+      tenant: ctx.tenantId, config_id: configId, project_id: projectId,
+      billing_model: 'fixed_price', total_price: 5000, currency: 'USD', invoice_mode: 'standalone',
+    });
+    const entryId = uuidv4();
+    await ctx.db('project_billing_schedule_entries').insert({
+      tenant: ctx.tenantId, schedule_entry_id: entryId, config_id: configId,
+      entry_type: 'milestone', description: 'Region milestone', amount: 5000,
+      percentage: null, trigger_type: 'manual', status: 'approved', frozen_amount: 5000,
+      display_order: 1,
+    });
+    return entryId;
+  }
+
+  async function persistProjectScheduleOnInvoice(taxSource: 'internal' | 'pending_external') {
+    const entryId = await seedApprovedProjectScheduleEntry();
+    const now = new Date().toISOString();
+    const invoiceId = uuidv4();
+    await ctx.db('invoices').insert({
+      invoice_id: invoiceId, tenant: ctx.tenantId, client_id: ctx.clientId,
+      invoice_number: `INV-${uuidv4().slice(0, 8)}`, invoice_date: now, due_date: now,
+      subtotal: 0, tax: 0, total_amount: 0, currency_code: 'USD',
+      status: 'draft', tax_source: taxSource, is_manual: false, created_at: now, updated_at: now,
+    });
+    const clientRow = await ctx.db('clients').where({ client_id: ctx.clientId }).first();
+    const client = { ...clientRow, ...INTERNAL_CLIENT_PATCH, is_tax_exempt: false };
+    const { persistProjectScheduleCharges } = await import('../../../../../packages/billing/src/actions/invoiceGeneration');
+    const { runWithTenant } = await import('@alga-psa/db');
+    await runWithTenant(ctx.tenantId, async () => {
+      await persistProjectScheduleCharges(ctx.db as any, invoiceId, [{
+        type: 'project_milestone', serviceName: 'Region milestone', quantity: 1,
+        rate: 5000, total: 5000, tax_amount: 0, tax_rate: 0, is_taxable: true,
+        tax_region: null, schedule_entry_id: entryId,
+      } as any], client as any, ctx.tenantId, ctx.user.user_id);
+    });
+    const rows = await ctx.db('invoice_charges').where({ invoice_id: invoiceId });
+    return { invoiceId, client, rows };
+  }
+
+  it('T011g: a project-schedule line on an internal-tax invoice stores the client tax_region (base), not region_code', async () => {
+    const { invoiceId, client, rows } = await persistProjectScheduleOnInvoice('internal');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].tax_region).toBe('US-NY');
+    expect(await internalTax(invoiceId, client)).toBe(500); // 10% NY, not 7% CA
+  }, HOOK_TIMEOUT);
+
+  it('T011h: the delegated project-schedule counterpart prefers the client region_code', async () => {
+    const { rows } = await persistProjectScheduleOnInvoice('pending_external');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].tax_region).toBe('US-CA');
+  }, HOOK_TIMEOUT);
 });
