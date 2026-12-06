@@ -135,7 +135,7 @@ const COPY = {
     commentLabel: '&#x1F4AC; Komentarz',
     closingNote: 'Otw\u00f3rz, aby zobaczy\u0107 wzmiank\u0119 w kontek\u015bcie i odpowiedzie\u0107.',
     viewTicket: 'Zobacz zg\u0142oszenie', viewTask: 'Zobacz zadanie', viewDocument: 'Zobacz dokument',
-    footer: 'Powered by AlgaPSA',
+    footer: 'Powered by AlgaPSA &middot; Zespo\u0142y zawsze zgrane',
     textTicketIntro: '{{mention.author}} wspomnia\u0142(a) o Tobie w komentarzu do zg\u0142oszenia {{mention.entityName}}.',
     textTaskIntro: '{{mention.author}} wspomnia\u0142(a) o Tobie w komentarzu do zadania "{{mention.entityName}}".',
     textDocumentIntro: '{{mention.author}} wspomnia\u0142(a) o Tobie w dokumencie "{{mention.entityName}}".',
