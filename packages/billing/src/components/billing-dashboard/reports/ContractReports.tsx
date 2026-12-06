@@ -57,6 +57,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { isReportAccessRefusal } from '@alga-psa/reporting/catalog/reportRefusal';
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -119,6 +120,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const [summary, setSummary] = useState<ContractReportSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [noAccess, setNoAccess] = useState<string | null>(null);
 
   // Export the four contract tables as loaded; null until they are, so the hub's button stays disabled.
   useRegisterReportCsv(
@@ -151,6 +153,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
       try {
         setIsLoading(true);
         setError(null);
+        setNoAccess(null);
 
         const [revenue, expiration, bucketUsage, hourBlockUsage, summaryData] = await Promise.all([
           getContractRevenueReport(),
@@ -161,7 +164,15 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
         ]);
         const expectedLoadError = [revenue, expiration, bucketUsage, hourBlockUsage, summaryData].find(isReturnedActionError);
         if (expectedLoadError) {
-          setError(getErrorMessage(expectedLoadError));
+          // A refusal from the report catalog — a plan floor, a missing permission, a client scope this
+          // report cannot be narrowed to — is a boundary, not a fault: it reads as the catalogued
+          // sentence rather than under a destructive "Error Loading Reports" banner. Anything else is a
+          // real failure and keeps the alert.
+          if (isReportAccessRefusal(expectedLoadError)) {
+            setNoAccess(getErrorMessage(expectedLoadError));
+          } else {
+            setError(getErrorMessage(expectedLoadError));
+          }
           return;
         }
 
@@ -651,6 +662,32 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
             ))}
           </div>
         </Card>
+      </div>
+    );
+  }
+
+  // The catalog refusing this role, this plan or this client scope: the sentence stands in for the
+  // report, with no alarm around it, and the Profitability sub-tab keeps its own refusal state for the
+  // cases where only it is refused.
+  if (noAccess) {
+    return (
+      <div className="space-y-6">
+        {hosted ? null : (
+        <div>
+          <h2 className="text-2xl font-bold mb-2">
+            {t('contractReports.title', { defaultValue: 'Contract Reports' })}
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            {t('contractReports.description', {
+              defaultValue: 'Analyze contract performance, revenue, and utilization metrics',
+            })}
+          </p>
+        </div>
+        )}
+
+        <p id="contract-reports-no-access" className="text-sm text-[rgb(var(--color-text-600))]">
+          {noAccess}
+        </p>
       </div>
     );
   }

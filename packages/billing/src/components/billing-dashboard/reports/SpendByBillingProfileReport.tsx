@@ -23,6 +23,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { isReportAccessRefusal } from '@alga-psa/reporting/catalog/reportRefusal';
 import { useClientBillingProfiles } from '@alga-psa/ui/hooks/useClientBillingProfiles';
 import {
   getChargesForBillingProfile,
@@ -157,6 +158,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange }: SpendByBi
   const [result, setResult] = useState<SpendByProfileResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [noAccess, setNoAccess] = useState<string | null>(null);
   const [expandedProfileId, setExpandedProfileId] = useState<string | null>(null);
   const [charges, setCharges] = useState<SpendByProfileChargeRow[]>([]);
   const [chargesLoading, setChargesLoading] = useState(false);
@@ -164,6 +166,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange }: SpendByBi
   const load = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+    setNoAccess(null);
     try {
       const comparison = compare ? precedingWindow(range) : null;
       const response = await getSpendByBillingProfile({
@@ -174,7 +177,14 @@ export function SpendByBillingProfileReport({ clientId, hostedRange }: SpendByBi
         comparisonPeriodEnd: comparison?.end ?? null,
       });
       if (isReturnedActionError(response)) {
-        setError(getErrorMessage(response));
+        // A refusal from the report catalog — plan floor, missing permission, a client outside the
+        // viewer's scope — is a boundary, not a fault: it reads as the catalogued sentence in place of
+        // the table. A real failure keeps the red alert above the pickers that can fix it.
+        if (isReportAccessRefusal(response)) {
+          setNoAccess(getErrorMessage(response));
+        } else {
+          setError(getErrorMessage(response));
+        }
         setResult(null);
         return;
       }
@@ -339,6 +349,24 @@ export function SpendByBillingProfileReport({ clientId, hostedRange }: SpendByBi
   // F058 — no report for a client that has nothing to compare.
   if (profilesLoading || !isSegmented) {
     return null;
+  }
+
+  // The catalog refusing this role, this plan, or this client as one outside the viewer's scope: the
+  // catalogued sentence stands in for the table. The window pickers go with it — no date they offer
+  // changes the answer — and the red alert is kept for failures a reader can actually act on.
+  if (noAccess) {
+    return (
+      <Card className={hosted ? 'border-0 p-0 shadow-none' : 'p-6'}>
+        {hosted ? null : (
+          <h3 className="mb-2 text-lg font-semibold">
+            {t('spendByProfile.title', { defaultValue: 'Spend by billing profile' })}
+          </h3>
+        )}
+        <p id="spend-by-profile-no-access" className="text-sm text-[rgb(var(--color-text-600))]">
+          {noAccess}
+        </p>
+      </Card>
+    );
   }
 
   return (
