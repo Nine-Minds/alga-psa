@@ -278,7 +278,9 @@ describeDb('Gmail tenant OAuth client + error recovery (DB-backed)', () => {
       JSON.stringify({ tenant: testTenant, providerId, redirectUri: 'https://psa.example.test/api/auth/google/callback' })
     ).toString('base64');
     const response = await GET({ nextUrl: new URL(`https://psa.example.test/api/auth/google/callback?code=abc&state=${encodeURIComponent(forged)}`) } as any);
-    expect(await response.text()).toContain('Invalid or expired state parameter');
+    const html = await response.text();
+    const encoded = /atob\('([^']+)'\)/.exec(html)?.[1] ?? '';
+    expect(JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'))).toMatchObject({ success: false, error: 'invalid_state' });
     expect(axiosMock.post).not.toHaveBeenCalled();
     expect((await googleCfg(providerId)).client_id ?? null).toBeNull();
   });
