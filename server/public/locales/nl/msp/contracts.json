@@ -2660,7 +2660,11 @@
       "invalidReplayRange": "Het afspeelbereik is ongeldig. Kies een bereik dat eindigt na het begin en niet meer dan 120 factureringsperiodes beslaat.",
       "scenarioInvalid": "Dit scenario kan niet worden gesimuleerd omdat de opzet onvolledig is. Laad de pagina opnieuw en probeer het opnieuw.",
       "scenarioReferenceInvalid": "Dit scenario verwijst naar iets dat niet meer beschikbaar is, zoals een contractregel, dienst, belastingtarief of klantlocatie. Laad de pagina opnieuw om met het huidige contract te beginnen.",
-      "unexpected": "De simulator kon niet worden uitgevoerd vanwege een onverwachte fout. Probeer het opnieuw; neem contact op met support als het blijft gebeuren."
+      "horizonTooLong": "Een simulatie kan maximaal {{maxPeriods}} volledige factureringsperioden beslaan. Kies een kortere horizon.",
+      "unexpected": "De simulator kon niet worden uitgevoerd vanwege een onverwachte fout. Probeer het opnieuw; neem contact op met support als het blijft gebeuren.",
+      "permissionDenied": "U hebt geen toegang tot de contractsimulator. Vraag een beheerder om toegang als u die nodig hebt.",
+      "tierRequired": "De contractsimulator is niet inbegrepen in uw huidige abonnement.",
+      "genericFailure": "De simulator kon dit verzoek niet voltooien. Probeer het opnieuw; neem contact op met support als het blijft gebeuren."
     },
     "explanation": {
       "amount": "Bedrag",
