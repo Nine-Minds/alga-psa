@@ -12,6 +12,7 @@ const createActivity = vi.fn();
 const renderQuoteEmail = vi.fn();
 const lockRaw = vi.fn();
 const loadAcceptance = vi.fn();
+const notifyMspOfQuoteDecision = vi.fn();
 const DECISION_ID = 'decision-1';
 
 // A trx stand-in whose lock is a real mutex, so concurrent finalizations queue
@@ -71,6 +72,9 @@ vi.mock('../../src/services/pdfGenerationService', () => ({
   SIGNED_QUOTE_FILE_SUFFIX: '-signed',
   createPDFGenerationService: () => ({ generateAndStore: (...a: unknown[]) => generateAndStore(...a) }),
 }));
+vi.mock('../../src/services/quoteDecisionNotificationService', () => ({
+  notifyMspOfQuoteDecision: (...a: unknown[]) => notifyMspOfQuoteDecision(...a),
+}));
 
 import { finalizeLinkAcceptedQuote } from '../../src/services/quoteAcceptanceFinalizationService';
 
@@ -112,6 +116,28 @@ describe('finalizeLinkAcceptedQuote', () => {
     createActivity.mockResolvedValue({});
     renderQuoteEmail.mockResolvedValue({ subject: 'Quote Q-1 was accepted', html: '<p>ok</p>', text: 'ok' });
     sendEmail.mockResolvedValue({ success: true, messageId: 'm-1' });
+    notifyMspOfQuoteDecision.mockReset();
+    notifyMspOfQuoteDecision.mockResolvedValue(undefined);
+  });
+
+  it('notifies the MSP before generating the PDF, so a PDF failure cannot suppress it', async () => {
+    const order: string[] = [];
+    notifyMspOfQuoteDecision.mockImplementation(async () => {
+      order.push('notify');
+    });
+    generateAndStore.mockImplementation(async () => {
+      order.push('pdf');
+      throw new Error('chromium crashed');
+    });
+
+    const result = await finalizeLinkAcceptedQuote(TENANT, QUOTE_ID, DECISION_ID);
+
+    expect(notifyMspOfQuoteDecision).toHaveBeenCalledWith(
+      { tenant: TENANT, quoteId: QUOTE_ID, decisionId: DECISION_ID },
+      expect.anything(),
+    );
+    expect(order).toEqual(['notify', 'pdf']);
+    expect(result.documentId).toBeUndefined();
   });
 
   it('files the signed copy in the tenant zone and mails it, attached, to the signer only', async () => {

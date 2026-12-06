@@ -16,11 +16,12 @@
 import type { Knex } from 'knex';
 import type { IQuote, IQuoteDecisionSummary, IQuoteItem, IUserWithRoles } from '@alga-psa/types';
 import type { QuoteActor, QuoteLifecycleOptions } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
-import { getConnection, tenantDb, withTransaction } from '@alga-psa/db';
+import { getConnection, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { onQuoteAccepted } from '@alga-psa/opportunities/lib/quoteLifecycleHooks';
 import Quote from '../models/quote';
 import QuoteActivity from '../models/quoteActivity';
 import { recalculateQuoteFinancials } from './quoteCalculationService';
+import { notifyMspOfQuoteDecision } from './quoteDecisionNotificationService';
 import { getClientIdFromPortalUser, hasClientBillingReadPermission } from '../lib/clientPortalAccess';
 
 export type QuoteDecisionAction = 'accept' | 'reject';
@@ -428,6 +429,16 @@ async function decideInTransaction(
   if (action === 'accept') {
     await onQuoteAccepted(trx, decidedQuote);
   }
+
+  // Notify the MSP only if this decision commits, for every actor kind (portal,
+  // email link, MSP-marked) and both actions. Registered here so a rolled-back
+  // decision notifies no one and a retried request that sees a decided quote
+  // never registers again.
+  registerAfterCommit(
+    trx,
+    () => notifyMspOfQuoteDecision({ tenant: tenantId, quoteId, decisionId: decision.decision_id }),
+    `quote-decision-notification:${decision.decision_id}`,
+  );
 
   return { status: 'decided', quote: decidedQuote, decisionId: decision.decision_id };
 }

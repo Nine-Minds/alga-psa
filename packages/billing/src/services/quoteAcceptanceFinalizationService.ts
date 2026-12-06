@@ -12,6 +12,7 @@ import { getQuotePdfFileName } from '../lib/quoteFileNames';
 import type { IQuoteActivity } from '@alga-psa/types';
 import Quote from '../models/quote';
 import QuoteActivity from '../models/quoteActivity';
+import { notifyMspOfQuoteDecision } from './quoteDecisionNotificationService';
 import { SIGNED_QUOTE_FILE_SUFFIX, createPDFGenerationService } from './pdfGenerationService';
 
 export interface FinalizeLinkAcceptedQuoteResult {
@@ -37,9 +38,11 @@ const errorMessage = (error: unknown): string => (error instanceof Error ? error
  * stamps (typed name, email, title, time, method, IP) is read from that
  * decision's `quote_decisions` row, never from the caller. It never throws.
  *
- * It adds no MSP notification: `decideQuote` already writes the same
- * `accepted` activity and runs the same `onQuoteAccepted` hook for a link
- * acceptance as for a portal one, so the MSP sees the identical signal.
+ * It also notifies the MSP that the client accepted: the same
+ * `notifyMspOfQuoteDecision` seam the normal request registers, called here as
+ * a durable retry (normally a no-op because the delivery ledger records the
+ * earlier send). It runs before PDF generation so a PDF or signer-email
+ * failure cannot suppress the MSP notification.
  *
  * Gates and guarantees:
  *  - No half-confirmation: the signer email is sent only once the signed PDF
@@ -72,7 +75,7 @@ export async function finalizeLinkAcceptedQuote(
         result.errors.push(`Decision ${decisionId} was not made through an emailed link; nothing to finalize`);
         return;
       }
-      await finalize(knex, tenant, quoteId, acceptance, result);
+      await finalize(knex, tenant, quoteId, decisionId, acceptance, result);
     });
   } catch (error) {
     console.error(`Quote acceptance finalization failed for quote ${quoteId}:`, error);
@@ -86,6 +89,7 @@ async function finalize(
   knex: Knex,
   tenant: string,
   quoteId: string,
+  decisionId: string,
   acceptance: QuoteAcceptanceDetails,
   result: FinalizeLinkAcceptedQuoteResult
 ): Promise<void> {
@@ -97,6 +101,15 @@ async function finalize(
   if (quote.status !== 'accepted') {
     result.errors.push(`Quote ${quoteId} is not accepted; the decision must be committed before finalizing`);
     return;
+  }
+
+  // Notify the MSP before any PDF or signer-email work. Normally the seam's
+  // after-commit hook already delivered (the ledger makes this a no-op); this is
+  // the durable retry path if that hook was lost.
+  try {
+    await notifyMspOfQuoteDecision({ tenant, quoteId, decisionId }, knex);
+  } catch (error) {
+    console.error(`MSP quote decision notification failed for quote ${quoteId}:`, error);
   }
 
   // ---- Signed PDF: render, file ------------------------------------------
