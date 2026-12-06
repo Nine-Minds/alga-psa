@@ -47,12 +47,17 @@
  * empty, so there is no stale local heap to truncate. The client FK is added
  * only when its distribution state is compatible. create_distributed_table
  * cannot run in a transaction block, hence transaction:false.
+ * tenant_companies stays coordinator-local on Citus, and a statement that joins
+ * it to a distributed table fails to plan. The default company is therefore
+ * read in its own query and the product-loan insert runs once per tenant with
+ * that id bound as a parameter.
  */
 
 const { ensureTenantDistribution, ensureCompositeFk, hasConstraint } = require('./utils/citusDistribution.cjs');
 
 const TABLE = 'checkouts';
 const OPEN_ASSET_INDEX = 'idx_checkouts_one_open_asset';
+const BATCH_SIZE = 1000;
 
 const ITEM_KINDS = ['asset', 'license', 'product'];
 const HOLDER_KINDS = ['contact', 'user', 'location', 'asset', 'client'];
@@ -134,13 +139,33 @@ exports.up = async function up(knex) {
   if (!(await knex.schema.hasColumn('assets', 'holder_id'))) {
     await knex.schema.alterTable('assets', (table) => table.uuid('holder_id').nullable());
   }
-  await addCheck(knex, 'assets', 'assets_holder_kind_check', `holder_kind IS NULL OR holder_kind IN (${list(HOLDER_KINDS)})`);
+  // NOT VALID: no full scan of assets under lock. Validated by
+  // 20261206120100_validate_assets_holder_kind_check.
+  await knex.raw('ALTER TABLE assets DROP CONSTRAINT IF EXISTS assets_holder_kind_check');
+  await knex.raw(
+    `ALTER TABLE assets ADD CONSTRAINT assets_holder_kind_check ` +
+      `CHECK (holder_kind IS NULL OR holder_kind IN (${list(HOLDER_KINDS)})) NOT VALID`
+  );
 
-  await knex.raw(`
-    UPDATE assets
-    SET holder_kind = 'contact', holder_id = contact_name_id
-    WHERE contact_name_id IS NOT NULL AND holder_kind IS NULL
-  `);
+  // Batched per tenant (router-planned on Citus).
+  const contactHolderTenants = await knex.raw(
+    `SELECT DISTINCT tenant FROM assets WHERE contact_name_id IS NOT NULL AND holder_kind IS NULL`
+  );
+  for (const { tenant } of contactHolderTenants.rows) {
+    let updated;
+    do {
+      updated = await knex.raw(`
+        UPDATE assets
+        SET holder_kind = 'contact', holder_id = contact_name_id
+        WHERE tenant = ? AND contact_name_id IS NOT NULL AND holder_kind IS NULL
+          AND asset_id IN (
+            SELECT asset_id FROM assets
+            WHERE tenant = ? AND contact_name_id IS NOT NULL AND holder_kind IS NULL
+            LIMIT ${BATCH_SIZE}
+          )
+      `, [tenant, tenant]);
+    } while (updated.rowCount > 0);
+  }
 
   // --- F003: asset_assignments -> contact checkouts ---
   // Open rows: newest per asset stays open, older ones are closed at the next
@@ -203,40 +228,66 @@ exports.up = async function up(knex) {
   `);
 
   // (b) every remaining on-loan unit: product, quantity 1 (no asset, or asset slot taken: rule 2).
-  await knex.raw(`
-    INSERT INTO ${TABLE} (
-      tenant, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, client_id,
-      checked_out_at, expected_checkin_at, checkout_note, source, state, origin_stock_location_id
-    )
-    SELECT u.tenant, md5('stock_units:' || u.unit_id::text)::uuid, 'product', u.service_id, 1,
-           'client', u.client_id,
-           COALESCE(
-             (SELECT tc.client_id FROM tenant_companies tc
-              WHERE tc.tenant = u.tenant AND tc.is_default = true LIMIT 1),
-             u.client_id),
-           COALESCE(u.updated_at, u.created_at, now()), u.loan_due_at,
-           CASE WHEN u.asset_id IS NOT NULL
-                THEN 'Backfilled from on-loan stock unit ' || u.unit_id::text
-                     || '; asset ' || u.asset_id::text || ' already has an open checkout'
-           END,
-           'system', 'open', u.location_id
-    FROM stock_units u
-    WHERE u.status = 'on_loan' AND u.client_id IS NOT NULL
-      AND NOT EXISTS (
-        SELECT 1 FROM ${TABLE} c WHERE c.tenant = u.tenant AND c.checkout_id = md5('stock_units:' || u.unit_id::text)::uuid
+  // The owning client is the tenant's default company, read separately because
+  // tenant_companies is coordinator-local on Citus (see header).
+  const loanTenants = await knex.raw(
+    `SELECT DISTINCT tenant FROM stock_units WHERE status = 'on_loan' AND client_id IS NOT NULL`
+  );
+  const defaults = await knex.raw(
+    `SELECT tenant, client_id FROM tenant_companies WHERE is_default = true`
+  );
+  const defaultCompany = new Map(defaults.rows.map((row) => [row.tenant, row.client_id]));
+  for (const { tenant } of loanTenants.rows) {
+    await knex.raw(`
+      INSERT INTO ${TABLE} (
+        tenant, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, client_id,
+        checked_out_at, expected_checkin_at, checkout_note, source, state, origin_stock_location_id
       )
-  `);
+      SELECT u.tenant, md5('stock_units:' || u.unit_id::text)::uuid, 'product', u.service_id, 1,
+             'client', u.client_id, COALESCE(?::uuid, u.client_id),
+             COALESCE(u.updated_at, u.created_at, now()), u.loan_due_at,
+             CASE WHEN u.asset_id IS NOT NULL
+                  THEN 'Backfilled from on-loan stock unit ' || u.unit_id::text
+                       || '; asset ' || u.asset_id::text || ' already has an open checkout'
+             END,
+             'system', 'open', u.location_id
+      FROM stock_units u
+      WHERE u.tenant = ? AND u.status = 'on_loan' AND u.client_id IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM ${TABLE} c WHERE c.tenant = u.tenant AND c.checkout_id = md5('stock_units:' || u.unit_id::text)::uuid
+        )
+    `, [defaultCompany.get(tenant) ?? null, tenant]);
+  }
 
   // A6: keep the denormalised holder columns in step with client-held asset loans.
-  await knex.raw(`
-    UPDATE assets a
-    SET holder_kind = 'client', holder_id = c.holder_id
-    FROM ${TABLE} c
-    WHERE c.tenant = a.tenant AND c.item_id = a.asset_id
-      AND c.item_kind = 'asset' AND c.holder_kind = 'client'
-      AND c.checked_in_at IS NULL AND c.state <> 'requested'
-      AND a.holder_kind IS NULL
+  // Batched per tenant, like the contact holder backfill above.
+  const clientHolderTenants = await knex.raw(`
+    SELECT DISTINCT tenant FROM ${TABLE}
+    WHERE item_kind = 'asset' AND holder_kind = 'client'
+      AND checked_in_at IS NULL AND state <> 'requested'
   `);
+  for (const { tenant } of clientHolderTenants.rows) {
+    let updated;
+    do {
+      updated = await knex.raw(`
+        UPDATE assets a
+        SET holder_kind = 'client', holder_id = c.holder_id
+        FROM ${TABLE} c
+        WHERE a.tenant = ? AND c.tenant = a.tenant AND c.item_id = a.asset_id
+          AND c.item_kind = 'asset' AND c.holder_kind = 'client'
+          AND c.checked_in_at IS NULL AND c.state <> 'requested'
+          AND a.holder_kind IS NULL
+          AND a.asset_id IN (
+            SELECT a2.asset_id FROM assets a2
+            JOIN ${TABLE} c2 ON c2.tenant = a2.tenant AND c2.item_id = a2.asset_id
+            WHERE a2.tenant = ? AND a2.holder_kind IS NULL
+              AND c2.item_kind = 'asset' AND c2.holder_kind = 'client'
+              AND c2.checked_in_at IS NULL AND c2.state <> 'requested'
+            LIMIT ${BATCH_SIZE}
+          )
+      `, [tenant, tenant]);
+    } while (updated.rowCount > 0);
+  }
 
   const skipped = await knex.raw(
     `SELECT count(*)::int AS n FROM stock_units WHERE status = 'on_loan' AND client_id IS NULL`
