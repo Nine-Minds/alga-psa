@@ -614,20 +614,21 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-            {t('deferredRevenue.title', { defaultValue: 'Deferred revenue / prepaid liability' })}
-          </h2>
-          <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
-            {t('deferredRevenue.description', {
-              defaultValue:
-                'Per-client, per-month rollforward of client credit balances and unburned prepaid hours (bucket periods and hour blocks).',
-            })}
-          </p>
-        </div>
-        {/* The hub header already carries the month, CSV and print, so they are not repeated inside it. */}
-        {hosted ? null : (
+      {/* Hosted, the hub header already names this report and carries the month, CSV and print, so the
+          whole chrome row steps aside rather than printing the title a second time. */}
+      {hosted ? null : (
+        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
+              {t('deferredRevenue.title', { defaultValue: 'Deferred revenue / prepaid liability' })}
+            </h2>
+            <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
+              {t('deferredRevenue.description', {
+                defaultValue:
+                  'Per-client, per-month rollforward of client credit balances and unburned prepaid hours (bucket periods and hour blocks).',
+              })}
+            </p>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             {/* The app's month select, not the browser's month input: same control family as every
                 other picker, and a month that cannot be cleared out from under the report. */}
@@ -644,8 +645,8 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
             </Button>
             <PrintButton id="deferred-revenue-print" size="sm" variant="outline" />
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {error ? (
         <p className="text-sm text-[rgb(var(--color-destructive))]">{error}</p>

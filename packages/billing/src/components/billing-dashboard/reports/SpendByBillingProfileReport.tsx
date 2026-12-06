@@ -137,7 +137,7 @@ function precedingWindow(range: { start: string; end: string }): { start: string
 
 export function SpendByBillingProfileReport({ clientId, hostedRange }: SpendByBillingProfileReportProps) {
   const { t } = useTranslation('msp/billing');
-  const { formatCurrency } = useFormatters();
+  const { formatCurrency, formatCalendarDate } = useFormatters();
   const { isSegmented, isLoading: profilesLoading } = useClientBillingProfiles(
     clientId,
     loadBillingProfiles,
@@ -475,8 +475,11 @@ export function SpendByBillingProfileReport({ clientId, hostedRange }: SpendByBi
       <PrintableDocument
         id="spend-by-billing-profile-print-region"
         title={t('spendByProfile.title', { defaultValue: 'Spend by billing profile' })}
+        // The bounds in the reader's own date format: a printed page is no place for ISO days.
         subtitle={
-          hostedRange ? `${hostedRange.from} – ${hostedRange.to}` : `${range.start} – ${range.end}`
+          hostedRange
+            ? `${formatCalendarDate(hostedRange.from)} – ${formatCalendarDate(hostedRange.to)}`
+            : `${formatCalendarDate(range.start)} – ${formatCalendarDate(range.end)}`
         }
         document={exportDocument}
         emptyMessage={t('spendByProfile.empty', {
