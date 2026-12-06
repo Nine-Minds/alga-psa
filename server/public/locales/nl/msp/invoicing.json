@@ -535,7 +535,8 @@
       "dueDate": "Vervaldatum",
       "status": "Status",
       "actions": "Acties",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Voltooien",
@@ -607,6 +608,7 @@
       "status": "Status",
       "actions": "Acties",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Automatische betaling"
     },
     "actions": {
@@ -864,9 +866,9 @@
       "unfinalize": "Finaliseren ongedaan maken",
       "viewSourceQuote": "Broncitaat bekijken",
       "applyCredit": "Tegoed toepassen",
-      "driftAccept": "QuickBooks-versie accepteren",
-      "driftReexport": "Opnieuw exporteren naar QuickBooks",
-      "syncNow": "Synchroniseren met QuickBooks",
+      "driftAccept": "{{provider}}-versie accepteren",
+      "driftReexport": "Opnieuw exporteren naar {{provider}}",
+      "syncNow": "Synchroniseren met {{provider}}",
       "viewInQbo": "Bekijken in QuickBooks",
       "voidInvoice": "Factuur ongeldig maken",
       "delegateTax": "Belasting uit het boekhoudsysteem gebruiken",
@@ -937,7 +939,9 @@
       "refusedPaid": "Betaalde facturen worden niet met {{provider}} gesynchroniseerd.",
       "refusedCancelled": "Ongeldig gemaakte of geannuleerde facturen worden niet met {{provider}} gesynchroniseerd.",
       "cycleFailed": "Synchronisatie met {{provider}} mislukt: {{reason}} De factuur is niet verzonden; deze blijft in de wachtrij en wordt bij de volgende synchronisatie opnieuw geprobeerd.",
-      "cycleFailedNoReason": "Synchronisatie met {{provider}} mislukt. De factuur is niet verzonden; deze blijft in de wachtrij en wordt bij de volgende synchronisatie opnieuw geprobeerd."
+      "cycleFailedNoReason": "Synchronisatie met {{provider}} mislukt. De factuur is niet verzonden; deze blijft in de wachtrij en wordt bij de volgende synchronisatie opnieuw geprobeerd.",
+      "driftReexportQueued": "Herexport naar {{provider}} in de wachtrij geplaatst.",
+      "driftAccepted": "{{provider}}-versie geaccepteerd."
     },
     "paymentLink": {
       "copy": "Betaallink kopiëren",

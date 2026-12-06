@@ -535,7 +535,8 @@
       "dueDate": "Due Date",
       "status": "Status",
       "actions": "Actions",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Finalize",
@@ -607,6 +608,7 @@
       "status": "Status",
       "actions": "Actions",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Auto-pay"
     },
     "actions": {
@@ -864,9 +866,9 @@
       "unfinalize": "Unfinalize",
       "viewSourceQuote": "View Source Quote",
       "applyCredit": "Apply Credit",
-      "driftAccept": "Accept QuickBooks Version",
-      "driftReexport": "Re-export to QuickBooks",
-      "syncNow": "Sync to QuickBooks",
+      "driftAccept": "Accept {{provider}} Version",
+      "driftReexport": "Re-export to {{provider}}",
+      "syncNow": "Sync to {{provider}}",
       "viewInQbo": "View in QuickBooks",
       "voidInvoice": "Void Invoice",
       "delegateTax": "Use accounting system tax",
@@ -937,7 +939,9 @@
       "refusedPaid": "Paid invoices are not synced to {{provider}}.",
       "refusedCancelled": "Voided or cancelled invoices are not synced to {{provider}}.",
       "cycleFailed": "{{provider}} sync failed: {{reason}} The invoice was not sent; it stays queued and is retried on the next sync.",
-      "cycleFailedNoReason": "{{provider}} sync failed. The invoice was not sent; it stays queued and is retried on the next sync."
+      "cycleFailedNoReason": "{{provider}} sync failed. The invoice was not sent; it stays queued and is retried on the next sync.",
+      "driftReexportQueued": "Re-export to {{provider}} queued.",
+      "driftAccepted": "{{provider}} version accepted."
     },
     "paymentLink": {
       "copy": "Copy payment link",

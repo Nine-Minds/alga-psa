@@ -33,6 +33,7 @@ vi.mock('./syncOperationsRepository', () => ({
 
 import {
   enqueueInvoiceAutoExport,
+  isInvoiceEligibleForAutoExport,
   enqueueVendorBillAutoExport,
   enqueueVendorBillExportRetry,
   satisfyExportOpsForManualBatch,
@@ -696,5 +697,56 @@ describe('satisfyExportOpsForManualBatch', () => {
     for (const inst of instances) {
       expect((inst as any).satisfyPending).not.toHaveBeenCalled();
     }
+  });
+});
+
+
+describe('isInvoiceEligibleForAutoExport (shared eligibility rule)', () => {
+  const settings = { autoSyncEnabled: true, autoSyncStartDate: null };
+
+  it('accepts a delegated-tax draft ready for provider calculation', () => {
+    expect(isInvoiceEligibleForAutoExport(
+      { invoice_type: 'standard', status: 'draft', tax_source: 'pending_external', invoice_date: '2026-12-01' },
+      settings,
+      new Date('2026-12-05T00:00:00Z'),
+    )).toBe(true);
+  });
+
+  it('rejects a plain internal draft (must be finalized first)', () => {
+    expect(isInvoiceEligibleForAutoExport(
+      { invoice_type: 'standard', status: 'draft', tax_source: 'internal' },
+      settings,
+    )).toBe(false);
+  });
+
+  it('accepts finalized invoices and routes credit notes', () => {
+    expect(isInvoiceEligibleForAutoExport(
+      { invoice_type: 'standard', status: 'finalized', tax_source: 'internal' },
+      settings,
+    )).toBe(true);
+    expect(isInvoiceEligibleForAutoExport(
+      { invoice_type: 'credit_note', status: 'finalized', tax_source: 'internal' },
+      settings,
+    )).toBe(true);
+  });
+
+  it('rejects auto-sync off, prepayments, blocked statuses, and pre-cutoff dates', () => {
+    expect(isInvoiceEligibleForAutoExport(
+      { invoice_type: 'standard', status: 'draft', tax_source: 'pending_external' },
+      { ...settings, autoSyncEnabled: false },
+    )).toBe(false);
+    expect(isInvoiceEligibleForAutoExport(
+      { invoice_type: 'prepayment', status: 'finalized', tax_source: 'internal' }, settings,
+    )).toBe(false);
+    for (const status of ['cancelled', 'void', 'voided', 'paid']) {
+      expect(isInvoiceEligibleForAutoExport(
+        { invoice_type: 'standard', status, tax_source: 'pending_external' }, settings,
+      )).toBe(false);
+    }
+    expect(isInvoiceEligibleForAutoExport(
+      { invoice_type: 'standard', status: 'finalized', tax_source: 'internal', invoice_date: '2026-11-01' },
+      { autoSyncEnabled: true, autoSyncStartDate: '2026-12-01' },
+      new Date('2026-12-05T00:00:00Z'),
+    )).toBe(false);
   });
 });

@@ -1,0 +1,9 @@
+billing tsc exit 0
+emulator-xero tsc exit 0
+server tsc: NOT COMPLETED — `tsc --noEmit -p server/tsconfig.json` aborts with
+"JavaScript heap out of memory" (exit 134) at the default ~4 GB heap and again
+with NODE_OPTIONS=--max-old-space-size=10240 on this 31 GB VM. This is the
+whole-monorepo server project, not caused by this change. The only `server/`
+file touched is the integration test, which vitest transpiles and ran green;
+all touched package sources are covered by `packages/billing` and
+`packages/emulators/xero` tsc above (both exit 0).

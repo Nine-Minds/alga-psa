@@ -535,7 +535,8 @@
       "dueDate": "Date d'échéance",
       "status": "Statut",
       "actions": "Actes",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Finaliser",
@@ -607,6 +608,7 @@
       "status": "Statut",
       "actions": "Actes",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Paiement automatique"
     },
     "actions": {
@@ -864,9 +866,9 @@
       "unfinalize": "Définaliser",
       "viewSourceQuote": "Afficher le devis source",
       "applyCredit": "Appliquer un crédit",
-      "driftAccept": "Accepter la version QuickBooks",
-      "driftReexport": "Réexporter vers QuickBooks",
-      "syncNow": "Synchroniser avec QuickBooks",
+      "driftAccept": "Accepter la version {{provider}}",
+      "driftReexport": "Réexporter vers {{provider}}",
+      "syncNow": "Synchroniser avec {{provider}}",
       "viewInQbo": "Afficher dans QuickBooks",
       "voidInvoice": "Annuler la facture",
       "delegateTax": "Utiliser la taxe du système comptable",
@@ -937,7 +939,9 @@
       "refusedPaid": "Les factures payées ne sont pas synchronisées avec {{provider}}.",
       "refusedCancelled": "Les factures annulées ne sont pas synchronisées avec {{provider}}.",
       "cycleFailed": "Échec de la synchronisation avec {{provider}} : {{reason}} La facture n’a pas été envoyée ; elle reste en file d’attente et sera retentée lors de la prochaine synchronisation.",
-      "cycleFailedNoReason": "Échec de la synchronisation avec {{provider}}. La facture n’a pas été envoyée ; elle reste en file d’attente et sera retentée lors de la prochaine synchronisation."
+      "cycleFailedNoReason": "Échec de la synchronisation avec {{provider}}. La facture n’a pas été envoyée ; elle reste en file d’attente et sera retentée lors de la prochaine synchronisation.",
+      "driftReexportQueued": "Réexportation vers {{provider}} en file d’attente.",
+      "driftAccepted": "Version {{provider}} acceptée."
     },
     "paymentLink": {
       "copy": "Copier le lien de paiement",

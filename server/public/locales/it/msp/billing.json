@@ -253,6 +253,7 @@
       "creditUnit": "Credito per unità ({{currencySymbol}})",
       "taxTreatment": "Trattamento fiscale",
       "nonTaxable": "Non imponibile",
+      "accountingSystemTax": "Impostato dal sistema contabile",
       "location": "Sede",
       "clientDefaultLocation": "Predefinito del cliente",
       "billingProfile": "Profilo di fatturazione",

@@ -68,6 +68,7 @@ export default defineConfig({
       'src/components/billing-dashboard/documents/DocumentTemplatesPage.standardName.test.tsx',
       'src/components/billing-dashboard/LineItem.test.tsx',
       'src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx',
+      'src/components/billing-dashboard/ManualInvoices.delegatedTaxLabel.test.tsx',
       'src/components/billing-dashboard/invoicing/DraftInvoiceAdjustmentsCard.authRecovery.test.tsx',
       'src/components/billing-dashboard/invoicing/InvoicePreviewPanel.test.tsx',
       // Every surface that reads a document shows it as the pages it prints as.
@@ -127,6 +128,9 @@ export default defineConfig({
       'src/actions/accountingSyncActions.erroredOps.test.ts',
       'src/services/accountingSync/syncOperationsRepository.listErrored.test.ts',
       'src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx',
+      'src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncFailed.test.tsx',
+      'src/components/invoices/InvoiceSyncColumnHeader.test.tsx',
+      'src/services/invoiceService.deriveTaxTreatment.test.ts',
       'src/actions/resolveSyncTarget.test.ts',
       // Project billing-currency drift notices and cap re-pinning — listed for
       // the same reason as the suites above.

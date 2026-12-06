@@ -370,7 +370,7 @@ export const getInvoiceSyncStatuses = withAuth(async (
       .whereIn('alga_entity_id', ids)
       .where('target_realm', targetRealm)
       .whereIn('status', ['pending', 'in_progress', 'skipped'])
-      .select('alga_entity_id', 'status', 'last_error')
+      .select('alga_entity_id', 'status', 'last_error', 'attempts')
   ]);
 
   const mappingByInvoice = new Map(mappings.map((row: any) => [row.alga_entity_id, row]));
@@ -401,6 +401,10 @@ export const getInvoiceSyncStatuses = withAuth(async (
       // A terminal skipped op only matters while the invoice has never been
       // exported — once a mapping exists, a later export succeeded and the
       // mapping is the live truth.
+      state = 'error';
+    } else if (op && op.status !== 'skipped' && op.status === 'pending' && op.attempts > 0 && op.last_error) {
+      // The export was attempted and failed; the op stays pending only so a
+      // later cycle can retry it. Say so instead of presenting it as queued.
       state = 'error';
     } else if (op && op.status !== 'skipped') {
       state = 'queued';

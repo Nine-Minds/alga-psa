@@ -20,6 +20,7 @@ import type {
 } from "./types";
 import { resolveChargeProfileFor } from "../billingProfileResolution";
 import { formatCurrencyWithSymbol } from "@alga-psa/core/formatters";
+import { explicitNonTaxableFields } from "./explicitTaxExemption";
 
 /**
  * Fixed-charge math extracted from BillingEngine.calculateFixedPriceCharges.
@@ -740,6 +741,7 @@ export function computeFixedCharges(
         tax_rate: taxRate,
         tax_region: effectiveTaxRegion,
         is_taxable: isTaxable,
+        ...explicitNonTaxableFields(taxPorts, resolvedProfile?.billingProfileId),
         config_id: service.config_id,
         base_rate: rate,
         servicePeriodStart,
@@ -872,6 +874,7 @@ export function computeFixedCharges(
         tax_rate: fallbackTaxRate,
         tax_region: fallbackTaxRegion ?? undefined,
         is_taxable: fallbackIsTaxable,
+        ...explicitNonTaxableFields(taxPorts, resolvedProfile?.billingProfileId),
         client_contract_line_id: clientContractLine.client_contract_line_id,
         client_contract_id: clientContractLine.client_contract_id || undefined,
         contract_name: clientContractLine.contract_name || undefined,
@@ -1114,6 +1117,7 @@ export function computeFixedCharges(
         tax_amount: allocation.taxAmount,
         tax_rate: allocation.taxRate,
         is_taxable: allocation.isTaxable,
+        ...explicitNonTaxableFields(taxPorts, resolvedProfile?.billingProfileId),
         tax_region:
           taxPorts.getTaxInfoFromService(planService).taxRegion ??
           taxPorts.getLocationTaxRegionCode(clientContractLine.location_id) ??
@@ -1270,6 +1274,7 @@ export function computeFixedCharges(
             taxPorts.getClientDefaultTaxRegionCode(client.client_id) ??
             undefined,
           is_taxable: isTaxable,
+          ...explicitNonTaxableFields(taxPorts, resolvedProfile?.billingProfileId),
           enable_proration: planLevelEnableProration,
           config_id: service.config_id,
           base_rate: baseRateInCents,

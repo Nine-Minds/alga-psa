@@ -1,0 +1,102 @@
+[
+  {
+    "id": "F001",
+    "description": "Show the resolved provider in the invoice Sync Now button through translation interpolation",
+    "implemented": true
+  },
+  {
+    "id": "F002",
+    "description": "Use provider-aware translated wording for drift actions and sync feedback",
+    "implemented": true
+  },
+  {
+    "id": "F003",
+    "description": "Define shared eligibility for automatic invoice export including tax-pending drafts",
+    "implemented": true
+  },
+  {
+    "id": "F004",
+    "description": "Enqueue an eligible delegated-tax draft when it becomes ready for external calculation",
+    "implemented": true
+  },
+  {
+    "id": "F005",
+    "description": "Reconcile eligible unsynced delegated-tax drafts on scheduled cycles when their enqueue event was missed",
+    "implemented": true
+  },
+  {
+    "id": "F006",
+    "description": "Keep auto-export idempotent across draft edits, retries, and existing Xero mappings",
+    "implemented": true
+  },
+  {
+    "id": "F007",
+    "description": "Preserve auto-sync setting, connection, cutoff, provider, and invoice-status guards for draft enqueue",
+    "implemented": true
+  },
+  {
+    "id": "F008",
+    "description": "Represent external tax intent independently of an internal numeric tax rate",
+    "implemented": true
+  },
+  {
+    "id": "F009",
+    "description": "Preserve explicit non-taxable intent and distinguish it from missing treatment",
+    "implemented": true
+  },
+  {
+    "id": "F010",
+    "description": "Resolve external tax type using explicit line treatment, service data, client region, and realm-scoped tax mapping",
+    "implemented": true
+  },
+  {
+    "id": "F011",
+    "description": "Reject an intended taxable delegated line whose Xero tax type cannot be resolved with an actionable error",
+    "implemented": true
+  },
+  {
+    "id": "F012",
+    "description": "Send a Xero line amount mode and tax type that allow Xero to calculate configured tax",
+    "implemented": true
+  },
+  {
+    "id": "F013",
+    "description": "Import valid Xero tax after export and transition invoice tax state only on successful import",
+    "implemented": true
+  },
+  {
+    "id": "F014",
+    "description": "Classify changed Xero invoices as tax-only or material drift using the exported document baseline",
+    "implemented": true
+  },
+  {
+    "id": "F015",
+    "description": "Refresh tax-only Xero changes into eligible Alga invoices and charges transactionally and idempotently",
+    "implemented": true
+  },
+  {
+    "id": "F016",
+    "description": "Keep material Xero invoice changes in drift without overwriting Alga amounts",
+    "implemented": true
+  },
+  {
+    "id": "F017",
+    "description": "Model Xero tax type calculation and NoTax semantics in the emulator",
+    "implemented": true
+  },
+  {
+    "id": "F018",
+    "description": "Expose changed-invoice polling, timestamps, and pagination in the Xero emulator",
+    "implemented": true
+  },
+  {
+    "id": "F019",
+    "description": "Expose an emulator control action for out-of-band Xero tax edits and a view of received outbound requests",
+    "implemented": true
+  },
+  {
+    "id": "F020",
+    "description": "Document a safe targeted remediation path for existing zero-tax exports",
+    "implemented": true
+  }
+]

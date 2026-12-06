@@ -535,7 +535,8 @@
       "dueDate": "Fälligkeitsdatum",
       "status": "Status",
       "actions": "Aktionen",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Abschließen",
@@ -607,6 +608,7 @@
       "status": "Status",
       "actions": "Aktionen",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Automatische Zahlung"
     },
     "actions": {
@@ -864,9 +866,9 @@
       "unfinalize": "Abschließen aufheben",
       "viewSourceQuote": "Quellzitat anzeigen",
       "applyCredit": "Guthaben anwenden",
-      "driftAccept": "QuickBooks-Version übernehmen",
-      "driftReexport": "Erneut nach QuickBooks exportieren",
-      "syncNow": "Mit QuickBooks synchronisieren",
+      "driftAccept": "{{provider}}-Version übernehmen",
+      "driftReexport": "Erneut nach {{provider}} exportieren",
+      "syncNow": "Mit {{provider}} synchronisieren",
       "viewInQbo": "In QuickBooks anzeigen",
       "voidInvoice": "Rechnung stornieren",
       "delegateTax": "Steuer aus dem Buchhaltungssystem verwenden",
@@ -937,7 +939,9 @@
       "refusedPaid": "Bezahlte Rechnungen werden nicht mit {{provider}} synchronisiert.",
       "refusedCancelled": "Stornierte Rechnungen werden nicht mit {{provider}} synchronisiert.",
       "cycleFailed": "{{provider}}-Synchronisierung fehlgeschlagen: {{reason}} Die Rechnung wurde nicht gesendet; sie bleibt in der Warteschlange und wird bei der nächsten Synchronisierung erneut versucht.",
-      "cycleFailedNoReason": "{{provider}}-Synchronisierung fehlgeschlagen. Die Rechnung wurde nicht gesendet; sie bleibt in der Warteschlange und wird bei der nächsten Synchronisierung erneut versucht."
+      "cycleFailedNoReason": "{{provider}}-Synchronisierung fehlgeschlagen. Die Rechnung wurde nicht gesendet; sie bleibt in der Warteschlange und wird bei der nächsten Synchronisierung erneut versucht.",
+      "driftReexportQueued": "Erneuter Export nach {{provider}} in die Warteschlange gestellt.",
+      "driftAccepted": "{{provider}}-Version übernommen."
     },
     "paymentLink": {
       "copy": "Zahlungslink kopieren",
