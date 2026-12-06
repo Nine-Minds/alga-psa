@@ -74,9 +74,12 @@ session no longer do.
    resolves to `essentials` (unlicensed self-host) or `solo` loses the SLA settings dashboard tab and the
    three `/msp/surveys` screens, because the `sla`, `csat-dashboard` and `csat-analytics` entries floor at
    `pro`. Those screens had no tier gate before. They now render a translated "not included in your current
-   plan" sentence rather than failing. `/msp/inventory/{margin,write-offs,ghost-usage}` gate for the first
-   time too, against the entries' carried-over `solo` floor: on Enterprise an `essentials` tenant now gets
-   a 404 there instead of the report. CE is unaffected throughout (no tier check; the subject is `pro`).
+   plan" sentence rather than failing. CE is unaffected throughout (no tier check; the subject is `pro`).
+   `/msp/inventory/{margin,write-offs,ghost-usage}` are the one exception: they gate for the first time on
+   internal-only, `inventory:read` and the client-scope refusal, but **not** on the plan floor
+   (`canOpenReportOutsideHub`). Nothing else in the app gates inventory on the plan and their nav items are
+   not tier-gated, so applying the hub's new floor there would have taken away three pages that worked the
+   day before. Their hub URLs still answer the floor.
 5. **Client-portal users are refused by every hub data action**, independent of permissions — so a reports
    permission becoming grantable to a portal role later cannot open these up by accident. SLA and survey
    actions previously answered portal sessions.
@@ -94,12 +97,16 @@ session no longer do.
    every client is worse than refusing it, so the entry is `unrestricted-only` until those queries are
    rebuilt as structured ones. Opportunity pipeline resolved the other way — the tenant manifest declares
    `opportunities` client-keyed by `client_id` — and is narrowed.
-7. **The roster on Team Performance, Time Utilization and Employee Utilization now needs
-   `time_sheet:read_all`** (the permission timesheet approval uses); without it a caller sees only their own
-   rows, and the pane says so. Previously `reports:read` alone showed every technician's hours. In a default
-   tenant that permission is granted to Admin, Finance, Project Manager and Technician, so the roles that
-   actually lose the roster are **Manager and Dispatcher** — worth saying plainly, because the obvious
-   reading ("technicians lose it") is the wrong way round for default grants.
+7. **The roster on Team Performance, Time Utilization and Employee Utilization now follows the rule that
+   governs seeing someone else's time**, instead of `reports:read` alone. That rule is the one timesheet
+   approval and time delegation already apply (`assertCanActOnBehalf`, `fetchTimeSheetsForApproval`):
+   `time_sheet:approve`, widened to the whole tenant by `time_sheet:read_all` and otherwise limited to the
+   people the caller manages (their teams plus their reports-to chain). Anyone else sees only their own
+   rows, and the pane says so. Against default grants that means: Admin and Project Manager keep the whole
+   roster, **Manager** sees their own team, and **Finance, Dispatcher and Technician** see only themselves.
+   Reading `read_all` on its own would have been the wrong predicate — the catalog grants it to Technician
+   and withholds it from Manager, so it would have handed the roster to the technicians and taken it from
+   the people who approve their timesheets. `read_all`'s own description says it only widens `approve`.
 8. **Two gaps closed on the way**: `getSurveyMetrics` returned the CSAT dashboard's headline metrics with no
    permission check, no internal-only check and no narrowing — it now answers to the `csat-dashboard` entry
    like the rest. And the opportunities **dashboard** pipeline snapshot read `opportunities` unnarrowed while
@@ -144,6 +151,25 @@ layout, the pop-out and per-role report hiding shipped.
   carried a second "Contract Reports" heading and a second Print button under the hub's own. Both now take
   the open-ended hosted window, which is how a snapshot report is told the hub owns the frame; their own
   screens are unchanged.
+
+## Review items fixed in the round after that
+
+- **Bucket Hours was narrowed on the wrong anchor** — `getBucketUsageReport` rooted its query at
+  `contracts`, which the manifest keys by `owner_client_id`, while the report's grain is one row per client
+  *assignment* and `bucket_usage` is keyed per `client_contracts.client_id`. A client-restricted viewer
+  therefore lost every pooled contract (shared pools leave `owner_client_id` NULL, and `IN` excludes NULL),
+  and an owned contract dragged in every other client's assignment through the joins. It now roots at
+  `client_contracts as cc` and joins the contract from there, like its revenue sibling. The predicate is
+  pinned by a test that drives the real narrowing machinery and records the column it emits.
+- **The roster predicate was the inverse of the access change it was sold as** — see item 7 above: it is
+  now `time_sheet:approve` (+ `read_all` to widen, otherwise the managed team), which is what timesheet
+  approval reads, instead of `read_all` alone.
+- **The inventory pages newly enforced the plan floor** — scope the plan did not ask for, and three pages
+  that worked the day before would 404 for an Enterprise tenant resolving to `essentials`. They now use
+  `canOpenReportOutsideHub`, which applies every catalog rule except the tier.
+- **Pop-out dropped the window being read** — the pop-out button and the side-list links carried no query
+  string, so a report read at 90 days or over a custom span re-opened at the default 30. All three places a
+  URL is built (address bar, pop-out, side list) now share one expression for the window.
 
 ## Out of scope
 
