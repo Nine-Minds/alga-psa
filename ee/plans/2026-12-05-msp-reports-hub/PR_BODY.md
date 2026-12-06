@@ -70,16 +70,29 @@ session no longer do.
 3. **CSAT dashboard, analytics and the response log** (`/msp/surveys/*`) now require `reports:read` +
    `ticket:read`. Same story: previously any signed-in session.
 4. **Tier is now enforced on the server**, not just hidden in the UI. A caller below a report's floor is
-   refused by the route and by the action. Consequence beyond the hub: on Enterprise builds, a tenant that
-   resolves to `essentials` (unlicensed self-host) or `solo` loses the SLA settings dashboard tab and the
-   three `/msp/surveys` screens, because the `sla`, `csat-dashboard` and `csat-analytics` entries floor at
-   `pro`. Those screens had no tier gate before. They now render a translated "not included in your current
-   plan" sentence rather than failing. CE is unaffected throughout (no tier check; the subject is `pro`).
-   `/msp/inventory/{margin,write-offs,ghost-usage}` are the one exception: they gate for the first time on
-   internal-only, `inventory:read` and the client-scope refusal, but **not** on the plan floor
-   (`canOpenReportOutsideHub`). Nothing else in the app gates inventory on the plan and their nav items are
-   not tier-gated, so applying the hub's new floor there would have taken away three pages that worked the
-   day before. Their hub URLs still answer the floor.
+   refused by the route and by the action. CE is unaffected throughout (no tier check; the subject is
+   `pro`), and so is every hosted tenant (`plan` NULL or `pro` both resolve to `pro`). The population this
+   touches is an Enterprise build whose tenant resolves to `essentials` (unlicensed self-host) or `solo`.
+   For them, these screens outside the hub are gated on the plan for the first time — none of them had a
+   tier gate before, and each now renders a translated "not included in your current plan" sentence rather
+   than failing:
+   - `/msp/settings/sla?tab=dashboard` — the `sla` entry floors at `pro` (other SLA settings tabs are
+     untouched);
+   - the three `/msp/surveys` screens — `csat-dashboard` and `csat-analytics` floor at `pro`;
+   - `/msp/billing?tab=reports` — Contract Reports and Profitability floor at `pro`, and so does Spend by
+     billing profile, which the client billing view also mounts;
+   - `/msp/opportunities?tab=reports` — the pipeline report floors at `pro`.
+
+   `/msp/inventory/{margin,write-offs,ghost-usage}` go the other way: they gate for the first time on
+   internal-only, `inventory:read` and the client-scope refusal, but the plan floor is **gone** — the
+   catalog entries carry none (`INVENTORY_HAS_NO_PLAN_FLOOR`). The `solo` value they held in the pre-hub
+   catalog array was a listing rule in the UI alone: it hid the card while the page it linked to answered
+   anyway, and nothing in the app has ever gated inventory on the plan (no `TIER_FEATURES` entry, nav items
+   not tier-gated, and `essentials` is defined as the Community Edition feature set, where these reports
+   are part of inventory). Keeping it would have been a contradiction now that one entry drives the list,
+   the route and the action: the page would load and its action refuse the figures. The visible effect is
+   that an Enterprise tenant below `solo` now sees those three reports **listed** in the hub — reports it
+   could already open from the Inventory sidebar — and no one gains a figure they could not already read.
 5. **Client-portal users are refused by every hub data action**, independent of permissions — so a reports
    permission becoming grantable to a portal role later cannot open these up by accident. SLA and survey
    actions previously answered portal sessions.
@@ -110,11 +123,14 @@ session no longer do.
    Reading `read_all` on its own would have been the wrong predicate — the catalog grants it to Technician
    and withholds it from Manager, so it would have handed the roster to the technicians and taken it from
    the people who approve their timesheets. `read_all`'s own description says it only widens `approve`.
-8. **Two gaps closed on the way**: `getSurveyMetrics` returned the CSAT dashboard's headline metrics with no
-   permission check, no internal-only check and no narrowing — it now answers to the `csat-dashboard` entry
-   like the rest. And the opportunities **dashboard** pipeline snapshot read `opportunities` unnarrowed while
-   its sibling Reports tab was narrowed, so a client-restricted viewer saw every client's pipeline on one
-   screen and only their own on the other; both now read through the same scoped handle.
+8. **Three gaps closed on the way**: `getSurveyMetrics` returned the CSAT dashboard's headline metrics with
+   no permission check, no internal-only check and no narrowing — it now answers to the `csat-dashboard`
+   entry like the rest. The opportunities **dashboard** pipeline snapshot read `opportunities` unnarrowed
+   while its sibling Reports tab was narrowed, so a client-restricted viewer saw every client's pipeline on
+   one screen and only their own on the other. And the inventory **dashboard**'s ghost-week tile called the
+   ghost funnel with no predicate while the Ghost Usage report it leads to narrowed it — the same split.
+   All three now read through the same scoped handle as the report they belong to. (The rest of the
+   inventory dashboard is the shop's own stock and has no client to narrow to.)
 
 9. **SLA and CSAT are PSA-only entries.** `/msp/surveys` is an upgrade boundary for AlgaDesk and
    `/msp/settings/sla` does not exist there, so listing those reports for AlgaDesk would have sent the
@@ -127,8 +143,9 @@ No migration: every permission reuses an existing RBAC resource (`reports`, `tic
 `billing_profile_report`, `inventory`, `opportunities`, `time_sheet`). No infra change.
 
 Worth telling support that some roles will lose report visibility by design — items 1, 2, 3, 6 and 7 above
-are the ones a customer is most likely to notice — and worth a note on alga-2026-0003028 that the side-list
-layout, the pop-out and per-role report hiding shipped.
+are the ones a customer is most likely to notice, and item 4 is the one a self-hosted Enterprise install
+without a current licence will notice — and worth a note on alga-2026-0003028 that the side-list layout,
+the pop-out and per-role report hiding shipped.
 
 ## Operator review items from the round before
 
@@ -205,3 +222,27 @@ entry plus a module.
   print subtitle name their dates through the locale formatter instead of as raw ISO days; and
   `reportsPage.badges.planned`, `reportsPage.actions.comingSoon` and `reportsPage.actions.requiresTier` —
   left over from the pre-hub catalog cards and unreferenced since — are gone from all ten locales.
+
+## Review items fixed in the plan-floor round
+
+- **The inventory pages exempted the plan floor while their data actions enforced it** — the route said
+  yes and the action said no, so on an Enterprise build resolving to `essentials` the page loaded, asked,
+  and showed a red toast over an empty screen. The floor is now dropped in the catalog, the one place that
+  decides it, rather than skipped at one of the three places that enforce it, and
+  `canOpenReportOutsideHub` exempts nothing at all. See access item 4.
+- **The ghost-week dashboard tile read unnarrowed** — see access item 8. Both readers now resolve the
+  predicate through one helper, `ghostTicketNarrowing`, pinned for both by the enforcement contract test.
+- **Refusals surfaced as a toast on the three inventory reports**, and the write-offs page swallowed one
+  into `console.error` and rendered an empty shell. All three now show the action's own localised sentence
+  in place of the report, like SLA and CSAT, and the page hands its refusal to the component instead of to
+  a log. Profitability had the mirror-image problem: a plan floor or a client-scope refusal appeared under
+  a destructive "Error Loading Profitability" banner, which reads as a fault rather than a boundary; it is
+  now the plain sentence, while real load failures keep the alert.
+- **The last two hosted panes drawing their own chrome** — Profitability's `<h3>` and description, and the
+  pipeline report's intro row, both under the hub's own header. (Profitability keeps the sentence
+  explaining which dates each figure is filtered by, which the hub header does not say.)
+- **One integration suite was left to probe a tenant it cannot see** —
+  `reportsExportsClientScope.integration.test.ts` calls three now-gated actions, and the gate reads the
+  product and plan from the admin connection rather than from the suite's test database. Both probes are
+  now stood in for, so the suite measures the client-scope rule it is about; deferred revenue's refusal
+  still comes from the real assertion.
