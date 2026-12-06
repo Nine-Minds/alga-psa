@@ -71,3 +71,43 @@ No finding was found fixed on main. If an implementer finds one fixed, keep the 
 - Source-string/import-presence tests are not accepted as regression proof for the credential-leak features (F014-F016); use real action invocations with recursive scans (T005, T006, T020).
 - Token key rotation (F023): operator runbook step is verified by T026 (old-key and `default` tokens rejected after rotation).
 - Token endpoint CORS (F009): decision on which MCP endpoints keep CORS is recorded here and asserted by T025.
+
+## Implementation status (Draft Implementation, base main 1eeda5bb2d)
+
+| F-id | Status | Evidence |
+| --- | --- | --- |
+| F001 | fixed | `shared/lib/oauth/signedOAuthState.ts`, `packages/integrations/src/utils/oauth/oauthNonceStore.ts`; signedOAuthState.test.ts, oauthNonceStore.redis.test.ts |
+| F002 | fixed | `shared/lib/oauth/openerMessaging.ts`; openerMessaging.test.ts, useOAuthPopup.receiver.test.tsx |
+| F003 | fixed | `packages/db/src/lib/atomicConsume.ts` (`claimSingleUse`); singleUseConsume.integration.test.ts |
+| F004 | fixed | `packages/db/src/lib/roleAssignmentPolicy.ts`; roleAssignmentPolicy.db.test.ts |
+| F005 | fixed | `UserService.hasContextPermission`; roleAssignmentPolicy.db.test.ts |
+| F006 | fixed | `projectUserMutationResult` / `USER_MUTATION_RETURNING_COLUMNS` in packages/types userResponse.ts |
+| F007 | fixed | remember-device token table `remember_device_tokens`; rememberDevice.test.ts |
+| F008 | fixed | authPolicy.test.ts inverted; sessionPolicy.db.test.ts; getSession.test.ts |
+| F009 | fixed | server/src/lib/mcp/corsPolicy.ts; mcpOauthCors.test.ts, mcpConsentBinding.test.ts |
+| F010, F011 | fixed | userCredentialLeaks.integration.test.ts (fails without fix), ClientUserDetails.sanitizedDto.test.tsx |
+| F012, F014, F015, F016 | refuted (already fixed on main) | F012 userQueryActions.ts:163-200 allow-list select; F014 userQueryActions.ts:~120-157 sanitizeUserForResponse; F015 getCurrentUser userQueryActions.ts:21-24 + msp/tickets/page.tsx:86; F016 packages/db getUserWithRoles.ts selects AUTHENTICATED_USER_FIELD_NAMES. Locked in with behavioral canary tests (no failing-without-fix proof) |
+| F013 | fixed | roleAssignmentPolicy.db.test.ts (T007) |
+| F017, F018, F019, F020 | fixed | policy + DB tests; also ApiUserController.replaceRoles routed through policy |
+| F021 | fixed | singleUseConsume.integration.test.ts (8 racers), portalDomainSessionOtt.test.ts |
+| F022, F023 | fixed | packages/auth tokenizer.test.ts; instrumentation startup assert; Helm SECRET_KEY env removed (helm not installed, not rendered) |
+| F024 | fixed | microsoftEmailOAuthCallbackRoute.integration.test.ts |
+| F025, F026, F027 | fixed | userPreferenceActions.ownership.test.ts, useActivityFilterState.normalize.test.ts |
+| F028, F029 | fixed | googleEmailCallbackRoute.test.ts |
+| F030, F031 | fixed | calendarCallbackRoutes.binding.test.ts |
+| F032, F033 | fixed | calendarProviderHardening.test.ts |
+| F034 | fixed | singleUseConsume.integration.test.ts |
+| F035 | refuted | ee/server/src/lib/mcp/oauth/grants.ts:~195-210 already FOR UPDATE + conditional UPDATE, claimed!==1 = replay; concurrency test added confirms one winner |
+| F036 | fixed | entraOAuthCallback.validation.test.ts |
+
+## Decisions on open questions
+- Cross-user preferences: no action created.
+- Role assignment: delegated kept in narrowest form (security_settings:update unrestricted; else user:update/client:update plus subset-of-own-permissions; no self-elevation). Removal paths unchanged.
+- Remember-device: dedicated hashed table, 30-day lifetime.
+- MCP CORS: authorize pair same-origin only; /api/mcp, token, revoke get explicit ACAO * without credentials.
+
+## Outstanding
+- T021 live smoke test (tested revision: not yet recorded).
+- Teams callback still posts to '*' (handleTeamsAuthCallback.ts:101), out of scope.
+- revokeRememberDeviceTokensForUser not yet wired into password change / 2FA reset.
+- Operator: rotate token_secret_key (compose/appliance secret, Helm TOKEN_SECRET_KEY), restart server; outstanding reset/registration links die.
