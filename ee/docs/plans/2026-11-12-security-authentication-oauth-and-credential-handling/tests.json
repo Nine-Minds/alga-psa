@@ -1,0 +1,251 @@
+[
+  {
+    "id": "T001",
+    "description": "Unit: with known-device skipping enabled, a request that merely replays the victim's User-Agent (no remember-device cookie) is still challenged for TOTP; a valid remember-device cookie minted after a successful TOTP skips it; the token is tenant/user bound, expires and is revoked on revocation; a missing-code attempt does not reveal whether a UA matched.",
+    "implemented": false,
+    "featureIds": [
+      "F007"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "Unit: isPasswordSessionRevokedByPolicy / session validation under Require SSO: a credentials session minted after the cutoff is rejected for a non-break-glass user, rejected for a removed or now-ineligible (inactive, non-admin, no 2FA) break-glass user, and accepted for a currently eligible break-glass user; a stale-cache replica cannot mint a surviving session. This inverts the existing test at authPolicy.test.ts:196-200, which currently asserts that a post-cutoff credentials session survives.",
+    "implemented": false,
+    "featureIds": [
+      "F008"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "Integration (DB-backed): enable Require SSO then race a password sign-in; the resulting credentials token is rejected on first use after cache refresh.",
+    "implemented": false,
+    "featureIds": [
+      "F008",
+      "F007"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Route test: MCP /api/mcp/oauth/authorize GET and POST do not reflect Origin or set Allow-Credentials; a cross-origin credentialed POST (Origin not equal to the public base URL, or missing/invalid CSRF token bound to the session) is rejected and issues no code; a same-origin consent form submission with the valid token succeeds.",
+    "implemented": false,
+    "featureIds": [
+      "F009"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Behavioral: updateClientUser (both implementations) and getReportsToSubordinates return rows with no hashed_password/two_factor_secret keys and no canary credential values (recursive scan), while safe profile fields are present; authorization (client admin same-company, manager reporting-chain without user:read) is unchanged and unauthorized callers remain denied. Tests must invoke the real actions; source-string/import-presence tests are not accepted as regression proof.",
+    "implemented": false,
+    "featureIds": [
+      "F010",
+      "F011",
+      "F012",
+      "F016",
+      "F006"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "Behavioral with credential-bearing canary users: getAllUsers results and the /msp/tickets currentUser prop contain no sensitive keys or canary values (recursive assertion on the action result and the RSC props), still include names/ids/roles/avatar/assignment fields; client callers remain denied; internal sign-in, password change and MFA flows still function. Tests must invoke the real action and render/serialize the page props; source-string/import-presence tests are not accepted as regression proof.",
+    "implemented": false,
+    "featureIds": [
+      "F014",
+      "F015",
+      "F016",
+      "F006"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "Service test: an act-as principal holding user:update but not user:admin cannot change another user's password via PUT, and a principal with both (effective user and via principal) succeeds; same-user password change still requires the current password.",
+    "implemented": false,
+    "featureIds": [
+      "F013",
+      "F005"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "Role policy tests (DB-backed): a user with only user:update cannot assign themselves, or any user, a role exceeding their authority (e.g. MSP Admin) through policyActions.assignRoleToUser, roleActions.assignRoleToUser or UserService.assignRoles; security_settings:update holders can; delegated subset assignment works; self-elevation is rejected; getRoles no longer lists privileged roles to unauthorized callers.",
+    "implemented": false,
+    "featureIds": [
+      "F017",
+      "F018",
+      "F019",
+      "F020",
+      "F004"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "DB integration: two independent connections consume the same portal-domain one-time token concurrently; exactly one succeeds and exactly one session is issued; expired or wrong-domain tokens fail.",
+    "implemented": false,
+    "featureIds": [
+      "F021",
+      "F003"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "DB integration: two independent connections exchange the same MCP authorization code concurrently; only one receives a grant, the loser follows replay revocation; concurrent refresh-token rotation yields one successor token.",
+    "implemented": false,
+    "featureIds": [
+      "F034",
+      "F035",
+      "F003"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "Unit: with no token signing secret configured the token module throws instead of signing with \"default\"; a JWT signed with the literal \"default\" is rejected by getInfoFromToken/setNewPassword; helm template renders no empty SECRET_KEY and the process fails fast at startup when the secret is missing.",
+    "implemented": false,
+    "featureIds": [
+      "F022",
+      "F023"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "Callback route tests: the Microsoft email callback success payload contains no access token, refresh token, code or state and its postMessage target is the application origin, not \"*\"; the settings form ignores messages whose event.source is not its popup.",
+    "implemented": false,
+    "featureIds": [
+      "F024",
+      "F002"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "Behavioral: getUserPreference, getUserPreferencesBatch and setUserPreference operate only on the authenticated user (no userId argument); a peer cannot read or overwrite another user's preferences; the activity filter hook tolerates a malformed stored value. No cross-user preference-administration action is created; if one is ever added it must be a separate action that requires a dedicated permission and target-user authorization, with a test that a caller lacking that permission or target authorization is denied.",
+    "implemented": false,
+    "featureIds": [
+      "F025",
+      "F026",
+      "F027"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Google email callback tests: forged/unsigned/expired/replayed state is rejected; state bound to a different user, provider, purpose or redirect URI is rejected; a caller without system_settings update, or a provider of another type/owner, cannot have credentials overwritten; a valid signed flow persists tokens; the opener message carries status only to an exact origin.",
+    "implemented": false,
+    "featureIds": [
+      "F028",
+      "F029",
+      "F001"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Shared state helper unit tests: signature tamper, expiry, purpose mismatch and nonce replay are each rejected; nonce consumption is atomic under concurrent callers.",
+    "implemented": false,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "Calendar OAuth tests (Microsoft and Google): a callback completed by a different authenticated user than the initiator, or with no session, is rejected before token exchange and writes nothing to the initiator's provider; origin mismatch rejected; opener message contains no tokens and targets an exact origin.",
+    "implemented": false,
+    "featureIds": [
+      "F030",
+      "F031",
+      "F002"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "Calendar provider update tests: updateCalendarProviderImpl with vendorConfig containing deltaLink, webhookSubscriptionId, webhookVerificationToken or tokens does not change those stored columns; the Microsoft adapter refuses a delta/next link whose origin or path is not the configured Graph endpoint and never sends the bearer to it (assert no outbound request to a loopback/attacker URL).",
+    "implemented": false,
+    "featureIds": [
+      "F032",
+      "F033"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "Entra callback tests: forged base64 state, an unsigned or replayed nonce, a session user different from the initiator, and an initiator lacking system_settings:update at callback time are each rejected without changing the active connection; a valid signed flow succeeds; redirect URI derived server-side. The connection created by a valid flow records the verified initiator / session user as creator, and a forged state.userId is never recorded as creator.",
+    "implemented": false,
+    "featureIds": [
+      "F036",
+      "F001"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "Opener-messaging helper unit tests: payload type rejects credential fields, target origin is the configured origin, receiver predicate requires origin and source.",
+    "implemented": false,
+    "featureIds": [
+      "F002"
+    ]
+  },
+  {
+    "id": "T020",
+    "description": "Behavioral with credential-bearing canary users: each sibling user action (getAllUsersBasic, findUserById/getUserById, getUserWithRoles, getMultipleUsersWithRoles) is invoked and its result recursively asserted to contain no sensitive keys (hashed_password, two_factor_secret, etc.) and no seeded canary credential values, while intended safe fields (id, names, roles, avatar) are still present; fails without the fix. These are real action invocations, not source-string or import-presence checks.",
+    "implemented": false,
+    "featureIds": [
+      "F016",
+      "F006"
+    ]
+  },
+  {
+    "id": "T021",
+    "description": "Manual smoke test (recorded in SCRATCHPAD.md as part of the acceptance evidence): with seeded canary credential users, open Settings > Teams and /msp/tickets in a running build; inspect the actual server-action responses and RSC payloads (browser network tab / flight data) for hashed_password, two_factor_secret and the seeded canary values; record the exact tested git revision and the observed result. Not a substitute for T006.",
+    "implemented": false,
+    "featureIds": [
+      "F014",
+      "F015"
+    ]
+  },
+  {
+    "id": "T022",
+    "description": "Service test: UserService.assignRoles called by an act-as principal whose effective user has user:update but whose via principal (or effective user) lacks the role-assignment authority is rejected, for both self and other targets; a principal holding the required authority via both subjects succeeds; the result matches the shared policy used by policyActions.assignRoleToUser.",
+    "implemented": false,
+    "featureIds": [
+      "F019",
+      "F005",
+      "F004"
+    ]
+  },
+  {
+    "id": "T023",
+    "description": "Google email callback test: state signed for a different client id (or a canonical redirect URI that differs) is rejected before token exchange and persists nothing; a state matching the configured client id succeeds.",
+    "implemented": false,
+    "featureIds": [
+      "F028",
+      "F001"
+    ]
+  },
+  {
+    "id": "T024",
+    "description": "Calendar OAuth test (Microsoft and Google): if the provider's ownership (owner user/tenant record) or type changes between initiation and callback, the callback is rejected before token exchange and persistence, and nothing is written to either the old or new owner's provider.",
+    "implemented": false,
+    "featureIds": [
+      "F030",
+      "F001"
+    ]
+  },
+  {
+    "id": "T025",
+    "description": "Route/middleware test: after the MCP authorize GET/POST are tightened, the token endpoint (and discovery endpoints used by browser-based MCP clients) still return the intended explicit CORS headers (allowed origin policy, methods, headers; no reflected arbitrary origin with credentials), and the authorize pair does not; asserts the separation of the two CORS policies.",
+    "implemented": false,
+    "featureIds": [
+      "F009"
+    ]
+  },
+  {
+    "id": "T026",
+    "description": "Token key rotation test: after rotating the signing secret, registration and password-reset tokens signed with the previous key are rejected by getInfoFromToken/setNewPassword/registration verification; tokens signed with the literal 'default' are rejected; tokens signed with the new key are accepted. Also verify any operator invalidation step (secret rotation runbook) leaves no accepted outstanding token.",
+    "implemented": false,
+    "featureIds": [
+      "F023",
+      "F022"
+    ]
+  },
+  {
+    "id": "T027",
+    "description": "Component/behavioral: ClientUserDetails (packages/client-portal/src/components/settings/ClientUserDetails.tsx) renders its profile fields and saves edits through updateClientUser using the sanitized DTO (no hashed_password/two_factor_secret keys present); the form still shows updated values after save and no field depends on a removed credential property.",
+    "implemented": false,
+    "featureIds": [
+      "F010"
+    ]
+  }
+]

@@ -1,0 +1,73 @@
+# Scratchpad — Harden authentication, OAuth state/consent and user credential handling
+
+- Plan slug: `2026-11-12-security-authentication-oauth-and-credential-handling`
+- Created: `2026-11-12`
+
+## What This Is
+
+Working memory for the consolidated plan. Source findings are verbatim in `source-findings.md` (do not edit). Findings were written against earlier merge commits; the status below was checked by reading `main` at `88c634d5b5` on 2026-11-12 (read-only). Findings are judgments with evidence, not proofs: the implementer re-confirms each by reading code before fixing, and closes with a regression test or a cited refutation.
+
+## Per-finding status on main (2026-11-12)
+
+Status values: present = same defect at same/near location; moved = defect present but line numbers/structure changed; verify = could not conclusively confirm in a read-only pass.
+
+- F007 completePasswordLoginSecondFactor (44180954): present. `passwordLoginGate.ts` still skips TOTP when `decision.allowKnownDeviceSkip` and `UserSession.isKnownDevice(tenant,user,generateDeviceFingerprint(userAgent))`; fingerprint is UA-parsed only (`deviceFingerprint.ts`). Missing-code path throws `TwoFactorRequiredError` without `onInvalidCode`. Lines moved to ~118-135.
+- F008 isPasswordSessionRevokedByPolicy (ecf4a821): present. `authPolicy.ts` returns `(authIssuedAtMs ?? 0) < cutoff`, so post-cutoff credentials tokens survive; break-glass listed users return false without live eligibility. Policy cache TTL 15s still in `authPolicyStore.ts`. Marked verifyFirst because the break-glass half depends on session-validation call sites.
+- F009 MCP authorize POST (6bbbce93): present. `authorize/route.ts` POST uses only `signed_request` + ambient session; `middleware.ts` `applyCorsHeaders` reflects Origin with `Allow-Credentials: true` (applied at many return sites incl. the `/api/mcp` exemptions). Session cookie `SameSite=None` under `TEAMS_IFRAME_SESSION_COOKIE=true` (`session.ts`).
+- F010 updateClientUser (50eafcd5): present. `clientUserActions.ts` ends with `.returning('*')` and returns the row.
+- F011 duplicate updateClientUser in portalInvitationActions: present (`.returning('*')` at ~1259-1264).
+- F012 getReportsToSubordinates (7f1623ce): present. `select('*')` at ~170-174; skips user:read for self.
+- F013 changePassword (3865eda2): present in `UserService.ts` (~619-624 uses `context.user` only). Act-as boundary not re-read in depth.
+- F014/F015/F016 credential leaks (1403e09c): present. `getAllUsers` spreads `User.getAll` rows (users.*); `getUserWithRoles` (`packages/db/src/lib/getUserWithRoles.ts`) still `select('*')` and `getCurrentUser` returns it; `msp/tickets/page.tsx` passes `currentUser={user!}` to a use-client component; `getAllUsersBasic`, `findUserById`, `getUserWithRoles`, `getMultipleUsersWithRoles` return full rows. Note the central sanitizer already exists (`packages/types/src/lib/userResponse.ts`) and is used by ticket loaders (`LEVERAGE: pattern users-star-projection` marker in `optimizedTicketActions.ts`).
+- F017-F020 role assignment (e41a756c): present. `policyActions.assignRoleToUser` checks only `user:update` (or `client:update` for pure client roles); `roleActions.assignRoleToUser` duplicate; `UserService.assignRoles` ensures `user:update` only; both `getRoles` actions list every role with no authz. Existing marker: `LEVERAGE: pattern role-assignment-user-type`.
+- F021 consumePortalDomainOtt (36f856fc): present. Read-then-unconditional-update by row id inside a transaction (`PortalDomainSessionToken.ts` ~253-295).
+- F022/F023 getSecretKey (9e3c6824): present. `tokenizer.tsx` returns `secretKey || process.env.SECRET_KEY || 'default'`; Helm `deployment.yaml` sets `SECRET_KEY` from `.Values.crypto.secret_key` while generating a separate `TOKEN_SECRET_KEY`. Helm not re-rendered during planning.
+- F024 Microsoft email callback (6042b6f9): present. Success payload includes `accessToken`, `refreshToken`, `code`, `state` (~861-873); `postMessage(payload,'*')` in two places; `MicrosoftProviderForm` checks `event.origin` but not `event.source`. Note: callback now uses signed state and nonce consume (so the state-forgery class is already handled for Microsoft email).
+- F025/F026/F027 preferences (c1ce38ff): present. `getUserPreference`, `getUserPreferencesBatch`, `setUserPreference` accept `userId`, ignore `_user`.
+- F028/F029 Google email callback (26f15fd1): present. Callback still decodes plain base64 state and persists tokens after only a tenant comparison; postMessage to `'*'` at ~59 and ~317.
+- F030/F031 calendar OAuth (b8417388): present. `initiateCalendarOAuthImpl` stores state via `storeCalendarOAuthState` without user binding; callbacks `consumeCalendarOAuthState(nonce)` only; both post to `'*'`. Callback source lives in `ee/packages/calendar/src/app/api/auth/*/calendar/callback/route.ts` (the `ee/server` route files re-export them).
+- F032/F033 calendar update/SSRF (79d6c905): present. `updateCalendarProviderImpl` forwards `vendorConfig` wholesale; `CalendarProviderService` column map allows `deltaLink`, webhook ids/tokens, access/refresh tokens; `MicrosoftCalendarAdapter` uses `deltaLink` as `requestUrl` with a bearer interceptor.
+- F034 consumeAuthCode (bd46c9d1): present. Read, then unconditional `update({consumed_at})`, no transaction.
+- F035 rotateRefreshToken (new, same file): present in the same read-then-update shape; not in a source finding, verifyFirst.
+- F036 Entra callback (e3df1589): present. `decodeState` is plain base64; callback checks only session tenant vs state tenant; `initiateEntraDirectOAuth` emits unsigned base64 state.
+
+No finding was found fixed on main. If an implementer finds one fixed, keep the feature, leave `verifyFirst: true` and close it with evidence.
+
+## Decisions
+
+- (2026-11-12) One plan, six shared mechanisms (A-F in the PRD) so the 17 findings close by composition rather than 17 ad hoc patches.
+- (2026-11-12) Sub-locations named inside a single finding (duplicate updateClientUser, two extra role-assignment paths, getRoles, Google/calendar opener payloads, delta-link validation) are separate features sharing the source card id.
+- (2026-11-12) Extra features without a source fingerprint carry `"extra": true`; F035 (refresh rotation) and the Helm/startup validation are planning additions.
+
+## Discoveries / Constraints
+
+- `microsoftEmailOAuthState.ts` already implements signed/expiring state with `purpose`; extend rather than reinvent. Signing secret is `NEXTAUTH_SECRET` with secret-provider fallback.
+- The calendar OAuth state is a random nonce stored server-side (Redis with in-memory fallback, `oauthStateStore.ts`); it is not signed and has no user binding. Reuse of the shared state helper needs a nonce store that works in all deployments (note the memory fallback is per-process).
+- Middleware `applyCorsHeaders` is global; tightening only the MCP authorize pair needs a path-aware exception or an earlier return before CORS is applied.
+- Two `updateClientUser` implementations exist (client-portal and portal-shared); both return raw rows.
+- `getCurrentUser` is used widely server-side; changing its return contract is risky, so sanitize at the RSC/action boundary or add a safe variant.
+
+## Commands / Runbooks
+
+- Re-check a finding: `sed -n` the fingerprint file; `grep -rn "returning('\*')" packages/*/src/actions` to find sibling raw returns.
+- Concurrency tests: use two independent knex connections and `Promise.all` on the consume function against the migrated test DB.
+- Helm render check: `helm template x helm --set secrets.ALGA_AUTH_KEY=dummy | grep -A1 SECRET_KEY`.
+- Plan coverage check lives outside the repo (orchestrator script); features carry the exact fingerprint strings.
+
+## Links / References
+
+- Source findings: `source-findings.md` (verbatim).
+- Existing sanitizer: `packages/types/src/lib/userResponse.ts`.
+- Existing signed state: `packages/integrations/src/utils/email/microsoftEmailOAuthState.ts`.
+- Related skills: `citus-migration-gotchas` if any table is added.
+
+## Open Questions
+
+- See PRD "Open questions".
+
+## Acceptance evidence to record (fill during implementation)
+
+- Smoke test (T021, card 1403e09c): tested git revision `<record exact SHA>`; Settings > Teams result; /msp/tickets result; seeded canary values searched in action and RSC responses: `<record>`.
+- Source-string/import-presence tests are not accepted as regression proof for the credential-leak features (F014-F016); use real action invocations with recursive scans (T005, T006, T020).
+- Token key rotation (F023): operator runbook step is verified by T026 (old-key and `default` tokens rejected after rotation).
+- Token endpoint CORS (F009): decision on which MCP endpoints keep CORS is recorded here and asserted by T025.
