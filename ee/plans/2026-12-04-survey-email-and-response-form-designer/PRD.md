@@ -567,3 +567,11 @@ plan's wording had to be resolved one way or the other. Nothing here reopens a c
   a board takes its statuses with it — but only on an edit made here: board and status conditions are
   independent in storage, so opening a saved trigger whose status sits outside its boards must not
   quietly rewrite it.
+- **The scoped-status note is themed (review finding).** That note shipped as a hardcoded
+  `text-gray-500`, which took `TriggerForm.tsx` from the 8 raw palette classes its baseline allows to
+  9 and reddened `themeContract.test.ts` layer 8. A fixed grey ignores the tenant's theme pair and
+  ignores high contrast, where every surface is meant to collapse to black and white — the five older
+  hint lines in the same dialog are the same mistake, baselined because they predate the ratchet, and
+  the ratchet exists so new text does not join them. The note names the token instead:
+  `text-[rgb(var(--color-text-500))]`, the muted-text rung every pair restates. The baseline stays at
+  8.

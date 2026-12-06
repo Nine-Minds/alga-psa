@@ -696,7 +696,7 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
             emptyLabel={anyLabel}
           />
           {formState.triggerType === 'ticket_closed' && selectedBoardIds.length > 0 && (
-            <p id={`${formInstanceId}-status-scope`} className="text-xs text-gray-500">
+            <p id={`${formInstanceId}-status-scope`} className="text-xs text-[rgb(var(--color-text-500))]">
               {scopedStatusNotice}
             </p>
           )}
