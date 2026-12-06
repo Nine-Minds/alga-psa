@@ -23,7 +23,7 @@ import crypto from 'node:crypto';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { createCoManagedSeatArrangement, setCoManagedSeatBoardScope } from '@alga-psa/co-managed/seatArrangement';
-import { admitCoManagedSeatRole } from '@alga-psa/co-managed/seatRole';
+import { admitCoManagedSeatRole, CO_MANAGED_SEAT_ROLE_GRANTS } from '@alga-psa/co-managed/seatRole';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
 
@@ -66,7 +66,7 @@ async function seedSeatTechnician(db: Db, tenantData: TenantTestData) {
     tenant, source: 'hosted', source_reference: `sub_${uuidv4()}`, capacity: 3,
     verified_at: new Date(Date.now() - 400 * DAY), valid_until: new Date(Date.now() + 365 * DAY),
   });
-  await db('tenants').where({ tenant }).update({ product_code: 'psa' });
+  await db('tenants').where({ tenant }).update({ product_code: 'psa', plan: 'pro' });
 
   const arrangement = await createCoManagedSeatArrangement(db, { sponsorTenant: tenant, clientId, operationId: uuidv4(), seats: 1 });
 
@@ -225,10 +225,9 @@ test.describe('Co-managed seat: the operational surface resolves per principal (
 /**
  * T009 (S7, F010 / F011), seat-technician steps: a seat technician adds a contact from Add Ticket.
  *
- * STATUS: written, NOT RUN. It needs the app server and the e2e database; Prepare Human Review must run it against
- * the e2e stack. The add-client absence check is scoped to the quick-add contact dialog (the ticket's own client
- * picker shows 'Add new client'). Ids were checked against component source. The server-side halves
- * ran as database tests:
+ * STATUS: run and passing (headless Chromium, against a running app and its database; no web server is started).
+ * The add-client absence check is scoped to the quick-add contact dialog (the ticket's own client picker shows
+ * 'Add new client'). The server-side halves also run as database tests:
  *   server/src/test/integration/coManagedSeatContactCreate.db.test.ts           create, other client, no client,
  *                                                                               revoked, generic duplicate
  *   server/src/test/integration/coManagedSeatContactCreateMigration.db.test.ts  the role grant
@@ -242,6 +241,14 @@ test.describe('Co-managed seat: a technician adds a contact from Add Ticket (T00
       const tenantData = await createTenantAndLogin(db, page, { companyName: `Seat contact ${uuidv4().slice(0, 6)}` });
       const tenant = tenantData.tenant.tenantId;
       const ownClient = await db('clients').where({ tenant, client_id: tenantData.client!.clientId }).first();
+      // The test tenant starts with a handful of permission rows. A real PSA tenant holds the whole MSP catalog, which
+      // the seat role's grants (contact:read, contact:create, ...) resolve against; add the rows the seat role needs.
+      for (const grant of CO_MANAGED_SEAT_ROLE_GRANTS) {
+        const [resource, action] = grant.split(':');
+        if (!await db('permissions').where({ tenant, resource, action, msp: true }).first()) {
+          await db('permissions').insert({ tenant, permission_id: uuidv4(), resource, action, msp: true, client: false });
+        }
+      }
       const seat = await seedSeatTechnician(db, tenantData);
 
       const arrangement = await db('co_managed_seat_arrangements').where({ tenant, client_id: ownClient.client_id }).first();
