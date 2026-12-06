@@ -7,6 +7,7 @@ import { getConnection } from '../db/db';
 // Note: Email sending is routed through TenantEmailService
 import logger from '@alga-psa/core/logger';
 import { TenantEmailService } from '@alga-psa/email';
+import { normalizeRichTextVariables } from './normalizeRichTextVariables';
 import { StaticTemplateProcessor } from '@alga-psa/email';
 import { EmailProviderError } from '@alga-psa/types';
 import type { OutboundMailClass } from '@alga-psa/types';
@@ -611,7 +612,8 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       }
     }
 
-    let html = htmlTemplate(params.context);
+    // Rich-text variables (`{{{ }}}`) are normalised so none can widen the email card.
+    let html = htmlTemplate(await normalizeRichTextVariables(templateContent, params.context));
     let subject = subjectTemplate(params.context).replace(/[\r\n]+/g, ' ').trim();
     if (params.coManagedRecipient && isTicketCommentTemplate(params.template)) {
       const title = (params.context.ticket as Record<string, unknown> | undefined)?.title;

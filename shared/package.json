@@ -98,6 +98,7 @@
     "./lib/tickets/standardCategoryFilterOptions.js": "./dist/lib/tickets/standardCategoryFilterOptions.js",
     "./lib/ticketStatusClock": "./dist/lib/ticketStatusClock.js",
     "./lib/ticketStatusClock.js": "./dist/lib/ticketStatusClock.js",
+    "./lib/email/normalizeEmailHtml": "./dist/lib/email/normalizeEmailHtml.js",
     "./lib/email/sanitizeEmailHtml": "./dist/lib/email/sanitizeEmailHtml.js",
     "./lib/ticketActivity": "./dist/lib/ticketActivity/index.js",
     "./lib/ticketActivity/index.js": "./dist/lib/ticketActivity/index.js",

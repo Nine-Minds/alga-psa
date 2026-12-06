@@ -72,8 +72,10 @@ describe('ticket email description rendering', () => {
         const html = render(translation.htmlContent);
         expect(html, context).toContain('<strong>Wim Kerkhoff</strong>');
         expect(html, context).toContain('src="cid:ticket-description-ticket-1-file-1-1@alga-psa"');
+        // The layout's MSO conditional comments contain `<![endif]`, which is not Markdown.
+        const visibleHtml = html.replace(/<!--[\s\S]*?-->/g, '');
         for (const marker of ['![', '**', '](']) {
-          expect(html, `${context} / ${marker}`).not.toContain(marker);
+          expect(visibleHtml, `${context} / ${marker}`).not.toContain(marker);
         }
 
         const text = render(translation.textContent);
