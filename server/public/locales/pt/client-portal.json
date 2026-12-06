@@ -40,7 +40,11 @@
     "goToDashboard": "Vá para o painel",
     "logoAlt": "Logotipo do Portal do Cliente",
     "expandSidebar": "Expandir barra lateral",
-    "collapseSidebar": "Recolher barra lateral"
+    "collapseSidebar": "Recolher barra lateral",
+    "needHelp": {
+      "title": "Precisa de ajuda?",
+      "trigger": "Mostrar contato de suporte"
+    }
   },
   "devices": {
     "pageTitle": "Meus dispositivos",

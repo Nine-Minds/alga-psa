@@ -927,7 +927,11 @@
     "goToDashboard": "Naar dashboard",
     "logoAlt": "Klantenportaal-logo",
     "expandSidebar": "Zijbalk uitvouwen",
-    "collapseSidebar": "Zijbalk inklappen"
+    "collapseSidebar": "Zijbalk inklappen",
+    "needHelp": {
+      "title": "Hulp nodig?",
+      "trigger": "Supportcontact tonen"
+    }
   },
   "devices": {
     "pageTitle": "Mijn apparaten",
