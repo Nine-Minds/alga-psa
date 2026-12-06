@@ -491,7 +491,7 @@ const _middleware = auth(async (request) => {
   // use a credential-free explicit policy, everything else keeps the platform-wide policy.
   const mcpAuthorize = isMcpAuthorizePath(pathname);
   const mcpBrowserClient = isMcpBrowserClientPath(pathname);
-  const cors = <R extends NextResponse>(res: R, o: string | null): R => {
+  const cors = (res: NextResponse, o: string | null): NextResponse => {
     if (mcpAuthorize) return res;
     if (mcpBrowserClient) return applyMcpBrowserClientCors(res);
     return applyCorsHeaders(res, o);
