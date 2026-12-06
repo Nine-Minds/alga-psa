@@ -184,7 +184,9 @@
     "boards": "Quadros",
     "inactiveSuffix": "(Inativo)",
     "searchClients": "Procurar clientes...",
-    "noClientsFound": "Nenhum cliente encontrado."
+    "noClientsFound": "Nenhum cliente encontrado.",
+    "contactGroupsSection": "Grupos",
+    "contactGroupMemberCount": "{{count}} membros"
   },
   "serviceTypeSelect": {
     "placeholder": "Selecione um tipo de serviço...",
@@ -2344,5 +2346,9 @@
       "enter": "Modo de foco",
       "exit": "Sair do modo de foco"
     }
+  },
+  "contactGroupAvatar": {
+    "alt": "Ícone de {{name}}",
+    "defaultAlt": "Ícone do grupo de contatos"
   }
 }

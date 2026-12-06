@@ -321,7 +321,8 @@ describeDb('seat pickers and actions return only what the operation allows', { s
   it('T002b: the documents screens offer a seat only the association types it can search or attach to', async () => {
     as(s.A);
     // No billing or CRM permission: never a contract, quote, opportunity, invoice or sales order.
-    expect(await getAssociationEntityTypes('read')).toEqual(['client', 'contact', 'ticket', 'asset', 'project_task']);
+    // Contact groups ride the contact permission, so a seat that can read contacts is offered them.
+    expect(await getAssociationEntityTypes('read')).toEqual(['client', 'contact', 'contact_group', 'ticket', 'asset', 'project_task']);
     // Attaching changes the target, so it needs update on it: tickets and shared project tasks only.
     expect(await getAssociationEntityTypes('create')).toEqual(['ticket', 'project_task']);
     // Every type a seat is offered for search is one the search answers rather than refusing.
@@ -330,7 +331,7 @@ describeDb('seat pickers and actions return only what the operation allows', { s
     // Positive control: an authorized MSP user is offered every type.
     as(s.admin);
     expect(await getAssociationEntityTypes('read')).toEqual([
-      'client', 'contact', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order',
+      'client', 'contact', 'contact_group', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order',
     ]);
     expect(await getAssociationEntityTypes('create')).toContain('contract');
   });

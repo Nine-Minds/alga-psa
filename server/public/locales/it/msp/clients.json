@@ -331,6 +331,8 @@
       "retry": "Riprova"
     },
     "audits": "Audit",
+    "individuals": "Singoli",
+    "groups": "Gruppi",
     "submitServiceRequest": "Invia richiesta di servizio"
   },
   "clientCommandCenter": {
@@ -1043,6 +1045,7 @@
   "clientQuickView": {
     "notFound": "Cliente non trovato",
     "loadError": "Impossibile caricare i dettagli del cliente",
+    "contactsLoadError": "Impossibile caricare i contatti del cliente",
     "unknownError": "Qualcosa è andato storto"
   },
   "clientServiceOverlapMatrix": {
@@ -1932,7 +1935,8 @@
     "cardExpiry": ", scade {{month}}/{{year}}",
     "legacyPaymentTerms": "«{{value}}» non è una condizione di pagamento riconosciuta e non è mai stata applicata. Verrà rimossa al salvataggio.",
     "cardOnFile": "{{type}} con ultime cifre {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Predefinito del tenant: {{value}}"
+    "tenantDefaultValue": "Predefinito del tenant: {{value}}",
+    "billingContact": "Contatto per la fatturazione"
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Avvisi saldo prepagato",
@@ -2088,7 +2092,9 @@
       "archived": "Questo profilo di fatturazione è archiviato.",
       "selectionNotThisClient": "Uno dei profili di fatturazione selezionati non appartiene a questo cliente.",
       "invalidPaymentTerms": "Scegli uno dei termini di pagamento elencati.",
-      "invalidPaymentMethod": "Scegli uno dei metodi di pagamento elencati."
+      "invalidPaymentMethod": "Scegli uno dei metodi di pagamento elencati.",
+      "contactGroupNotThisClient": "Il gruppo di contatti non appartiene a questo cliente.",
+      "contactGroupExclusive": "Un gruppo di contatti di fatturazione non può essere combinato con un contatto o un indirizzo email di fatturazione."
     },
     "clientMerge": {
       "blocked": "Non è possibile completare questa unione.",

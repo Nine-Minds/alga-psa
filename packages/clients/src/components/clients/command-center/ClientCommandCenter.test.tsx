@@ -29,6 +29,10 @@ vi.mock('../../contacts/bento/useContactQuickViewDrawer', () => ({
   useContactQuickViewDrawer: () => openContactQuickViewMock,
 }));
 
+vi.mock('../../contacts/groups/useContactGroupDrawers', () => ({
+  useContactGroupDrawers: () => ({ openQuickView: vi.fn(), openEdit: vi.fn() }),
+}));
+
 vi.mock('@alga-psa/ui/lib', () => ({
   useCurrencyFormat: () => ({ money: (cents: number) => `$${cents / 100}` }),
 }));
@@ -109,6 +113,7 @@ const pulse = (overrides: Partial<ClientPulse> = {}): ClientPulse => ({
   notes: { hasNotes: false, previewLines: [], lastEditedAt: null },
   record: {
     url: 'example.com', accountManagerName: null, defaultContactName: null, defaultContactId: null,
+    defaultContactGroupName: null, defaultContactGroupId: null,
     inboundDomains: [], taxRegion: null, clientSince: null, isInactive: false,
   },
   ...overrides,

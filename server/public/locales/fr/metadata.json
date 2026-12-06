@@ -378,6 +378,12 @@
           "title": "{{contactName}} - Activité",
           "fallbackTitle": "Activité du contact"
         }
+      },
+      "groups": {
+        "title": "Groupes de contacts",
+        "detail": {
+          "fallbackTitle": "Groupe de contacts"
+        }
       }
     },
     "createContact": {

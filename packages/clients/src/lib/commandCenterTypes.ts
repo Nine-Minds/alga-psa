@@ -253,6 +253,9 @@ export interface ClientPulseRecord {
   defaultContactName: string | null;
   /** Set only when the named contact still belongs to this client. */
   defaultContactId: string | null;
+  defaultContactGroupName: string | null;
+  /** Set only when the named group still belongs to this client. */
+  defaultContactGroupId: string | null;
   inboundDomains: string[];
   taxRegion: string | null;
   /** 'YYYY-MM-DD' — clients.client_since, falling back to created_at. */

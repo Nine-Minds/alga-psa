@@ -1220,7 +1220,9 @@
       "notConfigured": "Dla tego klienta nie skonfigurowano żadnego adresu e-mail.",
       "billingProfile": "Profil rozliczeniowy",
       "billingProfileNamed": "Profil rozliczeniowy: {{name}}",
-      "billingProfileDefault": "domyślny profil klienta"
+      "billingProfileDefault": "domyślny profil klienta",
+      "billingContactGroup": "Grupa kontaktów rozliczeniowych",
+      "ccLabel": "DW"
     },
     "fields": {
       "due": "Termin",

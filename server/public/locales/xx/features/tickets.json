@@ -486,6 +486,8 @@
     "updateDescriptionFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ḓḗşƈřīƥŧīȯƞ⟧",
     "prepareTimeEntryFailed": "⟦Ȧƞ ḗřřȯř ȯƈƈŭřřḗḓ ẇħīŀḗ ƥřḗƥȧřīƞɠ ŧħḗ ŧīḿḗ ḗƞŧřẏ. Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ.⟧",
     "updateContactFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ƈȯƞŧȧƈŧ⟧",
+    "contactGroupUpdated": "⟦Ƈȯƞŧȧƈŧ ɠřȯŭƥ ŭƥḓȧŧḗḓ⟧",
+    "updateContactGroupFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ƈȯƞŧȧƈŧ ɠřȯŭƥ⟧",
     "updateClientFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ƈŀīḗƞŧ⟧",
     "updateLocationFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ŀȯƈȧŧīȯƞ⟧",
     "deleteCommentFailed": "⟦Ƒȧīŀḗḓ ŧȯ ḓḗŀḗŧḗ ƈȯḿḿḗƞŧ⟧",
@@ -524,7 +526,8 @@
     "pastedImagesDeleted_few": "⟦Ḓḗŀḗŧḗḓ {{count}} ƥȧşŧḗḓ īḿȧɠḗş.⟧",
     "pastedImagesDeleted_many": "⟦Ḓḗŀḗŧḗḓ {{count}} ƥȧşŧḗḓ īḿȧɠḗş.⟧",
     "sharedWorkspaceReadOnly": "⟦Ẏȯŭ ƈȧƞ şḗḗ ŧħīş ŧīƈķḗŧ ƀḗƈȧŭşḗ īŧ īş ȧƀȯŭŧ ȧ ḓḗṽīƈḗ īƞ ȧ ẇȯřķşƥȧƈḗ ẏȯŭ şħȧřḗ. Ȯƞŀẏ ŧħḗ ƥḗřşȯƞ ẇħȯ řȧīşḗḓ īŧ ƈȧƞ ȧḓḓ ŧȯ īŧ.⟧",
-    "loadPartyTagsFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ řḗʠŭḗşŧḗř ȧƞḓ ƈŀīḗƞŧ ŧȧɠş⟧"
+    "loadPartyTagsFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ řḗʠŭḗşŧḗř ȧƞḓ ƈŀīḗƞŧ ŧȧɠş⟧",
+    "contactGroupsLoadError": "⟦Ŭƞȧƀŀḗ ŧȯ ŀȯȧḓ ƈȯƞŧȧƈŧ ɠřȯŭƥş.⟧"
   },
   "conversation": {
     "comments": "⟦Ƈȯḿḿḗƞŧş⟧",
@@ -1371,7 +1374,13 @@
     "removeContactTitle": "⟦Řḗḿȯṽḗ ŧħḗ ŧīƈķḗŧ ƈȯƞŧȧƈŧ?⟧",
     "changeContactPrompt": "⟦Ŧħḗ ƈȯƞŧȧƈŧ, ȧşşīɠƞḗḗ ȧƞḓ ẇȧŧƈħḗřş ȧřḗ ŧȯŀḓ ȧƀȯŭŧ ŧħīş ŭƥḓȧŧḗ ŭƞŀḗşş ẏȯŭ ŧŭřƞ ŧħḗīř ƞȯŧīƒīƈȧŧīȯƞş ȯƒƒ.⟧",
     "changeContact": "⟦Ƈħȧƞɠḗ ƈȯƞŧȧƈŧ⟧",
-    "removeContact": "⟦Řḗḿȯṽḗ ƈȯƞŧȧƈŧ⟧"
+    "removeContact": "⟦Řḗḿȯṽḗ ƈȯƞŧȧƈŧ⟧",
+    "changeContactGroupTitle": "⟦Ƈħȧƞɠḗ ŧħḗ ŧīƈķḗŧ ƈȯƞŧȧƈŧ ɠřȯŭƥ?⟧",
+    "removeContactGroupTitle": "⟦Řḗḿȯṽḗ ŧħḗ ŧīƈķḗŧ ƈȯƞŧȧƈŧ ɠřȯŭƥ?⟧",
+    "changeContactGroup": "⟦Ƈħȧƞɠḗ ɠřȯŭƥ⟧",
+    "removeContactGroup": "⟦Řḗḿȯṽḗ ɠřȯŭƥ⟧",
+    "changeContactAndGroupTitle": "⟦Ŭƥḓȧŧḗ ŧħḗ ŧīƈķḗŧ ƈȯƞŧȧƈŧ ȧƞḓ ɠřȯŭƥ?⟧",
+    "changeContactAndGroup": "⟦Ŭƥḓȧŧḗ ƈȯƞŧȧƈŧ ȧƞḓ ɠřȯŭƥ⟧"
   },
   "properties": {
     "timeEntry": "⟦Ŧīḿḗ Ḗƞŧřẏ⟧",
@@ -1428,7 +1437,9 @@
     "unnamedUser": "⟦Ŭƞƞȧḿḗḓ Ŭşḗř⟧",
     "billingProfile": "⟦Ɓīŀŀīƞɠ ƥřȯƒīŀḗ⟧",
     "billingProfileUnassigned": "⟦Ŭşḗ ŧħḗ ḓḗƒȧŭŀŧ ƥřȯƒīŀḗ⟧",
-    "billingProfileHint": "⟦Ȯƞŀẏ ŭşḗḓ ẇħḗƞ ƞȯ ƈȯƞŧřȧƈŧ ȧşşīɠƞş ŧħīş ẇȯřķ ŧȯ ȧ ƥřȯƒīŀḗ.⟧"
+    "billingProfileHint": "⟦Ȯƞŀẏ ŭşḗḓ ẇħḗƞ ƞȯ ƈȯƞŧřȧƈŧ ȧşşīɠƞş ŧħīş ẇȯřķ ŧȯ ȧ ƥřȯƒīŀḗ.⟧",
+    "contactGroup": "⟦Ƈȯƞŧȧƈŧ ɠřȯŭƥ⟧",
+    "contactGroupAssigned": "⟦Ɠřȯŭƥ ȧşşīɠƞḗḓ⟧"
   },
   "settings": {
     "categories": {
@@ -2405,6 +2416,7 @@
       "editContact": "⟦Ḗḓīŧ ƈȯƞŧȧƈŧ⟧",
       "selectOrChangeContact": "⟦Şḗŀḗƈŧ ȯř ƈħȧƞɠḗ ƈȯƞŧȧƈŧ⟧",
       "clearContact": "⟦Ƈŀḗȧř ƈȯƞŧȧƈŧ⟧",
+      "clearContactGroup": "⟦Ƈŀḗȧř ƈȯƞŧȧƈŧ ɠřȯŭƥ⟧",
       "cancel": "⟦Ƈȧƞƈḗŀ⟧",
       "save": "⟦Şȧṽḗ⟧",
       "addContact": "⟦Ȧḓḓ ƈȯƞŧȧƈŧ⟧",
@@ -2433,7 +2445,9 @@
       "projectTasks": "⟦Ƥřȯĵḗƈŧ ŧȧşķş⟧",
       "timeAndBilling": "⟦Ŧīḿḗ & ƀīŀŀīƞɠ⟧",
       "useContactLocation": "⟦Ŭşḗ ƈȯƞŧȧƈŧ'ş ŀȯƈȧŧīȯƞ⟧",
-      "remote": "⟦Řḗḿȯŧḗ⟧"
+      "remote": "⟦Řḗḿȯŧḗ⟧",
+      "contactGroup": "⟦Ƈȯƞŧȧƈŧ ɠřȯŭƥ⟧",
+      "contactGroupAssigned": "⟦Ɠřȯŭƥ ȧşşīɠƞḗḓ⟧"
     },
     "timeline": {
       "subtitle": "⟦Řḗƥŀīḗş, ŧīḿḗ, ȧƞḓ şẏşŧḗḿ ƈħȧƞɠḗş īƞ ȯƞḗ ƥŀȧƈḗ⟧",

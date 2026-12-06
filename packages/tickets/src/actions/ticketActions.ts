@@ -4,6 +4,8 @@ import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuth
 import { dropTicketTeamOnUnassignment, applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { assertImplicitTeamAssignmentUnlocked } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '../lib/ticketCreateAuthorization';
+import { assertContactGroupBelongsToClient, getContactGroupMemberCounts } from '@alga-psa/shared/models/contactGroups';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { projectTicketWatchListForCaller } from '../lib/watchListProjection';
 import { assertAssigneesInActorProjection } from '@alga-psa/authorization/recordCreateAuthorization';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
@@ -37,6 +39,8 @@ import type {
   ITicketResource,
   IUser,
   IUserWithRoles,
+  IContactGroup,
+  IContactGroupMember,
   TicketResponseState,
   TicketTemplateDraftFromTicket,
 } from '@alga-psa/types';
@@ -84,6 +88,7 @@ import {
   prepareTicketFieldPatchOrThrow,
 } from '../lib/ticketFieldReferences';
 import { TicketModel, CreateTicketInput } from '@alga-psa/shared/models/ticketModel';
+import { ContactModel } from '@alga-psa/shared/models/contactModel';
 import { resolveAssetBillingProfileIdForClient } from '@alga-psa/shared/models/assetBillingProfileModel';
 import {
   assetIdForBillingProfileInheritance,
@@ -590,6 +595,7 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
 
       // Server-specific: Parse FormData
       const contact_name_id = data.get('contact_name_id');
+      const contact_group_id = data.get('contact_group_id');
       const category_id = data.get('category_id');
       const subcategory_id = data.get('subcategory_id');
       const description = data.get('description');
@@ -667,6 +673,7 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
           ? undefined
           : (billing_profile_id as string),
         contact_id: contact_name_id === '' ? undefined : (contact_name_id as string), // Note: maps to contact_name_id
+        contact_group_id: contact_group_id === '' ? undefined : (contact_group_id as string),
         status_id: data.get('status_id') as string,
         // Missing means omitted (board defaults may apply); an empty submitted
         // value means the caller explicitly cleared assignment.
@@ -795,6 +802,7 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
         client_id: createTicketInput.client_id,
         board_id: createTicketInput.board_id,
         contact_name_id: createTicketInput.contact_id,
+        contact_group_id: createTicketInput.contact_group_id,
         assigned_to: createTicketInput.assigned_to,
         assigned_team_id: createTicketInput.assigned_team_id,
         entered_by: user.user_id,
@@ -1011,6 +1019,7 @@ async function loadTicketCloneSource(
     priorityName,
     assignee,
     teamName,
+    contactGroupName,
   ] = await Promise.all([
     tenantScopedTable(trx, 'clients', tenant)
       .where({ client_id: source.client_id })
@@ -1042,6 +1051,7 @@ async function loadTicketCloneSource(
           .first()
       : Promise.resolve(undefined),
     nameOf('teams', 'team_id', 'team_name', source.assigned_team_id),
+    nameOf('contact_groups', 'group_id', 'name', source.contact_group_id),
   ]);
   const assigneeName = assignee
     ? `${assignee.first_name ?? ''} ${assignee.last_name ?? ''}`.trim() || null
@@ -1063,6 +1073,8 @@ async function loadTicketCloneSource(
       ? { id: source.contact_name_id, name: contact?.full_name ?? '' }
       : null,
     location_id: source.location_id ?? null,
+    contact_group_id: source.contact_group_id ?? null,
+    contact_group_name: contactGroupName,
     board_id: source.board_id ?? null,
     category_id: source.category_id ?? null,
     subcategory_id: source.subcategory_id ?? null,
@@ -1097,6 +1109,92 @@ async function loadTicketCloneSource(
 
   return { duplicate, checklistRows };
 }
+
+export const getTicketContactGroupsByClient = withAuth(async (
+  user,
+  { tenant },
+  clientId: string,
+  includeInactive = false,
+  includeMembers = false,
+): Promise<IContactGroup[]> => {
+  if (!clientId || user.user_type !== 'internal') return [];
+
+  const { knex: db } = await createTenantKnex();
+  return withTransaction(db, async (trx: Knex.Transaction) => {
+    if (!await hasPermission(user, 'contact', 'read', trx)) return [];
+
+    const scope = await createClientScopeContext(trx, tenant, user as any);
+    const dbx = tenantDb(trx, tenant);
+    const query = dbx.table('contact_groups as g')
+      .where('g.client_id', clientId);
+    dbx.tenantJoin(query, 'clients as c', 'c.client_id', 'g.client_id');
+    (await scope.narrowing('client', 'c')).apply(query);
+    if (!includeInactive) query.where('g.is_inactive', false);
+    const rows = await query.select(
+      'g.tenant',
+      'g.group_id',
+      'g.client_id',
+      'g.name',
+      'g.description',
+      'g.notes_document_id',
+      'g.created_by',
+      'g.is_inactive',
+      'g.created_at',
+      'g.updated_at',
+    ).orderBy('g.name', 'asc') as IContactGroup[];
+
+    const groupIds = rows.map((group) => group.group_id);
+    const counts = await getContactGroupMemberCounts(trx, tenant, groupIds);
+    const membersByGroup = new Map<string, IContactGroupMember[]>();
+    if (includeMembers && groupIds.length > 0) {
+      const memberQuery = dbx.table('contact_group_members as m')
+        .whereIn('m.group_id', groupIds)
+        .orderBy('m.group_id', 'asc')
+        .orderBy('m.position', 'asc')
+        .orderBy('m.added_at', 'asc');
+      dbx.tenantJoin(memberQuery, 'contacts as c', 'c.contact_name_id', 'm.contact_name_id');
+      (await scope.narrowing('contact', 'c')).apply(memberQuery);
+      const memberRows = await memberQuery.select(
+        'm.group_id',
+        'm.contact_name_id',
+        'm.added_at',
+        'c.full_name',
+        'c.email',
+        'c.is_inactive',
+      ) as Array<{
+        group_id: string;
+        contact_name_id: string;
+        added_at: string;
+        full_name: string;
+        email: string | null;
+        is_inactive: boolean | null;
+      }>;
+      const phoneNumbers = await ContactModel.getPhoneNumbersForContacts(
+        [...new Set(memberRows.map((member) => String(member.contact_name_id)))],
+        tenant,
+        trx,
+      );
+      for (const member of memberRows) {
+        const members = membersByGroup.get(String(member.group_id)) ?? [];
+        members.push({
+          contact_name_id: String(member.contact_name_id),
+          full_name: member.full_name,
+          email: member.email,
+          phone_numbers: phoneNumbers.get(String(member.contact_name_id)) ?? [],
+          is_inactive: Boolean(member.is_inactive),
+          added_at: String(member.added_at),
+        });
+        membersByGroup.set(String(member.group_id), members);
+      }
+    }
+
+    return rows.map((group) => ({
+      ...group,
+      member_count: counts.get(group.group_id) ?? 0,
+      ...(includeMembers ? { members: membersByGroup.get(String(group.group_id)) ?? [] } : {}),
+    }));
+  });
+});
 
 /**
  * Everything the create-ticket form needs to prefill a duplicate of an existing
@@ -1244,6 +1342,7 @@ export const duplicateTicketBatch = withAuth(async (
             client_id: source.client_id,
             board_id: source.board_id,
             contact_name_id: copy.contactId,
+            contact_group_id: source.contact_group_id,
             assigned_to: source.assigned_to,
             entered_by: user.user_id,
           });
@@ -1267,6 +1366,7 @@ export const duplicateTicketBatch = withAuth(async (
               title: copy.title,
               client_id: source.client_id as string,
               contact_id: copy.contactId ?? undefined,
+              contact_group_id: source.contact_group_id ?? undefined,
               board_id: source.board_id ?? undefined,
               location_id: source.location_id ?? undefined,
               category_id: source.category_id ?? undefined,
@@ -1568,6 +1668,13 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
       await assertImplicitTeamAssignmentUnlocked(trx, tenant, currentTicket, nextTeamId);
       const updateData = { ...validatedData };
       delete updateData.assigned_team_id;
+      if (
+        updateData.client_id !== undefined &&
+        updateData.client_id !== currentTicket.client_id &&
+        !('contact_group_id' in updateData)
+      ) {
+        updateData.contact_group_id = null;
+      }
 
       // Handle null values for category, subcategory, location, and due_date
       if ('category_id' in updateData && !updateData.category_id) {
@@ -1581,6 +1688,9 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
       }
       if ('billing_profile_id' in updateData && !updateData.billing_profile_id) {
         updateData.billing_profile_id = null;
+      }
+      if ('contact_group_id' in updateData && !updateData.contact_group_id) {
+        updateData.contact_group_id = null;
       }
       if ('due_date' in updateData && !updateData.due_date) {
         updateData.due_date = null;
@@ -1625,6 +1735,13 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         if (!profile) {
           throw new Error('Invalid billing profile: Profile does not belong to the selected client');
         }
+      }
+
+      // A contact group is client-scoped like a location: one of another client
+      // would fan the notification out to the wrong people, so refuse it.
+      if ('contact_group_id' in updateData && updateData.contact_group_id) {
+        const clientId = 'client_id' in updateData ? updateData.client_id : currentTicket.client_id;
+        await assertContactGroupBelongsToClient(trx, tenant, updateData.contact_group_id, clientId);
       }
 
       // Check if we're updating the assigned_to field. An explicit `undefined`

@@ -17,6 +17,9 @@ import { QuickAddTicket } from '../QuickAddTicket';
 const getTicketFormDataMock = vi.fn();
 const getTicketStatusesMock = vi.fn();
 const getContactEffectiveLocationMock = vi.fn();
+const getClientByIdMock = vi.fn();
+const getContactsByClientMock = vi.fn();
+const getTicketContactGroupsByClientMock = vi.fn(async (..._args: unknown[]): Promise<unknown[]> => []);
 
 vi.mock('next/server', () => ({
   NextRequest: class NextRequest {},
@@ -51,6 +54,7 @@ vi.mock('next-auth/react', () => ({
 vi.mock('../../actions/ticketActions', () => ({
   addTicket: vi.fn(),
   updateTicket: vi.fn(),
+  getTicketContactGroupsByClient: (...args: unknown[]) => getTicketContactGroupsByClientMock(...args),
 }));
 
 vi.mock('../../actions/ticketResourceActions', () => ({
@@ -62,14 +66,14 @@ vi.mock('../../actions/ticketFormActions', () => ({
 }));
 
 vi.mock('../../actions/clientLookupActions', () => ({
-  getContactsByClient: vi.fn().mockResolvedValue([]),
+  getContactsByClient: (...args: unknown[]) => getContactsByClientMock(...args),
   getClientLocations: vi.fn().mockResolvedValue([
     { location_id: 'warehouse', location_name: 'Warehouse', is_default: false, is_active: true },
     { location_id: 'head-office', location_name: 'Head office', is_default: true, is_active: true },
   ]),
   getContactEffectiveLocation: (...args: unknown[]) => getContactEffectiveLocationMock(...args),
   searchClientsForPicker: vi.fn().mockResolvedValue({ clients: [], total: 0 }),
-  getClientById: vi.fn().mockResolvedValue(null),
+  getClientById: (...args: unknown[]) => getClientByIdMock(...args),
 }));
 
 vi.mock('@alga-psa/reference-data/actions', () => ({
@@ -196,7 +200,11 @@ vi.mock('@alga-psa/ui/components/Input', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
-  ClientPicker: () => <div data-testid="client-picker" />,
+  ClientPicker: ({ onSelect }: { onSelect: (clientId: string | null) => void }) => (
+    <button type="button" data-testid="client-picker" onClick={() => onSelect('client-2')}>
+      Pick Kansas Farm
+    </button>
+  ),
 }));
 
 vi.mock('@alga-psa/ui/components/ContactPicker', () => ({
@@ -204,13 +212,16 @@ vi.mock('@alga-psa/ui/components/ContactPicker', () => ({
     contacts,
     value,
     onValueChange,
+    contactGroupId,
   }: {
     contacts: Array<{ contact_name_id: string; full_name: string }>;
     value?: string;
     onValueChange: (value: string) => void;
+    contactGroupId?: string | null;
   }) => (
     <select
       data-testid="contact-picker"
+      data-contact-group-id={contactGroupId ?? ''}
       value={value || ''}
       onChange={(event) => onValueChange(event.target.value)}
     >
@@ -381,6 +392,8 @@ const TOTO = { contact_name_id: 'toto', full_name: 'Toto', client_id: 'client-1'
 describe('QuickAddTicket contact location', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getClientByIdMock.mockResolvedValue(null);
+    getContactsByClientMock.mockResolvedValue([]);
     getTicketFormDataMock.mockResolvedValue({
       users: [],
       boards: [
@@ -520,5 +533,203 @@ describe('QuickAddTicket contact location', () => {
       expect(getContactEffectiveLocationMock).toHaveBeenCalledWith('toto');
     });
     expect(locationSelect).toHaveValue('');
+  });
+});
+
+describe('QuickAddTicket client default contact', () => {
+  const baseFormData = {
+    users: [],
+    boards: [
+      { board_id: 'board-custom', board_name: 'Custom Board', priority_type: 'custom', category_type: 'custom' },
+    ],
+    statuses: [],
+    priorities: [],
+  };
+
+  const prefilledFormData = (
+    defaultContactId: string | null,
+    contacts: unknown[] = [DOROTHY, TOTO],
+    clientType: 'company' | 'individual' = 'company',
+    defaultContactGroupId: string | null = null
+  ) => ({
+    ...baseFormData,
+    selectedClient: {
+      client_id: 'client-1',
+      client_name: 'Emerald City',
+      client_type: clientType,
+      default_contact_id: defaultContactId,
+      default_contact_group_id: defaultContactGroupId,
+    },
+    contacts,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getClientByIdMock.mockResolvedValue(null);
+    getContactsByClientMock.mockResolvedValue([]);
+    getTicketStatusesMock.mockResolvedValue([
+      { status_id: 'status-default', name: 'New', is_default: true, is_closed: false },
+    ]);
+    getContactEffectiveLocationMock.mockResolvedValue({
+      locationId: 'head-office',
+      locations: [{ location_id: 'head-office', location_name: 'Head office', is_primary: true, is_active: true }],
+      workArrangement: null,
+    });
+  });
+
+  const renderQuickAdd = (props: Record<string, unknown> = {}) =>
+    render(
+      <QuickAddTicket
+        open={true}
+        onOpenChange={vi.fn()}
+        onTicketAdded={vi.fn()}
+        {...props}
+      />
+    );
+
+  it('selects the default contact of a prefilled client and fills its location', async () => {
+    getTicketFormDataMock.mockResolvedValue(prefilledFormData('toto'));
+    renderQuickAdd({ prefilledClient: { id: 'client-1', name: 'Emerald City' } });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('contact-picker')).toHaveValue('toto');
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('ticket-quick-add-location')).toHaveValue('head-office');
+    });
+    expect(getContactEffectiveLocationMock).toHaveBeenCalledWith('toto');
+  });
+
+  it('prefills the client default contact group with no requester', async () => {
+    getTicketContactGroupsByClientMock.mockResolvedValueOnce([
+      { group_id: 'group-1', client_id: 'client-1', name: 'Help desk', is_inactive: false },
+    ]);
+    getTicketFormDataMock.mockResolvedValue(prefilledFormData(null, [DOROTHY, TOTO], 'company', 'group-1'));
+    renderQuickAdd({ prefilledClient: { id: 'client-1', name: 'Emerald City' } });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('contact-picker')).toHaveAttribute('data-contact-group-id', 'group-1');
+    });
+    expect(screen.getByTestId('contact-picker')).toHaveValue('');
+  });
+
+  it('selects the default contact of a prefilled individual client', async () => {
+    getTicketFormDataMock.mockResolvedValue(prefilledFormData('toto', [DOROTHY, TOTO], 'individual'));
+    renderQuickAdd({ prefilledClient: { id: 'client-1', name: 'Emerald City' } });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('contact-picker')).toHaveValue('toto');
+    });
+    expect(getContactEffectiveLocationMock).toHaveBeenCalledWith('toto');
+  });
+
+  it('keeps a prefilled contact over the client default', async () => {
+    getTicketFormDataMock.mockResolvedValue(prefilledFormData('toto'));
+    renderQuickAdd({
+      prefilledClient: { id: 'client-1', name: 'Emerald City' },
+      prefilledContact: { id: 'dorothy', name: 'Dorothy Gale' },
+    });
+
+    await waitFor(() => {
+      expect(getContactEffectiveLocationMock).toHaveBeenCalledWith('dorothy');
+    });
+    expect(screen.getByTestId('contact-picker')).toHaveValue('dorothy');
+    expect(getContactEffectiveLocationMock).not.toHaveBeenCalledWith('toto');
+  });
+
+  it('skips an inactive default contact', async () => {
+    getTicketFormDataMock.mockResolvedValue(
+      prefilledFormData('toto', [DOROTHY, { ...TOTO, is_inactive: true }])
+    );
+    renderQuickAdd({ prefilledClient: { id: 'client-1', name: 'Emerald City' } });
+
+    const contactPicker = await screen.findByTestId('contact-picker');
+    await waitFor(() => {
+      expect(contactPicker.querySelectorAll('option')).toHaveLength(3);
+    });
+    expect(contactPicker).toHaveValue('');
+    expect(getContactEffectiveLocationMock).not.toHaveBeenCalled();
+  });
+
+  it('does not bring the default back after the dispatcher clears it', async () => {
+    getTicketFormDataMock.mockResolvedValue(prefilledFormData('toto'));
+    renderQuickAdd({ prefilledClient: { id: 'client-1', name: 'Emerald City' } });
+
+    const contactPicker = await screen.findByTestId('contact-picker');
+    await waitFor(() => {
+      expect(contactPicker).toHaveValue('toto');
+    });
+
+    fireEvent.change(contactPicker, { target: { value: '' } });
+    await waitFor(() => {
+      expect(screen.getByTestId('contact-picker')).toHaveValue('');
+    });
+    expect(getContactEffectiveLocationMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('selects the default contact when a client is picked in the dialog', async () => {
+    getTicketFormDataMock.mockResolvedValue(baseFormData);
+    getClientByIdMock.mockResolvedValue({
+      client_id: 'client-2',
+      client_name: 'Kansas Farm',
+      client_type: 'company',
+      properties: { primary_contact_id: 'uncle-henry' },
+    });
+    getContactsByClientMock.mockResolvedValue([
+      { contact_name_id: 'aunt-em', full_name: 'Aunt Em', client_id: 'client-2' },
+      { contact_name_id: 'uncle-henry', full_name: 'Uncle Henry', client_id: 'client-2' },
+    ]);
+    renderQuickAdd();
+
+    fireEvent.click(await screen.findByTestId('client-picker'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('contact-picker')).toHaveValue('uncle-henry');
+    });
+    expect(getContactEffectiveLocationMock).toHaveBeenCalledWith('uncle-henry');
+  });
+
+  it('selects the default contact when an individual client is picked in the dialog', async () => {
+    getTicketFormDataMock.mockResolvedValue(baseFormData);
+    getClientByIdMock.mockResolvedValue({
+      client_id: 'client-2',
+      client_name: 'Dorothy Gale',
+      client_type: 'individual',
+      properties: { primary_contact_id: 'dorothy' },
+    });
+    getContactsByClientMock.mockResolvedValue([
+      { ...DOROTHY, client_id: 'client-2' },
+    ]);
+    renderQuickAdd();
+
+    fireEvent.click(await screen.findByTestId('client-picker'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('contact-picker')).toHaveValue('dorothy');
+    });
+    expect(getContactEffectiveLocationMock).toHaveBeenCalledWith('dorothy');
+  });
+
+  it('leaves the contact empty for a picked client without a default', async () => {
+    getTicketFormDataMock.mockResolvedValue(baseFormData);
+    getClientByIdMock.mockResolvedValue({
+      client_id: 'client-2',
+      client_name: 'Kansas Farm',
+      client_type: 'company',
+      properties: {},
+    });
+    getContactsByClientMock.mockResolvedValue([
+      { contact_name_id: 'aunt-em', full_name: 'Aunt Em', client_id: 'client-2' },
+    ]);
+    renderQuickAdd();
+
+    fireEvent.click(await screen.findByTestId('client-picker'));
+
+    const contactPicker = await screen.findByTestId('contact-picker');
+    await waitFor(() => {
+      expect(contactPicker.querySelectorAll('option')).toHaveLength(2);
+    });
+    expect(contactPicker).toHaveValue('');
+    expect(getContactEffectiveLocationMock).not.toHaveBeenCalled();
   });
 });

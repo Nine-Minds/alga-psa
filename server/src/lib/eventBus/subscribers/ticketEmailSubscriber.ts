@@ -75,6 +75,7 @@ import {
   resolveInternalWatcherEmails,
 } from './watcherRecipients';
 import { readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailRecipients';
+import { resolveActiveContactGroupRecipients } from '@shared/models/contactGroups';
 import {
   NOTIFICATION_AUDIENCE_TOKEN_KEY,
   TICKET_FACTS_AUDIENCE,
@@ -1411,6 +1412,59 @@ export async function buildTicketSummaryEmailContext(
   };
 }
 
+/**
+ * Contact-group fanout: a ticket carrying `contact_group_id` sends the same
+ * client-facing copy to every ACTIVE member of the group with an email
+ * (inactive members are dropped in SQL — deactivating a contact stops group
+ * mail but leaves the contact individually addressable). Each copy goes
+ * through the caller's `sendIfUnique`, so the primary contact, the client
+ * address, and any watcher in the group never receive a second message; the
+ * send gates inside `sendNotificationIfEnabled` still apply per recipient.
+ * Group mail is always `client`-addressed with the portal link and pinned to
+ * the ticket's client for locale resolution, never an internal rendering.
+ * Resolution failures are logged and swallowed so the base notification never
+ * depends on the group query.
+ */
+async function sendContactGroupEmailCopies(
+  sendIfUnique: (params: TicketNotificationParams, subtypeName: string) => Promise<unknown>,
+  db: Knex,
+  tenantId: string,
+  ticket: TicketEmailRow,
+  subtypeName: string,
+  base: Omit<TicketNotificationParams, 'to' | 'contactId' | 'addressedAs'>,
+): Promise<void> {
+  const members = await resolveContactGroupEmailRecipients(db, tenantId, ticket, base.entityId);
+  for (const member of members) {
+    await sendIfUnique({
+      ...base,
+      addressedAs: 'client',
+      contactId: member.contact_name_id,
+      to: member.email,
+    }, subtypeName);
+  }
+}
+
+async function resolveContactGroupEmailRecipients(
+  db: Knex,
+  tenantId: string,
+  ticket: TicketEmailRow,
+  ticketId?: string,
+): Promise<Array<{ contact_name_id: string; full_name: string; email: string }>> {
+  const groupId = typeof ticket?.contact_group_id === 'string' ? ticket.contact_group_id.trim() : '';
+  if (!groupId) return [];
+  try {
+    return await resolveActiveContactGroupRecipients(db, tenantId, groupId);
+  } catch (error) {
+    logger.error('Could not resolve contact group recipients - sending base notification only:', {
+      tenantId,
+      ticketId,
+      contactGroupId: groupId,
+      error,
+    });
+    return [];
+  }
+}
+
 async function handleTicketCreated(event: TicketCreatedEvent): Promise<void> {
   const { payload } = event;
   const { tenantId } = payload;
@@ -1518,7 +1572,8 @@ async function handleTicketCreated(event: TicketCreatedEvent): Promise<void> {
       !assignedEmail &&
       !hasActiveWatchers &&
       boardRuleRecipients.length === 0 &&
-      boardRuleAddresses.length === 0
+      boardRuleAddresses.length === 0 &&
+      !(shouldSendContactFacingTicketEmail(suppression) && ticket.contact_group_id)
     ) {
       logger.warn('Could not send ticket created email - missing contact, client, assigned user, and watcher emails:', {
         eventId: event.id,
@@ -1597,6 +1652,21 @@ async function handleTicketCreated(event: TicketCreatedEvent): Promise<void> {
         context: buildContext(portalUrl),
         replyContext,
       }, 'Ticket Created');
+    }
+
+    // Contact-group fanout: active members get the same client-facing copy.
+    // `sendIfUnique` keeps the primary contact, client address, and group
+    // members who already watch this ticket to a single message each.
+    if (shouldSendContactFacingTicketEmail(suppression)) {
+      await sendContactGroupEmailCopies(sendIfUnique, db, tenantId, ticket, 'Ticket Created', {
+        tenantId,
+        ...emailEntityContext,
+        subject: emailSubject,
+        template: 'ticket-created',
+        context: buildContext(portalUrl),
+        replyContext,
+        recipientClientId: ticket.client_id || undefined,
+      });
     }
 
     // Send to assigned user if different from primary recipient
@@ -2107,6 +2177,22 @@ async function handleTicketUpdated(event: TicketUpdatedEvent): Promise<void> {
       }, 'Ticket Updated');
     }
 
+    // Contact-group fanout: active members get the same client-facing copy.
+    if (shouldSendContactFacingTicketEmail(suppression)) {
+      await sendContactGroupEmailCopies(sendIfUnique, db, tenantId, ticket, 'Ticket Updated', {
+        tenantId,
+        ...emailEntityContext,
+        subject: `Ticket Updated: ${ticket.title}`,
+        template: 'ticket-updated',
+        context: buildContext(portalUrl),
+        replyContext: {
+          ticketId: ticket.ticket_id || payload.ticketId,
+          threadId: ticket.email_metadata?.threadId
+        },
+        recipientClientId: ticket.client_id || undefined,
+      });
+    }
+
     // Send to assigned user if different from primary recipient
     if (!shouldSendInternalTicketEmail(suppression)) {
       logger.debug('[TicketEmailSubscriber] Skipped ticket updated internal email notifications due to suppression', {
@@ -2589,6 +2675,22 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
       }, 'Ticket Updated');
     }
 
+    // Contact-group members receive only the changes visible to the requester.
+    if (shouldSendContactFacingTicketEmail(suppression) && contactFacingChanges.length > 0) {
+      await sendContactGroupEmailCopies(sendIfUnique, db, tenantId, ticket, 'Ticket Updated', {
+        tenantId,
+        ...emailEntityContext,
+        subject: `Ticket Updated: ${ticket.title}${contactSubjectSuffix}`,
+        template: 'ticket-updated',
+        context: buildContactContext(portalUrl),
+        replyContext: {
+          ticketId: ticket.ticket_id || ticketId,
+          threadId: ticket.email_metadata?.threadId
+        },
+        recipientClientId: ticket.client_id || undefined,
+      });
+    }
+
     if (!shouldSendInternalTicketEmail(suppression)) {
       logger.debug('[TicketEmailSubscriber] Skipped accumulated ticket updated internal email notifications due to suppression', {
         ticketId,
@@ -2916,13 +3018,21 @@ async function sendTicketAssignedNotifications(
       teamName = team?.team_name;
     }
 
+    let clientAssignmentNotification: {
+      subtypeName: string;
+      subject: string;
+      template: string;
+      context: TicketNotificationParams['context'];
+      attachments?: TicketNotificationParams['attachments'];
+    } | null = null;
+
     if (!shouldSendContactFacingTicketEmail(suppression)) {
       logger.debug('[TicketEmailSubscriber] Skipped ticket assigned contact notification due to suppression', {
         eventId,
         ticketId: payload.ticketId,
         tenantId,
       });
-    } else if (isValidEmail(primaryEmail) && teamName) {
+    } else if ((isValidEmail(primaryEmail) || ticket.contact_group_id) && teamName) {
       // Team assignment: notify the client with the client-facing
       // ticket-team-assigned template.
       const teamContext = {
@@ -2932,19 +3042,28 @@ async function sendTicketAssignedNotifications(
           url: portalUrl
         }
       };
-      await sendIfUnique({
-        tenantId,
-        ...emailEntityContext,
-        contactId: primaryContactId,
-        to: primaryEmail,
-        addressedAs: 'client',
+      clientAssignmentNotification = {
+        subtypeName: 'Ticket Team Assigned',
         subject: `Team Assigned to Your Ticket: ${ticket.title}`,
         template: 'ticket-team-assigned',
         context: teamContext,
         attachments: descriptionAttachments,
-        replyContext
-      }, 'Ticket Team Assigned');
-    } else if (isValidEmail(primaryEmail) && ticket.assigned_to) {
+      };
+      if (isValidEmail(primaryEmail)) {
+        await sendIfUnique({
+          tenantId,
+          ...emailEntityContext,
+          contactId: primaryContactId,
+          to: primaryEmail,
+          addressedAs: 'client',
+          subject: `Team Assigned to Your Ticket: ${ticket.title}`,
+          template: 'ticket-team-assigned',
+          context: teamContext,
+          attachments: descriptionAttachments,
+          replyContext
+        }, 'Ticket Team Assigned');
+      }
+    } else if ((isValidEmail(primaryEmail) || ticket.contact_group_id) && ticket.assigned_to) {
       // Individual agent assignment. Only notify the client when:
       //   (a) this is a FIRST individual assignment (the previous assignee was
       //       null or a team) — reassignments between agents are MSP-internal
@@ -2984,18 +3103,42 @@ async function sendTicketAssignedNotifications(
             url: portalUrl
           }
         };
-        await sendIfUnique({
-          tenantId,
-          ...emailEntityContext,
-          contactId: primaryContactId,
-          to: primaryEmail,
-          addressedAs: 'client',
+        clientAssignmentNotification = {
+          subtypeName: 'Ticket Agent Assigned Client',
           subject: `Your Ticket Is Being Worked On: ${ticket.title}`,
           template: 'ticket-agent-assigned-client',
           context: clientContext,
-          replyContext
-        }, 'Ticket Agent Assigned Client');
+        };
+        if (isValidEmail(primaryEmail)) {
+          await sendIfUnique({
+            tenantId,
+            ...emailEntityContext,
+            contactId: primaryContactId,
+            to: primaryEmail,
+            addressedAs: 'client',
+            subject: `Your Ticket Is Being Worked On: ${ticket.title}`,
+            template: 'ticket-agent-assigned-client',
+            context: clientContext,
+            replyContext
+          }, 'Ticket Agent Assigned Client');
+        }
       }
+    }
+
+    // Contact-group fanout: active members are stakeholders of the ticket, so
+    // they get the same client-facing assignment copy the requester got (team
+    // or first individual assignment). `sendIfUnique` dedupes against it.
+    if (clientAssignmentNotification && ticket.contact_group_id) {
+      await sendContactGroupEmailCopies(sendIfUnique, db, tenantId, ticket, clientAssignmentNotification.subtypeName, {
+        tenantId,
+        ...emailEntityContext,
+        subject: clientAssignmentNotification.subject,
+        template: clientAssignmentNotification.template,
+        context: clientAssignmentNotification.context,
+        attachments: clientAssignmentNotification.attachments,
+        replyContext,
+        recipientClientId: ticket.client_id || undefined,
+      });
     }
 
     // Get all additional resources
@@ -3474,7 +3617,23 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
         ...additionalResources.map((r) => toRecipient('customer_user', r.user_id, r.email)),
       ].filter((r): r is NonNullable<typeof r> => r !== null);
       const requester = toRecipient('requester_contact', primaryContactId, primaryEmail);
+      const contactGroupRecipients = (
+        coManagedStep.plan.audience === 'requester' &&
+        isPublicComment &&
+        isFromAgent &&
+        shouldSendTicketCommentNotification(suppression, 'contact')
+      )
+        ? await resolveContactGroupEmailRecipients(db, tenantId, ticket, payload.ticketId)
+        : [];
+      const contactGroupContactIds = new Set(contactGroupRecipients.map((member) => member.contact_name_id));
       const recipients = audienceRecipients(coManagedStep, { customerUsers, requester });
+      if (coManagedStep.plan.audience === 'requester') {
+        recipients.push(...contactGroupRecipients.map((member) => ({
+          kind: 'requester_contact' as const,
+          principalId: member.contact_name_id,
+          email: member.email,
+        })));
+      }
       const sourceId = payload.comment!.id!;
       for (const recipient of recipients) {
         const internal = recipient.kind !== 'requester_contact';
@@ -3518,7 +3677,14 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
         await sendIfUnique({
           tenantId,
           ...emailEntityContext,
-          ...(recipient.kind === 'requester_contact' && primaryContactId ? { contactId: primaryContactId } : {}),
+          ...(recipient.kind === 'requester_contact'
+            && (contactGroupContactIds.has(recipient.principalId) || primaryContactId)
+            ? {
+              contactId: contactGroupContactIds.has(recipient.principalId)
+                ? recipient.principalId
+                : primaryContactId,
+            }
+            : {}),
           to: recipient.email!,
           addressedAs: internal ? 'msp' : 'client',
           subject: `New Comment on Ticket: ${projectedContext.ticket.title}`,
@@ -3633,6 +3799,30 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
           await sendIfUnique({ ...fallbackBase, to: entry.email }, 'Ticket Comment Added');
         }
       }
+    }
+
+    // Send group copies after the Cc/Bcc fallback so successful combined
+    // deliveries are already present in `sentEmails` and cannot be duplicated.
+    if (
+      isPublicComment &&
+      isFromAgent &&
+      shouldSendTicketCommentNotification(suppression, 'contact')
+    ) {
+      await sendContactGroupEmailCopies(sendIfUnique, db, tenantId, ticket, 'Ticket Comment Added', {
+        tenantId,
+        ...emailEntityContext,
+        subject: `New Comment on Ticket: ${ticket.title}`,
+        template: 'ticket-comment-added',
+        context: buildContext(portalUrl),
+        replyContext: {
+          ticketId: ticket.ticket_id || payload.ticketId,
+          commentId: payload.comment?.id,
+          threadId: ticket.email_metadata?.threadId
+        },
+        attachments: inlineCommentImageAttachments,
+        ...commentThreadHeaderParams,
+        recipientClientId: ticket.client_id || undefined,
+      });
     }
 
     // If this ticket is a bundle master, default behavior is to notify all child requesters for public comments.
@@ -4297,6 +4487,21 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
       }
     }
 
+    // Contact-group fanout: active members get the same client-facing close
+    // copy. `sendIfUnique` keeps the requester, the client address, and group
+    // members carried on the close message's Cc/Bcc to one message each.
+    if (shouldSendContactFacingTicketEmail(suppression) && ticket.contact_group_id) {
+      await sendContactGroupEmailCopies(sendIfUnique, db, tenantId, ticket, 'Ticket Closed', {
+        tenantId,
+        ...emailEntityContext,
+        subject: `Ticket Closed: ${ticket.title}`,
+        template: 'ticket-closed',
+        context: externalContext,
+        replyContext: closeReplyContext,
+        recipientClientId: ticket.client_id || undefined,
+      });
+    }
+
     // If this ticket is a bundle master, default behavior is to notify all child requesters on closure.
     if (!shouldSendContactFacingTicketEmail(suppression)) {
       logger.debug('[TicketEmailSubscriber] Skipped bundle child requester close notifications due to suppression', {
@@ -4572,6 +4777,7 @@ export const ticketEmailSubscriberTestHarness = {
   shouldSendTicketWatcherEmail,
   shouldSendTicketClosedWatcherEmail,
   resolveCloseEmailResolutions,
+  sendContactGroupEmailCopies,
   handleTicketCreated,
   handleTicketStatusChanged,
   handleTicketUpdated,

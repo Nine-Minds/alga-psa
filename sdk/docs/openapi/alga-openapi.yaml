@@ -6649,6 +6649,11 @@ components:
                   format: uuid
                 primary_contact_name:
                   type: string
+                primary_contact_group_id:
+                  type:
+                    - string
+                    - "null"
+                  format: uuid
                 status:
                   type: string
                 type:
@@ -6722,6 +6727,11 @@ components:
                 - "null"
               format: uuid
             billing_contact_id:
+              type:
+                - string
+                - "null"
+              format: uuid
+            billing_contact_group_id:
               type:
                 - string
                 - "null"
@@ -6863,6 +6873,11 @@ components:
                     format: uuid
                   primary_contact_name:
                     type: string
+                  primary_contact_group_id:
+                    type:
+                      - string
+                      - "null"
+                    format: uuid
                   status:
                     type: string
                   type:
@@ -6936,6 +6951,11 @@ components:
                   - "null"
                 format: uuid
               billing_contact_id:
+                type:
+                  - string
+                  - "null"
+                format: uuid
+              billing_contact_group_id:
                 type:
                   - string
                   - "null"
@@ -8021,6 +8041,20 @@ components:
             - string
             - "null"
           description: Full name of billing_contact_id; null when unset.
+        billing_contact_group_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Contact group (contact_groups.group_id) whose active members
+            receive this profile's billing mail instead of a single billing
+            contact. Mutually exclusive with billing_contact_id and
+            billing_email; null means inherit.
+        billing_contact_group_name:
+          type:
+            - string
+            - "null"
+          description: Name of billing_contact_group_id; null when unset.
         billing_email:
           type:
             - string
@@ -8095,6 +8129,8 @@ components:
         - bill_to_location_name
         - billing_contact_id
         - billing_contact_name
+        - billing_contact_group_id
+        - billing_contact_group_name
         - billing_email
         - is_tax_exempt
         - tax_exemption_certificate
@@ -36805,6 +36841,15 @@ paths:
                   type: array
                   items:
                     type: string
+                billing_contact_group_id:
+                  type:
+                    - string
+                    - "null"
+                  format: uuid
+                  description: "Contact group of this client whose active members all receive
+                    billing mail (first in To, the rest Cc). Mutually exclusive
+                    with billing_contact_id and billing_email: set those to null
+                    when setting a group."
                 deactivate_contacts:
                   type: boolean
                   description: "With is_inactive=true: also deactivate the client's contacts and

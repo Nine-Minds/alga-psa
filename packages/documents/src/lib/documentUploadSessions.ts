@@ -97,6 +97,7 @@ const TARGET_OPTION_BY_ENTITY_TYPE = {
   ticket: 'ticketId',
   client: 'clientId',
   contact: 'contactNameId',
+  contact_group: 'contactGroupId',
   asset: 'assetId',
   project_task: 'projectTaskId',
   contract: 'contractId',

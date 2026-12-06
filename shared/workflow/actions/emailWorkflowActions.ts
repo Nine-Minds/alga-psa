@@ -17,6 +17,10 @@ import { audienceIsInternal, type CommentAudience } from '../../lib/commentAudie
 import { type ContentAudienceReader } from '../../lib/contentAudience';
 import { contactEmailMatch } from '../../lib/email/contactEmailMatch';
 import { ContactModel } from '../../models/contactModel';
+import {
+  findValidClientDefaultContactGroupId,
+  findValidClientDefaultContactId,
+} from '../../models/clientDefaultContact';
 import { createClientWithDefaults } from '../../models/clientCreation';
 import { buildContactCreatedPayload } from '../streams/domainEventBuilders/contactEventBuilders';
 import {
@@ -413,39 +417,27 @@ export async function findValidClientPrimaryContactId(
 
   const { withAdminTransaction } = await import('@alga-psa/db');
 
-  return withAdminTransaction(async (trx: Knex.Transaction) => {
-    const db = tenantDb(trx, tenant);
-    const clientRow = await db.table('clients')
-      .select('properties')
-      .where({ client_id: clientId })
-      .first();
+  return withAdminTransaction((trx: Knex.Transaction) =>
+    findValidClientDefaultContactId(trx, tenant, clientId)
+  );
+}
 
-    if (!clientRow) {
-      return null;
-    }
+/**
+ * Read a client's default contact *group* (`clients.properties.primary_contact_group_id`,
+ * the exclusive alternative to `primary_contact_id`) and validate it is an active group
+ * belonging to the client. Returns null when unset, missing, inactive, or foreign.
+ */
+export async function findValidClientPrimaryContactGroupId(
+  clientId: string,
+  tenant: string
+): Promise<string | null> {
+  if (!clientId) return null;
 
-    const properties = (clientRow as any)?.properties;
-    const primaryContactId =
-      properties && typeof properties === 'object'
-        ? (properties as any).primary_contact_id
-        : undefined;
+  const { withAdminTransaction } = await import('@alga-psa/db');
 
-    if (typeof primaryContactId !== 'string' || !primaryContactId) {
-      return null;
-    }
-
-    const contactRow = await db.table('contacts')
-      .select('contact_name_id')
-      .where({
-        client_id: clientId,
-        contact_name_id: primaryContactId,
-        is_inactive: false,
-      })
-      .first();
-
-    const validatedId = (contactRow as any)?.contact_name_id;
-    return typeof validatedId === 'string' && validatedId ? validatedId : null;
-  });
+  return withAdminTransaction((trx: Knex.Transaction) =>
+    findValidClientDefaultContactGroupId(trx, tenant, clientId)
+  );
 }
 
 const INBOUND_DEFAULTS_SELECT_COLUMNS = [
@@ -1158,6 +1150,8 @@ export async function createTicketFromEmail(
     description: string;
     client_id?: string;
     contact_id?: string;
+    /** The client's default contact group, used when no individual requester was resolved. */
+    contact_group_id?: string | null;
     source?: string;
     board_id?: string;
     status_id?: string;
@@ -1237,6 +1231,7 @@ export async function createTicketFromEmail(
         description: ticketData.description,
         client_id: ticketData.client_id,
         contact_id: ticketData.contact_id,
+        contact_group_id: ticketData.contact_group_id ?? undefined,
         source: ticketData.source || 'email',
         board_id: ticketData.board_id,
         status_id: ticketData.status_id,

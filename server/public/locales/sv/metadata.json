@@ -249,6 +249,12 @@
           "title": "{{contactName}} - Aktivitet",
           "fallbackTitle": "Kontaktaktivitet"
         }
+      },
+      "groups": {
+        "title": "Kontaktgrupper",
+        "detail": {
+          "fallbackTitle": "Kontaktgrupp"
+        }
       }
     },
     "createAsset": {

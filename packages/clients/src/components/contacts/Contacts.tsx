@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import type { DeletionValidationResult, IContact } from '@alga-psa/types';
+import type { IContact } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import type { IDocument } from '@alga-psa/types';
 import { formatPhoneForDisplay, formatPhoneLabel } from '@alga-psa/validation';
 import { getAllContacts, getContactsByClient, searchContactListIds } from '@alga-psa/clients/actions';
-import { exportContactsToCSV, deleteContact, updateContact, getContactLastUsagePhoneTypes, deleteOrphanedPhoneTypes } from '@alga-psa/clients/actions';
+import { exportContactsToCSV } from '@alga-psa/clients/actions';
 import { findTagsByEntityIds, findAllTagsByType, isTagActionError } from '@alga-psa/tags/actions';
 import { contactMatchesPhoneDigits, phoneSearchDigits } from '../../lib/contactSearchMatch';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -26,14 +26,10 @@ import {
 import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Pen, Eye, CloudDownload, MoreVertical, Upload, Trash2, XCircle, ExternalLink, Power, RotateCcw, Printer, Settings2, Share2 } from 'lucide-react';
-import toast from 'react-hot-toast';
-import {
-  handleError,
-  isActionMessageError,
-  isActionPermissionError,
-} from '@alga-psa/ui/lib/errorHandling';
+import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import QuickAddContact from './QuickAddContact';
+import { useContactDeleteFlow } from './useContactDeleteFlow';
 import { useDrawer, useClientDrawer } from "@alga-psa/ui";
 import ContactQuickView from './bento/ContactQuickView';
 import ContactsImportDialog from './ContactsImportDialog';
@@ -46,13 +42,10 @@ import { TagFilter } from '@alga-psa/ui/components';
 import { TagManager } from '@alga-psa/tags/components';
 import { useTagPermissions } from '@alga-psa/tags/hooks';
 import { getUniqueTagTexts } from '@alga-psa/ui';
-import { DeleteEntityDialog } from '@alga-psa/ui';
-import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { EntraContactBadge } from './EntraContactBadge';
 import { getCurrentUserAsync } from '../../lib/usersHelpers';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
-import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import { isPlainLeftClick } from '@alga-psa/ui/lib/plainLeftClick';
@@ -104,16 +97,17 @@ function mergeContactsById(
   return [...merged, ...importedById.values()];
 }
 
-const isReturnedActionError = (value: unknown) =>
-  isActionMessageError(value) || isActionPermissionError(value);
-
 interface ContactsProps {
   initialContacts: IContact[];
   clientId?: string;
   preSelectedClientId?: string;
+  /** True when a parent shell (the Individuals/Groups tabs) already shows the heading. */
+  hideHeading?: boolean;
+  /** True when the parent shell owns the page padding. */
+  contained?: boolean;
 }
 
-const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelectedClientId }) => {
+const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelectedClientId, hideHeading = false, contained = false }) => {
   const { t } = useTranslation('msp/contacts');
   // Pre-fetch tag permissions to prevent individual API calls
   useTagPermissions(['contact']);
@@ -160,12 +154,6 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
   const contactTagsRef = useRef<Record<string, ITag[]>>({});
   const [allUniqueTags, setAllUniqueTags] = useState<ITag[]>([]);
   const [tagsVersion, setTagsVersion] = useState(0); // Used to force re-render when tags are fetched
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [contactToDelete, setContactToDelete] = useState<IContact | null>(null);
-  const [deleteValidation, setDeleteValidation] = useState<DeletionValidationResult | null>(null);
-  const [isDeleteValidating, setIsDeleteValidating] = useState(false);
-  const [isDeleteProcessing, setIsDeleteProcessing] = useState(false);
-  const [lastUsagePhoneTypes, setLastUsagePhoneTypes] = useState<Array<{ contact_phone_type_id: string; label: string }>>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
   const [changesSavedInDrawer, setChangesSavedInDrawer] = useState(false);
@@ -498,146 +486,14 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
     }
   };
 
-  const runDeleteValidation = useCallback(async (contactId: string) => {
-    setIsDeleteValidating(true);
-    try {
-      const result = await preCheckDeletion('contact', contactId);
-      setDeleteValidation(result);
-    } catch (error) {
-      console.error('Failed to validate contact deletion:', error);
-      setDeleteValidation({
-        canDelete: false,
-        code: 'VALIDATION_FAILED',
-        message: t('contactsPage.deleteValidationError', {
-          defaultValue: 'Failed to validate deletion. Please try again.'
-        }),
-        dependencies: [],
-        alternatives: []
-      });
-    } finally {
-      setIsDeleteValidating(false);
-    }
-  }, []);
-
-  const handleDeleteContact = (contact: IContact) => {
-    setContactToDelete(contact);
-    setIsDeleteDialogOpen(true);
-    void runDeleteValidation(contact.contact_name_id);
-  };
-
-  const confirmDelete = async () => {
-    if (!contactToDelete) return;
-
-    setIsDeleteProcessing(true);
-    try {
-      // Check for last-usage custom phone types before deleting
-      const lastUsageTypes = await getContactLastUsagePhoneTypes(contactToDelete.contact_name_id);
-
-      const result = await deleteContact(contactToDelete.contact_name_id);
-
-      if (result.success) {
-        setContacts(prevContacts =>
-          prevContacts.filter(c => c.contact_name_id !== contactToDelete.contact_name_id)
-        );
-
-        resetDeleteState();
-        toast.success(
-          t('contactsPage.deleteSuccess', {
-            defaultValue: '{{name}} has been deleted successfully.',
-            name: contactToDelete.full_name
-          })
-        );
-
-        // If there are orphaned phone types, ask the user what to do
-        if (lastUsageTypes.length > 0) {
-          setLastUsagePhoneTypes(lastUsageTypes);
-        }
-      } else {
-        setDeleteValidation(result);
-      }
-    } catch (err) {
-      handleError(
-        err,
-        t('contactsPage.deleteError', {
-          defaultValue: 'Failed to delete contact. Please try again.'
-        })
-      );
-    } finally {
-      setIsDeleteProcessing(false);
-    }
-  };
-
-  const handleDeleteAlternativeAction = async (action: string) => {
-    if (action !== 'deactivate') {
-      return;
-    }
-
-    setIsDeleteProcessing(true);
-    try {
-      await handleMarkContactInactive();
-    } finally {
-      setIsDeleteProcessing(false);
-    }
-  };
-
-  const handleMarkContactInactive = async () => {
-    if (!contactToDelete) return;
-
-    try {
-      const updatedContact = await updateContact({
-        ...contactToDelete,
-        is_inactive: true
-      });
-      if (isReturnedActionError(updatedContact)) {
-        handleError(updatedContact);
-        return;
-      }
-
-      // Update contact in the list to reflect inactive status
+  const { requestDelete: handleDeleteContact, dialogs: deleteContactDialogs } = useContactDeleteFlow({
+    onDeleted: (contactId) =>
+      setContacts(prevContacts => prevContacts.filter(c => c.contact_name_id !== contactId)),
+    onDeactivated: (updatedContact) =>
       setContacts(prevContacts =>
-        prevContacts.map(c =>
-          c.contact_name_id === contactToDelete.contact_name_id
-            ? updatedContact
-            : c
-        )
-      );
-
-      resetDeleteState();
-      toast.success(
-        t('contactsPage.markInactiveSuccess', {
-          defaultValue: '{{name}} has been marked as inactive successfully.',
-          name: contactToDelete.full_name
-        })
-      );
-    } catch (error: any) {
-      handleError(
-        error,
-        t('contactsPage.markInactiveError', {
-          defaultValue: 'An error occurred while marking the contact as inactive. Please try again.'
-        })
-      );
-    }
-  };
-
-  const resetDeleteState = () => {
-    setIsDeleteDialogOpen(false);
-    setContactToDelete(null);
-    setDeleteValidation(null);
-  };
-
-  const handleConfirmDeletePhoneTypes = async () => {
-    try {
-      const labels = lastUsagePhoneTypes.map(t => t.label);
-      await deleteOrphanedPhoneTypes(labels);
-    } catch (err) {
-      console.error('Error deleting orphaned phone types:', err);
-    }
-    setLastUsagePhoneTypes([]);
-  };
-
-  const handleKeepPhoneTypes = () => {
-    setLastUsagePhoneTypes([]);
-  };
+        prevContacts.map(c => (c.contact_name_id === updatedContact.contact_name_id ? updatedContact : c))
+      ),
+  });
 
   const handleExportToCSV = async () => {
     try {
@@ -1069,11 +925,15 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
   }
 
   return (
-    <div className="p-6">
+    <div className={contained ? 'px-6 pb-6' : 'p-6'}>
         <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">
-            {t('contactsPage.heading', { defaultValue: 'Contacts' })}
-          </h1>
+          {hideHeading
+            ? <span aria-hidden="true" />
+            : (
+              <h1 className="text-2xl font-bold">
+                {t('contactsPage.heading', { defaultValue: 'Contacts' })}
+              </h1>
+            )}
           <div className="flex items-center gap-2">
             <Button
               id="new-contact-dialog-button"
@@ -1259,45 +1119,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, clientId, preSelec
           onImportComplete={handleImportComplete}
         />
 
-        {/* ConfirmationDialog for Delete */}
-        <DeleteEntityDialog
-          id="delete-contact-dialog"
-          isOpen={isDeleteDialogOpen}
-          onClose={resetDeleteState}
-          onConfirmDelete={confirmDelete}
-          onAlternativeAction={handleDeleteAlternativeAction}
-          entityName={
-            contactToDelete?.full_name
-            || t('contactsPage.thisContact', { defaultValue: 'this contact' })
-          }
-          validationResult={deleteValidation}
-          isValidating={isDeleteValidating}
-          isDeleting={isDeleteProcessing}
-        />
-
-        <ConfirmationDialog
-          id="last-usage-phone-types-dialog"
-          isOpen={lastUsagePhoneTypes.length > 0}
-          onClose={handleKeepPhoneTypes}
-          onConfirm={handleConfirmDeletePhoneTypes}
-          onCancel={handleKeepPhoneTypes}
-          title={t('contactsPage.lastPhoneTypeUsage.title', {
-            defaultValue: 'Last Phone Type Usage'
-          })}
-          message={t('contactsPage.lastPhoneTypeUsage.message', {
-            defaultValue:
-              'The following custom phone types are no longer used by any contact: {{labels}}. Delete the type definitions, or keep them for future use?',
-            count: lastUsagePhoneTypes.length,
-            labels: lastUsagePhoneTypes.map(type => `"${type.label}"`).join(', ')
-          })}
-          confirmLabel={t('contactsPage.lastPhoneTypeUsage.deleteType', {
-            defaultValue: 'Delete Type'
-          })}
-          thirdButtonLabel={t('contactsPage.lastPhoneTypeUsage.keepType', {
-            defaultValue: 'Keep Type'
-          })}
-          cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
-        />
+        {deleteContactDialogs}
       </div>
   );
 };

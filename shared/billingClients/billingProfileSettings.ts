@@ -32,6 +32,11 @@ export interface EffectiveBillingIdentity {
   billToName: string;
   billToLocationId: string | null;
   billingContactId: string | null;
+  /**
+   * Contact group whose active members all receive billing mail. Mutually
+   * exclusive with billingContactId/billingEmail at each level.
+   */
+  billingContactGroupId: string | null;
   billingEmail: string | null;
   /** Tax identity — region is deliberately absent; profiles do not affect it. */
   isTaxExempt: boolean;
@@ -69,6 +74,7 @@ const PROFILE_COLUMNS = [
   'bill_to_name',
   'bill_to_location_id',
   'billing_contact_id',
+  'billing_contact_group_id',
   'billing_email',
   'is_tax_exempt',
   'tax_exemption_certificate',
@@ -85,6 +91,7 @@ const PROFILE_COLUMNS = [
 const CLIENT_COLUMNS = [
   'client_name',
   'billing_contact_id',
+  'billing_contact_group_id',
   'billing_email',
   'is_tax_exempt',
   'tax_exemption_certificate',
@@ -153,6 +160,11 @@ export async function resolveEffectiveBillingIdentity(
       'billing_contact_id',
       profile.billing_contact_id,
       client.billing_contact_id ?? null,
+    ),
+    billingContactGroupId: inherit(
+      'billing_contact_group_id',
+      profile.billing_contact_group_id,
+      client.billing_contact_group_id ?? null,
     ),
     billingEmail: inherit('billing_email', profile.billing_email, client.billing_email ?? null),
     isTaxExempt: inherit('is_tax_exempt', profile.is_tax_exempt, Boolean(client.is_tax_exempt)),

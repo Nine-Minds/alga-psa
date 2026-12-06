@@ -19,7 +19,8 @@
       "select": "Auswählen",
       "update": "Aktualisieren",
       "uploadCsv": "CSV hochladen",
-      "view": "Anzeigen"
+      "view": "Anzeigen",
+      "done": "Fertig"
     },
     "states": {
       "active": "Aktiv",
@@ -89,7 +90,11 @@
         "description": "Wählen Sie die beim Drucken von Kontakten enthaltenen Spalten."
       }
     },
-    "shareTooltip": "Drucken, importieren und exportieren"
+    "shareTooltip": "Drucken, importieren und exportieren",
+    "tabs": {
+      "individuals": "Einzelkontakte",
+      "groups": "Gruppen"
+    }
   },
   "contactDetails": {
     "title": "Kontaktdetails",
@@ -1011,6 +1016,7 @@
         "readContacts": "Kontakte können nicht gelesen werden",
         "deleteContacts": "Kontakte können nicht gelöscht werden",
         "createContacts": "Kontakte können nicht erstellt werden",
+        "setClientDefaultContact": "Der Standardkontakt des Kunden kann nicht festgelegt werden",
         "updateContacts": "Kontakte können nicht aktualisiert werden",
         "managePhoneTypes": "Telefontypen können nicht verwaltet werden",
         "updateClientUsers": "Sie haben keine Berechtigung, Kundenbenutzer zu aktualisieren",
@@ -1021,6 +1027,10 @@
       "importLocationUnknown": "{{name}} kann nicht importiert werden: der Standort „{{location}}“ existiert für diesen Kunden nicht",
       "importLocationNoClient": "{{name}} kann nicht importiert werden: Standorte brauchen einen Kunden in derselben Zeile",
       "emailInUse": "Diese E-Mail-Adresse wird bereits verwendet."
+    },
+    "contactGroup": {
+      "notFound": "Kontaktgruppe nicht gefunden",
+      "duplicateName": "Für diesen Kunden existiert bereits eine Gruppe mit diesem Namen"
     }
   },
   "portal": {
@@ -1114,6 +1124,112 @@
       "title": "Kunden ändern?",
       "message": "Dadurch werden {{count}} Standortverknüpfung(en) entfernt. Standorte gehören zu einem Kunden und können dem Kontakt nicht folgen.",
       "confirm": "Kunden ändern"
+    }
+  },
+  "clientContactGroupsList": {
+    "errors": {
+      "load": "Gruppen konnten nicht geladen werden. Bitte erneut versuchen."
+    },
+    "actions": {
+      "expand": "Mitglieder anzeigen",
+      "openMenu": "Menü öffnen",
+      "quickView": "Schnellansicht",
+      "editGroup": "Gruppe bearbeiten",
+      "deleteGroup": "Gruppe löschen",
+      "addGroup": "Gruppe hinzufügen",
+      "collapse": "Mitglieder ausblenden"
+    },
+    "table": {
+      "name": "Gruppenname",
+      "members": "Mitglieder",
+      "created": "Erstellt",
+      "description": "Beschreibung",
+      "client": "Kunde"
+    },
+    "empty": {
+      "members": "Noch keine Mitglieder."
+    },
+    "filter": {
+      "active": "Aktive Gruppen",
+      "inactive": "Inaktive Gruppen",
+      "all": "Alle Gruppen",
+      "searchPlaceholder": "Gruppen suchen..."
+    },
+    "delete": {
+      "title": "Gruppe löschen",
+      "prompt": "\"{{name}}\" löschen? Mitglieder werden nicht gelöscht, nur die Gruppe und ihre Zugehörigkeit."
+    },
+    "edit": {
+      "addLabel": "Kontakte hinzufügen",
+      "addBtn": "Zur Gruppe hinzufügen"
+    },
+    "create": {
+      "title": "Kontaktgruppe hinzufügen",
+      "nameLabel": "Gruppenname",
+      "descriptionLabel": "Beschreibung",
+      "membersLabel": "Mitglieder",
+      "nameRequired": "Gruppenname ist erforderlich.",
+      "failed": "Gruppe konnte nicht erstellt werden."
+    }
+  },
+  "contactGroupDetail": {
+    "backToGroups": "Zurück zu Gruppen",
+    "memberCount_one": "{{count}} Mitglied",
+    "memberCount_other": "{{count}} Mitglieder",
+    "clientFallback": "Kunde",
+    "created": "Erstellt am {{date}}",
+    "edit": {
+      "title": "Gruppe bearbeiten",
+      "inactiveLabel": "Gruppe als inaktiv markieren",
+      "failed": "Gruppe konnte nicht aktualisiert werden."
+    },
+    "members": {
+      "title": "Mitglieder",
+      "manage": "Mitglieder verwalten",
+      "addFirst": "Mitglieder hinzufügen",
+      "failed": "Mitglieder konnten nicht geändert werden."
+    },
+    "tickets": {
+      "title": "Tickets",
+      "empty": "Noch keine Tickets für diese Gruppe oder ihre Mitglieder"
+    },
+    "relatedWork": {
+      "empty": "Noch keine Projekte oder Angebote für Mitglieder"
+    },
+    "documents": {
+      "title": "Dokumente",
+      "dialogTitle": "Gruppendokumente"
+    },
+    "notes": {
+      "title": "Notizen",
+      "empty": "Noch keine Notizen",
+      "lastUpdated": "Zuletzt aktualisiert: {{date}}",
+      "saveSuccess": "Notizen gespeichert",
+      "saveFailed": "Notizen konnten nicht gespeichert werden"
+    }
+  },
+  "contactGroupsPage": {
+    "heading": "Gruppen",
+    "searchPlaceholder": "Gruppen und Kunden suchen...",
+    "create": {
+      "clientLabel": "Kunde",
+      "clientRequired": "Zuerst einen Kunden auswählen."
+    }
+  },
+  "contactGroupDrawer": {
+    "loading": "Gruppe wird geladen...",
+    "loadFailed": "Gruppe konnte nicht geladen werden."
+  },
+  "contactGroupMembers": {
+    "primary": "Primär",
+    "primaryHint": "Erstes aktives Mitglied: wird verwendet, wo nur eine Adresse erlaubt ist",
+    "orderHint": "Zum Umsortieren ziehen. Das erste aktive Mitglied wird verwendet, wo nur eine Adresse erlaubt ist.",
+    "reorder": "{{name}} verschieben",
+    "remove": "{{name}} entfernen",
+    "columns": {
+      "name": "Name",
+      "email": "E-Mail",
+      "phones": "Telefonnummern"
     }
   }
 }

@@ -369,6 +369,15 @@ export async function createDocumentFromCommittedFile(
       });
     }
 
+    if (options.contactGroupId) {
+      associations.push({
+        document_id: documentWithId.document_id,
+        entity_id: options.contactGroupId,
+        entity_type: 'contact_group',
+        tenant
+      });
+    }
+
     if (options.assetId) {
       associations.push({
         document_id: documentWithId.document_id,

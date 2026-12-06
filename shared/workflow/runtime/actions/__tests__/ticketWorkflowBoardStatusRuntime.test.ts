@@ -820,6 +820,69 @@ describe('ticket workflow runtime board-scoped statuses', () => {
     expect(result.created_at).toBe('2026-03-14T00:00:00.000Z');
   });
 
+  it("tickets.create uses the client's default contact only when asked and no contact is set", async () => {
+    const tables: TableMap = {
+      statuses: [],
+      clients: [{ tenant: 'tenant-1', client_id: 'client-1', properties: { primary_contact_id: 'contact-default' } }],
+      contacts: [
+        { tenant: 'tenant-1', contact_name_id: 'contact-default', client_id: 'client-1', is_inactive: false },
+        { tenant: 'tenant-1', contact_name_id: 'contact-explicit', client_id: 'client-1', is_inactive: false },
+      ],
+      tickets: [{ tenant: 'tenant-1', ticket_id: 'ticket-3', status_id: 'status-1', entered_at: '2026-03-14T00:00:00.000Z' }],
+    };
+    setTenantTx(tables);
+    runtimeState.createWithEffectsMock.mockResolvedValue({ ticketId: 'ticket-3', ticketNumber: 'T-3' });
+    const action = getAction('tickets.create');
+    const input = { client_id: 'client-1', title: 'Workflow ticket', description: '', board_id: 'board-a', priority_id: 'priority-1' };
+    const contactPassed = (call: number) => runtimeState.createWithEffectsMock.mock.calls[call][2].ticket.contact_id;
+
+    await action.handler(input, createActionContext());
+    await action.handler({ ...input, use_client_default_contact: true }, createActionContext());
+    await action.handler({ ...input, use_client_default_contact: true, contact_id: 'contact-explicit' }, createActionContext());
+    tables.contacts[0].is_inactive = true;
+    await action.handler({ ...input, use_client_default_contact: true }, createActionContext());
+    tables.contacts[0].is_inactive = false;
+    tables.clients[0].properties = JSON.stringify({ primary_contact_id: 'contact-default' });
+    await action.handler({ ...input, use_client_default_contact: true }, createActionContext());
+
+    expect(contactPassed(0)).toBeUndefined();
+    expect(contactPassed(1)).toBe('contact-default');
+    expect(contactPassed(2)).toBe('contact-explicit');
+    expect(contactPassed(3)).toBeUndefined();
+    expect(contactPassed(4)).toBe('contact-default');
+  });
+
+  it('tickets.create addresses an active client contact group, explicitly or as the default', async () => {
+    const tables: TableMap = {
+      statuses: [],
+      clients: [{ tenant: 'tenant-1', client_id: 'client-1', properties: { primary_contact_group_id: 'group-default' } }],
+      contacts: [],
+      contact_groups: [
+        { tenant: 'tenant-1', group_id: 'group-default', client_id: 'client-1', is_inactive: false },
+        { tenant: 'tenant-1', group_id: 'group-explicit', client_id: 'client-1', is_inactive: false },
+        { tenant: 'tenant-1', group_id: 'group-other-client', client_id: 'client-2', is_inactive: false },
+      ],
+      tickets: [{ tenant: 'tenant-1', ticket_id: 'ticket-3', status_id: 'status-1', entered_at: '2026-03-14T00:00:00.000Z' }],
+    };
+    setTenantTx(tables);
+    runtimeState.createWithEffectsMock.mockResolvedValue({ ticketId: 'ticket-3', ticketNumber: 'T-3' });
+    const action = getAction('tickets.create');
+    const input = { client_id: 'client-1', title: 'Workflow ticket', description: '', board_id: 'board-a', priority_id: 'priority-1' };
+    const ticketPassed = (call: number) => runtimeState.createWithEffectsMock.mock.calls[call][2].ticket;
+
+    await action.handler({ ...input, use_client_default_contact: true }, createActionContext());
+    await action.handler({ ...input, use_client_default_contact: true, contact_group_id: 'group-explicit' }, createActionContext());
+
+    expect(ticketPassed(0)).toMatchObject({ contact_id: undefined, contact_group_id: 'group-default' });
+    expect(ticketPassed(1)).toMatchObject({ contact_id: undefined, contact_group_id: 'group-explicit' });
+
+    await expect(action.handler({ ...input, contact_id: 'contact-1', contact_group_id: 'group-explicit' }, createActionContext()))
+      .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(action.handler({ ...input, contact_group_id: 'group-other-client' }, createActionContext()))
+      .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(runtimeState.createWithEffectsMock).toHaveBeenCalledTimes(2);
+  });
+
   it('T042: tickets.find returns response_state in the ticket summary', async () => {
     setTenantTx({
       tickets: [createFindTicket()],

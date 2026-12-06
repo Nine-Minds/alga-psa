@@ -98,6 +98,9 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
   );
 
   const ClientUpdateBody = ClientBody.omit({ email: true, phone_no: true, address: true }).extend({
+    billing_contact_group_id: zOpenApi.string().guid().nullable().optional().describe(
+      'Contact group of this client whose active members all receive billing mail (first in To, the rest Cc). Mutually exclusive with billing_contact_id and billing_email: set those to null when setting a group.',
+    ),
     deactivate_contacts: zOpenApi.boolean().optional().describe(
       'With is_inactive=true: also deactivate the client\'s contacts and their portal users (default true). Requires contact:update when true.',
     ),

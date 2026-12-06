@@ -1608,6 +1608,9 @@
       "contact": {
         "client_id": "Escolha primeiro um Cliente fixo para carregar as opções de contato."
       },
+      "contact-group": {
+        "client_id": "Escolha primeiro um cliente fixo para carregar as opções de grupos de contatos."
+      },
       "client-location": {
         "client_id": "Escolha primeiro um cliente fixo para carregar as opções de localização."
       },
