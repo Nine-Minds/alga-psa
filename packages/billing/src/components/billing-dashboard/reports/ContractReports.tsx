@@ -44,6 +44,7 @@ import {
 } from '@alga-psa/billing/actions/contractReportActions';
 import type { CurrencyAmount } from '@alga-psa/shared/billingClients/contractMonthlyValue';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
+import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { PrintableDetailHeader } from '@alga-psa/ui/components/PrintableDetailHeader';
 import { PrintableSummary } from '@alga-psa/ui/components/PrintableSummary';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
@@ -102,8 +103,12 @@ const BUCKET_USAGE_COLUMNS_PREF_KEY = 'billing.reports.bucketUsage.columnVisibil
 
 type BucketUsageStatusFilter = 'all' | 'active' | 'expired' | 'voided';
 
-const ContractReports: React.FC = () => {
+const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const { t } = useTranslation('msp/reports');
+  // Hosted in the reports hub: the hub's header already carries this report's title and its Print
+  // button, so the ones below stand aside rather than printing the heading twice. The contract book is
+  // a snapshot, so there is no window to take — being hosted is the whole of what the prop says here.
+  const hosted = hostedRange !== undefined;
   const { formatCurrency, formatDate, locale } = useFormatters();
   const { currencyCode: tenantCurrency } = useCurrencyFormat();
   const [activeReport, setActiveReport] = useState('revenue');
@@ -654,6 +659,7 @@ const ContractReports: React.FC = () => {
   if (error) {
     return (
       <div className="space-y-6">
+        {hosted ? null : (
         <div>
           <h2 className="text-2xl font-bold mb-2">
             {t('contractReports.title', { defaultValue: 'Contract Reports' })}
@@ -664,6 +670,7 @@ const ContractReports: React.FC = () => {
             })}
           </p>
         </div>
+        )}
 
         <Alert variant="destructive">
           <AlertDescription>
@@ -679,6 +686,7 @@ const ContractReports: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {hosted ? null : (
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold mb-2">
@@ -695,6 +703,7 @@ const ContractReports: React.FC = () => {
           <PrintButton id="contract-reports-print" size="sm" variant="outline" />
         )}
       </div>
+      )}
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">

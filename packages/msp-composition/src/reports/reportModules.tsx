@@ -47,9 +47,7 @@ export const REPORT_MODULES: Record<ReportId, ReportModule> = {
   'deferred-revenue': asModule(
     () => import('@alga-psa/reporting/components/deferred-revenue/DeferredRevenueReport'),
   ),
-  'contract-reports': asModule(
-    () => import('@alga-psa/billing/components/billing-dashboard/reports/ContractReports'),
-  ),
+  'contract-reports': asModule(() => import('./modules/ContractReports')),
   profitability: asModule(() => import('./modules/ProfitabilityReport')),
   'spend-by-billing-profile': asModule(() => import('./modules/SpendByBillingProfileReport')),
   'opportunity-pipeline': asModule(() => import('./modules/OpportunityPipelineReport')),

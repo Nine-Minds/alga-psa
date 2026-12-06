@@ -18,6 +18,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
+import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import type { ColumnDefinition, OpportunityStage } from '@alga-psa/types';
 import {
@@ -37,12 +38,16 @@ import { OPPORTUNITY_STAGE_LABELS } from '../../lib/opportunityStages';
 export function OpportunityReportsView({
   onOpenForecast,
   onOpenStage,
+  hostedRange,
 }: {
   onOpenForecast?: () => void;
   /** Walks through to the Pipeline tab, filtered to the stage that was clicked. */
   onOpenStage?: (stage: OpportunityStage) => void;
-}) {
+} & HostedReportProps) {
   const { t } = useTranslation('msp/opportunities');
+  // Hosted in the reports hub: its header carries this report's Print button, so the one below stands
+  // aside rather than offering a second. The pipeline is a snapshot, so there is no window to take.
+  const hosted = hostedRange !== undefined;
   const [report, setReport] = useState<IOpportunityPipelineReport | null>(null);
   const [failed, setFailed] = useState(false);
   const [noAccess, setNoAccess] = useState<string | null>(null);
@@ -197,13 +202,15 @@ export function OpportunityReportsView({
             'Open pipeline as it stands today, grouped by the currency each deal is priced in. Open a total to see the stages behind it, then select a stage to review the deals it counted.'
           )}
         </p>
-        <PrintButton
-          id="opportunity-report-print"
-          type="button"
-          size="xs"
-          variant="outline"
-          label={t('opportunities.reports.print', 'Print')}
-        />
+        {hosted ? null : (
+          <PrintButton
+            id="opportunity-report-print"
+            type="button"
+            size="xs"
+            variant="outline"
+            label={t('opportunities.reports.print', 'Print')}
+          />
+        )}
       </div>
 
       {report.by_currency.map((row) => {

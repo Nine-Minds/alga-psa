@@ -15,3 +15,13 @@ import { hostedWindow } from './reportShared';
 export function useHostedWindow(range: ReportRangeInput | undefined): HostedReportWindow {
   return useMemo(() => hostedWindow(range), [range]);
 }
+
+/**
+ * Hosted, with no window: what a snapshot report is handed.
+ *
+ * The contract book and the pipeline report cover a window the reader does not choose, so the hub has
+ * no bounds to give them — but they still have to know they are hosted, or they draw their own heading
+ * and their own Print button under the hub's. An open-ended window says exactly that, and the constant
+ * is shared so the object identity cannot send a report into a refetch loop.
+ */
+export const HOSTED_SNAPSHOT: HostedReportWindow = { from: '', to: '' };
