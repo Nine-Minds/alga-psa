@@ -12,6 +12,9 @@ export function useContactsListPage(
   refreshKey: number,
 ) {
   const [result, setResult] = useState<ContactListPage | undefined>(() => initial?.page);
+  // The query `result` answers. The server clamps a page past the end to the last page, so callers compare
+  // result.page with the page they asked for only once the result is for their current query.
+  const [resultKey, setResultKey] = useState<string | undefined>(() => initial && JSON.stringify(initial.query));
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const cache = useRef(new Map<string, ContactListPage>());
@@ -31,6 +34,7 @@ export function useContactsListPage(
     const cached = cache.current.get(key);
     if (cached) {
       setResult(cached);
+      setResultKey(key);
       setLoading(false);
       setLoadError(false);
       return;
@@ -46,7 +50,12 @@ export function useContactsListPage(
         if (!oldest.done) cache.current.delete(oldest.value);
       }
       cache.current.set(key, response);
+      const requested = JSON.parse(key) as ContactListQuery;
+      if (response.page !== requested.page) {
+        cache.current.set(JSON.stringify({ ...requested, page: response.page }), response);
+      }
       setResult(response);
+      setResultKey(key);
     }).catch((error) => {
       if (cancelled) return;
       console.error('Error loading Contacts page:', error);
@@ -57,5 +66,5 @@ export function useContactsListPage(
     return () => { cancelled = true; };
   }, [key, refreshKey]);
 
-  return { result, loading, loadError };
+  return { result, current: resultKey === key, loading, loadError };
 }

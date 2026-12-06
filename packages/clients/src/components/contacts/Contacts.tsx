@@ -180,7 +180,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     search: searchTerm.trim(),
     tags: selectedTags,
   };
-  const { result, loading: pageLoading, loadError } = useContactsListPage(
+  const { result, current: pageResultCurrent, loading: pageLoading, loadError } = useContactsListPage(
     paginated ? initialPage : undefined,
     { ...currentFilters, search: debouncedSearch, page: currentPage, pageSize: Math.min(pageSize, 100) },
     refreshKey,
@@ -191,6 +191,12 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
       setContactTags(result.tags);
     }
   }, [paginated, result]);
+
+  // The table is controlled by the page the user asked for; adopt the server's page only when it clamped a
+  // request past the last page (e.g. after the last row of the last page was deleted).
+  useEffect(() => {
+    if (paginated && pageResultCurrent && result && result.page !== currentPage) setCurrentPage(result.page);
+  }, [paginated, pageResultCurrent, result, currentPage]);
 
   useEffect(() => {
     if (!paginated) setContacts(initialContacts);
@@ -1063,7 +1069,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
                 data={tableData}
                 columns={columns}
                 pagination={true}
-                currentPage={paginated ? (result?.page ?? currentPage) : currentPage}
+                currentPage={currentPage}
                 onPageChange={handlePageChange}
                 pageSize={paginated ? Math.min(pageSize, 100) : pageSize}
                 totalItems={paginated ? result?.totalCount : undefined}
