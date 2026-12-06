@@ -433,7 +433,8 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     category: 'inventory',
     icon: 'percent',
     products: ['psa'],
-    minimumTier: 'solo',
+    // No plan floor, and deliberately so: see INVENTORY_HAS_NO_PLAN_FLOOR below.
+    minimumTier: 'essentials',
     requiredPermissions: [READ_INVENTORY],
     href: '/msp/inventory/margin',
     rangeMode: 'days',
@@ -450,7 +451,8 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     category: 'inventory',
     icon: 'package',
     products: ['psa'],
-    minimumTier: 'solo',
+    // No plan floor, and deliberately so: see INVENTORY_HAS_NO_PLAN_FLOOR below.
+    minimumTier: 'essentials',
     requiredPermissions: [READ_INVENTORY],
     href: '/msp/inventory/write-offs',
     rangeMode: 'days',
@@ -467,7 +469,8 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     category: 'inventory',
     icon: 'ghost',
     products: ['psa'],
-    minimumTier: 'solo',
+    // No plan floor, and deliberately so: see INVENTORY_HAS_NO_PLAN_FLOOR below.
+    minimumTier: 'essentials',
     requiredPermissions: [READ_INVENTORY],
     href: '/msp/inventory/ghost-usage',
     rangeMode: 'days',
@@ -476,6 +479,23 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     employeeScope: 'none',
   },
 ];
+
+/**
+ * The three inventory reports carry no plan floor, and the catalog is where that is decided.
+ *
+ * Each of them has had a screen of its own, in the Inventory sidebar, since long before this hub, and
+ * nothing in the app has ever gated inventory on the plan — there is no `TIER_FEATURES` entry for it, the
+ * nav items are not tier-gated, and `essentials` is defined as the Community Edition feature set, where
+ * these three reports are simply part of inventory. The `solo` floor they carried in the pre-hub catalog
+ * array was a listing rule in the UI alone: it hid the card while the page it linked to answered anyway.
+ *
+ * Now that one definition drives the list, the route and the data action, a floor here could only be a
+ * contradiction — the hub would refuse a report whose action serves it, or the page would load and then
+ * show nothing. So the floor is gone rather than enforced three times over. Nobody gains data they could
+ * not already read: the reports still require `inventory:read`, internal-only, and refuse a
+ * client-restricted viewer where the figures are not a client's.
+ */
+export const INVENTORY_HAS_NO_PLAN_FLOOR = ['inventory-margin', 'inventory-write-offs', 'inventory-ghost-usage'] as const;
 
 const BY_ID = new Map<string, ReportCatalogEntry>(REPORT_CATALOG.map((entry) => [entry.id, entry]));
 

@@ -6,7 +6,13 @@ import {
   reportRefusalFor,
   type ReportAccessSubject,
 } from './reportAccess';
-import { findReport, isUnrestrictedOnly, REPORT_CATALOG, type ReportId } from './reportCatalog';
+import {
+  findReport,
+  INVENTORY_HAS_NO_PLAN_FLOOR,
+  isUnrestrictedOnly,
+  REPORT_CATALOG,
+  type ReportId,
+} from './reportCatalog';
 
 /** An internal user holding every permission the catalog asks for, on the top tier. */
 function subject(overrides: Partial<ReportAccessSubject> = {}): ReportAccessSubject {
@@ -180,5 +186,26 @@ describe('report catalog shape', () => {
     for (const id of addedHere) {
       expect(findReport(id)!.minimumTier, id).toBe('pro');
     }
+  });
+
+  it('leaves the inventory reports without a plan floor, so the list, the route and the action agree', () => {
+    // These three have had pages of their own in the Inventory sidebar since before the hub, and nothing
+    // in the app gates inventory on the plan. A floor would therefore contradict itself now that one entry
+    // drives all three enforcement points: `/msp/inventory/margin` would load and its action refuse, or
+    // the page would 404 where it answered the day before.
+    const lowestTenantTier = 'essentials';
+    for (const id of INVENTORY_HAS_NO_PLAN_FLOOR) {
+      expect(findReport(id)!.minimumTier, id).toBe(lowestTenantTier);
+    }
+
+    // ...which is exactly what the shared filter does with it: an unlicensed Enterprise tenant still sees
+    // them listed, and is still refused everything the entry does gate on.
+    const onTheFloor = subject({ tier: lowestTenantTier });
+    for (const id of INVENTORY_HAS_NO_PLAN_FLOOR) {
+      expect(reportRefusalFor(findReport(id)!, onTheFloor), id).toBeNull();
+    }
+    expect(
+      reportRefusalFor(findReport('inventory-margin')!, subject({ grantedPermissions: withoutPermission('inventory') })),
+    ).toBe('permission');
   });
 });

@@ -74,10 +74,13 @@ describe('the one access helper both routes use', () => {
     expect(source).toContain('if (!user?.tenant) return null;');
   });
 
-  it('exempts only the plan floor for a report opened outside the hub', () => {
-    // The standalone pages predate the hub and their nav items are not tier-gated, so the tier is the
-    // one refusal they do not adopt; every other rule the catalog carries still applies.
-    expect(source).toContain("return refusal === null || refusal === 'tier';");
+  it('exempts nothing for a report opened outside the hub', () => {
+    // A page outside the hub mounts the same component, whose data action asserts the whole catalog
+    // entry: exempting a rule here would load the page and then be refused the figures. Where a rule
+    // should not apply to these reports it is dropped in the catalog (INVENTORY_HAS_NO_PLAN_FLOOR),
+    // not skipped at one of the three places that enforce it.
+    expect(source).toContain('return reportRefusalFor(entry, subject) === null;');
+    expect(source).not.toMatch(/refusal === '/);
   });
 });
 
@@ -94,10 +97,13 @@ describe('inventory report pages agree with the catalog', () => {
     expect(source).toContain('notFound();');
   });
 
-  it.each(pages)('%s does not newly gate an existing page on the plan', (relativePath) => {
-    // loadAccessibleReports applies the tier; these pages must not, or an EE tenant below the floor
-    // would get a 404 on a page that worked before the hub existed.
-    expect(read(relativePath)).not.toContain('loadAccessibleReports');
+  it.each(pages)('%s gates through the shared helper and nothing of its own', (relativePath) => {
+    // One gate for the page and the report's data action, so a page can never load and then be refused
+    // its figures. The plan floor these pages never had is dropped in the catalog, not here.
+    const source = read(relativePath);
+    expect(source).not.toContain('loadAccessibleReports');
+    expect(source).not.toContain('resolveTenantTier');
+    expect(source).not.toContain('hasPermission');
   });
 });
 

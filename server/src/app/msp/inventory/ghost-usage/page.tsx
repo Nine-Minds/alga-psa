@@ -34,8 +34,8 @@ export default async function GhostUsagePage() {
   }
 
   // The hub hides this report from anyone without inventory access; the page itself has to agree, or
-  // "hidden" would just mean "not linked". Same 404 for no-access as for no-such-page. The plan floor
-  // is the one rule this page does not adopt — see canOpenReportOutsideHub.
+  // "hidden" would just mean "not linked". Same 404 for no-access as for no-such-page, and the same rules
+  // the report's data action asserts — the inventory entries carry no plan floor, so there is none here.
   if (!(await canOpenReportOutsideHub('inventory-ghost-usage'))) {
     notFound();
   }

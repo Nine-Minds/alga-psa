@@ -40,16 +40,18 @@ export async function loadAccessibleReports(): Promise<ReportCatalogEntry[]> {
 /**
  * Whether the viewer may open a report on the standalone page that owns it, outside the hub.
  *
- * The same catalog entry decides it — internal-only, product, the entry's permissions, and the refusal
- * for a report that cannot be limited to a set of clients — with one declared exception: the plan floor.
- * These pages predate the hub, their nav items are not tier-gated, and nothing else in the app gates
- * inventory on the plan, so applying the hub's new tier gate here would take away a page that worked
- * yesterday. The hub's own URL for the report still answers the tier.
+ * The same catalog entry decides it, with no exception: internal-only, product, the plan floor, the
+ * entry's permissions, and the refusal for a report that cannot be limited to a set of clients. An
+ * exception here could only be a contradiction, because the page mounts a component whose data action
+ * asserts the whole entry — exempt a rule and the page loads, asks, and is refused with nothing to show.
+ *
+ * Which is why the three inventory entries carry no plan floor at all (see INVENTORY_HAS_NO_PLAN_FLOOR):
+ * these pages predate the hub and inventory has never been plan-gated, so the floor is dropped in the one
+ * place that decides it rather than skipped in one of the three places that enforce it.
  */
 export async function canOpenReportOutsideHub(reportId: ReportId): Promise<boolean> {
   const entry = findReport(reportId);
   const subject = await loadSubject();
   if (!subject || !entry) return false;
-  const refusal = reportRefusalFor(entry, subject);
-  return refusal === null || refusal === 'tier';
+  return reportRefusalFor(entry, subject) === null;
 }
