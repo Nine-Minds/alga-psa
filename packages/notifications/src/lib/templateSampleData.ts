@@ -58,32 +58,84 @@ export function getSampleDataForPreview(
   return { ...extracted, ...getTemplateSampleData(templateName) };
 }
 
+const FIRST_ITEM_GUARD = /\{\{#unless\s+@first\s*\}\}([\s\S]*?)\{\{\/unless\}\}/g;
+
 /**
- * Expand {{#each path}}...{{/each}} blocks once for previews and test emails,
+ * The rows a preview draws for an {{#each}} block.
+ *
+ * Most array examples stand for one illustrative row, which is all a preview
+ * wants: a ticket's asset table says everything it has to say with a single
+ * line, and the per-field `path[].field` examples are what the editor's
+ * variable list shows. A rating row is the exception, because it *is* its
+ * scale: a five-point survey is five tiles, and drawing one tile would show an
+ * email no recipient ever receives. So an example that spells out several rows
+ * as a JSON array of objects is drawn in full, and everything else keeps the
+ * single-row path-qualifying pass unchanged.
+ */
+function parseSampleRows(example: string | undefined): Array<Record<string, string>> | null {
+  if (!example || !example.trimStart().startsWith('[')) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(example);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed) || parsed.length < 2) return null;
+  if (!parsed.every((row) => !!row && typeof row === 'object' && !Array.isArray(row))) return null;
+  return parsed.map((row) =>
+    Object.fromEntries(
+      Object.entries(row as Record<string, unknown>).map(([key, value]) => [key, String(value)]),
+    ),
+  );
+}
+
+/** One pass of an {{#each}} body: its own row's values, or the qualified sample paths. */
+function expandEachItem(
+  path: string,
+  blockContent: string,
+  data: Record<string, string>,
+  options: { first: boolean; row?: Record<string, string> },
+): string {
+  return blockContent
+    .replace(FIRST_ITEM_GUARD, (_match, guarded: string) => (options.first ? '' : guarded))
+    .replace(
+      /(\{{2,3})((?:#if|else\s+if)\s+)?(this\.)?([^\s{}]+)\s*(\}{2,3})/g,
+      (inner, open: string, ifTag: string | undefined, thisPrefix: string | undefined, key: string, close: string) => {
+        if (!ifTag && !thisPrefix && (key === 'else' || /^[#/@]/.test(key))) return inner;
+        // A row answers for its own fields; a condition keeps the qualified
+        // path, which is what gates the {{#if}} pass that follows.
+        if (!ifTag && options.row && Object.hasOwn(options.row, key)) return options.row[key];
+        const samplePath = [`${path}[].${key}`, `${path}.${key}`].find(
+          (candidate) => Object.hasOwn(data, candidate),
+        );
+        if (!samplePath && !thisPrefix) return inner;
+        return `${open}${ifTag ?? ''}${samplePath ?? `${path}.${key}`}${close}`;
+      },
+    );
+}
+
+/**
+ * Expand {{#each path}}...{{/each}} blocks for previews and test emails,
  * qualifying item references against the block's path when sample data exists.
- * One level only: sample data holds a single example item.
+ * One level only: a row of a row is not expanded.
  */
 export function expandEachBlocksForPreview(
   content: string,
   data: Record<string, string>,
 ): string {
-  // The single example item is the first, so {{#unless @first}} blocks drop out.
-  const withoutFirstGuards = content.replace(/\{\{#unless\s+@first\s*\}\}[\s\S]*?\{\{\/unless\}\}/g, '');
-  return withoutFirstGuards.replace(
-    /\{\{#each\s+([^{}\s]+)\s*\}\}([\s\S]*?)\{\{\/each\}\}/g,
-    (_match, path: string, blockContent: string) =>
-      blockContent.replace(
-        /(\{{2,3})((?:#if|else\s+if)\s+)?(this\.)?([^\s{}]+)\s*(\}{2,3})/g,
-        (inner, open: string, ifTag: string | undefined, thisPrefix: string | undefined, key: string, close: string) => {
-          if (!ifTag && !thisPrefix && (key === 'else' || /^[#/@]/.test(key))) return inner;
-          const samplePath = [`${path}[].${key}`, `${path}.${key}`].find(
-            (candidate) => Object.hasOwn(data, candidate),
-          );
-          if (!samplePath && !thisPrefix) return inner;
-          return `${open}${ifTag ?? ''}${samplePath ?? `${path}.${key}`}${close}`;
-        },
-      ),
-  );
+  return content
+    .replace(
+      /\{\{#each\s+([^{}\s]+)\s*\}\}([\s\S]*?)\{\{\/each\}\}/g,
+      (_match, path: string, blockContent: string) => {
+        const rows = parseSampleRows(data[path]);
+        if (!rows) return expandEachItem(path, blockContent, data, { first: true });
+        return rows
+          .map((row, index) => expandEachItem(path, blockContent, data, { first: index === 0, row }))
+          .join('');
+      },
+    )
+    // Nothing is iterating outside an each block, so a stray guard is the first item's.
+    .replace(FIRST_ITEM_GUARD, '');
 }
 
 /**

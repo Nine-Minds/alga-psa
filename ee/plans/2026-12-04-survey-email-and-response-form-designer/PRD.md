@@ -575,3 +575,20 @@ plan's wording had to be resolved one way or the other. Nothing here reopens a c
   the ratchet exists so new text does not join them. The note names the token instead:
   `text-[rgb(var(--color-text-500))]`, the muted-text rung every pair restates. The baseline stays at
   8.
+- **A rating row previews as its scale (browser finding).** With the compact branch no longer taken
+  against five-point sample data, the editor's preview — and "Send test email" — drew the roomy row
+  with a *single* tile: "😞 Very Poor" stretched across the body, on both survey templates. The stored
+  markup was right; the sample row was not. `expandEachBlocksForPreview` deliberately expands an
+  `{{#each}}` once, because one row says everything a ticket's asset or time table has to say, and the
+  registry documented `rating_options` as one illustrative entry to match. But a rating row *is* its
+  scale: five tiles are not five repetitions of one tile, they are the thing being previewed, and an
+  MSP admin opening the survey email to see what their clients get was shown an email no client ever
+  receives. The registry example now spells out the whole default five-point scale (😞 Very Poor …
+  😀 Excellent, each with its own `?rating=N` link, matching `DEFAULT_RATING_LABELS[5]` and
+  `RATING_EMOJI_BY_SCALE[5]`), `rating_low_label` / `rating_high_label` are that scale's ends rather
+  than the ten-point wording they had, and the expander draws one pass per row whenever an example
+  parses as a JSON array of several objects — `{{#unless @first}}` separators included, so a row after
+  the first keeps its comma. Every other array example is a single JS-literal entry, so every other
+  preview is byte-identical; a one-row JSON example also keeps the established path-qualifying pass,
+  whose per-field `path[].field` examples are what the editor's variable list shows. Real sends were
+  never affected — `surveyService` builds `rating_options` from the pinned version's scale.

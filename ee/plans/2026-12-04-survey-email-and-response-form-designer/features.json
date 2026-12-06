@@ -434,5 +434,14 @@
     ],
     "implemented": true,
     "description": "Operator feedback: the survey trigger's Status list follows the boards named above it. A ticket status belongs to a board, so naming boards narrows the list to their statuses (a status with no board of its own still applies anywhere); with more than one board in play each option carries its board name as a dropdown hint and each chosen chip reads '<status> · <board>', because several boards each have a 'Closed'. A note says the list is scoped (settings.triggerForm.statusesScoped, 9 locales + pseudo). Removing a board drops the statuses only that board offered, and only on an edit the author makes: opening a saved trigger never rewrites its stored conditions"
+  },
+  {
+    "id": "F047",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "A4"
+    ],
+    "implemented": true,
+    "description": "The editor preview and 'Send test email' draw the rating row as its whole scale, not one tile. The registry example for rating_options spells out the default five-point scale (one entry per score, each with its own ?rating=N link, marks and labels from ratingMarks' five-point map) and rating_low_label / rating_high_label are that scale's ends; expandEachBlocksForPreview draws one pass per row when an example parses as a JSON array of several objects, keeping {{#unless @first}} separators for rows after the first. Single-entry array examples — every other template's — keep the one-row path-qualifying pass byte for byte"
   }
 ]

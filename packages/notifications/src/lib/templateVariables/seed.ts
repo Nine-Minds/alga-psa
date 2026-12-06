@@ -2492,9 +2492,9 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "path": "rating_options",
             "type": "array",
             "description": "One entry per rating the recipient can pick: { rating, label, display, url }. The shipped template iterates it with {{#each rating_options}} to draw the rating tiles.",
-            "example": "[{\"rating\":1,\"label\":\"Very Poor\",\"display\":\"😞\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=1\"}]",
+            "example": "[{\"rating\":1,\"label\":\"Very Poor\",\"display\":\"😞\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=1\"},{\"rating\":2,\"label\":\"Poor\",\"display\":\"😕\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=2\"},{\"rating\":3,\"label\":\"Average\",\"display\":\"😐\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=3\"},{\"rating\":4,\"label\":\"Good\",\"display\":\"🙂\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=4\"},{\"rating\":5,\"label\":\"Excellent\",\"display\":\"😀\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=5\"}]",
             "availability": "used",
-            "notes": "display is the visible mark from the shared rating vocabulary (packages/ui/src/form-fields/ratingMarks.ts): the emoji, 'N ★' for stars, or the number. Clicking a tile only pre-selects that rating on the response page; nothing is stored until the visitor submits."
+            "notes": "display is the visible mark from the shared rating vocabulary (packages/ui/src/form-fields/ratingMarks.ts): the emoji, 'N ★' for stars, or the number. Clicking a tile only pre-selects that rating on the response page; nothing is stored until the visitor submits. The example carries the whole default five-point scale: a rating row IS its scale, so the editor preview and the test send draw one tile per entry rather than a lone tile no recipient ever sees."
           },
           {
             "path": "rating_options[].rating",
@@ -2538,7 +2538,7 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "path": "rating_low_label",
             "type": "string",
             "description": "Label of the lowest rating, shown in the compact row's legend so a bare number still means something.",
-            "example": "Terrible",
+            "example": "Very Poor",
             "availability": "used",
             "notes": "First entry of rating_options; empty when the template defines no labels."
           },
@@ -2546,7 +2546,7 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "path": "rating_high_label",
             "type": "string",
             "description": "Label of the highest rating, shown in the compact row's legend.",
-            "example": "Perfect",
+            "example": "Excellent",
             "availability": "used",
             "notes": "Last entry of rating_options; empty when the template defines no labels."
           }
@@ -2695,9 +2695,9 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "path": "rating_options",
             "type": "array",
             "description": "One entry per rating the recipient can pick: { rating, label, display, url }. The shipped template iterates it with {{#each rating_options}} to draw the rating tiles.",
-            "example": "[{\"rating\":1,\"label\":\"Very Poor\",\"display\":\"😞\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=1\"}]",
+            "example": "[{\"rating\":1,\"label\":\"Very Poor\",\"display\":\"😞\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=1\"},{\"rating\":2,\"label\":\"Poor\",\"display\":\"😕\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=2\"},{\"rating\":3,\"label\":\"Average\",\"display\":\"😐\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=3\"},{\"rating\":4,\"label\":\"Good\",\"display\":\"🙂\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=4\"},{\"rating\":5,\"label\":\"Excellent\",\"display\":\"😀\",\"url\":\"https://app.example.com/surveys/respond/sample-token?rating=5\"}]",
             "availability": "used",
-            "notes": "display is the visible mark from the shared rating vocabulary (packages/ui/src/form-fields/ratingMarks.ts): the emoji, 'N ★' for stars, or the number. Clicking a tile only pre-selects that rating on the response page; nothing is stored until the visitor submits."
+            "notes": "display is the visible mark from the shared rating vocabulary (packages/ui/src/form-fields/ratingMarks.ts): the emoji, 'N ★' for stars, or the number. Clicking a tile only pre-selects that rating on the response page; nothing is stored until the visitor submits. The example carries the whole default five-point scale: a rating row IS its scale, so the editor preview and the test send draw one tile per entry rather than a lone tile no recipient ever sees."
           },
           {
             "path": "rating_options[].rating",
@@ -2741,7 +2741,7 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "path": "rating_low_label",
             "type": "string",
             "description": "Label of the lowest rating, shown in the compact row's legend so a bare number still means something.",
-            "example": "Terrible",
+            "example": "Very Poor",
             "availability": "used",
             "notes": "First entry of rating_options; empty when the template defines no labels."
           },
@@ -2749,7 +2749,7 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "path": "rating_high_label",
             "type": "string",
             "description": "Label of the highest rating, shown in the compact row's legend.",
-            "example": "Perfect",
+            "example": "Excellent",
             "availability": "used",
             "notes": "Last entry of rating_options; empty when the template defines no labels."
           }

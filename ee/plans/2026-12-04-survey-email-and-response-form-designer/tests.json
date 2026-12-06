@@ -295,5 +295,14 @@
     ],
     "implemented": true,
     "description": "packages/surveys/src/components/triggers/TriggerForm.statusScope.test.tsx: every status is listed while no board narrows it (each attributed, since two boards are in play); one board narrows the list and drops the attribution it no longer needs; several boards keep each status attributed in the list and on the chips; removing a board takes its statuses with it while the board-agnostic one stays; opening a saved trigger whose status sits outside its boards leaves that condition alone"
+  },
+  {
+    "id": "T032",
+    "commitGroup": "email-rules-defects",
+    "featureIds": [
+      "F047"
+    ],
+    "implemented": true,
+    "description": "packages/notifications/src/components/settings/EmailTemplatePreview.test.ts: both survey stock templates preview one tile per score — five ?rating=N links in scale order, every mark and every label present, and no compact legend — and a sample row that spells out several rows draws one pass each with its {{#unless @first}} separator between them"
   }
 ]
