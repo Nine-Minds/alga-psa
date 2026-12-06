@@ -4,7 +4,7 @@
 // This is a temporary duplication to break the auth <-> users cycle
 
 import { IRole, IUserRole, getRoleAssignmentViolation } from '@alga-psa/types';
-import { addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorRejected, removeUserRoles, tenantDb, withTransaction } from '@alga-psa/db';
+import { authorizeRoleAssignment, filterRolesVisibleToUser, addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorRejected, removeUserRoles, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import {
@@ -69,13 +69,15 @@ function userRoleActionErrorFrom(error: unknown): UserRoleActionError | null {
 }
 
 export const getRoles = withAuth(async (
-    _user,
+    user,
     { tenant }
 ): Promise<IRole[]> => {
     const { knex: db } = await createTenantKnex();
     return withTransaction(db, async (trx: Knex.Transaction) => {
-        return await tenantDb(trx, tenant).table('roles')
+        const all = await tenantDb(trx, tenant).table('roles')
             .select('role_id', 'role_name', 'description', 'tenant', 'msp', 'client');
+        // Privileged roles are not listed to callers who could not hold or assign them.
+        return filterRolesVisibleToUser<IRole>(trx, tenant, user.user_id, all as IRole[]);
     });
 });
 
@@ -100,7 +102,10 @@ export const assignRoleToUser = withAuth(async (
             const canManageClientRole = role?.client && !role?.msp
                 ? await hasPermission(currentUser, 'client', 'update', trx)
                 : false;
-            if (!canUpdateUsers && !canManageClientRole) {
+            const canAssignAsSecurityAdmin = !canUpdateUsers && !canManageClientRole
+                ? await hasPermission(currentUser, 'security_settings', 'update', trx)
+                : false;
+            if (!canUpdateUsers && !canManageClientRole && !canAssignAsSecurityAdmin) {
                 return permissionError('Permission denied: You do not have permission to change user roles.', 'msp/settings:errors.roles.changePermission');
             }
 
@@ -110,6 +115,13 @@ export const assignRoleToUser = withAuth(async (
 
             if (!role) {
                 return actionError('Role not found. Refresh the role list and try again.', 'msp/settings:errors.roles.roleNotFound');
+            }
+
+            // Shared role-assignment policy (mechanism D): security_settings:update, or delegated
+            // assignment of roles whose permissions are a subset of the caller's own.
+            const assignment = await authorizeRoleAssignment(trx, tenant, { userId: currentUser.user_id }, [roleId]);
+            if (!assignment.allowed) {
+                return permissionError('Permission denied: You cannot assign a role with more access than you hold.', 'msp/settings:errors.roles.changePermission');
             }
 
             // LEVERAGE: pattern role-assignment-user-type — same decision in policyActions.assignRoleToUser and users roleActions.assignRoleToUser
