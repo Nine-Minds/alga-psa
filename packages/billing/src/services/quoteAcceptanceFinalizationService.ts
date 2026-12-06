@@ -12,7 +12,7 @@ import { getQuotePdfFileName } from '../lib/quoteFileNames';
 import type { IQuoteActivity } from '@alga-psa/types';
 import Quote from '../models/quote';
 import QuoteActivity from '../models/quoteActivity';
-import { notifyMspOfQuoteDecision } from './quoteDecisionNotificationService';
+import { enqueueQuoteDecisionMspNotification } from './quoteDecisionNotificationJob';
 import { SIGNED_QUOTE_FILE_SUFFIX, createPDFGenerationService } from './pdfGenerationService';
 
 export interface FinalizeLinkAcceptedQuoteResult {
@@ -38,8 +38,8 @@ const errorMessage = (error: unknown): string => (error instanceof Error ? error
  * stamps (typed name, email, title, time, method, IP) is read from that
  * decision's `quote_decisions` row, never from the caller. It never throws.
  *
- * It also notifies the MSP that the client accepted: the same
- * `notifyMspOfQuoteDecision` seam the normal request registers, called here as
+ * It also notifies the MSP that the client accepted: it enqueues the same
+ * `quote-decision-msp-notification` job the normal request does, called here as
  * a durable retry (normally a no-op because the delivery ledger records the
  * earlier send). It runs before PDF generation so a PDF or signer-email
  * failure cannot suppress the MSP notification.
@@ -103,11 +103,11 @@ async function finalize(
     return;
   }
 
-  // Notify the MSP before any PDF or signer-email work. Normally the seam's
-  // after-commit hook already delivered (the ledger makes this a no-op); this is
-  // the durable retry path if that hook was lost.
+  // Notify the MSP before any PDF or signer-email work. This only enqueues the
+  // durable job; the delivery ledger makes a duplicate worker run a no-op. It is
+  // also the durable retry if the seam's after-commit enqueue was lost.
   try {
-    await notifyMspOfQuoteDecision({ tenant, quoteId, decisionId }, knex);
+    await enqueueQuoteDecisionMspNotification({ tenant, quoteId, decisionId });
   } catch (error) {
     console.error(`MSP quote decision notification failed for quote ${quoteId}:`, error);
   }

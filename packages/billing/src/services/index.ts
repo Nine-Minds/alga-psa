@@ -50,6 +50,11 @@ export {
   QUOTE_DECISION_NOTIFICATION_LEDGER,
   type QuoteDecisionNotificationInput,
 } from './quoteDecisionNotificationService';
+export {
+  enqueueQuoteDecisionMspNotification,
+  QUOTE_DECISION_MSP_NOTIFICATION_JOB,
+  type QuoteDecisionMspNotificationJobData,
+} from './quoteDecisionNotificationJob';
 export { loadQuoteAcceptance, type QuoteAcceptanceDetails } from '../lib/quoteAcceptance';
 export {
   buildQuoteConversionPreview,

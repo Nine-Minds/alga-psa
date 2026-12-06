@@ -11,7 +11,25 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
 import { tenantDb, withTransaction } from '@alga-psa/db';
+import { registerJobEnqueuer } from '@alga-psa/core';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+
+interface RecordedJob {
+  jobName: string;
+  data: Record<string, unknown>;
+}
+const enqueuedJobs: RecordedJob[] = [];
+
+async function runQuoteDecisionNotificationHandler(
+  tenantId: string,
+  quoteId: string,
+  decisionId: string,
+): Promise<void> {
+  const { quoteDecisionMspNotificationHandler } = await import(
+    '../../../src/lib/jobs/handlers/quoteDecisionMspNotificationHandler'
+  );
+  await quoteDecisionMspNotificationHandler({ tenantId, quoteId, decisionId });
+}
 
 vi.mock('server/src/lib/utils/getSecret', () => ({
   getSecret: vi.fn(async (_key: string, envVar?: string, fallback?: string) =>
@@ -193,8 +211,13 @@ describe('quote decision MSP notification', () => {
   beforeAll(async () => {
     db = await createTestDbConnection();
     testDb = db;
+    registerJobEnqueuer(async (jobName, data) => {
+      enqueuedJobs.push({ jobName, data });
+      return { jobId: uuidv4(), scheduledJobId: null };
+    });
   });
   beforeEach(() => {
+    enqueuedJobs.length = 0;
     emailSend.mockReset();
     emailSend.mockResolvedValue({ status: 'sent' });
     loggerError.mockReset();
@@ -225,6 +248,18 @@ describe('quote decision MSP notification', () => {
     });
 
     expect(result.status).toBe('decided');
+
+    // The decision request only enqueues; it never sends email inline.
+    expect(enqueuedJobs).toEqual([
+      {
+        jobName: 'quote-decision-msp-notification',
+        data: { tenantId, quoteId, decisionId: result.decisionId },
+      },
+    ]);
+    expect(emailSend).not.toHaveBeenCalled();
+    expect(await notificationsFor(tenantId)).toHaveLength(0);
+
+    await runQuoteDecisionNotificationHandler(tenantId, quoteId, result.decisionId);
 
     const rows = await notificationsForUsers(tenantId, [creator, sender]);
     expect(rows).toHaveLength(2);
@@ -285,6 +320,7 @@ describe('quote decision MSP notification', () => {
       }),
     ).rejects.toThrow('force rollback');
 
+    expect(enqueuedJobs).toHaveLength(0);
     expect(await tt(tenantId, 'internal_notifications')).toHaveLength(0);
     expect(await tt(tenantId, 'quote_decisions')).toHaveLength(0);
     expect(emailSend).not.toHaveBeenCalled();
@@ -307,6 +343,16 @@ describe('quote decision MSP notification', () => {
     });
 
     expect(result.status).toBe('decided');
+    expect(enqueuedJobs).toEqual([
+      {
+        jobName: 'quote-decision-msp-notification',
+        data: { tenantId, quoteId, decisionId: result.decisionId },
+      },
+    ]);
+    expect(emailSend).not.toHaveBeenCalled();
+
+    await runQuoteDecisionNotificationHandler(tenantId, quoteId, result.decisionId);
+
     const rows = await notificationsForUsers(tenantId, [creator, sender]);
     expect(rows).toHaveLength(2);
     for (const row of rows) {
@@ -336,6 +382,17 @@ describe('quote decision MSP notification', () => {
     });
 
     expect(result.status).toBe('decided');
+    // An msp_marked decision still enqueues exactly once; the actor exclusion is
+    // applied when the handler resolves recipients.
+    expect(enqueuedJobs).toHaveLength(1);
+    expect(enqueuedJobs[0]).toEqual({
+      jobName: 'quote-decision-msp-notification',
+      data: { tenantId, quoteId, decisionId: result.decisionId },
+    });
+    expect(emailSend).not.toHaveBeenCalled();
+
+    await runQuoteDecisionNotificationHandler(tenantId, quoteId, result.decisionId);
+
     const rows = await notificationsForUsers(tenantId, [creator, sender, actor]);
     expect(rows.map((row: any) => row.user_id).sort()).toEqual([creator, sender].sort());
     expect(rows.every((row: any) => row.template_name === 'quote-accepted')).toBe(true);
@@ -360,6 +417,11 @@ describe('quote decision MSP notification', () => {
     });
 
     expect(result.status).toBe('decided');
+    expect(enqueuedJobs).toHaveLength(1);
+    expect(emailSend).not.toHaveBeenCalled();
+
+    await runQuoteDecisionNotificationHandler(tenantId, quoteId, result.decisionId);
+
     expect(await notificationsForUsers(tenantId, [creator, sender])).toHaveLength(2);
     expect(emailSend).toHaveBeenCalledTimes(2);
     expect(loggerError).toHaveBeenCalled();
@@ -382,11 +444,13 @@ describe('quote decision MSP notification', () => {
       actor: { kind: 'access_link', linkId: uuidv4(), email: 'casey@example.com' },
     });
     expect(result.status).toBe('decided');
+    expect(enqueuedJobs).toHaveLength(1);
+    expect(emailSend).not.toHaveBeenCalled();
 
-    const { notifyMspOfQuoteDecision } = await import('@alga-psa/billing/services');
-    // Simulates the email-link finalization path retrying after the seam hook.
-    await notifyMspOfQuoteDecision({ tenant: tenantId, quoteId, decisionId: result.decisionId });
-    await notifyMspOfQuoteDecision({ tenant: tenantId, quoteId, decisionId: result.decisionId });
+    // Simulates the job running plus the email-link finalization retry: the
+    // ledger makes duplicate deliveries a no-op.
+    await runQuoteDecisionNotificationHandler(tenantId, quoteId, result.decisionId);
+    await runQuoteDecisionNotificationHandler(tenantId, quoteId, result.decisionId);
 
     expect(await notificationsForUsers(tenantId, [creator, sender])).toHaveLength(2);
     expect(emailSend).toHaveBeenCalledTimes(2);
@@ -399,12 +463,17 @@ describe('quote decision MSP notification', () => {
     const quoteId = await addQuote(tenantId, clientId, { createdBy: user });
     await addSentActivity(tenantId, quoteId, user);
 
-    await decide({
+    const result: any = await decide({
       tenantId,
       quoteId,
       action: 'accept',
       actor: { kind: 'access_link', linkId: uuidv4(), email: 'casey@example.com' },
     });
+    expect(result.status).toBe('decided');
+    expect(enqueuedJobs).toHaveLength(1);
+    expect(emailSend).not.toHaveBeenCalled();
+
+    await runQuoteDecisionNotificationHandler(tenantId, quoteId, result.decisionId);
 
     expect(await notificationsForUsers(tenantId, [user])).toHaveLength(1);
     expect(emailSend).toHaveBeenCalledTimes(1);
@@ -418,14 +487,47 @@ describe('quote decision MSP notification', () => {
     const quoteId = await addQuote(tenantId, clientId, { createdBy: inactiveCreator });
     await addSentActivity(tenantId, quoteId, clientSender);
 
-    await decide({
+    const result: any = await decide({
+      tenantId,
+      quoteId,
+      action: 'accept',
+      actor: { kind: 'access_link', linkId: uuidv4(), email: 'casey@example.com' },
+    });
+    expect(result.status).toBe('decided');
+    // The seam still enqueues; the handler finds no eligible recipients.
+    expect(enqueuedJobs).toHaveLength(1);
+    expect(emailSend).not.toHaveBeenCalled();
+
+    await runQuoteDecisionNotificationHandler(tenantId, quoteId, result.decisionId);
+
+    expect(await tt(tenantId, 'internal_notifications')).toHaveLength(0);
+    expect(emailSend).not.toHaveBeenCalled();
+  });
+
+  it('returns from the decision without waiting on SMTP: only an enqueue happens inline', async () => {
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    const creator = await addUser(tenantId);
+    const sender = await addUser(tenantId);
+    const quoteId = await addQuote(tenantId, clientId, { createdBy: creator });
+    await addSentActivity(tenantId, quoteId, sender);
+    // A never-resolving send would hang the request if the seam awaited email.
+    emailSend.mockImplementation(() => new Promise(() => undefined));
+
+    const result: any = await decide({
       tenantId,
       quoteId,
       action: 'accept',
       actor: { kind: 'access_link', linkId: uuidv4(), email: 'casey@example.com' },
     });
 
-    expect(await tt(tenantId, 'internal_notifications')).toHaveLength(0);
+    expect(result.status).toBe('decided');
+    expect(enqueuedJobs).toEqual([
+      {
+        jobName: 'quote-decision-msp-notification',
+        data: { tenantId, quoteId, decisionId: result.decisionId },
+      },
+    ]);
     expect(emailSend).not.toHaveBeenCalled();
   });
 });

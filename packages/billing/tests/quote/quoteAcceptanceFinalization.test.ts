@@ -12,6 +12,7 @@ const createActivity = vi.fn();
 const renderQuoteEmail = vi.fn();
 const lockRaw = vi.fn();
 const loadAcceptance = vi.fn();
+const enqueueQuoteDecisionMspNotification = vi.fn();
 const notifyMspOfQuoteDecision = vi.fn();
 const DECISION_ID = 'decision-1';
 
@@ -72,6 +73,9 @@ vi.mock('../../src/services/pdfGenerationService', () => ({
   SIGNED_QUOTE_FILE_SUFFIX: '-signed',
   createPDFGenerationService: () => ({ generateAndStore: (...a: unknown[]) => generateAndStore(...a) }),
 }));
+vi.mock('../../src/services/quoteDecisionNotificationJob', () => ({
+  enqueueQuoteDecisionMspNotification: (...a: unknown[]) => enqueueQuoteDecisionMspNotification(...a),
+}));
 vi.mock('../../src/services/quoteDecisionNotificationService', () => ({
   notifyMspOfQuoteDecision: (...a: unknown[]) => notifyMspOfQuoteDecision(...a),
 }));
@@ -116,14 +120,16 @@ describe('finalizeLinkAcceptedQuote', () => {
     createActivity.mockResolvedValue({});
     renderQuoteEmail.mockResolvedValue({ subject: 'Quote Q-1 was accepted', html: '<p>ok</p>', text: 'ok' });
     sendEmail.mockResolvedValue({ success: true, messageId: 'm-1' });
+    enqueueQuoteDecisionMspNotification.mockReset();
+    enqueueQuoteDecisionMspNotification.mockResolvedValue(undefined);
     notifyMspOfQuoteDecision.mockReset();
     notifyMspOfQuoteDecision.mockResolvedValue(undefined);
   });
 
-  it('notifies the MSP before generating the PDF, so a PDF failure cannot suppress it', async () => {
+  it('enqueues the MSP notification before generating the PDF, so a PDF failure cannot suppress it', async () => {
     const order: string[] = [];
-    notifyMspOfQuoteDecision.mockImplementation(async () => {
-      order.push('notify');
+    enqueueQuoteDecisionMspNotification.mockImplementation(async () => {
+      order.push('enqueue');
     });
     generateAndStore.mockImplementation(async () => {
       order.push('pdf');
@@ -132,11 +138,13 @@ describe('finalizeLinkAcceptedQuote', () => {
 
     const result = await finalizeLinkAcceptedQuote(TENANT, QUOTE_ID, DECISION_ID);
 
-    expect(notifyMspOfQuoteDecision).toHaveBeenCalledWith(
-      { tenant: TENANT, quoteId: QUOTE_ID, decisionId: DECISION_ID },
-      expect.anything(),
-    );
-    expect(order).toEqual(['notify', 'pdf']);
+    expect(enqueueQuoteDecisionMspNotification).toHaveBeenCalledWith({
+      tenant: TENANT,
+      quoteId: QUOTE_ID,
+      decisionId: DECISION_ID,
+    });
+    expect(order).toEqual(['enqueue', 'pdf']);
+    expect(notifyMspOfQuoteDecision).not.toHaveBeenCalled();
     expect(result.documentId).toBeUndefined();
   });
 
