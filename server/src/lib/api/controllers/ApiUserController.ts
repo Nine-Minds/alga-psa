@@ -31,7 +31,7 @@ import {
 import { 
   hasPermission 
 } from '../../auth/rbac';
-import { assertSeatTechnicianWrite, assertUserRoleFloor, createSystemContext, isUserRoleFloorRejected, setUserRoles, tenantDb } from '@alga-psa/db';
+import { assertSeatTechnicianWrite, assertUserRoleFloor, authorizeRoleAssignment, createSystemContext, isUserRoleFloorRejected, setUserRoles, tenantDb } from '@alga-psa/db';
 import { ApiRequest, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError, buildAuthenticatedApiContext, createPaginatedResponse, createSuccessResponse, handleApiError, withApiKeyAuth, withQueryValidation } from '../middleware/apiMiddleware';
 import { ZodError, z } from 'zod';
 
@@ -632,6 +632,18 @@ export class ApiUserController extends ApiBaseController {
               if (invalidRoleIds.length > 0) {
                 throw new ValidationError(`Invalid role_ids for this tenant: ${invalidRoleIds.join(', ')}`);
               }
+            }
+
+            // Shared role-assignment policy, on the effective user AND the act-as principal.
+            // Roles the target already holds are not "added", so only new grants are checked.
+            const currentRoleIds: string[] = await db.table('user_roles').where({ user_id: targetUserId }).pluck('role_id');
+            const addedRoleIds = role_ids.filter((roleId: string) => !currentRoleIds.includes(roleId));
+            const decision = await authorizeRoleAssignment(trx, apiRequest.context!.tenant, {
+              userId: apiRequest.context!.userId,
+              viaPrincipalUserId: apiRequest.context!.viaPrincipalUserId ?? null,
+            }, addedRoleIds);
+            if (!decision.allowed) {
+              throw new ForbiddenError('Permission denied: Cannot assign a role with more access than the caller holds');
             }
 
             // Replace the role set, re-deriving contacts.is_client_admin from it.

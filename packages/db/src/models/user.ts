@@ -14,6 +14,7 @@ import type {
 import { INTERACTIVE_USER_TYPES, USER_RESPONSE_FIELD_NAMES } from '@alga-psa/types';
 import { getAdminConnection } from '../lib/admin';
 import { tenantDb } from '../lib/tenantDb';
+import { revokeRememberDeviceTokens } from '../lib/rememberDeviceRevocation';
 import { requireTenantId } from '../lib/tenantId';
 import { assertUserRoleFloor, isUserRoleFloorRejected, UserRoleFloorError } from '../lib/userRoleFloor';
 import { assertSeatTechnicianWrite } from '../lib/seatTechnicianGuard';
@@ -455,6 +456,7 @@ const User = {
       if (updated !== 1) {
         throw new Error(`Expected to update one password row for user ${user_id} in tenant ${tenant}; updated ${updated}`);
       }
+      await revokeRememberDeviceTokens(db, { tenant, userId: user_id });
       logger.system(`Password updated for user ${user_id} in tenant ${tenant}`);
     } catch (error) {
       logger.error(`Error updating password for user ${user_id} in tenant ${tenant}:`, error);
@@ -477,6 +479,7 @@ const User = {
         ? query.whereNull('hashed_password')
         : query.where({ hashed_password: observed_hash });
       const updated = await query.update({ hashed_password });
+      if (updated > 0) await revokeRememberDeviceTokens(db, { tenant, userId: user_id });
       return updated > 0;
     } catch (error) {
       logger.error(`Error conditionally updating password for user ${user_id} in tenant ${tenant}:`, error);
@@ -495,6 +498,7 @@ const User = {
     if (expectedHash === null) query.whereNull('hashed_password');
     else query.where('hashed_password', expectedHash);
     const updated = await query.update({ hashed_password });
+    if (updated > 0) await revokeRememberDeviceTokens(db, { tenant, userId: user_id });
     return updated > 0;
   },
 

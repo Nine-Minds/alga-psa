@@ -88,14 +88,24 @@ export function parseAuthorizeParams(sp: URLSearchParams): AuthorizeParams {
   };
 }
 
-export function signAuthRequest(p: AuthorizeParams): string {
-  const payload = { ...p, exp: Math.floor(Date.now() / 1000) + SIGNED_REQUEST_TTL_SECONDS };
+/** The session a signed consent request was minted for (CSRF binding, F009). */
+export interface AuthRequestBinding {
+  userId: string;
+  tenant: string;
+}
+
+export function signAuthRequest(p: AuthorizeParams, binding?: AuthRequestBinding): string {
+  const payload = {
+    ...p,
+    ...(binding ? { bound_user: binding.userId, bound_tenant: binding.tenant } : {}),
+    exp: Math.floor(Date.now() / 1000) + SIGNED_REQUEST_TTL_SECONDS,
+  };
   const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const sig = crypto.createHmac('sha256', signingSecret()).update(body).digest('base64url');
   return `${body}.${sig}`;
 }
 
-export function verifyAuthRequest(blob: string): AuthorizeParams | null {
+export function verifyAuthRequest(blob: string): (AuthorizeParams & { bound_user?: string; bound_tenant?: string }) | null {
   const [body, sig] = blob.split('.');
   if (!body || !sig) return null;
   const expected = crypto.createHmac('sha256', signingSecret()).update(body).digest('base64url');
@@ -210,7 +220,7 @@ export async function prepareAuthorize(base: string, url: URL): Promise<Authoriz
     kind: 'consent',
     clientId: client.clientId,
     clientName: client.clientName,
-    signedRequest: signAuthRequest(p),
+    signedRequest: signAuthRequest(p, { userId: sessionUser.userId, tenant: sessionUser.tenant }),
     tenant: sessionUser.tenant,
   };
 }
@@ -241,6 +251,12 @@ export async function completeAuthorize(
 
   const sessionUser = await currentSessionUser();
   if (!sessionUser) return { kind: 'error', status: 401, message: 'Not authenticated.' };
+
+  // The consent form is a CSRF token: it only authorizes the session it was rendered for. A signed
+  // request lifted from another account (or minted before a login switch) is refused.
+  if (p.bound_user !== sessionUser.userId || p.bound_tenant !== sessionUser.tenant) {
+    return { kind: 'error', status: 403, message: 'Authorization request does not belong to this session.' };
+  }
 
   if (!approve) {
     return { kind: 'redirect', location: redirectWithError(p.redirectUri, 'access_denied', p.state) };

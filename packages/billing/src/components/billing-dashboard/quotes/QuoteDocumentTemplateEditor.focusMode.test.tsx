@@ -112,7 +112,6 @@ describe('quote layout editor focus mode', () => {
     expect(surface().getAttribute('data-focus-mode')).toBe('on');
     await waitFor(() =>
       expect(preferences.setUserPreference).toHaveBeenCalledWith(
-        'user-1',
         'designer_focus_mode_quote_layout',
         true
       )

@@ -13,6 +13,7 @@ import { toIanaTimeZone } from '@alga-psa/core';
 import { resolveMicrosoftConsumerProfileConfig } from '../../../microsoftConsumerProfileResolution';
 import { getAdminConnection, tenantDb } from '@alga-psa/db';
 import { CalendarProviderService } from '../CalendarProviderService';
+import { isRequestUrlOnGraphOrigin, isTrustedGraphDeltaLink } from './graphLinkGuard';
 import { getWebhookBaseUrl } from '../../../utils/email/webhookHelpers';
 
 /**
@@ -125,7 +126,8 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
     // Add request interceptor to include auth token
     this.httpClient.interceptors.request.use(async (config) => {
       await this.ensureValidToken();
-      if (this.accessToken) {
+      // Never attach the bearer to a URL outside the configured Graph origin (F033).
+      if (this.accessToken && isRequestUrlOnGraphOrigin(config.url, this.baseUrl)) {
         config.headers.Authorization = `Bearer ${this.accessToken}`;
       }
       return config;
@@ -741,6 +743,11 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
       `?startDateTime=${encodeURIComponent(new Date(Date.now() - DELTA_WINDOW_PAST_MS).toISOString())}` +
       `&endDateTime=${encodeURIComponent(new Date(Date.now() + DELTA_WINDOW_FUTURE_MS).toISOString())}` +
       `&$select=${encodeURIComponent('id,subject,start,end,type,seriesMasterId,originalStart,isAllDay,lastModifiedDateTime')}`;
+    // A stored delta link is attacker-influenceable data until proven otherwise: only the configured
+    // Graph origin/path is ever requested; anything else forces a clean re-initialisation.
+    if (deltaLink && !isTrustedGraphDeltaLink(deltaLink, this.baseUrl)) {
+      return { changes, resetRequired: true };
+    }
     let requestUrl: string | undefined = deltaLink ?? initialUrl;
     let nextDeltaLink: string | undefined;
 
@@ -762,9 +769,17 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
           });
         }
 
-        requestUrl = response.data?.['@odata.nextLink'] || undefined;
-        if (response.data?.['@odata.deltaLink']) {
-          nextDeltaLink = response.data['@odata.deltaLink'];
+        const nextLink = response.data?.['@odata.nextLink'] || undefined;
+        const returnedDeltaLink = response.data?.['@odata.deltaLink'];
+        if (
+          (nextLink && !isTrustedGraphDeltaLink(nextLink, this.baseUrl)) ||
+          (returnedDeltaLink && !isTrustedGraphDeltaLink(returnedDeltaLink, this.baseUrl))
+        ) {
+          throw new Error('Refusing Microsoft Graph delta link outside the configured Graph origin');
+        }
+        requestUrl = nextLink;
+        if (returnedDeltaLink) {
+          nextDeltaLink = returnedDeltaLink;
         }
       }
 

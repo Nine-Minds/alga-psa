@@ -33,8 +33,10 @@ vi.mock('@alga-psa/db/models/UserSession', () => ({
 }));
 
 const loadTenantAuthPolicy = vi.hoisted(() => vi.fn());
+const listBreakGlassCandidates = vi.hoisted(() => vi.fn());
 vi.mock('./authPolicyStore', () => ({
   loadTenantAuthPolicy,
+  listBreakGlassCandidates,
   recordLoginRefusal: vi.fn(),
 }));
 
@@ -244,20 +246,30 @@ describe('getSession login policy (SSO required)', () => {
     expect(await getSession()).toBeNull();
   });
 
-  it('accepts break-glass, SSO, post-cutoff and client sessions', async () => {
+  it('accepts eligible break-glass, SSO and client sessions; rejects post-cutoff password sessions (F008)', async () => {
+    listBreakGlassCandidates.mockResolvedValue([
+      { userId: 'user-1', userType: 'internal', isInactive: false, isAdmin: true, twoFactorEnabled: true },
+    ]);
     loadTenantAuthPolicy.mockResolvedValue(ssoPolicy(['user-1']));
     const breakGlass = sessionWith({});
     vi.mocked(edgeAuth).mockResolvedValue(breakGlass);
     expect(await getSession()).toBe(breakGlass);
+
+    // listed user who is no longer eligible is rejected
+    listBreakGlassCandidates.mockResolvedValue([
+      { userId: 'user-1', userType: 'internal', isInactive: false, isAdmin: true, twoFactorEnabled: false },
+    ]);
+    vi.mocked(edgeAuth).mockResolvedValue(sessionWith({}));
+    expect(await getSession()).toBeNull();
 
     loadTenantAuthPolicy.mockResolvedValue(ssoPolicy());
     const sso = sessionWith({ login_method: 'google' });
     vi.mocked(edgeAuth).mockResolvedValue(sso);
     expect(await getSession()).toBe(sso);
 
-    const fresh = sessionWith({ auth_issued_at: cutoff + 1000 });
-    vi.mocked(edgeAuth).mockResolvedValue(fresh);
-    expect(await getSession()).toBe(fresh);
+    // post-cutoff credentials session of a non-break-glass user no longer survives
+    vi.mocked(edgeAuth).mockResolvedValue(sessionWith({ auth_issued_at: cutoff + 1000 }));
+    expect(await getSession()).toBeNull();
 
     const client = sessionWith({}, { user_type: 'client' });
     vi.mocked(edgeAuth).mockResolvedValue(client);

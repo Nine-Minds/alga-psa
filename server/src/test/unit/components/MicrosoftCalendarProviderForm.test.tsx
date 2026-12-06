@@ -21,6 +21,7 @@ vi.mock('@alga-psa/ee-calendar/lib/actions/integrations/calendarSetupActions', (
 const toast = vi.hoisted(() => vi.fn());
 vi.mock('@alga-psa/ui/hooks/use-toast', () => ({ useToast: () => ({ toast }) }));
 
+import { initiateCalendarOAuth, createCalendarProvider } from '@alga-psa/ee-calendar/actions';
 import { getMicrosoftCalendarSetupStatus } from '@alga-psa/ee-calendar/lib/actions/integrations/calendarSetupActions';
 
 const REDIRECT_URI = 'https://psa.example.test/api/auth/microsoft/calendar/callback';
@@ -32,6 +33,23 @@ function setStatus(status: Record<string, unknown>) {
 
 describe('MicrosoftCalendarProviderForm', () => {
   const assign = vi.fn();
+
+  /** Clicks Connect with a fake popup so callback messages can come from it. */
+  async function connectWithPopup() {
+    const popup = { closed: false, close: vi.fn() } as unknown as Window;
+    vi.spyOn(window, 'open').mockReturnValue(popup);
+    vi.mocked(createCalendarProvider).mockResolvedValue({ success: true, provider: { id: 'prov-1' } } as any);
+    vi.mocked(initiateCalendarOAuth).mockResolvedValue({ success: true, authUrl: 'https://login.example/authorize', state: 's' } as any);
+    await userEvent.click(document.getElementById('microsoft-authorize-button')!);
+    await waitFor(() => expect(window.open).toHaveBeenCalled());
+    return popup;
+  }
+
+  function postFromPopup(popup: Window, data: Record<string, unknown>, origin = 'http://localhost:3000') {
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', { data, origin, source: popup as any }));
+    });
+  }
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -89,13 +107,10 @@ describe('MicrosoftCalendarProviderForm', () => {
     await waitFor(() => expect(document.getElementById('microsoft-authorize-button')).toBeEnabled());
     expect(screen.queryByText('Administrator approval is pending.')).toBeNull();
 
-    act(() => {
-      window.dispatchEvent(new MessageEvent('message', {
-        data: {
-          type: 'oauth-callback', provider: 'microsoft', resource: 'calendar', success: false,
-          error: 'pending_admin_consent', errorDescription: 'Microsoft needs a Microsoft 365 administrator to approve this app',
-        },
-      }));
+    const popup = await connectWithPopup();
+    postFromPopup(popup, {
+      type: 'oauth-callback', provider: 'microsoft', resource: 'calendar', success: false,
+      error: 'pending_admin_consent', errorDescription: 'Microsoft needs a Microsoft 365 administrator to approve this app',
     });
 
     await waitFor(() => expect(screen.getByText('Administrator approval is pending.')).toBeInTheDocument());
@@ -112,13 +127,25 @@ describe('MicrosoftCalendarProviderForm', () => {
     setStatus({ ready: true, state: 'ready' });
     renderWithProviders(<MicrosoftCalendarProviderForm tenant="t1" />);
     await waitFor(() => expect(document.getElementById('microsoft-authorize-button')).toBeEnabled());
-    act(() => {
-      window.dispatchEvent(new MessageEvent('message', {
-        data: { type: 'oauth-callback', provider: 'microsoft', resource: 'calendar', success: false, error: 'token_exchange_failed', errorDescription: 'Boom' },
-      }));
-    });
+    const popup = await connectWithPopup();
+    postFromPopup(popup, { type: 'oauth-callback', provider: 'microsoft', resource: 'calendar', success: false, error: 'token_exchange_failed', errorDescription: 'Boom' });
     await waitFor(() => expect(screen.getByText('Boom')).toBeInTheDocument());
     expect(screen.queryByText('Administrator approval is pending.')).toBeNull();
+  });
+
+  it('ignores callback messages that did not come from the popup it opened or from another origin', async () => {
+    setStatus({ ready: true, state: 'ready' });
+    renderWithProviders(<MicrosoftCalendarProviderForm tenant="t1" />);
+    await waitFor(() => expect(document.getElementById('microsoft-authorize-button')).toBeEnabled());
+    const popup = await connectWithPopup();
+    const data = { type: 'oauth-callback', provider: 'microsoft', resource: 'calendar', success: false, error: 'x', errorDescription: 'Spoofed' };
+    // Another window (no/foreign source) on the right origin.
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', { data, origin: 'http://localhost:3000', source: window as any }));
+    });
+    // The popup itself, but from the wrong origin.
+    postFromPopup(popup, data, 'https://evil.example');
+    expect(screen.queryByText('Spoofed')).toBeNull();
   });
 
   it('keeps the not-configured alert, pointing at the Microsoft section', async () => {

@@ -6,6 +6,13 @@ export async function register() {
   }
   // Only initialize telemetry on the server side
   if (process.env.NEXT_RUNTIME === 'nodejs') {
+    // Fail fast when the token signing secret is missing: registration and password-reset tokens
+    // must never be signed with a guessable key. Deliberately not wrapped in try/catch.
+    {
+      const { assertTokenSigningSecretConfigured } = await import('@alga-psa/auth/lib/tokenizer');
+      await assertTokenSigningSecretConfigured();
+    }
+
     // Register the billing catalog context loader with @alga-psa/licensing before anything can reach the
     // co-managed gate (pages, server actions, API routes). Import side effect; the CE alias registers nothing.
     // Kept ahead of initializeApp so a failure there cannot leave the gate on the env fallback.

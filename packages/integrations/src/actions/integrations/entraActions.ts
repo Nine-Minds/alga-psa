@@ -7,6 +7,7 @@ import { resolveEntraCallbackUrl } from '@alga-psa/shared/services/entra/entraCa
 import { routes } from '@alga-psa/integrations/entra/routes/entry';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { generateMicrosoftAuthUrl, generateNonce } from '../../utils/email/oauthHelpers';
+import { issueEntraDirectOAuthState } from '../../utils/oauth/entraDirectOAuthState';
 import { createIntegrationClient } from '../clientLookupActions';
 
 const isEnterpriseEdition =
@@ -531,6 +532,14 @@ export const initiateEntraDirectOAuth = withAuth(async (user, { tenant }) => {
   // credentials are cleared by the callback, after the swap to Direct commits.
   const secretProvider = await getSecretProviderInstance();
   const redirectUri = await resolveEntraCallbackUrl(secretProvider);
+  // Signed, expiring, single-use state bound to tenant, initiating user, client
+  // id and redirect URI. The callback derives the redirect URI server-side.
+  const signedState = await issueEntraDirectOAuthState({
+    tenant,
+    userId: String((user as { user_id?: string } | undefined)?.user_id || ''),
+    clientId: credentials.clientId,
+    redirectUri,
+  });
   const statePayload: EntraDirectConnectState = {
     tenant,
     userId: String((user as { user_id?: string } | undefined)?.user_id || ''),
@@ -551,14 +560,15 @@ export const initiateEntraDirectOAuth = withAuth(async (user, { tenant }) => {
     redirectUri,
     statePayload as any,
     [...ENTRA_DIRECT_DELEGATED_SCOPES],
-    'common'
+    'common',
+    signedState
   );
 
   return {
     success: true,
     data: {
       authUrl,
-      state: Buffer.from(JSON.stringify(statePayload)).toString('base64'),
+      state: signedState,
     },
   } as const;
 });

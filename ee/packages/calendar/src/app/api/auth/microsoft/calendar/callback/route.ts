@@ -10,6 +10,9 @@ import { TIER_FEATURES, FEATURE_MINIMUM_TIER, TIER_LABELS, resolveTier, tierHasF
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { getWebhookBaseUrl } from '../../../../../../lib/utils/email/webhookHelpers';
 import axios from 'axios';
+import { getCurrentUser } from '@alga-psa/user-composition/actions';
+import { renderOpenerCallbackPage, type OAuthOpenerStatusInput } from '@alga-psa/shared/lib/oauth/openerMessaging';
+import { evaluateCalendarCallbackBinding } from '../../../../../../lib/utils/calendar/callbackBinding';
 import { getMicrosoftTokenUrl, MICROSOFT_CALENDAR_OAUTH_SCOPES } from '@alga-psa/shared/services/email/microsoftGraphEndpoints';
 import { MICROSOFT_MULTI_TENANT_AUTHORITY, microsoftIssuerKindFromSource, resolveMicrosoftOAuthAuthority } from '@alga-psa/shared/services/email/microsoftAuthority';
 import {
@@ -54,60 +57,13 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(`${baseUrl}/msp/profile?${params.toString()}`);
     };
 
-    // Helper: return a safe HTML page that posts a base64-encoded payload to the opener and closes (for popups)
-    const respondWithPostMessage = (payload: any) => {
-      const encoded = Buffer.from(JSON.stringify(payload)).toString('base64');
-      const html = `<!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8" />
-          <meta name="viewport" content="width=device-width, initial-scale=1" />
-          <title>Microsoft Calendar OAuth Callback</title>
-          <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Oxygen, Ubuntu, Cantarell, Helvetica, Arial, sans-serif; padding: 24px; }
-            .container { max-width: 640px; margin: 0 auto; }
-            .status { margin-top: 12px; color: #444; }
-            pre { background: #f6f8fa; padding: 12px; overflow: auto; border-radius: 6px; }
-            .ok { color: #0a7f2e; }
-            .err { color: #b00020; }
-            button { margin-top: 12px; }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <h3>Microsoft Calendar OAuth ${payload.success ? 'Success' : 'Error'}</h3>
-            <div id="status" class="status">Completing sign-in…</div>
-            <div id="details-wrap" style="display:none">
-              <p class="${payload.success ? 'ok' : 'err'}">${payload.success ? 'Authorized successfully.' : 'Authorization failed.'}</p>
-              <pre id="details"></pre>
-              <button onclick="window.close()">Close window</button>
-            </div>
-          </div>
-          <script>
-            (function(){
-              try {
-                var payload = JSON.parse(atob('${encoded}'));
-                var target = window.opener || window.parent;
-                if (target && target !== window) {
-                  target.postMessage(payload, '*');
-                }
-              } catch (e) { /* ignore */ }
-              try { window.close(); } catch (_) {}
-              setTimeout(function(){
-                if (!window.closed) {
-                  document.getElementById('status').textContent = 'You can close this window.';
-                  var wrap = document.getElementById('details-wrap');
-                  var pre = document.getElementById('details');
-                  wrap.style.display = 'block';
-                  try { pre.textContent = JSON.stringify(JSON.parse(atob('${encoded}')), null, 2); } catch(_) { pre.textContent = 'Unable to display details.'; }
-                }
-              }, 100);
-            })();
-          </script>
-        </body>
-      </html>`;
-      return new NextResponse(html, { status: 200, headers: { 'Content-Type': 'text/html' } });
-    };
+    // Status-only payload, posted to the exact application origin (never "*").
+    // OAuth tokens are persisted server-side and never reach the opener.
+    const respondWithPostMessage = (payload: Record<string, any>) =>
+      new NextResponse(
+        renderOpenerCallbackPage({ title: 'Microsoft Calendar OAuth Callback', message: payload as OAuthOpenerStatusInput }),
+        { status: 200, headers: { 'Content-Type': 'text/html' } }
+      );
 
     // Handle OAuth errors
     if (error) {
@@ -226,6 +182,32 @@ export async function GET(request: NextRequest) {
     }
 
     const stateData = storedState;
+
+    // The callback must be completed by the authenticated user that initiated the
+    // flow, and the provider must still be owned by that user. Checked before any
+    // token exchange so nothing is written for a mismatched or transferred flow.
+    const sessionUser = await getCurrentUser();
+    const boundProvider = stateData.calendarProviderId
+      ? await new CalendarProviderService().getProvider(stateData.calendarProviderId, stateData.tenant)
+      : null;
+    const binding = evaluateCalendarCallbackBinding({
+      storedState: stateData,
+      sessionUser,
+      provider: boundProvider,
+    });
+    if (binding.ok === false) {
+      if (isPopup) {
+        return respondWithPostMessage({
+          type: 'oauth-callback',
+          provider: 'microsoft',
+          resource: 'calendar',
+          success: false,
+          error: binding.error,
+          errorDescription: binding.description,
+        });
+      }
+      return redirectToSettings(false, binding.description);
+    }
 
     // Tier gate: EE calendar requires INTEGRATIONS feature
     {
@@ -446,12 +428,7 @@ export async function GET(request: NextRequest) {
           provider: 'microsoft',
           resource: 'calendar',
           success: true,
-          data: {
-            accessToken: access_token,
-            refreshToken: refresh_token || '',
-            expiresAt: expiresAt.toISOString(),
-            calendarProviderId: stateData.calendarProviderId
-          }
+          providerId: stateData.calendarProviderId
         });
       }
       return redirectToSettings(true);

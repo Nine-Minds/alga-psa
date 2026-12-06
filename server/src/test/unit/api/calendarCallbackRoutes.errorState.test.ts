@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 
 // The error branches under test return before any dependency is touched; mock the
 // heavy ones so importing the EE routes does not need a database or secrets store.
+vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: vi.fn() }));
 vi.mock('@alga-psa/core/secrets', () => ({ getSecretProviderInstance: vi.fn() }));
 vi.mock('@alga-psa/db', () => ({ createTenantKnex: vi.fn(), runWithTenant: vi.fn(), tenantDb: vi.fn() }));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: vi.fn() }));

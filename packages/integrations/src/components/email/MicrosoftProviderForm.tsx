@@ -5,6 +5,7 @@
 
 'use client';
 
+import { isTrustedOpenerMessage } from '@alga-psa/shared/lib/oauth/openerMessaging';
 import React, { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -450,9 +451,11 @@ export function MicrosoftProviderForm({
       const messageHandler = (event: MessageEvent) => {
         // Validate message is from our callback
         if (
-          event.origin === window.location.origin &&
-          event.data.type === 'oauth-callback' &&
-          event.data.provider === 'microsoft'
+          isTrustedOpenerMessage(event, {
+            origin: window.location.origin,
+            popup,
+            provider: 'microsoft',
+          })
         ) {
           oauthCompletedRef.current = true;
           oauthCleanupRef.current?.();

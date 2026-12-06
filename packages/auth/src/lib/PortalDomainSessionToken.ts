@@ -2,6 +2,7 @@ import { randomBytes, createHash } from 'crypto';
 import { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
 import { tenantDb } from '@alga-psa/db';
+import { claimSingleUse } from '@alga-psa/db/atomicConsume';
 import { getAdminConnection } from '@alga-psa/db/admin';
 
 import type { PortalSessionTokenPayload } from './session';
@@ -250,61 +251,38 @@ export async function consumePortalDomainOtt(params: ConsumePortalDomainOttParam
   const knex = await getConnection();
   const now = new Date();
 
-  return knex.transaction(async (trx) => {
-    const row = await tenantDb(trx, tenant).table<PortalDomainSessionOttRow>(TABLE_NAME)
+  // One conditional UPDATE ... RETURNING (mechanism C): the token is spent only if it is unconsumed and
+  // unexpired at the moment of the write, so concurrent redeemers cannot both succeed.
+  const claimed = await claimSingleUse<PortalDomainSessionOttRow>(
+    tenantDb(knex, tenant).table<PortalDomainSessionOttRow>(TABLE_NAME)
+      .where({ token_hash: tokenHash, portal_domain_id: portalDomainId }),
+    { now, set: { updated_at: now } }
+  );
+
+  if (!claimed) {
+    // Diagnostics only: the claim above is the authority, this read just names why it lost.
+    const row = await tenantDb(knex, tenant).table<PortalDomainSessionOttRow>(TABLE_NAME)
       .where({ token_hash: tokenHash, portal_domain_id: portalDomainId })
       .first() as PortalDomainSessionOttRow | undefined;
-
-    if (!row) {
-      logger.info(FAILURE_EVENT, {
-        reason: 'not_found',
-        tenant,
-        portal_domain_id: portalDomainId,
-      });
-      return null;
-    }
-
-    if (row.consumed_at) {
-      logger.info(FAILURE_EVENT, {
-        reason: 'already_consumed',
-        tenant,
-        portal_domain_id: portalDomainId,
-        consumed_at: row.consumed_at.toISOString(),
-        user_id: row.user_id,
-      });
-      return null;
-    }
-
-    if (row.expires_at <= now) {
-      logger.info(FAILURE_EVENT, {
-        reason: 'expired',
-        tenant,
-        portal_domain_id: portalDomainId,
-        expires_at: row.expires_at.toISOString(),
-        user_id: row.user_id,
-      });
-      return null;
-    }
-
-    const [updated] = await tenantDb(trx, tenant).table<PortalDomainSessionOttRow>(TABLE_NAME)
-      .where({ id: row.id })
-      .update({
-        consumed_at: now,
-        updated_at: now,
-      })
-      .returning('*');
-
-    const record = mapRow(updated);
-
-    logger.info(CONSUME_EVENT, {
+    logger.info(FAILURE_EVENT, {
+      reason: !row ? 'not_found' : row.consumed_at ? 'already_consumed' : 'expired',
       tenant,
       portal_domain_id: portalDomainId,
-      user_id: row.user_id,
-      consumed_at: record.consumedAt?.toISOString(),
+      user_id: row?.user_id,
     });
+    return null;
+  }
 
-    return record;
+  const record = mapRow(claimed);
+
+  logger.info(CONSUME_EVENT, {
+    tenant,
+    portal_domain_id: portalDomainId,
+    user_id: claimed.user_id,
+    consumed_at: record.consumedAt?.toISOString(),
   });
+
+  return record;
 }
 
 export interface PruneOttOptions {

@@ -106,7 +106,7 @@ function seedServerLoadMocks() {
   getCurrentUserMock.mockResolvedValue({ user_id: 'user-1', tenant: 'tenant-1' });
   getCurrentUserPermissionsMock.mockResolvedValue(['ticket:update']);
   getCurrentTenantProductMock.mockResolvedValue('psa');
-  getUserPreferenceMock.mockImplementation(async (_userId: string, setting: string) =>
+  getUserPreferenceMock.mockImplementation(async (setting: string) =>
     setting === 'tickets_last_active_board' ? BOARD_ID : null,
   );
   findBoardByIdMock.mockResolvedValue({ board_id: BOARD_ID, board_name: 'Support' });
@@ -158,7 +158,7 @@ describe('MSP tickets page initial board resolution', () => {
   it('lets a URL that names a board win outright', async () => {
     const props = await renderProps({ boardId: 'c2222222-2222-4222-8222-222222222222' });
 
-    expect(getUserPreferenceMock).not.toHaveBeenCalledWith(expect.anything(), 'tickets_last_active_board');
+    expect(getUserPreferenceMock).not.toHaveBeenCalledWith('tickets_last_active_board');
     expect(findBoardByIdMock).not.toHaveBeenCalled();
     expect(initialFiltersOf(props).boardId).toBe('c2222222-2222-4222-8222-222222222222');
     expect(initialFiltersOf(props).boardIds).toBeUndefined();

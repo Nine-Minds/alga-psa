@@ -252,16 +252,23 @@ export interface TokenAuthClaims {
 }
 
 /**
- * Existing-session revocation. While `requireSsoForInternalUsers` is on, an
- * internal token obtained by password before `passwordAuthDisabledAt` is dead,
- * except for break-glass users. A token with no `auth_issued_at` claim predates
- * this feature and is therefore treated as issued before the cutoff.
+ * Existing-session revocation. While `requireSsoForInternalUsers` is on, EVERY
+ * internal credentials (password) token is dead unless its user is currently an
+ * eligible break-glass subject (listed, admin, active, 2FA enabled: the same
+ * `isValidBreakGlassCandidate` rule password login uses). There is deliberately
+ * no issue-time exception: a session minted after the cutoff (for example on a
+ * replica that still held a stale policy cache) is rejected on its next
+ * validation, as is one belonging to a user who has since become ineligible.
+ *
+ * `breakGlassCandidate` is the live eligibility record of `claims.userId`; when
+ * it is absent for a listed user the session is treated as ineligible.
  */
 export function isPasswordSessionRevokedByPolicy(
   claims: TokenAuthClaims,
   policy: TenantAuthPolicy,
+  breakGlassCandidate?: BreakGlassCandidate | null,
 ): boolean {
-  if (!policy.requireSsoForInternalUsers || !policy.passwordAuthDisabledAt) {
+  if (!policy.requireSsoForInternalUsers) {
     return false;
   }
   if (claims.userType !== 'internal') {
@@ -270,14 +277,16 @@ export function isPasswordSessionRevokedByPolicy(
   if (claims.loginMethod !== undefined && claims.loginMethod !== 'credentials') {
     return false; // SSO session
   }
-  if (claims.userId && isBreakGlassUser(policy, claims.userId)) {
+  if (
+    claims.userId &&
+    isBreakGlassUser(policy, claims.userId) &&
+    breakGlassCandidate &&
+    breakGlassCandidate.userId === claims.userId &&
+    isValidBreakGlassCandidate(breakGlassCandidate)
+  ) {
     return false;
   }
-  const cutoff = Date.parse(policy.passwordAuthDisabledAt);
-  if (Number.isNaN(cutoff)) {
-    return false;
-  }
-  return (claims.authIssuedAtMs ?? 0) < cutoff;
+  return true;
 }
 
 // ---------------------------------------------------------------------------

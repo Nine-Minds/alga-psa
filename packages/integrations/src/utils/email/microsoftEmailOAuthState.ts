@@ -7,7 +7,8 @@
  * never contains a client secret or a secret reference.
  */
 
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { signOAuthStateSegment } from '@alga-psa/shared/lib/oauth/signedOAuthState';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import type { MicrosoftEmailIssuerChoice } from '../../lib/microsoftEmailIssuerSelection';
 
@@ -38,7 +39,8 @@ function fromBase64Url(value: string): string {
 }
 
 function signPayload(payloadEncoded: string, secret: string): string {
-  return toBase64Url(createHmac('sha256', secret).update(payloadEncoded).digest());
+  // Shared HMAC primitive (see shared/lib/oauth/signedOAuthState.ts).
+  return signOAuthStateSegment(payloadEncoded, secret);
 }
 
 /** Resolve the state-signing secret (NextAuth secret with env fallback). */

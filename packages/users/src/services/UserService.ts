@@ -7,7 +7,7 @@
  */
 
 import { Knex } from 'knex';
-import { addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, BaseService, lockClientPortalMutations, checkClientPortalContactAvailability, ServiceContext, ListResult, isUserRoleFloorRejected, removeUserRoles, setUserRoles, syncContactClientAdminFlagsForUserLinkChange, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
+import { authorizeRoleAssignment, revokeRememberDeviceTokens, addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, BaseService, lockClientPortalMutations, checkClientPortalContactAvailability, ServiceContext, ListResult, isUserRoleFloorRejected, removeUserRoles, setUserRoles, syncContactClientAdminFlagsForUserLinkChange, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
 import type { UserRoleFloorChange, UserRoleFloorViolation } from '@alga-psa/db';
 import {
   IUser, IUserWithRoles, IRole, IRoleWithPermissions, ITeam,
@@ -752,7 +752,7 @@ export class UserService extends BaseService<IUser> {
 
       // Permission check
       if (targetUserId !== context.userId) {
-        await this.ensurePermission(context, 'user', 'update');
+        await this.ensurePermission(context, 'user', 'update', trx);
       }
 
       // Get user
@@ -778,7 +778,8 @@ export class UserService extends BaseService<IUser> {
         }
       } else {
         // Admin changing another user's password - must have admin permission
-        const hasAdminAccess = await hasPermission(context.user!, 'user', 'admin', trx);
+        // Context-aware: the effective user AND any act-as principal must hold user:admin.
+        const hasAdminAccess = await this.hasContextPermission(context, 'user', 'admin', trx);
         if (!hasAdminAccess) {
           throw new ForbiddenError('Only administrators can change other users\' passwords');
         }
@@ -794,6 +795,7 @@ export class UserService extends BaseService<IUser> {
           hashed_password: hashedPassword,
           updated_at: knex.raw('now()')
         });
+      await revokeRememberDeviceTokens(trx, { tenant: context.tenant, userId: targetUserId });
 
       // Log password change activity
       await this.logUserActivity({
@@ -835,6 +837,7 @@ export class UserService extends BaseService<IUser> {
           two_factor_secret: secret,
           updated_at: knex.raw('now()')
         });
+      await revokeRememberDeviceTokens(trx, { tenant: context.tenant, userId });
 
       // Log 2FA enable activity
       await this.logUserActivity({
@@ -867,6 +870,7 @@ export class UserService extends BaseService<IUser> {
           two_factor_secret: null,
           updated_at: knex.raw('now()')
         });
+      await revokeRememberDeviceTokens(trx, { tenant: context.tenant, userId });
 
       // Log 2FA disable activity
       await this.logUserActivity({
@@ -925,6 +929,25 @@ export class UserService extends BaseService<IUser> {
 
       if (roles.length !== roleIds.length) {
         throw new Error('One or more invalid role IDs provided');
+      }
+
+      // Shared role-assignment policy (mechanism D) on the context-aware subject (mechanism E):
+      // the effective user and the act-as principal must each be allowed. Only roles the target
+      // does not already hold are new grants. The system context is internal and bypasses it.
+      if (context.userId !== '00000000-0000-0000-0000-000000000000') {
+        const heldRoleIds: string[] = await tenantDb(trx, context.tenant)
+          .table('user_roles')
+          .where({ user_id: userId })
+          .pluck('role_id');
+        const decision = await authorizeRoleAssignment(
+          trx,
+          context.tenant,
+          { userId: context.userId, viaPrincipalUserId: context.viaPrincipalUserId ?? null },
+          roleIds.filter((id) => !heldRoleIds.includes(id)),
+        );
+        if (!decision.allowed) {
+          throw new ForbiddenError('Permission denied: Cannot assign a role with more access than the caller holds');
+        }
       }
 
       // Assignment replaces the role set, so the floors are decided on the
@@ -1946,11 +1969,34 @@ export class UserService extends BaseService<IUser> {
     const { knex } = await this.getKnex();
     const db = trx || knex;
     
-    const hasPermissionResult = await hasPermission(context.user || { user_id: context.userId }, resource, action, db);
+    const hasPermissionResult = await this.hasContextPermission(context, resource, action, db);
     
     if (!hasPermissionResult) {
       throw new ForbiddenError(`Permission denied: Cannot ${action} ${resource}`);
     }
+  }
+
+  /**
+   * Context-aware permission check (mechanism E): when the request acts on behalf of a user
+   * through a principal (`viaPrincipalUserId`), BOTH the effective user and the principal must
+   * hold the permission — the same intersection as hasApiContextPermission.
+   */
+  private async hasContextPermission(
+    context: ServiceContext,
+    resource: string,
+    action: string,
+    db: Knex | Knex.Transaction,
+  ): Promise<boolean> {
+    const effective = context.user || { user_id: context.userId, tenant: context.tenant };
+    if (!(await hasPermission(effective, resource, action, db))) return false;
+    if (!context.viaPrincipalUserId || context.viaPrincipalUserId === context.userId) return true;
+    const principal = await tenantDb(db, context.tenant)
+      .table('users')
+      .where({ user_id: context.viaPrincipalUserId })
+      .first();
+    // An unknown or inactive principal holds nothing.
+    if (!principal || principal.is_inactive) return false;
+    return hasPermission(principal, resource, action, db);
   }
 
   /**

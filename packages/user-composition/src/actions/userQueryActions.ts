@@ -416,15 +416,17 @@ export const getMultipleUsersWithRoles = withAuth(async (
 });
 
 // User Preferences Actions
+// Preferences are strictly self-service: the owner is always the authenticated user. There is
+// deliberately no userId argument and no cross-user variant (a future one would need a dedicated
+// permission and target-user authorization).
 export const getUserPreference = withAuth(async (
-  _user,
+  user,
   _ctx,
-  userId: string,
   settingName: string
 ): Promise<any> => {
   try {
     const {knex} = await createTenantKnex();
-    const preference = await UserPreferences.get(knex, userId, settingName);
+    const preference = await UserPreferences.get(knex, user.user_id, settingName);
     if (!preference?.setting_value) return null;
 
     try {
@@ -444,14 +446,13 @@ export const getUserPreference = withAuth(async (
 });
 
 export const getUserPreferencesBatch = withAuth(async (
-  _user,
+  user,
   _ctx,
-  userId: string,
   settingNames: string[]
 ): Promise<Record<string, any>> => {
   try {
     const {knex} = await createTenantKnex();
-    const allPrefs = await UserPreferences.getAllForUser(knex, userId);
+    const allPrefs = await UserPreferences.getAllForUser(knex, user.user_id);
     const result: Record<string, any> = {};
     const nameSet = new Set(settingNames);
     for (const pref of allPrefs) {
@@ -476,9 +477,8 @@ export const getUserPreferencesBatch = withAuth(async (
 });
 
 export const setUserPreference = withAuth(async (
-  _user,
+  user,
   _ctx,
-  userId: string,
   settingName: string,
   settingValue: any
 ): Promise<void> => {
@@ -488,7 +488,7 @@ export const setUserPreference = withAuth(async (
 
     const {knex} = await createTenantKnex();
     await UserPreferences.upsert(knex, {
-      user_id: userId,
+      user_id: user.user_id,
       setting_name: settingName,
       setting_value: jsonValue,
       updated_at: new Date()

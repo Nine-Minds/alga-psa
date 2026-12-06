@@ -6,6 +6,13 @@ import { createTenantKnex, runWithTenant } from '../../../../../lib/db';
 import { configureGmailProvider } from '@alga-psa/integrations/actions/email-actions/configureGmailProvider';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import axios from 'axios';
+import { hasPermission } from '@alga-psa/auth/rbac';
+import { renderOpenerCallbackPage, type OAuthOpenerStatusInput } from '@alga-psa/shared/lib/oauth/openerMessaging';
+import {
+  consumeGoogleEmailOAuthNonce,
+  verifyGoogleEmailOAuthState,
+  verifyGoogleEmailOAuthStateRelationships,
+} from '@alga-psa/integrations/utils/email/googleEmailOAuthState';
 import { resolveGoogleMailboxOAuthClient } from '@alga-psa/shared/services/email/providers/googleMailboxOAuthClient';
 
 // make this dynamic
@@ -23,58 +30,13 @@ export async function GET(request: NextRequest) {
     const error = searchParams.get('error');
     const errorDescription = searchParams.get('error_description');
 
-    // Helper to respond with a safe base64-encoded payload posted to opener/parent and auto-close
-    const respondWithPostMessage = (payload: any) => {
-      const encoded = Buffer.from(JSON.stringify(payload)).toString('base64');
-      const html = `<!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8" />
-          <meta name="viewport" content="width=device-width, initial-scale=1" />
-          <title>Google OAuth Callback</title>
-          <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Oxygen, Ubuntu, Cantarell, Helvetica, Arial, sans-serif; padding: 24px; }
-            .container { max-width: 640px; margin: 0 auto; }
-            .status { margin-top: 12px; color: #444; }
-            pre { background: #f6f8fa; padding: 12px; overflow: auto; border-radius: 6px; }
-            .ok { color: #0a7f2e; }
-            .err { color: #b00020; }
-            button { margin-top: 12px; }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <h3>Google OAuth ${payload.success ? 'Success' : 'Error'}</h3>
-            <div id="status" class="status">Completing sign-in…</div>
-            <div id="details-wrap" style="display:none">
-              <p class="${payload.success ? 'ok' : 'err'}">${payload.success ? 'Authorized successfully.' : 'Authorization failed.'}</p>
-              <pre id="details"></pre>
-              <button onclick="window.close()">Close window</button>
-            </div>
-          </div>
-          <script>
-            (function(){
-              try {
-                var payload = JSON.parse(atob('${encoded}'));
-                var target = window.opener || window.parent;
-                if (target && target !== window) target.postMessage(payload, '*');
-              } catch (e) {}
-              try { window.close(); } catch (_) {}
-              setTimeout(function(){
-                if (!window.closed) {
-                  document.getElementById('status').textContent = 'You can close this window.';
-                  var wrap = document.getElementById('details-wrap');
-                  var pre = document.getElementById('details');
-                  wrap.style.display = 'block';
-                  try { pre.textContent = JSON.stringify(JSON.parse(atob('${encoded}')), null, 2); } catch(_) { pre.textContent = 'Unable to display details.'; }
-                }
-              }, 100);
-            })();
-          </script>
-        </body>
-      </html>`;
-      return new NextResponse(html, { status: 200, headers: { 'Content-Type': 'text/html' } });
-    };
+    // Respond with a status-only payload posted to the exact application origin
+    // (never "*"). Tokens are persisted server-side and never sent to the opener.
+    const respondWithPostMessage = (payload: Record<string, any>) =>
+      new NextResponse(
+        renderOpenerCallbackPage({ title: 'Google OAuth Callback', message: payload as OAuthOpenerStatusInput }),
+        { status: 200, headers: { 'Content-Type': 'text/html' } }
+      );
 
     // Handle OAuth errors
     if (error) {
@@ -99,39 +61,42 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Parse state to get tenant and other info
-    let stateData;
-    try {
-      stateData = JSON.parse(Buffer.from(state, 'base64').toString());
-    } catch (e) {
-      console.error('Failed to parse state:', e);
-      return respondWithPostMessage({
+    const fail = (errorCode: string, description: string) =>
+      respondWithPostMessage({
         type: 'oauth-callback',
         provider: 'google',
         success: false,
-        error: 'invalid_state',
-        errorDescription: 'Invalid state parameter'
+        error: errorCode,
+        errorDescription: description,
       });
+
+    // The state must be a signed, unexpired Google-email state; a plain
+    // base64 JSON blob (forgeable) is rejected.
+    const stateData = await verifyGoogleEmailOAuthState(state);
+    if (!stateData) {
+      return fail('invalid_state', 'Invalid or expired state parameter');
     }
 
-    // The state parameter is not integrity-protected, so its tenant cannot be
-    // trusted on its own. Require an authenticated session whose tenant matches
-    // the state tenant before resolving credentials or writing any tokens —
-    // otherwise a forged callback could overwrite another tenant's Gmail
-    // provider credentials.
+    // Single use: atomically consume the nonce so a state cannot be replayed.
+    if (!(await consumeGoogleEmailOAuthNonce(stateData.nonce))) {
+      return fail('replayed_state', 'This authorization has already been used. Please retry.');
+    }
+
+    // The callback must be completed by the same authenticated user (and tenant)
+    // that initiated the flow.
     const sessionUser = await getCurrentUser();
     if (!sessionUser?.tenant || sessionUser.tenant !== stateData.tenant) {
-      console.error('[Google OAuth] Session tenant does not match state tenant', {
-        hasSession: Boolean(sessionUser?.tenant),
-        stateTenant: stateData.tenant,
-      });
-      return respondWithPostMessage({
-        type: 'oauth-callback',
-        provider: 'google',
-        success: false,
-        error: 'tenant_mismatch',
-        errorDescription: 'Your session does not match the requested tenant. Please sign in and retry.'
-      });
+      console.error('[Google OAuth] Session tenant does not match state tenant');
+      return fail('tenant_mismatch', 'Your session does not match the requested tenant. Please sign in and retry.');
+    }
+    if (!sessionUser.user_id || sessionUser.user_id !== stateData.userId) {
+      return fail('user_mismatch', 'This authorization was started by a different user.');
+    }
+
+    // Re-check authorization at persistence time.
+    const canWrite = await hasPermission(sessionUser as any, 'system_settings', stateData.recordId ? 'update' : 'create');
+    if (!canWrite) {
+      return fail('forbidden', 'You do not have permission to configure email providers.');
     }
 
     // Get OAuth client credentials - check if this is a hosted EE flow
@@ -149,45 +114,31 @@ export async function GET(request: NextRequest) {
       clientSecret = null;
     }
 
-    // Redirect URI is deployment-derived; stateData.redirectUri should already match the canonical callback.
-    const baseUrl =
-      process.env.NEXT_PUBLIC_BASE_URL ||
-      (await secretProvider.getAppSecret('NEXT_PUBLIC_BASE_URL')) ||
-      process.env.NEXTAUTH_URL ||
-      (await secretProvider.getAppSecret('NEXTAUTH_URL')) ||
-      'http://localhost:3000';
-    const redirectUri = stateData.redirectUri || `${baseUrl}/api/auth/google/callback`;
+    // The redirect URI is the canonical value bound into the signed state.
+    const redirectUri = stateData.redirectUri as string;
+
+    // Provider ownership/type and client binding are verified before any token
+    // exchange or write.
+    let providerRow: { id?: string; tenant?: string; provider_type?: string } | null = null;
+    if (stateData.recordId) {
+      const { knex: guardKnex } = await createTenantKnex();
+      providerRow =
+        (await tenantDb(guardKnex, stateData.tenant).table('email_providers').where({ id: stateData.recordId }).first()) ?? null;
+    }
+    const guard = verifyGoogleEmailOAuthStateRelationships({
+      payload: stateData,
+      sessionUser,
+      provider: providerRow,
+      currentClientId: clientId,
+    });
+    if (!guard.ok) {
+      return fail(guard.code, guard.message);
+    }
+    const providerIdFromState = stateData.recordId;
 
     if (!clientId || !clientSecret) {
       console.error('Google OAuth credentials not configured');
-      return new NextResponse(
-        `
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <title>Google OAuth Callback</title>
-          </head>
-          <body>
-            <script>
-              window.opener.postMessage({
-                type: 'oauth-callback',
-                provider: 'google',
-                success: false,
-                error: 'configuration_error',
-                errorDescription: 'OAuth credentials not configured'
-              }, '*');
-              window.close();
-            </script>
-          </body>
-        </html>
-        `,
-        {
-          status: 200,
-          headers: {
-            'Content-Type': 'text/html',
-          },
-        }
-      );
+      return fail('configuration_error', 'OAuth credentials not configured');
     }
 
     // Exchange authorization code for tokens
@@ -213,14 +164,14 @@ export async function GET(request: NextRequest) {
       const expiresAt = new Date(Date.now() + expires_in * 1000);
 
       // Save tokens to database if provider ID is available
-      if (stateData.providerId) {
+      if (providerIdFromState) {
         try {
-          console.log(`💾 Saving OAuth tokens to database for provider: ${stateData.providerId}`);
+          console.log(`💾 Saving OAuth tokens to database for provider: ${providerIdFromState}`);
           const { knex } = await createTenantKnex();
           const db = tenantDb(knex, stateData.tenant);
           
           await db.table('google_email_provider_config')
-            .where('email_provider_id', stateData.providerId)
+            .where('email_provider_id', providerIdFromState)
             .update({
               access_token: access_token,
               refresh_token: refresh_token || null,
@@ -232,19 +183,19 @@ export async function GET(request: NextRequest) {
               updated_at: new Date().toISOString()
             });
             
-          console.log(`✅ OAuth tokens saved successfully for provider: ${stateData.providerId}`);
+          console.log(`✅ OAuth tokens saved successfully for provider: ${providerIdFromState}`);
 
           // Mark provider connection as connected and clear any previous error
           try {
             await db.table('email_providers')
-              .where('id', stateData.providerId)
+              .where('id', providerIdFromState)
               .update({
                 status: 'connected',
                 updated_at: knex.fn.now(),
               });
-            console.log(`🔗 Provider ${stateData.providerId} marked as connected`);
+            console.log(`🔗 Provider ${providerIdFromState} marked as connected`);
           } catch (statusErr: any) {
-            console.warn(`⚠️ Failed to update provider connection status for ${stateData.providerId}: ${statusErr.message}`);
+            console.warn(`⚠️ Failed to update provider connection status for ${providerIdFromState}: ${statusErr.message}`);
           }
         } catch (dbError: any) {
           console.error(`❌ Failed to save OAuth tokens to database: ${dbError.message}`, dbError);
@@ -256,21 +207,21 @@ export async function GET(request: NextRequest) {
 
       // After saving tokens, try to finalize Gmail setup (Pub/Sub + Watch) for this provider
       // Run with the tenant from state to avoid cookie/header mismatch
-      if (stateData.providerId && stateData.tenant) {
+      if (providerIdFromState && stateData.tenant) {
         try {
           await runWithTenant(stateData.tenant, async () => {
             const { knex } = await createTenantKnex();
             const db = tenantDb(knex, stateData.tenant);
             const googleConfig = await db.table('google_email_provider_config')
               .select('project_id')
-              .where('email_provider_id', stateData.providerId)
+              .where('email_provider_id', providerIdFromState)
               .first();
 
             if (googleConfig?.project_id) {
-              console.log(`🔁 Finalizing Gmail provider after OAuth for provider ${stateData.providerId}`);
+              console.log(`🔁 Finalizing Gmail provider after OAuth for provider ${providerIdFromState}`);
               const gmailResult = await configureGmailProvider({
                 tenant: stateData.tenant,
-                providerId: stateData.providerId,
+                providerId: providerIdFromState,
                 projectId: googleConfig.project_id,
                 force: true
               });
@@ -289,18 +240,12 @@ export async function GET(request: NextRequest) {
         }
       }
 
-      // Return success with tokens
+      // Return success status only; tokens were persisted server-side above
       return respondWithPostMessage({
         type: 'oauth-callback',
         provider: 'google',
         success: true,
-        data: {
-          accessToken: access_token,
-          refreshToken: refresh_token || '',
-          expiresAt: expiresAt.toISOString(),
-          code,
-          state
-        }
+        providerId: providerIdFromState,
       });
     } catch (tokenError: any) {
       console.error('Failed to exchange authorization code:', tokenError.response?.data || tokenError.message);
@@ -316,13 +261,17 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Unexpected error in Google OAuth callback:', error);
     
-    const encoded = Buffer.from(JSON.stringify({
-      type: 'oauth-callback',
-      provider: 'google',
-      success: false,
-      error: 'unexpected_error',
-      errorDescription: 'Google authorization failed. Please try again.'
-    })).toString('base64');
-    return new NextResponse(`<!DOCTYPE html><html><head><meta charset="utf-8" /><title>Google OAuth Callback</title></head><body><script>(function(){try{var p=JSON.parse(atob('${encoded}'));(window.opener||window.parent).postMessage(p,'*')}catch(_){}try{window.close()}catch(_){}setTimeout(function(){if(!window.closed){document.body.innerHTML='<p>Authorization failed. You can close this window.</p>'}},100)})();</script></body></html>`, { status: 200, headers: { 'Content-Type': 'text/html' } });
+    return new NextResponse(
+      renderOpenerCallbackPage({
+        title: 'Google OAuth Callback',
+        message: {
+          provider: 'google',
+          success: false,
+          error: 'unexpected_error',
+          errorDescription: 'Google authorization failed. Please try again.',
+        },
+      }),
+      { status: 200, headers: { 'Content-Type': 'text/html' } }
+    );
   }
 }

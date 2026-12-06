@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { createSignedOAuthState } from '@alga-psa/shared/lib/oauth/signedOAuthState';
 import { buildEntraCallbackErrorKey } from '@ee/components/settings/integrations/entra/entraCallbackErrors';
 
 const axiosPostMock = vi.fn();
@@ -49,19 +50,42 @@ vi.mock('@/lib/db', () => ({
 
 const STATE_TENANT = 'tenant-34';
 
+const SIGNING_SECRET = 'test-signing-secret';
+const REDIRECT_URI = 'http://localhost:3000/api/auth/microsoft/entra/callback';
+const consumedOrStored = new Map<string, boolean>();
+const hasPermissionMock = vi.fn();
+
+vi.mock('@alga-psa/integrations/utils/oauth/oauthNonceStore', () => ({
+  getOAuthStateSigningSecret: async () => SIGNING_SECRET,
+  storeOAuthNonce: async (_ns: string, nonce: string) => {
+    consumedOrStored.set(nonce, true);
+  },
+  consumeOAuthNonce: async (_ns: string, nonce: string) => {
+    const ok = consumedOrStored.get(nonce) === true;
+    consumedOrStored.delete(nonce);
+    return ok;
+  },
+}));
+
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: hasPermissionMock }));
+vi.mock('@alga-psa/core/secrets', () => ({ getSecretProviderInstance: vi.fn(async () => ({})) }));
+vi.mock('@alga-psa/shared/services/entra/entraCallbackUrl', () => ({
+  resolveEntraCallbackUrl: vi.fn(async () => REDIRECT_URI),
+}));
+
+/** Issue a signed state exactly as initiateEntraDirectOAuth does. */
 function encodeState(overrides: Record<string, unknown> = {}): string {
-  const statePayload = {
+  const { token, payload } = createSignedOAuthState({
+    purpose: 'entra_direct',
     tenant: STATE_TENANT,
     userId: 'user-34',
-    nonce: 'nonce-34',
-    timestamp: Date.now(),
-    redirectUri: 'http://localhost:3000/api/auth/microsoft/entra/callback',
-    provider: 'microsoft',
-    integration: 'entra',
-    connectionType: 'direct',
+    clientId: 'client-id-1',
+    redirectUri: REDIRECT_URI,
+    secret: SIGNING_SECRET,
     ...overrides,
-  };
-  return Buffer.from(JSON.stringify(statePayload)).toString('base64');
+  });
+  consumedOrStored.set(payload.nonce, true);
+  return token;
 }
 
 function callbackRequest(state: string, code = 'code-34'): NextRequest {
@@ -110,6 +134,9 @@ describe('Entra OAuth callback validation', () => {
     runWithTenantMock.mockReset();
     getCurrentUserMock.mockReset();
     process.env.NEXTAUTH_URL = 'http://localhost:3000';
+    consumedOrStored.clear();
+    hasPermissionMock.mockReset();
+    hasPermissionMock.mockResolvedValue(true);
 
     getEntraDirectTokenSetMock.mockResolvedValue(null);
     clearEntraDirectTokenSetMock.mockResolvedValue(undefined);
@@ -146,7 +173,7 @@ describe('Entra OAuth callback validation', () => {
 
     const invalidStateResponse = await GET(
       new NextRequest(
-        'http://localhost:3000/api/auth/microsoft/entra/callback?code=abc123&state=not-base64'
+        'http://localhost:3000/api/auth/microsoft/entra/callback?code=abc123&state=not-a-signed-state'
       )
     );
     const invalidLocation = invalidStateResponse.headers.get('location');
@@ -323,6 +350,95 @@ describe('Entra OAuth callback validation', () => {
     expect(axiosPostMock).not.toHaveBeenCalled();
     expect(axiosGetMock).not.toHaveBeenCalled();
     expect(saveEntraDirectTokenSetMock).not.toHaveBeenCalled();
+  });
+
+  describe('T018: signed, single-use, initiator-bound state', () => {
+    async function callback(state: string) {
+      const { GET } = await import('@ee/app/api/auth/microsoft/entra/callback/route');
+      return GET(callbackRequest(state));
+    }
+
+    function expectNothingChanged() {
+      expect(axiosPostMock).not.toHaveBeenCalled();
+      expect(saveEntraDirectTokenSetMock).not.toHaveBeenCalled();
+      expect(runWithTenantMock).not.toHaveBeenCalled();
+      expect(clearEntraCippCredentialsMock).not.toHaveBeenCalled();
+    }
+
+    it('rejects a forged unsigned base64 state', async () => {
+      const forged = Buffer.from(
+        JSON.stringify({
+          tenant: STATE_TENANT, userId: 'attacker', nonce: 'n', timestamp: Date.now(),
+          redirectUri: REDIRECT_URI, provider: 'microsoft', integration: 'entra', connectionType: 'direct',
+        })
+      ).toString('base64');
+      const response = await callback(forged);
+      expect(response.headers.get('location')).toContain('error=invalid_state');
+      expectNothingChanged();
+    });
+
+    it('rejects a state signed with another key', async () => {
+      const state = encodeState({ secret: 'some-other-secret' });
+      const response = await callback(state);
+      expect(response.headers.get('location')).toContain('error=invalid_state');
+      expectNothingChanged();
+    });
+
+    it('rejects an expired state', async () => {
+      const state = encodeState({ ttlSeconds: -120 });
+      const response = await callback(state);
+      expect(response.headers.get('location')).toContain('error=invalid_state');
+      expectNothingChanged();
+    });
+
+    it('rejects a replayed state (nonce consumed once)', async () => {
+      const state = encodeState();
+      createTenantKnexMock.mockResolvedValue({ knex: knexDouble().knexMock });
+      runWithTenantMock.mockImplementation(async (_t: string, fn: () => Promise<unknown>) => fn());
+      axiosGetMock.mockResolvedValue({ data: { value: [{ tenantId: 'managed-1' }] } });
+      const first = await callback(state);
+      expect(first.headers.get('location')).toContain('entra_status=success');
+      axiosPostMock.mockClear();
+      const second = await callback(state);
+      expect(second.headers.get('location')).toContain('error=replayed_state');
+      expect(axiosPostMock).not.toHaveBeenCalled();
+    });
+
+    it('rejects a callback completed by a different session user than the initiator', async () => {
+      getCurrentUserMock.mockResolvedValue({ user_id: 'victim', tenant: STATE_TENANT });
+      const response = await callback(encodeState());
+      expect(response.headers.get('location')).toContain('error=user_mismatch');
+      expectNothingChanged();
+    });
+
+    it('rejects an initiator who lacks system_settings:update at callback time', async () => {
+      hasPermissionMock.mockResolvedValue(false);
+      const response = await callback(encodeState());
+      expect(response.headers.get('location')).toContain('error=forbidden');
+      expect(hasPermissionMock).toHaveBeenCalledWith(expect.anything(), 'system_settings', 'update');
+      expectNothingChanged();
+    });
+
+    it('rejects a state bound to a different redirect URI or client id', async () => {
+      const wrongRedirect = await callback(encodeState({ redirectUri: 'https://evil.example/cb' }));
+      expect(wrongRedirect.headers.get('location')).toContain('error=invalid_state');
+      const wrongClient = await callback(encodeState({ clientId: 'other-client' }));
+      expect(wrongClient.headers.get('location')).toContain('error=invalid_state');
+      expectNothingChanged();
+    });
+
+    it('records the verified session user as connection creator', async () => {
+      const { knexMock, insertMock } = knexDouble();
+      createTenantKnexMock.mockResolvedValue({ knex: knexMock });
+      runWithTenantMock.mockImplementation(async (_t: string, fn: () => Promise<unknown>) => fn());
+      axiosGetMock.mockResolvedValue({ data: { value: [{ tenantId: 'managed-1' }] } });
+      getCurrentUserMock.mockResolvedValue({ user_id: 'user-34', tenant: STATE_TENANT });
+      const response = await callback(encodeState());
+      expect(response.headers.get('location')).toContain('entra_status=success');
+      expect(insertMock).toHaveBeenCalledWith(
+        expect.objectContaining({ created_by: 'user-34', updated_by: 'user-34' })
+      );
+    });
   });
 
   describe('token-exchange failures', () => {

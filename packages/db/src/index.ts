@@ -124,6 +124,9 @@ export {
 // The role-set writes themselves, so the flag sync travels with every one of
 // them instead of being a line each writer has to remember.
 export { addUserRoles, removeUserRoles, setUserRoles } from './lib/userRoleWrites';
+export { revokeRememberDeviceTokens } from './lib/rememberDeviceRevocation';
+export { authorizeRoleAssignment, filterRolesVisibleToUser } from './lib/roleAssignmentPolicy';
+export type { RoleAssignmentDecision, RoleAssignmentSubject } from './lib/roleAssignmentPolicy';
 export type { UserRoleWriteRow } from './lib/userRoleWrites';
 export { checkClientPortalContactAvailability, assertClientPortalContactAvailable, lockClientPortalMutations } from './lib/clientPortalContactOwnership';
 

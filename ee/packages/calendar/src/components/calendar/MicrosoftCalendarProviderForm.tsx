@@ -5,7 +5,8 @@
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { isTrustedOpenerMessage } from '@alga-psa/shared/lib/oauth/openerMessaging';
+import React, { useState, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -117,16 +118,26 @@ export function MicrosoftCalendarProviderForm({
     loadProviderSetupStatus();
   }, []);
 
+  // The popup this form opened; only messages from it are trusted.
+  const popupRef = useRef<Window | null>(null);
+
   // Listen for OAuth callback messages
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'oauth-callback' && event.data?.provider === 'microsoft' && event.data?.resource === 'calendar') {
+      if (
+        isTrustedOpenerMessage(event, {
+          origin: window.location.origin,
+          popup: popupRef.current,
+          provider: 'microsoft',
+          resource: 'calendar',
+        })
+      ) {
         if (event.data.success) {
           setOAuthStatus('success');
           setOAuthError(null);
           setPendingAdminConsent(false);
-          if (event.data.data?.calendarProviderId) {
-            setCalendarProviderId(event.data.data.calendarProviderId);
+          if (event.data.providerId) {
+            setCalendarProviderId(event.data.providerId);
           }
           if (onSuccess) {
             onSuccess();
@@ -214,6 +225,7 @@ export function MicrosoftCalendarProviderForm({
         'width=600,height=700,scrollbars=yes,resizable=yes'
       );
 
+      popupRef.current = popup;
       if (!popup) {
         throw new Error(t('calendar.providers.common.oauth.popupBlocked', { defaultValue: 'Popup blocked. Please allow popups for this site.' }));
       }

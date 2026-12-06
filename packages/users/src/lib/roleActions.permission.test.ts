@@ -24,6 +24,9 @@ vi.mock('@alga-psa/db', () => ({
     table: (t: string) => conn(t),
   }),
   assertUserRoleFloor: (...args: any[]) => assertUserRoleFloorMock(...args),
+  // The shared policy has its own DB-backed suite (packages/db roleAssignmentPolicy.db.test.ts).
+  authorizeRoleAssignment: async () => ({ allowed: true }),
+  filterRolesVisibleToUser: async (_trx: any, _tenant: string, _userId: string, roles: any[]) => roles,
   isUserRoleFloorRejected: (result: any) => result?.ok === false,
   // Covered by packages/db clientPortalAdminFlag.test.ts and the policyActions wiring suite.
   syncContactClientAdminFlag: async () => undefined,
