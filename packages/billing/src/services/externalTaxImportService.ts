@@ -217,7 +217,14 @@ export class ExternalTaxImportService {
       const providerHasTaxType = fetchResult.invoice.charges.some(
         (charge) => typeof charge.taxCode === 'string' && charge.taxCode !== 'NONE'
       );
-      if (intendedTaxable.length > 0 && fetchResult.invoice.totalTax === 0 && !providerHasTaxType) {
+      // Scope the zero-tax guard to Xero: its delegated lines carry an explicit
+      // TaxType (NONE vs a real code), so "taxable but NONE" is unambiguous.
+      if (
+        mapping.integration_type === 'xero' &&
+        intendedTaxable.length > 0 &&
+        fetchResult.invoice.totalTax === 0 &&
+        !providerHasTaxType
+      ) {
         const message =
           `The accounting system returned no tax type or tax amount for ${intendedTaxable.length} ` +
           `taxable line(s) on invoice ${invoice.invoice_number ?? invoiceId}. ` +
