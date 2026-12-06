@@ -506,3 +506,29 @@ plan's wording had to be resolved one way or the other. Nothing here reopens a c
   probe that cannot answer shows the link, so a transport failure never hides a capability. Closing the
   module-wide gap — so that configuring a survey is one authority end to end — is a deliberate
   authorization change and belongs to its own card.
+- **A sync export took the whole app down (review finding).** `describeSurveyFormIssue` was exported
+  from `surveyFormActions.ts`, a `'use server'` module. Next compiles one Server Actions manifest for
+  the app and requires every export of such a module to be async, so the manifest failed to build and
+  the overlay — "Server Actions must be async functions" — replaced every MSP route the moment it
+  recompiled, not just the designer. The function has one caller in its own file and nothing outside
+  imports it, so it is simply no longer exported; the repo's own convention for a sync helper shared
+  by actions is a sibling module carrying no directive, which is what the comment now records.
+  `serverActionExports.contract.test.ts` reads every `'use server'` module under
+  `packages/surveys/src/actions` (seven today) and fails on any value export that is not an async
+  function or a wrapped one, so the whole-app failure mode cannot come back through this package.
+  Verified against the running card app: `/msp/surveys/settings`, `/msp/surveys` and `/msp/dashboard`
+  all return 200 with no overlay.
+- **A two-layout email previews the layout its sample row describes (review finding).** The new stock
+  body switches the rating row on `{{#if rating_compact}}`, and the template editor's preview showed
+  every `{{#if}}` branch while "Send test email" showed every branch it had sample data for. The
+  registry documents `rating_compact` as `false`, so both surfaces always rendered the *compact
+  ten-point* row — with the legend "1 = Terrible · 5 = Perfect" — against five-point sample data, on
+  the very screen this card set out to make reachable. A preview substitutes strings and cannot tell
+  `"false"` from any other word, but the registry types the variable, so
+  `previewConditionPredicate(templateName, sampleData?)` takes the else branch for a documented
+  boolean the sample row sets to false and otherwise keeps each surface's existing habit (the editor
+  shows every optional block; a test send only the blocks it can fill). Booleans only: a text
+  variable with an empty example still shows its block so the author can see the markup. Of the stock
+  templates, only the survey pair branches on such a flag today (`comment.isInternal` and
+  `recipient.isInternal` are documented `false` but no stock body branches on them). Real sends were
+  always correct — `surveyService` sets the flag from the pinned scale.

@@ -386,5 +386,23 @@
     ],
     "implemented": true,
     "description": "The template screen asks whether the designer would open before offering it: canDesignSurveyFormAction (packages/surveys/src/actions/surveyFormActions.ts — a question about the caller, reading no tenant data) reports whether the caller holds settings:update, and TemplateForm shows the 'Design form' link only then, a localized line naming who can otherwise, and a disabled control while the answer is in flight. The form actions keep their settings read/update checks — the S20 contract forbids a new action joining the pinned no-check list — so what is fixed is the unconditional offer that refused a non-Admin on a screen that no longer edits the question anywhere else. A probe that cannot answer shows the link, so a transport failure never hides a capability"
+  },
+  {
+    "id": "F042",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B10"
+    ],
+    "implemented": true,
+    "description": "Every value packages/surveys' 'use server' modules export is an async function: describeSurveyFormIssue (surveyFormActions.ts) is no longer exported, because Next builds one Server Actions manifest for the app and a single synchronous export failed it, replacing every MSP route with the 'Server Actions must be async functions' overlay rather than only the designer. Its one caller is collectIssues in the same file and nothing outside imported it"
+  },
+  {
+    "id": "F043",
+    "commitGroup": "email-rules-defects",
+    "prdRefs": [
+      "A4"
+    ],
+    "implemented": true,
+    "description": "The template editor's preview and 'Send test email' render the rating row that matches their sample row: previewConditionPredicate(templateName, sampleData?) (packages/notifications/src/lib/templateSampleData.ts, over getFalseSampleConditions in templateVariables/exampleData.ts) takes the else branch of a {{#if}} on a registry boolean documented as false, so {{#if rating_compact}} no longer previews the compact ten-point row and its '1 = Terrible' legend against five-point sample data. Booleans only, so a text variable with an empty example keeps showing its block; each surface keeps its own answer for everything else"
   }
 ]

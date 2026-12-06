@@ -250,5 +250,23 @@
     ],
     "implemented": true,
     "description": "packages/surveys/src/components/surveyTemplateDefects.test.tsx: with the permission the template screen links to the designer; without it the screen names who can change the form and offers no link; while the answer is in flight the control is disabled and is not a link; and a brand-new template never probes at all"
+  },
+  {
+    "id": "T027",
+    "commitGroup": "designer-response-page",
+    "featureIds": [
+      "F042"
+    ],
+    "implemented": true,
+    "description": "packages/surveys/src/actions/serverActionExports.contract.test.ts: every 'use server' module under src/actions (surveyFormActions.ts among them) exports only async or wrapped values, so a sync export cannot break the app-wide action manifest again"
+  },
+  {
+    "id": "T028",
+    "commitGroup": "email-rules-defects",
+    "featureIds": [
+      "F043"
+    ],
+    "implemented": true,
+    "description": "packages/notifications/src/components/settings/EmailTemplatePreview.test.ts: both survey stock templates preview the roomy labelled tile for their five-point sample row — the compact row's '1 = <low label>' legend appears on neither the editor surface nor the test-send surface — and EmailBrandingPanel.test.ts still pins the preview's per-URL memo deps"
   }
 ]
