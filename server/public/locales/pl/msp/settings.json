@@ -1500,6 +1500,7 @@
         "secondaryColor": "Kolor dodatkowy",
         "supportEmail": "E-mail wsparcia",
         "supportPhone": "Telefon wsparcia",
+        "supportContactDisplay": "Pokaż w portalu klienta",
         "heroGradient": "Gradient nagłówka pulpitu",
         "sidebarStyle": "Kolor panelu bocznego",
         "sidebarColor": "Własny kolor panelu bocznego",
@@ -1515,13 +1516,19 @@
         "companyLogoWideDark": "Opcjonalne. Używane, dopóki tło panelu bocznego jest ciemne. W razie braku używane jest szerokie logo.",
         "primaryColor": "Używany dla przycisków, linków i wyróżnień",
         "secondaryColor": "Używany dla akcentów i akcji dodatkowych",
-        "supportEmail": "Wyświetlany klientom w potwierdzeniach wizyt i innych wychodzących wiadomościach e-mail jako adres kontaktowy do uzyskania pomocy.",
-        "supportPhone": "Opcjonalnie. Wyświetlany obok e-maila wsparcia w wiadomościach wysyłanych do klientów.",
+        "supportEmail": "Używany w wychodzących wiadomościach e-mail, takich jak potwierdzenia wizyt, oraz wyświetlany w panelu „Potrzebujesz pomocy?” w portalu klienta, gdy zaznaczysz go obok. Jeśli pole pozostanie puste, portal użyje adresu e-mail lokalizacji własnej firmy.",
+        "supportPhone": "Opcjonalnie. Używany w wiadomościach wysyłanych do klientów oraz wyświetlany w panelu „Potrzebujesz pomocy?” w portalu klienta, gdy zaznaczysz go obok. Jeśli pole pozostanie puste, portal użyje numeru telefonu lokalizacji własnej firmy.",
+        "supportContactDisplay": "Wybierz, co panel „Potrzebujesz pomocy?” w portalu klienta pokazuje Twoim klientom. Dopóki nie wybierzesz żadnej pozycji, nic nie jest wyświetlane. Adres zawsze pochodzi z lokalizacji własnej firmy.",
         "heroGradient": "Steruje gradientem banera powitalnego na pulpicie klienta.",
         "sidebarStyle": "Nadaje panelowi bocznemu portalu klienta kolor główny lub dodatkowy.",
         "sidebarColor": "Dowolny kolor. Panel używa jego przyciemnionego odcienia, aby jasny tekst panelu bocznego pozostał czytelny.",
         "followTheme": "Gdy włączone, portal klienta używa motywu wybranego w Ustawienia → Wygląd. Gdy wyłączone, kolory poniżej go zastępują.",
         "followThemeActive": "Kolory poniżej pozostają zapisane, ale nie są stosowane, dopóki portal podąża za motywem organizacji."
+      },
+      "supportContactDisplay": {
+        "phone": "Telefon",
+        "email": "E-mail",
+        "address": "Adres"
       },
       "cropHelp": "Przeciągaj i powiększaj, aby wybrać część widoczną w panelu bocznym portalu i w każdej okrągłej ramce. Szerokie logo pozostaje bez zmian.",
       "cropHelpFromSquare": "Przeciągaj i powiększaj, aby wybrać część widoczną w panelu bocznym portalu i w każdej okrągłej ramce. Zmienia się tylko znak, więc możesz go później ponownie dostosować.",
@@ -1578,6 +1585,7 @@
       "navProjects": "Projekty",
       "navServiceRequests": "Zgłoszenia serwisowe",
       "navTickets": "Zgłoszenia",
+      "needHelp": "Potrzebujesz pomocy?",
       "serviceRequests": "Zgłoszenia serwisowe",
       "upcomingShort": "Nadchodzące",
       "upcomingVisits": "Nadchodzące wizyty",
@@ -2624,6 +2632,13 @@
         "loadJobs": "Nie udało się załadować zadań migracji w tle.",
         "loadJob": "Nie udało się załadować zadania migracji w tle.",
         "jobNotFound": "Nie znaleziono zadania migracji w tle.",
+        "cwFilesInvalid": "Wybierz wszystkie sześć niepustych plików CSV ConnectWise z udokumentowanymi nazwami.",
+        "cwFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko sześciu wymienionych nazw plików CSV ConnectWise.",
+        "mspFilesInvalid": "Wybierz osiem niepustych plików z oryginalnymi nazwami.",
+        "mspFeedMissing": "Brakujące źródła: {{files}}. Dodaj te pliki i ponownie wybierz pełny zestaw.",
+        "mspFeedDuplicate": "Powielone źródła: {{files}}. Wybierz tylko jeden plik na źródło, nawet przy różnych formatach.",
+        "mspFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko ośmiu wymienionych źródeł z oryginalnymi nazwami.",
+        "mspAccountInvalid": "Użyj od 1 do 80 liter, cyfr, kropek, podkreśleń lub łączników, zaczynając od litery lub cyfry.",
         "notAuthenticated": "Nie znaleziono uwierzytelnionego użytkownika.",
         "noTenant": "Nie znaleziono organizacji.",
         "configurationState": "Nie można zmienić konfiguracji, gdy zadanie ma stan „{{state}}”.",
@@ -2631,6 +2646,15 @@
         "cancelState": "Nie można anulować zadania w stanie „{{state}}”.",
         "cleanPreflightRequired": "Można uruchomić tylko zadanie z pomyślną kontrolą wstępną. Najpierw przeprowadź kontrolę.",
         "schedulingFailed": "Planowanie zadania migracji zakończyło się bez zwrócenia identyfikatora zadania."
+      },
+      "carried": {
+        "title": "Zachowana historia",
+        "description": "Liczby zweryfikowane na podstawie zapisanych rekordów tego importu, w tym rekordów użytych ponownie przy ponownym uruchomieniu importu. Wartości, których nie udało się zaimportować lub które odrzucono, nie są uwzględniane.",
+        "ticketCreatedAt": "Zgłoszenia z zachowaną pierwotną datą otwarcia",
+        "ticketClosedAt": "Zgłoszenia z zachowaną pierwotną datą zamknięcia",
+        "ticketSourceNumber": "Zgłoszenia z zachowanym numerem z systemu źródłowego",
+        "commentCreatedAt": "Komentarze z zachowaną pierwotną datą",
+        "commentAuthor": "Komentarze z zachowaną nazwą autora"
       },
       "preflight": {
         "title": "Kontrola wstępna",
@@ -2858,6 +2882,68 @@
         "inspectingRefresh": ". Ten widok odświeża się automatycznie.",
         "rejectedBody": "Ten pakiet został odrzucony podczas sprawdzania; nie przygotowano żadnych danych i nic nie zostanie z niego zaimportowane. Popraw pakiet w systemie źródłowym i prześlij nowy.",
         "rejectionDetails": "Szczegóły odrzucenia"
+      },
+      "connectWise": {
+        "instructions": "Wybierz razem wszystkie sześć eksportów CSV z ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Użyj udokumentowanych nagłówków kolumn. Daty i numery źródłowe zgłoszeń, daty komentarzy, odwołania do kontaktów oraz widoczność zostaną zachowane.",
+        "omissions": "Wpisy czasu, umowy, faktury, załączniki, dokumenty, tablice, technicy i reguły workflow nie są importowane. Przypisz statusy, priorytety i kategorie zgłoszeń podczas konfiguracji.",
+        "accountHelp": "Używaj tego klucza przy każdym eksporcie z tego samego konta ConnectWise, także po korektach. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
+      },
+      "mspManager": {
+        "source": "Źródło importu",
+        "generic": "Pakiet AMP lub standardowy plik CSV/XLSX",
+        "instructions": "Wybierz razem osiem plików MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses i Users. Zachowaj oryginalne nazwy z rozszerzeniami .csv, .xlsx lub .json. Daty, numery zgłoszeń, autorzy i widoczność komentarzy zostaną zachowane.",
+        "omissions": "Plik Users dostarcza tylko nazwy autorów; użytkownicy Alga nie są tworzeni. Wpisy czasu, załączniki, elementy bazy wiedzy (w tym dane logowania), pozycje usługowe, rachunki, faktury, projekty, kolejki i przypisania techników nie są importowane.",
+        "accountLabel": "Klucz konta źródłowego",
+        "accountHelp": "Używaj tego klucza przy każdym eksporcie z tego samego konta MSP Manager, także po korektach. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
+      },
+      "boardMapping": {
+        "selectBoard": "Wybierz tablicę, aby zobaczyć jej dozwolone statusy, priorytety i kategorie.",
+        "reset": "Zmieniono tablicę. Ponownie wybierz mapowania i wartości domyślne statusów, priorytetów i kategorii.",
+        "defaultStatusId": "Domyślny status zgłoszeń bez statusu źródłowego",
+        "defaultPriorityId": "Domyślny priorytet zgłoszeń bez priorytetu źródłowego",
+        "categories": "Mapowanie kategorii",
+        "categoryHint": "Opcjonalnie. Nazwy niezmapowanych kategorii źródłowych pozostają w atrybutach zgłoszenia.",
+        "defaultCategory": "Domyślna kategoria",
+        "category": "Kategoria",
+        "subcategory": "Podkategoria"
+      },
+      "messages": {
+        "BOARD_REQUIRED": "Wybierz tablicę docelową w tej organizacji.",
+        "BOARD_STATUS_INVALID": "Wybrany status jest nieprawidłowy dla tablicy docelowej. Wybierz go ponownie.",
+        "BOARD_PRIORITY_INVALID": "Wybrany priorytet jest nieprawidłowy dla tablicy docelowej. Wybierz go ponownie.",
+        "BOARD_CATEGORY_INVALID": "Wybrana kategoria jest nieprawidłowa dla tablicy docelowej. Wybierz ją ponownie.",
+        "BOARD_SUBCATEGORY_INVALID": "Podkategoria musi należeć do wybranej kategorii na tablicy docelowej.",
+        "TICKET_SOURCE_DATES_UNUSABLE": "Nie można zachować źródłowych dat zgłoszenia: muszą być poprawne, nie mogą przypadać w przyszłości, data zamknięcia nie może być wcześniejsza niż data otwarcia, a obie daty muszą być zgodne ze zmapowanym statusem otwartym lub zamkniętym. Zamiast nich zostanie użyta bieżąca data i godzina.",
+        "COMMENT_SOURCE_DATE_UNUSABLE": "Nie można zachować źródłowej daty komentarza: musi być poprawna, nie może przypadać w przyszłości ani być wcześniejsza niż data otwarcia zgłoszenia przyjęta podczas importu. Zamiast niej zostanie użyta bieżąca data i godzina.",
+        "CONTACT_LOCATION_NOT_APPLIED": "Lokalizacja kontaktu {{locationId}} nie została zaimportowana. Kontakt zaimportowano bez niej.",
+        "SOURCE_NUMBER_CONFLICT": "Numer zgłoszenia źródłowego koliduje z istniejącym powiązaniem. Zgłoszenie zostało zaimportowane bez tego numeru.",
+        "PRODUCT_SKU_MATCHED": "Dopasowano istniejący produkt „{{productName}}” na podstawie SKU {{sku}}; nie został zmieniony.",
+        "MIGRATION_DIRECT_DATABASE_REQUIRED": "Zastosowanie migracji wymaga bezpośredniego połączenia z PostgreSQL. Poproś administratora, aby ustawił DB_HOST_ADMIN i DB_PORT_ADMIN na PostgreSQL, a nie na PgBouncer.",
+        "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Kontakt źródłowy nie został zaimportowany. Komentarz zachowuje nazwę autora ze źródła jako tekst.",
+        "COMMENT_AUTHOR_UNAVAILABLE": "Kontakt źródłowy nie został zaimportowany, a źródło nie zawiera nazwy autora. Komentarz nie ma przypisanego autora."
+      },
+      "sourceHistory": {
+        "title": "Historia w pakiecie źródłowym",
+        "description": "Liczby rekordów w pakiecie źródłowym przed importem. Nieprawidłowe daty lub kolidujące numery mogą nie zostać zachowane; sprawdź ostrzeżenia i wyniki.",
+        "ticketCreatedAt": "Zgłoszenia z datą otwarcia",
+        "ticketClosedAt": "Zgłoszenia z datą zamknięcia",
+        "ticketSourceNumber": "Zgłoszenia z numerem źródłowym",
+        "commentCreatedAt": "Komentarze z datą",
+        "commentAuthor": "Komentarze z danymi autora"
+      },
+      "conversion": {
+        "row": "Wiersz {{row}}",
+        "invalidValue": "Nieprawidłowa wartość w kolumnie {{column}}; wartość została pominięta.",
+        "emptyRichText": "Tekst sformatowany nie zawiera czytelnej treści i został pominięty.",
+        "richText": "Tekst sformatowany przekonwertowano na zwykły tekst. Formatowanie i obrazy osadzone nie są przenoszone.",
+        "noUsers": "Brak eksportu Users. Jako dane autora każdej notatki używana jest nazwa lub adres nadawcy.",
+        "emptyRow": "Pusty wiersz został pominięty.",
+        "missingRequired": "Brak wymaganych pól: {{columns}}. Wiersz został pominięty.",
+        "duplicate": "Powtórzony identyfikator rekordu źródłowego został pominięty.",
+        "unmapped": "Kolumnę {{column}} zachowano jako wartość pola niestandardowego.",
+        "unresolved": "Odwołanie {{column}} nie odpowiada żadnemu wyeksportowanemu rekordowi. Popraw je przed importem.",
+        "rowIds": "Liczba wierszy bez identyfikatorów źródłowych: {{count}}. Użyto numerów wierszy; nie zmieniaj eksportu.",
+        "tooLarge": "Wartość przekroczyła dozwolony rozmiar i została pominięta."
       },
       "entities": {
         "organizations": "Organizacje",

@@ -65,6 +65,12 @@ export interface RunConversionOptions {
   producerName: string;
   producerVersion: string;
   inputs: EntityRowsInput[];
+  /**
+   * Diagnostics the caller produced before the mapping engine ran (a missing
+   * optional feed, a normalization note). They join the engine's own in the
+   * package's `package_diagnostics` table and in the returned result.
+   */
+  extraDiagnostics?: CsvConversionDiagnostic[];
 }
 
 const PRODUCER_NAME = 'alga-csv-adapter';
@@ -144,7 +150,9 @@ export async function runConversion(options: RunConversionOptions): Promise<CsvC
   requireNonEmpty(options.producerName, 'producerName');
   requireNonEmpty(options.producerVersion, 'producerVersion');
 
-  const diagnostics: CsvConversionDiagnostic[] = [];
+  // The caller's array, not a copy: a connector's value transform runs during
+  // buildEntityRows and appends to the array it was given.
+  const diagnostics: CsvConversionDiagnostic[] = options.extraDiagnostics ?? [];
   const { entityRows, customFieldValues, rowCounts } = buildEntityRows(options.inputs, options.namespace, diagnostics);
 
   const rows = {

@@ -3982,6 +3982,8 @@
             "package": "Genere el paquete de la aplicación de Teams antes de ejecutar la validación de extremo a extremo.",
             "baseUrl": "Vuelva a generar el paquete de Teams con una URL base accesible.",
             "botEnv": "Configure TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID y TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Seleccione un perfil de Microsoft con ID de cliente, ID de directorio (inquilino) y secreto de cliente para Teams en Configuración -> Integraciones -> Microsoft.",
+            "botProfileManifest": "Vuelva a generar el paquete de la aplicación de Teams para que su ID de bot coincida con el perfil de Microsoft seleccionado para Teams.",
             "userLinkage": "Vincule su cuenta de Microsoft en la configuración de su perfil.",
             "conversationReference": "Abra el bot de AlgaPSA en Teams y envíele primero cualquier mensaje, luego vuelva a intentarlo.",
             "deliveryFailure": "Revise el error de entrega de Teams más reciente y vuelva a intentarlo después de corregir la causa."
@@ -4011,7 +4013,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Ejecute el diagnóstico a continuación para obtener más detalles.",
-          "message": "El bot de Teams no puede responder: las credenciales del conector del bot (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) no están configuradas en el servidor."
+          "message": "El bot de Teams no puede responder: las credenciales del conector del bot (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) no están configuradas en el servidor.",
+          "profileMessage": "El bot de Teams no puede responder: el perfil de Microsoft seleccionado para Teams no proporciona credenciales del bot. Seleccione un perfil con ID de cliente, ID de directorio (inquilino) y secreto de cliente."
         },
         "wizard": {
           "title": "Configuración guiada de Teams",

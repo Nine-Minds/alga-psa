@@ -46,7 +46,11 @@
     "goToDashboard": "Przejdź do panelu",
     "logoAlt": "Logo portalu klienta",
     "expandSidebar": "Rozwiń pasek boczny",
-    "collapseSidebar": "Zwiń pasek boczny"
+    "collapseSidebar": "Zwiń pasek boczny",
+    "needHelp": {
+      "title": "Potrzebujesz pomocy?",
+      "trigger": "Pokaż kontakt do wsparcia"
+    }
   },
   "devices": {
     "pageTitle": "Moje urządzenia",

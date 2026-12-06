@@ -73,4 +73,11 @@ describe('preflightMigrationJob failure recovery', () => {
     await expect(preflightMigrationJob('job-1')).resolves.toMatchObject({ state: 'ready' });
     expect(mocks.preflight).toHaveBeenCalledOnce();
   });
+  it('allows a failed dispatch to be preflighted again with its saved configuration', async () => {
+    mocks.first.mockResolvedValue({ migration_job_id: 'job-1', state: 'failed', updated_at: new Date() });
+    mocks.preflight.mockResolvedValue({ state: 'ready', issues: [], plan: [], preflightedAt: 'now' });
+    await expect(preflightMigrationJob('job-1')).resolves.toMatchObject({ state: 'ready' });
+    expect(mocks.preflight).toHaveBeenCalledWith('job-1');
+  });
+
 });

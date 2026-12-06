@@ -16,18 +16,30 @@ Plane 1: Microsoft Graph (per tenant)
   (client ID, directory/tenant ID, client secret; selected in Teams settings)
   Used for: meetings, recordings/transcripts, activity-feed notifications
 
-Plane 2: Bot Framework (global, per deployment)
+Plane 2: Bot Framework
   Teams ----activity + JWT-------> <base-url>/api/teams/bot/messages
-  AlgaPSA --client_credentials--> login.microsoftonline.com/<TEAMS_BOT_APP_TENANT_ID>
+  AlgaPSA --client_credentials--> login.microsoftonline.com/<bot directory ID>
            --bot token-----------> Bot Framework serviceUrl (replies, proactive messages)
-  Credentials: TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID, TEAMS_BOT_APP_PASSWORD
-  (environment variables on the AlgaPSA server)
+  Credentials: either the TEAMS_BOT_APP_* environment variables (hosted)
+  or the tenant's Teams-selected Microsoft profile (appliance)
   Used for: bot commands, message extension, quick actions, bot DM notifications
 ```
 
-Every inbound Teams request (bot messages, message-extension queries, quick actions) carries a Bot Framework JWT. AlgaPSA verifies the token against `TEAMS_BOT_APP_ID` as the audience and rejects the request otherwise. When the `TEAMS_BOT_APP_*` variables are unset, AlgaPSA rejects all inbound Teams traffic with `403`. There is no unauthenticated fallback.
+### Where the bot credentials come from
 
-The generated Teams app manifest registers the bot under the tenant's Microsoft profile client ID. Teams addresses all activities to that manifest bot ID. This is why the manifest bot ID and `TEAMS_BOT_APP_ID` must be the same app registration; see [step 3](#3-register-the-azure-bot-and-set-bot-credentials).
+There is one resolution order, everywhere. `TEAMS_BOT_APP_ID`, `TEAMS_BOT_APP_TENANT_ID` and `TEAMS_BOT_APP_PASSWORD` win whenever all three are set. With them unset, the deployment decides:
+
+| Deployment | Bot credentials |
+|---|---|
+| Hosted cloud | The three environment variables, set by the hosting operator. Nothing else; a missing variable fails closed rather than switching identities. |
+| Appliance (`DEPLOYMENT_PROFILE=appliance`) | The Microsoft profile selected for Teams in `Settings -> Integrations -> Microsoft Teams` — its client ID, directory (tenant) ID and client secret. No environment variables, ConfigMap edits or restarts, and the configuration survives app updates. |
+| Compose / chart EE development stack | The three environment variables. |
+
+One or two of the three variables counts as none of them; AlgaPSA logs the misconfiguration and never mixes a variable with a profile value.
+
+Every inbound Teams request (bot messages, message-extension queries, quick actions) carries a Bot Framework JWT. AlgaPSA verifies the token's signature and issuer against Microsoft's keys and its audience against the resolved bot app ID, and rejects the request otherwise. When no credentials resolve, AlgaPSA rejects all inbound Teams traffic with `403`. There is no unauthenticated fallback.
+
+The generated Teams app manifest registers the bot under the tenant's Microsoft profile client ID, and Teams addresses all activities to that manifest bot ID. In profile mode the runtime bot ID is that same value, taken from the profile selected for Teams — but the manifest records the client ID that was current when the package was generated, so editing the profile's Client ID (or repointing it at another app registration) afterwards leaves the package stale. Regenerate the Teams app package after any such change; diagnostics' `Manifest bot id matches runtime credentials` step compares the two and the settings page warns about a stale manifest. In environment-variable mode the manifest bot ID and `TEAMS_BOT_APP_ID` have to be the same app registration; see [step 3](#3-register-the-azure-bot-and-set-bot-credentials).
 
 ## Prerequisites
 
@@ -89,13 +101,14 @@ App-only calendar and meeting access must also be scoped and allowed on the Micr
 >
 > 1. The **manifest bot ID** in the generated Teams app package. AlgaPSA sets it to the selected Microsoft profile's client ID.
 > 2. The **Microsoft App ID** of the Azure Bot resource.
-> 3. The **`TEAMS_BOT_APP_ID`** environment variable on the AlgaPSA server.
+> 3. The **runtime bot app ID** — the `TEAMS_BOT_APP_ID` environment variable, or, on the appliance with no such variable, the selected Microsoft profile's client ID.
 >
-> Teams addresses activities to the manifest bot ID and presents tokens issued for it. AlgaPSA only accepts inbound tokens whose audience equals `TEAMS_BOT_APP_ID`, and signs outbound replies as `TEAMS_BOT_APP_ID`. If the values differ, every inbound request is rejected with `401` and the bot never replies. The `bot_id_consistency` diagnostics step ([step 7](#7-verify)) detects this mismatch.
+> Teams addresses activities to the manifest bot ID and presents tokens issued for it. AlgaPSA only accepts inbound tokens whose audience equals the runtime bot app ID, and signs outbound replies as that app. If the values differ, every inbound request is rejected with `401` and the bot never replies. The `bot_id_consistency` diagnostics step ([step 7](#7-verify)) detects this mismatch.
 
-The two supported ways to satisfy this:
+The three supported ways to satisfy this:
 
-- **Self-hosted / single tenant.** Use the app registration from [step 1](#1-create-the-entra-app-registration) for everything: the tenant's Microsoft profile, the Azure Bot, and the `TEAMS_BOT_APP_*` variables. One registration carries both the Graph permissions and the bot identity.
+- **Appliance.** Use the app registration from [step 1](#1-create-the-entra-app-registration) for the tenant's Microsoft profile and the Azure Bot. The runtime reads its bot credentials from that same profile, so items 1 and 3 are one value by construction and there are no environment variables to keep in step. Skip "Set the environment variables" below.
+- **Self-hosted / single tenant with the variables.** Use the app registration from [step 1](#1-create-the-entra-app-registration) for everything: the tenant's Microsoft profile, the Azure Bot, and the `TEAMS_BOT_APP_*` variables. One registration carries both the Graph permissions and the bot identity.
 - **Hosted / multiple tenants on one deployment.** The `TEAMS_BOT_APP_*` variables are global to the deployment, so all tenants share one bot app registration owned by the hosting operator. Register it as a multi-tenant application. Every tenant's Teams-selected Microsoft profile must use that shared application (client) ID, with the profile's directory (tenant) ID set to the customer's own Entra tenant and admin consent granted there. A tenant whose selected profile has any other client ID generates a manifest addressed to a bot this deployment will never answer.
 
 ### Create the Azure Bot resource
@@ -112,7 +125,9 @@ The message extension and quick actions authenticate through this same bot regis
 
 ### Set the environment variables
 
-Set these in the AlgaPSA server environment and restart:
+**Appliance: skip this section.** The bot credentials come from the Microsoft profile you select in [step 4](#4-configure-and-activate-teams-in-algapsa), which is the same app registration this step would name. The appliance has no supported way to set these variables, and setting them by hand in the Helm values ConfigMap does not survive an app update.
+
+On a hosted or Compose deployment, set these in the AlgaPSA server environment and restart:
 
 ```bash
 TEAMS_BOT_APP_ID=<app registration client ID>
@@ -120,7 +135,7 @@ TEAMS_BOT_APP_TENANT_ID=<directory (tenant) ID that owns the app registration>
 TEAMS_BOT_APP_PASSWORD=<a client secret of that app registration>
 ```
 
-All three are required. With any of them missing, AlgaPSA fails closed: inbound Teams requests get `403`, and outbound bot sends are skipped with reason `teams_bot_credentials_not_configured`.
+All three are required: one or two of them counts as none. With no credentials from either source, AlgaPSA fails closed: inbound Teams requests get `403`, and outbound bot sends are skipped with reason `teams_bot_credentials_not_configured`.
 
 ## 4. Configure and activate Teams in AlgaPSA
 
@@ -177,8 +192,8 @@ In `Settings -> Integrations -> Microsoft Teams`, click `Run diagnostics`. The r
 | `microsoft_profile` | The selected profile exists, is not archived, and has credentials |
 | `recording_permissions` | An organizer is configured with a resolved object ID; lists the required recording permissions |
 | `package_metadata` | The app package was generated with a resolvable base URL |
-| `bot_connector` | `TEAMS_BOT_APP_*` variables are configured |
-| `bot_id_consistency` | The generated manifest bot ID equals `TEAMS_BOT_APP_ID` |
+| `bot_connector` | Bot credentials resolve, and from which source (`environment` or `Microsoft profile`) |
+| `bot_id_consistency` | The generated manifest bot ID equals the runtime bot app ID; in profile mode a mismatch means the package predates a change to the profile's client ID and must be regenerated |
 | `artifact_subscriptions` | Recording/transcript subscriptions exist and are not expired or about to expire |
 | `webhook_reachability` | The recordings webhook URL resolves and answers an HTTPS probe |
 | `user_linkage` | The current admin has a linked Microsoft account |
@@ -198,9 +213,9 @@ The result records a delivery row you can inspect in the delivery log in the Tea
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| Bot never replies to anything; server logs show `403` with `bot_connector_not_configured` | `TEAMS_BOT_APP_*` variables are unset. AlgaPSA rejects all inbound Teams traffic when bot credentials are missing | Set all three variables ([step 3](#3-register-the-azure-bot-and-set-bot-credentials)) and restart. Confirm with the `bot_connector` diagnostics step |
-| Bot never replies; server logs show `401` rejections on `/api/teams/bot/messages` | The manifest bot ID (selected profile client ID) differs from `TEAMS_BOT_APP_ID`, so inbound token audiences fail verification. Or the Azure Bot's Microsoft App ID is a third, different app | Run diagnostics; `bot_id_consistency` names both IDs. Make the profile client ID, Azure Bot Microsoft App ID, and `TEAMS_BOT_APP_ID` the same app registration, then regenerate and re-upload the package if the manifest side changed |
-| Bot receives commands but replies fail; logs show `Failed to acquire Bot Framework token` | Wrong `TEAMS_BOT_APP_PASSWORD` or `TEAMS_BOT_APP_TENANT_ID`, or the client secret expired | Issue a new client secret on the bot app registration and update the environment |
+| Bot never replies to anything; server logs show `403` with `bot_connector_not_configured` | No bot credentials resolve. AlgaPSA rejects all inbound Teams traffic when bot credentials are missing | Hosted/Compose: set all three variables ([step 3](#3-register-the-azure-bot-and-set-bot-credentials)) and restart. Appliance: select a Microsoft profile with a client ID, directory ID and client secret for Teams. Confirm with the `bot_connector` diagnostics step |
+| Bot never replies; server logs show `401` rejections on `/api/teams/bot/messages` | The manifest bot ID (selected profile client ID) differs from the runtime bot app ID, so inbound token audiences fail verification. Or the Azure Bot's Microsoft App ID is a third, different app | Run diagnostics; `bot_id_consistency` names both IDs. Make the profile client ID, Azure Bot Microsoft App ID, and `TEAMS_BOT_APP_ID` the same app registration, then regenerate and re-upload the package if the manifest side changed |
+| Bot receives commands but replies fail; logs show `Failed to acquire Bot Framework token` | The bot client secret expired or the directory ID is wrong | Issue a new client secret on the bot app registration, then update `TEAMS_BOT_APP_PASSWORD` (hosted/Compose) or the Microsoft profile's client secret (appliance). A profile secret takes effect without restarting anything |
 | Test message skipped with `missing_conversation_reference` | The admin has never messaged the bot, so there is no conversation to post into | Open the AlgaPSA bot in Teams, send it any message, retry |
 | Test message skipped with `missing_user_linkage`; deliveries show `user_not_mapped` | The recipient has not signed in to AlgaPSA with Microsoft, so no account mapping exists | Have the user sign in with Microsoft (MSP portal SSO or the Teams tab sign-in) |
 | Approval succeeds but the appointment has no Teams join link | Graph meeting creation failed or was skipped; the approval itself does not fail. Common causes: missing organizer UPN, missing `Calendars.ReadWrite` consent, missing access policies | Check `Settings -> Integrations -> Microsoft Teams` for the organizer, re-check [step 2](#2-grant-graph-application-permissions) and the [meetings runbook](teams-meetings-setup.md); server logs carry `[TeamsMeetings]` entries with the Graph error. Use the retry action on the approved request to generate the meeting again |

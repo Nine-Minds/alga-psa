@@ -1863,6 +1863,7 @@
       "boardInactive": "Tablica docelowa jest nieaktywna. Wybierz aktywną tablicę."
     },
     "bundle": {
+      "ambiguousNumber": "Więcej niż jedno zgłoszenie pasuje do tego numeru. Wybierz zgłoszenie z podpowiedzi.",
       "masterAlreadyBundleMaster": "Zgłoszenie {{tickets}} jest już zgłoszeniem nadrzędnym pakietu i nie może zostać dodane jako zgłoszenie podrzędne. Najpierw rozwiąż pakiet albo użyj go jako zgłoszenia nadrzędnego.",
       "masterAlreadyBundleMasters": "Zgłoszenia {{tickets}} są już zgłoszeniami nadrzędnymi pakietów i nie mogą zostać dodane jako zgłoszenia podrzędne. Najpierw rozwiąż pakiety albo użyj jednego z nich jako zgłoszenia nadrzędnego.",
       "selectChild": "Wybierz co najmniej jedno zgłoszenie podrzędne inne niż nadrzędne.",
@@ -2593,6 +2594,7 @@
       "externalId": "Identyfikator zewnętrzny",
       "externalIdPlaceholder": "np. 42 lub 1234567890",
       "realm": "Obszar",
+      "sourceSystem": "System źródłowy",
       "url": "URL",
       "urlOptional": "Opcjonalne zastąpienie",
       "urlRequired": "https://...",
@@ -2634,7 +2636,8 @@
       "internal": "Tylko wewnętrznie",
       "shared": "Widoczny w portalu klienta",
       "help": "Klienci z dostępem do tego zgłoszenia mogą zobaczyć ten link. Udostępnienie linku nie przyznaje dostępu do systemu zewnętrznego."
-    }
+    },
+    "previousPsa": "Poprzedni PSA"
   },
   "smartSearch": {
     "run": "Inteligentne wyszukiwanie",

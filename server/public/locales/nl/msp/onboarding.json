@@ -921,7 +921,7 @@
     "supportEmail": {
       "label": "Support-e-mail",
       "placeholder": "support@jouwitbedrijf.nl",
-      "help": "Opgeslagen als uw supportadres — zichtbaar voor klanten in het portaal en gebruikt in afspraak-e-mails. Koppel later via Instellingen > E-mail een mailbox om inkomende e-mail automatisch in tickets om te zetten."
+      "help": "Opgeslagen als uw supportadres — gebruikt in afspraak-e-mails en getoond in het paneel ‘Hulp nodig?’ van het klantenportaal zodra u dit selecteert bij Instellingen > Klantenportaal > Huisstijl. Koppel later via Instellingen > E-mail een mailbox om inkomende e-mail automatisch in tickets om te zetten."
     },
     "finalRequirement": {
       "label": "Verplicht:",

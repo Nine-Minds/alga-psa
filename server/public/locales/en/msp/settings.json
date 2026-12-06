@@ -1492,6 +1492,7 @@
         "secondaryColor": "Secondary Color",
         "supportEmail": "Support Email",
         "supportPhone": "Support Phone",
+        "supportContactDisplay": "Show in the client portal",
         "heroGradient": "Dashboard hero gradient",
         "sidebarStyle": "Side panel color",
         "sidebarColor": "Custom side panel color",
@@ -1507,13 +1508,19 @@
         "companyLogoWideDark": "Optional. Used while the side panel background is dark. Falls back to the wide logo.",
         "primaryColor": "Used for buttons, links, and highlights",
         "secondaryColor": "Used for accents and secondary actions",
-        "supportEmail": "Shown to clients in appointment confirmations and other outbound emails as the address to contact for help.",
-        "supportPhone": "Optional. Shown alongside the support email in client-facing emails.",
+        "supportEmail": "Used in outbound emails such as appointment confirmations, and shown in the client portal’s Need help? panel once you select it alongside. Left empty, the portal falls back to the email on your own company’s location.",
+        "supportPhone": "Optional. Used in client-facing emails, and shown in the client portal’s Need help? panel once you select it alongside. Left empty, the portal falls back to the phone on your own company’s location.",
+        "supportContactDisplay": "Pick what the client portal’s Need help? panel shows your clients. Nothing is shown until you select a line. The address always comes from your own company’s location.",
         "heroGradient": "Controls the welcome banner gradient on the client dashboard.",
         "sidebarStyle": "Tints the client portal side panel with your primary or secondary color.",
         "sidebarColor": "Any color you like. The panel uses a darkened shade of it so the light side panel text stays readable.",
         "followTheme": "When on, the client portal uses the theme chosen under Settings → Appearance. When off, the colors below override it.",
         "followThemeActive": "The colors below are kept but not applied while the portal follows the organization theme."
+      },
+      "supportContactDisplay": {
+        "phone": "Phone",
+        "email": "Email",
+        "address": "Address"
       },
       "cropHelp": "Drag and zoom to choose the part shown in the portal side panel and every circular frame. Your wide logo is not changed.",
       "cropHelpFromSquare": "Drag and zoom to choose the part shown in the portal side panel and every circular frame. Only the mark is changed, so you can adjust it again later.",
@@ -1570,6 +1577,7 @@
       "navProjects": "Projects",
       "navServiceRequests": "Service Requests",
       "navTickets": "Tickets",
+      "needHelp": "Need help?",
       "serviceRequests": "Service requests",
       "upcomingShort": "Upcoming",
       "upcomingVisits": "Upcoming visits",
@@ -2616,6 +2624,13 @@
         "loadJobs": "Failed to load migration jobs.",
         "loadJob": "Failed to load the migration job.",
         "jobNotFound": "Migration job not found.",
+        "cwFilesInvalid": "Select all six non-empty ConnectWise CSV files with their documented filenames.",
+        "cwFeedUnknown": "Unrecognized files: {{files}}. Use only the six listed ConnectWise CSV filenames.",
+        "mspFilesInvalid": "Select the eight non-empty feed files with their original filenames.",
+        "mspFeedMissing": "Missing feeds: {{files}}. Add these files and select the complete set again.",
+        "mspFeedDuplicate": "Duplicate feeds: {{files}}. Select only one file per feed, even when formats differ.",
+        "mspFeedUnknown": "Unrecognized files: {{files}}. Use only the eight listed feeds with their original filenames.",
+        "mspAccountInvalid": "Use 1–80 letters, digits, dots, underscores or hyphens, starting with a letter or digit.",
         "notAuthenticated": "No authenticated user found.",
         "noTenant": "No tenant found.",
         "configurationState": "Configuration cannot change while the job is {{state}}.",
@@ -2623,6 +2638,15 @@
         "cancelState": "A job in state {{state}} cannot be cancelled.",
         "cleanPreflightRequired": "Only a job with a clean preflight can run. Preflight it first.",
         "schedulingFailed": "Migration job scheduling completed without returning a job id."
+      },
+      "carried": {
+        "title": "History retained",
+        "description": "Counts verified against saved records for this import, including records reused on a re-run. Failed or discarded values are excluded.",
+        "ticketCreatedAt": "Tickets keeping their original open date",
+        "ticketClosedAt": "Tickets keeping their original close date",
+        "ticketSourceNumber": "Tickets keeping the source system number",
+        "commentCreatedAt": "Comments keeping their original date",
+        "commentAuthor": "Comments keeping a named author"
       },
       "preflight": {
         "title": "Preflight",
@@ -2846,6 +2870,68 @@
         "inspectingRefresh": ". This view refreshes automatically.",
         "rejectedBody": "This package was rejected during inspection; nothing was staged and nothing will be imported from it. Fix the package in the source system and upload a new one.",
         "rejectionDetails": "Rejection details"
+      },
+      "connectWise": {
+        "instructions": "Select all six ConnectWise CSV exports together: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use the documented column headers. Ticket dates, source numbers, comment dates, contact references and visibility are preserved.",
+        "omissions": "Time entries, agreements, invoices, attachments, documents, boards, technicians and workflow rules are not imported. Map ticket statuses, priorities and categories during Configure.",
+        "accountHelp": "Reuse this key for every export from the same ConnectWise account, including corrected exports. Use a different key only for a different account. Already imported records are skipped, not updated."
+      },
+      "mspManager": {
+        "source": "Import source",
+        "generic": "AMP package or generic CSV/XLSX",
+        "instructions": "Select all eight MSP Manager feed files together: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses and Users. Use their original names with .csv, .xlsx or .json extensions. Dates, ticket numbers, comment authors and visibility are preserved.",
+        "omissions": "Users supplies author names only; no Alga users are created. Time entries, attachments, knowledge base items (including credentials), service items, bills, invoices, projects, queues and technician assignments are not imported.",
+        "accountLabel": "Source account key",
+        "accountHelp": "Reuse this key for every export from the same MSP Manager account, including corrected exports. Use a different key only for a different account. Already imported records are skipped, not updated."
+      },
+      "boardMapping": {
+        "selectBoard": "Select a board to see its valid statuses, priorities and categories.",
+        "reset": "Board changed. Select the status, priority and category mappings and defaults again.",
+        "defaultStatusId": "Default status for tickets without a source status",
+        "defaultPriorityId": "Default priority for tickets without a source priority",
+        "categories": "Category mapping",
+        "categoryHint": "Optional. Unmapped source category names remain in the ticket attributes.",
+        "defaultCategory": "Default category",
+        "category": "Category",
+        "subcategory": "Subcategory"
+      },
+      "messages": {
+        "BOARD_REQUIRED": "Select a destination board in this tenant.",
+        "BOARD_STATUS_INVALID": "The selected status is not valid for the destination board. Select it again.",
+        "BOARD_PRIORITY_INVALID": "The selected priority is not valid for the destination board. Select it again.",
+        "BOARD_CATEGORY_INVALID": "The selected category is not valid for the destination board. Select it again.",
+        "BOARD_SUBCATEGORY_INVALID": "The selected subcategory must belong to the selected category on the destination board.",
+        "TICKET_SOURCE_DATES_UNUSABLE": "Source ticket dates cannot be retained: they must be valid, not in the future, ordered from opening to closure, and consistent with the mapped open or closed status. The import uses the current time instead.",
+        "COMMENT_SOURCE_DATE_UNUSABLE": "The source comment date cannot be retained: it must be valid, not in the future, and on or after the effective ticket opening date. The import uses the current time instead.",
+        "CONTACT_LOCATION_NOT_APPLIED": "Contact location {{locationId}} was not imported. The contact was imported without it.",
+        "SOURCE_NUMBER_CONFLICT": "The source ticket number conflicts with an existing link. The ticket was imported without that number.",
+        "PRODUCT_SKU_MATCHED": "Matched the existing product \"{{productName}}\" by SKU {{sku}}; it was left unchanged.",
+        "MIGRATION_DIRECT_DATABASE_REQUIRED": "Migration apply requires a direct PostgreSQL connection. Ask your administrator to configure DB_HOST_ADMIN and DB_PORT_ADMIN for PostgreSQL, not PgBouncer.",
+        "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "The source contact was not imported. The comment keeps the source author name as text.",
+        "COMMENT_AUTHOR_UNAVAILABLE": "The source contact was not imported and no source author name was provided. The comment has no author attribution."
+      },
+      "sourceHistory": {
+        "title": "History in the source package",
+        "description": "Source-package counts before applying. Invalid dates or conflicting numbers may not be retained; review the warnings and results.",
+        "ticketCreatedAt": "Tickets with an opening date",
+        "ticketClosedAt": "Tickets with a closing date",
+        "ticketSourceNumber": "Tickets with a source number",
+        "commentCreatedAt": "Comments with a date",
+        "commentAuthor": "Comments with author information"
+      },
+      "conversion": {
+        "row": "Row {{row}}",
+        "invalidValue": "Invalid value in {{column}}; the value was omitted.",
+        "emptyRichText": "The rich-text body contains no readable text; it was omitted.",
+        "richText": "Rich-text bodies were converted to plain text. Formatting and inline images are not carried.",
+        "noUsers": "The Users feed is missing. Authors use the sender name or address from each note.",
+        "emptyRow": "The empty row was skipped.",
+        "missingRequired": "Required fields are missing: {{columns}}. The row was skipped.",
+        "duplicate": "A repeated source record ID was skipped.",
+        "unmapped": "Column {{column}} was retained as a custom field value.",
+        "unresolved": "Reference {{column}} does not match an exported record. Resolve it before applying.",
+        "rowIds": "Source IDs were missing for {{count}} rows. Row numbers were used; keep the export unchanged.",
+        "tooLarge": "A value exceeded the allowed size and was omitted."
       },
       "entities": {
         "organizations": "Organizations",

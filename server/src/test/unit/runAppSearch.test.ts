@@ -87,6 +87,7 @@ describe('runAppSearch', () => {
       knex,
       clientUser,
       { mode: 'scoped', clientIds: ['client-1'] },
+      expect.anything(),
     );
   });
 
@@ -102,6 +103,7 @@ describe('runAppSearch', () => {
       knex,
       internalUser,
       { mode: 'all' },
+      expect.anything(),
     );
   });
 

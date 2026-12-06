@@ -1492,6 +1492,7 @@
         "secondaryColor": "Sekundärfarbe",
         "supportEmail": "Support-E-Mail",
         "supportPhone": "Support-Telefon",
+        "supportContactDisplay": "Im Kundenportal anzeigen",
         "heroGradient": "Dashboard-Hintergrundverlauf",
         "sidebarStyle": "Farbe der Seitenleiste",
         "sidebarColor": "Eigene Farbe der Seitenleiste",
@@ -1507,13 +1508,19 @@
         "companyLogoWideDark": "Optional. Wird verwendet, solange der Hintergrund des Seitenbereichs dunkel ist. Fällt auf das breite Logo zurück.",
         "primaryColor": "Wird für Schaltflächen, Links und Hervorhebungen verwendet",
         "secondaryColor": "Wird für Akzente und sekundäre Aktionen verwendet",
-        "supportEmail": "Wird Kunden in Terminbestätigungen und anderen ausgehenden E-Mails als Kontaktadresse für den Support angezeigt.",
-        "supportPhone": "Optional. Wird neben der Support-E-Mail in E-Mails an Kunden angezeigt.",
+        "supportEmail": "Wird in ausgehenden E-Mails wie Terminbestätigungen verwendet und im Bereich „Benötigen Sie Hilfe?“ des Kundenportals angezeigt, sobald Sie sie daneben auswählen. Bleibt das Feld leer, verwendet das Portal die E-Mail-Adresse des Standorts Ihres eigenen Unternehmens.",
+        "supportPhone": "Optional. Wird in E-Mails an Kunden verwendet und im Bereich „Benötigen Sie Hilfe?“ des Kundenportals angezeigt, sobald Sie es daneben auswählen. Bleibt das Feld leer, verwendet das Portal die Telefonnummer des Standorts Ihres eigenen Unternehmens.",
+        "supportContactDisplay": "Wählen Sie aus, was der Bereich „Benötigen Sie Hilfe?“ des Kundenportals Ihren Kunden anzeigt. Solange keine Zeile ausgewählt ist, wird nichts angezeigt. Die Adresse stammt immer vom Standort Ihres eigenen Unternehmens.",
         "heroGradient": "Steuert den Verlauf des Willkommensbanners im Kunden-Dashboard.",
         "sidebarStyle": "Färbt die Seitenleiste des Kundenportals in Ihrer Primär- oder Sekundärfarbe.",
         "sidebarColor": "Eine beliebige Farbe. Das Panel verwendet einen abgedunkelten Farbton davon, damit der helle Text der Seitenleiste lesbar bleibt.",
         "followTheme": "Wenn aktiviert, verwendet das Kundenportal das unter Einstellungen → Erscheinungsbild gewählte Design. Wenn deaktiviert, überschreiben die Farben unten dieses Design.",
         "followThemeActive": "Die Farben unten bleiben gespeichert, werden aber nicht angewendet, solange das Portal dem Organisationsdesign folgt."
+      },
+      "supportContactDisplay": {
+        "phone": "Telefon",
+        "email": "E-Mail",
+        "address": "Adresse"
       },
       "cropHelp": "Ziehen und zoomen Sie, um den Ausschnitt zu wählen, der im Seitenbereich des Portals und in allen runden Rahmen erscheint. Ihr breites Logo bleibt unverändert.",
       "cropHelpFromSquare": "Ziehen und zoomen Sie, um den Ausschnitt zu wählen, der im Seitenbereich des Portals und in allen runden Rahmen erscheint. Nur das Zeichen wird geändert, sodass Sie es später erneut anpassen können.",
@@ -1570,6 +1577,7 @@
       "navProjects": "Projekte",
       "navServiceRequests": "Serviceanfragen",
       "navTickets": "Tickets",
+      "needHelp": "Benötigen Sie Hilfe?",
       "serviceRequests": "Serviceanfragen",
       "upcomingShort": "Anstehend",
       "upcomingVisits": "Anstehende Besuche",
@@ -2616,6 +2624,13 @@
         "loadJobs": "Migrationsjobs konnten nicht geladen werden.",
         "loadJob": "Der Migrationsjob konnte nicht geladen werden.",
         "jobNotFound": "Migrationsjob nicht gefunden.",
+        "cwFilesInvalid": "Wählen Sie alle sechs nicht leeren ConnectWise-CSV-Dateien mit den dokumentierten Dateinamen aus.",
+        "cwFeedUnknown": "Unbekannte Dateien: {{files}}. Verwenden Sie nur die sechs aufgeführten ConnectWise-CSV-Dateinamen.",
+        "mspFilesInvalid": "Wählen Sie die acht nicht leeren Dateien mit ihren Originalnamen aus.",
+        "mspFeedMissing": "Fehlende Feeds: {{files}}. Ergänzen Sie diese Dateien und wählen Sie den vollständigen Satz erneut aus.",
+        "mspFeedDuplicate": "Doppelte Feeds: {{files}}. Wählen Sie auch bei verschiedenen Formaten nur eine Datei pro Feed aus.",
+        "mspFeedUnknown": "Unbekannte Dateien: {{files}}. Verwenden Sie nur die acht angegebenen Feeds mit ihren Originalnamen.",
+        "mspAccountInvalid": "Verwenden Sie 1–80 Buchstaben, Ziffern, Punkte, Unterstriche oder Bindestriche, beginnend mit einem Buchstaben oder einer Ziffer.",
         "notAuthenticated": "Kein authentifizierter Benutzer gefunden.",
         "noTenant": "Kein Mandant gefunden.",
         "configurationState": "Die Konfiguration kann im Jobstatus „{{state}}“ nicht geändert werden.",
@@ -2623,6 +2638,15 @@
         "cancelState": "Ein Job im Status „{{state}}“ kann nicht abgebrochen werden.",
         "cleanPreflightRequired": "Nur ein Job mit fehlerfreier Vorabprüfung kann ausgeführt werden. Führen Sie zuerst die Vorabprüfung durch.",
         "schedulingFailed": "Die Planung des Migrationsjobs wurde ohne Rückgabe einer Job-ID abgeschlossen."
+      },
+      "carried": {
+        "title": "Übernommene Historie",
+        "description": "Anhand gespeicherter Datensätze dieses Imports geprüft, einschließlich bei Wiederholungen wiederverwendeter Datensätze. Fehlgeschlagene oder verworfene Werte sind ausgeschlossen.",
+        "ticketCreatedAt": "Tickets mit übernommenem ursprünglichem Eröffnungsdatum",
+        "ticketClosedAt": "Tickets mit übernommenem ursprünglichem Abschlussdatum",
+        "ticketSourceNumber": "Tickets mit übernommener Nummer aus dem Quellsystem",
+        "commentCreatedAt": "Kommentare mit übernommenem ursprünglichem Datum",
+        "commentAuthor": "Kommentare mit übernommenem Autorennamen"
       },
       "preflight": {
         "title": "Vorprüfung",
@@ -2846,6 +2870,68 @@
         "inspectingRefresh": ". Diese Ansicht wird automatisch aktualisiert.",
         "rejectedBody": "Dieses Paket wurde bei der Prüfung abgelehnt; es wurden keine Daten bereitgestellt und es werden keine Daten daraus importiert. Korrigieren Sie das Paket im Quellsystem und laden Sie ein neues hoch.",
         "rejectionDetails": "Details zur Ablehnung"
+      },
+      "connectWise": {
+        "instructions": "Wählen Sie alle sechs ConnectWise-CSV-Exporte zusammen aus: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Verwenden Sie die dokumentierten Spaltenüberschriften. Ticketdaten, ursprüngliche Nummern, Kommentardaten, Kontaktverweise und Sichtbarkeit bleiben erhalten.",
+        "omissions": "Zeiteinträge, Vereinbarungen, Rechnungen, Anhänge, Dokumente, Boards, Techniker und Workflow-Regeln werden nicht importiert. Ordnen Sie Ticketstatus, Prioritäten und Kategorien bei der Konfiguration zu.",
+        "accountHelp": "Verwenden Sie diesen Schlüssel für jeden Export desselben ConnectWise-Kontos, auch für Korrekturen. Verwenden Sie nur für ein anderes Konto einen anderen Schlüssel. Bereits importierte Datensätze werden übersprungen, nicht aktualisiert."
+      },
+      "mspManager": {
+        "source": "Importquelle",
+        "generic": "AMP-Paket oder generische CSV/XLSX-Datei",
+        "instructions": "Wählen Sie alle acht MSP-Manager-Dateien zusammen aus: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses und Users. Behalten Sie die Originalnamen mit .csv, .xlsx oder .json bei. Datum, Ticketnummern, Kommentarautoren und Sichtbarkeit bleiben erhalten.",
+        "omissions": "Users liefert nur Autorennamen; es werden keine Alga-Benutzer erstellt. Zeiteinträge, Anhänge, Wissensdatenbankeinträge (einschließlich Zugangsdaten), Leistungen, Rechnungen, Projekte, Warteschlangen und Technikerzuweisungen werden nicht importiert.",
+        "accountLabel": "Schlüssel des Quellkontos",
+        "accountHelp": "Verwenden Sie diesen Schlüssel für jeden Export desselben MSP Manager-Kontos, auch für Korrekturen. Verwenden Sie nur für ein anderes Konto einen anderen Schlüssel. Bereits importierte Datensätze werden übersprungen, nicht aktualisiert."
+      },
+      "boardMapping": {
+        "selectBoard": "Wählen Sie ein Board aus, um dessen gültige Status, Prioritäten und Kategorien zu sehen.",
+        "reset": "Board geändert. Wählen Sie Zuordnungen und Standardwerte für Status, Prioritäten und Kategorien erneut aus.",
+        "defaultStatusId": "Standardstatus für Tickets ohne Quellstatus",
+        "defaultPriorityId": "Standardpriorität für Tickets ohne Quellpriorität",
+        "categories": "Kategoriezuordnung",
+        "categoryHint": "Optional. Nicht zugeordnete Quellkategorien bleiben in den Ticketattributen erhalten.",
+        "defaultCategory": "Standardkategorie",
+        "category": "Kategorie",
+        "subcategory": "Unterkategorie"
+      },
+      "messages": {
+        "BOARD_REQUIRED": "Wählen Sie ein Ziel-Board in diesem Mandanten.",
+        "BOARD_STATUS_INVALID": "Der gewählte Status ist für das Ziel-Board ungültig. Wählen Sie ihn erneut.",
+        "BOARD_PRIORITY_INVALID": "Die gewählte Priorität ist für das Ziel-Board ungültig. Wählen Sie sie erneut.",
+        "BOARD_CATEGORY_INVALID": "Die gewählte Kategorie ist für das Ziel-Board ungültig. Wählen Sie sie erneut.",
+        "BOARD_SUBCATEGORY_INVALID": "Die Unterkategorie muss zur gewählten Kategorie auf dem Ziel-Board gehören.",
+        "TICKET_SOURCE_DATES_UNUSABLE": "Die Ticketdaten können nicht übernommen werden: Sie müssen gültig, nicht zukünftig, chronologisch und mit dem zugeordneten Status vereinbar sein. Stattdessen wird die Importzeit verwendet.",
+        "COMMENT_SOURCE_DATE_UNUSABLE": "Das Kommentardatum kann nicht übernommen werden: Es muss gültig, nicht zukünftig und frühestens das tatsächliche Eröffnungsdatum des Tickets sein. Stattdessen wird die Importzeit verwendet.",
+        "CONTACT_LOCATION_NOT_APPLIED": "Der Kontaktstandort {{locationId}} wurde nicht importiert. Der Kontakt wurde ohne diesen Standort importiert.",
+        "SOURCE_NUMBER_CONFLICT": "Die Quell-Ticketnummer steht im Konflikt mit einem bestehenden Link. Das Ticket wurde ohne diese Nummer importiert.",
+        "PRODUCT_SKU_MATCHED": "Das vorhandene Produkt „{{productName}}“ wurde über die SKU {{sku}} zugeordnet und nicht geändert.",
+        "MIGRATION_DIRECT_DATABASE_REQUIRED": "Das Anwenden der Migration erfordert eine direkte PostgreSQL-Verbindung. Bitten Sie Ihren Administrator, DB_HOST_ADMIN und DB_PORT_ADMIN auf PostgreSQL und nicht auf PgBouncer zu setzen.",
+        "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Der Quellkontakt wurde nicht importiert. Der Kommentar behält den Namen des Autors aus der Quelle als Text.",
+        "COMMENT_AUTHOR_UNAVAILABLE": "Der Quellkontakt wurde nicht importiert und die Quelle enthält keinen Autorennamen. Der Kommentar hat keine Autorenzuordnung."
+      },
+      "sourceHistory": {
+        "title": "Historie im Quellpaket",
+        "description": "Anzahlen vor dem Import. Ungültige Daten oder widersprüchliche Nummern werden möglicherweise nicht übernommen. Prüfen Sie Warnungen und Ergebnisse.",
+        "ticketCreatedAt": "Tickets mit Eröffnungsdatum",
+        "ticketClosedAt": "Tickets mit Abschlussdatum",
+        "ticketSourceNumber": "Tickets mit Quellnummer",
+        "commentCreatedAt": "Kommentare mit Datum",
+        "commentAuthor": "Kommentare mit Autorenangaben"
+      },
+      "conversion": {
+        "row": "Zeile {{row}}",
+        "invalidValue": "Ungültiger Wert in {{column}}; der Wert wurde ausgelassen.",
+        "emptyRichText": "Der formatierte Text enthält keinen lesbaren Inhalt und wurde ausgelassen.",
+        "richText": "Formatierte Texte wurden in Klartext umgewandelt. Formatierung und eingebettete Bilder werden nicht übernommen.",
+        "noUsers": "Der Users-Export fehlt. Als Autoren werden Absendername oder Adresse der jeweiligen Notiz verwendet.",
+        "emptyRow": "Die leere Zeile wurde übersprungen.",
+        "missingRequired": "Pflichtfelder fehlen: {{columns}}. Die Zeile wurde übersprungen.",
+        "duplicate": "Eine wiederholte Quelldatensatz-ID wurde übersprungen.",
+        "unmapped": "Spalte {{column}} wurde als benutzerdefinierter Feldwert beibehalten.",
+        "unresolved": "Der Verweis {{column}} entspricht keinem exportierten Datensatz. Beheben Sie dies vor dem Import.",
+        "rowIds": "Für {{count}} Zeilen fehlten Quell-IDs. Zeilennummern wurden verwendet; lassen Sie den Export unverändert.",
+        "tooLarge": "Ein Wert überschritt die zulässige Größe und wurde ausgelassen."
       },
       "entities": {
         "organizations": "Organisationen",

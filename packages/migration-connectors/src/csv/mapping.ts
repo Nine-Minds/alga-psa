@@ -151,11 +151,31 @@ const VENDOR_PRODUCT_ALIASES: AliasTable = {
   preferred_vendor: 'is_preferred',
 };
 
+/**
+ * Ticket aliases. The source system's own number is a different thing from
+ * Alga's `ticket_number` (which stays under model control), so the familiar
+ * spellings resolve to `source_ticket_number`.
+ */
+const TICKET_ALIASES: AliasTable = {
+  ticket_number: 'source_ticket_number',
+  ticket_no: 'source_ticket_number',
+  ticket_id: 'source_ticket_number',
+  number: 'source_ticket_number',
+  case_number: 'source_ticket_number',
+  subject: 'title',
+  summary: 'title',
+  description: 'description',
+  status: 'status_name',
+  priority: 'priority_name',
+  category: 'category_name',
+};
+
 const ENTITY_ALIASES: Partial<Record<AmpEntityType, AliasTable>> = {
   assets: ASSET_ALIASES,
   contacts: CONTACT_ALIASES,
   organizations: ORGANIZATION_ALIASES,
   products: PRODUCT_ALIASES,
+  tickets: TICKET_ALIASES,
   vendor_products: VENDOR_PRODUCT_ALIASES,
 };
 

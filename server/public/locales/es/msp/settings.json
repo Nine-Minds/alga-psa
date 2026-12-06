@@ -1492,6 +1492,7 @@
         "secondaryColor": "Color secundario",
         "supportEmail": "Correo de soporte",
         "supportPhone": "Teléfono de soporte",
+        "supportContactDisplay": "Mostrar en el portal del cliente",
         "heroGradient": "Degradado del encabezado del panel",
         "sidebarStyle": "Color del panel lateral",
         "sidebarColor": "Color personalizado del panel lateral",
@@ -1507,13 +1508,19 @@
         "companyLogoWideDark": "Opcional. Se usa mientras el fondo del panel lateral sea oscuro. Recurre al logotipo ancho.",
         "primaryColor": "Se utiliza para botones, enlaces y elementos destacados",
         "secondaryColor": "Se utiliza para acentos y acciones secundarias",
-        "supportEmail": "Se muestra a los clientes en las confirmaciones de citas y otros correos salientes como dirección de contacto para obtener ayuda.",
-        "supportPhone": "Opcional. Se muestra junto al correo de soporte en los correos enviados a los clientes.",
+        "supportEmail": "Se usa en los correos salientes, como las confirmaciones de citas, y se muestra en el panel «¿Necesita ayuda?» del portal del cliente cuando lo selecciona al lado. Si se deja vacío, el portal usa el correo de la ubicación de su propia empresa.",
+        "supportPhone": "Opcional. Se usa en los correos enviados a los clientes y se muestra en el panel «¿Necesita ayuda?» del portal del cliente cuando lo selecciona al lado. Si se deja vacío, el portal usa el teléfono de la ubicación de su propia empresa.",
+        "supportContactDisplay": "Elija qué muestra a sus clientes el panel «¿Necesita ayuda?» del portal del cliente. No se muestra nada hasta que seleccione una línea. La dirección siempre proviene de la ubicación de su propia empresa.",
         "heroGradient": "Controla el degradado del banner de bienvenida del panel del cliente.",
         "sidebarStyle": "Aplica su color primario o secundario al panel lateral del portal del cliente.",
         "sidebarColor": "Cualquier color que desee. El panel usa un tono oscurecido para que el texto claro del panel lateral siga siendo legible.",
         "followTheme": "Si está activado, el portal de clientes usa el tema elegido en Configuración → Apariencia. Si está desactivado, los colores de abajo lo sustituyen.",
         "followThemeActive": "Los colores de abajo se conservan, pero no se aplican mientras el portal siga el tema de la organización."
+      },
+      "supportContactDisplay": {
+        "phone": "Teléfono",
+        "email": "Correo electrónico",
+        "address": "Dirección"
       },
       "cropHelp": "Arrastre y haga zoom para elegir la parte que se muestra en el panel lateral del portal y en todos los marcos circulares. Su logotipo ancho no cambia.",
       "cropHelpFromSquare": "Arrastre y haga zoom para elegir la parte que se muestra en el panel lateral del portal y en todos los marcos circulares. Solo se modifica la marca, por lo que puede volver a ajustarla más adelante.",
@@ -1570,6 +1577,7 @@
       "navProjects": "Proyectos",
       "navServiceRequests": "Solicitudes de servicio",
       "navTickets": "Tickets",
+      "needHelp": "¿Necesita ayuda?",
       "serviceRequests": "Solicitudes de servicio",
       "upcomingShort": "Próximas",
       "upcomingVisits": "Próximas visitas",
@@ -2616,6 +2624,13 @@
         "loadJobs": "No se pudieron cargar los trabajos de migración.",
         "loadJob": "No se pudo cargar el trabajo de migración.",
         "jobNotFound": "No se encontró el trabajo de migración.",
+        "cwFilesInvalid": "Seleccione los seis archivos CSV de ConnectWise no vacíos con los nombres documentados.",
+        "cwFeedUnknown": "Archivos no reconocidos: {{files}}. Use solo los seis nombres de archivo CSV de ConnectWise indicados.",
+        "mspFilesInvalid": "Seleccione los ocho archivos no vacíos con sus nombres originales.",
+        "mspFeedMissing": "Faltan fuentes: {{files}}. Añada estos archivos y seleccione de nuevo el conjunto completo.",
+        "mspFeedDuplicate": "Fuentes duplicadas: {{files}}. Seleccione solo un archivo por fuente, aunque los formatos sean distintos.",
+        "mspFeedUnknown": "Archivos no reconocidos: {{files}}. Use solo las ocho fuentes indicadas con sus nombres originales.",
+        "mspAccountInvalid": "Use entre 1 y 80 letras, dígitos, puntos, guiones bajos o guiones, comenzando con una letra o un dígito.",
         "notAuthenticated": "No se encontró un usuario autenticado.",
         "noTenant": "No se encontró un inquilino.",
         "configurationState": "No se puede cambiar la configuración mientras el trabajo esté en el estado «{{state}}».",
@@ -2623,6 +2638,15 @@
         "cancelState": "No se puede cancelar un trabajo en el estado «{{state}}».",
         "cleanPreflightRequired": "Solo se puede ejecutar un trabajo cuya validación previa no tenga errores. Ejecute primero la validación previa.",
         "schedulingFailed": "La programación del trabajo de migración finalizó sin devolver un ID de trabajo."
+      },
+      "carried": {
+        "title": "Historial conservado",
+        "description": "Recuentos verificados con los registros guardados de esta importación, incluidos los reutilizados al repetirla. Se excluyen valores fallidos o descartados.",
+        "ticketCreatedAt": "Tickets que conservan su fecha de apertura original",
+        "ticketClosedAt": "Tickets que conservan su fecha de cierre original",
+        "ticketSourceNumber": "Tickets que conservan el número del sistema de origen",
+        "commentCreatedAt": "Comentarios que conservan su fecha original",
+        "commentAuthor": "Comentarios que conservan el nombre de su autor"
       },
       "preflight": {
         "title": "Verificación previa",
@@ -2846,6 +2870,68 @@
         "inspectingRefresh": ". Esta vista se actualiza automáticamente.",
         "rejectedBody": "Este paquete se rechazó durante la inspección; no se preparó ningún registro ni se importará nada de él. Corrija el paquete en el sistema de origen y suba uno nuevo.",
         "rejectionDetails": "Detalles del rechazo"
+      },
+      "connectWise": {
+        "instructions": "Seleccione juntos los seis archivos CSV exportados de ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use los encabezados de columna documentados. Se conservan las fechas y los números originales de los tickets, las fechas de los comentarios, las referencias a contactos y la visibilidad.",
+        "omissions": "No se importan registros de tiempo, acuerdos, facturas, adjuntos, documentos, tableros, técnicos ni reglas de flujo de trabajo. Asigne los estados, prioridades y categorías de los tickets durante la configuración.",
+        "accountHelp": "Reutilice esta clave para cada exportación de la misma cuenta de ConnectWise, incluidas las correcciones. Use otra clave solo para otra cuenta. Los registros ya importados se omiten, no se actualizan."
+      },
+      "mspManager": {
+        "source": "Origen de importación",
+        "generic": "Paquete AMP o CSV/XLSX genérico",
+        "instructions": "Seleccione juntos los ocho archivos de MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses y Users. Conserve sus nombres y las extensiones .csv, .xlsx o .json. Se conservan las fechas, números de ticket, autores y visibilidad de los comentarios.",
+        "omissions": "Users solo proporciona nombres de autores; no se crean usuarios de Alga. No se importan registros de tiempo, adjuntos, artículos de conocimiento (incluidas credenciales), servicios, facturas, proyectos, colas ni asignaciones de técnicos.",
+        "accountLabel": "Clave de la cuenta de origen",
+        "accountHelp": "Reutilice esta clave para cada exportación de la misma cuenta de MSP Manager, incluidas las correcciones. Use otra clave solo para otra cuenta. Los registros ya importados se omiten, no se actualizan."
+      },
+      "boardMapping": {
+        "selectBoard": "Seleccione un tablero para ver sus estados, prioridades y categorías válidos.",
+        "reset": "Se cambió el tablero. Vuelva a seleccionar las asignaciones y valores predeterminados de estados, prioridades y categorías.",
+        "defaultStatusId": "Estado predeterminado para tickets sin estado de origen",
+        "defaultPriorityId": "Prioridad predeterminada para tickets sin prioridad de origen",
+        "categories": "Asignación de categorías",
+        "categoryHint": "Opcional. Las categorías de origen sin asignar permanecen en los atributos del ticket.",
+        "defaultCategory": "Categoría predeterminada",
+        "category": "Categoría",
+        "subcategory": "Subcategoría"
+      },
+      "messages": {
+        "BOARD_REQUIRED": "Seleccione un tablero de destino en este tenant.",
+        "BOARD_STATUS_INVALID": "El estado seleccionado no es válido para el tablero de destino. Selecciónelo de nuevo.",
+        "BOARD_PRIORITY_INVALID": "La prioridad seleccionada no es válida para el tablero de destino. Selecciónela de nuevo.",
+        "BOARD_CATEGORY_INVALID": "La categoría seleccionada no es válida para el tablero de destino. Selecciónela de nuevo.",
+        "BOARD_SUBCATEGORY_INVALID": "La subcategoría debe pertenecer a la categoría seleccionada en el tablero de destino.",
+        "TICKET_SOURCE_DATES_UNUSABLE": "No se pueden conservar las fechas del ticket: deben ser válidas, no futuras, cronológicas y coherentes con el estado asignado. Se usará la hora de importación.",
+        "COMMENT_SOURCE_DATE_UNUSABLE": "No se puede conservar la fecha del comentario: debe ser válida, no futura y posterior o igual a la apertura efectiva del ticket. Se usará la hora de importación.",
+        "CONTACT_LOCATION_NOT_APPLIED": "La ubicación de contacto {{locationId}} no se importó. El contacto se importó sin ella.",
+        "SOURCE_NUMBER_CONFLICT": "El número del ticket de origen entra en conflicto con un enlace existente. El ticket se importó sin ese número.",
+        "PRODUCT_SKU_MATCHED": "Se asoció el producto existente «{{productName}}» por el SKU {{sku}}; no se modificó.",
+        "MIGRATION_DIRECT_DATABASE_REQUIRED": "La aplicación de la migración requiere una conexión directa a PostgreSQL. Pida a su administrador que configure DB_HOST_ADMIN y DB_PORT_ADMIN apuntando a PostgreSQL y no a PgBouncer.",
+        "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "El contacto de origen no se importó. El comentario conserva el nombre del autor de origen como texto.",
+        "COMMENT_AUTHOR_UNAVAILABLE": "El contacto de origen no se importó y el origen no incluye un nombre de autor. El comentario queda sin atribución de autor."
+      },
+      "sourceHistory": {
+        "title": "Historial del paquete de origen",
+        "description": "Recuentos antes de importar. Es posible que no se conserven fechas inválidas o números en conflicto; revise las advertencias y los resultados.",
+        "ticketCreatedAt": "Tickets con fecha de apertura",
+        "ticketClosedAt": "Tickets con fecha de cierre",
+        "ticketSourceNumber": "Tickets con número de origen",
+        "commentCreatedAt": "Comentarios con fecha",
+        "commentAuthor": "Comentarios con información del autor"
+      },
+      "conversion": {
+        "row": "Fila {{row}}",
+        "invalidValue": "Valor no válido en {{column}}; se omitió el valor.",
+        "emptyRichText": "El texto enriquecido no contiene texto legible y se omitió.",
+        "richText": "El texto enriquecido se convirtió en texto sin formato. No se conservan el formato ni las imágenes insertadas.",
+        "noUsers": "Falta la exportación Users. Los autores usan el nombre o la dirección del remitente de cada nota.",
+        "emptyRow": "Se omitió la fila vacía.",
+        "missingRequired": "Faltan campos obligatorios: {{columns}}. Se omitió la fila.",
+        "duplicate": "Se omitió un ID de registro de origen repetido.",
+        "unmapped": "La columna {{column}} se conservó como valor de campo personalizado.",
+        "unresolved": "La referencia {{column}} no coincide con ningún registro exportado. Resuélvala antes de importar.",
+        "rowIds": "Faltaban los ID de origen de {{count}} filas. Se usaron números de fila; mantenga la exportación sin cambios.",
+        "tooLarge": "Un valor superó el tamaño permitido y se omitió."
       },
       "entities": {
         "organizations": "Organizaciones",

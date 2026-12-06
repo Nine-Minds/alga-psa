@@ -94,6 +94,25 @@ describe('search index subscriber event handling', () => {
     }
   });
 
+  it.each(['TICKET_EXTERNAL_LINK_ADDED', 'TICKET_EXTERNAL_LINK_UPDATED', 'TICKET_EXTERNAL_LINK_REMOVED'] as const)(
+    'refreshes the ticket document on %s, replacing revoked origin identifiers', async (eventType) => {
+      const knex = {};
+      mocks.createTenantKnex.mockResolvedValue({ knex });
+      const doc: SearchDoc = {
+        tenant: 'tenant-1', objectType: 'ticket', objectId: 'ticket-1', title: 'Imported ticket',
+        subtitle: 'T-1', metadata: { identifier: 'T-1' }, url: '/msp/tickets/ticket-1',
+        acl: { requiredPermission: 'ticket:read' }, sourceUpdatedAt: new Date('2026-01-01'),
+      };
+      const load = vi.spyOn(ticketIndexer, 'loadOne').mockResolvedValue(doc);
+      await handleSearchIndexEventForTest({ id: 'link-event', eventType,
+        payload: { tenantId: 'tenant-1', ticketId: 'ticket-1', linkId: 'link-1', relationship: 'origin' },
+      } as Event);
+      expect(load).toHaveBeenCalledWith(knex, 'tenant-1', 'ticket-1');
+      expect(mocks.upsertSearchDoc).toHaveBeenCalledWith(knex, doc);
+      expect(mocks.deleteSearchDoc).not.toHaveBeenCalled();
+    },
+  );
+
   it('T070 upserts a client search document for CLIENT_CREATED', async () => {
     const knex = { client: 'knex' };
     const doc: SearchDoc = {
