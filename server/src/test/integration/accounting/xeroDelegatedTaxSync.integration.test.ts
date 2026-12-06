@@ -834,6 +834,66 @@ describe('Xero delegated-tax invoice lifecycle (emulator over the wire)', () => 
     expect(writes[0].path + JSON.stringify(writes[0].body)).toContain(before.InvoiceID);
   }, HOOK_TIMEOUT);
 
+  it('T008b: drift re-export after a tax-only refresh keeps the Xero-confirmed tax, so Alga and Xero agree', async () => {
+    const seeded = await seedDelegatedInvoice({ taxTreatment: 'taxable', region: null, isTaxable: false });
+    await enqueueInvoiceAutoExport(ctx.db, ctx.tenantId, seeded.invoiceId);
+    await runCycle();
+
+    const mapping = await ctx.db('tenant_external_entity_mappings')
+      .where({ tenant: ctx.tenantId, alga_entity_type: 'invoice', alga_entity_id: seeded.invoiceId })
+      .first();
+    const externalId = mapping.external_entity_id;
+
+    // A Xero user switches the line to the 5% type; the next cycle imports it.
+    expect((await controlPost('/control/xero/actions/edit-invoice-tax', {
+      invoiceId: externalId,
+      xeroTenantId,
+      lineTaxTypes: ['OUTPUT2'],
+    })).ok).toBe(true);
+    await runCycle();
+    expect(Number((await ctx.db('invoices').where({ invoice_id: seeded.invoiceId }).first()).tax)).toBe(250);
+
+    // A material Xero edit then becomes drift, resolved by re-exporting Alga's version.
+    expect((await controlPost('/control/xero/actions/edit-invoice', {
+      invoiceId: externalId,
+      xeroTenantId,
+      lineAmounts: [60],
+    })).ok).toBe(true);
+    await runCycle();
+    expect((await ctx.db('tenant_external_entity_mappings')
+      .where({ tenant: ctx.tenantId, alga_entity_type: 'invoice', alga_entity_id: seeded.invoiceId })
+      .first()).sync_status).toBe('drift');
+
+    const { SyncOperationsRepository } = await import(
+      '../../../../../packages/billing/src/services/accountingSync/syncOperationsRepository'
+    );
+    await new SyncOperationsRepository(ctx.db).enqueue({
+      tenant: ctx.tenantId,
+      adapterType: 'xero',
+      targetRealm: REALM,
+      operation: 'export_invoice',
+      algaEntityType: 'invoice',
+      algaEntityId: seeded.invoiceId,
+      payload: { reason: 'drift_reexport' },
+    });
+    await runCycle();
+    await runCycle();
+
+    const xeroInvoice = await emulatorInvoiceByNumber(seeded.invoiceNumber);
+    const algaInvoice = await ctx.db('invoices').where({ invoice_id: seeded.invoiceId }).first();
+    expect(xeroInvoice.InvoiceID).toBe(externalId);
+    expect(xeroInvoice.LineItems[0].TaxType).toBe('OUTPUT2');
+    expect(xeroInvoice.SubTotal).toBe(50);
+    // Xero's recalculated tax and total match what Alga holds.
+    expect(Math.round(xeroInvoice.TotalTax * 100)).toBe(Number(algaInvoice.tax));
+    expect(Math.round(xeroInvoice.Total * 100)).toBe(Number(algaInvoice.total_amount));
+    expect(Number(algaInvoice.total_amount)).toBe(5250);
+    const mappingAfter = await ctx.db('tenant_external_entity_mappings')
+      .where({ tenant: ctx.tenantId, alga_entity_type: 'invoice', alga_entity_id: seeded.invoiceId })
+      .first();
+    expect(mappingAfter.sync_status).toBe('synced');
+  }, HOOK_TIMEOUT);
+
   it('T008: re-export updates the same Xero draft with line identity, no duplicate', async () => {
     const seeded = await seedDelegatedInvoice({ taxTreatment: 'taxable', region: null, isTaxable: false });
     await enqueueInvoiceAutoExport(ctx.db, ctx.tenantId, seeded.invoiceId);

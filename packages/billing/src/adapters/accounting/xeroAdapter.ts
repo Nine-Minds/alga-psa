@@ -98,6 +98,7 @@ type DbCharge = {
   is_discount?: boolean | null;
   is_taxable?: boolean | null;
   tax_treatment?: 'taxable' | 'non_taxable' | null;
+  external_tax_code?: string | null;
   adjustment_source_kind?: string | null;
   applies_to_item_id?: string | null;
   applies_to_service_id?: string | null;
@@ -546,10 +547,21 @@ export class XeroAdapter implements AccountingExportAdapter {
         let taxComponents: XeroTaxComponentPayload[] | undefined = undefined;
         let taxAmountCents: number | null = null;
 
-        // Precedence: explicit line resolution > realm-scoped region mapping >
-        // service metadata. The service setting is intentionally last so a
-        // region mapping wins for a delegated line.
+        // A line whose tax Xero already calculated (and Alga imported) is
+        // re-exported with the tax type Xero last confirmed for it, which a Xero
+        // user may have changed and the tax-only refresh imported. Re-resolving
+        // the region mapping here would switch it back, so Xero would
+        // recalculate a tax Alga does not hold while the mapping reads synced.
+        const confirmedExternalTaxType = xeroComputesTax
+          ? undefined
+          : safeString(charge.external_tax_code);
+
+        // Precedence: Xero-confirmed type (already-imported tax only) > explicit
+        // line resolution > realm-scoped region mapping > service metadata. The
+        // service setting is intentionally last so a region mapping wins for a
+        // delegated line.
         taxType =
+          confirmedExternalTaxType ??
           safeString(lineResolution.taxType) ??
           safeString(taxMapping?.external_entity_id) ??
           safeString(serviceMetadata.taxType);
@@ -1025,6 +1037,7 @@ export class XeroAdapter implements AccountingExportAdapter {
         'is_discount',
         'is_taxable',
         'tax_treatment',
+        'external_tax_code',
         'adjustment_source_kind',
         'applies_to_item_id',
         'applies_to_service_id',

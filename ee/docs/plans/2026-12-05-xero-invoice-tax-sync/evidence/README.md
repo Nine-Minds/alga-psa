@@ -91,3 +91,15 @@ committing transaction.
 - Refresh refusal (T005b): credit applied, payment recorded.
 - Remediation (F020): `REMEDIATION.md`'s per-invoice repair against the emulator.
 - `typecheck.txt` — `tsc --noEmit` for `packages/billing` and `packages/emulators/xero`.
+
+## Added during human-review preparation
+
+- **Drift re-export keeps Xero's confirmed tax (T008b).** The live walkthrough
+  found that resolving drift with *Re-export to Xero* after a tax-only refresh
+  re-resolved the line's `TaxType` from the region mapping (`OUTPUT`) while
+  sending Alga's imported `TaxAmount` (5%). Xero recalculated 8.25%, so Xero
+  held $108.25 while Alga held $105.00 and the mapping read `synced`; later
+  cycles never noticed because the new baseline matched Xero. The adapter now
+  re-exports an already-imported line with its Xero-confirmed
+  `external_tax_code`. `t008b-before-fix.txt` shows the new test failing with
+  the fix stashed; `xero-delegated-tax-journey.txt` shows all 18 passing.
