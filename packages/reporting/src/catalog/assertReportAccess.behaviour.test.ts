@@ -16,8 +16,24 @@ const hasPermissionMock = vi.fn();
 const resolveTenantTierMock = vi.fn();
 const loadProductPrincipalMock = vi.fn();
 const resolveReportClientScopeMock = vi.fn();
+const teamMemberRows = vi.fn<() => Promise<{ user_id: string }[]>>();
+const reportsToIds = vi.fn<() => Promise<string[]>>();
 
 vi.mock('@alga-psa/auth', () => ({ hasPermission: hasPermissionMock }));
+// The two tables the managed-roster half of `resolveRosterScope` reads.
+vi.mock('@alga-psa/db', () => ({
+  tenantDb: () => ({
+    table: () => {
+      const builder = {
+        where: () => builder,
+        select: () => teamMemberRows(),
+      };
+      return builder;
+    },
+    tenantJoin: (query: unknown) => query,
+  }),
+  User: { getReportsToSubordinateIds: () => reportsToIds() },
+}));
 vi.mock('@alga-psa/core/features', () => ({ isEnterprise: true }));
 vi.mock('@alga-psa/licensing', () => ({ resolveTenantTier: resolveTenantTierMock }));
 vi.mock('@shared/services/productPrincipal', () => ({ loadProductPrincipal: loadProductPrincipalMock }));
@@ -189,16 +205,57 @@ describe('assertReportAccess: a client-restricted viewer', () => {
 });
 
 describe('resolveRosterScope', () => {
-  it('shows the whole roster to a caller holding time_sheet:read_all', async () => {
-    hasPermissionMock.mockResolvedValue(true);
+  /** `time_sheet` grants only; anything else is denied, so each case names exactly what it holds. */
+  function holding(...granted: string[]) {
+    hasPermissionMock.mockImplementation(async (_user, resource, action) =>
+      granted.includes(`${resource}:${action}`),
+    );
+  }
 
-    await expect(resolveRosterScope(user(), knex)).resolves.toEqual({ selfOnly: false, userId: 'user-1' });
+  beforeEach(() => {
+    teamMemberRows.mockReset().mockResolvedValue([]);
+    reportsToIds.mockReset().mockResolvedValue([]);
+  });
+
+  it('shows the whole roster to a tenant-wide approver (approve + read_all)', async () => {
+    holding('time_sheet:approve', 'time_sheet:read_all');
+
+    await expect(resolveRosterScope(user(), knex)).resolves.toEqual({ selfOnly: false, userIds: null });
+    expect(hasPermissionMock).toHaveBeenCalledWith(expect.anything(), 'time_sheet', 'approve', knex);
     expect(hasPermissionMock).toHaveBeenCalledWith(expect.anything(), 'time_sheet', 'read_all', knex);
   });
 
-  it('narrows a technician without it to their own rows', async () => {
-    hasPermissionMock.mockResolvedValue(false);
+  it('shows a team approver the people they manage, plus themselves', async () => {
+    holding('time_sheet:approve');
+    teamMemberRows.mockResolvedValue([{ user_id: 'tech-a' }, { user_id: 'tech-b' }]);
+    reportsToIds.mockResolvedValue(['tech-b', 'tech-c']);
 
-    await expect(resolveRosterScope(user(), knex)).resolves.toEqual({ selfOnly: true, userId: 'user-1' });
+    const scope = await resolveRosterScope(user(), knex);
+    expect(scope.selfOnly).toBe(false);
+    expect([...(scope.userIds ?? [])].sort()).toEqual(['tech-a', 'tech-b', 'tech-c', 'user-1']);
+  });
+
+  it('narrows an approver who manages nobody to their own rows', async () => {
+    holding('time_sheet:approve');
+
+    await expect(resolveRosterScope(user(), knex)).resolves.toEqual({
+      selfOnly: true,
+      userIds: ['user-1'],
+    });
+  });
+
+  it('narrows a technician holding read_all but not approve to their own rows', async () => {
+    // The default PSA grants hand `time_sheet:read_all` to Technician and withhold it from Manager, so
+    // read_all on its own is the wrong predicate: it only ever widens `approve` from the managed team
+    // to the tenant, which is how timesheet approval reads it too.
+    holding('time_sheet:read_all', 'reports:read');
+
+    await expect(resolveRosterScope(user(), knex)).resolves.toEqual({
+      selfOnly: true,
+      userIds: ['user-1'],
+    });
+    // No point asking the roster tables: the caller is not an approver of anyone.
+    expect(teamMemberRows).not.toHaveBeenCalled();
+    expect(reportsToIds).not.toHaveBeenCalled();
   });
 });

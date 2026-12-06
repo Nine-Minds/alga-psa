@@ -3,7 +3,7 @@
 import { withAuth } from '@alga-psa/auth';
 import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
 import { clientScopedTenantDb } from '../lib/reports/clientScope';
-import { assertReportAccess, resolveRosterScope } from '../catalog/assertReportAccess';
+import { assertReportAccess, resolveRosterScope, type RosterScope } from '../catalog/assertReportAccess';
 import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import {
@@ -101,7 +101,7 @@ export interface EmailChannelHealthReport extends ReportRangeEcho {
   }>;
 }
 
-/** Set when the caller lacks `time_sheet:read_all`, so the figures cover only their own work. */
+/** Set when the caller may not see anyone else's time, so the figures cover only their own work. */
 export interface SelfOnlyEcho {
   selfOnly: boolean;
 }
@@ -209,12 +209,13 @@ function minutesToHours(value: unknown): number {
 }
 
 /**
- * A `roster-or-self` report run by someone without `time_sheet:read_all`: every per-person query is
- * limited to the caller, and the payload says so, rather than handing them the whole roster's hours.
+ * A `roster-or-self` report limited to the people whose time the caller may see: everyone for a
+ * tenant-wide approver, the people they manage for a team approver, and only themselves for anyone
+ * else — rather than handing the whole roster's hours to anyone holding `reports:read`.
  */
-function selfOnlyFilter(roster: { selfOnly: boolean; userId: string }, column: string) {
+function rosterFilter(roster: RosterScope, column: string) {
   return (query: Knex.QueryBuilder): Knex.QueryBuilder =>
-    roster.selfOnly ? query.where(column, roster.userId) : query;
+    roster.userIds ? query.whereIn(column, roster.userIds) : query;
 }
 
 export const getTicketWorkloadReport = withAuth(
@@ -320,8 +321,8 @@ export const getTimeUtilizationReport = withAuth(
       const { knex } = await createTenantKnex();
       await assertReportAccess(user, tenant, 'time-utilization', knex);
       const roster = await resolveRosterScope(user, knex);
-      const ownRows = selfOnlyFilter(roster, 'user_id');
-      const ownAliasedRows = selfOnlyFilter(roster, 'te.user_id');
+      const ownRows = rosterFilter(roster, 'user_id');
+      const ownAliasedRows = rosterFilter(roster, 'te.user_id');
       const { reportWindow } = await windowForViewer(knex, tenant, user, requestedWindow);
       const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.time_utilization', passthrough: [] });
       const withUser = (query: Knex.QueryBuilder) =>
@@ -410,7 +411,7 @@ export const getTeamPerformanceReport = withAuth(
       const roster = await resolveRosterScope(user, knex);
       // Without the roster permission the report is about the caller's own queue, so only tickets
       // assigned to them are counted — including in the summary aggregate.
-      const ownAssigned = selfOnlyFilter(roster, 't.assigned_to');
+      const ownAssigned = rosterFilter(roster, 't.assigned_to');
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
       const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.team_performance', passthrough: [] });
       const withAssignee = (query: Knex.QueryBuilder) =>
@@ -770,7 +771,7 @@ export const getEmployeeUtilizationReport = withAuth(
       const { knex } = await createTenantKnex();
       await assertReportAccess(user, tenant, 'employee-utilization', knex);
       const roster = await resolveRosterScope(user, knex);
-      const ownRows = selfOnlyFilter(roster, 'user_id');
+      const ownRows = rosterFilter(roster, 'user_id');
       const { reportWindow } = await windowForViewer(knex, tenant, user, requestedWindow);
       const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.employee_utilization', passthrough: ['users', 'resources', 'user_work_schedules'] });
 

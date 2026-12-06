@@ -106,10 +106,13 @@ describe('client-scope narrowing per the catalog declaration', () => {
 describe('roster-or-self on the people reports', () => {
   const source = read('packages/reporting/src/actions/helpdeskReportActions.ts');
 
-  it('branches on time_sheet:read_all, not on reports:read', () => {
-    expect(read('packages/reporting/src/catalog/assertReportAccess.ts')).toContain(
-      "hasPermission(user, 'time_sheet', 'read_all', knex)",
-    );
+  it('branches on the timesheet rule, not on reports:read', () => {
+    // Seeing someone else's time needs `time_sheet:approve`; `read_all` only widens it from the
+    // managed team to the tenant. Reading `read_all` alone would invert the intent, because the
+    // default grants give it to Technician and withhold it from Manager.
+    const gate = read('packages/reporting/src/catalog/assertReportAccess.ts');
+    expect(gate).toContain("hasPermission(user, 'time_sheet', 'approve', knex)");
+    expect(gate).toContain("hasPermission(user, 'time_sheet', 'read_all', knex)");
   });
 
   it('resolves the roster scope in exactly the three reports that declare it', () => {

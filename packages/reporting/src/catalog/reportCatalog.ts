@@ -192,7 +192,9 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     requiredPermissions: [READ_REPORTS],
     rangeMode: 'days',
     clientScope: 'narrowed',
-    // Per-person hours: the whole roster is other people's timesheet data, so it needs time_sheet:read_all.
+    // Per-person hours are other people's timesheet data, so they follow the rule that governs seeing
+    // someone else's time: `time_sheet:approve`, widened to the whole tenant by `time_sheet:read_all`
+    // and otherwise limited to the people the caller manages. Anyone else sees only their own rows.
     employeeScope: 'roster-or-self',
   },
   {
