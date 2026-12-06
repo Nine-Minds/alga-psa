@@ -144,3 +144,18 @@ export class TooManyRequestsError extends Error implements ApiError {
     this.details = details;
   }
 }
+
+/** An API error with an explicit status and machine-readable code (e.g. 409 REVISION_EXISTS). */
+export class CodedApiError extends Error implements ApiError {
+  statusCode: number;
+  code: string;
+  details: any;
+
+  constructor(statusCode: number, code: string, message: string, details?: any) {
+    super(message);
+    this.name = 'CodedApiError';
+    this.statusCode = statusCode;
+    this.code = code;
+    this.details = details;
+  }
+}
