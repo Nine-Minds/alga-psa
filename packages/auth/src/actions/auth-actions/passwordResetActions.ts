@@ -158,6 +158,10 @@ export async function completePasswordReset(
             updated_at: knex.raw('now()')
           });
 
+        // A password reset invalidates remembered devices (they must pass TOTP again).
+        const { revokeRememberDeviceTokens } = await import('@alga-psa/db');
+        await revokeRememberDeviceTokens(knex, { tenant, userId: user.user_id });
+
         // Mark token as used
         const tokenMarked = await PasswordResetService.markTokenAsUsed(token);
         if (!tokenMarked) {

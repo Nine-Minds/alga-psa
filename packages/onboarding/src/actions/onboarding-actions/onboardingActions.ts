@@ -202,6 +202,11 @@ export const saveClientInfo = withAuth(async (
           .where({ user_id: currentUser.user_id })
           .update(updateData);
 
+        if (data.newPassword) {
+          const { revokeRememberDeviceTokens } = await import('@alga-psa/db');
+          await revokeRememberDeviceTokens(trx, { tenant, userId: currentUser.user_id });
+        }
+
         // If password was changed, mark it as reset
         if (data.newPassword) {
           const UserPreferences = await import('@alga-psa/db/models/userPreferences').then(m => m.default);

@@ -7,7 +7,7 @@
  */
 
 import { Knex } from 'knex';
-import { authorizeRoleAssignment, addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, BaseService, lockClientPortalMutations, checkClientPortalContactAvailability, ServiceContext, ListResult, isUserRoleFloorRejected, removeUserRoles, setUserRoles, syncContactClientAdminFlagsForUserLinkChange, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
+import { authorizeRoleAssignment, revokeRememberDeviceTokens, addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, BaseService, lockClientPortalMutations, checkClientPortalContactAvailability, ServiceContext, ListResult, isUserRoleFloorRejected, removeUserRoles, setUserRoles, syncContactClientAdminFlagsForUserLinkChange, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
 import type { UserRoleFloorChange, UserRoleFloorViolation } from '@alga-psa/db';
 import {
   IUser, IUserWithRoles, IRole, IRoleWithPermissions, ITeam,
@@ -795,6 +795,7 @@ export class UserService extends BaseService<IUser> {
           hashed_password: hashedPassword,
           updated_at: knex.raw('now()')
         });
+      await revokeRememberDeviceTokens(trx, { tenant: context.tenant, userId: targetUserId });
 
       // Log password change activity
       await this.logUserActivity({
@@ -836,6 +837,7 @@ export class UserService extends BaseService<IUser> {
           two_factor_secret: secret,
           updated_at: knex.raw('now()')
         });
+      await revokeRememberDeviceTokens(trx, { tenant: context.tenant, userId });
 
       // Log 2FA enable activity
       await this.logUserActivity({
@@ -868,6 +870,7 @@ export class UserService extends BaseService<IUser> {
           two_factor_secret: null,
           updated_at: knex.raw('now()')
         });
+      await revokeRememberDeviceTokens(trx, { tenant: context.tenant, userId });
 
       // Log 2FA disable activity
       await this.logUserActivity({

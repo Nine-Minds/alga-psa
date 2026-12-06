@@ -167,6 +167,8 @@ export async function completeForcedTwoFactorEnrollment(
   if (!updated) {
     return { success: false, error: 'enrollment_not_required' };
   }
+  const { revokeRememberDeviceTokens } = await import('@alga-psa/db');
+  await revokeRememberDeviceTokens(knex, { tenant: user.tenant, userId: String(user.user_id) });
 
   const { recordForcedTwoFactorEnrollment } = await import('../../lib/authPolicyStore');
   await recordForcedTwoFactorEnrollment({

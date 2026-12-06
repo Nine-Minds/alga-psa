@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import type { Knex } from 'knex';
+import { revokeRememberDeviceTokens } from '@alga-psa/db';
 
 /**
  * Remember-device ("known device") 2FA skip.
@@ -72,9 +73,5 @@ export async function revokeRememberDeviceTokensForUser(
   knex: Knex,
   params: { tenant: string; userId: string; now?: Date },
 ): Promise<number> {
-  const n = await knex(TABLE)
-    .where({ tenant: params.tenant, user_id: params.userId })
-    .whereNull('revoked_at')
-    .update({ revoked_at: params.now ?? new Date() });
-  return Number(n);
+  return revokeRememberDeviceTokens(knex, params);
 }
