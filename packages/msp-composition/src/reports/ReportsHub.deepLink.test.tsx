@@ -5,6 +5,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReportCatalogEntry } from '@alga-psa/reporting/catalog';
+import { defaultReportMonth } from '@alga-psa/reporting/actions/report-actions/deferred-revenue/month';
 
 // Same stub as the other report render tests: the server suite's shared setup strips DOM ids off UI
 // Buttons, and this test locates controls by id.
@@ -227,11 +228,50 @@ describe('ReportsHub deep links', () => {
     expect(screen.getByText('Open pipeline now, won this quarter, closing in the next 30 days')).toBeTruthy();
   });
 
+  it('opens a monthly report on the last complete month, not a month in progress', async () => {
+    window.history.replaceState({}, '', '/msp/reports/deferred-revenue');
+    renderHub({
+      reports: [deferredRevenue],
+      selectedReportId: 'deferred-revenue',
+      initialMonth: null,
+    });
+
+    // A prepaid-liability rollforward of a month still running is a partial figure; the report's own
+    // screen has always opened on the previous month, and the hub now agrees with it.
+    const expected = defaultReportMonth();
+    const now = new Date();
+    const inProgress = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+    expect(expected).not.toBe(inProgress);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('mounted-report').textContent).toContain(expected);
+    });
+    expect(currentUrl()).toBe(`/msp/reports/deferred-revenue?month=${expected}`);
+  });
+
   it('keeps Export CSV disabled until a report registers a payload', () => {
     renderHub();
 
     // The stub module never registers a builder, which is the same state as "still loading".
     expect(document.querySelector('#reports-export-csv')).toHaveProperty('disabled', true);
+  });
+
+  it('offers Print only once the mounted report has a print region to print', async () => {
+    renderHub();
+
+    // The print stylesheet keeps nothing outside a print region, so Print over a pane without one
+    // prints a blank sheet. The stub report renders no region, so the button is not on offer.
+    expect(document.querySelector('#reports-print')).toHaveProperty('disabled', true);
+
+    // A report renders its print region when its payload lands, which the hub watches for.
+    const pane = document.querySelector('[data-testid="mounted-report"]')?.parentElement as HTMLElement;
+    const region = window.document.createElement('div');
+    region.className = 'app-print-root app-print-only';
+    pane.appendChild(region);
+
+    await waitFor(() => {
+      expect(document.querySelector('#reports-print')).toHaveProperty('disabled', false);
+    });
   });
 
   it('searches only the reports it was given, grouped by category', async () => {

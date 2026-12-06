@@ -32,10 +32,13 @@ describe('/msp/reports/[reportId]', () => {
   it('restores the window from the query string, falling back when a link is half-written', () => {
     expect(source).toContain("parseDays(firstValue(query.days))");
     expect(source).toContain("parseRange(firstValue(query.from), firstValue(query.to))");
-    expect(source).toContain("firstValue(query.month)");
+    expect(source).toContain("parseMonth(firstValue(query.month))");
     // A ?days= value that is not a preset, or only one of from/to, must not be trusted.
     expect(source).toContain('(PRESET_DAYS as readonly number[]).includes(parsed)');
     expect(source).toContain('isDay(from) && isDay(to) ? { from, to } : null');
+    // ...and neither must a ?month= that is not a month: it would reach the action and come back as a
+    // validation error, which reads as a broken report rather than a broken link.
+    expect(source).toContain('raw && isValidMonth(raw) ? raw : null');
   });
 
   it('hands the hub only the reports the server already agreed to', () => {

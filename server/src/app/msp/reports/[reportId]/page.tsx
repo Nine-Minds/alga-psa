@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import ReportsHub from '@alga-psa/msp-composition/reports/ReportsHub';
+import { isValidMonth } from '@alga-psa/reporting/actions/report-actions/deferred-revenue/month';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { loadAccessibleReports } from '@/lib/reportsHubAccess';
 
@@ -28,6 +29,16 @@ function parseRange(
 ): { from: string; to: string } | null {
   const isDay = (value: string | undefined): value is string => !!value && /^\d{4}-\d{2}-\d{2}$/.test(value);
   return isDay(from) && isDay(to) ? { from, to } : null;
+}
+
+/**
+ * `?month=` only when it names a real month.
+ *
+ * A mangled link would otherwise reach the action and come back as a validation error, which reads as
+ * a broken report rather than a broken link; `null` lets the hub open its default month instead.
+ */
+function parseMonth(raw: string | undefined): string | null {
+  return raw && isValidMonth(raw) ? raw : null;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -68,7 +79,7 @@ export default async function ReportPage({ params, searchParams }: PageProps) {
       selectedReportId={reportId}
       initialRangeDays={parseDays(firstValue(query.days))}
       initialRange={parseRange(firstValue(query.from), firstValue(query.to))}
-      initialMonth={firstValue(query.month) ?? null}
+      initialMonth={parseMonth(firstValue(query.month))}
     />
   );
 }

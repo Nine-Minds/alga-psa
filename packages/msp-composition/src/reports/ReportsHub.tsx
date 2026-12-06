@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
   Clock3,
@@ -33,6 +33,7 @@ import {
   checkReportDateRange,
   REPORT_RANGE_PROBLEMS,
 } from '@alga-psa/reporting/actions/reportRange';
+import { defaultReportMonth } from '@alga-psa/reporting/actions/report-actions/deferred-revenue/month';
 import type {
   ReportRangeDays,
   ReportRangeEcho,
@@ -82,11 +83,6 @@ export interface ReportsHubProps {
   initialMonth: string | null;
 }
 
-function currentMonth(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-}
-
 /**
  * The reports hub: every report in one place, each at its own URL.
  *
@@ -113,9 +109,13 @@ export default function ReportsHub({
       ? { from: new Date(`${initialRange.from}T00:00:00`), to: new Date(`${initialRange.to}T00:00:00`) }
       : { from: undefined, to: undefined },
   );
-  const [month, setMonth] = useState<string>(initialMonth ?? currentMonth());
+  // No month in the link: the last complete one, the same month the report opens on its own screen.
+  // A roll-up of a month still in progress is a partial figure nobody asked for.
+  const [month, setMonth] = useState<string>(initialMonth ?? defaultReportMonth());
   const [csvBuilder, setCsvBuilder] = useState<CsvBuilder | null>(null);
   const [loadedWindow, setLoadedWindow] = useState<ReportRangeEcho | null>(null);
+  const [canPrint, setCanPrint] = useState(false);
+  const paneRef = useRef<HTMLDivElement | null>(null);
   // The viewer's today, fixed for the life of the page.
   const [today] = useState(() => new Date());
 
@@ -169,6 +169,20 @@ export default function ReportsHub({
     setLoadedWindow(null);
     setCsvBuilder(null);
   }, [selectedReportId, range, month]);
+
+  // Print is only offered once the mounted report has rendered a print region. The print stylesheet
+  // keeps nothing outside one, so Print over a report that has none prints a blank sheet — and a
+  // report renders its region when its payload lands, which is why this watches rather than asks once.
+  useEffect(() => {
+    const pane = paneRef.current;
+    if (!pane) return;
+    const look = () =>
+      setCanPrint(!!pane.querySelector('[data-print-region], .app-print-root, .ua-print-root'));
+    look();
+    const observer = new MutationObserver(look);
+    observer.observe(pane, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [selectedReportId]);
 
   const register = useCallback((builder: CsvBuilder | null) => {
     setCsvBuilder(() => builder);
@@ -352,7 +366,8 @@ export default function ReportsHub({
                       label={t('reportsPage.dateRange.month', { defaultValue: 'Month' })}
                     />
                   ) : null}
-                  <PrintButton id="reports-print" size="sm" variant="outline" />
+                  {/* Offered only when the pane holds a print region to print (see the effect above). */}
+                  <PrintButton id="reports-print" size="sm" variant="outline" disabled={!canPrint} />
                   <CsvExportButton id="reports-export-csv" size="sm" variant="outline" getCsv={csvBuilder} />
                   {/* The pop-out the ticket asked for: this report on its own, in a new window. */}
                   <Button id="reports-popout" asChild size="sm" variant="outline">
@@ -373,7 +388,7 @@ export default function ReportsHub({
                 </p>
               ) : null}
             </CardHeader>
-            <CardContent>
+            <CardContent ref={paneRef}>
               {!selected ? null : Module ? (
                 <ReportCsvProvider register={register}>
                   <Suspense fallback={<LoadingReport />}>
