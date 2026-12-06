@@ -36,10 +36,13 @@ export default async function WriteOffsPage() {
   }
 
   let initialData: WriteOffReportData | null = null;
+  // A refusal travels with the payload rather than into a server log: this page renders the report's
+  // first window itself, so swallowing it here left an empty shell on screen and the reason nowhere.
+  let initialNoAccess: string | null = null;
   try {
     const result = await writeOffReport({});
     if (isActionMessageError(result) || isActionPermissionError(result)) {
-      console.error('Failed to load write-off report:', getErrorMessage(result));
+      initialNoAccess = getErrorMessage(result);
     } else {
       initialData = result;
     }
@@ -47,7 +50,7 @@ export default async function WriteOffsPage() {
     console.error('Failed to load write-off report:', error);
   }
 
-  return <WriteOffsReport initialData={initialData} />;
+  return <WriteOffsReport initialData={initialData} initialNoAccess={initialNoAccess} />;
 }
 
 export const dynamic = 'force-dynamic';

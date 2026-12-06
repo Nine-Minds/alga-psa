@@ -20,6 +20,7 @@ import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { writeOffReport, type WriteOffReportData, type WriteOffRow, type WriteOffByUser } from '../actions';
+import InventoryReportNoAccess from './InventoryReportNoAccess';
 
 /**
  * Owner's write-off review (Sam review P2): every adjustment, retirement, and count
@@ -96,10 +97,24 @@ export function buildWriteOffsCsv(data: WriteOffReportData, t: InventoryTranslat
   };
 }
 
-export function WriteOffsReport({ initialData, hostedRange }: { initialData: WriteOffReportData | null } & HostedReportProps) {
+export function WriteOffsReport({
+  initialData,
+  initialNoAccess,
+  hostedRange,
+}: {
+  initialData: WriteOffReportData | null;
+  /**
+   * The catalogued refusal the page already met, where it did.
+   *
+   * Standalone this component is handed its first payload by the server, so a refusal there has to
+   * travel with it — otherwise the page renders an empty shell and the reason is only in a server log.
+   */
+  initialNoAccess?: string | null;
+} & HostedReportProps) {
   const { t } = useTranslation('features/inventory');
   const { money } = useCurrencyFormat();
   const [data, setData] = useState<WriteOffReportData | null>(initialData);
+  const [noAccess, setNoAccess] = useState<string | null>(initialNoAccess ?? null);
   const [ownFrom, setOwnFrom] = useState(initialData ? dateInputValue(initialData.from) : '');
   const [ownTo, setOwnTo] = useState(initialData ? dateInputValue(initialData.to) : '');
   const [loading, setLoading] = useState(false);
@@ -113,11 +128,14 @@ export function WriteOffsReport({ initialData, hostedRange }: { initialData: Wri
     setLoading(true);
     try {
       const result = await writeOffReport({ from: from || null, to: to || null });
+      // The report catalog refuses by returning its sentence, so a viewer who may not see write-offs
+      // reads why, in place of the report, rather than a red toast over an empty screen.
       if (isActionMessageError(result) || isActionPermissionError(result)) {
         setData(null);
-        toast.error(getErrorMessage(result));
+        setNoAccess(getErrorMessage(result));
         return;
       }
+      setNoAccess(null);
       setData(result);
     } catch (e: any) {
       toast.error(e?.message || t('writeOffs.runFailed', "Couldn't run the write-off report."));
@@ -240,6 +258,14 @@ export function WriteOffsReport({ initialData, hostedRange }: { initialData: Wri
     { key: 'reason', header: t('writeOffs.columns.reason', 'Reason'), render: (row) => row.reason || t('common.emptyValue', '—') },
     { key: 'by', header: t('writeOffs.columns.by', 'By'), render: (row) => row.performed_by_name || row.performed_by || t('common.emptyValue', '—') },
   ];
+
+  if (noAccess) {
+    return (
+      <div className={hosted ? '' : 'p-6'} id="write-offs-page">
+        <InventoryReportNoAccess id="write-offs-no-access" message={noAccess} />
+      </div>
+    );
+  }
 
   return (
     <div className={hosted ? 'space-y-4' : 'p-6 space-y-4'} id="write-offs-page">

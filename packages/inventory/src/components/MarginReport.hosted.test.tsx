@@ -85,6 +85,22 @@ describe('MarginReport hosted in the reports hub', () => {
     });
   });
 
+  it('reads the catalogued refusal in place of the report, not as a toast over an empty screen', async () => {
+    // What a role the report catalog refuses sees. The sentence is the action's own, already localised;
+    // a toast would have faded off a page with nothing on it, leaving no reason behind.
+    marginReport.mockResolvedValue({ permissionError: 'This report is not included in your current plan.' });
+
+    render(<MarginReport hostedRange={{ from: '2026-02-01', to: '2026-02-28' }} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('This report is not included in your current plan.')).toBeTruthy();
+    });
+    expect(document.querySelector('#margin-report-no-access')).toBeTruthy();
+    // No figures and no print region behind the hub's Print button: there is nothing to print.
+    expect(document.querySelector('#margin-report-totals')).toBeNull();
+    expect(document.querySelector('#margin-report-print')).toBeNull();
+  });
+
   it('keeps its own heading and pickers on its own screen', async () => {
     render(<MarginReport />);
 

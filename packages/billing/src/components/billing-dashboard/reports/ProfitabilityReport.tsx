@@ -149,6 +149,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const [expandedAgreements, setExpandedAgreements] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [noAccess, setNoAccess] = useState<string | null>(null);
 
   const currencyCode = summary?.currencyCode ?? 'USD';
   // Export the three profitability tables for the range on screen.
@@ -204,9 +205,17 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
           (result) => isActionMessageError(result) || isActionPermissionError(result)
         );
         if (returnedError) {
-          setError(getErrorMessage(returnedError));
+          // A refusal from the report catalog — a plan floor, a permission, a scope the report cannot be
+          // narrowed to — is a boundary, not a fault, so it reads as the catalogued sentence rather than
+          // under a destructive "Error Loading Profitability" banner.
+          if (isActionPermissionError(returnedError)) {
+            setNoAccess(getErrorMessage(returnedError));
+          } else {
+            setError(getErrorMessage(returnedError));
+          }
           return;
         }
+        setNoAccess(null);
         setSummary(summaryData);
         setClients(clientRows);
         setAgreements(agreementRows);
@@ -519,6 +528,14 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     );
   }
 
+  if (noAccess) {
+    return (
+      <p id="profitability-no-access" className="text-sm text-[rgb(var(--color-text-600))]">
+        {noAccess}
+      </p>
+    );
+  }
+
   if (error) {
     return (
       <Alert variant="destructive" id="profitability-error-alert">
@@ -535,6 +552,16 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   return (
     <div className="space-y-5" id="profitability-report">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        {/* Hosted, the hub's header already names the report and describes it; a second title and
+            description under it was this pane's alone among the hosted ones. The timing note the title
+            carries is not repeated there, so it stays, beside the figures it qualifies. */}
+        {hosted ? (
+          <p className="text-sm text-muted-foreground">
+            {t('contractReports.profitability.timingTooltip', {
+              defaultValue: 'Revenue is filtered by invoice date. Labor cost is filtered by work date. Billed material cost follows invoice date; unbilled material cost follows created date.',
+            })}
+          </p>
+        ) : (
         <div>
           <div className="flex items-center gap-2">
             <h3 className="text-lg font-semibold">
@@ -554,6 +581,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
             })}
           </p>
         </div>
+        )}
 
         {hosted ? null : (
         <form className="flex flex-wrap items-end gap-2" onSubmit={applyDateRange}>

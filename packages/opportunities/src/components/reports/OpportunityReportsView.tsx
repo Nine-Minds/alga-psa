@@ -195,14 +195,17 @@ export function OpportunityReportsView({
 
   return (
     <div id="opportunities-reports" className="mx-auto w-full max-w-4xl space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3 print:hidden">
-        <p className="max-w-2xl text-[13px] text-[rgb(var(--color-text-500))]">
-          {t(
-            'opportunities.reports.intro',
-            'Open pipeline as it stands today, grouped by the currency each deal is priced in. Open a total to see the stages behind it, then select a stage to review the deals it counted.'
-          )}
-        </p>
-        {hosted ? null : (
+      {/* The whole intro row belongs to this screen. Hosted, the hub's header already names the report
+          and says which window a snapshot covers, carries the Print button, and the walk-through this
+          paragraph describes is reached through "Open on its own screen". */}
+      {hosted ? null : (
+        <div className="flex flex-wrap items-start justify-between gap-3 print:hidden">
+          <p className="max-w-2xl text-[13px] text-[rgb(var(--color-text-500))]">
+            {t(
+              'opportunities.reports.intro',
+              'Open pipeline as it stands today, grouped by the currency each deal is priced in. Open a total to see the stages behind it, then select a stage to review the deals it counted.'
+            )}
+          </p>
           <PrintButton
             id="opportunity-report-print"
             type="button"
@@ -210,8 +213,8 @@ export function OpportunityReportsView({
             variant="outline"
             label={t('opportunities.reports.print', 'Print')}
           />
-        )}
-      </div>
+        </div>
+      )}
 
       {report.by_currency.map((row) => {
         const fmt = (cents: number) => formatCurrencyFromMinorUnits(cents, undefined, row.currency_code);

@@ -32,6 +32,7 @@ import {
   type GhostRunResult,
   type GhostDisposition,
 } from '../actions';
+import InventoryReportNoAccess from './InventoryReportNoAccess';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
@@ -155,6 +156,7 @@ export function GhostUsageReport({
     iso ? new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' }) : t('common.emptyValue', '—');
   const [report, setReport] = useState<GhostUsageReportResult | null>(null);
   const [loading, setLoading] = useState(true);
+  const [noAccess, setNoAccess] = useState<string | null>(null);
   const [aiStatus, setAiStatus] = useState<GhostUsageAiStatus | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [boardId, setBoardId] = useState('');
@@ -179,10 +181,14 @@ export function GhostUsageReport({
     setLoading(true);
     try {
       const result = await getGhostUsageReport(filters);
+      // The report catalog refuses by returning its sentence, so a viewer who may not see the funnel
+      // reads why, in place of the report, rather than a red toast over an empty screen.
       if (isGhostUsageActionError(result)) {
-        toast.error(getErrorMessage(result));
+        setReport(null);
+        setNoAccess(getErrorMessage(result));
         return;
       }
+      setNoAccess(null);
       setReport(result);
     } catch (e: any) {
       toast.error(e?.message || t('ghostUsage.runFailed', "Couldn't run the ghost-usage report."));
@@ -488,6 +494,14 @@ export function GhostUsageReport({
         { label: t('ghostUsage.funnel.ghostCandidates', 'Ghost candidates'), value: funnel.candidates, amber: true },
       ]
     : [];
+
+  if (noAccess) {
+    return (
+      <div className={hosted ? '' : 'p-6'} id="ghost-usage-page">
+        <InventoryReportNoAccess id="ghost-usage-no-access" message={noAccess} />
+      </div>
+    );
+  }
 
   return (
     <div className={hosted ? 'space-y-5' : 'p-6 space-y-5'} id="ghost-usage-page">

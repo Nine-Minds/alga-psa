@@ -19,6 +19,7 @@ import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { marginReport, type MarginReport as MarginReportData, type MarginReportRow } from '../actions';
 import { CurrencyFormatProvider, useCurrencyFormat } from './dashboard/shared';
+import InventoryReportNoAccess from './InventoryReportNoAccess';
 
 /**
  * Margin report (F042/F043): per-service revenue, COGS, and margin from sales-driven
@@ -182,6 +183,7 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
   const { t, i18n } = useTranslation('features/inventory');
   const [report, setReport] = useState<MarginReportData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [noAccess, setNoAccess] = useState<string | null>(null);
   const [ownFrom, setOwnFrom] = useState('');
   const [ownTo, setOwnTo] = useState('');
   // The reports hub owns the window (and the heading, and the export buttons) when it hosts this.
@@ -193,11 +195,14 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
     setLoading(true);
     try {
       const result = await marginReport({ from: from || undefined, to: to || undefined });
+      // The report catalog refuses by returning its sentence, so a viewer who may not see margin reads
+      // why, in place of the report, rather than a red toast over an empty screen.
       if (isActionMessageError(result) || isActionPermissionError(result)) {
         setReport(null);
-        toast.error(getErrorMessage(result));
+        setNoAccess(getErrorMessage(result));
         return;
       }
+      setNoAccess(null);
       setReport(result);
     } catch (e: any) {
       toast.error(e?.message || t('margin.runFailed', "Couldn't run the margin report."));
@@ -219,6 +224,14 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
       [report, from, to, t],
     ),
   );
+
+  if (noAccess) {
+    return (
+      <div className={hosted ? '' : 'p-6'} id="margin-report-page">
+        <InventoryReportNoAccess id="margin-report-no-access" message={noAccess} />
+      </div>
+    );
+  }
 
   return (
     <div className={hosted ? 'space-y-5' : 'p-6 space-y-5'} id="margin-report-page">
