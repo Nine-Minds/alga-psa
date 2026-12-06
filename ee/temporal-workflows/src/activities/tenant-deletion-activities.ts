@@ -70,6 +70,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'co_managed_seat_trial_milestones',
   'co_managed_seat_trials',
   'sessions',
+  'remember_device_tokens',
   'staging_container_members',
   'staging_containers',
   'stock_movements',

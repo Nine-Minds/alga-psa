@@ -458,6 +458,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'co_managed_seat_trial_milestones', deletion: 'ordered', clientKeyed: { by: 'parent', chain: [{ column: 'trial_id', table: 'co_managed_seat_trials', enforced: false }] } },
   { table: 'co_managed_seat_trials', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id', enforced: false } },
   { table: 'sessions', deletion: 'ordered' },
+  { table: 'remember_device_tokens', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'staging_container_members', deletion: 'ordered', scope: { scope: 'tenant' } },
   { table: 'staging_containers', deletion: 'ordered', scope: { scope: 'tenant' } },
   { table: 'stock_movements', deletion: 'ordered' },
