@@ -5,7 +5,6 @@ import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
-import { resolveReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
 import type { IUserWithRoles } from '@alga-psa/types';
 import {
   actionError,
@@ -15,6 +14,7 @@ import {
   queryGhostUsageReport,
   setGhostUsageReviewDisposition,
 } from '../lib/ghostUsage';
+import { ghostTicketNarrowing } from '../lib/ghostUsageScope';
 import type {
   GhostUsageActionError,
   GhostUsageFilters,
@@ -42,11 +42,7 @@ export const getGhostUsageReport = withAuth(async (
   // count and row list is built from.
   const refused = await reportAccessRefusal(_user as IUserWithRoles, _tenant, 'inventory-ghost-usage', db);
   if (refused) return refused;
-  const scope = await resolveReportClientScope(db, { tenant: _tenant, user: _user as IUserWithRoles });
-  const narrow = scope.narrowed
-    ? (builder: Knex.QueryBuilder, alias: string) =>
-        scope.narrowAnchors(builder, [{ table: 'tickets', alias }])
-    : undefined;
+  const narrow = await ghostTicketNarrowing(db, _tenant, _user as IUserWithRoles);
   return withTransaction(db, async (trx: Knex.Transaction) =>
     queryGhostUsageReport(trx, _tenant, _filters, 500, narrow),
   );
