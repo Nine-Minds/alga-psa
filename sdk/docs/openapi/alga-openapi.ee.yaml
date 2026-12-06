@@ -51055,11 +51055,27 @@ paths:
                 required:
                   - error
         "409":
-          description: REVISION_EXISTS, REVISION_VERSION_CONFLICT or IDEMPOTENCY_KEY_REUSED.
+          description: REVISION_EXISTS, REVISION_VERSION_CONFLICT or
+            IDEMPOTENCY_KEY_REUSED. details.current_revision carries the stored
+            revision for the first two.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ContractLineApiError"
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "422":
           description: "MID_PERIOD_DATE_NOT_ELIGIBLE, MID_PERIOD_BOUNDARY_MISMATCH or
             TRUE_UP_NOT_ELIGIBLE. ACT_AS_REQUIRED: a service principal performed
@@ -51070,7 +51086,21 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ContractLineApiError"
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or service failure.
           content:

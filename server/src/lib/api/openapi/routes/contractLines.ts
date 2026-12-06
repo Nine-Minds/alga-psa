@@ -307,6 +307,16 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     }),
   );
 
+  // Errors raised with an explicit status (CodedApiError, e.g. mid-period codes) go through
+  // handleApiError as { error: { code, message, details } } with no `success` wrapper.
+  const ContractLineCodedError = zOpenApi.object({
+    error: zOpenApi.object({
+      code: zOpenApi.string(),
+      message: zOpenApi.string(),
+      details: zOpenApi.unknown().optional(),
+    }),
+  });
+
   const commonExtensions = {
     'x-tenant-scoped': true,
     'x-auth-source': 'middleware API-key presence + request context requirement in controller',
@@ -781,8 +791,8 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       200: { description: 'Service configuration updated. Mid-period requests also return `replayed` and `unchanged` flags and the `revision`.', schema: ContractLineApiSuccess },
       400: { description: 'VALIDATION_ERROR: invalid payload, bad date, missing quantity/date with allow_mid_period, or price fields on a mid-period change.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
-      409: { description: 'REVISION_EXISTS, REVISION_VERSION_CONFLICT or IDEMPOTENCY_KEY_REUSED.', schema: ContractLineApiError },
-      422: { description: 'MID_PERIOD_DATE_NOT_ELIGIBLE, MID_PERIOD_BOUNDARY_MISMATCH or TRUE_UP_NOT_ELIGIBLE.', schema: ContractLineApiError },
+      409: { description: 'REVISION_EXISTS, REVISION_VERSION_CONFLICT or IDEMPOTENCY_KEY_REUSED. details.current_revision carries the stored revision for the first two.', schema: ContractLineCodedError },
+      422: { description: 'MID_PERIOD_DATE_NOT_ELIGIBLE, MID_PERIOD_BOUNDARY_MISMATCH or TRUE_UP_NOT_ELIGIBLE.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or service failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
