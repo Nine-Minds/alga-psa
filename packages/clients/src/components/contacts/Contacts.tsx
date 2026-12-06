@@ -14,6 +14,7 @@ import { findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
 import { phoneSearchDigits } from '../../lib/contactSearchMatch';
 import { groupContactTags, matchesContactListText } from '../../lib/contactListQuery';
 import { useContactsListPage } from '../../hooks/useContactsListPage';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
@@ -1047,9 +1048,11 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
             </div>
           </ReflectionContainer>
           {loadError && (
-            <p role="alert" className="text-sm text-[rgb(var(--color-error))]">
-              {t('contactsPage.loadFailed', { defaultValue: 'Could not load contacts.' })}
-            </p>
+            <Alert id="contacts-load-error" variant="destructive">
+              <AlertDescription>
+                {t('contactsPage.loadFailed', { defaultValue: 'Could not load contacts.' })}
+              </AlertDescription>
+            </Alert>
           )}
           <ShortcutActiveRegion id="contacts-shortcut-region" className="outline-none">
             <div aria-busy={pageLoading}>

@@ -40,6 +40,7 @@
     "actions": "Ações",
     "searchPlaceholder": "Pesquise contatos, notas e interações",
     "resetFilters": "Reiniciar",
+    "loadFailed": "Não foi possível carregar os contatos.",
     "unknownClient": "Cliente desconhecido",
     "noClient": "Nenhum cliente",
     "thisContact": "este contato",
