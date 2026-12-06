@@ -1,0 +1,11 @@
+[
+  {"id": "F001", "description": "Migration adds a quotes internal notification category with quote-accepted and quote-rejected subtypes and templates", "implemented": false, "prdRefs": ["FR5"]},
+  {"id": "F002", "description": "Template translations for every locale the internal notification templates already carry", "implemented": false, "prdRefs": ["FR5"]},
+  {"id": "F003", "description": "Recipient resolution: quote creator plus last sender, de-duplicated, active internal users", "implemented": false, "prdRefs": ["FR1"]},
+  {"id": "F004", "description": "msp_marked decisions exclude the acting user from recipients", "implemented": false, "prdRefs": ["FR4"]},
+  {"id": "F005", "description": "quoteDecisionService enqueues the notification after commit for accept and reject", "implemented": false, "prdRefs": ["FR2", "FR3"]},
+  {"id": "F006", "description": "Email-link acceptance finalization path notifies through the same function, once", "implemented": false, "prdRefs": ["FR2", "FR3"]},
+  {"id": "F007", "description": "In-app notification: success for accepted, warning for rejected, with link to the MSP quote detail and quote facts (number, version, client, total, signer)", "implemented": false, "prdRefs": ["FR5"]},
+  {"id": "F008", "description": "Email in the sales mail class via TenantEmailService, honouring user notification preferences", "implemented": false, "prdRefs": ["FR6"]},
+  {"id": "F009", "description": "Notification failures are logged and never fail the decision", "implemented": false, "prdRefs": ["FR7"]}
+]

@@ -539,6 +539,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'co_management_deliveries',
   // Schedule reminder ledger: soft ids only (entry/user), leaf.
   'schedule_entry_reminder_deliveries',
+  // Quote decision notification ledger: soft ids only (decision/user), leaf.
+  'quote_decision_notification_deliveries',
   'co_management_relationships',
 
   // === LEVEL 3: Mid-level entities ===
