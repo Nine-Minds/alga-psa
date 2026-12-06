@@ -660,8 +660,6 @@ spec:
               secretKeyRef:
                 name: alga-psa-shared
                 key: ALGA_AUTH_KEY
-          - name: SECRET_KEY
-            value: "{{ .Values.crypto.secret_key }}"
             
           # ----------- TOKEN ----------------
           - name: TOKEN_SECRET_KEY

@@ -1,5 +1,6 @@
 'use server';
 
+import { pickUserWritableVendorConfig } from './userWritableVendorConfig';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { createTenantKnex, runWithTenant, tenantDb, withTransaction } from '@alga-psa/db';
 import {
@@ -197,6 +198,7 @@ export async function initiateCalendarOAuthImpl(
 
     const state = {
       tenant,
+      userId: user.user_id,
       provider,
       calendarProviderId,
       nonce: generateCalendarNonce(),
@@ -354,7 +356,12 @@ export async function updateCalendarProviderImpl(
     if (!owned) return { success: false, error: 'Forbidden: calendar provider not found or not owned by user' };
 
     const providerService = new CalendarProviderService();
-    const provider = await providerService.updateProvider(calendarProviderId, tenant, params);
+    // User-writable fields only (F032): sync/webhook/credential columns belong to the adapters.
+    const { vendorConfig, ...rest } = params;
+    const provider = await providerService.updateProvider(calendarProviderId, tenant, {
+      ...rest,
+      vendorConfig: pickUserWritableVendorConfig(vendorConfig),
+    });
 
     return { success: true, provider };
   } catch (error: any) {

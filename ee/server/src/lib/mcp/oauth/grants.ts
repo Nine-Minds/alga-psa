@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { claimSingleUse } from '@alga-psa/db/atomicConsume';
 import { getConnection } from '@/lib/db/db';
 import { AUTH_CODE_TTL_SECONDS, REFRESH_TOKEN_TTL_SECONDS } from './tokens';
 
@@ -153,7 +154,16 @@ export async function consumeAuthCode(params: {
   if (!verifyPkceS256(params.codeVerifier, row.code_challenge)) {
     throw new OAuthGrantError('invalid_grant', 'PKCE verification failed.');
   }
-  await knex('mcp_oauth_auth_codes').where({ code_hash: codeHash }).update({ consumed_at: knex.fn.now() });
+  // Atomic claim (mechanism C): only one concurrent exchange gets the row back. A loser means the code
+  // was redeemed between our read and now, i.e. a replay: follow the replay policy and revoke the grant.
+  const claimed = await claimSingleUse(
+    knex('mcp_oauth_auth_codes').where({ code_hash: codeHash }),
+    { now: knex.fn.now() },
+  );
+  if (!claimed) {
+    await revokeGrantById(knex, row.grant_id);
+    throw new OAuthGrantError('invalid_grant', 'Authorization code already used.');
+  }
 
   return {
     grantId: row.grant_id,

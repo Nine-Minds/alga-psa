@@ -424,8 +424,6 @@ spec:
               value: "{{ .Values.crypto.algorithm }}"
             - name: ALGA_AUTH_KEY
               value: "{{ .Values.crypto.alga_auth_key }}"
-            - name: SECRET_KEY
-              value: "{{ .Values.crypto.secret_key }}"
 
             # Token
             - name: TOKEN_SECRET_KEY

@@ -15,6 +15,12 @@ import {
 } from './lib/quote/publicQuotePaths';
 import { resolveHostSurface } from './lib/portal-domains/hostSurface';
 import { portalDomainServes, surfaceForPath, type PortalDomainSurface } from '@alga-psa/shared/core/portalDomainSurface';
+import {
+  applyMcpBrowserClientCors,
+  applyMcpBrowserClientPreflightHeaders,
+  isMcpAuthorizePath,
+  isMcpBrowserClientPath,
+} from './lib/mcp/corsPolicy';
 
 // Minimal, Edge-safe middleware: API key header presence check for select API routes
 // and auth gate for /msp paths, plus i18n locale resolution. Heavy logic stays in route handlers.
@@ -481,6 +487,15 @@ const _middleware = auth(async (request) => {
     ? await resolveHostSurface(requestHostname)
     : null;
   const origin = request.headers.get('origin');
+  // MCP OAuth CORS split (F009): authorize is same-origin only, the token/revoke/resource endpoints
+  // use a credential-free explicit policy, everything else keeps the platform-wide policy.
+  const mcpAuthorize = isMcpAuthorizePath(pathname);
+  const mcpBrowserClient = isMcpBrowserClientPath(pathname);
+  const cors = <R extends NextResponse>(res: R, o: string | null): R => {
+    if (mcpAuthorize) return res;
+    if (mcpBrowserClient) return applyMcpBrowserClientCors(res);
+    return applyCorsHeaders(res, o);
+  };
   const nextAction = request.headers.get('next-action');
 
   // Handle CORS preflight requests early
@@ -489,11 +504,18 @@ const _middleware = auth(async (request) => {
     if (isPublicQuoteReviewPath(pathname)) {
       return applyPublicQuoteReviewHeaders(new NextResponse(null, { status: 204 }));
     }
+    if (mcpAuthorize) {
+      // No Access-Control-Allow-* at all: the browser fails the preflight for any cross-origin caller.
+      return new NextResponse(null, { status: 204 });
+    }
+    if (mcpBrowserClient) {
+      return applyMcpBrowserClientPreflightHeaders(new NextResponse(null, { status: 204 }));
+    }
     return corsPreflightResponse(origin);
   }
 
   const principalApiRefusal = principalApiSurfaceResponse(request);
-  if (principalApiRefusal) return applyCorsHeaders(principalApiRefusal, origin);
+  if (principalApiRefusal) return cors(principalApiRefusal, origin);
 
   // Dev-only guard: prevent noisy stack traces from stale Server Action IDs after refactors/restarts.
   // If the browser is running an older bundle, it can keep POSTing an action id that no longer exists.
@@ -502,7 +524,7 @@ const _middleware = auth(async (request) => {
       { error: 'Stale Server Action request. Hard refresh the page (or close/reopen the tab) to load the latest bundle.' },
       { status: 409 }
     );
-    return applyCorsHeaders(errorResponse, origin);
+    return cors(errorResponse, origin);
   }
 
   // Surface gate: a custom host only serves the app(s) its surface allows (fails closed).
@@ -517,7 +539,7 @@ const _middleware = auth(async (request) => {
   if (surfaceGateRedirect) {
     const gateResponse = NextResponse.redirect(surfaceGateRedirect);
     gateResponse.headers.set('x-pathname', surfaceGateRedirect.pathname);
-    return applyCorsHeaders(gateResponse, origin);
+    return cors(gateResponse, origin);
   }
 
   // Clone request headers so we can pass additional metadata downstream
@@ -580,7 +602,7 @@ const _middleware = auth(async (request) => {
       }
     }
 
-    return applyCorsHeaders(invalidResponse, origin);
+    return cors(invalidResponse, origin);
   }
 
   // Add pathname header for use in layouts (e.g., for branding injection)
@@ -616,7 +638,7 @@ const _middleware = auth(async (request) => {
     }
 
     if (shouldSkipApiKeyAuth(pathname)) {
-      return isPublicQuotePdfPath(pathname) ? response : applyCorsHeaders(response, origin);
+      return isPublicQuotePdfPath(pathname) ? response : cors(response, origin);
     }
 
     // For API routes that need authentication, check for API key presence only;
@@ -628,7 +650,7 @@ const _middleware = auth(async (request) => {
           : { error: 'Unauthorized: API key missing' },
         { status: 401 }
       );
-      return applyCorsHeaders(errorResponse, origin);
+      return cors(errorResponse, origin);
     }
   }
 
@@ -643,7 +665,7 @@ const _middleware = auth(async (request) => {
   // Public Stripe Checkout return page and the emailed /pay/<token> link verify
   // their opaque signed context themselves.
   if (isPublicPagePath(pathname)) {
-    return applyCorsHeaders(response, origin);
+    return cors(response, origin);
   }
 
   // Redirect vanity domains to canonical for client portal signin (before auth check)
@@ -700,7 +722,7 @@ const _middleware = auth(async (request) => {
         },
       });
     }
-    return applyCorsHeaders(response, origin);
+    return cors(response, origin);
   }
 
   // Protect MSP app routes: validate user type
@@ -714,7 +736,7 @@ const _middleware = auth(async (request) => {
         const hasSessionCookie =
           Boolean(request.cookies.get(sessionCookieName)?.value);
         if (hasSessionCookie) {
-          return applyCorsHeaders(response, origin);
+          return cors(response, origin);
         }
       }
 
@@ -724,7 +746,7 @@ const _middleware = auth(async (request) => {
       //
       // Instead, allow the request through and let the server action throw/handle auth (401).
       if (request.headers.has('next-action')) {
-        return applyCorsHeaders(response, origin);
+        return cors(response, origin);
       }
 
       const loginUrl = request.nextUrl.clone();
@@ -774,7 +796,7 @@ const _middleware = auth(async (request) => {
     target.searchParams.delete('tab');
     const redirectResponse = NextResponse.redirect(target);
     redirectResponse.headers.set('x-pathname', target.pathname);
-    return applyCorsHeaders(redirectResponse, origin);
+    return cors(redirectResponse, origin);
   }
 
   // Protect Client Portal routes: validate user type (but not auth pages)
@@ -786,7 +808,7 @@ const _middleware = auth(async (request) => {
         const hasSessionCookie =
           Boolean(request.cookies.get(sessionCookieName)?.value);
         if (hasSessionCookie) {
-          return applyCorsHeaders(response, origin);
+          return cors(response, origin);
         }
       }
 
@@ -857,7 +879,7 @@ const _middleware = auth(async (request) => {
   }
 
   // Return the response with CORS headers and any i18n modifications
-  return applyCorsHeaders(response, origin);
+  return cors(response, origin);
 });
 
 export default _middleware;
