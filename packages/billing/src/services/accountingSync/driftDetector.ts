@@ -9,6 +9,7 @@ import type { SyncExceptionService } from './syncExceptions.types';
 import { isNormalizedDocumentPayload, providerForAdapterType } from './normalizedChange';
 import type { ExternalVoidOutcome } from './externalVoidApplier';
 import { distributeExternalTaxToFixedDetails } from '../delegatedFixedDetailTax';
+import { findInvoiceExportInProgress } from './invoiceExportGuards';
 
 /**
  * Drift detection for exported documents (Invoices now; CreditMemos ride the
@@ -148,6 +149,43 @@ function classifyDocumentChange(
 }
 
 /**
+ * A tax-only external correction may only rewrite an invoice nobody has acted
+ * on financially. Refuses (so the change is filed as drift) when credit has
+ * been applied, any payment is recorded, or an accounting export is in flight.
+ */
+async function taxRefreshUnsafeReason(
+  trx: Knex.Transaction,
+  tenantId: string,
+  invoiceId: string,
+  invoice: { status?: unknown; credit_applied?: unknown },
+): Promise<string | null> {
+  const status = String(invoice.status ?? '').toLowerCase();
+  if (['paid', 'partially_applied', 'partially_paid', 'cancelled', 'void', 'voided'].includes(status)) {
+    return `invoice_status_${status}`;
+  }
+  if (Number(invoice.credit_applied ?? 0) > 0) {
+    return 'credit_applied';
+  }
+  let paymentTotal = 0;
+  try {
+    const row = await tenantDb(trx, tenantId).table('invoice_payments')
+      .where({ invoice_id: invoiceId })
+      .sum('amount as total')
+      .first();
+    paymentTotal = Number((row as any)?.total ?? 0);
+  } catch {
+    paymentTotal = 0;
+  }
+  if (paymentTotal > 0) {
+    return 'payments_recorded';
+  }
+  if (await findInvoiceExportInProgress(trx, tenantId, invoiceId)) {
+    return 'export_in_progress';
+  }
+  return null;
+}
+
+/**
  * Apply a tax-only external change: refresh charge tax, invoice totals, import
  * history and the export baseline in one invoice-locked transaction. Returns
  * false when the document is not in a state that permits correction (still
@@ -200,11 +238,12 @@ async function applyTaxOnlyRefresh(
     return false;
   }
 
+  let refusedReason: string | null = null;
   const runRefresh = async (trx: Knex.Transaction): Promise<boolean> => {
     const invoice = await tenantDb(trx, deps.tenantId).table('invoices')
       .where({ invoice_id: mapping.alga_entity_id })
       .forUpdate()
-      .first('invoice_id', 'status', 'tax_source', 'tax');
+      .first('invoice_id', 'status', 'tax_source', 'tax', 'credit_applied');
 
     if (!invoice) {
       return false;
@@ -215,6 +254,14 @@ async function applyTaxOnlyRefresh(
     // Only invoices already reconciled to external tax may be corrected; a
     // pending import must go through the normal import path.
     if (invoice.tax_source !== 'external') {
+      return false;
+    }
+    // Money has already moved against this invoice (credit applied, payments
+    // recorded) or an export is mid-flight: changing the total would corrupt
+    // the balance/credit accounting. Leave it to the operator via drift.
+    const unsafe = await taxRefreshUnsafeReason(trx, deps.tenantId, mapping.alga_entity_id, invoice);
+    if (unsafe) {
+      refusedReason = unsafe;
       return false;
     }
 
@@ -282,6 +329,14 @@ async function applyTaxOnlyRefresh(
       : await knex.transaction(runRefresh);
 
   if (!refreshed) {
+    if (refusedReason) {
+      metadata.tax_refresh_refused_reason = refusedReason;
+      logger.info('[accountingSync] Tax-only refresh refused; filing drift instead', {
+        tenantId: deps.tenantId,
+        invoiceId: mapping.alga_entity_id,
+        reason: refusedReason,
+      });
+    }
     return false;
   }
 
@@ -496,6 +551,7 @@ export async function applyExternalDocumentChange(
       drift_kind: docNumberChanged && !totalChanged ? 'doc_number_changed' : 'total_changed',
       alga_snapshot: { total: snapshotTotal, doc_number: snapshotDocNumber },
       external_observed: { total: externalTotal, doc_number: externalDocNumber },
+      tax_refresh_refused_reason: metadata.tax_refresh_refused_reason ?? null,
       realm: deps.targetRealm
     }
   });

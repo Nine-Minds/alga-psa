@@ -586,6 +586,10 @@ export class XeroEmulatorCore implements EmulatorCore {
       invoiceNumber?: string;
       status?: string;
       lineAmountType?: XeroLineAmountType;
+      /** Append new lines (net amount, optional description/tax type). */
+      addLines?: Array<{ amount: number; description?: string; taxType?: string }>;
+      /** Remove lines by zero-based index into the current line list. */
+      removeLineIndexes?: number[];
     },
   ): Record<string, unknown> {
     const data = this.org(xeroTenantId);
@@ -606,7 +610,20 @@ export class XeroEmulatorCore implements EmulatorCore {
       line.LineAmount = amount;
     });
 
-    const tax = this.calculateTax(lineAmountType, currentLines);
+    const removed = new Set(params.removeLineIndexes ?? []);
+    const keptLines = currentLines.filter((_, index) => !removed.has(index));
+    for (const added of params.addLines ?? []) {
+      keptLines.push({
+        LineItemID: this.newId('line'),
+        Description: added.description ?? 'Added in Xero',
+        Quantity: 1,
+        UnitAmount: added.amount,
+        LineAmount: added.amount,
+        TaxType: added.taxType ?? 'NONE',
+      });
+    }
+
+    const tax = this.calculateTax(lineAmountType, keptLines);
     const updated: Record<string, unknown> = {
       ...existing,
       LineAmountTypes: lineAmountType,

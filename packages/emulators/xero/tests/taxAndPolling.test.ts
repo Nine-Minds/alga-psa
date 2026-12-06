@@ -219,4 +219,28 @@ describe('xero emulator tax and changed-invoice protocol', { shuffle: false }, (
     expect(edited.result.SubTotal).toBe(200);
     expect(edited.result.TotalTax).toBe(16.5);
   });
+
+  it('edit-invoice adds and removes lines with new stable LineItemIDs and recomputed totals', async () => {
+    const invoice = await createInvoice({
+      LineAmountTypes: 'Exclusive',
+      LineItems: [
+        { Description: 'Keep', Quantity: 1, UnitAmount: 100, LineAmount: 100, TaxType: 'OUTPUT' },
+        { Description: 'Drop', Quantity: 1, UnitAmount: 50, LineAmount: 50, TaxType: 'OUTPUT' },
+      ],
+    });
+    const originalKeepId = invoice.LineItems[0].LineItemID;
+    const edited = await controlPost('/control/xero/actions/edit-invoice', {
+      invoiceId: invoice.InvoiceID,
+      xeroTenantId: tenantId,
+      removeLineIndexes: [1],
+      addLines: [{ amount: 25, description: 'Added' }],
+    });
+    expect(edited.ok).toBe(true);
+    const lines = edited.result.LineItems;
+    expect(lines).toHaveLength(2);
+    expect(lines[0].LineItemID).toBe(originalKeepId);
+    expect(lines[1].LineItemID).toBeTruthy();
+    expect(lines[1].LineItemID).not.toBe(invoice.LineItems[1].LineItemID);
+    expect(edited.result.SubTotal).toBe(125);
+  });
 });

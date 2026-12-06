@@ -6,7 +6,7 @@ All checks were run without starting the web app server (`:3000`), as required.
 
 `xero-delegated-tax-journey.txt` runs
 `server/src/test/integration/accounting/xeroDelegatedTaxSync.integration.test.ts`
-(7 passing). It starts the real Xero emulator on an ephemeral HTTP port, points
+(17 passing). It starts the real Xero emulator on an ephemeral HTTP port, points
 the real `XeroClientService` at it (`XERO_API_BASE_URL`, token/connections URL
 overrides), and drives `runAccountingSyncCycle` with the real `XeroAdapter`
 against a disposable PostgreSQL database (`xero_tax_gate_<pid>` on
@@ -42,7 +42,7 @@ overrides `DB_HOST=127.0.0.1`, `DB_PORT=5432`, `TEST_DB_PORT=5432`, and
 ## Emulator protocol tests (behavioral, independent)
 
 `xero-emulator-test.txt` — `npm --prefix packages/emulators/xero test`
-(32 passing). Asserts tax arithmetic for `Exclusive`/`Inclusive`/`NoTax`,
+(33 passing). Asserts tax arithmetic for `Exclusive`/`Inclusive`/`NoTax`,
 `UpdatedDateUTC` advancement, `If-Modified-Since` + 100-record paging,
 out-of-band tax/material edits, and outbound request inspection.
 
@@ -62,3 +62,32 @@ invoice when it has at least one non-discount charge with a nonzero net amount
 for the next cycle instead of being exported half-finished. Event-time enqueue
 (create/finalize/tax-source switch) remains immediate because it runs after the
 committing transaction.
+
+## Before/after reproduction (acceptance criterion 6)
+
+- `symptoms-before.txt` — the three `SYMPTOM-*` journeys from
+  `xeroDelegatedTaxSync.integration.test.ts` run against the **pre-fix
+  application code** (`05be66cea5`, in a scratch checkout, with this branch's
+  Xero emulator and the journey test file overlaid; the emulator is needed
+  because the base emulator copied tax fields instead of calculating tax). All
+  three FAIL, over the emulator's HTTP surface and the real client/adapter/cycle:
+  1. no export is queued or sent by a scheduled cycle for a ready tax-pending draft;
+  2. a manual export is sent with `LineAmountTypes=NoTax` and zero tax is imported;
+  3. a tax-only Xero edit becomes `drift` and Alga tax stays unchanged.
+- `symptoms-after.txt` — the same three tests on this branch: PASS.
+
+## Added in the audit pass
+
+- `t001-ui-test.txt` — `InvoicePreviewPanel.providerCopy.render.test.tsx`
+  renders the real `InvoicePreviewPanel` with the shipped English and Spanish
+  locale files and asserts the Sync / Re-export / Accept buttons, drift
+  feedback and refusal feedback name Xero or QuickBooks and never the other;
+  the Sync click passes the provider's adapter type. (The older
+  `...providerCopy.i18n.test.ts` is only a source/JSON consistency check.)
+- Guards (T002): cutoff, blocked (`cancelled`/`paid`), missing connection, and
+  the 5-minute quiet period, in addition to auto-sync off.
+- Material drift (T006): net amount, document number, added line, removed line;
+  each files drift and leaves Alga subtotal/tax/total and the charge set intact.
+- Refresh refusal (T005b): credit applied, payment recorded.
+- Remediation (F020): `REMEDIATION.md`'s per-invoice repair against the emulator.
+- `typecheck.txt` — `tsc --noEmit` for `packages/billing` and `packages/emulators/xero`.

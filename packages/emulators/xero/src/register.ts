@@ -89,7 +89,7 @@ export function register(reg: ControlRegistry, core: XeroEmulatorCore): void {
 
   reg.action({
     name: 'edit-invoice',
-    description: 'Out-of-band material edit (line net amounts, document number, status), recomputing tax and advancing UpdatedDateUTC',
+    description: 'Out-of-band material edit (line net amounts, add/remove lines, document number, status), recomputing tax and advancing UpdatedDateUTC',
     params: z.object({
       invoiceId: z.string().min(1),
       xeroTenantId: z.string().optional(),
@@ -97,6 +97,12 @@ export function register(reg: ControlRegistry, core: XeroEmulatorCore): void {
       invoiceNumber: z.string().optional(),
       status: z.string().optional(),
       lineAmountType: z.enum(['Exclusive', 'Inclusive', 'NoTax']).optional(),
+      addLines: z.array(z.object({
+        amount: z.number(),
+        description: z.string().optional(),
+        taxType: z.string().optional(),
+      })).optional(),
+      removeLineIndexes: z.array(z.number().int().min(0)).optional(),
     }),
     run: ({ invoiceId, xeroTenantId, ...rest }) =>
       core.editInvoice(xeroTenantId ?? core.defaultTenantId, invoiceId, rest),
