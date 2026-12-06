@@ -71,21 +71,33 @@ describe('the one access helper both routes use', () => {
   });
 
   it('treats a missing session as access to nothing', () => {
-    expect(source).toContain('if (!user?.tenant) return [];');
+    expect(source).toContain('if (!user?.tenant) return null;');
+  });
+
+  it('exempts only the plan floor for a report opened outside the hub', () => {
+    // The standalone pages predate the hub and their nav items are not tier-gated, so the tier is the
+    // one refusal they do not adopt; every other rule the catalog carries still applies.
+    expect(source).toContain("return refusal === null || refusal === 'tier';");
   });
 });
 
 describe('inventory report pages agree with the catalog', () => {
   const pages = [
-    'server/src/app/msp/inventory/margin/page.tsx',
-    'server/src/app/msp/inventory/write-offs/page.tsx',
-    'server/src/app/msp/inventory/ghost-usage/page.tsx',
+    ['server/src/app/msp/inventory/margin/page.tsx', 'inventory-margin'],
+    ['server/src/app/msp/inventory/write-offs/page.tsx', 'inventory-write-offs'],
+    ['server/src/app/msp/inventory/ghost-usage/page.tsx', 'inventory-ghost-usage'],
   ] as const;
 
-  it.each(pages)('%s 404s a viewer the hub hides it from', (relativePath) => {
+  it.each(pages)('%s 404s a viewer the hub hides it from', (relativePath, reportId) => {
     const source = read(relativePath);
-    expect(source).toContain('loadAccessibleReports()');
+    expect(source).toContain(`canOpenReportOutsideHub('${reportId}')`);
     expect(source).toContain('notFound();');
+  });
+
+  it.each(pages)('%s does not newly gate an existing page on the plan', (relativePath) => {
+    // loadAccessibleReports applies the tier; these pages must not, or an EE tenant below the floor
+    // would get a 404 on a page that worked before the hub existed.
+    expect(read(relativePath)).not.toContain('loadAccessibleReports');
   });
 });
 
