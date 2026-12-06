@@ -111,3 +111,25 @@ No finding was found fixed on main. If an implementer finds one fixed, keep the 
 - Teams callback still posts to '*' (handleTeamsAuthCallback.ts:101), out of scope.
 - revokeRememberDeviceTokensForUser not yet wired into password change / 2FA reset.
 - Operator: rotate token_secret_key (compose/appliance secret, Helm TOKEN_SECRET_KEY), restart server; outstanding reset/registration links die.
+
+## Review round 1 follow-ups
+
+### Without-fix proof for concurrency tests (ee/server singleUseConsume.integration.test.ts)
+Each consume site was temporarily reverted to pre-fix code, the test run, then restored (git diff empty afterwards). Unmodified code: 5/5 pass.
+
+| Feature | Mutation | Result |
+| --- | --- | --- |
+| F021 | PortalDomainSessionToken.ts back to transactional read-then-update-by-id | FAILS: expected 1 winner, got 8 |
+| F034 | grants.ts consumeAuthCode back to unconditional update | FAILS: expected 1 winner, got 8 |
+| F003 | claimSingleUse changed to first() + unconditional update | FAILS: helper test (4 winners), OTT (8), auth code (8), expired/wrong-domain not null |
+| F035 | rotateRefreshToken without forUpdate/whereNull | FAILS with 8 winners (F035 stays refuted on main: the mutation was applied only to prove the test is meaningful) |
+
+### Other follow-ups
+- Remember-device tokens now revoked on password change/reset (User.updatePassword*, passwordResetActions, onboarding password, UserService.changePassword) and 2FA enable/disable/forced re-enrollment. Helper `revokeRememberDeviceTokens` in packages/db. Tests: packages/auth rememberDeviceRevocation.db.test.ts, server rememberDeviceRevocation.service.db.test.ts. Reset/onboarding/forced-enrollment actions are wired but only covered via the shared helper.
+- ApiUserController.replaceRoles test: server/src/test/integration/apiUserReplaceRoles.db.test.ts (fails if the policy call is removed).
+- Typecheck: ee/server and server `tsc --noEmit` clean with NODE_OPTIONS=--max-old-space-size=14000.
+
+### Deferred / outstanding
+- Teams callback still posts to '*' (ee/packages/microsoft-teams/src/lib/teams/handleTeamsAuthCallback.ts:101): out of scope, plan requires Teams iframes keep working.
+- T021 live smoke test (Settings > Teams, /msp/tickets with canary users) still outstanding; tested revision not recorded.
+- Operator key rotation (not performed): generate new token_secret_key (compose/appliance secrets/token_secret_key; Helm TOKEN_SECRET_KEY), restart server; outstanding registration/reset links die; the server now refuses to boot with no secret.
