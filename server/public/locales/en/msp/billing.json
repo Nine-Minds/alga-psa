@@ -526,7 +526,8 @@
   "templateRenderer": {
     "loading": "Loading template preview...",
     "errorPrefix": "Error:",
-    "empty": "Please select an invoice and a template to preview."
+    "empty": "Please select an invoice and a template to preview.",
+    "frameTitle": "Invoice preview"
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -685,7 +686,8 @@
       "duplicate": "This client contract assignment already exists.",
       "missingField": "Missing required client contract field.",
       "missingFieldNamed": "Missing required client contract field: {{field}}.",
-      "alreadyActiveScheduled": "This contract is already active and starts on {{startDate}}; there is nothing to activate."
+      "alreadyActiveScheduled": "This contract is already active and starts on {{startDate}}; there is nothing to activate.",
+      "clientScopeDenied": "Permission denied: Cannot change contract assignments for this client"
     },
     "cycle": {
       "cannotCreateNext": "Cannot create next billing cycle at this time"
@@ -717,6 +719,7 @@
     "usage": {
       "notFoundRefresh": "Usage record not found. It may have been deleted. Please refresh and try again.",
       "bucketUpdateFailed": "Unable to update bucket usage for this usage record. Please refresh and try again.",
+      "bucketPeriodConflict": "The bucket period conflicts with recorded usage. Review this bucket’s historical usage periods before recording more usage.",
       "invalidValue": "The selected usage record, client, service, or contract line is invalid. Please refresh and try again.",
       "referenceMissing": "The selected client, service, or contract line is no longer valid. Please refresh and try again.",
       "duplicate": "A conflicting usage record already exists. Please refresh and try again.",
@@ -794,7 +797,9 @@
         "preview": "Permission denied: cannot preview document templates",
         "readSalesOrders": "Permission denied: cannot read sales orders"
       },
-      "existingNotFound": "Document not found."
+      "existingNotFound": "Document not found.",
+      "labelQrContent": "A label QR code may only encode the record link; “{{node}}” encodes something else.",
+      "labelQrContentProduct": "A product label QR code may only encode the record link or the product's SKU; “{{node}}” encodes something else."
     },
     "billingProfile": {
       "periodOrder": "Choose a period whose start is on or before its end.",
@@ -806,5 +811,17 @@
       "alreadyInvoiced": "That item has already been invoiced.",
       "contractLineNotFound": "That contract line no longer exists."
     }
+  },
+  "cadenceFrequencyAudit": {
+    "amount": "{{amount}} per {{cycle}} period; monthly value {{billedMonthly}} (authored frequency: {{authoredMonthly}}/month).",
+    "amountDormant": "Not billing today: the contract line, its contract or its client assignment is inactive, or its dates do not cover today. Once it is live it bills the rate once per client billing period.",
+    "amountUnavailable": "Per-period amount unavailable; open the contract line for rate details.",
+    "loadError": "Could not load more contract lines. Please try again.",
+    "initialLoadError": "Could not load the contract billing frequency audit. Please try again.",
+    "title": "Contract lines billing on a different frequency than authored",
+    "description": "{{count}} contract line(s) invoice on their client's billing schedule but state a different billing frequency. Each bills its full rate once per client billing period while it is active. Open the contract line and either bill it on the contract's own schedule or confirm the rate per client period.",
+    "row": "{{client}} — {{contract}} / {{line}}: authored {{frequency}}, bills once per {{cycle}} period",
+    "rowDormant": "{{client}} — {{contract}} / {{line}}: authored {{frequency}}, would bill once per {{cycle}} period",
+    "more": "and {{count}} more"
   }
 }

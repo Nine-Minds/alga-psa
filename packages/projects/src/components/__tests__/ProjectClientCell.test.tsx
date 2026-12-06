@@ -15,13 +15,11 @@ vi.mock('@alga-psa/ui/components/ClientNameCell', () => ({
 describe('ProjectClientCell', () => {
   afterEach(cleanup);
 
-  const clients = [{ client_id: 'client-1', client_name: 'Wonderland LLC', logoUrl: '/wonderland-logo.png' }] as any[];
-
-  it('keeps the project row client-masked despite global client options and removes its quick-view trigger', () => {
+  it('keeps the project row client-masked despite a client id and logo on the row and removes its quick-view trigger', () => {
     const onQuickView = vi.fn();
     render(<>
       <span>Wonderland Expansion</span>
-      <ProjectClientCell project={{ project_id: 'project-1', client_id: 'client-1', client_name: null } as any} clients={clients} onQuickView={onQuickView} />
+      <ProjectClientCell project={{ project_id: 'project-1', client_id: 'client-1', client_name: null, client_logo_url: '/wonderland-logo.png' } as any} onQuickView={onQuickView} />
     </>);
 
     expect(screen.getByText('Wonderland Expansion')).toBeInTheDocument();
@@ -33,7 +31,7 @@ describe('ProjectClientCell', () => {
 
   it('renders the client and quick view when the authorized project projection is unredacted', () => {
     const onQuickView = vi.fn();
-    render(<ProjectClientCell project={{ project_id: 'project-1', client_id: 'client-1', client_name: 'Wonderland LLC' } as any} clients={clients} onQuickView={onQuickView} />);
+    render(<ProjectClientCell project={{ project_id: 'project-1', client_id: 'client-1', client_name: 'Wonderland LLC', client_logo_url: '/wonderland-logo.png' } as any} onQuickView={onQuickView} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Wonderland LLC' }));
     expect(screen.getByRole('img', { name: 'client logo' })).toHaveAttribute('src', '/wonderland-logo.png');

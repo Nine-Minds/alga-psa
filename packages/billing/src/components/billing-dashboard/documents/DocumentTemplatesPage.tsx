@@ -235,7 +235,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
             <>
               <FileTextIcon className="w-4 h-4 shrink-0" /> {t('documentTemplates.values.nameWithStandardSuffix', {
                 defaultValue: '{{name}} (Standard)',
-                name: value,
+                name: record.name,
               })}
             </>
           ) : (

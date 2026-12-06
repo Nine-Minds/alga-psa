@@ -108,10 +108,17 @@
     "ticketsTemplates": "Ticketsjablonen",
     "assetsCustody": "Apparatuur in bewaring",
     "ticketsCannedResponses": "Standaardantwoorden",
+    "ticketsCustomer": "Klanttickets",
     "profile": "Profiel",
     "signOut": "Afmelden",
     "coManaged": "Gezamenlijk beheerde IT",
-    "coManagedAdministration": "Toegang en beheer"
+    "coManagedArchive": "Archief gezamenlijk beheer",
+    "coManagedSla": "SLA-prioriteitstoewijzingen",
+    "coManagedExport": "Werkruimte exporteren",
+    "coManagedAdministration": "Toegang en beheer",
+    "assetsAudits": "Locatieaudits",
+    "serviceRequestsManage": "Aanvragen beheren",
+    "serviceRequestsSubmit": "Indienen namens…"
   },
   "sidebar": {
     "backToMain": "Terug naar hoofd",
@@ -209,6 +216,10 @@
         "product": {
           "label": "Product",
           "description": "Voeg een nieuw product toe aan uw catalogus"
+        },
+        "serviceRequest": {
+          "label": "Serviceaanvraag",
+          "description": "Dien een serviceaanvraag in voor een klantcontact"
         }
       }
     },
@@ -234,6 +245,7 @@
       "descriptionPlaceholder": "Vermeld wat u verwachtte, wat er gebeurde en welke klant of factuur het betreft.",
       "replyTo": "Antwoorden gaan naar {{email}}",
       "success": "Verzonden naar de support van Nine Minds. Antwoorden gaan naar {{email}}.",
+      "successWithTicket": "Verzonden naar de support van Nine Minds als ticket {{ticketNumber}}. Antwoorden gaan naar {{email}}.",
       "submit": "Naar Nine Minds sturen",
       "sending": "Verzenden…",
       "cancel": "Annuleren",

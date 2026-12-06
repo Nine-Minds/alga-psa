@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import {
   User,
   computeWorkDateFields,
   createTenantKnex,
+  prepareTicketAssigneeChange,
   resolveUserTimeZone,
   tenantDb,
   truncateToMinute,
@@ -12,6 +15,7 @@ import {
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { recalculateProjectTaskActualHoursForEntryChange } from '@alga-psa/db';
+import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
 
 export interface TeamsTicketRecord {
   ticket_id: string;
@@ -250,11 +254,13 @@ export async function listAssignedOpenTeamsTickets(params: {
 
 export async function searchTeamsTickets(params: {
   tenantId: string;
+  user: IUserWithRoles;
   query: string;
   limit: number;
   includeClosed?: boolean;
 }): Promise<TeamsTicketRecord[]> {
   const { knex } = await createTenantKnex(params.tenantId);
+  const searchOrigins = await canSearchTicketOrigins(knex, params.tenantId, params.user);
   const rows = await buildTeamsTicketBaseQuery(knex, params.tenantId)
     .modify((builder: any) => {
       if (!params.includeClosed) {
@@ -269,6 +275,9 @@ export async function searchTeamsTickets(params: {
         .orWhereILike('t.ticket_number', `%${params.query}%`)
         .orWhereILike('comp.client_name', `%${params.query}%`)
         .orWhereILike('cont.full_name', `%${params.query}%`);
+      if (searchOrigins) {
+        builder.orWhereExists(ticketOriginSearch(knex, params.tenantId, `%${params.query}%`, true));
+      }
     })
     .orderBy('t.entered_at', 'desc')
     .limit(params.limit);
@@ -283,13 +292,24 @@ export async function updateTeamsTicketAssignee(params: {
   actorUserId: string;
 }): Promise<void> {
   const { knex } = await createTenantKnex(params.tenantId);
-  await tenantDb(knex, params.tenantId).table('tickets')
-    .where({ ticket_id: params.ticketId })
-    .update({
-      assigned_to: params.assigneeId,
-      updated_by: params.actorUserId,
-      updated_at: knex.raw('now()'),
-    });
+  await withTransaction(knex, async (trx) => {
+    const ticket = await tenantDb(trx, params.tenantId).table('tickets')
+      .where({ ticket_id: params.ticketId }).forUpdate().first('assigned_to');
+    const finalizeResources = await prepareTicketResourceReassignment(
+      trx, params.tenantId, params.ticketId, ticket?.assigned_to, params.assigneeId,
+    );
+    // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
+    const recordAssigneeChange = await prepareTicketAssigneeChange(trx, params.tenantId, params.ticketId);
+    await tenantDb(trx, params.tenantId).table('tickets')
+      .where({ ticket_id: params.ticketId })
+      .update({
+        assigned_to: params.assigneeId,
+        updated_by: params.actorUserId,
+        updated_at: trx.raw('now()'),
+      });
+    await finalizeResources();
+    await recordAssigneeChange(params.assigneeId);
+  });
 }
 
 export async function addTeamsTicketComment(params: {

@@ -133,7 +133,7 @@ describe('getProjectTaskData project redactions', () => {
     state.decision = { allowed: false, redactedFields: [] };
     const result = await getProjectTaskData('project1');
     expect(JSON.stringify(result)).not.toContain('Map New Areas');
-    expect(result).toHaveProperty('permissionError');
+    expect(result).toEqual({ actionError: 'Task not found' });
   });
 
   it('preserves populated names for unrestricted readers', async () => {
@@ -196,7 +196,7 @@ describe('getProjectTaskData project redactions', () => {
       project3: { allowed: false, redactedFields: [] },
     };
     const denied: any = await getProjectTaskData('project1');
-    expect(denied).toHaveProperty('permissionError');
+    expect(denied).toEqual({ actionError: 'Task not found' });
     expect(JSON.stringify(denied)).not.toContain('RAW-PRED-WBS');
     expect(JSON.stringify(denied)).not.toContain('RAW-SUCC-WBS');
   });
@@ -225,7 +225,7 @@ describe('getProjectTaskData project redactions', () => {
 
     state.decision = { allowed: false, redactedFields: [] };
     const denied = await getTaskDependencies('task1');
-    expect(denied).toHaveProperty('permissionError');
+    expect(denied).toEqual({ actionError: 'Task not found' });
     expect(JSON.stringify(denied)).not.toContain('Hidden Dependency');
   });
 
@@ -298,7 +298,7 @@ describe('getProjectTaskData project redactions', () => {
   it('does not disclose task or phase data to a denied project reader', async () => {
     state.decision = { allowed: false, redactedFields: [] };
     const denied: any = await getTaskWithDetails('task1');
-    expect(denied).toHaveProperty('permissionError');
+    expect(denied).toEqual({ actionError: 'Task not found' });
     expect(JSON.stringify(denied)).not.toContain('Phase One');
     expect(JSON.stringify(denied)).not.toContain('Map New Areas');
   });

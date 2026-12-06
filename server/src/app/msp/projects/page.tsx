@@ -1,7 +1,6 @@
 import Projects from '@alga-psa/projects/components/Projects';
-import { getAllClientsForProjects, getProjects } from '@alga-psa/projects/actions/projectActions';
-import { getAuthorizedProjectTags, getAuthorizedProjectTagSuggestions } from '@alga-psa/projects/actions/projectActions';
-import type { IClient, IProject, ITag } from '@alga-psa/types';
+import { getProjects, getAuthorizedProjectTags, getAuthorizedProjectTagSuggestions } from '@alga-psa/projects/actions/projectActions';
+import type { IProject, ITag } from '@alga-psa/types';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { Metadata } from 'next';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
@@ -9,6 +8,8 @@ import type { ProjectListFilters } from '@alga-psa/projects/components/Projects'
 import { enforceServerProductRoute } from '@/lib/serverProductRouteGuard';
 import CoManagedProjectTaskQueueLink from '@/components/co-managed/CoManagedProjectTaskQueueLink';
 import { getSmartSearchAvailability } from '@enterprise/lib/actions/smartSearchActions';
+import { getCurrentProductPrincipal } from '@/lib/productAccess';
+import { CO_MANAGED_SEAT_SURFACE } from '@shared/services/productSurfaceKinds';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
@@ -28,15 +29,15 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
     return boundary;
   }
 
-  const [projectsResult, clientsData, params, smartSearchAvailable] = await Promise.all([
+  const [projectsResult, params, smartSearchAvailable, principal] = await Promise.all([
     getProjects(),
-    getAllClientsForProjects() as Promise<IClient[]>,
     searchParams,
     // Decided on the server so the Smart search affordance is right on first
     // paint. The CE stub answers false; any failure hides it.
     getSmartSearchAvailability('project')
       .then((result) => result?.available === true)
       .catch(() => false),
+    getCurrentProductPrincipal(),
   ]);
 
   const projectsData: IProject[] = isActionPermissionError(projectsResult) ? [] : projectsResult;
@@ -124,10 +125,10 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
     <CoManagedProjectTaskQueueLink />
     <Projects
       initialProjects={projectsData}
-      clients={clientsData}
       initialFilters={initialFilters}
       initialProjectTags={initialProjectTags}
       initialAllUniqueTags={allProjectTags}
+      canCreateProjects={principal.surfaceKind !== CO_MANAGED_SEAT_SURFACE}
       smartSearchAvailable={smartSearchAvailable}
     />
     </>

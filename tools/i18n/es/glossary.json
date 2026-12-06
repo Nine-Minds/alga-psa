@@ -2243,9 +2243,15 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "true",
+      "A4",
+      "{{count}} ticket(s)",
+      "{{actor}} • {{eventType}}",
+      "Actor",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
       "RMA {{id}}",
+      "{{width}} × {{height}} mm",
       "API",
       "CSV",
       "Datto RMM",
@@ -2423,7 +2429,19 @@
       "{{size}} GB",
       "Code 128",
       "Ticket: {{number}}",
-      "RMA {{number}} · {{status}}"
+      "RMA {{number}} · {{status}}",
+      "Markdown",
+      "Tickets",
+      "ticket",
+      "tickets",
+      "Firmware",
+      "Natural",
+      "Ticket {{number}}",
+      "MacBook Air 13\"",
+      "Dell Latitude 5450",
+      "Lenovo ThinkPad T14",
+      "Xcitium",
+      "{{devices}}; {{contacts}}."
     ],
     "caseInsensitive": [
       "api",

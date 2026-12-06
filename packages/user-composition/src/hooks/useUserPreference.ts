@@ -13,6 +13,14 @@ interface UseUserPreferenceOptions<T> {
   userId?: string;
   /** If true, skips server fetch entirely - uses localStorage/defaults only */
   skipServerFetch?: boolean;
+  /**
+   * The stored value, already read on the server for this render (a page that
+   * loads its preferences alongside its data). Authoritative exactly as the
+   * server read it would be: it is the value this hook starts with, localStorage
+   * is brought into step with it rather than over it, and no mount round trip is
+   * made at all. Saving is unaffected. Omit it and the hook behaves as before.
+   */
+  initialValue?: T;
 }
 
 interface UseUserPreferenceReturn<T> {
@@ -22,6 +30,13 @@ interface UseUserPreferenceReturn<T> {
   error: Error | null;
   isUserLoggedIn: boolean;
   hasLoadedInitial: boolean;
+  /**
+   * The authoritative value has settled: the server fetch finished (success or failure, or
+   * there was no user to fetch for), or it was skipped. Latches true and never goes back.
+   * `hasLoadedInitial` only reports the earlier localStorage stage, so callers that must not
+   * act on a value that is about to be overwritten should wait for this instead.
+   */
+  hasResolved: boolean;
 }
 
 export function useUserPreference<T>(
@@ -34,30 +49,43 @@ export function useUserPreference<T>(
     onError,
     debounceMs = 500,
     userId: providedUserId,
-    skipServerFetch = false
+    skipServerFetch = false,
+    initialValue
   } = options;
 
+  const hasInitialValue = initialValue !== undefined;
+
   const { toast } = useToast();
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(!hasInitialValue);
   const [error, setError] = useState<Error | null>(null);
-  const [isUserLoggedIn, setIsUserLoggedIn] = useState(false);
+  // A server-read initial value could only have been read for a signed-in user,
+  // so saving stays available without a round trip to establish that.
+  const [isUserLoggedIn, setIsUserLoggedIn] = useState(hasInitialValue);
   const abortControllerRef = useRef<AbortController | null>(null);
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const lastSavedValueRef = useRef<T | null>(null);
+  const lastSavedValueRef = useRef<T | null>(hasInitialValue ? initialValue : null);
 
-  // Start with the default to keep server/client renders consistent (avoids hydration mismatch).
-  const [value, setValueState] = useState<T>(defaultValue);
+  // Start with the server-read value when the caller has one (same on both
+  // renders, so no hydration mismatch), otherwise with the default.
+  const [value, setValueState] = useState<T>(hasInitialValue ? initialValue : defaultValue);
 
   const [isHydrated, setIsHydrated] = useState(false);
-  const [hasLoadedInitial, setHasLoadedInitial] = useState(false);
+  const [hasLoadedInitial, setHasLoadedInitial] = useState(hasInitialValue);
+  const [hasResolved, setHasResolved] = useState(hasInitialValue);
 
   // Mark as hydrated and load any persisted local value after mount.
   useEffect(() => {
     if (localStorageKey) {
       try {
-        const stored = localStorage.getItem(localStorageKey);
-        if (stored !== null) {
-          setValueState(JSON.parse(stored));
+        if (hasInitialValue) {
+          // The server value outranks whatever this browser last stored, exactly
+          // as the server read below does; bring localStorage into step with it.
+          localStorage.setItem(localStorageKey, JSON.stringify(initialValue));
+        } else {
+          const stored = localStorage.getItem(localStorageKey);
+          if (stored !== null) {
+            setValueState(JSON.parse(stored));
+          }
         }
       } catch (e) {
         console.error('Failed to parse localStorage value:', e);
@@ -65,16 +93,28 @@ export function useUserPreference<T>(
     }
     setIsHydrated(true);
     setHasLoadedInitial(true);
-  }, [localStorageKey]); // Run once on mount (key is stable in practice)
+    // Run once on mount (key is stable in practice); the caller's initial value
+    // is the value this render was built from and must not re-trigger it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localStorageKey]);
 
   // Load preference from server
   useEffect(() => {
     // Only load from server after hydration
     if (!isHydrated) return;
 
+    // The caller already has the stored value from its own server load: there is
+    // nothing left to fetch, so this hook costs no server action on mount.
+    if (hasInitialValue) {
+      setIsLoading(false);
+      setHasResolved(true);
+      return;
+    }
+
     // Skip server fetch if requested - use localStorage/defaults only
     if (skipServerFetch) {
       setIsLoading(false);
+      setHasResolved(true);
       return;
     }
 
@@ -131,6 +171,9 @@ export function useUserPreference<T>(
       } finally {
         if (!abortControllerRef.current?.signal.aborted) {
           setIsLoading(false);
+          // Resolved either way: on failure (or with no user) the state still holds the
+          // localStorage/default value, so waiting callers must not be left hanging.
+          setHasResolved(true);
         }
       }
     };
@@ -146,7 +189,7 @@ export function useUserPreference<T>(
         clearTimeout(saveTimeoutRef.current);
       }
     };
-  }, [isHydrated, preferenceKey, localStorageKey, onError, providedUserId, skipServerFetch]);
+  }, [isHydrated, preferenceKey, localStorageKey, onError, providedUserId, skipServerFetch, hasInitialValue]);
 
   // Save preference with debouncing
   const savePreference = useCallback(async (newValue: T) => {
@@ -231,6 +274,7 @@ export function useUserPreference<T>(
     isLoading,
     error,
     isUserLoggedIn,
-    hasLoadedInitial
+    hasLoadedInitial,
+    hasResolved
   };
 }

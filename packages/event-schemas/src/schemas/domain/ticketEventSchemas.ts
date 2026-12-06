@@ -5,6 +5,7 @@ import {
   BaseDomainEventPayloadSchema,
   changesSchema,
   entityIdSchema,
+  ticketRecurrenceSchema,
   updatedFieldsSchema,
   uuidSchema,
 } from './commonEventPayloadSchemas';
@@ -55,6 +56,11 @@ export const ticketCreatedEventPayloadSchema = BaseDomainEventPayloadSchema.exte
   changes: changesSchema,
   externalLinks: z.array(z.record(z.string(), z.unknown())).optional()
     .describe('Ticket-level external links created with the ticket'),
+  dueDate: z.string().datetime({ offset: true }).nullable().optional()
+    .describe('Ticket due date (ISO 8601 instant); null when the ticket has none'),
+  ticketOrigin: z.enum(['internal', 'client_portal', 'inbound_email', 'api', 'recurring']).or(z.string()).optional()
+    .describe('Where the ticket came from (internal, client_portal, inbound_email, api, recurring)'),
+  recurrence: ticketRecurrenceSchema.optional(),
   ...notificationSuppressionPayloadFields,
 }).describe('Payload for TICKET_CREATED');
 
@@ -108,6 +114,12 @@ export const ticketUpdatedEventPayloadSchema = BaseDomainEventPayloadSchema.exte
   updatedFields: updatedFieldsSchema,
   changes: changesSchema,
   ...notificationSuppressionPayloadFields,
+  contactNotificationCarriedByComment: z
+    .boolean()
+    .optional()
+    .describe(
+      'Why contact notifications are suppressed: a customer-visible comment published in the same transaction carries the customer copy of this update. Consumers preserve the explicit suppression even if comment-email settings change',
+    ),
 }).describe('Payload for TICKET_UPDATED');
 
 export type TicketUpdatedEventPayload = z.infer<typeof ticketUpdatedEventPayloadSchema>;
@@ -123,6 +135,7 @@ export type TicketResponseStateChangedEventPayload = z.infer<
 >;
 
 export const ticketStatusChangedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  ...notificationSuppressionPayloadFields,
   ticketId: ticketIdSchema,
   previousStatusId: statusIdSchema('Previous status ID'),
   newStatusId: statusIdSchema('New status ID'),

@@ -36,6 +36,49 @@
         "suggested": "Voorgesteld",
         "toSave": "{{total}} op te slaan"
       },
+      "customerMapping": {
+        "unlink": "Ontkoppelen",
+        "unlinkConfirm": {
+          "title": "{{client}} ontkoppelen van QuickBooks?",
+          "body": "{{client}} wordt niet meer geëxporteerd naar QuickBooks-klant {{customer}}. In QuickBooks verandert niets en u kunt de klant op elk moment opnieuw koppelen via deze lijst.",
+          "confirm": "Ontkoppelen",
+          "cancel": "Koppeling behouden"
+        },
+        "linkFailed": "Koppelen mislukt.",
+        "unlinkFailed": "Ontkoppelen mislukt.",
+        "createFailed": "Aanmaken mislukt.",
+        "createFailedInQbo": "Aanmaken in QuickBooks mislukt.",
+        "loadFailed": "Klanttoewijzingen laden mislukt.",
+        "relink": "Opnieuw koppelen",
+        "exact": "Exacte overeenkomst: {{name}}",
+        "suggestion": "Suggestie: {{name}}",
+        "linking": "Koppelen…",
+        "accept": "Accepteren",
+        "confirm": "Bevestigen",
+        "search": "Zoeken",
+        "searchPlaceholder": "QBO-klanten zoeken…",
+        "linkToCustomer": "Koppelen aan QBO-klant",
+        "creating": "Aanmaken…",
+        "createInQbo": "Aanmaken in QuickBooks",
+        "leave": "Zo laten",
+        "noCustomers": "Geen QBO-klanten gevonden.",
+        "noClients": "Geen klanten gevonden.",
+        "notMapped": "Niet toegewezen",
+        "subCustomer": "subklant",
+        "bulkLinked_one": "{{count}} exacte overeenkomst gekoppeld.",
+        "bulkLinked_other": "{{count}} exacte overeenkomsten gekoppeld.",
+        "bulkFailed": "In bulk accepteren mislukt.",
+        "exactReady_one": "{{count}} exacte naamovereenkomst gereed om te accepteren",
+        "exactReady_other": "{{count}} exacte naamovereenkomsten gereed om te accepteren",
+        "accepting": "Accepteren…",
+        "acceptExact_one": "{{count}} exacte overeenkomst accepteren",
+        "acceptExact_other": "{{count}} exacte overeenkomsten accepteren",
+        "columns": {
+          "client": "Klant",
+          "customer": "QBO-klant",
+          "action": "Actie"
+        }
+      },
       "dialog": {
         "cancel": "Annuleren",
         "enterPlaceholder": "{{field}} invoeren...",
@@ -844,7 +887,13 @@
             "expired": "De verbindingspoging is verlopen voordat deze was voltooid. Er is niets opgeslagen — start de verbinding opnieuw.",
             "generic": "Microsoft Entra is niet verbonden en er is niets opgeslagen. Probeer het opnieuw.",
             "validationFailed": "Microsoft heeft u aangemeld, maar de lijst met beheerde tenants kon niet worden gelezen; er is niets opgeslagen. Uw machtigingen zijn geaccepteerd — meestal is de partnertenant niet aangesloten op Microsoft 365 Lighthouse of zijn er geen actieve GDAP-relaties.",
-            "tokenRejected": "Microsoft heeft het toegangstoken van de verbinding geweigerd; er is niets opgeslagen. Start de verbinding opnieuw."
+            "tokenRejected": "Microsoft heeft het toegangstoken van de verbinding geweigerd; er is niets opgeslagen. Start de verbinding opnieuw.",
+            "singleTenantApp": "Microsoft heeft de aanmelding geweigerd omdat deze app-registratie voor één tenant is. Entra heeft een multitenant-app nodig: open de app-registratie, ga naar Verificatie, stel Ondersteunde accounttypen in op \"Accounts in een organisatiemap\" en verbind opnieuw. Er is niets opgeslagen.",
+            "appNotInDirectory": "Microsoft kon deze app niet vinden in de map die wordt genoemd door de tenant-ID in het Microsoft-profiel. Controleer of de tenant-ID de map-ID (tenant-ID) is waarin de app is geregistreerd. Er is niets opgeslagen.",
+            "wrongDirectory": "Het account waarmee u zich hebt aangemeld, komt uit een andere map dan deze app voor één tenant. Maak de app multitenant (Accounts in een organisatiemap) en verbind opnieuw. Er is niets opgeslagen.",
+            "redirectUriMismatch": "Microsoft heeft de omleidings-URI geweigerd omdat deze niet is geregistreerd bij de app. Voeg exact deze URI toe onder Verificatie > Omleidings-URI's voor internet en verbind opnieuw: {{redirectUri}}",
+            "invalidClientSecret": "Microsoft heeft het clientgeheim in het Microsoft-profiel geweigerd. Controleer of u de waarde van het geheim hebt opgeslagen, niet de geheim-ID.",
+            "expiredClientSecret": "Het clientgeheim in het Microsoft-profiel is verlopen. Maak in Azure een nieuw geheim aan en werk het profiel bij."
           },
           "connectingSuffix": " (Verbinden...)",
           "details": "Verbindingsgegevens",
@@ -1176,11 +1225,23 @@
           "viewDetails": "Details bekijken"
         },
         "details": {
+          "contactsFailed_one": "{{count}} contactpersoon mislukt",
+          "contactsFailed_other": "{{count}} contactpersonen mislukt",
+          "failureEntry": "{{user}} ({{stage}}): {{message}}",
+          "moreFailures": "en {{count}} meer",
           "noResults": "Geen tenantresultaten geregistreerd.",
+          "noticeHeading": "Opmerkingen",
+          "stages": {
+            "create": "aanmaken",
+            "link": "koppelen",
+            "match": "koppelen op e-mail"
+          },
           "stats": "aangemaakt {{created}}, gekoppeld {{linked}}, bijgewerkt {{updated}}, dubbelzinnig {{ambiguous}}, gedeactiveerd {{inactivated}}",
+          "summaryFailed": "Mislukte contactpersonen: {{count}}",
           "summarySkipped": "Overgeslagen inrichtingsresultaten: {{count}}",
           "tenantHeader": "Tenant {{tenant}} · {{status}}",
-          "unknownTenant": "onbekend"
+          "unknownTenant": "onbekend",
+          "userUnknown": "onbekende gebruiker"
         },
         "empty": "Nog geen synchronisatieruns gevonden.",
         "errors": {
@@ -1204,6 +1265,7 @@
           "confirming": "Bevestigen…",
           "import": "Importeren als nieuwe klant",
           "importing": "Importeren…",
+          "selectedClient": "de geselecteerde klant",
           "preselectExact": "Exacte overeenkomsten voorselecteren",
           "refresh": "Voorbeeld vernieuwen",
           "skip": "Overslaan",
@@ -1694,6 +1756,7 @@
           "importDoneTitle": "Hudu-import voltooid",
           "syncDoneTitle": "Hudu-synchronisatie voltooid",
           "importing": "Bezig met importeren…",
+          "selectedClient": "de geselecteerde klant",
           "importAll": "Alle gekoppelde klanten importeren",
           "syncing2": "Bezig met synchroniseren…",
           "syncAll": "Alles synchroniseren",
@@ -1919,8 +1982,12 @@
           "calendarRedirect": "Redirect-URI agendasynchronisatie",
           "calendarTitle": "Agendahandleiding",
           "clientId": "Client ID",
+          "copied": "Gekopieerd",
+          "copy": "Kopiëren",
+          "copyFailed": "Kopiëren mislukt",
           "currentProfileTitle": "Huidige profielwaarden",
           "emailRedirect": "Redirect-URI inkomende e-mail",
+          "emailSetupRedirect": "Omleidings-URI voor e-mailinstelling",
           "emailTitle": "E-mailhandleiding",
           "entraConsent": "Vereiste",
           "entraConsentValue": "Registreer deze app als multitenant en verleen beheerderstoestemming in de partnertenant.",
@@ -2074,11 +2141,18 @@
         "environment": "Intuit-omgeving",
         "environmentProduction": "Productie",
         "environmentSandbox": "Sandbox",
+        "environmentHint": "Productie maakt verbinding met echte QuickBooks-bedrijven. Sandbox maakt verbinding met een testbedrijf van Intuit, zodat u exports kunt uitproberen zonder echte boekhouding te raken.",
+        "environmentLockedHint": "Ontkoppel QuickBooks voordat u van omgeving wisselt. Het gekoppelde bedrijf en zijn tokens bestaan alleen in de omgeving waarin ze zijn geautoriseerd.",
+        "environmentSandboxKeysTitle": "Sandbox vereist uw eigen Intuit-app",
+        "environmentSandboxKeysDescription": "Sandbox-bedrijven van Intuit accepteren alleen de Development-sleutels van een Intuit-app die u zelf beheert. De gedeelde app van deze omgeving gebruikt Production-sleutels. Registreer daarom uw eigen app en sla hieronder de Development-sleutels op voordat u verbinding maakt.",
+        "environmentSavedSandbox": "QuickBooks maakt nu verbinding met een sandbox-bedrijf van Intuit. Maak verbinding met de Development-sleutels van uw eigen Intuit-app.",
+        "environmentSavedProduction": "QuickBooks maakt nu verbinding met echte QuickBooks-bedrijven.",
         "errors": {
           "automatedSalesTax": "Bijwerken van de Automated Sales Tax-modus is mislukt.",
           "disconnect": "QuickBooks ontkoppelen mislukt.",
           "load": "QuickBooks-instellingen laden mislukt.",
-          "saveCredentials": "QuickBooks-inloggegevens opslaan mislukt."
+          "saveCredentials": "QuickBooks-inloggegevens opslaan mislukt.",
+          "environment": "Wijzigen van de Intuit-omgeving is mislukt."
         },
         "howItWorksDescription": "Koppel uw QuickBooks-bedrijf door in te loggen bij Intuit; AlgaPSA gebruikt het dan als standaard live-context voor exports en toewijzingen. De kaart „Intuit-app” hieronder laat zien of uw installatie de app voor die aanmelding al levert of dat u er eerst een moet registreren.",
         "howItWorksTitle": "Hoe live QuickBooks werkt in deze release",
@@ -2110,6 +2184,7 @@
         "credentialSource": {
           "app": "Deze installatie levert een gedeelde Intuit-app, dus u kunt QuickBooks koppelen zonder er zelf een te registreren. Sla deze kaart over en klik hieronder op „QuickBooks koppelen”.",
           "none": "Er is nog geen Intuit-app beschikbaar. Registreer er een bij Intuit voordat u kunt koppelen.",
+          "noneSandbox": "Sandbox vereist een eigen Intuit-app. Registreer er een en sla de Development-sleutels op voordat u kunt koppelen.",
           "tenant": "Deze tenant maakt verbinding via een eigen Intuit-app met de hieronder opgeslagen inloggegevens. Plak een nieuwe waarde en sla op om een sleutel te roteren.",
           "appTitle": "Geen inloggegevens nodig"
         },
@@ -2196,7 +2271,41 @@
         "outstandingItemsReconnect": "Voor alle gekoppelde organisaties. Deze items blijven bewaard totdat u Xero opnieuw verbindt.",
         "refreshTokenValidUntilProvider": "{{provider}}-autorisatie geldig tot {{date}}. Tokens worden automatisch vernieuwd.",
         "syncSucceeded": "Synchronisatie voltooid",
-        "syncStopped": "Synchronisatie gestopt"
+        "syncStopped": "Synchronisatie gestopt",
+        "erroredOpsDialogTitle": "Mislukte {{provider}}-synchronisatiebewerkingen",
+        "erroredOpsDialogDescription": "Bewerkingen die na herhaalde pogingen zijn mislukt of overgeslagen.",
+        "erroredOpsOpen": "Mislukte bewerkingen bekijken",
+        "erroredOpsColItem": "Onderdeel",
+        "erroredOpsColOperation": "Bewerking",
+        "erroredOpsColError": "Fout",
+        "erroredOpsColWhen": "Tijdstip",
+        "erroredOpsColBatch": "Exportbatch",
+        "erroredOpsLoading": "Mislukte bewerkingen laden…",
+        "erroredOpsEmpty": "Geen mislukte bewerkingen.",
+        "erroredOpsLoadError": "Kan mislukte bewerkingen niet laden.",
+        "erroredOpsNoError": "Er zijn geen foutdetails vastgelegd.",
+        "erroredOpsBatchLink": "Batch {{batch}} bekijken",
+        "erroredOpsClose": "Sluiten",
+        "erroredOpsDeleted": {
+          "invoice": "Verwijderde factuur",
+          "credit_memo": "Verwijderde creditnota",
+          "vendor_bill": "Verwijderde leveranciersfactuur",
+          "payment": "Verwijderde betaling",
+          "credit_application": "Verwijderde tegoedverrekening",
+          "other": "Niet-beschikbaar onderdeel"
+        },
+        "erroredOpsItem": {
+          "payment": "Betaling op {{invoice}}",
+          "creditApplication": "Tegoed verrekend met {{invoice}}"
+        },
+        "erroredOpsOperation": {
+          "export_invoice": "Factuur exporteren",
+          "export_credit_memo": "Creditnota exporteren",
+          "export_vendor_bill": "Leveranciersfactuur exporteren",
+          "apply_credit": "Tegoed verrekenen",
+          "record_payment": "Betaling registreren",
+          "void_invoice": "Factuur ongeldig maken"
+        }
       },
       "itemImport": {
         "description": "Importeer uw QuickBooks-producten en -services in de Alga-servicecatalogus voor het verbonden QuickBooks-bedrijf. QuickBooks blijft de gezaghebbende bron voor namen, tarieven, SKU’s, beschrijvingen en kosten; de facturatiemethode, maateenheid en het servicetype worden hier ingesteld en daarna door Alga beheerd. Deze stap is optioneel — sla deze over met Volgende.",
@@ -2408,6 +2517,42 @@
           "title": "Onderhoudsvensters",
           "description": "Waarschuwingen die tijdens een actief venster binnenkomen, worden onderdrukt en maken geen tickets aan.",
           "empty": "Geen onderhoudsvensters geconfigureerd."
+        },
+        "predicate": {
+          "matchAll": "Overeenkomst",
+          "all": "Alle voorwaarden",
+          "any": "Een van de voorwaarden",
+          "add": "Voorwaarde toevoegen",
+          "remove": "Verwijderen",
+          "value": "Waarde",
+          "nestedGroup": "Geneste groep",
+          "legacyRegex": "Verouderde reguliere expressie voor bericht",
+          "and": "en",
+          "or": "of",
+          "fields": {
+            "severity": "Ernst",
+            "alertClass": "Waarschuwingsklasse",
+            "activityType": "Activiteitstype",
+            "sourceType": "Brontype",
+            "organizationId": "Organisatie-ID",
+            "text": "Bericht en details",
+            "deviceName": "Apparaatnaam",
+            "externalDeviceId": "Externe apparaat-ID",
+            "message": "Bericht",
+            "details": "Details"
+          },
+          "operators": {
+            "equals": "is",
+            "not_equals": "is niet",
+            "in": "is een van",
+            "not_in": "is geen van",
+            "contains": "bevat",
+            "not_contains": "bevat niet",
+            "contains_ci": "bevat, hoofdletterongevoelig",
+            "not_contains_ci": "bevat niet, hoofdletterongevoelig"
+          },
+          "addGroup": "Groep toevoegen",
+          "removeGroup": "Groep verwijderen"
         }
       },
       "ninjaOne": {
@@ -3059,6 +3204,138 @@
           "url": "Webhook-URL"
         }
       },
+      "unifi": {
+        "proFeature": {
+          "description": "De UniFi-integratie is beschikbaar in AlgaPSA Pro."
+        },
+        "actions": {
+          "saveConfiguration": "Configuratie opslaan",
+          "testConnection": "Alle sleutels opnieuw controleren",
+          "disconnect": "Verbinding verbreken",
+          "discoverSites": "Sites ontdekken",
+          "runDeviceSync": "Apparaatsynchronisatie uitvoeren",
+          "checkOfflineNow": "Offline apparaten nu controleren",
+          "saveAlerting": "Meldingsinstellingen opslaan"
+        },
+        "alerting": {
+          "title": "Offline-meldingen",
+          "description": "Een apparaat dat langer offline blijft dan de respijtperiode genereert een melding en, als uw meldingsregels dat bepalen, een ticket. De melding wordt opgelost zodra het apparaat weer online is.",
+          "graceMinutes": "Offline-respijtperiode (minuten)",
+          "graceHelp": "Hoe lang een apparaat onafgebroken offline moet zijn voordat een melding wordt gegenereerd. Gebruik 0 om direct te melden.",
+          "rulesNote": "Ticketaanmaak, prioriteiten en automatisch oplossen stelt u in bij de meldingsregels hieronder."
+        },
+        "connection": {
+          "title": "UniFi-verbinding",
+          "description": "Verbind met een of meer UniFi-API-sleutels. Een Site Manager-sleutel onder Independent bereikt uw onafhankelijke consoles; een sleutel onder een fabric bereikt alleen die fabric, dus voeg één sleutel per fabric toe. Sleutels voor lokale controllers werken voor een controller die u rechtstreeks kunt bereiken. Geadopteerde gateways, switches en access points worden gesynchroniseerd.",
+          "syncLabel": "Synchronisatie: {{status}}",
+          "syncLabelWithError": "Synchronisatie: {{status}} ({{error}})",
+          "connectedAt": "Verbonden: {{time}}",
+          "never": "nooit"
+        },
+        "errors": {
+          "loadSettings": "UniFi-instellingen laden mislukt",
+          "loadMappings": "UniFi-sitekoppelingen laden mislukt",
+          "loadSummary": "UniFi-verbindingsoverzicht laden mislukt",
+          "loadState": "UniFi-integratiestatus laden mislukt",
+          "saveConfiguration": "UniFi-configuratie opslaan mislukt",
+          "testConnectionFailed": "Verbindingstest mislukt",
+          "disconnectFailed": "UniFi-integratie verbreken mislukt",
+          "siteSyncFailed": "Sites ontdekken mislukt",
+          "deviceSyncFailed": "Apparaatsynchronisatie mislukt",
+          "updateMappingFailed": "Koppeling bijwerken mislukt",
+          "reconnectRequired": "UniFi heeft alle opgeslagen API-sleutels geweigerd. Vervang hieronder een sleutel om de synchronisatie te hervatten.",
+          "alertCheckFailed": "Offline-controle mislukt",
+          "saveAlertingFailed": "Meldingsinstellingen opslaan mislukt",
+          "invalidGraceMinutes": "Voer een geheel aantal minuten in tussen 0 en 1440."
+        },
+        "fields": {
+          "apiKey": "API-sleutel ({{state}})",
+          "apiKeyStateSaved": "opgeslagen",
+          "apiKeyStateRequired": "vereist",
+          "apiKeyPlaceholderExisting": "Sleutel opgeslagen. Voer een nieuwe sleutel in om deze te vervangen",
+          "apiKeyPlaceholderNew": "Plak uw UniFi-API-sleutel",
+          "connectionMode": "Verbindingsmodus",
+          "modeSiteManager": "Site Manager (in de cloud)",
+          "modeLocal": "Lokale controller",
+          "localBaseUrl": "Controller-URL",
+          "localBaseUrlPlaceholder": "https://unifi.example.com"
+        },
+        "mappings": {
+          "site": "UniFi-site",
+          "reachedBy": "Bereikt via",
+          "mappedClient": "Gekoppelde klant",
+          "defaultContact": "Standaardcontact",
+          "selectContact": "Contact selecteren",
+          "autoSync": "Automatisch synchroniseren",
+          "autoSyncEnabled": "Ingeschakeld",
+          "autoSyncDisabled": "Uitgeschakeld"
+        },
+        "status": {
+          "label": "Status: ",
+          "connected": "Verbonden",
+          "disconnected": "Niet verbonden",
+          "reconnectRequired": "Opnieuw verbinden vereist"
+        },
+        "success": {
+          "configurationSaved": "UniFi-configuratie opgeslagen",
+          "connectionTestSucceeded": "Verbinding met UniFi geslaagd",
+          "disconnected": "UniFi-integratie losgekoppeld",
+          "siteSyncCompleted": "Sites ontdekken voltooid: {{processed}} verwerkt, {{created}} aangemaakt, {{updated}} bijgewerkt",
+          "deviceSyncCompleted": "Apparaatsynchronisatie voltooid: {{processed}} verwerkt, {{created}} aangemaakt, {{updated}} bijgewerkt",
+          "alertCheckCompleted": "Offline-controle voltooid",
+          "alertingSaved": "Meldingsinstellingen opgeslagen"
+        },
+        "sync": {
+          "title": "Synchronisatie en sitekoppelingen",
+          "description": "Ontdek UniFi-sites en koppel elke site aan een klant. Apparaten op niet-gekoppelde sites worden overgeslagen.",
+          "summary": "{{mappedSites}} gekoppelde sites · {{devices}} apparaten · {{activeAlerts}} actieve meldingen"
+        },
+        "credentials": {
+          "columns": {
+            "label": "Sleutel",
+            "type": "Type",
+            "status": "Status",
+            "consoles": "Bereikte consoles",
+            "lastError": "Laatste fout",
+            "lastChecked": "Laatst gecontroleerd",
+            "actions": "Acties"
+          },
+          "statusActive": "Actief",
+          "statusReconnect": "Sleutel geweigerd",
+          "statusDisabled": "Uitgeschakeld",
+          "noConsoles": "Nog geen",
+          "unreachableTitle": "Sommige consoles zijn zichtbaar, maar geen van uw sleutels heeft er toegang toe.",
+          "unreachableAction": "Hoort een console bij een fabric, voeg dan een sleutel toe die onder die fabric is aangemaakt. Maak hem aan in UniFi Site Manager terwijl die fabric is geselecteerd.",
+          "firstKeyHelp": "Plak een UniFi-API-sleutel om te verbinden. U kunt later meer sleutels toevoegen, bijvoorbeeld één per fabric.",
+          "addHelp": "Een sleutel die onder Independent is aangemaakt, bereikt uw onafhankelijke consoles. Een sleutel onder een fabric bereikt alleen die fabric, dus voeg er één per fabric toe.",
+          "labelField": "Label",
+          "labelPlaceholderFirst": "Standaard",
+          "labelPlaceholder": "Bijvoorbeeld: Acme-fabric",
+          "keyField": "API-sleutel",
+          "addKey": "Sleutel toevoegen",
+          "addAnother": "Nog een sleutel toevoegen",
+          "cancel": "Annuleren",
+          "replaceKey": "Sleutel vervangen",
+          "replaceTitle": "Sleutel vervangen: {{label}}",
+          "replaceHelp": "De nieuwe sleutel wordt gecontroleerd voordat hij de opgeslagen sleutel vervangt. De oude sleutel wordt verwijderd.",
+          "replaceUrlField": "Controller-URL (laat leeg om de opgeslagen URL te behouden)",
+          "newKeyField": "Nieuwe API-sleutel",
+          "rename": "Hernoemen",
+          "renameTitle": "Sleutel hernoemen",
+          "remove": "Verwijderen",
+          "actionsMenu": "Acties voor {{label}}",
+          "removeTitle": "Sleutel verwijderen: {{label}}",
+          "removeWarning": "Deze gekoppelde sites gebruiken deze sleutel. Ze behouden hun klantkoppeling en assets, maar synchroniseren niet meer totdat een andere sleutel hun console bereikt.",
+          "added": "API-sleutel toegevoegd",
+          "replaced": "API-sleutel vervangen",
+          "renamed": "Label bijgewerkt",
+          "removed": "API-sleutel verwijderd",
+          "addFailed": "API-sleutel toevoegen mislukt",
+          "replaceFailed": "API-sleutel vervangen mislukt",
+          "renameFailed": "Label bijwerken mislukt",
+          "removeFailed": "API-sleutel verwijderen mislukt"
+        }
+      },
       "huntress": {
         "proFeature": {
           "title": "Huntress-integratie",
@@ -3257,6 +3534,103 @@
         "forbidden": "U hebt geen rechten om dit te wijzigen.",
         "clientNotFound": "Deze klant bestaat niet meer. Vernieuw en probeer het opnieuw.",
         "contactNotForClient": "Dit contact hoort niet bij de klant waaraan deze site is gekoppeld."
+      },
+      "xcitium": {
+        "loadError": "Kan de Xcitium-instellingen niet laden.",
+        "operationError": "De bewerking is mislukt. Probeer het opnieuw.",
+        "mappingSaved": "Bedrijfstoewijzing opgeslagen.",
+        "title": "Xcitium",
+        "host": "Endpoint Manager-host",
+        "token": "API-token",
+        "showToken": "Token tonen",
+        "hideToken": "Token verbergen",
+        "keepToken": "Er is een token opgeslagen. Laat dit veld leeg om het te behouden.",
+        "saved": "Configuratie opgeslagen. Er is geen verbinding gemaakt.",
+        "save": "Configuratie opslaan",
+        "tested": "Bedrijven-API kan worden gelezen: {{count}} bedrijven.",
+        "tested_one": "Bedrijven-API kan worden gelezen: {{count}} bedrijf.",
+        "tested_other": "Bedrijven-API kan worden gelezen: {{count}} bedrijven.",
+        "test": "Verbinding testen",
+        "disconnected": "Opgeslagen token verwijderd. Geïmporteerde assets blijven behouden.",
+        "disconnect": "Opgeslagen token verwijderen",
+        "companies": "Bedrijfstoewijzing",
+        "discovered": "{{count}} bedrijven gevonden. Wijs een klant toe voordat u apparaten importeert.",
+        "discovered_one": "{{count}} bedrijf gevonden. Wijs een klant toe voordat u apparaten importeert.",
+        "discovered_other": "{{count}} bedrijven gevonden. Wijs een klant toe voordat u apparaten importeert.",
+        "discover": "Bedrijven synchroniseren",
+        "ownerHelp": "Koppel het e-mailadres van de eigenaar bij registratie in Xcitium aan een bestaand Alga-contact. Dit is niet de aangemelde Windows-gebruiker. Laat deze optie uitgeschakeld als de eigenaren beheerdersaccounts zijn; handmatige toewijzingen blijven behouden.",
+        "synced": "{{devices}}; {{contacts}}.",
+        "devicesImported_one": "{{count}} apparaat geïmporteerd",
+        "devicesImported_other": "{{count}} apparaten geïmporteerd",
+        "contactsAssigned_one": "{{count}} contact toegewezen",
+        "contactsAssigned_other": "{{count}} contacten toegewezen",
+        "companyColumn": "Xcitium-bedrijf",
+        "companyId": "Xcitium-ID: {{id}}",
+        "clientColumn": "Alga-klant",
+        "selectClient": "Klant selecteren",
+        "ownerColumn": "Eigenaar aan contact koppelen",
+        "ownerForCompany": "Eigenaren aan contacten koppelen voor {{company}}",
+        "lastImport": "Laatste import",
+        "never": "Nooit",
+        "actionsColumn": "Acties",
+        "description": "Verbind Xcitium en wijs de bedrijven toe aan Alga-klanten om apparaten te importeren.",
+        "configured": "Inloggegevens opgeslagen",
+        "notConfigured": "Niet geconfigureerd",
+        "hostNotSet": "Endpoint Manager-host niet ingesteld",
+        "mappingCount": "{{mapped}} van {{total}} bedrijven toegewezen",
+        "mappingDescription": "Wijs elk Xcitium-bedrijf toe aan een bestaande of nieuwe Alga-klant en selecteer vervolgens de apparaten die u wilt importeren.",
+        "searchCompanies": "Bedrijven zoeken",
+        "mappingStatus": "Toewijzingsstatus",
+        "allCompanies": "Alle bedrijven",
+        "mapped": "Toegewezen",
+        "unmapped": "Niet toegewezen",
+        "loading": "Bedrijven laden…",
+        "emptyCompanies": "Geen bedrijven gevonden. Klik op Bedrijven synchroniseren om ze uit Xcitium te laden.",
+        "noMatches": "Geen bedrijven komen overeen met uw zoekopdracht of filter.",
+        "capabilitiesHelp": "Bekijk de apparaten van elk bedrijf en importeer uw selectie. De geplande apparaatsynchronisatie van de integratie vernieuwt alleen geïmporteerde apparaten voor alle toegewezen bedrijven. Extern bureaublad opent de geïnstalleerde Xcitium-client.",
+        "selectedClient": "de geselecteerde klant",
+        "viewDevices": "Apparaten bekijken",
+        "devices": {
+          "select": "{{name}} selecteren",
+          "name": "Apparaat",
+          "identityMissing": "Apparaatidentiteit niet beschikbaar",
+          "os": "Besturingssysteem",
+          "status": "Status",
+          "deleted": "Verwijderd",
+          "unknown": "Onbekend",
+          "online": "Online",
+          "offline": "Offline",
+          "owner": "Eigenaar bij registratie",
+          "asset": "Alga-asset",
+          "viewAsset": "Asset bekijken",
+          "differentClient": "Toegewezen aan een andere klant",
+          "notImported": "Niet geïmporteerd",
+          "title": "Apparaten — {{company}}",
+          "destination": "Geselecteerde apparaten worden geïmporteerd bij {{client}}.",
+          "mappedClient": "de toegewezen Alga-klant",
+          "mapFirst": "Wijs dit bedrijf toe aan een Alga-klant voordat u apparaten importeert.",
+          "mappingChanged": "De bedrijfstoewijzing is gewijzigd. Sluit deze lijst en open deze opnieuw voordat u importeert.",
+          "search": "Apparaten zoeken",
+          "filter": "Importstatus",
+          "all": "Alle apparaten",
+          "imported": "Geïmporteerd",
+          "refresh": "Lijst vernieuwen",
+          "selectFiltered": "Gefilterde apparaten selecteren (maximaal {{limit}})",
+          "clear": "Selectie wissen",
+          "selectedCount": "{{selected}} geselecteerd · {{devices}}",
+          "loading": "Apparaten laden…",
+          "empty": "Geen apparaten in deze weergave.",
+          "help": "Bij het importeren van een bestaand apparaat wordt de bijbehorende asset vernieuwd. Contacttoewijzingen volgen de instelling van het bedrijf voor het koppelen van eigenaren; u kunt toewijzingen beheren via Asset bekijken.",
+          "close": "Sluiten",
+          "importFailed": "Kan de import niet voltooien of het resultaat niet vernieuwen. Vernieuw de lijst voordat u het opnieuw probeert.",
+          "softwareFailed_one": "De software-inventaris kon niet worden vernieuwd voor {{count}} apparaat; de bestaande software is behouden.",
+          "softwareFailed_other": "De software-inventaris kon niet worden vernieuwd voor {{count}} apparaten; de bestaande software is behouden.",
+          "importing": "Importeren…",
+          "importSelected": "Selectie importeren ({{count}})",
+          "loadFailed": "Kan apparaten niet laden. Probeer de lijst te vernieuwen.",
+          "total_one": "{{count}} apparaat",
+          "total_other": "{{count}} apparaten"
+        }
       }
     },
     "sso": {
@@ -3608,6 +3982,8 @@
             "package": "Genereer het Teams-app-pakket voordat u de end-to-end-validatie uitvoert.",
             "baseUrl": "Genereer het Teams-pakket opnieuw met een bereikbare basis-URL.",
             "botEnv": "Configureer TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID en TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Selecteer onder Instellingen -> Integraties -> Microsoft een Microsoft-profiel met een client-ID, directory-ID (tenant) en clientgeheim voor Teams.",
+            "botProfileManifest": "Genereer het Teams-app-pakket opnieuw zodat de bot-ID overeenkomt met het voor Teams geselecteerde Microsoft-profiel.",
             "userLinkage": "Koppel uw Microsoft-account in uw profielinstellingen.",
             "conversationReference": "Open de AlgaPSA-bot in Teams en stuur er eerst een willekeurig bericht naartoe, en probeer het daarna opnieuw.",
             "deliveryFailure": "Bekijk de meest recente Teams-leveringsfout en probeer het opnieuw nadat u de oorzaak heeft verholpen."
@@ -3637,7 +4013,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Voer hieronder de diagnostiek uit voor details.",
-          "message": "De Teams-bot kan niet antwoorden: de bot-connectorreferenties (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) zijn niet geconfigureerd op de server."
+          "message": "De Teams-bot kan niet antwoorden: de bot-connectorreferenties (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) zijn niet geconfigureerd op de server.",
+          "profileMessage": "De Teams-bot kan niet antwoorden: het voor Teams geselecteerde Microsoft-profiel levert geen botreferenties. Selecteer een profiel met een client-ID, directory-ID (tenant) en clientgeheim."
         },
         "wizard": {
           "title": "Begeleide Teams-installatie",
@@ -4503,6 +4880,7 @@
       "contentRequired": "CSV-inhoud is verplicht"
     },
     "clientLookup": {
+      "permissionDenied": "U hebt geen toestemming om contacten voor deze klant aan te maken",
       "contactWithoutClient": "Er bestaat al een contact met dit e-mailadres in het systeem zonder klanttoewijzing",
       "emailOnAnotherClient": "Dit e-mailadres is al gekoppeld aan een andere klant",
       "emailOnAnotherClientNamed": "Dit e-mailadres is al gekoppeld aan {{clientName}}"

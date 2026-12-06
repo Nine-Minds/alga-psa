@@ -1,14 +1,16 @@
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
 import type { IProject, IUserWithRoles } from '@alga-psa/types';
+import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import ProjectModel from '../models/project';
-import { createProjectReadDecider } from './projectReadAuthorization';
+import { authorizeProjectsByIds } from '@alga-psa/authorization/projectReadAuthorization';
 
-function tenantScopedTable(conn: Knex | Knex.Transaction, table: string, tenant: string): Knex.QueryBuilder {
-  return tenantDb(conn, tenant).table(table);
-}
-
-/** Decide from identity columns first, then load only each allowed group's masked resource projection. */
+/**
+ * The one loader for project rows that leave a read surface. It decides each project from its identity columns only,
+ * groups the allowed ids by redaction set, and loads each group through `ProjectModel.getMaskedByIds`, which NULLs
+ * every hidden column in the SELECT from a fail-closed column allow-list. Denied projects are omitted, as is a project
+ * whose identity the redactions hide. A caller's own redaction hint is unioned with the kernel's, so it can only hide
+ * more. Results keep the order of `projectIds`, each with the redaction set that applied to it.
+ */
 export async function loadAuthorizedProjectProjections(
   trx: Knex.Transaction,
   tenant: string,
@@ -19,11 +21,7 @@ export async function loadAuthorizedProjectProjections(
   const ids = Array.from(new Set(projectIds.filter((id) => typeof id === 'string' && id.length > 0)));
   if (ids.length === 0) return [];
 
-  const identities = await tenantScopedTable(trx, 'projects', tenant)
-    .whereIn('project_id', ids)
-    .select<Array<Partial<IProject>>>('project_id', 'assigned_to', 'client_id');
-  const decide = await createProjectReadDecider(trx, tenant, user);
-  const decisions = await Promise.all(identities.map(async (project) => ({ project, ...(await decide(project)) })));
+  const decisions = await authorizeProjectsByIds(trx, tenant, user, ids);
   const allowed = decisions.filter((entry) => entry.allowed && entry.project.project_id);
   const groups = new Map<string, { redactedFields: string[]; ids: string[] }>();
   for (const { project, redactedFields } of allowed) {
@@ -39,7 +37,9 @@ export async function loadAuthorizedProjectProjections(
   for (const group of groups.values()) {
     projections.push(...(group.redactedFields.length === 0
       ? await ProjectModel.getByIds(trx, tenant, group.ids)
-      : await ProjectModel.getMaskedByIds(trx, tenant, group.ids, group.redactedFields)));
+      // A row whose identity the redactions hide is dropped, never returned with its identity NULLed.
+      : (await ProjectModel.getMaskedByIds(trx, tenant, group.ids, group.redactedFields))
+        .filter((row) => projectReadableRecord('project', row, group.redactedFields) !== null)));
   }
   const byId = new Map(projections.map((project) => [project.project_id, project] as const));
   const redactionsById = new Map(allowed.map(({ project, redactedFields }) => [

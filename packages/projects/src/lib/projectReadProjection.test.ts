@@ -6,22 +6,16 @@ const mocks = vi.hoisted(() => ({
   getMaskedByIds: vi.fn(),
 }));
 
-vi.mock('@alga-psa/db', () => ({
-  tenantDb: () => ({ table: () => {
-    const query: any = {
-      whereIn: () => query,
-      select: async () => [
-        { project_id: 'redacted', assigned_to: null, client_id: 'client-a' },
-        { project_id: 'allowed', assigned_to: null, client_id: 'client-b' },
-        { project_id: 'denied', assigned_to: null, client_id: 'client-c' },
-      ],
-    };
-    return query;
-  } }),
-}));
-vi.mock('./projectReadAuthorization', () => ({
-  createProjectReadDecider: async () => async (project: { project_id?: string }) =>
-    mocks.decisions.get(project.project_id ?? '') ?? { allowed: false, redactedFields: [] },
+const identities = [
+  { project_id: 'redacted', assigned_to: null, client_id: 'client-a' },
+  { project_id: 'allowed', assigned_to: null, client_id: 'client-b' },
+  { project_id: 'denied', assigned_to: null, client_id: 'client-c' },
+];
+vi.mock('@alga-psa/authorization/projectReadAuthorization', () => ({
+  authorizeProjectsByIds: async (_trx: unknown, _tenant: string, _user: unknown, ids: string[]) =>
+    identities.filter((project) => ids.includes(project.project_id)).map((project) => ({
+      project, ...(mocks.decisions.get(project.project_id) ?? { allowed: false, redactedFields: [] }),
+    })),
 }));
 vi.mock('../models/project', () => ({ default: {
   getByIds: mocks.getByIds,
@@ -57,5 +51,14 @@ describe('loadAuthorizedProjectProjections', () => {
     ]);
     expect(mocks.getMaskedByIds).toHaveBeenCalledWith(expect.anything(), 'tenant', ['redacted'], ['client_name', 'description']);
     expect(mocks.getByIds).toHaveBeenCalledWith(expect.anything(), 'tenant', ['allowed']);
+  });
+
+  it('drops a project whose identity the redactions hide instead of returning it with a NULL identity', async () => {
+    mocks.decisions.set('redacted', { allowed: true, redactedFields: ['project_number'] });
+    mocks.getMaskedByIds.mockResolvedValue([{ project_id: 'redacted', project_name: 'Restricted project', project_number: null }]);
+
+    const result = await loadAuthorizedProjectProjections({} as never, 'tenant', { user_id: 'user' } as never, ['redacted']);
+
+    expect(result).toEqual([]);
   });
 });

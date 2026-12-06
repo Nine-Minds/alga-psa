@@ -36,6 +36,49 @@
         "suggested": "Vorgeschlagen",
         "toSave": "{{total}} zu speichern"
       },
+      "customerMapping": {
+        "unlink": "Zuordnung aufheben",
+        "unlinkConfirm": {
+          "title": "Zuordnung von {{client}} zu QuickBooks aufheben?",
+          "body": "{{client}} wird nicht mehr zum QuickBooks-Kunden {{customer}} exportiert. In QuickBooks ändert sich nichts, und Sie können den Kunden jederzeit erneut über diese Liste zuordnen.",
+          "confirm": "Zuordnung aufheben",
+          "cancel": "Zuordnung behalten"
+        },
+        "linkFailed": "Zuordnung fehlgeschlagen.",
+        "unlinkFailed": "Zuordnung konnte nicht aufgehoben werden.",
+        "createFailed": "Erstellung fehlgeschlagen.",
+        "createFailedInQbo": "Erstellung in QuickBooks fehlgeschlagen.",
+        "loadFailed": "Kundenzuordnungen konnten nicht geladen werden.",
+        "relink": "Erneut zuordnen",
+        "exact": "Exakte Übereinstimmung: {{name}}",
+        "suggestion": "Vorschlag: {{name}}",
+        "linking": "Wird zugeordnet…",
+        "accept": "Übernehmen",
+        "confirm": "Bestätigen",
+        "search": "Suchen",
+        "searchPlaceholder": "QBO-Kunden suchen…",
+        "linkToCustomer": "QBO-Kunden zuordnen",
+        "creating": "Wird erstellt…",
+        "createInQbo": "In QuickBooks erstellen",
+        "leave": "Nicht zuordnen",
+        "noCustomers": "Keine QBO-Kunden gefunden.",
+        "noClients": "Keine Kunden gefunden.",
+        "notMapped": "Nicht zugeordnet",
+        "subCustomer": "Unterkunde",
+        "bulkLinked_one": "{{count}} exakte Übereinstimmung zugeordnet.",
+        "bulkLinked_other": "{{count}} exakte Übereinstimmungen zugeordnet.",
+        "bulkFailed": "Massenübernahme fehlgeschlagen.",
+        "exactReady_one": "{{count}} exakte Namensübereinstimmung zur Übernahme bereit",
+        "exactReady_other": "{{count}} exakte Namensübereinstimmungen zur Übernahme bereit",
+        "accepting": "Wird übernommen…",
+        "acceptExact_one": "{{count}} exakte Übereinstimmung übernehmen",
+        "acceptExact_other": "{{count}} exakte Übereinstimmungen übernehmen",
+        "columns": {
+          "client": "Kunde",
+          "customer": "QBO-Kunde",
+          "action": "Aktion"
+        }
+      },
       "dialog": {
         "cancel": "Abbrechen",
         "enterPlaceholder": "{{field}} eingeben...",
@@ -844,7 +887,13 @@
             "expired": "Der Verbindungsversuch ist abgelaufen, bevor er abgeschlossen war. Es wurde nichts gespeichert – starten Sie die Verbindung erneut.",
             "generic": "Microsoft Entra wurde nicht verbunden, und es wurde nichts gespeichert. Bitte versuchen Sie es erneut.",
             "validationFailed": "Microsoft hat Sie angemeldet, aber die verwaltete Mandantenliste konnte nicht gelesen werden; es wurde nichts gespeichert. Ihre Berechtigungen wurden akzeptiert — meist ist der Partner-Mandant nicht in Microsoft 365 Lighthouse eingebunden oder es bestehen keine aktiven GDAP-Beziehungen.",
-            "tokenRejected": "Microsoft hat das Zugriffstoken der Verbindung abgelehnt; es wurde nichts gespeichert. Starten Sie die Verbindung erneut."
+            "tokenRejected": "Microsoft hat das Zugriffstoken der Verbindung abgelehnt; es wurde nichts gespeichert. Starten Sie die Verbindung erneut.",
+            "singleTenantApp": "Microsoft hat die Anmeldung abgelehnt, weil diese App-Registrierung nur für einen Mandanten gilt. Entra benötigt eine mandantenfähige App: Öffnen Sie die App-Registrierung, wechseln Sie zu Authentifizierung, setzen Sie die unterstützten Kontotypen auf „Konten in einem beliebigen Organisationsverzeichnis“ und verbinden Sie erneut. Es wurde nichts gespeichert.",
+            "appNotInDirectory": "Microsoft konnte diese App im Verzeichnis, das durch die Mandanten-ID im Microsoft-Profil angegeben ist, nicht finden. Prüfen Sie, ob die Mandanten-ID die Verzeichnis-ID (Mandanten-ID) ist, in der die App registriert ist. Es wurde nichts gespeichert.",
+            "wrongDirectory": "Das Konto, mit dem Sie sich angemeldet haben, stammt aus einem anderen Verzeichnis als diese App für einen einzelnen Mandanten. Machen Sie die App mandantenfähig (Konten in einem beliebigen Organisationsverzeichnis) und verbinden Sie erneut. Es wurde nichts gespeichert.",
+            "redirectUriMismatch": "Microsoft hat den Umleitungs-URI abgelehnt, weil er in der App nicht registriert ist. Fügen Sie genau diesen URI unter Authentifizierung > Web-Umleitungs-URIs hinzu und verbinden Sie erneut: {{redirectUri}}",
+            "invalidClientSecret": "Microsoft hat das Clientgeheimnis im Microsoft-Profil abgelehnt. Stellen Sie sicher, dass Sie den Wert des Geheimnisses gespeichert haben, nicht seine Geheimnis-ID.",
+            "expiredClientSecret": "Das Clientgeheimnis im Microsoft-Profil ist abgelaufen. Erstellen Sie in Azure ein neues Geheimnis und aktualisieren Sie das Profil."
           },
           "connectingSuffix": " (Verbindung wird hergestellt...)",
           "details": "Verbindungsdetails",
@@ -1176,11 +1225,23 @@
           "viewDetails": "Details anzeigen"
         },
         "details": {
+          "contactsFailed_one": "{{count}} Kontakt fehlgeschlagen",
+          "contactsFailed_other": "{{count}} Kontakte fehlgeschlagen",
+          "failureEntry": "{{user}} ({{stage}}): {{message}}",
+          "moreFailures": "und {{count}} weitere",
           "noResults": "Keine Mandantenergebnisse aufgezeichnet.",
+          "noticeHeading": "Hinweise",
+          "stages": {
+            "create": "Erstellung",
+            "link": "Verknüpfung",
+            "match": "Zuordnung"
+          },
           "stats": "erstellt {{created}}, verknüpft {{linked}}, aktualisiert {{updated}}, mehrdeutig {{ambiguous}}, deaktiviert {{inactivated}}",
+          "summaryFailed": "Kontakte mit Fehlern: {{count}}",
           "summarySkipped": "Übersprungene Bereitstellungsergebnisse: {{count}}",
           "tenantHeader": "Mandant {{tenant}} · {{status}}",
-          "unknownTenant": "unbekannt"
+          "unknownTenant": "unbekannt",
+          "userUnknown": "unbekannter Benutzer"
         },
         "empty": "Noch keine Sync-Läufe gefunden.",
         "errors": {
@@ -1204,6 +1265,7 @@
           "confirming": "Wird bestätigt…",
           "import": "Als neuen Kunden importieren",
           "importing": "Wird importiert…",
+          "selectedClient": "der ausgewählte Kunde",
           "preselectExact": "Exakte Übereinstimmungen vorauswählen",
           "refresh": "Vorschau aktualisieren",
           "skip": "Überspringen",
@@ -1694,6 +1756,7 @@
           "importDoneTitle": "Hudu-Import abgeschlossen",
           "syncDoneTitle": "Hudu-Synchronisierung abgeschlossen",
           "importing": "Wird importiert…",
+          "selectedClient": "der ausgewählte Kunde",
           "importAll": "Alle zugeordneten Kunden importieren",
           "syncing2": "Wird synchronisiert…",
           "syncAll": "Alle synchronisieren",
@@ -1919,8 +1982,12 @@
           "calendarRedirect": "Redirect-URI für Kalendersynchronisation",
           "calendarTitle": "Kalender-Anleitung",
           "clientId": "Client ID",
+          "copied": "Kopiert",
+          "copy": "Kopieren",
+          "copyFailed": "Kopieren nicht möglich",
           "currentProfileTitle": "Aktuelle Profilwerte",
           "emailRedirect": "Redirect-URI für eingehende E-Mails",
+          "emailSetupRedirect": "Weiterleitungs-URI für die E-Mail-Einrichtung",
           "emailTitle": "E-Mail-Anleitung",
           "entraConsent": "Anforderung",
           "entraConsentValue": "Registrieren Sie diese App als mandantenfähig und erteilen Sie die Administratoreinwilligung in Ihrer Partnerorganisation.",
@@ -2074,11 +2141,18 @@
         "environment": "Intuit-Umgebung",
         "environmentProduction": "Produktion",
         "environmentSandbox": "Sandbox",
+        "environmentHint": "Produktion verbindet sich mit echten QuickBooks-Unternehmen. Sandbox verbindet sich mit einem Intuit-Testunternehmen, sodass Sie Exporte ausprobieren können, ohne echte Buchhaltung zu verändern.",
+        "environmentLockedHint": "Trennen Sie QuickBooks, bevor Sie die Umgebung wechseln. Das verbundene Unternehmen und seine Token existieren nur in der Umgebung, in der sie autorisiert wurden.",
+        "environmentSandboxKeysTitle": "Sandbox benötigt Ihre eigene Intuit-App",
+        "environmentSandboxKeysDescription": "Intuit-Sandbox-Unternehmen akzeptieren nur die Development-Schlüssel einer Intuit-App, die Sie selbst verwalten. Die gemeinsame App dieser Installation verwendet Production-Schlüssel. Registrieren Sie daher Ihre eigene App und speichern Sie unten deren Development-Schlüssel, bevor Sie eine Verbindung herstellen.",
+        "environmentSavedSandbox": "QuickBooks verbindet sich jetzt mit einem Intuit-Sandbox-Unternehmen. Stellen Sie die Verbindung mit den Development-Schlüsseln Ihrer eigenen Intuit-App her.",
+        "environmentSavedProduction": "QuickBooks verbindet sich jetzt mit echten QuickBooks-Unternehmen.",
         "errors": {
           "automatedSalesTax": "Der Automated-Sales-Tax-Modus konnte nicht aktualisiert werden.",
           "disconnect": "QuickBooks konnte nicht getrennt werden.",
           "load": "QuickBooks-Einstellungen konnten nicht geladen werden.",
-          "saveCredentials": "QuickBooks-Anmeldedaten konnten nicht gespeichert werden."
+          "saveCredentials": "QuickBooks-Anmeldedaten konnten nicht gespeichert werden.",
+          "environment": "Die Intuit-Umgebung konnte nicht geändert werden."
         },
         "howItWorksDescription": "Verbinden Sie Ihr QuickBooks-Unternehmen, indem Sie sich bei Intuit anmelden. AlgaPSA verwendet es dann als Standard-Live-Kontext für Exporte und Zuordnungen. Die Karte „Intuit-App“ unten zeigt, ob Ihre Installation die App für diese Anmeldung bereits bereitstellt oder ob Sie zuerst eine registrieren müssen.",
         "howItWorksTitle": "So funktioniert Live-QuickBooks in dieser Version",
@@ -2110,6 +2184,7 @@
         "credentialSource": {
           "app": "Diese Installation stellt eine gemeinsame Intuit-App bereit, sodass Sie QuickBooks verbinden können, ohne selbst eine zu registrieren. Überspringen Sie diese Karte und klicken Sie unten auf „QuickBooks verbinden“.",
           "none": "Es ist noch keine Intuit-App verfügbar. Registrieren Sie eine bei Intuit, bevor Sie verbinden können.",
+          "noneSandbox": "Die Sandbox benötigt eine eigene Intuit-App. Registrieren Sie eine und speichern Sie deren Development-Schlüssel, bevor Sie verbinden können.",
           "tenant": "Dieser Mandant verbindet sich über seine eigene Intuit-App mit den unten gespeicherten Zugangsdaten. Zum Rotieren eines Schlüssels den neuen Wert einfügen und speichern.",
           "appTitle": "Keine Zugangsdaten erforderlich"
         },
@@ -2196,7 +2271,41 @@
         "outstandingItemsReconnect": "Über alle verknüpften Organisationen hinweg. Diese Elemente bleiben erhalten, bis Sie Xero erneut verbinden.",
         "refreshTokenValidUntilProvider": "{{provider}}-Autorisierung gültig bis {{date}}. Tokens werden automatisch erneuert.",
         "syncSucceeded": "Synchronisierung abgeschlossen",
-        "syncStopped": "Synchronisierung gestoppt"
+        "syncStopped": "Synchronisierung gestoppt",
+        "erroredOpsDialogTitle": "Fehlgeschlagene {{provider}}-Synchronisierungsvorgänge",
+        "erroredOpsDialogDescription": "Vorgänge, die nach wiederholten Versuchen fehlgeschlagen sind oder übersprungen wurden.",
+        "erroredOpsOpen": "Fehlgeschlagene Vorgänge anzeigen",
+        "erroredOpsColItem": "Eintrag",
+        "erroredOpsColOperation": "Vorgang",
+        "erroredOpsColError": "Fehler",
+        "erroredOpsColWhen": "Zeitpunkt",
+        "erroredOpsColBatch": "Exportstapel",
+        "erroredOpsLoading": "Fehlgeschlagene Vorgänge werden geladen…",
+        "erroredOpsEmpty": "Keine fehlgeschlagenen Vorgänge.",
+        "erroredOpsLoadError": "Fehlgeschlagene Vorgänge konnten nicht geladen werden.",
+        "erroredOpsNoError": "Es wurden keine Fehlerdetails erfasst.",
+        "erroredOpsBatchLink": "Stapel {{batch}} anzeigen",
+        "erroredOpsClose": "Schließen",
+        "erroredOpsDeleted": {
+          "invoice": "Gelöschte Rechnung",
+          "credit_memo": "Gelöschte Gutschrift",
+          "vendor_bill": "Gelöschte Lieferantenrechnung",
+          "payment": "Gelöschte Zahlung",
+          "credit_application": "Gelöschte Guthabenverrechnung",
+          "other": "Nicht verfügbarer Eintrag"
+        },
+        "erroredOpsItem": {
+          "payment": "Zahlung zu {{invoice}}",
+          "creditApplication": "Guthaben verrechnet mit {{invoice}}"
+        },
+        "erroredOpsOperation": {
+          "export_invoice": "Rechnung exportieren",
+          "export_credit_memo": "Gutschrift exportieren",
+          "export_vendor_bill": "Lieferantenrechnung exportieren",
+          "apply_credit": "Guthaben verrechnen",
+          "record_payment": "Zahlung erfassen",
+          "void_invoice": "Rechnung stornieren"
+        }
       },
       "itemImport": {
         "description": "Importieren Sie Ihre QuickBooks-Produkte und -Dienste für das verbundene QuickBooks-Unternehmen in den Alga-Servicekatalog. QuickBooks bleibt die maßgebliche Quelle für Namen, Sätze, SKUs, Beschreibungen und Kosten; Abrechnungsmethode, Maßeinheit und Diensttyp werden hier festgelegt und anschließend von Alga verwaltet. Dieser Schritt ist optional — überspringen Sie ihn mit „Weiter“.",
@@ -2408,6 +2517,42 @@
           "title": "Wartungsfenster",
           "description": "Alarme, die während eines aktiven Fensters eingehen, werden unterdrückt und erstellen keine Tickets.",
           "empty": "Keine Wartungsfenster konfiguriert."
+        },
+        "predicate": {
+          "matchAll": "Abgleich",
+          "all": "Alle Bedingungen",
+          "any": "Eine beliebige Bedingung",
+          "add": "Bedingung hinzufügen",
+          "remove": "Entfernen",
+          "value": "Wert",
+          "nestedGroup": "Verschachtelte Gruppe",
+          "legacyRegex": "Veralteter Nachrichtenregulärausdruck",
+          "and": "und",
+          "or": "oder",
+          "fields": {
+            "severity": "Schweregrad",
+            "alertClass": "Alarmklasse",
+            "activityType": "Aktivitätstyp",
+            "sourceType": "Quelltyp",
+            "organizationId": "Organisations-ID",
+            "text": "Nachricht und Details",
+            "deviceName": "Gerätename",
+            "externalDeviceId": "Externe Geräte-ID",
+            "message": "Nachricht",
+            "details": "Details"
+          },
+          "operators": {
+            "equals": "ist",
+            "not_equals": "ist nicht",
+            "in": "ist einer von",
+            "not_in": "ist keiner von",
+            "contains": "enthält",
+            "not_contains": "enthält nicht",
+            "contains_ci": "enthält, Groß- und Kleinschreibung ignorieren",
+            "not_contains_ci": "enthält nicht, Groß- und Kleinschreibung ignorieren"
+          },
+          "addGroup": "Gruppe hinzufügen",
+          "removeGroup": "Gruppe entfernen"
         }
       },
       "ninjaOne": {
@@ -3059,6 +3204,138 @@
           "url": "Webhook-URL"
         }
       },
+      "unifi": {
+        "proFeature": {
+          "description": "Die UniFi-Integration ist in AlgaPSA Pro verfügbar."
+        },
+        "actions": {
+          "saveConfiguration": "Konfiguration speichern",
+          "testConnection": "Alle Schlüssel erneut prüfen",
+          "disconnect": "Trennen",
+          "discoverSites": "Standorte ermitteln",
+          "runDeviceSync": "Gerätesynchronisierung ausführen",
+          "checkOfflineNow": "Offline-Geräte jetzt prüfen",
+          "saveAlerting": "Alarmeinstellungen speichern"
+        },
+        "alerting": {
+          "title": "Offline-Alarmierung",
+          "description": "Ein Gerät, das länger als die Karenzzeit offline bleibt, löst einen Alarm aus – und ein Ticket, wenn Ihre Alarmregeln dies vorsehen. Der Alarm wird beendet, sobald das Gerät wieder online ist.",
+          "graceMinutes": "Offline-Karenzzeit (Minuten)",
+          "graceHelp": "Wie lange ein Gerät durchgehend offline sein muss, bevor ein Alarm ausgelöst wird. Mit 0 wird sofort alarmiert.",
+          "rulesNote": "Ticketerstellung, Prioritäten und automatische Lösung werden in den Alarmregeln unten konfiguriert."
+        },
+        "connection": {
+          "title": "UniFi-Verbindung",
+          "description": "Verbinden Sie sich mit einem oder mehreren UniFi-API-Schlüsseln. Ein unter „Independent“ erstellter Site-Manager-Schlüssel erreicht Ihre unabhängigen Konsolen; ein unter einer Fabric erstellter Schlüssel erreicht nur diese Fabric, fügen Sie daher einen Schlüssel pro Fabric hinzu. Schlüssel für lokale Controller funktionieren bei einem Controller, den Sie direkt erreichen. Adoptierte Gateways, Switches und Access Points werden synchronisiert.",
+          "syncLabel": "Synchronisierung: {{status}}",
+          "syncLabelWithError": "Synchronisierung: {{status}} ({{error}})",
+          "connectedAt": "Verbunden: {{time}}",
+          "never": "nie"
+        },
+        "errors": {
+          "loadSettings": "UniFi-Einstellungen konnten nicht geladen werden",
+          "loadMappings": "UniFi-Standortzuordnungen konnten nicht geladen werden",
+          "loadSummary": "UniFi-Verbindungsübersicht konnte nicht geladen werden",
+          "loadState": "UniFi-Integrationsstatus konnte nicht geladen werden",
+          "saveConfiguration": "UniFi-Konfiguration konnte nicht gespeichert werden",
+          "testConnectionFailed": "Verbindungstest fehlgeschlagen",
+          "disconnectFailed": "UniFi-Integration konnte nicht getrennt werden",
+          "siteSyncFailed": "Standortermittlung fehlgeschlagen",
+          "deviceSyncFailed": "Gerätesynchronisierung fehlgeschlagen",
+          "updateMappingFailed": "Zuordnung konnte nicht aktualisiert werden",
+          "reconnectRequired": "UniFi hat alle gespeicherten API-Schlüssel abgelehnt. Ersetzen Sie unten einen Schlüssel, um die Synchronisierung fortzusetzen.",
+          "alertCheckFailed": "Offline-Prüfung fehlgeschlagen",
+          "saveAlertingFailed": "Alarmeinstellungen konnten nicht gespeichert werden",
+          "invalidGraceMinutes": "Geben Sie eine ganze Zahl von Minuten zwischen 0 und 1440 ein."
+        },
+        "fields": {
+          "apiKey": "API-Schlüssel ({{state}})",
+          "apiKeyStateSaved": "gespeichert",
+          "apiKeyStateRequired": "erforderlich",
+          "apiKeyPlaceholderExisting": "Schlüssel gespeichert. Geben Sie einen neuen Schlüssel ein, um ihn zu ersetzen",
+          "apiKeyPlaceholderNew": "UniFi-API-Schlüssel einfügen",
+          "connectionMode": "Verbindungsmodus",
+          "modeSiteManager": "Site Manager (Cloud)",
+          "modeLocal": "Lokaler Controller",
+          "localBaseUrl": "Controller-URL",
+          "localBaseUrlPlaceholder": "https://unifi.example.com"
+        },
+        "mappings": {
+          "site": "UniFi-Standort",
+          "reachedBy": "Erreicht über",
+          "mappedClient": "Zugeordneter Kunde",
+          "defaultContact": "Standardkontakt",
+          "selectContact": "Kontakt auswählen",
+          "autoSync": "Automatische Synchronisierung",
+          "autoSyncEnabled": "Aktiviert",
+          "autoSyncDisabled": "Deaktiviert"
+        },
+        "status": {
+          "label": "Status: ",
+          "connected": "Verbunden",
+          "disconnected": "Nicht verbunden",
+          "reconnectRequired": "Neuverbindung erforderlich"
+        },
+        "success": {
+          "configurationSaved": "UniFi-Konfiguration gespeichert",
+          "connectionTestSucceeded": "Verbindung zu UniFi erfolgreich",
+          "disconnected": "UniFi-Integration getrennt",
+          "siteSyncCompleted": "Standortermittlung abgeschlossen: {{processed}} verarbeitet, {{created}} erstellt, {{updated}} aktualisiert",
+          "deviceSyncCompleted": "Gerätesynchronisierung abgeschlossen: {{processed}} verarbeitet, {{created}} erstellt, {{updated}} aktualisiert",
+          "alertCheckCompleted": "Offline-Prüfung abgeschlossen",
+          "alertingSaved": "Alarmeinstellungen gespeichert"
+        },
+        "sync": {
+          "title": "Synchronisierung & Standortzuordnungen",
+          "description": "Ermitteln Sie UniFi-Standorte und ordnen Sie jeden einem Kunden zu. Geräte in nicht zugeordneten Standorten werden übersprungen.",
+          "summary": "{{mappedSites}} zugeordnete Standorte · {{devices}} Geräte · {{activeAlerts}} aktive Alarme"
+        },
+        "credentials": {
+          "columns": {
+            "label": "Schlüssel",
+            "type": "Typ",
+            "status": "Status",
+            "consoles": "Erreichte Konsolen",
+            "lastError": "Letzter Fehler",
+            "lastChecked": "Zuletzt geprüft",
+            "actions": "Aktionen"
+          },
+          "statusActive": "Aktiv",
+          "statusReconnect": "Schlüssel abgelehnt",
+          "statusDisabled": "Deaktiviert",
+          "noConsoles": "Noch keine",
+          "unreachableTitle": "Einige Konsolen sind sichtbar, aber keiner Ihrer Schlüssel hat Zugriff darauf.",
+          "unreachableAction": "Gehört eine Konsole zu einer Fabric, fügen Sie einen Schlüssel hinzu, der unter dieser Fabric erstellt wurde. Erstellen Sie ihn in UniFi Site Manager, während diese Fabric ausgewählt ist.",
+          "firstKeyHelp": "Fügen Sie einen UniFi-API-Schlüssel ein, um die Verbindung herzustellen. Später können Sie weitere Schlüssel hinzufügen, zum Beispiel einen pro Fabric.",
+          "addHelp": "Ein unter „Independent“ erstellter Schlüssel erreicht Ihre unabhängigen Konsolen. Ein unter einer Fabric erstellter Schlüssel erreicht nur diese Fabric, fügen Sie daher einen pro Fabric hinzu.",
+          "labelField": "Bezeichnung",
+          "labelPlaceholderFirst": "Standard",
+          "labelPlaceholder": "Zum Beispiel: Acme-Fabric",
+          "keyField": "API-Schlüssel",
+          "addKey": "Schlüssel hinzufügen",
+          "addAnother": "Weiteren Schlüssel hinzufügen",
+          "cancel": "Abbrechen",
+          "replaceKey": "Schlüssel ersetzen",
+          "replaceTitle": "Schlüssel ersetzen: {{label}}",
+          "replaceHelp": "Der neue Schlüssel wird geprüft, bevor er den gespeicherten ersetzt. Der alte Schlüssel wird verworfen.",
+          "replaceUrlField": "Controller-URL (leer lassen, um die gespeicherte beizubehalten)",
+          "newKeyField": "Neuer API-Schlüssel",
+          "rename": "Umbenennen",
+          "renameTitle": "Schlüssel umbenennen",
+          "remove": "Entfernen",
+          "actionsMenu": "Aktionen für {{label}}",
+          "removeTitle": "Schlüssel entfernen: {{label}}",
+          "removeWarning": "Diese zugeordneten Standorte verwenden diesen Schlüssel. Zuordnung und Assets bleiben erhalten, aber die Synchronisierung pausiert, bis ein anderer Schlüssel ihre Konsole erreicht.",
+          "added": "API-Schlüssel hinzugefügt",
+          "replaced": "API-Schlüssel ersetzt",
+          "renamed": "Bezeichnung aktualisiert",
+          "removed": "API-Schlüssel entfernt",
+          "addFailed": "API-Schlüssel konnte nicht hinzugefügt werden",
+          "replaceFailed": "API-Schlüssel konnte nicht ersetzt werden",
+          "renameFailed": "Bezeichnung konnte nicht aktualisiert werden",
+          "removeFailed": "API-Schlüssel konnte nicht entfernt werden"
+        }
+      },
       "huntress": {
         "proFeature": {
           "title": "Huntress-Integration",
@@ -3257,6 +3534,103 @@
         "forbidden": "Sie haben keine Berechtigung, dies zu ändern.",
         "clientNotFound": "Dieser Kunde existiert nicht mehr. Aktualisieren Sie die Seite und versuchen Sie es erneut.",
         "contactNotForClient": "Dieser Kontakt gehört nicht zu dem Kunden, dem dieser Standort zugeordnet ist."
+      },
+      "xcitium": {
+        "loadError": "Die Xcitium-Einstellungen konnten nicht geladen werden.",
+        "operationError": "Der Vorgang ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+        "mappingSaved": "Unternehmenszuordnung gespeichert.",
+        "title": "Xcitium",
+        "host": "Endpoint Manager-Host",
+        "token": "API-Token",
+        "showToken": "Token anzeigen",
+        "hideToken": "Token ausblenden",
+        "keepToken": "Ein Token ist gespeichert. Lassen Sie das Feld leer, um es beizubehalten.",
+        "saved": "Konfiguration gespeichert. Es wurde keine Verbindung hergestellt.",
+        "save": "Konfiguration speichern",
+        "tested": "Unternehmens-API lesbar: {{count}} Unternehmen.",
+        "tested_one": "Unternehmens-API lesbar: {{count}} Unternehmen.",
+        "tested_other": "Unternehmens-API lesbar: {{count}} Unternehmen.",
+        "test": "Verbindung testen",
+        "disconnected": "Gespeichertes Token entfernt. Importierte Assets bleiben erhalten.",
+        "disconnect": "Gespeichertes Token entfernen",
+        "companies": "Unternehmenszuordnung",
+        "discovered": "{{count}} Unternehmen gefunden. Ordnen Sie einen Kunden zu, bevor Sie Geräte importieren.",
+        "discovered_one": "{{count}} Unternehmen gefunden. Ordnen Sie einen Kunden zu, bevor Sie Geräte importieren.",
+        "discovered_other": "{{count}} Unternehmen gefunden. Ordnen Sie einen Kunden zu, bevor Sie Geräte importieren.",
+        "discover": "Unternehmen synchronisieren",
+        "ownerHelp": "Gleichen Sie die E-Mail-Adresse des bei der Registrierung in Xcitium angegebenen Besitzers mit einem bestehenden Alga-Kontakt ab. Gemeint ist nicht der in Windows angemeldete Benutzer. Lassen Sie diese Option deaktiviert, wenn die Besitzer Administratorkonten sind; manuelle Zuweisungen bleiben erhalten.",
+        "synced": "{{devices}}; {{contacts}}.",
+        "devicesImported_one": "{{count}} Gerät importiert",
+        "devicesImported_other": "{{count}} Geräte importiert",
+        "contactsAssigned_one": "{{count}} Kontakt zugewiesen",
+        "contactsAssigned_other": "{{count}} Kontakte zugewiesen",
+        "companyColumn": "Xcitium-Unternehmen",
+        "companyId": "Xcitium-ID: {{id}}",
+        "clientColumn": "Alga-Kunde",
+        "selectClient": "Kunden auswählen",
+        "ownerColumn": "Besitzer mit Kontakt abgleichen",
+        "ownerForCompany": "Besitzer für {{company}} mit Kontakten abgleichen",
+        "lastImport": "Letzter Import",
+        "never": "Nie",
+        "actionsColumn": "Aktionen",
+        "description": "Verbinden Sie Xcitium und ordnen Sie dessen Unternehmen Alga-Kunden zu, um Geräte zu importieren.",
+        "configured": "Anmeldedaten gespeichert",
+        "notConfigured": "Nicht konfiguriert",
+        "hostNotSet": "Endpoint Manager-Host nicht festgelegt",
+        "mappingCount": "{{mapped}} von {{total}} Unternehmen zugeordnet",
+        "mappingDescription": "Ordnen Sie jedes Xcitium-Unternehmen einem bestehenden oder neuen Alga-Kunden zu und wählen Sie dann die zu importierenden Geräte aus.",
+        "searchCompanies": "Unternehmen suchen",
+        "mappingStatus": "Zuordnungsstatus",
+        "allCompanies": "Alle Unternehmen",
+        "mapped": "Zugeordnet",
+        "unmapped": "Nicht zugeordnet",
+        "loading": "Unternehmen werden geladen…",
+        "emptyCompanies": "Keine Unternehmen gefunden. Klicken Sie auf „Unternehmen synchronisieren“, um sie aus Xcitium zu laden.",
+        "noMatches": "Keine Unternehmen entsprechen Ihrer Suche oder Ihrem Filter.",
+        "capabilitiesHelp": "Sehen Sie sich die Geräte jedes Unternehmens an und importieren Sie Ihre Auswahl. Die geplante Gerätesynchronisierung der Integration aktualisiert nur importierte Geräte aller zugeordneten Unternehmen. „Remote-Desktop“ öffnet den installierten Xcitium-Client.",
+        "selectedClient": "dem ausgewählten Kunden",
+        "viewDevices": "Geräte anzeigen",
+        "devices": {
+          "select": "{{name}} auswählen",
+          "name": "Gerät",
+          "identityMissing": "Geräteidentität nicht verfügbar",
+          "os": "Betriebssystem",
+          "status": "Status",
+          "deleted": "Gelöscht",
+          "unknown": "Unbekannt",
+          "online": "Online",
+          "offline": "Offline",
+          "owner": "Besitzer (Registrierung)",
+          "asset": "Alga-Asset",
+          "viewAsset": "Asset anzeigen",
+          "differentClient": "Einem anderen Kunden zugeordnet",
+          "notImported": "Nicht importiert",
+          "title": "Geräte — {{company}}",
+          "destination": "Die ausgewählten Geräte werden für {{client}} importiert.",
+          "mappedClient": "den zugeordneten Alga-Kunden",
+          "mapFirst": "Ordnen Sie dieses Unternehmen einem Alga-Kunden zu, bevor Sie Geräte importieren.",
+          "mappingChanged": "Die Unternehmenszuordnung hat sich geändert. Schließen Sie diese Liste und öffnen Sie sie erneut, bevor Sie importieren.",
+          "search": "Geräte suchen",
+          "filter": "Importstatus",
+          "all": "Alle Geräte",
+          "imported": "Importiert",
+          "refresh": "Liste aktualisieren",
+          "selectFiltered": "Gefilterte Geräte auswählen (bis zu {{limit}})",
+          "clear": "Auswahl aufheben",
+          "selectedCount": "{{selected}} ausgewählt · {{devices}}",
+          "loading": "Geräte werden geladen…",
+          "empty": "Keine Geräte in dieser Ansicht.",
+          "help": "Beim Import eines bestehenden Geräts wird dessen Asset aktualisiert. Kontaktzuweisungen richten sich nach der Einstellung des Unternehmens zum Besitzerabgleich; Sie können Zuweisungen über „Asset anzeigen“ verwalten.",
+          "close": "Schließen",
+          "importFailed": "Der Import konnte nicht abgeschlossen oder das Ergebnis nicht aktualisiert werden. Aktualisieren Sie die Liste, bevor Sie es erneut versuchen.",
+          "softwareFailed_one": "Das Software-Inventar für {{count}} Gerät konnte nicht aktualisiert werden; vorhandene Softwareeinträge wurden beibehalten.",
+          "softwareFailed_other": "Das Software-Inventar für {{count}} Geräte konnte nicht aktualisiert werden; vorhandene Softwareeinträge wurden beibehalten.",
+          "importing": "Wird importiert…",
+          "importSelected": "Ausgewählte importieren ({{count}})",
+          "loadFailed": "Geräte konnten nicht geladen werden. Versuchen Sie, die Liste zu aktualisieren.",
+          "total_one": "{{count}} Gerät",
+          "total_other": "{{count}} Geräte"
+        }
       }
     },
     "sso": {
@@ -3608,6 +3982,8 @@
             "package": "Generieren Sie das Teams-App-Paket, bevor Sie die End-to-End-Validierung ausführen.",
             "baseUrl": "Generieren Sie das Teams-Paket mit einer erreichbaren Basis-URL neu.",
             "botEnv": "Konfigurieren Sie TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID und TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Wählen Sie unter Einstellungen -> Integrationen -> Microsoft ein Microsoft-Profil mit Client-ID, Verzeichnis-ID (Mandanten-ID) und Clientgeheimnis für Teams aus.",
+            "botProfileManifest": "Generieren Sie das Teams-App-Paket neu, damit seine Bot-ID zum für Teams ausgewählten Microsoft-Profil passt.",
             "userLinkage": "Verknüpfen Sie Ihr Microsoft-Konto in Ihren Profileinstellungen.",
             "conversationReference": "Öffnen Sie den AlgaPSA-Bot in Teams und senden Sie ihm zuerst eine beliebige Nachricht, und versuchen Sie es dann erneut.",
             "deliveryFailure": "Überprüfen Sie den letzten Fehler bei der Teams-Zustellung und versuchen Sie es nach Behebung der Ursache erneut."
@@ -3637,7 +4013,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Führen Sie unten die Diagnose aus, um Details zu erhalten.",
-          "message": "Der Teams-Bot kann nicht antworten: Die Bot-Connector-Anmeldedaten (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) sind auf dem Server nicht konfiguriert."
+          "message": "Der Teams-Bot kann nicht antworten: Die Bot-Connector-Anmeldedaten (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) sind auf dem Server nicht konfiguriert.",
+          "profileMessage": "Der Teams-Bot kann nicht antworten: Das für Teams ausgewählte Microsoft-Profil liefert keine Bot-Anmeldedaten. Wählen Sie ein Profil mit Client-ID, Verzeichnis-ID (Mandanten-ID) und Clientgeheimnis aus."
         },
         "wizard": {
           "title": "Geführte Teams-Einrichtung",
@@ -4503,6 +4880,7 @@
       "contentRequired": "CSV-Inhalt ist erforderlich"
     },
     "clientLookup": {
+      "permissionDenied": "Sie haben keine Berechtigung, Kontakte für diesen Kunden zu erstellen",
       "contactWithoutClient": "Ein Kontakt mit dieser E-Mail-Adresse existiert bereits im System ohne Kundenzuordnung",
       "emailOnAnotherClient": "Diese E-Mail-Adresse ist bereits einem anderen Kunden zugeordnet",
       "emailOnAnotherClientNamed": "Diese E-Mail-Adresse ist bereits {{clientName}} zugeordnet"

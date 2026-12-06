@@ -1436,6 +1436,8 @@ describe('teamsMessageExtensionHandler', () => {
       explicitTenantId: 'tenant-1',
       microsoftTenantId: 'entra-tenant-1',
       requiredCapability: 'message_extension',
+      // No verified identity in this call, so no audience restriction applies.
+      allowedPsaTenants: null,
     });
     expect(searchTeamsTicketsMock).toHaveBeenCalledWith(
       expect.objectContaining({

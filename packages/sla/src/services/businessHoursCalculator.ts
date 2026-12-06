@@ -24,15 +24,13 @@ import {
   isWithinBusinessHours,
   segmentSpanByBusinessHours,
   convertToTimezone,
-  convertFromTimezone,
-  formatTimeString,
-  formatDateString,
-  isHoliday,
+  getBusinessWindowForLocalDay,
+  BusinessHoursScheduleError,
   type BusinessHourSegment,
   type BusinessHoursScheduleInput,
 } from '@alga-psa/shared/lib/businessHours/businessHoursSegmentation';
 
-export { isWithinBusinessHours, segmentSpanByBusinessHours, type BusinessHourSegment, type BusinessHoursScheduleInput };
+export { isWithinBusinessHours, segmentSpanByBusinessHours, BusinessHoursScheduleError, type BusinessHourSegment, type BusinessHoursScheduleInput };
 
 /**
  * Result of a business hours calculation
@@ -47,11 +45,68 @@ export interface BusinessTimeResult {
 }
 
 /**
+ * How many consecutive local days without any business time are tolerated
+ * before a schedule is declared unreachable. A year plus a leap day covers
+ * every weekly pattern and any realistic run of holidays.
+ */
+const MAX_DAYS_WITHOUT_BUSINESS_TIME = 366;
+
+/**
+ * Walk the schedule's business windows (UTC instants, start inclusive / end
+ * exclusive) in order, starting with the local day containing `from`, and
+ * hand each window that ends after `from` to `visit`. Stops when `visit`
+ * returns a non-null value and returns it; returns null once
+ * MAX_DAYS_WITHOUT_BUSINESS_TIME consecutive days yield no window.
+ */
+function walkBusinessWindows<T>(
+  schedule: IBusinessHoursScheduleWithEntries,
+  from: Date,
+  visit: (window: { start: Date; end: Date }) => T | null
+): T | null {
+  const localFrom = convertToTimezone(from, schedule.timezone);
+  let localDay = new Date(localFrom.getFullYear(), localFrom.getMonth(), localFrom.getDate());
+  let daysWithoutBusinessTime = 0;
+
+  while (daysWithoutBusinessTime < MAX_DAYS_WITHOUT_BUSINESS_TIME) {
+    const window = getBusinessWindowForLocalDay(schedule, localDay);
+
+    if (window && window.end.getTime() > from.getTime()) {
+      daysWithoutBusinessTime = 0;
+      const result = visit({
+        start: window.start.getTime() < from.getTime() ? from : window.start,
+        end: window.end
+      });
+      if (result !== null) {
+        return result;
+      }
+    } else {
+      daysWithoutBusinessTime++;
+    }
+
+    localDay = new Date(localDay.getFullYear(), localDay.getMonth(), localDay.getDate() + 1);
+  }
+
+  return null;
+}
+
+function unreachableScheduleError(
+  schedule: IBusinessHoursScheduleWithEntries,
+  from: Date
+): BusinessHoursScheduleError {
+  return new BusinessHoursScheduleError(
+    `Business hours schedule ${schedule.schedule_id} has no reachable business time ` +
+    `within ${MAX_DAYS_WITHOUT_BUSINESS_TIME} days of ${from.toISOString()} ` +
+    `(timezone ${schedule.timezone}); enable at least one day with an end time after its start time`
+  );
+}
+
+/**
  * Get the next time business hours start, given a datetime.
  *
  * @param schedule - The business hours schedule with entries and holidays
  * @param datetime - The starting datetime
  * @returns The next datetime when business hours begin (or the input if already in business hours)
+ * @throws BusinessHoursScheduleError when the schedule has no reachable business time
  */
 export function getNextBusinessHoursStart(
   schedule: IBusinessHoursScheduleWithEntries,
@@ -62,41 +117,11 @@ export function getNextBusinessHoursStart(
     return datetime;
   }
 
-  const localTime = convertToTimezone(datetime, schedule.timezone);
-  let currentDate = new Date(localTime);
-
-  // Search up to 14 days ahead (2 weeks should be enough to find a business day)
-  for (let i = 0; i < 14; i++) {
-    const dayOfWeek = currentDate.getDay();
-    const timeString = formatTimeString(currentDate);
-
-    // Skip holidays
-    if (!isHoliday(schedule.holidays || [], currentDate)) {
-      const entry = schedule.entries.find(e => e.day_of_week === dayOfWeek);
-
-      if (entry && entry.is_enabled) {
-        // If we're before start time on a business day
-        if (timeString < entry.start_time) {
-          // Return start time today
-          const [hours, minutes] = entry.start_time.split(':').map(Number);
-          currentDate.setHours(hours, minutes, 0, 0);
-          return convertFromTimezone(currentDate, schedule.timezone);
-        }
-
-        // If we're still within business hours
-        if (timeString < entry.end_time) {
-          return convertFromTimezone(currentDate, schedule.timezone);
-        }
-      }
-    }
-
-    // Move to start of next day
-    currentDate.setDate(currentDate.getDate() + 1);
-    currentDate.setHours(0, 0, 0, 0);
+  const nextStart = walkBusinessWindows(schedule, datetime, (window) => window.start);
+  if (!nextStart) {
+    throw unreachableScheduleError(schedule, datetime);
   }
-
-  // Fallback: return original datetime (shouldn't happen with valid schedules)
-  return datetime;
+  return nextStart;
 }
 
 /**
@@ -124,34 +149,16 @@ export function calculateElapsedBusinessMinutes(
     };
   }
 
-  let businessMinutes = 0;
-  let currentTime = new Date(startTime);
-
-  // Convert to schedule timezone for calculations
-  const localStart = convertToTimezone(startTime, schedule.timezone);
-  const localEnd = convertToTimezone(endTime, schedule.timezone);
-  let localCurrent = new Date(localStart);
-
-  // Iterate minute by minute (for accuracy with partial hours)
-  // Optimization: we could iterate by larger chunks when fully within business hours
-  while (localCurrent < localEnd) {
-    const dayOfWeek = localCurrent.getDay();
-    const timeString = formatTimeString(localCurrent);
-
-    // Check if this minute is within business hours
-    if (!isHoliday(schedule.holidays || [], localCurrent)) {
-      const entry = schedule.entries.find(e => e.day_of_week === dayOfWeek);
-
-      if (entry && entry.is_enabled) {
-        if (timeString >= entry.start_time && timeString < entry.end_time) {
-          businessMinutes++;
-        }
+  // Sum the in-hours segments of the span (whole minutes, like the 24x7 path).
+  let businessMs = 0;
+  if (endTime.getTime() > startTime.getTime()) {
+    for (const segment of segmentSpanByBusinessHours(schedule, startTime, endTime)) {
+      if (segment.isBusinessHours) {
+        businessMs += segment.end.getTime() - segment.start.getTime();
       }
     }
-
-    // Move to next minute
-    localCurrent = new Date(localCurrent.getTime() + 60000);
   }
+  const businessMinutes = Math.floor(businessMs / 60000);
 
   const isCurrentlyWithinBusinessHours = isWithinBusinessHours(schedule, endTime);
   const result: BusinessTimeResult = {
@@ -160,7 +167,12 @@ export function calculateElapsedBusinessMinutes(
   };
 
   if (!isCurrentlyWithinBusinessHours) {
-    result.nextBusinessHoursStart = getNextBusinessHoursStart(schedule, endTime);
+    // Informational only: a schedule with no reachable business time has no
+    // next start, so the field stays unset rather than carrying a made-up value.
+    const nextStart = walkBusinessWindows(schedule, endTime, (window) => window.start);
+    if (nextStart) {
+      result.nextBusinessHoursStart = nextStart;
+    }
   }
 
   return result;
@@ -173,55 +185,53 @@ export function calculateElapsedBusinessMinutes(
  * For example, if start is Friday 4pm and target is 120 minutes, the deadline
  * might be Monday 10am (if business hours are Mon-Fri 8am-5pm).
  *
+ * Opening is inclusive and closing exclusive: a target exhausted exactly at
+ * closing time is due at that closing time, and a timer started at or after
+ * close begins at the next opening.
+ *
  * @param schedule - The business hours schedule with entries and holidays
  * @param startTime - When the timer starts
  * @param targetMinutes - Target time in business minutes
  * @returns The deadline datetime
+ * @throws BusinessHoursScheduleError when the target is not a finite
+ *   non-negative number or the schedule cannot supply enough business time —
+ *   a partial calculation is never returned as a deadline
  */
 export function calculateDeadline(
   schedule: IBusinessHoursScheduleWithEntries,
   startTime: Date,
   targetMinutes: number
 ): Date {
+  if (!Number.isFinite(targetMinutes) || targetMinutes < 0) {
+    throw new BusinessHoursScheduleError(
+      `Cannot calculate an SLA deadline for target minutes ${targetMinutes}: expected a finite non-negative number`
+    );
+  }
+  if (Number.isNaN(startTime.getTime())) {
+    throw new BusinessHoursScheduleError('Cannot calculate an SLA deadline from an invalid start time');
+  }
+
   // 24x7 mode: just add the minutes
   if (schedule.is_24x7) {
     return new Date(startTime.getTime() + targetMinutes * 60000);
   }
 
-  let remainingMinutes = targetMinutes;
-  let localCurrent = convertToTimezone(startTime, schedule.timezone);
-
-  // Fast-forward to next business hours start if not currently in business hours
-  if (!isWithinBusinessHours(schedule, startTime)) {
-    const nextStart = getNextBusinessHoursStart(schedule, startTime);
-    localCurrent = convertToTimezone(nextStart, schedule.timezone);
-  }
-
-  // Safety limit: don't search more than 365 days
-  const maxIterations = 365 * 24 * 60; // 1 year in minutes
-  let iterations = 0;
-
-  while (remainingMinutes > 0 && iterations < maxIterations) {
-    const dayOfWeek = localCurrent.getDay();
-    const timeString = formatTimeString(localCurrent);
-
-    // Check if this minute is within business hours
-    if (!isHoliday(schedule.holidays || [], localCurrent)) {
-      const entry = schedule.entries.find(e => e.day_of_week === dayOfWeek);
-
-      if (entry && entry.is_enabled) {
-        if (timeString >= entry.start_time && timeString < entry.end_time) {
-          remainingMinutes--;
-        }
-      }
+  // Consume whole business windows until the target fits inside one. Every
+  // visited window has positive length, so each step makes progress.
+  let remainingMs = targetMinutes * 60000;
+  const deadline = walkBusinessWindows(schedule, startTime, (window) => {
+    const availableMs = window.end.getTime() - window.start.getTime();
+    if (remainingMs <= availableMs) {
+      return new Date(window.start.getTime() + remainingMs);
     }
+    remainingMs -= availableMs;
+    return null;
+  });
 
-    // Move to next minute
-    localCurrent = new Date(localCurrent.getTime() + 60000);
-    iterations++;
+  if (!deadline) {
+    throw unreachableScheduleError(schedule, startTime);
   }
-
-  return convertFromTimezone(localCurrent, schedule.timezone);
+  return deadline;
 }
 
 /**
@@ -252,8 +262,8 @@ export function getRemainingBusinessMinutes(
 // Helper Functions
 // ============================================================================
 
-// The classification helpers (isHoliday, convertToTimezone, convertFromTimezone,
-// formatTimeString, formatDateString) are imported from
+// The classification helpers (getBusinessWindowForLocalDay, convertToTimezone,
+// parseTimeOfDayMinutes, ...) are imported from
 // @alga-psa/shared/lib/businessHours/businessHoursSegmentation above — the
 // canonical home of the business-hours math (see file header). They were
 // previously defined locally; removing the local copies is what keeps a single

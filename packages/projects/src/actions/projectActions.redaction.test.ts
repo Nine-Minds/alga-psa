@@ -162,12 +162,9 @@ describe('ordinary project action field redaction', () => {
 
     mocks.authorizeResource.mockResolvedValue({ allowed: false, redactedFields: [] });
     await expect(getProjectTaskStatuses('redacted-project')).resolves.toEqual([]);
-    await expect(getProjectStatusesByPhase('redacted-project')).resolves.toMatchObject({
-      permissionError: expect.any(String),
-    });
-    await expect(getAllProjectTasksForListView('redacted-project')).resolves.toMatchObject({
-      permissionError: expect.any(String),
-    });
+    // A denied read reports the record as not found, so the denial does not disclose that it exists.
+    await expect(getProjectStatusesByPhase('redacted-project')).resolves.toEqual({ actionError: 'Project not found' });
+    await expect(getAllProjectTasksForListView('redacted-project')).resolves.toEqual({ actionError: 'Task not found' });
   });
   it.each(['project.tags', 'fields.tags', 'values.tags', 'project_tags.tag_text', '*'])(
     'preserves %s redactions across project tag loaders and list hydration', async (field) => {
@@ -296,7 +293,8 @@ describe('ordinary project action field redaction', () => {
   it('suppresses client names for the canonical organizationName alias', async () => {
     mocks.authorizeResource.mockResolvedValue({ allowed: true, redactedFields: ['organizationName'] });
     const result = await getProjectMetadata('redacted-project');
-    expect(result).toMatchObject({ clients: [] });
+    expect(result).toMatchObject({ project: { client_name: null } });
+    expect(result).not.toHaveProperty('clients');
     expect(mocks.table).not.toHaveBeenCalledWith('clients');
   });
 
@@ -336,9 +334,10 @@ describe('ordinary project action field redaction', () => {
     expect(result).toMatchObject({
       project: { description: null, contact_name: null, assigned_to: null, client_name: null },
       phases: [{ phase_name: 'Project phase', description: null, wbs_code: null }],
-      statuses: [], users: [], clients: [], assignedUser: null,
+      statuses: [], users: [], assignedUser: null,
     });
     expect(result).toHaveProperty('contact', undefined);
+    expect(result).not.toHaveProperty('clients');
   });
 
   it('masks project and task fields in the details response without fetching unmasked task metadata', async () => {
@@ -347,8 +346,9 @@ describe('ordinary project action field redaction', () => {
       project: { description: null, contact_name: null, assigned_to: null, client_name: null },
       phases: [{ phase_name: 'Project phase', description: null, wbs_code: null }],
       tasks: [{ task_name: 'Project task', description: null }],
-      ticketLinks: [], statuses: [], users: [], clients: [], assignedUser: null,
+      ticketLinks: [], statuses: [], users: [], assignedUser: null,
     });
+    expect(result).not.toHaveProperty('clients');
     expect(mocks.getAllTaskChecklistItems).not.toHaveBeenCalled();
     expect(mocks.getAllTaskTicketLinks).not.toHaveBeenCalled();
     expect(mocks.getAllTaskResources).not.toHaveBeenCalled();

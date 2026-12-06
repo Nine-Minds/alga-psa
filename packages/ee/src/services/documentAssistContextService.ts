@@ -1,6 +1,32 @@
 import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
 
+/**
+ * Cadence spellings this file folds, kept in step with
+ * `CADENCE_SPELLING_ALIASES` in `@alga-psa/shared/billingClients/clientCadenceFrequencyRule`.
+ *
+ * The rule itself is not imported: this is the CE stub package, and any import
+ * of @alga-psa/shared closes an `ee-stubs -> shared` project cycle (shared
+ * dynamically imports `@ee/...`), which the circular-dependency gate rejects.
+ * The RMM alert stubs and the co-managed action stubs declare their shapes
+ * locally for the same reason. `documentAssistContractCadence.test.ts` drives
+ * every alias in shared's table through this file, so the copy cannot drift.
+ */
+const CADENCE_SPELLING_ALIASES: Readonly<Record<string, string>> = {
+  annual: 'annually',
+  semiannually: 'semi-annually',
+  semi_annually: 'semi-annually',
+  'semi-annual': 'semi-annually',
+  bi_weekly: 'bi-weekly',
+};
+
+function canonicalCadenceName(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) return null;
+  return CADENCE_SPELLING_ALIASES[normalized] ?? normalized;
+}
+
 const MAX_ENTITY_CONTEXT_CHARS = 12000;
 const MAX_COMMENTS = 20;
 const MAX_COMMENT_CHARS = 500;
@@ -198,10 +224,60 @@ async function resolveProjectTask(knex: Knex, entityId: string, tenant: string):
   return lines.join('\n');
 }
 
+/**
+ * What the contract actually bills on, for the "Billing:" fact in the LLM
+ * context.
+ *
+ * `contracts.billing_frequency` is not that: the engine schedules per line, so a
+ * client-cadence line follows `clients.billing_cycle` and a contract-cadence
+ * line its own frequency, while the header column is never read. Stating the
+ * header value here would feed document assistance a frequency the corrected
+ * screens contradict, so the cadence is derived from the lines — and omitted
+ * when they disagree rather than naming one of them.
+ */
+async function resolveContractBilledCadence(
+  db: ReturnType<typeof tenantDb>,
+  contractId: string,
+): Promise<string | null> {
+  const ownerQuery = db.table('contracts as c').where('c.contract_id', contractId);
+  db.tenantJoin(ownerQuery, 'clients as oc', 'oc.client_id', 'c.owner_client_id', { type: 'left' });
+  const owner = await ownerQuery.first({ billing_cycle: 'oc.billing_cycle' }) as
+    | { billing_cycle?: string | null }
+    | undefined;
+  // Active lines only: the engine bills none of the inactive ones, so letting
+  // one contribute a cadence would state a frequency no invoice carries (and an
+  // active-monthly contract would read as disagreeing with itself).
+  const lineRows = await db.table('contract_lines')
+    .where({ contract_id: contractId, is_active: true })
+    .select('cadence_owner', 'billing_frequency') as
+    Array<{ cadence_owner?: string | null; billing_frequency?: string | null }>;
+
+  // Mirrors `resolveEffectiveContractCadence`: a client-cadence line bills on
+  // the owning client's cycle, a contract-cadence line on its own frequency,
+  // and only an agreed cadence is stated — lines that disagree, or a client
+  // cadence with no known cycle, name no frequency at all.
+  const clientCycle = canonicalCadenceName(owner?.billing_cycle);
+  const followsClient = (line: { cadence_owner?: string | null }) => (line.cadence_owner ?? 'client') === 'client';
+  const hasClientCadenceLines = lineRows.some(followsClient);
+  if (hasClientCadenceLines && clientCycle === null) return null;
+
+  const cadences = new Set<string>();
+  for (const line of lineRows) {
+    if (followsClient(line)) continue;
+    const canonical = canonicalCadenceName(line.billing_frequency);
+    if (canonical !== null) cadences.add(canonical);
+  }
+  if (hasClientCadenceLines && clientCycle !== null) cadences.add(clientCycle);
+
+  if (cadences.size !== 1) return null;
+  const [cadence] = [...cadences];
+  return cadence;
+}
+
 async function resolveContract(knex: Knex, entityId: string, tenant: string): Promise<string | null> {
   const db = tenantDb(knex, tenant);
   const contract = await db.table('contracts as c')
-    .select({ contract_name: 'c.contract_name', contract_description: 'c.contract_description', status: 'c.status', billing_frequency: 'c.billing_frequency' })
+    .select({ contract_name: 'c.contract_name', contract_description: 'c.contract_description', status: 'c.status' })
     .where('c.contract_id', entityId)
     .first();
 
@@ -213,12 +289,13 @@ async function resolveContract(knex: Knex, entityId: string, tenant: string): Pr
     .where('cc.contract_id', entityId);
   db.tenantJoin(clientContractQuery, 'clients as cl', 'cc.client_id', 'cl.client_id', { type: 'left' });
   const clientContract = await clientContractQuery.first();
+  const billedCadence = await resolveContractBilledCadence(db, entityId);
 
   const lines: string[] = [];
   lines.push(`## Contract: ${contract.contract_name}`);
   const meta: string[] = [];
   if (contract.status) meta.push(`Status: ${contract.status}`);
-  if (contract.billing_frequency) meta.push(`Billing: ${contract.billing_frequency}`);
+  if (billedCadence) meta.push(`Billing: ${billedCadence}`);
   if (meta.length > 0) lines.push(`- ${meta.join(' | ')}`);
   if (clientContract?.client_name) lines.push(`- Client: ${clientContract.client_name}`);
   if (clientContract?.start_date) lines.push(`- Start: ${new Date(clientContract.start_date).toISOString().slice(0, 10)}`);

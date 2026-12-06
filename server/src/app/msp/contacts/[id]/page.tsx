@@ -14,7 +14,7 @@ import {
   getContactTicketsSummary,
   getInteractionsForEntity,
 } from '@alga-psa/clients/actions';
-import { getAllClients } from '@alga-psa/clients/actions';
+import { getClientById } from '@alga-psa/clients/actions';
 import { getContactPortalPermissions } from '@alga-psa/auth/actions';
 import { buildCreateTicketHref } from '@alga-psa/tickets/lib/createTicketRoute';
 import { findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
@@ -23,6 +23,8 @@ import { AIChatContextBoundary } from '@product/chat/context';
 import { ContactMarketingGate } from '@/components/marketing/ContactMarketingGate';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { getCurrentTenantProduct } from '@/lib/productAccess';
+import { currentUserCanSubmitOnBehalf } from '@/lib/service-requests/mspSubmitAccess';
+import { buildMspSubmitServiceRequestHref } from '@/lib/service-requests/mspSubmitRoute';
 import type { Metadata } from 'next';
 
 const getCachedContact = cache((id: string) => getContactByContactNameId(id));
@@ -81,8 +83,8 @@ const ContactDetailPage = async ({ params }: ContactDetailPageProps) => {
       return notFound();
     }
 
-    const [clients, permissions, documentsResponse, interactions, tags, stats, ticketsSummary, relatedWork, portalSummary] = await Promise.all([
-      getAllClients(),
+    const [contactClient, permissions, documentsResponse, interactions, tags, stats, ticketsSummary, relatedWork, portalSummary] = await Promise.all([
+      contact.client_id ? settledValue(getClientById(contact.client_id), null) : Promise.resolve(null),
       getContactPortalPermissions(),
       isAlgaDesk ? Promise.resolve([]) : settledValue(getDocumentsByEntity(id, 'contact'), [] as any),
       settledValue(getInteractionsForEntity(id, 'contact'), []),
@@ -104,6 +106,8 @@ const ContactDetailPage = async ({ params }: ContactDetailPageProps) => {
       console.error('[contact-bento] Optional tag fetch failed:', tags);
     }
 
+    const canSubmitServiceRequest = await currentUserCanSubmitOnBehalf();
+
     return (
       <AIChatContextBoundary
         value={{
@@ -121,7 +125,7 @@ const ContactDetailPage = async ({ params }: ContactDetailPageProps) => {
         <div className="p-6">
           <ContactBentoLayout
             contact={contact}
-            clients={clients}
+            clientName={contactClient?.client_name ?? null}
             documents={documents}
             showDocuments={!isAlgaDesk}
             showRelatedWork={!isAlgaDesk}
@@ -137,11 +141,16 @@ const ContactDetailPage = async ({ params }: ContactDetailPageProps) => {
                 ? {
                     client: {
                       id: contact.client_id,
-                      name: clients.find((client) => client.client_id === contact.client_id)?.client_name ?? '',
+                      name: contactClient?.client_name ?? '',
                     },
                   }
                 : {}),
             })}
+            submitServiceRequestHref={
+              canSubmitServiceRequest && contact.client_id
+                ? buildMspSubmitServiceRequestHref({ clientId: contact.client_id, contactId: contact.contact_name_id })
+                : undefined
+            }
             assetsSlot={
               isAlgaDesk ? null : <ContactAssetsSection contactId={contact.contact_name_id} />
             }

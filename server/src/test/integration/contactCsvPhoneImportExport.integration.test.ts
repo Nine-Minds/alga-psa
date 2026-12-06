@@ -34,6 +34,13 @@ vi.mock('@alga-psa/auth', () => ({
   hasPermission: vi.fn().mockResolvedValue(true),
 }));
 
+// The create path runs through createContactAs, whose RBAC gate reads the canonical
+// authorization module rather than @alga-psa/auth; the suite's actor is not a seeded user.
+vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  hasPermission: vi.fn().mockResolvedValue(true),
+}));
+
 vi.mock('@alga-psa/db', async () => {
   const actual = await vi.importActual<any>('@alga-psa/db');
   testState.actualWithTransaction = actual.withTransaction;
@@ -424,6 +431,9 @@ describe('contact CSV hybrid email import/export integration', () => {
       'role',
       'notes',
       'tags',
+      'work_arrangement',
+      'locations',
+      'primary_location',
     ]);
     expect(rows[1]?.[2]).toBe('work');
     expect(rows[1]?.[3]).toContain('personal:alice.home@wonderland.com');
@@ -593,6 +603,7 @@ describe('contact CSV hybrid email import/export integration', () => {
             },
           ],
           client_id: 'client-1',
+          client_name: 'Acme Client',
           role: 'Coordinator',
           notes: 'Export test',
           default_phone_number: null,
@@ -618,12 +629,6 @@ describe('contact CSV hybrid email import/export integration', () => {
           ],
         } as any,
       ],
-      [
-        {
-          client_id: 'client-1',
-          client_name: 'Acme Client',
-        } as any,
-      ],
       { 'contact-1': [] }
     );
 
@@ -638,7 +643,11 @@ describe('contact CSV hybrid email import/export integration', () => {
       'role',
       'notes',
       'tags',
+      'work_arrangement',
+      'locations',
+      'primary_location',
     ]);
+    // The location columns stay empty for a contact with no links and no work arrangement.
     expect(rows[1]).toEqual([
       'CSV Export Contact',
       'csv-export@acme.com',
@@ -648,6 +657,9 @@ describe('contact CSV hybrid email import/export integration', () => {
       'Acme Client',
       'Coordinator',
       'Export test',
+      '',
+      '',
+      '',
       '',
     ]);
   });

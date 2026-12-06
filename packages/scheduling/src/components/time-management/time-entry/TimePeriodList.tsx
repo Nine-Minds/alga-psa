@@ -34,6 +34,8 @@ interface TimePeriodListProps {
   onDeletePeriods?: (periodIds: string[]) => Promise<void>;
   /** Whether the current user may remove tenant-wide periods (team manager). */
   canManagePeriods?: boolean;
+  /** Whether the viewer can open the time settings route. */
+  showTimeSettingsLink?: boolean;
 }
 
 function formatPeriodRange(startDate: string, endDate: string): string {
@@ -46,6 +48,7 @@ export function TimePeriodList({
   onDeleteTimeSheets,
   onDeletePeriods,
   canManagePeriods = false,
+  showTimeSettingsLink = true,
 }: TimePeriodListProps) {
   const { t } = useTranslation('msp/time-entry');
   const { formatDate, formatNumber } = useFormatters();
@@ -368,15 +371,17 @@ export function TimePeriodList({
         <h2 className="text-2xl font-bold">
           {t('timePeriodList.title', { defaultValue: 'Select a Time Period' })}
         </h2>
-        <Button
-          id="manage-time-periods-button"
-          onClick={navigateToTimeSettings}
-          variant="soft"
-          className="flex items-center gap-2"
-        >
-          <Settings className="h-4 w-4" />
-          {t('common.actions.manageTimePeriods', { defaultValue: 'Manage Time Periods' })}
-        </Button>
+        {showTimeSettingsLink && (
+          <Button
+            id="manage-time-periods-button"
+            onClick={navigateToTimeSettings}
+            variant="soft"
+            className="flex items-center gap-2"
+          >
+            <Settings className="h-4 w-4" />
+            {t('common.actions.manageTimePeriods', { defaultValue: 'Manage Time Periods' })}
+          </Button>
+        )}
       </div>
       <DataTable
         id="time-periods-list"

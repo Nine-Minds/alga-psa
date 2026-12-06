@@ -363,6 +363,39 @@ vi.mock('@alga-psa/ui/components/tickets/PrioritySelect', () => ({
 }));
 
 import ProjectDetail from './ProjectDetail';
+import * as projectActions from '../actions/projectActions';
+import * as projectTaskActions from '../actions/projectTaskActions';
+import { ProjectDataSourceProvider } from '../context/ProjectDataSourceContext';
+import { NATIVE_PROJECT_SCREEN, type ProjectDataSource } from '../lib/projectDataSource';
+
+// The screen reads through the project data source; bind it to the mocked actions above so the fixture is what loads.
+const unused = async () => ({}) as never;
+const dataSource = {
+  kind: 'native',
+  screen: NATIVE_PROJECT_SCREEN,
+  project: { metadata: unused, update: unused },
+  tasks: {
+    data: projectTaskActions.getProjectTaskData,
+    forPhase: projectTaskActions.getTasksForPhase,
+    get: projectTaskActions.getTaskById,
+    commentCounts: async () => ({}),
+    updateStatus: unused, reorder: unused, reorderInStatus: unused, moveToPhase: unused, update: unused,
+    checklist: projectTaskActions.getTaskChecklistItems,
+    resources: projectTaskActions.getTaskResourcesAction,
+    ticketLinks: async () => [],
+  },
+  options: {
+    taskStatuses: projectActions.getProjectTaskStatuses,
+    statusesByPhase: projectActions.getProjectStatusesByPhase,
+    types: projectTaskActions.getTaskTypes,
+    tree: projectActions.getProjectTreeData,
+  },
+  phases: { customStatusCounts: async () => ({}), reorder: unused, update: unused },
+  editTask: async () => ({ ok: false, code: 'failed' }),
+} as unknown as ProjectDataSource;
+
+const renderWithSource = (node: React.ReactElement) =>
+  render(<ProjectDataSourceProvider dataSource={dataSource}>{node}</ProjectDataSourceProvider>);
 
 beforeEach(() => {
   fixture.viewMode = 'kanban';
@@ -382,7 +415,7 @@ afterEach(() => {
 });
 
 it('renders only the selected phase tasks on the board when phase and task WBS are masked', async () => {
-  render(
+  renderWithSource(
     <ProjectDetail
       project={
         {
@@ -394,7 +427,6 @@ it('renders only the selected phase tasks on the board when phase and task WBS a
       phases={fixture.phases as unknown as IProjectPhase[]}
       statuses={[fixture.status] as ProjectStatus[]}
       users={[]}
-      clients={[]}
     />,
   );
 
@@ -423,7 +455,7 @@ it('renders only the selected phase tasks on the board when phase and task WBS a
 
 it('opens the actual task form from the project list with masked phase and task WBS', async () => {
   fixture.viewMode = 'list';
-  render(
+  renderWithSource(
     <ProjectDetail
       project={
         {
@@ -435,7 +467,6 @@ it('opens the actual task form from the project list with masked phase and task 
       phases={fixture.phases as unknown as IProjectPhase[]}
       statuses={[fixture.status] as ProjectStatus[]}
       users={[]}
-      clients={[]}
     />,
   );
 

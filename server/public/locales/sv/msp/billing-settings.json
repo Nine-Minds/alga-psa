@@ -949,7 +949,8 @@
       "edit": "Redigera",
       "restore": "Återställ",
       "archive": "Arkivera",
-      "delete": "Radera"
+      "delete": "Radera",
+      "printLabel": "Skriv ut etikett"
     },
     "bulk": {
       "selectedCount": "Markerade: {{count}}",
@@ -958,7 +959,8 @@
       "actions": {
         "archive": "Arkivera",
         "restore": "Återställ",
-        "delete": "Radera"
+        "delete": "Radera",
+        "printLabels": "Skriv ut etiketter"
       },
       "deleteDialog": {
         "title": "Radera produkter permanent",
@@ -1194,6 +1196,11 @@
         "kit": "Paket",
         "createsAsset": "Skapar tillgång vid leverans",
         "defaultAssetType": "Standardtyp för tillgång",
+        "defaultAssetOwnership": "Standardägare för tillgång",
+        "assetOwnershipClient": "Kundägd",
+        "assetOwnershipMsp": "MSP-ägd",
+        "specDefaults": "Standardspecifikationer för levererade tillgångar",
+        "specDefaultsHint": "Tillämpas när en levererad enhet med serienummer automatiskt skapar sin tillgång.",
         "reorderPoint": "Beställningspunkt",
         "reorderQuantity": "Beställningsantal",
         "kitPricingMode": "Prissättningsmetod för paket",

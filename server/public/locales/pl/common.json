@@ -61,7 +61,20 @@
     "licenseWrongTenant": "Ta licencja została wydana dla innego urządzenia i nie jest tutaj ważna. Instalacja korzysta z funkcji Essentials.",
     "manageLicense": "Zarządzaj licencją",
     "ariaLabel": "Status licencji",
-    "dismiss": "Zamknij"
+    "dismiss": "Zamknij",
+    "subscriptionEnding": "Twoja subskrypcja Pro została anulowana. Pro kończy się {{date}}. Wznów subskrypcję, aby zachować Pro.",
+    "subscriptionEndingNoDate": "Twoja subskrypcja Pro została anulowana. Wznów subskrypcję, aby zachować Pro.",
+    "subscriptionLapsed": "Korzystasz teraz z wersji bezpłatnej. Wznów subskrypcję, aby przywrócić Pro.",
+    "resubscribe": "Wznów subskrypcję",
+    "termEnds": "Twój dostęp do Pro kończy się {{date}}. Odnów, aby zachować Pro.",
+    "termEndsNoDate": "Twój okres Pro dobiega końca. Odnów, aby zachować Pro.",
+    "paymentFailed": "Płatność nie powiodła się — ponowimy próbę {{date}}. Zaktualizuj metodę płatności, aby zachować Pro.",
+    "paymentFailedNoRetry": "Płatność nie powiodła się. Zaktualizuj metodę płatności, aby zachować Pro.",
+    "paymentFailedEndsOn": "Pro kończy się {{date}}, jeśli płatność nadal będzie nieudana.",
+    "paymentFailedEnded": "Pro zakończono — płatność nie powiodła się. Twoje urządzenie działa w wersji Essentials.",
+    "paymentFailedEndedEnding": "Twoja subskrypcja Pro zakończyła się — płatność nie powiodła się. Pro pozostaje aktywne do {{date}}. Wznów subskrypcję, aby zachować Pro.",
+    "paymentFailedEndedEndingNoDate": "Twoja subskrypcja Pro zakończyła się — płatność nie powiodła się. Wznów subskrypcję, aby zachować Pro.",
+    "updatePaymentMethod": "Zaktualizuj metodę płatności"
   },
   "nav": {
     "dashboard": "Panel",
@@ -125,6 +138,7 @@
     "completing": "Kończenie...",
     "more": "Więcej",
     "closeDialog": "Zamknij okno dialogowe",
+    "insertField": "Wstaw pole",
     "clearSearch": "Wyczyść wyszukiwanie"
   },
   "upgradePrompt": {
@@ -224,7 +238,8 @@
       "textTooLong": "Tekst tagu jest za długi (maksymalnie 50 znaków)",
       "textInvalidCharacters": "Tekst tagu zawiera nieprawidłowe znaki",
       "backgroundColorInvalid": "Nieprawidłowy format koloru tła. Musi to być prawidłowy kod szesnastkowy koloru (np. #FF0000)",
-      "textColorInvalid": "Nieprawidłowy format koloru tekstu. Musi to być prawidłowy kod szesnastkowy koloru (np. #FFFFFF)"
+      "textColorInvalid": "Nieprawidłowy format koloru tekstu. Musi to być prawidłowy kod szesnastkowy koloru (np. #FFFFFF)",
+      "creationRestricted": "Możesz stosować tylko istniejące tagi."
     }
   },
   "fields": {
@@ -257,7 +272,22 @@
       "verify": "Zweryfikuj",
       "title": "To proste",
       "instructions": "Wprowadź 6-cyfrowy kod z aplikacji uwierzytelniającej.",
-      "digitsLeft": "Pozostało cyfr: {{count}}"
+      "digitsLeft": "Pozostało cyfr: {{count}}",
+      "enroll": {
+        "title": "Skonfiguruj uwierzytelnianie dwuskładnikowe",
+        "instructions": "Twoja organizacja wymaga uwierzytelniania dwuskładnikowego. Zeskanuj kod QR aplikacją uwierzytelniającą, a następnie wpisz 6-cyfrowy kod.",
+        "qrAlt": "Kod QR dla Twojej aplikacji uwierzytelniającej",
+        "manualKey": "Lub wpisz ten klucz ręcznie:",
+        "cancel": "Anuluj",
+        "errors": {
+          "invalid_credentials": "Twój adres e-mail lub hasło nie jest już prawidłowe. Zaloguj się ponownie.",
+          "enrollment_not_required": "To konto nie wymaga konfiguracji. Zaloguj się ponownie.",
+          "invalid_code": "Ten kod jest nieprawidłowy. Spróbuj ponownie.",
+          "rate_limited": "Zbyt wiele prób. Odczekaj kilka minut i spróbuj ponownie.",
+          "captcha_required": "Najpierw ukończ weryfikację na stronie logowania.",
+          "unavailable": "Konfiguracja jest teraz niedostępna. Spróbuj ponownie."
+        }
+      }
     },
     "messages": {
       "handoffMissingToken": "Brak lub nieprawidłowy token przekazania logowania. Zaloguj się ponownie.",
@@ -267,6 +297,10 @@
     "checkEmail": {
       "resendSuccess": "E-mail wysłany! Sprawdź swoją skrzynkę odbiorczą.",
       "resendFailed": "Nie udało się ponownie wysłać e-maila. Spróbuj ponownie.",
+      "rateLimited_one": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minutę i spróbuj ponownie.",
+      "rateLimited_few": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie.",
+      "rateLimited_many": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minut i spróbuj ponownie.",
+      "rateLimited_other": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie.",
       "whatsNext": "Co dalej?",
       "didntReceive": "Nie otrzymałeś e-maila?"
     },
@@ -843,6 +877,7 @@
       "pending": "Oczekujące",
       "error": "Nie udało się przesłać dokumentu",
       "fileError": "Nie udało się przesłać pliku",
+      "fileTooLarge": "Ten plik ma rozmiar {{size}}. Obecny limit to {{limit}} na plik.",
       "associatedEntityTypeLabel": "Powiąż z",
       "noAssociation": "Brak powiązania",
       "selectAssociatedEntityError": "Przed przesłaniem wybierz powiązany obiekt.",
@@ -854,7 +889,16 @@
       "emptyDropMessage": "Nie otrzymano żadnych plików. Zapisz załącznik lub wiadomość e-mail na komputerze, a następnie przeciągnij zapisany plik tutaj albo użyj opcji „Przeglądaj pliki”.",
       "uploadInProgress": "Przesyłanie jest już w toku. Poczekaj na jego zakończenie, zanim dodasz kolejne pliki.",
       "refreshFailed": "Twoje pliki zostały przesłane, ale nie udało się odświeżyć listy dokumentów. Odśwież stronę, aby je zobaczyć.",
-      "clearResults": "Wyczyść wyniki"
+      "clearResults": "Wyczyść wyniki",
+      "typeNotAllowed": "Ten typ pliku jest niedozwolony. Wybierz inny plik.",
+      "permissionDenied": "Nie masz uprawnień do przesyłania tutaj dokumentów.",
+      "networkFailed": "Połączenie zostało przerwane i nie udało się wznowić przesyłania. Sprawdź połączenie i spróbuj ponownie.",
+      "sessionGone": "To przesyłanie wygasło, zanim się zakończyło. Rozpocznij je ponownie.",
+      "cancelled": "Anulowano",
+      "cancelUpload": "Anuluj przesyłanie",
+      "tryAgain": "Spróbuj ponownie",
+      "progress": "{{committed}} z {{total}}",
+      "progressLabel": "Postęp przesyłania pliku {{name}}"
     },
     "folders": {
       "root": "Główny",
@@ -868,7 +912,8 @@
       "collapse": "Zwiń foldery",
       "allDocuments": "Wszystkie dokumenty",
       "expand": "Pokaż foldery",
-      "deleteTitle": "Usuń folder"
+      "deleteTitle": "Usuń folder",
+      "show": "Pokaż foldery"
     },
     "folderManager": {
       "title": "Utwórz nowy folder",
@@ -930,6 +975,28 @@
     "huduTab": {
       "documentsTabLabel": "Dokumenty",
       "tabLabel": "Hudu"
+    },
+    "fallbackUserName": "Użytkownik",
+    "selectOrCreate": "Wybierz dokument lub utwórz nowy.",
+    "actions": {
+      "markdown": "Markdown",
+      "print": "Drukuj",
+      "edit": "Edytuj",
+      "upload": "Prześlij",
+      "closePreview": "Zamknij podgląd",
+      "cancel": "Anuluj",
+      "save": "Zapisz",
+      "saving": "Zapisywanie..."
+    },
+    "viewMode": {
+      "grid": "Siatka",
+      "list": "Lista"
+    },
+    "unsavedChanges": {
+      "title": "Niezapisane zmiany",
+      "message": "Czy na pewno chcesz anulować? Wszystkie niezapisane zmiany zostaną utracone.",
+      "confirm": "Odrzuć zmiany",
+      "cancel": "Kontynuuj edycję"
     }
   },
   "surveys": {
@@ -1392,10 +1459,12 @@
     "toDate": "Do",
     "noResults": "Nie znaleziono wyników",
     "searchPlaceholder": "Szukaj...",
-    "showingOfTotal": "Wyświetlono {{shown}} z {{total}} — wpisz, aby zawęzić"
+    "showingOfTotal": "Wyświetlono {{shown}} z {{total}} — wpisz, aby zawęzić",
+    "selected": "Wybrano"
   },
   "pickers": {
     "addNewClient": "Dodaj nowego klienta",
+    "clientsSelectedCount": "{{count}} klientów",
     "addNewContact": "Dodaj nowy kontakt",
     "loadingUsers": "Ładowanie użytkowników...",
     "errorLoadingUsers": "Błąd podczas ładowania użytkowników",
@@ -1410,7 +1479,19 @@
     "unnamedUser": "Użytkownik bez nazwy",
     "unnamedTeam": "Zespół bez nazwy",
     "userPicker": "Wybór użytkownika",
-    "noUsersFound": "Nie znaleziono użytkowników"
+    "noUsersFound": "Nie znaleziono użytkowników",
+    "contactRemoteLocation": "Zdalnie",
+    "selectBoard": "Wybierz tablicę",
+    "activeBoards": "Aktywne tablice",
+    "inactiveBoards": "Nieaktywne tablice",
+    "allBoards": "Wszystkie tablice",
+    "boardPicker": "Wybór tablicy",
+    "filterByStatus": "Filtruj według statusu",
+    "statusFilter": "Filtr statusu",
+    "boards": "Tablice",
+    "inactiveSuffix": "(Nieaktywna)",
+    "searchClients": "Szukaj klientów...",
+    "noClientsFound": "Nie znaleziono klientów."
   },
   "serviceTypeSelect": {
     "placeholder": "Wybierz rodzaj usługi...",
@@ -1621,16 +1702,55 @@
       "printing": "Przygotowywanie…",
       "print": "Drukuj",
       "reason": "Powód",
+      "sizeMismatch": "Ten układ jest mniejszy niż etykieta, dla której zaprojektowano ten szablon. Wydrukuj w rozmiarze szablonu.",
       "skipFailures": "Pomiń te i wydrukuj resztę",
       "skipped_one": "Pominięto {{count}} rekord, ponieważ nie udało się go otworzyć.",
       "skipped_few": "Pominięto {{count}} rekordy, ponieważ nie udało się ich otworzyć.",
       "skipped_many": "Pominięto {{count}} rekordów, ponieważ nie udało się ich otworzyć.",
       "skipped_other": "Pominięto {{count}} rekordu, ponieważ nie udało się go otworzyć.",
+      "missingImages_one": "Nie udało się dołączyć {{count}} obrazu z opisów zgłoszeń. Jest oznaczony na karcie.",
+      "missingImages_few": "Nie udało się dołączyć {{count}} obrazów z opisów zgłoszeń. Są oznaczone na kartach.",
+      "missingImages_many": "Nie udało się dołączyć {{count}} obrazów z opisów zgłoszeń. Są oznaczone na kartach.",
+      "missingImages_other": "Nie udało się dołączyć {{count}} obrazu z opisów zgłoszeń. Są oznaczone na kartach.",
+      "unavailableImages_one": "Nie udało się odczytać z pamięci masowej {{count}} obrazu z opisów zgłoszeń. Jest oznaczony na karcie; spróbuj wydrukować ponownie później.",
+      "unavailableImages_few": "Nie udało się odczytać z pamięci masowej {{count}} obrazów z opisów zgłoszeń. Są oznaczone na kartach; spróbuj wydrukować ponownie później.",
+      "unavailableImages_many": "Nie udało się odczytać z pamięci masowej {{count}} obrazów z opisów zgłoszeń. Są oznaczone na kartach; spróbuj wydrukować ponownie później.",
+      "unavailableImages_other": "Nie udało się odczytać z pamięci masowej {{count}} obrazu z opisów zgłoszeń. Są oznaczone na kartach; spróbuj wydrukować ponownie później.",
       "template": "Szablon",
       "ticketTitle": "Drukuj etykiety robocze",
       "tooMany": "Jednorazowo można wydrukować co najwyżej {{max}} etykiet.",
       "unnamedAsset": "Zasób bez nazwy",
-      "useTemplate": "Użyj szablonu {{template}}"
+      "useTemplate": "Użyj szablonu {{template}}",
+      "copiesPerAsset": "Kopie na zasób",
+      "adjacentCopies": "Kopie każdego zasobu są drukowane razem.",
+      "productTitle": "Drukuj etykiety produktów",
+      "quantityPerProduct": "Etykiety na produkt",
+      "quantityPerRow": "Albo ustaw liczbę dla każdego produktu",
+      "adjacentQuantities": "Etykiety każdego produktu są drukowane razem.",
+      "batches": "{{total}} etykiet zostanie wydrukowanych w {{batches}} partiach po maksymalnie {{max}}, każda jako osobny PDF, w kolejności.",
+      "confirmLargeJob": "Tak, wydrukuj wszystkie etykiety ({{total}})",
+      "openEachBatch": "Każda partia to osobny plik PDF, a sam otworzył się tylko pierwszy. Otwórz pozostałe, aby je wydrukować.",
+      "openBatch": "Otwórz partię {{index}} z {{total}}",
+      "templatePaperWarning": "Ten szablon drukuje się na całym arkuszu. Wybierz „Użyj rozmiaru szablonu” (lub układ pełnoarkuszowy), w przeciwnym razie zawartość nie zmieści się na etykiecie.",
+      "paperMismatchWarning": "Ten szablon jest zaprojektowany dla papieru {{template}}, ale wybrany układ drukuje na {{layout}}. Wybierz „Użyj rozmiaru szablonu” lub pasujący układ pełnoarkuszowy, inaczej treść się nie zmieści.",
+      "smallerThanLayoutWarning": "Ten szablon jest zaprojektowany dla etykiet {{template}}, ale wybrany układ drukuje etykiety {{layout}}. Każda etykieta zostałaby wydrukowana w narożniku swojego pola i nie trafiłaby w żadną etykietę na materiale. Wybierz „Użyj rozmiaru szablonu”, aby wydrukować w rozmiarze szablonu.",
+      "worksheetPageSizeError": "Karta pracy nie pasuje do wybranego układu wydruku. Wybierz „Użyj rozmiaru szablonu” lub układ z tym samym papierem co szablon.",
+      "worksheetTextOverflowError": "Ta karta zawiera tekst, który się nie mieści. Przed drukowaniem zmień układ lub skróć treść.",
+      "worksheetMixedBatchError": "Kart pracy klienta nie można drukować razem z innymi etykietami. Wydrukuj je osobno."
+    },
+    "layout": {
+      "template-preferred": "Użyj rozmiaru szablonu",
+      "roll-4x2": "Jedna na etykietę (rolka 4 × 2 cale)",
+      "letter-2x5": "Arkusz Letter, 2 × 5 (styl Avery 5163)",
+      "a4-2x7": "Arkusz A4, 2 × 7 (styl 99,1 × 38,1 mm)",
+      "a4-full": "Arkusz A4, jeden na stronę",
+      "letter-full": "Arkusz Letter, jeden na stronę"
+    },
+    "paper": {
+      "a4": "A4",
+      "letter": "Letter (USA)",
+      "legal": "Legal (USA)",
+      "custom": "{{width}} × {{height}} mm"
     }
   },
   "deleteEntity": {
@@ -1723,7 +1843,14 @@
       "assigned": "Przypisano:",
       "performedBy": "przez {{name}}",
       "internal": "Wewnętrzny"
-    }
+    },
+    "title": "Powiadomienia",
+    "reconnectingToServer": "Ponowne łączenie z serwerem...",
+    "refresh": "Odśwież",
+    "markAllAsRead": "Oznacz wszystkie jako przeczytane",
+    "markAllRead": "Oznacz jako przeczytane",
+    "emptyTitle": "Brak powiadomień",
+    "emptyDescription": "Jesteś na bieżąco!"
   },
   "importConflicts": {
     "title": "Rozwiąż konflikty importu",
@@ -1797,6 +1924,9 @@
       },
       "newTag": {
         "placeholder": "Nowy tag"
+      },
+      "existingTag": {
+        "placeholder": "Istniejący tag"
       }
     },
     "actions": {
@@ -2226,5 +2356,11 @@
   },
   "entityChip": {
     "moreTags": "Kolejne tagi ({{count}}): {{names}}"
+  },
+  "designer": {
+    "focusMode": {
+      "enter": "Tryb skupienia",
+      "exit": "Zakończ tryb skupienia"
+    }
   }
 }
