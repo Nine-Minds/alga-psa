@@ -14,6 +14,7 @@ import {
   preflightMigrationJob,
 } from '@/lib/migrations/migrationActions';
 import type { MigrationJobDetails, PreflightIssue, PreflightResult } from '@/lib/migrations/types';
+import MigrationCarriedSummary from './MigrationCarriedSummary';
 import {
   downloadTextFile,
   formatMigrationTimestamp,
@@ -260,6 +261,8 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
             </div>
           </div>
 
+          <MigrationCarriedSummary carried={report.carried} />
+
           <IssueList
             title={t('importExport.migration.preflight.blockingIssues', { defaultValue: 'Blocking issues ({{count}})', count: blockingIssues.length })}
             issues={blockingIssues}
@@ -341,7 +344,11 @@ const IssueList = ({
                 </span>
               )}
             </div>
-            <p className="mt-1 break-words text-sm text-foreground">{migrationDiagnosticMessage(issue, t)}</p>
+            <p className="mt-1 break-words text-sm text-foreground">
+              {/* Diagnostics with no copy of their own fall back to the message
+                  code the server sent (TICKET_SOURCE_DATES_UNUSABLE, BOARD_*). */}
+              {migrationDiagnosticMessage(issue, t)}
+            </p>
             {issue.sampleRecordIds && issue.sampleRecordIds.length > 0 && (
               <p className="mt-1 break-all text-xs text-muted-foreground">
                 {t('importExport.migration.preflight.sampleRecords', { defaultValue: 'Sample records:' })} {issue.sampleRecordIds.join(', ')}

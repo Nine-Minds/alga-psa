@@ -905,6 +905,7 @@ async function searchTicketHits(params: {
 
   const results = await searchTeamsTickets({
     tenantId: params.tenantId,
+    user: params.user,
     query: params.query,
     limit: params.limit,
     includeClosed: false,

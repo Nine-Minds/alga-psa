@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import {
   User,
   computeWorkDateFields,
@@ -252,11 +254,13 @@ export async function listAssignedOpenTeamsTickets(params: {
 
 export async function searchTeamsTickets(params: {
   tenantId: string;
+  user: IUserWithRoles;
   query: string;
   limit: number;
   includeClosed?: boolean;
 }): Promise<TeamsTicketRecord[]> {
   const { knex } = await createTenantKnex(params.tenantId);
+  const searchOrigins = await canSearchTicketOrigins(knex, params.tenantId, params.user);
   const rows = await buildTeamsTicketBaseQuery(knex, params.tenantId)
     .modify((builder: any) => {
       if (!params.includeClosed) {
@@ -271,6 +275,9 @@ export async function searchTeamsTickets(params: {
         .orWhereILike('t.ticket_number', `%${params.query}%`)
         .orWhereILike('comp.client_name', `%${params.query}%`)
         .orWhereILike('cont.full_name', `%${params.query}%`);
+      if (searchOrigins) {
+        builder.orWhereExists(ticketOriginSearch(knex, params.tenantId, `%${params.query}%`, true));
+      }
     })
     .orderBy('t.entered_at', 'desc')
     .limit(params.limit);

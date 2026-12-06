@@ -98,6 +98,9 @@ const Comment = {
       // are tenant-co-located via tenantJoin.
       const commentsQuery = tenantScopedTable<IComment>(knexOrTrx, 'comments', tenant).select(
         'comments.*',
+        // Keep PostgreSQL microseconds for conversation and Grid timeline ordering.
+        // A timestamp returned through pg's Date parser loses that precision.
+        knexOrTrx.raw(`to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`, ['comments.created_at', 'created_at']),
         'bm.source_comment_id as bundle_mirror_source_comment_id',
         'mt.ticket_id as bundle_source_ticket_id',
         'mt.ticket_number as bundle_source_ticket_number'

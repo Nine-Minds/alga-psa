@@ -120,6 +120,7 @@ const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = 
     priority_name: BOUNDED_TEXT,
     category_name: BOUNDED_TEXT,
     closed_at: RFC3339_UTC,
+    source_ticket_number: BOUNDED_TEXT,
   },
   ticket_comments: {
     ticket_package_record_id: OPAQUE_ID,

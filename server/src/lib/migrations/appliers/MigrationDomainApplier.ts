@@ -56,7 +56,8 @@ export class MigrationDomainApplier {
       actorUserId,
       parseConfiguration(job.configuration),
       ledger,
-      targetPolicies
+      targetPolicies,
+      (job.source_system as string | null) ?? null
     );
 
     const totals: ApplyRunResult = { cancelled: false, created: 0, skipped: 0, failed: 0 };

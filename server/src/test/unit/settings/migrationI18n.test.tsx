@@ -25,10 +25,11 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   await i18n.init({ resources, fallbackLng: false, interpolation: { escapeValue: false } });
   return { useTranslation: (namespace: string) => ({ t: i18n.getFixedT(locale.language, namespace), i18n: { language: locale.language } }) };
 });
-const actions = vi.hoisted(() => ({ cancel: vi.fn(), summary: vi.fn(), records: vi.fn(), provenance: vi.fn(), jobs: vi.fn(), details: vi.fn(), options: vi.fn(), preflight: vi.fn(), save: vi.fn(), execute: vi.fn(), runPreflight: vi.fn(), csv: vi.fn() }));
+const actions = vi.hoisted(() => ({ cancel: vi.fn(), summary: vi.fn(), records: vi.fn(), provenance: vi.fn(), retained: vi.fn(), jobs: vi.fn(), details: vi.fn(), options: vi.fn(), preflight: vi.fn(), save: vi.fn(), execute: vi.fn(), runPreflight: vi.fn(), csv: vi.fn() }));
 vi.mock('@/lib/migrations/migrationActions', () => ({
   cancelMigrationJob: actions.cancel, getMigrationOutcomeSummary: actions.summary,
   getMigrationOutcomeRecords: actions.records, getMigrationSkipProvenance: actions.provenance,
+  getMigrationRetainedHistory: actions.retained,
   listMigrationJobs: actions.jobs, getMigrationJobDetails: actions.details,
   getMigrationConfigurationOptions: actions.options, getMigrationPreflightReport: actions.preflight,
   saveMigrationConfiguration: actions.save, executeMigrationJob: actions.execute, preflightMigrationJob: actions.runPreflight, getMigrationReportCsv: actions.csv,
@@ -70,8 +71,11 @@ beforeEach(() => {
   actions.options.mockResolvedValue({ stagedEntityTypes: [], assetTypes: [], packageAssetTypeNames: [], packageAssetCustomFields: [] });
   actions.cancel.mockResolvedValue(undefined);
   actions.summary.mockResolvedValue([{ entityType: 'work_items', created: 1, skipped: 0, failed: 0 }]);
-  actions.records.mockResolvedValue([{ stagedRecordId: 'row-1', sourceRecordId: 'SOURCE-123', entityType: 'work_items', action: 'created', targetEntityType: 'project_tasks', targetEntityId: 'TARGET-123', errors: [] }]);
+  actions.records.mockResolvedValue([{ stagedRecordId: 'row-1', sourceRecordId: 'SOURCE-123', entityType: 'work_items', action: 'created', targetEntityType: 'project_tasks', targetEntityId: 'TARGET-123', errors: [], warnings: [] }]);
   actions.provenance.mockResolvedValue(null);
+  // The results panel claims nothing about retention until this resolves; null
+  // is the same "no claim" default the provenance report takes.
+  actions.retained.mockResolvedValue(null);
   actions.jobs.mockResolvedValue([details]);
   actions.details.mockResolvedValue(details);
   actions.preflight.mockResolvedValue(null);
@@ -111,7 +115,7 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
     actions.jobs.mockResolvedValue([dated]);
     actions.details.mockResolvedValue(dated);
     actions.preflight.mockResolvedValue({ preflightedAt: timestamp, issues: [], plan: [] });
-    actions.records.mockResolvedValue([{ stagedRecordId: 'row-1', sourceRecordId: 'SOURCE-123', entityType: 'contacts', action: 'created', targetEntityType: 'contacts', targetEntityId: 'TARGET-123', createdAt: timestamp, errors: [] }]);
+    actions.records.mockResolvedValue([{ stagedRecordId: 'row-1', sourceRecordId: 'SOURCE-123', entityType: 'contacts', action: 'created', targetEntityType: 'contacts', targetEntityId: 'TARGET-123', createdAt: timestamp, errors: [], warnings: [] }]);
     try {
       render(<MigrationJobsHome onSelectJob={vi.fn()} />);
       expect(await screen.findByText(expected)).toBeTruthy();
@@ -265,6 +269,19 @@ it('renders structured preflight diagnostics in the selected language', async ()
   expect(await screen.findByText(translator()('importExport.migration.diagnostics.ORPHAN_NO_DEFAULT_CLIENT', { count: 2, entity: copy().entities.contacts }))).toBeTruthy();
   expect(screen.queryByText('English diagnostic')).toBeNull();
   expect(screen.getByText(/SOURCE-ID/)).toBeTruthy();
+});
+
+it('renders a board mismatch by its message code, never the raw token', async () => {
+  actions.preflight.mockResolvedValue({ issues: [
+    { code: 'CONFIG_TICKET_BOARD_MISMATCH', severity: 'blocking', message: 'BOARD_STATUS_INVALID', entityType: 'tickets' },
+    { code: 'CONFIG_TICKET_BOARD_MISMATCH', severity: 'blocking', message: 'BOARD_CATEGORY_INVALID BOARD_SUBCATEGORY_INVALID', entityType: 'tickets' },
+  ], plan: [] });
+  render(<MigrationPreflightPanel details={{ ...details, state: 'blocked' }} onStateChanged={vi.fn()} />);
+  const messages = copy().messages;
+  expect(await screen.findByText(messages.BOARD_STATUS_INVALID)).toBeTruthy();
+  expect(screen.getByText(`${messages.BOARD_CATEGORY_INVALID} ${messages.BOARD_SUBCATEGORY_INVALID}`)).toBeTruthy();
+  expect(screen.queryByText('BOARD_STATUS_INVALID')).toBeNull();
+  expect(screen.queryByText(/BOARD_CATEGORY_INVALID/)).toBeNull();
 });
 
 it('keeps the presentation target map aligned with native workspace targets', () => {

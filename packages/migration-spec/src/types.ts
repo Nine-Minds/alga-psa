@@ -71,6 +71,13 @@ export interface AmpTicketRecord extends AmpEntityRecordBase {
   priority_name?: string | null;
   category_name?: string | null;
   closed_at?: string | null;
+  /**
+   * The source system's human ticket number (its "#1234"), not its record id.
+   * Additive in AMP 2.1. Alga's own `ticket_number` is never written from this;
+   * the applier records it as an `origin` external link so the old number is
+   * visible on the ticket and findable by search.
+   */
+  source_ticket_number?: string | null;
 }
 
 export interface AmpTicketCommentRecord extends AmpEntityRecordBase {

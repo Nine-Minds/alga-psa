@@ -1048,6 +1048,7 @@ async function handleTicketSearchCommand(params: {
 
   const matches = await searchTeamsTickets({
     tenantId: params.tenantId,
+    user: params.user,
     query: params.query,
     limit: 5,
   });
@@ -1994,7 +1995,7 @@ async function maybeResolveTeamsNlOutcome(params: {
       if (entityType !== 'ticket') {
         return [];
       }
-      const matches = await searchTeamsTickets({ tenantId: params.tenantId, query, limit: 5 });
+      const matches = await searchTeamsTickets({ tenantId: params.tenantId, user: params.user, query, limit: 5 });
       return matches.map((ticket): TeamsNlTargetCandidate => ({
         entityType: 'ticket',
         id: ticket.ticket_id,

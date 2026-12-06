@@ -23,6 +23,7 @@ import {
   ProductMigrationApplier,
   VendorProductMigrationApplier,
 } from '../../../lib/migrations/appliers/entityAppliers';
+import { isSkuMatchWarning } from '../../../lib/migrations/types';
 
 const trx = {} as never;
 
@@ -51,7 +52,12 @@ describe('ProductMigrationApplier', () => {
     expect(mocks.findProductBySkuCore).toHaveBeenCalledWith(trx, 'tenant-1', 'A-1');
     expect(mocks.createProductCore).not.toHaveBeenCalled();
     expect(result).toMatchObject({ targetEntityId: 'svc-1', matchedExisting: true });
-    expect(result.warnings?.[0]).toContain('Matched existing product');
+    // The warning travels as a code with its context, so the browser renders it
+    // in the operator's language instead of showing a stored English sentence.
+    expect(JSON.parse(result.warnings?.[0] as string)).toEqual({
+      code: 'PRODUCT_SKU_MATCHED', context: { productName: 'Existing', sku: 'A-1' },
+    });
+    expect(isSkuMatchWarning(result.warnings?.[0] as string)).toBe(true);
   });
 
   it('creates through the core with minor units as given and the tenant currency for blank currencies', async () => {
