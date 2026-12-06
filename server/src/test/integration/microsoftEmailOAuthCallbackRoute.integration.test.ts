@@ -175,7 +175,16 @@ async function parsePostMessage(res: Response): Promise<Record<string, any>> {
   if (!match) {
     throw new Error(`No postMessage payload found in callback response. Body: ${html.slice(0, 400)}`);
   }
-  return JSON.parse(Buffer.from(match[1], 'base64').toString('utf8'));
+  const payload = JSON.parse(Buffer.from(match[1], 'base64').toString('utf8'));
+  // T012 / F024: the opener only ever learns status, at an exact origin.
+  expect(html).not.toContain("'*'");
+  expect(html).toContain('window.location.origin');
+  expect(html).not.toContain('new-access-token');
+  expect(html).not.toContain('new-refresh-token');
+  for (const forbidden of ['accessToken', 'refreshToken', 'code', 'state', 'data']) {
+    expect(payload).not.toHaveProperty(forbidden);
+  }
+  return payload;
 }
 
 function callbackRequest(params: Record<string, string>): NextRequest {
@@ -423,7 +432,7 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
       expect(String(body.error)).toContain('explicit application selection');
     });
 
-    it('still serves the unsigned Google initiate (legacy path unaffected)', async () => {
+    it('serves the Google initiate with signed state', async () => {
       tenantSecrets.set(`${testTenant}:google_client_id`, 'google-client');
       // Google initiate resolves the tenant's client as an ID + secret pair.
       tenantSecrets.set(`${testTenant}:google_client_secret`, 'google-secret');
@@ -444,6 +453,9 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
       const body = await response.json();
       expect(body.success).toBe(true);
       expect(body.provider).toBe('google');
+      // F028: Google state is now signed (payload.signature) and is the state in the auth URL.
+      expect(body.state.split('.')).toHaveLength(2);
+      expect(new URL(body.authUrl).searchParams.get('state')).toBe(body.state);
     });
   });
 

@@ -6,6 +6,7 @@ import {
   generateNonce,
   OAuthState
 } from '@/utils/email/oauthHelpers';
+import { issueGoogleEmailOAuthState } from '@alga-psa/integrations/utils/email/googleEmailOAuthState';
 import { assertTenantProductAccess, isProductAccessError, toProductAccessDeniedResponse } from '@/lib/productAccess';
 import { resolveGoogleMailboxOAuthClient } from '@alga-psa/shared/services/email/providers/googleMailboxOAuthClient';
 
@@ -82,18 +83,22 @@ export async function POST(request: NextRequest) {
       hosted: false
     };
 
-    // Generate authorization URL
-    const authUrl = generateGoogleAuthUrl(
+    // Signed, expiring, single-use state bound to the initiating user, provider
+    // record, OAuth client and redirect URI (verified by the Google callback).
+    const signedState = await issueGoogleEmailOAuthState({
+      tenant: user.tenant,
+      userId: user.user_id,
+      providerId: body.providerId,
       clientId,
-      state.redirectUri,
-      state
-    );
+      redirectUri: state.redirectUri,
+    });
+    const authUrl = generateGoogleAuthUrl(clientId, state.redirectUri, state, undefined, signedState);
 
     return NextResponse.json({
       success: true,
       authUrl,
       provider,
-      state: Buffer.from(JSON.stringify(state)).toString('base64')
+      state: signedState
     });
 
   } catch (error: any) {

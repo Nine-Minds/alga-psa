@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { renderOpenerCallbackPage, type OAuthOpenerStatusInput } from '@alga-psa/shared/lib/oauth/openerMessaging';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { tenantDb } from '@alga-psa/db';
 import { createTenantKnex, runWithTenant } from '../../../../../lib/db';
@@ -108,62 +109,14 @@ export async function GET(request: NextRequest) {
     const error = searchParams.get('error');
     const errorDescription = searchParams.get('error_description');
 
-    // Helper: return a safe HTML page that posts a base64-encoded payload to the opener and closes
-    const respondWithPostMessage = (payload: any) => {
-      const encoded = Buffer.from(JSON.stringify(payload)).toString('base64');
-      const html = `<!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8" />
-          <meta name="viewport" content="width=device-width, initial-scale=1" />
-          <title>Microsoft OAuth Callback</title>
-          <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Oxygen, Ubuntu, Cantarell, Helvetica, Arial, sans-serif; padding: 24px; }
-            .container { max-width: 640px; margin: 0 auto; }
-            .status { margin-top: 12px; color: #444; }
-            pre { background: #f6f8fa; padding: 12px; overflow: auto; border-radius: 6px; }
-            .ok { color: #0a7f2e; }
-            .err { color: #b00020; }
-            button { margin-top: 12px; }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <h3>Microsoft OAuth ${payload.success ? 'Success' : 'Error'}</h3>
-            <div id="status" class="status">Completing sign-in…</div>
-            <div id="details-wrap" style="display:none">
-              <p class="${payload.success ? 'ok' : 'err'}">${payload.success ? 'Authorized successfully.' : 'Authorization failed.'}</p>
-              <pre id="details"></pre>
-              <button onclick="window.close()">Close window</button>
-            </div>
-          </div>
-          <script>
-            (function(){
-              try {
-                var payload = JSON.parse(atob('${encoded}'));
-                var target = window.opener || window.parent;
-                if (target && target !== window) {
-                  target.postMessage(payload, '*');
-                }
-              } catch (e) { /* ignore */ }
-              try { window.close(); } catch (_) {}
-              // If the window didn't close (popup blockers), show details for the user
-              setTimeout(function(){
-                if (!window.closed) {
-                  document.getElementById('status').textContent = 'You can close this window.';
-                  var wrap = document.getElementById('details-wrap');
-                  var pre = document.getElementById('details');
-                  wrap.style.display = 'block';
-                  try { pre.textContent = JSON.stringify(JSON.parse(atob('${encoded}')), null, 2); } catch(_) { pre.textContent = 'Unable to display details.'; }
-                }
-              }, 100);
-            })();
-          </script>
-          <noscript>
-            <div class="status">JavaScript is required to complete sign-in. Please close this window.</div>
-          </noscript>
-        </body>
-      </html>`;
+    // Helper: return a safe HTML page that posts a status-only payload to the opener
+    // (exact origin, never "*") and closes. Credentials are persisted server-side
+    // and never sent to the browser.
+    const respondWithPostMessage = (payload: Record<string, any>) => {
+      const html = renderOpenerCallbackPage({
+        title: 'Microsoft OAuth Callback',
+        message: payload as OAuthOpenerStatusInput,
+      });
       return new NextResponse(html, { status: 200, headers: { 'Content-Type': 'text/html' } });
     };
 
@@ -858,18 +811,12 @@ export async function GET(request: NextRequest) {
         }
       }
 
-      // Return success with tokens back to the opener
+      // Return success status only; tokens were persisted server-side above
       return respondWithPostMessage({
         type: 'oauth-callback',
         provider: 'microsoft',
         success: true,
-        data: {
-          accessToken: access_token,
-          refreshToken: refresh_token,
-          expiresAt: expiresAt.toISOString(),
-          code,
-          state
-        }
+        providerId: stateContext.providerId,
       });
     } catch (tokenError: any) {
       // Never log the raw axios error: `config.data` is the urlencoded token
@@ -919,31 +866,15 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Unexpected error in Microsoft OAuth callback:', error);
     return new NextResponse(
-      (() => {
-        const encoded = Buffer.from(JSON.stringify({
-          type: 'oauth-callback',
+      renderOpenerCallbackPage({
+        title: 'Microsoft OAuth Callback',
+        message: {
           provider: 'microsoft',
           success: false,
           error: 'unexpected_error',
-          errorDescription: 'Microsoft authorization failed. Please try again.'
-        })).toString('base64');
-        return `<!DOCTYPE html>
-        <html>
-          <head>
-            <meta charset="utf-8" />
-            <title>Microsoft OAuth Callback</title>
-          </head>
-          <body>
-            <script>
-              (function(){
-                try { var payload = JSON.parse(atob('${encoded}')); (window.opener||window.parent).postMessage(payload, '*'); } catch(_) {}
-                try { window.close(); } catch(_) {}
-                setTimeout(function(){ if(!window.closed){ document.body.innerHTML = '<p>Authorization failed. You can close this window.</p>'; } }, 100);
-              })();
-            </script>
-          </body>
-        </html>`;
-      })(),
+          errorDescription: 'Microsoft authorization failed. Please try again.',
+        },
+      }),
       { status: 200, headers: { 'Content-Type': 'text/html' } }
     );
   }

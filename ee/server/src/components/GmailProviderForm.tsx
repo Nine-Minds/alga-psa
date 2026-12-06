@@ -130,9 +130,6 @@ export function GmailProviderForm({
       setLoading(true);
       setError(null);
 
-      // Use provided OAuth data if available, otherwise fall back to state
-      const activeOauthData = providedOauthData || oauthData;
-
       const payload = {
         tenant,
         providerType: 'google',
@@ -147,13 +144,8 @@ export function GmailProviderForm({
           client_secret: null,
           auto_process_emails: data.autoProcessEmails,
           label_filters: data.labelFilters ? data.labelFilters.split(',').map(l => l.trim()) : ['INBOX'],
-          max_emails_per_sync: data.maxEmailsPerSync,
-          // Include OAuth tokens if available from authorization
-          ...(activeOauthData && {
-            access_token: activeOauthData.accessToken,
-            refresh_token: activeOauthData.refreshToken,
-            token_expires_at: activeOauthData.expiresAt
-          })
+          max_emails_per_sync: data.maxEmailsPerSync ?? 50,
+          // OAuth tokens are persisted server-side by the callback; never round-tripped through the browser.
         }
       };
 

@@ -11,6 +11,13 @@ import {
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
+import { hasPermission } from '@alga-psa/auth/rbac';
+import { getSecretProviderInstance } from '@alga-psa/core/secrets';
+import { resolveEntraCallbackUrl } from '@alga-psa/shared/services/entra/entraCallbackUrl';
+import {
+  consumeEntraDirectOAuthNonce,
+  verifyEntraDirectOAuthState,
+} from '@alga-psa/integrations/utils/oauth/entraDirectOAuthState';
 import { resolveMicrosoftCredentialsForTenant } from '@ee/lib/integrations/entra/auth/microsoftCredentialResolver';
 import {
   getEntraDirectTokenSet,
@@ -25,29 +32,6 @@ import {
 } from '@ee/lib/integrations/entra/providers/direct/directProbe';
 
 export const dynamic = 'force-dynamic';
-
-type EntraDirectConnectState = {
-  tenant: string;
-  userId: string;
-  nonce: string;
-  timestamp: number;
-  redirectUri: string;
-  provider: 'microsoft';
-  integration: 'entra';
-  connectionType: 'direct';
-};
-
-function decodeState(state: string): EntraDirectConnectState | null {
-  try {
-    const parsed = JSON.parse(Buffer.from(state, 'base64').toString('utf8'));
-    if (!parsed || parsed.integration !== 'entra' || parsed.connectionType !== 'direct') {
-      return null;
-    }
-    return parsed as EntraDirectConnectState;
-  } catch {
-    return null;
-  }
-}
 
 // The Entra surface has its own route; the callback lands the operator back on
 // the screen they left rather than on the integrations index.
@@ -105,31 +89,50 @@ export async function GET(request: NextRequest) {
     return failureRedirect('missing_params', 'Missing required OAuth callback parameters.');
   }
 
-  const state = decodeState(stateRaw);
-  if (!state?.tenant || !state?.userId || !state?.redirectUri) {
-    return failureRedirect('invalid_state', 'OAuth state payload is invalid.');
+  // The state must be signed and unexpired; a plain base64 JSON blob is forgeable.
+  const verified = await verifyEntraDirectOAuthState(stateRaw);
+  if (!verified) {
+    return failureRedirect('invalid_state', 'OAuth state payload is invalid or expired.');
   }
 
-  if (Date.now() - state.timestamp > 10 * 60 * 1000) {
-    return failureRedirect('expired_state', 'OAuth state has expired.');
+  // Single use: atomically consume the nonce so a state cannot be replayed.
+  if (!(await consumeEntraDirectOAuthNonce(verified.nonce))) {
+    return failureRedirect('replayed_state', 'This authorization has already been used. Please retry.');
   }
 
-  // The state payload is not integrity-protected, so its tenant/user cannot be
-  // trusted on their own. Require an authenticated session whose tenant matches
-  // the state tenant before writing tokens or partner-connection rows —
-  // otherwise a forged callback could overwrite another tenant's Entra Direct
-  // connection with attacker-controlled Microsoft tokens.
+  // The callback must be completed by the same authenticated user and tenant
+  // that initiated the flow.
   const sessionUser = await getCurrentUser();
   if (!sessionUser?.tenant) {
     return failureRedirect('session_expired', 'Your session has expired. Please sign in and retry.');
   }
-  if (sessionUser.tenant !== state.tenant) {
+  if (sessionUser.tenant !== verified.tenant) {
     return failureRedirect('tenant_mismatch', 'Your session does not match the requested tenant.');
   }
+  if (!sessionUser.user_id || sessionUser.user_id !== verified.userId) {
+    return failureRedirect('user_mismatch', 'This authorization was started by a different user.');
+  }
+
+  // Re-check authorization immediately before changing credentials/connection rows.
+  if (!(await hasPermission(sessionUser as any, 'system_settings', 'update'))) {
+    return failureRedirect('forbidden', 'You do not have permission to configure the Entra integration.');
+  }
+
+  // Derive the redirect URI server-side; it must equal the one bound in the state.
+  const redirectUri = await resolveEntraCallbackUrl(await getSecretProviderInstance());
+  if (new URL(redirectUri).toString() !== verified.redirectUri) {
+    return failureRedirect('invalid_state', 'OAuth redirect URI does not match this deployment.');
+  }
+
+  // Record the verified session user, never an identity carried in the state.
+  const state = { tenant: verified.tenant, userId: sessionUser.user_id, redirectUri };
 
   const credentials = await resolveMicrosoftCredentialsForTenant(state.tenant);
   if (!credentials) {
     return failureRedirect('missing_profile_binding', 'Select the Microsoft app registration to use for Entra, then reconnect.');
+  }
+  if (credentials.clientId !== verified.clientId) {
+    return failureRedirect('invalid_state', 'The Microsoft app registration changed since authorization started. Please retry.');
   }
 
   try {
