@@ -250,4 +250,28 @@ describe('AgreementAcceptancePage scroll gate', () => {
       await screen.findByTestId('agreement-acceptance-confirmation', undefined, { timeout: 2000 })
     ).toBeInTheDocument();
   });
+
+  it('shows the effective calendar date unchanged in a timezone west of UTC', async () => {
+    // A YYYY-MM-DD effective date parsed as UTC midnight would render as the
+    // previous day here (April 21); the legal effective date must not shift.
+    const previousTz = process.env.TZ;
+    process.env.TZ = 'America/Los_Angeles';
+    try {
+      const { region, button, input } = await renderOverflowing();
+      setRegionMetrics(region, { clientHeight: 300, scrollHeight: 5000, scrollTop: 4700 });
+      fireEvent.scroll(region);
+      fireEvent.change(input, { target: { value: 'yes' } });
+      await waitFor(() => expect(button).toBeEnabled());
+      fireEvent.click(button);
+
+      const confirmation = await screen.findByTestId('agreement-acceptance-confirmation', undefined, {
+        timeout: 2000,
+      });
+      expect(confirmation).toHaveTextContent('April 22, 2026');
+      expect(confirmation).not.toHaveTextContent('April 21, 2026');
+    } finally {
+      if (previousTz === undefined) delete process.env.TZ;
+      else process.env.TZ = previousTz;
+    }
+  });
 });

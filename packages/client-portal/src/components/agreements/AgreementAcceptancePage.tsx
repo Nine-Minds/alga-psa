@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, FileText } from 'lucide-react';
+import { toCalendarDisplayDate } from '@alga-psa/core';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { useFeatureFlag } from '@alga-psa/ui/hooks';
@@ -199,7 +200,9 @@ export default function AgreementAcceptancePage() {
                 {t('agreement.effectiveDate', { defaultValue: 'Effective' })}
               </dt>
               <dd className="text-[rgb(var(--color-text-800))]">
-                {formatDate(new Date(agreement.effectiveDate), {
+                {/* effectiveDate is a calendar date (YYYY-MM-DD); anchor it so it
+                    shows the same day in every timezone. */}
+                {formatDate(toCalendarDisplayDate(agreement.effectiveDate) ?? agreement.effectiveDate, {
                   year: 'numeric',
                   month: 'long',
                   day: 'numeric',
