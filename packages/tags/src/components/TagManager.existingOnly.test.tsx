@@ -290,6 +290,34 @@ describe('TagManager seat with a screen-shared catalog keeps main\'s choices and
     expect(await screen.findByText('offer-blocked')).toBeInTheDocument();
   });
 
+  it('two seat rows on one screen share a single eager request, and both are offered the definition after a last-use removal', async () => {
+    hoisted.getTagMappingUsageCount.mockResolvedValue({ tagId: 'd1', tagText: 'blocked', usageCount: 1 });
+    hoisted.findAllTagsByType
+      .mockResolvedValueOnce([definition('d1', 'blocked')])
+      .mockResolvedValue([definition('d1', 'blocked'), definition('d2', 'urgent')]);
+    setContext({ perms: SEAT });
+    const Screen: React.FC = () => {
+      const sharedChoices = useCatalog();
+      return (
+        <>
+          <TagManager id="a" entityId="task-1" entityType="project_task" initialTags={[mapping('m1', 'blocked')]}
+            useInlineInput emptyChoicesMessage={EMPTY} permissions={SEAT as any} sharedChoices={sharedChoices} />
+          <TagManager id="b" entityId="task-2" entityType="project_task" initialTags={[]}
+            useInlineInput emptyChoicesMessage={EMPTY} permissions={SEAT as any} sharedChoices={sharedChoices} />
+        </>
+      );
+    };
+    render(<Screen />);
+    // Row b has nothing applied, so it is offered the one visible definition; both rows loaded off one request.
+    expect(await screen.findByText('offer-blocked')).toBeInTheDocument();
+    expect(hoisted.findAllTagsByType).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText('remove-blocked'));
+    await waitFor(() => expect(hoisted.findAllTagsByType).toHaveBeenCalledTimes(2));
+    // The other row (which did not remove anything) sees the refreshed catalog too.
+    expect(await screen.findAllByText('offer-urgent')).toHaveLength(2);
+    expect(hoisted.findAllTagsByType).toHaveBeenCalledTimes(2);
+  });
+
   it('control: a non-governed caller loads the catalog lazily on picker open, with no fetch on mount', async () => {
     hoisted.findAllTagsByType.mockResolvedValue([definition('d2', 'urgent')]);
     setContext({ perms: MSP_NO_CREATE });
