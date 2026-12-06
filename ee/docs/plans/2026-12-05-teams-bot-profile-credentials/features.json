@@ -264,5 +264,14 @@
     "prdRefs": [
       "FR18"
     ]
+  },
+  {
+    "id": "F034",
+    "description": "Setup validation resolves credentials with { includeUnconfigured: true }, so the guided wizard's Bot Framework check judges the selected Microsoft profile while the Teams integration row is still not_configured (before Activate, and after Deactivate) instead of reporting missing profile credentials; such a read is never written to the resolver cache, so senders keep failing closed until Teams is configured",
+    "implemented": true,
+    "prdRefs": [
+      "FR6",
+      "FR16"
+    ]
   }
 ]

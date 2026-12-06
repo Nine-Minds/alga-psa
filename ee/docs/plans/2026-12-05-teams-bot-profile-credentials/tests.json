@@ -200,5 +200,13 @@
     "featureIds": [
       "F032"
     ]
+  },
+  {
+    "id": "T024",
+    "description": "Unit: a not_configured integration with a complete selected profile resolves null for runtime readers but resolves for { includeUnconfigured: true }, and that read does not seed the cache; validateTeamsBotConnector asks with { fresh: true, includeUnconfigured: true } and reports the Microsoft rejection instead of not_configured guidance",
+    "implemented": true,
+    "featureIds": [
+      "F034"
+    ]
   }
 ]
