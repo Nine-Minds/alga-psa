@@ -27,13 +27,17 @@ describe('isReportAccessRefusal', () => {
   });
 
   it('counts a client-scope refusal, which arrives as a message error', () => {
-    const refusal = clientScopeRefusalActionError({
+    // Typed `unknown` because the returned-error types are deliberately uninhabited at the call site:
+    // what matters here is the payload that crosses the action boundary, which is what the UI sees.
+    const refusal: unknown = clientScopeRefusalActionError({
       code: 'not_client_attributable',
       reportId: 'inventory-margin',
       table: 'stock_movements',
       reason: 'it reads data that is not attributable to a client',
     });
-    expect(refusal.messageKey).toBe('msp/reports:errors.report.clientScopeRefused.not_client_attributable');
+    expect((refusal as { messageKey?: string }).messageKey).toBe(
+      'msp/reports:errors.report.clientScopeRefused.not_client_attributable',
+    );
     expect(isReportAccessRefusal(refusal)).toBe(true);
   });
 
