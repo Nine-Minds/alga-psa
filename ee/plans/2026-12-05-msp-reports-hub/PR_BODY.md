@@ -52,6 +52,13 @@ no export path around the gate. This card adds the CSV documents the newly mount
 write-offs, ghost usage, CSAT dashboard, CSAT analytics) and routes Spend's existing export through the
 same registration, so the hub's button and that screen's own Export produce the same file.
 
+**Print, on every report in the hub.** The print stylesheet keeps only what is inside a print region, so
+a report without one would have printed a blank sheet from the hub's Print button. SLA attainment and
+Spend by billing profile had none — neither offered Print before — so both now render one from the same
+document their CSV is built from (`PrintableDocument`), which is also why the printout and the export
+cannot say different things. And Print is disabled, like Export CSV, until a payload has loaded: before
+that there is no print region to print, whatever the report.
+
 ## Access changes — please read before deploying
 
 These are deliberate. Some roles lose report visibility, and two screens that answered **any** signed-in
@@ -67,13 +74,16 @@ session no longer do.
    resolves to `essentials` (unlicensed self-host) or `solo` loses the SLA settings dashboard tab and the
    three `/msp/surveys` screens, because the `sla`, `csat-dashboard` and `csat-analytics` entries floor at
    `pro`. Those screens had no tier gate before. They now render a translated "not included in your current
-   plan" sentence rather than failing.
+   plan" sentence rather than failing. `/msp/inventory/{margin,write-offs,ghost-usage}` gate for the first
+   time too, against the entries' carried-over `solo` floor: on Enterprise an `essentials` tenant now gets
+   a 404 there instead of the report. CE is unaffected throughout (no tier check; the subject is `pro`).
 5. **Client-portal users are refused by every hub data action**, independent of permissions — so a reports
    permission becoming grantable to a portal role later cannot open these up by accident. SLA and survey
    actions previously answered portal sessions.
 6. **Client-restricted internal users** (a bundle rule limiting which clients they may read):
    - refused outright, with the catalogued reason, on **Deferred Revenue** (`unnarrowable_report`),
-     **Profitability** (`raw_sql`), **Inventory Margin** and **Write-offs** (`not_client_attributable`);
+     **Profitability** (`raw_sql`), **Inventory Margin** and **Write-offs** (`not_client_attributable`) —
+     in the hub *and* at `/msp/inventory/{margin,write-offs}`, which 404 for them now;
    - see **narrowed** numbers on Contract Reports, Spend by billing profile, SLA, CSAT, Opportunity
      pipeline and Ghost Usage — these previously showed full-tenant numbers.
 
@@ -84,9 +94,12 @@ session no longer do.
    every client is worse than refusing it, so the entry is `unrestricted-only` until those queries are
    rebuilt as structured ones. Opportunity pipeline resolved the other way — the tenant manifest declares
    `opportunities` client-keyed by `client_id` — and is narrowed.
-7. **Technicians without `time_sheet:read_all`** (the permission timesheet approval uses) now see only their
-   own rows on Team Performance, Time Utilization and Employee Utilization, and the pane says so. They
-   previously saw the whole roster's hours under `reports:read` alone.
+7. **The roster on Team Performance, Time Utilization and Employee Utilization now needs
+   `time_sheet:read_all`** (the permission timesheet approval uses); without it a caller sees only their own
+   rows, and the pane says so. Previously `reports:read` alone showed every technician's hours. In a default
+   tenant that permission is granted to Admin, Finance, Project Manager and Technician, so the roles that
+   actually lose the roster are **Manager and Dispatcher** — worth saying plainly, because the obvious
+   reading ("technicians lose it") is the wrong way round for default grants.
 8. **Two gaps closed on the way**: `getSurveyMetrics` returned the CSAT dashboard's headline metrics with no
    permission check, no internal-only check and no narrowing — it now answers to the `csat-dashboard` entry
    like the rest. And the opportunities **dashboard** pipeline snapshot read `opportunities` unnarrowed while
@@ -118,6 +131,19 @@ layout, the pop-out and per-role report hiding shipped.
 - *"No date range picker in the SLA report or the Opportunity report"* — SLA now takes the hub's window
   (and its actions filter by both bounds); the pipeline is a snapshot, so the header names the window it
   covers rather than offering a control that would filter nothing.
+
+## Review items fixed in this round
+
+- **Print printed a blank page on SLA attainment and Spend by billing profile** — neither had a print
+  region, and the stylesheet hides everything outside one. Both have one now, built from the document
+  their CSV comes from, and the hub's Print button is disabled until a payload loads.
+- **Deferred revenue opened on the current, part-finished month in the hub** — it now defaults to the last
+  complete month, the same month the report has always opened on by itself (`defaultReportMonth`). A
+  `?month=` that is not a real month is ignored rather than passed to the action as a validation error.
+- **The contract book and the pipeline report were mounted without the hosted contract** — so the pane
+  carried a second "Contract Reports" heading and a second Print button under the hub's own. Both now take
+  the open-ended hosted window, which is how a snapshot report is told the hub owns the frame; their own
+  screens are unchanged.
 
 ## Out of scope
 
