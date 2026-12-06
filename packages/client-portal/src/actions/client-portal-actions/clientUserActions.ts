@@ -20,7 +20,8 @@ import { assertValidContactManager } from '@shared/models/contactModel';
 import { collectReportContactIds } from '@alga-psa/authorization/portal/visibility.server';
 import { IUser, IRole } from '@shared/interfaces/user.interfaces';
 import type { ContactWorkArrangement, IContactLocation, IUserWithRoles } from '@alga-psa/types';
-import { isClientUserType } from '@alga-psa/types';
+import { isClientUserType, projectUserMutationResult, USER_MUTATION_RETURNING_COLUMNS } from '@alga-psa/types';
+import type { PublicUser } from '@alga-psa/types';
 import { canManageContactAvatar } from '@alga-psa/user-composition/lib/contactAvatarAuthorization';
 
 /**
@@ -409,7 +410,7 @@ export const updateClientUser = withAuth(async (
   { tenant }: AuthContext,
   userId: string,
   userData: Partial<IUser> & { manager_contact_id?: string | null }
-): Promise<IUser | null | ClientUserActionError> => {
+): Promise<PublicUser | null | ClientUserActionError> => {
   try {
     const { knex } = await createTenantKnex();
 
@@ -469,10 +470,10 @@ export const updateClientUser = withAuth(async (
           ...allowedUpdates,
           updated_at: new Date().toISOString()
         })
-        .returning('*');
+        .returning(USER_MUTATION_RETURNING_COLUMNS);
     });
 
-    return (updatedUser as IUser | undefined) || { actionError: 'Client user not found' };
+    return projectUserMutationResult(updatedUser as Record<string, any> | undefined) || { actionError: 'Client user not found' };
   } catch (error) {
     if (error instanceof Error && error.message === 'User not found') {
       return null;

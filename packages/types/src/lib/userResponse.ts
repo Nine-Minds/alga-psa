@@ -100,4 +100,18 @@ export function sanitizeUserForResponse<T extends Record<string, any>>(
   return sanitized;
 }
 
+/**
+ * Columns for `.returning(...)` on user mutations, so `returning('*')` can never put
+ * hashed_password / two_factor_secret into an action result.
+ */
+export const USER_MUTATION_RETURNING_COLUMNS: AllowlistedUserField[] = [...USER_RESPONSE_FIELD_NAMES];
+
+/** Project the first row of a user mutation result through the allow-list (defence in depth). */
+export function projectUserMutationResult<T extends Record<string, any>>(
+  rows: T | T[] | null | undefined
+): PublicUser | null {
+  const row = Array.isArray(rows) ? rows[0] : rows;
+  return row ? sanitizeUserFields(row) : null;
+}
+
 export type { SensitiveUserField };

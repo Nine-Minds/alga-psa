@@ -179,7 +179,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
         }
 
         if (updatedUser) {
-          setUser(updatedUser);
+          setUser((prev) => (prev ? { ...prev, ...updatedUser } : prev));
           onUpdate();
           closeDrawer();
         } else {

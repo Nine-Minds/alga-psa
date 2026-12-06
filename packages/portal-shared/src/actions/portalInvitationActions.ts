@@ -34,7 +34,8 @@ import {
   LATEST_INVITATION_EXPIRES_AT_SQL,
   LATEST_INVITATION_STATE_SQL,
 } from '../lib/portalInvitationStateQuery';
-import type { IUserWithRoles, IUser } from '@alga-psa/types';
+import type { IUserWithRoles, IUser, PublicUser } from '@alga-psa/types';
+import { projectUserMutationResult, USER_MUTATION_RETURNING_COLUMNS } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import type {
   SendInvitationResult,
@@ -1995,7 +1996,7 @@ export const updateClientUser = withAuth(async (
   { tenant }: AuthContext,
   userId: string,
   userData: Partial<IUser>
-): Promise<IUser | null | ClientUserActionError> => {
+): Promise<PublicUser | null | ClientUserActionError> => {
   try {
     const { knex } = await createTenantKnex();
     const targetUser = await tenantDb(knex, tenant).table('users')
@@ -2022,9 +2023,9 @@ export const updateClientUser = withAuth(async (
         ...allowedUpdates,
         updated_at: new Date().toISOString()
       })
-      .returning('*') as IUser[];
+      .returning(USER_MUTATION_RETURNING_COLUMNS) as Record<string, any>[];
 
-    return updatedUser || { actionError: 'Client user not found' };
+    return projectUserMutationResult(updatedUser) || { actionError: 'Client user not found' };
   } catch (error) {
     console.error('Error updating client user:', error);
     throw error;
