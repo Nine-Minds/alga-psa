@@ -13,6 +13,7 @@ import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSw
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { 
   getPermissions, 
@@ -21,7 +22,7 @@ import {
   assignPermissionToRole, 
   removePermissionFromRole 
 } from '../../../actions/policyActions';
-import { IPermission, IRole } from '@alga-psa/types';
+import { IPermission, IRole, isCoManagedSeatRole } from '@alga-psa/types';
 import toast from 'react-hot-toast';
 import {
   handleError,
@@ -165,6 +166,15 @@ export default function PermissionsMatrix() {
     );
   }, [pendingChanges, roles]);
 
+  // The seat role's grants are seat admission's closed list: shown, never edited.
+  const seatRoleIds = useMemo(
+    () => new Set(roles.filter(isCoManagedSeatRole).map(r => r.role_id)),
+    [roles],
+  );
+  const seatRoleLockedMessage = t('permissions.messages.seatRoleLocked', {
+    defaultValue: 'The Seat Technician role is managed by co-managed seats and cannot be changed.',
+  });
+
   // Fetch all role permissions
   const fetchAllRolePermissions = useCallback(async () => {
     try {
@@ -253,6 +263,10 @@ export default function PermissionsMatrix() {
       toast.error(t('permissions.messages.adminLocked'));
       return; // Don't make any changes for admin roles
     }
+    if (seatRoleIds.has(selectedRole)) {
+      toast.error(seatRoleLockedMessage);
+      return;
+    }
 
     // Store the change locally
     setPendingChanges(prev => {
@@ -300,6 +314,10 @@ export default function PermissionsMatrix() {
     if (roleObj && roleObj.role_name.toLowerCase() === 'admin') {
       toast.error(t('permissions.messages.adminLocked'));
       return; // Don't make any changes for admin roles
+    }
+    if (seatRoleIds.has(roleId)) {
+      toast.error(seatRoleLockedMessage);
+      return;
     }
 
     // Store the change locally
@@ -506,7 +524,7 @@ export default function PermissionsMatrix() {
       <Checkbox
         checked={isChecked}
         onChange={(e) => handlePermissionToggle(permission.permission_id, e.target.checked)}
-        disabled={!selectedRole || selectedRole === 'all' || selectedRoleIsManaged}
+        disabled={!selectedRole || selectedRole === 'all' || selectedRoleIsManaged || seatRoleIds.has(selectedRole)}
         className={pendingChange !== undefined ? 'ring-2 ring-[rgb(var(--color-primary-500))]' : ''}
       />
     );
@@ -540,7 +558,7 @@ export default function PermissionsMatrix() {
       <Checkbox
         checked={isChecked}
         onChange={(e) => handlePermissionToggleForRole(permission.permission_id, roleId, e.target.checked)}
-        disabled={roleIsManaged(roleId)}
+        disabled={roleIsManaged(roleId) || seatRoleIds.has(roleId)}
         className={pendingChange !== undefined ? 'ring-2 ring-[rgb(var(--color-primary-500))]' : ''}
       />
     );
@@ -814,6 +832,12 @@ export default function PermissionsMatrix() {
           <div className="bg-destructive/10 text-destructive p-3 rounded-md text-sm">
             {error}
           </div>
+        )}
+
+        {selectedRole !== 'all' && seatRoleIds.has(selectedRole) && (
+          <Alert variant="info" id="permissions-seat-role-locked">
+            <AlertDescription>{seatRoleLockedMessage}</AlertDescription>
+          </Alert>
         )}
 
         {/* Permissions Table */}

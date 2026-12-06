@@ -741,6 +741,7 @@
       "pauseTitle": "Active: new events start runs. Click to pause.",
       "pausedBadge": "Paused",
       "activeBadge": "Active",
+      "autoPausedTitle": "Paused automatically after {{rate}}% failures ({{failed}} of {{finished}} runs). Click to make it active.",
       "runPausedReason": "Paused: resume the workflow to run it.",
       "pauseTitleDate": "Active: runs start on the dates this workflow watches. Click to pause.",
       "resumeTitleDate": "Paused: watched dates don’t start runs. Click to make it active.",
@@ -1273,6 +1274,7 @@
       "autoPauseFailureRate": "Auto-pause on failure rate",
       "failureRateThreshold": "Failure rate threshold",
       "minRunsBeforeAutoPause": "Min runs before auto-pause",
+      "autoPausedNotice": "Paused automatically after {{rate}}% failures ({{failed}} of {{finished}} runs).",
       "resizeHint": "Drag to resize. Double-click to widen or narrow."
     },
     "trigger": {

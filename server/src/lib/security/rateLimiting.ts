@@ -137,6 +137,7 @@ export async function logSecurityEvent(
   const { knex } = await createTenantKnex();
   
   await auditLog(knex, {
+    tenant: tenant,
     operation: eventType,
     tableName: eventDetails.tableName || 'audit_log',
     recordId: eventDetails.recordId || 'unknown',

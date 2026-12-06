@@ -778,7 +778,7 @@ export const listAuthorizationSimulationRecordsAction = withAuth(
     const { knex } = await createTenantKnex();
 
     if (input.resourceType === 'ticket') {
-      return listSimulationTicketOptions(knex, tenant, input.search);
+      return listSimulationTicketOptions(knex, tenant, input.search, user);
     }
 
     if (input.resourceType === 'document') {

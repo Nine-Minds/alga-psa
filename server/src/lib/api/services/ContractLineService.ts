@@ -3,6 +3,7 @@
  * Comprehensive service layer for contract line operations with validation, business logic, and API integration
  */
 
+import { assertContractLineClientScope, assertContractClientScope } from '@alga-psa/billing/lib/billing/contractLineClientScope';
 import { Knex } from 'knex';
 import { BaseService, ServiceContext, ListResult, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
@@ -21,6 +22,7 @@ import {
   removeContractLinePrepaidBlockInTransaction,
 } from '@alga-psa/billing/services/prepaidBlockConfigService';
 import { getFixedServiceBasisIssue, isUnitFixedService } from '@alga-psa/billing/lib/fixedServiceBasis';
+import { assertProtectedContractLineCadenceUnchanged } from '@alga-psa/billing/lib/billing/contractLineUpdate';
 
 // Import existing models and actions for integration
 import ContractLine from '@alga-psa/billing/models/contractLine';
@@ -43,6 +45,12 @@ import { normalizeRecurringStorageForLineType } from '@shared/billingClients/rec
 import { resolveEffectiveBillingTiming } from '@shared/billingClients/contractLineTimingRule';
 import { resolveCadenceOwner } from '@shared/billingClients/recurringTiming';
 import { resolveBillingCycleAlignmentForCompatibility } from '@shared/billingClients/billingCycleAlignmentCompatibility';
+import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import {
+  resolveCopiedClientCadenceFrequency,
+  type DivergentFrequencyResolution,
+} from '@shared/billingClients/clientCadenceFrequencyRule';
+import type { RecurringAuthoringPolicy } from '@shared/billingClients/recurringAuthoringPolicy';
 
 // Import schema types for validation
 import {
@@ -82,7 +90,7 @@ import {
 
 import { ListOptions } from '../controllers/types';
 import { generateResourceLinks, addHateoasLinks } from '../utils/responseHelpers';
-import { ConflictError, NotFoundError, UnprocessableEntityError, ValidationError } from '../middleware/apiMiddleware';
+import { ConflictError, ForbiddenError, NotFoundError, UnprocessableEntityError, ValidationError } from '../middleware/apiMiddleware';
 import {
   activateClientContractAssignment,
   checkAndReactivateExpiredContract,
@@ -93,9 +101,14 @@ import {
   resolveClientContractCurrency,
   updateClientContractAssignment,
 } from '@alga-psa/shared/billingClients';
-import { syncRecurringServicePeriodsForContract } from '@alga-psa/billing/actions/recurringServicePeriodSync';
+import { syncRecurringServicePeriodsForContract, syncRecurringServicePeriodsForContractLine } from '@alga-psa/billing/actions/recurringServicePeriodSync';
+import { syncPrepaidBlockIssuancesForContract, syncPrepaidBlockIssuancesForContractLine } from '@alga-psa/billing/services/prepaidBlockIssuanceSync';
+import { normalizeContractLineDate } from '@alga-psa/billing/lib/billing/contractLineWindow';
 import { ContractDeletionError, deleteContractWithEvents } from '@alga-psa/billing/lib/contractDeletion';
 import { ContractUpdateError, updateContractHeaderWithEvents } from '@alga-psa/billing/lib/contractUpdate';
+import { completeRenewalActivation, RenewalActivationError } from '@alga-psa/billing/services/renewalActivationService';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { subjectFromServiceContext } from './serviceContextSubject';
 import ContractModel from '@alga-psa/billing/models/contract';
 import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContractCreatedPayload } from '@alga-psa/workflow-streams';
@@ -484,6 +497,10 @@ export class ContractLineService extends BaseService<IContractLine> {
           billingCycleAlignment: alignment,
         });
 
+        // No client-cadence frequency rule here: this route authors a line that
+        // belongs to no contract, so there is no owning client whose billing
+        // cycle a requested billing_frequency could diverge from. The rule runs
+        // where the line reaches a client-owned contract instead.
         planData.custom_rate = data.contract_line_type === 'Fixed' ? baseRate : planData.custom_rate ?? null;
         planData.enable_proration = recurringAuthoringPolicy.enableProration;
         planData.billing_cycle_alignment = recurringAuthoringPolicy.billingCycleAlignment;
@@ -543,24 +560,30 @@ export class ContractLineService extends BaseService<IContractLine> {
         
         // Prepare update data
         const updateData = await this.addUpdateAuditFields(trx, data, context);
+        await assertProtectedContractLineCadenceUnchanged(trx, context.tenant, id, existingPlan, data);
         const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
           lineType: (data as any).contract_line_type ?? existingPlan.contract_line_type ?? null,
           cadenceOwner: data.cadence_owner,
           fallbackCadenceOwner: existingPlan.cadence_owner ?? DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
           billingTiming: (data as { billing_timing?: 'arrears' | 'advance' }).billing_timing,
           fallbackBillingTiming: existingPlan.billing_timing,
+          billingFrequency: (data as any).billing_frequency,
+          fallbackBillingFrequency: existingPlan.billing_frequency,
+          clientBillingCycle: await this.resolveOwnerClientBillingCycle(trx, context, data, existingPlan),
         });
         updateData.cadence_owner = recurringAuthoringPolicy.cadenceOwner;
         updateData.billing_timing = recurringAuthoringPolicy.billingTiming;
-        
+        this.applyResolvedBillingFrequency(updateData, recurringAuthoringPolicy, existingPlan);
+
         // Handle plan type specific logic
         if (existingPlan.contract_line_type === 'Hourly') {
-          // Remove per-service fields for hourly plans
+          // hourly_rate stays per-service on Hourly lines, so it is not a contract_lines
+          // column to write here. minimum_billable_time and round_up_to_nearest moved onto
+          // the line (migration 20251104112815) and are read first by the charge
+          // computation, so the update must carry them through.
           delete updateData.hourly_rate;
-          delete updateData.minimum_billable_time;
-          delete updateData.round_up_to_nearest;
         }
-        
+
         // prepaid_block is an overlay table, never a contract_lines column.
         const prepaidBlockInput = (data as any).prepaid_block as Record<string, unknown> | null | undefined;
         delete (updateData as any).prepaid_block;
@@ -573,7 +596,7 @@ export class ContractLineService extends BaseService<IContractLine> {
           .where('contract_line_id', id)
           .update(await this.filterAuditFields(trx, updateData))
           .returning('*');
-        
+
         if (!updatedPlan) {
           throw new NotFoundError('Plan not found');
         }
@@ -586,6 +609,8 @@ export class ContractLineService extends BaseService<IContractLine> {
           );
         }
         
+        await this.syncUpdatedLinePeriods(trx, context, id, existingPlan, updatedPlan);
+
         // Transform null to undefined for compatibility
         const [withBlock] = await attachPrepaidBlocks(trx, context.tenant, [normalizeContractLineCompatibility(updatedPlan)]);
         return withBlock as unknown as IContractLine;
@@ -611,22 +636,28 @@ export class ContractLineService extends BaseService<IContractLine> {
         
         // Prepare update data
         const updateData = await this.addUpdateAuditFields(trx, data, context);
+        await assertProtectedContractLineCadenceUnchanged(trx, context.tenant, id, existingPlan, data);
         const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
           lineType: (data as any).contract_line_type ?? existingPlan.contract_line_type ?? null,
           cadenceOwner: data.cadence_owner,
           fallbackCadenceOwner: existingPlan.cadence_owner ?? DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
           billingTiming: data.billing_timing,
           fallbackBillingTiming: existingPlan.billing_timing,
+          billingFrequency: (data as any).billing_frequency,
+          fallbackBillingFrequency: existingPlan.billing_frequency,
+          clientBillingCycle: await this.resolveOwnerClientBillingCycle(trx, context, data, existingPlan),
         });
         updateData.cadence_owner = recurringAuthoringPolicy.cadenceOwner;
         updateData.billing_timing = recurringAuthoringPolicy.billingTiming;
+        this.applyResolvedBillingFrequency(updateData, recurringAuthoringPolicy, existingPlan);
         
         // Handle plan type specific logic
         if (existingPlan.contract_line_type === 'Hourly') {
-          // Remove per-service fields for hourly plans
+          // hourly_rate stays per-service on Hourly lines, so it is not a contract_lines
+          // column to write here. minimum_billable_time and round_up_to_nearest moved onto
+          // the line (migration 20251104112815) and are read first by the charge
+          // computation, so the update must carry them through.
           delete updateData.hourly_rate;
-          delete updateData.minimum_billable_time;
-          delete updateData.round_up_to_nearest;
         }
         
         // prepaid_block is an overlay table, never a contract_lines column.
@@ -654,6 +685,8 @@ export class ContractLineService extends BaseService<IContractLine> {
           );
         }
         
+        await this.syncUpdatedLinePeriods(trx, context, id, existingPlan, updatedPlan);
+
         // Transform null to undefined for compatibility
         const [transformedPlan] = await attachPrepaidBlocks(trx, context.tenant, [normalizeContractLineCompatibility(updatedPlan)]);
         
@@ -661,6 +694,31 @@ export class ContractLineService extends BaseService<IContractLine> {
       });
     }
 
+
+  private async syncUpdatedLinePeriods(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    contractLineId: string,
+    before: IContractLine & { start_date?: unknown; end_date?: unknown },
+    after: IContractLine & { start_date?: unknown; end_date?: unknown },
+  ): Promise<void> {
+    // Match the line editor: pricing edits and confirmation of the ignored
+    // client-cadence frequency label leave the persisted ledger untouched.
+    const periodShapeChanged =
+      before.billing_timing !== after.billing_timing ||
+      resolveCadenceOwner(before.cadence_owner) !== resolveCadenceOwner(after.cadence_owner) ||
+      (before.billing_frequency !== after.billing_frequency && after.cadence_owner === 'contract') ||
+      normalizeContractLineDate(before.start_date) !== normalizeContractLineDate(after.start_date) ||
+      normalizeContractLineDate(before.end_date) !== normalizeContractLineDate(after.end_date);
+    if (periodShapeChanged) {
+      await syncRecurringServicePeriodsForContractLine(trx, {
+        tenant: context.tenant,
+        contractLineId,
+        sourceRunPrefix: 'api_contract_line_update',
+      });
+      await syncPrepaidBlockIssuancesForContractLine(trx, context.tenant, contractLineId);
+    }
+  }
 
   /**
    * Delete contract line with cascade checks.
@@ -793,6 +851,7 @@ export class ContractLineService extends BaseService<IContractLine> {
       const { knex } = await this.getKnex();
       
       return withTransaction(knex, async (trx) => {
+        await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), planId);
         // Validate plan exists
         const plan = await this.getExistingPlan(planId, context, trx);
         
@@ -935,6 +994,7 @@ export class ContractLineService extends BaseService<IContractLine> {
       const { knex } = await this.getKnex();
       
       return withTransaction(knex, async (trx) => {
+        await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), planId);
         // Get existing configuration
         const config = await tenantDb(trx, context.tenant).table('contract_line_service_configuration')
           .where('contract_line_id', planId)
@@ -1249,14 +1309,24 @@ export class ContractLineService extends BaseService<IContractLine> {
       );
 
       const lines: IContractLineMapping[] = [];
-      for (const line of (lineInputs ?? []) as Array<{ contract_line_id: string; custom_rate?: number }>) {
+      // `addContractLineSchema` accepts the caller's choice for a line whose
+      // frequency diverges from this client's cycle, so it has to reach the
+      // clone: without it a quarterly client-cadence template line on a monthly
+      // client was refused as "choice required" even when the request answered
+      // the question.
+      for (const line of (lineInputs ?? []) as Array<{
+        contract_line_id: string;
+        custom_rate?: number;
+        divergent_frequency_resolution?: DivergentFrequencyResolution;
+      }>) {
         lines.push(
           await this.addContractLineInTransaction(
             contract.contract_id,
             line.contract_line_id,
             line.custom_rate,
             context,
-            trx
+            trx,
+            line.divergent_frequency_resolution
           )
         );
       }
@@ -1351,9 +1421,26 @@ export class ContractLineService extends BaseService<IContractLine> {
       throw new NotFoundError('Contract not found');
     }
 
+    // Client-scope gate, as on the UI action: this update can take a renewal draft live, which
+    // re-owns the expiring term's prepaid blocks and re-materializes its service periods for the
+    // owning client. The subject comes from the verified `userId` (and API key) rather than from
+    // an attached user object, so a context that carries only ids is gated too instead of
+    // skipping the check.
+    if (current.owner_client_id) {
+      const clientScope = await createClientScopeContext(knex, context.tenant, subjectFromServiceContext(context));
+      if (!await clientScope.permits('client', current.owner_client_id)) {
+        throw new ForbiddenError('Cannot update contracts for this client');
+      }
+    }
+
     try {
       await updateContractHeaderWithEvents(knex, context.tenant, current, data as any, context.userId);
     } catch (error) {
+      // Taking a renewal draft live here completes the renewal; a refusal is about the
+      // draft's dates and the operator can fix it, so 422 rather than 500.
+      if (error instanceof RenewalActivationError) {
+        throw new UnprocessableEntityError(error.message);
+      }
       if (error instanceof ContractUpdateError) {
         // System-managed contracts are not editable at all (422); the remaining rules are
         // conflicts with the contract's current state (409).
@@ -1509,9 +1596,31 @@ export class ContractLineService extends BaseService<IContractLine> {
         );
       }
       if (is_active === true) {
+        // Client-scope gate, as on the UI "Set to Active": the completion below re-owns the
+        // expiring term's prepaid blocks and truncates its term for the owning client.
+        if (existing.client_id) {
+          const clientScope = await createClientScopeContext(trx, context.tenant, subjectFromServiceContext(context));
+          if (!await clientScope.permits('client', existing.client_id)) {
+            throw new ForbiddenError('Cannot change contract assignments for this client');
+          }
+        }
         result = await this.runAssignmentOperation(() =>
           activateClientContractAssignment(trx, context.tenant, clientContractId)
         );
+        // Same shared completion as the UI "Set to Active": a renewal draft going live
+        // re-owns its blocks, truncates the expiring term and closes the work item. A
+        // refusal is about the draft's dates, so it answers 422, not 500.
+        try {
+          await completeRenewalActivation(trx, context.tenant, {
+            activatedContractId: contractId,
+            actorUserId: context.userId ?? null,
+          });
+        } catch (error) {
+          if (error instanceof RenewalActivationError) {
+            throw new UnprocessableEntityError(error.message);
+          }
+          throw error;
+        }
       }
 
       await syncRecurringServicePeriodsForContract(trx, {
@@ -1519,6 +1628,9 @@ export class ContractLineService extends BaseService<IContractLine> {
         contractId,
         sourceRunPrefix: 'api_client_contract_assignment_update',
       });
+      // Completion cancels the source's superseded renewal. Schedule the successor's
+      // opening block in this transaction, just as UI assignment activation does.
+      await syncPrepaidBlockIssuancesForContract(trx, context.tenant, contractId);
       return result;
     });
 
@@ -1694,13 +1806,25 @@ export class ContractLineService extends BaseService<IContractLine> {
     contractId: string,
     contractLineId: string,
     customRate: number | undefined,
-    context: ServiceContext
+    context: ServiceContext,
+    divergentFrequencyResolution?: DivergentFrequencyResolution
   ): Promise<IContractLineMapping> {
     const { knex } = await this.getKnex();
 
-    return withTransaction(knex, async (trx) =>
-      this.addContractLineInTransaction(contractId, contractLineId, customRate, context, trx)
-    );
+    return withTransaction(knex, async (trx) => {
+      const line = await this.addContractLineInTransaction(
+        contractId, contractLineId, customRate, context, trx, divergentFrequencyResolution,
+      );
+      // Use the cloned live identity, not the source template line. The
+      // create-with-lines caller syncs its whole contract after all copies.
+      await syncRecurringServicePeriodsForContractLine(trx, {
+        tenant: context.tenant,
+        contractLineId: line.contract_line_id,
+        sourceRunPrefix: 'api_contract_line_attach',
+      });
+      await syncPrepaidBlockIssuancesForContractLine(trx, context.tenant, line.contract_line_id);
+      return line;
+    });
   }
 
   /**
@@ -1712,12 +1836,21 @@ export class ContractLineService extends BaseService<IContractLine> {
     contractLineId: string,
     customRate: number | undefined,
     context: ServiceContext,
-    trx: Knex.Transaction
+    trx: Knex.Transaction,
+    divergentFrequencyResolution?: DivergentFrequencyResolution
   ): Promise<IContractLineMapping> {
     await this.validateContractExists(contractId, context, trx);
+    await assertContractClientScope(trx, context.tenant, subjectFromServiceContext(context), contractId);
 
     try {
-      return await repositoryAddContractLine(trx, context.tenant, contractId, contractLineId, customRate);
+      return await repositoryAddContractLine(
+        trx,
+        context.tenant,
+        contractId,
+        contractLineId,
+        customRate,
+        divergentFrequencyResolution,
+      );
     } catch (error) {
       if (error instanceof ContractLineSourceNotFoundError) {
         throw new NotFoundError('Contract Line not found');
@@ -1859,6 +1992,40 @@ export class ContractLineService extends BaseService<IContractLine> {
         );
       }
 
+      // Renewed or replacement assignments must create a fresh line identity so
+      // historical recurring detail periods stay attached to the superseded line.
+      // The template link stays as provenance on the assignment/response, but
+      // recurring cadence fields are copied onto the live line and do not keep
+      // following future template edits.
+      // A template line authored "quarterly, 900.00" on the client schedule
+      // would bill 900.00 every CLIENT period here, because the engine derives a
+      // client-cadence line's service periods from `clients.billing_cycle` and
+      // never reads `billing_frequency`. The template line's own cadence owner
+      // decides: a contract-cadence line copies through at its authored
+      // frequency, a client-cadence one takes the client's cycle — and a
+      // divergent client-cadence copy needs the caller's explicit
+      // `divergent_frequency_resolution` (otherwise a 400 naming both options,
+      // raised before anything is written).
+      // Resolved BEFORE the duplicate-clone guard below, because the guard has
+      // to look for the cadence columns this clone will actually write: a
+      // divergent copy stores the client's cycle, so comparing the template's
+      // own frequency would match nothing and let a second identical clone in.
+      const copiedCadence = resolveCopiedClientCadenceFrequency({
+        sourceCadenceOwner: templateLine.cadence_owner,
+        sourceBillingFrequency: templateLine.billing_frequency,
+        clientBillingCycle: await getOwnerClientBillingCycleForContract(
+          trx,
+          context.tenant,
+          targetContractId,
+        ),
+        resolution: data.divergent_frequency_resolution,
+      });
+      // LEVERAGE: pattern recurring-storage-copy — copy sites each re-derive (billing_timing, cadence_owner) from the source row; a shared copy helper would remove the repeated per-site normalization
+      const templateRecurringStorage = normalizeRecurringStorageForLineType({
+        billing_timing: templateLine.billing_timing,
+        cadence_owner: copiedCadence.cadence_owner,
+      }, templateLine.contract_line_type);
+
       // The client contract owns the live cloned line. Reject only true duplicate
       // clones inside that target contract rather than colliding on the removed
       // client_contract_lines assignment rows.
@@ -1866,20 +2033,15 @@ export class ContractLineService extends BaseService<IContractLine> {
         data,
         templateLine,
         targetContractId,
+        {
+          billing_frequency: copiedCadence.billing_frequency ?? templateLine.billing_frequency,
+          billing_timing: templateRecurringStorage.billing_timing,
+          cadence_owner: templateRecurringStorage.cadence_owner,
+        },
         context,
         trx,
       );
 
-      // Renewed or replacement assignments must create a fresh line identity so
-      // historical recurring detail periods stay attached to the superseded line.
-      // The template link stays as provenance on the assignment/response, but
-      // recurring cadence fields are copied onto the live line and do not keep
-      // following future template edits.
-      // LEVERAGE: pattern recurring-storage-copy — copy sites each re-derive (billing_timing, cadence_owner) from the source row; a shared copy helper would remove the repeated per-site normalization
-      const templateRecurringStorage = normalizeRecurringStorageForLineType({
-        billing_timing: templateLine.billing_timing,
-        cadence_owner: templateLine.cadence_owner,
-      }, templateLine.contract_line_type);
       const newContractLineId = uuidv4();
       // The template's amounts in the TARGET contract's currency. The template
       // line's own custom_rate / overtime_rate columns are in the template's
@@ -1896,7 +2058,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         contract_id: targetContractId,
         contract_line_name: templateLine.contract_line_name,
         description: templateLine.description,
-        billing_frequency: templateLine.billing_frequency,
+        billing_frequency: copiedCadence.billing_frequency ?? templateLine.billing_frequency,
         contract_line_type: templateLine.contract_line_type,
         service_category: templateLine.service_category ?? data.service_category,
         billing_timing: templateRecurringStorage.billing_timing,
@@ -1911,6 +2073,10 @@ export class ContractLineService extends BaseService<IContractLine> {
         overtime_threshold: templateLine.overtime_threshold,
         enable_after_hours_rate: templateLine.enable_after_hours_rate,
         after_hours_multiplier: templateLine.after_hours_multiplier,
+        // Carried explicitly: the column defaults to 15, so omitting these
+        // would override a source line that says "no minimum" / "no rounding".
+        minimum_billable_time: templateLine.minimum_billable_time ?? null,
+        round_up_to_nearest: templateLine.round_up_to_nearest ?? null,
       }, context);
 
       const [newContractLine] = await tenantDb(trx, context.tenant).table('contract_lines')
@@ -1928,6 +2094,13 @@ export class ContractLineService extends BaseService<IContractLine> {
         effectiveDate: data.start_date,
         amounts: templateAmounts,
       });
+
+      await syncRecurringServicePeriodsForContractLine(trx, {
+        tenant: context.tenant,
+        contractLineId: newContractLineId,
+        sourceRunPrefix: 'api_contract_line_assign',
+      });
+      await syncPrepaidBlockIssuancesForContractLine(trx, context.tenant, newContractLineId);
 
       // Return response in legacy format for backwards compatibility
       const response = {
@@ -2036,14 +2209,32 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
+      await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), data.source_contract_line_id);
       // Get source plan
       const sourcePlan = await this.getExistingPlan(data.source_contract_line_id, context, trx);
       
+      // A copy authors its frequency again, so the copy rule applies: the source
+      // line's own cadence owner decides, and a client-cadence source whose
+      // frequency is not the client's cycle needs an explicit resolution
+      // (otherwise a 400 naming both options, raised before anything is written).
+      const copiedCadence = resolveCopiedClientCadenceFrequency({
+        sourceCadenceOwner: sourcePlan.cadence_owner,
+        sourceBillingFrequency: sourcePlan.billing_frequency,
+        clientBillingCycle: await getOwnerClientBillingCycleForContract(
+          trx,
+          context.tenant,
+          (sourcePlan as { contract_id?: string }).contract_id,
+        ),
+        resolution: data.divergent_frequency_resolution,
+      });
+
       // Create new plan
 // LEVERAGE: pattern recurring-storage-copy — copy sites each re-derive (billing_timing, cadence_owner) from the source row; a shared copy helper would remove the repeated per-site normalization
       const newPlanData = {
         ...sourcePlan,
         billing_timing: resolveEffectiveBillingTiming(sourcePlan.contract_line_type, sourcePlan.billing_timing),
+        cadence_owner: copiedCadence.cadence_owner,
+        billing_frequency: copiedCadence.billing_frequency ?? sourcePlan.billing_frequency,
         contract_line_id: uuidv4(),
         contract_line_name: data.new_contract_line_name,
         is_custom: true,
@@ -2067,6 +2258,15 @@ export class ContractLineService extends BaseService<IContractLine> {
       if (data.copy_configurations) {
         await this.copyPlanConfigurations(data.source_contract_line_id, newPlan.contract_line_id, context, trx);
       }
+
+      // The copy retains the source contract and active state. Persist its own
+      // invoice schedule before committing that live identity.
+      await syncRecurringServicePeriodsForContractLine(trx, {
+        tenant: context.tenant,
+        contractLineId: newPlan.contract_line_id,
+        sourceRunPrefix: 'api_contract_line_copy',
+      });
+      await syncPrepaidBlockIssuancesForContractLine(trx, context.tenant, newPlan.contract_line_id);
       
       return addHateoasLinks(newPlan, this.generatePlanLinks(newPlan.contract_line_id, context)) as ContractLineResponse;
     });
@@ -2271,13 +2471,14 @@ export class ContractLineService extends BaseService<IContractLine> {
         for (const planData of data.plans) {
           // Validate each plan
           await this.validatePlanCreation(planData, context, trx);
-          
-          // Create plan
+
+          // Create plan. Like the single create, these lines belong to no
+          // contract, so no owning client's billing cycle applies yet.
           const auditedData = await this.addCreateAuditFields(trx, {
             contract_line_id: uuidv4(),
             ...planData
           }, context);
-          
+
           const [plan] = await tenantDb(trx, context.tenant).table('contract_lines').insert(await this.filterAuditFields(trx, auditedData)).returning('*');
           results.push(addHateoasLinks(plan, this.generatePlanLinks(plan.contract_line_id, context)) as ContractLineResponse);
         }
@@ -2583,6 +2784,46 @@ export class ContractLineService extends BaseService<IContractLine> {
     }
   }
 
+  /**
+   * `clients.billing_cycle` of the client owning the line's contract, read only
+   * when the request actually touches cadence or frequency (otherwise there is
+   * no rule to apply and no reason to pay for the join).
+   */
+  private async resolveOwnerClientBillingCycle(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    data: Record<string, unknown>,
+    existingPlan: IContractLine,
+  ): Promise<string | null> {
+    if (!('cadence_owner' in data) && !('billing_frequency' in data)) return null;
+    const contractId = (data.contract_id as string | undefined) ?? (existingPlan as { contract_id?: string }).contract_id;
+    if (contractId) {
+      await assertContractClientScope(trx, context.tenant, subjectFromServiceContext(context), contractId);
+    }
+    return getOwnerClientBillingCycleForContract(
+      trx,
+      context.tenant,
+      contractId,
+    );
+  }
+
+  /**
+   * Writes the resolved frequency only when it actually differs from what is
+   * stored: a PATCH that repeats the stored frequency of a legacy mismatched
+   * line must leave that column byte-identical.
+   */
+  private applyResolvedBillingFrequency(
+    updateData: Record<string, unknown>,
+    policy: RecurringAuthoringPolicy,
+    existingPlan: IContractLine,
+  ): void {
+    if (policy.billingFrequency !== null && policy.billingFrequency !== existingPlan.billing_frequency) {
+      updateData.billing_frequency = policy.billingFrequency;
+    } else {
+      delete updateData.billing_frequency;
+    }
+  }
+
   private async getExistingPlan(
     planId: string,
     context: ServiceContext,
@@ -2738,31 +2979,40 @@ export class ContractLineService extends BaseService<IContractLine> {
     }
   }
 
+  /**
+   * A duplicate clone is one whose stored row would be indistinguishable from a
+   * live line already in the target contract, so the comparison has to use the
+   * cadence columns the clone WILL write (`clonedCadence`) rather than the
+   * template's own: a divergent client-cadence copy stores the client's cycle,
+   * and comparing the template's authored frequency would match nothing and let
+   * the same clone in twice.
+   */
   private async validateNoOverlappingAssignments(
     data: CreateClientContractLineData,
     templateLine: IContractLine,
     targetContractId: string,
+    clonedCadence: {
+      billing_frequency: string | null;
+      billing_timing: 'arrears' | 'advance' | null;
+      cadence_owner: 'client' | 'contract' | null;
+    },
     context: ServiceContext,
     trx: Knex.Transaction
   ): Promise<void> {
-    const templateRecurringStorage = normalizeRecurringStorageForLineType({
-      billing_timing: templateLine.billing_timing,
-      cadence_owner: templateLine.cadence_owner,
-    }, templateLine.contract_line_type);
     const clonedCustomRate = data.custom_rate ?? templateLine.custom_rate ?? null;
     const overlapping = await tenantDb(trx, context.tenant).table('contract_lines')
       .where('contract_id', targetContractId)
       .where('is_active', true)
       .where('contract_line_name', templateLine.contract_line_name)
       .where('description', templateLine.description ?? null)
-      .where('billing_frequency', templateLine.billing_frequency)
+      .where('billing_frequency', clonedCadence.billing_frequency)
       .where('contract_line_type', templateLine.contract_line_type)
       .where('service_category', templateLine.service_category ?? data.service_category ?? null)
-      .where('billing_timing', templateRecurringStorage.billing_timing)
-      .where('cadence_owner', templateRecurringStorage.cadence_owner)
+      .where('billing_timing', clonedCadence.billing_timing)
+      .where('cadence_owner', clonedCadence.cadence_owner)
       .where('custom_rate', clonedCustomRate)
       .first();
-    
+
     if (overlapping) {
       throw new ConflictError('Client contract already has an active cloned line matching this template assignment');
     }
@@ -2877,6 +3127,17 @@ export class ContractLineService extends BaseService<IContractLine> {
     context: ServiceContext,
     trx: Knex.Transaction
   ): Promise<void> {
+    const prepaid = await tenantDb(trx, context.tenant).table('contract_line_prepaid_blocks')
+      .where({ contract_line_id: sourcePlanId }).first();
+    if (prepaid) {
+      // Copy configuration, never the source's issued or consumed blocks.
+      const { created_at, updated_at, ...configuration } = prepaid;
+      await tenantDb(trx, context.tenant).table('contract_line_prepaid_blocks').insert({
+        ...configuration,
+        contract_line_id: targetPlanId,
+      });
+    }
+
     // Copy fixed plan configuration if exists
     const fixedConfigModel = new ContractLineFixedConfig(trx, context.tenant);
     const fixedConfig = await fixedConfigModel.getByPlanId(sourcePlanId);

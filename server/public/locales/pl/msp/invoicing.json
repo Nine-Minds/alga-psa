@@ -455,6 +455,7 @@
       "FIXED_LINE_RATE_UNRESOLVED": "Pozycja umowy ze stałą opłatą {{lines}} nie ma stawki. Ustaw stawkę dla pozycji umowy (lub cenę jej usług w walucie umowy) i spróbuj ponownie.",
       "FIXED_LINE_NO_SERVICES": "Pozycja o stałej opłacie {{lines}} ma stawkę, ale brak usługi, na której można ją rozliczyć. Dodaj usługę do pozycji umowy i spróbuj ponownie.",
       "SOURCE_ALREADY_BILLED": "Niektóre wybrane pozycje nie są już rozliczalne (już rozliczone, niezatwierdzone lub usunięte). Odśwież i spróbuj ponownie.",
+      "SOURCE_CHANGED": "Produkt lub usługa o stałej opłacie zostały zmienione lub już zafakturowane. Odśwież pozycje i spróbuj ponownie.",
       "SOURCE_NOT_ELIGIBLE": "Wybrana pozycja nie należy do tego zgłoszenia lub nie jest już kwalifikowalna. Odśwież i spróbuj ponownie.",
       "SOURCE_CURRENCY_MISMATCH": "Niektóre wybrane produkty są wycenione w innej walucie niż waluta fakturowania tego klienta, więc nie można ich dodać. Rozlicz je osobno w ich własnej walucie.",
       "SERVICE_REQUIRED": "Przypisz usługę do tej pozycji przed zapisaniem.",
@@ -520,6 +521,11 @@
     }
   },
   "quickInvoice": {
+    "fixedFeeServices": "Usługi",
+    "excludedFixedFees_one": "Wykluczono {{count}} pozycję usługi ze stałą opłatą, ponieważ jej waluta różni się od waluty faktury.",
+    "excludedFixedFees_few": "Wykluczono {{count}} pozycje usług ze stałą opłatą, ponieważ ich waluta różni się od waluty faktury.",
+    "excludedFixedFees_many": "Wykluczono {{count}} pozycji usług ze stałą opłatą, ponieważ ich waluta różni się od waluty faktury.",
+    "excludedFixedFees_other": "Wykluczono {{count}} pozycji usług ze stałą opłatą, ponieważ ich waluta różni się od waluty faktury.",
     "currencyExcluded": "Wykluczono {{count}} produkt(y), ponieważ ich waluta różni się od {{currency}}.",
     "action": "Szybka faktura",
     "title": "Szybka faktura dla tego zgłoszenia",
@@ -962,6 +968,23 @@
       "refusedCancelled": "Unieważnione lub anulowane faktury nie są synchronizowane z {{provider}}.",
       "cycleFailed": "Synchronizacja z {{provider}} nie powiodła się: {{reason}} Faktura nie została wysłana; pozostaje w kolejce i zostanie ponowiona przy następnej synchronizacji.",
       "cycleFailedNoReason": "Synchronizacja z {{provider}} nie powiodła się. Faktura nie została wysłana; pozostaje w kolejce i zostanie ponowiona przy następnej synchronizacji."
+    },
+    "paymentLink": {
+      "copy": "Kopiuj link do płatności",
+      "copied": "Skopiowano link do płatności",
+      "manualCopy": "Przeglądarka zablokowała kopiowanie. Skopiuj link do płatności stąd:",
+      "reasons": {
+        "invoice-not-found": "Nie znaleziono tej faktury.",
+        "invoice-voided": "Ta faktura została anulowana, więc nie ma linku do płatności.",
+        "invoice-paid": "Ta faktura jest już opłacona, więc nie ma linku do płatności.",
+        "invoice-not-finalized": "Ta faktura nie została jeszcze sfinalizowana, więc nie ma linku do płatności.",
+        "credit-note": "Nota kredytowa nie ma nic do zapłaty, więc nie ma linku do płatności.",
+        "nothing-due": "Ta faktura nie ma salda do zapłaty, więc nie ma linku do płatności.",
+        "offline-payment-method": "Ta faktura jest rozliczana metodą, której nie płaci się online, więc nie ma linku do płatności.",
+        "online-payments-off": "Płatności online nie są włączone dla tego konta, więc nie ma linku do płatności.",
+        "no-public-origin": "Dla portalu klienta nie skonfigurowano publicznego adresu internetowego, więc nie można utworzyć linku do płatności.",
+        "link-unavailable": "Nie udało się teraz utworzyć linku do płatności. Spróbuj ponownie."
+      }
     }
   },
   "templateEditor": {
@@ -1242,7 +1265,9 @@
       "loadRecipients": "Nie udało się załadować informacji o odbiorcy",
       "sendFailed": "Nie udało się wysłać e-maili",
       "scheduleFailed": "Nie udało się zaplanować wiadomości e-mail z fakturą"
-    }
+    },
+    "invoiceCancelledRefusal": "Ta faktura została anulowana, więc nie można jej wysłać e-mailem.",
+    "paidReceiptNotice": "Ta faktura jest opłacona – e-mail zostanie wysłany jako potwierdzenie zapłaty."
   },
   "generateTab": {
     "fields": {
@@ -1460,7 +1485,9 @@
           "quote-totals": "Sumy oferty",
           "invoice": "Faktura",
           "customer": "Klient",
-          "tenant": "Organizacja"
+          "tenant": "Organizacja",
+          "work-tag": "Etykieta robocza",
+          "asset": "Zasób"
         }
       },
       "noFieldsMatch": "Brak pasujących pól.",
@@ -1519,6 +1546,11 @@
       "insertDataField": "+ Wstaw pole danych…",
       "searchDataFields": "Szukaj pól danych…",
       "dataFields": "Pola danych",
+      "bindingPathHint": "Wpisz ścieżkę powiązania, jeśli potrzebnego pola nie ma na liście.",
+      "useFieldPicker": "Użyj selektora pól",
+      "currentField": "Bieżące",
+      "unbound": "Niepowiązane",
+      "useCustomPath": "Użyj ścieżki niestandardowej",
       "box": {
         "top": "Góra",
         "right": "Prawo",
@@ -2386,6 +2418,98 @@
       "tenantClient_address": {
         "label": "Adres organizacji",
         "description": "Adres Twojej firmy."
+      },
+      "label_recordUrl": {
+        "label": "Link do rekordu",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "label_identifier": {
+        "label": "Identyfikator",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "label_code128Value": {
+        "label": "Wartość kodu kreskowego",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "label_title": {
+        "label": "Tytuł",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "label_clientName": {
+        "label": "Nazwa klienta",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "label_detail": {
+        "label": "Szczegóły / powód",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "label_secondaryIdentifier": {
+        "label": "Identyfikator dodatkowy",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "label_serialSuffix": {
+        "label": "Końcówka numeru seryjnego",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "label_assetSerialNumber": {
+        "label": "Pełny numer seryjny zasobu",
+        "description": "Pełny numer seryjny wybranego zasobu, dostępny tylko na kartach pracy klienta w orientacji pionowej o szerokości co najmniej 210 mm."
+      },
+      "label_ticketDescription": {
+        "label": "Opis zgłoszenia",
+        "description": "Opis zgłoszenia jako zwykły tekst, dostępny tylko na kartach pracy klienta w orientacji pionowej o szerokości co najmniej 210 mm."
+      },
+      "label_contactName": {
+        "label": "Nazwa kontaktu",
+        "description": "Nazwa kontaktu przypisanego do zgłoszenia."
+      },
+      "label_contactPhone": {
+        "label": "Telefon kontaktu",
+        "description": "Główny numer telefonu kontaktu przypisanego do zgłoszenia."
+      },
+      "label_contactEmail": {
+        "label": "E-mail kontaktu",
+        "description": "Adres e-mail kontaktu przypisanego do zgłoszenia."
+      },
+      "label_custodyLocation": {
+        "label": "Miejsce przechowywania",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "label_nextAction": {
+        "label": "Następne działanie",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "linkedAsset_name": {
+        "label": "Nazwa zasobu",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "linkedAsset_manufacturer": {
+        "label": "Producent zasobu",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "linkedAsset_model": {
+        "label": "Model zasobu",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "linkedAsset_osLine": {
+        "label": "System operacyjny zasobu",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "linkedAsset_cpuLine": {
+        "label": "Procesor zasobu",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "linkedAsset_ramLine": {
+        "label": "RAM zasobu",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "linkedAsset_storageLine": {
+        "label": "Dysk zasobu",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "tenant_brandText": {
+        "label": "Nazwa firmy bez logo",
+        "description": "Ścieżka danych: {{path}}"
       }
     },
     "canvas": {
@@ -2900,6 +3024,8 @@
         "labelClass": "Klasa etykiety",
         "labelFields": "Pola wyświetlane na etykiecie",
         "labelFieldsHint": "Link do rekordu (kod QR) i identyfikator są zawsze wyświetlane.",
+        "worksheetPageHint": "Etykieta robocza zgłoszenia z pionową stroną o szerokości co najmniej 210 mm (A4, Letter, Legal lub odpowiedni papier niestandardowy) jest drukowana jako pełnostronicowa karta pracy klienta z pełnym numerem seryjnym zasobu i opisem zgłoszenia. Mniejsze strony drukują się jako etykiety.",
+        "worksheetFieldsHint": "Ukrycie końcówki numeru seryjnego ukrywa też pełny numer; ukrycie szczegółów ukrywa też opis zgłoszenia.",
         "notSaved": "Jeszcze nie zapisano",
         "savedAt": "Zapisano {{time}}",
         "version": "Wersja"
@@ -2940,6 +3066,34 @@
       "workTag": "Etykieta robocza / Etykieta",
       "stagingManifest": "Lista pakowa",
       "rmaReturnSlip": "Dokument zwrotu RMA"
+    },
+    "labelClasses": {
+      "ticket-work-tag": "Etykieta robocza zgłoszenia",
+      "asset-identity": "Etykieta zasobu",
+      "stock-unit-identity": "Etykieta jednostki magazynowej",
+      "staging-container": "Etykieta pojemnika kompletacyjnego",
+      "rma-work-tag": "Etykieta RMA",
+      "product-identity": "Etykieta produktu"
+    },
+    "labelFields": {
+      "clientName": "Nazwa klienta",
+      "title": "Tytuł",
+      "detail": "Szczegóły / powód",
+      "secondaryIdentifier": "Identyfikator dodatkowy",
+      "serialSuffix": "Końcówka numeru seryjnego",
+      "assetSerialNumber": "Pełny numer seryjny zasobu",
+      "ticketDescription": "Opis zgłoszenia",
+      "custodyLocation": "Miejsce przechowywania",
+      "nextAction": "Następne działanie",
+      "tenantLogo": "Logo firmy",
+      "tenantName": "Nazwa firmy",
+      "productPrice": "Cena",
+      "productStorageLocation": "Lokalizacja magazynowa",
+      "productForLine": "Dla (klient / zamówienie)",
+      "productManufacturerBarcode": "Kod kreskowy producenta",
+      "productVendor": "Dostawca",
+      "productCategory": "Kategoria produktu",
+      "productUnitOfMeasure": "Jednostka miary"
     }
   },
   "errors": {
@@ -3123,5 +3277,9 @@
     "toasts": {
       "reversed": "Płatność wycofana"
     }
+  },
+  "draftInvoicePayments": {
+    "amountPaid": "Dla tej faktury zarejestrowano płatności na kwotę {{amount}}.",
+    "overpaidWarning": "Suma wersji roboczej jest niższa niż kwota już zapłacona ({{paid}}). Sfinalizowanie spowoduje nadpłatę tej faktury."
   }
 }

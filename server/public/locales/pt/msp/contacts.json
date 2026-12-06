@@ -381,7 +381,7 @@
     },
     "portalAdmin": {
       "label": "Administrador do Portal",
-      "helper": "Quando ativado, o usuário será criado com a função de administrador do cliente. Quando desativados, eles receberão a função de usuário cliente."
+      "helper": "Os convites usam a função administrador do cliente quando esta opção está ativada e usuário do cliente quando está desativada. O registro e o aprovisionamento usam a função atribuída."
     },
     "roles": {
       "label": "Funções do portal",
@@ -500,7 +500,8 @@
       "role": "Papel",
       "rolePlaceholder": "por exemplo, gerente, desenvolvedor, etc.",
       "notes": "Notas",
-      "notesPlaceholder": "Adicione quaisquer notas adicionais sobre o contato..."
+      "notesPlaceholder": "Adicione quaisquer notas adicionais sobre o contato...",
+      "client": "Cliente *"
     },
     "status": {
       "label": "Status",
@@ -538,7 +539,13 @@
       "validationPrefix": "Corrija o seguinte:",
       "emailExistsPrefix": "O e-mail já existe:",
       "invalidReferencePrefix": "Referência inválida:",
-      "systemPrefix": "Erro do sistema:"
+      "systemPrefix": "Erro do sistema:",
+      "clientRequired": "O cliente é obrigatório"
+    },
+    "duplicate": {
+      "message": "Já existe um contato com este endereço de e-mail.",
+      "existing": "Contato existente: {{name}}",
+      "useExisting": "Usar contato existente"
     }
   },
   "contactDetailsEdit": {
@@ -929,7 +936,8 @@
       "cancel": "Cancelar",
       "empty": "Nenhuma nota ainda",
       "add": "Adicionar notas"
-    }
+    },
+    "submitServiceRequest": "Enviar solicitação de serviço"
   },
   "errors": {
     "contact": {
@@ -999,6 +1007,7 @@
       "portalAdminUpdateFailed": "Não foi possível atualizar o status de administrador do portal. Atualize a página e tente novamente.",
       "userLoadFailed": "Falha ao obter usuário",
       "sharedMailboxAdmin": "Contatos de caixas de correio compartilhadas não podem ser administradores de clientes.",
+      "portalAdminRoleManaged": "Este contato tem um usuário do portal, portanto o acesso de administrador do portal é controlado pela função desse usuário.",
       "createFailed": "Ocorreu um erro inesperado ao criar o contato",
       "importDuplicateEmail": "Já existe um contato com este email: {{value}}",
       "importDuplicateName": "Já existe um contato com este nome: {{value}}",
@@ -1014,7 +1023,8 @@
       "field": "campo",
       "locationClientMismatch": "Essa localização pertence a outro cliente.",
       "importLocationUnknown": "Não é possível importar {{name}}: a localização \"{{location}}\" não existe para esse cliente",
-      "importLocationNoClient": "Não é possível importar {{name}}: as localizações exigem um cliente na mesma linha"
+      "importLocationNoClient": "Não é possível importar {{name}}: as localizações exigem um cliente na mesma linha",
+      "emailInUse": "Este endereço de e-mail já está em uso."
     }
   },
   "portal": {

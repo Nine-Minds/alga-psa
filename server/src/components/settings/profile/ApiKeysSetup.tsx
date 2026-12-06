@@ -2,13 +2,14 @@
 
 // Auth-owned API key management UI.
 
-import { useState, useEffect, useMemo, useCallback, memo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -26,7 +27,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { Search, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 
 export interface ApiKey {
   api_key_id: string;
@@ -36,30 +37,6 @@ export interface ApiKey {
   expires_at: Date | null;
   active: boolean;
 }
-
-const SearchInput = memo(({
-  value,
-  onChange,
-  placeholder,
-}: {
-  value: string;
-  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  placeholder: string;
-}) => (
-  <div className="relative p-0.5">
-    <Input
-      id="search-api-keys"
-      type="text"
-      placeholder={placeholder}
-      className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md pl-10 pr-4 py-2 w-64 outline-none bg-white"
-      value={value}
-      onChange={onChange}
-      preserveCursor={true}
-    />
-    <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-  </div>
-));
-SearchInput.displayName = 'SearchInput';
 
 export default function ApiKeysSetup() {
   const { t } = useTranslation('msp/profile');
@@ -300,6 +277,9 @@ export default function ApiKeysSetup() {
         <h2 className="text-2xl font-semibold mb-4">{t('security.apiKeys.list.title', 'Your API Keys')}</h2>
         <div className="flex items-center mb-4 gap-4 flex-wrap">
           <SearchInput
+            id="search-api-keys"
+            className="w-64 h-9 text-sm"
+            onClear={() => setSearchInput('')}
             value={searchInput}
             onChange={handleSearchInputChange}
             placeholder={t('security.apiKeys.list.searchPlaceholder', 'Search by description')}

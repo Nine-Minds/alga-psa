@@ -1,5 +1,6 @@
 'use server';
 
+import { sameCategoryOrStandardCopy } from '@alga-psa/shared/lib/ticketQuery/ticketQuerySchema';
 import { randomUUID } from 'crypto';
 import { canReadKnowledgeBase } from '@alga-psa/auth/lib/knowledgeBasePermissions';
 import { withAuth, hasPermission } from '@alga-psa/auth';
@@ -24,6 +25,7 @@ import {
   publishKbArticleCreated,
   syncKbArticleClientVisibility,
 } from '@alga-psa/shared/models/kbArticleModel';
+import { standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import type {
   ArticleAudience,
   ArticleStatus,
@@ -80,6 +82,8 @@ export interface IArticleFilters {
 export interface IKBArticleCategory {
   id: string;
   name: string;
+  /** Other board copies represented by this option; stored article ids stay unchanged. */
+  aliasIds?: string[];
 }
 
 function tenantScopedTable(
@@ -665,15 +669,37 @@ export const getKnowledgeBaseCategories = withAuth(
 
     const rows = await categoriesQuery
       .select(
-        'c.category_id as id',
+        'c.category_id as category_id',
+        'c.board_id as board_id',
+        'c.parent_category as parent_category',
+        'c.standard_category_id as standard_category_id',
         'c.category_name as name',
         'p.category_name as parentName'
       )
       .orderBy('c.category_name', 'asc');
 
-    return rows.map((row: { id: string; name: string; parentName?: string | null }) => ({
-      id: row.id,
+    // R9: every ITIL board owns its own copy of each standard category, so this tenant-wide list
+    // would otherwise offer "Hardware" once per ITIL board. One entry stands for all the copies.
+    const grouped = standardCategoryFilterOptions(
+      rows as Array<{
+        category_id: string;
+        board_id: string | null;
+        parent_category: string | null;
+        standard_category_id: string | null;
+        name: string;
+        parentName?: string | null;
+      }>
+    );
+    const aliasIdsByCategory = new Map<string, string[]>();
+    for (const [alias, representative] of Object.entries(grouped.aliases)) {
+      const aliases = aliasIdsByCategory.get(representative) ?? [];
+      aliases.push(alias);
+      aliasIdsByCategory.set(representative, aliases);
+    }
+    return grouped.categories.map((row) => ({
+      id: row.category_id,
       name: row.parentName ? `${row.parentName} / ${row.name}` : row.name,
+      aliasIds: aliasIdsByCategory.get(row.category_id) ?? [],
     }));
   }
 );
@@ -720,7 +746,8 @@ export const getArticles = withAuth(
     }
 
     if (filters.categoryId) {
-      query = query.andWhere('ka.category_id', filters.categoryId);
+      const category = sameCategoryOrStandardCopy('ka', 'category_id', [filters.categoryId], tenant);
+      query = query.andWhereRaw(category.sql, category.bindings);
     }
 
     if (filters.search) {
@@ -868,7 +895,8 @@ export const getArticlesWithTags = withAuth(
       query = query.andWhere('ka.article_type', filters.articleType);
     }
     if (filters.categoryId) {
-      query = query.andWhere('ka.category_id', filters.categoryId);
+      const category = sameCategoryOrStandardCopy('ka', 'category_id', [filters.categoryId], tenant);
+      query = query.andWhereRaw(category.sql, category.bindings);
     }
     if (filters.search) {
       query = query.andWhere(function () {

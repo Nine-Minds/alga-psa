@@ -455,6 +455,9 @@
       "title": "Service Requests",
       "formBuilder": {
         "title": "Form builder"
+      },
+      "submit": {
+        "title": "Submit Service Request"
       }
     },
     "settings": {
@@ -610,9 +613,9 @@
       "defaultTitle": "Dashboard | AlgaPSA"
     },
     "coManaged": {
-      "title": "Co-Managed IT",
+      "title": "Co-managed IT",
       "archive": {
-        "title": "Co-Managed Archive"
+        "title": "Co-managed archive"
       }
     },
     "coManagement": {
@@ -638,7 +641,7 @@
         "title": "End Co-Managed IT"
       },
       "sla": {
-        "title": "Co-Managed SLA Priorities"
+        "title": "SLA priority mappings"
       },
       "export": {
         "title": "Export Workspace"

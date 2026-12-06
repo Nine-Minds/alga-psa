@@ -12,6 +12,7 @@ import { findPendingInvitation } from '@alga-psa/licensing';
 import { checkInternalUserLicenseLimit, countPendingInvitationSeats, isInternalUserLicenseLimitRejected, lockInternalUserSeats } from '../../lib/internalUserLicenseGuard';
 import { assertCoManagedSeatAdmission, CoManagedAdmissionError } from '@alga-psa/licensing';
 import { isCoManagedInvitationServed, seatAssignmentOfInvitation, seatInvitationAcceptance } from '../../lib/coManagedInvitationCapability';
+import { resolveUserInvitationValidityDays } from '../../lib/userInvitationValidity';
 
 export type UserInvitationErrorCode =
   | 'PERMISSION_DENIED_INVITE'
@@ -162,6 +163,14 @@ export const sendUserInvitation = withAuth(async (
       return { success: false, error: 'Base URL is not configured for team invitations', errorCode: 'BASE_URL_NOT_CONFIGURED' };
     }
 
+    // How long this invitation lasts (Settings -> Users), read before the
+    // transaction opens so the stored expiry and the period the email states
+    // come from the same number. One resolver supplies the default and the
+    // allowed range for the whole product.
+    const tenantSettingsRow = await tenantDb(knex, tenant).table('tenant_settings').first('settings') as
+      { settings?: unknown } | undefined;
+    const validityDays = resolveUserInvitationValidityDays(tenantSettingsRow?.settings);
+
     // Same seat-limit enforcement addUser applies to a direct password-based
     // creation — an accepted invitation creates an internal user account just
     // the same, so it must be held to the same limit. Re-checked again at
@@ -210,7 +219,8 @@ export const sendUserInvitation = withAuth(async (
 
       const invitationResult = await UserInvitationService.createInvitationWithTransaction(
         { email: normalizedEmail, firstName: params.firstName, lastName: params.lastName, roleId: params.roleId },
-        trx
+        trx,
+        validityDays
       );
       if (!invitationResult.success) {
         throw new UserInvitationError(
@@ -254,7 +264,7 @@ export const sendUserInvitation = withAuth(async (
         roleName: role.role_name,
         invitedByName,
         inviteLink,
-        expirationTime: '24 hours',
+        validityDays,
         tenant
       });
     } catch (error) {

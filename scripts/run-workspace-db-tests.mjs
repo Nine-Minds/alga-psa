@@ -36,7 +36,10 @@ const env = {
   TEST_DB_NAME: databaseName,
   DB_NAME_SERVER: databaseName,
   // App-credential opt-in suites share one connection contract under their own prefix.
-  ...Object.fromEntries(['ACCOUNTING_SYNC', 'OUTBOUND_DIAG', 'INVOICE_LIFECYCLE', 'CONTRACT_LINE_SAVE'].flatMap((prefix) => [
+  ...Object.fromEntries([
+    'ACCOUNTING_SYNC', 'OUTBOUND_DIAG', 'INVOICE_LIFECYCLE', 'CONTRACT_LINE_SAVE',
+    'BILLING_FREQUENCY_CADENCE',
+  ].flatMap((prefix) => [
     [`${prefix}_DB_TESTS`, '1'],
     [`${prefix}_DB_HOST`, process.env.DB_HOST || '127.0.0.1'],
     [`${prefix}_DB_PORT`, process.env.DB_PORT || '5432'],

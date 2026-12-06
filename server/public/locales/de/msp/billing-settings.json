@@ -949,7 +949,8 @@
       "edit": "Bearbeiten",
       "restore": "Wiederherstellen",
       "archive": "Archiv",
-      "delete": "Löschen"
+      "delete": "Löschen",
+      "printLabel": "Etikett drucken"
     },
     "bulk": {
       "selectedCount": "{{count}} ausgewählt",
@@ -958,7 +959,8 @@
       "actions": {
         "archive": "Archivieren",
         "restore": "Wiederherstellen",
-        "delete": "Löschen"
+        "delete": "Löschen",
+        "printLabels": "Etiketten drucken"
       },
       "deleteDialog": {
         "title": "Produkte dauerhaft löschen",
@@ -1194,6 +1196,11 @@
         "kit": "Set",
         "createsAsset": "Erstellt Asset bei Lieferung",
         "defaultAssetType": "Standard-Asset-Typ",
+        "defaultAssetOwnership": "Standard-Asset-Eigentümer",
+        "assetOwnershipClient": "Im Besitz des Kunden",
+        "assetOwnershipMsp": "Im Besitz des MSP",
+        "specDefaults": "Standard-Spezifikationen für gelieferte Assets",
+        "specDefaultsHint": "Wird angewendet, wenn eine gelieferte serialisierte Einheit automatisch ihr Asset erstellt.",
         "reorderPoint": "Meldebestand",
         "reorderQuantity": "Nachbestellmenge",
         "kitPricingMode": "Set-Preismodus",

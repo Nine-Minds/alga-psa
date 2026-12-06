@@ -428,7 +428,7 @@
       "spareSeatTerms": "Utilize agora um lugar pago disponível. O total de lugares do grupo mantém-se.",
       "confirmSpareSeat": "Confirmar a utilização de um lugar pago",
       "keepSeat": "Manter este lugar",
-      "refresh": "Atualizar o estado do teste",
+      "refresh": "Atualizar status",
       "returnToTrial": "Voltar ao teste do lugar do cliente",
       "notice": {
         "invitationSaved": "Convite guardado. Tente enviá-lo novamente abaixo.",
@@ -438,7 +438,7 @@
       },
       "error": {
         "boardChoicesFailed": "Não foi possível carregar os quadros disponíveis.",
-        "actionFailed": "Não foi possível concluir esta ação. Atualize o estado do teste e tente novamente.",
+        "actionFailed": "Não foi possível concluir esta ação. Atualize o status e tente novamente.",
         "paymentFailed": "Não foi possível concluir o pagamento. Verifique o estado do teste."
       }
     },
@@ -464,7 +464,7 @@
         "contactHasSeat": "Este contato já ocupa uma vaga ou tem um convite pendente.",
         "emailInUse": "Este e-mail já pertence a uma conta de usuário. Use outro endereço.",
         "emailInvited": "Este e-mail já tem um convite pendente.",
-        "seatLimit": "Todos os lugares estão em uso. Adicione lugares ou retire um convite primeiro.",
+        "seatLimit": "Todos os lugares estão em uso e o seu pool não tem nenhum livre. Compre primeiro mais lugares de cogestão ou retire um convite.",
         "poolLimit": "O conjunto não tem tantos lugares disponíveis.",
         "allocationConflict": "Os lugares mudaram durante a edição. Atualize e tente novamente.",
         "board": "Um quadro selecionado já não está disponível. Atualize e escolha novamente.",
@@ -474,7 +474,8 @@
         "arrangementGone": "Este acordo de lugares já não está ativo. Atualize para ver o estado.",
         "generic": "Não funcionou. Atualize e tente novamente.",
         "load": "Não foi possível carregar as opções. Atualize e tente novamente.",
-        "submit": "A solicitação pode não ter sido concluída. Tente novamente; ela não será aplicada duas vezes."
+        "submit": "A solicitação pode não ter sido concluída. Tente novamente; ela não será aplicada duas vezes.",
+        "assignmentGone": "Este técnico já não tem um lugar. Atualize para ver a lista atual."
       },
       "purchase": {
         "checking": "A verificar o conjunto…",
@@ -525,7 +526,14 @@
         "invite": "Convidar técnico",
         "withdrawTitle": "Retirar convite",
         "withdrawMessage": "Retirar o convite de {{email}}? O lugar volta para este acordo.",
-        "withdrawn": "Convite retirado."
+        "withdrawn": "Convite retirado.",
+        "revoke": "Revogar lugar",
+        "revokeTitle": "Revogar lugar",
+        "revokeMessage": "Revogar o lugar de {{email}}? A sessão é encerrada, a conta é desativada e o lugar volta para este acordo.",
+        "revoked": "Lugar revogado.",
+        "drawsFromPool": "Todos os {{count}} lugares deste cliente estão em uso. Ao convidar, este cliente recebe um dos {{available}} lugares livres do seu pool.",
+        "trialFull": "A avaliação cobre um técnico. Converta-a num lugar pago para convidar mais.",
+        "poolFull": "Todos os lugares estão em uso e o seu pool não tem nenhum livre. Compre mais lugares de cogestão para convidar outro técnico."
       },
       "panel": {
         "title": "Acordo de lugares",
@@ -577,20 +585,15 @@
         "ended": "Encerrado"
       }
     },
-    "portableExport": {
+    "ampExport": {
       "title": "Exportar espaço de trabalho",
-      "description": "Baixe um arquivo portátil e criptografado com os registros e arquivos do seu espaço de trabalho.",
-      "recovery": "Guarde a frase secreta de recuperação em um local seguro. Sem ela, o arquivo não pode ser aberto.",
-      "connections": "O arquivo contém os registros do seu espaço de trabalho e os arquivos armazenados nele. Registros e associações de documentos, bem como o histórico de tempo, agenda, reuniões e conversas, ainda não estão incluídos e chegarão em uma versão posterior. Faturamento, dados privados do MSP e segredos de integração não estão incluídos.",
-      "passphrase": "Frase secreta de recuperação",
-      "confirmPassphrase": "Confirmar frase secreta de recuperação",
-      "download": "Preparar e baixar arquivo",
-      "requested": "Sua solicitação será aberta em uma nova aba. A preparação pode levar alguns minutos; seu navegador baixará o arquivo quando estiver pronto.",
-      "loadError": "Você não pode exportar este espaço de trabalho com seu acesso atual.",
-      "lengthError": "Use uma frase secreta entre 16 e 1024 bytes UTF-8.",
-      "matchError": "As frases secretas de recuperação devem coincidir.",
-      "unavailable": "A exportação do espaço de trabalho não está disponível nesta edição.",
-      "loading": "Carregando…"
+      "description": "Transfira um pacote AMP com os dados e ficheiros do espaço de trabalho.",
+      "download": "Preparar e transferir pacote AMP",
+      "requested": "O pedido abre num novo separador. O navegador transfere o pacote quando estiver pronto.",
+      "unavailable": "A exportação não está disponível nesta edição.",
+      "loadError": "A exportação está indisponível. Atualize a página e tente novamente.",
+      "loading": "A carregar…",
+      "security": "O pacote contém dados sensíveis. Guarde-o em segurança. As credenciais e os segredos dos fornecedores são excluídos."
     },
     "acceptance": {
       "accept": "Aceitar e ativar o espaço de trabalho",
@@ -667,7 +670,17 @@
       "capacity": "{{allocated}} de {{count}} lugares cogeridos atribuídos.",
       "openClient": "Configurar TI cogerida para este cliente",
       "readOnly": "A TI cogerenciada é somente leitura para este espaço de trabalho. As relações existentes são exibidas; a nova configuração não está disponível.",
-      "slaPriorities": "Mapeamentos de prioridade de SLA"
+      "slaPriorities": "Mapeamentos de prioridade de SLA",
+      "archive": "Arquivo",
+      "clientsHeading": "Clientes cogeridos",
+      "searchPlaceholder": "Pesquisar clientes…",
+      "accessType": "Tipo de acesso",
+      "trialBadge": "Teste gratuito",
+      "trialNote": "Os lugares do teste gratuito não são retirados do seu conjunto de lugares comprados.",
+      "trialSeats": "{{total}} (teste)",
+      "emptyNone": "Ainda não há clientes cogeridos",
+      "emptyNoneDescription": "Abra o registro de um cliente e configure a TI cogerida na guia Cogerido para vê-lo aqui.",
+      "clearSearch": "Limpar pesquisa"
     },
     "provisioning": {
       "administrator": "Administrador",
@@ -977,12 +990,19 @@
       "projectNotFound": "Este projeto não está disponível. Pode já não estar partilhado consigo."
     },
     "sla": {
-      "title": "Prioridades de SLA em cogestão",
-      "description": "Escolha qual das suas prioridades, e portanto qual das suas metas de SLA, se aplica quando um cliente escala um ticket de cada prioridade.",
+      "title": "Mapeamentos de prioridade de SLA",
+      "description": "Quando a equipe de TI de um cliente escalona um ticket para você, escolha qual das suas prioridades ele recebe e, portanto, qual meta de SLA se aplica.",
       "missingPolicy": "Nenhuma política de SLA configurada",
       "settings": "Gerenciar políticas de SLA",
       "mappingFor": "A prioridade do cliente {{name}} corresponde a",
-      "unmapped": "Não mapeada"
+      "unmapped": "Não mapeada",
+      "loading": "Carregando mapeamentos de prioridade de SLA…",
+      "emptyTitle": "Ainda não há clientes que escalonam",
+      "emptyDescription": "Os mapeamentos se aplicam a clientes cuja equipe de TI trabalha em seu próprio espaço de trabalho conectado e escalona tickets para você. Para conectar um, abra o cliente e configure a TI cogerenciada na guia Cogerenciado.",
+      "emptyAction": "Ir para Clientes",
+      "client": "Cliente",
+      "cardHint": "As alterações se aplicam a escalonamentos iniciados após salvar; os abertos mantêm a meta atual.",
+      "discard": "Descartar alterações"
     },
     "section": {
       "title": "Cogerenciamento",
@@ -1310,7 +1330,9 @@
     "whoNeedsSeat": {
       "label": "Quem precisa de um posto?",
       "answer": "Apenas os técnicos dos seus clientes. Quem só submete tickets não paga, e os seus próprios técnicos estão cobertos pelas suas licenças AlgaPSA."
-    }
+    },
+    "backToOverview": "TI cogerida",
+    "trialSeatsNote": "Seu lugar do teste gratuito é adicional e não é contado aqui."
   },
   "common": {
     "cancel": "Cancelar",

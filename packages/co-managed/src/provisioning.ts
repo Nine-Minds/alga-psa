@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
-import { tenantDb, tenantTableMetadata } from '@alga-psa/db';
+import { tenantDb, tenantTableMetadata, withTransaction } from '@alga-psa/db';
 import User from '@alga-psa/db/models/user';
 import { reserveCoManagedWorkspace, getCoManagedEntitlementState, invalidateCoManagedAwaitingAcceptance } from '@alga-psa/licensing';
 import { readCoManagedAcceptanceScope, coManagedScopeFingerprint } from './acceptanceScope';
@@ -168,7 +168,7 @@ export async function runCoManagedProvisioningStep<T>(db: Knex, sponsorTenant: s
   work: (trx: Knex.Transaction, operation: CoManagedProvisioningOperation) => Promise<T>): Promise<
     { skipped: true } | { skipped: false; result: T }
   > {
-  return db.transaction(async trx => {
+  return withTransaction(db, async trx => {
     const operation = await lockOperation(trx, sponsorTenant, operationId, true);
     if (operation.state === 'pending_acceptance' && operation.step === 'administrator_invitation') return { skipped: true };
     if (!['queued', 'provisioning', 'failed'].includes(operation.state)) throw new CoManagedProvisioningError('OPERATION_CLOSED');

@@ -135,6 +135,10 @@ export default async function MspLayout({
   try {
     if (!productUsesWorkspaceOnboarding(productCode)) {
       onboardingResolvedServerSide = true;
+    } else if (!(await getWorkspaceSetupAccess().then(access => access.canRun).catch(() => false))) {
+      // Users who cannot run setup (e.g. co-managed seats without settings
+      // permission) are never sent to onboarding; don't read tenant settings.
+      onboardingResolvedServerSide = true;
     } else {
       const tenantSettings = await getTenantSettings();
       if (tenantSettings) {

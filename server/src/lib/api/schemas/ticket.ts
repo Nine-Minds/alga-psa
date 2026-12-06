@@ -4,6 +4,7 @@
  */
 
 import { z } from 'zod';
+import { ASSET_OWNERSHIPS, type TicketMaterialBillingMode } from '@alga-psa/types';
 import { formatBlockNoteContent } from '@alga-psa/formatting/blocknoteUtils';
 import { 
   uuidSchema, 
@@ -273,6 +274,9 @@ export const updateTicketChecklistCompletionSchema = z.object({
 export type CreateTicketChecklistItemData = z.infer<typeof createTicketChecklistItemSchema>;
 export type UpdateTicketChecklistCompletionData = z.infer<typeof updateTicketChecklistCompletionSchema>;
 
+// Mirrors TicketMaterialBillingMode (packages/types material.interfaces); the satisfies clause keeps them in lockstep.
+export const TICKET_MATERIAL_BILLING_MODES = ['billable', 'non_billable', 'contract_covered'] as const satisfies readonly TicketMaterialBillingMode[];
+
 export const createTicketMaterialSchema = z.object({
   service_id: uuidSchema,
   quantity: z.number().positive('Quantity must be greater than 0'),
@@ -280,7 +284,41 @@ export const createTicketMaterialSchema = z.object({
   currency_code: z.string().trim().min(3).max(3).transform((value) => value.toUpperCase()),
   description: z.string().trim().max(1000).nullable().optional(),
   // Serialized tracked products require the specific stock unit to deliver.
-  unit_id: uuidSchema.nullable().optional(),
+  unit_id: uuidSchema.nullable().optional().describe('Stock unit to deliver; required for serial-numbered products.'),
+  // How the row relates to invoicing; the materials core defaults to 'billable' and owns the
+  // rate/contract combination rules (MaterialValidationError -> 400 with the field path).
+  billing_mode: z.enum(TICKET_MATERIAL_BILLING_MODES).optional()
+    .describe("Defaults to 'billable'. non_billable and contract_covered rows keep stock/COGS/history but are never invoiced and require rate 0."),
+  contract_id: uuidSchema.nullable().optional()
+    .describe("Covering contract; only for billing_mode 'contract_covered'. Must be an active contract assigned to the ticket's client."),
+  // Serialized, asset-creating products only: ownership of the asset created on delivery.
+  asset_ownership: z.enum(ASSET_OWNERSHIPS).nullable().optional()
+    .describe("Ownership ('client' or 'msp') of the asset created on delivery; omit to use the product default."),
+});
+
+export const ticketMaterialResponseSchema = z.object({
+  ticket_material_id: uuidSchema,
+  ticket_id: uuidSchema,
+  client_id: uuidSchema,
+  service_id: uuidSchema,
+  service_name: z.string().nullable().optional(),
+  sku: z.string().nullable().optional(),
+  is_serialized: z.boolean().optional(),
+  quantity: z.number(),
+  rate: z.number().describe('Integer minor units (cents).'),
+  currency_code: z.string(),
+  description: z.string().nullable().optional(),
+  is_billed: z.boolean(),
+  billed_invoice_id: uuidSchema.nullable().optional(),
+  billed_at: z.string().nullable().optional(),
+  billing_mode: z.enum(TICKET_MATERIAL_BILLING_MODES).describe('billable rows invoice; non_billable and contract_covered never do.'),
+  contract_id: uuidSchema.nullable().optional(),
+  contract_name: z.string().nullable().optional(),
+  asset_ownership: z.enum(ASSET_OWNERSHIPS).nullable().optional()
+    .describe("Ownership of the asset created by this material's delivery; null when no asset was created. The asset is created after the transaction commits, so the POST response can return null here; a later GET returns the resolved value."),
+  quantity_locked: z.boolean().optional(),
+  created_at: z.string().nullable().optional(),
+  updated_at: z.string().nullable().optional(),
 });
 
 // Ticket filter schema
@@ -611,6 +649,8 @@ export const ticketCommentResponseSchema = z.object({
 
   // Joined fields
   created_by_name: z.string().nullable().optional(),
+  actor_display_name: z.string().nullable().optional(),
+  actor_organization_name: z.string().nullable().optional(),
   author_contact_id: uuidSchema.nullable().optional(),
   author_contact_name: z.string().nullable().optional(),
   author_contact_email: z.string().nullable().optional(),

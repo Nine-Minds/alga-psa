@@ -97,6 +97,7 @@ const CAPABILITY_ROLES = {
         'client:read',
         'contact:read',
         'document:create',
+        'document:delete',
         'document:read',
         'document:update',
         'project:read',

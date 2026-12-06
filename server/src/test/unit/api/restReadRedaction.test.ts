@@ -47,6 +47,8 @@ const state = vi.hoisted(() => ({
   clients: [] as Record<string, any>[],
   clientTenantFilters: [] as Array<[string, string]>,
   clientIdLookups: [] as string[][],
+  unreadableDocumentIds: [] as string[],
+  redactedDocumentFields: [] as string[],
 }));
 
 const authorizeResource = vi.hoisted(() =>
@@ -93,18 +95,24 @@ vi.mock('@alga-psa/authorization/subject', async (importOriginal) => ({
 vi.mock('@alga-psa/db', async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import('@alga-psa/db')>()),
+    // Read-side document decisions run in a transaction; the unit harness has no database, so the callback gets a stub.
+    withTransaction: vi.fn(async (_knex: unknown, callback: (trx: unknown) => unknown) => callback({})),
     tenantDb: vi.fn(() => ({
       table: (name: string) => {
+        let documentIds: string[] = [];
         const chain: any = {
           whereIn: (column: string, values: string[]) => {
             if (name === 'clients' && column === 'client_id') state.clientIdLookups.push(values);
+            if (name === 'documents' && column === 'document_id') documentIds = values;
             return chain;
           },
           where: (column: string, value: string) => {
             if (name === 'clients') state.clientTenantFilters.push([column, value]);
             return chain;
           },
-          select: async () => name === 'statuses' ? state.statuses : state.clients,
+          select: async () => name === 'documents'
+            ? documentIds.map((document_id) => ({ document_id }))
+            : name === 'statuses' ? state.statuses : state.clients,
           first: async () => null,
         };
         return chain;
@@ -112,6 +120,12 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
     })),
   };
 });
+vi.mock('@shared/lib/documentAuthorization', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@shared/lib/documentAuthorization')>()),
+  authorizeAndRedactDocuments: vi.fn(async (_trx: unknown, _tenant: string, _user: unknown, documents: { document_id: string }[]) =>
+    documents.filter((document) => !state.unreadableDocumentIds.includes(document.document_id))),
+  isDocumentFieldRedacted: vi.fn((_document: unknown, field: string) => state.redactedDocumentFields.includes(field)),
+}));
 vi.mock('@/lib/auth/rbac', () => ({ hasPermission: vi.fn(async () => state.assetReadAllowed) }));
 vi.mock('@/lib/services/apiKeyServiceForApi', () => ({
   ApiKeyServiceForApi: {
@@ -240,6 +254,8 @@ beforeEach(() => {
   state.assets = [];
   state.assetAuthorizationRecords = new Map();
   state.assetReadAllowed = true;
+  state.unreadableDocumentIds = [];
+  state.redactedDocumentFields = [];
   state.deployableStatusSlugs = ['active'];
   state.maintenanceSchedules = [];
   state.assetAssignments = [];
@@ -649,6 +665,24 @@ describe('tickets: REST reads serialize the projection', () => {
       expect((await (await get()).json()).data).toEqual([]);
       state.decisions.delete(TICKET);
     }
+  });
+
+  it('materials GET passes billing_mode, contract and asset_ownership through the projection; contract_name follows the contracts dependency', async () => {
+    const controller = new ApiTicketController();
+    const material = {
+      ticket_material_id: P2, ticket_id: TICKET, rate: 0, quantity: 1, service_id: 'service-1', service_name: 'Visible service',
+      billing_mode: 'contract_covered', contract_id: P3, contract_name: 'Gold Support', asset_ownership: 'msp',
+    };
+    (controller as any).ticketService.getTicketMaterials = vi.fn(async () => [material]);
+    const get = () => controller.getMaterials()(request(`/api/v1/tickets/${TICKET}/materials`, { id: TICKET }));
+    expect((await (await get()).json()).data[0]).toMatchObject({
+      billing_mode: 'contract_covered', contract_id: P3, contract_name: 'Gold Support', asset_ownership: 'msp',
+    });
+    state.decisions.set(TICKET, { allowed: true, redactedFields: ['contracts.contract_name'] });
+    const redacted = (await (await get()).json()).data[0];
+    expect(redacted.contract_name).toBeNull();
+    expect(redacted).toMatchObject({ billing_mode: 'contract_covered', contract_id: P3, asset_ownership: 'msp' });
+    state.decisions.delete(TICKET);
   });
 
   it('checklist GET projects fields and suppresses hidden checklist identifiers', async () => {
@@ -2085,6 +2119,26 @@ describe('asset document projections', () => {
     expect(response[0].original_filename).toBe('PRIVATE-upload-name.txt');
     expect(authorizeResource).toHaveBeenCalledTimes(1);
     expect(authorizeResource.mock.calls[0][0].record.id).toBe(assetId);
+  });
+
+  it('drops an attached document the caller cannot read from asset detail and the document list', async () => {
+    expect((await detail()).documents).toHaveLength(1);
+    expect(await list()).toHaveLength(1);
+
+    state.unreadableDocumentIds = ['document-1'];
+    const data = await detail();
+    expect(data.name).toBe('Visible asset');
+    expect(data.documents).toEqual([]);
+    expect(await list()).toEqual([]);
+  });
+
+  it('nulls document metadata the document policy redacts on an otherwise readable document', async () => {
+    state.redactedDocumentFields = ['document_name', 'file_size'];
+    const [row] = await list();
+    expect(row.document_id).toBe('document-1');
+    expect(row.original_filename ?? null).toBeNull();
+    expect(row.file_size ?? null).toBeNull();
+    expect(row.mime_type).toBe('text/plain');
   });
 
   it.each(['documents', 'documents.document_id'])(

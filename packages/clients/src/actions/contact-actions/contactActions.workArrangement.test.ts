@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // contactCreateCommand integration tests. Here the command only hands the input on to the mocked model.
 vi.mock('@alga-psa/shared/models/contactCreateCommand', () => ({
   assertContactCreateAllowed: vi.fn(async () => undefined),
+  isContactEmailInUseError: (error: unknown) => (error as { code?: unknown } | null)?.code === 'CONTACT_EMAIL_IN_USE',
   createContactAs: (trx: unknown, { tenant, input }: { tenant: string; input: unknown }) => (globalThis as any).__createContactMock(input, tenant, trx),
 }));
 

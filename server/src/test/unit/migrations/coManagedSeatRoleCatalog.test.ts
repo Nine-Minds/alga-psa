@@ -97,10 +97,11 @@ describe('the seat role in the permission catalog', () => {
       expect(RESOURCE_CATEGORIES[resource], identity).toBe('operational');
       expect([msp, client], identity).toEqual(['msp', '-']);
     }
-    // Deleting, approving and administering stay with the MSP even on operational resources.
+    // Approving and administering stay with the MSP even on operational resources. Deleting is limited to records
+    // the seat rules let a technician remove (their time, and documents they created).
     const actions = new Set(seatRole.grants.map((grant: string) => grant.split(':')[1]));
     expect([...actions].filter((action) => !['read', 'create', 'update', 'submit', 'delete'].includes(action as string))).toEqual([]);
-    expect(seatRole.grants.filter((grant: string) => grant.endsWith(':delete'))).toEqual(['time_entry:delete']);
+    expect(seatRole.grants.filter((grant: string) => grant.endsWith(':delete')).sort()).toEqual(['document:delete', 'time_entry:delete']);
   });
 
   it('is never created by a product seed or granted by the string-keyed seed view', () => {

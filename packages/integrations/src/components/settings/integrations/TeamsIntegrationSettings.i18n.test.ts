@@ -43,6 +43,8 @@ const REQUIRED_DIAGNOSTICS_KEYS = [
   'recommendation.package',
   'recommendation.baseUrl',
   'recommendation.botEnv',
+  'recommendation.botProfile',
+  'recommendation.botProfileManifest',
   'recommendation.userLinkage',
   'recommendation.conversationReference',
   'recommendation.deliveryFailure',

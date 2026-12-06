@@ -532,6 +532,7 @@
     },
     "productSettings": {
       "alreadyExists": "Er bestaan al voorraadinstellingen voor dit product. Vernieuw de pagina en probeer het opnieuw.",
+      "invalidDefaultAssetOwnership": "Kies een geldig standaard assetbezit.",
       "invalidKitPricingMode": "Kies een geldige prijsmethode voor de kit.",
       "productNotFound": "Product niet gevonden. Dit is mogelijk bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "productsOnly": "Voorraadbeheer kan alleen voor producten worden ingeschakeld.",
@@ -1276,7 +1277,12 @@
     "title": "Inkooporders",
     "unnamedProduct": "Naamloos product",
     "vendorRequired": "Leverancier is verplicht",
-    "vendorsLoadError": "Kon leveranciers niet laden."
+    "vendorsLoadError": "Kon leveranciers niet laden.",
+    "labels": {
+      "offer": "{{quantity}} × {{product}} ontvangen. Labels hiervoor afdrukken?",
+      "printProduct": "Productlabels afdrukken",
+      "printUnits": "Eenheidslabels afdrukken ({{count}})"
+    }
   },
   "rma": {
     "caseOpened": "RMA-zaak geopend.",
@@ -1497,7 +1503,8 @@
       "reopening": "Heropenen…",
       "cancelSalesOrder": "Verkooporder annuleren",
       "moreActions": "Meer acties",
-      "orderPdfs": "Order-pdf's"
+      "orderPdfs": "Order-pdf's",
+      "printLabel": "Label afdrukken"
     },
     "addSalesOrder": "Verkooporder toevoegen",
     "allocationMode": {
@@ -1604,6 +1611,9 @@
     "fromQuote": "Uit offerte",
     "fulfillDialog": {
       "allocatedToThis": "Toegewezen aan deze order",
+      "assetOwnership": "Eigendom van asset",
+      "assetOwnershipClient": "Eigendom van klant",
+      "assetOwnershipMsp": "Eigendom van MSP",
       "hardHeldMany": "{{count}} eenheden zijn hard gereserveerd door andere orders en worden niet getoond.",
       "hardHeldOne": "{{count}} eenheid is hard gereserveerd door andere orders en wordt niet getoond.",
       "loadingUnits": "Eenheden laden…",
@@ -1692,10 +1702,16 @@
   },
   "stock": {
     "actions": {
+      "printLabel": "Label afdrukken",
       "receive": "Ontvangen"
     },
     "badge": {
       "serial": "Serienummer"
+    },
+    "bulk": {
+      "printLabels": "Labels afdrukken",
+      "selectAll": "Alle producten selecteren",
+      "selectedCount": "{{count}} geselecteerd"
     },
     "clearFilters": "Filters wissen",
     "columns": {
@@ -1724,6 +1740,7 @@
     },
     "loadLocationsFailed": "Kon locaties niet laden.",
     "loadProductsFailed": "Kon producten niet laden.",
+    "linkedProductNotTracked": "Voor dit product wordt geen voorraad bijgehouden, dus er is hier niets te zien. Schakel voorraadregistratie ervoor in bij Facturatie → Producten.",
     "needsAttention": "Vereist aandacht",
     "rebuild": {
       "button": "Voorraadcaches opnieuw opbouwen",
@@ -1943,6 +1960,10 @@
       "dispatched": "Verzonden",
       "received": "Ontvangen",
       "cancelled": "Geannuleerd"
+    },
+    "printLabels": "Labels afdrukken",
+    "labels": {
+      "noLines": "Deze overboeking heeft geen regels om te labelen."
     }
   },
   "vendorBills": {

@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { recordTicketAssigneeChange, tenantDb } from '@alga-psa/db';
 import { lockCoManagedSponsorPool, releaseCoManagedSeatAllocation } from '@alga-psa/licensing';
 import { CoManagedSeatArrangementError } from './seatArrangement';
-import { returnCoManagedSeatArrangementTicketsToMsp } from './seatTicketHandoff';
+import { reassignCoManagedSeatTicketPrincipal, returnCoManagedSeatArrangementTicketsToMsp } from './seatTicketHandoff';
 
 /**
  * Ending a seat arrangement: one transaction that stops everything the arrangement gave its
@@ -12,7 +12,8 @@ import { returnCoManagedSeatArrangementTicketsToMsp } from './seatTicketHandoff'
  *
  *   1. responsibility: every ticket client IT is responsible for goes back to the MSP as an
  *      ordinary recorded handoff (`returnCoManagedSeatArrangementTicketsToMsp`), and a technician
- *      still assigned to an MSP-held ticket is cleared. Shared notes are untouched: they are
+ *      still assigned to an MSP-held ticket is cleared, with its additional agents and
+ *      its team, as every unassignment clears them. Shared notes are untouched: they are
  *      comments of the ticket, and an MSP user reads them through the ordinary audience rule.
  *   2. the allocation is released through the pool's own release (`releaseCoManagedSeatAllocation`)
  *   3. the technicians are deactivated, unaccepted invitations are withdrawn, and the arrangement is
@@ -90,11 +91,12 @@ export async function endCoManagedSeatArrangement(
       const stillAssigned: Array<{ ticket_id: string }> = await sponsor.table('tickets')
         .where('client_id', arrangement.client_id).whereIn('assigned_to', technicianIds).select('ticket_id');
       for (const { ticket_id: ticketId } of stillAssigned) {
-        // Locks the ticket and moves its work revision on, as every assignee writer does.
+        const ticket = await sponsor.table('tickets').where('ticket_id', ticketId).forUpdate()
+          .first('assigned_to', 'assigned_team_id');
+        if (!ticket || !technicianIds.includes(ticket.assigned_to)) continue;
+        await reassignCoManagedSeatTicketPrincipal(trx, input.sponsorTenant, ticketId, input.actorUserId, ticket, null);
+        // Record the unassignment regardless of its previous team.
         await recordTicketAssigneeChange(trx, input.sponsorTenant, ticketId);
-        // write-admission: exempt — seat arrangement end clears the assignee under the ticket lock it just took
-        await sponsor.table('tickets').where('ticket_id', ticketId)
-          .update({ assigned_to: null, updated_by: input.actorUserId, updated_at: new Date() });
         ticketsReturned += 1;
       }
     }

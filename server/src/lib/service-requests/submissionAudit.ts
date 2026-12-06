@@ -6,9 +6,7 @@
  * detail surfaces can show a durable, actor-attributed history for every
  * destination mode (store-only and ticket-only alike). It mirrors the
  * accounting audit writer (packages/db/src/lib/accountingAudit.ts): the row is
- * written inside a transaction with the `app.current_tenant` GUC set (the
- * auditLog helper skips inserts when the GUC is unset; setting it here in the
- * same transaction makes that skip path unreachable).
+ * written inside a transaction with the owning tenant supplied explicitly.
  *
  * Audit writes are mandatory, not best-effort: callers pass the transaction
  * that carries the submission write itself, so a failed audit insert
@@ -71,8 +69,8 @@ export async function recordServiceRequestSubmissionAudit(
   params: ServiceRequestSubmissionAuditParams
 ): Promise<void> {
   await knex.transaction(async (trx) => {
-    await trx.raw('select set_config(?, ?, true)', ['app.current_tenant', tenant]);
     await auditLog(trx, {
+      tenant: tenant,
       userId: params.userId ?? undefined,
       operation,
       tableName: 'service_request_submissions',

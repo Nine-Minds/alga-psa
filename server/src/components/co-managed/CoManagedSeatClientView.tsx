@@ -43,7 +43,7 @@ export default function CoManagedSeatClientView({ state, clientName, idPrefix, o
         </CardContent>
       </Card>
       {state.panel
-        ? <CoManagedSeatPanel panel={state.panel} canManage={state.canManage} idPrefix={idPrefix} onChanged={onReload} />
+        ? <CoManagedSeatPanel panel={state.panel} canManage={state.canManage} poolAvailable={state.poolAvailable ?? 0} idPrefix={idPrefix} onChanged={onReload} />
         : children}
     </div>
   );
