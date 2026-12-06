@@ -64,7 +64,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import { auditLog } from '@alga-psa/db';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
-import { calculateAndDistributeTax, claimRecurringServicePeriodsForSelectionInputs, describeTimeCharge, getClientDetails, persistInvoiceCharges, updateInvoiceTotalsAndRecordTransaction, validateClientBillingEmail } from '../services/invoiceService';
+import { calculateAndDistributeTax, claimRecurringServicePeriodsForSelectionInputs, deriveGeneratedChargeTaxTreatment, describeTimeCharge, getClientDetails, persistInvoiceCharges, updateInvoiceTotalsAndRecordTransaction, validateClientBillingEmail } from '../services/invoiceService';
 import { previewAutomaticInvoiceDiscounts, reconcileAutomaticInvoiceAdjustments } from '../services/invoiceAutomaticAdjustments';
 import {
   reconcileContractChangeAdjustmentsForInvoice,
@@ -81,6 +81,7 @@ import { getClientDefaultTaxRegionCode } from '@alga-psa/shared/billingClients';
 import { applyCreditToInvoice } from './creditActions';
 import { getCurrencySymbol } from '@alga-psa/core';
 import { getInitialInvoiceTaxSource, shouldUseTaxDelegation } from './taxSourceActions';
+import { enqueueInvoiceAutoExport } from '../services/accountingSync/syncProducers';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { finalizeInvoiceWithKnex } from './invoiceModification';
 import {
@@ -544,6 +545,17 @@ async function persistProjectScheduleCharges(
   const now = Temporal.Now.instant().toString();
   let exportServiceIds: Awaited<ReturnType<typeof ensureProjectScheduleExportServices>> | null = null;
 
+  // Project schedule lines are generated, not manual: apply the same durable
+  // delegated-tax intent so a mapped service with no internal rate is exported
+  // for provider calculation instead of silently as NoTax.
+  const invoiceTaxSource = await tenantDb(trx, tenant).table('invoices')
+    .where({ invoice_id: invoiceId, tenant })
+    .first('tax_source');
+  const projectInvoiceDelegatesTax =
+    invoiceTaxSource?.tax_source === 'pending_external' ||
+    invoiceTaxSource?.tax_source === 'external';
+  const projectClientTaxRegion = (client?.region_code ?? client?.tax_region ?? null) as string | null;
+
   for (const charge of charges) {
     const projectCharge = charge as IBillingCharge & {
       schedule_entry_id: string;
@@ -552,6 +564,13 @@ async function persistProjectScheduleCharges(
     if (charge.total !== 0 || (charge.tax_amount || 0) !== 0) {
       exportServiceIds ??= await ensureProjectScheduleExportServices(trx, tenant);
       itemId = uuidv4();
+      const projectTaxTreatment = deriveGeneratedChargeTaxTreatment({
+        invoiceDelegatesTax: projectInvoiceDelegatesTax,
+        isTaxable: charge.is_taxable,
+        isDiscount: false,
+        clientIsTaxExempt: Boolean((client as { is_tax_exempt?: boolean | null } | undefined)?.is_tax_exempt),
+        explicitlyNonTaxable: charge.non_taxable_explicit,
+      });
       const unit = resolveUnitOfMeasure({
         catalog: charge.unit_code ? { code: charge.unit_code, label: charge.unit_label } : null,
         fallback: charge.type === 'time' ? 'HUR' : 'C62',
@@ -567,12 +586,13 @@ async function persistProjectScheduleCharges(
         unit_price: charge.rate,
         net_amount: charge.total,
         tax_amount: charge.tax_amount || 0,
-        tax_region: charge.tax_region || client.tax_region,
+        tax_region: charge.tax_region ?? projectClientTaxRegion,
         tax_rate: charge.tax_rate || 0,
         total_price: charge.total + (charge.tax_amount || 0),
         is_manual: false,
         is_discount: false,
-        is_taxable: charge.is_taxable ?? false,
+        is_taxable: projectInvoiceDelegatesTax ? projectTaxTreatment === 'taxable' : (charge.is_taxable ?? false),
+        tax_treatment: projectTaxTreatment,
         billing_profile_id: charge.billing_profile_id ?? null,
         billing_profile_source: charge.billing_profile_source ?? null,
         created_by: userId,
@@ -4368,6 +4388,12 @@ export async function createInvoiceFromBillingResultImpl(
 
   if (!newInvoice) {
     throw new Error('Invoice creation completed without returning an invoice.');
+  }
+
+  // A delegated-tax draft is ready as soon as it is generated: queue it so the
+  // next scheduled cycle exports it for tax calculation without Sync Now.
+  if (taxSource === 'pending_external') {
+    await enqueueInvoiceAutoExport(knex, tenant, newInvoice.invoice_id);
   }
 
   const invoicedScheduleRows = await knex('project_billing_schedule_entries as entry')

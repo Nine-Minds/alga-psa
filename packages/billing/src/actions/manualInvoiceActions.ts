@@ -14,6 +14,7 @@ import { getAnalyticsAsync } from '../lib/authHelpers';
 
 import { tenantDb, resolveTenantToday } from '@alga-psa/db';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
+import { enqueueInvoiceAutoExport } from '../services/accountingSync/syncProducers';
 import { resolveEffectiveBillingIdentity } from '@alga-psa/shared/billingClients/billingProfileSettings';
 import { dueDateForPaymentTerms } from '../lib/billing/invoiceDueDate';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -242,7 +243,7 @@ export const generateManualInvoice = withAuth(async (
       ticket_id: request.ticket_id ?? null,
     };
 
-    return await knex.transaction(async (trx) => {
+    const result = await knex.transaction(async (trx) => {
       await tenantDb(trx, tenant).table('invoices').insert(invoice);
       await invoiceService.persistManualInvoiceCharges(
         trx,
@@ -294,6 +295,15 @@ export const generateManualInvoice = withAuth(async (
         invoice: createdInvoice,
       };
     });
+
+    // A delegated-tax draft is ready for the provider as soon as its charges
+    // are persisted; enqueue now so the next scheduled cycle exports it without
+    // a manual Sync Now. Fire-and-forget: never breaks invoice creation.
+    if (result.success) {
+      await enqueueInvoiceAutoExport(knex, tenant, result.invoice.invoice_id);
+    }
+
+    return result;
   } catch (error) {
     if (error instanceof ManualInvoiceError) {
       return handledManualInvoiceFailure(

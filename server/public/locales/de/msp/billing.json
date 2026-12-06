@@ -253,6 +253,7 @@
       "creditUnit": "Gutschrift pro Einheit ({{currencySymbol}})",
       "taxTreatment": "Steuerliche Behandlung",
       "nonTaxable": "Nicht steuerpflichtig",
+      "accountingSystemTax": "Vom Buchhaltungssystem festgelegt",
       "location": "Standort",
       "clientDefaultLocation": "Standard des Kunden",
       "billingProfile": "Abrechnungsprofil",

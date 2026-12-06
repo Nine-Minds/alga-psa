@@ -253,6 +253,7 @@
       "creditUnit": "Kreditering per enhet ({{currencySymbol}})",
       "taxTreatment": "Skattehantering",
       "nonTaxable": "Ej skattepliktig",
+      "accountingSystemTax": "Bestäms av bokföringssystemet",
       "location": "Plats",
       "clientDefaultLocation": "Kundens standard",
       "billingProfile": "Faktureringsprofil",

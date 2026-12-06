@@ -535,7 +535,8 @@
       "dueDate": "Förfallodatum",
       "status": "Status",
       "actions": "Åtgärder",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Fastställ",
@@ -607,6 +608,7 @@
       "status": "Status",
       "actions": "Åtgärder",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Automatisk betalning"
     },
     "actions": {
@@ -864,9 +866,9 @@
       "unfinalize": "Återställ till utkast",
       "viewSourceQuote": "Visa ursprunglig offert",
       "applyCredit": "Avräkna tillgodohavande",
-      "driftAccept": "Godta QuickBooks-versionen",
-      "driftReexport": "Exportera till QuickBooks igen",
-      "syncNow": "Synkronisera med QuickBooks",
+      "driftAccept": "Godta {{provider}}-versionen",
+      "driftReexport": "Exportera till {{provider}} igen",
+      "syncNow": "Synkronisera med {{provider}}",
       "viewInQbo": "Visa i QuickBooks",
       "voidInvoice": "Makulera faktura",
       "delegateTax": "Använd skatt från bokföringssystemet",
@@ -937,7 +939,9 @@
       "refusedPaid": "Betalda fakturor synkroniseras inte med {{provider}}.",
       "refusedCancelled": "Makulerade eller annullerade fakturor synkroniseras inte med {{provider}}.",
       "cycleFailed": "Synkroniseringen med {{provider}} misslyckades: {{reason}} Fakturan skickades inte; den står kvar i kön och försöks igen vid nästa synkronisering.",
-      "cycleFailedNoReason": "Synkroniseringen med {{provider}} misslyckades. Fakturan skickades inte; den står kvar i kön och försöks igen vid nästa synkronisering."
+      "cycleFailedNoReason": "Synkroniseringen med {{provider}} misslyckades. Fakturan skickades inte; den står kvar i kön och försöks igen vid nästa synkronisering.",
+      "driftReexportQueued": "Ny export till {{provider}} köad.",
+      "driftAccepted": "{{provider}}-versionen godtogs."
     },
     "paymentLink": {
       "copy": "Kopiera betalningslänk",

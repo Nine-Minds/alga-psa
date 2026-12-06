@@ -14,6 +14,7 @@ import type {
 import { resolveChargeProfileFor } from "../billingProfileResolution";
 import { DEFAULT_UNIT_CODE, HOUR_UNIT_CODE, resolveUnitOfMeasure } from "@alga-psa/core/unitOfMeasure";
 import { formatCurrencyWithSymbol } from "@alga-psa/core/formatters";
+import { explicitNonTaxableFields } from "./explicitTaxExemption";
 
 /**
  * A persisted bucket_usage row, or its in-memory simulator equivalent.
@@ -489,6 +490,7 @@ export function computeBucketCharges(
         config_id: config.config_id,
         tax_amount: taxAmount,
         is_taxable: isTaxable,
+        ...explicitNonTaxableFields(taxPorts, resolvedProfile?.billingProfileId),
         // The selected period owns settlement; the usage dates below retain
         // the original allowance window, which may span several client cycles.
         servicePeriodRecordId: inputs.timing?.servicePeriodRecordId ?? null,

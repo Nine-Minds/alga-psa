@@ -572,7 +572,8 @@
       "dueDate": "Fecha de vencimiento",
       "status": "Estado",
       "actions": "Acciones",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Finalizar",
@@ -644,6 +645,7 @@
       "status": "Estado",
       "actions": "Acciones",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Pago automático"
     },
     "actions": {
@@ -899,7 +901,9 @@
       "notRunNoReason": "La sincronización con {{provider}} no se ejecutó.",
       "error": "Error en la sincronización: {{error}}",
       "cycleFailed": "Error en la sincronización con {{provider}}: {{reason}} La factura no se envió; sigue en cola y se reintentará en la próxima sincronización.",
-      "cycleFailedNoReason": "Error en la sincronización con {{provider}}. La factura no se envió; sigue en cola y se reintentará en la próxima sincronización."
+      "cycleFailedNoReason": "Error en la sincronización con {{provider}}. La factura no se envió; sigue en cola y se reintentará en la próxima sincronización.",
+      "driftReexportQueued": "Reexportación a {{provider}} en cola.",
+      "driftAccepted": "Versión de {{provider}} aceptada."
     },
     "sessionExpired": "La sesión expiró mientras se cargaba esta factura. Inicie sesión de nuevo y vuelva a cargar la vista previa.",
     "title": "Vista previa de factura",
@@ -918,9 +922,9 @@
       "unfinalize": "Desfinalizar",
       "viewSourceQuote": "Ver cotización fuente",
       "applyCredit": "Aplicar crédito",
-      "driftAccept": "Aceptar la versión de QuickBooks",
-      "driftReexport": "Reexportar a QuickBooks",
-      "syncNow": "Sincronizar con QuickBooks",
+      "driftAccept": "Aceptar la versión de {{provider}}",
+      "driftReexport": "Reexportar a {{provider}}",
+      "syncNow": "Sincronizar con {{provider}}",
       "viewInQbo": "Ver en QuickBooks",
       "voidInvoice": "Anular factura",
       "delegateTax": "Usar el impuesto del sistema contable",

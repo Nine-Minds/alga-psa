@@ -2035,6 +2035,73 @@ describe('contract invoice adjustments (DB-backed)', () => {
     expect(Number(countAfter?.count)).toBe(Number(countBefore?.count));
   });
 
+  it('under delegated tax, a no-rate service line is taxable for an ordinary client but stays non_taxable for a tax-exempt client', async () => {
+    const fixture = await createDraftWithGeneratedChargeAndDiscount();
+    await db('invoices').where({ tenant, invoice_id: fixture.invoiceId }).update({ tax_source: 'pending_external' });
+    await db('service_catalog').where({ tenant, service_id: serviceId }).update({ tax_rate_id: null });
+    const persist = (itemId: string) => db.transaction((trx) => persistManualInvoiceCharges(
+      trx,
+      fixture.invoiceId,
+      [{ item_id: itemId, service_id: serviceId, description: 'Delegated no-rate line', quantity: 1, rate: 10_000 }],
+      { client_id: clientId, region_code: 'DEFAULT', default_currency_code: 'USD' },
+      { user: { id: userId } } as never,
+      tenant,
+    ));
+
+    const ordinaryItemId = uuidv4();
+    await persist(ordinaryItemId);
+    const ordinary = await db('invoice_charges').where({ tenant, item_id: ordinaryItemId }).first();
+    expect(ordinary.tax_treatment).toBe('taxable');
+    expect(ordinary.is_taxable).toBe(true);
+    expect(ordinary.tax_region).toBe('DEFAULT');
+
+    await db('clients').where({ tenant, client_id: clientId }).update({ is_tax_exempt: true });
+    try {
+      const exemptItemId = uuidv4();
+      await persist(exemptItemId);
+      const exempt = await db('invoice_charges').where({ tenant, item_id: exemptItemId }).first();
+      expect(exempt.tax_treatment).toBe('non_taxable');
+      expect(exempt.is_taxable).toBe(false);
+      expect(exempt.tax_region).toBeNull();
+    } finally {
+      await db('clients').where({ tenant, client_id: clientId }).update({ is_tax_exempt: false });
+    }
+  });
+
+  it('draft adjustments on a delegated invoice: an added no-rate line is provider-taxed and edits rewrite the exported tax_treatment', async () => {
+    const fixture = await createDraftWithGeneratedChargeAndDiscount();
+    await db('invoices').where({ tenant, invoice_id: fixture.invoiceId }).update({ tax_source: 'pending_external' });
+    await db('service_catalog').where({ tenant, service_id: serviceId }).update({ tax_rate_id: null });
+    const region = await db('tax_regions').where({ tenant }).first('region_code');
+    const taxRateId = uuidv4();
+    await db('tax_rates').insert({
+      tenant, tax_rate_id: taxRateId, region_code: region.region_code, tax_percentage: 8.5,
+      description: 'Delegated edit rate', start_date: '2026-01-01', is_active: true,
+    });
+    const { updateInvoiceManualItems } = await import('../actions/invoiceModification');
+    const charge = () => db('invoice_charges').where({ tenant, item_id: itemId }).first();
+    const itemId = uuidv4();
+    const base = { item_id: itemId, service_id: serviceId, description: 'Added on the draft', quantity: 1, rate: 10_000 };
+
+    // The editor sends no tax choice (undefined) for a no-rate service under delegation.
+    expect(await updateInvoiceManualItems(fixture.invoiceId, {
+      newItems: [{ ...base, is_taxable: true } as any], updatedItems: [], removedItemIds: [],
+    }, { operationId: uuidv4(), expectedRevision: 0 })).toMatchObject({ invoice_id: fixture.invoiceId });
+    expect(await charge()).toMatchObject({ tax_treatment: 'taxable', is_taxable: true });
+
+    // Operator picks Non-taxable on the existing line: the export intent follows.
+    expect(await updateInvoiceManualItems(fixture.invoiceId, {
+      newItems: [], updatedItems: [{ ...base, tax_rate_id: null, is_taxable: false } as any], removedItemIds: [],
+    }, { operationId: uuidv4(), expectedRevision: 1 })).toMatchObject({ invoice_id: fixture.invoiceId });
+    expect(await charge()).toMatchObject({ tax_treatment: 'non_taxable', is_taxable: false, tax_region: null });
+
+    // And back to a rate.
+    expect(await updateInvoiceManualItems(fixture.invoiceId, {
+      newItems: [], updatedItems: [{ ...base, tax_rate_id: taxRateId, is_taxable: true } as any], removedItemIds: [],
+    }, { operationId: uuidv4(), expectedRevision: 2 })).toMatchObject({ invoice_id: fixture.invoiceId });
+    expect(await charge()).toMatchObject({ tax_treatment: 'taxable', is_taxable: true, tax_region: region.region_code });
+  });
+
   it('a service-scoped contract discount lowers only the targeted line\'s tax on a mixed taxable/exempt invoice', async () => {
     await db('contract_discount_assignments').where({ tenant, client_contract_id: clientContractId }).delete();
     await db('discounts').where({ tenant, discount_id: configuredDiscountId }).update({ is_active: false });

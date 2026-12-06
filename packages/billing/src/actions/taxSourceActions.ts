@@ -333,9 +333,90 @@ export const updateInvoiceTaxSource = withAuth(async (
     return { success: false, error: 'No tenant context' };
   }
 
-  return withTransaction(knex, (trx: Knex.Transaction) =>
+  const result = await withTransaction(knex, (trx: Knex.Transaction) =>
     changeInvoiceTaxSourceInternal(trx, tenant, invoiceId, newTaxSource)
   );
+
+  // Switching to delegation is the event that makes the invoice ready for the
+  // provider's tax calculation; queue it after commit so the next scheduled
+  // cycle exports it. Lazy import avoids an action-initialization module cycle.
+  if (result.success && newTaxSource === 'pending_external') {
+    const { enqueueInvoiceAutoExport } = await import('../services/accountingSync/syncProducers');
+    await enqueueInvoiceAutoExport(knex, tenant, invoiceId);
+  }
+
+  return result;
+});
+
+export type LegacyLineTaxRepairResult =
+  | { success: true; linesUpdated: number }
+  | { success: false; error: string };
+
+/**
+ * Explicit, per-invoice remediation for lines recorded before per-line tax
+ * intent existed (`tax_treatment IS NULL` and `is_taxable = false`). Ordinary
+ * export keeps such lines exempt; this is the only path that makes them
+ * taxable. Draft invoices only. The caller names the exact charges the
+ * operator confirmed; if any requested ID is not a qualifying legacy line of
+ * this invoice the whole request is rejected and nothing changes. The operator pairs it with
+ * `updateInvoiceTaxSource(invoiceId, 'pending_external')`, which re-queues the
+ * export so the provider recalculates tax on the same document.
+ */
+export const markLegacyInvoiceLinesTaxable = withAuth(async (
+  _user,
+  { tenant },
+  invoiceId: string,
+  chargeIds: string[]
+): Promise<LegacyLineTaxRepairResult | TaxSourceActionError> => {
+  if (!await hasPermission(_user, 'billing', 'update')) {
+    return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
+  }
+  const requestedIds = Array.from(new Set(Array.isArray(chargeIds) ? chargeIds : []));
+  if (requestedIds.length === 0) {
+    return { success: false, error: 'Select at least one legacy charge to repair' };
+  }
+  const { knex } = await createTenantKnex();
+
+  if (!tenant) {
+    return { success: false, error: 'No tenant context' };
+  }
+
+  return withTransaction(knex, async (trx: Knex.Transaction): Promise<LegacyLineTaxRepairResult> => {
+    const db = tenantDb(trx, tenant);
+    const invoice = await db.table('invoices')
+      .where({ invoice_id: invoiceId })
+      .select('status')
+      .forUpdate()
+      .first();
+    if (!invoice) {
+      return { success: false, error: 'Invoice not found' };
+    }
+    if (invoice.status !== 'draft') {
+      return { success: false, error: 'Legacy line tax can only be repaired on a draft invoice' };
+    }
+    const legacyScope = () => db.table('invoice_charges')
+      .where({ invoice_id: invoiceId, is_taxable: false })
+      .andWhere((q) => q.where('is_discount', false).orWhereNull('is_discount'))
+      .whereNull('tax_treatment');
+    // Reject (never silently skip) any requested charge that is not a legacy
+    // line of this invoice, and change nothing in that case.
+    const qualifying = await legacyScope()
+      .whereIn('item_id', requestedIds)
+      .forUpdate()
+      .select('item_id');
+    const qualifyingIds = new Set(qualifying.map((row: { item_id: string }) => row.item_id));
+    const rejected = requestedIds.filter((id) => !qualifyingIds.has(id));
+    if (rejected.length > 0) {
+      return {
+        success: false,
+        error: `Charges are not legacy lines of this invoice (no change made): ${rejected.join(', ')}`,
+      };
+    }
+    const linesUpdated = await legacyScope()
+      .whereIn('item_id', requestedIds)
+      .update({ tax_treatment: 'taxable', is_taxable: true, updated_at: trx.fn.now() });
+    return { success: true, linesUpdated: Number(linesUpdated) };
+  });
 });
 
 /**

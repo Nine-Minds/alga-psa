@@ -49,10 +49,137 @@ function toDateOnly(value: unknown): string | null {
   return date.toISOString().slice(0, 10);
 }
 
+/** The subset of an invoice row the shared auto-export eligibility rule needs. */
+export interface InvoiceAutoExportCandidate {
+  invoice_type?: string | null;
+  invoice_date?: unknown;
+  status?: string | null;
+  tax_source?: string | null;
+}
+
+export interface InvoiceAutoExportSettings {
+  autoSyncEnabled: boolean;
+  autoSyncStartDate: string | null;
+}
+
+/** Statuses that must never be auto-exported regardless of tax source. */
+const BLOCKED_INVOICE_STATUSES = new Set(['cancelled', 'void', 'voided', 'paid']);
+
 /**
- * Auto-export on finalize: enqueue the invoice for the next sync cycle when
- * the tenant has a connected realm, auto-sync on, and the invoice is on or
- * after the go-live cutoff.
+ * One eligibility rule shared by event-time enqueue and scheduled
+ * reconciliation. Covers finalized documents AND drafts awaiting external tax
+ * (the delegated-tax lifecycle), while excluding prepayments, blocked states,
+ * and pre-cutoff documents.
+ */
+export function isInvoiceEligibleForAutoExport(
+  candidate: InvoiceAutoExportCandidate,
+  settings: InvoiceAutoExportSettings,
+  now: Date = new Date()
+): boolean {
+  if (!settings.autoSyncEnabled) {
+    return false;
+  }
+
+  const invoiceType = candidate.invoice_type ?? null;
+  if (invoiceType === 'prepayment') {
+    return false;
+  }
+
+  const status = (candidate.status ?? '').toLowerCase();
+  if (BLOCKED_INVOICE_STATUSES.has(status)) {
+    return false;
+  }
+  // A draft only auto-exports when it is a delegated-tax draft awaiting the
+  // provider's calculation. A plain internal draft must be finalized first.
+  if (status === 'draft' && candidate.tax_source !== 'pending_external') {
+    return false;
+  }
+
+  if (settings.autoSyncStartDate) {
+    // Fence by the invoice's own document date, not the wall clock:
+    // finalization can happen long after the document's era (unfinalize →
+    // re-finalize), and pre-go-live documents must never auto-export into
+    // books that were reconciled before the connection existed.
+    const cutoff = settings.autoSyncStartDate.slice(0, 10);
+    const invoiceDate = toDateOnly(candidate.invoice_date) ?? now.toISOString().slice(0, 10);
+    if (invoiceDate < cutoff) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function invoiceExportOperation(invoiceType: string | null | undefined): 'export_invoice' | 'export_credit_memo' | null {
+  if (invoiceType === 'prepayment') return null;
+  return invoiceType === 'credit_note' ? 'export_credit_memo' : 'export_invoice';
+}
+
+interface AutoExportTarget {
+  adapterType: string;
+  targetRealm: string;
+}
+
+async function enqueueInvoiceAutoExportInternal(
+  knex: Knex,
+  tenantId: string,
+  invoiceId: string,
+  options: { target?: AutoExportTarget } = {}
+): Promise<boolean> {
+  if (!isEnterpriseEdition()) {
+    return false;
+  }
+
+  const settings = await getAccountingSyncSettings(knex, tenantId);
+  if (!settings.autoSyncEnabled) {
+    return false;
+  }
+
+  const invoiceRow = await tenantDb(knex, tenantId).table('invoices')
+    .where({ invoice_id: invoiceId })
+    .select('invoice_type', 'invoice_date', 'status', 'tax_source')
+    .first();
+
+  if (!invoiceRow || !isInvoiceEligibleForAutoExport(invoiceRow, settings)) {
+    return false;
+  }
+
+  const operation = invoiceExportOperation(invoiceRow.invoice_type);
+  if (!operation) {
+    logger.debug('[accountingSync] Skipping prepayment invoice auto-export', { tenantId, invoiceId });
+    return false;
+  }
+
+  const integration = options.target ?? await resolveConnectedAccountingIntegration(knex, tenantId);
+  if (!integration) {
+    return false;
+  }
+
+  await new SyncOperationsRepository(knex).enqueue({
+    tenant: tenantId,
+    adapterType: integration.adapterType,
+    targetRealm: integration.targetRealm,
+    operation,
+    algaEntityType: 'invoice',
+    algaEntityId: invoiceId
+  });
+
+  logger.debug('[accountingSync] Queued invoice auto-export', {
+    tenantId,
+    invoiceId,
+    adapterType: integration.adapterType,
+    targetRealm: integration.targetRealm,
+    operation
+  });
+
+  return true;
+}
+
+/**
+ * Auto-export on finalize (and any event that makes a delegated-tax draft
+ * ready): enqueue the invoice for the next sync cycle when the tenant has a
+ * connected realm, auto-sync on, and the invoice is on or after the go-live
+ * cutoff.
  *
  * Routing by invoice_type:
  *   - 'credit_note'  → export_credit_memo
@@ -65,78 +192,128 @@ export async function enqueueInvoiceAutoExport(
   invoiceId: string
 ): Promise<void> {
   try {
-    if (!isEnterpriseEdition()) {
-      return;
-    }
-
-    const settings = await getAccountingSyncSettings(knex, tenantId);
-    if (!settings.autoSyncEnabled) {
-      return;
-    }
-
-    // Look up invoice_type (operation routing) and invoice_date (cutoff fence).
-    // Done before resolving the connected integration so a prepayment or a
-    // pre-cutoff document short-circuits without any realm work.
-    const invoiceRow = await tenantDb(knex, tenantId).table('invoices')
-      .where({ invoice_id: invoiceId })
-      .select('invoice_type', 'invoice_date')
-      .first();
-
-    const invoiceType: string | null | undefined = invoiceRow?.invoice_type;
-
-    // Prepayments are excluded from QBO export entirely.
-    if (invoiceType === 'prepayment') {
-      logger.debug('[accountingSync] Skipping prepayment invoice auto-export', { tenantId, invoiceId });
-      return;
-    }
-
-    if (settings.autoSyncStartDate) {
-      // Fence by the invoice's own document date, not the wall clock:
-      // finalization can happen long after the document's era (unfinalize →
-      // re-finalize), and pre-go-live documents must never auto-export into
-      // books that were reconciled before the connection existed.
-      const cutoff = settings.autoSyncStartDate.slice(0, 10);
-      const invoiceDate = toDateOnly(invoiceRow?.invoice_date) ?? new Date().toISOString().slice(0, 10);
-      if (invoiceDate < cutoff) {
-        logger.debug('[accountingSync] Skipping auto-export of pre-cutoff invoice', {
-          tenantId,
-          invoiceId,
-          invoiceDate,
-          cutoff
-        });
-        return;
-      }
-    }
-
-    const integration = await resolveConnectedAccountingIntegration(knex, tenantId);
-    if (!integration) {
-      return;
-    }
-
-    const operation = invoiceType === 'credit_note' ? 'export_credit_memo' : 'export_invoice';
-
-    await new SyncOperationsRepository(knex).enqueue({
-      tenant: tenantId,
-      adapterType: integration.adapterType,
-      targetRealm: integration.targetRealm,
-      operation,
-      algaEntityType: 'invoice',
-      algaEntityId: invoiceId
-    });
-
-    logger.debug('[accountingSync] Queued invoice auto-export', {
-      tenantId,
-      invoiceId,
-      adapterType: integration.adapterType,
-      targetRealm: integration.targetRealm,
-      operation
-    });
+    await enqueueInvoiceAutoExportInternal(knex, tenantId, invoiceId);
   } catch (error) {
     logger.warn('[accountingSync] Failed to queue invoice auto-export (finalize unaffected)', {
       tenantId,
       invoiceId,
       error: error instanceof Error ? error.message : error
     });
+  }
+}
+
+/**
+ * A delegated draft must sit unchanged for this long before scheduled
+ * reconciliation exports it, so a multi-save edit in progress is not shipped
+ * half-finished. Event-time enqueue (create/finalize/tax-source switch) is not
+ * subject to this delay.
+ */
+export const DRAFT_EXPORT_QUIET_PERIOD_MS = 5 * 60 * 1000;
+
+/**
+ * Scheduled reconciliation: recover delegated-tax drafts whose event-time
+ * enqueue was missed. Scoped to the cycle's adapter/realm so a tenant connected
+ * to multiple providers never gets an operation against the wrong one. Only
+ * unmapped drafts (with at least one real charge) are reconciled — mapped
+ * drafts are updated by their own edit/finalize events. A quiet-period guard
+ * avoids exporting an invoice while an operator is still editing it.
+ */
+export async function enqueueEligibleTaxPendingDraftExports(
+  knex: Knex,
+  tenantId: string,
+  adapterType: string,
+  targetRealm: string,
+  options: { now?: Date; quietPeriodMs?: number } = {}
+): Promise<number> {
+  try {
+    if (!isEnterpriseEdition()) {
+      return 0;
+    }
+    const settings = await getAccountingSyncSettings(knex, tenantId);
+    if (!settings.autoSyncEnabled) {
+      return 0;
+    }
+
+    const quietPeriodMs = options.quietPeriodMs ?? DRAFT_EXPORT_QUIET_PERIOD_MS;
+    const quietBefore = (options.now ?? new Date()).getTime() - quietPeriodMs;
+
+    const candidates = await tenantDb(knex, tenantId).table('invoices')
+      .where({ status: 'draft', tax_source: 'pending_external' })
+      .whereRaw('COALESCE(total_amount, 0) > 0')
+      .select('invoice_id', 'invoice_type', 'invoice_date', 'status', 'tax_source', 'updated_at')
+      .limit(200);
+
+    const eligible = candidates.filter((row) => {
+      if (!isInvoiceEligibleForAutoExport(row, settings)) return false;
+      // Editing in progress: a recently touched draft waits for the next cycle.
+      const updatedAt = row.updated_at ? new Date(row.updated_at).getTime() : null;
+      if (updatedAt !== null && Number.isFinite(updatedAt) && updatedAt > quietBefore) {
+        return false;
+      }
+      return true;
+    });
+    if (eligible.length === 0) {
+      return 0;
+    }
+
+    // Skip drafts already mapped in this realm (already exported; the tax import
+    // or an edit owns their next step) to avoid re-export churn every cycle.
+    const invoiceIds = eligible.map((row) => row.invoice_id as string);
+    const mapped = await tenantDb(knex, tenantId).table('tenant_external_entity_mappings')
+      .where({
+        integration_type: adapterType,
+        alga_entity_type: 'invoice',
+        external_realm_id: targetRealm
+      })
+      .whereIn('alga_entity_id', invoiceIds)
+      .whereNull('deleted_at')
+      .pluck('alga_entity_id');
+    const mappedIds = new Set(mapped.map((id) => String(id)));
+
+    // Require at least one real (non-discount) charge so an empty/partial
+    // draft shell is never exported.
+    const withCharges = await tenantDb(knex, tenantId).table('invoice_charges')
+      .whereIn('invoice_id', invoiceIds)
+      .whereRaw('COALESCE(is_discount, false) = false')
+      .whereRaw('COALESCE(net_amount, 0) <> 0')
+      .pluck('invoice_id');
+    const chargeIds = new Set(withCharges.map((id) => String(id)));
+
+    let enqueued = 0;
+    for (const row of eligible) {
+      const invoiceId = row.invoice_id as string;
+      if (mappedIds.has(invoiceId)) continue;
+      if (!chargeIds.has(invoiceId)) continue;
+      const operation = invoiceExportOperation(row.invoice_type);
+      if (!operation) continue;
+      await new SyncOperationsRepository(knex).enqueue({
+        tenant: tenantId,
+        adapterType,
+        targetRealm,
+        operation,
+        algaEntityType: 'invoice',
+        algaEntityId: invoiceId
+      });
+      enqueued += 1;
+    }
+
+    if (enqueued > 0) {
+      logger.info('[accountingSync] Reconciled delegated-tax drafts for scheduled export', {
+        tenantId,
+        adapterType,
+        targetRealm,
+        enqueued
+      });
+    }
+    return enqueued;
+  } catch (error) {
+    logger.warn('[accountingSync] Failed to reconcile delegated-tax drafts (cycle unaffected)', {
+      tenantId,
+      adapterType,
+      targetRealm,
+      error: error instanceof Error ? error.message : error
+    });
+    return 0;
   }
 }
 

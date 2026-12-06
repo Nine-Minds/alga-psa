@@ -12,6 +12,7 @@ import type {
 } from "./types";
 import { resolveChargeProfileFor } from "../billingProfileResolution";
 import { formatCurrencyWithSymbol } from "@alga-psa/core/formatters";
+import { explicitNonTaxableFields } from "./explicitTaxExemption";
 
 export interface UsageRecordComputeRow {
   usage_id: string;
@@ -248,6 +249,7 @@ export function computeUsageBasedCharges(
           }
         : {}),
       is_taxable: isTaxable,
+      ...explicitNonTaxableFields(taxPorts, resolvedProfile?.billingProfileId),
       servicePeriodStart: timing.servicePeriodStart,
       servicePeriodEnd: timing.servicePeriodEnd,
       servicePeriodRecordId: timing.servicePeriodRecordId ?? null,

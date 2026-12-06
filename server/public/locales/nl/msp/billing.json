@@ -253,6 +253,7 @@
       "creditUnit": "Krediet per eenheid ({{currencySymbol}})",
       "taxTreatment": "Fiscale behandeling",
       "nonTaxable": "Niet-belastbaar",
+      "accountingSystemTax": "Bepaald door boekhoudsysteem",
       "location": "Locatie",
       "clientDefaultLocation": "Standaard van de klant",
       "billingProfile": "Facturatieprofiel",

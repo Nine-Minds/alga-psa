@@ -557,7 +557,8 @@
       "dueDate": "Termin",
       "status": "Status",
       "actions": "Działania",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Sfinalizować",
@@ -637,6 +638,7 @@
       "status": "Status",
       "actions": "Działania",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Płatność automatyczna"
     },
     "actions": {
@@ -894,9 +896,9 @@
       "unfinalize": "Cofnij finalizację",
       "viewSourceQuote": "Wyświetl ofertę źródłową",
       "applyCredit": "Zastosuj kredyt",
-      "driftAccept": "Zaakceptuj wersję z QuickBooks",
-      "driftReexport": "Eksportuj ponownie do QuickBooks",
-      "syncNow": "Synchronizuj z QuickBooks",
+      "driftAccept": "Zaakceptuj wersję z {{provider}}",
+      "driftReexport": "Eksportuj ponownie do {{provider}}",
+      "syncNow": "Synchronizuj z {{provider}}",
       "viewInQbo": "Zobacz w QuickBooks",
       "voidInvoice": "Anuluj fakturę",
       "delegateTax": "Użyj podatku z systemu księgowego",
@@ -967,7 +969,9 @@
       "refusedPaid": "Opłacone faktury nie są synchronizowane z {{provider}}.",
       "refusedCancelled": "Unieważnione lub anulowane faktury nie są synchronizowane z {{provider}}.",
       "cycleFailed": "Synchronizacja z {{provider}} nie powiodła się: {{reason}} Faktura nie została wysłana; pozostaje w kolejce i zostanie ponowiona przy następnej synchronizacji.",
-      "cycleFailedNoReason": "Synchronizacja z {{provider}} nie powiodła się. Faktura nie została wysłana; pozostaje w kolejce i zostanie ponowiona przy następnej synchronizacji."
+      "cycleFailedNoReason": "Synchronizacja z {{provider}} nie powiodła się. Faktura nie została wysłana; pozostaje w kolejce i zostanie ponowiona przy następnej synchronizacji.",
+      "driftReexportQueued": "Ponowny eksport do {{provider}} w kolejce.",
+      "driftAccepted": "Zaakceptowano wersję z {{provider}}."
     },
     "paymentLink": {
       "copy": "Kopiuj link do płatności",

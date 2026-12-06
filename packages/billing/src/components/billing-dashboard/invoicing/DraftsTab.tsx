@@ -33,6 +33,7 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useRangeSelection } from '@alga-psa/ui/hooks';
 import { InvoiceSyncBadge } from '../../invoices/InvoiceSyncBadge';
 import { useInvoiceSyncStatuses } from '../../invoices/useInvoiceSyncStatuses';
+import { InvoiceSyncColumnHeader } from '../../invoices/InvoiceSyncColumnHeader';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -513,7 +514,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       ),
     },
     ...(syncHidden ? [] : [{
-      title: t('draftsTab.columns.quickbooks', { defaultValue: 'QuickBooks' }),
+      title: <InvoiceSyncColumnHeader statuses={syncStatuses} tab="draftsTab" />,
       id: 'quickbooks_sync',
       dataIndex: 'invoice_id' as const,
       sortable: false,
