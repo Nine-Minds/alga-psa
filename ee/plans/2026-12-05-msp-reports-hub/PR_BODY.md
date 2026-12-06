@@ -102,8 +102,11 @@ session no longer do.
    approval and time delegation already apply (`assertCanActOnBehalf`, `fetchTimeSheetsForApproval`):
    `time_sheet:approve`, widened to the whole tenant by `time_sheet:read_all` and otherwise limited to the
    people the caller manages (their teams plus their reports-to chain). Anyone else sees only their own
-   rows, and the pane says so. Against default grants that means: Admin and Project Manager keep the whole
-   roster, **Manager** sees their own team, and **Finance, Dispatcher and Technician** see only themselves.
+   rows. The pane says which of the three it got — "your own work only", or "your own work and the people
+   you manage" — because the summary above the table is computed over exactly those rows, so a manager's
+   unmarked team throughput would read as the whole tenant's. Against default grants that means: Admin and
+   Project Manager keep the whole roster, **Manager** sees their own team (marked), and **Finance,
+   Dispatcher and Technician** see only themselves (marked).
    Reading `read_all` on its own would have been the wrong predicate — the catalog grants it to Technician
    and withholds it from Manager, so it would have handed the roster to the technicians and taken it from
    the people who approve their timesheets. `read_all`'s own description says it only widens `approve`.
@@ -135,9 +138,9 @@ layout, the pop-out and per-role report hiding shipped.
   are all unchanged.
 - *"Deferred revenue uses the wrong calendar picker"* — the native month input is gone, in the hub header
   and in the report's own standalone control.
-- *"No date range picker in the SLA report or the Opportunity report"* — SLA now takes the hub's window
-  (and its actions filter by both bounds); the pipeline is a snapshot, so the header names the window it
-  covers rather than offering a control that would filter nothing.
+- *"No date range picker in the SLA report or the Opportunity report"* — SLA now takes the hub's window,
+  and its actions filter by both bounds, the last day included; the pipeline is a snapshot, so the header
+  names the window it covers rather than offering a control that would filter nothing.
 
 ## Review items fixed in this round
 
@@ -176,3 +179,29 @@ layout, the pop-out and per-role report hiding shipped.
 No report builder, saved views or scheduled delivery. No new reports — other cards add warranty aging, AR
 aging, SLA breach by technician and client, inventory value and client service summary, each as one catalog
 entry plus a module.
+
+## Review items fixed in the figures round
+
+- **Hosted SLA and CSAT dropped the last day of the window the header named** — both take their bounds as
+  query parameters rather than through `rangeConditionSql`, and compared a bare `YYYY-MM-DD` to a
+  timestamptz column with `<=`, which Postgres reads as that day's midnight. On the default "Last 30 days"
+  that silently excluded everything entered, sent or answered *today*: tickets missing from the tracked
+  count and the breach split, invitations missing from the response-rate denominator, today's responses
+  missing from the ratings and from "Recent responses"; a custom `2026-01-01 → 2026-01-31` reported 30 days
+  rather than 31. Both now step to the following midnight through a shared `exclusiveEndBound`, which is the
+  step `rangeConditionSql` already makes in SQL and inventory and Spend already make by hand.
+- **The SLA settings tab and the hub disagreed under one label** — the settings tab counted a whole 30 days
+  back from *now* (31 inclusive days, end bound left open) while the hub asked for the 30 days ending today,
+  so "Last 30 days" reported two different compliance figures depending on which screen you opened. Both
+  mounts now resolve the preset to the same inclusive window.
+- **The "your own work only" note named a permission the reader already had** — the gate is
+  `time_sheet:approve` (widened by `read_all`), so a Technician holding `read_all` was told to obtain it.
+  And the *partial* roster was unmarked: a Manager with `approve` saw Team Performance, Time Utilization and
+  Employee Utilization narrowed to their managed team, with a summary computed over that subset and nothing
+  on screen saying so. The payload now echoes which of the three scopes it used (`all` / `managed` /
+  `self`) and the pane marks both narrowed cases, naming the rule rather than a permission.
+- **Smaller things from the same pass** — Deferred Revenue no longer prints its own title and description
+  inside the hub pane (the one report still duplicating the header); the SLA window label and the Spend
+  print subtitle name their dates through the locale formatter instead of as raw ISO days; and
+  `reportsPage.badges.planned`, `reportsPage.actions.comingSoon` and `reportsPage.actions.requiresTier` —
+  left over from the pre-hub catalog cards and unreferenced since — are gone from all ten locales.
