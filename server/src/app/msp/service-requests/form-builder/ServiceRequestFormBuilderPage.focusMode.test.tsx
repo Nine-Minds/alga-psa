@@ -150,7 +150,6 @@ describe('Form Studio focus mode', () => {
 
     await waitFor(() => expect(surface()).toHaveAttribute('data-focus-mode', 'on'));
     expect(preferences.getUserPreference).toHaveBeenCalledWith(
-      'user-1',
       'designer_focus_mode_service_request_form'
     );
   });
@@ -168,7 +167,6 @@ describe('Form Studio focus mode', () => {
     expect(surface()).toHaveAttribute('data-focus-mode', 'on');
     await waitFor(() =>
       expect(preferences.setUserPreference).toHaveBeenCalledWith(
-        'user-1',
         'designer_focus_mode_service_request_form',
         true
       )
@@ -185,7 +183,6 @@ describe('Form Studio focus mode', () => {
     expect(surface()).toHaveAttribute('data-focus-mode', 'off');
     await waitFor(() =>
       expect(preferences.setUserPreference).toHaveBeenCalledWith(
-        'user-1',
         'designer_focus_mode_service_request_form',
         false
       )
