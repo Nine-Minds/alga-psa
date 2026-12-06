@@ -268,5 +268,32 @@
     ],
     "implemented": true,
     "description": "packages/notifications/src/components/settings/EmailTemplatePreview.test.ts: both survey stock templates preview the roomy labelled tile for their five-point sample row — the compact row's '1 = <low label>' legend appears on neither the editor surface nor the test-send surface — and EmailBrandingPanel.test.ts still pins the preview's per-URL memo deps"
+  },
+  {
+    "id": "T029",
+    "commitGroup": "designer-response-page",
+    "featureIds": [
+      "F044"
+    ],
+    "implemented": true,
+    "description": "packages/surveys/src/lib/surveyRecipientLocale.test.ts (the client-portal chain off the invitation's own client, no client → tenant default, a failed lookup degrades rather than costing the send or the page) and server/src/test/unit/surveyRespondLanguage.test.ts (the route pattern matches only a respond URL; the resolver answers with the invitation's language and falls through for a refused token; the page mounts a provider with that locale and the embedded bundles on both branches and re-words the score labels in it; the root layout registers the resolver at module scope)"
+  },
+  {
+    "id": "T030",
+    "commitGroup": "designer-response-page",
+    "featureIds": [
+      "F045"
+    ],
+    "implemented": true,
+    "description": "server/src/test/unit/surveyDesignerLanguage.test.ts: with `settings` withheld, the three form actions return the keyed permission payload (so it survives the trip to the browser and is localized) and the publish pre-flight reports the same refusal in the author's language"
+  },
+  {
+    "id": "T031",
+    "commitGroup": "designer-response-page",
+    "featureIds": [
+      "F046"
+    ],
+    "implemented": true,
+    "description": "packages/surveys/src/components/triggers/TriggerForm.statusScope.test.tsx: every status is listed while no board narrows it (each attributed, since two boards are in play); one board narrows the list and drops the attribution it no longer needs; several boards keep each status attributed in the list and on the chips; removing a board takes its statuses with it while the board-agnostic one stays; opening a saved trigger whose status sits outside its boards leaves that condition alone"
   }
 ]

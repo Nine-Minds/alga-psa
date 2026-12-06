@@ -404,5 +404,35 @@
     ],
     "implemented": true,
     "description": "The template editor's preview and 'Send test email' render the rating row that matches their sample row: previewConditionPredicate(templateName, sampleData?) (packages/notifications/src/lib/templateSampleData.ts, over getFalseSampleConditions in templateVariables/exampleData.ts) takes the else branch of a {{#if}} on a registry boolean documented as false, so {{#if rating_compact}} no longer previews the compact ten-point row and its '1 = Terrible' legend against five-point sample data. Booleans only, so a text variable with an empty example keeps showing its block; each surface keeps its own answer for everything else"
+  },
+  {
+    "id": "F044",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B5",
+      "B11"
+    ],
+    "implemented": true,
+    "description": "The public respond page speaks one language — the contact's. getSurveyInvitationForToken returns recipientLocale, resolved by the shared resolveSurveyRecipientLocale (packages/surveys/src/lib/surveyRecipientLocale.ts) that surveyService's invitation email now also uses, off the invitation's own client. The page mounts I18nProvider around the designed form and the legacy card with the msp/surveys + common bundles read off disk (preloadLocaleResources now takes an explicit namespace list), and registerSurveyRespondRouteLocale (server/src/lib/surveys/, registered from the root layout beside the public-quote one) makes every server-side string on /surveys/respond/<token> — the title, the 'Survey unavailable' card, the score labels the page re-words, and the refusals submitSurveyResponse returns — resolve that same language instead of the visitor's Accept-Language. One token resolve per request through React cache()"
+  },
+  {
+    "id": "F045",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B10",
+      "B11"
+    ],
+    "implemented": true,
+    "description": "The survey form actions return their permission refusal instead of throwing it: surveySettingsRefusal hands back permissionError('…','msp/surveys:errors.form.permission') (new key, 9 locales + pseudo), which withAuth localizes, and the publish pre-flight — which has no error channel — reports the same sentence in the author's language. A thrown non-Error object never reached the browser, so an author who opened the designer without `settings` read a generic transport message in English"
+  },
+  {
+    "id": "F046",
+    "commitGroup": "designer-response-page",
+    "prdRefs": [
+      "B10",
+      "B11"
+    ],
+    "implemented": true,
+    "description": "Operator feedback: the survey trigger's Status list follows the boards named above it. A ticket status belongs to a board, so naming boards narrows the list to their statuses (a status with no board of its own still applies anywhere); with more than one board in play each option carries its board name as a dropdown hint and each chosen chip reads '<status> · <board>', because several boards each have a 'Closed'. A note says the list is scoped (settings.triggerForm.statusesScoped, 9 locales + pseudo). Removing a board drops the statuses only that board offered, and only on an edit the author makes: opening a saved trigger never rewrites its stored conditions"
   }
 ]

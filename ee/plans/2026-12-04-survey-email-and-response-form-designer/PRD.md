@@ -532,3 +532,38 @@ plan's wording had to be resolved one way or the other. Nothing here reopens a c
   templates, only the survey pair branches on such a flag today (`comment.isInternal` and
   `recipient.isInternal` are documented `false` but no stock body branches on them). Real sends were
   always correct — `surveyService` sets the flag from the pinned scale.
+- **The respond page speaks the contact's language, not the device's (review finding).** The page is
+  addressed by a token, so its reader is the person the invitation was sent to — the same reasoning
+  the public quote link already follows. It was half-translated: the server-rendered half resolved
+  off the visitor's cookie/Accept-Language (the title, the "Survey unavailable" card, and — new in
+  this card — the stock score labels the page re-words), while the client half had no `I18nProvider`
+  at all, so `useTranslation('msp/surveys')` returned each call's English `defaultValue`. A French
+  contact could meet "Très bien" inside *"You picked 😀 Très bien. It is not sent yet: press Submit
+  feedback to send it."* with all nine translations sitting unused. One rule now answers "what
+  language is this invitation in": `resolveSurveyRecipientLocale` (the client-portal chain off the
+  invitation's own client), used by `surveyService` when it sends the email and returned on the
+  invitation view as `recipientLocale`. The page mounts `I18nProvider` on both branches with the
+  `msp/surveys` and `common` bundles read off disk, and `registerSurveyRespondRouteLocale()` — beside
+  the quote one in the root layout — points `getServerLocale()` at that same language for the whole
+  route, which is what also brings `<html lang>`, the title and `submitSurveyResponse`'s refusals
+  into line (a server action posts to the route it was called from, so `x-pathname` still matches).
+  One token resolve per request: the page, its `generateMetadata` and the layout's resolver share a
+  React `cache()`, so `opened_at` is still stamped once. A refused token has no reader, so that card
+  keeps the request's own language — there is nobody else's to speak.
+- **A refusal the author can read (review finding).** The form actions threw `permissionError(...)`,
+  the only `throw` of one in the repo. `withAuth` does not catch it and Next does not serialize a
+  thrown non-`Error` object, so someone who opened the designer without `settings` — from a bookmark,
+  a shared link, or because the `canDesignSurveyFormAction` probe failed open — saw "Could not open
+  this form" plus a generic transport message, never the sentence meant for them and never in their
+  language. The refusal is returned now, keyed `msp/surveys:errors.form.permission` so the boundary
+  localizes it; the publish pre-flight, which has no error channel, reports the same sentence through
+  its own translator.
+- **Statuses follow the boards the trigger names (operator feedback).** The survey trigger's Status
+  list offered every ticket status in the tenant, so half a dozen identical "Closed" entries read
+  alike and a status from a board the trigger ignores could be chosen for a condition that can never
+  match. The list is scoped to the selected boards (a status with no board of its own still applies
+  anywhere, so it stays), each option carries its board name while more than one board is in play,
+  and the chosen chips read "<status> · <board>" because the chips are the saved condition. Removing
+  a board takes its statuses with it — but only on an edit made here: board and status conditions are
+  independent in storage, so opening a saved trigger whose status sits outside its boards must not
+  quietly rewrite it.
