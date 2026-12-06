@@ -497,14 +497,17 @@ function withAssignedUsers(projects: IProject[]): IProject[] {
 /**
  * Attaches `client_logo_url` for the distinct clients on these rows with one batched lookup,
  * so the list never needs the whole client table just to draw logos.
+ *
+ * A logo identifies its client, so it follows the row's client name: a masked projection whose client_name was
+ * redacted (NULL) gets no logo even though client_id may remain visible, and its client is never looked up.
  */
 async function withClientLogos(projects: IProject[], tenant: string): Promise<IProject[]> {
-    const clientIds = Array.from(new Set(projects.map((p) => p.client_id).filter(Boolean)));
-    if (clientIds.length === 0) return projects;
-    const logoUrlsMap = await getClientLogoUrlsBatch(clientIds, tenant);
+    const clientNameVisible = (project: IProject) => Boolean(project.client_id) && project.client_name != null;
+    const clientIds = Array.from(new Set(projects.filter(clientNameVisible).map((p) => p.client_id)));
+    const logoUrlsMap = clientIds.length > 0 ? await getClientLogoUrlsBatch(clientIds, tenant) : new Map<string, string | null>();
     return projects.map((project) => ({
         ...project,
-        client_logo_url: logoUrlsMap.get(project.client_id) ?? null,
+        client_logo_url: clientNameVisible(project) ? logoUrlsMap.get(project.client_id) ?? null : null,
     }));
 }
 

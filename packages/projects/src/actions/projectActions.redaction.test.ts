@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   getAllTaskTicketLinks: vi.fn(),
   getAllTaskResources: vi.fn(),
   getProjectTags: vi.fn(),
+  getClientLogoUrlsBatch: vi.fn(),
   statusMappings: [{
     project_status_mapping_id: 'mapping-1', project_id: 'redacted-project', phase_id: 'phase-1', status_id: 'status-1',
     is_standard: false, custom_name: 'Secret custom status', display_order: 0, is_visible: true,
@@ -108,6 +109,7 @@ vi.mock('../models/projectTask', () => ({ default: {
   getAllTaskTicketLinks: mocks.getAllTaskTicketLinks,
   getAllTaskResources: mocks.getAllTaskResources,
 } }));
+vi.mock('@alga-psa/formatting/avatarUtils', () => ({ getClientLogoUrlsBatch: mocks.getClientLogoUrlsBatch }));
 vi.mock('@alga-psa/tags/models/tagMapping', () => ({ default: { getByEntities: mocks.getProjectTags } }));
 import { getProject, getProjects, getProjectsWithPhases, getProjectTreeData, getProjectMetadata, getProjectDetails, getProjectTaskStatuses, getProjectStatusesByPhase, getAuthorizedProjectTags, getAuthorizedProjectTagSuggestions, loadProjectListItemsByIds } from './projectActions';
 import { getAllProjectTasksForListView } from './projectTaskActions';
@@ -352,5 +354,27 @@ describe('ordinary project action field redaction', () => {
     expect(mocks.getAllTaskChecklistItems).not.toHaveBeenCalled();
     expect(mocks.getAllTaskTicketLinks).not.toHaveBeenCalled();
     expect(mocks.getAllTaskResources).not.toHaveBeenCalled();
+  });
+
+  it('withholds the client logo when the project read redacts client_name, and keeps it for an unredacted row', async () => {
+    mocks.getClientLogoUrlsBatch.mockImplementation(async (ids: string[]) =>
+      new Map(ids.map((id) => [id, `https://logos.example/${id}.png`])));
+
+    mocks.authorizeResource.mockResolvedValue({ allowed: true, redactedFields: ['client_name'] });
+    mocks.getMaskedByIds.mockResolvedValue([{
+      project_id: 'redacted-project', project_name: 'Restricted project', client_id: 'client-1', client_name: null,
+    }]);
+    const redacted = await getProjects();
+    expect(redacted).toEqual([expect.objectContaining({ project_id: 'redacted-project', client_id: 'client-1', client_name: null, client_logo_url: null })]);
+    expect(JSON.stringify(redacted)).not.toContain('logos.example');
+    expect(mocks.getClientLogoUrlsBatch).not.toHaveBeenCalledWith(expect.arrayContaining(['client-1']), expect.anything());
+
+    mocks.authorizeResource.mockResolvedValue({ allowed: true, redactedFields: [] });
+    mocks.getByIds.mockResolvedValue([{
+      project_id: 'redacted-project', project_name: 'Visible project', client_id: 'client-1', client_name: 'Visible client',
+    }]);
+    await expect(getProjects()).resolves.toEqual([expect.objectContaining({
+      client_name: 'Visible client', client_logo_url: 'https://logos.example/client-1.png',
+    })]);
   });
 });
