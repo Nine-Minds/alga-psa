@@ -194,11 +194,33 @@ describe('session invalidation by passwordAuthDisabledAt', () => {
     expect(isPasswordSessionRevokedByPolicy(claims({ authIssuedAtMs: undefined }), on)).toBe(true);
     expect(isPasswordSessionRevokedByPolicy(claims({ authIssuedAtMs: undefined, loginMethod: undefined }), on)).toBe(true);
   });
-  it('keeps sessions issued after the cutoff, SSO sessions, break-glass and client sessions', () => {
-    expect(isPasswordSessionRevokedByPolicy(claims({ authIssuedAtMs: cutoffMs + 1 }), on)).toBe(false);
+  it('rejects credentials sessions minted AFTER the cutoff for non-break-glass users (F008)', () => {
+    expect(isPasswordSessionRevokedByPolicy(claims({ authIssuedAtMs: cutoffMs + 1 }), on)).toBe(true);
+    expect(isPasswordSessionRevokedByPolicy(claims({ authIssuedAtMs: Date.now() }), on)).toBe(true);
+  });
+  it('keeps SSO sessions and client sessions', () => {
     expect(isPasswordSessionRevokedByPolicy(claims({ loginMethod: 'google' }), on)).toBe(false);
-    expect(isPasswordSessionRevokedByPolicy(claims({ userId: 'bg' }), on)).toBe(false);
     expect(isPasswordSessionRevokedByPolicy(claims({ userType: 'client' }), on)).toBe(false);
+  });
+  describe('break-glass sessions use live eligibility', () => {
+    const bg = (over = {}) => ({ userId: 'bg', userType: 'internal', isInactive: false, isAdmin: true, twoFactorEnabled: true, ...over });
+    const c = (over = {}) => claims({ userId: 'bg', authIssuedAtMs: cutoffMs + 1, ...over });
+    it('accepts a currently eligible break-glass user, before or after the cutoff', () => {
+      expect(isPasswordSessionRevokedByPolicy(c(), on, bg())).toBe(false);
+      expect(isPasswordSessionRevokedByPolicy(c({ authIssuedAtMs: cutoffMs - 1 }), on, bg())).toBe(false);
+    });
+    it.each([
+      ['inactive', { isInactive: true }],
+      ['demoted', { isAdmin: false }],
+      ['2FA reset', { twoFactorEnabled: false }],
+    ])('rejects a listed user who became ineligible: %s', (_n, over) => {
+      expect(isPasswordSessionRevokedByPolicy(c(), on, bg(over))).toBe(true);
+    });
+    it('rejects when no live candidate is supplied or the user was removed from the list', () => {
+      expect(isPasswordSessionRevokedByPolicy(c(), on)).toBe(true);
+      expect(isPasswordSessionRevokedByPolicy(c(), on, null)).toBe(true);
+      expect(isPasswordSessionRevokedByPolicy(c({ userId: 'removed' }), on, bg({ userId: 'removed' }))).toBe(true);
+    });
   });
   it('does nothing once SSO is no longer required', () => {
     expect(isPasswordSessionRevokedByPolicy(claims(), { ...on, requireSsoForInternalUsers: false })).toBe(false);
