@@ -3276,6 +3276,21 @@ describe('Catalog price resolution – fixed path', () => {
     // carries the actual configured tier rate and quantity behind the amount.
     expect([Number(tieredCharge?.quantity), Number(tieredCharge?.unit_price), Number(tieredCharge?.net_amount)]).toEqual([4, 300, 600]);
 
+    // Invoice-backed reconciliation: the saved preview's affected period and
+    // unit rates equal the persisted invoice detail, not just the charge totals.
+    const hourlyDetail = await context.db('invoice_charge_details')
+      .where({ tenant: context.tenantId, config_id: hourlyConfig.config_id }).first();
+    const usageDetail = await context.db('invoice_charge_details')
+      .where({ tenant: context.tenantId, config_id: usageConfig.config_id }).first();
+    expect(new Date(hourlyDetail.service_period_start).toISOString().slice(0, 10)).toBe('2023-02-01');
+    // Invoice detail rows persist an inclusive period end (Feb 28), while the
+    // recurring period is half-open through Mar 1.
+    expect(new Date(hourlyDetail.service_period_end).toISOString().slice(0, 10)).toBe('2023-02-28');
+    expect(new Date(usageDetail.service_period_start).toISOString().slice(0, 10)).toBe('2023-02-01');
+    expect(new Date(usageDetail.service_period_end).toISOString().slice(0, 10)).toBe('2023-02-28');
+    expect(Number(hourlyDetail.rate)).toBe(hourlyImpact!.rateImpacts![0].newRateCents);
+    expect(Number(usageDetail.rate)).toBe(usageImpact!.rateImpacts![0].newRateCents);
+
     // A retirement marker is the latest effective row, not a filter that lets
     // the previous rate through. Started March periods above retained their
     // catalog amount; new April activity must not bill the retired mirror.

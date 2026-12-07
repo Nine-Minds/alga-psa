@@ -20,6 +20,15 @@ import type {
   UnitPricingRevisionRateRow,
 } from "./resolveFixedLineRate";
 
+export interface ClientAssignmentRateContext {
+  clientId: string;
+  isActive: boolean;
+  startDate: string | null;
+  endDate: string | null;
+  billingCycle: string;
+  billingCycleAnchors: { dayOfMonth: number | null; monthOfYear: number | null; dayOfWeek: number | null; referenceDate: string | null };
+}
+
 export interface FixedLineRateInputBundle {
   contractLineId: string;
   contractLineName: string | null;
@@ -32,14 +41,23 @@ export interface FixedLineRateInputBundle {
   contractLineType: string;
   assignmentStartDate: string | null;
   assignmentEndDate: string | null;
+  /** Contract end date, independent of any one client assignment. */
+  contractEndDate: string | null;
+  /** Every client assignment on the contract, so previews can price each one. */
+  assignments: ClientAssignmentRateContext[];
   assignmentExists: boolean;
   assignmentIsActive: boolean;
   cadenceOwner: string;
   clientBillingCycle: string;
   clientBillingCycleAnchors: { dayOfMonth: number | null; monthOfYear: number | null; dayOfWeek: number | null; referenceDate: string | null };
   contractIsActive: boolean;
+  /** Contract status alone, without the selected assignment's state. */
+  contractRecordActive: boolean;
   contractHasEnded: boolean;
   lineIsActive: boolean;
+  lineStartDate: string | null;
+  lineEndDate: string | null;
+  lineEnableProration: boolean;
   line: ContractLineRateRow;
   planServices: PlanServiceRateRow[];
   schedules: PricingScheduleRateRow[];
@@ -101,7 +119,7 @@ export async function loadFixedLineRateInputs(
         query.where("rate_provenance", options.provenance);
       }
     })
-    .select("contract_line_id", "contract_line_name", "custom_rate", "rate_provenance", "contract_id", "is_active", "billing_frequency", "billing_timing", "contract_line_type", "cadence_owner");
+    .select("contract_line_id", "contract_line_name", "custom_rate", "rate_provenance", "contract_id", "is_active", "billing_frequency", "billing_timing", "contract_line_type", "cadence_owner", "start_date", "end_date", "enable_proration");
 
   if (lineRows.length === 0) {
     return result;
@@ -322,10 +340,10 @@ export async function loadFixedLineRateInputs(
     const contract = contractById.get(String(line.contract_id)) ?? null;
     const assignment = assignmentByContract.get(String(line.contract_id)) ?? null;
 
-    const contractIsActive =
+    const contractRecordActive =
       contract?.is_active !== false &&
-      String(contract?.status ?? "active").toLowerCase() !== "inactive" &&
-      assignment?.is_active !== false;
+      String(contract?.status ?? "active").toLowerCase() !== "inactive";
+    const contractIsActive = contractRecordActive && assignment?.is_active !== false;
     const contractEnd = calendarDate(contract?.end_date ?? null);
     const assignmentEnd = calendarDate(assignment?.end_date ?? null);
     const endDates = [contractEnd, assignmentEnd].filter((value): value is string => value !== null);
@@ -335,6 +353,25 @@ export async function loadFixedLineRateInputs(
     const serviceIds = [...(serviceIdsByLine.get(lineId) ?? new Set<string>())];
     const currency =
       (contract?.currency_code as string | undefined)?.trim() || tenantDefaultCurrency;
+    const anchorsFor = (clientId: string | null | undefined) => {
+      const settings = billingSettingsByClient.get(String(clientId ?? ''));
+      return {
+        dayOfMonth: settings?.billing_cycle_anchor_day_of_month ?? null,
+        monthOfYear: settings?.billing_cycle_anchor_month_of_year ?? null,
+        dayOfWeek: settings?.billing_cycle_anchor_day_of_week ?? null,
+        referenceDate: settings?.billing_cycle_anchor_reference_date ? calendarDate(settings.billing_cycle_anchor_reference_date) : null,
+      };
+    };
+    const assignments: ClientAssignmentRateContext[] = (assignmentRows as any[])
+      .filter((row) => String(row.contract_id) === String(line.contract_id))
+      .map((row) => ({
+        clientId: String(row.client_id),
+        isActive: row.is_active !== false,
+        startDate: calendarDate(row.start_date),
+        endDate: calendarDate(row.end_date),
+        billingCycle: clientBillingCycleById.get(String(row.client_id)) ?? 'monthly',
+        billingCycleAnchors: anchorsFor(row.client_id),
+      }));
 
     result.set(lineId, {
       contractLineId: lineId,
@@ -348,22 +385,20 @@ export async function loadFixedLineRateInputs(
       contractLineType: String(line.contract_line_type ?? 'Fixed'),
       assignmentStartDate: calendarDate(assignment?.start_date ?? null),
       assignmentEndDate: effectiveEnd,
+      contractEndDate: contractEnd,
+      assignments,
       assignmentExists: assignment !== null,
       assignmentIsActive: assignment?.is_active !== false,
       cadenceOwner: String(line.cadence_owner ?? 'client'),
       clientBillingCycle: clientBillingCycleById.get(String(assignment?.client_id ?? '')) ?? 'monthly',
-      clientBillingCycleAnchors: (() => {
-        const settings = billingSettingsByClient.get(String(assignment?.client_id ?? ''));
-        return {
-          dayOfMonth: settings?.billing_cycle_anchor_day_of_month ?? null,
-          monthOfYear: settings?.billing_cycle_anchor_month_of_year ?? null,
-          dayOfWeek: settings?.billing_cycle_anchor_day_of_week ?? null,
-          referenceDate: settings?.billing_cycle_anchor_reference_date ? calendarDate(settings.billing_cycle_anchor_reference_date) : null,
-        };
-      })(),
+      clientBillingCycleAnchors: anchorsFor(assignment?.client_id),
       contractIsActive,
+      contractRecordActive,
       contractHasEnded,
       lineIsActive: line.is_active !== false,
+      lineStartDate: calendarDate(line.start_date),
+      lineEndDate: calendarDate(line.end_date),
+      lineEnableProration: line.enable_proration === true,
       line: {
         contract_line_id: lineId,
         custom_rate: line.custom_rate ?? null,

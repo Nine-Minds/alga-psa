@@ -62,6 +62,8 @@ export interface CatalogPriceChangePreviewRow {
   clientName: string | null;
   currency: string;
   provenance: RateProvenance;
+  /** How this line is priced: catalog, custom, override, schedule or unreviewed. */
+  pricingBasis: 'catalog' | 'custom' | 'override' | 'schedule' | 'unreviewed' | 'excluded';
   currentRateCents: number | null;
   newRateCents: number | null;
   deltaCents: number | null;
@@ -168,6 +170,33 @@ function candidateServicePeriods(
     .filter((candidate) => candidate.start >= effectiveDate)
     .filter((candidate) => !bundle.assignmentStartDate || candidate.start >= bundle.assignmentStartDate)
     .filter((candidate) => !bundle.assignmentEndDate || candidate.start < bundle.assignmentEndDate);
+}
+
+function addDays(date: string, days: number): string {
+  const value = new Date(`${date}T00:00:00.000Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return calendarDate(value);
+}
+
+function daySpan(start: string, end: string): number {
+  return Math.round((Date.parse(`${end}T00:00:00.000Z`) - Date.parse(`${start}T00:00:00.000Z`)) / 86_400_000);
+}
+
+/**
+ * The share of a service period the line is actually active for. Billing
+ * prorates a fixed fee by this ratio; the preview must use the same fraction so
+ * it does not show a full-period amount for a partial line.
+ */
+function lineCoverageRatio(
+  bundle: FixedLineRateInputBundle,
+  period: InvoicedPeriod,
+): number {
+  if (!bundle.lineEnableProration) return 1;
+  const coveredStart = [period.start, bundle.lineStartDate ?? period.start].sort().pop() as string;
+  const coveredEnd = [period.end, bundle.lineEndDate ? addDays(bundle.lineEndDate, 1) : period.end].sort()[0];
+  const totalDays = daySpan(period.start, period.end);
+  const coveredDays = Math.max(0, Math.min(totalDays, daySpan(coveredStart, coveredEnd)));
+  return totalDays > 0 && coveredDays > 0 ? coveredDays / totalDays : (coveredDays === 0 ? 0 : 1);
 }
 
 export function toCents(value: number | string | null | undefined): number | null {
@@ -481,7 +510,9 @@ export async function previewCatalogPriceChanges(
 
   const clientIds = [
     ...new Set(
-      [...bundles.values()].map((bundle) => bundle.clientId).filter((id): id is string => Boolean(id)),
+      [...bundles.values()]
+        .flatMap((bundle) => [bundle.clientId, ...bundle.assignments.map((assignment) => assignment.clientId)])
+        .filter((id): id is string => Boolean(id)),
     ),
   ];
   const clientRows = clientIds.length > 0
@@ -516,7 +547,37 @@ export async function previewCatalogPriceChanges(
   const excluded: CatalogPriceChangePreviewRow[] = [];
   const totalMonthlyDeltaByCurrency: Record<string, number> = {};
 
-  for (const bundle of [...bundles.values()].sort((a, b) => a.contractLineId.localeCompare(b.contractLineId))) {
+  // One preview row per active client assignment. A contract may serve several
+  // clients with different billing anchors, so each assignment's own first
+  // unbilled period is priced and totalled rather than reusing one assignment's
+  // cadence and date bounds for all of them.
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const withAssignments = (base: FixedLineRateInputBundle): FixedLineRateInputBundle[] => {
+    const active = base.assignments.filter((assignment) => assignment.isActive);
+    if (base.assignments.length === 0 || active.length === 0) return [base];
+    return active.map((assignment) => {
+      const endDates = [base.contractEndDate, assignment.endDate]
+        .filter((value): value is string => Boolean(value))
+        .sort();
+      const effectiveEnd = endDates[0] ?? null;
+      return {
+        ...base,
+        clientId: assignment.clientId,
+        assignmentStartDate: assignment.startDate,
+        assignmentEndDate: effectiveEnd,
+        assignmentExists: true,
+        assignmentIsActive: true,
+        contractIsActive: base.contractRecordActive,
+        contractHasEnded: effectiveEnd !== null && effectiveEnd < todayIso,
+        clientBillingCycle: assignment.billingCycle,
+        clientBillingCycleAnchors: assignment.billingCycleAnchors,
+      };
+    });
+  };
+
+  for (const bundle of [...bundles.values()]
+    .sort((a, b) => a.contractLineId.localeCompare(b.contractLineId))
+    .flatMap(withAssignments)) {
     const eligibleMaterialized = (materializedPeriodsByLine.get(bundle.contractLineId) ?? [])
       .filter((candidate) => candidate.start >= effectiveDate)
       .filter((candidate) => !bundle.assignmentStartDate || candidate.start >= bundle.assignmentStartDate)
@@ -524,11 +585,17 @@ export async function previewCatalogPriceChanges(
     const materializedKeys = new Set(eligibleMaterialized.map((candidate) => `${candidate.start}/${candidate.end}`));
     const generated = candidateServicePeriods(bundle, tenant, effectiveDate)
       .filter((candidate) => !materializedKeys.has(`${candidate.start}/${candidate.end}`));
-    const candidates = [...eligibleMaterialized, ...generated].sort((a, b) => a.start.localeCompare(b.start));
+    const candidates = [...eligibleMaterialized, ...generated]
+      .sort((a, b) => a.start.localeCompare(b.start))
+      // A line's own effective dates bound which periods it affects. A period
+      // that starts after the line ends contributes nothing; a period that
+      // overlaps the line's start is prorated below.
+      .filter((candidate) => !bundle.lineEndDate || candidate.start < bundle.lineEndDate)
+      .filter((candidate) => !bundle.lineStartDate || candidate.end > bundle.lineStartDate);
     let periodForLine: InvoicedPeriod | undefined;
     const skippedInvoicedPeriods: InvoicedPeriod[] = [];
     for (const candidate of candidates) {
-      if (await isPeriodAlreadyInvoiced(trx, tenant, bundle.contractLineId, candidate)) {
+      if (await isPeriodAlreadyInvoiced(trx, tenant, bundle.contractLineId, candidate, bundle.clientId)) {
         skippedInvoicedPeriods.push(candidate);
       } else {
         periodForLine = candidate;
@@ -550,6 +617,7 @@ export async function previewCatalogPriceChanges(
       clientName: bundle.clientId ? clientNameById.get(bundle.clientId) ?? null : null,
       currency: bundle.currency,
       provenance,
+      pricingBasis: 'custom' as const,
       servicePeriodStart: periodForLine?.start ?? effectiveDate,
       servicePeriodEnd: periodForLine?.end ?? addOneMonth(effectiveDate),
       ...(skippedInvoicedPeriods.length > 0 ? { skippedInvoicedPeriods } : {}),
@@ -557,6 +625,7 @@ export async function previewCatalogPriceChanges(
     };
     const exclude = (reason: string, currentRateCents: number | null = null, newRateCents: number | null = null) => excluded.push({
       ...baseRow,
+      pricingBasis: 'excluded',
       currentRateCents,
       newRateCents,
       deltaCents: currentRateCents === null || newRateCents === null ? null : newRateCents - currentRateCents,
@@ -665,13 +734,14 @@ export async function previewCatalogPriceChanges(
       });
       const catalogRateImpacts = rateImpacts.filter((impact) => impact.rateSource === 'catalog rate');
       if (catalogRateImpacts.length === 0) {
-        custom.push({ ...baseRow, currentRateCents: null, newRateCents: null, deltaCents: null, rateImpacts, reason: isUsage
+        custom.push({ ...baseRow, pricingBasis: rateImpacts.some((impact) => impact.rateSource === 'contract override' || impact.rateSource === 'configured usage tiers') ? 'override' : 'custom', currentRateCents: null, newRateCents: null, deltaCents: null, rateImpacts, reason: isUsage
           ? 'Usage pricing is fixed by a contract override or configured rate tiers.'
           : 'Hourly pricing is fixed by contract terms for this service period.' });
       } else {
         const affectedNames = await serviceNames(rateImpacts.map((impact) => impact.serviceId));
         const impact = {
           ...baseRow,
+          pricingBasis: 'catalog' as const,
           currentRateCents: null,
           newRateCents: null,
           deltaCents: null,
@@ -686,13 +756,18 @@ export async function previewCatalogPriceChanges(
     const newResolution = resolveInvoiceAlignedLineRate(bundle, periodForLine, catalogPrices);
     if (currentResolution.rateCents === null || newResolution.rateCents === null) {
       if (currentResolution.rateCents === null && newResolution.rateCents !== null) {
-        unreviewed.push({
+        // The proposal supplies the first resolvable catalog rate. This is a
+        // catalog change: show the new amount, leave the unknown prior amount
+        // blank, and do not pretend the line is merely "unreviewed".
+        const coverage = lineCoverageRatio(bundle, periodForLine);
+        willChange.push({
           ...baseRow,
-          provenance: 'unreviewed',
+          pricingBasis: 'catalog',
+          provenance: provenance === 'custom' ? 'custom' : 'inherited',
           currentRateCents: null,
-          newRateCents: newResolution.rateCents,
+          newRateCents: Math.round(newResolution.rateCents * coverage),
           deltaCents: null,
-          reason: 'The prior amount is unresolved; the newly billable amount is shown without estimating a delta.',
+          reason: 'The first usable catalog amount is shown; the prior amount is unknown, so the change is not estimated.',
         });
         continue;
       }
@@ -732,8 +807,9 @@ export async function previewCatalogPriceChanges(
       );
       continue;
     }
-    const currentRateCents = currentResolution.rateCents;
-    const newRateCents = newResolution.rateCents;
+    const coverageRatio = lineCoverageRatio(bundle, periodForLine);
+    const currentRateCents = Math.round(currentResolution.rateCents * coverageRatio);
+    const newRateCents = Math.round(newResolution.rateCents * coverageRatio);
 
     const row: CatalogPriceChangePreviewRow = {
       ...baseRow,
@@ -745,26 +821,43 @@ export async function previewCatalogPriceChanges(
 
     // The proposal changes only catalog inputs. A nonzero before/after invoice
     // total is therefore the authoritative classification signal, including
-    // catalog changes that affect a schedule's fixed-service base.
+    // catalog changes that affect a schedule's fixed-service base. A member
+    // whose current or proposed rate resolves from the catalog keeps the line
+    // catalog-following even when two changes offset to a zero delta.
     const changedServiceSet = new Set(applicable.map((change) => change.serviceId));
+    const catalogMember = (configId: string) => {
+      // Use the member's actual billed source for the current side. The
+      // invoice-aligned catalog fallback on the proposed side is a policy
+      // signal only: it is computed with overrides cleared, so it must not
+      // make an override-ruled member look catalog-following.
+      const currentMember = current.perService.get(configId);
+      const nextCatalogMember = newResolution.catalogMemberRates.get(configId);
+      return currentMember?.pricePolicy === 'catalog'
+        || nextCatalogMember?.pricePolicy === 'catalog'
+        || ['catalog', 'catalog_legacy'].includes(String(currentMember?.source));
+    };
     const catalogDependent = bundle.planServices.some((member) => {
       if (!changedServiceSet.has(member.service_id)) return false;
       if (bundleOverrideApplies && !isSeparatelyPricedMember(member)) return false;
       if (isSeparatelyPricedMember(member) && resolveEffectiveMemberQuantity(resolverInput, member) === 0) return false;
-      return current.perService.get(member.config_id)?.pricePolicy === 'catalog'
-        || newResolution.catalogMemberRates.get(member.config_id)?.pricePolicy === 'catalog';
+      return catalogMember(member.config_id);
     });
+    const pricingBasis: CatalogPriceChangePreviewRow['pricingBasis'] = bundleOverrideApplies
+      ? (current.line.source === 'pricing_schedule' ? 'schedule' : 'override')
+      : catalogDependent
+        ? 'catalog'
+        : provenance === 'unreviewed' ? 'unreviewed' : 'custom';
     if (row.deltaCents !== 0 || catalogDependent) {
-      willChange.push(row);
+      willChange.push({ ...row, pricingBasis });
       totalMonthlyDeltaByCurrency[bundle.currency] = (totalMonthlyDeltaByCurrency[bundle.currency] ?? 0)
         + monthlyEquivalentCents(
           row.deltaCents ?? 0,
           bundle.cadenceOwner === 'client' ? bundle.clientBillingCycle : bundle.billingFrequency,
         );
     } else if (provenance === 'unreviewed') {
-      unreviewed.push({ ...row, provenance: 'unreviewed' });
+      unreviewed.push({ ...row, provenance: 'unreviewed', pricingBasis });
     } else {
-      custom.push({ ...row, provenance: 'custom', reason: row.deltaCents === 0 ? 'The catalog change does not change the resolved line total for this service period.' : null });
+      custom.push({ ...row, provenance: 'custom', pricingBasis, reason: row.deltaCents === 0 ? 'The catalog change does not change the resolved line total for this service period.' : null });
     }
   }
 

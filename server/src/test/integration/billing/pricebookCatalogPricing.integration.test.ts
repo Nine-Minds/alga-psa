@@ -4,7 +4,7 @@ import { setupCommonMocks } from '../../../../test-utils/testMocks';
 import { v4 as uuidv4 } from 'uuid';
 import { TextEncoder as NodeTextEncoder } from 'util';
 import { TestContext } from '../../../../test-utils/testContext';
-import { createFixedPlanAssignment, createTestService, materializeRecurringServicePeriods } from '../../../../test-utils/billingTestHelpers';
+import { addServiceToFixedPlan, createFixedPlanAssignment, createTestService, materializeRecurringServicePeriods } from '../../../../test-utils/billingTestHelpers';
 
 vi.mock('@alga-psa/auth', async () => {
   const { createAuthModuleMock } = await import('../../../../test-utils/authModuleMock');
@@ -876,6 +876,222 @@ describe('pricebook catalog pricing: the single writer', () => {
       expect(current.some((row) => row.serviceId === serviceId && row.currency === 'CAD')).toBe(false);
       const bookSnapshot = await loadCatalogAsOf(context.db, context.tenantId, TODAY, bookId, [serviceId]);
       expect(bookSnapshot.find((row) => row.serviceId === serviceId && row.currency === 'CAD')).toMatchObject({ rateMinor: 1750, priceBookId: bookId, fromThisPriceBook: true });
+    });
+  });
+
+  describe('review repair: preview basis, assignments, line dates and scheduled order', () => {
+    it('shows two offsetting catalog changes as a zero catalog delta, not a custom price', async () => {
+      const serviceA = await createTestService(context, { service_name: 'Basis offset A', billing_method: 'fixed', default_rate: 100 });
+      const serviceB = await createTestService(context, { service_name: 'Basis offset B', billing_method: 'fixed', default_rate: 100 });
+      const assignment = await createFixedPlanAssignment(context, serviceA, {
+        planName: 'Offsetting catalog line', baseRateCents: 200, quantity: 1,
+      });
+      await addServiceToFixedPlan(context, assignment.contractLineId, serviceB, { detailBaseRateCents: 100 });
+      await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: assignment.contractLineId })
+        .update({ custom_rate: null, rate_provenance: 'inherited' });
+      const configs = await context.db('contract_line_service_configuration')
+        .where({ tenant: context.tenantId, contract_line_id: assignment.contractLineId }).select('config_id');
+      await context.db('contract_line_service_fixed_config')
+        .whereIn('config_id', configs.map((config: any) => config.config_id))
+        .update({ base_rate: null, base_rate_basis: null, rate_provenance: 'inherited' });
+      await context.db('service_prices').where({ tenant: context.tenantId }).whereIn('service_id', [serviceA, serviceB]).update({ rate: 100 });
+      await materializeRecurringServicePeriods(context, assignment.contractLineId);
+
+      const preview = await previewCatalogPriceChanges(context.db, context.tenantId, [
+        { serviceId: serviceA, currency: 'USD', newRateCents: 150 },
+        { serviceId: serviceB, currency: 'USD', newRateCents: 50 },
+      ], TODAY);
+      const row = preview.willChange.find((candidate) => candidate.contractLineId === assignment.contractLineId);
+      expect(row).toMatchObject({
+        currentRateCents: 200, newRateCents: 200, deltaCents: 0, pricingBasis: 'catalog',
+      });
+      expect(preview.custom.some((candidate) => candidate.contractLineId === assignment.contractLineId)).toBe(false);
+      expect(preview.totalMonthlyDeltaByCurrency.USD ?? 0).toBe(0);
+    });
+
+    it('shows a first usable catalog rate as a catalog change with an unknown prior amount', async () => {
+      await context.db('default_billing_settings').where({ tenant: context.tenantId }).del();
+      try {
+        const serviceId = await createTestService(context, {
+          service_name: 'First usable catalog rate', billing_method: 'fixed', default_rate: 800, seedServicePrice: false,
+        });
+        const assignment = await createFixedPlanAssignment(context, serviceId, {
+          planName: 'First usable rate line', baseRateCents: 800, quantity: 1, startDate: '2027-01-01', billingTiming: 'advance',
+        });
+        await context.db('contracts').where({ tenant: context.tenantId, contract_id: assignment.contractId }).update({ currency_code: 'CAD' });
+        await context.db('clients').where({ tenant: context.tenantId, client_id: context.clientId }).update({ default_currency_code: 'CAD' });
+        const config = await context.db('contract_line_service_configuration')
+          .where({ tenant: context.tenantId, contract_line_id: assignment.contractLineId, service_id: serviceId }).first('config_id');
+        await context.db('contract_line_service_fixed_config').where({ tenant: context.tenantId, config_id: config.config_id })
+          .update({ base_rate: null, base_rate_basis: null, rate_provenance: 'inherited' });
+        await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: assignment.contractLineId })
+          .update({ custom_rate: null, rate_provenance: 'inherited' });
+        await materializeRecurringServicePeriods(context, assignment.contractLineId);
+
+        const preview = await previewCatalogPriceChanges(context.db, context.tenantId, [
+          { serviceId, currency: 'CAD', newRateCents: 1200 },
+        ], '2027-01-01');
+        const row = preview.willChange.find((candidate) => candidate.contractLineId === assignment.contractLineId);
+        expect(row).toMatchObject({
+          currentRateCents: null, newRateCents: 1200, deltaCents: null, pricingBasis: 'catalog', provenance: 'inherited',
+        });
+        expect(preview.unreviewed.some((candidate) => candidate.contractLineId === assignment.contractLineId)).toBe(false);
+      } finally {
+        await context.db('default_billing_settings').insert({ tenant: context.tenantId, default_currency_code: 'USD' })
+          .onConflict('tenant').merge({ default_currency_code: 'USD' });
+      }
+    });
+
+    it('keeps a genuine override out of catalog changes and states its basis', async () => {
+      const serviceId = await createTestService(context, { service_name: 'Override basis', billing_method: 'fixed', default_rate: 100 });
+      const assignment = await createFixedPlanAssignment(context, serviceId, {
+        planName: 'Override basis line', baseRateCents: 3000, quantity: 1,
+      });
+      await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: assignment.contractLineId })
+        .update({ custom_rate: 3000, rate_provenance: 'custom' });
+      const config = await context.db('contract_line_service_configuration')
+        .where({ tenant: context.tenantId, contract_line_id: assignment.contractLineId, service_id: serviceId }).first('config_id');
+      await context.db('contract_line_service_fixed_config').where({ tenant: context.tenantId, config_id: config.config_id })
+        .update({ base_rate: null, base_rate_basis: null, rate_provenance: 'inherited' });
+      await materializeRecurringServicePeriods(context, assignment.contractLineId);
+
+      const preview = await previewCatalogPriceChanges(context.db, context.tenantId, [
+        { serviceId, currency: 'USD', newRateCents: 150 },
+      ], TODAY);
+      const row = preview.custom.find((candidate) => candidate.contractLineId === assignment.contractLineId);
+      expect(row).toMatchObject({ currentRateCents: 3000, newRateCents: 3000, deltaCents: 0, pricingBasis: 'override' });
+    });
+
+    it('prices one preview row per active client assignment and scopes the invoice lookup to that client', async () => {
+      const serviceId = await createTestService(context, { service_name: 'Two client assignment', billing_method: 'fixed', default_rate: 100 });
+      const assignment = await createFixedPlanAssignment(context, serviceId, {
+        planName: 'Two client contracts', baseRateCents: 100, quantity: 1, startDate: TODAY, billingTiming: 'advance',
+      });
+      await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: assignment.contractLineId })
+        .update({ custom_rate: null, rate_provenance: 'inherited', cadence_owner: 'client', billing_timing: 'advance' });
+      const config = await context.db('contract_line_service_configuration')
+        .where({ tenant: context.tenantId, contract_line_id: assignment.contractLineId, service_id: serviceId }).first('config_id');
+      await context.db('contract_line_service_fixed_config').where({ tenant: context.tenantId, config_id: config.config_id })
+        .update({ base_rate: null, base_rate_basis: null, rate_provenance: 'inherited' });
+      await context.db('clients').where({ tenant: context.tenantId, client_id: context.clientId }).update({ billing_cycle: 'monthly' });
+      const secondClientId = await context.createEntity('clients', {
+        client_name: 'Second assignment client', billing_cycle: 'monthly',
+      }, 'client_id');
+      for (const [clientId, day] of [[context.clientId, 1], [secondClientId, 15]] as const) {
+        await context.db('client_billing_settings').insert({
+          tenant: context.tenantId, client_id: clientId, zero_dollar_invoice_handling: 'normal',
+          suppress_zero_dollar_invoices: false, enable_credit_expiration: false,
+          billing_cycle_anchor_day_of_month: day,
+        }).onConflict(['tenant', 'client_id']).merge({ billing_cycle_anchor_day_of_month: day });
+      }
+      await context.db('client_contracts').insert({
+        tenant: context.tenantId, client_contract_id: uuidv4(), client_id: secondClientId,
+        contract_id: assignment.contractId, start_date: TODAY, end_date: null, is_active: true, status: 'pending',
+      });
+
+      const changes = [{ serviceId, currency: 'USD', newRateCents: 115 }];
+      const before = await previewCatalogPriceChanges(context.db, context.tenantId, changes, TODAY);
+      const rows = before.willChange.filter((candidate) => candidate.contractLineId === assignment.contractLineId);
+      expect(rows).toHaveLength(2);
+      expect(new Set(rows.map((row) => row.clientId))).toEqual(new Set([context.clientId, secondClientId]));
+      expect(new Set(rows.map((row) => row.servicePeriodStart)).size).toBe(2);
+      expect(before.totalMonthlyDeltaByCurrency.USD).toBe(30);
+
+      const clientARow = rows.find((row) => row.clientId === context.clientId)!;
+      const cycleStart = clientARow.servicePeriodStart;
+      const cycleEnd = clientARow.servicePeriodEnd;
+      const cycleId = await context.createEntity('client_billing_cycles', {
+        client_id: context.clientId, billing_cycle: 'monthly', effective_date: cycleStart,
+        period_start_date: cycleStart, period_end_date: cycleEnd,
+      }, 'billing_cycle_id');
+      await context.createEntity('invoices', {
+        invoice_number: `PB-${uuidv4().slice(0, 8)}`, invoice_date: cycleStart, due_date: cycleEnd,
+        status: 'draft', client_id: context.clientId, currency_code: 'USD', is_manual: false, total_amount: 0,
+        billing_cycle_id: cycleId,
+      }, 'invoice_id');
+
+      const after = await previewCatalogPriceChanges(context.db, context.tenantId, changes, TODAY);
+      const afterRows = after.willChange.filter((candidate) => candidate.contractLineId === assignment.contractLineId);
+      const afterA = afterRows.find((row) => row.clientId === context.clientId)!;
+      const afterB = afterRows.find((row) => row.clientId === secondClientId)!;
+      expect(afterA.servicePeriodStart > cycleStart).toBe(true);
+      expect(afterA.skippedInvoicedPeriods?.map((period) => period.start)).toContain(cycleStart);
+      // The other client's first eligible period is untouched by the first client's invoice.
+      expect(afterB.servicePeriodStart).toBe(rows.find((row) => row.clientId === secondClientId)!.servicePeriodStart);
+    });
+
+    it('prorates a partial line period, keeps a full-period control, and gives an ended line no impact', async () => {
+      const makeLine = async (name: string, lineStart: string, lineEnd: string | null) => {
+        const serviceId = await createTestService(context, { service_name: name, billing_method: 'fixed', default_rate: 100 });
+        const assignment = await createFixedPlanAssignment(context, serviceId, {
+          planName: name, baseRateCents: 100, quantity: 1, startDate: '2027-01-01', billingTiming: 'advance', enableProration: true,
+        });
+        await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: assignment.contractLineId })
+          .update({ custom_rate: null, rate_provenance: 'inherited', start_date: lineStart, end_date: lineEnd });
+        const config = await context.db('contract_line_service_configuration')
+          .where({ tenant: context.tenantId, contract_line_id: assignment.contractLineId, service_id: serviceId }).first('config_id');
+        await context.db('contract_line_service_fixed_config').where({ tenant: context.tenantId, config_id: config.config_id })
+          .update({ base_rate: null, base_rate_basis: null, rate_provenance: 'inherited' });
+        await materializeRecurringServicePeriods(context, assignment.contractLineId);
+        return { serviceId, assignment };
+      };
+
+      const control = await makeLine('Proration full-period control', '2027-01-01', null);
+      const partial = await makeLine('Proration partial line', '2027-01-16', null);
+      const ended = await makeLine('Proration ended line', '2027-01-01', '2027-01-20');
+
+      const january = await previewCatalogPriceChanges(context.db, context.tenantId, [
+        { serviceId: control.serviceId, currency: 'USD', newRateCents: 120 },
+        { serviceId: partial.serviceId, currency: 'USD', newRateCents: 120 },
+      ], '2027-01-01');
+      const controlRow = january.willChange.find((row) => row.contractLineId === control.assignment.contractLineId);
+      const partialRow = january.willChange.find((row) => row.contractLineId === partial.assignment.contractLineId);
+      expect(controlRow).toMatchObject({ currentRateCents: 100, newRateCents: 120, deltaCents: 20 });
+      // January has 31 days; the partial line is active from the 16th, so 16/31.
+      expect(partialRow).toMatchObject({
+        currentRateCents: Math.round(100 * (16 / 31)),
+        newRateCents: Math.round(120 * (16 / 31)),
+      });
+
+      const february = await previewCatalogPriceChanges(context.db, context.tenantId, [
+        { serviceId: ended.serviceId, currency: 'USD', newRateCents: 120 },
+      ], '2027-02-01');
+      expect(february.willChange.some((row) => row.contractLineId === ended.assignment.contractLineId)).toBe(false);
+      expect(february.totalMonthlyDeltaByCurrency.USD ?? 0).toBe(0);
+    });
+
+    it('keeps a preserved primary book rate as the only order-zero currency when a secondary is added at its date', async () => {
+      const { ServiceCatalogService } = await import('@/lib/api/services/ServiceCatalogService');
+      const { loadCatalogAsOf } = await import('@alga-psa/billing/lib/catalog/priceBooks');
+      const serviceId = await createTestService(context, { service_name: 'Scheduled order collision', billing_method: 'fixed', default_rate: 100 });
+      const book = await makeBook('Scheduled order book', FUTURE_2);
+      await stamp(serviceId, 300, FUTURE_2, book, 'USD');
+      const service = new ServiceCatalogService();
+      vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: context.db, tenant: context.tenantId });
+
+      const save = () => service.update(
+        serviceId,
+        {
+          scheduled_prices: [
+            { currency_code: 'USD', rate: 300, effective_date: FUTURE_2 },
+            { currency_code: 'CAD', rate: 200, effective_date: FUTURE_2 },
+          ],
+        } as never,
+        { tenant: context.tenantId, userId: context.userId } as never,
+      );
+      await save();
+      await save();
+
+      const rows = await context.db('service_prices').where({
+        tenant: context.tenantId, service_id: serviceId, effective_date: FUTURE_2,
+      }).orderBy('currency_code');
+      const orderZero = rows.filter((row: any) => Number(row.display_order) === 0);
+      expect(orderZero).toHaveLength(1);
+      expect(orderZero[0]).toMatchObject({ currency_code: 'USD', price_book_id: book });
+      expect(rows.find((row: any) => row.currency_code === 'CAD')).toMatchObject({ display_order: 1, price_book_id: null });
+      const asOf = await loadCatalogAsOf(context.db, context.tenantId, FUTURE_2, book);
+      expect(asOf.find((row) => row.serviceId === serviceId && row.currency === 'USD'))
+        .toMatchObject({ rateMinor: 300, fromThisPriceBook: true });
     });
   });
 
