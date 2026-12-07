@@ -59,8 +59,8 @@ export async function resolveSeatEffortSummary(
 ): Promise<SeatEffortSummary | null> {
   const { seatTicket } = input;
   if (!seatTicket?.arrangement || !input.clientId) return null;
-  // The summary is user-visible, so it needs the capability ADMITTED (release flag `release-v2-0-feature` AND an eligible pool);
-  // the seat context alone only says the tenant participates, which survives the flag being turned off.
+  // The summary is user-visible, so it needs the capability ADMITTED (an eligible pool); the seat
+  // context alone only says the tenant participates, which survives the entitlement going away.
   if (!(await admits('co-managed-seat', tenant)).admitted) return null;
   const scoped = tenantDb(db, tenant);
   const ticketEntries = () => scoped.table('time_entries').where({ work_item_type: 'ticket', work_item_id: input.ticketId });

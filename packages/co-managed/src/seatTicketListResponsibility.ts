@@ -2,7 +2,7 @@
  * The MSP ticket list's responsibility column and filter for seat arrangements.
  *
  * Offered to MSP staff (any reader the seat resolver does not govern) while the seat shape is
- * released for the tenant (`release-v2-0-feature` on, `co-managed-seat` served). A seat technician is
+ * released for the tenant (`co-managed-seat` served). A seat technician is
  * offered named views instead (./seatTicketListViews). Everyone else resolves to "not offered"
  * from facts already loaded with the subject and the tenant's cached release verdict: no statement.
  *
