@@ -1,0 +1,704 @@
+[
+  {
+    "id": "F001",
+    "description": "Migration creates tenant_export_jobs with PK (tenant, export_job_id), distributed on tenant, no RLS",
+    "implemented": false,
+    "commitGroup": "export-jobs-schema",
+    "prdRefs": [
+      "Data"
+    ]
+  },
+  {
+    "id": "F002",
+    "description": "Partial unique index allows at most one queued or running export per tenant",
+    "implemented": false,
+    "commitGroup": "export-jobs-schema",
+    "prdRefs": [
+      "Data"
+    ]
+  },
+  {
+    "id": "F003",
+    "description": "Migration creates tenant_export_downloads with PK (tenant, download_id), distributed on tenant",
+    "implemented": false,
+    "commitGroup": "export-jobs-schema",
+    "prdRefs": [
+      "Data"
+    ]
+  },
+  {
+    "id": "F004",
+    "description": "Typed repository for export jobs: create, claim, update progress, complete, fail, cancel, expire; every query tenant-scoped via tenantDb",
+    "implemented": false,
+    "commitGroup": "export-jobs-schema",
+    "prdRefs": [
+      "FR1"
+    ]
+  },
+  {
+    "id": "F005",
+    "description": "AmpExportService exposes a tenant-owner export that produces the full workspace catalog without the co-managed admission boundary",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "FR6"
+    ]
+  },
+  {
+    "id": "F006",
+    "description": "Workspace exclusions are driven by an export profile; the co-managed profile keeps today's behaviour exactly",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "FR6"
+    ]
+  },
+  {
+    "id": "F007",
+    "description": "Tenant-owner profile includes private and draft documents and their files",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "FR6"
+    ]
+  },
+  {
+    "id": "F008",
+    "description": "Tenant-owner profile in Phase 1 excludes commercial time records and declares a commercial exclusion",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "FR7"
+    ]
+  },
+  {
+    "id": "F009",
+    "description": "Every profile emits an explicit secret exclusion for the credential vault",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "Security"
+    ]
+  },
+  {
+    "id": "F010",
+    "description": "Export without files produces records only and declares that files were not requested",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "FR11"
+    ]
+  },
+  {
+    "id": "F011",
+    "description": "exportWith reports progress (current entity, rows read, files staged) through a callback",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "FR12"
+    ]
+  },
+  {
+    "id": "F012",
+    "description": "exportWith checks a cancellation signal between entities and between files and aborts cleanly",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "FR13"
+    ]
+  },
+  {
+    "id": "F013",
+    "description": "Row and byte limit failures raise a typed error naming the limit and the entity",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "FR18"
+    ]
+  },
+  {
+    "id": "F014",
+    "description": "CSV bundle writer produces a ZIP with one <entity>.csv per non-empty entity from AmpPackageRows",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "prdRefs": [
+      "FR9"
+    ]
+  },
+  {
+    "id": "F015",
+    "description": "Bundle contains manifest.json with package id, snapshot window, producer version and per-entity counts",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "prdRefs": [
+      "FR9"
+    ]
+  },
+  {
+    "id": "F016",
+    "description": "Bundle contains exclusions.csv and a README.txt describing the layout",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "prdRefs": [
+      "FR9"
+    ]
+  },
+  {
+    "id": "F017",
+    "description": "With files included, bytes are written under files/ and files.csv maps each file record to its path",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "prdRefs": [
+      "FR9"
+    ]
+  },
+  {
+    "id": "F018",
+    "description": "CSV output is UTF-8 with BOM, RFC 4180 quoting and ISO-8601 timestamps",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "prdRefs": [
+      "FR10"
+    ]
+  },
+  {
+    "id": "F019",
+    "description": "Reference columns carry the referenced record id and a display-name column where the snapshot has a name",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "prdRefs": [
+      "FR10"
+    ]
+  },
+  {
+    "id": "F020",
+    "description": "Cells starting with = + - @ tab or CR are neutralised against formula injection",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "prdRefs": [
+      "Security"
+    ]
+  },
+  {
+    "id": "F021",
+    "description": "Bundle is streamed to disk; rows and file bytes are never buffered whole in memory",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "prdRefs": [
+      "NFR"
+    ]
+  },
+  {
+    "id": "F022",
+    "description": "File names inside the bundle are sanitised and de-duplicated so no entry escapes files/",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "prdRefs": [
+      "Security"
+    ]
+  },
+  {
+    "id": "F023",
+    "description": "tenant_export job handler registered for the pg-boss runner and the Temporal runner",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR4"
+    ]
+  },
+  {
+    "id": "F024",
+    "description": "Handler takes one snapshot and generates every requested format from it",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR5"
+    ]
+  },
+  {
+    "id": "F025",
+    "description": "Handler validates the AMP artifact with the SDK validator before completing",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR8"
+    ]
+  },
+  {
+    "id": "F026",
+    "description": "Handler persists progress to the job row while running",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR12"
+    ]
+  },
+  {
+    "id": "F027",
+    "description": "Handler stores each artifact in tenant storage outside user-visible documents and records file id, size and sha256",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR14"
+    ]
+  },
+  {
+    "id": "F028",
+    "description": "Handler honours cancel_requested_at, deletes partial artifacts and ends as cancelled",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR13"
+    ]
+  },
+  {
+    "id": "F029",
+    "description": "Handler records a readable failure reason and frees the tenant slot on any error",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR18"
+    ]
+  },
+  {
+    "id": "F030",
+    "description": "Recovery marks exports left running by a dead worker as failed",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR19"
+    ]
+  },
+  {
+    "id": "F031",
+    "description": "Completed job stores row counts, exclusion summary, package id and expires_at",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR1"
+    ]
+  },
+  {
+    "id": "F032",
+    "description": "Temporary directories are removed on success, failure and cancel",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "NFR"
+    ]
+  },
+  {
+    "id": "F033",
+    "description": "Scheduled cleanup deletes artifacts of exports past expires_at and marks them expired",
+    "implemented": false,
+    "commitGroup": "retention",
+    "prdRefs": [
+      "FR15"
+    ]
+  },
+  {
+    "id": "F034",
+    "description": "Cleanup is idempotent and tolerates artifacts already missing from storage",
+    "implemented": false,
+    "commitGroup": "retention",
+    "prdRefs": [
+      "FR15"
+    ]
+  },
+  {
+    "id": "F035",
+    "description": "Estimate action returns per-entity record counts, total file bytes and whether AMP limits are exceeded",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "FR17"
+    ]
+  },
+  {
+    "id": "F036",
+    "description": "Start action requires import_export:manage, claims the tenant slot atomically and schedules the job",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "FR3"
+    ]
+  },
+  {
+    "id": "F037",
+    "description": "Start action refuses a second export while one is queued or running",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "FR3"
+    ]
+  },
+  {
+    "id": "F038",
+    "description": "List and detail actions require import_export:read and return only the caller's tenant",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "FR20"
+    ]
+  },
+  {
+    "id": "F039",
+    "description": "Cancel action requires import_export:manage and only affects queued or running exports",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "FR13"
+    ]
+  },
+  {
+    "id": "F040",
+    "description": "Download route streams an artifact for a completed, unexpired export",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "FR14"
+    ]
+  },
+  {
+    "id": "F041",
+    "description": "Download route re-checks permission, tenant and same-origin, and refuses client-portal users",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "Security"
+    ]
+  },
+  {
+    "id": "F042",
+    "description": "Download route sets no-store, nosniff, sandbox CSP and attachment disposition",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "Security"
+    ]
+  },
+  {
+    "id": "F043",
+    "description": "Each download writes a tenant_export_downloads row",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "FR16"
+    ]
+  },
+  {
+    "id": "F044",
+    "description": "Download of an expired, cancelled or failed export returns a clear error",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "prdRefs": [
+      "FR14"
+    ]
+  },
+  {
+    "id": "F045",
+    "description": "Workspace has Imports and Exports views; the selected view is kept in the URL",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F046",
+    "description": "Exports view shows description, New export button and the history table",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F047",
+    "description": "New-export dialog shows the estimate, format choice and include-files switch",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F048",
+    "description": "Dialog warns before start when files exceed the package limit and offers records only",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "FR17"
+    ]
+  },
+  {
+    "id": "F049",
+    "description": "New export is disabled with an explanation while an export is active",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F050",
+    "description": "Active rows refresh automatically and show current entity and counts",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "FR12"
+    ]
+  },
+  {
+    "id": "F051",
+    "description": "Completed row shows downloads per artifact, size, sha256, counts, exclusions by reason and expiry",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F052",
+    "description": "Failed row shows the reason and a Run again action; running row offers Cancel",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F053",
+    "description": "Expired row keeps who, when and what, with no download",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F054",
+    "description": "Row detail lists the download history",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "FR16"
+    ]
+  },
+  {
+    "id": "F055",
+    "description": "Read-only users see history but no start, cancel or download controls",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "FR20"
+    ]
+  },
+  {
+    "id": "F056",
+    "description": "Empty state explains both formats and links the AMP reference",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F057",
+    "description": "All export strings use t() under importExport.export.* in every locale; interactive elements have kebab-case ids",
+    "implemented": false,
+    "commitGroup": "i18n-docs",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F058",
+    "description": "Dead asset-export coming-soon string removed and workspace description corrected in every locale",
+    "implemented": false,
+    "commitGroup": "i18n-docs",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F059",
+    "description": "AMP reference documents the tenant export, its profile, artifacts and retention",
+    "implemented": false,
+    "commitGroup": "i18n-docs",
+    "prdRefs": [
+      "FR21"
+    ]
+  },
+  {
+    "id": "F060",
+    "description": "User guide 'Export your data' written; OpenAPI inventory regenerated for the download route",
+    "implemented": false,
+    "commitGroup": "i18n-docs",
+    "prdRefs": [
+      "FR21"
+    ]
+  },
+  {
+    "id": "F061",
+    "description": "AMP spec defines contract entities: contracts, contract lines, line service configuration",
+    "implemented": false,
+    "commitGroup": "billing-spec",
+    "prdRefs": [
+      "FR22"
+    ]
+  },
+  {
+    "id": "F062",
+    "description": "AMP spec defines invoice entities: invoices, charges, tax lines",
+    "implemented": false,
+    "commitGroup": "billing-spec",
+    "prdRefs": [
+      "FR22"
+    ]
+  },
+  {
+    "id": "F063",
+    "description": "AMP spec defines quote entities: quotes and quote items",
+    "implemented": false,
+    "commitGroup": "billing-spec",
+    "prdRefs": [
+      "FR22"
+    ]
+  },
+  {
+    "id": "F064",
+    "description": "AMP spec defines billing fields on time records and the supporting tax and price catalogs",
+    "implemented": false,
+    "commitGroup": "billing-spec",
+    "prdRefs": [
+      "FR22"
+    ]
+  },
+  {
+    "id": "F065",
+    "description": "Format version bumped to 2.1.0; compatibility accepts 2.0.x and 2.1.x",
+    "implemented": false,
+    "commitGroup": "billing-spec",
+    "prdRefs": [
+      "FR22"
+    ]
+  },
+  {
+    "id": "F066",
+    "description": "Conformance fixture and sample package cover every billing entity",
+    "implemented": false,
+    "commitGroup": "billing-spec",
+    "prdRefs": [
+      "FR22"
+    ]
+  },
+  {
+    "id": "F067",
+    "description": "Money fields are typed as integer minor units with a currency code",
+    "implemented": false,
+    "commitGroup": "billing-spec",
+    "prdRefs": [
+      "FR25"
+    ]
+  },
+  {
+    "id": "F068",
+    "description": "Extractors for contract entities, tenant-scoped, in the export snapshot",
+    "implemented": false,
+    "commitGroup": "billing-export",
+    "prdRefs": [
+      "FR23"
+    ]
+  },
+  {
+    "id": "F069",
+    "description": "Extractors for invoice entities, tenant-scoped, in the export snapshot",
+    "implemented": false,
+    "commitGroup": "billing-export",
+    "prdRefs": [
+      "FR23"
+    ]
+  },
+  {
+    "id": "F070",
+    "description": "Extractors for quote entities, tenant-scoped, in the export snapshot",
+    "implemented": false,
+    "commitGroup": "billing-export",
+    "prdRefs": [
+      "FR23"
+    ]
+  },
+  {
+    "id": "F071",
+    "description": "Tenant-owner profile includes commercial time records with billing fields and no commercial exclusion",
+    "implemented": false,
+    "commitGroup": "billing-export",
+    "prdRefs": [
+      "FR24"
+    ]
+  },
+  {
+    "id": "F072",
+    "description": "Co-managed profile still excludes every billing entity and commercial time",
+    "implemented": false,
+    "commitGroup": "billing-export",
+    "prdRefs": [
+      "FR28"
+    ]
+  },
+  {
+    "id": "F073",
+    "description": "References between billing entities and clients, services, tickets and projects are reconciled like other workspace references",
+    "implemented": false,
+    "commitGroup": "billing-export",
+    "prdRefs": [
+      "FR23"
+    ]
+  },
+  {
+    "id": "F074",
+    "description": "CSV bundle includes billing entities through the catalog with no entity-specific code",
+    "implemented": false,
+    "commitGroup": "billing-surface",
+    "prdRefs": [
+      "FR26"
+    ]
+  },
+  {
+    "id": "F075",
+    "description": "CSV bundle adds a decimal-formatted column beside each minor-unit money column",
+    "implemented": false,
+    "commitGroup": "billing-surface",
+    "prdRefs": [
+      "FR25"
+    ]
+  },
+  {
+    "id": "F076",
+    "description": "Import of a package containing billing entities succeeds and reports them as carried, not applied",
+    "implemented": false,
+    "commitGroup": "billing-surface",
+    "prdRefs": [
+      "FR27"
+    ]
+  },
+  {
+    "id": "F077",
+    "description": "Dialog, estimate and row detail list billing entities; exclusion text no longer mentions commercial data",
+    "implemented": false,
+    "commitGroup": "billing-surface",
+    "prdRefs": [
+      "UX"
+    ]
+  },
+  {
+    "id": "F078",
+    "description": "Data dictionary, spec and user guide updated for billing entities",
+    "implemented": false,
+    "commitGroup": "billing-surface",
+    "prdRefs": [
+      "FR21"
+    ]
+  }
+]

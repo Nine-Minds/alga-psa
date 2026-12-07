@@ -1,0 +1,724 @@
+[
+  {
+    "id": "T001",
+    "description": "DB: migration applies and rolls back on Citus; both tables are distributed on tenant",
+    "implemented": false,
+    "commitGroup": "export-jobs-schema",
+    "featureIds": [
+      "F001",
+      "F003"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "DB: inserting a second queued or running export for one tenant violates the unique index; a completed one does not block",
+    "implemented": false,
+    "commitGroup": "export-jobs-schema",
+    "featureIds": [
+      "F002"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "DB: repository methods never read or update another tenant's export",
+    "implemented": false,
+    "commitGroup": "export-jobs-schema",
+    "featureIds": [
+      "F004"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Unit: state transitions reject illegal moves (completed to running, expired to completed)",
+    "implemented": false,
+    "commitGroup": "export-jobs-schema",
+    "featureIds": [
+      "F004"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "DB: tenant-owner export of a seeded tenant with no co-managed capability yields every workspace entity that has rows",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F005"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "DB: co-managed export output for a fixture tenant is byte-identical in content hash before and after the profile refactor",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F006"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "DB: tenant-owner export includes a private document, a draft document and their file bytes",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F007"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "DB: Phase 1 tenant-owner export omits commercial time records and lists one commercial exclusion with the count",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F008"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "DB: export contains a secret exclusion and no row or column carrying vault content",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F009"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "DB: export without files has zero attachments and one files-not-requested exclusion",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F010"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "Unit: progress callback fires per entity with monotonically increasing counts",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F011"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "DB: cancellation raised mid-run stops before the next entity and leaves no temporary directory",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F012"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "Unit: exceeding rowsPerEntity raises the typed limit error naming the entity",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F013"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Unit: exceeding packageBytes during file capture raises the typed limit error",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F013"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Unit: bundle has one CSV per non-empty entity and none for empty entities",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F014"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "Unit: per-entity counts in manifest.json equal the CSV data row counts and the AMP row counts",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F014",
+      "F015"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "Unit: exclusions.csv lists every exclusion with reason and detail; README.txt is present",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F016"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "Unit: files.csv paths resolve to entries in the ZIP whose sha256 match the attachment index",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F017"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "Unit: non-ASCII text, embedded quotes, commas and newlines round-trip through a CSV parser",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F018"
+    ]
+  },
+  {
+    "id": "T020",
+    "description": "Unit: timestamps are ISO-8601 with offset; nulls are empty cells",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F018"
+    ]
+  },
+  {
+    "id": "T021",
+    "description": "Unit: a contact row carries organization id and organization name columns",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F019"
+    ]
+  },
+  {
+    "id": "T022",
+    "description": "Unit: cells starting with = + - @ tab and CR are neutralised; ordinary negative numbers in numeric columns are preserved",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F020"
+    ]
+  },
+  {
+    "id": "T023",
+    "description": "Unit: writing a bundle with a large synthetic entity keeps heap growth bounded",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F021"
+    ]
+  },
+  {
+    "id": "T024",
+    "description": "Unit: file names with path separators, .. and duplicates produce distinct entries inside files/",
+    "implemented": false,
+    "commitGroup": "csv-bundle",
+    "featureIds": [
+      "F022"
+    ]
+  },
+  {
+    "id": "T025",
+    "description": "Unit: tenant_export handler is registered in both runner registries",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F023"
+    ]
+  },
+  {
+    "id": "T026",
+    "description": "Integration: AMP and CSV artifacts from one job report identical counts while rows are inserted concurrently",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F024"
+    ]
+  },
+  {
+    "id": "T027",
+    "description": "Integration: completed AMP artifact passes validateAmpPackage; a corrupted build fails the job",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F025"
+    ]
+  },
+  {
+    "id": "T028",
+    "description": "Integration: job row shows progress updates before completion",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F026"
+    ]
+  },
+  {
+    "id": "T029",
+    "description": "Integration: completed job records artifacts with size and sha256 matching stored bytes, counts, exclusions, package id and expires_at",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F027",
+      "F031"
+    ]
+  },
+  {
+    "id": "T030",
+    "description": "Integration: export artifacts do not appear in the tenant's document lists",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F027"
+    ]
+  },
+  {
+    "id": "T031",
+    "description": "Integration: cancel request during run ends as cancelled with no stored artifact",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F028"
+    ]
+  },
+  {
+    "id": "T032",
+    "description": "Integration: storage failure ends as failed with a readable reason and the tenant can start another export",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F029"
+    ]
+  },
+  {
+    "id": "T033",
+    "description": "Integration: export left running past the recovery threshold is marked failed",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F030"
+    ]
+  },
+  {
+    "id": "T034",
+    "description": "Integration: temporary directory is gone after success, failure and cancel",
+    "implemented": false,
+    "commitGroup": "export-runner",
+    "featureIds": [
+      "F032"
+    ]
+  },
+  {
+    "id": "T035",
+    "description": "Integration: exported package imports into an empty tenant and recreates clients, contacts, tickets with comments, assets, projects, documents and files",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F005",
+      "F025"
+    ]
+  },
+  {
+    "id": "T036",
+    "description": "Integration: export of an empty tenant completes with a valid package",
+    "implemented": false,
+    "commitGroup": "export-profile",
+    "featureIds": [
+      "F005"
+    ]
+  },
+  {
+    "id": "T037",
+    "description": "Integration: cleanup deletes artifacts past expiry and marks the export expired; unexpired exports are untouched",
+    "implemented": false,
+    "commitGroup": "retention",
+    "featureIds": [
+      "F033"
+    ]
+  },
+  {
+    "id": "T038",
+    "description": "Integration: cleanup run twice, and with an artifact already missing, succeeds",
+    "implemented": false,
+    "commitGroup": "retention",
+    "featureIds": [
+      "F034"
+    ]
+  },
+  {
+    "id": "T039",
+    "description": "Integration: estimate returns counts and file bytes matching the seeded tenant and flags an over-limit file total",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F035"
+    ]
+  },
+  {
+    "id": "T040",
+    "description": "Integration: start without import_export:manage is refused; with it a queued job is created and scheduled",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F036"
+    ]
+  },
+  {
+    "id": "T041",
+    "description": "Integration: two concurrent starts produce exactly one export",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F037"
+    ]
+  },
+  {
+    "id": "T042",
+    "description": "Integration: list and detail with read permission return only the caller's tenant; without it they are refused",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F038"
+    ]
+  },
+  {
+    "id": "T043",
+    "description": "Integration: cancel by a read-only user is refused; cancel of a completed export is a no-op error",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F039"
+    ]
+  },
+  {
+    "id": "T044",
+    "description": "Integration: download returns the stored bytes with correct length and file name",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F040"
+    ]
+  },
+  {
+    "id": "T045",
+    "description": "Integration: download is refused for another tenant's export id, a client-portal user, a cross-site request and a user whose permission was revoked after completion",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F041"
+    ]
+  },
+  {
+    "id": "T046",
+    "description": "Integration: download response carries no-store, nosniff, sandbox CSP and attachment disposition",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F042"
+    ]
+  },
+  {
+    "id": "T047",
+    "description": "Integration: each download adds one download row with user and artifact",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F043"
+    ]
+  },
+  {
+    "id": "T048",
+    "description": "Integration: download of expired, cancelled and failed exports returns the documented error",
+    "implemented": false,
+    "commitGroup": "export-api",
+    "featureIds": [
+      "F044"
+    ]
+  },
+  {
+    "id": "T049",
+    "description": "UI: switching views updates the URL and a direct link opens the Exports view",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F045"
+    ]
+  },
+  {
+    "id": "T050",
+    "description": "UI: empty state renders with both format explanations; history renders rows after an export exists",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F046",
+      "F056"
+    ]
+  },
+  {
+    "id": "T051",
+    "description": "UI: dialog shows the estimate and submits the chosen formats and file switch",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F047"
+    ]
+  },
+  {
+    "id": "T052",
+    "description": "UI: over-limit estimate shows the warning and the records-only path",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F048"
+    ]
+  },
+  {
+    "id": "T053",
+    "description": "UI: New export is disabled while an export is active and re-enabled after it ends",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F049"
+    ]
+  },
+  {
+    "id": "T054",
+    "description": "UI: running row updates without a manual refresh",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F050"
+    ]
+  },
+  {
+    "id": "T055",
+    "description": "UI: completed row shows both downloads, counts, grouped exclusions and expiry",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F051"
+    ]
+  },
+  {
+    "id": "T056",
+    "description": "UI: failed row shows the reason and Run again starts a new export; Cancel on a running row cancels it",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F052"
+    ]
+  },
+  {
+    "id": "T057",
+    "description": "UI: expired row has no download control",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F053"
+    ]
+  },
+  {
+    "id": "T058",
+    "description": "UI: row detail lists downloads with user and time",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F054"
+    ]
+  },
+  {
+    "id": "T059",
+    "description": "UI: user with read only sees history and no start, cancel or download controls",
+    "implemented": false,
+    "commitGroup": "export-ui",
+    "featureIds": [
+      "F055"
+    ]
+  },
+  {
+    "id": "T060",
+    "description": "Unit: every importExport.export key exists in every locale and no hardcoded string remains in the export components",
+    "implemented": false,
+    "commitGroup": "i18n-docs",
+    "featureIds": [
+      "F057"
+    ]
+  },
+  {
+    "id": "T061",
+    "description": "Unit: every interactive element in the export components has a kebab-case id",
+    "implemented": false,
+    "commitGroup": "i18n-docs",
+    "featureIds": [
+      "F057"
+    ]
+  },
+  {
+    "id": "T062",
+    "description": "Unit: removed coming-soon key is absent from every locale and not referenced in code",
+    "implemented": false,
+    "commitGroup": "i18n-docs",
+    "featureIds": [
+      "F058"
+    ]
+  },
+  {
+    "id": "T063",
+    "description": "Docs: reference and user guide describe the shipped behaviour; OpenAPI inventory includes the download route",
+    "implemented": false,
+    "commitGroup": "i18n-docs",
+    "featureIds": [
+      "F059",
+      "F060"
+    ]
+  },
+  {
+    "id": "T064",
+    "description": "Spec: schema, JSON schema and reference graph validate for every billing entity",
+    "implemented": false,
+    "commitGroup": "billing-spec",
+    "featureIds": [
+      "F061",
+      "F062",
+      "F063",
+      "F064"
+    ]
+  },
+  {
+    "id": "T065",
+    "description": "Spec: a 2.0.x package and a 2.1.x package both pass compatibility; 3.x is rejected",
+    "implemented": false,
+    "commitGroup": "billing-spec",
+    "featureIds": [
+      "F065"
+    ]
+  },
+  {
+    "id": "T066",
+    "description": "SDK: sample package with billing entities passes producer conformance",
+    "implemented": false,
+    "commitGroup": "billing-spec",
+    "featureIds": [
+      "F066"
+    ]
+  },
+  {
+    "id": "T067",
+    "description": "Spec: a money field with a fractional value or missing currency fails validation",
+    "implemented": false,
+    "commitGroup": "billing-spec",
+    "featureIds": [
+      "F067"
+    ]
+  },
+  {
+    "id": "T068",
+    "description": "DB: exported contract with lines and service configuration matches the seeded contract",
+    "implemented": false,
+    "commitGroup": "billing-export",
+    "featureIds": [
+      "F068"
+    ]
+  },
+  {
+    "id": "T069",
+    "description": "DB: exported invoice charges and tax lines sum to the invoice total stored in the product",
+    "implemented": false,
+    "commitGroup": "billing-export",
+    "featureIds": [
+      "F069"
+    ]
+  },
+  {
+    "id": "T070",
+    "description": "DB: exported quote items sum to the quote total stored in the product",
+    "implemented": false,
+    "commitGroup": "billing-export",
+    "featureIds": [
+      "F070"
+    ]
+  },
+  {
+    "id": "T071",
+    "description": "DB: tenant-owner export includes commercial time with billing fields and has no commercial exclusion",
+    "implemented": false,
+    "commitGroup": "billing-export",
+    "featureIds": [
+      "F071"
+    ]
+  },
+  {
+    "id": "T072",
+    "description": "DB: co-managed export of the same tenant contains no billing entity and still excludes commercial time",
+    "implemented": false,
+    "commitGroup": "billing-export",
+    "featureIds": [
+      "F072"
+    ]
+  },
+  {
+    "id": "T073",
+    "description": "DB: an invoice whose client was deleted is handled by reference reconciliation, never emitted with a dangling reference",
+    "implemented": false,
+    "commitGroup": "billing-export",
+    "featureIds": [
+      "F073"
+    ]
+  },
+  {
+    "id": "T074",
+    "description": "DB: billing extractors return nothing from a second tenant seeded with billing data",
+    "implemented": false,
+    "commitGroup": "billing-export",
+    "featureIds": [
+      "F068",
+      "F069",
+      "F070"
+    ]
+  },
+  {
+    "id": "T075",
+    "description": "Unit: bundle contains a CSV for each non-empty billing entity",
+    "implemented": false,
+    "commitGroup": "billing-surface",
+    "featureIds": [
+      "F074"
+    ]
+  },
+  {
+    "id": "T076",
+    "description": "Unit: decimal column equals minor units divided by the currency's exponent for 0-, 2- and 3-decimal currencies",
+    "implemented": false,
+    "commitGroup": "billing-surface",
+    "featureIds": [
+      "F075"
+    ]
+  },
+  {
+    "id": "T077",
+    "description": "Integration: importing a package with billing entities completes and the report lists them as carried, not applied; no billing rows are created",
+    "implemented": false,
+    "commitGroup": "billing-surface",
+    "featureIds": [
+      "F076"
+    ]
+  },
+  {
+    "id": "T078",
+    "description": "UI: dialog and row detail list billing entities and counts",
+    "implemented": false,
+    "commitGroup": "billing-surface",
+    "featureIds": [
+      "F077"
+    ]
+  },
+  {
+    "id": "T079",
+    "description": "Docs: data dictionary lists every billing entity and field",
+    "implemented": false,
+    "commitGroup": "billing-surface",
+    "featureIds": [
+      "F078"
+    ]
+  }
+]

@@ -1,0 +1,314 @@
+# PRD — Tenant Data Export
+
+- Slug: `tenant-data-export`
+- Date: `2026-12-07`
+- Status: Draft (scope and open questions settled with Natallia 2026-12-07)
+
+## Summary
+
+Give every tenant a self-serve way to export its own data from
+**Settings → Import/Export**. An admin starts an export, it runs as a background job, and the
+finished export appears in a history list with a download that expires. The export is offered
+as a re-importable AMP package (`.amp`), as a ZIP of per-entity CSV files, or both, all taken
+from one database snapshot.
+
+The end state is that a tenant can take out **all** of its data except secrets. That is
+reached in steps; the first two are planned here:
+
+1. **Phase 1 — workspace export for all tenants.** Open the existing full workspace export
+   (about 100 entity types plus file bytes) to any tenant, add the job, history, download and
+   CSV bundle.
+2. **Phase 2 — billing data.** Add contracts, invoices, quotes and billable time as new AMP
+   entities so they travel in both formats.
+
+Later steps, not yet scheduled or broken down, add whatever tenant data is still missing
+after Phase 2 (see "Later phases").
+
+## Problem
+
+The page is called Import/Export but only imports. Export exists in three places, none of
+which a normal tenant admin can use:
+
+| Mechanism | Covers | Reachable by |
+| --- | --- | --- |
+| `GET /api/migrations/export` | clients, locations, contacts, tickets, comments, assets | anyone with `import_export:manage`, but no button points at it |
+| `/msp/co-management/export` | ~100 workspace entity types + files | EE, co-managed customer admins only |
+| Tenant-management extension dump | raw tenant tables to S3 | Nine Minds operators only |
+
+An MSP that wants a copy of its data (backup, audit, moving systems, answering a customer's
+data request) has to ask us. Nothing they can get today opens in a spreadsheet, and nothing
+includes billing data.
+
+## Goals
+
+- A tenant admin can export their tenant's data without contacting Nine Minds.
+- The export is complete enough to be useful on its own: workspace records, files, and (Phase 2)
+  billing records.
+- Two formats from one snapshot: `.amp` for re-import and migration, CSV bundle for people.
+- Exports run in the background and survive the user leaving the page.
+- Every export and every download is attributable to a user.
+- What was left out is stated in the export itself, never silently dropped.
+
+## Non-goals
+
+- Scheduled or recurring exports.
+- Selecting individual entities, date ranges or clients. An export is the whole tenant, with
+  one switch for including files.
+- Importing billing entities back into AlgaPSA. Phase 2 entities are exported; the import
+  engine reports them as carried-but-not-applied.
+- Exporting secrets: the credential vault, sessions, provider tokens and connection secrets
+  stay excluded in every format.
+- Multi-volume packages. One package is capped at 1 GiB of files, which is enough for now;
+  an export that does not fit says so and can be run without files.
+- Changing the co-managed customer-admin export at `/msp/co-management/export` or the
+  operator dump. Both keep working as they do now.
+- Email or push notification when an export finishes.
+- Removing the direct `GET /api/migrations/export` endpoint (it is in the published OpenAPI).
+
+## Users and Primary Flows
+
+**Persona:** MSP owner or admin holding `import_export:manage`.
+
+**Flow A — start an export**
+
+1. Opens Settings → Import/Export, switches to the **Exports** view.
+2. Clicks **New export**. A dialog shows what will be included, an estimate of record count
+   and file size, and two choices: format (AMP package, CSV bundle, both) and whether to
+   include files.
+3. Confirms. The dialog closes and a new row appears in the export history as *Queued*.
+
+**Flow B — follow and download**
+
+1. The row moves through *Queued → Running → Completed*, showing the entity currently being
+   read and counts so far. The view refreshes on its own.
+2. On completion the row offers a download per artifact, the record counts, the list of
+   exclusions with reasons, and the expiry date.
+3. The admin downloads. The download is recorded against the export.
+
+**Flow C — failure and cancel**
+
+- A running export can be cancelled; it ends as *Cancelled* with no artifact.
+- A failed export shows a readable reason and a **Run again** action.
+
+**Flow D — expiry**
+
+- After the retention window the artifacts are deleted and the row stays in history as
+  *Expired* with who ran it, when, and what it contained.
+
+**Read-only users** with `import_export:read` see the history but cannot start, cancel or
+download.
+
+## UX / UI Notes
+
+- The workspace gets two views, **Imports** (today's migration jobs home, unchanged) and
+  **Exports**. A segmented control or tabs at the top of `MigrationsWorkspace`; the URL keeps
+  the view (`?view=exports`) so a link lands in the right place.
+- Exports view: one card with title, one-paragraph description, **New export** button, and the
+  history table: started, started by, formats, state, size, expires, actions.
+- Row detail (expand or drawer): per-entity record counts, exclusions grouped by reason,
+  artifacts with size and SHA-256, download history.
+- New-export dialog states plainly that the export contains the whole book of business and
+  that secrets are never included.
+- One export may run per tenant at a time. While one is queued or running, **New export** is
+  disabled with an explanation.
+- Empty state explains the two formats in one sentence each and links the AMP reference.
+- All text through `t()` in the `msp/settings` namespace under `importExport.export.*`, every
+  locale. Every interactive element carries a kebab-case `id`.
+- Remove the dead "Asset export tooling is coming soon" string and fix the workspace
+  description that promises "automated data flows".
+
+## Requirements
+
+### Functional Requirements
+
+**Phase 1**
+
+- FR1. Export job record per export with state, requester, options, counts, exclusions,
+  artifacts, error and timestamps.
+- FR2. States: `queued`, `running`, `completed`, `failed`, `cancelled`, `expired`.
+- FR3. Starting an export claims the single per-tenant running slot atomically; a second
+  start while one is active is refused.
+- FR4. The feature ships in both editions. The job runs on the edition-aware job runner (the
+  same one `migration_apply` uses): pg-boss on CE, Temporal on EE.
+- FR5. Records and file metadata are read in one repeatable-read snapshot; both formats are
+  generated from that one snapshot.
+- FR6. A **tenant-owner export profile** for `AmpExportService`: the full workspace entity
+  catalog with files, admitted by `import_export:manage` instead of the co-managed
+  export-admin boundary. A tenant exporting its own data gets all of it: exclusions that
+  exist only to protect the co-managed boundary (private, draft and unclassified documents,
+  commercial folder rules) do not apply to this profile. The credential vault stays excluded.
+- FR7. Phase 1 keeps commercial time records excluded and declares the exclusion; Phase 2
+  lifts it.
+- FR8. The AMP artifact validates with the SDK validator before the job is marked complete.
+- FR9. The CSV bundle is a ZIP containing one `<entity>.csv` per non-empty entity, an
+  `exclusions.csv`, a `manifest.json` (package id, snapshot window, counts, producer version)
+  and a `README.txt` describing the layout. With files included, bytes are under
+  `files/` and `files.csv` maps each record to its path.
+- FR10. CSV files are UTF-8 with BOM, RFC 4180 quoting, ISO-8601 timestamps, and reference
+  columns that carry both the referenced record id and its display name where the snapshot
+  has one.
+- FR11. "Include files" off produces records only, and the export records one exclusion
+  saying files were not requested.
+- FR12. Progress is persisted during the run (current entity, counts) and readable by the UI.
+- FR13. Cancel is honoured at entity and file boundaries; partial artifacts are deleted.
+- FR14. Artifacts are stored in tenant storage, not as user-visible documents, and are
+  downloadable only through an authenticated route that re-checks permission and expiry.
+- FR15. Artifacts expire 7 days after completion; a cleanup job
+  deletes the bytes and marks the export `expired`.
+- FR16. Every download writes an audit row: export, artifact, user, time.
+- FR17. Before starting, the dialog shows an estimate (record counts, total file bytes) and
+  whether the export fits the AMP limits. When files would exceed the package limit the user
+  is told before they start and can proceed without files.
+- FR18. An export that hits a hard limit mid-run fails with a message naming the limit and the
+  entity, never a generic error.
+- FR19. A worker that dies mid-run does not leave an export stuck in `running`: recovery marks
+  it failed and frees the tenant slot.
+- FR20. UI as described in UX notes, including read-only behaviour.
+- FR21. Reference docs: `docs/reference/amp/workspace-import.md` gains the tenant export
+  section; the public user docs get an "Export your data" guide.
+
+**Phase 2**
+
+- FR22. New neutral AMP entities for billing, defined in `packages/migration-spec` and covered
+  by the conformance fixture: contracts and contract lines with their service configuration,
+  invoices with charges and tax lines, quotes with items, and the billing fields of time
+  records. Supporting catalogs they reference (tax rates and regions, service prices) travel
+  too.
+- FR23. Extractors in the workspace mapping for each new entity, tenant-scoped, in the same
+  snapshot.
+- FR24. The tenant-owner profile includes commercial time records with their billing fields
+  and drops the Phase 1 `commercial` exclusion.
+- FR25. Monetary values are exported as integer minor units plus currency code, matching how
+  they are stored; the CSV bundle adds a decimal-formatted column beside each.
+- FR26. The CSV bundle includes the new entities with no code path of its own (it is driven by
+  the entity catalog).
+- FR27. Importing a package that contains billing entities succeeds; those entities are
+  reported as carried, not applied.
+- FR28. The co-managed customer-admin export continues to exclude commercial data.
+
+### Non-functional Requirements
+
+- The package is never held in memory: build on private temporary disk, stream to storage,
+  stream to the browser (as the existing exports do).
+- Every query is tenant-scoped through `tenantDb`; new tables carry `tenant` in the primary
+  key and are distributed on it. No RLS.
+- An export of a tenant with no data completes and produces a valid, nearly empty package.
+
+## Data / API / Integrations
+
+**New tables** (CE migration, Citus-distributed by `tenant`, no RLS)
+
+- `tenant_export_jobs` — PK `(tenant, export_job_id)`. Columns: `requested_by`, `state`,
+  `formats` (jsonb array), `include_files`, `profile`, `job_id` (runner id), `package_id`,
+  `progress` (jsonb), `row_counts` (jsonb), `exclusions` (jsonb summary), `artifacts`
+  (jsonb: kind, file id, size, sha256), `error`, `queued_at`, `started_at`,
+  `cancel_requested_at`, `completed_at`, `expires_at`, `created_at`, `updated_at`. Partial
+  unique index on `(tenant)` where state is `queued` or `running`.
+- `tenant_export_downloads` — PK `(tenant, download_id)`: `export_job_id`, `artifact_kind`,
+  `user_id`, `downloaded_at`.
+
+A separate table rather than `migration_jobs`, whose required columns (`source_file_name`,
+`package_sha256`, preflight fields) describe an uploaded package.
+
+**Server**
+
+- `server/src/lib/migrations/AmpExportService.ts` — add the tenant-owner profile; progress
+  and cancellation hooks in `exportWith`.
+- `server/src/lib/migrations/workspaceExport.ts` — exclusions become profile-driven.
+- `server/src/lib/migrations/csvBundle.ts` (new) — `AmpPackageRows` + staged files → ZIP.
+- `server/src/lib/migrations/tenantExportJob.ts` (new) — handler, recovery, retention.
+- `server/src/lib/migrations/tenantExportActions.ts` (new) — `withAuth` actions: estimate,
+  start, list, get, cancel.
+- Job name `tenant_export`, registered beside `migration_apply` in
+  `server/src/lib/jobs/registerAllHandlers.ts`, `server/src/lib/jobs/index.ts` and
+  `ee/temporal-workflows/src/activities/job-activities.ts`.
+- `GET /api/migrations/exports/[exportJobId]/download?artifact=amp|csv` — streams the
+  artifact with the same hardened headers the co-managed handler sets.
+
+**Phase 2**
+
+- `packages/migration-spec/src/workspace.ts`, `tables.ts`, conformance fixture; spec minor
+  version bump (`2.1.0`), `compatibility.ts` accepts it.
+- `server/src/lib/migrations/workspaceMapping.ts` — billing extractors.
+- `docs/reference/amp/data-dictionary.md` and `spec.md`.
+
+## Security / Permissions
+
+- Start, cancel, download: `import_export:manage`. List and view: `import_export:read`.
+- Internal users only; client-portal users are refused.
+- Tenant comes from the session, never from the request.
+- Download route: same-origin check, permission re-checked at download time (a user who lost
+  the permission after the export finished cannot download), `Cache-Control: no-store`,
+  `nosniff`, sandbox CSP, attachment disposition.
+- Artifact storage paths are under the tenant prefix and are validated before any provider
+  read, as `tenantFileLocator` does today.
+- CSV cells beginning with `=`, `+`, `-`, `@`, tab or CR are neutralised to prevent formula
+  injection when opened in a spreadsheet.
+- Secrets are excluded by construction (the entity catalog has no entity for them) and by an
+  explicit `secret` exclusion row.
+
+## Observability
+
+Nothing beyond the job record itself and the standard job-runner logging.
+
+## Rollout / Migration
+
+- One CE migration adds the two tables. No backfill.
+- No feature flag. Phase 1 ships whole; Phase 2 ships when its entities pass conformance.
+- Phase 2 raises the AMP format to a new minor version; packages from Phase 1 stay valid.
+- The OpenAPI inventory is regenerated for the new download route.
+
+## Later phases
+
+Not scheduled and not in `features.json` yet. Each gets its own breakdown when picked up.
+
+- Remaining money records: payments, credits, transactions, accounting-export history.
+- Any other tenant data the workspace catalog and Phase 2 still leave out. The way to find it
+  is to diff the exported entity catalog against the tenant table manifest in `@alga-psa/db`
+  (`tenantExportOrder`), which already lists every tenant table for the operator dump.
+- Secrets stay out in every phase.
+
+## Open Questions
+
+None blocking. Settled on 2026-12-07:
+
+- The 1 GiB package limit is enough for now; no multi-volume work.
+- Community Edition gets the feature.
+- Retention is 7 days.
+- Private and draft documents are included; the tenant gets all of its own data.
+- Phase 2 is the four billing areas named above; the rest of the data follows in later,
+  unscheduled phases.
+- `import_export:manage` is granted to the Admin role only by
+  `server/migrations/20251102090500_add_import_permissions.cjs`, so only admins can export
+  unless a tenant has changed its roles.
+
+To verify during implementation: the workspace extractor imports
+`@alga-psa/co-managed/timeEntryBillingMode` and `@alga-psa/co-managed/attachmentExport`;
+confirm both resolve in a CE build.
+
+## Acceptance Criteria (Definition of Done)
+
+**Phase 1**
+
+- An admin of an ordinary tenant (no co-managed capability, CE or EE) starts an export from
+  Settings → Import/Export, leaves the page, comes back and downloads both artifacts.
+- The `.amp` artifact passes `alga-migrate validate` and imports into an empty tenant through
+  the existing import flow, recreating clients, contacts, tickets with comments, assets,
+  projects, documents and files.
+- The CSV bundle opens in a spreadsheet with one file per entity, readable headers, correct
+  non-ASCII text, and no formula execution from hostile cell content.
+- Both artifacts report identical record counts per entity.
+- The export lists its exclusions, including the credential vault and (Phase 1) commercial
+  time.
+- A user without `import_export:manage` cannot start, cancel or download; a user of another
+  tenant cannot see or download the export.
+- Each download appears in the export's download history.
+- After the retention window the files are gone from storage and the row reads *Expired*.
+- A killed worker leaves no export stuck in *Running*.
+
+**Phase 2**
+
+- The same export additionally contains contracts, invoices, quotes and billable time in both
+  formats, with totals in the export matching the totals shown in the product for a sample
+  invoice, quote and contract.
+- The co-managed customer-admin export output is unchanged.
