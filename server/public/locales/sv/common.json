@@ -1795,6 +1795,13 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Aviseringar ({{unread}} olästa)",
+    "unreadDot": "Olästa aviseringar",
+    "reconnecting": "Återansluter…",
+    "unreadCount_one": "{{count}} oläst avisering",
+    "unreadCount_other": "{{count}} olästa aviseringar",
+    "unreadCount_few": "{{count}} olästa aviseringar",
+    "unreadCount_many": "{{count}} olästa aviseringar",
     "needsAttention": "Kräver åtgärd ({{count}})",
     "lowPriority": "Låg prioritet ({{count}})",
     "detail": {

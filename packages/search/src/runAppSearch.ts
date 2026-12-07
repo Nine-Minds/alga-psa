@@ -4,6 +4,7 @@ import type { IUserWithRoles } from '@alga-psa/types';
 import { SEARCH_OBJECT_TYPES, type SearchObjectType } from '@alga-psa/types';
 
 import { resolveReadableScope } from '@alga-psa/authorization/subject';
+import { RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
 
 import { registeredObjectTypes } from './index';
 import {
@@ -127,6 +128,8 @@ export async function resolveClientAccess(
   knex: Knex,
   tenant: string,
   user: IUserWithRoles,
+  /** Shared with `resolveSearchAclPrincipal` so its cached tenant probe is reused, not repeated, for the origin-search check. */
+  requestCache?: AuthorizationRequestCache,
 ): Promise<ClientAccess> {
   if (user.user_type === 'client') {
     return { mode: 'scoped', clientIds: user.clientId ? [user.clientId] : [] };
@@ -137,6 +140,7 @@ export async function resolveClientAccess(
     user,
     clientResources: SEARCH_CLIENT_RESOURCES,
     boardResource: 'ticket',
+    requestCache,
   });
   const boards = scope.boardIds === null ? {} : { boardIds: scope.boardIds };
   const restricted = Object.entries(scope.clientIdsByResource)
@@ -157,7 +161,9 @@ export async function resolveSearchPrincipal(
   tenant: string,
   user: IUserWithRoles,
 ): Promise<SearchAclPrincipal> {
-  return resolveSearchAclPrincipal(knex, user, await resolveClientAccess(knex, tenant, user));
+  const requestCache = new RequestLocalAuthorizationCache();
+  const clientAccess = await resolveClientAccess(knex, tenant, user, requestCache);
+  return resolveSearchAclPrincipal(knex, user, clientAccess, requestCache);
 }
 
 export function toSearchResultRow(
@@ -195,8 +201,9 @@ export async function runAppSearch(
 ): Promise<SearchAppResult> {
   const limit = normalizeLimit(input.limit);
   const requestedTypes = resolveAllowedTypes(input.types);
-  const clientAccess = await resolveClientAccess(knex, tenant, user);
-  const acl = await resolveSearchAclPrincipal(knex, user, clientAccess);
+  const requestCache = new RequestLocalAuthorizationCache();
+  const clientAccess = await resolveClientAccess(knex, tenant, user, requestCache);
+  const acl = await resolveSearchAclPrincipal(knex, user, clientAccess, requestCache);
   const allowedTypes = filterTypesByPermission(requestedTypes, acl.permissions);
 
   const { hits, countsByType: typeCounts } = await runSearchPage({

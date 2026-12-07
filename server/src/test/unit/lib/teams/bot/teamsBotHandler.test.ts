@@ -107,6 +107,10 @@ vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsConversationReferences'
   findTeamsConversationReferenceByConversationId: findTeamsConversationReferenceByConversationIdMock,
 }));
 
+vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsBotCredentials', () => ({
+  isBotConnectorConfigured: (...args: unknown[]) => isBotConnectorConfiguredMock(...args),
+}));
+
 vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsBotConnector', () => {
   class BotConnectorRequestError extends Error {
     status: number;
@@ -117,7 +121,6 @@ vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsBotConnector', () => {
   }
   return {
     BotConnectorRequestError,
-    isBotConnectorConfigured: (...args: unknown[]) => isBotConnectorConfiguredMock(...args),
     isTrustedServiceUrl: () => true,
     sendBotActivity: sendBotActivityMock,
     updateBotActivity: updateBotActivityMock,
@@ -289,7 +292,7 @@ describe('teamsBotHandler', () => {
     findTeamsConversationReferenceByConversationIdMock.mockResolvedValue(null);
     sendBotActivityMock.mockResolvedValue({ status: 'sent' });
     updateBotActivityMock.mockResolvedValue({ status: 'sent' });
-    isBotConnectorConfiguredMock.mockReturnValue(false);
+    isBotConnectorConfiguredMock.mockResolvedValue(false);
     createTenantKnexMock.mockResolvedValue({
       knex: Object.assign(
         vi.fn(() => ({
@@ -1710,7 +1713,7 @@ describe('teamsBotHandler', () => {
   });
 
   it('T071: replies carry Adaptive Card primaries and retry with the hero fallback when the client rejects adaptive content', async () => {
-    isBotConnectorConfiguredMock.mockReturnValue(true);
+    isBotConnectorConfiguredMock.mockResolvedValue(true);
     executeTeamsActionMock.mockResolvedValue(
       buildActionSuccess('my_tickets', {
         summary: { title: 'My tickets', text: 'Found 1 assigned ticket for the signed-in technician.' },
@@ -1774,7 +1777,7 @@ describe('teamsBotHandler', () => {
    * rejecting the Adaptive Card.
    */
   it('T071b: a 401 that survived the connector replay is logged, never downgraded to the hero card', async () => {
-    isBotConnectorConfiguredMock.mockReturnValue(true);
+    isBotConnectorConfiguredMock.mockResolvedValue(true);
     executeTeamsActionMock.mockResolvedValue(buildMyTicketsSuccess());
     const expiredToken = await connectorError(
       'Failed to send Bot Framework activity (401 Unauthorized): token expired',
@@ -1800,7 +1803,7 @@ describe('teamsBotHandler', () => {
   });
 
   it('T071b: a bot token acquisition failure is surfaced instead of retried or downgraded', async () => {
-    isBotConnectorConfiguredMock.mockReturnValue(true);
+    isBotConnectorConfiguredMock.mockResolvedValue(true);
     executeTeamsActionMock.mockResolvedValue(buildMyTicketsSuccess());
     // Thrown by the connector's token grant (e.g. a bad TEAMS_BOT_APP_PASSWORD),
     // not by the activity dispatch: neither a resend nor the hero fallback can
@@ -1824,7 +1827,7 @@ describe('teamsBotHandler', () => {
   });
 
   it('T072: the "Assign to me" card action executes assign_ticket and updates the card in place', async () => {
-    isBotConnectorConfiguredMock.mockReturnValue(true);
+    isBotConnectorConfiguredMock.mockResolvedValue(true);
     executeTeamsActionMock.mockResolvedValue(
       buildActionSuccess('assign_ticket', {
         operation: 'mutation',
@@ -1873,7 +1876,7 @@ describe('teamsBotHandler', () => {
   });
 
   it('T072: a failed in-place card update falls back to a normal reply', async () => {
-    isBotConnectorConfiguredMock.mockReturnValue(true);
+    isBotConnectorConfiguredMock.mockResolvedValue(true);
     executeTeamsActionMock.mockResolvedValue(
       buildActionSuccess('assign_ticket', {
         operation: 'mutation',
@@ -1912,7 +1915,7 @@ describe('teamsBotHandler', () => {
    * result still has to reach the user somehow.
    */
   it('T072: an in-place update that stays unauthorized falls back to a normal reply', async () => {
-    isBotConnectorConfiguredMock.mockReturnValue(true);
+    isBotConnectorConfiguredMock.mockResolvedValue(true);
     executeTeamsActionMock.mockResolvedValue(
       buildActionSuccess('assign_ticket', {
         operation: 'mutation',
@@ -1942,7 +1945,7 @@ describe('teamsBotHandler', () => {
   });
 
   it('T073: card actions denied by allowed_actions/RBAC render the registry failure and never update the card', async () => {
-    isBotConnectorConfiguredMock.mockReturnValue(true);
+    isBotConnectorConfiguredMock.mockResolvedValue(true);
     executeTeamsActionMock.mockResolvedValue({
       success: false,
       actionId: 'assign_ticket',

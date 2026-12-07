@@ -3982,6 +3982,8 @@
             "package": "Genereer het Teams-app-pakket voordat u de end-to-end-validatie uitvoert.",
             "baseUrl": "Genereer het Teams-pakket opnieuw met een bereikbare basis-URL.",
             "botEnv": "Configureer TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID en TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Selecteer onder Instellingen -> Integraties -> Microsoft een Microsoft-profiel met een client-ID, directory-ID (tenant) en clientgeheim voor Teams.",
+            "botProfileManifest": "Genereer het Teams-app-pakket opnieuw zodat de bot-ID overeenkomt met het voor Teams geselecteerde Microsoft-profiel.",
             "userLinkage": "Koppel uw Microsoft-account in uw profielinstellingen.",
             "conversationReference": "Open de AlgaPSA-bot in Teams en stuur er eerst een willekeurig bericht naartoe, en probeer het daarna opnieuw.",
             "deliveryFailure": "Bekijk de meest recente Teams-leveringsfout en probeer het opnieuw nadat u de oorzaak heeft verholpen."
@@ -4011,7 +4013,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Voer hieronder de diagnostiek uit voor details.",
-          "message": "De Teams-bot kan niet antwoorden: de bot-connectorreferenties (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) zijn niet geconfigureerd op de server."
+          "message": "De Teams-bot kan niet antwoorden: de bot-connectorreferenties (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) zijn niet geconfigureerd op de server.",
+          "profileMessage": "De Teams-bot kan niet antwoorden: het voor Teams geselecteerde Microsoft-profiel levert geen botreferenties. Selecteer een profiel met een client-ID, directory-ID (tenant) en clientgeheim."
         },
         "wizard": {
           "title": "Begeleide Teams-installatie",
@@ -4885,23 +4888,6 @@
     "quickbooksDesktop": {
       "viewSettingsPermission": "Gebruiker heeft geen toestemming om integratie-instellingen te bekijken",
       "manageIntegrationsPermission": "Gebruiker heeft geen toestemming om integratie-instellingen te beheren"
-    }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Inkomende oproep",
-      "unknownCaller": "Onbekende beller",
-      "noNumber": "Geen nummerweergave",
-      "extension": "Toestel {{dn}} gaat over",
-      "openTickets": "Openstaande tickets",
-      "recentInteractions": "Recente interacties",
-      "openContact": "Contact openen",
-      "openClient": "Klant openen",
-      "newTicket": "Nieuw ticket",
-      "createContact": "Contact aanmaken",
-      "dismiss": "Sluiten",
-      "answer": "Opnemen",
-      "answerFailed": "De PBX kon de oproep niet opnemen"
     }
   }
 }

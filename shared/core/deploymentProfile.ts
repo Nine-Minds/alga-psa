@@ -17,6 +17,13 @@ export type DeploymentProfile = 'hosted' | 'appliance';
 
 export type PortalDomainProvisionerKind = 'temporal' | 'direct';
 
+/**
+ * Where the Teams bot's Bot Framework credentials may come from. `env` is the
+ * three `TEAMS_BOT_APP_*` variables and nothing else; `env_then_profile` also
+ * allows falling back to the Microsoft profile the tenant selected for Teams.
+ */
+export type TeamsBotCredentialSource = 'env' | 'env_then_profile';
+
 export interface DeploymentCapabilities {
   /** How custom portal domains are provisioned in this deployment. */
   portalDomain: {
@@ -37,18 +44,32 @@ export interface DeploymentCapabilities {
   microsoftOAuth: {
     sharedApp: boolean;
   };
+  /**
+   * Where the Teams bot reads its Bot Framework credentials. The hosted cloud
+   * runs one operator-owned bot app registration supplied through the
+   * `TEAMS_BOT_APP_*` variables, and must keep failing closed if one goes
+   * missing rather than authenticating as a tenant-owned app. The appliance has
+   * no supported way to set those variables (its Helm values are rebuilt from
+   * the release template on every app update), so it falls back to the
+   * Microsoft profile the admin already selected for Teams.
+   */
+  teamsBot: {
+    credentialSource: TeamsBotCredentialSource;
+  };
 }
 
 const HOSTED_CAPABILITIES: DeploymentCapabilities = {
   portalDomain: { provisioner: 'temporal' },
   trustForwardedHost: false,
   microsoftOAuth: { sharedApp: true },
+  teamsBot: { credentialSource: 'env' },
 };
 
 const APPLIANCE_CAPABILITIES: DeploymentCapabilities = {
   portalDomain: { provisioner: 'direct' },
   trustForwardedHost: true,
   microsoftOAuth: { sharedApp: false },
+  teamsBot: { credentialSource: 'env_then_profile' },
 };
 
 /**

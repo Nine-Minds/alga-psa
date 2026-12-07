@@ -12852,10 +12852,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "total_clients",
             "active_clients",
             "inactive_clients",
-            "clients_by_billing_cycle",
-            "clients_by_client_type",
-            "total_credit_balance",
-            "average_credit_balance"
+            "clients_by_client_type"
           ]
         },
         "meta": {
@@ -18400,7 +18397,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/services/{serviceId}",
     "displayName": "Update contract line service",
     "summary": "Update contract line service",
-    "description": "Updates service configuration for one `{id}` + `{serviceId}` pair.",
+    "description": "Updates service configuration for one `{id}` + `{serviceId}` pair. With `allow_mid_period: true` it records a dated quantity-only true-up (see docs/api/contract-line-mid-period-true-ups.md).",
     "tags": [
       "Contract Lines"
     ],
@@ -18459,6 +18456,31 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "type": "object",
             "additionalProperties": {}
           }
+        },
+        "allow_mid_period": {
+          "type": "boolean",
+          "description": "Opt in to a dated, quantity-only mid-period true-up. Requires quantity and mid_period_effective_date; price fields are rejected."
+        },
+        "mid_period_effective_date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "YYYY-MM-DD date inside an unbilled service period on which the new quantity takes effect. One prorated charge or credit covers the date through period end; the standing quantity changes at period end."
+        },
+        "effective_period_start": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Optional YYYY-MM-DD boundary guard: the end of the period containing mid_period_effective_date. A different value is rejected with MID_PERIOD_BOUNDARY_MISMATCH."
+        },
+        "expected_version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Version of the existing revision at this boundary to replace. Required to replace a different change; stale values return REVISION_VERSION_CONFLICT."
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Retry key. Same key and same request returns 200 with replayed=true and no new charge; same key with a different request returns 409 IDEMPOTENCY_KEY_REUSED."
         }
       }
     },
@@ -24697,6 +24719,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "isPrepayment": {
           "type": "boolean"
+        },
+        "currency_code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3
         }
       },
       "required": [

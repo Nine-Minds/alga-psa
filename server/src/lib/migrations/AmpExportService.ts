@@ -1,3 +1,4 @@
+import { historicalTimestamp } from '@alga-psa/shared/lib/tickets/historicalTimestamp';
 import { canonicalizeAlgaContent } from './algaContent';
 import { exportWorkspaceRecords, reconcileWorkspaceReferences } from './workspaceExport';
 import { exportWorkspaceFiles } from './workspaceFiles';
@@ -311,14 +312,15 @@ export class AmpExportService {
       })
       .select(
         't.ticket_id',
+        't.ticket_number',
         't.board_id', 't.status_id', 't.priority_id', 't.category_id', 't.assigned_to', 't.attributes',
         't.title',
         't.client_id',
         't.contact_name_id',
         't.location_id',
-        't.entered_at',
-        't.updated_at',
-        't.closed_at',
+        this.knex.raw('??::text AS ??', ['t.entered_at', 'entered_at']),
+        this.knex.raw('??::text AS ??', ['t.updated_at', 'updated_at']),
+        this.knex.raw('??::text AS ??', ['t.closed_at', 'closed_at']),
         's.name as status_name',
         'p.priority_name',
         'c.category_name'
@@ -341,6 +343,9 @@ export class AmpExportService {
       status_name: row.status_name || null,
       priority_name: row.priority_name || null,
       category_name: row.category_name || null,
+      // Round-trip fidelity: this workspace's own ticket number is the "source
+      // number" from the importing tenant's point of view.
+      source_ticket_number: row.ticket_number || null,
       closed_at: toRfc3339(row.closed_at),
       created_at: toRfc3339(row.entered_at),
       updated_at: toRfc3339(row.updated_at),
@@ -353,7 +358,11 @@ export class AmpExportService {
   ): Promise<AmpTicketCommentRecord[]> {
     const rows = await db
       .table('comments')
-      .select('comment_id', 'ticket_id', 'note', 'is_internal', 'contact_id', 'thread_id', 'user_id', 'parent_comment_id', 'actor_reference_id', 'actor_display_name', 'actor_organization_name', 'publish_state', 'scheduled_publish_at', 'published_at', 'created_at', 'updated_at')
+      .select('comment_id', 'ticket_id', 'note', 'is_internal', 'contact_id', 'thread_id', 'user_id', 'parent_comment_id', 'actor_reference_id', 'actor_display_name', 'actor_organization_name', 'publish_state',
+        // Read text before pg can round microseconds through JavaScript Date.
+        ...['scheduled_publish_at', 'published_at', 'created_at', 'updated_at'].map(
+          column => this.knex.raw('??::text AS ??', [column, column])
+        ))
       .whereNull('deleted_at')
       .whereNotNull('note')
       .orderBy('comment_id');
@@ -479,11 +488,10 @@ function toRfc3339(value: unknown): string | null {
   if (!value) {
     return null;
   }
-  const date = value instanceof Date ? value : new Date(String(value));
-  if (Number.isNaN(date.getTime())) {
-    return null;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString();
   }
-  return date.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  return historicalTimestamp(String(value));
 }
 
 function toDateOnly(value: unknown): string | null {

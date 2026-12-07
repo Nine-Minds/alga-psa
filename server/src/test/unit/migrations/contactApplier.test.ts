@@ -2,6 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   createContactAs: vi.fn(),
+  replaceContactLocations: vi.fn(),
+}));
+
+vi.mock('@alga-psa/clients/models', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/clients/models')>()),
+  replaceContactLocations: mocks.replaceContactLocations,
 }));
 
 // The actor lookup is the only tenantDb read this applier makes; the double hands back the run's user row.
@@ -16,6 +22,7 @@ vi.mock('@alga-psa/shared/models/contactCreateCommand', () => ({
 
 import { ContactMigrationApplier } from '../../../lib/migrations/appliers/entityAppliers';
 import { ApplierContext } from '../../../lib/migrations/appliers/context';
+import { ContactModel } from '@alga-psa/shared/models/contactModel';
 
 const base = { package_record_id: 'p1', source_record_id: 's1', external_identifier_namespace: 'ns' };
 const record = { ...base, first_name: 'Ada', last_name: 'Lovelace', email: 'ada@example.com' };
@@ -36,6 +43,53 @@ describe('ContactMigrationApplier', () => {
   beforeEach(() => {
     mocks.createContactAs.mockReset();
     mocks.createContactAs.mockResolvedValue({ contact_name_id: 'contact-1' });
+    mocks.replaceContactLocations.mockReset();
+  });
+
+  it('preserves the resolved location and both typed phone numbers in the record transaction', async () => {
+    const { trx } = trxWithUser({ user_id: 'user-1', user_type: 'internal' });
+    const resolveReference = vi.fn(async () => 'location-1');
+    await new ContactMigrationApplier().apply(trx, context({ resolveReference }), {
+      ...record, location_package_record_id: 'source-location', phone: '+1 202 555 0100',
+    }, { customFieldValues: { PhoneMobile: '+1 202 555 0101' } });
+    expect(resolveReference).toHaveBeenCalledWith(trx, 'locations', 'source-location');
+    const phones = mocks.createContactAs.mock.calls[0][1].input.phone_numbers;
+    expect(phones).toEqual([
+      { phone_number: '+1 202 555 0100', canonical_type: 'work', is_default: true },
+      { phone_number: '+1 202 555 0101', canonical_type: 'mobile', is_default: false },
+    ]);
+    expect(ContactModel.validatePhoneNumbers(phones).valid).toBe(true);
+    expect(mocks.replaceContactLocations).toHaveBeenCalledWith(trx, 'tenant-1', 'contact-1',
+      [{ location_id: 'location-1', is_primary: true }], { createdBy: 'user-1' });
+  });
+
+  it.each(['PhoneMobile', 'phoneMobile', 'mobile_phone'])('makes %s the default when no primary phone exists', async key => {
+    const { trx } = trxWithUser({ user_id: 'user-1', user_type: 'internal' });
+    await new ContactMigrationApplier().apply(trx, context(), record,
+      { customFieldValues: { [key]: '+1 202 555 0101' } });
+    expect(mocks.createContactAs.mock.calls[0][1].input.phone_numbers).toEqual([
+      { phone_number: '+1 202 555 0101', canonical_type: 'mobile', is_default: true },
+    ]);
+    expect(mocks.replaceContactLocations).not.toHaveBeenCalled();
+  });
+
+  it('imports the contact without an unresolved location, naming the lost site', async () => {
+    const { trx } = trxWithUser({ user_id: 'user-1', user_type: 'internal' });
+    const result = await new ContactMigrationApplier().apply(trx, context({ resolveReference: async () => null }),
+      { ...record, location_package_record_id: 'missing' });
+    expect(result).toMatchObject({ targetEntityType: 'contact', targetEntityId: 'contact-1' });
+    expect(result.warnings).toEqual([
+      JSON.stringify({ code: 'CONTACT_LOCATION_NOT_APPLIED', context: { locationId: 'missing' } }),
+    ]);
+    expect(mocks.createContactAs).toHaveBeenCalledTimes(1);
+    expect(mocks.replaceContactLocations).not.toHaveBeenCalled();
+  });
+
+  it('propagates a cross-client location refusal so the record savepoint rolls back', async () => {
+    const { trx } = trxWithUser({ user_id: 'user-1', user_type: 'internal' });
+    mocks.replaceContactLocations.mockRejectedValue(new Error('Location does not belong to this contact’s client'));
+    await expect(new ContactMigrationApplier().apply(trx, context({ resolveReference: async () => 'foreign-location' }),
+      { ...record, location_package_record_id: 'source-location' })).rejects.toThrow('does not belong');
   });
 
   it('creates through the create command as the run user, which owns the single contact.created publish', async () => {

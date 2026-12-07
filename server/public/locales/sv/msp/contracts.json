@@ -2655,7 +2655,11 @@
       "invalidReplayRange": "Uppspelningsintervallet är ogiltigt. Välj ett intervall som slutar efter att det börjar och omfattar högst 120 faktureringsperioder.",
       "scenarioInvalid": "Det här scenariot kan inte simuleras eftersom dess uppsättning är ofullständig. Ladda om sidan och försök igen.",
       "scenarioReferenceInvalid": "Det här scenariot hänvisar till något som inte längre är tillgängligt, till exempel en avtalsrad, tjänst, skattesats eller kundplats. Ladda om sidan för att utgå från det nuvarande avtalet.",
-      "unexpected": "Simulatorn kunde inte köras på grund av ett oväntat fel. Försök igen. Kontakta supporten om det fortsätter."
+      "horizonTooLong": "En simulering kan omfatta högst {{maxPeriods}} hela faktureringsperioder. Välj en kortare horisont.",
+      "unexpected": "Simulatorn kunde inte köras på grund av ett oväntat fel. Försök igen. Kontakta supporten om det fortsätter.",
+      "permissionDenied": "Du har inte åtkomst till avtalssimulatorn. Be en administratör om du behöver den.",
+      "tierRequired": "Avtalssimulatorn ingår inte i din nuvarande plan.",
+      "genericFailure": "Simulatorn kunde inte slutföra begäran. Försök igen. Kontakta supporten om det fortsätter."
     },
     "diagnostics": {
       "title": "Simuleringsanteckningar",

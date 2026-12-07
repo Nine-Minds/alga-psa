@@ -1,5 +1,8 @@
 import type { Knex } from 'knex';
+import { v5 as uuidv5 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
+import { publishWorkflowEvent, type WorkflowActor } from '@alga-psa/event-bus/publishers';
+import { buildServiceRequestSubmittedPayload } from '@alga-psa/workflow-streams';
 import {
   getVisiblePublishedServiceRequestDefinitionDetail,
   type ServiceRequestPortalDefinitionDetail,
@@ -81,6 +84,93 @@ const CLIENT_SUBMISSION_KEY_UNIQUE_INDEXES = [
   // Covers rows whose requester has no portal user (requester_user_id IS NULL).
   'service_request_submissions_submitter_client_key_unique',
 ];
+
+const SERVICE_REQUEST_SUBMITTED_EVENT_NAMESPACE = '9e3f5b2a-7c4d-5e1a-8b9f-4a2c6d8e0f1b';
+
+function resolveServiceRequestSubmissionWorkflowActor(input: {
+  submittedByUserId: string | null;
+  requesterUserId: string | null;
+  contactId: string | null;
+}): WorkflowActor {
+  if (input.submittedByUserId) {
+    return { actorType: 'USER', actorUserId: input.submittedByUserId };
+  }
+  if (input.requesterUserId) {
+    return { actorType: 'USER', actorUserId: input.requesterUserId };
+  }
+  if (input.contactId) {
+    return { actorType: 'CONTACT', actorContactId: input.contactId };
+  }
+  return { actorType: 'SYSTEM' };
+}
+
+async function publishServiceRequestSubmittedWorkflowEvent(params: {
+  tenant: string;
+  submissionId: string;
+  definitionDetail: Pick<
+    ServiceRequestPortalDefinitionDetail,
+    'definitionId' | 'title' | 'versionId' | 'versionNumber'
+  >;
+  clientId: string;
+  contactId: string | null;
+  requesterUserId: string | null;
+  submittedByUserId: string | null;
+  createdTicketId: string | null;
+  executionStatus: 'succeeded' | 'failed';
+  visiblePayload: Record<string, unknown>;
+}): Promise<void> {
+  const idempotencyKey = `service_request_submitted:${params.submissionId}`;
+  const eventId = uuidv5(
+    JSON.stringify([params.tenant, idempotencyKey]),
+    SERVICE_REQUEST_SUBMITTED_EVENT_NAMESPACE,
+  );
+  const actor = resolveServiceRequestSubmissionWorkflowActor({
+    submittedByUserId: params.submittedByUserId,
+    requesterUserId: params.requesterUserId,
+    contactId: params.contactId,
+  });
+  const payload = buildServiceRequestSubmittedPayload({
+    submissionId: params.submissionId,
+    definitionId: params.definitionDetail.definitionId,
+    definitionName: params.definitionDetail.title,
+    definitionVersionId: params.definitionDetail.versionId,
+    definitionVersionNumber: params.definitionDetail.versionNumber,
+    clientId: params.clientId,
+    requester: {
+      contactId: params.contactId,
+      userId: params.requesterUserId,
+    },
+    submittedBy: {
+      userId: params.submittedByUserId,
+    },
+    createdTicketId: params.createdTicketId,
+    executionStatus: params.executionStatus,
+    answers: params.visiblePayload,
+  });
+
+  try {
+    await publishWorkflowEvent(
+      {
+        eventType: 'SERVICE_REQUEST_SUBMITTED',
+        payload,
+        ctx: {
+          tenantId: params.tenant,
+          occurredAt: new Date().toISOString(),
+          actor,
+        },
+        idempotencyKey,
+      },
+      { eventId },
+    );
+  } catch (eventError) {
+    // Best-effort post-settlement publish: the submission outcome and its audit row are
+    // already committed, so a transient event-bus failure must not misreport the submission.
+    console.error(
+      `[service-request-submission] Failed to publish SERVICE_REQUEST_SUBMITTED for submission ${params.submissionId}:`,
+      eventError,
+    );
+  }
+}
 
 interface ExistingSubmissionByClientKeyRow {
   submission_id: string;
@@ -519,6 +609,18 @@ export async function submitPortalServiceRequest(
         changedFields: ['execution_status', 'execution_error_summary'],
       },
     );
+    await publishServiceRequestSubmittedWorkflowEvent({
+      tenant,
+      submissionId,
+      definitionDetail,
+      clientId,
+      contactId,
+      requesterUserId,
+      submittedByUserId,
+      createdTicketId: null,
+      executionStatus: 'failed',
+      visiblePayload,
+    });
     return {
       submissionId,
       executionStatus: 'failed',
@@ -580,6 +682,19 @@ export async function submitPortalServiceRequest(
       },
     );
 
+    await publishServiceRequestSubmittedWorkflowEvent({
+      tenant,
+      submissionId,
+      definitionDetail,
+      clientId,
+      contactId,
+      requesterUserId,
+      submittedByUserId,
+      createdTicketId: executionResult.createdTicketId ?? null,
+      executionStatus: 'succeeded',
+      visiblePayload,
+    });
+
     return {
       submissionId,
       executionStatus: 'succeeded',
@@ -608,6 +723,18 @@ export async function submitPortalServiceRequest(
       changedFields: ['execution_status', 'execution_error_summary'],
     },
   );
+  await publishServiceRequestSubmittedWorkflowEvent({
+    tenant,
+    submissionId,
+    definitionDetail,
+    clientId,
+    contactId,
+    requesterUserId,
+    submittedByUserId,
+    createdTicketId: executionResult.createdTicketId ?? null,
+    executionStatus: 'failed',
+    visiblePayload,
+  });
   return {
     submissionId,
     executionStatus: 'failed',

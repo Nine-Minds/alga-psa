@@ -21,8 +21,10 @@ import { getActiveClientPortalDomainForTenant } from '../lib/portalDomainTenant'
 import {
   resolveResetSubjects,
   resolveResetSubjectFromToken,
+  redeemResetToken,
   type ResolvedResetSubject,
 } from '../lib/passwordReset';
+import { PasswordResetService } from '../services/PasswordResetService';
 
 const VERIFY_EMAIL_ENABLED = process.env.VERIFY_EMAIL_ENABLED === 'true';
 const EMAIL_ENABLE = process.env.EMAIL_ENABLE === 'true';
@@ -106,23 +108,15 @@ export async function getAccountInfoFromToken(token: string, portal: string) {
 }
 
 export async function setNewPassword(password: string, token: string): Promise<boolean> {
-  const resolved = await resolveResetSubjectFromToken(token);
-  if (!resolved) {
-    logger.error('Refusing password set: reset token does not name a valid user');
+  if (!token) {
     return false;
   }
-  const { subject, user } = resolved;
-
-  // Tenant login policy: a token minted before SSO was required must not set a password afterwards.
-  const { isPasswordResetPermitted } = await import('../lib/passwordLoginGate');
-  if (!(await isPasswordResetPermitted(user, 'password_reset_complete'))) {
-    return false;
+  // Single use, and written only to the user the token itself names.
+  const redeemed = await redeemResetToken(token, password);
+  if (!redeemed) {
+    logger.error('Refusing password set: reset token is invalid, spent, or refused by login policy');
   }
-
-  const hashedPassword = await hashPassword(password);
-  await User.updatePassword(subject.user_id, subject.tenant, hashedPassword);
-  logger.info(`Password updated successfully for User [ ${subject.email} ] type [ ${subject.user_type} ] id [ ${subject.user_id} ] tenant [ ${subject.tenant} ]`);
-  return true;
+  return redeemed;
 }
 
 export interface RecoverPasswordOptions {
@@ -242,15 +236,12 @@ async function sendResetForSubject(
       return;
     }
 
-    const recoverToken = await createToken({
-      username: '',
-      email: subject.email,
-      password: '',
-      clientName: '',
-      user_type: subject.user_type,
-      tenant: subject.tenant,
-      user_id: subject.user_id
-    });
+    // Hashed at rest, bound to this subject's tenant and user, single use, 1h.
+    const recoverToken = await PasswordResetService.issueToken(subject);
+    if (!recoverToken) {
+      logger.debug('Password recovery skipped: subject no longer matches an active user', { portal, userType });
+      return;
+    }
 
     // The set-password page is branded by the portal domain in the link: this
     // tenant's own domain when it has one (so a fan-out email names its sender's

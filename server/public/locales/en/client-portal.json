@@ -46,7 +46,11 @@
     "goToDashboard": "Go to dashboard",
     "logoAlt": "Client Portal Logo",
     "expandSidebar": "Expand sidebar",
-    "collapseSidebar": "Collapse sidebar"
+    "collapseSidebar": "Collapse sidebar",
+    "needHelp": {
+      "title": "Need help?",
+      "trigger": "Show support contact"
+    }
   },
   "devices": {
     "pageTitle": "My devices",

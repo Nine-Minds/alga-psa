@@ -176,9 +176,9 @@ vi.mock('@alga-psa/shared/models/scheduleEntry', () => {
       if (!master) return undefined;
       if (updateType === 'single' && master.recurrence_pattern) {
         const pattern = parseRecurrencePattern(master.recurrence_pattern);
-        const exceptionDate = new Date(timestamp ? Number(timestamp) : changes.scheduled_start);
-        exceptionDate.setUTCHours(0, 0, 0, 0);
-        master.recurrence_pattern = { ...pattern, exceptions: [...(pattern.exceptions ?? []), exceptionDate] };
+        const start = new Date(timestamp ? Number(timestamp) : changes.scheduled_start);
+        const exception = { kind: 'instant', value: start.toISOString() };
+        master.recurrence_pattern = { ...pattern, occurrenceExceptions: [...(pattern.occurrenceExceptions ?? []), exception] };
         db.sequence += 1;
         const override = {
           ...master, ...changes, entry_id: `entry-${db.sequence}`,
@@ -348,8 +348,8 @@ describe('Google Calendar emulator: recurring series import', () => {
     expect(outcome.failed).toBe(0);
     expect(db.entries.size).toBe(1);
     expect(masterEntry().is_recurring).toBe(true);
-    expect(masterEntry().recurrence_pattern.exceptions.map((date: Date) => new Date(date).toISOString()))
-      .toEqual(['2026-11-05T00:00:00.000Z']);
+    expect(masterEntry().recurrence_pattern.occurrenceExceptions)
+      .toEqual([{ kind: 'instant', value: '2026-11-05T15:15:00.000Z' }]);
     expect(mappings()).toHaveLength(1);
     expect((await api(`/calendars/primary/events/${master.id}`)).status).toBe(200);
   });

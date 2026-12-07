@@ -46,7 +46,11 @@
     "goToDashboard": "Ir al panel",
     "logoAlt": "Logo del portal del cliente",
     "expandSidebar": "Expandir barra lateral",
-    "collapseSidebar": "Contraer barra lateral"
+    "collapseSidebar": "Contraer barra lateral",
+    "needHelp": {
+      "title": "¿Necesita ayuda?",
+      "trigger": "Mostrar el contacto de soporte"
+    }
   },
   "devices": {
     "pageTitle": "Mis dispositivos",

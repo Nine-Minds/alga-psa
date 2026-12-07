@@ -111,8 +111,8 @@ describe('CE maintenance schedule catalog', () => {
     for (const jobName of CE_SHARED_MAINTENANCE_JOBS) {
       expect(cronOf(jobName)).toBe(MAINTENANCE_FANOUT_SCHEDULES.find((s) => s.jobName === jobName)?.cron);
     }
-    // The co-managed SLA observation job is a CE global maintenance schedule contributed by its descriptor.
-    expect(catalog).toHaveLength(CE_SHARED_MAINTENANCE_JOBS.length + CE_ONLY_MAINTENANCE_SCHEDULES.length + 1);
+    // The co-managed SLA observation and schedule reminder descriptors contribute a global schedule each.
+    expect(catalog).toHaveLength(CE_SHARED_MAINTENANCE_JOBS.length + CE_ONLY_MAINTENANCE_SCHEDULES.length + 2);
     expect(cronOf('co-managed-sla-observation')).toBe('*/1 * * * *');
     expect(new Set(catalog.map((e) => e.jobName)).size).toBe(catalog.length);
     expect(catalog.map((e) => e.jobName)).not.toContain('renew-microsoft-calendar-webhooks');
@@ -163,6 +163,19 @@ describe('convergeCeMaintenanceSchedules', () => {
     expect(runner.unscheduleGlobalRecurringJob).toHaveBeenCalledTimes(1);
     expect(runner.unscheduleGlobalRecurringJob).toHaveBeenCalledWith('maintenance-fanout:obsolete');
     expect(result.removed).toEqual(['maintenance-fanout:obsolete']);
+  });
+
+  it('converges one global pg-boss schedule for reminders every minute', async () => {
+    const runner = fakeRunner('pgboss');
+    await convergeCeMaintenanceSchedules(runner as any, {});
+    const schedules = runner.scheduleGlobalRecurringJob.mock.calls.filter(
+      ([, , options]) => options.scheduleId === 'maintenance-fanout:schedule-reminder-scan',
+    );
+    expect(schedules).toEqual([['maintenance-fanout', '* * * * *', expect.objectContaining({
+      timezone: 'UTC',
+      data: { jobName: 'schedule-reminder-scan' },
+    })]]);
+    expect(isKnownMaintenanceJob(schedules[0][2].data.jobName)).toBe(true);
   });
 });
 

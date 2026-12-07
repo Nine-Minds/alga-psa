@@ -4005,6 +4005,8 @@
             "package": "Gere o pacote do aplicativo Teams antes de executar a validação ponta a ponta.",
             "baseUrl": "Gere novamente o pacote Teams com uma URL base acessível.",
             "botEnv": "Configure TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID e TEAMS_BOT_APP_PASSWORD.",
+            "botProfile": "Selecione um perfil da Microsoft com ID do cliente, ID do diretório (locatário) e segredo do cliente para o Teams em Configurações -> Integrações -> Microsoft.",
+            "botProfileManifest": "Gere novamente o pacote do aplicativo Teams para que o ID do bot corresponda ao perfil da Microsoft selecionado para o Teams.",
             "userLinkage": "Vincule sua conta da Microsoft nas configurações do seu perfil.",
             "conversationReference": "Abra o bot AlgaPSA no Teams e envie qualquer mensagem primeiro e depois tente novamente.",
             "deliveryFailure": "Revise a falha de entrega mais recente do Teams e tente novamente após corrigir a causa."
@@ -4034,7 +4036,8 @@
         },
         "botCredentialsBanner": {
           "hint": "Execute o diagnóstico abaixo para obter detalhes.",
-          "message": "O bot do Teams não consegue responder: as credenciais do conector do bot (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) não estão configuradas no servidor."
+          "message": "O bot do Teams não consegue responder: as credenciais do conector do bot (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD) não estão configuradas no servidor.",
+          "profileMessage": "O bot do Teams não consegue responder: o perfil da Microsoft selecionado para o Teams não fornece credenciais do bot. Selecione um perfil com ID do cliente, ID do diretório (locatário) e segredo do cliente."
         },
         "wizard": {
           "title": "Configuração guiada do Teams",
@@ -4885,23 +4888,6 @@
     "quickbooksDesktop": {
       "viewSettingsPermission": "O usuário não tem permissão para visualizar as configurações de integração",
       "manageIntegrationsPermission": "O usuário não tem permissão para gerenciar as configurações de integração"
-    }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Chamada recebida",
-      "unknownCaller": "Chamador desconhecido",
-      "noNumber": "Sem identificação de chamada",
-      "extension": "Tocando no ramal {{dn}}",
-      "openTickets": "Tickets abertos",
-      "recentInteractions": "Interações recentes",
-      "openContact": "Abrir contato",
-      "openClient": "Abrir cliente",
-      "newTicket": "Novo ticket",
-      "createContact": "Criar contato",
-      "dismiss": "Dispensar",
-      "answer": "Atender",
-      "answerFailed": "O PBX não conseguiu atender a chamada"
     }
   }
 }

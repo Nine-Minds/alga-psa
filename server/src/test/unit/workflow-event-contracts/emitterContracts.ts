@@ -13,6 +13,7 @@ import { inventoryContracts } from './contracts/inventory';
 import { assetContracts } from './contracts/assets';
 import { opportunityContracts } from './contracts/opportunities';
 import { quoteContracts } from './contracts/quotes';
+import { serviceRequestContracts } from './contracts/serviceRequests';
 import { workerSchemaContracts } from './contracts/workerSchemaEvents';
 import { projectBillingContracts } from './contracts/projectBilling';
 
@@ -50,5 +51,6 @@ export const emitterContracts: EmitterContracts = {
   ...projectBillingContracts,
   ...opportunityContracts,
   ...quoteContracts,
+  ...serviceRequestContracts,
   ...workerSchemaContracts,
 };

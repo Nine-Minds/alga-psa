@@ -174,9 +174,7 @@ jobs:
           node-version: '20'
 
       # Glossary schema conformance, audit/export CLI behaviour and template
-      # parity. baseline.test.mjs is excluded: it ratchets counts the gates now
-      # hold at zero outright, against a baseline file that is no longer
-      # tracked. It stays available locally.
+      # parity.
       - name: Run tools/i18n test suite
         run: |
           node tools/i18n/ci-gate.mjs "Translation tooling tests" \

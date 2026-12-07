@@ -46,7 +46,11 @@
     "goToDashboard": "Gå till översikten",
     "logoAlt": "Kundportalens logotyp",
     "expandSidebar": "Expandera sidofältet",
-    "collapseSidebar": "Fäll ihop sidofältet"
+    "collapseSidebar": "Fäll ihop sidofältet",
+    "needHelp": {
+      "title": "Behöver du hjälp?",
+      "trigger": "Visa supportkontakt"
+    }
   },
   "devices": {
     "pageTitle": "Mina enheter",

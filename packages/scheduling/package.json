@@ -57,9 +57,21 @@
       "import": "./src/lib/timeEntryMode.ts",
       "types": "./src/lib/timeEntryMode.ts"
     },
+    "./lib/timeEntryAuthorization": {
+      "import": "./src/lib/timeEntryAuthorization.ts",
+      "types": "./src/lib/timeEntryAuthorization.ts"
+    },
+    "./lib/timeEntryAuthorizationSql": {
+      "import": "./src/lib/timeEntryAuthorizationSql.ts",
+      "types": "./src/lib/timeEntryAuthorizationSql.ts"
+    },
     "./lib/scheduleWorkItemDescriptor": {
       "import": "./src/lib/scheduleWorkItemDescriptor.ts",
       "types": "./src/lib/scheduleWorkItemDescriptor.ts"
+    },
+    "./lib/sharedWorkScheduling": {
+      "import": "./src/lib/sharedWorkScheduling.ts",
+      "types": "./src/lib/sharedWorkScheduling.ts"
     },
     "./lib/appointmentApprovers": {
       "import": "./src/lib/appointmentApprovers.ts",

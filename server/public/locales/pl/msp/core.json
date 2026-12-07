@@ -878,5 +878,22 @@
     "loading": "Ładowanie obszaru roboczego…",
     "navigation": "Obszar roboczy klienta",
     "passwordError": "Nie można sprawdzić stanu hasła. Odśwież tę stronę."
+  },
+  "telephony": {
+    "incomingCall": {
+      "title": "Połączenie przychodzące",
+      "unknownCaller": "Nieznany dzwoniący",
+      "noNumber": "Brak identyfikatora dzwoniącego",
+      "extension": "Dzwoni numer wewnętrzny {{dn}}",
+      "openTickets": "Otwarte zgłoszenia",
+      "recentInteractions": "Ostatnie interakcje",
+      "openContact": "Otwórz kontakt",
+      "openClient": "Otwórz klienta",
+      "newTicket": "Nowe zgłoszenie",
+      "createContact": "Utwórz kontakt",
+      "dismiss": "Zamknij",
+      "answer": "Odbierz",
+      "answerFailed": "Centrala nie mogła odebrać połączenia"
+    }
   }
 }

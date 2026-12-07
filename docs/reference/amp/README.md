@@ -45,6 +45,23 @@ reference-data checks during preflight.
 
 For customer workspace exports and installation imports, see [Workspace import](workspace-import.md).
 
+## Existing-tenant apply deployment
+
+The application and migration handler need `DB_HOST_ADMIN` and `DB_PORT_ADMIN`
+set to the direct PostgreSQL endpoint for the same database as the application
+pool. Compose supplies these separately from the PgBouncer `DB_HOST` / `DB_PORT`.
+Despite their names, the lock connection uses the application's database user,
+password, database name, and TLS configuration; it does not use admin credentials.
+Missing direct endpoint configuration fails explicitly rather than falling back
+to the pool.
+
+Apply and failure reconciliation use a dedicated session advisory lock scoped
+by tenant and migration job. That session spans independently committed ledger
+batches and closes on completion or failure. It must bypass PgBouncer transaction
+pooling, which cannot retain session locks safely. The session holds no open
+transaction while importing, so deployment idle-transaction timeouts do not
+expire an otherwise active migration's lock.
+
 ## UI localization and diagnostic limits
 
 The AMP UI in Settings > Imports & Exports and the workspace export screen uses

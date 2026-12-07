@@ -1,5 +1,6 @@
 'use server'
 
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { publishCommentEvent } from '@alga-psa/db/commentEventRegistry';
 import { buildTicketCommentAddedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
@@ -289,6 +290,13 @@ export const getClientTickets = withAuth(async (user, { tenant }, status: string
         .select(trx.raw("COALESCE(json_agg(json_build_object('user_id', uu.user_id, 'name', CONCAT(uu.first_name, ' ', uu.last_name), 'role', 'staff')), '[]'::json)"))
         .as('additional_agents');
 
+      const canReadOrigins = await canSearchTicketOrigins(trx, tenant, userForPermission);
+      const sourceNumber = canReadOrigins ? scopedDb.table('external_entity_links as origin')
+        .select('origin.external_id')
+        .whereRaw('origin.tenant = t.tenant')
+        .whereRaw('origin.entity_id = t.ticket_id')
+        .where({ 'origin.entity_type': 'ticket', 'origin.relationship': 'origin', 'origin.portal_visible': true })
+        .as('source_ticket_number') : trx.raw('NULL as source_ticket_number');
       let query = scopedDb.table('tickets as t');
       scopedDb.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });
       scopedDb.tenantJoin(query, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
@@ -326,6 +334,7 @@ export const getClientTickets = withAuth(async (user, { tenant }, status: string
         db.raw("CONCAT(u.first_name, ' ', u.last_name) as entered_by_name"),
         db.raw("CONCAT(au.first_name, ' ', au.last_name) as assigned_to_name"),
         'tm.team_name as assigned_team_name',
+        sourceNumber,
         additionalAgentCountSubquery,
         additionalAgentsSubquery.as('additional_agents')
       )
@@ -534,7 +543,10 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
       // to follow a link to) the master ticket.
       scopedDb.tenantJoin(conversationsQuery, 'ticket_bundle_mirrors as bm', 'comments.comment_id', 'bm.child_comment_id', { type: 'left' });
       conversationsQuery
-        .select('comments.*', 'bm.source_comment_id as bundle_mirror_source_comment_id')
+        .select('comments.*',
+          // Keep microseconds when the conversation reorders historical comments.
+          trx.raw(`to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`, ['comments.created_at', 'created_at']),
+          'bm.source_comment_id as bundle_mirror_source_comment_id')
         .where({
           'comments.ticket_id': ticketId,
           'comments.is_internal': false,
@@ -569,7 +581,7 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
       ]);
 
       // Never fetch link data until the existing client/board/contact ticket scope succeeds.
-      const portalExternalLinks = ticket ? await loadPortalTicketExternalLinks(trx, tenant, ticketId) : [];
+      const portalExternalLinks = ticket ? await loadPortalTicketExternalLinks(trx, tenant, ticketId, userForPermission) : [];
       /**
        * FR-E7b: a shared-workspace colleague may read an open ticket about the
        * hot desk, but it is not theirs to comment on or close — the write

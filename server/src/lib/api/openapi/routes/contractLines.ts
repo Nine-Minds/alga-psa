@@ -125,6 +125,11 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       type_config: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).optional().describe('For a per-unit Fixed service, base_rate is the new unit rate (scheduled like a quantity change). pricing_basis may be sent only if it equals the stored basis; it cannot be changed after the service is added.'),
       rate_tiers: zOpenApi.array(zOpenApi.record(zOpenApi.string(), zOpenApi.unknown())).optional(),
       user_type_rates: zOpenApi.array(zOpenApi.record(zOpenApi.string(), zOpenApi.unknown())).optional(),
+      allow_mid_period: zOpenApi.boolean().optional().describe('Opt in to a dated, quantity-only mid-period true-up. Requires quantity and mid_period_effective_date; price fields are rejected.'),
+      mid_period_effective_date: zOpenApi.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('YYYY-MM-DD date inside an unbilled service period on which the new quantity takes effect. One prorated charge or credit covers the date through period end; the standing quantity changes at period end.'),
+      effective_period_start: zOpenApi.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Optional YYYY-MM-DD boundary guard: the end of the period containing mid_period_effective_date. A different value is rejected with MID_PERIOD_BOUNDARY_MISMATCH.'),
+      expected_version: zOpenApi.number().int().min(1).optional().describe('Version of the existing revision at this boundary to replace. Required to replace a different change; stale values return REVISION_VERSION_CONFLICT.'),
+      idempotency_key: zOpenApi.string().min(1).max(255).optional().describe('Retry key. Same key and same request returns 200 with replayed=true and no new charge; same key with a different request returns 409 IDEMPOTENCY_KEY_REUSED.'),
     }),
   );
 
@@ -301,6 +306,16 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
         .optional(),
     }),
   );
+
+  // Errors raised with an explicit status (CodedApiError, e.g. mid-period codes) go through
+  // handleApiError as { error: { code, message, details } } with no `success` wrapper.
+  const ContractLineCodedError = zOpenApi.object({
+    error: zOpenApi.object({
+      code: zOpenApi.string(),
+      message: zOpenApi.string(),
+      details: zOpenApi.unknown().optional(),
+    }),
+  });
 
   const commonExtensions = {
     'x-tenant-scoped': true,
@@ -768,14 +783,16 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'put',
     path: '/api/v1/contract-lines/{id}/services/{serviceId}',
     summary: 'Update contract line service',
-    description: 'Updates service configuration for one `{id}` + `{serviceId}` pair.',
+    description: 'Updates service configuration for one `{id}` + `{serviceId}` pair. With `allow_mid_period: true` it records a dated quantity-only true-up (see docs/api/contract-line-mid-period-true-ups.md).',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineServiceParam, body: { schema: UpdateServiceBody } },
     responses: {
-      200: { description: 'Service configuration updated.', schema: ContractLineApiSuccess },
-      400: { description: 'Invalid request payload.', schema: ContractLineApiError },
+      200: { description: 'Service configuration updated. Mid-period requests also return `replayed` and `unchanged` flags and the `revision`.', schema: ContractLineApiSuccess },
+      400: { description: 'VALIDATION_ERROR: invalid payload, bad date, missing quantity/date with allow_mid_period, or price fields on a mid-period change.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      409: { description: 'REVISION_EXISTS, REVISION_VERSION_CONFLICT or IDEMPOTENCY_KEY_REUSED. details.current_revision carries the stored revision for the first two.', schema: ContractLineCodedError },
+      422: { description: 'MID_PERIOD_DATE_NOT_ELIGIBLE, MID_PERIOD_BOUNDARY_MISMATCH or TRUE_UP_NOT_ELIGIBLE.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or service failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,

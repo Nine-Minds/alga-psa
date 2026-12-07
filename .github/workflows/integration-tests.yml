@@ -103,6 +103,12 @@ jobs:
       RUN_SLA_GREENMAIL_SMOKE: '1'
       DB_HOST: localhost
       DB_PORT: '5432'
+      # The migration-apply advisory lock refuses to run over a pooled
+      # connection (see server/src/lib/migrations/migrationApplyLock.ts); this
+      # service Postgres has no PgBouncer in front of it, so the direct admin
+      # endpoint is the same host/port as DB_HOST/DB_PORT.
+      DB_HOST_ADMIN: localhost
+      DB_PORT_ADMIN: '5432'
       DB_USER_ADMIN: postgres
       DB_PASSWORD_ADMIN: test_password
       DB_USER_SERVER: app_user
