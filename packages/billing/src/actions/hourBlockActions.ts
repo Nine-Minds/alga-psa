@@ -924,18 +924,39 @@ export const getHourBlockDetail = withAuth(async (
           'u.first_name as user_first_name',
           'u.last_name as user_last_name',
           'u.username as user_username',
+          // Burn history links: ticket number + title for ticket entries,
+          // task name for project-task entries.
+          't.ticket_number',
+          't.title as work_item_title',
+          'pt.task_name as project_task_name',
         );
       scopedDb.tenantJoin(allocationsQuery, 'time_entries as te', 'hba.time_entry_id', 'te.entry_id', { type: 'left' });
       scopedDb.tenantJoin(allocationsQuery, 'users as u', 'te.user_id', 'u.user_id', { type: 'left' });
+      // Conditional joins: only match the work-item table for the entry's own type.
+      scopedDb.tenantJoin(allocationsQuery, 'tickets as t', 't.ticket_id', 'te.work_item_id', {
+        type: 'left',
+        rootTenantColumn: 'te.tenant',
+        on: (join) => {
+          join.andOnVal('te.work_item_type', '=', 'ticket');
+        },
+      });
+      scopedDb.tenantJoin(allocationsQuery, 'project_tasks as pt', 'pt.task_id', 'te.work_item_id', {
+        type: 'left',
+        rootTenantColumn: 'te.tenant',
+        on: (join) => {
+          join.andOnVal('te.work_item_type', '=', 'project_task');
+        },
+      });
       const allocations = await allocationsQuery;
 
       const allocationsWithUser = (allocations as DbRow[]).map((a) => {
-        const { user_first_name, user_last_name, user_username, ...rest } = a;
+        const { user_first_name, user_last_name, user_username, project_task_name, ...rest } = a;
         return {
           ...rest,
           // pg DATE (work_date) is a local-midnight Date; normalize to a plain
           // YYYY-MM-DD so the drawer never reparses a date-only value.
           entry_date: toCalendarDateString(rest.entry_date as string | Date | null | undefined),
+          work_item_title: (rest.work_item_title as string | null) ?? project_task_name ?? null,
           user_name: [user_first_name, user_last_name].filter(Boolean).join(' ').trim() || user_username || null,
         };
       });
