@@ -133,10 +133,11 @@
     "sourceContract": "〖Ƈȯƞŧřȧƈŧ: {{contract}} ·········〗",
     "remainingValue": "〖Ṽȧŀŭḗ ȯƒ řḗḿȧīƞīƞɠ ħȯŭřş: {{value}} ··············〗",
     "validFrom": "〖Ṽȧŀīḓ ƒřȯḿ {{date}} ········〗",
-    "burnTicketLink": "〖Ŧȋçƙȧŧ #{{number}}{{#title}} · {{title}}{{/title}} · · · · · · ··〗",
-    "burnTicketLinkUntitled": "〖Ŧȋçƙȧŧ · · · · · · ··〗",
-    "burnTaskLink": "〖Ŧȧşƙ: {{title}} · · · · · · ··〗",
-    "burnTaskLinkUntitled": "〖Ƥřȯĵȧçŧ ŧȧşƙ · · · · · · ··〗"
+    "burnTicketLink": "〖Ŧīƈķḗŧ #{{number}} ········〗",
+    "burnTicketLinkWithTitle": "〖Ŧīƈķḗŧ #{{number}} · {{title}} ············〗",
+    "burnTicketLinkUntitled": "〖Ŧīƈķḗŧ ···〗",
+    "burnTaskLink": "〖Ŧȧşķ: {{title}} ······〗",
+    "burnTaskLinkUntitled": "〖Ƥřȯĵḗƈŧ ŧȧşķ ·····〗"
   },
   "expire": {
     "error": "〖Ƈȯŭŀḓ ƞȯŧ ḗẋƥīřḗ ŧħḗ ħȯŭř ƀŀȯƈķ. ·············〗",
