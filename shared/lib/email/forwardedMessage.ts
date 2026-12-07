@@ -49,7 +49,11 @@ export interface ForwardedHeaderBlock {
   subject?: string;
 }
 
-function isCompleteEnvelope(fields: Partial<Record<ForwardedHeaderField, string>>): boolean {
+type ForwardedEnvelopeFields = Partial<Record<ForwardedHeaderField, string>>;
+
+function isCompleteEnvelope(
+  fields: ForwardedEnvelopeFields
+): fields is ForwardedEnvelopeFields & Record<'from' | 'sent' | 'to' | 'subject', string> {
   return fields.from !== undefined && fields.sent !== undefined && fields.to !== undefined && fields.subject !== undefined;
 }
 
