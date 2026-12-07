@@ -64,6 +64,7 @@ export interface PriceBookImpactLine {
   contractName: string | null;
   contractLineName: string | null;
   currency: string;
+  pricingBasis?: string;
   currentRateMinor: number | null;
   newRateMinor: number | null;
   servicePeriodStart: string;
@@ -126,6 +127,7 @@ const toImpactLine = (row: any, nameOfService: (id: string) => string): PriceBoo
   contractName: row.contractName,
   contractLineName: row.contractLineName,
   currency: row.currency,
+  pricingBasis: row.pricingBasis,
   currentRateMinor: row.currentRateCents,
   newRateMinor: row.newRateCents,
   servicePeriodStart: row.servicePeriodStart,
@@ -268,6 +270,34 @@ export interface PriceBookImportReport {
   bookStatus: string;
   publicationMessage: string | null;
   revisionPublished: boolean;
+  /** The runner id, when one was recorded. Null exposes an orphaned queued reservation. */
+  runnerJobId: string | null;
+  queuedWithoutRunner: boolean;
+}
+
+/** Re-dispatches a queued import whose runner id was never recorded (a crash mid-Apply). */
+export async function resumePriceBookImport(migrationJobId: string): Promise<{ jobId: string } | PriceBookImportError> {
+  const first = await authorize([['import_export', 'manage'], ['billing', 'read'], ['service', 'update']]);
+  if ('error' in first) return first;
+  const source = await loadAuthoritativePriceBookJob(first.tenant, migrationJobId);
+  if (!source.ok) return { error: source.error };
+  const { knex, job } = source;
+  if (String(job.state) !== 'queued' || job.job_id) {
+    return { error: 'This import does not need to be resumed; it is already running or finished.' };
+  }
+  if (!job.reviewed_preview_fingerprint) {
+    return { error: 'Resume requires the reviewed preview that was saved before Apply. Run a fresh preview and apply again.' };
+  }
+  const plan = await new MigrationReportService(knex, first.tenant).getCatalogPricePlan(migrationJobId);
+  if (plan?.rows.some(rowCreatesCatalogItem)) {
+    const create = await authorize([['service', 'create']]);
+    if ('error' in create) return create;
+  }
+  try {
+    return await executeMigrationJob(migrationJobId, String(job.reviewed_preview_fingerprint));
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
 }
 
 export async function getPriceBookImportReport(migrationJobId: string): Promise<PriceBookImportReport | PriceBookImportError> {
@@ -291,7 +321,16 @@ export async function getPriceBookImportReport(migrationJobId: string): Promise<
       : 'This import revision is unpublished. Existing published prices remain in effect; retry or reopen this job to recover.'
     )
   );
-  return { rows, counts, jobState: String(persistedJob.state), bookStatus: book?.status ?? 'missing', publicationMessage, revisionPublished };
+  return {
+    rows,
+    counts,
+    jobState: String(persistedJob.state),
+    bookStatus: book?.status ?? 'missing',
+    publicationMessage,
+    revisionPublished,
+    runnerJobId: persistedJob.job_id ?? null,
+    queuedWithoutRunner: String(persistedJob.state) === 'queued' && !persistedJob.job_id,
+  };
 }
 
 const csvCell = (value: unknown): string => {

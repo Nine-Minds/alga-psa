@@ -376,16 +376,23 @@ export async function executeMigrationJob(migrationJobId: string, reviewedFinger
     !job.price_book_published_at && ['failed', 'cancelled', 'completed_with_errors'].includes(String(job.state))
     && (unpublishedBook?.status === 'draft' || (unpublishedBook?.status === 'scheduled' && unpublishedBook.effective_date > new Date().toISOString().slice(0, 10)))
   );
-  if (job.state !== 'ready' && !retryingPriceBook && !retryingOrdinaryAmp) {
+  // A crash after the queued transition commits but before a runner id is
+  // recorded leaves a queued job that nothing will poll. It is safe to
+  // re-dispatch because publication is idempotent against the persisted ledger.
+  const orphanedQueued = String(job.state) === 'queued' && !job.job_id;
+  if (job.state !== 'ready' && !retryingPriceBook && !retryingOrdinaryAmp && !orphanedQueued) {
     throw new Error('Only a ready job or a retryable failed job can run. Preflight it first.');
   }
-  if (retryingPriceBook || retryingOrdinaryAmp) {
+  if (retryingPriceBook || retryingOrdinaryAmp || orphanedQueued) {
     // The ledger and row outcomes are durable. A retry clears only the
-    // terminal job marker; applied rows are skipped through their identity
-    // mappings and the finalizer can safely complete the migration.
-    const reset = await db.table('migration_jobs')
-      .where({ migration_job_id: migrationJobId, state: job.state })
-      .update({ state: 'ready', job_id: null, cancel_requested_at: null, error: null, updated_at: knex.fn.now() });
+    // terminal/orphaned job marker; applied rows are skipped through their
+    // identity mappings and the finalizer can safely complete the migration.
+    const resetQuery = db.table('migration_jobs')
+      .where({ migration_job_id: migrationJobId, state: job.state });
+    // Failed retries may still carry the previous attempt's runner id; only an
+    // orphaned queued reservation must be null to prove nothing is running.
+    if (orphanedQueued) resetQuery.whereNull('job_id');
+    const reset = await resetQuery.update({ state: 'ready', job_id: null, cancel_requested_at: null, error: null, updated_at: knex.fn.now() });
     if (Number(reset) === 0) throw new Error('The import state changed while recovery was starting. Check its saved status before retrying.');
   }
 

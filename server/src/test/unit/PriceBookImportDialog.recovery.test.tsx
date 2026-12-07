@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   getReport: vi.fn(),
   getTenantCurrency: vi.fn(async () => 'CAD'),
   apply: vi.fn(),
+  resume: vi.fn(),
   preview: vi.fn(),
   locale: 'en',
   translations: {} as Record<string, any>,
@@ -48,6 +49,7 @@ vi.mock('@/lib/migrations/priceBookImportActions', () => ({
   getPriceBookImportReport: mocks.getReport,
   getPriceBookImportReportCsv: vi.fn(),
   previewPriceBookImport: mocks.preview,
+  resumePriceBookImport: mocks.resume,
   updatePriceBookJobConfiguration: vi.fn(),
 }));
 
@@ -109,6 +111,28 @@ it('recovers the returned queued job id through completion when an upload resolv
   await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
 
   expect(mocks.getReport).toHaveBeenNthCalledWith(3, 'queued-job-7');
+  expect(document.getElementById('price-book-result-counts')).toHaveTextContent('1');
+  expect(mocks.onApplied).toHaveBeenCalled();
+});
+
+it('re-dispatches an orphaned queued job that has no runner id, then polls it to completion', async () => {
+  const orphaned = {
+    rows: [], counts: {}, jobState: 'queued', bookStatus: 'draft', publicationMessage: null,
+    runnerJobId: null, queuedWithoutRunner: true,
+  };
+  const completed = {
+    rows: [{ result: 'updated' }], counts: { updated: 1 }, jobState: 'completed',
+    bookStatus: 'scheduled', publicationMessage: null, runnerJobId: 'runner-1', queuedWithoutRunner: false,
+  };
+  mocks.getReport.mockResolvedValueOnce(orphaned).mockResolvedValueOnce(orphaned).mockResolvedValueOnce(completed);
+  mocks.resume.mockResolvedValue({ jobId: 'runner-1' });
+  vi.useFakeTimers();
+
+  render(<PriceBookImportDialog isOpen onClose={vi.fn()} onApplied={mocks.onApplied} savedJobId="orphaned-job" />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+
+  expect(mocks.resume).toHaveBeenCalledWith('orphaned-job');
+  expect(mocks.getReport).toHaveBeenLastCalledWith('orphaned-job');
   expect(document.getElementById('price-book-result-counts')).toHaveTextContent('1');
   expect(mocks.onApplied).toHaveBeenCalled();
 });

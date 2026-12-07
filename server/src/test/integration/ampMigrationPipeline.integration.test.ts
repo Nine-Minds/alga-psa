@@ -32,6 +32,7 @@ import type { MigrationJobConfiguration } from '../../lib/migrations/types';
 import { createFixedPlanAssignment, createTestService, setLineProvenance } from '../../../test-utils/billingTestHelpers';
 import { loadFixedLineRateInputs, toResolverInput } from '@alga-psa/billing/lib/billing/pricing/loadFixedLineRateInputs';
 import { resolveFixedLineRate } from '@alga-psa/billing/lib/billing/pricing/resolveFixedLineRate';
+import { writeServiceCatalogPricing } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { previewCatalogPriceChanges } from '@alga-psa/billing/lib/catalog/previewCatalogPriceChanges';
 
 const HOOK_TIMEOUT = 180_000;
@@ -2205,6 +2206,148 @@ describe('AMP migration pipeline integration', () => {
       expect(plan.rows[1].message).toMatch(/Rows 2, 3/);
       await apply(fixture, migrationJobId);
       expect(await countPrices(fixture)).toBe(2); // only the two seeded rows
+    }, HOOK_TIMEOUT);
+
+    it('blocks a service item ref that disagrees with a uniquely matched name, while a valid neighbour publishes', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const referenced = await seedService(fixture, typeId, 'Referenced Service', 1000);
+      const named = await seedService(fixture, typeId, 'Named Service', 2000);
+      const csv = `Item ref,Name,Price\n${referenced},Named Service,12.00\n${named},Named Service,14.00\n`;
+      const { migrationJobId } = await stageImport(fixture, csv, { serviceTypeId: typeId, name: 'Ref and name disagree' });
+      await preflight(fixture, migrationJobId);
+      const plan = await planOf(fixture, migrationJobId);
+      expect(plan.rows.map((row) => [row.sourceRow, row.outcome, row.code])).toEqual([
+        [1, 'conflict', 'CATALOG_ITEM_CONFLICT'],
+        [2, 'update', null],
+      ]);
+      expect(plan.rows[0].message).toMatch(/different service|points at/i);
+      await apply(fixture, migrationJobId);
+      // The conflicting row writes nothing; the neighbouring valid row publishes.
+      expect((await pricesOf(fixture, referenced)).map((row: any) => Number(row.rate))).toEqual([1000]);
+      expect((await pricesOf(fixture, named)).map((row: any) => Number(row.rate))).toEqual([2000, 1400]);
+      const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
+      expect(report.map((row) => row.result)).toEqual(['blocked:CATALOG_ITEM_CONFLICT', 'updated']);
+    }, HOOK_TIMEOUT);
+
+    it('blocks two mapped identifier columns that disagree, while a valid neighbour publishes', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const valid = await seedService(fixture, typeId, 'Identifier conflict valid', 1000);
+      const csv = `Ref A,Ref B,Name,Price\n${uuidv4()},${uuidv4()},Ambiguous item,9.00\n${valid},,Identifier conflict valid,12.00\n`;
+      const mapping = { 'Ref A': 'item_ref', 'Ref B': 'item_ref', Name: 'name', Price: 'price' };
+      const { migrationJobId } = await stageImport(fixture, csv, { serviceTypeId: typeId, mapping, name: 'Identifier columns disagree' });
+      await preflight(fixture, migrationJobId);
+      const plan = await planOf(fixture, migrationJobId);
+      expect(plan.rows.map((row) => [row.sourceRow, row.outcome, row.code])).toEqual([
+        [1, 'conflict', 'CATALOG_IDENTIFIER_CONFLICT'],
+        [2, 'update', null],
+      ]);
+      expect(plan.rows[0].message).toMatch(/item_ref columns disagree/i);
+      await apply(fixture, migrationJobId);
+      expect((await pricesOf(fixture, valid)).map((row: any) => Number(row.rate))).toEqual([1000, 1200]);
+      const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
+      expect(report.map((row) => [row.sourceRow, row.result.startsWith('blocked:') ? row.result : row.result])).toEqual([
+        [1, 'blocked:CATALOG_IDENTIFIER_CONFLICT'],
+        [2, 'updated'],
+      ]);
+    }, HOOK_TIMEOUT);
+
+    it('blocks new service proposals with the same name even when their SKUs differ', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const { migrationJobId } = await stageImport(fixture,
+        'Type,SKU,Name,Price\nservice,DUP-A,Same Named Service,10.00\nservice,DUP-B,Same Named Service,12.00\nservice,OK-S,Unrelated Valid Service,15.00\n',
+        { name: 'Same name distinct SKU proposals', serviceTypeId: typeId });
+      await preflight(fixture, migrationJobId);
+      const plan = await planOf(fixture, migrationJobId);
+      expect(plan.rows.map((row) => [row.sourceRow, row.outcome, row.code])).toEqual([
+        [1, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [2, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [3, 'create', null],
+      ]);
+      expect(plan.rows[0].message).toMatch(/Rows 1, 2 propose the same new catalog item/);
+      await apply(fixture, migrationJobId);
+      expect(await tenantTable(fixture.tenantId, 'service_catalog').whereRaw("lower(btrim(service_name)) = 'same named service'")).toHaveLength(0);
+      const valid = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'OK-S' }).first();
+      expect(valid).toBeDefined();
+      expect((await pricesOf(fixture, valid.service_id)).map((row: any) => Number(row.rate))).toContain(1500);
+      const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
+      expect(report.map((row) => row.result.startsWith('blocked:') ? row.result : row.result)).toEqual([
+        'blocked:CATALOG_PRICE_DUPLICATE_ROW',
+        'blocked:CATALOG_PRICE_DUPLICATE_ROW',
+        'created',
+      ]);
+    }, HOOK_TIMEOUT);
+
+    it('starts a default-rate-only edit on the edit date for an imported item, with earlier reads unpriced', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const { migrationJobId } = await stageImport(fixture,
+        'SKU,Name,Price\nPROV-1,Imported provenance item,20.00\n',
+        { name: 'Imported provenance book', serviceTypeId: typeId });
+      await preflight(fixture, migrationJobId);
+      await apply(fixture, migrationJobId);
+      const item = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'PROV-1' }).first();
+      const today = new Date().toISOString().slice(0, 10);
+      const yesterday = addDays(today, -1);
+      expect((await loadCatalogAsOf(db, fixture.tenantId, yesterday, null, [item.service_id]))
+        .some((row) => row.serviceId === item.service_id)).toBe(false);
+
+      await db.transaction((trx) => writeServiceCatalogPricing(trx, fixture.tenantId, item.service_id, { defaultRate: 5000 }));
+
+      const rows = await pricesOf(fixture, item.service_id);
+      expect(rows.some((row: any) => new Date(row.effective_date).toISOString().slice(0, 10) === '1970-01-01')).toBe(false);
+      expect(rows.some((row: any) => new Date(row.effective_date).toISOString().slice(0, 10) === today
+        && Number(row.rate) === 5000 && row.price_book_id === null)).toBe(true);
+      expect((await loadCatalogAsOf(db, fixture.tenantId, yesterday, null, [item.service_id]))
+        .some((row) => row.serviceId === item.service_id)).toBe(false);
+    }, HOOK_TIMEOUT);
+
+    it('resumes an orphaned queued Apply from the saved ledger with exactly one publication', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const existing = await seedProduct(fixture, typeId, 'QUEUED-1', 'Queued item', 1000);
+      await tenantTable(fixture.tenantId, 'service_prices').where({ service_id: existing }).update({ effective_date: '2020-01-01' });
+      const { migrationJobId, priceBookId } = await stageImport(fixture,
+        'SKU,Name,Price\nQUEUED-1,Queued item,15.00\n', { name: 'Orphaned queued book', serviceTypeId: typeId });
+      await preflight(fixture, migrationJobId);
+      await reviewForWorker(fixture, migrationJobId);
+      const job = await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first();
+      expect(job.reviewed_preview_fingerprint).toBeTruthy();
+      // Simulate a crash after the queued transition commits but before the runner id.
+      await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId })
+        .update({ state: 'queued', job_id: null, queued_at: db.fn.now() });
+
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      const runnerJobId = uuidv4();
+      const runner = {
+        scheduleJob: vi.fn(async () => {
+          await new MigrationDomainApplier(db, fixture.tenantId).applyJob(migrationJobId, fixture.ownerUserId);
+          return { jobId: runnerJobId };
+        }),
+      };
+      const runnerModule = await import('../../lib/jobs/JobRunnerFactory');
+      const initModule = await import('../../lib/jobs/initializeJobRunner');
+      const getRunner = vi.spyOn(runnerModule, 'getJobRunner').mockResolvedValue(runner as never);
+      const init = vi.spyOn(initModule, 'initializeJobRunner').mockResolvedValue(undefined as never);
+      try {
+        const { resumePriceBookImport } = await import('../../lib/migrations/priceBookImportActions');
+        expect(await resumePriceBookImport(migrationJobId)).toEqual({ jobId: runnerJobId });
+        expect(runner.scheduleJob).toHaveBeenCalledTimes(1);
+      } finally {
+        getRunner.mockRestore();
+        init.mockRestore();
+        sessionUser.value = null;
+      }
+
+      const book = await tenantTable(fixture.tenantId, 'catalog_price_books').where({ price_book_id: priceBookId }).first();
+      expect(book.status).toBe('scheduled');
+      expect(await pricesOf(fixture, existing).where({ price_book_id: priceBookId })).toHaveLength(1);
+      expect(await tenantTable(fixture.tenantId, 'catalog_price_book_staged_prices').where({ price_book_id: priceBookId })).toHaveLength(0);
+      const outcomes = await tenantTable(fixture.tenantId, 'migration_record_outcomes')
+        .where({ migration_job_id: migrationJobId, target_entity_type: 'service_price' });
+      expect(outcomes).toHaveLength(1);
     }, HOOK_TIMEOUT);
 
     it('blocks duplicate proposals for a new item across currencies but accepts one row with multiple currencies', async () => {

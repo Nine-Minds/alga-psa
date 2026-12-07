@@ -23,6 +23,7 @@ import {
   getPriceBookImportReport,
   getPriceBookImportReportCsv,
   previewPriceBookImport,
+  resumePriceBookImport,
   updatePriceBookJobConfiguration,
   type PriceBookImpactLine,
   type PriceBookImportPreview,
@@ -248,11 +249,21 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
   const recover = async (recoverJobId: string | null = jobId, expectedGeneration = responseGeneration.current) => {
     if (!recoverJobId) return;
     setBusy(true);
+    let resumedOrphan = false;
     try {
       for (let attempt = 0; attempt < 120; attempt += 1) {
         const persisted = await getPriceBookImportReport(recoverJobId);
         if (expectedGeneration !== responseGeneration.current) return;
         if ('error' in persisted) { setError(persisted.error); return; }
+        if (persisted.queuedWithoutRunner && !resumedOrphan) {
+          // A crash between the queued transition and the runner id leaves
+          // nothing to poll. Re-dispatch through the saved reviewed preview.
+          resumedOrphan = true;
+          const resumed = await resumePriceBookImport(recoverJobId);
+          if (expectedGeneration !== responseGeneration.current) return;
+          if ('error' in resumed) { setError(resumed.error); return; }
+          continue;
+        }
         if (['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(persisted.jobState)) {
           setReport(persisted); setStep('result'); onApplied(); return;
         }
@@ -332,6 +343,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
     { title: t('priceBooks.import.impact.columns.client', { defaultValue: 'Client' }), dataIndex: 'clientName', render: (value: string | null) => value ?? '—' },
     { title: t('priceBooks.import.impact.columns.contract', { defaultValue: 'Contract' }), dataIndex: 'contractName', render: (value: string | null) => value ?? '—' },
     { title: t('priceBooks.import.impact.columns.line', { defaultValue: 'Line' }), dataIndex: 'contractLineName', render: (value: string | null) => value ?? '—' },
+    { title: t('priceBooks.import.impact.columns.basis', { defaultValue: 'Pricing basis' }), dataIndex: 'pricingBasis', render: (value: string | undefined) => value ? t(`priceBooks.import.basis.${value}`, { defaultValue: value }) : '—' },
     { title: t('priceBooks.import.impact.columns.period', { defaultValue: 'Service period' }), dataIndex: 'servicePeriodStart', render: (_: string, row: PriceBookImpactLine) => `${row.servicePeriodStart} – ${row.servicePeriodEnd}` },
     { title: t('priceBooks.import.impact.columns.rate', { defaultValue: 'Rate' }), dataIndex: 'currentRateMinor', id: 'rate', sortable: false, render: (_: number | null, row: PriceBookImpactLine) => (
       <div className="space-y-1">{row.rateImpacts?.length ? row.rateImpacts.map((impact) => <div key={`${impact.serviceName}:${impact.rateUnit}`}>
