@@ -4,7 +4,15 @@ import { setupCommonMocks } from '../../../../test-utils/testMocks';
 import { v4 as uuidv4 } from 'uuid';
 import { TextEncoder as NodeTextEncoder } from 'util';
 import { TestContext } from '../../../../test-utils/testContext';
-import { addServiceToFixedPlan, createFixedPlanAssignment, createTestService, materializeRecurringServicePeriods } from '../../../../test-utils/billingTestHelpers';
+import {
+  addServiceToFixedPlan,
+  assignServiceTaxRate,
+  createFixedPlanAssignment,
+  createTestService,
+  generateInvoiceForCycle,
+  materializeRecurringServicePeriods,
+  setupClientTaxConfiguration,
+} from '../../../../test-utils/billingTestHelpers';
 
 vi.mock('@alga-psa/auth', async () => {
   const { createAuthModuleMock } = await import('../../../../test-utils/authModuleMock');
@@ -1020,11 +1028,21 @@ describe('pricebook catalog pricing: the single writer', () => {
       expect(afterB.servicePeriodStart).toBe(rows.find((row) => row.clientId === secondClientId)!.servicePeriodStart);
     });
 
-    it('prorates a partial line period, keeps a full-period control, and gives an ended line no impact', async () => {
-      const makeLine = async (name: string, lineStart: string, lineEnd: string | null) => {
-        const serviceId = await createTestService(context, { service_name: name, billing_method: 'fixed', default_rate: 100 });
+    it('reconciles partial-start and partial-end fixed line previews with generated invoices', async () => {
+      await setupClientTaxConfiguration(context, {
+        regionCode: 'US-NY', regionName: 'New York', description: 'NY State Tax',
+        startDate: '2020-01-01T00:00:00.000Z', taxPercentage: 0,
+      });
+      await assignServiceTaxRate(context, '*', 'US-NY', { onlyUnset: true });
+      await context.db('next_number').where({ tenant: context.tenantId, entity_type: 'INVOICE' }).del();
+      await context.db('next_number').insert({
+        tenant: context.tenantId, entity_type: 'INVOICE', prefix: 'INV-', last_number: 0, initial_value: 1, padding_length: 6,
+      });
+
+      const makeLine = async (name: string, lineStart: string, lineEnd: string | null, rate = 100) => {
+        const serviceId = await createTestService(context, { service_name: name, billing_method: 'fixed', default_rate: rate });
         const assignment = await createFixedPlanAssignment(context, serviceId, {
-          planName: name, baseRateCents: 100, quantity: 1, startDate: '2027-01-01', billingTiming: 'advance', enableProration: true,
+          planName: name, baseRateCents: rate, quantity: 1, startDate: '2027-01-01', billingTiming: 'advance', enableProration: true,
         });
         await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: assignment.contractLineId })
           .update({ custom_rate: null, rate_provenance: 'inherited', start_date: lineStart, end_date: lineEnd });
@@ -1033,30 +1051,97 @@ describe('pricebook catalog pricing: the single writer', () => {
         await context.db('contract_line_service_fixed_config').where({ tenant: context.tenantId, config_id: config.config_id })
           .update({ base_rate: null, base_rate_basis: null, rate_provenance: 'inherited' });
         await materializeRecurringServicePeriods(context, assignment.contractLineId);
-        return { serviceId, assignment };
+        return { serviceId, assignment, configId: String(config.config_id) };
       };
 
-      const control = await makeLine('Proration full-period control', '2027-01-01', null);
-      const partial = await makeLine('Proration partial line', '2027-01-16', null);
-      const ended = await makeLine('Proration ended line', '2027-01-01', '2027-01-20');
+      // Pairs: the reference line stays on the old rate and is invoiced as the
+      // current amount; the proposed line publishes the new rate and is invoiced
+      // as the proposed amount. Both share exactly the same line bounds.
+      const scenarios = [
+        { name: 'partial end', start: '2027-01-01', end: '2027-01-20' },
+        { name: 'partial start', start: '2027-01-10', end: null },
+        { name: 'full-period control', start: '2027-01-01', end: null },
+      ] as const;
+      const pairs = [] as Array<{ name: string; reference: Awaited<ReturnType<typeof makeLine>>; proposed: Awaited<ReturnType<typeof makeLine>> }>;
+      for (const scenario of scenarios) {
+        pairs.push({
+          name: scenario.name,
+          reference: await makeLine(`Proration ${scenario.name} reference`, scenario.start, scenario.end, 100),
+          proposed: await makeLine(`Proration ${scenario.name} proposed`, scenario.start, scenario.end, 100),
+        });
+      }
 
-      const january = await previewCatalogPriceChanges(context.db, context.tenantId, [
-        { serviceId: control.serviceId, currency: 'USD', newRateCents: 120 },
-        { serviceId: partial.serviceId, currency: 'USD', newRateCents: 120 },
-      ], '2027-01-01');
-      const controlRow = january.willChange.find((row) => row.contractLineId === control.assignment.contractLineId);
-      const partialRow = january.willChange.find((row) => row.contractLineId === partial.assignment.contractLineId);
-      expect(controlRow).toMatchObject({ currentRateCents: 100, newRateCents: 120, deltaCents: 20 });
-      // January has 31 days; the partial line is active from the 16th, so 16/31.
-      expect(partialRow).toMatchObject({
-        currentRateCents: Math.round(100 * (16 / 31)),
-        newRateCents: Math.round(120 * (16 / 31)),
+      const preview = await previewCatalogPriceChanges(context.db, context.tenantId,
+        pairs.map((pair) => ({ serviceId: pair.proposed.serviceId, currency: 'USD', newRateCents: 120 })), '2027-01-01');
+
+      // Publish the proposed rate from the period start so the invoice bills the
+      // same catalog amount the preview showed.
+      for (const pair of pairs) {
+        await context.db('service_prices').insert({
+          price_id: uuidv4(), tenant: context.tenantId, service_id: pair.proposed.serviceId, currency_code: 'USD',
+          rate: 120, effective_date: '2027-01-01', display_order: 0, price_book_id: null,
+        });
+      }
+      await context.db('client_billing_settings').insert({
+        tenant: context.tenantId,
+        client_id: context.clientId,
+        zero_dollar_invoice_handling: 'normal',
+        suppress_zero_dollar_invoices: false,
+        enable_credit_expiration: false,
+      }).onConflict(['tenant', 'client_id']).merge({
+        zero_dollar_invoice_handling: 'normal',
+        suppress_zero_dollar_invoices: false,
       });
+      const cycleId = await context.createEntity('client_billing_cycles', {
+        client_id: context.clientId, billing_cycle: 'monthly', effective_date: '2027-01-01',
+        period_start_date: '2027-01-01', period_end_date: '2027-02-01',
+      }, 'billing_cycle_id');
+      const invoice = await generateInvoiceForCycle(cycleId);
+      if (!invoice || !('invoice_id' in invoice)) throw new Error(`expected an invoice: ${JSON.stringify(invoice)}`);
 
+      const configIds = pairs.flatMap((pair) => [pair.reference.configId, pair.proposed.configId]);
+      const details = await context.db('invoice_charge_details as d')
+        .join('invoice_charges as c', function joinCharge() {
+          this.on('c.item_id', '=', 'd.item_id').andOn('c.tenant', '=', 'd.tenant');
+        })
+        .where('d.tenant', context.tenantId)
+        .whereIn('d.config_id', configIds)
+        .select(
+          'd.config_id',
+          'd.service_period_start',
+          'd.service_period_end',
+          'd.rate',
+          'd.quantity',
+          'c.unit_price',
+          'c.net_amount',
+        );
+      const detailFor = (configId: string) => details.find((detail: any) => String(detail.config_id) === configId);
+      const dateOf = (value: unknown) => new Date(value as string).toISOString().slice(0, 10);
+
+      for (const pair of pairs) {
+        const row = preview.willChange.find((candidate) => candidate.contractLineId === pair.proposed.assignment.contractLineId);
+        if (!row) throw new Error(`expected ${pair.name} to change: ${JSON.stringify(preview)}`);
+        const currentDetail = detailFor(pair.reference.configId);
+        const proposedDetail = detailFor(pair.proposed.configId);
+        // The preview reports a half-open service window; invoice detail rows
+        // persist the inclusive last billed day. The window and the billed
+        // amounts must both match what the engine generated.
+        expect(row.servicePeriodStart).toBe(dateOf(currentDetail.service_period_start));
+        expect(row.servicePeriodEnd).toBe(addDays(dateOf(currentDetail.service_period_end), 1));
+        expect(row.currentRateCents).toBe(Number(currentDetail.rate));
+        expect(row.newRateCents).toBe(Number(proposedDetail.rate));
+        expect(row.deltaCents).toBe(row.newRateCents! - row.currentRateCents!);
+        expect(Number(currentDetail.net_amount)).toBe(row.currentRateCents);
+        expect(Number(proposedDetail.net_amount)).toBe(row.newRateCents);
+        expect(Number(currentDetail.unit_price)).toBe(row.currentRateCents);
+        expect(Number(proposedDetail.unit_price)).toBe(row.newRateCents);
+      }
+
+      // A period after the line end contributes no impact.
       const february = await previewCatalogPriceChanges(context.db, context.tenantId, [
-        { serviceId: ended.serviceId, currency: 'USD', newRateCents: 120 },
+        { serviceId: pairs.find((pair) => pair.name === 'partial end')!.proposed.serviceId, currency: 'USD', newRateCents: 130 },
       ], '2027-02-01');
-      expect(february.willChange.some((row) => row.contractLineId === ended.assignment.contractLineId)).toBe(false);
+      expect(february.willChange.some((row) => row.contractLineId === pairs.find((pair) => pair.name === 'partial end')!.proposed.assignment.contractLineId)).toBe(false);
       expect(february.totalMonthlyDeltaByCurrency.USD ?? 0).toBe(0);
     });
 

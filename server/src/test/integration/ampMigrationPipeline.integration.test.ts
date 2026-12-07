@@ -2280,28 +2280,38 @@ describe('AMP migration pipeline integration', () => {
       ]);
     }, HOOK_TIMEOUT);
 
-    it('starts a default-rate-only edit on the edit date for an imported item, with earlier reads unpriced', async () => {
+    it('starts a default-rate-only edit on the edit date for imported products and services, with earlier reads unpriced', async () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');
       const { migrationJobId } = await stageImport(fixture,
-        'SKU,Name,Price\nPROV-1,Imported provenance item,20.00\n',
-        { name: 'Imported provenance book', serviceTypeId: typeId });
+        'Type,SKU,Name,Price\nproduct,PROV-P,Imported provenance product,20.00\nservice,,Imported provenance service,20.00\n',
+        {
+          name: 'Imported provenance book',
+          serviceTypeId: typeId,
+          mapping: { Type: 'item_kind', SKU: 'sku', Name: 'name', Price: 'price' },
+        });
       await preflight(fixture, migrationJobId);
       await apply(fixture, migrationJobId);
-      const item = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'PROV-1' }).first();
+      const product = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'PROV-P' }).first();
+      const service = await tenantTable(fixture.tenantId, 'service_catalog').where({ item_kind: 'service', service_name: 'Imported provenance service' }).first();
+      expect(product).toBeDefined();
+      expect(service).toBeDefined();
       const today = new Date().toISOString().slice(0, 10);
       const yesterday = addDays(today, -1);
-      expect((await loadCatalogAsOf(db, fixture.tenantId, yesterday, null, [item.service_id]))
-        .some((row) => row.serviceId === item.service_id)).toBe(false);
 
-      await db.transaction((trx) => writeServiceCatalogPricing(trx, fixture.tenantId, item.service_id, { defaultRate: 5000 }));
+      for (const item of [product, service]) {
+        expect((await loadCatalogAsOf(db, fixture.tenantId, yesterday, null, [item.service_id]))
+          .some((row) => row.serviceId === item.service_id)).toBe(false);
 
-      const rows = await pricesOf(fixture, item.service_id);
-      expect(rows.some((row: any) => new Date(row.effective_date).toISOString().slice(0, 10) === '1970-01-01')).toBe(false);
-      expect(rows.some((row: any) => new Date(row.effective_date).toISOString().slice(0, 10) === today
-        && Number(row.rate) === 5000 && row.price_book_id === null)).toBe(true);
-      expect((await loadCatalogAsOf(db, fixture.tenantId, yesterday, null, [item.service_id]))
-        .some((row) => row.serviceId === item.service_id)).toBe(false);
+        await db.transaction((trx) => writeServiceCatalogPricing(trx, fixture.tenantId, item.service_id, { defaultRate: 5000 }));
+
+        const rows = await pricesOf(fixture, item.service_id);
+        expect(rows.some((row: any) => new Date(row.effective_date).toISOString().slice(0, 10) === '1970-01-01')).toBe(false);
+        expect(rows.some((row: any) => new Date(row.effective_date).toISOString().slice(0, 10) === today
+          && Number(row.rate) === 5000 && row.price_book_id === null)).toBe(true);
+        expect((await loadCatalogAsOf(db, fixture.tenantId, yesterday, null, [item.service_id]))
+          .some((row) => row.serviceId === item.service_id)).toBe(false);
+      }
     }, HOOK_TIMEOUT);
 
     it('resumes an orphaned queued Apply from the saved ledger with exactly one publication', async () => {

@@ -172,14 +172,30 @@ function candidateServicePeriods(
     .filter((candidate) => !bundle.assignmentEndDate || candidate.start < bundle.assignmentEndDate);
 }
 
-function addDays(date: string, days: number): string {
-  const value = new Date(`${date}T00:00:00.000Z`);
-  value.setUTCDate(value.getUTCDate() + days);
-  return calendarDate(value);
-}
-
 function daySpan(start: string, end: string): number {
   return Math.round((Date.parse(`${end}T00:00:00.000Z`) - Date.parse(`${start}T00:00:00.000Z`)) / 86_400_000);
+}
+
+/**
+ * The part of a service period the line is actually active for. Contract
+ * assignment and authored line bounds are half-open `[start, end)`, matching
+ * `resolveContractLineBillingWindow` and `clipRecurringCandidatesToObligationBounds`.
+ * Never add a day to the line end: the invoice prorates from the same
+ * half-open activity window.
+ */
+function clippedCoverageWindow(
+  bundle: FixedLineRateInputBundle,
+  period: InvoicedPeriod,
+): { start: string; end: string } {
+  const starts = [period.start, bundle.lineStartDate, bundle.assignmentStartDate]
+    .filter((value): value is string => Boolean(value))
+    .sort();
+  const ends = [period.end, bundle.lineEndDate, bundle.assignmentEndDate]
+    .filter((value): value is string => Boolean(value))
+    .sort();
+  const start = starts[starts.length - 1] ?? period.start;
+  const end = ends[0] ?? period.end;
+  return end > start ? { start, end } : { start: period.start, end: period.start };
 }
 
 /**
@@ -192,10 +208,9 @@ function lineCoverageRatio(
   period: InvoicedPeriod,
 ): number {
   if (!bundle.lineEnableProration) return 1;
-  const coveredStart = [period.start, bundle.lineStartDate ?? period.start].sort().pop() as string;
-  const coveredEnd = [period.end, bundle.lineEndDate ? addDays(bundle.lineEndDate, 1) : period.end].sort()[0];
+  const covered = clippedCoverageWindow(bundle, period);
   const totalDays = daySpan(period.start, period.end);
-  const coveredDays = Math.max(0, Math.min(totalDays, daySpan(coveredStart, coveredEnd)));
+  const coveredDays = Math.max(0, Math.min(totalDays, daySpan(covered.start, covered.end)));
   return totalDays > 0 && coveredDays > 0 ? coveredDays / totalDays : (coveredDays === 0 ? 0 : 1);
 }
 
@@ -608,6 +623,12 @@ export async function previewCatalogPriceChanges(
     const applicable = changes.filter(
       (change) => bundle.serviceIds.includes(change.serviceId) && change.currency === bundle.currency,
     );
+    // Report the active part of the period, clipped to the line and assignment
+    // bounds, so the preview window matches the invoice charge detail.
+    const coverageWindow = clippedCoverageWindow(
+      bundle,
+      periodForLine ?? { start: effectiveDate, end: addOneMonth(effectiveDate) },
+    );
     const baseRow = {
       contractLineId: bundle.contractLineId,
       contractLineName: bundle.contractLineName,
@@ -618,8 +639,8 @@ export async function previewCatalogPriceChanges(
       currency: bundle.currency,
       provenance,
       pricingBasis: 'custom' as const,
-      servicePeriodStart: periodForLine?.start ?? effectiveDate,
-      servicePeriodEnd: periodForLine?.end ?? addOneMonth(effectiveDate),
+      servicePeriodStart: coverageWindow.start,
+      servicePeriodEnd: coverageWindow.end,
       ...(skippedInvoicedPeriods.length > 0 ? { skippedInvoicedPeriods } : {}),
       serviceIds: applicable.length > 0 ? [...new Set(applicable.map((change) => change.serviceId))] : lineServiceIds,
     };
