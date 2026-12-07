@@ -17,8 +17,10 @@ import {
   requirePermission,
   writeRunAudit,
   throwActionError,
-  getMaxAttachmentBytes
+  getMaxAttachmentBytes,
+  type TenantTxContext
 } from './shared';
+import type { ActionContext } from '../../registries/actionRegistry';
 import {
   workflowUserRecipientsSchema,
   resolveWorkflowUserRecipients,
@@ -52,6 +54,56 @@ export function resolveDeprecatedWorkflowFrom(input: {
 
 const emailRecipientListSchema = z.array(z.object({ email: z.string().email(), name: z.string().optional() }));
 
+type ContactEmailSkipReason = 'inactive' | 'no_email';
+
+async function resolveWorkflowContactRecipients(
+  tx: TenantTxContext,
+  ctx: ActionContext,
+  contactIds: string[]
+): Promise<{
+  recipients: EmailRecipient[];
+  skipped: Array<{ contact_id: string; reason: ContactEmailSkipReason }>;
+}> {
+  const uniqueContactIds = Array.from(new Set(contactIds));
+  if (!uniqueContactIds.length) return { recipients: [], skipped: [] };
+
+  const rows = await tenantDb(tx.trx, tx.tenantId)
+    .table('contacts')
+    .whereIn('contact_name_id', uniqueContactIds)
+    .select('contact_name_id', 'email', 'full_name', 'is_inactive');
+  const rowById = new Map<string, any>(rows.map((row: any) => [row.contact_name_id, row]));
+
+  // An explicitly supplied contact ID that does not exist in this tenant fails fast.
+  const missing = uniqueContactIds.filter((contactId) => !rowById.has(contactId));
+  if (missing.length) {
+    throwActionError(ctx, {
+      category: 'ActionError',
+      code: 'NOT_FOUND',
+      message: 'One or more contacts not found',
+      details: { missing_contact_ids: missing },
+    });
+  }
+
+  const recipients: EmailRecipient[] = [];
+  const skipped: Array<{ contact_id: string; reason: ContactEmailSkipReason }> = [];
+  for (const contactId of uniqueContactIds) {
+    const row = rowById.get(contactId);
+    if (!row) continue;
+    if (Boolean(row.is_inactive)) {
+      skipped.push({ contact_id: contactId, reason: 'inactive' });
+      continue;
+    }
+    const email = typeof row.email === 'string' ? row.email.trim() : '';
+    if (!email) {
+      skipped.push({ contact_id: contactId, reason: 'no_email' });
+      continue;
+    }
+    const name = typeof row.full_name === 'string' ? row.full_name.trim() : '';
+    recipients.push(name ? { email, name } : { email });
+  }
+  return { recipients, skipped };
+}
+
 // The designer edits recipient lists as one list of addresses rather than rows of email/name fields.
 const withEmailRecipientsEditor = <T extends z.ZodTypeAny>(schema: T, description: string): T =>
   withWorkflowJsonSchemaMetadata(schema, description, {
@@ -79,6 +131,7 @@ export function registerEmailActions(): void {
     inputSchema: withWorkflowRequireOneOf(
       z.object({
         to: withEmailRecipientsEditor(emailRecipientListSchema.optional(), 'Email addresses'),
+        contacts: withWorkflowPicker(z.array(uuidSchema).optional(), 'Contacts to email', 'contact'),
         users: withWorkflowJsonSchemaMetadata(workflowUserRecipientsSchema.optional(), 'Users and roles to email', {
           'x-workflow-editor': { kind: 'custom', custom: { component: 'email-user-recipients' } },
         }),
@@ -132,15 +185,16 @@ export function registerEmailActions(): void {
       }).superRefine((val, refineCtx) => {
         const users = val.users;
         const hasUsers = Boolean(users && (users.user_ids?.length || users.role_ids?.length || users.role_names?.length));
-        if (!(val.to?.length) && !hasUsers && !val.ticket_id) {
+        const hasContacts = Boolean(val.contacts?.length);
+        if (!(val.to?.length) && !hasContacts && !hasUsers && !val.ticket_id) {
           refineCtx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['to'],
-            message: 'to, users, or ticket_id required'
+            message: 'to, contacts, users, or ticket_id required'
           });
         }
       }),
-      ['to', 'users', 'ticket_id']
+      ['to', 'contacts', 'users', 'ticket_id']
     ),
     outputSchema: z.object({
       success: z.boolean(),
@@ -158,10 +212,14 @@ export function registerEmailActions(): void {
     sideEffectful: true,
     retryHint: { maxAttempts: 3, backoffMs: 1000, retryOn: ['TransientError'] },
     idempotency: { mode: 'actionProvided', key: actionProvidedKey },
-    ui: { label: 'Send Email', category: 'Business Operations', description: "Send an email to addresses, users, roles, or a ticket's assigned technicians" },
+    ui: { label: 'Send Email', category: 'Business Operations', description: "Send an email to addresses, contacts, users, roles, or a ticket's assigned technicians" },
     handler: async (input, ctx) => withTenantTransaction(ctx, async (tx) => {
       // Use the existing email permission taxonomy (email:process).
       await requirePermission(ctx, tx, { resource: 'email', action: 'process' });
+      // Reading contacts by ID needs the same permission as contacts.find.
+      if (input.contacts?.length) {
+        await requirePermission(ctx, tx, { resource: 'contact', action: 'read' });
+      }
       // Reading a ticket's technicians needs the same permission as tickets.find.
       if (input.ticket_id) {
         await requirePermission(ctx, tx, { resource: 'ticket', action: 'read' });
@@ -192,7 +250,18 @@ export function registerEmailActions(): void {
         throwActionError(ctx, { category: 'ActionError', code: 'VALIDATION_ERROR', message: 'No enabled email provider configured' });
       }
 
-      // Resolve internal recipients and apply the cap before any templating or attachment download.
+      // Resolve contact and internal recipients and apply the cap before any templating or attachment download.
+      const hasContacts = Boolean(input.contacts?.length);
+      let contactRecipients: EmailRecipient[] = [];
+      let skippedContacts: Array<{ contact_id: string; reason: ContactEmailSkipReason }> = [];
+      if (hasContacts) {
+        ({ recipients: contactRecipients, skipped: skippedContacts } = await resolveWorkflowContactRecipients(
+          tx,
+          ctx,
+          input.contacts!
+        ));
+      }
+
       const hasUsers = Boolean(
         input.users && (input.users.user_ids?.length || input.users.role_ids?.length || input.users.role_names?.length)
       );
@@ -211,7 +280,7 @@ export function registerEmailActions(): void {
       }
       const merged = mergeEmailRecipients(
         {
-          to: input.to as EmailRecipient[] | undefined,
+          to: [...((input.to as EmailRecipient[] | undefined) ?? []), ...contactRecipients],
           cc: input.cc as EmailRecipient[] | undefined,
           bcc: input.bcc as EmailRecipient[] | undefined
         },
@@ -234,7 +303,15 @@ export function registerEmailActions(): void {
         if ((input.on_no_recipients ?? 'error') === 'skip') {
           await writeRunAudit(ctx, tx, {
             operation: 'workflow_action:email.send',
-            changedData: { to_count: 0, cc_count: 0, bcc_count: 0, internal_user_count: 0, skipped_user_count: skippedUsers.length },
+            changedData: {
+              to_count: 0,
+              cc_count: 0,
+              bcc_count: 0,
+              contact_count: 0,
+              skipped_contact_count: skippedContacts.length,
+              internal_user_count: 0,
+              skipped_user_count: skippedUsers.length,
+            },
             details: { action_id: 'email.send', action_version: 1, message_id: null, skipped: true }
           });
           return {
@@ -250,6 +327,7 @@ export function registerEmailActions(): void {
         }
         const emptySources = [
           input.to !== undefined && 'addresses',
+          hasContacts && 'contacts',
           hasUsers && 'users and roles',
           input.ticket_id && 'ticket technicians'
         ].filter(Boolean).join(', ');
@@ -257,7 +335,10 @@ export function registerEmailActions(): void {
           category: 'ActionError',
           code: 'NO_RECIPIENTS',
           message: `No one to email: ${emptySources || 'no recipient source'} resolved to no deliverable recipients`,
-          details: { skipped_users: skippedUsers }
+          details: {
+            skipped_users: skippedUsers,
+            ...(skippedContacts.length ? { skipped_contacts: skippedContacts } : {}),
+          }
         });
       }
 
@@ -359,6 +440,8 @@ export function registerEmailActions(): void {
             to_count: merged.to.length,
             cc_count: merged.cc.length,
             bcc_count: merged.bcc.length,
+            contact_count: contactRecipients.length,
+            skipped_contact_count: skippedContacts.length,
             internal_user_count: internalRecipients.length,
             skipped_user_count: skippedUsers.length
           },

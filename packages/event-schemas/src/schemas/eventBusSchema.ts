@@ -10,6 +10,7 @@ import {
   quoteSupersededEventPayloadSchema,
   quoteCancelledEventPayloadSchema,
 } from './domain/quoteEventSchemas';
+import { serviceRequestSubmittedEventPayloadSchema } from './domain/serviceRequestEventSchemas';
 import { z } from 'zod';
 import { collaborationActorPayloadIssue, collaborationActorReferenceSchema } from './collaborationActorSchemas';
 import { actorTypeSchema } from './domain/commonEventPayloadSchemas';
@@ -470,6 +471,7 @@ const CORE_EVENT_TYPES = [
   'SERVICE_REQUEST_SUBMISSION_CREATED',
   'SERVICE_REQUEST_SUBMISSION_UPDATED',
   'SERVICE_REQUEST_SUBMISSION_DELETED',
+  'SERVICE_REQUEST_SUBMITTED',
   'SERVICE_REQUEST_DEFINITION_CREATED',
   'SERVICE_REQUEST_DEFINITION_UPDATED',
   'SERVICE_REQUEST_DEFINITION_DELETED',
@@ -1548,6 +1550,7 @@ export const CorePayloadSchemas = {
   SERVICE_REQUEST_SUBMISSION_CREATED: ServiceRequestSubmissionEventPayloadSchema,
   SERVICE_REQUEST_SUBMISSION_UPDATED: ServiceRequestSubmissionEventPayloadSchema,
   SERVICE_REQUEST_SUBMISSION_DELETED: ServiceRequestSubmissionEventPayloadSchema,
+  SERVICE_REQUEST_SUBMITTED: serviceRequestSubmittedEventPayloadSchema,
   SERVICE_REQUEST_DEFINITION_CREATED: ServiceRequestDefinitionEventPayloadSchema,
   SERVICE_REQUEST_DEFINITION_UPDATED: ServiceRequestDefinitionEventPayloadSchema,
   SERVICE_REQUEST_DEFINITION_DELETED: ServiceRequestDefinitionEventPayloadSchema,
@@ -1791,6 +1794,7 @@ export type InventoryTransferDispatchedEvent = z.infer<typeof EventSchemas.INVEN
 export type InventoryTransferReceivedEvent = z.infer<typeof EventSchemas.INVENTORY_TRANSFER_RECEIVED>;
 export type InventoryCountSubmittedEvent = z.infer<typeof EventSchemas.INVENTORY_COUNT_SUBMITTED>;
 export type InventoryCountApprovedEvent = z.infer<typeof EventSchemas.INVENTORY_COUNT_APPROVED>;
+export type ServiceRequestSubmittedEvent = z.infer<typeof EventSchemas.SERVICE_REQUEST_SUBMITTED>;
 
 export type Event =
   {
