@@ -67,7 +67,7 @@ describe('client co-managed tab', () => {
       children={(slots: any) => <div>{slots ? slots.tab.content : 'ordinary-client'}</div>} /></Wrapper>);
   };
 
-  it('seat capability off (release flag off): no seat tab content or chooser, and no seat read', async () => {
+  it('seat capability off (bootstrap says closed): no seat tab content or chooser, and no seat read', async () => {
     mount(OFF);
     expect(screen.getByText('ordinary-client')).toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 0));
