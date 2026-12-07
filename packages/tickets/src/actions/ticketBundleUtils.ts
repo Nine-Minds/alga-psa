@@ -1150,7 +1150,7 @@ export async function changeBundleSettings(
   return { ok: true, value: { settings: updated, publications } };
 }
 
-interface DerivedBundleChildRow extends TicketFieldPatchState {
+export interface DerivedBundleChildRow extends TicketFieldPatchState {
   ticket_id: string;
   ticket_number: string | null;
   title: string | null;
@@ -1162,6 +1162,25 @@ interface DerivedBundleChildRow extends TicketFieldPatchState {
   closed_at: string | null;
   closed_by: string | null;
   propagation_id: string | null;
+}
+
+export interface BundlePropagationPlan {
+  settings: { mode: BundleMode; reopen_on_child_reply?: boolean } | null;
+  mode: BundleMode;
+  crossesBoundary: TicketBundleBoundary | null;
+  /** Children the engine will write (legacy non-boundary: all children when propagateFields is non-empty; boundary: affected subset). */
+  writeSet: DerivedBundleChildRow[];
+  /** Boundary-only unaffected children (empty when crossesBoundary === null). */
+  unaffectedChildren: BundlePropagationUnaffectedChild[];
+  /** Non-boundary workflow fields that would be mirrored (empty when crossesBoundary !== null or none present). */
+  propagateFields: Record<string, unknown>;
+  nextStatusId: string | null;
+  master: {
+    status_id: string | null;
+    is_closed: boolean;
+    closed_at: string | null;
+    closed_by: string | null;
+  } | null;
 }
 
 /** Detach child resource foreign keys before the bulk principal write. */
@@ -1334,6 +1353,173 @@ function toPreviewChild(child: DerivedBundleChildRow): BundlePropagationChild {
 }
 
 /**
+ * Single planner for sync-mode bundle propagation. Derives the exact child write
+ * set for preview, preflight, and execution so what is previewed and authorized
+ * is identical to what the engine writes:
+ * - Legacy non-boundary path: every child of the master (when `propagateFields` is non-empty).
+ * - Boundary-crossing path (`close` | `reopen`): the affected subset (open children on close;
+ *   master-propagated closed children on reopen), plus `unaffectedChildren` for UI previews.
+ *
+ * `options.lock`: only the propagating execution path locks child rows (`FOR UPDATE`, ordered
+ * by `ticket_id`); previews and preflights pass `lock: false` (default).
+ */
+export async function planBundlePropagation(
+  trx: Knex.Transaction,
+  tenant: string,
+  masterId: string,
+  updateData: Record<string, unknown>,
+  previousStatusId?: string | null,
+  options: { lock?: boolean } = {}
+): Promise<BundlePropagationPlan> {
+  const settings = await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
+    .where({ master_ticket_id: masterId })
+    .first();
+  const mode: BundleMode = settings?.mode === 'sync_updates' ? 'sync_updates' : 'link_only';
+
+  const masterRow = await tenantScopedTable(trx, 'tickets', tenant)
+    .select('status_id', 'is_closed', 'closed_at', 'closed_by')
+    .where({ ticket_id: masterId })
+    .first();
+  const master = masterRow
+    ? {
+        status_id: (masterRow.status_id as string | null) ?? null,
+        is_closed: Boolean(masterRow.is_closed),
+        closed_at: (masterRow.closed_at as string | null) ?? null,
+        closed_by: (masterRow.closed_by as string | null) ?? null,
+      }
+    : null;
+
+  const effectivePreviousStatusId =
+    previousStatusId !== undefined ? previousStatusId : (master?.status_id ?? null);
+  const nextStatusId =
+    (typeof updateData.status_id === 'string' ? updateData.status_id : undefined) ??
+    effectivePreviousStatusId ??
+    master?.status_id ??
+    null;
+
+  if (mode !== 'sync_updates') {
+    return {
+      settings: settings ?? null,
+      mode,
+      crossesBoundary: null,
+      writeSet: [],
+      unaffectedChildren: [],
+      propagateFields: {},
+      nextStatusId,
+      master,
+    };
+  }
+
+  const previousIsClosed = await readStatusIsClosed(trx, tenant, effectivePreviousStatusId);
+  const nextIsClosed = await readStatusIsClosed(trx, tenant, nextStatusId);
+
+  const crossesBoundary: TicketBundleBoundary | null =
+    previousIsClosed !== null && nextIsClosed !== null && previousIsClosed !== nextIsClosed
+      ? (nextIsClosed ? 'close' : 'reopen')
+      : null;
+
+  if (crossesBoundary === null) {
+    const propagateFields: Record<string, unknown> = {};
+    for (const key of ['status_id', 'assigned_to', 'priority_id', 'closed_by', 'closed_at']) {
+      if (Object.prototype.hasOwnProperty.call(updateData, key)) {
+        propagateFields[key] = updateData[key];
+      }
+    }
+    if (Object.keys(propagateFields).length === 0) {
+      return {
+        settings: settings ?? null,
+        mode,
+        crossesBoundary: null,
+        writeSet: [],
+        unaffectedChildren: [],
+        propagateFields,
+        nextStatusId,
+        master,
+      };
+    }
+
+    const childQuery = tenantScopedTable(trx, 'tickets', tenant)
+      .where({ master_ticket_id: masterId })
+      .select([
+        'ticket_id',
+        'ticket_number',
+        'title',
+        'board_id',
+        'itil_impact',
+        'itil_urgency',
+        'status_id',
+        'assigned_to',
+        'assigned_team_id',
+        'priority_id',
+        'closed_at',
+        'closed_by',
+        'is_closed',
+      ])
+      .orderBy('ticket_id', 'asc');
+    const rawChildren = await (options.lock ? childQuery.forUpdate() : childQuery);
+    const writeSet: DerivedBundleChildRow[] = rawChildren.map((row: Record<string, unknown>) => ({
+      ticket_id: String(row.ticket_id),
+      ticket_number: (row.ticket_number as string | null) ?? null,
+      title: (row.title as string | null) ?? null,
+      status_id: (row.status_id as string | null) ?? null,
+      is_closed: Boolean(row.is_closed),
+      assigned_to: (row.assigned_to as string | null) ?? null,
+      assigned_team_id: (row.assigned_team_id as string | null) ?? null,
+      priority_id: (row.priority_id as string | null) ?? null,
+      board_id: (row.board_id as string | null) ?? null,
+      itil_impact: (row.itil_impact as number | null) ?? null,
+      itil_urgency: (row.itil_urgency as number | null) ?? null,
+      closed_at: (row.closed_at as string | null) ?? null,
+      closed_by: (row.closed_by as string | null) ?? null,
+      propagation_id: null,
+    }));
+
+    return {
+      settings: settings ?? null,
+      mode,
+      crossesBoundary: null,
+      writeSet,
+      unaffectedChildren: [],
+      propagateFields,
+      nextStatusId,
+      master,
+    };
+  }
+
+  const children = await deriveBundleChildren(trx, tenant, masterId, { lock: options.lock });
+  const writeSet: DerivedBundleChildRow[] = [];
+  const unaffectedChildren: BundlePropagationUnaffectedChild[] = [];
+
+  for (const child of children) {
+    const shape = toPreviewChild(child);
+    if (crossesBoundary === 'close') {
+      if (!child.is_closed) {
+        writeSet.push(child);
+      } else {
+        unaffectedChildren.push({ ...shape, reason: 'already_closed' });
+      }
+    } else if (child.is_closed && child.propagation_id) {
+      writeSet.push(child);
+    } else if (child.is_closed) {
+      unaffectedChildren.push({ ...shape, reason: 'independently_closed' });
+    } else {
+      unaffectedChildren.push({ ...shape, reason: 'already_open' });
+    }
+  }
+
+  return {
+    settings: settings ?? null,
+    mode,
+    crossesBoundary,
+    writeSet,
+    unaffectedChildren,
+    propagateFields: {},
+    nextStatusId,
+    master,
+  };
+}
+
+/**
  * FR1 — read-only preview of what a master status change would do to children.
  * Returns `crossesBoundary: null` when the ticket is not a sync-mode master or
  * the change does not cross the open/closed boundary.
@@ -1344,65 +1530,23 @@ export async function previewBundleStatusPropagation(
   masterTicketId: string,
   newStatusId: string
 ): Promise<BundleStatusPropagationPreview> {
-  const settings = await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
-    .where({ master_ticket_id: masterTicketId })
-    .first();
-  const mode: BundleStatusPropagationPreview['mode'] =
-    settings?.mode === 'sync_updates' ? 'sync_updates' : 'link_only';
+  const plan = await planBundlePropagation(
+    trx,
+    tenant,
+    masterTicketId,
+    { status_id: newStatusId },
+    undefined,
+    { lock: false }
+  );
 
-  const master = await tenantScopedTable(trx, 'tickets', tenant)
-    .select('status_id')
-    .where({ ticket_id: masterTicketId })
-    .first();
-
-  const previousIsClosed = await readStatusIsClosed(trx, tenant, master?.status_id);
-  const nextIsClosed = await readStatusIsClosed(trx, tenant, newStatusId);
-
-  let crossesBoundary: TicketBundleBoundary | null = null;
-  if (
-    mode === 'sync_updates' &&
-    previousIsClosed !== null &&
-    nextIsClosed !== null &&
-    previousIsClosed !== nextIsClosed
-  ) {
-    crossesBoundary = nextIsClosed ? 'close' : 'reopen';
-  }
-
-  const base: BundleStatusPropagationPreview = {
-    mode,
+  return {
+    mode: plan.mode,
     masterTicketId,
     newStatusId,
-    crossesBoundary,
-    affectedChildren: [],
-    unaffectedChildren: [],
+    crossesBoundary: plan.crossesBoundary,
+    affectedChildren: plan.crossesBoundary === null ? [] : plan.writeSet.map(toPreviewChild),
+    unaffectedChildren: plan.crossesBoundary === null ? [] : plan.unaffectedChildren,
   };
-
-  if (crossesBoundary === null) {
-    return base;
-  }
-
-  const children = await deriveBundleChildren(trx, tenant, masterTicketId);
-  const affectedChildren: BundlePropagationChild[] = [];
-  const unaffectedChildren: BundlePropagationUnaffectedChild[] = [];
-
-  for (const child of children) {
-    const shape = toPreviewChild(child);
-    if (crossesBoundary === 'close') {
-      if (!child.is_closed) {
-        affectedChildren.push(shape);
-      } else {
-        unaffectedChildren.push({ ...shape, reason: 'already_closed' });
-      }
-    } else if (child.is_closed && child.propagation_id) {
-      affectedChildren.push(shape);
-    } else if (child.is_closed) {
-      unaffectedChildren.push({ ...shape, reason: 'independently_closed' });
-    } else {
-      unaffectedChildren.push({ ...shape, reason: 'already_open' });
-    }
-  }
-
-  return { ...base, affectedChildren, unaffectedChildren };
 }
 
 async function writeBundlePropagationActivity(
@@ -1452,32 +1596,19 @@ export async function propagateBundleMasterStatus(
   updateData: Record<string, unknown>,
   options: PropagateBundleMasterStatusOptions = {}
 ): Promise<PropagateBundleMasterStatusResult> {
-  const settings = await tenantScopedTable(trx, 'ticket_bundle_settings', ctx.tenant)
-    .where({ master_ticket_id: masterId })
-    .first();
+  const plan = await planBundlePropagation(
+    trx,
+    ctx.tenant,
+    masterId,
+    updateData,
+    ctx.previousMasterStatusId,
+    { lock: true }
+  );
+  const { settings, master, nextStatusId, crossesBoundary, propagateFields } = plan;
 
   if (settings?.mode !== 'sync_updates') {
     return { propagated: false, action: null, affectedChildIds: [] };
   }
-
-  const master = await tenantScopedTable(trx, 'tickets', ctx.tenant)
-    .select('status_id', 'is_closed', 'closed_at', 'closed_by')
-    .where({ ticket_id: masterId })
-    .first();
-
-  const nextStatusId =
-    (typeof updateData.status_id === 'string' ? updateData.status_id : undefined) ??
-    ctx.previousMasterStatusId ??
-    master?.status_id ??
-    null;
-
-  const previousIsClosed = await readStatusIsClosed(trx, ctx.tenant, ctx.previousMasterStatusId);
-  const nextIsClosed = await readStatusIsClosed(trx, ctx.tenant, nextStatusId);
-
-  const crossesBoundary =
-    previousIsClosed !== null && nextIsClosed !== null && previousIsClosed !== nextIsClosed
-      ? (nextIsClosed ? 'close' : 'reopen')
-      : null;
 
   // Human-work guard (R5.3): propagating assigned_to to children must not assign a non-internal user.
   if (Object.prototype.hasOwnProperty.call(updateData, 'assigned_to')) {
@@ -1494,22 +1625,12 @@ export async function propagateBundleMasterStatus(
 
   if (crossesBoundary === null) {
     // Legacy sync: mirror workflow fields to every child, no propagation rows.
-    const propagateFields: Record<string, unknown> = {};
-    for (const key of ['status_id', 'assigned_to', 'priority_id', 'closed_by', 'closed_at']) {
-      if (Object.prototype.hasOwnProperty.call(updateData, key)) {
-        propagateFields[key] = updateData[key];
-      }
-    }
     if (Object.keys(propagateFields).length === 0) {
       return { propagated: false, action: null, affectedChildIds: [] };
     }
     assertBundlePropagationAuthority(ctx);
 
-    const childRows = await tenantScopedTable(trx, 'tickets', ctx.tenant)
-      .where({ master_ticket_id: masterId })
-      .select(['ticket_id', 'board_id', 'itil_impact', 'itil_urgency', 'status_id', 'assigned_to', 'assigned_team_id', 'priority_id', 'closed_at', 'closed_by', 'is_closed'])
-      .orderBy('ticket_id', 'asc')
-      .forUpdate();
+    const childRows = plan.writeSet;
 
     // `tickets.is_closed` is authoritative. A closed child keeps its status on
     // a non-boundary master change; stamping the master's (open) status onto it
@@ -1521,21 +1642,24 @@ export async function propagateBundleMasterStatus(
       if (child.is_closed) delete fields.status_id;
       patches.set(child.ticket_id, await prepareBundleChildFields(trx, ctx.tenant, child, fields));
     }
-    const fieldsForChild = (child: Record<string, unknown>) => patches.get(child.ticket_id as string)!;
+    const fieldsForChild = (child: DerivedBundleChildRow) => patches.get(child.ticket_id)!;
 
     const childPublishes = childRows
-      .map((child: Record<string, unknown>) => ({
-        ticketId: child.ticket_id as string,
-        updatedFields: diffTicketFields(child, { ...fieldsForChild(child), ...(propagateFields.assigned_to === null && child.assigned_to && child.assigned_team_id ? { assigned_team_id: null } : {}) }),
+      .map((child) => ({
+        ticketId: child.ticket_id,
+        updatedFields: diffTicketFields(
+          child as unknown as Record<string, unknown>,
+          { ...fieldsForChild(child), ...(propagateFields.assigned_to === null && child.assigned_to && child.assigned_team_id ? { assigned_team_id: null } : {}) }
+        ),
       }))
       .filter((publish: { ticketId: string; updatedFields: string[] }) => publish.updatedFields.length > 0);
 
     const updatedAt = nowIso();
     const childSnapshots = new Map<string, Awaited<ReturnType<typeof captureTicketTransitionSnapshot>>>();
-    for (const child of childRows as Array<Record<string, unknown>>) {
+    for (const child of childRows) {
       childSnapshots.set(
-        child.ticket_id as string,
-        await captureTicketTransitionSnapshot(trx, ctx.tenant, child.ticket_id as string)
+        child.ticket_id,
+        await captureTicketTransitionSnapshot(trx, ctx.tenant, child.ticket_id)
       );
     }
 
@@ -1584,15 +1708,11 @@ export async function propagateBundleMasterStatus(
     return {
       propagated: false,
       action: null,
-      affectedChildIds: childRows.map((row: Record<string, unknown>) => row.ticket_id as string),
+      affectedChildIds: childRows.map((row) => row.ticket_id),
     };
   }
 
-  const children = await deriveBundleChildren(trx, ctx.tenant, masterId, { lock: true });
-  const affected =
-    crossesBoundary === 'close'
-      ? children.filter((child) => !child.is_closed)
-      : children.filter((child) => child.is_closed && Boolean(child.propagation_id));
+  const affected = plan.writeSet;
   const affectedChildIds = affected.map((child) => child.ticket_id);
 
   if (affected.length === 0) {
@@ -1604,7 +1724,14 @@ export async function propagateBundleMasterStatus(
   assertBundlePropagationAuthority(ctx);
 
   if (options.propagateToChildren === undefined) {
-    const preview = await previewBundleStatusPropagation(trx, ctx.tenant, masterId, nextStatusId as string);
+    const preview: BundleStatusPropagationPreview = {
+      mode: plan.mode,
+      masterTicketId: masterId,
+      newStatusId: nextStatusId as string,
+      crossesBoundary,
+      affectedChildren: affected.map(toPreviewChild),
+      unaffectedChildren: plan.unaffectedChildren,
+    };
     throw new BundlePropagationConfirmationRequiredError(preview);
   }
 
