@@ -1172,8 +1172,17 @@ describe('remaining REST projection consumers', () => {
     state.decisions.set(childId, { allowed: true, redactedFields: [] });
     state.decisions.set(masterId, { allowed: true, redactedFields: ['tickets.ticket_id'] });
     const suppressedMaster = await controller.getBundle()(request(`/api/v1/tickets/${childId}/bundle`, { id: childId }));
-    expect(suppressedMaster.status).toBe(404);
-    expect(await suppressedMaster.text()).not.toContain(masterId);
+    // PRD OQ2: readable seed child with hidden/suppressed master omits master and nulls master_ticket_id.
+    expect(suppressedMaster.status).toBe(200);
+    const suppressedBody = await suppressedMaster.json();
+    expect(JSON.stringify(suppressedBody)).not.toContain(masterId);
+    expect(suppressedBody.data).toMatchObject({
+      role: 'child',
+      master_ticket_id: null,
+      master: null,
+      children: [expect.objectContaining({ ticket_id: childId })],
+      settings: null,
+    });
   });
 
   it.each(['detail', 'relationships'])('related asset names honor parent aliases on %s', async (endpoint) => {

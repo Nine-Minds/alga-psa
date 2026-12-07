@@ -2,7 +2,7 @@
   {
     "id": "F001",
     "description": "Bundle master closed-context action authorizes the master ticket by record-level read before deriving any context, and returns the same not-found result for absent and unauthorized masters",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > A. Server actions",
       "Shared mechanism"
@@ -18,7 +18,7 @@
   {
     "id": "F002",
     "description": "Master updates in the server-action path authorize ticket:update on every affected child (the full propagation write set) inside the transaction before any write, rejecting atomically if any child is unauthorized; the preview path applies the same planner/write-set authorization so the preview write set equals the engine's authorized write set",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > 2. Propagation planner + write-set guard",
       "Per-area fix approach"
@@ -34,7 +34,7 @@
   {
     "id": "F003",
     "description": "A reply on an authorized child reopens the bundle master only when the verified actor is authorized to update the master, under one explicit shared policy for portal, REST and MSP callers",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > C. Derived reopen",
       "Open Questions > OQ1"
@@ -50,7 +50,7 @@
   {
     "id": "F004",
     "description": "REST bundle view authorizes and projects the seed ticket, master and every child with the canonical ticket-read context, using SQL narrowing before selecting members (kernel fallback for unsupported policies and field redactions) so hidden members and their identifiers are omitted; hidden members are never selected or counted and the SQL-narrowed and kernel-fallback paths agree",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > B. REST",
       "Shared mechanism > 3. Read scope"
@@ -66,7 +66,7 @@
   {
     "id": "F005",
     "description": "Ticket-number lookup resolves the candidate inside the transaction with an exact (wildcard-safe) match, authorizes it with authorizeTicketRecordAccessConcealed action read, and returns null for both missing and unauthorized records",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > A. Server actions"
     ],
@@ -81,7 +81,7 @@
   {
     "id": "F006",
     "description": "REST ticket update (PUT /tickets/{id}, /status, /assignment) on a sync_updates master authorizes the complete planned write set (master plus every affected child) in the transaction, writing nothing unless all decisions allow",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > 2. Propagation planner + write-set guard",
       "Per-area fix approach > B. REST"
@@ -97,7 +97,7 @@
   {
     "id": "F007",
     "description": "GET /api/v1/tickets/{id}/bundle authorizes the requested ticket and applies ticket:read authorization and field projection independently to every related master and child, omitting hidden members and their identifiers",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > B. REST"
     ],
@@ -112,7 +112,7 @@
   {
     "id": "F008",
     "description": "bundleTicketsAction requires update authorization for the master and every supplied child inside the attachment transaction before any invariant check or write",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > A. Server actions",
       "Shared mechanism > 1. Set-oriented ticket authorization"
@@ -128,7 +128,7 @@
   {
     "id": "F009",
     "description": "Eligible-child search is restricted to internal principals and compiles ticket:read authorization into the SQL (client, board, contact, bundle narrowing) before ordering and limiting; search term is wildcard-escaped",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > A. Server actions",
       "Shared mechanism > 3. Read scope"
@@ -144,7 +144,7 @@
   {
     "id": "F010",
     "description": "REST bundleTickets authorizes update on the master and every child in the service transaction via the transaction-aware bulk ticket mutation guard (REST update decider with API-key rules)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > B. REST",
       "Shared mechanism > 1. Set-oriented ticket authorization"
@@ -160,7 +160,7 @@
   {
     "id": "F011",
     "description": "Create-from-asset requires asset:read RBAC and a record-level asset read decision for the supplied asset, performed in the same transaction as ticket and association creation, deriving ticket client and profile from the authorized asset",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > B. REST"
     ],
@@ -175,7 +175,7 @@
   {
     "id": "F012",
     "description": "Shared set-oriented ticket authorization helper in @alga-psa/authorization: loads rows in one ordered query (optional FOR UPDATE in ticket_id order), builds the kernel context once, takes a pluggable per-row decider (MSP kernel decider, REST decider with apiKeyId and field redactions), and exposes assertAllAllowed (atomic; missing and unauthorized produce the same not-found) and filterAllowed",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > 1. Set-oriented ticket authorization"
     ],
@@ -189,7 +189,7 @@
   {
     "id": "F013",
     "description": "Shared ticket read-scope builder (SQL narrowing via compileTenantScopedResourceReadAuthorizationSql + createTicketRelationshipSqlAdapter, returning null when policy is unsupported or carries field redactions so callers fall back to the kernel), replacing the duplicate setups in optimizedTicketActions.ts and ApiTicketController.ts",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > 3. Read scope for bundle lookups"
     ],
@@ -203,7 +203,7 @@
   {
     "id": "F014",
     "description": "Propagation planner and write-set guard: one planBundlePropagation derives the exact child write set (legacy non-boundary: all children; boundary: affected subset) for preview, preflight and engine; BundleStatusPropagationContext gains authorizeChildren (collaborator flag becomes always-denied); callers run it before the master write and the engine re-checks under FOR UPDATE in deterministic order; system actors stay exempt",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Shared mechanism > 2. Propagation planner + write-set guard"
     ],
@@ -217,7 +217,7 @@
   {
     "id": "F015",
     "description": "Other MSP bundle mutation actions (add children, promote master, update settings including closed-master apply/reopen choices, remove child, unbundle) authorize update on the master, the old/new master and every existing child they rewrite or close, inside the transaction before any write",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > A. Server actions"
     ],
@@ -231,7 +231,7 @@
   {
     "id": "F016",
     "description": "REST add-children, unbundle, promote and update-settings handlers authorize update on every affected master and child in the service transaction before any write",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > B. REST"
     ],
@@ -245,7 +245,7 @@
   {
     "id": "F017",
     "description": "REST removeBundleChild binds to both the path master id and the child id (rejects when the child is not a child of that master) and authorizes update on the child and its master",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > B. REST"
     ],
@@ -259,7 +259,7 @@
   {
     "id": "F018",
     "description": "Bundle read/preview actions (previewBundleStatusPropagationAction, previewBulkBundleStatusPropagationAction, getBundleMasterStatusAction) authorize read on the supplied master/ticket ids and return only readable children; hidden ids behave as missing",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > A. Server actions"
     ],
@@ -273,7 +273,7 @@
   {
     "id": "F019",
     "description": "Attach and settings flows authorize the whole member set before any invariant check so failure codes and messages (child_not_found, already_bundled with ticket number, children_are_masters ticket numbers, master_is_child) cannot be used to probe hidden tickets",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > A. Server actions"
     ],
@@ -287,7 +287,7 @@
   {
     "id": "F020",
     "description": "All bundle-management server actions reject client principals (internal-only gate using isMspPrincipalUserType)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > A. Server actions"
     ],
@@ -301,7 +301,7 @@
   {
     "id": "F021",
     "description": "One shared LIKE/ILIKE escaping helper (escape %, _ and backslash, with ESCAPE clause) used by findTicketByNumber and eligible-child search instead of a fourth private copy",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Per-area fix approach > A. Server actions"
     ],
@@ -315,7 +315,7 @@
   {
     "id": "F022",
     "description": "Adjacent write-set check: a public comment on a sync_updates master mirrors into every child (mirrorCommentToChild); decide whether the commenter must be authorized on each child and enforce or record why not",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Open Questions",
       "Non-goals"

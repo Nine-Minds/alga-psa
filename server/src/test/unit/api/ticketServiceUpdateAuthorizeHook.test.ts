@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   ops: [] as string[],
   row: { ticket_id: 't1', tenant: 'tenant-1', assigned_to: 'old-user', status_id: 's1' } as Record<string, any>,
+  children: [] as Array<Record<string, any>>,
   committed: true,
   bundleSettings: null as { mode: string } | null,
 }));
@@ -19,10 +20,18 @@ vi.mock('@alga-psa/tickets/lib/ticketCreateAuthorization', () => ({ assertTicket
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
   const builder = (table: string) => {
+    let isMasterChildrenQuery = false;
     const b: any = {
-      where: () => b,
+      where: (criteria: any) => {
+        if (criteria && typeof criteria === 'object' && 'master_ticket_id' in criteria) {
+          isMasterChildrenQuery = true;
+        }
+        return b;
+      },
       whereIn: () => b,
-      forUpdate: () => { state.ops.push(`lock:${table}`); return b; },
+      select: () => b,
+      orderBy: () => b,
+      forUpdate: () => { state.ops.push(`lock:${table}${isMasterChildrenQuery ? ':children' : ''}`); return b; },
       first: async () => {
         state.ops.push(`read:${table}`);
         return table === 'tickets' ? { ...state.row } : table === 'ticket_bundle_settings' ? state.bundleSettings : null;
@@ -32,6 +41,10 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
       del: async () => { state.ops.push(`delete:${table}`); },
       insert: async () => { state.ops.push(`insert:${table}`); },
       returning: async () => [state.row],
+      then: (resolve: any, reject: any) => {
+        const result = table === 'tickets' && isMasterChildrenQuery ? state.children.map((c) => ({ ...c })) : [];
+        return Promise.resolve(result).then(resolve, reject);
+      },
     };
     return b;
   };
@@ -46,7 +59,11 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
         throw e;
       }
     }),
-    tenantDb: vi.fn(() => ({ table: (t: string) => builder(t), scoped: (t: string) => builder(t) })),
+    tenantDb: vi.fn(() => ({
+      table: (t: string) => builder(t),
+      scoped: (t: string) => builder(t),
+      tenantJoin: (q: any) => q,
+    })),
   };
 });
 
@@ -56,6 +73,7 @@ describe('TicketService.update authorize hook', () => {
   beforeEach(() => {
     state.ops = [];
     state.bundleSettings = null;
+    state.children = [];
     state.row = { ticket_id: 't1', tenant: 'tenant-1', assigned_to: 'old-user', status_id: 's1' };
   });
 
@@ -87,6 +105,42 @@ describe('TicketService.update authorize hook', () => {
     expect(authorize).toHaveBeenCalledTimes(1);
     expect(state.ops).toContain('lock:tickets');
     expect(state.ops.indexOf('lock:tickets')).toBeLessThan(state.ops.indexOf('authorize'));
+    expect(state.ops.filter((o) => o.startsWith('write:') || o.startsWith('delete:') || o.startsWith('insert:'))).toEqual([]);
+    expect(state.row.assigned_to).toBe('old-user');
+  });
+
+  it('T004: runs authorizeBundleChildren on locked child rows before any UPDATE when propagating a sync_updates master', async () => {
+    state.bundleSettings = { mode: 'sync_updates' };
+    state.children = [
+      { ticket_id: 'c1', master_ticket_id: 't1', status_id: 's1', is_closed: false, assigned_to: 'old-user' },
+      { ticket_id: 'c2', master_ticket_id: 't1', status_id: 's1', is_closed: false, assigned_to: 'old-user' },
+    ];
+    const service = new TicketService() as any;
+    service.getKnex = async () => ({ knex: { raw: () => new Date() } });
+
+    const authorize = vi.fn(async () => {
+      state.ops.push('authorize:master');
+    });
+    const authorizeBundleChildren = vi.fn(async (writeSet: ReadonlyArray<{ ticket_id: string }>) => {
+      state.ops.push(`authorize:children:${writeSet.map((c) => c.ticket_id).join(',')}`);
+      throw new Error('Shared bundle workflow edits require authority for every child ticket');
+    });
+
+    await expect(
+      service.update(
+        't1',
+        { assigned_to: 'new-user' },
+        { tenant: 'tenant-1', userId: 'u1' },
+        { authorize, authorizeBundleChildren },
+      ),
+    ).rejects.toThrow('Shared bundle workflow edits require authority for every child ticket');
+
+    expect(authorize).toHaveBeenCalledTimes(1);
+    expect(authorizeBundleChildren).toHaveBeenCalledTimes(1);
+    expect(state.ops).toContain('lock:tickets:children');
+    expect(state.ops.indexOf('lock:tickets:children')).toBeLessThan(
+      state.ops.indexOf('authorize:children:c1,c2'),
+    );
     expect(state.ops.filter((o) => o.startsWith('write:') || o.startsWith('delete:') || o.startsWith('insert:'))).toEqual([]);
     expect(state.row.assigned_to).toBe('old-user');
   });
