@@ -1,4 +1,4 @@
-import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
+import { isClientUserType, isMspPrincipalUserType, SEARCH_OBJECT_TYPES } from '@alga-psa/types';
 import logger from '@alga-psa/core/logger';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { tenantDb } from '@alga-psa/db';
@@ -14,10 +14,41 @@ import {
 import { contentAudiencesVisibleTo, isContentAudienceVisible, type ContentAudienceReader } from '@alga-psa/shared/lib/contentAudience';
 
 import type { AclMetadata, SearchObjectType } from '@alga-psa/types';
-import { EXTERNAL_AUDIENCES, RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
+import {
+  EXTERNAL_AUDIENCES,
+  RequestLocalAuthorizationCache,
+  bundleRulesRestrict,
+  type AuthorizationRequestCache,
+  type AuthorizationSubject,
+  type BundleNarrowingRule,
+} from '@alga-psa/authorization/kernel';
 import { canReadKnowledgeBaseArticle } from '@alga-psa/authorization/knowledgeBaseReadAuthorization';
+import { createTicketReadScope, readableTicketIds } from '@alga-psa/authorization/ticketReadAuthorization';
+import { createProjectActionDecider } from '@alga-psa/authorization/projectReadAuthorization';
+import { authorizeAssetsForAction, createAssetReadContext } from '@alga-psa/authorization/assetReadAuthorization';
+import { createScheduleEntryReadScope, isScheduleEntryReadable } from '@alga-psa/authorization/scheduleEntryReadAuthorization';
+import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 
-import { resolveClientScopes, type ClientScopedObjectType } from './clientScope';
+import {
+  isClientScopedObjectType,
+  resolveClientScopes,
+  type ClientScopedObjectType,
+} from './clientScope';
+import {
+  PORTAL_DISALLOWED_SEARCH_OBJECT_TYPES,
+  SEARCH_TYPE_POLICY,
+  SEARCH_TYPE_RESOURCE,
+  STRICT_CLIENT_SCOPE_OBJECT_TYPES,
+  getSearchTypePolicy,
+} from './policy';
+
+export {
+  PORTAL_DISALLOWED_SEARCH_OBJECT_TYPES,
+  SEARCH_TYPE_POLICY,
+  SEARCH_TYPE_RESOURCE,
+  STRICT_CLIENT_SCOPE_OBJECT_TYPES,
+  getSearchTypePolicy,
+} from './policy';
 
 export interface ComposedAclHints {
   visibleToUserIds: string[];
@@ -29,45 +60,55 @@ export interface ComposedAclHints {
 }
 
 /**
- * Client visibility for a search principal. `all` means unrestricted. `scoped` means the principal
- * may only see rows whose `client_scope_id` is in `clientIds`, on every object type: client-portal
- * users (their own client). `by_resource` is an internal user whose authorization-bundle rules
- * restrict clients per resource: each entry of `clientIdsByResource` bounds the search types of that
- * resource only (see SEARCH_TYPE_RESOURCE); a resource with no entry is unrestricted, and an empty
- * set means nothing of that resource is readable. The explicit mode, never an empty array standing
- * for "unrestricted", is what lets the SQL predicate and the per-row verifiers agree;
- * `resolveClientAccess` is the only place that decides it.
+ * Client visibility for a search principal.
+ * - `all`: unrestricted by client.
+ * - `denied`: fail-closed deny-all (e.g., rule-load fault or zero-access principal).
+ * - `scoped`: client-portal users limited to `clientIds` on every client-owned object type.
+ * - `by_resource`: internal/API principal whose authorization-bundle rules restrict clients per
+ *   resource (`SEARCH_TYPE_RESOURCE`). An empty array means nothing of that resource is readable;
+ *   when `closedBaseline` is true, any resource absent from `clientIdsByResource` (or `'none'`)
+ *   also evaluates to deny-all (`[]`).
  *
- * `boardIds` is a second, independent restriction: when present, ticket rows (and ticket comments)
- * are limited to those boards, whatever the client mode.
+ * `boardIds` is an independent restriction on ticket / ticket_comment rows.
  */
 export type ClientAccess =
   | { mode: 'all'; boardIds?: string[] }
+  | { mode: 'denied'; boardIds?: string[] }
   | { mode: 'scoped'; clientIds: string[]; boardIds?: string[] }
-  | { mode: 'by_resource'; clientIdsByResource: Readonly<Record<string, readonly string[]>>; boardIds?: string[] };
+  | {
+      mode: 'by_resource';
+      clientIdsByResource: Readonly<Record<string, readonly string[]>>;
+      boardIds?: string[];
+      closedBaseline?: boolean;
+    };
 
-/** The authorization resource whose `read` rules bound the clients of each client-bounded search type. */
-export const SEARCH_TYPE_RESOURCE: Readonly<Record<string, string>> = {
-  ticket: 'ticket',
-  ticket_comment: 'ticket',
-  project: 'project',
-  project_phase: 'project',
-  project_task: 'project',
-  project_task_comment: 'project',
-  asset: 'asset',
-  client: 'client',
-  contact: 'contact',
-  document: 'document',
-  interaction: 'interaction',
-  time_entry: 'time_entry',
-};
+/** One subject contributing to a search principal (one for normal requests; two for act-as intersection). */
+export interface SearchPolicySubject {
+  user: IUserWithRoles & { apiKeyId?: string | null; api_key_id?: string | null; seat_reader?: boolean | null };
+  subject?: AuthorizationSubject;
+  rules?: readonly BundleNarrowingRule[];
+  /** True when bundle rules, closed baseline, portal policy, or a built-in resolver may narrow records. */
+  hasPolicyRules: boolean;
+}
 
-/** The clients `access` allows for rows of `objectType`; null when that type is not client-restricted. */
+/** The clients `access` allows for rows of `objectType`; null when that type is not client-restricted, `[]` when denied. */
 export function clientIdsForObjectType(access: ClientAccess | undefined, objectType: string): readonly string[] | null {
-  if (!access || access.mode === 'all') return null;
+  if (!access) return null;
+  if (access.mode === 'denied') return [];
+  if (access.mode === 'all') return null;
+
+  const policy = getSearchTypePolicy(objectType);
+  if (!policy) return [];
+
   if (access.mode === 'scoped') return access.clientIds;
-  const resource = SEARCH_TYPE_RESOURCE[objectType];
-  return resource !== undefined ? access.clientIdsByResource[resource] ?? null : null;
+
+  if (policy.resource === 'none') {
+    return access.closedBaseline ? [] : null;
+  }
+  if (Object.hasOwn(access.clientIdsByResource, policy.resource)) {
+    return access.clientIdsByResource[policy.resource];
+  }
+  return access.closedBaseline ? [] : null;
 }
 
 export interface SearchAclPrincipal {
@@ -85,6 +126,13 @@ export interface SearchAclPrincipal {
    * assignment and sees no comment. Unset means owning-tenant staff, as before the seat shape.
    */
   audienceReader?: ContentAudienceReader | null;
+  /**
+   * Canonical policy subjects evaluated by pre-ranking authorized relations and defense-in-depth
+   * verifiers. Length 1 for normal callers, length 2 (`[effectiveUser, viaPrincipal]`) for act-as.
+   */
+  policySubjects?: readonly SearchPolicySubject[];
+  /** True when scope/rule resolution failed and the principal must fail closed. */
+  scopeFault?: boolean;
 }
 
 export interface SqlFragment {
@@ -105,6 +153,20 @@ export type SearchVisibilityVerifier<TRow extends SearchVisibilityRow = SearchVi
 ) => Promise<boolean>;
 
 const visibilityVerifiers = new Map<SearchObjectType, SearchVisibilityVerifier>();
+const resolvedPolicySubjects = new WeakMap<ClientAccess, SearchPolicySubject>();
+
+/**
+ * Associates the canonical subject + bundle rules loaded during `resolveClientAccess` with the
+ * returned `ClientAccess` value so `resolveSearchAclPrincipal` reuses them without changing its
+ * 4-argument call signature or re-querying the database.
+ */
+export function attachResolvedPolicySubject(
+  clientAccess: ClientAccess,
+  subject: SearchPolicySubject,
+): void {
+  resolvedPolicySubjects.set(clientAccess, subject);
+}
+
 const SEARCH_ACL_MISSING_TENANT = '__search_acl_missing_tenant__';
 const SEARCH_ACL_MISSING_TENANT_REASON =
   'search ACL verifier has no tenant principal and must fail closed';
@@ -143,38 +205,39 @@ export function composeAclHints(opts: AclMetadata = {}): ComposedAclHints {
   };
 }
 
-/**
- * Object types whose client scope is strict: for a scoped principal a NULL `client_scope_id` is
- * NOT tenant-wide, it is "unknown owner" and must be hidden. These are the types whose records
- * belong to a client (tickets and their comments, and the five indexed from the table manifest's
- * client declarations). Unrestricted principals still see them. Shared by the SQL predicate (so
- * counts and result pages agree) and the per-row verifiers.
- */
-export const STRICT_CLIENT_SCOPE_OBJECT_TYPES: readonly string[] = [
-  'ticket',
-  'ticket_comment',
-  'client',
-  'contact',
-  'interaction',
-  'document',
-  'time_entry',
-];
-
 /** Object types whose rows belong to a ticket, and so to the ticket's board. */
 const BOARD_SCOPED_OBJECT_TYPES: readonly string[] = ['ticket', 'ticket_comment'];
 
 const NULL_SCOPE_OR_IN_SET =
   '((client_scope_id IS NULL AND NOT (object_type = ANY(?::text[]))) OR client_scope_id = ANY(?::uuid[]))';
 
-/** Client-scope predicate: one set for every type (`scoped`), or each resource's set for its own types (`by_resource`). */
+/** Client-scope predicate: deny-all (`denied`), one set (`scoped`), or per-resource sets (`by_resource`). */
 function clientScopeSql(access: ClientAccess): SqlFragment {
+  if (access.mode === 'denied') return { sql: 'FALSE', bindings: [] };
   if (access.mode === 'all') return { sql: 'TRUE', bindings: [] };
   if (access.mode === 'scoped') {
     return { sql: NULL_SCOPE_OR_IN_SET, bindings: [[...STRICT_CLIENT_SCOPE_OBJECT_TYPES], access.clientIds] };
   }
+
   const clauses: string[] = [];
   const bindings: unknown[] = [];
+
+  // Every type whose resource resolves to an empty set (including closed-baseline denials of
+  // non-client-owned and 'none' reference types) must be excluded outright, regardless of NULL scope.
+  const deniedTypes: string[] = [];
+  for (const objectType of SEARCH_OBJECT_TYPES) {
+    const allowed = clientIdsForObjectType(access, objectType);
+    if (allowed !== null && allowed.length === 0) {
+      deniedTypes.push(objectType);
+    }
+  }
+  if (deniedTypes.length > 0) {
+    clauses.push('NOT (object_type = ANY(?::text[]))');
+    bindings.push(deniedTypes);
+  }
+
   for (const [resource, clientIds] of Object.entries(access.clientIdsByResource)) {
+    if (clientIds.length === 0) continue;
     const types = Object.entries(SEARCH_TYPE_RESOURCE).filter(([, r]) => r === resource).map(([type]) => type);
     if (types.length === 0) continue;
     clauses.push(`(NOT (object_type = ANY(?::text[])) OR ${NULL_SCOPE_OR_IN_SET})`);
@@ -184,7 +247,7 @@ function clientScopeSql(access: ClientAccess): SqlFragment {
 }
 
 /** The internal principal's organization when it is not owning-tenant staff; undefined when no audience restriction applies. */
-function restrictedAudienceReader(user: SearchAclPrincipal): ContentAudienceReader | null | undefined {
+export function restrictedAudienceReader(user: SearchAclPrincipal): ContentAudienceReader | null | undefined {
   if (!user.isInternal || user.audienceReader === undefined || user.audienceReader?.kind === 'staff') return undefined;
   return user.audienceReader;
 }
@@ -219,10 +282,15 @@ function kbAudienceIndexSql(user: SearchAclPrincipal): SqlFragment {
 }
 
 export function aclPredicateSql(user: SearchAclPrincipal): SqlFragment {
-  const clientAccess = user.clientAccess ?? { mode: 'all' };
+  const clientAccess: ClientAccess = user.scopeFault ? { mode: 'denied' } : (user.clientAccess ?? { mode: 'all' });
   const clientScope = clientScopeSql(clientAccess);
   const commentAudience = commentAudienceIndexSql(user);
   const kbAudience = kbAudienceIndexSql(user);
+
+  const portalClause = user.isInternal === false
+    ? 'NOT (object_type = ANY(?::text[]))'
+    : 'TRUE';
+  const portalBindings = user.isInternal === false ? [[...PORTAL_DISALLOWED_SEARCH_OBJECT_TYPES]] : [];
 
   const boardIds = clientAccess.boardIds;
   // `s` is the search index alias every query in query.ts uses. The correlated reads are tenant-joined.
@@ -245,8 +313,8 @@ export function aclPredicateSql(user: SearchAclPrincipal): SqlFragment {
                       WHERE board_c.tenant = s.tenant
                         AND board_c.ticket_id = board_t.ticket_id
                         AND board_c.comment_id::text = s.object_id
-                   )
-                 )
+                    )
+                  )
                )
           )
         )`;
@@ -263,6 +331,7 @@ export function aclPredicateSql(user: SearchAclPrincipal): SqlFragment {
         AND ${clientScope.sql}
         AND ${commentAudience.sql}
         AND ${kbAudience.sql}
+        AND ${portalClause}
         AND ${boardClause}
       )
     `,
@@ -275,6 +344,7 @@ export function aclPredicateSql(user: SearchAclPrincipal): SqlFragment {
       ...clientScope.bindings,
       ...commentAudience.bindings,
       ...kbAudience.bindings,
+      ...portalBindings,
       ...boardBindings,
     ],
   };
@@ -306,6 +376,12 @@ export async function resolveSearchAclPrincipal(
     }
   }
 
+  const resolvedSubject = resolvedPolicySubjects.get(clientAccess);
+  const policySubject: SearchPolicySubject = resolvedSubject ?? {
+    user: user as IUserWithRoles & { apiKeyId?: string | null; api_key_id?: string | null; seat_reader?: boolean | null },
+    hasPolicyRules: isClientPortal || clientAccess.mode !== 'all' || clientAccess.boardIds !== undefined,
+  };
+
   return {
     userId: user.user_id,
     canSearchTicketOrigins: user.tenant
@@ -321,6 +397,8 @@ export async function resolveSearchAclPrincipal(
     audienceReader: user.tenant
       ? await admitCommentAudienceReader(knex, user.tenant, { userId: user.user_id, userType: isClientPortal ? 'client' : 'internal', seatReader: user.seat_reader })
       : undefined,
+    policySubjects: [policySubject],
+    ...(clientAccess.mode === 'denied' ? { scopeFault: true } : {}),
   };
 }
 
@@ -331,6 +409,11 @@ export function registerSearchVisibilityVerifier(
   visibilityVerifiers.set(objectType, verifier);
 }
 
+/** Returns the set of object types currently registered in the visibility verifier map (for exhaustiveness tests). */
+export function registeredSearchVisibilityVerifiers(): readonly SearchObjectType[] {
+  return [...visibilityVerifiers.keys()];
+}
+
 export async function verifyResultVisibility<TRow extends SearchVisibilityRow>(
   knex: Knex,
   user: SearchAclPrincipal,
@@ -339,9 +422,21 @@ export async function verifyResultVisibility<TRow extends SearchVisibilityRow>(
   const visibleRows: TRow[] = [];
 
   for (const row of rows) {
+    if (user.scopeFault || user.clientAccess?.mode === 'denied') {
+      emitAclDrift(row, user);
+      continue;
+    }
+
+    const policy = getSearchTypePolicy(row.type);
     const verifier = visibilityVerifiers.get(row.type);
-    if (!verifier) {
-      visibleRows.push(row);
+    // Fail closed: an unclassified type or a type with no registered authorizer is never admitted.
+    if (!policy || !verifier) {
+      emitAclDrift(row, user);
+      continue;
+    }
+
+    if (user.isInternal === false && !policy.portal.allowed) {
+      emitAclDrift(row, user);
       continue;
     }
 
@@ -358,6 +453,7 @@ export async function verifyResultVisibility<TRow extends SearchVisibilityRow>(
 function hasClientAccess(user: SearchAclPrincipal, objectType: SearchObjectType, clientId: string | null | undefined): boolean {
   const allowed = clientIdsForObjectType(user.clientAccess, objectType);
   if (allowed === null) return true;
+  if (allowed.length === 0) return false;
   if (!clientId) return !STRICT_CLIENT_SCOPE_OBJECT_TYPES.includes(objectType);
   return allowed.includes(clientId);
 }
@@ -394,8 +490,27 @@ function tenantScopedRoot<Row extends object>(
   return tenantDb(knex, user.tenant).table<Row>(tableExpression);
 }
 
+function policySubjectsForResource(user: SearchAclPrincipal, resource: string): readonly SearchPolicySubject[] {
+  const subjects = user.policySubjects;
+  if (!subjects || subjects.length === 0) return [];
+  const needsCanonical =
+    user.isInternal === false
+    || subjects.length > 1
+    || subjects.some(
+      (entry) =>
+        entry.hasPolicyRules
+        && (!entry.rules || entry.rules.length === 0 || bundleRulesRestrict([...entry.rules], resource, 'read')),
+    );
+  return needsCanonical ? subjects : [];
+}
+
 /** The live audience check: the shared predicate for `reader`, over the comment as stored now. */
-async function commentVisibleToReader(knex: Knex, user: SearchAclPrincipal, commentId: string, reader: ContentAudienceReader | null): Promise<boolean> {
+export async function commentVisibleToReader(
+  knex: Knex,
+  user: SearchAclPrincipal,
+  commentId: string,
+  reader: ContentAudienceReader | null,
+): Promise<boolean> {
   if (!reader || !user.tenant) return false;
   const query = tenantScopedRoot<{ audience: string | null; client_id: string | null }>(knex, user, 'comments as c');
   const scoped = tenantDb(knex, user.tenant);
@@ -410,24 +525,6 @@ async function commentVisibleToReader(knex: Knex, user: SearchAclPrincipal, comm
     && isContentAudienceVisible(found.audience, { tenant: user.tenant, clientId: found.client_id }, reader);
 }
 
-/**
- * Strict client-scope check for tickets. Unlike `hasClientAccess` (null client = tenant-wide for
- * most entity types), a ticket with no client is never visible to a scoped principal: the
- * principal can only prove access to a client it is scoped to. Fails closed for legacy index rows
- * whose `client_scope_id` is NULL.
- */
-function hasTicketClientAccess(
-  user: SearchAclPrincipal,
-  objectType: 'ticket' | 'ticket_comment',
-  clientId: string | null | undefined,
-): boolean {
-  return hasClientAccess(user, objectType, clientId);
-}
-
-// LEVERAGE: friction portal-ticket-policy-in-search — the canonical portal policy (board visibility
-// groups, contact-scoped tickets: ticketMatchesVisibility / getClientContactVisibilityContext in
-// @alga-psa/authorization) is not enforced here: SearchAclPrincipal carries no contact context and
-// the resolver needs a transaction. Only client scope is enforced for ticket search.
 async function ticketVisibleToPrincipal(
   knex: Knex,
   user: SearchAclPrincipal,
@@ -441,26 +538,89 @@ async function ticketVisibleToPrincipal(
   if (!row) return false;
   const boardIds = user.clientAccess?.boardIds;
   if (boardIds !== undefined && !(row.board_id && boardIds.includes(row.board_id))) return false;
-  return hasTicketClientAccess(user, objectType, row.client_id);
+  if (!hasClientAccess(user, objectType, row.client_id)) return false;
+
+  const subjects = policySubjectsForResource(user, 'ticket');
+  if (subjects.length === 0 || !user.tenant) return true;
+
+  for (const entry of subjects) {
+    const scope = await createTicketReadScope(knex, user.tenant, entry.user);
+    const readable = await readableTicketIds(knex, scope, [ticketId]);
+    if (!readable.has(ticketId)) return false;
+  }
+  return true;
 }
 
-async function projectClientIdForProject(
+async function projectVisibleToPrincipal(
   knex: Knex,
   user: SearchAclPrincipal,
+  objectType: 'project' | 'project_phase' | 'project_task' | 'project_task_comment',
   projectId: string,
-): Promise<string | null | undefined> {
-  const row = await tenantScopedRoot<{ client_id: string | null }>(knex, user, 'projects')
-    .select('client_id')
+): Promise<boolean> {
+  const row = await tenantScopedRoot<{
+    project_id?: string;
+    client_id: string | null;
+    assigned_to?: string | null;
+    project_number?: string | null;
+    project_name?: string | null;
+  }>(knex, user, 'projects')
+    .select('project_id', 'client_id', 'assigned_to', 'project_number', 'project_name')
     .where('project_id', projectId)
     .first();
-  return row?.client_id;
+  if (!row) return false;
+  if (!hasClientAccess(user, objectType, row.client_id)) return false;
+
+  const subjects = policySubjectsForResource(user, 'project');
+  if (subjects.length === 0 || !user.tenant) return true;
+
+  const projectRecord = {
+    project_id: row.project_id ?? projectId,
+    client_id: row.client_id,
+    assigned_to: row.assigned_to ?? null,
+    project_number: row.project_number ?? null,
+    project_name: row.project_name ?? null,
+  };
+  for (const entry of subjects) {
+    const decider = await createProjectActionDecider(
+      knex,
+      user.tenant,
+      entry.user,
+      'read',
+      entry.user.apiKeyId ?? entry.user.api_key_id ?? null,
+    );
+    const decision = await decider(projectRecord);
+    if (!decision.allowed) return false;
+    if (decision.redactedFields.length > 0 && projectReadableRecord('project', projectRecord, decision.redactedFields) === null) {
+      return false;
+    }
+  }
+  return true;
 }
 
-registerSearchVisibilityVerifier('ticket', async (knex, user, row) => {
-  return ticketVisibleToPrincipal(knex, user, 'ticket', row.id);
-});
+/**
+ * Client-owned types: a narrowed principal must prove the record's client from the source, with the
+ * same manifest/join-driven resolution the indexers use, so a row whose index scope is stale or
+ * missing cannot be reached. Unrestricted principals skip the source lookup.
+ */
+async function clientOwnedRecordVisible(
+  knex: Knex,
+  user: SearchAclPrincipal,
+  objectType: ClientScopedObjectType,
+  objectId: string,
+): Promise<boolean> {
+  const allowed = clientIdsForObjectType(user.clientAccess, objectType);
+  if (allowed === null) return true;
+  if (allowed.length === 0) return false;
+  if (!user.tenant) return false;
+  const scope = (await resolveClientScopes(knex, user.tenant, objectType, [objectId])).get(objectId) ?? null;
+  return scope !== null && allowed.includes(scope);
+}
 
-registerSearchVisibilityVerifier('ticket_comment', async (knex, user, row) => {
+const verifyTicket: SearchVisibilityVerifier = async (knex, user, row) => {
+  return ticketVisibleToPrincipal(knex, user, 'ticket', row.id);
+};
+
+const verifyTicketComment: SearchVisibilityVerifier = async (knex, user, row) => {
   const comment = await tenantScopedRoot<{ ticket_id: string; is_internal: boolean | null }>(
     knex,
     user,
@@ -481,24 +641,22 @@ registerSearchVisibilityVerifier('ticket_comment', async (knex, user, row) => {
   const reader = user.isInternal ? restrictedAudienceReader(user) : user.tenant ? { kind: 'requester' as const, tenant: user.tenant } : null;
   if (reader !== undefined && !(await commentVisibleToReader(knex, user, row.id, reader))) return false;
   return ticketVisibleToPrincipal(knex, user, 'ticket_comment', comment.ticket_id);
-});
+};
 
-registerSearchVisibilityVerifier('project', async (knex, user, row) => {
-  const clientId = await projectClientIdForProject(knex, user, row.id);
-  return clientId !== undefined && hasClientAccess(user, 'project', clientId);
-});
+const verifyProject: SearchVisibilityVerifier = async (knex, user, row) => {
+  return projectVisibleToPrincipal(knex, user, 'project', row.id);
+};
 
-registerSearchVisibilityVerifier('project_phase', async (knex, user, row) => {
+const verifyProjectPhase: SearchVisibilityVerifier = async (knex, user, row) => {
   const phase = await tenantScopedRoot<{ project_id: string }>(knex, user, 'project_phases')
     .select('project_id')
     .where('phase_id', row.id)
     .first();
   if (!phase) return false;
-  const clientId = await projectClientIdForProject(knex, user, phase.project_id);
-  return clientId !== undefined && hasClientAccess(user, 'project_phase', clientId);
-});
+  return projectVisibleToPrincipal(knex, user, 'project_phase', phase.project_id);
+};
 
-registerSearchVisibilityVerifier('project_task', async (knex, user, row) => {
+const verifyProjectTask: SearchVisibilityVerifier = async (knex, user, row) => {
   if (!user.tenant) return false;
 
   const db = tenantDb(knex, user.tenant);
@@ -510,12 +668,12 @@ registerSearchVisibilityVerifier('project_task', async (knex, user, row) => {
 
   const task = await query;
   if (!task) return false;
-  const clientId = await projectClientIdForProject(knex, user, task.project_id);
-  return clientId !== undefined && hasClientAccess(user, 'project_task', clientId);
-});
+  return projectVisibleToPrincipal(knex, user, 'project_task', task.project_id);
+};
 
-registerSearchVisibilityVerifier('project_task_comment', async (knex, user, row) => {
-  if (!user.tenant) return false;
+const verifyProjectTaskComment: SearchVisibilityVerifier = async (knex, user, row) => {
+  // F008: project_task_comment is internal-only until a canonical portal relation exists.
+  if (!user.isInternal || !user.tenant) return false;
 
   const db = tenantDb(knex, user.tenant);
   const query = db.table<{ project_id: string }>('project_task_comments as ptc')
@@ -528,52 +686,114 @@ registerSearchVisibilityVerifier('project_task_comment', async (knex, user, row)
 
   const comment = await query;
   if (!comment) return false;
-  const clientId = await projectClientIdForProject(knex, user, comment.project_id);
-  return clientId !== undefined && hasClientAccess(user, 'project_task_comment', clientId);
-});
+  return projectVisibleToPrincipal(knex, user, 'project_task_comment', comment.project_id);
+};
 
-/**
- * Client-owned types: a narrowed principal must prove the record's client from the source, with the
- * same manifest-driven resolution the indexers use, so a row whose index scope is stale or missing
- * cannot be reached. Unrestricted principals skip it (no query).
- */
-async function clientOwnedRecordVisible(
-  knex: Knex,
-  user: SearchAclPrincipal,
-  objectType: ClientScopedObjectType,
-  objectId: string,
-): Promise<boolean> {
-  const allowed = clientIdsForObjectType(user.clientAccess, objectType);
-  if (allowed === null) return true;
-  if (!user.tenant) return false;
-  const scope = (await resolveClientScopes(knex, user.tenant, objectType, [objectId])).get(objectId) ?? null;
-  return scope !== null && allowed.includes(scope);
-}
+const verifyAsset: SearchVisibilityVerifier = async (knex, user, row) => {
+  const asset = await tenantScopedRoot<{
+    asset_id: string;
+    client_id: string | null;
+    asset_tag?: string | null;
+    name?: string | null;
+  }>(knex, user, 'assets')
+    .select('asset_id', 'client_id', 'asset_tag', 'name')
+    .where('asset_id', row.id)
+    .first();
+  if (!asset) return false;
+  if (!hasClientAccess(user, 'asset', asset.client_id)) return false;
 
-for (const objectType of ['client', 'contact', 'interaction', 'time_entry'] as const) {
-  registerSearchVisibilityVerifier(objectType, (knex, user, row) =>
-    clientOwnedRecordVisible(knex, user, objectType, row.id));
-}
+  const subjects = policySubjectsForResource(user, 'asset');
+  if (subjects.length === 0 || !user.tenant) return true;
 
-registerSearchVisibilityVerifier('document', async (knex, user, row) => {
-  const document = await tenantScopedRoot<{ document_id: string; created_by: string | null; is_client_visible: boolean | null }>(knex, user, 'documents')
-    .select('document_id', 'created_by', 'is_client_visible')
+  for (const entry of subjects) {
+    const context = await createAssetReadContext(knex, user.tenant, entry.user);
+    const [decision] = await authorizeAssetsForAction(knex, user.tenant, context, [asset], 'read');
+    if (!decision?.allowed) return false;
+    if (
+      (decision.redactedFields?.length ?? 0) > 0
+      && projectReadableRecord('asset', asset, decision.redactedFields) === null
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
+
+const verifyDocument: SearchVisibilityVerifier = async (knex, user, row) => {
+  const document = await tenantScopedRoot<{
+    document_id: string;
+    document_name?: string | null;
+    created_by: string | null;
+    is_client_visible: boolean | null;
+  }>(knex, user, 'documents')
+    .select('document_id', 'document_name', 'created_by', 'is_client_visible')
     .where('document_id', row.id)
     .first();
   if (!document) return false;
   if (!(await clientOwnedRecordVisible(knex, user, 'document', row.id))) return false;
-  // A principal the kernel narrows beyond its clients (a seat technician: client-visible documents, and only
-  // those attached to tickets in scope) gets the document read decision itself. Everyone else is done above.
-  if (restrictedAudienceReader(user) === undefined || !user.tenant) return true;
-  const tenant = user.tenant;
-  const principal = { user_id: user.userId, user_type: 'internal', tenant } as unknown as IUser;
-  return knex.transaction(async (trx) =>
-    (await authorizeAndRedactDocuments(trx, tenant, principal, [document as unknown as IDocument])).length === 1);
-});
 
-// An article the kernel does not let this principal read is dropped even if its index row is stale or has no audience.
-// A principal no rule narrows (staff, the common case) is answered with no statement.
-registerSearchVisibilityVerifier('kb_article', async (knex, user, row) => {
+  const subjects = user.policySubjects ?? [];
+  const needsCanonical =
+    restrictedAudienceReader(user) !== undefined
+    || user.isInternal === false
+    || subjects.length > 1
+    || subjects.some(
+      (entry) =>
+        entry.hasPolicyRules
+        && (
+          !entry.rules
+          || entry.rules.length === 0
+          || bundleRulesRestrict([...entry.rules], 'document', 'read')
+          || bundleRulesRestrict([...entry.rules], 'asset', 'read')
+        ),
+    );
+  if (!needsCanonical || !user.tenant) return true;
+
+  const tenant = user.tenant;
+  if (subjects.length > 0) {
+    for (const entry of subjects) {
+      const authorized = await authorizeAndRedactDocuments(
+        knex as Knex.Transaction,
+        tenant,
+        entry.user as unknown as IUser,
+        [document as unknown as IDocument],
+      );
+      if (authorized.length !== 1) return false;
+    }
+    return true;
+  }
+
+  // Fallback for synthetic SearchAclPrincipal (e.g. seat technician unit tests without policySubjects).
+  const principal = { user_id: user.userId, user_type: user.isInternal ? 'internal' : 'client', tenant } as unknown as IUser;
+  const run = async (trx: Knex.Transaction) =>
+    (await authorizeAndRedactDocuments(trx, tenant, principal, [document as unknown as IDocument])).length === 1;
+  return typeof knex.transaction === 'function' ? knex.transaction(run) : run(knex as Knex.Transaction);
+};
+
+const verifyScheduleEntry: SearchVisibilityVerifier = async (knex, user, row) => {
+  const entry = await tenantScopedRoot<{
+    entry_id: string;
+    work_item_id: string | null;
+    work_item_type: string | null;
+  }>(knex, user, 'schedule_entries')
+    .select('entry_id', 'work_item_id', 'work_item_type')
+    .where('entry_id', row.id)
+    .first();
+  if (!entry) return false;
+  if (!(await clientOwnedRecordVisible(knex, user, 'schedule_entry', row.id))) return false;
+
+  const subjects = policySubjectsForResource(user, 'schedule_entry');
+  if (subjects.length === 0 || !user.tenant) return true;
+
+  for (const subjectEntry of subjects) {
+    const scope = await createScheduleEntryReadScope(knex, user.tenant, subjectEntry.user);
+    if (!(await isScheduleEntryReadable(knex, scope, entry))) return false;
+  }
+  return true;
+};
+
+const verifyKbArticle: SearchVisibilityVerifier = async (knex, user, row) => {
+  if (!hasClientAccess(user, 'kb_article', null)) return false;
   if (!user.tenant || restrictedAudienceReader(user) === undefined) return true;
   const article = await tenantScopedRoot<{ audience: string | null }>(knex, user, 'kb_articles')
     .select('audience')
@@ -586,9 +806,10 @@ registerSearchVisibilityVerifier('kb_article', async (knex, user, row) => {
     { user_id: user.userId, user_type: user.isInternal ? 'internal' : 'client' },
     { article_id: row.id, audience: article.audience },
   );
-});
+};
 
-registerSearchVisibilityVerifier('workflow_task', async (knex, user, row) => {
+const verifyWorkflowTask: SearchVisibilityVerifier = async (knex, user, row) => {
+  if (!hasClientAccess(user, 'workflow_task', null)) return false;
   const task = await tenantScopedRoot<{ assigned_users: unknown }>(knex, user, 'workflow_tasks')
     .select('assigned_users')
     .where('task_id', row.id)
@@ -597,19 +818,78 @@ registerSearchVisibilityVerifier('workflow_task', async (knex, user, row) => {
 
   const assignedUsers = parseAssignedUsers(task.assigned_users);
   return assignedUsers.length === 0 || assignedUsers.includes(user.userId);
-});
+};
 
 // Statuses are tenant-wide reference data. The SQL layer already enforces the
 // required_permission gate; this record-level check drops rows whose source
 // status was removed (defence-in-depth against a missed STATUS_DELETED event,
 // e.g. from a bulk seeding path that does not publish per-status events).
-registerSearchVisibilityVerifier('status', async (knex, user, row) => {
-  // Status search rows are keyed by name (ticket statuses only, deduped
-  // across boards), so the existence check matches on name, not status_id.
+const verifyStatus: SearchVisibilityVerifier = async (knex, user, row) => {
+  if (!hasClientAccess(user, 'status', null)) return false;
   const status = await tenantScopedRoot<{ name: string }>(knex, user, 'statuses')
     .select('name')
     .where('name', row.id)
     .andWhere('status_type', 'ticket')
     .first();
   return Boolean(status);
-});
+};
+
+// Populate the verifier map exhaustively from SEARCH_TYPE_POLICY so no SearchObjectType can drift.
+for (const objectType of SEARCH_OBJECT_TYPES) {
+  const policy = SEARCH_TYPE_POLICY[objectType];
+  switch (policy.authorize) {
+    case 'ticket':
+      registerSearchVisibilityVerifier(objectType, verifyTicket);
+      break;
+    case 'ticket_comment':
+      registerSearchVisibilityVerifier(objectType, verifyTicketComment);
+      break;
+    case 'project':
+      registerSearchVisibilityVerifier(objectType, verifyProject);
+      break;
+    case 'project_phase':
+      registerSearchVisibilityVerifier(objectType, verifyProjectPhase);
+      break;
+    case 'project_task':
+      registerSearchVisibilityVerifier(objectType, verifyProjectTask);
+      break;
+    case 'project_task_comment':
+      registerSearchVisibilityVerifier(objectType, verifyProjectTaskComment);
+      break;
+    case 'asset':
+      registerSearchVisibilityVerifier(objectType, verifyAsset);
+      break;
+    case 'document':
+      registerSearchVisibilityVerifier(objectType, verifyDocument);
+      break;
+    case 'schedule_entry':
+      registerSearchVisibilityVerifier(objectType, verifyScheduleEntry);
+      break;
+    case 'kb_article':
+      registerSearchVisibilityVerifier(objectType, verifyKbArticle);
+      break;
+    case 'workflow_task':
+      registerSearchVisibilityVerifier(objectType, verifyWorkflowTask);
+      break;
+    case 'status':
+      registerSearchVisibilityVerifier(objectType, verifyStatus);
+      break;
+    case 'clientOwned':
+      if (!isClientScopedObjectType(objectType)) {
+        throw new Error(`Search object type '${objectType}' has authorize='clientOwned' but is missing from CLIENT_SCOPE_SOURCES`);
+      }
+      registerSearchVisibilityVerifier(objectType, (knex, user, row) =>
+        clientOwnedRecordVisible(knex, user, objectType, row.id),
+      );
+      break;
+    case 'permissionOnly':
+      registerSearchVisibilityVerifier(objectType, async (_knex, user) =>
+        hasClientAccess(user, objectType, null),
+      );
+      break;
+    default: {
+      const exhaustive: never = policy.authorize;
+      throw new Error(`Unhandled search authorizer kind: ${String(exhaustive)}`);
+    }
+  }
+}

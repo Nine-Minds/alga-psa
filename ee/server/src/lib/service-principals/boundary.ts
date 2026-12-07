@@ -116,12 +116,18 @@ export async function resolveServicePrincipalApiContext<TUser = unknown>(
 
   const effectiveUserId = actAsUserId ?? keyRecord.user_id;
   const keyRow = await loadKeyRateLimitRow(keyRecord.tenant, keyRecord.api_key_id);
+  // Stamp apiKeyId onto the user object (matching buildAuthenticatedApiContext) so every
+  // authorization path that reads apiKeyId off the user folds in key-assigned bundles.
+  const stampedUser =
+    keyRecord.api_key_id && effectiveUser && typeof effectiveUser === 'object'
+      ? ({ ...(effectiveUser as Record<string, unknown>), apiKeyId: keyRecord.api_key_id } as TUser)
+      : effectiveUser;
 
   return {
     userId: effectiveUserId,
     tenant: keyRecord.tenant,
     apiKeyId: keyRecord.api_key_id,
-    user: effectiveUser,
+    user: stampedUser,
     kind: 'user',
     principal: { userId: keyRecord.user_id, userType: 'service', kind: 'service' },
     actAsUserId,

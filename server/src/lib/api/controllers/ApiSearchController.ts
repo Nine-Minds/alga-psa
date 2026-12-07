@@ -63,7 +63,11 @@ export class ApiSearchController extends ApiBaseController {
           const result = await runAppSearch(
             knex,
             apiRequest.context.tenant,
-            apiRequest.context.user as IUserWithRoles,
+            {
+              user: apiRequest.context.user as IUserWithRoles,
+              apiKeyId: apiRequest.context.apiKeyId ?? null,
+              viaPrincipalUserId: apiRequest.context.viaPrincipalUserId ?? null,
+            },
             input,
           );
           return createSuccessResponse(result, 200, undefined, apiRequest);

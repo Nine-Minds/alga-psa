@@ -13,7 +13,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { aclPredicateSql, type SearchAclPrincipal } from '@alga-psa/search/acl';
-import { resolveSearchPrincipal } from '@alga-psa/search/runAppSearch';
+import { resolveSearchPrincipal, type SearchPrincipalInput } from '@alga-psa/search/runAppSearch';
 import { getAllMatchingTicketIds, loadTicketListItemsByIds } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { ticketListFiltersSchema } from '@alga-psa/tickets/schemas/ticket.schema';
 import type { TicketSmartSearchRowMetadata, TicketSmartSearchScope } from '@alga-psa/tickets/lib/smartTicketSearch/types';
@@ -182,13 +182,16 @@ async function loadVisibleCommentRows(
 export async function loadTicketCandidates(
   trx: Knex.Transaction,
   tenant: string,
-  user: IUserWithRoles,
+  user: SearchPrincipalInput,
   ticketIds: string[]
 ): Promise<SmartSearchCandidate[]> {
   if (ticketIds.length === 0) {
     return [];
   }
   const principal = await resolveSearchPrincipal(trx, tenant, user);
+  if (principal.scopeFault || principal.clientAccess.mode === 'denied') {
+    return [];
+  }
   const [ticketRows, commentRows] = await Promise.all([
     loadTicketTextRows(trx, tenant, ticketIds),
     loadVisibleCommentRows(trx, tenant, principal, ticketIds),

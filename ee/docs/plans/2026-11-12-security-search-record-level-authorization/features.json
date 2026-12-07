@@ -1,0 +1,293 @@
+[
+  {
+    "id": "F001",
+    "description": "Add an exhaustive SEARCH_TYPE_POLICY registry (Record<SearchObjectType, policy>) declaring, per type, its authorization resource, client ownership (client-owned or not), coarse permission gate, client-portal eligibility and record authorizer; a missing entry fails type-check",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Shared mechanism"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/search/src/acl.ts, packages/search/src/runAppSearch.ts (new registry module)",
+    "suggestedFix": "Single registry that is the only place a search type's resource, ownership, permission gate, portal eligibility and authorizer are declared. Source: card 6839068b #2 (create one exhaustive registry mapping every search object type to its canonical authorization resource and use it for permission filtering, bundle resolution, SQL policy compilation, and verification).",
+    "verifyFirst": false
+  },
+  {
+    "id": "F002",
+    "description": "Derive STRICT_CLIENT_SCOPE_OBJECT_TYPES, SEARCH_TYPE_RESOURCE, SEARCH_CLIENT_RESOURCES, TYPE_REQUIRED_PERMISSION and the verifier map from (or validate them against) the registry, with a unit test that fails if any type is present in one structure and missing from another",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Shared mechanism"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/search/src/acl.ts:41-62,136-144; packages/search/src/runAppSearch.ts:36-68,108",
+    "suggestedFix": "Remove the independently maintained lists so they cannot drift; a derived/validated structure plus an exhaustiveness test. Source: card 6839068b #1 and #2 (derive behavior from the resource-policy mapping rather than a separate strict-type allowlist).",
+    "verifyFirst": false
+  },
+  {
+    "id": "F003",
+    "description": "Selected-clients restrictions must not admit clientless (unassigned) assets: for every type governed by a non-null client restriction, NULL ownership is non-matching and the current source record is verified through the canonical asset read decision, derived from the registry rather than a separate strict-type list",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Requirements > Shared mechanism"
+    ],
+    "fingerprint": "packages/search/src/acl.ts#clientScopeSql",
+    "sourceCardId": "6839068b-e8c8-58c6-bc96-0115965c546d",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/search/src/acl.ts:149-167 clientScopeSql (and STRICT_CLIENT_SCOPE_OBJECT_TYPES:136-144; no asset verifier); packages/search/src/indexers/asset.ts:46",
+    "suggestedFix": "For every object type governed by a non-null client restriction, make NULL ownership non-matching and verify the current source record through the canonical resource authorization path (assetReadAuthorization). Derive this behavior from the resource-policy mapping rather than maintaining a separate strict-type allowlist.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F004",
+    "description": "Closed bundles must deny search object types whose resource is absent or unmapped: invoice, invoice_item, invoice_annotation (and every other unmapped type) resolve to a canonical resource, and under a closed baseline an unnamed/unmapped resource decision is deny-all rather than unrestricted",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Requirements > Shared mechanism"
+    ],
+    "fingerprint": "packages/search/src/acl.ts#clientIdsForObjectType",
+    "sourceCardId": "6839068b-e8c8-58c6-bc96-0115965c546d",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/search/src/acl.ts:41-62 SEARCH_TYPE_RESOURCE / clientIdsForObjectType; packages/search/src/runAppSearch.ts:108 SEARCH_CLIENT_RESOURCES; packages/search/src/indexers/invoice.ts, invoice_item.ts, invoice_annotation.ts",
+    "suggestedFix": "Create one exhaustive registry mapping every search object type to its canonical authorization resource and use it for permission filtering, bundle resolution, SQL policy compilation, and verification. Under a closed bundle, an absent or unmapped resource decision must be deny-all rather than unrestricted.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F005",
+    "description": "Ticket and ticket-comment search hits and grouped counts are filtered in SQL, before ranking, pagination and counts, by the canonical authorized-ticket relation (bundle rules, portal contact visibility, board visibility groups), and ticket field projection is applied so snippets, titles and subtitles cannot restore redacted fields",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Requirements > Authorized relation"
+    ],
+    "fingerprint": "packages/search/src/acl.ts#ticketVisibleToPrincipal",
+    "sourceCardId": "41016742-c4d7-5fbc-88ba-fd290adc0986",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/search/src/acl.ts:355-373 ticketVisibleToPrincipal (LEVERAGE portal-ticket-policy-in-search); packages/search/src/runAppSearch.ts:199-218 (counts before verification); canonical: packages/authorization/src/ticketReadAuthorization.ts createTicketReadScope / narrowTicketQueryToReadable / readableTicketIds",
+    "suggestedFix": "Build a canonical authorized-ticket relation and use it to filter both ticket and ticket-comment search hits and counts in SQL. Apply the same field projection used by ticket reads so search snippets cannot restore redacted fields.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F006",
+    "description": "Client-owned index records (client, contact, interaction, time entry, schedule entry) carry clientScopeId from declared ownership, existing rows are re-indexed/backfilled, and scoped search denies NULL ownership for every client-owned type through the registry rather than a ticket-only strict list; confirm and close the schedule-entry gap and the backfill enqueue path",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Rollout / Migration"
+    ],
+    "fingerprint": "packages/search/src/acl.ts#aclPredicateSql",
+    "sourceCardId": "b04ec46a-8f37-5add-9424-4f332163741c",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/search/src/acl.ts:169-223 aclPredicateSql; packages/search/src/clientScope.ts CLIENT_SCOPE_SOURCES (no schedule_entry); packages/search/src/indexers/schedule_entry.ts:37; server/src/lib/jobs/handlers/searchClientScopeReindexHandler.ts",
+    "suggestedFix": "Populate clientScopeId from the declared ownership for client, contact, interaction, time-entry, and schedule index records, reindex existing rows, and make scoped search deny NULL ownership for every client-owned object type rather than maintaining a ticket-only strict list.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F007",
+    "description": "Internal users are never given an unconditional unrestricted search principal: search consumes the canonical authorization subject and applies the same per-resource read policy as list/detail paths, compiling supported relationship rules into the query and failing closed (or evaluating per record authoritatively) for rules the index cannot represent (own, assigned, redactions)",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Requirements > Search principal",
+      "Requirements > Authorized relation"
+    ],
+    "fingerprint": "packages/search/src/runAppSearch.ts#resolveClientAccess",
+    "sourceCardId": "07c462ff-b292-5128-b29f-5d197f528481",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/search/src/runAppSearch.ts:123-144 resolveClientAccess; packages/authorization/src/subject/readScope.ts (client and board facets only; other templates ignored)",
+    "suggestedFix": "Make search consume the canonical authorization subject and apply the same per-resource read policy as normal list/detail paths. Compile supported relationship rules into the search query and fail closed or perform authoritative per-record evaluation for rules the search index cannot represent; do not use an internal-user mode: all shortcut.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F008",
+    "description": "Client-portal principals cannot search internal MSP project task comments: exclude project_task_comment from client-principal search and require an internal principal in its verifier; any requester-visible comment search must be built from canonical portal project visibility, task visibility, requester audience and contact participation predicates before ranking, pagination and counts; native task comments stay internal-only",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach"
+    ],
+    "fingerprint": "packages/search/src/indexers/project_task_comment.ts#projectTaskCommentIndexer",
+    "sourceCardId": "450c93d7-70fe-58fb-8c4e-8049b39856c9",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/search/src/indexers/project_task_comment.ts:47-50; packages/search/src/acl.ts:442-458 project_task_comment verifier; server/src/lib/actions/searchActions.ts:74-91; packages/search/src/query.ts ts_headline",
+    "suggestedFix": "Exclude project_task_comment from client-principal search until search has a pre-ranking authorized relation for these records. If requester-comment search is required, construct that relation from the canonical portal project visibility, task visibility, requester audience, and contact participation predicates before ranking, pagination, and counts; native task comments must remain internal-only.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F009",
+    "description": "Client search documents carry the indexed client's own client_id as clientScopeId, client search requires a non-null client scope, a client visibility verifier is registered, the index is rebuilt, and a behavioral test proves a portal user finds their own company but not another company",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach"
+    ],
+    "fingerprint": "packages/search/src/indexers/client.ts#toSearchDoc",
+    "sourceCardId": "683d6ed3-3733-569e-83a3-d6bf292ad5bc",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/search/src/indexers/client.ts:26-53,57-74 (attachClientScopes); packages/search/src/clientScope.ts; packages/search/src/acl.ts:478-481 clientOwnedRecordVisible verifier",
+    "suggestedFix": "Set clientScopeId to the indexed client's client_id, require non-null client scope for client search documents, add a client visibility verifier, and rebuild the index. Add a behavioral test proving a portal user can find their own company but not another company.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F010",
+    "description": "Contact search documents select ct.client_id and store it as ACL clientScopeId, contact is classified as requiring non-null client scope, a contact visibility verifier is registered, existing search documents are rebuilt, and a behavioral test proves a client-A portal user cannot find a client-B contact by contact or location data",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach"
+    ],
+    "fingerprint": "packages/search/src/indexers/contact.ts#toSearchDoc",
+    "sourceCardId": "07455368-7149-5993-a8a8-a278167bb71c",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/search/src/indexers/contact.ts:75-94,211,238 (attachClientScopes); packages/search/src/acl.ts:136-144,478-481",
+    "suggestedFix": "Select ct.client_id in the indexer and store it as ACL clientScopeId, classify contact as requiring non-null client scope, register a contact visibility verifier, and rebuild existing search documents. Add a behavioral test proving a client-A portal user cannot find a client-B contact by either contact or location data.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F011",
+    "description": "Build an authorization-aware search relation before matching, ranking, pagination and counts for policy-bearing types (ticket, asset, project and descendants, document and linked-asset documents): resolve the caller's current bundle rules once, use canonical batch authorization adapters, remove denied rows, and apply authorization redactions before constructing search vectors or snippets; verifyResultVisibility fails closed when a type requiring record authorization has no adapter instead of admitting it",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Authorized relation",
+      "Per-area fix approach"
+    ],
+    "fingerprint": "packages/search/src/acl.ts#verifyResultVisibility",
+    "sourceCardId": "2b2f638a-1941-5b1c-8c03-0fa14440df56",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/search/src/acl.ts:266-288 verifyResultVisibility (default-admit); 387-458 ticket/project/phase/task/comment verifiers; 483-490 document verifier; packages/search/src/query.ts (searchIndex seam, ts_headline); canonical: projectReadAuthorization.ts, assetReadAuthorization.ts, documentAuthorization.ts, recordProjection.ts",
+    "suggestedFix": "Build an authorization-aware search relation before matching, ranking, pagination, and counts. Resolve the caller's current bundle rules once, use canonical batch authorization adapters for every policy-bearing object type and its descendants, remove denied rows, and apply authorization redactions before constructing search vectors or snippets. Fail closed when an indexed type requiring record authorization has no adapter. Add behavioral coverage through both the server action and REST endpoint using restricted ticket, asset, project, and document bundle assignments.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F012",
+    "description": "REST search authorizes against the complete ApiContext: for an act-as request, both the service principal's and the effective human's type permissions and row-level ACLs are intersected before querying and verifying, so a zero-permission principal acting as a privileged human receives no borrowed results",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Requirements > Search principal"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiSearchController.ts#search",
+    "sourceCardId": "5dda213a-bfbe-5b51-a215-eee29c1b0aeb",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiSearchController.ts:56-68; packages/search/src/runAppSearch.ts:186-229; server/src/lib/api/middleware/apiContextPermission.ts (hasApiContextPermission already intersects type permissions)",
+    "suggestedFix": "Change search authorization to accept the complete ApiContext and intersect both subjects' type permissions and row-level ACLs before querying and verifying results. Add a behavioral test proving that a zero-permission principal acting as a privileged human receives no borrowed search results.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F013",
+    "description": "REST search passes the complete authenticated principal, including apiKeyId, through runAppSearch, resolveClientAccess, resolveSearchPrincipal and resolveReadableScope, constructing the authorization subject exactly as other API authorization paths do, so API-key-specific bundle assignments restrict results; a regression test proves a key assigned a closed or restrictive bundle is bounded by it",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach",
+      "Requirements > Search principal"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiSearchController.ts#ApiSearchController.search",
+    "sourceCardId": "27b2ebaf-2ce9-5bef-958b-e5c310940d4c",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiSearchController.ts:59-68; server/src/lib/api/middleware/apiMiddleware.ts buildAuthenticatedApiContext (stamps apiKeyId on user); packages/authorization/src/subject/readScope.ts:101; packages/authorization/src/bundles/service.ts:1102-1114",
+    "suggestedFix": "Pass the complete authenticated principal, including apiKeyId, through runAppSearch, resolveClientAccess, resolveSearchPrincipal, and resolveReadableScope. Construct the authorization subject from that principal exactly as other API authorization paths do.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F014",
+    "description": "One shared search-principal builder derives the effective permissions and readable scope (including apiKeyId and via-principal) from the full request context and is used by searchAppAction, searchAppTypeaheadAction, the REST controller, smart search and the chat search tool; a scope-resolution fault yields no rows",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Search principal"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/search/src/runAppSearch.ts:123-158; server/src/lib/actions/searchActions.ts:74-175 (typeahead builds its own principal); ee/server/src/services/smartSearch/entities/*.ts; ee/server/src/services/chatCompletionsService.ts:1255",
+    "suggestedFix": "Single function builds the principal once; replace the duplicate construction in typeahead. Fail closed on rule-load fault, matching projectReadAuthorization.ruleLoadFault behavior.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F015",
+    "description": "Search authorizer interface in the registry: each policy-bearing type exposes both a relation/readable-id contribution applied through the query.ts searchIndex seam and a per-row decision, and counts and pages are produced from the same relation",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Authorized relation"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/search/src/query.ts:103,286-333; packages/search/src/projectSearchAccess.ts projectRelation (pattern)",
+    "suggestedFix": "Generalize the projectRelation pattern (relation replaces index rows before ranking; vector rebuilt from masked projection) behind an authorizer interface; do not duplicate it per type.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F016",
+    "description": "Project, project_phase and project_task search rows are admitted through the canonical project read decision (including redactions) before ranking and counts, not just by project client id",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/search/src/acl.ts:411-440; packages/projects/src/lib/projectReadAuthorization.ts createProjectReadDecider; packages/search/src/projectSearchAccess.ts projectRelation",
+    "suggestedFix": "Use the project read decider as the authorizer for the project family, with redacted fields masked before vector construction; descendants resolve through their project. (Descendants named in card 2b2f638a suggested fix.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F017",
+    "description": "Asset search rows are admitted through the canonical asset read decision (selected-clients, own/assigned rules, redactions) and a registered asset authorizer exists",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/search/src/acl.ts (no asset verifier); packages/authorization/src/assetReadAuthorization.ts authorizeAssetsForAction / filterReadableAssets / projectReadableAssets",
+    "suggestedFix": "Register an asset authorizer built on the canonical asset read functions; mask serial number, location and attributes per redactions before the vector is built.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F018",
+    "description": "Document search rows (and documents reachable through linked assets) are admitted through canonical document authorization, not only the document's client association",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/search/src/acl.ts:483-490; shared/lib/documentAuthorization.ts authorizeAndRedactDocuments / resolveDocumentReadScope",
+    "suggestedFix": "Document authorizer calls the canonical document read decision, including linked-asset documents (card 2b2f638a: document/linked-asset decisions at shared/lib/documentAuthorization.ts).",
+    "verifyFirst": false
+  },
+  {
+    "id": "F019",
+    "description": "The client-scope backfill job covers every type the registry marks client-owned (including invoice, invoice_item, invoice_annotation and any newly strict type), is idempotent, and is enqueued for every tenant on deploy",
+    "implemented": true,
+    "prdRefs": [
+      "Rollout / Migration"
+    ],
+    "category": "authz",
+    "severity": "medium",
+    "location": "server/src/lib/jobs/handlers/searchClientScopeReindexHandler.ts; server/src/lib/jobs/index.ts:274,402; server/src/lib/jobs/registerAllHandlers.ts:531,1078; packages/search/src/clientScope.ts CLIENT_SCOPE_SOURCES",
+    "suggestedFix": "Drive the backfill type list from the registry; add an enqueue path for existing tenants; repeat runs change nothing.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F020",
+    "description": "Update the OpenAPI description of GET /api/v1/search to state that results are the intersection of the effective user's and the calling principal's access",
+    "implemented": true,
+    "prdRefs": [
+      "Data / API / Integrations"
+    ],
+    "category": "authz",
+    "severity": "low",
+    "location": "server/src/lib/api/openapi/routes/search.ts",
+    "suggestedFix": "Documentation only; accompanies the principal change.",
+    "verifyFirst": false
+  }
+]

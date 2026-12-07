@@ -1,0 +1,196 @@
+[
+  {
+    "id": "T001",
+    "description": "Unit: registry exhaustiveness. Every SEARCH_OBJECT_TYPES entry is classified; the derived STRICT list, SEARCH_TYPE_RESOURCE, SEARCH_CLIENT_RESOURCES, permission map and authorizer map agree with the registry; removing a type from the registry fails the test (and type-check)",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F002"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "DB-backed: bundle restricting asset to selected client A. A restricted internal user searching an asset term cannot find an unassigned (no client) asset or a client-B asset, can find a client-A asset, and canonical asset read agrees (fails without the fix: unassigned asset is admitted)",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F017"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "DB-backed: closed bundle naming only ticket read for client A. Iterating every SEARCH_OBJECT_TYPES entry through full search, typeahead and REST returns only client-A tickets/comments; invoice, invoice_item, invoice_annotation and all other unmapped types return no rows and zero counts (fails without the fix: invoice rows returned)",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F001",
+      "F002"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "DB-backed: ticket and ticket_comment search for a bundle-restricted internal user (selected clients + selected boards + a redaction rule) returns only canonically readable tickets, group counts equal returned rows, and a redacted field's term does not match or appear in title, subtitle or snippet",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F015"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "DB-backed: client-portal user with contact-scoped visibility and board visibility groups searches tickets and comments; hidden same-client tickets/comments are absent from hits and counts, visible ones are found; a no-client ticket is hidden",
+    "implemented": true,
+    "featureIds": [
+      "F005"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "DB-backed: portal user for client A searching types client, contact, interaction, time_entry, document, schedule_entry finds own records (including contact location/city terms) and never client B's; legacy index rows with NULL scope are hidden until backfill, and found correctly after the backfill job; a second backfill run changes nothing",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F009",
+      "F010",
+      "F019"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "DB-backed through BOTH the server action and GET /api/v1/search: bundle with an assigned/own rule (not expressible as a client or board set) on project, asset, document and ticket: restricted technician's search returns none of the denied records, their descendants (phases, tasks, task comments, ticket comments, linked-asset documents) or counts, and the server action and REST results are identical",
+    "implemented": true,
+    "featureIds": [
+      "F007",
+      "F011",
+      "F015",
+      "F016",
+      "F017",
+      "F018",
+      "F005"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "DB-backed: client-portal user with default client roles searches types=['project_task_comment'] on a project they can see and a contact-scoped project they cannot; zero hits, zero count and no snippets; internal user still finds task comments (fails without the fix)",
+    "implemented": true,
+    "featureIds": [
+      "F008"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Unit: verifyResultVisibility drops a row whose type has no registered authorizer and emits drift, and a type with an explicit permissionOnly authorizer is still admitted; a type absent from the registry is not queried",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F001"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "REST integration: allow-act-as service principal with no ticket/client/contact/document read grants acting as a privileged human calls GET /api/v1/search and receives no results and zero counts; the same human directly (user-owned key) still receives results (fails without the fix). Also covers the typed-intersection edge: see T019 for row-scope narrowing",
+    "implemented": true,
+    "featureIds": [
+      "F012",
+      "F014"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "REST integration: an API key with its own closed/restrictive bundle assignment (target api_key) calls GET /api/v1/search; results are bounded by the key bundle even though the owner's RBAC and user bundles would allow more; a key without assignments behaves as the owner",
+    "implemented": true,
+    "featureIds": [
+      "F013",
+      "F014"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "Unit/integration: searchAppAction, searchAppTypeaheadAction, the REST controller, smart search and the chat search tool all produce identical principals for the same user and context, and a scope-resolution fault (rule load failure) returns no rows rather than an unrestricted result",
+    "implemented": true,
+    "featureIds": [
+      "F014",
+      "F007",
+      "F011"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "Integration: counts and pages come from the same authorized relation (no count of a row that verification later drops); restricted-principal run of the suite reports zero search.acl_drift",
+    "implemented": true,
+    "featureIds": [
+      "F015",
+      "F005",
+      "F011"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Integration: unrestricted tenant (no published bundle assignment) still takes the single-probe fast path and returns every permitted row (no behavior change for unrestricted callers)",
+    "implemented": true,
+    "featureIds": [
+      "F007",
+      "F014"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Unit: documentation contract. OpenAPI search route description mentions principal intersection",
+    "implemented": true,
+    "featureIds": [
+      "F020"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "DB-backed negative case: client-A portal user searching a client-B contact's name, and separately its location/city/address terms (contact search by either contact or location data), receives zero hits and zero counts for client-B contacts, while the same terms for a client-A contact are found (fails without the fix for contact indexer clientScopeId)",
+    "implemented": true,
+    "featureIds": [
+      "F010",
+      "F006"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "DB-backed through GET /api/v1/search (REST) with restricted-bundle assignments (own/assigned rule, selected clients and a redaction rule) on project, asset and document types for a user-owned key: denied projects, phases, tasks, assets and documents (including linked-asset documents) are absent from hits and counts, authorized ones are found, and results equal the server action's for the same user (fails without the fix)",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F016",
+      "F017",
+      "F018",
+      "F014"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "DB-backed redaction before vectors/snippets for non-ticket types: bundles with redaction rules on an asset (serial number, location, attributes), a project (masked project fields) and a document. Searching the redacted field's distinctive term returns no hit for that record; the term does not appear in title, subtitle or snippet of any returned record; an unredacted principal still finds the record by that term; run through both server action and REST (fails without masking applied before the vector is built)",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F016",
+      "F017",
+      "F018",
+      "F015"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "REST integration: allow-act-as service principal that holds SOME grants (e.g. ticket read) but with a row scope narrower than the acted-as human's (principal bundle limits to client A, human can see clients A and B) calls GET /api/v1/search; results contain only client-A records (the intersection of row scopes, not just of type permissions); the reverse (principal wider than the human) is bounded by the human; counts match",
+    "implemented": true,
+    "featureIds": [
+      "F012",
+      "F014",
+      "F007"
+    ]
+  },
+  {
+    "id": "T020",
+    "description": "Integration: smart search (ee/server/src/services/smartSearch) and the chat search tool (chatCompletionsService) obtain their principal from the shared builder: for a closed-bundle/restricted user and for an act-as context they return only records full search returns for the same query, and a scope-resolution fault returns no rows",
+    "implemented": true,
+    "featureIds": [
+      "F014",
+      "F011"
+    ]
+  }
+]

@@ -676,7 +676,6 @@ describe('search actions', () => {
     expect(source).toContain("from '@alga-psa/search/projectSearchAccess'");
     expect(source.match(/withProjectSearchAccess\(knex, tenant, user/g)).toHaveLength(2);
     expect(source).toContain('runAppSearch(accessKnex, tenant, user, parsedInput, searchIndex)');
-    expect(source).toMatch(/runSearchTypeaheadQuery\(\{[^}]*knex: accessKnex[^}]*searchIndex \}\)/);
-    expect(source).toMatch(/countSearchMatches\(\{[^}]*knex: accessKnex[^}]*searchIndex \}\)/);
+    expect(source).toContain('runAppTypeaheadSearch(accessKnex, tenant, user, parsedInput, searchIndex)');
   });
 });

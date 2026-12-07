@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 
 import { createTenantScopedIndexerQuery, tenantJoinIndexerTable } from '../tenantScopedIndexerQuery';
+import { attachClientScopes } from '../clientScope';
 import type { EntityIndexer, SearchDoc } from '@alga-psa/types';
 import { buildScheduleEntryLink } from '@alga-psa/core/scheduleEntryLinks';
 
@@ -80,7 +81,9 @@ export const scheduleEntryIndexer: EntityIndexer = {
       .andWhere('se.entry_id', id)
       .first();
 
-    return row ? toSearchDoc(tenant, row) : null;
+    if (!row) return null;
+    const [doc] = await attachClientScopes(knex, tenant, 'schedule_entry', [toSearchDoc(tenant, row)]);
+    return doc;
   },
 
   async loadBatch(
@@ -98,6 +101,6 @@ export const scheduleEntryIndexer: EntityIndexer = {
     }
 
     const rows = await query;
-    return rows.map((row) => toSearchDoc(tenant, row));
+    return attachClientScopes(knex, tenant, 'schedule_entry', rows.map((row) => toSearchDoc(tenant, row)));
   },
 };

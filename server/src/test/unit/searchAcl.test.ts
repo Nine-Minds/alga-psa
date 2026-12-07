@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { aclPredicateSql, STRICT_CLIENT_SCOPE_OBJECT_TYPES, verifyResultVisibility } from '@alga-psa/search/acl';
+import {
+  aclPredicateSql,
+  clientIdsForObjectType,
+  STRICT_CLIENT_SCOPE_OBJECT_TYPES,
+  verifyResultVisibility,
+} from '@alga-psa/search/acl';
+import { filterSearchableTypes } from '@alga-psa/search/runAppSearch';
 
 import { ownershipQuery, withClientPaths } from '../helpers/clientOwnershipKnex';
 
@@ -90,11 +96,16 @@ describe('search ACL SQL predicate', () => {
       '((client_scope_id IS NULL AND NOT (object_type = ANY(?::text[]))) OR client_scope_id = ANY(?::uuid[]))',
     );
     expect(fragment.bindings[5]).toEqual([...STRICT_CLIENT_SCOPE_OBJECT_TYPES]);
-    // Tickets and their comments, and every type indexed from the manifest's client declarations:
+    // Every type marked `ownership: 'client-owned'` in SEARCH_TYPE_POLICY:
     // a NULL scope on any of them is an unknown owner, not tenant-wide.
     expect([...fragment.bindings[5] as string[]].sort()).toEqual(
-      ['client', 'contact', 'document', 'interaction', 'ticket', 'ticket_comment', 'time_entry'],
+      [...STRICT_CLIENT_SCOPE_OBJECT_TYPES].sort(),
     );
+    expect(fragment.bindings[5]).toContain('asset');
+    expect(fragment.bindings[5]).toContain('invoice');
+    expect(fragment.bindings[5]).toContain('invoice_item');
+    expect(fragment.bindings[5]).toContain('invoice_annotation');
+    expect(fragment.bindings[5]).toContain('schedule_entry');
     expect(fragment.bindings[6]).toEqual(clientIds);
   });
 
@@ -606,6 +617,113 @@ describe('search ACL SQL predicate', () => {
       expect(await verifyResultVisibility(ticketKnex(OTHER), internal, ticketRows)).toHaveLength(1);
       expect(await verifyResultVisibility(ticketKnex(null), internal, ticketRows)).toHaveLength(1);
       expect(await verifyResultVisibility(ticketKnex(OTHER), internal, commentRows)).toHaveLength(1);
+    });
+  });
+
+  describe('fail-closed verifier and closed-baseline rules (T009, F004, F008, F011)', () => {
+    it('T009 drops rows with no registered authorizer and emits search.acl_drift', async () => {
+      const captureMessage = vi.fn();
+      const previousSentry = (globalThis as { Sentry?: unknown }).Sentry;
+      (globalThis as { Sentry?: unknown }).Sentry = { captureMessage };
+      const knex = vi.fn(() => {
+        throw new Error('Should not query DB for an unregistered type');
+      });
+
+      try {
+        const visible = await verifyResultVisibility(
+          knex as never,
+          {
+            userId: '00000000-0000-0000-0000-000000000001',
+            tenant: 'tenant-1',
+            permissions: ['ticket:read'],
+            isInternal: true,
+            clientAccess: { mode: 'all' },
+          },
+          [{ type: 'unregistered_custom_type' as never, id: 'custom-1' }],
+        );
+
+        expect(visible).toEqual([]);
+        expect(captureMessage).toHaveBeenCalledWith(
+          'search.acl_drift',
+          expect.objectContaining({
+            level: 'warning',
+            extra: expect.objectContaining({
+              metric: 'search.acl_drift',
+              objectType: 'unregistered_custom_type',
+              objectId: 'custom-1',
+            }),
+          }),
+        );
+      } finally {
+        (globalThis as { Sentry?: unknown }).Sentry = previousSentry;
+      }
+    });
+
+    it('T009 admits explicit permissionOnly types when allowed and denies them under closed bundles', async () => {
+      const knex = vi.fn(() => {
+        throw new Error('permissionOnly verifier does not need DB lookup');
+      });
+      const boardRow = [{ type: 'board' as const, id: 'board-1' }];
+      const tagRow = [{ type: 'tag' as const, id: 'tag-1' }];
+
+      // Unrestricted internal user: admitted.
+      const unrestricted = {
+        userId: '00000000-0000-0000-0000-000000000001',
+        tenant: 'tenant-1',
+        permissions: ['ticket:read'],
+        isInternal: true,
+        clientAccess: { mode: 'all' as const },
+      };
+      expect(await verifyResultVisibility(knex as never, unrestricted, boardRow)).toEqual(boardRow);
+      expect(await verifyResultVisibility(knex as never, unrestricted, tagRow)).toEqual(tagRow);
+
+      // Closed bundle naming only ticket: both 'none' (board) and unnamed resource (tag) are denied.
+      const closed = {
+        ...unrestricted,
+        clientAccess: {
+          mode: 'by_resource' as const,
+          clientIdsByResource: { ticket: ['client-a'], tag: [] },
+          closedBaseline: true,
+        },
+      };
+      expect(await verifyResultVisibility(knex as never, closed, boardRow)).toEqual([]);
+      expect(await verifyResultVisibility(knex as never, closed, tagRow)).toEqual([]);
+      expect(clientIdsForObjectType(closed.clientAccess, 'board')).toEqual([]);
+      expect(clientIdsForObjectType(closed.clientAccess, 'invoice')).toEqual([]);
+      expect(clientIdsForObjectType(closed.clientAccess, 'unknown_type')).toEqual([]);
+
+      // Unregistered / denied types are never queried by filterSearchableTypes.
+      expect(
+        filterSearchableTypes(
+          ['ticket', 'board', 'tag', 'invoice', 'unregistered_custom_type' as never],
+          closed,
+        ),
+      ).toEqual(['ticket']);
+    });
+
+    it('F008 excludes project_task_comment for client-portal principals in both type filter, SQL, and verifier', async () => {
+      const portalPrincipal = {
+        userId: '00000000-0000-0000-0000-000000000002',
+        tenant: 'tenant-1',
+        permissions: ['project:read', 'ticket:read'],
+        isInternal: false,
+        clientAccess: { mode: 'scoped' as const, clientIds: ['10000000-0000-0000-0000-000000000001'] },
+      };
+
+      expect(
+        filterSearchableTypes(['project', 'project_task', 'project_task_comment'], portalPrincipal),
+      ).toEqual(['project', 'project_task']);
+
+      const sql = aclPredicateSql(portalPrincipal);
+      expect(sql.sql).toContain('NOT (object_type = ANY(?::text[]))');
+      expect(sql.bindings).toContainEqual(expect.arrayContaining(['project_task_comment', 'invoice']));
+
+      const knex = vi.fn(() => {
+        throw new Error('portal-disallowed type must fail closed before DB lookup');
+      });
+      expect(
+        await verifyResultVisibility(knex as never, portalPrincipal, [{ type: 'project_task_comment', id: 'tc-1' }]),
+      ).toEqual([]);
     });
   });
 });

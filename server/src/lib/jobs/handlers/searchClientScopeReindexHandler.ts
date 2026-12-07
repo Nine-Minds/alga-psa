@@ -1,7 +1,10 @@
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 
-import { CLIENT_SCOPE_SOURCES, resolveClientScopes, type ClientScopedObjectType } from '@alga-psa/search/clientScope';
+import {
+  BACKFILL_CLIENT_SCOPE_OBJECT_TYPES,
+  resolveClientScopes,
+} from '@alga-psa/search/clientScope';
 
 export const SEARCH_CLIENT_SCOPE_REINDEX_JOB_NAME = 'search-client-scope-reindex';
 
@@ -20,12 +23,12 @@ function normalizeBatchSize(value: unknown): number {
 }
 
 /**
- * Fills `client_scope_id` on existing index rows of the types whose indexers now set it
- * (client, contact, interaction, document, time_entry).
+ * Fills `client_scope_id` on existing index rows of every search object type declared
+ * `ownership: 'client-owned'` in `SEARCH_TYPE_POLICY` (driven via `BACKFILL_CLIENT_SCOPE_OBJECT_TYPES`).
  *
- * It does not rebuild documents: it asks the same manifest-driven resolver the indexers use for
- * the owning client of each unscoped row and writes only that column. Rows that already carry a
- * scope are not read, so a second run finds only records that genuinely have no client and
+ * It does not rebuild documents: it asks the same manifest/join-driven resolver the indexers use
+ * for the owning client of each unscoped row and writes only that column. Rows that already carry
+ * a scope are not read, so a second run finds only records that genuinely have no client and
  * changes nothing: the job is safe to repeat, and cheap to run on every deploy.
  */
 export async function searchClientScopeReindexHandler(data: SearchClientScopeReindexJobData): Promise<void> {
@@ -39,7 +42,7 @@ export async function searchClientScopeReindexHandler(data: SearchClientScopeRei
   const { knex } = await createTenantKnex(tenantId);
   const counts: Record<string, { scanned: number; scoped: number }> = {};
 
-  for (const objectType of Object.keys(CLIENT_SCOPE_SOURCES) as ClientScopedObjectType[]) {
+  for (const objectType of BACKFILL_CLIENT_SCOPE_OBJECT_TYPES) {
     const tally = (counts[objectType] = { scanned: 0, scoped: 0 });
     let cursor: string | undefined;
 
