@@ -240,13 +240,34 @@ function toTicketReadScope(scope: ScheduleEntryReadScope): TicketReadScope {
   };
 }
 
+const DEDICATED_WORK_ITEM_TYPES = new Set(['ticket', 'project_task', 'interaction']);
+
+function hasDedicatedWorkItemPolicy(entry: ScheduleEntryRef): boolean {
+  return Boolean(entry.work_item_id && entry.work_item_type && DEDICATED_WORK_ITEM_TYPES.has(entry.work_item_type));
+}
+
+function hasExplicitScheduleEntryRule(rules: readonly BundleNarrowingRule[]): boolean {
+  return matchRulesForAction([...rules], 'schedule_entry', 'read').length > 0;
+}
+
+function needsDirectScheduleEntryLeg(scope: ScheduleEntryReadScope, entry: ScheduleEntryRef): boolean {
+  if (!isResourceRestricted(scope.rules, scope.subject, 'schedule_entry')) return false;
+  if (hasExplicitScheduleEntryRule(scope.rules)) return true;
+  // When `schedule_entry` is restricted only by a closed baseline (a closed bundle not naming
+  // `schedule_entry`, or a closed built-in resolver such as `co-managed-seat`), evaluate Leg 1 on
+  // clientless entries and work-item types without a dedicated Leg 2 resource authorizer.
+  // Dedicated work-item types (`ticket`, `project_task`, `interaction`) evaluate that same closed
+  // baseline through their own resource authorizer in Leg 2.
+  return !hasDedicatedWorkItemPolicy(entry);
+}
+
 /** Direct `schedule_entry:read` evaluation for one entry (Leg 1 row facet). */
 async function isDirectScheduleEntryReadable(
   trx: Knex | Knex.Transaction,
   scope: ScheduleEntryReadScope,
   entry: ScheduleEntryRef
 ): Promise<boolean> {
-  if (!isResourceRestricted(scope.rules, scope.subject, 'schedule_entry')) return true;
+  if (!needsDirectScheduleEntryLeg(scope, entry)) return true;
   if (hasUnsupportedReadConstraint(scope.rules, 'schedule_entry')) return false;
 
   const assigneeRows = (await tenantDb(trx, scope.tenant)
@@ -442,11 +463,14 @@ export async function unreadableScheduleEntryIds(
   const unreadable = new Set(ids.filter((id) => !storedIds.has(id)));
   if (stored.length === 0) return unreadable;
 
-  // Leg 1: direct `schedule_entry:read` rules and closed baseline apply to EVERY entry, including
-  // ad_hoc, non_billable_category, and no-work-item entries.
-  if (isResourceRestricted(scope.rules, scope.subject, 'schedule_entry')) {
+  // Leg 1: direct `schedule_entry:read` rules apply to every entry; closed-baseline-only
+  // `schedule_entry` restrictions apply to clientless entries and work-item types without a
+  // dedicated Leg 2 resource authorizer (dedicated work items evaluate that closed baseline
+  // via their own resource policy in Leg 2).
+  const directCandidates = stored.filter((entry) => needsDirectScheduleEntryLeg(scope, entry));
+  if (directCandidates.length > 0) {
     if (hasUnsupportedReadConstraint(scope.rules, 'schedule_entry')) {
-      stored.forEach((entry) => unreadable.add(entry.entry_id));
+      directCandidates.forEach((entry) => unreadable.add(entry.entry_id));
       return unreadable;
     }
 
@@ -461,11 +485,13 @@ export async function unreadableScheduleEntryIds(
     });
 
     if (!probeCompiled.supported) {
-      const decisions = await Promise.all(stored.map((entry) => isDirectScheduleEntryReadable(trx, scope, entry)));
-      stored.filter((_, index) => !decisions[index]).forEach((entry) => unreadable.add(entry.entry_id));
+      const decisions = await Promise.all(
+        directCandidates.map((entry) => isDirectScheduleEntryReadable(trx, scope, entry))
+      );
+      directCandidates.filter((_, index) => !decisions[index]).forEach((entry) => unreadable.add(entry.entry_id));
     } else {
       const readable = tenantDb(trx, scope.tenant).scoped(`schedule_entries as ${alias}`);
-      readable.builder.whereIn(`${alias}.entry_id`, stored.map((entry) => entry.entry_id));
+      readable.builder.whereIn(`${alias}.entry_id`, directCandidates.map((entry) => entry.entry_id));
       compileResourceReadAuthorizationSql(readable.builder, {
         resourceType: 'schedule_entry',
         action: 'read',
@@ -475,7 +501,9 @@ export async function unreadableScheduleEntryIds(
       });
       const rows = (await readable.builder.select(`${alias}.entry_id`)) as Array<{ entry_id: string }>;
       const directReadableIds = new Set(rows.map((row) => row.entry_id));
-      stored.filter((entry) => !directReadableIds.has(entry.entry_id)).forEach((entry) => unreadable.add(entry.entry_id));
+      directCandidates
+        .filter((entry) => !directReadableIds.has(entry.entry_id))
+        .forEach((entry) => unreadable.add(entry.entry_id));
     }
   }
 

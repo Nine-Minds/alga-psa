@@ -993,6 +993,7 @@ export const deleteScheduleEntry = withAuth(async (
     }
 
     const { existingEntry, masterEntryId } = authz;
+    const isVirtualId = entry_id.includes('_');
 
     const appointmentRequestRow =
       existingEntry.work_item_type === 'appointment_request' && existingEntry.work_item_id

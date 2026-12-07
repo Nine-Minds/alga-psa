@@ -175,7 +175,9 @@ describe('live inbound calendar sync authorization (T016, T017, T018, T019)', ()
     const pattern = typeof entry.recurrence_pattern === 'string'
       ? JSON.parse(entry.recurrence_pattern)
       : entry.recurrence_pattern;
-    return Array.isArray(pattern?.exceptions) ? pattern.exceptions : [];
+    const legacy = Array.isArray(pattern?.exceptions) ? pattern.exceptions : [];
+    const occurrence = Array.isArray(pattern?.occurrenceExceptions) ? pattern.occurrenceExceptions : [];
+    return [...legacy, ...occurrence];
   }
 
   beforeAll(async () => {
