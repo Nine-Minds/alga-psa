@@ -12,6 +12,7 @@ import { getAnalyticsAsync } from '../lib/authHelpers';
 import { assertLiveLineMatchesTemplateCurrency } from '@alga-psa/shared/billingClients/templateAmounts';
 import { resolveCadenceOwner } from '@alga-psa/shared/billingClients/recurringTiming';
 import { resolveBillingCycleAlignmentForCompatibility } from '@alga-psa/shared/billingClients/billingCycleAlignmentCompatibility';
+import { fetchContractTemplateLines } from '../repositories/contractTemplateLineRepository';
 import {
   DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
   resolveRecurringAuthoringPolicy,
@@ -557,42 +558,7 @@ export const getDetailedContractLines = withAuth(async (user, { tenant }, contra
 
       const template = await isTemplateContract(trx, tenant, contractId);
       if (template) {
-        // Query contract_template_lines directly (mapping data now inlined)
-        const facade = tenantDb(trx, tenant);
-        const query = facade.table('contract_template_lines as lines');
-        facade.tenantJoin(query, 'contract_template_line_fixed_config as tfc', 'lines.template_line_id', 'tfc.template_line_id', { type: 'left' });
-
-        const rows = await query
-          .where({
-            'lines.template_id': contractId,
-          })
-          .select([
-            'lines.tenant as tenant',
-            'lines.template_id as contract_id',
-            'lines.template_line_id as contract_line_id',
-            'lines.display_order',
-            'lines.custom_rate',
-            'lines.billing_timing',
-            'lines.cadence_owner',
-            'lines.invoice_line_description',
-            'lines.created_at',
-            'lines.template_line_name as contract_line_name',
-            'lines.invoice_line_description',
-            'lines.invoice_line_subtitle',
-            'lines.billing_frequency',
-            trx.raw('false as is_custom'),
-            'lines.line_type as contract_line_type',
-            'lines.minimum_billable_time',
-            'lines.round_up_to_nearest',
-            'tfc.base_rate as default_rate',
-            'tfc.enable_proration as template_enable_proration',
-            'tfc.billing_cycle_alignment as template_billing_cycle_alignment',
-            trx.raw('NULL::uuid as location_id'),
-            // LEVERAGE: pattern detailed-template-line-select — same template-line projection as ContractLineMapping.getDetailedContractLines; the two selects must be kept in step by hand
-            trx.raw('NULL::uuid as billing_profile_id'),
-          ])
-          .orderBy('lines.display_order', 'asc') as unknown as DetailedContractLineResultRow[];
-
+        const rows = await fetchContractTemplateLines(trx, tenant, contractId);
         const templateDisplayKinds = await resolveTemplateLineDisplayKinds(
           trx,
           tenant,
@@ -603,11 +569,10 @@ export const getDetailedContractLines = withAuth(async (user, { tenant }, contra
         );
         return rows.map((row) => ({
           ...normalizeDetailedContractLine(row),
-          enable_proration: Boolean(row.template_enable_proration ?? false),
-          billing_cycle_alignment: resolveBillingCycleAlignmentForCompatibility({
-            billingCycleAlignment: row.template_billing_cycle_alignment as 'start' | 'end' | 'prorated' | null | undefined,
-            enableProration: row.template_enable_proration as boolean | null | undefined,
-          }),
+          is_custom: false,
+          default_rate: row.base_rate,
+          location_id: null,
+          billing_profile_id: null,
           display_kind: templateDisplayKinds.get(String(row.contract_line_id)) ?? row.contract_line_type,
         }));
       }
