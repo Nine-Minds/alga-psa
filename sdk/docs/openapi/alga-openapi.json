@@ -14556,6 +14556,20 @@
                   "type": "number",
                   "minimum": 0
                 },
+                "unit_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "UN/ECE Rec 20 unit code (e.g. C62, HUR). Derived from unit_label or linked service_catalog when omitted."
+                },
+                "unit_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Display unit label (e.g. License, Each, Hour). Takes precedence over linked service_catalog when supplied."
+                },
                 "unit_price": {
                   "type": "integer",
                   "minimum": 0
@@ -30824,6 +30838,142 @@
         "required": [
           "contractId"
         ]
+      },
+      "ContractTemplateIdParamV1": {
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Contract template UUID from contract_templates.template_id."
+          }
+        },
+        "required": [
+          "templateId"
+        ]
+      },
+      "ContractTemplateLineParamsV1": {
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Contract template UUID from contract_templates.template_id."
+          },
+          "templateLineId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Contract template line UUID from contract_template_lines.template_line_id."
+          }
+        },
+        "required": [
+          "templateId",
+          "templateLineId"
+        ]
+      },
+      "UpdateContractTemplateLineBodyV1": {
+        "type": "object",
+        "properties": {
+          "template_line_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Template line display name."
+          },
+          "contract_line_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Alias for template_line_name."
+          },
+          "billing_frequency": {
+            "type": "string",
+            "enum": [
+              "weekly",
+              "bi-weekly",
+              "monthly",
+              "quarterly",
+              "semi-annually",
+              "annually"
+            ]
+          },
+          "billing_timing": {
+            "type": "string",
+            "enum": [
+              "arrears",
+              "advance"
+            ],
+            "description": "Advance is allowed on Fixed template lines only; Hourly/Usage lines must use arrears."
+          },
+          "cadence_owner": {
+            "type": "string",
+            "enum": [
+              "client",
+              "contract"
+            ]
+          },
+          "custom_rate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Template line rate in minor units; synchronized with base_rate on Fixed template lines."
+          },
+          "base_rate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Fixed template line base_rate in minor units; synchronized with custom_rate."
+          },
+          "enable_proration": {
+            "type": "boolean",
+            "description": "Partial-period proration setting for Fixed template lines."
+          },
+          "billing_cycle_alignment": {
+            "type": "string",
+            "enum": [
+              "start",
+              "end",
+              "prorated"
+            ],
+            "description": "Billing cycle alignment for Fixed template lines."
+          },
+          "invoice_line_description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "invoice_line_subtitle": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "minimum_billable_time": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "round_up_to_nearest": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
       },
       "QuotesContractsListQueryV1": {
         "type": "object",
@@ -54920,7 +55070,7 @@
     "/api/v1/contract-lines": {
       "get": {
         "summary": "List contract lines",
-        "description": "Lists contract lines with pagination/filtering and optional include flags. Authenticated and tenant-scoped via withApiKeyRouteAuth. Query parsing/validation uses contractLineListQuerySchema, then listWithOptions reads from contract_lines for the tenant context.",
+        "description": "Lists non-template contract lines with pagination/filtering and optional include flags (shadow rows belonging to contract_template_lines are excluded; use GET /api/v1/contract-templates instead). Authenticated and tenant-scoped via withApiKeyRouteAuth. Query parsing/validation uses contractLineListQuerySchema, then listWithOptions reads from contract_lines for the tenant context.",
         "tags": [
           "Contract Lines"
         ],
@@ -55298,7 +55448,7 @@
     "/api/v1/contract-lines/{id}": {
       "get": {
         "summary": "Get contract line",
-        "description": "Returns one contract line by contract_line_id, including optional related data through include query flags.",
+        "description": "Returns one non-template contract line by contract_line_id, including optional related data through include query flags. Template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}.",
         "tags": [
           "Contract Lines"
         ],
@@ -55360,6 +55510,16 @@
               }
             }
           },
+          "409": {
+            "description": "Target ID belongs to a contract template line; use /api/v1/contract-templates/{templateId}/lines/{templateLineId}.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractLineApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -55374,7 +55534,7 @@
       },
       "put": {
         "summary": "Update contract line",
-        "description": "Updates a contract line by contract_line_id using updateContractLineSchema validation. A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per client billing cycle and its billing_frequency is never read, so a request that SETS a billing_frequency other than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted and silently ignored by the billing engine. A request that repeats the stored values of an existing divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched.",
+        "description": "Updates a non-template contract line by contract_line_id using updateContractLineSchema validation (template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}). A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per client billing cycle and its billing_frequency is never read, so a request that SETS a billing_frequency other than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted and silently ignored by the billing engine. A request that repeats the stored values of an existing divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched.",
         "tags": [
           "Contract Lines"
         ],
@@ -56559,7 +56719,7 @@
     "/api/v1/contract-lines/{id}/fixed-config": {
       "get": {
         "summary": "Get fixed contract line config",
-        "description": "Returns fixed-plan configuration for a contract line; returns 404 when not found.",
+        "description": "Returns fixed-plan configuration for a non-template contract line; returns 404 when not found and 409 for contract template line IDs (use /api/v1/contract-templates/{templateId}/lines/{templateLineId}).",
         "tags": [
           "Contract Lines"
         ],
@@ -56635,7 +56795,7 @@
       },
       "put": {
         "summary": "Upsert fixed contract line config",
-        "description": "Creates or updates fixed-plan configuration for a contract line.",
+        "description": "Creates or updates fixed-plan configuration for a non-template contract line. Rejects contract template line IDs with 409 pointing to /api/v1/contract-templates/{templateId}/lines/{templateLineId}.",
         "tags": [
           "Contract Lines"
         ],
@@ -121587,6 +121747,650 @@
           },
           "204": {
             "description": "Delete-like operation can return no content."
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or associated user missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RBAC denied for contract resource action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target record not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with current state (invoices exist, already assigned, mixed currency).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Refused by business rule (system-managed contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller/service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contract-templates": {
+      "get": {
+        "summary": "List contract templates",
+        "description": "Lists canonical contract templates from contract_templates. Requires billing:read.",
+        "tags": [
+          "Quotes & Contracts v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or route middleware before handler",
+          "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
+          "x-rbac-resource": "contract_line",
+          "x-controller-origin": "ApiContractLineController (v2) mounted under v1 routes",
+          "x-request-context-wiring-gap": "Controller requires req.context via requireRequestContext(req); v1 route lacks explicit withApiKeyAuth wrapper."
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            },
+            "required": false,
+            "name": "order",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "include_items",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "include_client",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated contract templates returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiPaginatedV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or associated user missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RBAC denied for contract resource action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller/service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contract-templates/{templateId}": {
+      "get": {
+        "summary": "Get contract template",
+        "description": "Gets a contract template together with its canonical lines from contract_template_lines and contract_template_line_fixed_config. Requires billing:read.",
+        "tags": [
+          "Quotes & Contracts v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or route middleware before handler",
+          "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
+          "x-rbac-resource": "contract_line",
+          "x-controller-origin": "ApiContractLineController (v2) mounted under v1 routes",
+          "x-request-context-wiring-gap": "Controller requires req.context via requireRequestContext(req); v1 route lacks explicit withApiKeyAuth wrapper."
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Contract template UUID from contract_templates.template_id."
+            },
+            "required": true,
+            "description": "Contract template UUID from contract_templates.template_id.",
+            "name": "templateId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiSuccessV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or associated user missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RBAC denied for contract resource action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target record not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller/service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contract-templates/{templateId}/lines/{templateLineId}": {
+      "get": {
+        "summary": "Get contract template line",
+        "description": "Gets one canonical contract template line (including Fixed enable_proration, billing_cycle_alignment, and base_rate). Requires billing:read.",
+        "tags": [
+          "Quotes & Contracts v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or route middleware before handler",
+          "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
+          "x-rbac-resource": "contract_line",
+          "x-controller-origin": "ApiContractLineController (v2) mounted under v1 routes",
+          "x-request-context-wiring-gap": "Controller requires req.context via requireRequestContext(req); v1 route lacks explicit withApiKeyAuth wrapper."
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Contract template UUID from contract_templates.template_id."
+            },
+            "required": true,
+            "description": "Contract template UUID from contract_templates.template_id.",
+            "name": "templateId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Contract template line UUID from contract_template_lines.template_line_id."
+            },
+            "required": true,
+            "description": "Contract template line UUID from contract_template_lines.template_line_id.",
+            "name": "templateLineId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiSuccessV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or associated user missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RBAC denied for contract resource action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target record not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller/service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update contract template line",
+        "description": "Updates a canonical contract template line in contract_template_lines and contract_template_line_fixed_config (the sole supported REST endpoint for editing template lines; shared with the template editor). Requires billing:update.",
+        "tags": [
+          "Quotes & Contracts v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or route middleware before handler",
+          "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
+          "x-rbac-resource": "contract_line",
+          "x-controller-origin": "ApiContractLineController (v2) mounted under v1 routes",
+          "x-request-context-wiring-gap": "Controller requires req.context via requireRequestContext(req); v1 route lacks explicit withApiKeyAuth wrapper."
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Contract template UUID from contract_templates.template_id."
+            },
+            "required": true,
+            "description": "Contract template UUID from contract_templates.template_id.",
+            "name": "templateId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Contract template line UUID from contract_template_lines.template_line_id."
+            },
+            "required": true,
+            "description": "Contract template line UUID from contract_template_lines.template_line_id.",
+            "name": "templateLineId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateContractTemplateLineBodyV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiSuccessV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or associated user missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RBAC denied for contract resource action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target record not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with current state (invoices exist, already assigned, mixed currency).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Refused by business rule (system-managed contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller/service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Patch contract template line",
+        "description": "Partial update alias of PUT /api/v1/contract-templates/{templateId}/lines/{templateLineId}. Requires billing:update.",
+        "tags": [
+          "Quotes & Contracts v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or route middleware before handler",
+          "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
+          "x-rbac-resource": "contract_line",
+          "x-controller-origin": "ApiContractLineController (v2) mounted under v1 routes",
+          "x-request-context-wiring-gap": "Controller requires req.context via requireRequestContext(req); v1 route lacks explicit withApiKeyAuth wrapper."
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Contract template UUID from contract_templates.template_id."
+            },
+            "required": true,
+            "description": "Contract template UUID from contract_templates.template_id.",
+            "name": "templateId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Contract template line UUID from contract_template_lines.template_line_id."
+            },
+            "required": true,
+            "description": "Contract template line UUID from contract_template_lines.template_line_id.",
+            "name": "templateLineId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateContractTemplateLineBodyV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesContractsApiSuccessV1"
+                }
+              }
+            }
           },
           "400": {
             "description": "Validation or request parsing failure.",

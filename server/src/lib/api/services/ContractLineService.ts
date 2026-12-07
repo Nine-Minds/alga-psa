@@ -27,7 +27,20 @@ import { assertProtectedContractLineCadenceUnchanged } from '@alga-psa/billing/l
 // Import existing models and actions for integration
 import ContractLine from '@alga-psa/billing/models/contractLine';
 import ContractLineFixedConfig from '@alga-psa/billing/models/contractLineFixedConfig';
-import { BillingEngine, ContractLineServiceConfigurationService, MidPeriodTrueUpError } from '@alga-psa/billing/services';
+import {
+  BillingEngine,
+  ContractLineServiceConfigurationService,
+  ContractTemplateLineNotFoundError,
+  ContractTemplateLineValidationError,
+  MidPeriodTrueUpError,
+  fetchContractTemplateById,
+  fetchContractTemplateLineById,
+  fetchContractTemplates,
+  updateContractTemplateLineInTransaction,
+  type CanonicalContractTemplateLine,
+  type ContractTemplateRecord,
+  type ContractTemplateWithLines,
+} from '@alga-psa/billing/services';
 import { publishUnregisteredEventType } from 'server/src/lib/eventBus/publishers';
 import {
   addContractLine as repositoryAddContractLine,
@@ -35,14 +48,16 @@ import {
 } from 'server/src/lib/repositories/contractLineRepository';
 import {
   ContractLineSourceNotFoundError,
-  ContractTemplateLineNotFoundError,
 } from '@alga-psa/billing/repositories/contractLineRepository';
 import {
   DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
   resolveRecurringAuthoringPolicy,
 } from '@shared/billingClients/recurringAuthoringPolicy';
 import { normalizeRecurringStorageForLineType } from '@shared/billingClients/recurrenceStorageModel';
-import { resolveEffectiveBillingTiming } from '@shared/billingClients/contractLineTimingRule';
+import {
+  isContractLineTimingNotAllowedError,
+  resolveEffectiveBillingTiming,
+} from '@shared/billingClients/contractLineTimingRule';
 import { resolveCadenceOwner } from '@shared/billingClients/recurringTiming';
 import { resolveBillingCycleAlignmentForCompatibility } from '@shared/billingClients/billingCycleAlignmentCompatibility';
 import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
@@ -85,7 +100,9 @@ import {
   PlanAnalyticsResponse,
   ContractAnalyticsResponse,
   BillingOverviewAnalytics,
-  UsageMetricsResponse
+  UsageMetricsResponse,
+  ContractTemplateListQuery,
+  UpdateContractTemplateLineData,
 } from '../schemas/contractLineSchemas';
 
 import { ListOptions } from '../controllers/types';
@@ -350,12 +367,14 @@ export class ContractLineService extends BaseService<IContractLine> {
   
       // Build enhanced query with analytics if requested
       let dataQuery = this.buildContractLineQuery(knex, context, serviceOptions);
+      dataQuery = this.applyExcludeTemplateShadowLines(dataQuery, knex, context, 'cl');
       dataQuery = this.applyContractLineFilters(dataQuery, filters, knex, context);
       dataQuery = this.applySorting(dataQuery, sort, order);
       dataQuery = this.applyPagination(dataQuery, page, limit);
   
       // Build count query
       let countQuery = this.buildBaseQuery(knex, context);
+      countQuery = this.applyExcludeTemplateShadowLines(countQuery, knex, context);
       countQuery = this.applyContractLineFilters(countQuery, filters, knex, context);
   
       // Execute queries
@@ -391,12 +410,14 @@ export class ContractLineService extends BaseService<IContractLine> {
   
       // Build enhanced query with analytics if requested
       let dataQuery = this.buildContractLineQuery(knex, context, serviceOptions);
+      dataQuery = this.applyExcludeTemplateShadowLines(dataQuery, knex, context, 'cl');
       dataQuery = this.applyContractLineFilters(dataQuery, filters, knex, context);
       dataQuery = this.applySorting(dataQuery, sort, order);
       dataQuery = this.applyPagination(dataQuery, page, limit);
   
       // Build count query
       let countQuery = this.buildBaseQuery(knex, context);
+      countQuery = this.applyExcludeTemplateShadowLines(countQuery, knex, context);
       countQuery = this.applyContractLineFilters(countQuery, filters, knex, context);
   
       // Execute queries
@@ -430,6 +451,7 @@ export class ContractLineService extends BaseService<IContractLine> {
    */
   async getById(id: string, context: ServiceContext): Promise<IContractLine | null> {
       const { knex } = await this.getKnex();
+      await this.assertNotContractTemplateLine(id, context, knex);
       
       const query = this.buildBaseQuery(knex, context)
         .where('contract_line_id', id)
@@ -454,6 +476,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         options: ContractLineServiceOptions = {}
       ): Promise<ContractLineResponse | null> {
         const { knex } = await this.getKnex();
+        await this.assertNotContractTemplateLine(id, context, knex);
         
         const query = this.buildContractLineQuery(knex, context, options)
           .where('cl.contract_line_id', id)
@@ -774,6 +797,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     context: ServiceContext
   ): Promise<IContractLineFixedConfig | null> {
     const { knex } = await this.getKnex();
+    await this.assertNotContractTemplateLine(planId, context, knex);
     const model = new ContractLineFixedConfig(knex, context.tenant);
     return model.getByPlanId(planId);
   }
@@ -2700,8 +2724,131 @@ export class ContractLineService extends BaseService<IContractLine> {
   }
 
   // ============================================================================
+  // CONTRACT TEMPLATE AND TEMPLATE LINE OPERATIONS (CANONICAL)
+  // ============================================================================
+
+  async listContractTemplates(
+    query: Partial<ContractTemplateListQuery>,
+    context: ServiceContext,
+  ): Promise<ListResult<ContractTemplateRecord>> {
+    const { knex } = await this.getKnex();
+    return fetchContractTemplates(knex, context.tenant, {
+      page: query.page,
+      limit: query.limit,
+      status: query.status,
+      search: query.search,
+    });
+  }
+
+  async getContractTemplate(
+    templateId: string,
+    context: ServiceContext,
+  ): Promise<ContractTemplateWithLines> {
+    const { knex } = await this.getKnex();
+    const template = await fetchContractTemplateById(knex, context.tenant, templateId);
+    if (!template) {
+      throw new NotFoundError('Contract template not found');
+    }
+    return template;
+  }
+
+  async getContractTemplateLine(
+    templateId: string,
+    templateLineId: string,
+    context: ServiceContext,
+  ): Promise<CanonicalContractTemplateLine> {
+    const { knex } = await this.getKnex();
+    const template = await tenantDb(knex, context.tenant)
+      .table('contract_templates')
+      .where('template_id', templateId)
+      .first('template_id');
+    if (!template) {
+      throw new NotFoundError('Contract template not found');
+    }
+    const line = await fetchContractTemplateLineById(knex, context.tenant, templateId, templateLineId);
+    if (!line) {
+      throw new NotFoundError('Contract template line not found');
+    }
+    return line;
+  }
+
+  async updateContractTemplateLine(
+    templateId: string,
+    templateLineId: string,
+    data: UpdateContractTemplateLineData,
+    context: ServiceContext,
+  ): Promise<CanonicalContractTemplateLine> {
+    const { knex } = await this.getKnex();
+    return withTransaction(knex, async (trx) => {
+      const template = await tenantDb(trx, context.tenant)
+        .table('contract_templates')
+        .where('template_id', templateId)
+        .first('template_id');
+      if (!template) {
+        throw new NotFoundError('Contract template not found');
+      }
+
+      try {
+        const result = await updateContractTemplateLineInTransaction(
+          trx,
+          context.tenant,
+          templateId,
+          templateLineId,
+          data,
+        );
+        return result.line;
+      } catch (error) {
+        if (error instanceof ContractTemplateLineNotFoundError) {
+          throw new NotFoundError('Contract template line not found');
+        }
+        if (error instanceof ContractTemplateLineValidationError || isContractLineTimingNotAllowedError(error)) {
+          throw new ValidationError(error instanceof Error ? error.message : 'Invalid contract template line update');
+        }
+        throw error;
+      }
+    });
+  }
+
+  // ============================================================================
   // PRIVATE HELPER METHODS
   // ============================================================================
+
+  private applyExcludeTemplateShadowLines(
+    query: Knex.QueryBuilder,
+    knex: Knex,
+    context: ServiceContext,
+    tableAlias?: string,
+  ): Knex.QueryBuilder {
+    const scopedDb = tenantDb(knex, context.tenant);
+    const idColumn = tableAlias ? `${tableAlias}.contract_line_id` : 'contract_lines.contract_line_id';
+    const templateLineProbe = scopedDb
+      .table('contract_template_lines as ctl_shadow')
+      .whereRaw('?? = ??', ['ctl_shadow.template_line_id', idColumn])
+      .select(1);
+    return query.whereNotExists(templateLineProbe);
+  }
+
+  private async assertNotContractTemplateLine(
+    planId: string,
+    context: ServiceContext,
+    knexOrTrx?: Knex | Knex.Transaction,
+  ): Promise<void> {
+    const knex = knexOrTrx ?? (await this.getKnex()).knex;
+    const templateLine = await tenantDb(knex, context.tenant)
+      .table('contract_template_lines')
+      .where('template_line_id', planId)
+      .first('template_id', 'template_line_id');
+    if (templateLine) {
+      throw new ConflictError(
+        `Contract line ${planId} is a contract template line and cannot be accessed or updated through /api/v1/contract-lines. Use /api/v1/contract-templates/${templateLine.template_id}/lines/${templateLine.template_line_id} instead.`,
+        {
+          code: 'CONTRACT_TEMPLATE_LINE_USE_TEMPLATE_ENDPOINT',
+          template_id: templateLine.template_id,
+          template_line_id: templateLine.template_line_id,
+        },
+      );
+    }
+  }
 
   private buildContractLineQuery(
     knex: Knex,
@@ -2866,6 +3013,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     trx?: Knex.Transaction
   ): Promise<IContractLine> {
     const { knex } = trx ? { knex: trx } : await this.getKnex();
+    await this.assertNotContractTemplateLine(planId, context, knex);
     
     const plan = await tenantDb(knex, context.tenant).table('contract_lines')
       .where('contract_line_id', planId)

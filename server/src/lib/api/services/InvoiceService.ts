@@ -10,6 +10,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb } from '@alga-psa/db';
 import { withTransaction, listInvoiceAuditHistory, writeAccountingAudit, type InvoiceHistoryEntry } from '@alga-psa/db';
 import { formatLocationAddress } from '@alga-psa/core';
+import { DEFAULT_UNIT_CODE, resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import { createTenantKnex } from '../../db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '../../auth/rbac';
@@ -2734,11 +2735,20 @@ export class InvoiceService extends BaseService<IInvoice> {
   async generatePreview(data: InvoicePreviewRequest, context: ServiceContext): Promise<PreviewInvoiceResponse> {
     await this.validatePermissions(context, 'invoice', 'preview');
 
-    return previewInvoiceForSelectionInput(
+    const result = await previewInvoiceForSelectionInput(
       this.requireRecurringSelectorInput(data, 'preview'),
       // REST preview shape is a public contract; keep per-service rows.
       { consolidateFixedBundles: false },
     );
+    if (
+      result
+      && result.success === false
+      && typeof result.error === 'string'
+      && result.error.startsWith('Permission denied:')
+    ) {
+      throw new ForbiddenError(result.error);
+    }
+    return result;
   }
 
   // ============================================================================
@@ -3121,16 +3131,52 @@ export class InvoiceService extends BaseService<IInvoice> {
       ? await getClientDefaultBillingProfileId(trx, context.tenant, invoice.client_id)
       : null;
 
+    const serviceIds = Array.from(
+      new Set(
+        lineItems
+          .map((item) => (typeof item?.service_id === 'string' ? item.service_id.trim() : ''))
+          .filter((id): id is string => id.length > 0),
+      ),
+    );
+    const serviceUnitsById = new Map<string, { unit_code?: string | null; unit_of_measure?: string | null }>();
+    if (serviceIds.length > 0) {
+      const services = await tenantDb(trx, context.tenant)
+        .table('service_catalog')
+        .whereIn('service_id', serviceIds)
+        .select('service_id', 'unit_code', 'unit_of_measure');
+      for (const service of services) {
+        serviceUnitsById.set(String(service.service_id), service);
+      }
+    }
+
     const lineItemsData = lineItems.map((item) => {
       const quantity = item.quantity ?? 1;
       const unitPrice = item.unit_price ?? 0;
       const totalPrice = item.total_price ?? Number(unitPrice) * Number(quantity);
+      const callerUnit =
+        item.unit_code || (typeof item.unit_label === 'string' && item.unit_label.trim())
+          ? { code: item.unit_code ?? null, label: item.unit_label ?? null }
+          : null;
+      const catalogService = typeof item.service_id === 'string'
+        ? serviceUnitsById.get(item.service_id.trim())
+        : undefined;
+      const catalogUnit =
+        catalogService && (catalogService.unit_code || catalogService.unit_of_measure?.trim())
+          ? { code: catalogService.unit_code ?? null, label: catalogService.unit_of_measure ?? null }
+          : null;
+      const resolvedUnit = resolveUnitOfMeasure({
+        catalog: callerUnit,
+        config: catalogUnit,
+        fallback: DEFAULT_UNIT_CODE,
+      });
       return {
         item_id: uuidv4(),
         invoice_id: invoiceId,
         service_id: item.service_id,
         description: item.description,
         quantity,
+        unit_code: resolvedUnit.code,
+        unit_label: resolvedUnit.label,
         unit_price: item.unit_price,
         total_price: totalPrice,
         tax_amount: item.tax_amount ?? 0,

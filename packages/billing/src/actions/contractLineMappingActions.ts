@@ -572,6 +572,7 @@ export const getDetailedContractLines = withAuth(async (user, { tenant }, contra
             'lines.template_line_id as contract_line_id',
             'lines.display_order',
             'lines.custom_rate',
+            'lines.billing_timing',
             'lines.cadence_owner',
             'lines.invoice_line_description',
             'lines.created_at',
@@ -584,6 +585,8 @@ export const getDetailedContractLines = withAuth(async (user, { tenant }, contra
             'lines.minimum_billable_time',
             'lines.round_up_to_nearest',
             'tfc.base_rate as default_rate',
+            'tfc.enable_proration as template_enable_proration',
+            'tfc.billing_cycle_alignment as template_billing_cycle_alignment',
             trx.raw('NULL::uuid as location_id'),
             // LEVERAGE: pattern detailed-template-line-select — same template-line projection as ContractLineMapping.getDetailedContractLines; the two selects must be kept in step by hand
             trx.raw('NULL::uuid as billing_profile_id'),
@@ -600,6 +603,11 @@ export const getDetailedContractLines = withAuth(async (user, { tenant }, contra
         );
         return rows.map((row) => ({
           ...normalizeDetailedContractLine(row),
+          enable_proration: Boolean(row.template_enable_proration ?? false),
+          billing_cycle_alignment: resolveBillingCycleAlignmentForCompatibility({
+            billingCycleAlignment: row.template_billing_cycle_alignment as 'start' | 'end' | 'prorated' | null | undefined,
+            enableProration: row.template_enable_proration as boolean | null | undefined,
+          }),
           display_kind: templateDisplayKinds.get(String(row.contract_line_id)) ?? row.contract_line_type,
         }));
       }
