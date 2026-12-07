@@ -382,7 +382,8 @@
       "answerCount_other": "{{count}} answers",
       "answerCount_few": "{{count}} answers",
       "answerCount_many": "{{count}} answers"
-    }
+    },
+    "loadFailed": "Failed to load survey data."
   },
   "analytics": {
     "filters": {

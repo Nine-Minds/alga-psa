@@ -382,7 +382,8 @@
       "answerCount_other": "{{count}} Antworten",
       "answerCount_few": "{{count}} Antworten",
       "answerCount_many": "{{count}} Antworten"
-    }
+    },
+    "loadFailed": "Umfragedaten konnten nicht geladen werden."
   },
   "analytics": {
     "filters": {

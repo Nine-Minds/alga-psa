@@ -27,22 +27,22 @@
         "placeholder": "[Miejsce na wykres wydajności zespołu]"
       }
     },
-    "description": "Gotowe raporty operacyjne dla bieżącego obszaru roboczego. Więcej możliwości dostosowania zostanie dodanych do tego katalogu później.",
+    "description": "Wszystkie raporty obszaru roboczego w jednym miejscu. Każdy ma własny link do zapisania lub udostępnienia.",
     "categories": {
       "helpdesk": "Centrum wsparcia",
       "operations": "Operacje",
       "billing": "Rozliczenia",
-      "inventory": "Zapasy"
-    },
-    "badges": {
-      "planned": "Planowane"
+      "inventory": "Zapasy",
+      "service": "Poziomy usług",
+      "sales": "Sprzedaż"
     },
     "actions": {
       "viewReport": "Zobacz raport",
       "openInBilling": "Otwórz w rozliczeniach",
       "openReport": "Otwórz raport",
-      "requiresTier": "Wymaga {{tier}}",
-      "comingSoon": "Wkrótce"
+      "popOut": "Otwórz w nowym oknie",
+      "refresh": "Odśwież",
+      "openOwningScreen": "Otwórz na własnym ekranie"
     },
     "errors": {
       "loadReport": "Nie udało się załadować raportu."
@@ -55,7 +55,8 @@
       "noEmailChannels": "Nie skonfigurowano kanalow e-mail.",
       "noCapacity": "nd. — nie ustawiono wydajności",
       "noEstimate": "nd. — nie ustawiono szacunku",
-      "noOverruns": "Żadne zadanie nie przekroczyło szacunku."
+      "noOverruns": "Żadne zadanie nie przekroczyło szacunku.",
+      "noReportsForRole": "Twoja rola nie obejmuje dostępu do żadnych raportów. Poproś administratora, jeśli potrzebujesz raportu."
     },
     "fallbackTitle": "Raport",
     "dateRange": {
@@ -64,7 +65,11 @@
       "customRange": "{{start}} do {{end}}",
       "customFrom": "Od",
       "customTo": "Do",
-      "agingSnapshotNote": "Liczby i grupy wiekowe pokazują zgłoszenia otwarte w tej chwili. Zakres dat filtruje tylko listę najstarszych otwartych zgłoszeń."
+      "agingSnapshotNote": "Liczby i grupy wiekowe pokazują zgłoszenia otwarte w tej chwili. Zakres dat filtruje tylko listę najstarszych otwartych zgłoszeń.",
+      "selectRange": "Wybierz zakres dat",
+      "month": "Miesiąc",
+      "contractBook": "Aktualny portfel umów, przychód od początku roku",
+      "pipelineSnapshot": "Otwarty lej teraz, wygrane w tym kwartale, zamknięcia w ciągu najbliższych 30 dni"
     },
     "units": {
       "daysWithCount": "{{count}} dni"
@@ -110,7 +115,11 @@
       "estimatedHours": "Godziny szacowane",
       "actualHours": "Godziny rzeczywiste",
       "projectsOverEstimate": "Powyżej szacunku",
-      "projectsOverBudget": "Powyżej budżetu"
+      "projectsOverBudget": "Powyżej budżetu",
+      "slaOverallRate": "Zgodność ogólna %",
+      "slaResponseRate": "Zgodność czasu reakcji %",
+      "slaResolutionRate": "Zgodność czasu rozwiązania %",
+      "slaTrackedTickets": "Śledzone zgłoszenia"
     },
     "sections": {
       "openByStatus": "Otwarte według statusu",
@@ -132,7 +141,15 @@
       "utilizationByUser": "Wykorzystanie według użytkownika",
       "hoursByProject": "Godziny według projektu",
       "hoursByPhase": "Godziny według fazy",
-      "largestTaskOverruns": "Największe przekroczenia zadań"
+      "largestTaskOverruns": "Największe przekroczenia zadań",
+      "projects": "Projekty",
+      "hourBlockUsage": "Zużycie bloków godzin",
+      "profitabilityByClient": "Rentowność według klienta",
+      "profitabilityByAgreement": "Rentowność według umowy",
+      "slaBreachByPriority": "Wskaźnik naruszeń według priorytetu",
+      "slaTrend": "Trend zgodności",
+      "slaTicketsAtRisk": "Zgłoszenia zagrożone",
+      "slaRecentBreaches": "Ostatnie naruszenia"
     },
     "reportCatalog": {
       "ticketWorkload": {
@@ -161,7 +178,7 @@
       },
       "contractReports": {
         "title": "Raporty kontraktów",
-        "description": "Przychody z kontraktów, odnowienia, wykorzystanie puli godzin i rentowność."
+        "description": "Przychody z umów, zbliżające się odnowienia, wykorzystanie pakietów i zużycie bloków godzin."
       },
       "inventoryMargin": {
         "title": "Raport marży",
@@ -182,6 +199,30 @@
       "projectHours": {
         "title": "Godziny projektu a szacunki",
         "description": "Zarejestrowane godziny w stosunku do szacunków zadań i budżetów projektów, wraz z fazami, które się przeciągają."
+      },
+      "sla": {
+        "title": "Realizacja SLA",
+        "description": "Wskaźnik zgodności, naruszenia według priorytetu, techników i klientów oraz zgłoszenia obecnie zagrożone."
+      },
+      "csatDashboard": {
+        "title": "Pulpit CSAT",
+        "description": "Wskaźnik odpowiedzi w ankietach, rozkład satysfakcji i problemy najczęściej zgłaszane przez klientów."
+      },
+      "csatAnalytics": {
+        "title": "Analityka CSAT",
+        "description": "Trend odpowiedzi, rozkład ocen i pełny dziennik odpowiedzi z filtrami."
+      },
+      "profitability": {
+        "title": "Rentowność",
+        "description": "Przychody, koszty i marża według klienta, umowy i zgłoszenia."
+      },
+      "spendByBillingProfile": {
+        "title": "Wydatki według profilu rozliczeniowego",
+        "description": "Ile obciążono każdy profil rozliczeniowy oraz pozycje składające się na sumę."
+      },
+      "opportunityPipeline": {
+        "title": "Lejek szans sprzedaży",
+        "description": "Ważony lejek i prognoza według etapu i waluty, wraz z transakcjami składającymi się na każdą sumę."
       }
     },
     "table": {
@@ -215,7 +256,42 @@
       "actualHours": "Rzeczywiste",
       "variance": "Odchylenie",
       "estimateUsed": "Wykorzystany szacunek",
-      "tasksClosedOfTotal": "{{closed}}/{{total}} zadań ukończonych"
+      "tasksClosedOfTotal": "{{closed}}/{{total}} zadań ukończonych",
+      "label": "Etykieta",
+      "count": "Liczba",
+      "metric": "Wskaźnik",
+      "value": "Wartość",
+      "hours": "Godziny",
+      "title": "Tytuł",
+      "scope": "Zakres",
+      "total": "Suma",
+      "date": "Data",
+      "provider": "Dostawca",
+      "failed": "Nieudane",
+      "lastSync": "Ostatnia synchronizacja",
+      "ticketsCreated": "Utworzone zgłoszenia",
+      "openTasks": "Otwarte zadania",
+      "closedTasks": "Zamknięte zadania",
+      "contract": "Umowa",
+      "currency": "Waluta",
+      "monthlyRecurring": "Miesięcznie cyklicznie",
+      "billedYtd": "Zafakturowane od początku roku",
+      "endDate": "Data zakończenia",
+      "daysUntil": "Dni do",
+      "monthlyValue": "Wartość miesięczna",
+      "usedHours": "Wykorzystane godziny",
+      "remainingHours": "Pozostałe godziny",
+      "overageHours": "Godziny ponad limit",
+      "revenue": "Przychód",
+      "laborCost": "Koszt pracy",
+      "materialCost": "Koszt materiałów",
+      "margin": "Marża",
+      "marginPercent": "Marża %",
+      "breached": "Naruszone",
+      "breachRate": "Wskaźnik naruszeń %",
+      "complianceRate": "Zgodność %",
+      "dueAt": "Termin",
+      "breachedAt": "Naruszono"
     },
     "statusValues": {
       "connected": "Polaczony",
@@ -227,6 +303,22 @@
       "failed": "Niepowodzenie",
       "partial": "Czesciowo",
       "processing": "Przetwarzanie"
+    },
+    "search": {
+      "placeholder": "Szukaj raportów",
+      "noMatches": "Żaden raport nie odpowiada temu wyszukiwaniu."
+    },
+    "loading": {
+      "slaDashboard": "Ładowanie pulpitu SLA…"
+    },
+    "rosterScope": {
+      "self": "Pokazywana jest tylko Twoja praca. Widok godzin innych osób wymaga uprawnienia do zatwierdzania arkuszy czasu pracy.",
+      "managed": "Pokazywana jest Twoja praca oraz praca osób, którymi zarządzasz, a nie wszystkich."
+    },
+    "spendByBillingProfile": {
+      "client": "Klient",
+      "pickClient": "Wybierz klienta",
+      "chooseClientHint": "Wybierz klienta, aby porównać wydatki w jego profilach rozliczeniowych. Tylko klienci rozliczani w więcej niż jednym profilu mają co porównywać."
     }
   },
   "contractReports": {
@@ -499,7 +591,8 @@
     "csv": {
       "client": "Klient",
       "currency": "Waluta"
-    }
+    },
+    "month": "Miesiąc"
   },
   "errors": {
     "report": {
@@ -521,6 +614,12 @@
         "backwards": "Data końcowa jest wcześniejsza niż data początkowa.",
         "tooLong": "Niestandardowy zakres dat może obejmować maksymalnie {{maxDays}} dni.",
         "startsInFuture": "Niestandardowy zakres dat zaczyna się po dzisiejszym dniu, więc nie ma jeszcze danych do raportu."
+      },
+      "access": {
+        "internalOnly": "Ten raport jest dostępny tylko dla użytkowników wewnętrznych.",
+        "productUnavailable": "Ten raport nie jest dostępny w tej przestrzeni roboczej.",
+        "planRequired": "Ten raport nie jest objęty Twoim obecnym planem.",
+        "notPermitted": "Nie masz uprawnień do wyświetlenia tego raportu."
       }
     }
   }

@@ -744,7 +744,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['server/src/app/msp/settings/extensions/[id]/settings/page.tsx', 1],
   ['server/src/app/msp/settings/extensions/page.tsx', 1],
   ['server/src/app/msp/settings/notifications/page.tsx', 1],
-  ['server/src/app/msp/settings/sla/page.tsx', 2],
+  ['server/src/app/msp/settings/sla/page.tsx', 1],
   ['server/src/app/msp/test/collab/CollabTestPageClient.tsx', 1],
   ['server/src/app/msp/test/collab/page.tsx', 1],
   ['server/src/app/msp/test/onboarding/page.tsx', 2],

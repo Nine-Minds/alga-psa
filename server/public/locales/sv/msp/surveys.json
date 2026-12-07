@@ -382,7 +382,8 @@
       "answerCount_other": "{{count}} svar",
       "answerCount_few": "{{count}} svar",
       "answerCount_many": "{{count}} svar"
-    }
+    },
+    "loadFailed": "Kunde inte läsa in enkätdata."
   },
   "analytics": {
     "filters": {

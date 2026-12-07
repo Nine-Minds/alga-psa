@@ -58,6 +58,7 @@ COPY packages/opportunities/package.json ./packages/opportunities/
 COPY packages/predicates/package.json ./packages/predicates/
 COPY packages/projects/package.json ./packages/projects/
 COPY packages/reference-data/package.json ./packages/reference-data/
+COPY packages/reporting/package.json ./packages/reporting/
 COPY packages/scheduling/package.json ./packages/scheduling/
 COPY packages/search/package.json ./packages/search/
 COPY packages/sla/package.json ./packages/sla/

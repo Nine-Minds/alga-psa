@@ -382,7 +382,8 @@
       "answerCount_other": "{{count}} respuestas",
       "answerCount_few": "{{count}} respuestas",
       "answerCount_many": "{{count}} respuestas"
-    }
+    },
+    "loadFailed": "No se pudieron cargar los datos de la encuesta."
   },
   "analytics": {
     "filters": {

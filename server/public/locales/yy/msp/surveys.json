@@ -382,7 +382,8 @@
       "answerCount_other": "〖{{count}} ȧƞşẇḗřş ·······〗",
       "answerCount_few": "〖{{count}} ȧƞşẇḗřş ·······〗",
       "answerCount_many": "〖{{count}} ȧƞşẇḗřş ·······〗"
-    }
+    },
+    "loadFailed": "〖Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ şŭřṽḗẏ ḓȧŧȧ. ···········〗"
   },
   "analytics": {
     "filters": {

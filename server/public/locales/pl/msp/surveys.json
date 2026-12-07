@@ -382,7 +382,8 @@
       "answerCount_other": "{{count}} odpowiedzi",
       "answerCount_few": "{{count}} odpowiedzi",
       "answerCount_many": "{{count}} odpowiedzi"
-    }
+    },
+    "loadFailed": "Nie udało się wczytać danych ankiety."
   },
   "analytics": {
     "filters": {

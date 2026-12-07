@@ -382,7 +382,8 @@
       "answerCount_other": "{{count}} respostas",
       "answerCount_few": "{{count}} respostas",
       "answerCount_many": "{{count}} respostas"
-    }
+    },
+    "loadFailed": "Não foi possível carregar os dados do inquérito."
   },
   "analytics": {
     "filters": {

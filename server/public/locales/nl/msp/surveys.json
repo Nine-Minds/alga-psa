@@ -382,7 +382,8 @@
       "answerCount_other": "{{count}} antwoorden",
       "answerCount_few": "{{count}} antwoorden",
       "answerCount_many": "{{count}} antwoorden"
-    }
+    },
+    "loadFailed": "Kan enquêtegegevens niet laden."
   },
   "analytics": {
     "filters": {
