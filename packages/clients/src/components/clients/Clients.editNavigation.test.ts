@@ -1,11 +1,14 @@
+// @vitest-environment node
+
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { getClientEditHref } from '../../lib/clientRoutes';
 
-const clientsSource = readFileSync(new URL('./Clients.tsx', import.meta.url), 'utf8');
-const gridCardSource = readFileSync(new URL('./ClientGridCard.tsx', import.meta.url), 'utf8');
-const listSource = readFileSync(new URL('./ClientsList.tsx', import.meta.url), 'utf8');
+const clientsSource = readFileSync(resolve(__dirname, 'Clients.tsx'), 'utf8');
+const gridCardSource = readFileSync(resolve(__dirname, 'ClientGridCard.tsx'), 'utf8');
+const listSource = readFileSync(resolve(__dirname, 'ClientsList.tsx'), 'utf8');
 
 describe('getClientEditHref', () => {
   it('deep-links to the editable Details focus view for a client UUID', () => {
