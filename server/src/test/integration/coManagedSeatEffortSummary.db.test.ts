@@ -138,7 +138,9 @@ describeDb('seat effort summary is projected to the viewer on the server (T037)'
     process.env.FORCE_CAPABILITIES = 'co-managed-seat:off';
     clearCapabilityCache();
     try {
-      // Kill switch closed: the tenant still participates (history survives), but nothing user-visible is projected to anyone.
+      // Kill switch closed: the arrangement and the entries survive, but nothing is projected to anyone.
+      // (A tenant that participates while the gate no longer admits it is covered, statement-free, in
+      // shared/lib/humanWork/__tests__/seatEffortSummary.test.ts.)
       expect(await load(w, w.msp)).toBeNull();
       expect(await load(w, w.techA)).toBeNull();
     } finally { delete process.env.FORCE_CAPABILITIES; clearCapabilityCache(); }
