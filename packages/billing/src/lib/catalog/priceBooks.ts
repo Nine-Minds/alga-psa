@@ -663,6 +663,36 @@ export async function loadCatalogAsOf(
       { column: 'sp.effective_date', order: 'desc' },
       { column: 'sp.display_order' },
     ]);
+  // A same-day ordinary edit of a published book row merges into the unique
+  // (service, currency, date) row and clears its price_book_id, because the key
+  // leaves room for one row. A subsequent same-day retirement marks that same
+  // row is_retired = true with price_book_id = null. Load the audit trail
+  // before filtering retired rows so this book's snapshot still recovers the
+  // original rate it published for download and reactivation.
+  const detachedSnapshot = new Map<string, { rate: number; effectiveDate: string | null }>();
+  if (priceBookId) {
+    if ((trx as { isTransaction?: boolean }).isTransaction) {
+      await (trx as Knex.Transaction).raw("SELECT set_config('app.current_tenant', ?, true)", [tenant]);
+    }
+    const detachAudits = await db.table('audit_logs')
+      .where({ operation: 'service_price.price_book_row_detached' })
+      .whereRaw("details ->> 'price_book_id' = ?", [priceBookId])
+      .orderBy('timestamp', 'asc')
+      .select('changed_data', 'details');
+    for (const entry of detachAudits as Array<{ changed_data: unknown; details: unknown }>) {
+      const details = typeof entry.details === 'string' ? JSON.parse(entry.details) : entry.details as Record<string, any>;
+      const changed = typeof entry.changed_data === 'string' ? JSON.parse(entry.changed_data) : entry.changed_data as Record<string, any>;
+      const old = Number(changed?.rate?.old);
+      if (!details?.service_id || !details?.currency_code || !Number.isFinite(old)) continue;
+      const key = `${details.service_id}|${details.currency_code}`;
+      // The first detach captures the book's original published rate; multiple
+      // same-day ordinary edits must never overwrite it.
+      if (!detachedSnapshot.has(key)) {
+        const effectiveDate = typeof details.effective_date === 'string' ? details.effective_date.slice(0, 10) : null;
+        detachedSnapshot.set(key, { rate: old, effectiveDate });
+      }
+    }
+  }
   const seen = new Set<string>();
   // Billing treats an untagged `default_rate` as the tenant currency only
   // until an effective price row declares a different primary currency. Track
@@ -678,51 +708,27 @@ export async function loadCatalogAsOf(
     if (Number(row.display_order ?? 0) === 0 && row.currency_code !== legacyCurrency) {
       hasForeignPrimaryCurrency.add(String(row.service_id));
     }
+    const detached = priceBookId && !row.price_book_id ? detachedSnapshot.get(key) : undefined;
+    const detachedMatchesRow = Boolean(
+      detached && (!detached.effectiveDate || dateOf(row.effective_date) === detached.effectiveDate),
+    );
     // A same-day catalog retirement cannot coexist with the published row at
-    // the unique item/currency/date key. The row remains book-owned and its
-    // original amount is still the price book's historical snapshot.
-    if (row.is_retired && (!priceBookId || row.price_book_id !== priceBookId)) continue;
+    // the unique item/currency/date key. Keep the row for this book's snapshot
+    // whether it stayed book-owned or was detached by a same-day ordinary edit
+    // before being retired on that same day.
+    if (row.is_retired && (!priceBookId || (row.price_book_id !== priceBookId && !detachedMatchesRow))) continue;
+    const fromThisPriceBook = Boolean(priceBookId) && (row.price_book_id === priceBookId || detachedMatchesRow);
     result.push({
       serviceId: String(row.service_id),
       itemKind: row.item_kind,
       name: row.service_name,
       sku: row.sku ?? null,
       currency: row.currency_code,
-      rateMinor: Number(row.rate),
-      priceBookId: row.price_book_id ?? null,
-      fromThisPriceBook: Boolean(priceBookId) && row.price_book_id === priceBookId,
-      provenance: Boolean(priceBookId) && row.price_book_id === priceBookId ? 'this price book' : 'carried forward',
+      rateMinor: detachedMatchesRow ? detached!.rate : Number(row.rate),
+      priceBookId: fromThisPriceBook ? priceBookId : (row.price_book_id ?? null),
+      fromThisPriceBook,
+      provenance: fromThisPriceBook ? 'this price book' : 'carried forward',
     });
-  }
-  // A same-day ordinary edit of a published book row merges into the unique
-  // (service, currency, date) row and clears its price_book_id, because the key
-  // leaves room for one row. The audit trail still holds the book's original
-  // amount. When a caller asks for that book's snapshot, restore the amount the
-  // book published rather than the later ordinary edit.
-  if (priceBookId) {
-    if ((trx as { isTransaction?: boolean }).isTransaction) {
-      await (trx as Knex.Transaction).raw("SELECT set_config('app.current_tenant', ?, true)", [tenant]);
-    }
-    const detachAudits = await db.table('audit_logs')
-      .where({ operation: 'service_price.price_book_row_detached' })
-      .whereRaw("details ->> 'price_book_id' = ?", [priceBookId])
-      .select('changed_data', 'details');
-    const detachedSnapshot = new Map<string, number>();
-    for (const entry of detachAudits as Array<{ changed_data: unknown; details: unknown }>) {
-      const details = typeof entry.details === 'string' ? JSON.parse(entry.details) : entry.details as Record<string, any>;
-      const changed = typeof entry.changed_data === 'string' ? JSON.parse(entry.changed_data) : entry.changed_data as Record<string, any>;
-      const old = Number(changed?.rate?.old);
-      if (!details?.service_id || !details?.currency_code || !Number.isFinite(old)) continue;
-      detachedSnapshot.set(`${details.service_id}|${details.currency_code}`, old);
-    }
-    for (const row of result) {
-      const original = detachedSnapshot.get(`${row.serviceId}|${row.currency}`);
-      if (original === undefined) continue;
-      row.rateMinor = original;
-      row.priceBookId = priceBookId;
-      row.fromThisPriceBook = true;
-      row.provenance = 'this price book';
-    }
   }
 
   // A legacy default_rate is billing-eligible only in the configured tenant

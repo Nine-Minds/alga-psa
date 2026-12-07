@@ -1916,7 +1916,9 @@
           "client": "Cliente",
           "contract": "Contratto",
           "line": "Riga",
-          "rate": "Tariffa"
+          "rate": "Tariffa",
+          "basis": "Base tariffaria",
+          "period": "Periodo di servizio"
         },
         "custom": "Mantieni prezzo personalizzato",
         "excluded": "Escluso",
@@ -1959,7 +1961,8 @@
           "kind": "Tipo",
           "new": "Nuovo prezzo",
           "outcome": "Esito",
-          "row": "Riga"
+          "row": "Riga",
+          "itemAction": "Azione articolo"
         },
         "noWrites": "Questa è un'anteprima. Nel catalogo non è stato ancora scritto nulla."
       },
@@ -1971,7 +1974,8 @@
         "failed": "Non riuscito",
         "pending": "In sospeso",
         "unchanged": "Invariato",
-        "updated": "Aggiornato"
+        "updated": "Aggiornato",
+        "notPublished": "Stato dell’importazione: {{jobState}}; stato del listino: {{bookStatus}}. Riapri questa attività o riprova dopo aver risolto il problema segnalato."
       },
       "targets": {
         "category": "Categoria",
@@ -1999,7 +2003,20 @@
       },
       "recovery": {
         "checkStatus": "Controlla lo stato dell’importazione salvata"
-      }
+      },
+      "basis": {
+        "catalog": "Catalogo",
+        "custom": "Personalizzato",
+        "override": "Tariffa del contratto",
+        "schedule": "Pianificazione prezzi",
+        "unreviewed": "Non rivisto",
+        "excluded": "Escluso"
+      },
+      "itemAction": {
+        "create": "Crea articolo",
+        "match": "Abbina esistente"
+      },
+      "resume": "Esamina e riprendi l’importazione salvata"
     },
     "reactivate": {
       "confirm": "Crea listino",
@@ -2015,7 +2032,8 @@
         "period": "Periodo di servizio",
         "currency": "Valuta",
         "rate": "Attuale → ripristinato",
-        "rateDetails": "Tariffe orarie e a consumo"
+        "rateDetails": "Tariffe orarie e a consumo",
+        "basis": "Base tariffaria"
       },
       "monthlyImpact": "Impatto mensile ({{currency}}): {{amount}}",
       "previewPending": "Aggiornamento dell'anteprima dell'impatto…",
@@ -2031,6 +2049,22 @@
         "catalog": "tariffa di catalogo",
         "contractOverride": "tariffa fissata dal contratto",
         "usageTiers": "fasce di consumo configurate"
+      },
+      "dateConflict": "Un altro listino o un prezzo di catalogo occupa già questa data di validità. Scegli una data diversa.",
+      "items": {
+        "title": "Tariffe ripristinate per articolo e valuta",
+        "item": "Articolo",
+        "kind": "Tipo",
+        "currency": "Valuta",
+        "current": "Attuale",
+        "restored": "Ripristinato",
+        "empty": "Questo listino non ripristina alcuna tariffa."
+      },
+      "sections": {
+        "willChange": "Cambierà",
+        "custom": "Mantieni prezzo personalizzato",
+        "unreviewed": "Non ancora rivisto",
+        "excluded": "Escluso"
       }
     },
     "status": {

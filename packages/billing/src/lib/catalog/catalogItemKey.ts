@@ -51,7 +51,7 @@ export type CatalogItemMatchKey = 'item_ref' | 'product_sku' | 'service_sku' | '
 
 export type CatalogItemResolution =
   | { outcome: 'matched'; item: CatalogItem; by: CatalogItemMatchKey; warnings: string[] }
-  | { outcome: 'create'; kind: CatalogItemKind; createKey: string; warnings: string[] }
+  | { outcome: 'create'; kind: CatalogItemKind; createKey: string; createKeys: string[]; warnings: string[] }
   | { outcome: 'unmatched'; reason: string }
   | { outcome: 'ambiguous'; by: CatalogItemMatchKey; candidates: CatalogItem[] }
   | { outcome: 'conflict'; keys: CatalogItemMatchKey[]; items: CatalogItem[]; reason: string };
@@ -117,6 +117,25 @@ function createKeyFor(kind: CatalogItemKind, sku: string | null, name: string | 
   return sku ? `${kind}:sku:${sku}` : `${kind}:name:${name ?? ''}`;
 }
 
+/**
+ * Every creation identity key that could collide during Apply.
+ * Services are matched by `service_sku` before `service_name` inside
+ * `ServiceMigrationApplier`, so two new-service proposals sharing either a
+ * normalised name or a normalised SKU would collide on Apply.
+ */
+function createKeysFor(kind: CatalogItemKind, sku: string | null, name: string | null): string[] {
+  const primary = createKeyFor(kind, sku, name);
+  if (kind === 'service') {
+    const keys = [primary];
+    if (sku) {
+      const skuKey = `service:sku:${sku}`;
+      if (!keys.includes(skuKey)) keys.push(skuKey);
+    }
+    return keys;
+  }
+  return [primary];
+}
+
 export function resolveCatalogItemKey(
   row: CatalogItemKeyRow,
   index: CatalogIndex,
@@ -145,7 +164,7 @@ export function resolveCatalogItemKey(
       if (!options.allowCreate) {
         return { outcome: 'unmatched', reason: `No product has SKU ${sku}.` };
       }
-      return { outcome: 'create', kind: 'product', createKey: createKeyFor('product', sku, name), warnings };
+      return { outcome: 'create', kind: 'product', createKey: createKeyFor('product', sku, name), createKeys: createKeysFor('product', sku, name), warnings };
     }
 
     if (declaredKind === 'product') {
@@ -153,7 +172,7 @@ export function resolveCatalogItemKey(
       if (!options.allowCreate || !name) {
         return { outcome: 'unmatched', reason: 'A product row needs a SKU to match an existing product.' };
       }
-      return { outcome: 'create', kind: 'product', createKey: createKeyFor('product', null, name), warnings };
+      return { outcome: 'create', kind: 'product', createKey: createKeyFor('product', null, name), createKeys: createKeysFor('product', null, name), warnings };
     }
 
     // A unique SKU and a unique name are both strong keys. If they identify
@@ -175,7 +194,7 @@ export function resolveCatalogItemKey(
     if (!options.allowCreate || !name) {
       return { outcome: 'unmatched', reason: name ? 'No service matches this name.' : 'No service matches this SKU.' };
     }
-    return { outcome: 'create', kind: 'service', createKey: createKeyFor('service', sku, name), warnings };
+    return { outcome: 'create', kind: 'service', createKey: createKeyFor('service', sku, name), createKeys: createKeysFor('service', sku, name), warnings };
   };
 
   if (!itemRef) return byOtherKeys();
@@ -235,12 +254,25 @@ export function describeCatalogCandidate(item: CatalogItem): string {
 }
 
 /**
- * The key under which two rows are "the same price": the matched item (or the
- * item they would both create) and the currency. A second row with the same key
+ * Every key under which two rows are "the same price" (or would create
+ * colliding items): the matched item + currency, or every creation identity key
+ * (name and SKU for services) + currency. Any shared key across competing rows
  * is a `CATALOG_PRICE_DUPLICATE_ROW`.
  */
+export function catalogPriceRowKeys(resolution: CatalogItemResolution, currency: string): string[] {
+  if (resolution.outcome === 'matched') return [`item:${resolution.item.serviceId}|${currency}`];
+  if (resolution.outcome === 'create') {
+    const keys = resolution.createKeys?.length ? resolution.createKeys : [resolution.createKey];
+    return keys.map((key) => `new:${key}|${currency}`);
+  }
+  return [];
+}
+
+/**
+ * The primary key under which two rows are "the same price": the matched item
+ * (or the item they would both create) and the currency. A second row with the
+ * same key is a `CATALOG_PRICE_DUPLICATE_ROW`.
+ */
 export function catalogPriceRowKey(resolution: CatalogItemResolution, currency: string): string | null {
-  if (resolution.outcome === 'matched') return `item:${resolution.item.serviceId}|${currency}`;
-  if (resolution.outcome === 'create') return `new:${resolution.createKey}|${currency}`;
-  return null;
+  return catalogPriceRowKeys(resolution, currency)[0] ?? null;
 }

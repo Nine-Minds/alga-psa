@@ -115,6 +115,29 @@ it('recovers the returned queued job id through completion when an upload resolv
   expect(mocks.onApplied).toHaveBeenCalled();
 });
 
+it('keeps polling a fresh in-flight queued job without calling resumePriceBookImport', async () => {
+  const freshQueued = {
+    rows: [], counts: {}, jobState: 'queued', bookStatus: 'draft', publicationMessage: null,
+    runnerJobId: null, queuedWithoutRunner: false,
+  };
+  const completed = {
+    rows: [{ result: 'updated' }], counts: { updated: 1 }, jobState: 'completed',
+    bookStatus: 'scheduled', publicationMessage: null, runnerJobId: 'runner-fresh', queuedWithoutRunner: false,
+  };
+  mocks.getReport.mockResolvedValueOnce(freshQueued).mockResolvedValueOnce(freshQueued).mockResolvedValueOnce(completed);
+  vi.useFakeTimers();
+
+  render(<PriceBookImportDialog isOpen onClose={vi.fn()} onApplied={mocks.onApplied} savedJobId="fresh-queued-job" />);
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
+  expect(mocks.resume).not.toHaveBeenCalled();
+
+  await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+  expect(mocks.resume).not.toHaveBeenCalled();
+  expect(mocks.getReport).toHaveBeenCalledTimes(3);
+  expect(document.getElementById('price-book-result-counts')).toHaveTextContent('1');
+  expect(mocks.onApplied).toHaveBeenCalled();
+});
+
 it('re-dispatches an orphaned queued job that has no runner id, then polls it to completion', async () => {
   const orphaned = {
     rows: [], counts: {}, jobState: 'queued', bookStatus: 'draft', publicationMessage: null,

@@ -194,7 +194,7 @@ const priceBookCreatedCatalogItemPredicate = `exists (
     join migration_jobs job on job.tenant = outcome.tenant and job.migration_job_id = outcome.migration_job_id
     where outcome.tenant = sc.tenant
       and outcome.action = 'created'
-      and outcome.target_entity_type = 'service'
+      and outcome.target_entity_type in ('product', 'service')
       and outcome.target_entity_id = sc.service_id
       and job.price_book_id is not null
   )`;
@@ -7220,7 +7220,7 @@ export class BillingEngine {
       "sc.service_id",
       "sc.service_name",
       this.knex.raw(
-        "case when sp_foreign_primary.currency_code is null and not coalesce(sp.is_retired, false) and ? = ? then sc.default_rate else null end as default_rate",
+        `case when not (${priceBookCreatedCatalogItemPredicate}) and sp_foreign_primary.currency_code is null and not coalesce(sp.is_retired, false) and ? = ? then sc.default_rate else null end as default_rate`,
         [clientContractLine.currency_code || tenantDefaultCurrency || "", tenantDefaultCurrency],
       ),
       "sc.tax_rate_id",

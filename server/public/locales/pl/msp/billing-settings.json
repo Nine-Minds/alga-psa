@@ -1918,7 +1918,9 @@
           "client": "Klient",
           "contract": "Umowa",
           "line": "Linia",
-          "rate": "Stawka"
+          "rate": "Stawka",
+          "basis": "Podstawa wyceny",
+          "period": "Okres usługi"
         },
         "custom": "Zachowaj cenę niestandardową",
         "excluded": "Wykluczone",
@@ -1961,7 +1963,8 @@
           "kind": "Rodzaj",
           "new": "Nowa cena",
           "outcome": "Wynik",
-          "row": "Wiersz"
+          "row": "Wiersz",
+          "itemAction": "Akcja dla pozycji"
         },
         "noWrites": "To jest podgląd. Nic nie zostało jeszcze zapisane w katalogu."
       },
@@ -1973,7 +1976,8 @@
         "failed": "Nieudane",
         "pending": "Oczekujące",
         "unchanged": "Bez zmian",
-        "updated": "Zaktualizowane"
+        "updated": "Zaktualizowane",
+        "notPublished": "Status importu: {{jobState}}; status cennika: {{bookStatus}}. Otwórz ponownie to zadanie lub spróbuj ponownie po rozwiązaniu zgłoszonego problemu."
       },
       "targets": {
         "category": "Kategoria",
@@ -2001,7 +2005,20 @@
       },
       "recovery": {
         "checkStatus": "Sprawdź status zapisanego importu"
-      }
+      },
+      "basis": {
+        "catalog": "Katalog",
+        "custom": "Niestandardowa",
+        "override": "Stawka z umowy",
+        "schedule": "Harmonogram cen",
+        "unreviewed": "Nieprzejrzane",
+        "excluded": "Wykluczone"
+      },
+      "itemAction": {
+        "create": "Utwórz pozycję",
+        "match": "Dopasuj istniejącą"
+      },
+      "resume": "Przejrzyj i wznów zapisany import"
     },
     "reactivate": {
       "confirm": "Utwórz cennik",
@@ -2017,7 +2034,8 @@
         "period": "Okres usługi",
         "currency": "Waluta",
         "rate": "Bieżąca → przywrócona",
-        "rateDetails": "Stawki godzinowe i za użycie"
+        "rateDetails": "Stawki godzinowe i za użycie",
+        "basis": "Podstawa wyceny"
       },
       "monthlyImpact": "Wpływ miesięczny ({{currency}}): {{amount}}",
       "previewPending": "Aktualizowanie podglądu wpływu…",
@@ -2033,6 +2051,22 @@
         "catalog": "stawka katalogowa",
         "contractOverride": "stawka ustalona w umowie",
         "usageTiers": "skonfigurowane progi użycia"
+      },
+      "dateConflict": "Inny cennik lub cena katalogowa zajmuje już tę datę obowiązywania. Wybierz inną datę.",
+      "items": {
+        "title": "Przywrócone stawki według pozycji i waluty",
+        "item": "Pozycja",
+        "kind": "Rodzaj",
+        "currency": "Waluta",
+        "current": "Bieżąca",
+        "restored": "Przywrócona",
+        "empty": "Ten cennik nie przywraca żadnych stawek."
+      },
+      "sections": {
+        "willChange": "Zostaną zmienione",
+        "custom": "Zachowaj cenę niestandardową",
+        "unreviewed": "Jeszcze nieprzejrzane",
+        "excluded": "Wykluczone"
       }
     },
     "status": {

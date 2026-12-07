@@ -2325,7 +2325,8 @@ describe('AMP migration pipeline integration', () => {
       await reviewForWorker(fixture, migrationJobId);
       const job = await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first();
       expect(job.reviewed_preview_fingerprint).toBeTruthy();
-      // Simulate a crash after the queued transition commits but before the runner id.
+      // Simulate a fresh in-flight queued reservation before job_id is recorded:
+      // recovery polling and resume must NOT treat it as orphaned.
       await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId })
         .update({ state: 'queued', job_id: null, queued_at: db.fn.now() });
 
@@ -2342,7 +2343,19 @@ describe('AMP migration pipeline integration', () => {
       const getRunner = vi.spyOn(runnerModule, 'getJobRunner').mockResolvedValue(runner as never);
       const init = vi.spyOn(initModule, 'initializeJobRunner').mockResolvedValue(undefined as never);
       try {
-        const { resumePriceBookImport } = await import('../../lib/migrations/priceBookImportActions');
+        const { getPriceBookImportReport, resumePriceBookImport } = await import('../../lib/migrations/priceBookImportActions');
+        const { ORPHANED_QUEUED_DISPATCH_STALE_MS } = await import('../../lib/migrations/queuedDispatchGuard');
+        const freshReport = await getPriceBookImportReport(migrationJobId);
+        expect(freshReport).toMatchObject({ jobState: 'queued', runnerJobId: null, queuedWithoutRunner: false });
+        expect(await resumePriceBookImport(migrationJobId)).toMatchObject({ error: expect.stringMatching(/still in progress/i) });
+        expect(runner.scheduleJob).not.toHaveBeenCalled();
+
+        // Backdate queued_at beyond the staleness window so the crash-orphaned
+        // reservation is detected as queuedWithoutRunner and resumed cleanly.
+        await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId })
+          .update({ queued_at: new Date(Date.now() - ORPHANED_QUEUED_DISPATCH_STALE_MS - 30_000) });
+        const staleReport = await getPriceBookImportReport(migrationJobId);
+        expect(staleReport).toMatchObject({ jobState: 'queued', runnerJobId: null, queuedWithoutRunner: true });
         expect(await resumePriceBookImport(migrationJobId)).toEqual({ jobId: runnerJobId });
         expect(runner.scheduleJob).toHaveBeenCalledTimes(1);
       } finally {
@@ -2358,6 +2371,69 @@ describe('AMP migration pipeline integration', () => {
       const outcomes = await tenantTable(fixture.tenantId, 'migration_record_outcomes')
         .where({ migration_job_id: migrationJobId, target_entity_type: 'service_price' });
       expect(outcomes).toHaveLength(1);
+    }, HOOK_TIMEOUT);
+
+    it('preserves cancellation on a queued apply before job_id is recorded and refuses concurrent/orphan reclaim', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const existing = await seedProduct(fixture, typeId, 'CANCEL-Q1', 'Cancelled queued item', 1000);
+      await tenantTable(fixture.tenantId, 'service_prices').where({ service_id: existing }).update({ effective_date: '2020-01-01' });
+      const { migrationJobId } = await stageImport(fixture,
+        'SKU,Name,Price\nCANCEL-Q1,Cancelled queued item,15.00\n', { name: 'Cancelled queued book', serviceTypeId: typeId });
+      await preflight(fixture, migrationJobId);
+      await reviewForWorker(fixture, migrationJobId);
+      const jobBefore = await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first();
+
+      sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
+      let rejectSchedule!: (err: Error) => void;
+      const schedulePromise = new Promise<{ jobId: string }>((_resolve, reject) => { rejectSchedule = reject; });
+      const runner = { scheduleJob: vi.fn(() => schedulePromise) };
+      const runnerModule = await import('../../lib/jobs/JobRunnerFactory');
+      const initModule = await import('../../lib/jobs/initializeJobRunner');
+      const getRunner = vi.spyOn(runnerModule, 'getJobRunner').mockResolvedValue(runner as never);
+      const init = vi.spyOn(initModule, 'initializeJobRunner').mockResolvedValue(undefined as never);
+      try {
+        const { cancelMigrationJob, executeMigrationJob } = await import('../../lib/migrations/migrationActions');
+        const { getPriceBookImportReport, resumePriceBookImport } = await import('../../lib/migrations/priceBookImportActions');
+        const { ORPHANED_QUEUED_DISPATCH_STALE_MS } = await import('../../lib/migrations/queuedDispatchGuard');
+
+        const firstDispatch = executeMigrationJob(migrationJobId, String(jobBefore.reviewed_preview_fingerprint));
+        await vi.waitFor(() => expect(runner.scheduleJob).toHaveBeenCalledTimes(1));
+
+        // While scheduleJob is pending, concurrent dispatch & recovery must not reclaim.
+        await expect(executeMigrationJob(migrationJobId, String(jobBefore.reviewed_preview_fingerprint))).rejects.toThrow(/Only a ready job/);
+        expect(await getPriceBookImportReport(migrationJobId)).toMatchObject({ jobState: 'queued', runnerJobId: null, queuedWithoutRunner: false });
+        expect(await resumePriceBookImport(migrationJobId)).toMatchObject({ error: expect.stringMatching(/still in progress/i) });
+
+        // Cancel before job_id is recorded: recovery and resume must refuse to reclaim it.
+        await cancelMigrationJob(migrationJobId);
+        expect(await getPriceBookImportReport(migrationJobId)).toMatchObject({ jobState: 'queued', runnerJobId: null, queuedWithoutRunner: false });
+        expect(await resumePriceBookImport(migrationJobId)).toMatchObject({ error: expect.stringMatching(/cancellation/i) });
+        await expect(executeMigrationJob(migrationJobId, String(jobBefore.reviewed_preview_fingerprint))).rejects.toThrow(/Only a ready job/);
+        expect(runner.scheduleJob).toHaveBeenCalledTimes(1);
+
+        // First dispatch fails after cancel_requested_at was set; cancellation is preserved.
+        rejectSchedule(new Error('runner unavailable'));
+        await expect(firstDispatch).rejects.toThrow('runner unavailable');
+        const persisted = await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first();
+        expect(persisted.cancel_requested_at).toBeTruthy();
+        expect(persisted.state).toBe('cancelled');
+
+        // Even if a cancelled queued job is backdated past the staleness window,
+        // it must never be treated as an uncancelled orphan or reclaimed.
+        await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId })
+          .update({ state: 'queued', job_id: null, queued_at: new Date(Date.now() - ORPHANED_QUEUED_DISPATCH_STALE_MS - 30_000) });
+        expect(await getPriceBookImportReport(migrationJobId)).toMatchObject({ jobState: 'queued', runnerJobId: null, queuedWithoutRunner: false });
+        expect(await resumePriceBookImport(migrationJobId)).toMatchObject({ error: expect.stringMatching(/cancellation/i) });
+        await expect(executeMigrationJob(migrationJobId, String(jobBefore.reviewed_preview_fingerprint))).rejects.toThrow(/Only a ready job/);
+        expect(runner.scheduleJob).toHaveBeenCalledTimes(1);
+        const stillCancelled = await tenantTable(fixture.tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first();
+        expect(stillCancelled.cancel_requested_at).toBeTruthy();
+      } finally {
+        getRunner.mockRestore();
+        init.mockRestore();
+        sessionUser.value = null;
+      }
     }, HOOK_TIMEOUT);
 
     it('blocks duplicate proposals for a new item across currencies but accepts one row with multiple currencies', async () => {
@@ -2397,6 +2473,46 @@ describe('AMP migration pipeline integration', () => {
       expect(created).toHaveLength(1);
       expect((await pricesOf(fixture, created[0].service_id)).map((row: any) => [row.currency_code, Number(row.rate)]).sort()).toEqual([
         ['CAD', 1300], ['EUR', 1100],
+      ]);
+    }, HOOK_TIMEOUT);
+
+    it('blocks two new-service creation proposals sharing a SKU with distinct names while publishing unrelated valid rows', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      const { migrationJobId, priceBookId } = await stageImport(
+        fixture,
+        [
+          'Type,SKU,Name,Price',
+          'service,SVC-SAME-SKU,Alpha Managed Service,15.00',
+          'service,SVC-SAME-SKU,Beta Managed Service,25.00',
+          'service,SVC-VALID-SKU,Gamma Valid Service,35.00',
+        ].join('\n') + '\n',
+        { name: 'Duplicate new service SKU book', serviceTypeId: typeId },
+      );
+      await preflight(fixture, migrationJobId);
+      const plan = await planOf(fixture, migrationJobId);
+      expect(plan.rows.map((row) => [row.sourceRow, row.itemName, row.outcome, row.code])).toEqual([
+        [1, 'Alpha Managed Service', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [2, 'Beta Managed Service', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [3, 'Gamma Valid Service', 'create', null],
+      ]);
+      expect(plan.rows[0].message).toMatch(/Rows 1, 2 propose the same new catalog item/);
+
+      await apply(fixture, migrationJobId);
+      // Neither colliding service may be created during Apply.
+      expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'SVC-SAME-SKU' })).toHaveLength(0);
+      expect(await tenantTable(fixture.tenantId, 'service_catalog').whereIn('service_name', ['Alpha Managed Service', 'Beta Managed Service'])).toHaveLength(0);
+      // The unrelated valid service still publishes cleanly.
+      const valid = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'SVC-VALID-SKU' }).first();
+      expect(valid).toBeDefined();
+      expect((await pricesOf(fixture, valid.service_id)).map((row: any) => [row.currency_code, Number(row.rate), row.price_book_id])).toContainEqual([
+        'CAD', 3500, priceBookId,
+      ]);
+      const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
+      expect(report.map((row) => [row.sourceRow, row.result, row.published])).toEqual([
+        [1, 'blocked:CATALOG_PRICE_DUPLICATE_ROW', false],
+        [2, 'blocked:CATALOG_PRICE_DUPLICATE_ROW', false],
+        [3, 'created', true],
       ]);
     }, HOOK_TIMEOUT);
 

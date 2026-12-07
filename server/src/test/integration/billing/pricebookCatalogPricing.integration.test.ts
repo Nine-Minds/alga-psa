@@ -1002,7 +1002,9 @@ describe('pricebook catalog pricing: the single writer', () => {
       const rows = before.willChange.filter((candidate) => candidate.contractLineId === assignment.contractLineId);
       expect(rows).toHaveLength(2);
       expect(new Set(rows.map((row) => row.clientId))).toEqual(new Set([context.clientId, secondClientId]));
-      expect(new Set(rows.map((row) => row.servicePeriodStart)).size).toBe(2);
+      // Both assignments start on TODAY inside different billing cycles, so their
+      // clipped partial-start windows share start=TODAY but end on distinct anchors.
+      expect(new Set(rows.map((row) => `${row.servicePeriodStart}/${row.servicePeriodEnd}`)).size).toBe(2);
       expect(before.totalMonthlyDeltaByCurrency.USD).toBe(30);
 
       const clientARow = rows.find((row) => row.clientId === context.clientId)!;

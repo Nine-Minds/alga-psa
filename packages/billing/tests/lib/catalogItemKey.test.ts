@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildCatalogIndex,
   catalogPriceRowKey,
+  catalogPriceRowKeys,
   resolveCatalogItemKey,
   type CatalogItem,
 } from '../../src/lib/catalog/catalogItemKey';
@@ -127,5 +128,19 @@ describe('catalogPriceRowKey', () => {
     expect(first.outcome).toBe('create');
     expect(second.outcome).toBe('create');
     expect(catalogPriceRowKey(first, 'CAD')).toBe(catalogPriceRowKey(second, 'CAD'));
+    expect(catalogPriceRowKeys(first, 'CAD')).toContain('new:service:name:managed thing|CAD');
+    expect(catalogPriceRowKeys(second, 'CAD')).toContain('new:service:name:managed thing|CAD');
+  });
+
+  it('new service proposals with the same SKU and distinct names share a creation identity key', () => {
+    const first = resolveCatalogItemKey({ itemKind: 'service', sku: '  SVC-DUP ', name: 'Managed Alpha' }, index, create);
+    const second = resolveCatalogItemKey({ itemKind: 'service', sku: 'SVC-DUP', name: 'Managed Beta' }, index, create);
+    expect(first.outcome).toBe('create');
+    expect(second.outcome).toBe('create');
+    const firstKeys = catalogPriceRowKeys(first, '');
+    const secondKeys = catalogPriceRowKeys(second, '');
+    expect(firstKeys).toEqual(['new:service:name:managed alpha|', 'new:service:sku:SVC-DUP|']);
+    expect(secondKeys).toEqual(['new:service:name:managed beta|', 'new:service:sku:SVC-DUP|']);
+    expect(firstKeys.filter((k) => secondKeys.includes(k))).toEqual(['new:service:sku:SVC-DUP|']);
   });
 });

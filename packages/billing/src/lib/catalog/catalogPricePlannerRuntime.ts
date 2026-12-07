@@ -6,6 +6,7 @@
  */
 export {
   catalogPriceRowKey,
+  catalogPriceRowKeys,
   describeCatalogCandidate,
   resolveCatalogItemKey,
 } from './catalogItemKey';

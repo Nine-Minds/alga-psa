@@ -1916,7 +1916,9 @@
           "client": "Client",
           "contract": "Contrat",
           "line": "Ligne",
-          "rate": "Tarif"
+          "rate": "Tarif",
+          "basis": "Base tarifaire",
+          "period": "Période de service"
         },
         "custom": "Conserver le prix personnalisé",
         "excluded": "Exclu",
@@ -1959,7 +1961,8 @@
           "kind": "Type",
           "new": "Nouveau prix",
           "outcome": "Résultat",
-          "row": "Ligne"
+          "row": "Ligne",
+          "itemAction": "Action sur l’article"
         },
         "noWrites": "Ceci est un aperçu. Rien n'a encore été écrit dans le catalogue."
       },
@@ -1971,7 +1974,8 @@
         "failed": "Échec",
         "pending": "En attente",
         "unchanged": "Inchangé",
-        "updated": "Mis à jour"
+        "updated": "Mis à jour",
+        "notPublished": "Statut de l’importation : {{jobState}} ; statut du tarif : {{bookStatus}}. Rouvrez cette tâche ou réessayez après avoir résolu le problème signalé."
       },
       "targets": {
         "category": "Catégorie",
@@ -1999,7 +2003,20 @@
       },
       "recovery": {
         "checkStatus": "Vérifier le statut de l’importation enregistrée"
-      }
+      },
+      "basis": {
+        "catalog": "Catalogue",
+        "custom": "Personnalisé",
+        "override": "Tarif du contrat",
+        "schedule": "Grille tarifaire",
+        "unreviewed": "Non vérifié",
+        "excluded": "Exclu"
+      },
+      "itemAction": {
+        "create": "Créer l’article",
+        "match": "Associer l’existant"
+      },
+      "resume": "Vérifier et reprendre l’importation enregistrée"
     },
     "reactivate": {
       "confirm": "Créer la liste de prix",
@@ -2015,7 +2032,8 @@
         "period": "Période de service",
         "currency": "Devise",
         "rate": "Actuel → restauré",
-        "rateDetails": "Tarifs horaires et à l’usage"
+        "rateDetails": "Tarifs horaires et à l’usage",
+        "basis": "Base tarifaire"
       },
       "monthlyImpact": "Impact mensuel ({{currency}}) : {{amount}}",
       "previewPending": "Mise à jour de l’aperçu de l’impact…",
@@ -2031,6 +2049,22 @@
         "catalog": "tarif du catalogue",
         "contractOverride": "tarif fixé par le contrat",
         "usageTiers": "paliers d’usage configurés"
+      },
+      "dateConflict": "Une autre grille tarifaire ou un prix du catalogue occupe déjà cette date d’effet. Choisissez une autre date.",
+      "items": {
+        "title": "Tarifs restaurés par article et par devise",
+        "item": "Article",
+        "kind": "Type",
+        "currency": "Devise",
+        "current": "Actuel",
+        "restored": "Restauré",
+        "empty": "Cette grille tarifaire ne restaure aucun tarif."
+      },
+      "sections": {
+        "willChange": "Sera modifié",
+        "custom": "Conserver le prix personnalisé",
+        "unreviewed": "Pas encore vérifié",
+        "excluded": "Exclu"
       }
     },
     "status": {

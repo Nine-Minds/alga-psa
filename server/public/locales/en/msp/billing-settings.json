@@ -1916,7 +1916,9 @@
           "client": "Client",
           "contract": "Contract",
           "line": "Line",
-          "rate": "Rate"
+          "rate": "Rate",
+          "basis": "Pricing basis",
+          "period": "Service period"
         },
         "custom": "Keep custom price",
         "excluded": "Excluded",
@@ -1959,7 +1961,8 @@
           "kind": "Kind",
           "new": "New price",
           "outcome": "Outcome",
-          "row": "Row"
+          "row": "Row",
+          "itemAction": "Item action"
         },
         "noWrites": "This is a preview. Nothing has been written to the catalog yet."
       },
@@ -1971,7 +1974,8 @@
         "failed": "Failed",
         "pending": "Pending",
         "unchanged": "Unchanged",
-        "updated": "Updated"
+        "updated": "Updated",
+        "notPublished": "Import state: {{jobState}}; price book state: {{bookStatus}}. Reopen this job or retry after resolving the reported issue."
       },
       "targets": {
         "category": "Category",
@@ -1999,7 +2003,20 @@
       },
       "recovery": {
         "checkStatus": "Check saved import status"
-      }
+      },
+      "basis": {
+        "catalog": "Catalog",
+        "custom": "Custom",
+        "override": "Contract override",
+        "schedule": "Pricing schedule",
+        "unreviewed": "Unreviewed",
+        "excluded": "Excluded"
+      },
+      "itemAction": {
+        "create": "Create item",
+        "match": "Match existing"
+      },
+      "resume": "Review and resume saved import"
     },
     "reactivate": {
       "confirm": "Create price book",
@@ -2015,7 +2032,8 @@
         "period": "Service period",
         "currency": "Currency",
         "rate": "Current → restored",
-        "rateDetails": "Hourly and usage rates"
+        "rateDetails": "Hourly and usage rates",
+        "basis": "Pricing basis"
       },
       "monthlyImpact": "Monthly impact ({{currency}}): {{amount}}",
       "previewPending": "Updating impact preview…",
@@ -2031,6 +2049,22 @@
         "catalog": "catalog rate",
         "contractOverride": "contract override",
         "usageTiers": "configured usage tiers"
+      },
+      "dateConflict": "Another price book or catalog price already occupies that effective date. Choose a different date.",
+      "items": {
+        "title": "Restored rates by item and currency",
+        "item": "Item",
+        "kind": "Kind",
+        "currency": "Currency",
+        "current": "Current",
+        "restored": "Restored",
+        "empty": "This price book restores no rates."
+      },
+      "sections": {
+        "willChange": "Will change",
+        "custom": "Keep custom price",
+        "unreviewed": "Not yet reviewed",
+        "excluded": "Excluded"
       }
     },
     "status": {

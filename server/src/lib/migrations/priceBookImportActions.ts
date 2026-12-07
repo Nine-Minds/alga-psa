@@ -12,6 +12,7 @@ import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { executeMigrationJob, preflightMigrationJob } from './migrationActions';
 import { MigrationReportService } from './MigrationReportService';
 import { configurationForPriceBookJob } from './priceBookJobIdentity';
+import { isOrphanedQueuedJob } from './queuedDispatchGuard';
 import type {
   CatalogPriceOutcome,
   CatalogPricePlanRow,
@@ -44,7 +45,11 @@ async function authorize(requirements: Array<[string, string]>): Promise<{ tenan
 
 async function loadAuthoritativePriceBookJob(tenant: string, migrationJobId: string) {
   const { knex } = await createTenantKnex(tenant);
-  const job = await tenantDb(knex, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
+  const job = await tenantDb(knex, tenant)
+    .table('migration_jobs')
+    .where({ migration_job_id: migrationJobId })
+    .select('migration_jobs.*', knex.raw('now() as db_now'))
+    .first();
   if (!job) return { ok: false as const, error: 'Migration job not found' };
   if (!job.price_book_id) return { ok: false as const, error: 'This job has no authoritative price book identity.' };
   try {
@@ -282,7 +287,14 @@ export async function resumePriceBookImport(migrationJobId: string): Promise<{ j
   const source = await loadAuthoritativePriceBookJob(first.tenant, migrationJobId);
   if (!source.ok) return { error: source.error };
   const { knex, job } = source;
-  if (String(job.state) !== 'queued' || job.job_id) {
+  const nowMs = job.db_now ? new Date(job.db_now).getTime() : Date.now();
+  if (!isOrphanedQueuedJob(job, nowMs)) {
+    if (String(job.state) === 'queued' && !job.job_id && job.cancel_requested_at) {
+      return { error: 'Cancellation was requested for this import; it cannot be resumed while cancellation is pending.' };
+    }
+    if (String(job.state) === 'queued' && !job.job_id) {
+      return { error: 'This import dispatch is still in progress. Wait a moment before retrying.' };
+    }
     return { error: 'This import does not need to be resumed; it is already running or finished.' };
   }
   if (!job.reviewed_preview_fingerprint) {
@@ -321,6 +333,7 @@ export async function getPriceBookImportReport(migrationJobId: string): Promise<
       : 'This import revision is unpublished. Existing published prices remain in effect; retry or reopen this job to recover.'
     )
   );
+  const nowMs = persistedJob.db_now ? new Date(persistedJob.db_now).getTime() : Date.now();
   return {
     rows,
     counts,
@@ -329,7 +342,7 @@ export async function getPriceBookImportReport(migrationJobId: string): Promise<
     publicationMessage,
     revisionPublished,
     runnerJobId: persistedJob.job_id ?? null,
-    queuedWithoutRunner: String(persistedJob.state) === 'queued' && !persistedJob.job_id,
+    queuedWithoutRunner: isOrphanedQueuedJob(persistedJob, nowMs),
   };
 }
 

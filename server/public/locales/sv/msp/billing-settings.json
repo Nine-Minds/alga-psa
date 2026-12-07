@@ -1916,7 +1916,9 @@
           "client": "Kund",
           "contract": "Avtal",
           "line": "Rad",
-          "rate": "Pris"
+          "rate": "Pris",
+          "basis": "Prisgrund",
+          "period": "Serviceperiod"
         },
         "custom": "Behåll anpassat pris",
         "excluded": "Undantagna",
@@ -1959,7 +1961,8 @@
           "kind": "Typ",
           "new": "Nytt pris",
           "outcome": "Utfall",
-          "row": "Rad"
+          "row": "Rad",
+          "itemAction": "Artikelåtgärd"
         },
         "noWrites": "Detta är en förhandsgranskning. Inget har skrivits till katalogen ännu."
       },
@@ -1971,7 +1974,8 @@
         "failed": "Misslyckade",
         "pending": "Väntande",
         "unchanged": "Oförändrade",
-        "updated": "Uppdaterade"
+        "updated": "Uppdaterade",
+        "notPublished": "Importstatus: {{jobState}}; prislistestatus: {{bookStatus}}. Öppna det här jobbet igen eller försök på nytt när det rapporterade problemet har åtgärdats."
       },
       "targets": {
         "category": "Kategori",
@@ -1999,7 +2003,20 @@
       },
       "recovery": {
         "checkStatus": "Kontrollera sparad importstatus"
-      }
+      },
+      "basis": {
+        "catalog": "Katalog",
+        "custom": "Anpassat",
+        "override": "Avtalsfast pris",
+        "schedule": "Prisschema",
+        "unreviewed": "Ej granskad",
+        "excluded": "Undantagen"
+      },
+      "itemAction": {
+        "create": "Skapa artikel",
+        "match": "Matcha befintlig"
+      },
+      "resume": "Granska och återuppta sparad import"
     },
     "reactivate": {
       "confirm": "Skapa prislista",
@@ -2015,7 +2032,8 @@
         "period": "Serviceperiod",
         "currency": "Valuta",
         "rate": "Aktuell → återställd",
-        "rateDetails": "Tim- och användningspriser"
+        "rateDetails": "Tim- och användningspriser",
+        "basis": "Prisgrund"
       },
       "monthlyImpact": "Månadsvis påverkan ({{currency}}): {{amount}}",
       "previewPending": "Uppdaterar förhandsvisningen av påverkan…",
@@ -2031,6 +2049,22 @@
         "catalog": "katalogpris",
         "contractOverride": "avtalsfast pris",
         "usageTiers": "konfigurerade användningsnivåer"
+      },
+      "dateConflict": "En annan prislista eller ett katalogpris använder redan det här giltighetsdatumet. Välj ett annat datum.",
+      "items": {
+        "title": "Återställda priser per artikel och valuta",
+        "item": "Artikel",
+        "kind": "Typ",
+        "currency": "Valuta",
+        "current": "Aktuellt",
+        "restored": "Återställt",
+        "empty": "Den här prislistan återställer inga priser."
+      },
+      "sections": {
+        "willChange": "Kommer att ändras",
+        "custom": "Behåll anpassat pris",
+        "unreviewed": "Inte granskade ännu",
+        "excluded": "Undantagna"
       }
     },
     "status": {

@@ -1916,7 +1916,9 @@
           "client": "Kunde",
           "contract": "Vertrag",
           "line": "Zeile",
-          "rate": "Preis"
+          "rate": "Preis",
+          "basis": "Preisgrundlage",
+          "period": "Leistungszeitraum"
         },
         "custom": "Eigenen Preis beibehalten",
         "excluded": "Ausgeschlossen",
@@ -1959,7 +1961,8 @@
           "kind": "Art",
           "new": "Neuer Preis",
           "outcome": "Ergebnis",
-          "row": "Zeile"
+          "row": "Zeile",
+          "itemAction": "Positionsaktion"
         },
         "noWrites": "Dies ist eine Vorschau. Es wurde noch nichts in den Katalog geschrieben."
       },
@@ -1971,7 +1974,8 @@
         "failed": "Fehlgeschlagen",
         "pending": "Ausstehend",
         "unchanged": "Unverändert",
-        "updated": "Aktualisiert"
+        "updated": "Aktualisiert",
+        "notPublished": "Importstatus: {{jobState}}; Preislistenstatus: {{bookStatus}}. Öffnen Sie diesen Auftrag erneut oder versuchen Sie es nach Behebung des gemeldeten Problems noch einmal."
       },
       "targets": {
         "category": "Kategorie",
@@ -1999,7 +2003,20 @@
       },
       "recovery": {
         "checkStatus": "Gespeicherten Importstatus prüfen"
-      }
+      },
+      "basis": {
+        "catalog": "Katalog",
+        "custom": "Benutzerdefiniert",
+        "override": "Vertragliche Preisvorgabe",
+        "schedule": "Preisplan",
+        "unreviewed": "Ungeprüft",
+        "excluded": "Ausgeschlossen"
+      },
+      "itemAction": {
+        "create": "Position anlegen",
+        "match": "Vorhandene zuordnen"
+      },
+      "resume": "Gespeicherten Import prüfen und fortsetzen"
     },
     "reactivate": {
       "confirm": "Preisliste erstellen",
@@ -2015,7 +2032,8 @@
         "period": "Leistungszeitraum",
         "currency": "Währung",
         "rate": "Aktuell → wiederhergestellt",
-        "rateDetails": "Stunden- und Nutzungssätze"
+        "rateDetails": "Stunden- und Nutzungssätze",
+        "basis": "Preisgrundlage"
       },
       "monthlyImpact": "Monatliche Auswirkung ({{currency}}): {{amount}}",
       "previewPending": "Auswirkungsvorschau wird aktualisiert…",
@@ -2031,6 +2049,22 @@
         "catalog": "Katalogpreis",
         "contractOverride": "Vertragliche Preisvorgabe",
         "usageTiers": "konfigurierte Nutzungsstaffeln"
+      },
+      "dateConflict": "Für dieses Gültigkeitsdatum besteht bereits eine andere Preisliste oder ein Katalogpreis. Wählen Sie ein anderes Datum.",
+      "items": {
+        "title": "Wiederhergestellte Preise nach Position und Währung",
+        "item": "Position",
+        "kind": "Art",
+        "currency": "Währung",
+        "current": "Aktuell",
+        "restored": "Wiederhergestellt",
+        "empty": "Diese Preisliste stellt keine Preise wieder her."
+      },
+      "sections": {
+        "willChange": "Wird sich ändern",
+        "custom": "Eigenen Preis beibehalten",
+        "unreviewed": "Noch nicht geprüft",
+        "excluded": "Ausgeschlossen"
       }
     },
     "status": {

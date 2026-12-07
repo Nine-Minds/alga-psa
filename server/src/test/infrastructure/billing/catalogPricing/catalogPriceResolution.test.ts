@@ -3394,4 +3394,353 @@ describe('Catalog price resolution – fixed path', () => {
     const row = core.excluded.find((r) => r.contractLineId === item.contractLineId);
     expect(row?.reason).toBe('Bills in USD; this price book has no USD price for T11 cad only.');
   });
+
+  it('treats provisional default_rate on a pricebook-created product as unresolved before effective date and in unpriced currencies', async () => {
+    const tenant = context.tenantId;
+    await context.db('default_billing_settings')
+      .insert({ tenant, default_currency_code: 'CAD' })
+      .onConflict('tenant')
+      .merge({ default_currency_code: 'CAD' });
+
+    // Seed a product created by a future pricebook import, carrying a provisional default_rate mirror.
+    const futureBookId = await makeBook('Future product book', '2023-03-01');
+    const productId = await createTestService(context, {
+      service_name: 'Imported Future Product',
+      billing_method: 'fixed',
+      default_rate: 4500,
+      seedServicePrice: false,
+    });
+    await context.db('service_catalog')
+      .where({ tenant, service_id: productId })
+      .update({ item_kind: 'product', default_rate: 4500 });
+    const migrationJobId = uuidv4();
+    const stagedId = uuidv4();
+    await context.db('migration_jobs').insert({
+      tenant,
+      price_book_id: futureBookId,
+      migration_job_id: migrationJobId,
+      owner_user_id: context.userId,
+      source_file_name: 'products.csv',
+      package_sha256: 'b'.repeat(64),
+      state: 'completed',
+      created_at: '2023-01-01',
+    });
+    await context.db('migration_staged_records').insert({
+      tenant,
+      migration_job_id: migrationJobId,
+      migration_staged_record_id: stagedId,
+      entity_type: 'products',
+      package_record_id: 'prod-1',
+      source_record_id: 'row-1',
+      namespace: 'pricebook-product',
+      payload: '{}',
+    });
+    await context.db('migration_record_outcomes').insert({
+      tenant,
+      migration_job_id: migrationJobId,
+      migration_staged_record_id: stagedId,
+      action: 'created',
+      attempt: 1,
+      target_entity_type: 'product',
+      target_entity_id: productId,
+      created_at: '2023-01-01',
+    });
+    // Future CAD price takes effect 2023-03-01; EUR price exists already on 2023-01-01.
+    await stampPriceBook(productId, 6000, '2023-03-01', futureBookId, 'CAD');
+    const eurBookId = await makeBook('EUR-only product book', '2023-01-01');
+    await stampPriceBook(productId, 5200, '2023-01-01', eurBookId, 'EUR');
+
+    const { contractLineId, contractId } = await createFixedPlanAssignment(context, productId, {
+      planName: 'Recurring Product CAD Line',
+      billingFrequency: 'monthly',
+      baseRateCents: 0,
+      quantity: 2,
+      startDate: JAN_START,
+      billingTiming: 'advance',
+    });
+    await context.db('contracts').where({ tenant, contract_id: contractId }).update({ currency_code: 'CAD' });
+    await context.db('clients').where({ tenant, client_id: context.clientId }).update({ default_currency_code: 'CAD' });
+    const cfg = await context.db('contract_line_service_configuration')
+      .where({ tenant, contract_line_id: contractLineId, service_id: productId })
+      .first('config_id');
+    await context.db('contract_line_service_configuration')
+      .where({ tenant, config_id: cfg.config_id })
+      .update({ custom_rate: null, quantity: 2 });
+    await context.db('contract_line_services')
+      .where({ tenant, contract_line_id: contractLineId, service_id: productId })
+      .update({ custom_rate: null, quantity: 2 });
+    await context.db('contract_line_service_fixed_config')
+      .where({ tenant, config_id: cfg.config_id })
+      .update({ base_rate: null, base_rate_basis: null, pricing_basis: 'bundle', rate_provenance: 'inherited' });
+    await setLineProvenance(context, contractLineId, 'inherited');
+    await materializeRecurringServicePeriods(context, contractLineId);
+
+    // 1. Before future CAD book takes effect (Feb 2023, while EUR exists and default_rate=4500):
+    //    preview reports currentRateCents: null, and BillingEngine treats the product as unresolved.
+    const febPreview = await previewCatalogPriceChanges(
+      context.db,
+      tenant,
+      [{ serviceId: productId, currency: 'CAD', newRateCents: 6000 }],
+      FEB_PERIOD,
+    );
+    expect(febPreview.willChange).toContainEqual(expect.objectContaining({
+      contractLineId,
+      currency: 'CAD',
+      currentRateCents: null,
+      newRateCents: 12000,
+    }));
+    const febCycleId = await context.createEntity('client_billing_cycles', {
+      client_id: context.clientId,
+      billing_cycle: 'monthly',
+      effective_date: FEB_START,
+      period_start_date: FEB_START,
+      period_end_date: MAR_START,
+    }, 'billing_cycle_id');
+    await expect(generateInvoiceForCycle(febCycleId)).rejects.toThrow(/Missing pricing.*CAD/i);
+
+    // 2. Also verify when no EUR price exists at all (only future CAD book + provisional default_rate):
+    //    still unresolved in Feb under configured tenant default CAD.
+    await context.db('service_prices').where({ tenant, service_id: productId, currency_code: 'EUR' }).del();
+    const febNoOtherCurrencyPreview = await previewCatalogPriceChanges(
+      context.db,
+      tenant,
+      [{ serviceId: productId, currency: 'CAD', newRateCents: 6000 }],
+      FEB_PERIOD,
+    );
+    expect(febNoOtherCurrencyPreview.willChange).toContainEqual(expect.objectContaining({
+      contractLineId,
+      currency: 'CAD',
+      currentRateCents: null,
+      newRateCents: 12000,
+    }));
+    await expect(generateInvoiceForCycle(febCycleId)).rejects.toThrow(/Missing pricing.*CAD/i);
+
+    // 3. Control A: once the future CAD price book takes effect (Mar 2023), billing resolves 2 × 6000 = 12000.
+    const aprStart = createTestDateISO({ year: 2023, month: 4, day: 1 });
+    const marInvoice = await invoiceCycle(MAR_START, aprStart);
+    expect(marInvoice).toMatchObject({ subtotal: 12000, currencyCode: 'CAD' });
+
+    // 4. Control B: a genuine legacy product (not created by a pricebook import) resolves its published rate cleanly.
+    const legacyProductId = await createTestService(context, {
+      service_name: 'Genuine Legacy Product',
+      billing_method: 'fixed',
+      default_rate: 3000,
+      seedServicePrice: false,
+    });
+    await context.db('service_catalog')
+      .where({ tenant, service_id: legacyProductId })
+      .update({ item_kind: 'product', default_rate: 3000 });
+    await updateCatalogPrice(context, legacyProductId, { currency: 'CAD', rateCents: 3000, effectiveDate: '1970-01-01' });
+    const legacyClientId = await createClient(context.db, tenant, 'Legacy Product Control Client');
+    await context.db('clients').where({ tenant, client_id: legacyClientId }).update({ default_currency_code: 'CAD' });
+    await setupClientTaxConfiguration(context, {
+      clientId: legacyClientId,
+      regionCode: 'US-NY',
+      regionName: 'New York',
+      description: 'NY State Tax',
+      startDate: '2020-01-01T00:00:00.000Z',
+      taxPercentage: 0,
+    });
+    const legacyLine = await createFixedPlanAssignment(context, legacyProductId, {
+      clientId: legacyClientId,
+      planName: 'Legacy Product Line',
+      billingFrequency: 'monthly',
+      baseRateCents: 0,
+      quantity: 2,
+      startDate: JAN_START,
+      billingTiming: 'advance',
+    });
+    await context.db('contracts').where({ tenant, contract_id: legacyLine.contractId }).update({ currency_code: 'CAD' });
+    const legacyCfg = await context.db('contract_line_service_configuration')
+      .where({ tenant, contract_line_id: legacyLine.contractLineId, service_id: legacyProductId })
+      .first('config_id');
+    await context.db('contract_line_service_configuration')
+      .where({ tenant, config_id: legacyCfg.config_id })
+      .update({ custom_rate: null, quantity: 2 });
+    await context.db('contract_line_services')
+      .where({ tenant, contract_line_id: legacyLine.contractLineId, service_id: legacyProductId })
+      .update({ custom_rate: null, quantity: 2 });
+    await context.db('contract_line_service_fixed_config')
+      .where({ tenant, config_id: legacyCfg.config_id })
+      .update({ base_rate: null, base_rate_basis: null, pricing_basis: 'bundle', rate_provenance: 'inherited' });
+    await setLineProvenance(context, legacyLine.contractLineId, 'inherited');
+    await materializeRecurringServicePeriods(context, legacyLine.contractLineId);
+    const legacyCycleId = await context.createEntity('client_billing_cycles', {
+      client_id: legacyClientId,
+      billing_cycle: 'monthly',
+      effective_date: FEB_START,
+      period_start_date: FEB_START,
+      period_end_date: MAR_START,
+    }, 'billing_cycle_id');
+    const legacyInvoice = await generateInvoiceForCycle(legacyCycleId);
+    expect(legacyInvoice).toMatchObject({ subtotal: 6000, currencyCode: 'CAD' });
+  });
+
+  it('scopes materialized recurring_service_periods per client assignment and prorates mid-period assignment starts to match invoices', async () => {
+    const tenant = context.tenantId;
+    // Part 1: Shared contract assigned to two active clients with different monthly billing anchors.
+    const shared = await seedInheritedLine('Shared Multi-Client Service', 10000, JAN_START);
+    const secondClientId = await createClient(context.db, tenant, 'Anchor-15 Shared Contract Client');
+    await context.db('clients').where({ tenant, client_id: secondClientId }).update({
+      billing_cycle: 'monthly',
+      default_currency_code: 'USD',
+    });
+    await context.db('client_billing_settings')
+      .insert({
+        tenant,
+        client_id: context.clientId,
+        billing_cycle_anchor_day_of_month: 1,
+        zero_dollar_invoice_handling: 'normal',
+        suppress_zero_dollar_invoices: false,
+        enable_credit_expiration: false,
+      })
+      .onConflict(['tenant', 'client_id'])
+      .merge({ billing_cycle_anchor_day_of_month: 1 });
+    await context.db('client_billing_settings')
+      .insert({
+        tenant,
+        client_id: secondClientId,
+        billing_cycle_anchor_day_of_month: 15,
+        zero_dollar_invoice_handling: 'normal',
+        suppress_zero_dollar_invoices: false,
+        enable_credit_expiration: false,
+      })
+      .onConflict(['tenant', 'client_id'])
+      .merge({ billing_cycle_anchor_day_of_month: 15 });
+    await context.db('client_contracts').insert({
+      tenant,
+      client_contract_id: uuidv4(),
+      client_id: secondClientId,
+      contract_id: shared.contractId,
+      start_date: '2023-01-15',
+      end_date: null,
+      is_active: true,
+    });
+    // Materialize recurring_service_periods for the first (owner) client only.
+    await materializeRecurringServicePeriods(context, shared.contractLineId);
+
+    const sharedPreview = await previewCatalogPriceChanges(
+      context.db,
+      tenant,
+      [{ serviceId: shared.serviceId, currency: 'USD', newRateCents: 14000 }],
+      FEB_PERIOD,
+    );
+    const firstClientRow = sharedPreview.willChange.find(
+      (row) => row.contractLineId === shared.contractLineId && row.clientId === context.clientId,
+    );
+    const secondClientRow = sharedPreview.willChange.find(
+      (row) => row.contractLineId === shared.contractLineId && row.clientId === secondClientId,
+    );
+    expect(firstClientRow).toMatchObject({
+      servicePeriodStart: '2023-02-01',
+      servicePeriodEnd: '2023-03-01',
+      currentRateCents: 10000,
+      newRateCents: 14000,
+      deltaCents: 4000,
+    });
+    expect(secondClientRow).toMatchObject({
+      servicePeriodStart: '2023-02-15',
+      servicePeriodEnd: '2023-03-15',
+      currentRateCents: 10000,
+      newRateCents: 14000,
+      deltaCents: 4000,
+    });
+
+    // Part 2: Mid-period assignment start on a prorated line (monthly anchor day 1, assignment starts 2023-02-15).
+    const proratedClientId = await createClient(context.db, tenant, 'Mid-Period Start Prorated Client');
+    await context.db('clients').where({ tenant, client_id: proratedClientId }).update({
+      billing_cycle: 'monthly',
+      default_currency_code: 'USD',
+    });
+    await context.db('client_billing_settings')
+      .insert({
+        tenant,
+        client_id: proratedClientId,
+        billing_cycle_anchor_day_of_month: 1,
+        zero_dollar_invoice_handling: 'normal',
+        suppress_zero_dollar_invoices: false,
+        enable_credit_expiration: false,
+      })
+      .onConflict(['tenant', 'client_id'])
+      .merge({ billing_cycle_anchor_day_of_month: 1 });
+    await setupClientTaxConfiguration(context, {
+      clientId: proratedClientId,
+      regionCode: 'US-NY',
+      regionName: 'New York',
+      description: 'NY State Tax',
+      startDate: '2020-01-01T00:00:00.000Z',
+      taxPercentage: 0,
+    });
+
+    const proratedServiceId = await createTestService(context, {
+      service_name: 'Mid-Period Prorated Service',
+      billing_method: 'fixed',
+      default_rate: 10000,
+      seedServicePrice: false,
+    });
+    await updateCatalogPrice(context, proratedServiceId, { currency: 'USD', rateCents: 10000, effectiveDate: '1970-01-01' });
+    const prorated = await createFixedPlanAssignment(context, proratedServiceId, {
+      clientId: proratedClientId,
+      planName: 'Mid-Period Prorated Plan',
+      billingFrequency: 'monthly',
+      baseRateCents: 10000,
+      quantity: 1,
+      startDate: '2023-02-15',
+      billingTiming: 'advance',
+    });
+    await context.db('contract_lines')
+      .where({ tenant, contract_line_id: prorated.contractLineId })
+      .update({ enable_proration: true });
+    await linkMemberToCatalog(prorated.contractLineId);
+    await setLineProvenance(context, prorated.contractLineId, 'inherited');
+    await materializeRecurringServicePeriods(context, prorated.contractLineId);
+
+    // 14 of 28 February days (2023-02-15 through 2023-03-01) -> 50% proration: 10000 -> 5000, 14000 -> 7000, delta +2000.
+    const proratedPreview = await previewCatalogPriceChanges(
+      context.db,
+      tenant,
+      [{ serviceId: proratedServiceId, currency: 'USD', newRateCents: 14000 }],
+      FEB_PERIOD,
+    );
+    const proratedRow = proratedPreview.willChange.find((row) => row.contractLineId === prorated.contractLineId);
+    expect(proratedRow).toMatchObject({
+      clientId: proratedClientId,
+      servicePeriodStart: '2023-02-15',
+      servicePeriodEnd: '2023-03-01',
+      currentRateCents: 5000,
+      newRateCents: 7000,
+      deltaCents: 2000,
+    });
+
+    // Publish the 14000 price book effective 2023-02-01 and verify exact agreement with invoice_charge_details.
+    const proratedBook = await makeBook('Mid-Period Proration Book', FEB_START);
+    await stampPriceBook(proratedServiceId, 14000, FEB_START, proratedBook, 'USD');
+    const proratedCycleId = await context.createEntity('client_billing_cycles', {
+      client_id: proratedClientId,
+      billing_cycle: 'monthly',
+      effective_date: FEB_START,
+      period_start_date: FEB_START,
+      period_end_date: MAR_START,
+    }, 'billing_cycle_id');
+    const proratedInvoice = await generateInvoiceForCycle(proratedCycleId);
+    if (!proratedInvoice || !('invoice_id' in proratedInvoice)) {
+      throw new Error(`prorated invoice failed: ${JSON.stringify(proratedInvoice)}`);
+    }
+    expect(proratedInvoice.subtotal).toBe(proratedRow!.newRateCents);
+    const proratedCfg = await context.db('contract_line_service_configuration')
+      .where({ tenant, contract_line_id: prorated.contractLineId, service_id: proratedServiceId })
+      .first('config_id');
+    const detail = await context.db('invoice_charge_details')
+      .where({ tenant, config_id: proratedCfg.config_id })
+      .first();
+    expect(detail).toBeDefined();
+    expect(new Date(detail.service_period_start).toISOString().slice(0, 10)).toBe('2023-02-15');
+    // Persisted detail end is inclusive (2023-02-28) for the half-open [2023-02-15, 2023-03-01) window.
+    expect(new Date(detail.service_period_end).toISOString().slice(0, 10)).toBe('2023-02-28');
+    expect(Number(detail.rate)).toBe(proratedRow!.newRateCents);
+    const charge = await context.db('invoice_charges')
+      .where({ tenant, invoice_id: proratedInvoice.invoice_id, item_id: detail.item_id })
+      .first();
+    expect(Number(charge.net_amount)).toBe(proratedRow!.newRateCents);
+  });
 });

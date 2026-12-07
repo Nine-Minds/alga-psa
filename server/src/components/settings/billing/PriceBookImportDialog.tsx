@@ -499,7 +499,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
         {step === 'result' && report && (
           <div className="space-y-4">
             {report.publicationMessage && <Alert id="price-book-publication-status" variant="warning"><AlertDescription>{report.publicationMessage}</AlertDescription></Alert>}
-            {!report.publicationMessage && report.bookStatus !== 'scheduled' && report.bookStatus !== 'superseded' && <Alert id="price-book-publication-status" variant="warning"><AlertDescription>{t('priceBooks.import.result.notPublished', { defaultValue: `Import state: ${report.jobState}; price book state: ${report.bookStatus}. Reopen this job or retry after resolving the reported issue.` })}</AlertDescription></Alert>}
+            {!report.publicationMessage && report.bookStatus !== 'scheduled' && report.bookStatus !== 'superseded' && <Alert id="price-book-publication-status" variant="warning"><AlertDescription>{t('priceBooks.import.result.notPublished', { defaultValue: 'Import state: {{jobState}}; price book state: {{bookStatus}}. Reopen this job or retry after resolving the reported issue.', jobState: report.jobState, bookStatus: report.bookStatus })}</AlertDescription></Alert>}
             {(['failed', 'cancelled'].includes(report.jobState)
               || (report.jobState === 'completed_with_errors' && !report.revisionPublished && report.rows.some((row) => !row.result.startsWith('blocked:'))))
               && report.bookStatus !== 'discarded'

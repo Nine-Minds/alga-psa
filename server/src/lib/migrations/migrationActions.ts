@@ -6,6 +6,7 @@ import { hasPermission } from '@alga-psa/auth';
 import { featureFlags } from '@alga-psa/core/server';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
 import { configurationForPriceBookJob } from './priceBookJobIdentity';
+import { isOrphanedQueuedJob, ORPHANED_QUEUED_DISPATCH_STALE_MS } from './queuedDispatchGuard';
 import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
@@ -356,7 +357,11 @@ export async function executeMigrationJob(migrationJobId: string, reviewedFinger
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
-  const job = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
+  const job = await db
+    .table('migration_jobs')
+    .where({ migration_job_id: migrationJobId })
+    .select('migration_jobs.*', knex.raw('now() as db_now'))
+    .first();
   if (!job) {
     throw new Error('Migration job not found');
   }
@@ -377,9 +382,11 @@ export async function executeMigrationJob(migrationJobId: string, reviewedFinger
     && (unpublishedBook?.status === 'draft' || (unpublishedBook?.status === 'scheduled' && unpublishedBook.effective_date > new Date().toISOString().slice(0, 10)))
   );
   // A crash after the queued transition commits but before a runner id is
-  // recorded leaves a queued job that nothing will poll. It is safe to
-  // re-dispatch because publication is idempotent against the persisted ledger.
-  const orphanedQueued = String(job.state) === 'queued' && !job.job_id;
+  // recorded leaves a queued job that nothing will poll. Only a stale,
+  // uncancelled reservation may be reclaimed so a fresh in-flight dispatch or a
+  // pending cancellation is never clobbered.
+  const nowMs = job.db_now ? new Date(job.db_now).getTime() : Date.now();
+  const orphanedQueued = isOrphanedQueuedJob(job, nowMs);
   if (job.state !== 'ready' && !retryingPriceBook && !retryingOrdinaryAmp && !orphanedQueued) {
     throw new Error('Only a ready job or a retryable failed job can run. Preflight it first.');
   }
@@ -389,22 +396,68 @@ export async function executeMigrationJob(migrationJobId: string, reviewedFinger
     // identity mappings and the finalizer can safely complete the migration.
     const resetQuery = db.table('migration_jobs')
       .where({ migration_job_id: migrationJobId, state: job.state });
-    // Failed retries may still carry the previous attempt's runner id; only an
-    // orphaned queued reservation must be null to prove nothing is running.
-    if (orphanedQueued) resetQuery.whereNull('job_id');
-    const reset = await resetQuery.update({ state: 'ready', job_id: null, cancel_requested_at: null, error: null, updated_at: knex.fn.now() });
+    // Failed retries may still carry the previous attempt's runner id; an
+    // orphaned queued reservation must still be uncancelled, without a runner
+    // id, and strictly older than the staleness threshold in SQL.
+    if (orphanedQueued) {
+      resetQuery
+        .whereNull('job_id')
+        .whereNull('cancel_requested_at')
+        .whereRaw("queued_at < now() - (? * interval '1 millisecond')", [ORPHANED_QUEUED_DISPATCH_STALE_MS]);
+    }
+    const resetValues: Record<string, unknown> = {
+      state: 'ready',
+      job_id: null,
+      error: null,
+      updated_at: knex.fn.now(),
+    };
+    if (!orphanedQueued) {
+      resetValues.cancel_requested_at = null;
+    }
+    const reset = await resetQuery.update(resetValues);
     if (Number(reset) === 0) throw new Error('The import state changed while recovery was starting. Check its saved status before retrying.');
   }
 
   // Reserve dispatch before enqueueing. A fast worker may begin before
   // scheduleJob resolves, so dispatch completion must never write `queued`
-  // over a newer worker or cancellation state.
+  // over a newer worker or cancellation state. Keep the exact database
+  // `queued_at` timestamp (microsecond precision) as this attempt's compare-
+  // and-swap token so a slow or failing dispatch cannot overwrite a newer
+  // reservation or a concurrent cancellation.
   const reservation = db.table('migration_jobs')
     .where({ migration_job_id: migrationJobId, state: 'ready' })
-    .whereNull('job_id');
+    .whereNull('job_id')
+    .whereNull('cancel_requested_at');
   if (job.price_book_id) reservation.where({ reviewed_preview_fingerprint: reviewedFingerprint });
-  const reserved = await reservation.update({ state: 'queued', queued_at: knex.fn.now(), updated_at: knex.fn.now() });
-  if (Number(reserved) === 0) throw new Error('The migration job changed while dispatch was starting. Check its saved status before retrying.');
+  const reserved = await reservation
+    .update({ state: 'queued', queued_at: knex.fn.now(), updated_at: knex.fn.now() })
+    .returning(knex.raw('queued_at::text as queued_at'));
+  if (reserved.length === 0) throw new Error('The migration job changed while dispatch was starting. Check its saved status before retrying.');
+  const reservedQueuedAt = reserved[0].queued_at;
+
+  const markDispatchFailure = async (errorMessage: string): Promise<void> => {
+    const failed = await db.table('migration_jobs')
+      .where({ migration_job_id: migrationJobId, state: 'queued', queued_at: reservedQueuedAt })
+      .whereNull('job_id')
+      .whereNull('cancel_requested_at')
+      .update({
+        state: 'failed',
+        error: errorMessage,
+        updated_at: knex.fn.now(),
+      });
+    if (Number(failed) === 0) {
+      // Preserve a concurrent cancellation requested on this exact reservation
+      // instead of overwriting it with `failed` or leaving it stuck `queued`.
+      await db.table('migration_jobs')
+        .where({ migration_job_id: migrationJobId, state: 'queued', queued_at: reservedQueuedAt })
+        .whereNull('job_id')
+        .whereNotNull('cancel_requested_at')
+        .update({
+          state: 'cancelled',
+          updated_at: knex.fn.now(),
+        });
+    }
+  };
 
   // AMP apply must use the same edition-aware runner that registers its worker
   // handler. The legacy JobService always enqueues through pg-boss, which can
@@ -420,22 +473,21 @@ export async function executeMigrationJob(migrationJobId: string, reviewedFinger
       userId,
     }));
   } catch (error) {
-    await db.table('migration_jobs').where({ migration_job_id: migrationJobId, state: 'queued' }).whereNull('job_id').update({
-      state: 'failed', error: (error as Error).message, updated_at: knex.fn.now(),
-    });
+    await markDispatchFailure((error as Error).message);
     throw error;
   }
   if (!jobId) {
-    await db.table('migration_jobs').where({ migration_job_id: migrationJobId, state: 'queued' }).whereNull('job_id').update({
-      state: 'failed', error: 'Migration job scheduling completed without returning a job id.', updated_at: knex.fn.now(),
-    });
+    await markDispatchFailure('Migration job scheduling completed without returning a job id.');
     throw new Error('Migration job scheduling completed without returning a job id.');
   }
 
-  const recorded = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).whereNull('job_id').update({
-    job_id: jobId,
-    updated_at: knex.fn.now(),
-  });
+  const recorded = await db.table('migration_jobs')
+    .where({ migration_job_id: migrationJobId, queued_at: reservedQueuedAt })
+    .whereNull('job_id')
+    .update({
+      job_id: jobId,
+      updated_at: knex.fn.now(),
+    });
   if (Number(recorded) === 0) {
     const current = await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
     if (!current || !current.job_id) throw new Error('The migration job was scheduled but its runner ID could not be recorded. Check its saved status before retrying.');

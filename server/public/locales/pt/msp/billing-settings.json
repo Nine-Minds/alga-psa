@@ -1916,7 +1916,9 @@
           "client": "Cliente",
           "contract": "Contrato",
           "line": "Linha",
-          "rate": "Tarifa"
+          "rate": "Tarifa",
+          "basis": "Base de preço",
+          "period": "Período de serviço"
         },
         "custom": "Manter preço personalizado",
         "excluded": "Excluídos",
@@ -1959,7 +1961,8 @@
           "kind": "Tipo",
           "new": "Novo preço",
           "outcome": "Resultado",
-          "row": "Linha"
+          "row": "Linha",
+          "itemAction": "Ação do item"
         },
         "noWrites": "Esta é uma pré-visualização. Ainda nada foi escrito no catálogo."
       },
@@ -1971,7 +1974,8 @@
         "failed": "Falhadas",
         "pending": "Pendentes",
         "unchanged": "Sem alterações",
-        "updated": "Atualizadas"
+        "updated": "Atualizadas",
+        "notPublished": "Status da importação: {{jobState}}; status da lista de preços: {{bookStatus}}. Reabra este trabalho ou tente novamente após resolver o problema relatado."
       },
       "targets": {
         "category": "Categoria",
@@ -1999,7 +2003,20 @@
       },
       "recovery": {
         "checkStatus": "Verificar status da importação salva"
-      }
+      },
+      "basis": {
+        "catalog": "Catálogo",
+        "custom": "Personalizado",
+        "override": "Tarifa do contrato",
+        "schedule": "Tabela de preços",
+        "unreviewed": "Não revisto",
+        "excluded": "Excluído"
+      },
+      "itemAction": {
+        "create": "Criar item",
+        "match": "Associar existente"
+      },
+      "resume": "Revisar e retomar a importação salva"
     },
     "reactivate": {
       "confirm": "Criar lista de preços",
@@ -2015,7 +2032,8 @@
         "period": "Período de serviço",
         "currency": "Moeda",
         "rate": "Atual → restaurado",
-        "rateDetails": "Tarifas por hora e por utilização"
+        "rateDetails": "Tarifas por hora e por utilização",
+        "basis": "Base de preço"
       },
       "monthlyImpact": "Impacto mensal ({{currency}}): {{amount}}",
       "previewPending": "A atualizar a pré-visualização do impacto…",
@@ -2031,6 +2049,22 @@
         "catalog": "tarifa do catálogo",
         "contractOverride": "tarifa fixada no contrato",
         "usageTiers": "escalões de utilização configurados"
+      },
+      "dateConflict": "Outra lista de preços ou um preço de catálogo já ocupa essa data de vigência. Escolha outra data.",
+      "items": {
+        "title": "Tarifas restauradas por item e moeda",
+        "item": "Item",
+        "kind": "Tipo",
+        "currency": "Moeda",
+        "current": "Atual",
+        "restored": "Restaurado",
+        "empty": "Esta lista de preços não restaura nenhuma tarifa."
+      },
+      "sections": {
+        "willChange": "Vão mudar",
+        "custom": "Manter preço personalizado",
+        "unreviewed": "Ainda não revistos",
+        "excluded": "Excluídos"
       }
     },
     "status": {

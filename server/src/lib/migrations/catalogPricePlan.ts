@@ -10,7 +10,7 @@ import {
   type AmpServiceRecord,
 } from '@alga-psa/migration-spec';
 import {
-  catalogPriceRowKey,
+  catalogPriceRowKeys,
   describeCatalogCandidate,
   resolveCatalogItemKey,
   type CatalogItem,
@@ -266,22 +266,23 @@ export async function planCatalogPrices(
     const currency = resolvedCurrency(row);
     const resolution = resolutions.get(row.packageRecordId);
     if (!currency || !resolution) continue;
-    const key = catalogPriceRowKey(resolution, resolution.outcome === 'create' ? '' : currency);
-    if (!key) continue;
-    groups.set(key, [...(groups.get(key) ?? []), {
-      packageRecordId: row.packageRecordId,
-      sourceRow: sourceRowOf(row.sourceRecordId),
-      currency,
-    }]);
+    const keys = catalogPriceRowKeys(resolution, resolution.outcome === 'create' ? '' : currency);
+    for (const key of keys) {
+      groups.set(key, [...(groups.get(key) ?? []), {
+        packageRecordId: row.packageRecordId,
+        sourceRow: sourceRowOf(row.sourceRecordId),
+        currency,
+      }]);
+    }
   }
   const duplicateRows = new Map<string, number[]>();
   for (const members of groups.values()) {
-    const rowNumbers = members.map((member) => member.sourceRow);
+    const rowNumbers = [...new Set(members.map((member) => member.sourceRow))].sort((a, b) => a - b);
     // A single source row may deliberately carry one new item's prices in
     // several currencies. Distinct source rows propose competing identities
     // regardless of currency; same-row duplicates only collide per currency.
     const duplicateMembers = new Set<string>();
-    if (new Set(rowNumbers).size > 1) {
+    if (rowNumbers.length > 1) {
       for (const member of members) duplicateMembers.add(member.packageRecordId);
     } else {
       const byCurrency = new Map<string, typeof members>();
@@ -291,7 +292,10 @@ export async function planCatalogPrices(
       }
     }
     for (const member of members) {
-      if (duplicateMembers.has(member.packageRecordId)) duplicateRows.set(member.packageRecordId, rowNumbers);
+      if (duplicateMembers.has(member.packageRecordId)) {
+        const existing = duplicateRows.get(member.packageRecordId) ?? [];
+        duplicateRows.set(member.packageRecordId, [...new Set([...existing, ...rowNumbers])].sort((a, b) => a - b));
+      }
     }
   }
 

@@ -692,6 +692,69 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
       .find((entry) => entry.currency === 'USD')?.rateMinor).toBe(145);
   });
 
+  it('keeps a book original rate after same-day ordinary edits followed by same-day retirement', async () => {
+    const serviceId = await createTestService(context, { service_name: 'Same-day edit then retire book', billing_method: 'fixed', default_rate: 10000 });
+    await context.db('service_prices').insert({
+      price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'USD',
+      rate: 10000, effective_date: addDays(TODAY, -10), display_order: 0, price_book_id: null,
+    });
+    const sourceBook = await book('Same-day edit-retire CAD book', TODAY);
+    await context.db('service_prices').insert({
+      price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD',
+      rate: 1750, effective_date: TODAY, display_order: 1, price_book_id: sourceBook,
+    });
+
+    // Two same-day ordinary edits detach the row from the book and change its rate.
+    await context.db.transaction((trx) => writeServiceCatalogPricing(trx, context.tenantId, serviceId, {
+      current: [{ currency_code: 'USD', rate: 10000 }, { currency_code: 'CAD', rate: 1900 }],
+    }));
+    await context.db.transaction((trx) => writeServiceCatalogPricing(trx, context.tenantId, serviceId, {
+      current: [{ currency_code: 'USD', rate: 10000 }, { currency_code: 'CAD', rate: 2100 }],
+    }));
+    // Same-day retirement marks that detached row is_retired = true with price_book_id = null.
+    await context.db.transaction((trx) => writeServiceCatalogPricing(trx, context.tenantId, serviceId, {
+      current: [{ currency_code: 'USD', rate: 10000 }],
+    }));
+
+    const retiredRow = await context.db('service_prices').where({
+      tenant: context.tenantId, service_id: serviceId, currency_code: 'CAD', effective_date: TODAY,
+    }).first();
+    expect(retiredRow).toMatchObject({ is_retired: true, price_book_id: null, rate: 2100 });
+
+    // Current catalog reads (priceBookId = null) must treat CAD as retired.
+    expect((await loadCatalogAsOf(context.db, context.tenantId, TODAY, null, [serviceId]))
+      .some((entry) => entry.currency === 'CAD')).toBe(false);
+
+    // Named price book CSV download still recovers the original 17.50 published rate.
+    const download = await downloadPriceBookCsvAction(sourceBook);
+    if (!('csv' in download)) throw new Error(`edit-then-retire download failed: ${JSON.stringify(download)}`);
+    const [headerLine, ...dataLines] = download.csv.split('\n');
+    expect(headerLine).toContain('Price CAD,Source CAD');
+    const itemLine = dataLines.find((line) => line.startsWith(`${serviceId},`));
+    expect(itemLine).toContain('17.50,this price book');
+
+    // Reactivating the price book (preview + confirm) still recovers the original 1750 rate.
+    const effectiveDate = addDays(TODAY, 12);
+    const preview = await previewMakePriceBookActiveAgainAction(sourceBook, effectiveDate);
+    if (!('items' in preview)) throw new Error(`edit-then-retire preview failed: ${JSON.stringify(preview)}`);
+    expect(preview.items.find((item) => item.serviceName === 'Same-day edit then retire book' && item.currency === 'CAD')).toMatchObject({
+      currentRateMinor: null,
+      restoredRateMinor: 1750,
+    });
+    const reactivated = await makePriceBookActiveAgainAction(sourceBook, { effectiveDate, previewToken: preview.previewToken });
+    if (!('priceBookId' in reactivated)) throw new Error(`edit-then-retire reactivation failed: ${JSON.stringify(reactivated)}`);
+    expect((await loadCatalogAsOf(context.db, context.tenantId, effectiveDate, reactivated.priceBookId, [serviceId]))
+      .find((entry) => entry.currency === 'CAD')).toMatchObject({
+      rateMinor: 1750,
+      priceBookId: reactivated.priceBookId,
+      fromThisPriceBook: true,
+      provenance: 'this price book',
+    });
+    // Live catalog today still sees CAD retired.
+    expect((await loadCatalogAsOf(context.db, context.tenantId, TODAY, null, [serviceId]))
+      .some((entry) => entry.currency === 'CAD')).toBe(false);
+  });
+
   it('previews reactivation conflicts before confirmation and lists restored rates per item and currency', async () => {
     const serviceId = await createTestService(context, { service_name: 'Reactivation item with no contracts', billing_method: 'fixed', default_rate: 100 });
     const sourceBook = await book('Reactivation conflict source', addDays(TODAY, -40));

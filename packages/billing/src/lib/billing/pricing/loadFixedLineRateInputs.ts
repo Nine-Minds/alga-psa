@@ -34,6 +34,7 @@ export interface FixedLineRateInputBundle {
   contractLineName: string | null;
   contractId: string | null;
   contractName: string | null;
+  contractOwnerClientId: string | null;
   clientId: string | null;
   currency: string;
   billingFrequency: string;
@@ -141,6 +142,7 @@ export async function loadFixedLineRateInputs(
           .select(
             "contract_id",
             "contract_name",
+            "owner_client_id",
             "currency_code",
             "is_active",
             "status",
@@ -378,6 +380,7 @@ export async function loadFixedLineRateInputs(
       contractLineName: line.contract_line_name ?? null,
       contractId: line.contract_id ? String(line.contract_id) : null,
       contractName: contract?.contract_name ?? null,
+      contractOwnerClientId: contract?.owner_client_id ? String(contract.owner_client_id) : null,
       clientId: assignment?.client_id ? String(assignment.client_id) : null,
       currency,
       billingFrequency: String(line.billing_frequency ?? 'monthly'),

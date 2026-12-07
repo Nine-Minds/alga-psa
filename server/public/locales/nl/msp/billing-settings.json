@@ -1916,7 +1916,9 @@
           "client": "Klant",
           "contract": "Contract",
           "line": "Regel",
-          "rate": "Tarief"
+          "rate": "Tarief",
+          "basis": "Prijsgrondslag",
+          "period": "Serviceperiode"
         },
         "custom": "Eigen prijs behouden",
         "excluded": "Uitgesloten",
@@ -1959,7 +1961,8 @@
           "kind": "Soort",
           "new": "Nieuwe prijs",
           "outcome": "Resultaat",
-          "row": "Rij"
+          "row": "Rij",
+          "itemAction": "Artikelactie"
         },
         "noWrites": "Dit is een voorbeeld. Er is nog niets naar de catalogus geschreven."
       },
@@ -1971,7 +1974,8 @@
         "failed": "Mislukt",
         "pending": "In behandeling",
         "unchanged": "Ongewijzigd",
-        "updated": "Bijgewerkt"
+        "updated": "Bijgewerkt",
+        "notPublished": "Importstatus: {{jobState}}; status prijslijst: {{bookStatus}}. Open deze taak opnieuw of probeer het opnieuw nadat het gemelde probleem is opgelost."
       },
       "targets": {
         "category": "Categorie",
@@ -1999,7 +2003,20 @@
       },
       "recovery": {
         "checkStatus": "Opgeslagen importstatus controleren"
-      }
+      },
+      "basis": {
+        "catalog": "Catalogus",
+        "custom": "Aangepast",
+        "override": "Contracttarief",
+        "schedule": "Prijsschema",
+        "unreviewed": "Niet beoordeeld",
+        "excluded": "Uitgesloten"
+      },
+      "itemAction": {
+        "create": "Artikel aanmaken",
+        "match": "Bestaand koppelen"
+      },
+      "resume": "Opgeslagen import controleren en hervatten"
     },
     "reactivate": {
       "confirm": "Prijslijst aanmaken",
@@ -2015,7 +2032,8 @@
         "period": "Serviceperiode",
         "currency": "Valuta",
         "rate": "Huidig → hersteld",
-        "rateDetails": "Uur- en verbruikstarieven"
+        "rateDetails": "Uur- en verbruikstarieven",
+        "basis": "Prijsgrondslag"
       },
       "monthlyImpact": "Maandelijkse impact ({{currency}}): {{amount}}",
       "previewPending": "Impactvoorbeeld wordt bijgewerkt…",
@@ -2031,6 +2049,22 @@
         "catalog": "catalogustarief",
         "contractOverride": "contractueel vastgelegd tarief",
         "usageTiers": "geconfigureerde verbruiksschijven"
+      },
+      "dateConflict": "Een andere prijslijst of catalogusprijs gebruikt deze ingangsdatum al. Kies een andere datum.",
+      "items": {
+        "title": "Herstelde tarieven per artikel en valuta",
+        "item": "Artikel",
+        "kind": "Soort",
+        "currency": "Valuta",
+        "current": "Huidig",
+        "restored": "Hersteld",
+        "empty": "Deze prijslijst herstelt geen tarieven."
+      },
+      "sections": {
+        "willChange": "Wordt gewijzigd",
+        "custom": "Aangepaste prijs behouden",
+        "unreviewed": "Nog niet beoordeeld",
+        "excluded": "Uitgesloten"
       }
     },
     "status": {
