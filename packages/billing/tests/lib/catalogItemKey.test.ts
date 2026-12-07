@@ -87,6 +87,20 @@ describe('resolveCatalogItemKey precedence', () => {
     expect(resolveCatalogItemKey({ itemRef: REF_A, itemKind: 'service' }, index, create).outcome).toBe('conflict');
   });
 
+  it('an item_ref that names one service while the name uniquely matches another is a conflict', () => {
+    const resolved = resolveCatalogItemKey(
+      { itemRef: REF_B, itemKind: 'service', name: 'Help Desk' },
+      index,
+      create,
+    );
+    expect(resolved).toMatchObject({ outcome: 'conflict', keys: ['item_ref', 'service_name'] });
+    expect((resolved as { items: CatalogItem[] }).items.map((entry) => entry.serviceId).sort())
+      .toEqual([REF_B, '44444444-4444-4444-8444-444444444444'].sort());
+    // The ref still wins when the name agrees with it.
+    expect(resolveCatalogItemKey({ itemRef: REF_B, itemKind: 'service', name: 'Managed Backup' }, index, create))
+      .toMatchObject({ outcome: 'matched', by: 'item_ref' });
+  });
+
   it('with creation off, an unmatched key is unmatched rather than create', () => {
     expect(resolveCatalogItemKey({ name: 'Brand New' }, index, { allowCreate: false }).outcome).toBe('unmatched');
     expect(resolveCatalogItemKey({ sku: 'NEW-9', name: 'X' }, index, { allowCreate: false }).outcome).toBe('unmatched');
@@ -105,5 +119,13 @@ describe('catalogPriceRowKey', () => {
     const n2 = resolveCatalogItemKey({ name: ' brand new ' }, index, create);
     expect(catalogPriceRowKey(n1, 'CAD')).toBe(catalogPriceRowKey(n2, 'CAD'));
     expect(catalogPriceRowKey(resolveCatalogItemKey({ name: 'Managed Backup' }, index, create), 'USD')).toBeNull();
+  });
+
+  it('new service proposals with the same name share a create key even when SKUs differ', () => {
+    const first = resolveCatalogItemKey({ itemKind: 'service', sku: 'NEW-A', name: 'Managed Thing' }, index, create);
+    const second = resolveCatalogItemKey({ itemKind: 'service', sku: 'NEW-B', name: ' managed thing ' }, index, create);
+    expect(first.outcome).toBe('create');
+    expect(second.outcome).toBe('create');
+    expect(catalogPriceRowKey(first, 'CAD')).toBe(catalogPriceRowKey(second, 'CAD'));
   });
 });

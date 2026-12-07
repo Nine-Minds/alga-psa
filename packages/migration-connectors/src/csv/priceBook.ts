@@ -104,6 +104,24 @@ export function expandPriceBookSheet(
       return undefined;
     };
 
+    // A field may be fed by more than one mapped column. `cell` takes the first
+    // populated value, which is convenient for prices but would hide a
+    // contradiction for an identifying field. Surface every disagreement.
+    const identifyingValues = (target: string): string[] => (targetHeaders.get(target) ?? [])
+      .flatMap((header) => {
+        const value = row[header];
+        return typeof value === 'string' && value.trim().length > 0 ? [value.trim()] : [];
+      });
+    const identifyingConflict = (['item_ref', 'sku', 'name', 'item_kind', 'service_type'] as const)
+      .map((target) => {
+        const values = identifyingValues(target);
+        return { target, values: [...new Set(values)] };
+      })
+      .find((entry) => entry.values.length > 1);
+    const identifierConflict = identifyingConflict
+      ? `${identifyingConflict.target} columns disagree: ${identifyingConflict.values.join(' / ')}`
+      : undefined;
+
     const itemRef = cell('item_ref');
     const sku = cell('sku');
     const name = cell('name');
@@ -207,6 +225,18 @@ export function expandPriceBookSheet(
     for (const [index, priceCell] of cells.entries()) {
       if (usedSuffixes.has(priceCell.suffix)) priceCell.suffix = `${priceCell.suffix}-COLUMN-${index + 1}`;
       usedSuffixes.add(priceCell.suffix);
+    }
+
+    if (identifierConflict) {
+      warn(n, 'CSV_CONFLICTING_IDENTIFIER_COLUMNS', `${identifierConflict}; the row will be reported as a conflict and no price will be written.`);
+      if (cells.length === 0) {
+        cells.push({ text: identifierConflict, error: 'identifier_columns_conflict', suffix: 'CONFLICT' });
+      } else {
+        for (const priceCell of cells) {
+          priceCell.error = 'identifier_columns_conflict';
+          priceCell.text = identifierConflict;
+        }
+      }
     }
 
     if (cells.length === 0 && (itemRef || sku || name)) {

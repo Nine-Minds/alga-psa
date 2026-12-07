@@ -92,6 +92,7 @@ const PRICE_ERROR_MESSAGES: Record<string, string> = {
   overflow: 'The price is too large.',
   price_missing: 'Item-only row: the item will be created or matched without writing a price.',
   price_columns_conflict: 'Multiple populated CSV columns map to Price. Leave only one mapped value before importing this row.',
+  identifier_columns_conflict: 'Multiple mapped columns for one identifying field disagree. Leave only one value for that field before importing this row.',
 };
 
 async function loadStaged<T>(
@@ -348,6 +349,12 @@ export async function planCatalogPrices(
       const message = `${PRICE_ERROR_MESSAGES.price_columns_conflict}${amountDetail}`;
       rows.push({ ...base, outcome: 'conflict', code: 'CATALOG_PRICE_COLUMN_CONFLICT', message });
       addBlock(row, 'CATALOG_PRICE_COLUMN_CONFLICT', message);
+      continue;
+    }
+    if (priceError.error === 'identifier_columns_conflict') {
+      const message = `${PRICE_ERROR_MESSAGES.identifier_columns_conflict} ${priceError.text ?? ''}`.trim();
+      rows.push({ ...base, outcome: 'conflict', code: 'CATALOG_IDENTIFIER_CONFLICT', message });
+      addBlock(row, 'CATALOG_IDENTIFIER_CONFLICT', message);
       continue;
     }
     const duplicate = duplicateRows.get(row.packageRecordId);

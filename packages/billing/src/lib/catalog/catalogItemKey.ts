@@ -110,6 +110,10 @@ function narrowByType(candidates: readonly CatalogItem[], serviceTypeName: strin
 
 /** Dedupe key for "two rows would create the same new item". */
 function createKeyFor(kind: CatalogItemKind, sku: string | null, name: string | null): string {
+  // The worker's service fallback matches a new service by normalised name, so
+  // two service proposals with the same name are the same proposed item even
+  // when their SKUs differ. A distinct SKU must not hide that collision.
+  if (kind === 'service' && name) return `service:name:${name}`;
   return sku ? `${kind}:sku:${sku}` : `${kind}:name:${name ?? ''}`;
 }
 
@@ -188,6 +192,19 @@ export function resolveCatalogItemKey(
       items: [referenced],
       reason: `Item ref ${itemRef} is a ${referenced.itemKind}, but the row says ${declaredKind}.`,
     };
+  }
+  if (name && referenced.itemKind === 'service') {
+    // A service name is an identifying key for a service. If it uniquely names
+    // a different service than the ref, the ref must not silently win.
+    const nameMatches = narrowByType(index.servicesByName.get(name) ?? [], row.serviceTypeName);
+    if (nameMatches.length === 1 && nameMatches[0].serviceId !== referenced.serviceId) {
+      return {
+        outcome: 'conflict',
+        keys: ['item_ref', 'service_name'],
+        items: [referenced, nameMatches[0]],
+        reason: `Item ref ${itemRef} points at "${referenced.name}", but the name "${row.name}" identifies a different service.`,
+      };
+    }
   }
   if (sku) {
     // Other keys must agree with the ref; only the SKU counts as a second key.

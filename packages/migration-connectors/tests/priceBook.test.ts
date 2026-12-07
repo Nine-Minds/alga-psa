@@ -199,4 +199,20 @@ describe('price book conversion', () => {
     expect(ext(prices[0])).toEqual({ __price_error: 'price_missing' });
     expect(result.diagnostics.some((diagnostic) => diagnostic.code === 'CSV_INVALID_PRICE')).toBe(false);
   });
+
+  it('flags two mapped identifier columns that disagree and writes no price', async () => {
+    const csv = 'Ref A,Ref B,SKU,Name,Price\n'
+      + '11111111-1111-4111-8111-111111111111,22222222-2222-4222-8222-222222222222,,Router,10.00\n';
+    const { result, prices } = await convert(csv, 'USD', {
+      'Ref A': 'item_ref', 'Ref B': 'item_ref', SKU: 'sku', Name: 'name', Price: 'price',
+    });
+    expect(prices).toHaveLength(1);
+    expect(prices[0].rate_minor).toBeNull();
+    expect(ext(prices[0])).toEqual({
+      __price_text: 'item_ref columns disagree: 11111111-1111-4111-8111-111111111111 / 22222222-2222-4222-8222-222222222222',
+      __price_error: 'identifier_columns_conflict',
+    });
+    expect(result.diagnostics.find((diagnostic) => diagnostic.code === 'CSV_CONFLICTING_IDENTIFIER_COLUMNS')?.message)
+      .toContain('item_ref columns disagree');
+  });
 });
