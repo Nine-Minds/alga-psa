@@ -106,6 +106,36 @@ export async function resolveActiveContactGroupRecipients(
 }
 
 /**
+ * The member that stands in for the group wherever only one address fits
+ * (work tags, Stripe receipts): the FIRST ACTIVE member in group order, same
+ * rule `primaryContactGroupMemberId` applies to a loaded member list. Email is
+ * required so the single address is always usable, matching the recipient
+ * resolver below. Returns `null` when the group is inactive or has no active
+ * member.
+ */
+export async function resolvePrimaryContactGroupRecipient(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  groupId: string,
+): Promise<{ contact_name_id: string; full_name: string; email: string } | null> {
+  const db = tenantDb(trx, tenant);
+  const query = db.table('contact_group_members as m')
+    .where('m.group_id', groupId)
+    .where('g.is_inactive', false)
+    .whereRaw('coalesce(c.is_inactive, false) = false')
+    .whereNotNull('c.email')
+    .orderBy('m.position', 'asc')
+    .orderBy('m.added_at', 'asc')
+    .limit(1);
+  db.tenantJoin(query, 'contacts as c', 'c.contact_name_id', 'm.contact_name_id');
+  db.tenantJoin(query, 'contact_groups as g', 'g.group_id', 'm.group_id');
+  const row = (await query.select('m.contact_name_id', 'c.full_name', 'c.email').first()) as
+    | { contact_name_id: string; full_name: string; email: string }
+    | undefined;
+  return row ?? null;
+}
+
+/**
  * Active recipients for many groups at once: one
  * statement, group order preserved per group.
  */
