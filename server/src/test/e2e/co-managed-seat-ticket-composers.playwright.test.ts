@@ -9,8 +9,8 @@
  * no seat technician in it.
  *
  * STATUS: written, NOT RUN. It needs the app server and the e2e database, and this slice was built without starting
- * either. Start the server with `FORCE_CAPABILITIES=co-managed-seat:on` (the capability is otherwise gated by the
- * `release-v2-0-feature` flag, which is off by default). Seeding is from rows, like the S12 surface test
+ * either. Start the server with `FORCE_CAPABILITIES=co-managed-seat:on` (the capability is otherwise served only for
+ * a tenant with its own seat arrangement). Seeding is from rows, like the S12 surface test
  * (co-managed-seat-surface.playwright.test.ts). The server-side halves are covered by tests that did run:
  *   shared/lib/humanWork/__tests__/ticketSeatContext.test.ts        seat context, flag-off neutrality, picker filter
  *   packages/tickets/src/components/ticket/TicketConversation.audienceComposer.test.tsx   composer option sets + default
