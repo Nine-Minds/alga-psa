@@ -8,7 +8,9 @@ import {
   resolveSubmissionVisibility,
   toPortalFormView,
   collectSubmissionValidationIssues,
+  resolveLookupOptionsForFields,
   ServiceRequestSubmissionValidationError,
+  type LookupOption,
   type ServiceRequestPortalCatalogItem,
   type ServiceRequestSubmissionAttachmentInput,
   type ServiceRequestPortalFormView,
@@ -31,6 +33,12 @@ import { CLIENT_SUBMISSION_KEY_FIELD_NAME } from '../../../components/service-re
 
 export interface OnBehalfFormView {
   form: ServiceRequestPortalFormView;
+  /**
+   * Server-resolved options for each lookup field, keyed by field key. Scoped to the chosen contact's
+   * client (the requester built by `resolveRequesterForMspSubmission`), never to the technician's own
+   * context; `{}` when the form has none. There is no list-all-contacts action.
+   */
+  lookupOptions: Record<string, LookupOption[]>;
   /** The contact's identity, for `context.*` visibility sources. Never the technician. */
   visibilityContext: { requesterUserId: string | null; clientId: string; contactId: string };
 }
@@ -69,8 +77,15 @@ export const getOnBehalfDefinitionFormAction = withAuth(async (
     definitionId
   );
   if (!detail) return null;
+  const lookupOptions = await resolveLookupOptionsForFields(
+    knex,
+    tenant,
+    (detail.formSchema as { fields?: unknown } | null)?.fields,
+    { clientId: requester.clientId, contactId: requester.contactId }
+  );
   return {
     form: toPortalFormView(detail),
+    lookupOptions,
     visibilityContext: { requesterUserId: requester.requesterUserId, clientId, contactId },
   };
 });
