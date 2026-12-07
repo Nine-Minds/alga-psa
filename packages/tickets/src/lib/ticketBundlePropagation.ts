@@ -57,6 +57,26 @@ export interface BundleStatusPropagationContext {
   previousMasterStatusId: string | null;
   /** A co-managed collaborator edit: admitted to the master ticket, never to its bundle. */
   collaborator?: boolean;
+  /**
+   * Authorizes `ticket:update` on every child in the planned write set before
+   * any write occurs. Bypassed when `isSystemActor === true`.
+   */
+  authorizeChildren?: (writeSet: ReadonlyArray<{ ticket_id: string }>) => Promise<void>;
+  /**
+   * Optional read-scope filter for child rows surfaced in `BundlePropagationConfirmationRequiredError`.
+   */
+  filterReadableChildIds?: (childIds: readonly string[]) => Promise<ReadonlySet<string>>;
+  /**
+   * Optional read-filter + field-redaction projector for child rows surfaced in
+   * `BundlePropagationConfirmationRequiredError`. Takes precedence over `filterReadableChildIds`.
+   */
+  projectPreviewChildren?: (preview: {
+    affectedChildren: BundlePropagationChild[];
+    unaffectedChildren: BundlePropagationUnaffectedChild[];
+  }) => Promise<{
+    affectedChildren: BundlePropagationChild[];
+    unaffectedChildren: BundlePropagationUnaffectedChild[];
+  }>;
 }
 
 export interface PropagateBundleMasterStatusOptions {
@@ -92,6 +112,18 @@ export class BundlePropagationConfirmationRequiredError extends Error {
   }
 }
 
+export const BUNDLE_PROPAGATION_AUTHORITY_MESSAGE =
+  'Shared bundle workflow edits require authority for every child ticket';
+
+export class BundlePropagationAuthorityError extends Error {
+  readonly code = 'PERMISSION_DENIED';
+
+  constructor(message = BUNDLE_PROPAGATION_AUTHORITY_MESSAGE) {
+    super(message);
+    this.name = 'BundlePropagationAuthorityError';
+  }
+}
+
 /**
  * A co-managed collaborator is admitted to the master ticket, not to the
  * bundle. Propagating its status would write rows on children the collaborator
@@ -102,6 +134,28 @@ export class BundlePropagationConfirmationRequiredError extends Error {
  */
 export function assertBundlePropagationAuthority(ctx: Pick<BundleStatusPropagationContext, 'collaborator'>): void {
   if (ctx.collaborator) {
-    throw new Error('Shared bundle workflow edits require authority for every child ticket');
+    throw new BundlePropagationAuthorityError();
+  }
+}
+
+/**
+ * Authorizes the planned propagation write set for human principals.
+ * System actors (`isSystemActor: true`, e.g. auto-close) stay exempt.
+ * Collaborator edits are always refused; other non-system callers delegate to
+ * `ctx.authorizeChildren(writeSet)` when the write set is non-empty.
+ */
+export async function assertBundlePropagationChildrenAllowed(
+  ctx: Pick<BundleStatusPropagationContext, 'isSystemActor' | 'collaborator' | 'authorizeChildren'>,
+  writeSet: ReadonlyArray<{ ticket_id: string }>,
+): Promise<void> {
+  if (ctx.isSystemActor === true) {
+    return;
+  }
+  assertBundlePropagationAuthority(ctx);
+  if (writeSet.length === 0) {
+    return;
+  }
+  if (ctx.authorizeChildren) {
+    await ctx.authorizeChildren(writeSet);
   }
 }

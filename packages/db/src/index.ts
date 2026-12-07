@@ -18,6 +18,7 @@ export { getAdminConnection, destroyAdminConnection, refreshAdminConnection, wit
 
 // Tenant Connection
 export { getConnection, withTransaction, createTenantKnex, runWithTenant, runWithoutTenant, getTenantContext, setTenantContext, resetTenantConnectionPool, destroyTenantConnection, refreshTenantConnection, withTenantTransactionRetryReadOnly, retryOnTenantReadOnly, withSavepoint } from './lib/tenant';
+export { escapeLike, SQL_LIKE_ESCAPE_CHAR } from './lib/escapeLike';
 export { isTenantScopedQuery } from './lib/tenantScopedQuery';
 export type { TenantScopedQuery } from './lib/tenantScopedQuery';
 export { tenantDb } from './lib/tenantDb';

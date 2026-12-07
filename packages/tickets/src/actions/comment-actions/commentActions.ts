@@ -561,7 +561,10 @@ export const createComment = withAuth(async (
       // Reopening a bundle master here would make its deferred visibility
       // observable through ticket state before the scheduled instant.
       if (!isScheduled && !comment.is_internal && commentTenant) {
-        await maybeReopenBundleMasterFromChildReply(trx, commentTenant, comment.ticket_id!, comment.user_id ?? null);
+        await maybeReopenBundleMasterFromChildReply(trx, commentTenant, comment.ticket_id!, {
+          kind: 'user',
+          user: { ...(user as any), tenant: commentTenant },
+        });
       }
 
       // Write a unified activity row so the timeline interleaves the comment

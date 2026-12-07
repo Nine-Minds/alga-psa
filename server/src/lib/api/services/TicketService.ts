@@ -4,7 +4,11 @@ import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '@alga-psa/
 import { subjectFromServiceContext } from './serviceContextSubject';
 import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
-import { createPredicateGuard, type PredicateGuard } from '../controllers/authorizationKernel';
+import {
+  createPredicateGuard,
+  createRestTicketRecordDecider,
+  type PredicateGuard,
+} from '../controllers/authorizationKernel';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import { assertActorMayAssign } from '@alga-psa/shared/lib/humanWork/seatAssigneeAudience';
 import { HumanWorkOwnerRequiredError } from '@alga-psa/shared/lib/humanWork/HumanWorkOwnerRequiredError';
@@ -30,13 +34,23 @@ import { applyCommentResponseState, publishResponseStateChange, resolveCommentAu
 import { reconcileCommentAttachments, canReadCommentAttachment, filterReadableCommentAttachments, canWriteAttachmentTicket, withdrawCommentAttachments } from '@shared/lib/ticketCommentAttachments';
 import { Knex } from 'knex';
 import {
-  BaseService, ServiceContext, ListResult, withTransaction, tenantDb, registerAfterCommit, withViaPrincipal, stampViaPrincipalRow, recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
+  BaseService, ServiceContext, ListResult, withTransaction, tenantDb, type TenantScopedQuery, registerAfterCommit, withViaPrincipal, stampViaPrincipalRow, recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { scheduleJobAt as scheduleBackgroundJobAt, cancelScheduledJob } from '@alga-psa/core';
 import {
+  assertAllTicketsAllowed,
+  authorizeTicketRecordSet,
+  filterAllowedTickets,
   runAuthorizedTicketWatcherWrite,
+  TICKET_AUTHORIZATION_COLUMNS,
   TicketWatcherPermissionError,
   TicketWatcherTicketNotFoundError,
+  type TicketRecordRow,
 } from '@alga-psa/tickets/lib/ticketRecordAuthorization';
+import { loadReadableAssetById } from '@alga-psa/authorization/assetReadAuthorization';
+import { buildTicketReadSqlNarrower } from '@alga-psa/authorization/ticketReadAuthorization';
+import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
+import { RequestLocalAuthorizationCache, resolveDefaultBuiltinRelationshipRules } from '@alga-psa/authorization/kernel';
+import { createRecordProjectionPolicy, TICKET_RECORD_SOURCE } from '@alga-psa/authorization/recordProjectionDescriptors';
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { getAuthorizationKernel } from 'server/src/lib/authorization/kernel';
 import { applyTicketVisibilityFilter, type ContactVisibilityContext } from '@alga-psa/tickets/lib';
@@ -52,7 +66,7 @@ import { TICKET_ORIGINS, type IExternalEntityLink } from '@alga-psa/types';
 import {
   attachChildrenToBundle,
   maybeReopenBundleMasterFromChildReply,
-  previewBundleStatusPropagation,
+  planBundlePropagation,
   propagateBundleMasterStatus,
   revertBundlePropagationForChild,
   revertBundlePropagationsForMaster,
@@ -66,7 +80,12 @@ import {
   isBoardFieldRuleError,
   prepareTicketFieldPatch,
 } from '@alga-psa/shared/lib/tickets/boardFieldRules';
-import { BundlePropagationConfirmationRequiredError } from '@alga-psa/tickets/lib/ticketBundlePropagation';
+import {
+  BUNDLE_PROPAGATION_AUTHORITY_MESSAGE,
+  BundlePropagationConfirmationRequiredError,
+  type BundlePropagationChild,
+  type BundlePropagationUnaffectedChild,
+} from '@alga-psa/tickets/lib/ticketBundlePropagation';
 import {
   BundleConcurrentModificationError,
   type ClosedMasterChoice,
@@ -402,8 +421,33 @@ function tenantScopedTable(
  */
 export interface UpdateTicketOptions {
   authorize?: (ticket: Record<string, any>, trx: Knex.Transaction) => Promise<void>;
+  /**
+   * Authorizes `ticket:update` on every child in the planned propagation write set
+   * inside the transaction before any master or child write occurs.
+   */
+  authorizeBundleChildren?: (
+    writeSet: ReadonlyArray<{ ticket_id: string }>,
+    trx: Knex.Transaction
+  ) => Promise<void>;
   honorSuppliedClosure?: boolean;
 }
+
+export interface BundleMutationOptions {
+  authorizeTickets?: (trx: Knex.Transaction, ticketIds: readonly string[]) => Promise<void>;
+}
+
+export interface GetBundleOptions {
+  /**
+   * Pre-resolved SQL read-narrowing applier:
+   * - `function`: narrows seed, master, and child queries in SQL before selecting rows.
+   * - `null`: forces per-row kernel + projection fallback (redactions or SQL-unsupported policies).
+   * - `undefined`: resolved from `context` inside `getBundle`.
+   */
+  applyAuthorization?: ((query: TenantScopedQuery, alias?: string) => void) | null;
+}
+
+/** Non-enumerable mark indicating `TicketService.getBundle` already enforced record authorization & projection. */
+const BUNDLE_VIEW_AUTHORIZED_MARK = Symbol.for('alga.ticketService.bundleViewAuthorized');
 
 /** Historical timestamps require the same MSP permission as the owning API write. */
 async function validateHistoricalTimestampWrite(
@@ -439,9 +483,9 @@ export interface BundleMemberTicket {
 
 export interface BundleView {
   role: 'master' | 'child' | 'standalone';
-  master_ticket_id: string;
-  master: BundleMemberTicket | null;
-  children: BundleMemberTicket[];
+  master_ticket_id: string | null;
+  master: Partial<BundleMemberTicket> | null;
+  children: Array<Partial<BundleMemberTicket>>;
   settings: { mode: BundleMode; reopen_on_child_reply: boolean } | null;
 }
 
@@ -2377,21 +2421,55 @@ export class TicketService extends BaseService<ITicket> {
           .first()
         : null;
 
-      // Sync-mode bundle masters require an explicit propagation choice before a
-      // boundary-crossing status write. Nothing is written when we bail here.
-      if (statusChanged && cleanedData.status_id) {
-        const propagationPreview = await previewBundleStatusPropagation(
+      // Preflight sync-mode bundle propagation BEFORE writing the master row:
+      // locks affected children in deterministic ticket_id order, authorizes
+      // ticket:update on the complete planned write set, and requires an
+      // explicit propagation choice before a boundary-crossing status write.
+      // Nothing is written and no publications queue when we bail here.
+      const authorizeBundleChildren = this.resolveBundlePropagationAuthorizer(context, options, trx);
+      const projectPreviewChildren = (preview: {
+        affectedChildren: BundlePropagationChild[];
+        unaffectedChildren: BundlePropagationUnaffectedChild[];
+      }) => this.projectBundleConfirmationPreviewChildren(trx, context, preview);
+
+      if (typeof planBundlePropagation === 'function') {
+        const preflightPlan = await planBundlePropagation(
           trx,
           context.tenant,
           id,
-          cleanedData.status_id as string
+          cleanedData as Record<string, unknown>,
+          currentTicket.status_id,
+          { lock: true }
         );
-        if (
-          propagationPreview.crossesBoundary !== null &&
-          propagationPreview.affectedChildren.length > 0 &&
-          propagateToChildren === undefined
-        ) {
-          throw new BundlePropagationConfirmationRequiredError(propagationPreview);
+        if (preflightPlan.mode === 'sync_updates') {
+          if (preflightPlan.crossesBoundary === null) {
+            if (preflightPlan.writeSet.length > 0 && authorizeBundleChildren) {
+              await authorizeBundleChildren(preflightPlan.writeSet);
+            }
+          } else if (preflightPlan.writeSet.length > 0) {
+            if (propagateToChildren !== false && authorizeBundleChildren) {
+              await authorizeBundleChildren(preflightPlan.writeSet);
+            }
+            if (propagateToChildren === undefined) {
+              const projected = await projectPreviewChildren({
+                affectedChildren: preflightPlan.writeSet.map((child) => ({
+                  ticket_id: child.ticket_id,
+                  ticket_number: child.ticket_number,
+                  title: child.title,
+                  is_closed: child.is_closed,
+                })),
+                unaffectedChildren: preflightPlan.unaffectedChildren,
+              });
+              throw new BundlePropagationConfirmationRequiredError({
+                mode: preflightPlan.mode,
+                masterTicketId: id,
+                newStatusId: preflightPlan.nextStatusId as string,
+                crossesBoundary: preflightPlan.crossesBoundary,
+                affectedChildren: projected.affectedChildren,
+                unaffectedChildren: projected.unaffectedChildren,
+              });
+            }
+          }
         }
       }
 
@@ -2618,6 +2696,8 @@ export class TicketService extends BaseService<ITicket> {
           },
           source: TICKET_ACTIVITY_SOURCE.API,
           previousMasterStatusId: currentTicket.status_id,
+          authorizeChildren: authorizeBundleChildren,
+          projectPreviewChildren,
         },
         id,
         propagationData as Record<string, unknown>,
@@ -2780,24 +2860,67 @@ export class TicketService extends BaseService<ITicket> {
       resolveTicketNotificationSuppression(data);
 
     const fullTicket = await withTransaction(knex, async (trx) => {
-      // A caller-supplied billing profile needs billing authority for a seat technician and must be the client's own.
-      if (data.billing_profile_id) {
-        await assertTicketCreateAllowed(trx, context.tenant, subjectFromServiceContext(context), {
-          client_id: data.client_id,
-          board_id: data.board_id,
-          contact_name_id: data.contact_name_id,
-          billing_profile_id: data.billing_profile_id,
-          entered_by: context.userId,
-        });
-      }
-      // Verify asset exists
-      const asset = await tenantScopedTable(trx, 'assets', context.tenant)
-        .where({ asset_id: data.asset_id })
-        .first();
+      // Load and authorize the asset by record-level read inside the same transaction
+      // as ticket + association creation. Missing and unreadable assets both produce
+      // the identical 404 NotFoundError.
+      const readableAsset = await loadReadableAssetById(
+        trx,
+        context.tenant,
+        {
+          user_id: context.userId,
+          user_type: (context.user?.user_type as 'internal' | 'client' | 'service' | undefined) ?? 'internal',
+          client_id: context.user?.client_id ?? null,
+          apiKeyId: context.apiKeyId ?? null,
+          role_ids: (context.user as { role_ids?: string[] } | undefined)?.role_ids,
+          roles: (context.user as { roles?: Array<{ role_id?: string } | string> } | undefined)?.roles,
+        },
+        data.asset_id,
+      );
 
-      if (!asset) {
+      if (!readableAsset) {
         throw new NotFoundError('Asset not found');
       }
+
+      // Derive client_id strictly from the authorized asset (never trust a conflicting
+      // caller-supplied client_id). Only fall back to data.client_id if the asset itself
+      // is unassociated with any client.
+      const derivedClientId = readableAsset.client_id ?? data.client_id;
+
+      // Caller-supplied billing_profile_id is accepted only when it belongs to the
+      // authorized asset's client; conflicting cross-client values are ignored so the
+      // model inherits the authorized asset's billing profile.
+      let effectiveBillingProfileId: string | null = data.billing_profile_id ?? null;
+      if (effectiveBillingProfileId && derivedClientId) {
+        const profile = await tenantScopedTable(trx, 'client_billing_profiles', context.tenant)
+          .where({ billing_profile_id: effectiveBillingProfileId })
+          .first('client_id');
+        if (!profile || profile.client_id !== derivedClientId) {
+          effectiveBillingProfileId = null;
+        }
+      }
+
+      // Caller-supplied contact_name_id is accepted only when it belongs to the
+      // authorized asset's client; conflicting cross-client values are ignored so
+      // contact derivation falls back to the authorized asset's own contact.
+      let contactNameId = data.contact_name_id ?? null;
+      if (contactNameId && derivedClientId) {
+        const contact = await tenantScopedTable(trx, 'contacts', context.tenant)
+          .where({ contact_name_id: contactNameId })
+          .first('client_id');
+        if (!contact || contact.client_id !== derivedClientId) {
+          contactNameId = null;
+        }
+      }
+
+      // A caller-supplied billing profile (or governed seat technician placement) is
+      // validated against the asset-derived client, never an untrusted supplied client.
+      await assertTicketCreateAllowed(trx, context.tenant, subjectFromServiceContext(context), {
+        client_id: derivedClientId,
+        board_id: data.board_id,
+        contact_name_id: contactNameId,
+        billing_profile_id: effectiveBillingProfileId,
+        entered_by: context.userId,
+      });
 
       // Validate status belongs to the specified board
       const statusBelongsToBoard = await TicketModel.validateStatusBelongsToBoard(
@@ -2821,11 +2944,10 @@ export class TicketService extends BaseService<ITicket> {
       // read the newly-created ticket on their own connections.
       const analyticsTracker = new ServerAnalyticsTracker();
 
-      // FR-E8: a caller that named nobody (the mobile modal, any API client)
+      // FR-E8: a caller that named nobody (or supplied a conflicting contact)
       // gets the asset's person when the asset names exactly one — its
       // assignee, or a shared workspace with a single user. Several users stay
       // ambiguous and the ticket keeps no contact.
-      let contactNameId = data.contact_name_id ?? null;
       if (!contactNameId) {
         const options = await resolveAssetTicketContactOptions(trx, context.tenant, data.asset_id);
         if (options.length === 1) contactNameId = options[0].contact_name_id;
@@ -2840,10 +2962,10 @@ export class TicketService extends BaseService<ITicket> {
           status_id: data.status_id,
           board_id: data.board_id,
           asset_id: data.asset_id,
-          client_id: data.client_id,
+          client_id: derivedClientId,
           contact_name_id: contactNameId,
-          // FR-F2: omitted lets the model inherit the asset's profile.
-          billing_profile_id: data.billing_profile_id ?? null
+          // FR-F2: null lets the model inherit the authorized asset's profile.
+          billing_profile_id: effectiveBillingProfileId
         },
         context.userId,
         context.tenant,
@@ -3316,7 +3438,39 @@ export class TicketService extends BaseService<ITicket> {
       if (isHistoricalComment) {
         // historical import: no bundle reopen
       } else if (!comment.is_internal && !scheduledPublication) {
-        await maybeReopenBundleMasterFromChildReply(trx, context.tenant, ticketId, context.userId, notificationSuppression);
+        await maybeReopenBundleMasterFromChildReply(
+          trx,
+          context.tenant,
+          ticketId,
+          {
+            kind: 'actor',
+            userId: context.userId ?? null,
+            canUpdateMaster: async (masterTicketId) => {
+              const principalUser = context.user
+                ? { ...context.user, tenant: context.tenant }
+                : context.userId
+                  ? { user_id: context.userId, tenant: context.tenant, user_type: 'internal' as const }
+                  : null;
+              if (!principalUser) return false;
+              if (!(await hasPermission(principalUser as any, 'ticket', 'update', trx))) {
+                return false;
+              }
+              const result = await authorizeTicketRecordSet({
+                trx,
+                tenant: context.tenant,
+                ticketIds: [masterTicketId],
+                action: 'update',
+                decider: createRestTicketRecordDecider({
+                  user: context.user,
+                  userId: context.userId,
+                  apiKeyId: context.apiKeyId,
+                }),
+              });
+              return result.decisionById.get(masterTicketId)?.allowed === true;
+            },
+          },
+          notificationSuppression,
+        );
       }
 
       // Update ticket updated_at
@@ -4126,6 +4280,133 @@ export class TicketService extends BaseService<ITicket> {
     }
   }
 
+  private hasServicePrincipal(context: ServiceContext): boolean {
+    return Boolean(
+      (typeof context.user?.user_id === 'string' && context.user.user_id.length > 0) ||
+      (typeof context.apiKeyId === 'string' && context.apiKeyId.trim().length > 0) ||
+      (typeof context.userId === 'string' && context.userId.length > 0)
+    );
+  }
+
+  private resolveBundlePropagationAuthorizer(
+    context: ServiceContext,
+    options: {
+      authorizeBundleChildren?: (
+        writeSet: ReadonlyArray<{ ticket_id: string }>,
+        trx: Knex.Transaction
+      ) => Promise<void>;
+    },
+    trx: Knex.Transaction
+  ): ((writeSet: ReadonlyArray<{ ticket_id: string }>) => Promise<void>) | undefined {
+    if (options.authorizeBundleChildren) {
+      return (writeSet) => options.authorizeBundleChildren!(writeSet, trx);
+    }
+    if (!this.hasServicePrincipal(context)) {
+      return undefined;
+    }
+    const decider = createRestTicketRecordDecider({
+      user: context.user,
+      userId: context.userId,
+      apiKeyId: context.apiKeyId,
+    });
+    return async (writeSet) => {
+      await assertAllTicketsAllowed({
+        trx,
+        tenant: context.tenant,
+        ticketIds: writeSet.map((child) => child.ticket_id),
+        action: 'update',
+        decider,
+        lock: true,
+        createDeniedError: () => new ForbiddenError(BUNDLE_PROPAGATION_AUTHORITY_MESSAGE),
+      });
+    };
+  }
+
+  private async projectBundleConfirmationPreviewChildren(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    preview: {
+      affectedChildren: BundlePropagationChild[];
+      unaffectedChildren: BundlePropagationUnaffectedChild[];
+    }
+  ): Promise<{
+    affectedChildren: BundlePropagationChild[];
+    unaffectedChildren: BundlePropagationUnaffectedChild[];
+  }> {
+    if (!this.hasServicePrincipal(context)) {
+      return preview;
+    }
+    const allIds = Array.from(
+      new Set([
+        ...preview.affectedChildren.map((child) => child.ticket_id),
+        ...preview.unaffectedChildren.map((child) => child.ticket_id),
+      ])
+    );
+    if (allIds.length === 0) {
+      return preview;
+    }
+    const decider = createRestTicketRecordDecider({
+      user: context.user,
+      userId: context.userId,
+      apiKeyId: context.apiKeyId,
+    });
+    const allowed = await filterAllowedTickets({
+      trx,
+      tenant: context.tenant,
+      ticketIds: allIds,
+      action: 'read',
+      decider,
+    });
+    const redactionsById = new Map<string, readonly string[]>(
+      allowed.map(({ row, redactedFields }) => [row.ticket_id, redactedFields])
+    );
+    const projectList = <T extends BundlePropagationChild>(items: T[]): T[] => {
+      const out: T[] = [];
+      for (const item of items) {
+        const redactedFields = redactionsById.get(item.ticket_id);
+        if (!redactedFields) continue;
+        const policy = createRecordProjectionPolicy(redactedFields, TICKET_RECORD_SOURCE);
+        const projected = policy.project(item as unknown as Record<string, unknown>, TICKET_RECORD_SOURCE);
+        if (projected !== null) {
+          out.push(projected as unknown as T);
+        }
+      }
+      return out;
+    };
+    return {
+      affectedChildren: projectList(preview.affectedChildren),
+      unaffectedChildren: projectList(preview.unaffectedChildren),
+    };
+  }
+
+  private resolveBundleMutationAuthorizer(
+    context: ServiceContext,
+    options?: BundleMutationOptions
+  ): (trx: Knex.Transaction, ticketIds: readonly string[]) => Promise<void> {
+    if (options?.authorizeTickets) {
+      return options.authorizeTickets;
+    }
+    if (!this.hasServicePrincipal(context)) {
+      return async () => undefined;
+    }
+    const decider = createRestTicketRecordDecider({
+      user: context.user,
+      userId: context.userId,
+      apiKeyId: context.apiKeyId,
+    });
+    return async (trx: Knex.Transaction, ticketIds: readonly string[]) => {
+      await assertAllTicketsAllowed({
+        trx,
+        tenant: context.tenant,
+        ticketIds,
+        action: 'update',
+        decider,
+        lock: true,
+        createDeniedError: () => new NotFoundError('Ticket not found'),
+      });
+    };
+  }
+
   async bundleTickets(
     context: ServiceContext,
     params: {
@@ -4133,13 +4414,15 @@ export class TicketService extends BaseService<ITicket> {
       childTicketIds: string[];
       mode: BundleMode;
       onClosedMaster?: ClosedMasterChoice;
-    }
+    },
+    options?: BundleMutationOptions
   ): Promise<{ masterTicketId: string; childTicketIds: string[]; mode: BundleMode }> {
     const uniqueChildIds = Array.from(new Set(params.childTicketIds)).filter((id) => id !== params.masterTicketId);
     if (uniqueChildIds.length === 0) {
       throw new ValidationError('Select at least one child ticket different from the master.');
     }
 
+    const authorizeTickets = this.resolveBundleMutationAuthorizer(context, options);
     const { knex } = await this.getKnex();
     const occurredAt = new Date().toISOString();
     try {
@@ -4153,6 +4436,7 @@ export class TicketService extends BaseService<ITicket> {
           source: TICKET_ACTIVITY_SOURCE.API,
           occurredAt,
           mergedReason: `bundle:${params.mode}`,
+          authorizeTickets: (ticketIds) => authorizeTickets(trx, ticketIds),
         });
         if (attached.ok === false) {
           this.throwBundleAttachFailure(attached, {
@@ -4180,13 +4464,15 @@ export class TicketService extends BaseService<ITicket> {
       masterTicketId: string;
       childTicketIds: string[];
       onClosedMaster?: ClosedMasterChoice;
-    }
+    },
+    options?: BundleMutationOptions
   ): Promise<{ masterTicketId: string; childTicketIds: string[] }> {
     const childIds = Array.from(new Set(params.childTicketIds)).filter((id) => id !== params.masterTicketId);
     if (childIds.length === 0) {
       throw new ValidationError('No child tickets provided.');
     }
 
+    const authorizeTickets = this.resolveBundleMutationAuthorizer(context, options);
     const { knex } = await this.getKnex();
     const occurredAt = new Date().toISOString();
     try {
@@ -4199,6 +4485,7 @@ export class TicketService extends BaseService<ITicket> {
           source: TICKET_ACTIVITY_SOURCE.API,
           occurredAt,
           mergedReason: 'bundle:added_children',
+          authorizeTickets: (ticketIds) => authorizeTickets(trx, ticketIds),
         });
         if (attached.ok === false) {
           this.throwBundleAttachFailure(attached, {
@@ -4221,14 +4508,26 @@ export class TicketService extends BaseService<ITicket> {
 
   async promoteBundleMaster(
     context: ServiceContext,
-    params: { oldMasterTicketId: string; newMasterTicketId: string }
+    params: { oldMasterTicketId: string; newMasterTicketId: string },
+    options?: BundleMutationOptions
   ): Promise<{ oldMasterTicketId: string; newMasterTicketId: string }> {
     if (params.oldMasterTicketId === params.newMasterTicketId) {
       throw new ValidationError('New master ticket must be different from the current master.');
     }
 
+    const authorizeTickets = this.resolveBundleMutationAuthorizer(context, options);
     const { knex } = await this.getKnex();
     const result = await withTransaction(knex, async (trx) => {
+      const existingChildren = (await tenantScopedTable(trx, 'tickets', context.tenant)
+        .select('ticket_id')
+        .where({ master_ticket_id: params.oldMasterTicketId })
+        .orderBy('ticket_id', 'asc')) as Array<{ ticket_id: string }>;
+      await authorizeTickets(trx, [
+        params.oldMasterTicketId,
+        params.newMasterTicketId,
+        ...existingChildren.map((row) => row.ticket_id),
+      ]);
+
       const oldMaster = await tenantScopedTable(trx, 'tickets', context.tenant)
         .select('ticket_id', 'master_ticket_id')
         .where({ ticket_id: params.oldMasterTicketId })
@@ -4299,8 +4598,10 @@ export class TicketService extends BaseService<ITicket> {
       reopenOnChildReply?: boolean;
       /** Required when switching a bundle with a closed master to sync_updates. */
       onClosedMaster?: ClosedMasterChoice;
-    }
+    },
+    options?: BundleMutationOptions
   ): Promise<{ master_ticket_id: string; mode: BundleMode; reopen_on_child_reply: boolean }> {
+    const authorizeTickets = this.resolveBundleMutationAuthorizer(context, options);
     const { knex } = await this.getKnex();
     const occurredAt = new Date().toISOString();
 
@@ -4313,6 +4614,7 @@ export class TicketService extends BaseService<ITicket> {
         actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: context.userId, viaPrincipalUserId: context.viaPrincipalUserId ?? null },
         source: TICKET_ACTIVITY_SOURCE.API,
         occurredAt,
+        authorizeTickets: (ticketIds) => authorizeTickets(trx, ticketIds),
       });
       if (changed.ok === false) {
         if (changed.code === 'settings_not_found') throw new NotFoundError('Bundle settings not found');
@@ -4325,8 +4627,10 @@ export class TicketService extends BaseService<ITicket> {
 
   async removeBundleChild(
     context: ServiceContext,
-    params: { childTicketId: string }
+    params: { masterTicketId?: string; childTicketId: string },
+    options?: BundleMutationOptions
   ): Promise<{ masterTicketId: string; childTicketId: string; remainingChildren: number }> {
+    const authorizeTickets = this.resolveBundleMutationAuthorizer(context, options);
     const { knex } = await this.getKnex();
     const result = await withTransaction(knex, async (trx) => {
       const child = await tenantScopedTable(trx, 'tickets', context.tenant)
@@ -4334,7 +4638,19 @@ export class TicketService extends BaseService<ITicket> {
         .where({ ticket_id: params.childTicketId })
         .first();
 
+      // Authorize child, path master (when supplied), and actual owning master
+      // before any invariant check or write.
+      const affectedIds = [
+        params.childTicketId,
+        ...(params.masterTicketId ? [params.masterTicketId] : []),
+        ...(child?.master_ticket_id ? [child.master_ticket_id as string] : []),
+      ];
+      await authorizeTickets(trx, affectedIds);
+
       if (!child) throw new NotFoundError('Ticket not found');
+      if (params.masterTicketId && child.master_ticket_id !== params.masterTicketId) {
+        throw new NotFoundError('Ticket not found');
+      }
       if (!child.master_ticket_id) throw new ValidationError('Ticket is not bundled');
 
       const masterTicketId = child.master_ticket_id;
@@ -4370,10 +4686,21 @@ export class TicketService extends BaseService<ITicket> {
 
   async unbundleMaster(
     context: ServiceContext,
-    params: { masterTicketId: string }
+    params: { masterTicketId: string },
+    options?: BundleMutationOptions
   ): Promise<{ masterTicketId: string; childTicketIds: string[] }> {
+    const authorizeTickets = this.resolveBundleMutationAuthorizer(context, options);
     const { knex } = await this.getKnex();
     const result = await withTransaction(knex, async (trx) => {
+      const existingChildren = (await tenantScopedTable(trx, 'tickets', context.tenant)
+        .select('ticket_id')
+        .where({ master_ticket_id: params.masterTicketId })
+        .orderBy('ticket_id', 'asc')) as Array<{ ticket_id: string }>;
+      await authorizeTickets(trx, [
+        params.masterTicketId,
+        ...existingChildren.map((row) => row.ticket_id),
+      ]);
+
       const master = await tenantScopedTable(trx, 'tickets', context.tenant)
         .select('ticket_id', 'master_ticket_id')
         .where({ ticket_id: params.masterTicketId })
@@ -4411,50 +4738,224 @@ export class TicketService extends BaseService<ITicket> {
     return result;
   }
 
-  async getBundle(context: ServiceContext, ticketId: string): Promise<BundleView> {
+  private markAuthorizedBundleView(view: BundleView): BundleView {
+    Object.defineProperty(view, BUNDLE_VIEW_AUTHORIZED_MARK, { value: true, enumerable: false });
+    return view;
+  }
+
+  async getBundle(
+    context: ServiceContext,
+    ticketId: string,
+    options?: GetBundleOptions
+  ): Promise<BundleView> {
     const { knex } = await this.getKnex();
-    const memberColumns = ['ticket_id', 'ticket_number', 'title', 'status_id', 'client_id'];
+    const memberColumns = ['ticket_id', 'ticket_number', 'title', 'status_id', 'client_id'] as const;
+
+    const hasPrincipal = Boolean(
+      (typeof context.user?.user_id === 'string' && context.user.user_id.length > 0) ||
+      (typeof context.apiKeyId === 'string' && context.apiKeyId.trim().length > 0) ||
+      (typeof context.userId === 'string' && context.userId.length > 0)
+    );
 
     return withTransaction(knex, async (trx) => {
-      const ticket = await tenantScopedTable(trx, 'tickets', context.tenant)
-        .select('ticket_id', 'master_ticket_id')
-        .where({ ticket_id: ticketId })
-        .first();
-      if (!ticket) throw new NotFoundError('Ticket not found');
+      let applyAuthSql: ((query: TenantScopedQuery, alias?: string) => void) | null | 'unrestricted';
 
-      const masterTicketId: string = ticket.master_ticket_id || ticket.ticket_id;
-
-      const master = await tenantScopedTable(trx, 'tickets', context.tenant)
-        .select(memberColumns)
-        .where({ ticket_id: masterTicketId })
-        .first();
-
-      const children = await tenantScopedTable(trx, 'tickets', context.tenant)
-        .select(memberColumns)
-        .where({ master_ticket_id: masterTicketId })
-        .orderBy('ticket_number', 'asc');
-
-      const settingsRow = await tenantScopedTable(trx, 'ticket_bundle_settings', context.tenant)
-        .select('mode', 'reopen_on_child_reply')
-        .where({ master_ticket_id: masterTicketId })
-        .first();
-
-      let role: BundleView['role'];
-      if (ticket.master_ticket_id) {
-        role = 'child';
+      if (options && 'applyAuthorization' in options) {
+        applyAuthSql = options.applyAuthorization ?? null;
+      } else if (!hasPrincipal) {
+        applyAuthSql = 'unrestricted';
       } else {
-        role = children.length > 0 ? 'master' : 'standalone';
+        const requestCache = new RequestLocalAuthorizationCache();
+        const subject = await resolveAuthorizationSubject(trx, {
+          tenant: context.tenant,
+          user: context.user ?? (context.userId ? { user_id: context.userId } : undefined),
+          apiKeyId: context.apiKeyId,
+          requestCache,
+        });
+        const bundleRules = await resolveBundleNarrowingRulesForEvaluation(trx, {
+          subject,
+          resource: { type: 'ticket', action: 'read' },
+          requestCache,
+          knex: trx,
+        });
+        const builtinRules = resolveDefaultBuiltinRelationshipRules({
+          subject,
+          resource: { type: 'ticket', action: 'read' },
+        });
+        const kernel = await getAuthorizationKernel();
+        const builtinRedactions = await kernel.resolveFieldRedactions({
+          knex: trx as any,
+          subject,
+          requestCache,
+          resource: { type: 'ticket', action: 'read' },
+          record: { id: '00000000-0000-0000-0000-000000000000' },
+        });
+        applyAuthSql = buildTicketReadSqlNarrower(trx, {
+          subject,
+          bundleRules,
+          builtinRules,
+          builtinRedactedFields: builtinRedactions,
+        });
       }
 
-      return {
+      if (applyAuthSql === 'unrestricted' || typeof applyAuthSql === 'function') {
+        const applyScope = typeof applyAuthSql === 'function' ? applyAuthSql : null;
+
+        const seedScoped = tenantDb(trx, context.tenant).scoped('tickets as t');
+        if (applyScope) applyScope(seedScoped, 't');
+        const ticket = await seedScoped.builder
+          .select('t.ticket_id', 't.master_ticket_id')
+          .where({ 't.ticket_id': ticketId })
+          .first();
+        if (!ticket) throw new NotFoundError('Ticket not found');
+
+        const actualMasterTicketId: string = ticket.master_ticket_id || ticket.ticket_id;
+
+        const masterScoped = tenantDb(trx, context.tenant).scoped('tickets as t');
+        if (applyScope) applyScope(masterScoped, 't');
+        const master = await masterScoped.builder
+          .select(memberColumns.map((col) => `t.${col}`))
+          .where({ 't.ticket_id': actualMasterTicketId })
+          .first();
+
+        const childrenScoped = tenantDb(trx, context.tenant).scoped('tickets as t');
+        if (applyScope) applyScope(childrenScoped, 't');
+        const children = await childrenScoped.builder
+          .select(memberColumns.map((col) => `t.${col}`))
+          .where({ 't.master_ticket_id': actualMasterTicketId })
+          .orderBy('t.ticket_number', 'asc');
+
+        const visibleMaster = (master as BundleMemberTicket | undefined) ?? null;
+        const visibleMasterTicketId = visibleMaster ? actualMasterTicketId : null;
+
+        let role: BundleView['role'];
+        if (ticket.master_ticket_id) {
+          role = 'child';
+        } else {
+          role = children.length > 0 ? 'master' : 'standalone';
+        }
+
+        const settingsRow = visibleMaster && role !== 'standalone'
+          ? await tenantScopedTable(trx, 'ticket_bundle_settings', context.tenant)
+              .select('mode', 'reopen_on_child_reply')
+              .where({ master_ticket_id: actualMasterTicketId })
+              .first()
+          : null;
+
+        return this.markAuthorizedBundleView({
+          role,
+          master_ticket_id: visibleMasterTicketId,
+          master: visibleMaster,
+          children,
+          settings: settingsRow
+            ? { mode: settingsRow.mode, reopen_on_child_reply: settingsRow.reopen_on_child_reply }
+            : null,
+        });
+      }
+
+      // Kernel-fallback path (policies with field redactions or SQL-unsupported rules):
+      // evaluate seed, master, and children with the REST read decider and apply
+      // per-row projection so hidden/suppressed members and identifiers are omitted.
+      type CandidateRow = TicketRecordRow & BundleMemberTicket & { master_ticket_id: string | null };
+      const decider = createRestTicketRecordDecider<CandidateRow>({
+        user: context.user,
+        userId: context.userId,
+        apiKeyId: context.apiKeyId,
+      });
+      const candidateColumns = Array.from(
+        new Set<string>([...TICKET_AUTHORIZATION_COLUMNS, ...memberColumns, 'master_ticket_id'])
+      );
+
+      const seedRow = (await tenantScopedTable(trx, 'tickets', context.tenant)
+        .select(candidateColumns)
+        .where({ ticket_id: ticketId })
+        .first()) as CandidateRow | undefined;
+      if (!seedRow) throw new NotFoundError('Ticket not found');
+
+      const actualMasterTicketId: string = seedRow.master_ticket_id || seedRow.ticket_id;
+
+      const masterRow = actualMasterTicketId === seedRow.ticket_id
+        ? seedRow
+        : ((await tenantScopedTable(trx, 'tickets', context.tenant)
+            .select(candidateColumns)
+            .where({ ticket_id: actualMasterTicketId })
+            .first()) as CandidateRow | undefined);
+
+      const childRows = (await tenantScopedTable(trx, 'tickets', context.tenant)
+        .select(candidateColumns)
+        .where({ master_ticket_id: actualMasterTicketId })
+        .orderBy('ticket_number', 'asc')) as CandidateRow[];
+
+      const candidateMap = new Map<string, CandidateRow>();
+      candidateMap.set(seedRow.ticket_id, seedRow);
+      if (masterRow) candidateMap.set(masterRow.ticket_id, masterRow);
+      for (const childRow of childRows) {
+        candidateMap.set(childRow.ticket_id, childRow);
+      }
+
+      const allowedEntries = await filterAllowedTickets({
+        trx,
+        tenant: context.tenant,
+        ticketRows: Array.from(candidateMap.values()),
+        action: 'read',
+        decider,
+      });
+
+      const projectedById = new Map<string, Partial<BundleMemberTicket>>();
+      for (const { row, redactedFields } of allowedEntries) {
+        const memberShape: BundleMemberTicket = {
+          ticket_id: row.ticket_id,
+          ticket_number: row.ticket_number ?? null,
+          title: row.title ?? null,
+          status_id: row.status_id ?? null,
+          client_id: row.client_id ?? null,
+        };
+        const policy = createRecordProjectionPolicy(redactedFields, TICKET_RECORD_SOURCE);
+        const projected = policy.project(memberShape, TICKET_RECORD_SOURCE);
+        if (projected !== null) {
+          projectedById.set(row.ticket_id, projected);
+        }
+      }
+
+      if (!projectedById.has(ticketId)) {
+        throw new NotFoundError('Ticket not found');
+      }
+
+      const visibleMaster = masterRow ? (projectedById.get(masterRow.ticket_id) ?? null) : null;
+      const visibleMasterTicketId = visibleMaster && typeof visibleMaster.ticket_id === 'string'
+        ? visibleMaster.ticket_id
+        : null;
+      const visibleChildren: Array<Partial<BundleMemberTicket>> = [];
+      for (const childRow of childRows) {
+        const projectedChild = projectedById.get(childRow.ticket_id);
+        if (projectedChild) {
+          visibleChildren.push(projectedChild);
+        }
+      }
+
+      let role: BundleView['role'];
+      if (seedRow.master_ticket_id) {
+        role = 'child';
+      } else {
+        role = visibleChildren.length > 0 ? 'master' : 'standalone';
+      }
+
+      const settingsRow = visibleMaster && role !== 'standalone'
+        ? await tenantScopedTable(trx, 'ticket_bundle_settings', context.tenant)
+            .select('mode', 'reopen_on_child_reply')
+            .where({ master_ticket_id: actualMasterTicketId })
+            .first()
+        : null;
+
+      return this.markAuthorizedBundleView({
         role,
-        master_ticket_id: masterTicketId,
-        master: master ?? null,
-        children,
+        master_ticket_id: visibleMasterTicketId,
+        master: visibleMaster,
+        children: visibleChildren,
         settings: settingsRow
           ? { mode: settingsRow.mode, reopen_on_child_reply: settingsRow.reopen_on_child_reply }
           : null,
-      };
+      });
     });
   }
 }

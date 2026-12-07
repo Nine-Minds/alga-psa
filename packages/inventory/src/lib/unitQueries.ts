@@ -1,9 +1,6 @@
 import { Knex } from 'knex';
+import { escapeLike } from '@alga-psa/db';
 import { IStockMovement, IStockUnit, StockUnitStatus } from '@alga-psa/types';
-
-function escapeLike(term: string): string {
-  return term.replace(/[\\%_]/g, (character) => `\\${character}`);
-}
 
 function stockUnitsWithNames(trx: Knex.Transaction, tenant: string) {
   return trx('stock_units as su')

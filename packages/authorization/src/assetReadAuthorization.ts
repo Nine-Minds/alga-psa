@@ -116,7 +116,13 @@ export async function createAssetReadContext(
 ): Promise<AssetReadAuthorizationContext> {
   const requestCache = new RequestLocalAuthorizationCache();
   return {
-    subject: await resolveAuthorizationSubjectForUser(trx, tenant, user, undefined, requestCache),
+    subject: await resolveAuthorizationSubjectForUser(
+      trx,
+      tenant,
+      user,
+      user.apiKeyId ?? undefined,
+      requestCache
+    ),
     authorizationKernel: createAssetReadKernel(trx),
     requestCache,
   };

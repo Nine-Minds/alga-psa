@@ -1,0 +1,142 @@
+[
+  {
+    "id": "T001",
+    "description": "DB-backed integration (real kernel, bundle narrowing fixtures): a technician whose ticket:update is restricted to one client calls bundleTicketsAction and addChildrenToBundleAction with an out-of-scope master, then with an out-of-scope child; each is denied, no tickets.master_ticket_id/ticket_bundle_settings/activity rows change, and the error for an out-of-scope child is identical to that for a nonexistent child (no already_bundled / children_are_masters oracle). Fully in-scope attach still succeeds. Fails without the fix.",
+    "implemented": true,
+    "featureIds": [
+      "F008",
+      "F012",
+      "F015",
+      "F019",
+      "F020"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "DB-backed integration: promote, update-settings (including switching a closed-master bundle to sync_updates with apply_resolution), remove-child and unbundle actions are denied atomically when any existing child or the master is out of update scope; nothing is closed/reopened/detached; authorized users unchanged.",
+    "implemented": true,
+    "featureIds": [
+      "F015",
+      "F012"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "DB-backed integration: master status change in sync_updates mode (boundary close, boundary reopen and non-boundary assigned_to/priority edit) by a user restricted to client A with one client-B child is rejected before any write (master and every child unchanged, no propagation rows, no queued publications); an unrestricted user and the auto-close system actor still propagate; planner write set equals engine write set. Fails without the fix. Also assert preview-versus-engine write-set equality: for the same restricted actor and the same master change, previewBundleStatusPropagation's planned write set equals the set the engine authorizes and writes (and when any member is unauthorized the preview is denied exactly like the engine, not a partial list); for an unrestricted actor both equal all affected children.",
+    "implemented": true,
+    "featureIds": [
+      "F002",
+      "F014",
+      "F018"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "REST integration (TicketService + controller hooks, API key with ticket:update bundle rule excluding the child's board): PUT /tickets/{master}/status, /assignment and the generic update are denied and write nothing; the same call with all children in scope succeeds. Unit companion extends ticketServiceUpdateAuthorizeHook: the write-set hook runs on the locked rows before any UPDATE.",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F014"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "DB-backed integration of the derived reopen under the strict shared policy (ticket:update on the master, no client carve-out): (a) a client-portal reply on a child whose master belongs to another client never reopens the master; (b) a client-portal reply where the master is readable under the contact's portal visibility but the contact lacks ticket:update does NOT reopen it; (c) an MSP/REST/optimized-comment actor with ticket:update on the master reopens it, and one restricted from the master (read-only or hidden) does not; (d) in every denied case the reply/comment is still saved and no error is returned, and master status/history are unchanged; (e) the system actor path still reopens (reopen_on_child_reply). If a captain-approved client exception is later added, it gets its own separate test. Fails without the fix for (a) and (b).",
+    "implemented": true,
+    "featureIds": [
+      "F003"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "DB-backed integration of bundle reads: getBundleMasterClosedContextAction, previewBundleStatusPropagationAction, previewBulk..., getBundleMasterStatusAction return the same result for a hidden master/ticket as for a nonexistent one, previews list only readable children, and child counts are scoped to readable children; authorized users get the full data.",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F018"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "DB-backed integration: findTicketByNumberAction with '%', '_' and prefix inputs never matches; an out-of-scope exact number returns null identical to a missing number; an exact case-insensitive in-scope number returns the ticket; client principals are rejected by all bundle-management actions.",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F021",
+      "F020"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "DB-backed integration: searchEligibleChildTicketsAction rejects client principals; for a restricted internal user with searchQuery '%' it returns only in-scope tickets, and when many newer out-of-scope tickets exist the limit is still filled from in-scope rows (narrowing applied before ORDER/LIMIT); the SQL path and the kernel-fallback path (policy with field redactions) agree.",
+    "implemented": true,
+    "featureIds": [
+      "F009",
+      "F013",
+      "F020",
+      "F021"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "REST integration: GET /tickets/{id}/bundle with a restricted API key omits hidden master/siblings (ids included) and computes role/children from visible members; a hidden seed ticket returns the same 404 as a missing ticket; a policy with field redactions takes the kernel path and returns redacted members. Agreement assertion: for the same restricted key, the SQL-narrowed path and the kernel-fallback path return identical member sets, role and children; hidden members are never selected or counted (assert via the narrowed query/select spy or a count of loaded rows, not only the response), so role and children derive from visible members only.",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F007",
+      "F013"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "REST integration: every bundle mutation handler (create, add children, unbundle, promote, settings, remove child) returns 403/404 and writes nothing when any involved master or child is outside the key's ticket:update scope; removeBundleChild with a path master that does not own the child is rejected; authorized calls match the existing ticketBundleRestParity expectations.",
+    "implemented": true,
+    "featureIds": [
+      "F010",
+      "F016",
+      "F017",
+      "F012"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "REST integration: POST create-from-asset is denied (no ticket row, no asset_associations row) for a caller without asset:read RBAC and for a caller whose asset record decision denies the asset, with the same 404 body/status as a nonexistent asset id; an authorized caller creates the ticket and its asset_associations row for the asset.",
+    "implemented": true,
+    "featureIds": [
+      "F011"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "Unit: the set-authorization helper evaluates a mixed set once per request context, orders and locks by ticket_id, treats an empty set as a no-op, returns identical errors for missing and unauthorized ids, and supports both the kernel and REST deciders.",
+    "implemented": true,
+    "featureIds": [
+      "F012",
+      "F013"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "Integration for the adjacent mirror path: a public comment on a sync_updates master by a user restricted from one child either does not write into that child or is rejected, per the confirmed decision; otherwise a recorded refutation. In-scope bundles still mirror.",
+    "implemented": true,
+    "featureIds": [
+      "F022"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "REST integration, discriminating derivation case: an authorized caller POSTs create-from-asset for asset A (client A, profile A) while also supplying a conflicting client_id (client B), billing profile/contact_name_id belonging to client B or another tenant client, and a conflicting asset-derived field. The created ticket row has client_id/profile/contact taken from asset A (supplied conflicting values are ignored) or the request is rejected with 4xx and nothing is written; the test asserts the stored client_id equals asset A's client and never client B. Fails on the pre-fix path that trusts supplied identifiers.",
+    "implemented": true,
+    "featureIds": [
+      "F011"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Service integration, atomicity: with the asset_associations insert forced to fail (e.g. constraint violation or injected error inside the transaction), create-from-asset returns an error and neither the ticket row nor any ticket side effect (publications/comments) persists; conversely the asset read decision, ticket insert and association insert run inside the same transaction (a denial after the ticket insert point also leaves zero rows).",
+    "implemented": true,
+    "featureIds": [
+      "F011"
+    ]
+  }
+]

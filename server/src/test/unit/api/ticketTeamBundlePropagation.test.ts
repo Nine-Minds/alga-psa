@@ -131,7 +131,12 @@ vi.mock('../../../../../packages/db/src/lib/tenantDb', () => ({
 }));
 vi.mock('@alga-psa/core/capability', () => ({ isCapabilityServed: async () => true }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => fn, withOptionalAuth: (fn: any) => fn }));
-vi.mock('@alga-psa/tickets/lib/ticketRecordAuthorization', () => ({ authorizeTicketRecordAccess: vi.fn() }));
+vi.mock('@alga-psa/tickets/lib/ticketRecordAuthorization', () => ({
+  authorizeTicketRecordAccess: vi.fn(),
+  assertAllTicketsAllowed: vi.fn(async () => []),
+  createTicketKernelRecordDecider: vi.fn(() => ({})),
+  filterAllowedTickets: vi.fn(async () => []),
+}));
 vi.mock('@alga-psa/tickets/lib/ticketCreateAuthorization', () => ({ assertTicketUpdateAllowed: vi.fn() }));
 vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({ assertHumanWorkAssignee: vi.fn() }));
 vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({ assertActorMayAssign: vi.fn() }));

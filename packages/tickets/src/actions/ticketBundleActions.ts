@@ -4,11 +4,30 @@ import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuth
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { revalidatePath } from 'next/cache';
 import type { Knex } from 'knex';
-import { createTenantKnex, tenantDb, withTransaction, registerAfterCommit } from '@alga-psa/db';
+import {
+  createTenantKnex,
+  escapeLike,
+  registerAfterCommit,
+  SQL_LIKE_ESCAPE_CHAR,
+  tenantDb,
+  withTransaction,
+} from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { z } from 'zod';
-import type { IUser, IUserWithRoles } from '@alga-psa/types';
-import { createTicketReadScope } from '@alga-psa/authorization/ticketScopeAuthorization';
+import { isMspPrincipalUserType, type IUser, type IUserWithRoles } from '@alga-psa/types';
+import {
+  createTicketReadScope,
+  hasTicketReadFieldRedactions,
+  narrowTicketQueryToReadable,
+} from '@alga-psa/authorization/ticketReadAuthorization';
+import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
+import {
+  assertAllTicketsAllowed,
+  authorizeTicketRecordAccessConcealed,
+  createTicketKernelRecordDecider,
+  filterAllowedTickets,
+  type TicketRecordRow,
+} from '../lib/ticketRecordAuthorization';
 import { withAuth } from '@alga-psa/auth';
 import { publishBundleAfterCommitPublication } from '../lib/ticketBundlePublication';
 import { publishWorkflowEvent, type WorkflowEventPublishContext } from '@alga-psa/event-bus/publishers';
@@ -28,8 +47,12 @@ import {
   getBundleMasterClosedContext,
   type BundleAfterCommitPublication,
   type BundleAttachFailure,
+  type PreviewBundleStatusPropagationOptions,
 } from './ticketBundleUtils';
-import type { BundleStatusPropagationPreview } from '../lib/ticketBundlePropagation';
+import {
+  BundlePropagationAuthorityError,
+  type BundleStatusPropagationPreview,
+} from '../lib/ticketBundlePropagation';
 import {
   buildTicketMergedPayload,
   buildTicketSplitPayload,
@@ -47,6 +70,91 @@ function nowIso() {
 
 function ticketBundleActionErrorFrom(error: unknown): TicketActionError | null {
   return ticketActionErrorFrom(error);
+}
+
+function assertInternalBundlePrincipal(user: Pick<IUserWithRoles, 'user_type'> | null | undefined): void {
+  if (!isMspPrincipalUserType(user?.user_type)) {
+    throw new Error('Permission denied: Bundle management is restricted to MSP users');
+  }
+}
+
+function buildMspBundleUpdateGuard(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles
+): (ticketIds: readonly string[]) => Promise<void> {
+  const decider = createTicketKernelRecordDecider(user);
+  return async (ticketIds: readonly string[]) => {
+    await assertAllTicketsAllowed({
+      trx,
+      tenant,
+      ticketIds,
+      action: 'update',
+      decider,
+      lock: true,
+    });
+  };
+}
+
+function buildMspPropagationPreviewGuards(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles
+): PreviewBundleStatusPropagationOptions {
+  const decider = createTicketKernelRecordDecider(user);
+  return {
+    authorizeChildren: async (writeSet: ReadonlyArray<{ ticket_id: string }>) => {
+      await assertAllTicketsAllowed({
+        trx,
+        tenant,
+        ticketIds: writeSet.map((child) => child.ticket_id),
+        action: 'update',
+        decider,
+        createDeniedError: () => new BundlePropagationAuthorityError(),
+      });
+    },
+    projectPreviewChildren: async (preview) => {
+      const allIds = Array.from(
+        new Set([
+          ...preview.affectedChildren.map((child) => child.ticket_id),
+          ...preview.unaffectedChildren.map((child) => child.ticket_id),
+        ]),
+      );
+      if (allIds.length === 0) {
+        return preview;
+      }
+      const readable = await filterAllowedTickets({
+        trx,
+        tenant,
+        ticketIds: allIds,
+        action: 'read',
+        decider,
+      });
+      const redactionsById = new Map<string, readonly string[]>(
+        readable.map(({ row, redactedFields }) => [row.ticket_id, redactedFields]),
+      );
+      const projectList = <T extends { ticket_id: string }>(items: T[]): T[] => {
+        const out: T[] = [];
+        for (const item of items) {
+          const redactedFields = redactionsById.get(item.ticket_id);
+          if (!redactedFields) continue;
+          const projected = projectReadableRecord(
+            'ticket',
+            item as unknown as Record<string, unknown>,
+            redactedFields,
+          );
+          if (projected !== null) {
+            out.push(projected as unknown as T);
+          }
+        }
+        return out;
+      };
+      return {
+        affectedChildren: projectList(preview.affectedChildren),
+        unaffectedChildren: projectList(preview.unaffectedChildren),
+      };
+    },
+  };
 }
 
 function tenantScopedTable(
@@ -215,6 +323,7 @@ const findTicketByNumberSchema = z.object({
 
 export const findTicketByNumberAction = withAuth(async (user, { tenant }, input: z.input<typeof findTicketByNumberSchema>) => {
   try {
+  assertInternalBundlePrincipal(user as IUserWithRoles);
   const data = findTicketByNumberSchema.parse(input);
   const { knex: db } = await createTenantKnex();
 
@@ -222,26 +331,68 @@ export const findTicketByNumberAction = withAuth(async (user, { tenant }, input:
     if (!await hasPermission(user, 'ticket', 'read', trx)) {
       throw new Error('Permission denied: Cannot view tickets');
     }
-    const readable = await createTicketReadScope(trx, tenant, user as IUserWithRoles);
     const searchOrigins = await canSearchTicketOrigins(trx, tenant, user);
-    // This is an exact lookup: source numbers may contain LIKE wildcards.
-    const number = data.ticketNumber.replace(/[\\%_]/g, '\\$&');
-    const query = tenantScopedTable(trx, 'tickets as t', tenant)
-      .select('t.ticket_id', 't.ticket_number', 't.title', 't.client_id', 't.master_ticket_id')
-      .andWhere(builder => {
-        builder.whereILike('t.ticket_number', number);
-        if (searchOrigins) builder.orWhereExists(ticketOriginSearch(trx, tenant, number));
-      })
-      .limit(2);
-    readable.apply(query, 't');
-    const tickets = await query;
-    if (tickets.length > 1) {
+    // Exact case-insensitive ticket-number match (wildcards never match); origin lookup uses shared escapeLike.
+    const escapedNumber = escapeLike(data.ticketNumber);
+    const candidates = (await tenantScopedTable(trx, 'tickets as t', tenant)
+      .select(
+        't.ticket_id',
+        't.ticket_number',
+        't.title',
+        't.client_id',
+        't.master_ticket_id',
+        't.assigned_to',
+        't.entered_by',
+        't.board_id',
+        't.assigned_team_id',
+        't.contact_name_id',
+        't.billing_profile_id',
+        't.attributes',
+      )
+      .andWhere((builder) => {
+        builder.whereRaw('LOWER(t.ticket_number) = LOWER(?)', [data.ticketNumber]);
+        if (searchOrigins) builder.orWhereExists(ticketOriginSearch(trx, tenant, escapedNumber));
+      })) as Array<TicketRecordRow & {
+        ticket_number: string | null;
+        title: string | null;
+        master_ticket_id: string | null;
+      }>;
+
+    if (candidates.length === 0) {
+      return null;
+    }
+
+    const authorized = await filterAllowedTickets({
+      trx,
+      tenant,
+      ticketRows: candidates,
+      action: 'read',
+      decider: createTicketKernelRecordDecider<(typeof candidates)[number]>(user as IUserWithRoles),
+    });
+
+    const visibleTickets = authorized
+      .map(({ row, redactedFields }) =>
+        projectReadableRecord(
+          'ticket',
+          {
+            ticket_id: row.ticket_id,
+            ticket_number: row.ticket_number,
+            title: row.title,
+            client_id: row.client_id,
+            master_ticket_id: row.master_ticket_id,
+          },
+          redactedFields,
+        )
+      )
+      .filter((row): row is NonNullable<typeof row> => row !== null);
+
+    if (visibleTickets.length > 1) {
       return actionError(
         'More than one ticket matches this number. Select a ticket from the suggestions.',
         'features/tickets:errors.bundle.ambiguousNumber',
       );
     }
-    return tickets[0] || null;
+    return visibleTickets[0] ?? null;
   });
   } catch (error) {
     const expected = ticketBundleActionErrorFrom(error);
@@ -262,6 +413,7 @@ export const bundleTicketsAction = withAuth(async (
   input: z.input<typeof bundleTicketsSchema>
 ): Promise<BundleTicketsResult | TicketActionError> => {
   try {
+  assertInternalBundlePrincipal(user as IUserWithRoles);
   const data = bundleTicketsSchema.parse(input);
   const uniqueChildIds = Array.from(new Set(data.childTicketIds)).filter((id) => id !== data.masterTicketId);
   if (uniqueChildIds.length === 0) {
@@ -286,6 +438,7 @@ export const bundleTicketsAction = withAuth(async (
       source: TICKET_ACTIVITY_SOURCE.UI,
       occurredAt,
       mergedReason: `bundle:${data.mode}`,
+      authorizeTickets: buildMspBundleUpdateGuard(trx, tenant, user as IUserWithRoles),
     });
     if (result.ok) {
       registerBundlePublications(trx, workflowCtx, result.value.publications);
@@ -333,6 +486,7 @@ export const addChildrenToBundleAction = withAuth(async (
   input: z.input<typeof addChildrenSchema>
 ): Promise<AddChildrenResult | TicketActionError> => {
   try {
+  assertInternalBundlePrincipal(user as IUserWithRoles);
   const data = addChildrenSchema.parse(input);
   const childIds = Array.from(new Set(data.childTicketIds)).filter((id) => id !== data.masterTicketId);
   if (childIds.length === 0) {
@@ -356,6 +510,7 @@ export const addChildrenToBundleAction = withAuth(async (
       source: TICKET_ACTIVITY_SOURCE.UI,
       occurredAt,
       mergedReason: 'bundle:added_children',
+      authorizeTickets: buildMspBundleUpdateGuard(trx, tenant, user as IUserWithRoles),
     });
     if (result.ok) {
       registerBundlePublications(trx, workflowCtx, result.value.publications);
@@ -405,6 +560,7 @@ export const getBundleMasterClosedContextAction = withAuth(async (
   input: z.input<typeof getBundleMasterClosedContextSchema>
 ): Promise<BundleMasterClosedContextActionResult | TicketActionError> => {
   try {
+  assertInternalBundlePrincipal(user as IUserWithRoles);
   const data = getBundleMasterClosedContextSchema.parse(input);
   const { knex: db } = await createTenantKnex();
 
@@ -412,13 +568,34 @@ export const getBundleMasterClosedContextAction = withAuth(async (
     if (!await hasPermission(user, 'ticket', 'read', trx)) {
       throw new Error('Permission denied: Cannot view tickets');
     }
-    // The open-children count shown to the reader covers only children they may read.
-    const readable = await createTicketReadScope(trx, tenant, user as IUserWithRoles);
+    // Authorize the master ticket by record-level read before deriving any context.
+    // Missing and unauthorized masters return the identical not-found error.
+    try {
+      await authorizeTicketRecordAccessConcealed({
+        trx,
+        tenant,
+        user: user as IUserWithRoles,
+        ticketId: data.masterTicketId,
+        action: 'read',
+        conceal: 'all',
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'Ticket not found') {
+        return actionError('Master ticket not found.', 'features/tickets:errors.bundle.masterNotFound');
+      }
+      throw error;
+    }
+
+    // The open-children count shown to the reader covers only children they may read
+    // (SQL narrowing with kernel fallback for unsupported/redacting policies).
+    const readScope = await createTicketReadScope(trx, tenant, user as IUserWithRoles);
     const context = await getBundleMasterClosedContext(
       trx,
       tenant,
       data.masterTicketId,
-      readable.narrowed ? (query) => readable.apply(query, 'tickets') : undefined
+      async (query) => {
+        await narrowTicketQueryToReadable(trx, readScope, query, 'tickets');
+      }
     );
     if (!context) {
       return actionError('Master ticket not found.', 'features/tickets:errors.bundle.masterNotFound');
@@ -445,6 +622,7 @@ const promoteMasterSchema = z.object({
 
 export const promoteBundleMasterAction = withAuth(async (user, { tenant }, input: z.input<typeof promoteMasterSchema>) => {
   try {
+  assertInternalBundlePrincipal(user as IUserWithRoles);
   const data = promoteMasterSchema.parse(input);
   if (data.oldMasterTicketId === data.newMasterTicketId) {
     throw new Error('New master ticket must be different from the current master.');
@@ -457,6 +635,18 @@ export const promoteBundleMasterAction = withAuth(async (user, { tenant }, input
     if (!await hasPermission(user, 'ticket', 'update', trx)) {
       throw new Error('Permission denied: Cannot modify ticket bundles');
     }
+
+    // Resolve and authorize the complete affected member set (old master, new master,
+    // and every existing child rewritten by promote) before any invariant check or write.
+    const existingChildren = (await tenantScopedTable(trx, 'tickets', tenant)
+      .select('ticket_id')
+      .where({ master_ticket_id: data.oldMasterTicketId })
+      .orderBy('ticket_id', 'asc')) as Array<{ ticket_id: string }>;
+    await buildMspBundleUpdateGuard(trx, tenant, user as IUserWithRoles)([
+      data.oldMasterTicketId,
+      data.newMasterTicketId,
+      ...existingChildren.map((row) => row.ticket_id),
+    ]);
 
     const oldMaster = await tenantScopedTable(trx, 'tickets', tenant)
       .select('ticket_id', 'master_ticket_id')
@@ -573,6 +763,7 @@ export const updateBundleSettingsAction = withAuth(async (
   input: z.input<typeof updateBundleSettingsSchema>
 ): Promise<UpdateBundleSettingsResult | TicketActionError> => {
   try {
+  assertInternalBundlePrincipal(user as IUserWithRoles);
   const data = updateBundleSettingsSchema.parse(input);
   const { knex: db } = await createTenantKnex();
   const occurredAt = nowIso();
@@ -591,6 +782,7 @@ export const updateBundleSettingsAction = withAuth(async (
       actor: bundleActorInfo(user as IUser),
       source: TICKET_ACTIVITY_SOURCE.UI,
       occurredAt,
+      authorizeTickets: buildMspBundleUpdateGuard(trx, tenant, user as IUserWithRoles),
     });
     if (result.ok === false) {
       if (result.code === 'settings_not_found') throw new Error('Bundle settings not found');
@@ -612,6 +804,7 @@ const removeChildSchema = z.object({
 
 export const removeChildFromBundleAction = withAuth(async (user, { tenant }, input: z.input<typeof removeChildSchema>) => {
   try {
+  assertInternalBundlePrincipal(user as IUserWithRoles);
   const data = removeChildSchema.parse(input);
   const { knex: db } = await createTenantKnex();
   const occurredAt = nowIso();
@@ -626,6 +819,13 @@ export const removeChildFromBundleAction = withAuth(async (user, { tenant }, inp
       .select('ticket_id', 'master_ticket_id')
       .where({ ticket_id: data.childTicketId })
       .first();
+
+    // Authorize both the child and its master (when bundled) before any invariant check or write.
+    const affectedIds = [
+      data.childTicketId,
+      ...(child?.master_ticket_id ? [child.master_ticket_id as string] : []),
+    ];
+    await buildMspBundleUpdateGuard(trx, tenant, user as IUserWithRoles)(affectedIds);
 
     if (!child) throw new Error('Ticket not found');
     if (!child.master_ticket_id) throw new Error('Ticket is not bundled');
@@ -692,6 +892,7 @@ export const getBundleMasterStatusAction = withAuth(async (
   input: z.input<typeof getBundleMasterStatusSchema>
 ): Promise<{ masterTicketIds: string[] } | TicketActionError> => {
   try {
+  assertInternalBundlePrincipal(user as IUserWithRoles);
   const data = getBundleMasterStatusSchema.parse(input);
   const { knex: db } = await createTenantKnex();
 
@@ -699,7 +900,30 @@ export const getBundleMasterStatusAction = withAuth(async (
     if (!await hasPermission(user, 'ticket', 'read', trx)) {
       throw new Error('Permission denied: Cannot view tickets');
     }
-    const masterTicketIds = await findBundleMasterIds(trx, tenant, data.ticketIds);
+    const readableMasters = await filterAllowedTickets({
+      trx,
+      tenant,
+      ticketIds: data.ticketIds,
+      action: 'read',
+      decider: createTicketKernelRecordDecider(user as IUserWithRoles),
+    });
+    const readableMasterIds = readableMasters
+      .filter(({ row, redactedFields }) =>
+        Boolean(projectReadableRecord('ticket', row as unknown as Record<string, unknown>, redactedFields))
+      )
+      .map(({ row }) => row.ticket_id);
+    if (readableMasterIds.length === 0) {
+      return { masterTicketIds: [] };
+    }
+    const readScope = await createTicketReadScope(trx, tenant, user as IUserWithRoles);
+    const childQuery = tenantScopedTable(trx, 'tickets as t', tenant)
+      .distinct('t.master_ticket_id')
+      .whereIn('t.master_ticket_id', readableMasterIds);
+    await narrowTicketQueryToReadable(trx, readScope, childQuery, 't');
+    const rows = (await childQuery) as Array<{ master_ticket_id: string | null }>;
+    const masterTicketIds = rows
+      .map((r) => r.master_ticket_id)
+      .filter((id): id is string => Boolean(id));
     return { masterTicketIds };
   });
   } catch (error) {
@@ -726,6 +950,7 @@ export type EligibleChildTicket = {
 
 export const searchEligibleChildTicketsAction = withAuth(async (user, { tenant }, input: z.input<typeof searchEligibleChildTicketsSchema>): Promise<EligibleChildTicket[] | TicketActionError> => {
   try {
+  assertInternalBundlePrincipal(user as IUserWithRoles);
   const data = searchEligibleChildTicketsSchema.parse(input);
   const { knex: db } = await createTenantKnex();
 
@@ -734,9 +959,12 @@ export const searchEligibleChildTicketsAction = withAuth(async (user, { tenant }
       throw new Error('Permission denied: Cannot view tickets');
     }
 
-    const readable = await createTicketReadScope(trx, tenant, user as IUserWithRoles);
+    const readScope = await createTicketReadScope(trx, tenant, user as IUserWithRoles);
     const searchOrigins = await canSearchTicketOrigins(trx, tenant, user);
-    // Search for tickets on the same board with open status, not already bundled
+    const escapedPattern = `%${escapeLike(data.searchQuery)}%`;
+    // Search for tickets on the same board with open status, not already bundled.
+    // Apply record-level read narrowing BEFORE ORDER BY and LIMIT so hidden rows
+    // never starve the page limit.
     const facade = tenantDb(trx, tenant);
     let query = facade
       .tenantJoin(
@@ -766,21 +994,41 @@ export const searchEligibleChildTicketsAction = withAuth(async (user, { tenant }
       })
       .whereNull('t.master_ticket_id') // Not already bundled
       .andWhere((builder) => {
-        builder.where('t.ticket_number', 'ilike', `%${data.searchQuery}%`)
-          .orWhere('t.title', 'ilike', `%${data.searchQuery}%`);
-        if (searchOrigins) builder.orWhereExists(ticketOriginSearch(trx, tenant, `%${data.searchQuery}%`));
-      })
-      .orderBy('t.entered_at', 'desc')
-      .limit(data.limit);
+        builder
+          .whereRaw('t.ticket_number ILIKE ? ESCAPE ?', [escapedPattern, SQL_LIKE_ESCAPE_CHAR])
+          .orWhereRaw('t.title ILIKE ? ESCAPE ?', [escapedPattern, SQL_LIKE_ESCAPE_CHAR]);
+        if (searchOrigins) builder.orWhereExists(ticketOriginSearch(trx, tenant, escapedPattern));
+      });
 
     // Exclude the master ticket itself if provided
     if (data.excludeTicketId) {
       query = query.andWhereNot('t.ticket_id', data.excludeTicketId);
     }
 
-    readable.apply(query, 't');
-    const tickets = await query;
-    return tickets;
+    await narrowTicketQueryToReadable(trx, readScope, query, 't');
+    const tickets = (await query
+      .orderBy('t.entered_at', 'desc')
+      .limit(data.limit)) as EligibleChildTicket[];
+
+    if (!hasTicketReadFieldRedactions(readScope.rules, readScope.subject) || tickets.length === 0) {
+      return tickets;
+    }
+
+    const authorized = await filterAllowedTickets({
+      trx,
+      tenant,
+      ticketIds: tickets.map((t) => t.ticket_id),
+      action: 'read',
+      decider: createTicketKernelRecordDecider(user as IUserWithRoles),
+    });
+    const redactionsById = new Map(authorized.map(({ row, redactedFields }) => [row.ticket_id, redactedFields]));
+    return tickets
+      .map((ticket) => {
+        const redactedFields = redactionsById.get(ticket.ticket_id);
+        if (!redactedFields) return null;
+        return projectReadableRecord('ticket', ticket, redactedFields);
+      })
+      .filter((row): row is EligibleChildTicket => row !== null);
   });
   } catch (error) {
     const expected = ticketBundleActionErrorFrom(error);
@@ -791,6 +1039,7 @@ export const searchEligibleChildTicketsAction = withAuth(async (user, { tenant }
 
 export const unbundleMasterTicketAction = withAuth(async (user, { tenant }, input: z.input<typeof unbundleSchema>) => {
   try {
+  assertInternalBundlePrincipal(user as IUserWithRoles);
   const data = unbundleSchema.parse(input);
   const { knex: db } = await createTenantKnex();
   const occurredAt = nowIso();
@@ -800,6 +1049,16 @@ export const unbundleMasterTicketAction = withAuth(async (user, { tenant }, inpu
     if (!await hasPermission(user, 'ticket', 'update', trx)) {
       throw new Error('Permission denied: Cannot modify ticket bundles');
     }
+
+    // Resolve and authorize master plus all existing children before any invariant check or write.
+    const existingChildren = (await tenantScopedTable(trx, 'tickets', tenant)
+      .select('ticket_id')
+      .where({ master_ticket_id: data.masterTicketId })
+      .orderBy('ticket_id', 'asc')) as Array<{ ticket_id: string }>;
+    await buildMspBundleUpdateGuard(trx, tenant, user as IUserWithRoles)([
+      data.masterTicketId,
+      ...existingChildren.map((row) => row.ticket_id),
+    ]);
 
     // Ensure master exists and is not itself a child
     const master = await tenantScopedTable(trx, 'tickets', tenant)
@@ -870,6 +1129,7 @@ export const previewBundleStatusPropagationAction = withAuth(async (
   input: z.input<typeof previewBundleStatusPropagationSchema>
 ): Promise<BundleStatusPropagationPreview | TicketActionError> => {
   try {
+    assertInternalBundlePrincipal(user as IUserWithRoles);
     const data = previewBundleStatusPropagationSchema.parse(input);
     const { knex: db } = await createTenantKnex();
 
@@ -877,7 +1137,22 @@ export const previewBundleStatusPropagationAction = withAuth(async (
       if (!await hasPermission(user, 'ticket', 'read', trx)) {
         throw new Error('Permission denied: Cannot view tickets');
       }
-      return previewBundleStatusPropagation(trx, tenant, data.masterTicketId, data.newStatusId);
+      await authorizeTicketRecordAccessConcealed({
+        trx,
+        tenant,
+        user: user as IUserWithRoles,
+        ticketId: data.masterTicketId,
+        action: 'read',
+        conceal: 'all',
+      });
+      const previewGuards = buildMspPropagationPreviewGuards(trx, tenant, user as IUserWithRoles);
+      return previewBundleStatusPropagation(
+        trx,
+        tenant,
+        data.masterTicketId,
+        data.newStatusId,
+        previewGuards
+      );
     });
   } catch (error) {
     const expected = ticketBundleActionErrorFrom(error);
@@ -901,6 +1176,7 @@ export const previewBulkBundleStatusPropagationAction = withAuth(async (
   input: z.input<typeof previewBulkBundleStatusPropagationSchema>
 ): Promise<Record<string, BundleStatusPropagationPreview> | TicketActionError> => {
   try {
+    assertInternalBundlePrincipal(user as IUserWithRoles);
     const data = previewBulkBundleStatusPropagationSchema.parse(input);
     const ticketIds = Array.from(new Set(data.ticketIds));
     const { knex: db } = await createTenantKnex();
@@ -909,9 +1185,28 @@ export const previewBulkBundleStatusPropagationAction = withAuth(async (
       if (!await hasPermission(user, 'ticket', 'read', trx)) {
         throw new Error('Permission denied: Cannot view tickets');
       }
+      const readableTickets = await filterAllowedTickets({
+        trx,
+        tenant,
+        ticketIds,
+        action: 'read',
+        decider: createTicketKernelRecordDecider(user as IUserWithRoles),
+      });
+      const readableIds = readableTickets
+        .filter(({ row, redactedFields }) =>
+          Boolean(projectReadableRecord('ticket', row as unknown as Record<string, unknown>, redactedFields))
+        )
+        .map(({ row }) => row.ticket_id);
+      const previewGuards = buildMspPropagationPreviewGuards(trx, tenant, user as IUserWithRoles);
       const previews: Record<string, BundleStatusPropagationPreview> = {};
-      for (const ticketId of ticketIds) {
-        const preview = await previewBundleStatusPropagation(trx, tenant, ticketId, data.newStatusId);
+      for (const ticketId of readableIds) {
+        const preview = await previewBundleStatusPropagation(
+          trx,
+          tenant,
+          ticketId,
+          data.newStatusId,
+          previewGuards
+        );
         if (preview.crossesBoundary !== null && preview.affectedChildren.length > 0) {
           previews[ticketId] = preview;
         }

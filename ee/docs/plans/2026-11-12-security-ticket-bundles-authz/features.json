@@ -1,0 +1,330 @@
+[
+  {
+    "id": "F001",
+    "description": "Bundle master closed-context action authorizes the master ticket by record-level read before deriving any context, and returns the same not-found result for absent and unauthorized masters",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > A. Server actions",
+      "Shared mechanism"
+    ],
+    "fingerprint": "packages/tickets/src/actions/ticketBundleActions.ts#getBundleMasterClosedContextAction",
+    "sourceCardId": "b1da4902-c9b9-5d35-91a4-84b1a25b4ed3",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/ticketBundleActions.ts:384-419 (getBundleMasterClosedContextAction); ticketBundleUtils.ts:117-175 (getBundleMasterClosedContext). Source cited :385 and utils :117-136; main has moved.",
+    "suggestedFix": "Apply the canonical ticket-read scope to the initial master query, or authorize the loaded master through the ticket kernel before deriving any context. Return the same not-found result for absent and unauthorized masters. (Evidence: the action checks only coarse ticket:read and passes the attacker-controlled masterTicketId to getBundleMasterClosedContext, which loads by tenant+id and exposes closed state, status name, board close-rule choices, resolution-comment existence and child count; a client-A-restricted user can learn a client-B master_ticket_id from a readable cross-client child list row. PR #4298 scopes only the child count; if it lands first, reuse its readable-scoped count for openChildrenCount.)",
+    "verifyFirst": true
+  },
+  {
+    "id": "F002",
+    "description": "Master updates in the server-action path authorize ticket:update on every affected child (the full propagation write set) inside the transaction before any write, rejecting atomically if any child is unauthorized; the preview path applies the same planner/write-set authorization so the preview write set equals the engine's authorized write set",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 2. Propagation planner + write-set guard",
+      "Per-area fix approach"
+    ],
+    "fingerprint": "packages/tickets/src/actions/ticketBundleUtils.ts#propagateBundleMasterStatus",
+    "sourceCardId": "009444c3-39a5-5ef7-85aa-2c081e98ead3",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/ticketBundleUtils.ts:1359-1610 (propagateBundleMasterStatus; children loaded ~1411-1413 and updated ~1450-1464, boundary path ~1497-1553); caller packages/tickets/src/actions/optimizedTicketActions.ts:2566 (master-only authorizeTicketRecordAccess) and :3229 (propagate call). Source cited :1359.",
+    "suggestedFix": "Resolve the complete propagation write set and authorize `ticket:update` on every affected child inside the transaction before updating the master. Reject the operation atomically if any child is unauthorized, and use the same write-set authorization in preview and REST paths. (Evidence: updateTicketInTransaction authorizes only the requested master, then propagateBundleMasterStatus selects every child and updates status, priority or assignment, so a user restricted to client A can change hidden client-B children of an authorized client-A master; the collaborator path already rejects this fan-out because authority over every child is required, so the native path is inconsistent.)",
+    "verifyFirst": true
+  },
+  {
+    "id": "F003",
+    "description": "A reply on an authorized child reopens the bundle master only when the verified actor is authorized to update the master, under one explicit shared policy for portal, REST and MSP callers",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > C. Derived reopen",
+      "Open Questions > OQ1"
+    ],
+    "fingerprint": "packages/tickets/src/actions/ticketBundleUtils.ts#maybeReopenBundleMasterFromChildReply",
+    "sourceCardId": "009444c3-39a5-5ef7-85aa-2c081e98ead3",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/ticketBundleUtils.ts:199-343 (reopenBundleMasterOnly, maybeReopenBundleMasterFromChildReply). Callers: packages/client-portal/src/actions/client-portal-actions/client-tickets.ts:758, packages/tickets/src/actions/comment-actions/commentActions.ts:552, packages/tickets/src/actions/optimizedTicketActions.ts:3551, server/src/lib/api/services/TicketService.ts:3149. Source cited ticketBundleUtils.ts:261.",
+    "suggestedFix": "Pass the verified actor authorization context into the helper and require `ticket:update` authorization on the master before reopening it. Apply one explicit, shared policy for all portal, REST, and MSP callers so the derived mutation cannot inherit authority solely from the child. (Evidence: the portal verifies only that the commenter can see the child, then the helper follows master_ticket_id, checks only bundle settings/state, and reopenBundleMasterOnly updates the master status with no authority check; a client-A user can reopen a hidden client-B master by replying to their own bundled child. Implementation note: a denied reopen is skipped, never fails the reply; no client-principal carve-out: client principals are held to the same ticket:update-on-master rule, per PRD OQ1 resolved default; any exception needs explicit captain approval and its own test.)",
+    "verifyFirst": true
+  },
+  {
+    "id": "F004",
+    "description": "REST bundle view authorizes and projects the seed ticket, master and every child with the canonical ticket-read context, using SQL narrowing before selecting members (kernel fallback for unsupported policies and field redactions) so hidden members and their identifiers are omitted; hidden members are never selected or counted and the SQL-narrowed and kernel-fallback paths agree",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > B. REST",
+      "Shared mechanism > 3. Read scope"
+    ],
+    "fingerprint": "server/src/lib/api/services/TicketService.ts#getBundle",
+    "sourceCardId": "6257f826-30bc-5972-9616-e5906a53b2f1",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/TicketService.ts:4243-4290 (getBundle); server/src/lib/api/controllers/ApiTicketController.ts:2203-2217. Source cited TicketService.ts:4247.",
+    "suggestedFix": "Authorize and project the seed ticket, master, and every child using the canonical ticket-read context. Apply SQL narrowing before selecting bundle members, with the kernel fallback for unsupported policies and field redactions. (Evidence: the controller does only coarse ticket:read; the service resolves the master and returns every child's ticket number, title, status and client ID; a client-restricted API key can request a readable child's id and receive its unreadable master and cross-client siblings.)",
+    "verifyFirst": true
+  },
+  {
+    "id": "F005",
+    "description": "Ticket-number lookup resolves the candidate inside the transaction with an exact (wildcard-safe) match, authorizes it with authorizeTicketRecordAccessConcealed action read, and returns null for both missing and unauthorized records",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > A. Server actions"
+    ],
+    "fingerprint": "packages/tickets/src/actions/ticketBundleActions.ts#findTicketByNumberAction",
+    "sourceCardId": "447bfa56-d394-5b0f-8d3f-0f4b52a1a35c",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/ticketBundleActions.ts:213-235 (findTicketByNumberAction). Source cited :213. UI caller packages/tickets/src/components/ticket/TicketDetails.tsx:~3404 expects an exact ticket number.",
+    "suggestedFix": "Resolve the candidate inside the transaction, authorize it with authorizeTicketRecordAccessConcealed using action read, and return null for both missing and unauthorized records. Use exact ticket-number matching or escape ILIKE metacharacters. (Evidence: any ticket:read holder can pass '%' or sequential patterns and receive ticket_id, title, client_id and bundle state for same-tenant tickets excluded by client visibility or bundle scope.)",
+    "verifyFirst": true
+  },
+  {
+    "id": "F006",
+    "description": "REST ticket update (PUT /tickets/{id}, /status, /assignment) on a sync_updates master authorizes the complete planned write set (master plus every affected child) in the transaction, writing nothing unless all decisions allow",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 2. Propagation planner + write-set guard",
+      "Per-area fix approach > B. REST"
+    ],
+    "fingerprint": "server/src/lib/api/services/TicketService.ts#update",
+    "sourceCardId": "1a17c62a-66a9-5474-b76d-4a1e5af3bb87",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/TicketService.ts:2145-2171 (update; options.authorize authorizes only currentTicket), ~2492 (propagateBundleMasterStatus call; master row written ~2455 before propagation); controller hooks ApiTicketController.ts:~1953, ~2044, ~2076 (buildTicketAuthorizeHook). Source cited TicketService.ts:2100.",
+    "suggestedFix": "Generalize the transaction hook to authorize the complete planned write set. Lock the master and all affected children in deterministic order, run ticket:update authorization on every unchanged row, and perform no master or child writes unless all decisions allow. (Evidence: with master M on an update-allowed board and child C on a board excluded by the API key's ticket:update rule, PUT /api/v1/tickets/M/status or /assignment passes the single-row hook, then propagateBundleMasterStatus loads every child and bulk-updates status, assignee or priority without authorizing C.)",
+    "verifyFirst": true
+  },
+  {
+    "id": "F007",
+    "description": "GET /api/v1/tickets/{id}/bundle authorizes the requested ticket and applies ticket:read authorization and field projection independently to every related master and child, omitting hidden members and their identifiers",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > B. REST"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiTicketController.ts#getBundle",
+    "sourceCardId": "42842c74-d11e-5ed9-8822-a3dce613a533",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiTicketController.ts:2203-2217 (getBundle: checkPermission(read) only); server/src/lib/api/services/TicketService.ts:4243-4290. Source cited controller :2187.",
+    "suggestedFix": "Authorize the requested ticket and apply ticket:read authorization and field projection independently to every related master and child before serializing the bundle. Use an authorization-aware relationship loader so hidden members and their identifiers are omitted. (Evidence: the route calls the service without assertTicketReadAllowed; the service returns master and every child's id, number, title, status and client id; a restricted key requesting one readable member of a mixed-scope bundle receives metadata for siblings excluded by its read rules.)",
+    "verifyFirst": true
+  },
+  {
+    "id": "F008",
+    "description": "bundleTicketsAction requires update authorization for the master and every supplied child inside the attachment transaction before any invariant check or write",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > A. Server actions",
+      "Shared mechanism > 1. Set-oriented ticket authorization"
+    ],
+    "fingerprint": "packages/tickets/src/actions/ticketBundleActions.ts#bundleTicketsAction",
+    "sourceCardId": "2720ea04-4028-5ab9-af8b-584a1449bc7c",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/ticketBundleActions.ts:241-310 (bundleTicketsAction); engine ticketBundleUtils.ts:777-1030 (attachChildrenToBundle writes master_ticket_id and settings). Source cited :258.",
+    "suggestedFix": "Introduce a set-oriented ticket authorization helper and require update authorization for the master and every child inside the attachment transaction before any invariant checks or writes. Apply the same boundary to the other bundle mutation actions and read authorization to bundle lookup/preview actions. (Evidence: a user with coarse ticket:update can supply arbitrary master and child UUIDs; the engine writes master_ticket_id and bundle settings for every child and triggers activity/propagation on hidden tickets.)",
+    "verifyFirst": true
+  },
+  {
+    "id": "F009",
+    "description": "Eligible-child search is restricted to internal principals and compiles ticket:read authorization into the SQL (client, board, contact, bundle narrowing) before ordering and limiting; search term is wildcard-escaped",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > A. Server actions",
+      "Shared mechanism > 3. Read scope"
+    ],
+    "fingerprint": "packages/tickets/src/actions/ticketBundleActions.ts#searchEligibleChildTicketsAction",
+    "sourceCardId": "9de8b91f-0ab4-52c0-ac42-b4e5db9e55b0",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/ticketBundleActions.ts:702-761 (searchEligibleChildTicketsAction). Source cited :708. Coarse client ticket:read default at server/migrations/utils/permissions/catalog.cjs:~323.",
+    "suggestedFix": "Restrict bundle-management actions to internal principals and compile ticket:read authorization into the database query before ordering and limiting. Use the shared ticket authorization SQL adapter so client, board, contact and bundle narrowing cannot drift. (Evidence: client roles get ticket:read by default; the action searches the tenant-wide tickets table without client or record-policy filtering and returns ticket_id, ticket_number, title, client_id and client_name; a board id visible on the attacker's own ticket plus searchQuery '%' returns up to 20 open tickets of other clients.)",
+    "verifyFirst": true
+  },
+  {
+    "id": "F010",
+    "description": "REST bundleTickets authorizes update on the master and every child in the service transaction via the transaction-aware bulk ticket mutation guard (REST update decider with API-key rules)",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > B. REST",
+      "Shared mechanism > 1. Set-oriented ticket authorization"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiTicketController.ts#bundleTickets",
+    "sourceCardId": "6fa7831b-83a0-59b9-a41f-94eb6f134e1f",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiTicketController.ts:2222-2245 (bundleTickets: checkPermission(update) only); server/src/lib/api/services/TicketService.ts:3958-4004. Source cited controller :2188.",
+    "suggestedFix": "Introduce a transaction-aware bulk ticket mutation guard that authorizes update on every affected master and child ticket, then use it inside the same transaction for every bundle operation. Bind child removal to both the path master and child IDs. (Evidence: bundleTickets checks only coarse ticket:update RBAC and passes attacker-controlled ids to the service, which documents that authorization is delegated to the controller; a user with broad ticket:read but a ticket:update bundle restricted to selected clients can POST an out-of-scope master or child and modify its bundle membership. addBundleChildren, unbundleMaster, promoteBundleMaster, updateBundleSettings and removeBundleChild have the same omission.)",
+    "verifyFirst": true
+  },
+  {
+    "id": "F011",
+    "description": "Create-from-asset requires asset:read RBAC and a record-level asset read decision for the supplied asset, performed in the same transaction as ticket and association creation, deriving ticket client and profile from the authorized asset",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > B. REST"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiTicketController.ts#createFromAsset",
+    "sourceCardId": "6fa7831b-83a0-59b9-a41f-94eb6f134e1f",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiTicketController.ts:2119-2200 (createFromAsset; ticket:create RBAC only); server/src/lib/api/services/TicketService.ts:2641-2730 (loads arbitrary tenant asset, resolveAssetTicketContactOptions, TicketModel.createTicketFromAsset, asset_associations insert). Source cited controller :2086.",
+    "suggestedFix": "Before creation, require asset:read RBAC and an asset read kernel decision for the supplied asset. Perform that check and the ticket/association creation in one transaction, and derive the ticket client and profile from the authorized asset rather than trusting independently supplied identifiers. (Evidence: a user with ticket:create but no asset access can use a known asset UUID to create and associate a ticket with that protected asset and receive asset-derived identifiers in the result. Reuse loadReadableAssetById from packages/authorization/src/assetReadAuthorization.ts; missing and unreadable assets return the same not-found.)",
+    "verifyFirst": true
+  },
+  {
+    "id": "F012",
+    "description": "Shared set-oriented ticket authorization helper in @alga-psa/authorization: loads rows in one ordered query (optional FOR UPDATE in ticket_id order), builds the kernel context once, takes a pluggable per-row decider (MSP kernel decider, REST decider with apiKeyId and field redactions), and exposes assertAllAllowed (atomic; missing and unauthorized produce the same not-found) and filterAllowed",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 1. Set-oriented ticket authorization"
+    ],
+    "sourceCardId": "2720ea04-4028-5ab9-af8b-584a1449bc7c",
+    "category": "authz-infra",
+    "severity": "high",
+    "location": "packages/authorization/src/ticketRecordAuthorization.ts (next to authorizeTicketRecordAccess / authorizeTicketRecordAccessConcealed); REST deciders in server/src/lib/api/controllers/ApiTicketController.ts (assertTicketRowAllowed, authorizeTicketRows).",
+    "suggestedFix": "Introduce a set-oriented ticket authorization helper and require update authorization for the master and every child inside the attachment transaction (from the bundleTicketsAction card). Also the 'transaction-aware bulk ticket mutation guard' of the ApiTicketController card. Extend, do not fork, authorizeTicketRecordAccess; reuse the existing REST authorizeApiResource* functions as the REST decider.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F013",
+    "description": "Shared ticket read-scope builder (SQL narrowing via compileTenantScopedResourceReadAuthorizationSql + createTicketRelationshipSqlAdapter, returning null when policy is unsupported or carries field redactions so callers fall back to the kernel), replacing the duplicate setups in optimizedTicketActions.ts and ApiTicketController.ts",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 3. Read scope for bundle lookups"
+    ],
+    "sourceCardId": "9de8b91f-0ab4-52c0-ac42-b4e5db9e55b0",
+    "category": "authz-infra",
+    "severity": "medium",
+    "location": "packages/tickets/src/actions/optimizedTicketActions.ts:~385 (applyTicketReadAuthorizationSql); server/src/lib/api/controllers/ApiTicketController.ts:~60-110 (REST list SQL narrowing helper).",
+    "suggestedFix": "Use the shared ticket authorization SQL adapter so client, board, contact and bundle narrowing cannot drift (search card); apply SQL narrowing before selecting bundle members, with the kernel fallback for unsupported policies and field redactions (TicketService.getBundle card). Leave a LEVERAGE pattern marker only if the two existing call sites are not consolidated.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F014",
+    "description": "Propagation planner and write-set guard: one planBundlePropagation derives the exact child write set (legacy non-boundary: all children; boundary: affected subset) for preview, preflight and engine; BundleStatusPropagationContext gains authorizeChildren (collaborator flag becomes always-denied); callers run it before the master write and the engine re-checks under FOR UPDATE in deterministic order; system actors stay exempt",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 2. Propagation planner + write-set guard"
+    ],
+    "sourceCardId": "009444c3-39a5-5ef7-85aa-2c081e98ead3",
+    "category": "authz-infra",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/ticketBundleUtils.ts:1163-1610 (deriveBundleChildren, previewBundleStatusPropagation, propagateBundleMasterStatus); packages/tickets/src/lib/ticketBundlePropagation.ts:49-110 (BundleStatusPropagationContext, assertBundlePropagationAuthority).",
+    "suggestedFix": "Resolve the complete propagation write set and authorize ticket:update on every affected child inside the transaction before updating the master; use the same write-set authorization in preview and REST paths (utils card). Generalize the transaction hook to authorize the complete planned write set; lock master and children in deterministic order; no writes unless all decisions allow (update card).",
+    "verifyFirst": false
+  },
+  {
+    "id": "F015",
+    "description": "Other MSP bundle mutation actions (add children, promote master, update settings including closed-master apply/reopen choices, remove child, unbundle) authorize update on the master, the old/new master and every existing child they rewrite or close, inside the transaction before any write",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > A. Server actions"
+    ],
+    "sourceCardId": "2720ea04-4028-5ab9-af8b-584a1449bc7c",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/ticketBundleActions.ts:312-382 (addChildrenToBundleAction), 421-543 (promoteBundleMasterAction), 545-586 (updateBundleSettingsAction -> changeBundleSettings, applyClosedMasterChoice), 588-662 (removeChildFromBundleAction), 763-836 (unbundleMasterTicketAction).",
+    "suggestedFix": "Apply the same boundary to the other bundle mutation actions (bundleTicketsAction card). Write sets: promote = old master, new master, all children; settings switch to sync_updates on a closed master = master plus every open child it closes/reopens; unbundle/remove-child = master and the detached children (removing a child must also require update on its master).",
+    "verifyFirst": true
+  },
+  {
+    "id": "F016",
+    "description": "REST add-children, unbundle, promote and update-settings handlers authorize update on every affected master and child in the service transaction before any write",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > B. REST"
+    ],
+    "sourceCardId": "6fa7831b-83a0-59b9-a41f-94eb6f134e1f",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiTicketController.ts:2247-2264 (unbundleMaster), 2266-2288 (addBundleChildren), 2316-2337 (promoteBundleMaster), 2339-2362 (updateBundleSettings); server/src/lib/api/services/TicketService.ts:4006-4241.",
+    "suggestedFix": "addBundleChildren, unbundleMaster, promoteBundleMaster, updateBundleSettings ... have the same omission; use the transaction-aware bulk ticket mutation guard inside the same transaction for every bundle operation (ApiTicketController card).",
+    "verifyFirst": true
+  },
+  {
+    "id": "F017",
+    "description": "REST removeBundleChild binds to both the path master id and the child id (rejects when the child is not a child of that master) and authorizes update on the child and its master",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > B. REST"
+    ],
+    "sourceCardId": "6fa7831b-83a0-59b9-a41f-94eb6f134e1f",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiTicketController.ts:2290-2314 (removeBundleChild ignores the path master id); server/src/lib/api/services/TicketService.ts:4155-4198.",
+    "suggestedFix": "Bind child removal to both the path master and child IDs (ApiTicketController card: removeBundleChild additionally ignores the path's master ID and mutates solely by child ID).",
+    "verifyFirst": true
+  },
+  {
+    "id": "F018",
+    "description": "Bundle read/preview actions (previewBundleStatusPropagationAction, previewBulkBundleStatusPropagationAction, getBundleMasterStatusAction) authorize read on the supplied master/ticket ids and return only readable children; hidden ids behave as missing",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > A. Server actions"
+    ],
+    "sourceCardId": "2720ea04-4028-5ab9-af8b-584a1449bc7c",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/ticketBundleActions.ts:69-86 (findBundleMasterIds), 664-700 (getBundleMasterStatusAction), 838-897 (preview actions); ticketBundleUtils.ts:1189-1317 (deriveBundleChildren, previewBundleStatusPropagation).",
+    "suggestedFix": "Apply ... read authorization to bundle lookup/preview actions (bundleTicketsAction card). Previews list child ticket_number/title and must use the same write-set/readable-set planner as the engine.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F019",
+    "description": "Attach and settings flows authorize the whole member set before any invariant check so failure codes and messages (child_not_found, already_bundled with ticket number, children_are_masters ticket numbers, master_is_child) cannot be used to probe hidden tickets",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > A. Server actions"
+    ],
+    "sourceCardId": "2720ea04-4028-5ab9-af8b-584a1449bc7c",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/ticketBundleUtils.ts:777-880 (attachChildrenToBundle invariants), 1031-1060 (changeBundleSettings); packages/tickets/src/actions/ticketBundleActions.ts:93-170 (bundleAttachFailureToActionError); server/src/lib/api/services/TicketService.ts (throwBundleAttachFailure).",
+    "suggestedFix": "Require update authorization for the master and every child inside the attachment transaction before any invariant checks or writes (bundleTicketsAction card).",
+    "verifyFirst": true
+  },
+  {
+    "id": "F020",
+    "description": "All bundle-management server actions reject client principals (internal-only gate using isMspPrincipalUserType)",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > A. Server actions"
+    ],
+    "sourceCardId": "9de8b91f-0ab4-52c0-ac42-b4e5db9e55b0",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/ticketBundleActions.ts (all exported actions); callers verified MSP-only: TicketDetails.tsx, BulkBundleDialog.tsx via ticketDataSource.",
+    "suggestedFix": "Restrict bundle-management actions to internal principals (searchEligibleChildTicketsAction card).",
+    "verifyFirst": false
+  },
+  {
+    "id": "F021",
+    "description": "One shared LIKE/ILIKE escaping helper (escape %, _ and backslash, with ESCAPE clause) used by findTicketByNumber and eligible-child search instead of a fourth private copy",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > A. Server actions"
+    ],
+    "sourceCardId": "447bfa56-d394-5b0f-8d3f-0f4b52a1a35c",
+    "category": "authz-infra",
+    "severity": "medium",
+    "location": "Existing copies: packages/predicates/src/sql/compile.ts:45, packages/inventory/src/lib/unitQueries.ts:4, server/src/lib/api/services/InventoryService.ts:98.",
+    "suggestedFix": "Use exact ticket-number matching or escape ILIKE metacharacters (findTicketByNumberAction card); escape the search pattern so '%' cannot enumerate (searchEligibleChildTicketsAction card). Add // LEVERAGE: pattern escape-like only if not consolidated.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F022",
+    "description": "Adjacent write-set check: a public comment on a sync_updates master mirrors into every child (mirrorCommentToChild); decide whether the commenter must be authorized on each child and enforce or record why not",
+    "implemented": true,
+    "prdRefs": [
+      "Open Questions",
+      "Non-goals"
+    ],
+    "sourceCardId": "009444c3-39a5-5ef7-85aa-2c081e98ead3",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/tickets/src/actions/optimizedTicketActions.ts:~3560-3600 (mirror loop), packages/tickets/src/actions/ticketBundleUtils.ts:346-470 (mirrorCommentToChild); same pattern in server TicketService addComment and commentActions.",
+    "suggestedFix": "Not in a source card verbatim: same class as propagation fan-out (derived mutation inheriting authority from the master). Confirm by reading; if real, apply the planner write-set guard (or skip mirroring into children the actor cannot update, per product decision); if intentional, record the reasoning.",
+    "verifyFirst": true
+  }
+]

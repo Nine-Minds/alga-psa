@@ -14,7 +14,13 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
     expect(source).toContain("tenantDb(trx, tenant).scoped('tickets as t')");
     expect(source).toContain('scopedQuery.clone()');
     expect(source).toContain('scopedQuery.withBuilder(baseQuery)');
-    expect(source).toContain('compileTenantScopedResourceReadAuthorizationSql');
+    expect(source).toContain('compileTicketReadAuthorizationSql');
+    expect(source).not.toContain('LEVERAGE: pattern ' + 'ticket-read-sql-scope');
+    const sharedHelper = fs.readFileSync(
+      path.resolve(__dirname, '../../../authorization/src/ticketReadAuthorization.ts'),
+      'utf8',
+    );
+    expect(sharedHelper).toContain('compileTenantScopedResourceReadAuthorizationSql');
     expect(source).not.toContain('createTenantScopedQuery');
     expect(source).not.toContain('cloneTenantScopedQuery');
     expect(source).not.toContain('withTenantScopedQueryBuilder');

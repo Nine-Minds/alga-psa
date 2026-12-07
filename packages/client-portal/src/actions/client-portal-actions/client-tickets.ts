@@ -850,7 +850,16 @@ export const addClientTicketComment = withAuth(async (
         responseStateChanged = newState !== previousState;
 
         // Independent of the response-state tracking setting.
-        await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, userId);
+        await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, {
+          kind: 'user',
+          user: {
+            ...(user as any),
+            user_id: userId,
+            user_type: 'client',
+            contact_id: userRecord.contact_id,
+            tenant,
+          },
+        });
       }
 
       // Publish comment added event

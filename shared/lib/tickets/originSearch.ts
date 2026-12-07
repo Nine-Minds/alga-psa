@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { SQL_LIKE_ESCAPE_CHAR, tenantDb } from '@alga-psa/db';
 
 /** Correlated origin lookup; callers keep their ticket authorization and field masks. */
 export function ticketOriginSearch(
@@ -15,7 +15,7 @@ export function ticketOriginSearch(
     .whereRaw('origin.ticket_id = ??.ticket_id', [ticketAlias])
     .whereRaw('origin.entity_id = ??.ticket_id', [ticketAlias])
     .where({ 'origin.entity_type': 'ticket', 'origin.relationship': 'origin' })
-    .whereILike('origin.external_id', pattern);
+    .whereRaw('origin.external_id ILIKE ? ESCAPE ?', [pattern, SQL_LIKE_ESCAPE_CHAR]);
   if (publicOnly) query.where('origin.portal_visible', true);
   return query;
 }
