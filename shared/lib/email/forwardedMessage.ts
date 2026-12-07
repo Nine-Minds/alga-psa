@@ -49,7 +49,11 @@ export interface ForwardedHeaderBlock {
   subject?: string;
 }
 
-const ADDRESS_SCAN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+function isCompleteEnvelope(fields: Partial<Record<ForwardedHeaderField, string>>): boolean {
+  return fields.from !== undefined && fields.sent !== undefined && fields.to !== undefined && fields.subject !== undefined;
+}
+
+const ADDRESS_SCAN =/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 
 /**
  * Parse a coherent plain-text forward/quoted envelope that starts at `startIndex`
@@ -85,12 +89,16 @@ export function parseForwardedHeaderBlock(lines: string[], startIndex = 0): Forw
       if (current) fields[current] = `${fields[current] ?? ''} ${line}`.trim();
       continue;
     }
+    // Gmail hard-wraps a long value without indenting the remainder. Until the envelope is
+    // complete, an unindented line directly after a field is that field's continuation.
+    if (current && !isCompleteEnvelope(fields)) {
+      fields[current] = `${fields[current] ?? ''} ${line}`.trim();
+      continue;
+    }
     break;
   }
 
-  if (fields.from === undefined || fields.sent === undefined || fields.to === undefined || fields.subject === undefined) {
-    return null;
-  }
+  if (!isCompleteEnvelope(fields)) return null;
 
   const found = new Set<string>();
   for (const match of fields.from.match(ADDRESS_SCAN) ?? []) found.add(match.toLowerCase());
