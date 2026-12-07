@@ -3,6 +3,7 @@ import {
   coManagedProjectFamilyMask,
   coManagedProjectTagsHidden,
 } from '@alga-psa/co-managed/projectFieldMask';
+import { coManagedHiddenTaskFields } from '@alga-psa/co-managed/projectScreenRead';
 import { CO_MANAGED_ASSIGNEE_NAME_ALIASES } from '@alga-psa/co-managed/sharedWorkProjection';
 import { isCoManagedReadFieldHidden } from '@alga-psa/co-managed/sharedWorkRedaction';
 
@@ -48,15 +49,21 @@ export interface ProjectTaskRelatedReadMask {
  */
 export function projectTaskRelatedReadMask(redactedFields: readonly string[]): ProjectTaskRelatedReadMask {
   const taskMask = coManagedProjectFamilyMask(redactedFields, 'project_task');
+  // The canonical task aliases (`checklist_items`, `resources`, `ticket_links`, `tags`, and their
+  // `values.`/`project_tasks.` forms) come from the same screen-field projection the task drawer uses.
+  const hiddenTaskFields = new Set(coManagedHiddenTaskFields(redactedFields));
   const taskDataHidden = taskMask.dropRow || taskMask.title || taskMask.body || TASK_SCALAR_FIELDS.some((field) =>
-    coManagedColumnHidden(redactedFields, 'project_tasks', field,
+    hiddenTaskFields.has(field) || coManagedColumnHidden(redactedFields, 'project_tasks', field,
       field === 'assigned_to' || field === 'assigned_team_id' ? [...CO_MANAGED_ASSIGNEE_NAME_ALIASES, 'assigned_to_name'] :
         field === 'project_status_mapping_id' ? ['status', 'statuses', 'project_status_mappings'] : []));
   return {
     taskDataHidden,
-    checklistHidden: taskDataHidden || relatedCollectionHidden(redactedFields, 'task_checklist_items', CHECKLIST_COLUMNS),
-    resourcesHidden: taskDataHidden || relatedCollectionHidden(redactedFields, 'task_resources', RESOURCE_COLUMNS),
-    ticketLinksHidden: taskDataHidden || relatedCollectionHidden(redactedFields, 'project_ticket_links', TICKET_LINK_COLUMNS),
-    tagsHidden: coManagedProjectTagsHidden(redactedFields),
+    checklistHidden: taskDataHidden || hiddenTaskFields.has('checklist_items')
+      || relatedCollectionHidden(redactedFields, 'task_checklist_items', CHECKLIST_COLUMNS),
+    resourcesHidden: taskDataHidden || hiddenTaskFields.has('resources')
+      || relatedCollectionHidden(redactedFields, 'task_resources', RESOURCE_COLUMNS),
+    ticketLinksHidden: taskDataHidden || hiddenTaskFields.has('ticket_links')
+      || relatedCollectionHidden(redactedFields, 'project_ticket_links', TICKET_LINK_COLUMNS),
+    tagsHidden: hiddenTaskFields.has('tags') || coManagedProjectTagsHidden(redactedFields),
   };
 }

@@ -316,18 +316,32 @@ describe('ordinary project action field redaction', () => {
   it.each([
     ['task_checklist_items.item_name', 'checklist'],
     ['task_resources.additional_user_id', 'resources'],
+    ['checklist_items', 'checklist'],
+    ['project_tasks.checklist_items', 'checklist'],
+    ['values.checklist_items', 'checklist'],
+    ['resources', 'resources'],
+    ['project_tasks.resources', 'resources'],
+    ['values.resources', 'resources'],
+    ['project_ticket_links.title', 'ticketLinks'],
+    ['ticket_links', 'ticketLinks'],
+    ['project_tasks.ticket_links', 'ticketLinks'],
+    ['values.ticket_links', 'ticketLinks'],
   ])('does not load related task metadata hidden by %s', async (redaction, relation) => {
     mocks.authorizeResource.mockResolvedValue({ allowed: true, redactedFields: [redaction] });
     mocks.getAllTaskChecklistItems.mockResolvedValue({ 'task-1': [{ item_name: 'Secret checklist item' }] });
     mocks.getAllTaskResources.mockResolvedValue({ 'task-1': [{ additional_user_id: 'secret-user', first_name: 'Secret' }] });
+    mocks.getAllTaskTicketLinks.mockResolvedValue({ 'task-1': [{ title: 'Secret ticket link' }] });
 
     const result = await getProjectDetails('redacted-project');
     if (relation === 'checklist') {
       expect(result).toMatchObject({ tasks: [{ checklist_items: [] }] });
       expect(mocks.getAllTaskChecklistItems).not.toHaveBeenCalled();
-    } else {
+    } else if (relation === 'resources') {
       expect(result).toMatchObject({ tasks: [{ resources: [] }] });
       expect(mocks.getAllTaskResources).not.toHaveBeenCalled();
+    } else {
+      expect(result).toMatchObject({ ticketLinks: [] });
+      expect(mocks.getAllTaskTicketLinks).not.toHaveBeenCalled();
     }
   });
 

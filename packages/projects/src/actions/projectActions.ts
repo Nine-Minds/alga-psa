@@ -75,6 +75,7 @@ import { assertProjectCreateAllowed } from '../lib/projectReadAuthorization';
 import { countActiveStockClaims } from '@alga-psa/inventory/lib/staging';
 import { loadAuthorizedProjectProjections } from '../lib/projectReadProjection';
 import { loadAuthorizedProjectTasks } from '../lib/projectTaskReadProjection';
+import { projectTaskRelatedReadMask } from '../lib/projectTaskRelatedRead';
 
 type ProjectActionError = ActionMessageError | ActionPermissionError;
 
@@ -359,19 +360,6 @@ function projectAssigneeHidden(redactedFields: string[]): boolean {
   return coManagedColumnHidden(redactedFields, 'projects', 'assigned_to', [
     'manager_name', ...CO_MANAGED_ASSIGNEE_NAME_ALIASES,
   ]);
-}
-
-function redactionTouchesTable(redactedFields: string[], table: string): boolean {
-  return redactedFields.some((field) => {
-    const path = field.startsWith('fields.') ? field.slice(7) : field;
-    return path === '*' || path === 'fields' || path === table || path.startsWith(`${table}.`);
-  });
-}
-
-function relatedCollectionHidden(redactedFields: string[], table: string, columns: string[]): boolean {
-  return redactionTouchesTable(redactedFields, table) || columns.some((column) =>
-    coManagedColumnHidden(redactedFields, table, column)
-  );
 }
 
 async function resolveProjectIdForPhase(
@@ -2244,26 +2232,7 @@ export const getProjectDetails = withAuth(async (user, { tenant }, projectId: st
                 statusHidden ? [] : resolvePhaseStatusesInternal(trx, tenant, projectId),
                 loadAuthorizedProjectTasks(trx, tenant, projectId, redactedFields),
             ]);
-            const taskMask = coManagedProjectFamilyMask(redactedFields, 'project_task');
-            const taskFields = ['task_name', 'description', 'description_rich_text', 'assigned_to', 'assigned_team_id',
-                'estimated_hours', 'actual_hours', 'project_status_mapping_id', 'wbs_code', 'start_date', 'due_date', 'priority_id'];
-            const taskDataHidden = taskMask.dropRow || taskMask.title || taskMask.body || taskFields.some((field) =>
-                coManagedColumnHidden(redactedFields, 'project_tasks', field,
-                    field === 'assigned_to' || field === 'assigned_team_id' ? [...CO_MANAGED_ASSIGNEE_NAME_ALIASES, 'assigned_to_name'] :
-                    field === 'project_status_mapping_id' ? ['status', 'statuses', 'project_status_mappings'] : [])
-            );
-            const checklistHidden = taskDataHidden || relatedCollectionHidden(redactedFields, 'task_checklist_items', [
-                'checklist_item_id', 'task_id', 'item_name', 'description', 'assigned_to', 'completed', 'due_date',
-                'created_at', 'updated_at', 'order_number',
-            ]);
-            const resourcesHidden = taskDataHidden || relatedCollectionHidden(redactedFields, 'task_resources', [
-                'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'assigned_at',
-                'first_name', 'last_name',
-            ]);
-            const ticketLinksHidden = taskDataHidden || relatedCollectionHidden(redactedFields, 'project_ticket_links', [
-                'link_id', 'project_id', 'phase_id', 'task_id', 'ticket_id', 'ticket_number', 'title',
-                'status_name', 'is_closed', 'bill_under_project', 'created_at',
-            ]);
+            const { checklistHidden, resourcesHidden, ticketLinksHidden } = projectTaskRelatedReadMask(redactedFields);
             const [checklistItemsMap, ticketLinksMap, taskResourcesMap] = await Promise.all([
                 checklistHidden ? {} as Record<string, ITaskChecklistItem[]> : ProjectTaskModel.getAllTaskChecklistItems(trx, tenant, projectId),
                 ticketLinksHidden ? {} as Record<string, IProjectTicketLinkWithDetails[]> : ProjectTaskModel.getAllTaskTicketLinks(trx, tenant, projectId),

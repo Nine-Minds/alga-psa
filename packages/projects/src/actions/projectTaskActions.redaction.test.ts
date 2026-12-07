@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   checklistItems: [] as any[],
   taskResources: [] as any[],
   taskTags: [] as any[],
+  ticketLinks: [] as any[],
 }));
 
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'u1', user_type: 'internal' }, { tenant: 't1' }, ...args) }));
@@ -105,13 +106,14 @@ vi.mock('@alga-psa/db', () => {
 vi.mock('../models/project', () => ({ default: { getById: async (_trx: any, _tenant: string, id: string) => ({ project_id: id }) } }));
 vi.mock('../lib/projectReadAuthorization', () => ({
   createProjectReadDecider: async () => async (project: any) => state.decisionsByProject[project.project_id] ?? state.decision,
+  assertProjectReadAllowed: async (_trx: any, _tenant: string, _user: any, projectId: string) => ({ project_id: projectId }),
   authorizeProjectsByIds: async (_trx: any, _tenant: string, _user: any, ids: string[]) => ids.map((id) => ({
     project: { project_id: id }, ...(state.decisionsByProject[id] ?? state.decision),
   })),
 }));
 vi.mock('../models/projectTask', () => ({ default: {
-  getTaskResourcesForTasks: async () => state.taskResources, getTaskTicketLinksForTasks: async () => [], getTaskChecklistItems: async () => ({}),
-  getTaskTicketLinks: async () => [],
+  getTaskResourcesForTasks: async () => state.taskResources, getTaskTicketLinksForTasks: async () => state.ticketLinks, getTaskChecklistItems: async () => ({}),
+  getTaskTicketLinks: async (_trx: any, _tenant: string, taskId: string) => state.ticketLinks.filter((link) => link.task_id === taskId),
   getTaskResources: async (_trx: any, _tenant: string, taskId: string) => state.taskResources.filter((resource) => resource.task_id === taskId),
   getChecklistItems: async (_trx: any, _tenant: string, taskId: string) => state.checklistItems.filter((item) => item.task_id === taskId),
 } }));
@@ -124,7 +126,7 @@ vi.mock('@alga-psa/tags/actions/tagActions', () => ({ findTagsByEntityIds: async
 vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () => false }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
 
-import { getProjectTaskData, getTaskById, getTaskDependencies, getTasksForPhase, getAllProjectTasksForListView, getTaskWithDetails } from './projectTaskActions';
+import { getProjectTaskData, getTaskById, getTaskDependencies, getTasksForPhase, getAllProjectTasksForListView, getTaskWithDetails, getTaskTicketLinksAction } from './projectTaskActions';
 
 beforeEach(() => {
   state.decision = { allowed: true, redactedFields: [] };
@@ -135,6 +137,7 @@ beforeEach(() => {
   state.checklistItems = [];
   state.taskResources = [];
   state.taskTags = [];
+  state.ticketLinks = [];
 });
 
 describe('getProjectTaskData project redactions', () => {
@@ -228,7 +231,7 @@ describe('getProjectTaskData project redactions', () => {
     expect(deniedRead).toEqual({ actionError: 'Task not found' });
   });
 
-  it('masks populated checklist, resource, and task-tag collections under the effective task redactions', async () => {
+  it('masks populated related collections under canonical task field redactions', async () => {
     state.checklistItems = [
       { task_id: 'task1', checklist_item_id: 'ci1', item_name: 'Secret checklist item', completed: false },
     ];
@@ -238,13 +241,17 @@ describe('getProjectTaskData project redactions', () => {
     state.taskTags = [
       { tag_id: 'tt1', tagged_id: 'task1', tagged_type: 'project_task', tag_text: 'Secret task tag' },
     ];
+    state.ticketLinks = [
+      { task_id: 'task1', link_id: 'tl1', ticket_id: 'ticket1', ticket_number: 'T-1', title: 'Secret ticket link', status_name: 'Open', is_closed: false },
+    ];
     state.decision = {
       allowed: true,
-      redactedFields: ['task_checklist_items.item_name', 'task_resources.role', 'tags'],
+      redactedFields: ['checklist_items', 'resources', 'ticket_links', 'project_tasks.tags'],
     };
 
-    const [phase, list, board, detail]: any[] = await Promise.all([
-      getTasksForPhase('ph1'), getAllProjectTasksForListView('project1'), getProjectTaskData('project1'), getTaskWithDetails('task1'),
+    const [phase, list, board, detail, dedicated]: any[] = await Promise.all([
+      getTasksForPhase('ph1'), getAllProjectTasksForListView('project1'), getProjectTaskData('project1'),
+      getTaskWithDetails('task1'), getTaskTicketLinksAction('task1'),
     ]);
     for (const result of [phase, list, board]) {
       expect(result.checklistItems).toEqual({});
@@ -254,16 +261,22 @@ describe('getProjectTaskData project redactions', () => {
       expect(serialized).not.toContain('Secret checklist item');
       expect(serialized).not.toContain('Secret resource role');
       expect(serialized).not.toContain('Secret task tag');
+      expect(serialized).not.toContain('Secret ticket link');
+    }
+    for (const result of [phase, list]) {
+      expect(result.ticketLinks).toEqual({});
     }
     expect(detail.checklist_items).toEqual([]);
     expect(detail.resources).toEqual([]);
-    expect(JSON.stringify(detail)).not.toContain('Secret checklist item');
-    expect(JSON.stringify(detail)).not.toContain('Secret resource role');
+    expect(detail.ticket_links).toEqual([]);
+    expect(JSON.stringify(detail)).not.toContain('Secret ticket link');
+    expect(dedicated).toEqual([]);
 
     // The same fixtures are returned for a reader with no redactions.
     state.decision = { allowed: true, redactedFields: [] };
-    const [unrestrictedPhase, unrestrictedList, unrestrictedBoard, unrestrictedDetail]: any[] = await Promise.all([
-      getTasksForPhase('ph1'), getAllProjectTasksForListView('project1'), getProjectTaskData('project1'), getTaskWithDetails('task1'),
+    const [unrestrictedPhase, unrestrictedList, unrestrictedBoard, unrestrictedDetail, unrestrictedDedicated]: any[] = await Promise.all([
+      getTasksForPhase('ph1'), getAllProjectTasksForListView('project1'), getProjectTaskData('project1'),
+      getTaskWithDetails('task1'), getTaskTicketLinksAction('task1'),
     ]);
     for (const result of [unrestrictedPhase, unrestrictedList, unrestrictedBoard]) {
       expect(result.checklistItems.task1).toHaveLength(1);
@@ -274,10 +287,49 @@ describe('getProjectTaskData project redactions', () => {
       expect(result.taskTags.task1[0].tagged_type).toBe('project_task');
       expect(result.taskTags.task1[0].tag_text).toBe('Secret task tag');
     }
+    for (const result of [unrestrictedPhase, unrestrictedList]) {
+      expect(result.ticketLinks.task1).toHaveLength(1);
+      expect(result.ticketLinks.task1[0].title).toBe('Secret ticket link');
+    }
     expect(unrestrictedDetail.checklist_items).toHaveLength(1);
     expect(unrestrictedDetail.resources).toHaveLength(1);
+    expect(unrestrictedDetail.ticket_links).toHaveLength(1);
     expect(unrestrictedDetail.checklist_items[0].item_name).toBe('Secret checklist item');
     expect(unrestrictedDetail.resources[0].role).toBe('Secret resource role');
+    expect(unrestrictedDedicated).toHaveLength(1);
+    expect(unrestrictedDedicated[0].title).toBe('Secret ticket link');
+  });
+
+  it('masks related collections when their source-table columns are redacted', async () => {
+    state.checklistItems = [
+      { task_id: 'task1', checklist_item_id: 'ci1', item_name: 'Secret checklist item', completed: false },
+    ];
+    state.taskResources = [
+      { task_id: 'task1', assignment_id: 'ra1', role: 'Secret resource role', additional_user_id: 'u9' },
+    ];
+    state.ticketLinks = [
+      { task_id: 'task1', link_id: 'tl1', ticket_id: 'ticket1', ticket_number: 'T-1', title: 'Secret ticket link', status_name: 'Open', is_closed: false },
+    ];
+    state.decision = {
+      allowed: true,
+      redactedFields: ['task_checklist_items.item_name', 'task_resources.role', 'project_ticket_links.title'],
+    };
+
+    const [phase, list, board, detail, dedicated]: any[] = await Promise.all([
+      getTasksForPhase('ph1'), getAllProjectTasksForListView('project1'), getProjectTaskData('project1'),
+      getTaskWithDetails('task1'), getTaskTicketLinksAction('task1'),
+    ]);
+    for (const result of [phase, list, board]) {
+      expect(result.checklistItems).toEqual({});
+      expect(result.taskResources).toEqual({});
+    }
+    for (const result of [phase, list]) {
+      expect(result.ticketLinks).toEqual({});
+    }
+    expect(detail.checklist_items).toEqual([]);
+    expect(detail.resources).toEqual([]);
+    expect(detail.ticket_links).toEqual([]);
+    expect(dedicated).toEqual([]);
   });
 
   it('keeps the drawer task reader masked when ProjectDetail reopens a task by id', async () => {

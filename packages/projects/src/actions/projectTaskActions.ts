@@ -1346,7 +1346,8 @@ export const getTaskTicketLinksAction = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+            const readDecision = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            if (projectTaskRelatedReadMask(readDecision.redactedFields).ticketLinksHidden) return [];
             const links = await ProjectTaskModel.getTaskTicketLinks(trx, tenant, taskId);
             const allowedTicketIds = await filterAuthorizedTicketIds(
                 trx,
@@ -1447,7 +1448,9 @@ export const getTasksForPhase = withAuth(async (
             // Get all related data in parallel
             const taskIds = tasks.map(t => t.task_id);
             const [ticketLinksArray, taskResourcesArray, checklistItemsArray, tagsArray, predecessorsArray, successorsArray] = await Promise.all([
-                taskIds.length > 0 ? ProjectTaskModel.getTaskTicketLinksForTasks(trx, tenant, taskIds) : [],
+                taskIds.length > 0 && !relatedRead.ticketLinksHidden
+                    ? ProjectTaskModel.getTaskTicketLinksForTasks(trx, tenant, taskIds)
+                    : [],
                 taskIds.length > 0 && !relatedRead.resourcesHidden
                     ? ProjectTaskModel.getTaskResourcesForTasks(trx, tenant, taskIds)
                     : [],
@@ -2627,7 +2630,7 @@ export const getTaskWithDetails = withAuth(async (
             // Get additional data needed for TaskEdit
             const [checklistItems, ticketLinks, resources] = await Promise.all([
                 relatedRead.checklistHidden ? [] : ProjectTaskModel.getChecklistItems(trx, tenant, taskId),
-                ProjectTaskModel.getTaskTicketLinks(trx, tenant, taskId),
+                relatedRead.ticketLinksHidden ? [] : ProjectTaskModel.getTaskTicketLinks(trx, tenant, taskId),
                 relatedRead.resourcesHidden ? [] : ProjectTaskModel.getTaskResources(trx, tenant, taskId)
             ]);
 
@@ -3163,7 +3166,7 @@ export const getAllProjectTasksForListView = withAuth(async (
 
         // 4. Parallel fetch related data (including dependencies)
         const [ticketLinksArray, taskResourcesArray, checklistItemsArray, tagsArray, predecessorDeps, successorDeps] = await Promise.all([
-            taskIds.length > 0
+            taskIds.length > 0 && !relatedRead.ticketLinksHidden
                 ? ProjectTaskModel.getTaskTicketLinksForTasks(trx, tenant, taskIds)
                 : [],
             taskIds.length > 0 && !relatedRead.resourcesHidden
