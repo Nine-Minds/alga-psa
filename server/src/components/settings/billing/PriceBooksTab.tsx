@@ -11,6 +11,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@alga-psa/ui/components/DropdownMenu';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
@@ -67,6 +68,7 @@ export default function PriceBooksTab(): React.JSX.Element {
     { title: t('priceBooks.reactivate.columns.line', { defaultValue: 'Contract line' }), dataIndex: 'contractLineName', render: (value: string | null) => value ?? '—' },
     { title: t('priceBooks.reactivate.columns.period', { defaultValue: 'Service period' }), dataIndex: 'servicePeriodStart', render: (_: string, row) => `${formatDate(new Date(`${row.servicePeriodStart}T00:00:00`))} – ${formatDate(new Date(`${row.servicePeriodEnd}T00:00:00`))}` },
     { title: t('priceBooks.reactivate.columns.currency', { defaultValue: 'Currency' }), dataIndex: 'currency' },
+    { title: t('priceBooks.reactivate.columns.basis', { defaultValue: 'Pricing basis' }), dataIndex: 'pricingBasis', render: (value: string | undefined) => value ? t(`priceBooks.import.basis.${value}`, { defaultValue: value }) : '—' },
     { title: t('priceBooks.reactivate.columns.rate', { defaultValue: 'Current → restored' }), dataIndex: 'currentRateCents', render: (_: number | null, row) => `${row.currentRateCents === null ? '—' : format.money(row.currentRateCents, row.currency)} → ${row.newRateCents === null ? '—' : format.money(row.newRateCents, row.currency)}${row.currentRateCents === null && row.newRateCents === null ? ` (${row.reason ?? '—'})` : ''}` },
     { title: t('priceBooks.reactivate.columns.rateDetails', { defaultValue: 'Hourly and usage rates' }), dataIndex: 'rateImpacts', render: (_: unknown, row) => row.rateImpacts?.length ? <div className="space-y-1">{row.rateImpacts.map((impact) => <div key={`${impact.serviceId}-${impact.rateUnit}-${impact.rateSource ?? ''}`}>
       <div>{t('priceBooks.reactivate.rateLine', {
@@ -81,6 +83,14 @@ export default function PriceBooksTab(): React.JSX.Element {
       {impact.userTypeRates?.map((rate) => <div key={rate.userType} className="text-xs text-muted-foreground">{t('priceBooks.reactivate.userTypeRate', { defaultValue: '{{userType}}: {{rate}} / hour', userType: rate.userType, rate: format.money(rate.rateCents, row.currency) })}</div>)}
       {impact.tierRates?.map((tier) => <div key={`${tier.minQuantity}-${tier.maxQuantity ?? 'open'}`} className="text-xs text-muted-foreground">{t('priceBooks.reactivate.tierRate', { defaultValue: '{{min}}–{{max}}: {{rate}} / unit', min: tier.minQuantity, max: tier.maxQuantity ?? '∞', rate: format.money(tier.rateCents, row.currency) })}</div>)}
     </div>)}</div> : '—' },
+  ];
+
+  const reactivationItemColumns: ColumnDefinition<MakeActiveAgainPreview['items'][number]>[] = [
+    { title: t('priceBooks.reactivate.items.item', { defaultValue: 'Item' }), dataIndex: 'serviceName' },
+    { title: t('priceBooks.reactivate.items.kind', { defaultValue: 'Kind' }), dataIndex: 'itemKind', render: (value: string) => t(`priceBooks.import.kind.${value}`, { defaultValue: value }) },
+    { title: t('priceBooks.reactivate.items.currency', { defaultValue: 'Currency' }), dataIndex: 'currency' },
+    { title: t('priceBooks.reactivate.items.current', { defaultValue: 'Current' }), dataIndex: 'currentRateMinor', render: (value: number | null, row) => value === null ? '—' : format.money(value, row.currency) },
+    { title: t('priceBooks.reactivate.items.restored', { defaultValue: 'Restored' }), dataIndex: 'restoredRateMinor', render: (value: number, row) => format.money(value, row.currency) },
   ];
 
   const load = React.useCallback(async () => {
@@ -219,6 +229,19 @@ export default function PriceBooksTab(): React.JSX.Element {
             {!reactivatePending && !reactivate.preview && <p id="price-book-reactivate-preview-failed" className="text-sm text-destructive">{t('priceBooks.reactivate.previewFailed', { defaultValue: 'Impact preview is unavailable. Change the date to try again.' })}</p>}
             {reactivate.preview && reactivatePreviewKey === `${reactivate.book.price_book_id}|${iso(reactivate.date)}` && (
               <div id="price-book-reactivate-impact" className="space-y-3 text-sm">
+                {(reactivate.preview.conflicts?.length ?? 0) > 0 && (
+                  <Alert id="price-book-reactivate-conflicts" variant="destructive">
+                    <AlertDescription>
+                      <ul className="list-disc pl-4">{reactivate.preview.conflicts.map((conflict) => <li key={conflict.code}>{conflict.message}</li>)}</ul>
+                    </AlertDescription>
+                  </Alert>
+                )}
+                <section id="price-book-reactivate-items" className="space-y-1">
+                  <h3 className="font-medium">{t('priceBooks.reactivate.items.title', { defaultValue: 'Restored rates by item and currency' })}</h3>
+                  {(reactivate.preview.items?.length ?? 0) > 0
+                    ? <DataTable id="price-book-reactivate-items-table" data={reactivate.preview.items} columns={reactivationItemColumns} pagination pageSize={10} />
+                    : <p className="text-muted-foreground">{t('priceBooks.reactivate.items.empty', { defaultValue: 'This price book restores no rates.' })}</p>}
+                </section>
                 {(['willChange', 'custom', 'unreviewed', 'excluded'] as const).map((key) => (
                   <section key={key} id={`price-book-reactivate-${key}`} className="space-y-1">
                     <h3 className="font-medium">{t(`priceBooks.reactivate.sections.${key}`, { defaultValue: { willChange: 'Will change', custom: 'Keep custom price', unreviewed: 'Not yet reviewed', excluded: 'Excluded' }[key] })} ({reactivate.preview!.impact[key].length})</h3>
@@ -232,7 +255,7 @@ export default function PriceBooksTab(): React.JSX.Element {
             )}
             <div className="flex justify-end gap-2">
               <Button id="price-book-reactivate-cancel" variant="outline" onClick={() => setReactivate(null)}>{t('priceBooks.import.cancel', { defaultValue: 'Cancel' })}</Button>
-              <Button id="price-book-reactivate-confirm" onClick={confirmReactivate} disabled={!reactivate.name.trim() || reactivatePending || !reactivate.preview || reactivatePreviewKey !== `${reactivate.book.price_book_id}|${iso(reactivate.date)}`}>{t('priceBooks.reactivate.confirm', { defaultValue: 'Create price book' })}</Button>
+              <Button id="price-book-reactivate-confirm" onClick={confirmReactivate} disabled={!reactivate.name.trim() || reactivatePending || !reactivate.preview || (reactivate.preview.conflicts?.length ?? 0) > 0 || reactivatePreviewKey !== `${reactivate.book.price_book_id}|${iso(reactivate.date)}`}>{t('priceBooks.reactivate.confirm', { defaultValue: 'Create price book' })}</Button>
             </div>
           </div>
         )}

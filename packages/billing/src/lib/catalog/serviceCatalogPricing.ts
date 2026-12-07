@@ -512,6 +512,10 @@ export async function writeServiceCatalogPricing(
       ]);
     const service = await db.table('service_catalog').where({ service_id: serviceId }).first('default_rate');
     const tenantCurrency = await getTenantDefaultCurrency(trx, tenant);
+    // A pricebook-created item carries a provisional default_rate mirror until
+    // its published price arrives. That mirror is not opening history, so a
+    // default-rate-only edit must start on the edit date (not at the epoch).
+    const priceBookCreated = (await priceBookCreatedCatalogItemIds(trx, tenant, [serviceId])).has(serviceId);
     const effectiveByCurrency = latestEffectivePriceRowsIncludingRetiredByCurrency(
       rows.map((row) => ({ ...row, effective_date: row.effective_date! })),
       today,
@@ -522,7 +526,7 @@ export async function writeServiceCatalogPricing(
       // A default_rate-only edit of a genuine legacy item must retain the
       // opening value before the mirror is updated. The untagged value belongs
       // to the tenant currency only when no foreign primary owns the mirror.
-      if (!input.newCatalogItem && !effectiveByCurrency.has(`${serviceId}|${currency}`)
+      if (!input.newCatalogItem && !priceBookCreated && !effectiveByCurrency.has(`${serviceId}|${currency}`)
         && service?.default_rate != null
         && (!primaryCurrency || primaryCurrency === currency)) {
         await db.table<PriceRow>('service_prices').insert({
@@ -572,9 +576,17 @@ export async function writeServiceCatalogPricing(
       return false;
     });
     if (conflicts.length > 0) throw new ServiceCatalogPricingError(conflicts);
+    // A preserved price book row at this date keeps its display order. Start the
+    // new ordinary rows after it so a primary book rate and a new secondary do
+    // not both claim order zero (which would make the primary ambiguous).
+    const bookNextOrderByDate = new Map<string, number>();
+    for (const row of bookRows) {
+      const date = dateOf(row.effective_date);
+      bookNextOrderByDate.set(date, Math.max(bookNextOrderByDate.get(date) ?? 0, Number(row.display_order ?? 0) + 1));
+    }
     const indexByDate = new Map<string, number>();
     const rows = toWrite.map((price) => {
-      const index = indexByDate.get(price.effective_date) ?? 0;
+      const index = indexByDate.get(price.effective_date) ?? bookNextOrderByDate.get(price.effective_date) ?? 0;
       indexByDate.set(price.effective_date, index + 1);
       return {
         price_id: uuidv4(),

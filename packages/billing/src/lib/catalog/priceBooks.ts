@@ -694,6 +694,37 @@ export async function loadCatalogAsOf(
       provenance: Boolean(priceBookId) && row.price_book_id === priceBookId ? 'this price book' : 'carried forward',
     });
   }
+  // A same-day ordinary edit of a published book row merges into the unique
+  // (service, currency, date) row and clears its price_book_id, because the key
+  // leaves room for one row. The audit trail still holds the book's original
+  // amount. When a caller asks for that book's snapshot, restore the amount the
+  // book published rather than the later ordinary edit.
+  if (priceBookId) {
+    if ((trx as { isTransaction?: boolean }).isTransaction) {
+      await (trx as Knex.Transaction).raw("SELECT set_config('app.current_tenant', ?, true)", [tenant]);
+    }
+    const detachAudits = await db.table('audit_logs')
+      .where({ operation: 'service_price.price_book_row_detached' })
+      .whereRaw("details ->> 'price_book_id' = ?", [priceBookId])
+      .select('changed_data', 'details');
+    const detachedSnapshot = new Map<string, number>();
+    for (const entry of detachAudits as Array<{ changed_data: unknown; details: unknown }>) {
+      const details = typeof entry.details === 'string' ? JSON.parse(entry.details) : entry.details as Record<string, any>;
+      const changed = typeof entry.changed_data === 'string' ? JSON.parse(entry.changed_data) : entry.changed_data as Record<string, any>;
+      const old = Number(changed?.rate?.old);
+      if (!details?.service_id || !details?.currency_code || !Number.isFinite(old)) continue;
+      detachedSnapshot.set(`${details.service_id}|${details.currency_code}`, old);
+    }
+    for (const row of result) {
+      const original = detachedSnapshot.get(`${row.serviceId}|${row.currency}`);
+      if (original === undefined) continue;
+      row.rateMinor = original;
+      row.priceBookId = priceBookId;
+      row.fromThisPriceBook = true;
+      row.provenance = 'this price book';
+    }
+  }
+
   // A legacy default_rate is billing-eligible only in the configured tenant
   // currency. Never infer a currency for it from a contract or imported book.
   if (legacyCurrency) {

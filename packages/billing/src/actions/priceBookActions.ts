@@ -99,10 +99,14 @@ export const downloadPriceBookCsvAction = withAuth(async (
   const denied = await gate(user, tenant, [['billing', 'read']]);
   if (denied) return denied;
   const { knex } = await createTenantKnex();
-  const book = await getPriceBook(knex, tenant, priceBookId);
-  if (!book) return actionError('Price book not found.', 'msp/billing-settings:priceBooks.errors.notFound');
-  const rows = await loadCatalogAsOf(knex, tenant, book.effective_date, book.price_book_id);
-  const byItem = new Map<string, typeof rows>();
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    // The audit trail is row-level-secured on the tenant GUC; the download may
+    // need it to recover a book row detached by a same-day ordinary edit.
+    await trx.raw("SELECT set_config('app.current_tenant', ?, true)", [tenant]);
+    const book = await getPriceBook(trx, tenant, priceBookId);
+    if (!book) return actionError('Price book not found.', 'msp/billing-settings:priceBooks.errors.notFound');
+    const rows = await loadCatalogAsOf(trx, tenant, book.effective_date, book.price_book_id);
+    const byItem = new Map<string, typeof rows>();
   for (const row of rows) byItem.set(row.serviceId, [...(byItem.get(row.serviceId) ?? []), row]);
   const currencies = [...new Set(rows.map((row) => row.currency))].sort();
   const header = ['Item ref', 'Type', 'SKU', 'Name', ...currencies.flatMap((c) => [`Price ${c}`, `Source ${c}`])];
@@ -122,12 +126,28 @@ export const downloadPriceBookCsvAction = withAuth(async (
   });
   const safeName = book.name.replace(/[^\w.-]+/g, '-');
   return { fileName: `price-book-${safeName}.csv`, csv: [header.map(csvCell).join(','), ...lines].join('\n') };
+  });
 });
+
+export interface MakeActiveAgainItem {
+  serviceName: string;
+  itemKind: string;
+  currency: string;
+  currentRateMinor: number | null;
+  restoredRateMinor: number;
+}
+
+export interface MakeActiveAgainConflict {
+  code: 'PRICE_BOOK_DATE_TAKEN' | 'CATALOG_PRICE_DATE_TAKEN';
+  message: string;
+}
 
 export interface MakeActiveAgainPreview {
   sourceName: string;
   suggestedName: string;
   itemCount: number;
+  items: MakeActiveAgainItem[];
+  conflicts: MakeActiveAgainConflict[];
   impact: Pick<CatalogPriceChangesPreview, 'willChange' | 'custom' | 'unreviewed' | 'excluded' | 'totalMonthlyDeltaByCurrency'>;
   previewToken: string;
 }
@@ -162,8 +182,55 @@ async function reactivationPreviewSnapshot(trx: Knex.Transaction, tenant: string
     excluded: [...impact.excluded].sort((a, b) => a.contractLineId.localeCompare(b.contractLineId)),
     totalMonthlyDeltaByCurrency: impact.totalMonthlyDeltaByCurrency,
   } : null;
-  const previewToken = createHash('sha256').update(JSON.stringify({ sourceId, effectiveDate, rates, currentRates, affected, impact: impactIdentity })).digest('hex');
-  return { found, impact, previewToken };
+
+  // The restoration inserts at the chosen date. Surface a date that is already
+  // owned before the operator confirms, rather than failing after Apply.
+  const db = tenantDb(trx, tenant);
+  const restoredServiceIds = [...new Set(rates.map((row) => row.serviceId))];
+  const conflicts: MakeActiveAgainConflict[] = [];
+  const bookOnDate = await db.table('catalog_price_books')
+    .whereIn('status', ['scheduled', 'superseded'])
+    .where({ effective_date: effectiveDate })
+    .first('name');
+  if (bookOnDate) {
+    conflicts.push({
+      code: 'PRICE_BOOK_DATE_TAKEN',
+      message: `Price book "${bookOnDate.name}" already takes effect on ${effectiveDate}. Pick another date.`,
+    });
+  }
+  if (restoredServiceIds.length > 0) {
+    const takenRows = await db.table('service_prices')
+      .whereIn('service_id', restoredServiceIds)
+      .where({ effective_date: effectiveDate })
+      .select('service_id', 'currency_code');
+    if (takenRows.length > 0) {
+      const taken = new Set((takenRows as Array<{ service_id: string; currency_code: string }>)
+        .map((row) => `${row.service_id}|${row.currency_code}`));
+      const overlapping = rates.filter((row) => taken.has(`${row.serviceId}|${row.currency}`));
+      if (overlapping.length > 0) {
+        conflicts.push({
+          code: 'CATALOG_PRICE_DATE_TAKEN',
+          message: `${overlapping.length} restored price(s) already have a catalog row on ${effectiveDate} that this price book cannot replace. Pick another date.`,
+        });
+      }
+    }
+  }
+
+  const currentByService = new Map(current.map((row) => [`${row.serviceId}|${row.currency}`, row]));
+  const items: MakeActiveAgainItem[] = found.asOf
+    .map((row) => ({
+      serviceName: row.name,
+      itemKind: row.itemKind,
+      currency: row.currency,
+      currentRateMinor: currentByService.get(`${row.serviceId}|${row.currency}`)?.rateMinor ?? null,
+      restoredRateMinor: row.rateMinor,
+    }))
+    .sort((a, b) => `${a.serviceName}|${a.currency}`.localeCompare(`${b.serviceName}|${b.currency}`));
+
+  const previewToken = createHash('sha256').update(JSON.stringify({
+    sourceId, effectiveDate, rates, currentRates, affected, conflicts, items, impact: impactIdentity,
+  })).digest('hex');
+  return { found, impact, conflicts, items, previewToken };
 }
 
 /** What making a price book active again would do to running contracts. Writes nothing. */
@@ -181,11 +248,13 @@ export const previewMakePriceBookActiveAgainAction = withAuth(async (
     const snapshot = await reactivationPreviewSnapshot(trx, tenant, sourcePriceBookId, effectiveDate);
     if (!snapshot) return actionError('Only an applied price book can be made active again.', 'msp/billing-settings:priceBooks.errors.notApplied');
     if ('empty' in snapshot) return actionError('This price book contains no restorable prices.', 'msp/billing-settings:priceBooks.errors.notApplied');
-    const { found, impact, previewToken } = snapshot;
+    const { found, impact, conflicts, items, previewToken } = snapshot;
     return {
       sourceName: found.source.name,
       suggestedName: `${found.source.name} (re-activated ${effectiveDate})`,
       itemCount: new Set(found.asOf.map((row) => row.serviceId)).size,
+      items,
+      conflicts,
       impact: impact ?? { willChange: [], custom: [], unreviewed: [], excluded: [], totalMonthlyDeltaByCurrency: {} },
       previewToken,
     };
@@ -215,6 +284,9 @@ export const makePriceBookActiveAgainAction = withAuth(async (
       if (!snapshot) throw new Error('NOT_APPLIED');
       if ('empty' in snapshot) throw new Error('EMPTY_RESTORATION');
       const { found, previewToken } = snapshot;
+      if (snapshot.conflicts.length > 0) {
+        throw new Error(`DATE_CONFLICT:${snapshot.conflicts.map((conflict) => conflict.message).join(' ')}`);
+      }
       if (previewToken !== input.previewToken) throw new Error('PREVIEW_STALE');
       const name = input.name?.trim() || `${found.source.name} (re-activated ${input.effectiveDate})`;
       const book = await createDraftPriceBook(trx, tenant, {
@@ -249,6 +321,9 @@ export const makePriceBookActiveAgainAction = withAuth(async (
     }
     if (error instanceof Error && error.message === 'PREVIEW_STALE') {
       return actionError('Catalog prices changed after the preview. Refresh the preview before creating this price book.', 'msp/billing-settings:priceBooks.reactivate.previewFailed');
+    }
+    if (error instanceof Error && error.message.startsWith('DATE_CONFLICT:')) {
+      return actionError(error.message.slice('DATE_CONFLICT:'.length).trim(), 'msp/billing-settings:priceBooks.reactivate.dateConflict');
     }
     return failure(error, 'msp/billing-settings:priceBooks.errors.makeActiveFailed');
   }

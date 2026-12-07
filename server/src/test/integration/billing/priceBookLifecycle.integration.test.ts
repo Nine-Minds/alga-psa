@@ -660,6 +660,101 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
       .find((entry) => entry.serviceId === serviceId && entry.currency === 'CAD')).toMatchObject({ rateMinor: 1750, priceBookId: reactivated.priceBookId });
   });
 
+  it('keeps a book original rate through a same-day ordinary edit at a different rate', async () => {
+    const serviceId = await createTestService(context, { service_name: 'Same-day edit book', billing_method: 'fixed', default_rate: 100 });
+    const sourceBook = await book('Same-day edit book', TODAY);
+    await row(serviceId, 140, TODAY, sourceBook);
+
+    await context.db.transaction((trx) => writeServiceCatalogPricing(trx, context.tenantId, serviceId, {
+      current: [{ currency_code: 'USD', rate: 145 }],
+    }));
+    const live = await loadCatalogAsOf(context.db, context.tenantId, TODAY, null, [serviceId]);
+    expect(live.find((entry) => entry.serviceId === serviceId && entry.currency === 'USD')?.rateMinor).toBe(145);
+    const detached = await context.db('service_prices').where({ tenant: context.tenantId, service_id: serviceId, currency_code: 'USD', effective_date: TODAY }).first();
+    expect(detached).toMatchObject({ rate: 145, price_book_id: null });
+
+    const download = await downloadPriceBookCsvAction(sourceBook);
+    if (!('csv' in download)) throw new Error(`same-day edit download failed: ${JSON.stringify(download)}`);
+    expect(download.csv.split('\n').find((line) => line.startsWith(`${serviceId},`))).toContain('1.40,this price book');
+
+    const effectiveDate = addDays(TODAY, 10);
+    const preview = await previewMakePriceBookActiveAgainAction(sourceBook, effectiveDate);
+    if (!('items' in preview)) throw new Error(`same-day edit preview failed: ${JSON.stringify(preview)}`);
+    expect(preview.items.find((item) => item.currency === 'USD')).toMatchObject({
+      currentRateMinor: 145, restoredRateMinor: 140,
+    });
+    const reactivated = await makePriceBookActiveAgainAction(sourceBook, { effectiveDate, previewToken: preview.previewToken });
+    if (!('priceBookId' in reactivated)) throw new Error(`same-day edit reactivation failed: ${JSON.stringify(reactivated)}`);
+    expect((await loadCatalogAsOf(context.db, context.tenantId, effectiveDate, reactivated.priceBookId, [serviceId]))
+      .find((entry) => entry.currency === 'USD')).toMatchObject({ rateMinor: 140, priceBookId: reactivated.priceBookId });
+    // The ordinary edit still owns today's live catalog row.
+    expect((await loadCatalogAsOf(context.db, context.tenantId, TODAY, null, [serviceId]))
+      .find((entry) => entry.currency === 'USD')?.rateMinor).toBe(145);
+  });
+
+  it('previews reactivation conflicts before confirmation and lists restored rates per item and currency', async () => {
+    const serviceId = await createTestService(context, { service_name: 'Reactivation item with no contracts', billing_method: 'fixed', default_rate: 100 });
+    const sourceBook = await book('Reactivation conflict source', addDays(TODAY, -40));
+    await row(serviceId, 150, addDays(TODAY, -40), sourceBook);
+    await context.db('service_prices').insert({
+      price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'USD',
+      rate: 175, effective_date: TODAY, display_order: 0, price_book_id: null,
+    });
+
+    const freeDate = addDays(TODAY, 20);
+    const freePreview = await previewMakePriceBookActiveAgainAction(sourceBook, freeDate);
+    if (!('items' in freePreview)) throw new Error(`free-date preview failed: ${JSON.stringify(freePreview)}`);
+    expect(freePreview.conflicts).toHaveLength(0);
+    expect(freePreview.items).toContainEqual(expect.objectContaining({
+      currency: 'USD', currentRateMinor: 175, restoredRateMinor: 150,
+    }));
+
+    const occupyingBook = await book('Occupying applied book', freeDate);
+    await row(serviceId, 999, freeDate, occupyingBook);
+    const bookConflict = await previewMakePriceBookActiveAgainAction(sourceBook, freeDate);
+    if (!('conflicts' in bookConflict)) throw new Error(`conflict preview failed: ${JSON.stringify(bookConflict)}`);
+    expect(bookConflict.conflicts.map((conflict) => conflict.code)).toContain('PRICE_BOOK_DATE_TAKEN');
+    const refused = await makePriceBookActiveAgainAction(sourceBook, { effectiveDate: freeDate, previewToken: bookConflict.previewToken });
+    expect(JSON.stringify(refused)).toMatch(/already takes effect|Pick another date/i);
+    expect(await books().where({ copied_from_price_book_id: sourceBook })).toHaveLength(0);
+
+    const ordinaryDate = addDays(TODAY, 25);
+    await context.db('service_prices').insert({
+      price_id: uuidv4(), tenant: context.tenantId, service_id: serviceId, currency_code: 'USD',
+      rate: 500, effective_date: ordinaryDate, display_order: 0, price_book_id: null,
+    });
+    const ordinaryConflict = await previewMakePriceBookActiveAgainAction(sourceBook, ordinaryDate);
+    if (!('conflicts' in ordinaryConflict)) throw new Error(`ordinary conflict preview failed: ${JSON.stringify(ordinaryConflict)}`);
+    expect(ordinaryConflict.conflicts.map((conflict) => conflict.code)).toContain('CATALOG_PRICE_DATE_TAKEN');
+  });
+
+  it('reactivation restores the reviewed rates and leaves the source book unchanged', async () => {
+    const serviceId = await createTestService(context, { service_name: 'Reactivation lifecycle item', billing_method: 'fixed', default_rate: 100 });
+    const sourceDate = addDays(TODAY, -50);
+    const sourceBook = await book('Reactivation lifecycle source', sourceDate);
+    await row(serviceId, 150, sourceDate, sourceBook);
+    const targetDate = addDays(TODAY, 30);
+
+    const preview = await previewMakePriceBookActiveAgainAction(sourceBook, targetDate);
+    if (!('items' in preview)) throw new Error(`lifecycle preview failed: ${JSON.stringify(preview)}`);
+    expect(preview.items).toContainEqual(expect.objectContaining({ currency: 'USD', restoredRateMinor: 150 }));
+    const reactivated = await makePriceBookActiveAgainAction(sourceBook, {
+      effectiveDate: targetDate, previewToken: preview.previewToken,
+    });
+    if (!('priceBookId' in reactivated)) throw new Error(`lifecycle reactivation failed: ${JSON.stringify(reactivated)}`);
+
+    const newBook = await books().where({ price_book_id: reactivated.priceBookId }).first();
+    expect(newBook).toMatchObject({ status: 'scheduled', copied_from_price_book_id: sourceBook });
+    expect(dateOnly(newBook.effective_date)).toBe(targetDate);
+    expect((await loadCatalogAsOf(context.db, context.tenantId, targetDate, reactivated.priceBookId, [serviceId]))
+      .find((entry) => entry.currency === 'USD')).toMatchObject({ rateMinor: 150, priceBookId: reactivated.priceBookId });
+
+    const source = await books().where({ price_book_id: sourceBook }).first();
+    expect(dateOnly(source.effective_date)).toBe(sourceDate);
+    expect((await loadCatalogAsOf(context.db, context.tenantId, sourceDate, sourceBook, [serviceId]))
+      .find((entry) => entry.currency === 'USD')).toMatchObject({ rateMinor: 150, priceBookId: sourceBook });
+  });
+
   it('refuses to apply a reactivation preview after source rates change', async () => {
     const serviceId = await createTestService(context, { service_name: 'Stale preview', billing_method: 'fixed', default_rate: 100 });
     const sourceDate = addDays(TODAY, -30);
