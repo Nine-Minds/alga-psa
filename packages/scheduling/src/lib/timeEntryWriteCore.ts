@@ -921,7 +921,10 @@ export async function assertTimeEntryDeletableInTrx(
     throw new Error('This time entry has already been invoiced and cannot be deleted.');
   }
 
-  if (timeEntry.approval_status === 'APPROVED') {
+  // Operational time stays outside commercial billing and approval (S28 / F068 + F070),
+  // so commercial entry approval status never blocks deleting an operational row.
+  const isOperationalEntry = timeEntry.billing_mode === 'operational';
+  if (!isOperationalEntry && timeEntry.approval_status === 'APPROVED') {
     throw new Error('Cannot delete approved time entries');
   }
 
@@ -932,7 +935,11 @@ export async function assertTimeEntryDeletableInTrx(
     if (!EDITABLE_SHEET_STATUSES.has(lockedSheet.approval_status)) {
       throw new Error('Time sheet is not editable');
     }
-  } else if (timeEntry.approval_status && !EDITABLE_SHEET_STATUSES.has(timeEntry.approval_status)) {
+  } else if (
+    !isOperationalEntry &&
+    timeEntry.approval_status &&
+    !EDITABLE_SHEET_STATUSES.has(timeEntry.approval_status)
+  ) {
     throw new Error('Time entry is not editable');
   }
 
