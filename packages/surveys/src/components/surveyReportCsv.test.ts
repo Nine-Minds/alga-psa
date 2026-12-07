@@ -61,6 +61,19 @@ describe('CSAT report CSVs', () => {
     expect(csv).toContain('1042,Munchkin Co,2,Tin Man,"Took a while, but fixed"');
   });
 
+  it('neutralises a comment a respondent typed as a formula', () => {
+    const withFormula: SurveyDashboardData = {
+      ...data,
+      recentResponses: [{ ...data.recentResponses[0], comment: '=HYPERLINK("http://evil","Click")' }],
+    };
+
+    const csv = toCsv(buildSurveyDashboardCsv(withFormula, t));
+
+    // Prefixed with a single quote, so opening the file in Excel or Sheets reads it as text.
+    expect(csv).toContain('"\'=HYPERLINK(""http://evil"",""Click"")"');
+    expect(csv).not.toContain(',=HYPERLINK');
+  });
+
   it('exports the analytics trend point by point', () => {
     const document = buildSurveyAnalyticsCsv(data, t);
     const csv = toCsv(document);

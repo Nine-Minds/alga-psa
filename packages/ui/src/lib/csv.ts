@@ -22,10 +22,28 @@ export interface CsvDocument {
   sections: readonly CsvSection[];
 }
 
-/** Quote only when the value would otherwise break the row, and double any embedded quote. */
+/**
+ * A leading =, +, -, @, tab or CR makes Excel and Google Sheets evaluate the cell as a formula when
+ * the file is opened, so a CSAT comment typed as `=HYPERLINK(...)` would run on the reader's machine.
+ */
+const FORMULA_LEAD = /^[=+\-@\t\r]/;
+
+/**
+ * A value that is only a number evaluates to itself, so it is no formula — and a negative margin or
+ * a write-off has to stay a number the reader can sum, whether it arrives as a number or as the
+ * string Postgres hands back for a numeric column.
+ */
+const PLAIN_NUMBER = /^[+-]?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?$/;
+
+/**
+ * Quote only when the value would otherwise break the row, double any embedded quote, and prefix a
+ * formula-looking value with a single quote — the same injection guard the ticket and project-task
+ * exporters apply — so no report cell can execute in a spreadsheet.
+ */
 export function csvCell(value: CsvCell): string {
   if (value === null || value === undefined) return '';
-  const text = String(value);
+  let text = String(value);
+  if (FORMULA_LEAD.test(text) && !PLAIN_NUMBER.test(text)) text = `'${text}`;
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
