@@ -5,6 +5,7 @@ import { parseCalendarDateTime } from '@alga-psa/core';
 import type { CalendarProviderConfig, ExternalCalendarEvent } from '@alga-psa/types';
 import { MicrosoftCalendarAdapter as SharedAdapter } from '@alga-psa/integrations/services/calendar/providers/MicrosoftCalendarAdapter';
 import { MicrosoftCalendarAdapter as EnterpriseAdapter } from '@alga-psa/ee-calendar/lib/services/calendar/providers/MicrosoftCalendarAdapter';
+import { mapExternalEventToScheduleEntry } from '@alga-psa/ee-calendar/lib/utils/calendar/eventMapping';
 import { generateMicrosoftCalendarAuthUrl as sharedAuthUrl } from '@alga-psa/integrations/utils/calendar/oauthHelpers';
 import { getMicrosoftTokenUrl } from '@alga-psa/shared/services/email/microsoftGraphEndpoints';
 import { microsoftIssuerKindFromSource, resolveMicrosoftOAuthAuthority } from '@alga-psa/shared/services/email/microsoftAuthority';
@@ -314,4 +315,104 @@ it('a single-tenant calendar app is rejected on /common, which is why the profil
   await registerTenantedClient(control, { clientId: 'st-client', clientSecret: 's', signInAudience: 'AzureADMyOrg', homeTenantId: DIRECTORY });
   const outcome = await authorizeOverHttp(base, 'common', { clientId: 'st-client', redirectUri: 'http://localhost/calendar-callback', scope: 'Calendars.ReadWrite offline_access' });
   expect(outcome.code).toBeUndefined();
+});
+
+describe('enterprise adapter DST repeated-hour offset preservation over Graph wire', () => {
+  it('preserves distinct EDT (-04:00) and EST (-05:00) offsets on createEvent, updateEvent, and round-trip reimport', async () => {
+    const { adapter } = await connect(EnterpriseAdapter, enterpriseAuthUrl);
+    const firstStartIso = '2026-11-01T05:30:00.000Z';  // 01:30 EDT (-04:00)
+    const firstEndIso = '2026-11-01T06:00:00.000Z';    // 02:00 EDT / 01:00 EST -> 01:00 EST (-05:00)
+    const secondStartIso = '2026-11-01T06:30:00.000Z'; // 01:30 EST (-05:00)
+    const secondEndIso = '2026-11-01T07:00:00.000Z';   // 02:00 EST (-05:00)
+
+    const first = await adapter.createEvent({
+      id: '',
+      provider: 'microsoft',
+      title: 'Fall-back first 01:30',
+      description: '',
+      start: { dateTime: firstStartIso, timeZone: 'America/New_York' },
+      end: { dateTime: firstEndIso, timeZone: 'America/New_York' },
+    });
+    const second = await adapter.createEvent({
+      id: '',
+      provider: 'microsoft',
+      title: 'Fall-back second 01:30',
+      description: '',
+      start: { dateTime: secondStartIso, timeZone: 'America/New_York' },
+      end: { dateTime: secondEndIso, timeZone: 'America/New_York' },
+    });
+
+    const storedEvents = await events();
+    const storedFirst = storedEvents.find((item: { id: string }) => item.id === first.id);
+    const storedSecond = storedEvents.find((item: { id: string }) => item.id === second.id);
+    expect(storedFirst.start).toEqual({ dateTime: '2026-11-01T01:30:00.000-04:00', timeZone: 'America/New_York' });
+    expect(storedSecond.start).toEqual({ dateTime: '2026-11-01T01:30:00.000-05:00', timeZone: 'America/New_York' });
+
+    const reloadedFirst = await adapter.getEvent(first.id);
+    const reloadedSecond = await adapter.getEvent(second.id);
+    expect(parseCalendarDateTime(reloadedFirst.start.dateTime!, reloadedFirst.start.timeZone).toISOString()).toBe(firstStartIso);
+    expect(parseCalendarDateTime(reloadedSecond.start.dateTime!, reloadedSecond.start.timeZone).toISOString()).toBe(secondStartIso);
+
+    const mappedFirst = await mapExternalEventToScheduleEntry(reloadedFirst, 'calendar-tenant', 'microsoft', new Map());
+    const mappedSecond = await mapExternalEventToScheduleEntry(reloadedSecond, 'calendar-tenant', 'microsoft', new Map());
+    expect(mappedFirst.scheduled_start?.toISOString()).toBe(firstStartIso);
+    expect(mappedSecond.scheduled_start?.toISOString()).toBe(secondStartIso);
+
+    // Move the first event from the first 01:30 (-04:00) into the second 01:30 (-05:00).
+    await adapter.updateEvent(first.id, {
+      start: { dateTime: secondStartIso, timeZone: 'America/New_York' },
+      end: { dateTime: secondEndIso, timeZone: 'America/New_York' },
+    });
+    const movedStored = (await events()).find((item: { id: string }) => item.id === first.id);
+    expect(movedStored.start).toEqual({ dateTime: '2026-11-01T01:30:00.000-05:00', timeZone: 'America/New_York' });
+    const reloadedMoved = await adapter.getEvent(first.id);
+    expect(parseCalendarDateTime(reloadedMoved.start.dateTime!, reloadedMoved.start.timeZone).toISOString()).toBe(secondStartIso);
+    const mappedMoved = await mapExternalEventToScheduleEntry(reloadedMoved, 'calendar-tenant', 'microsoft', new Map());
+    expect(mappedMoved.scheduled_start?.toISOString()).toBe(secondStartIso);
+
+    // Recurring update across the two repeated 01:30 instants exercises sameGraphStart too.
+    const recurring = await adapter.createEvent({
+      id: '',
+      provider: 'microsoft',
+      title: 'Fall-back recurring',
+      description: '',
+      start: { dateTime: firstStartIso, timeZone: 'America/New_York' },
+      end: { dateTime: firstEndIso, timeZone: 'America/New_York' },
+      recurrence: ['RRULE:FREQ=DAILY;COUNT=3'],
+    });
+    await adapter.updateEvent(recurring.id, {
+      start: { dateTime: secondStartIso, timeZone: 'America/New_York' },
+      end: { dateTime: secondEndIso, timeZone: 'America/New_York' },
+      recurrence: ['RRULE:FREQ=DAILY;COUNT=3'],
+    });
+    const movedRecurring = (await events()).find((item: { id: string }) => item.id === recurring.id);
+    expect(movedRecurring.start).toEqual({ dateTime: '2026-11-01T01:30:00.000-05:00', timeZone: 'America/New_York' });
+    const reloadedRecurring = await adapter.getEvent(recurring.id);
+    expect(parseCalendarDateTime(reloadedRecurring.start.dateTime!, reloadedRecurring.start.timeZone).toISOString()).toBe(secondStartIso);
+
+    // Invalid timeZone falls back cleanly to UTC rather than throwing or emitting a mismatched zone.
+    const invalidZone = await adapter.createEvent({
+      id: '',
+      provider: 'microsoft',
+      title: 'Invalid zone fallback',
+      description: '',
+      start: { dateTime: firstStartIso, timeZone: 'Not/A_Real_Zone' },
+      end: { dateTime: firstEndIso, timeZone: 'Not/A_Real_Zone' },
+    });
+    const storedInvalidZone = (await events()).find((item: { id: string }) => item.id === invalidZone.id);
+    expect(storedInvalidZone.start).toEqual({ dateTime: firstStartIso, timeZone: 'UTC' });
+
+    // All-day events stay date-only UTC midnight without an offset.
+    const allDay = await adapter.createEvent({
+      id: '',
+      provider: 'microsoft',
+      title: 'All-day DST boundary',
+      description: '',
+      start: { date: '2026-11-01', timeZone: 'UTC' },
+      end: { date: '2026-11-02', timeZone: 'UTC' },
+    });
+    const storedAllDay = (await events()).find((item: { id: string }) => item.id === allDay.id);
+    expect(storedAllDay.start).toEqual({ dateTime: '2026-11-01T00:00:00', timeZone: 'UTC' });
+    expect(storedAllDay.isAllDay).toBe(true);
+  });
 });

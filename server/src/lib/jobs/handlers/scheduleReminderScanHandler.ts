@@ -79,7 +79,7 @@ export async function selectScheduleReminderTenants(db: TenantDb, now: Date): Pr
   const [standalone, masters] = await Promise.all([
     constrainStandaloneEntries(eligible.clone(), from, through).distinct('e.tenant'),
     constrainScheduleRecurrenceMasters(eligible, 'e', from, through)
-      .distinct('e.tenant', 'e.entry_id', 'e.scheduled_start', 'e.recurrence_pattern'),
+      .distinct('e.tenant', 'e.entry_id', 'e.scheduled_start', 'e.is_all_day', 'e.recurrence_pattern'),
   ]);
   const tenants = new Set<string>(standalone.map(({ tenant }) => tenant));
   const remaining = masters.filter((master) => !tenants.has(master.tenant));

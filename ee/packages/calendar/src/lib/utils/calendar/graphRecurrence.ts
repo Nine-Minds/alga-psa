@@ -72,7 +72,15 @@ export function toGraphRecurrence(start: ExternalCalendarEvent['start'], lines: 
       pattern.dayOfMonth = dayOfMonth ?? Number(startDate.slice(8));
     }
     if (frequency === 'yearly') pattern.month = monthOfYear ?? Number(startDate.slice(5, 7));
-  } else if (days?.length || dayOfMonth || monthOfYear) {
+  } else if (frequency === 'daily' && days?.length) {
+    if ((interval ?? 1) !== 1 || weekOfMonth || dayOfMonth || monthOfYear) {
+      throw new Error('Outlook cannot represent the schedule recurrence filters');
+    }
+    pattern.type = 'weekly';
+    pattern.interval = 1;
+    pattern.daysOfWeek = days;
+    pattern.firstDayOfWeek = GRAPH_DAYS[weekStartsOn ?? 0];
+  } else if (days?.length || weekOfMonth || dayOfMonth || monthOfYear) {
     throw new Error('Outlook cannot represent the schedule recurrence filters');
   }
 
@@ -101,7 +109,9 @@ export function sameGraphRecurrence(current: GraphRecurrence | null, desired: Gr
   const { pattern, range } = desired;
   return current.pattern.type.toLowerCase() === pattern.type.toLowerCase()
     && current.pattern.interval === pattern.interval
-    && (!pattern.firstDayOfWeek || graphWeekStart(current.pattern) === pattern.firstDayOfWeek)
+    && (!pattern.firstDayOfWeek
+      || (pattern.type.toLowerCase() === 'weekly' && pattern.interval === 1)
+      || graphWeekStart(current.pattern) === pattern.firstDayOfWeek.toLowerCase())
     && (current.pattern.daysOfWeek ?? []).slice().sort().join() === (pattern.daysOfWeek ?? []).slice().sort().join()
     && (current.pattern.dayOfMonth || undefined) === pattern.dayOfMonth
     && (current.pattern.month || undefined) === pattern.month

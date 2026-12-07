@@ -120,6 +120,28 @@ describe('convertRecurrenceLinesToPattern', () => {
     expect(convertRecurrencePatternToRRULE(parsed)).toBe('FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR');
   });
 
+  it('does not duplicate BYDAY when converting a daily workdaysOnly pattern that already carries daysOfWeek', () => {
+    expect(
+      convertRecurrencePatternToRRULE({
+        frequency: 'daily',
+        interval: 1,
+        startDate: START,
+        workdaysOnly: true,
+        daysOfWeek: [0, 1, 2, 3, 4],
+      })
+    ).toBe('FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR');
+
+    expect(
+      convertRecurrencePatternToRRULE({
+        frequency: 'daily',
+        interval: 1,
+        startDate: START,
+        workdaysOnly: true,
+        daysOfWeek: [0, 2, 4],
+      })
+    ).toBe('FREQ=WEEKLY;BYDAY=MO,WE,FR');
+  });
+
   it('collects EXDATE lines as exceptions', () => {
     const parsed = pattern([
       'RRULE:FREQ=MONTHLY;BYDAY=1TH',

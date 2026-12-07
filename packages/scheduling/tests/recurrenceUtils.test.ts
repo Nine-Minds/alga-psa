@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { generateOccurrences, applyTimeToDate, rescheduleScheduleSeries } from '@alga-psa/shared/utils/recurrenceUtils';
+import { generateOccurrences, applyTimeToDate, rescheduleScheduleSeries, scheduleRecurrenceAnchorWeekday } from '@alga-psa/shared/utils/recurrenceUtils';
 import type { IScheduleEntry, IRecurrencePattern } from '@alga-psa/types';
 
 /**
@@ -698,5 +698,34 @@ describe('time-zone anchored series', () => {
     });
 
     expect(result.length).toBeGreaterThan(0);
+  });
+
+  it('computes the anchor weekday in the series calendar across UTC midnight and all-day boundaries', () => {
+    // 2027-03-08T03:15:00Z is Monday in UTC, but Sunday 2027-03-07 22:15 in America/New_York.
+    const instant = new Date('2027-03-08T03:15:00Z');
+    expect(
+      scheduleRecurrenceAnchorWeekday({
+        scheduled_start: instant,
+        is_all_day: false,
+        recurrence_pattern: makePattern({ startDate: instant, frequency: 'weekly', interval: 2, timeZone: 'America/New_York' }),
+      })
+    ).toBe(6); // Sunday
+
+    expect(
+      scheduleRecurrenceAnchorWeekday({
+        scheduled_start: instant,
+        is_all_day: false,
+        recurrence_pattern: makePattern({ startDate: instant, frequency: 'weekly', interval: 2, timeZone: 'UTC' }),
+      })
+    ).toBe(0); // Monday
+
+    // All-day anchor uses UTC calendar date regardless of host TZ.
+    expect(
+      scheduleRecurrenceAnchorWeekday({
+        scheduled_start: new Date('2027-03-07T00:00:00Z'),
+        is_all_day: true,
+        recurrence_pattern: makePattern({ startDate: new Date('2027-03-07T00:00:00Z'), frequency: 'weekly', interval: 2 }),
+      })
+    ).toBe(6); // Sunday
   });
 });

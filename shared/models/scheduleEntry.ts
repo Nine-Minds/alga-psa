@@ -368,7 +368,7 @@ const ScheduleEntry = {
     const entryIds = entries.map((e): string => e.entry_id);
     const assignedUserIds = await ScheduleEntry.getAssignedUserIds(knexOrTrx, tenant, entryIds);
 
-    for (const entry of await resolveScheduleWeekStarts(knexOrTrx, tenant, entries)) {
+    for (const entry of await resolveScheduleWeekStarts(knexOrTrx, tenant, entries, { onUnresolved: 'keep' })) {
       if (!entry.recurrence_pattern) continue;
 
       try {

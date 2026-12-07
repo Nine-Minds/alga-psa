@@ -189,18 +189,23 @@ export interface GenerateOccurrencesOptions {
   includeMaster?: boolean;
 }
 
+function resolveSeriesTimeZone(allDay: boolean, zone?: string): string | undefined {
+  return !allDay && zone && isSupportedTimeZone(zone) ? zone : undefined;
+}
+
+function calendarDayOf(instant: Date, allDay: boolean, timeZone?: string): Date {
+  if (timeZone) {
+    const { year, month, day } = zoneParts(instant, timeZone);
+    return new Date(Date.UTC(year, month - 1, day));
+  }
+  return new Date(formatDateString(instant, allDay) + 'T00:00:00Z');
+}
+
 function scheduleCalendar(entry: ScheduleRecurrenceEntry) {
   const allDay = entry.is_all_day === true;
   const master = new Date(entry.scheduled_start);
-  const zone = entry.recurrence_pattern?.timeZone;
-  const timeZone = !allDay && zone && isSupportedTimeZone(zone) ? zone : undefined;
-  const dayOf = (instant: Date): Date => {
-    if (timeZone) {
-      const { year, month, day } = zoneParts(instant, timeZone);
-      return new Date(Date.UTC(year, month - 1, day));
-    }
-    return new Date(formatDateString(instant, allDay) + 'T00:00:00Z');
-  };
+  const timeZone = resolveSeriesTimeZone(allDay, entry.recurrence_pattern?.timeZone);
+  const dayOf = (instant: Date): Date => calendarDayOf(instant, allDay, timeZone);
   const masterDay = dayOf(master).getTime();
   const masterTime = timeZone ? zoneParts(master, timeZone) : undefined;
   const startOn = (day: Date): Date => {
@@ -221,6 +226,27 @@ function scheduleCalendar(entry: ScheduleRecurrenceEntry) {
 
 function recurrenceStartDay(pattern: IRecurrencePattern, dayOf: (instant: Date) => Date): Date {
   return isCalendarDate(pattern.startDate) ? new Date(pattern.startDate + 'T00:00:00Z') : dayOf(new Date(pattern.startDate));
+}
+
+/** Anchor weekday (Monday = 0 … Sunday = 6) of a series in its own calendar. */
+export function scheduleRecurrenceAnchorWeekday(entry: {
+  scheduled_start?: Date | string | null;
+  is_all_day?: boolean | null;
+  recurrence_pattern?: IRecurrencePattern | null;
+}): number | undefined {
+  const pattern = entry.recurrence_pattern;
+  const start = pattern?.startDate ?? entry.scheduled_start;
+  if (start == null) return undefined;
+  let day: Date;
+  if (isCalendarDate(start)) {
+    day = new Date(start + 'T00:00:00Z');
+  } else {
+    const instant = new Date(start);
+    if (!Number.isFinite(instant.getTime())) return undefined;
+    const allDay = entry.is_all_day === true;
+    day = calendarDayOf(instant, allDay, resolveSeriesTimeZone(allDay, pattern?.timeZone));
+  }
+  return Number.isFinite(day.getTime()) ? (day.getUTCDay() + 6) % 7 : undefined;
 }
 
 export function scheduleRecurrenceEndsBeforeStart(entry: ScheduleRecurrenceEntry & { recurrence_pattern: IRecurrencePattern }): boolean {

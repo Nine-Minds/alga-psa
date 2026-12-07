@@ -30,6 +30,7 @@ import {
 } from '../../utils/calendar/recurrenceConverter';
 import ScheduleEntry, { scheduleSeriesHasRemainingOccurrence } from '@alga-psa/shared/models/scheduleEntry';
 import { addScheduleOccurrenceException, isScheduleOccurrenceExcepted, rezoneScheduleRecurrence } from '@alga-psa/shared/utils/recurrenceUtils';
+import type { ResolvedScheduleWeekStart, ScheduleWeekStartMappingSnapshot } from '@alga-psa/shared/utils/scheduleWeekStart';
 import { v4 as uuidv4 } from 'uuid';
 import { publishEvent } from '../../eventBus/publishers';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -190,29 +191,49 @@ export class CalendarSyncService {
   }
 
   /** Recover weekly boundaries that older Outlook imports omitted. */
-  async resolveOutlookWeekStarts(db: Knex, tenant: string, entryIds: string[], signal?: AbortSignal): Promise<Map<string, number | null>> {
-    const resolved = new Map<string, number | null>();
+  async resolveOutlookWeekStarts(
+    db: Knex,
+    tenant: string,
+    entryIds: string[],
+    signal?: AbortSignal,
+  ): Promise<Map<string, ResolvedScheduleWeekStart | null>> {
+    const resolved = new Map<string, ResolvedScheduleWeekStart | null>();
     const owner = tenantDb(db, tenant);
-    const mappings = await owner.table('calendar_event_mappings')
-      .whereIn('schedule_entry_id', entryIds)
-      .orderByRaw("CASE WHEN sync_direction = 'from_external' THEN 0 ELSE 1 END")
-      .orderBy('id')
-      .select('id', 'schedule_entry_id', 'calendar_provider_id', 'external_event_id', 'sync_direction',
-        db.raw('updated_at::text as updated_at'));
+    const mappingQuery = owner.table('calendar_event_mappings as mapping')
+      .whereIn('mapping.schedule_entry_id', entryIds);
+    owner.tenantJoin(mappingQuery, 'calendar_providers as outlook', 'outlook.id', 'mapping.calendar_provider_id');
+    const mappings: ScheduleWeekStartMappingSnapshot[] = await mappingQuery
+      .where('outlook.provider_type', 'microsoft')
+      .where('outlook.is_active', true)
+      .orderByRaw("CASE WHEN mapping.sync_direction = 'from_external' THEN 0 ELSE 1 END")
+      .orderBy('mapping.updated_at', 'desc')
+      .orderBy('mapping.id', 'asc')
+      .select(
+        'mapping.id',
+        'mapping.schedule_entry_id',
+        'mapping.calendar_provider_id',
+        'mapping.external_event_id',
+        'mapping.sync_direction',
+        db.raw('mapping.updated_at::text as updated_at'),
+      );
     if (!mappings.length) return resolved;
     const providerService = new CalendarProviderService(db);
-    const providers = await providerService.getProviders({ tenant, providerType: 'microsoft', isActive: true });
-    const outlookIds = new Set(providers.filter(({ provider_type }) => provider_type === 'microsoft').map(({ id }) => id));
     const adapters = new Map<string, BaseCalendarAdapter>();
+    const skippedByEntry = new Map<string, ScheduleWeekStartMappingSnapshot[]>();
+    const recordSkipped = (snapshot: ScheduleWeekStartMappingSnapshot) => {
+      const list = skippedByEntry.get(snapshot.schedule_entry_id) ?? [];
+      list.push(snapshot);
+      skippedByEntry.set(snapshot.schedule_entry_id, list);
+    };
 
     for (const mapping of mappings) {
       if (signal?.aborted) break;
-      if (resolved.has(mapping.schedule_entry_id) || !outlookIds.has(mapping.calendar_provider_id)) continue;
+      if (resolved.has(mapping.schedule_entry_id)) continue;
       try {
         let adapter = adapters.get(mapping.calendar_provider_id);
         if (!adapter) {
           const provider = await providerService.getProvider(mapping.calendar_provider_id, tenant);
-          if (!provider) continue;
+          if (!provider || provider.provider_type !== 'microsoft') continue;
           adapter = await this.createAdapter(provider, signal);
           await adapter.connect();
           adapters.set(provider.id, adapter);
@@ -226,8 +247,22 @@ export class CalendarSyncService {
             // Remove only the outbound copy we confirmed was gone. Matching
             // the snapshot protects a copy that was synced again during the
             // read. Other active mappings can still supply the native week.
-            await owner.table('calendar_event_mappings').where(mapping).delete();
+            const deleted = await owner.table('calendar_event_mappings')
+              .where({
+                id: mapping.id,
+                schedule_entry_id: mapping.schedule_entry_id,
+                calendar_provider_id: mapping.calendar_provider_id,
+                external_event_id: mapping.external_event_id,
+                sync_direction: mapping.sync_direction,
+              })
+              .whereRaw('updated_at::text = ?', [mapping.updated_at])
+              .delete();
+            if (deleted === 0) {
+              resolved.set(mapping.schedule_entry_id, null);
+              continue;
+            }
           }
+          recordSkipped(mapping);
           continue;
         }
         const pattern = convertRecurrenceLinesToPattern(master.recurrence, new Date());
@@ -235,10 +270,19 @@ export class CalendarSyncService {
           // The adapter supplies WKST for native Outlook weeks. A weekly
           // AlgaRRULE paired with the old daily placeholder uses the RRULE
           // default of Monday when WKST is absent.
-          resolved.set(mapping.schedule_entry_id, pattern.pattern.weekStartsOn ?? 0);
+          resolved.set(mapping.schedule_entry_id, {
+            weekStartsOn: pattern.pattern.weekStartsOn ?? 0,
+            mapping,
+            skippedMappings: skippedByEntry.get(mapping.schedule_entry_id),
+          });
+        } else {
+          recordSkipped(mapping);
         }
       } catch (error) {
-        if (isProviderEventGone(error)) continue;
+        if (isProviderEventGone(error)) {
+          recordSkipped(mapping);
+          continue;
+        }
         resolved.set(mapping.schedule_entry_id, null);
         logger.warn('[CalendarSyncService] Could not recover Outlook recurrence week start', {
           tenant, entryId: mapping.schedule_entry_id, providerId: mapping.calendar_provider_id,

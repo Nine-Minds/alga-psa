@@ -14,12 +14,16 @@ const PAGE_SIZE = 256;
 const SERIES_TIMEOUT_MS = 5_000;
 
 type RecoveryCursor = { tenant: string; entry_id: string };
-type RecoveryEntry = RecoveryCursor & { recurrence_pattern: IRecurrencePattern };
+type RecoveryEntry = RecoveryCursor & {
+  scheduled_start: Date | string;
+  is_all_day?: boolean | null;
+  recurrence_pattern: IRecurrencePattern;
+};
 
 export async function recoverOutlookWeekStartBatch(knex: Knex, cursor?: RecoveryCursor): Promise<RecoveryCursor | undefined> {
   const db = tenantDb(knex, '__outlook_recurrence_discovery__');
   const query = db.unscoped<RecoveryEntry>('schedule_entries as e', 'recover legacy Outlook recurrence masters')
-    .select('e.tenant', 'e.entry_id', 'e.recurrence_pattern')
+    .select('e.tenant', 'e.entry_id', 'e.scheduled_start', 'e.is_all_day', 'e.recurrence_pattern')
     .where('e.is_recurring', true)
     .whereNull('e.original_entry_id')
     .whereRaw("e.recurrence_pattern->>'frequency' = 'weekly' AND e.recurrence_pattern->>'weekStartsOn' IS NULL")
@@ -34,7 +38,7 @@ export async function recoverOutlookWeekStartBatch(knex: Knex, cursor?: Recovery
     last = { tenant: entry.tenant, entry_id: entry.entry_id };
     if (!mapped.get(entry.tenant)?.has(entry.entry_id)) continue;
     try {
-      await resolveScheduleWeekStarts(knex, entry.tenant, [entry], AbortSignal.timeout(SERIES_TIMEOUT_MS));
+      await resolveScheduleWeekStarts(knex, entry.tenant, [entry], { signal: AbortSignal.timeout(SERIES_TIMEOUT_MS) });
     } catch (error) {
       logger.warn('[OutlookWeekStartRecovery] Could not recover schedule series', {
         tenant: entry.tenant, entryId: entry.entry_id, error,

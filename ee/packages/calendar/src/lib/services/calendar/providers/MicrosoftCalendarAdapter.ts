@@ -1078,12 +1078,23 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
   private toGraphDateTime(value: ExternalCalendarEvent['start']) {
     const timeZone = value.timeZone || 'UTC';
     const dateTime = value.dateTime || `${value.date}T00:00:00`;
-    return {
-      dateTime: /(?:Z|[+-]\d{2}:?\d{2})$/i.test(dateTime)
-        ? formatInTimeZone(parseCalendarDateTime(dateTime, timeZone), toIanaTimeZone(timeZone) ?? 'UTC', "yyyy-MM-dd'T'HH:mm:ss.SSS")
-        : dateTime,
-      timeZone,
-    };
+    if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(dateTime)) {
+      return { dateTime, timeZone };
+    }
+    const instant = parseCalendarDateTime(dateTime, timeZone);
+    const ianaZone = toIanaTimeZone(timeZone);
+    if (ianaZone) {
+      try {
+        new Intl.DateTimeFormat('en-US', { timeZone: ianaZone });
+        return {
+          dateTime: formatInTimeZone(instant, ianaZone, "yyyy-MM-dd'T'HH:mm:ss.SSSXXX"),
+          timeZone,
+        };
+      } catch {
+        // Fall through to UTC when timeZone is not a valid IANA time zone.
+      }
+    }
+    return { dateTime: instant.toISOString(), timeZone: 'UTC' };
   }
 
   private fromGraphDateTime(value: any, isAllDay: boolean) {

@@ -95,25 +95,18 @@ export function convertRecurrencePatternToRRULE(
   }
 
   if (pattern.workdaysOnly && (pattern.frequency === 'daily' || pattern.frequency === 'weekly')) {
-    if (pattern.frequency === 'daily') {
+    const existingBydayIndex = parts.findIndex((part) => part.startsWith('BYDAY='));
+    if (existingBydayIndex !== -1) {
+      const days = parts[existingBydayIndex].replace('BYDAY=', '').split(',');
+      const weekdays = days.filter((day) => ['MO', 'TU', 'WE', 'TH', 'FR'].includes(day));
+      parts[existingBydayIndex] = `BYDAY=${weekdays.length > 0 ? weekdays.join(',') : 'MO,TU,WE,TH,FR'}`;
+    } else {
       parts.push('BYDAY=MO,TU,WE,TH,FR');
+    }
+    if (pattern.frequency === 'daily') {
       const freqIndex = parts.findIndex((part) => part.startsWith('FREQ='));
       if (freqIndex !== -1) {
         parts[freqIndex] = 'FREQ=WEEKLY';
-      }
-    } else if (pattern.frequency === 'weekly') {
-      const existingByday = parts.find((part) => part.startsWith('BYDAY='));
-      if (existingByday) {
-        const days = existingByday.replace('BYDAY=', '').split(',');
-        const weekdays = days.filter((day) => ['MO', 'TU', 'WE', 'TH', 'FR'].includes(day));
-        if (weekdays.length > 0) {
-          const index = parts.indexOf(existingByday);
-          parts[index] = `BYDAY=${weekdays.join(',')}`;
-        } else {
-          parts.push('BYDAY=MO,TU,WE,TH,FR');
-        }
-      } else {
-        parts.push('BYDAY=MO,TU,WE,TH,FR');
       }
     }
   }

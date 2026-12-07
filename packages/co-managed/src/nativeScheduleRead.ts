@@ -153,7 +153,7 @@ export async function readCoManagedNativeSchedules(db: Knex, tenant: string, ide
     let holidays: any[] | undefined;
     const calendarRows = async (entry: any) => {
       if (!options.calendar || !entry.is_recurring || !entry.recurrence_pattern) return [entry];
-      const [row] = await resolveScheduleWeekStarts(trx, tenant, [entry]);
+      const [row] = await resolveScheduleWeekStarts(trx, tenant, [entry], { onUnresolved: 'keep' });
       if (!row) return [];
       const pattern = typeof row.recurrence_pattern === 'string' ? JSON.parse(row.recurrence_pattern) : row.recurrence_pattern;
       const duration = new Date(row.scheduled_end).getTime() - new Date(row.scheduled_start).getTime();
