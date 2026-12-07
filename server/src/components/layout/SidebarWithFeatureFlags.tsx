@@ -11,6 +11,7 @@ import Sidebar from './Sidebar';
 import {
   bottomMenuItems,
   billingNavigationSections,
+  collectRequiredPermissionKeys,
   extensionsNavigationSections,
   inventoryNavigationSections,
   menuItems as legacyMenuItems,
@@ -20,7 +21,8 @@ import {
   type MenuEdition,
   type NavigationSection,
 } from '@/config/menuConfig';
-import { getCurrentUserPermissions } from '@alga-psa/user-composition/actions/userQueryActions';
+export { collectRequiredPermissionKeys };
+import { resolveCurrentUserGrants } from '@/lib/auth/currentUserGrants';
 import { useTier } from '@/context/TierContext';
 import { TIER_FEATURES } from '@alga-psa/types';
 import { useProduct } from '@/context/ProductContext';
@@ -123,7 +125,8 @@ export function filterMenuItemsByPermission(
   permissions: readonly string[],
 ): MenuItem[] {
   return items.reduce<MenuItem[]>((visibleItems, item) => {
-    if (item.requiredPermission && !permissions.includes(item.requiredPermission)) {
+    const required = item.requiredPermission === undefined ? [] : [item.requiredPermission].flat();
+    if (!required.every((key) => permissions.includes(key))) {
       return visibleItems;
     }
 
@@ -219,39 +222,57 @@ export default function SidebarWithFeatureFlags({ directoryShell, ...props }: Si
     }
   }, [useNavigationSections]);
 
+  // Capability-gated contributions join before the edition → tier →
+  // permission → product chain, which then filters them like any menu item.
+  const contributedSections = useMemo<NavigationSection[]>(
+    () => resolveUiSlots<NavigationSection>('msp.navigation.group', servedCapabilities).flatMap((slot) => (slot.props ? [slot.props] : [])),
+    [servedCapabilities],
+  );
+
+  // Resolve exactly the permissions the menu gates on, through the server's hasPermission engine.
+  const requiredPermissionKeys = useMemo(
+    () => collectRequiredPermissionKeys([
+      ...originalSections,
+      { title: '', items: legacyMenuItems },
+      ...billingNavigationSections,
+      ...contributedSections,
+      ...(purchaseNavigation ? [purchaseNavigation] : []),
+    ], ['workflow:admin']).join('|'),
+    [contributedSections, purchaseNavigation],
+  );
+
   useEffect(() => {
     let isMounted = true;
-    const loadPermissions = async (initialSeed?: PromiseLike<string[]>) => {
-      try {
-        const permissions = await (initialSeed ?? getCurrentUserPermissions());
-        if (isMounted) {
-          setUserPermissions(permissions);
-        }
-      } catch (error) {
-        console.error('[Sidebar] Failed to load user permissions:', error);
-        if (isMounted) {
-          setUserPermissions([]);
-        }
-      }
+    const requiredKeys = requiredPermissionKeys.split('|').filter(Boolean);
+    const loadPermissions = (initialSeed?: { keys: readonly string[]; granted: PromiseLike<string[]> }) => {
+      const seedCoversKeys = initialSeed && requiredKeys.every((key) => initialSeed.keys.includes(key));
+      const request = seedCoversKeys
+        ? Promise.resolve(initialSeed.granted)
+        : resolveCurrentUserGrants(requiredKeys);
+      request
+        .then((granted) => {
+          if (isMounted) setUserPermissions(granted);
+        })
+        .catch((error) => {
+          console.error('[Sidebar] Failed to load user permissions:', error);
+          if (isMounted) setUserPermissions([]);
+        });
     };
 
-    void loadPermissions(directoryShell?.permissions);
-    const refreshPermissions = () => { void loadPermissions(); };
+    loadPermissions(directoryShell?.permissions);
+    const refreshPermissions = () => { loadPermissions(); };
     // A verified purchase can change the permissions the server derives; re-read them, never infer them.
     window.addEventListener(CO_MANAGED_ACCESS_CHANGED, refreshPermissions);
     return () => {
       isMounted = false;
       window.removeEventListener(CO_MANAGED_ACCESS_CHANGED, refreshPermissions);
     };
-  }, [directoryShell]);
+  }, [directoryShell, requiredPermissionKeys]);
 
   const canWorkflowAdmin = userPermissions.includes('workflow:admin');
 
   // Filter and modify menu items based on permissions
   const menuSections = useMemo<NavigationSection[]>(() => {
-    // Capability-gated contributions join before the edition → tier →
-    // permission → product chain, which then filters them like any menu item.
-    const contributedSections = resolveUiSlots<NavigationSection>('msp.navigation.group', servedCapabilities).flatMap((slot) => (slot.props ? [slot.props] : []));
     // The contribution joins the same chain; the served group's root is relieved of its permission only
     // when the server's commercial decision is open, and the archive row never is.
     const baseSections = mergeCoManagedPurchaseSection(useNavigationSections
@@ -289,7 +310,6 @@ export default function SidebarWithFeatureFlags({ directoryShell, ...props }: Si
         userPermissions,
       ),
     );
-
     if (surfaceKind !== CO_MANAGED_SEAT_SURFACE) return productSections;
 
     // Seat technicians use one level of navigation. Keep the section's familiar
@@ -302,7 +322,7 @@ export default function SidebarWithFeatureFlags({ directoryShell, ...props }: Si
           : subItem)
         : [item]),
     }));
-  }, [canWorkflowAdmin, userPermissions, useNavigationSections, hasFeature, productCode, surfaceKind, edition, marketingEnabled, credentialsVaultEnabled, coManagedServed, servedCapabilities, purchaseNavigation]);
+  }, [canWorkflowAdmin, userPermissions, useNavigationSections, hasFeature, productCode, surfaceKind, edition, marketingEnabled, credentialsVaultEnabled, coManagedServed, contributedSections, purchaseNavigation]);
 
   const settingsSections = useMemo<NavigationSection[]>(() => {
     const editionSections = filterNavigationSectionsByEdition(settingsNavigationSections, edition);

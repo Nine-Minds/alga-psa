@@ -297,6 +297,8 @@
     "checkEmail": {
       "resendSuccess": "E-mail inviata! Controlla la tua casella di posta.",
       "resendFailed": "Impossibile inviare nuovamente l'e-mail. Riprova.",
+      "rateLimited_one": "Troppe richieste di reimpostazione per questo indirizzo. Questa volta non è stato inviato nulla. Attendi {{count}} minuto e riprova.",
+      "rateLimited_other": "Troppe richieste di reimpostazione per questo indirizzo. Questa volta non è stato inviato nulla. Attendi {{count}} minuti e riprova.",
       "whatsNext": "Cosa fare ora?",
       "didntReceive": "Non hai ricevuto l'e-mail?"
     },
@@ -1455,7 +1457,8 @@
     "toDate": "Al",
     "noResults": "Nessun risultato trovato",
     "searchPlaceholder": "Cerca...",
-    "showingOfTotal": "Visualizzati {{shown}} di {{total}} — digita per restringere"
+    "showingOfTotal": "Visualizzati {{shown}} di {{total}} — digita per restringere",
+    "selected": "Selezionato"
   },
   "pickers": {
     "addNewClient": "Aggiungi nuovo cliente",
@@ -1484,7 +1487,9 @@
     "filterByStatus": "Filtra per stato",
     "statusFilter": "Filtro per stato",
     "boards": "Bacheche",
-    "inactiveSuffix": "(Inattiva)"
+    "inactiveSuffix": "(Inattiva)",
+    "searchClients": "Cerca clienti...",
+    "noClientsFound": "Nessun cliente trovato."
   },
   "serviceTypeSelect": {
     "placeholder": "Seleziona un tipo di servizio...",
@@ -1689,16 +1694,45 @@
       "skipFailures": "Salta questi e stampa il resto",
       "skipped_one": "{{count}} record è stato saltato perché non è stato possibile aprirlo.",
       "skipped_other": "{{count}} record sono stati saltati perché non è stato possibile aprirli.",
+      "missingImages_one": "Non è stato possibile includere {{count}} immagine delle descrizioni dei ticket. È segnalata sul foglio.",
+      "missingImages_other": "Non è stato possibile includere {{count}} immagini delle descrizioni dei ticket. Sono segnalate sui fogli.",
+      "unavailableImages_one": "Non è stato possibile leggere dall'archivio {{count}} immagine delle descrizioni dei ticket. È segnalata sul foglio; riprova a stampare più tardi.",
+      "unavailableImages_other": "Non è stato possibile leggere dall'archivio {{count}} immagini delle descrizioni dei ticket. Sono segnalate sui fogli; riprova a stampare più tardi.",
       "template": "Modello",
       "ticketTitle": "Stampa etichette di lavoro",
       "tooMany": "Puoi stampare al massimo {{max}} etichette alla volta.",
       "unnamedAsset": "Asset senza nome",
       "useTemplate": "Usa {{template}}",
       "copiesPerAsset": "Copie per asset",
-      "adjacentCopies": "Le copie di ciascun asset vengono stampate insieme."
+      "adjacentCopies": "Le copie di ciascun asset vengono stampate insieme.",
+      "productTitle": "Stampa etichette dei prodotti",
+      "quantityPerProduct": "Etichette per prodotto",
+      "quantityPerRow": "Oppure imposta una quantità per prodotto",
+      "adjacentQuantities": "Le etichette di ciascun prodotto vengono stampate insieme.",
+      "batches": "{{total}} etichette vengono stampate in {{batches}} lotti da massimo {{max}}, un PDF per lotto, in ordine.",
+      "confirmLargeJob": "Sì, stampa tutte le {{total}} etichette",
+      "openEachBatch": "Ogni lotto è un PDF a sé e solo il primo si è aperto da solo. Apri gli altri per stamparli.",
+      "openBatch": "Apri il lotto {{index}} di {{total}}",
+      "templatePaperWarning": "Questo modello viene stampato su un foglio intero. Scegli «Usa la dimensione del modello» (o un layout a foglio intero), altrimenti il contenuto non entrerà nell'etichetta.",
+      "paperMismatchWarning": "Questo modello è progettato per carta {{template}}, ma il layout selezionato stampa su {{layout}}. Scegli «Usa la dimensione del modello» o il layout a foglio intero corrispondente, altrimenti il contenuto non starà.",
+      "smallerThanLayoutWarning": "Questo modello è progettato per etichette da {{template}}, ma il layout selezionato stampa etichette da {{layout}}. Ogni etichetta verrebbe stampata nell’angolo del suo spazio, senza allinearsi a nessuna etichetta del supporto. Scegli «Usa la dimensione del modello» per stampare nella dimensione propria del modello.",
+      "worksheetPageSizeError": "Il foglio di lavoro non corrisponde al layout di stampa selezionato. Usa «Usa la dimensione del modello» o un layout con la stessa carta del modello.",
+      "worksheetTextOverflowError": "Questo foglio di lavoro contiene testo che non entra. Modifica il layout o riduci il contenuto prima di stampare.",
+      "worksheetMixedBatchError": "I fogli di lavoro cliente non possono essere stampati insieme ad altre etichette. Stampali separatamente."
     },
     "layout": {
-      "template-preferred": "Usa la dimensione del modello"
+      "template-preferred": "Usa la dimensione del modello",
+      "roll-4x2": "Una per etichetta (rotolo 4 × 2 in)",
+      "letter-2x5": "Foglio Lettera US, 2 × 5 (stile Avery 5163)",
+      "a4-2x7": "Foglio A4, 2 × 7 (stile 99,1 × 38,1 mm)",
+      "a4-full": "Foglio A4, uno per pagina",
+      "letter-full": "Foglio Lettera US, uno per pagina"
+    },
+    "paper": {
+      "a4": "A4",
+      "letter": "Lettera US",
+      "legal": "Legale US",
+      "custom": "{{width}} × {{height}} mm"
     }
   },
   "deleteEntity": {

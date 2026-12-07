@@ -7,6 +7,7 @@ import {
   isClientUserType,
   isInteractiveUserType,
   isLicensedUserType,
+  isManagedRoleOwnershipError,
   isMspPrincipalUserType,
 } from '@alga-psa/types';
 import { revalidatePath } from 'next/cache';
@@ -32,6 +33,7 @@ import type { ActionResultMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { prepareTicketResourceReassignment } from "@alga-psa/db/reassignTicketResources";
 import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
+import { dropTicketTeamOnUnassignment } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import {
   sanitizeUserForResponse,
   USER_RESPONSE_FIELD_NAMES,
@@ -1510,6 +1512,7 @@ export const deactivateUserWithDisposition = withAuth(
               .where({ ticket_id: ticket.ticket_id })
               .update(update);
             await finalizeResources();
+            await dropTicketTeamOnUnassignment(trx, tenant, currentUser.user_id, ticket.ticket_id, userId, nextAssignee);
             // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
             await recordTicketAssigneeChange(trx, tenant, ticket.ticket_id);
           }
@@ -1683,7 +1686,8 @@ export const updateUserRoles = withAuth(async (
     if (message === 'User not found') {
       return { success: false, error: 'User not found' };
     }
-    if (isSeatTechnicianGuardError(error)) {
+    // LEVERAGE: pattern managed-role-error-mapping — same mapping as auth policyActions and users roleActions
+    if (isSeatTechnicianGuardError(error) || isManagedRoleOwnershipError(error)) {
       return { success: false, error: error.message };
     }
     const dbError = error as { code?: string; column?: string };

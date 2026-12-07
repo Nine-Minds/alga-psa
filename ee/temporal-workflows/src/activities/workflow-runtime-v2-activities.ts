@@ -2,6 +2,7 @@ import { encryptActionReplay, decryptActionReplay } from '@alga-psa/shared/workf
 import { loadWorkflowReplayKeys, workflowReplayKey } from './workflow-action-replay-keys';
 import { buildWorkflowDiagnosticSnapshot } from '@alga-psa/workflows/runtime/utils/redactionUtils';
 import { getAdminConnection, retryOnAdminReadOnly } from '@alga-psa/db/admin';
+import logger from '@alga-psa/core/logger';
 import { getFormValidationService } from '@shared/task-inbox';
 import { tenantDb } from '@alga-psa/db';
 import {
@@ -38,6 +39,7 @@ import {
   WorkflowRunWaitModelV2,
   WorkflowTaskModel,
   WorkflowTaskStatus,
+  evaluateWorkflowAutoPause,
 } from '@alga-psa/workflows/persistence';
 import { workflowStepQuotaService } from '@alga-psa/workflows/runtime/core';
 
@@ -49,6 +51,23 @@ const systemCatalogTenant = (tenantId: string | null | undefined): string => {
   const tenant = String(tenantId ?? '').trim();
   return tenant || WORKFLOW_RUNTIME_SYSTEM_CATALOG_TENANT;
 };
+
+/**
+ * Enforces the workflow's auto-pause setting after a failed run. Never throws:
+ * the run is already recorded, and a pause check is not worth failing it over.
+ */
+async function applyWorkflowAutoPause(
+  knex: Parameters<typeof evaluateWorkflowAutoPause>[0],
+  tenant: string | null | undefined,
+  workflowId: string,
+  runId: string,
+): Promise<void> {
+  try {
+    await evaluateWorkflowAutoPause(knex, tenant, workflowId, { triggeredByRunId: runId });
+  } catch (error) {
+    logger.warn('Workflow auto-pause evaluation failed', { runId, workflowId, error });
+  }
+}
 
 /**
  * Loads a run by id, routed to its tenant's shard when the workflow passes the
@@ -146,6 +165,11 @@ export async function completeWorkflowRuntimeV2Run(input: {
         node_path: null,
         completed_at: new Date().toISOString(),
       }, run.tenant);
+      if (input.status === 'FAILED') {
+        // Best effort, after the run row is final: a failing auto-pause check
+        // must never leave a finished run looking unfinished.
+        await applyWorkflowAutoPause(knex, run.tenant, run.workflow_id, input.runId);
+      }
     },
     { logLabel: 'completeWorkflowRuntimeV2Run' }
   );

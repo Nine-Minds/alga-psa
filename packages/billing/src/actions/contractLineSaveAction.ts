@@ -9,6 +9,7 @@ import type { IContractLine, IContractLineServiceRateTier } from '@alga-psa/type
 import { resolveFixedMemberRatePair } from '@shared/billingClients/fixedMemberRate';
 import { normalizeContractLineDate } from '../lib/billing/contractLineWindow';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 import { computeContractLineVersion } from '../lib/billing/contractLineVersion';
 import {
   assertContractLineIsAuthorable,
@@ -57,6 +58,14 @@ export interface ContractLineEditDraft {
   line: {
     billing_timing?: IContractLine['billing_timing'];
     cadence_owner?: IContractLine['cadence_owner'];
+    /**
+     * Only meaningful when the line bills on the contract's own schedule, or
+     * when the editor moves a line onto the client schedule (then it must state
+     * the client's cycle). Repeating the stored value is never a change. It is
+     * also the one field a BILLED line may still send, to confirm the client
+     * period a flagged mismatch actually bills on.
+     */
+    billing_frequency?: IContractLine['billing_frequency'];
     minimum_billable_time?: number | null;
     round_up_to_nearest?: number | null;
     location_id?: string | null;
@@ -108,7 +117,7 @@ export const getContractLineEditVersion = withAuth(async (
 });
 
 const LINE_FIELDS = [
-  'billing_timing', 'cadence_owner', 'minimum_billable_time', 'round_up_to_nearest',
+  'billing_timing', 'cadence_owner', 'billing_frequency', 'minimum_billable_time', 'round_up_to_nearest',
   'location_id', 'invoice_line_description', 'invoice_line_subtitle', 'start_date', 'end_date',
 ] as const;
 
@@ -160,6 +169,7 @@ export const saveContractLineEdit = withAuth(async (
         return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
       }
 
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
       await lockTenantBilling(trx, tenant);
       const lineRow = await db.table('contract_lines')
         .where({ contract_line_id: contractLineId }).forUpdate().first();
@@ -302,10 +312,18 @@ export const saveContractLineEdit = withAuth(async (
         if (key in draft.line) (linePatch as Record<string, unknown>)[key] = (draft.line as Record<string, unknown>)[key];
       }
 
+      // `billing_frequency` and `cadence_owner` are resolved by the shared
+      // recurring authoring policy inside updateContractLineInTransaction:
+      // under client cadence it normalizes what this request authors to the
+      // client's billing cycle (the only cadence the engine bills there), and a
+      // save that merely repeats the stored values of a legacy mismatched line
+      // changes neither of them.
+
       // ---- Writes. Everything below shares `trx`; any throw rolls it all back. ----
       const before = {
         billing_timing: lineRow.billing_timing,
         cadence_owner: lineRow.cadence_owner,
+        billing_frequency: lineRow.billing_frequency,
         start_date: normalizeContractLineDate(lineRow.start_date),
         end_date: normalizeContractLineDate(lineRow.end_date),
       };
@@ -373,6 +391,12 @@ export const saveContractLineEdit = withAuth(async (
         membershipChanged ||
         before.billing_timing !== after.billing_timing ||
         before.cadence_owner !== after.cadence_owner ||
+        // Contract cadence derives its boundaries from the line's frequency.
+        // Under client cadence the frequency is a label the engine never reads,
+        // so confirming it (a flagged mismatch, including on a billed line)
+        // re-shapes nothing and must not rematerialize.
+        (before.billing_frequency !== after.billing_frequency
+          && (after.cadence_owner ?? 'client') === 'contract') ||
         before.start_date !== normalizeContractLineDate(after.start_date) ||
         before.end_date !== normalizeContractLineDate(after.end_date);
       if (periodShapeChanged) {

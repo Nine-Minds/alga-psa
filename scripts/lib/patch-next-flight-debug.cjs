@@ -3,7 +3,7 @@
 // operation still references the metadata node. See react/react#36836.
 const fs = require('node:fs');
 const path = require('node:path');
-const VALIDATED_NEXT_VERSION = '16.4.5';
+const VALIDATED_NEXT_VERSION = '16.4.6';
 
 const MINIFIED = 'destroy:function(asyncId){pendingOperations.delete(asyncId)}';
 const MINIFIED_FIXED = 'destroy:function(asyncId){var retired=pendingOperations.get(asyncId);if(retired){retired.previous=null;retired.awaited=null}pendingOperations.delete(asyncId)}';

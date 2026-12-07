@@ -905,6 +905,7 @@ async function searchTicketHits(params: {
 
   const results = await searchTeamsTickets({
     tenantId: params.tenantId,
+    user: params.user,
     query: params.query,
     limit: params.limit,
     includeClosed: false,
@@ -1354,6 +1355,7 @@ export async function handleTeamsMessageExtensionActivity(
     microsoftTenantId:
       options.verifiedIdentity?.microsoftTenantId || getTeamsTenantId(activity) || undefined,
     requiredCapability: 'message_extension',
+    allowedPsaTenants: options.verifiedIdentity?.allowedPsaTenants ?? null,
   });
 
   if (tenantContext.status !== 'resolved') {

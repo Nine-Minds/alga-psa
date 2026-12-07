@@ -10,6 +10,14 @@ describe('RmmProvider', () => {
     expect(asset.rmm_provider).toBe('tacticalrmm');
   });
 
+  it('accepts xcitium', () => {
+    const provider: RmmProvider = 'xcitium';
+    expect(provider).toBe('xcitium');
+
+    const asset: Partial<Asset> = { rmm_provider: provider };
+    expect(asset.rmm_provider).toBe('xcitium');
+  });
+
   it('accepts tanium', () => {
     const provider: RmmProvider = 'tanium';
     expect(provider).toBe('tanium');

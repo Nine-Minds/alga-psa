@@ -74,7 +74,7 @@ describe('AsyncClientPicker multi (T008)', () => {
     // still open: the second row is there to click
     fireEvent.click(screen.getByText('Birch'));
     expect(onChange).toHaveBeenLastCalledWith(['a', 'b']);
-    expect(screen.getAllByLabelText('selected')).toHaveLength(2);
+    expect(screen.getAllByLabelText('Selected')).toHaveLength(2);
     expect(trigger().textContent).toContain('2 clients');
   });
 

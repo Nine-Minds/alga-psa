@@ -49,6 +49,8 @@ const SUBTYPES = [
   // Quotes
   { category: 'Quotes', name: 'Quote Email', description: 'Email sent to client with the quote attached' },
   { category: 'Quotes', name: 'Quote Reminder', description: 'Reminder email sent before a quote expires' },
+  { category: 'Quotes', name: 'Quote Accepted', description: 'Email to MSP staff when a client accepts a sent quote' },
+  { category: 'Quotes', name: 'Quote Rejected', description: 'Email to MSP staff when a client rejects a sent quote' },
   // Projects
   { category: 'Projects', name: 'Project Created', description: 'When a new project is created' },
   { category: 'Projects', name: 'Project Updated', description: 'When a project is modified' },

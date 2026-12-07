@@ -19,6 +19,10 @@ import { Knex } from 'knex';
 import { normalizeHolidayRows } from '../utils/holidayUtils';
 import { tenantDb } from '@alga-psa/db';
 import {
+  buildTicketResolutionSlaStageCompletionEvent,
+  type WorkflowTicketSlaStageCompletionEvent,
+} from '@alga-psa/shared/services/tickets/ticketSlaStageEvents';
+import {
   ISlaPolicy,
   ISlaPolicyTarget,
   ISlaPolicyWithTargets,
@@ -28,6 +32,7 @@ import {
 } from '../types';
 import {
   calculateDeadline,
+  calculateElapsedBusinessMinutes,
   getRemainingBusinessMinutes,
   isWithinBusinessHours,
   formatRemainingTime
@@ -59,6 +64,8 @@ export interface StartSlaResult {
    * was closed out at creation time and no timer is running.
    */
   created_in_closed_status?: boolean;
+  /** A redelivered creation event found an SLA that has since been resolved. */
+  already_resolved?: boolean;
   /** Dispatch with dispatchSlaBackendActions() after the transaction commits. */
   backendActions?: SlaBackendAction[];
 }
@@ -73,6 +80,8 @@ export interface RecordSlaEventResult {
   error?: string;
   /** Dispatch with dispatchSlaBackendActions() after the transaction commits. */
   backendActions?: SlaBackendAction[];
+  /** Publish after commit, alongside the timer completion, for every resolution surface. */
+  stageCompletionEvent?: WorkflowTicketSlaStageCompletionEvent | null;
 }
 
 /**
@@ -87,6 +96,7 @@ export interface RecordSlaEventResult {
  * Tickets created directly in a closed status never get a running timer: the
  * policy and start time are recorded for reporting, the resolution is stamped
  * at creation time, and no backend timer is started.
+ * Redelivery reuses committed SLA fields without reinitializing deadlines or audit history.
  *
  * @param trx - Database transaction
  * @param tenant - Tenant ID
@@ -108,6 +118,68 @@ export async function startSlaForTicket(
   try {
     await acquireTicketSlaLock(trx, tenant, ticketId);
 
+    const currentTicket = await tenantScopedTable(trx, tenant, 'tickets')
+      .where('ticket_id', ticketId)
+      .select(
+        'due_date', 'status_id', 'priority_id', 'sla_policy_id', 'sla_started_at',
+        'sla_response_due_at', 'sla_resolution_due_at', 'sla_resolution_at',
+        'sla_response_at', 'sla_paused_at', 'sla_total_pause_minutes'
+      )
+      .first();
+
+    // Publication can fail after initialization commits. Recovery must use the locked
+    // snapshot: recalculating from creation would erase later pause/resume or policy
+    // adjustments. Reconstruct only the backend action that may not have been delivered.
+    if (currentTicket?.sla_started_at) {
+      const backendActions: SlaBackendAction[] = [];
+      if (currentTicket.sla_policy_id && !currentTicket.sla_resolution_at) {
+        const policy = await getSlaPolicyWithTargets(trx, tenant, currentTicket.sla_policy_id);
+        const target = policy?.targets.find(t => t.priority_id === currentTicket.priority_id);
+        if (policy && target) {
+          const schedule = await getBusinessHoursSchedule(trx, tenant, policy, target);
+          const startedAt = new Date(currentTicket.sla_started_at);
+          const totalPauseMinutes = Number(currentTicket.sla_total_pause_minutes) || 0;
+          // Targets may have been edited since initialization. Recover the clock's
+          // duration from its committed deadline, removing the wall-clock pause
+          // extension before counting business minutes. Null deadlines stay absent.
+          const recoveredMinutes = (deadline: Date | string | null): number | null => deadline
+            ? calculateElapsedBusinessMinutes(schedule, startedAt,
+                new Date(new Date(deadline).getTime() - totalPauseMinutes * 60_000)).businessMinutes
+            : null;
+          const thresholds = await tenantScopedTable(trx, tenant, 'sla_notification_thresholds')
+            .where('sla_policy_id', policy.sla_policy_id)
+            .select('threshold_percent')
+            .orderBy('threshold_percent', 'asc');
+          backendActions.push({
+            kind: 'start', ticketId, policyId: policy.sla_policy_id,
+            targets: [{
+              ...target,
+              response_time_minutes: recoveredMinutes(currentTicket.sla_response_due_at),
+              resolution_time_minutes: recoveredMinutes(currentTicket.sla_resolution_due_at),
+            }], schedule,
+            notificationThresholds: thresholds.map((t: { threshold_percent: number }) => t.threshold_percent),
+            recoveryTiming: {
+              startedAt: startedAt.toISOString(),
+              responseDeadline: currentTicket.sla_response_due_at ? new Date(currentTicket.sla_response_due_at).toISOString() : null,
+              resolutionDeadline: currentTicket.sla_resolution_due_at ? new Date(currentTicket.sla_resolution_due_at).toISOString() : null,
+              totalPauseMinutes,
+              pausedAt: currentTicket.sla_paused_at ? new Date(currentTicket.sla_paused_at).toISOString() : null,
+              responseCompleted: Boolean(currentTicket.sla_response_at),
+            },
+          });
+        }
+      }
+      return {
+        success: true,
+        sla_policy_id: currentTicket.sla_policy_id,
+        sla_started_at: new Date(currentTicket.sla_started_at),
+        sla_response_due_at: currentTicket.sla_response_due_at ? new Date(currentTicket.sla_response_due_at) : null,
+        sla_resolution_due_at: currentTicket.sla_resolution_due_at ? new Date(currentTicket.sla_resolution_due_at) : null,
+        already_resolved: Boolean(currentTicket.sla_resolution_at),
+        backendActions,
+      };
+    }
+
     // 1. Resolve the SLA policy for this ticket
     const policy = await resolveSlaPolicy(trx, tenant, clientId, boardId);
 
@@ -121,12 +193,6 @@ export async function startSlaForTicket(
         sla_resolution_due_at: null
       };
     }
-
-    // 2. Read current ticket state (creation status + manually set due date)
-    const currentTicket = await tenantScopedTable(trx, tenant, 'tickets')
-      .where('ticket_id', ticketId)
-      .select('due_date', 'status_id')
-      .first();
 
     // A ticket created directly in a closed status has nothing left to work on,
     // so its timer must never run - not even when the creation status is also
@@ -364,16 +430,33 @@ export async function recordFirstResponse(
  * @param ticketId - Ticket ID
  * @param resolvedAt - When the ticket was resolved
  * @param resolvedBy - User ID of resolver
+ * @param sourceEventId - Close event identity, used to recover its committed completion on redelivery
  */
 export async function recordResolution(
   trx: Knex.Transaction,
   tenant: string,
   ticketId: string,
   resolvedAt: Date = new Date(),
-  resolvedBy?: string
+  resolvedBy?: string,
+  sourceEventId?: string
 ): Promise<RecordSlaEventResult> {
   try {
     await acquireTicketSlaLock(trx, tenant, ticketId);
+
+    // Publication happens after commit and may fail. Recover this delivery's exact result,
+    // not a new resolution based on a ticket that may have been reopened or changed meanwhile.
+    // The existing audit row and resolution write commit atomically under the ticket SLA lock.
+    if (sourceEventId) {
+      const recorded = await tenantScopedTable(trx, tenant, 'sla_audit_log')
+        .where({ ticket_id: ticketId, event_type: 'resolution_recorded' })
+        .whereRaw("event_data ->> 'source_event_id' = ?", [sourceEventId])
+        .first('event_data');
+      if (recorded) {
+        const data = typeof recorded.event_data === 'string' ? JSON.parse(recorded.event_data) : recorded.event_data;
+        const snapshot = data.completion_result;
+        if (snapshot) return { ...snapshot, recorded_at: new Date(snapshot.recorded_at) };
+      }
+    }
 
     // Get current ticket SLA state
     const ticket = await tenantScopedTable(trx, tenant, 'tickets')
@@ -382,7 +465,9 @@ export async function recordResolution(
         'sla_policy_id',
         'sla_resolution_at',
         'sla_resolution_due_at',
-        'sla_total_pause_minutes'
+        'sla_total_pause_minutes',
+        'sla_started_at',
+        'entered_at'
       )
       .first();
 
@@ -410,21 +495,31 @@ export async function recordResolution(
         sla_resolution_met: met
       });
 
-    // Log event
+    const result: RecordSlaEventResult = {
+      success: true,
+      met,
+      recorded_at: resolvedAt,
+      stageCompletionEvent: buildTicketResolutionSlaStageCompletionEvent({
+        tenantId: tenant,
+        ticketId,
+        slaPolicyId: ticket.sla_policy_id,
+        slaStartedAt: ticket.sla_started_at,
+        slaResolutionDueAt: ticket.sla_resolution_due_at,
+        enteredAt: ticket.entered_at,
+        closedAt: resolvedAt,
+      }),
+      backendActions: [{ kind: 'complete', ticketId, type: 'resolution', met }]
+    };
+
     await logSlaEvent(trx, tenant, ticketId, 'resolution_recorded', {
       resolved_at: resolvedAt.toISOString(),
       resolved_by: resolvedBy,
       due_at: ticket.sla_resolution_due_at,
       total_pause_minutes: ticket.sla_total_pause_minutes,
-      met
-    });
-
-    return {
-      success: true,
       met,
-      recorded_at: resolvedAt,
-      backendActions: [{ kind: 'complete', ticketId, type: 'resolution', met }]
-    };
+      ...(sourceEventId ? { source_event_id: sourceEventId, completion_result: result } : {}),
+    });
+    return result;
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     console.error('Error recording resolution:', error);

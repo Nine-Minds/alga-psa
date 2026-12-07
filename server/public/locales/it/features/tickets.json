@@ -142,6 +142,7 @@
       },
       "required": "Obbligatorio",
       "itilCreateDisabled": "Bacheca ITIL — creazione disabilitata",
+      "itilCategoryCreateDisabled": "Bacheca ITIL — creazione disabilitata",
       "needsInterpretation": "Da interpretare",
       "createNew": "Crea nuovo",
       "mapToExisting": "Associa a esistente",
@@ -459,6 +460,8 @@
     "watchListUpdateFailed": "Impossibile aggiornare l'elenco di controllo",
     "loadAllContactsFailed": "Impossibile caricare tutti i contatti",
     "contactUpdated": "Contatto aggiornato con successo",
+    "itilAssessmentUpdateFailed": "Impossibile aggiornare l’impatto e l’urgenza ITIL",
+    "itilAssessmentUpdated": "Impatto e urgenza ITIL aggiornati con successo",
     "itilImpactUpdated": "Impatto ITIL aggiornato con successo",
     "itilUrgencyUpdated": "Urgenza ITIL aggiornata con successo",
     "itilImpactUpdateFailed": "Impossibile aggiornare l'impatto ITIL",
@@ -1294,7 +1297,9 @@
       "3": "Media\nurgenza (3)",
       "4": "Medio-bassa\nurgenza (4)",
       "5": "Bassa\nurgenza (5)"
-    }
+    },
+    "notAssessed": "Non valutato",
+    "priorityLabel": "Priorità:"
   },
   "info": {
     "saveTitle": "Salva titolo",
@@ -1504,6 +1509,8 @@
       "copyEmpty": "Nessuna categoria in questa scheda.",
       "copying": "Copia in corso…",
       "copyBoardTypeMismatch": "Le categorie dei ticket possono essere copiate solo tra bacheche dello stesso tipo di categoria.",
+      "standardBadge": "Standard",
+      "itilBoardNotice": "Questa bacheca usa le categorie ITIL standard. Non possono essere rinominate, spostate o eliminate e a questa bacheca non è possibile aggiungere altre categorie.",
       "copyConflicts_one": "{{count}} categoria ignorata ha una categoria padre diversa nella scheda di destinazione.",
       "copyConflicts_other": "{{count}} categorie ignorate hanno una categoria padre diversa nella scheda di destinazione.",
       "copyConflicts_few": "{{count}} categorie ignorate hanno una categoria padre diversa nella scheda di destinazione.",
@@ -1833,6 +1840,9 @@
     "validateDeletionFailed": "Impossibile convalidare l'eliminazione. Riprova.",
     "deleteTicketUnexpected": "Si è verificato un errore imprevisto durante l'eliminazione del ticket.",
     "action": {
+      "bundledAssignmentLocked": "Questo ticket è raggruppato; l’assegnazione è bloccata. Aggiorna invece il ticket principale.",
+      "assigneeOutOfScope": "Questo lascerebbe un tecnico IT del cliente su attività fuori dal suo ambito. Questi tecnici lavorano solo sui ticket del proprio cliente, nelle bacheche condivise con loro.",
+      "assigneeInvalid": "Non è possibile assegnare uno o più agenti selezionati. Scegli agenti interni attivi e riprova.",
       "ticketNotFound": "Ticket non trovato. Potrebbe essere stato eliminato o spostato. Aggiornare la pagina e riprovare.",
       "ticketResourceNotFound": "Risorsa del ticket non trovata. Aggiornare la pagina e riprovare.",
       "agentAlreadyAssigned": "Questo utente è già assegnato come operatore aggiuntivo.",
@@ -1843,6 +1853,7 @@
       "boardInactive": "La bacheca di destinazione è inattiva. Scegliere una bacheca attiva."
     },
     "bundle": {
+      "ambiguousNumber": "Più ticket corrispondono a questo numero. Seleziona un ticket tra i suggerimenti.",
       "masterAlreadyBundleMaster": "Il ticket {{tickets}} è già un ticket principale di raggruppamento e non può essere aggiunto come ticket figlio. Sciogliere prima il raggruppamento oppure usarlo come ticket principale.",
       "masterAlreadyBundleMasters": "I ticket {{tickets}} sono già ticket principali di raggruppamento e non possono essere aggiunti come ticket figlio. Sciogliere prima i raggruppamenti oppure usarne uno come ticket principale.",
       "selectChild": "Selezionare almeno un ticket figlio diverso dal ticket principale.",
@@ -1869,7 +1880,9 @@
       "conflict": "Questa modifica del ticket è in conflitto con un record esistente. Aggiornare la pagina e riprovare.",
       "valueNotAllowed": "Uno dei valori del ticket non è consentito. Controllare il modulo e riprovare.",
       "priorityItilBoardCustom": "La priorità ‘{{priority}}’ è una priorità ITIL, ma la bacheca ‘{{board}}’ usa priorità personalizzate.",
-      "priorityCustomBoardItil": "La priorità ‘{{priority}}’ è una priorità personalizzata, ma la bacheca ‘{{board}}’ usa priorità ITIL."
+      "priorityCustomBoardItil": "La priorità ‘{{priority}}’ è una priorità personalizzata, ma la bacheca ‘{{board}}’ usa priorità ITIL.",
+      "impactUrgencyTogether": "Impatto e urgenza devono essere impostati insieme su una bacheca che usa priorità ITIL.",
+      "itilPriorityMissingForAssessment": "La bacheca ‘{{board}}’ usa priorità ITIL, ma nessuna corrisponde a questo impatto e a questa urgenza."
     },
     "board": {
       "invalidReference": "La bacheca, lo stato o la regola selezionati non sono validi. Aggiornare la pagina e riprovare.",
@@ -1885,7 +1898,12 @@
       "notificationEmailIsUser": "Regola di notifica {{rule}}: {{address}} è l'indirizzo e-mail di un utente Alga. Scegli invece l'utente.",
       "notificationEmailIsContact": "Regola di notifica {{rule}}: {{address}} appartiene a un contatto o a una sede di un cliente e non può essere un destinatario.",
       "notificationEmailClientDomain": "Regola di notifica {{rule}}: {{address}} appartiene al dominio e-mail di un cliente e non può essere un destinatario.",
-      "notificationEmailInboundMailbox": "Regola di notifica {{rule}}: {{address}} è una casella in entrata collegata e non può essere un destinatario."
+      "notificationEmailInboundMailbox": "Regola di notifica {{rule}}: {{address}} è una casella in entrata collegata e non può essere un destinatario.",
+      "defaultPriorityMissing": "La priorità predefinita selezionata non esiste più.",
+      "defaultPriorityNotTicket": "La priorità «{{priority}}» non è una priorità del ticket.",
+      "defaultPriorityRequiresItil": "La priorità «{{priority}}» non è una priorità ITIL e non può essere quella predefinita per questa bacheca.",
+      "defaultPriorityRequiresCustom": "La priorità «{{priority}}» è una priorità ITIL e non può essere quella predefinita per una bacheca con priorità personalizzate.",
+      "itilPriorityNameCollision": "Impossibile aggiungere la priorità ITIL «{{priority}}» perché esiste già una priorità con questo nome. Rinominare la priorità esistente e riprovare."
     },
     "material": {
       "invalidValue": "Uno dei valori del materiale selezionati non è valido. Aggiornare la pagina e riprovare.",
@@ -1920,15 +1938,23 @@
       "missingFieldNamed": "Manca un campo obbligatorio della categoria: {{field}}.",
       "referenceInvalid": "La bacheca o la categoria principale selezionate non sono più valide. Aggiornare la pagina e riprovare.",
       "duplicate": "Esiste già una categoria con queste impostazioni.",
-      "invalidValue": "Uno dei valori della categoria non è valido. Aggiornare la pagina e riprovare."
+      "invalidValue": "Uno dei valori della categoria non è valido. Aggiornare la pagina e riprovare.",
+      "standardLocked": "Una categoria ITIL standard non può essere modificata finché la sua bacheca usa le categorie ITIL standard.",
+      "itilBoardOwnsItsSet": "Questa bacheca usa le categorie ITIL standard; aggiunga la categoria a una bacheca con categorie proprie.",
+      "deleteDenied": "Permesso negato: impossibile eliminare le categorie dei ticket"
     },
     "import": {
+      "saveRowFailed": "Impossibile salvare questa riga di importazione. Controlla i campi obbligatori e i riferimenti associati.",
+      "teamLeadMissingRow": "Riga {{row}}: il team \"{{team}}\" non ha un responsabile",
+      "rowCreateFailed": "Riga {{row}}: impossibile creare il ticket \"{{title}}\": {{reason}}",
       "invalidValue": "Uno dei valori del ticket importati non è valido. Aggiornare i dati di riferimento e riprovare.",
       "conflict": "Un record di importazione ticket è in conflitto con un record esistente. Controllare clienti, contatti, stati, priorità, categorie o tag duplicati.",
       "referenceMissing": "Un cliente, contatto, bacheca, stato, priorità, categoria, team o utente di riferimento non è stato trovato. Aggiornare i dati di riferimento e riprovare.",
       "missingValue": "Manca un valore di importazione obbligatorio.",
       "missingValueNamed": "Manca un valore di importazione obbligatorio: {{field}}.",
-      "invalidForField": "Uno dei valori importati non è valido per questo campo."
+      "invalidForField": "Uno dei valori importati non è valido per questo campo.",
+      "boardFieldRow": "Riga {{row}}: impossibile importare «{{title}}» — {{reason}}",
+      "noBoardPriorityRow": "Riga {{row}}: impossibile importare «{{title}}» — nessuna priorità corrisponde alla bacheca di destinazione"
     },
     "checklist": {
       "invalidReference": "L’elemento della lista di controllo, il modello o la regola selezionati non sono validi. Aggiornare la pagina e riprovare.",
@@ -1969,6 +1995,18 @@
       "actorNotAllowedMsp": "Non puoi passare questo ticket all'MSP.",
       "unavailableMsp": "Il passaggio di ticket all'MSP non è disponibile.",
       "unexpected": "Non è stato possibile passare questo ticket. Aggiorna l'elenco per vederne lo stato, poi riprova."
+    },
+    "boardFields": {
+      "priorityMissing": "La priorità selezionata non esiste più",
+      "notTicketPriority": "La priorità «{{priority}}» non è una priorità del ticket",
+      "subcategoryNeedsCategory": "Una sottocategoria richiede una categoria",
+      "categoryMissing": "La categoria selezionata non esiste più",
+      "categoryIsChild": "La categoria «{{category}}» è una sottocategoria",
+      "subcategoryMissing": "La sottocategoria selezionata non esiste più",
+      "subcategoryWrongParent": "La sottocategoria «{{subcategory}}» non appartiene alla categoria selezionata",
+      "categoryBoardless": "La categoria «{{category}}» non appartiene ad alcuna bacheca",
+      "categoryWrongBoard": "La categoria «{{category}}» non appartiene alla bacheca «{{board}}»",
+      "categoryWrongSelectedBoard": "La categoria «{{category}}» non appartiene alla bacheca selezionata"
     }
   },
   "ticketSection": {
@@ -1988,7 +2026,8 @@
   "tickets": {
     "conversation": {
       "closeStatus": "Stato di chiusura",
-      "noStatusChange": "Non modificare lo stato"
+      "noStatusChange": "Non modificare lo stato",
+      "statusAfterPosting": "Stato dopo la pubblicazione"
     }
   },
   "common": {
@@ -2486,6 +2525,7 @@
       "loadError": "Impossibile caricare la cronologia",
       "closeStatus": "Stato di chiusura",
       "noStatusChange": "Non modificare lo stato",
+      "statusAfterPosting": "Stato dopo la pubblicazione",
       "showAllActivity": "Mostra tutta l'attività",
       "collapseActivity": "Comprimi attività precedente",
       "replyingToComment": "Rispondendo a {{name}}",
@@ -2544,6 +2584,7 @@
       "externalId": "ID esterno",
       "externalIdPlaceholder": "ad es. 42 o 1234567890",
       "realm": "Ambito",
+      "sourceSystem": "Sistema di origine",
       "url": "URL",
       "urlOptional": "Sostituzione facoltativa",
       "urlRequired": "https://...",
@@ -2585,7 +2626,8 @@
       "internal": "Solo interno",
       "shared": "Visibile nel portale clienti",
       "help": "I clienti con accesso a questo ticket possono vedere questo link. La condivisione del link non concede accesso al sistema esterno."
-    }
+    },
+    "previousPsa": "PSA precedente"
   },
   "smartSearch": {
     "run": "Ricerca intelligente",
@@ -3346,10 +3388,12 @@
     "externalSystemFallback": "un sistema esterno",
     "annotation": {
       "silentAll": "modalità silenziosa — nessuna notifica",
-      "silentContact": "modalità silenziosa — contatto non avvisato"
+      "silentContact": "modalità silenziosa — contatto non avvisato",
+      "contactNotifiedInComment": "contatto avvisato nel commento"
     },
     "events": {
       "created": "{{actor}} ha creato il ticket",
+      "boardFieldAdjusted": "{{actor}} ha salvato questo ticket con i valori propri della bacheca",
       "createdFromTemplateNamed": "{{actor}} ha creato questo ticket dal modello \"{{templateName}}\"",
       "createdFromTemplate": "{{actor}} ha creato questo ticket da un modello",
       "duplicatedFromNumber": "{{actor}} ha creato questo ticket come duplicato di #{{ticketNumber}}",
@@ -3419,6 +3463,7 @@
         "documentRemoved": "Documento rimosso",
         "inboundEmail": "Email in entrata",
         "createdFromTemplate": "Creato da modello",
+        "boardFieldAdjusted": "Valori della bacheca applicati",
         "duplicatedFrom": "Duplicato da",
         "duplicatedTo": "Duplicato in",
         "bundleReopened": "Gruppo riaperto",
@@ -3468,6 +3513,10 @@
     "empty": {
       "noActivity": "Nessuna attività per ora. I nuovi eventi appariranno qui man mano che il ticket viene modificato.",
       "noMatches": "Nessuna voce corrisponde ai filtri attuali."
+    },
+    "boardFieldAdjusted": {
+      "none": "nessuno",
+      "unknownValue": "un valore che non esiste più"
     }
   },
   "bundle": {
@@ -3495,5 +3544,57 @@
     "technicianNone": "Lascia l'assegnatario invariato",
     "handToMsp": "Passa all'MSP",
     "noteLabelMsp": "Nota condivisa per l'MSP"
+  },
+  "fixedFeeServices": {
+    "title": "Servizi",
+    "add": "Aggiungi servizio",
+    "service": "Servizio",
+    "selectService": "Cerca servizi",
+    "currency": "Valuta",
+    "quantity": "Quantità",
+    "decreaseQuantity": "Riduci quantità",
+    "increaseQuantity": "Aumenta quantità",
+    "rate": "Prezzo unitario",
+    "total": "Totale",
+    "description": "Descrizione",
+    "loading": "Caricamento dei servizi…",
+    "empty": "Nessun servizio aggiunto.",
+    "billed": "Fatturato",
+    "unbilled": "Non fatturato",
+    "remove": "Rimuovi servizio",
+    "confirmRemove": "Rimuovere dal ticket questo servizio non fatturato?",
+    "errors": {
+      "load": "Impossibile caricare i servizi. Riprova.",
+      "prices": "Impossibile caricare i prezzi del catalogo. Riprova.",
+      "add": "Impossibile aggiungere questo servizio. Riprova.",
+      "remove": "Impossibile rimuovere questo servizio. Riprova.",
+      "invalidInput": "Seleziona un servizio, una valuta e una quantità intera positiva.",
+      "ticketMissing": "Il ticket non esiste più. Aggiorna la pagina e riprova.",
+      "serviceInvalid": "Seleziona un servizio a tariffa fissa attivo.",
+      "priceInvalid": "È necessario un prezzo di catalogo valido per questa valuta e quantità.",
+      "cannotDelete": "Questa voce di servizio è già stata fatturata o rimossa. Aggiorna la pagina e riprova."
+    }
+  },
+  "chargeEdit": {
+    "title": "Modifica addebito del ticket",
+    "save": "Salva modifiche",
+    "edit": "Modifica addebito",
+    "errors": {
+      "save": "Impossibile salvare questo addebito. Riprova.",
+      "invalidInput": "Inserisci una quantità intera positiva e una descrizione di massimo 2.000 caratteri.",
+      "notEditable": "Le voci fatturate o rimosse non possono essere modificate. Aggiorna la pagina e riprova.",
+      "amountTooLarge": "Questa quantità supererebbe l’importo totale supportato.",
+      "serialized": "I materiali con numero di serie devono mantenere la quantità 1. Aggiungi o rimuovi singole unità.",
+      "trackingChanged": "Il monitoraggio delle scorte è cambiato dopo l’aggiunta di questo materiale. Riconcilia le scorte prima di modificare la quantità.",
+      "locationInvalid": "L’ubicazione di magazzino originale è mancante o incoerente. Riconcilia questo materiale prima di modificare la quantità.",
+      "costCurrency": "I costi di magazzino utilizzano valute diverse. Riconcilia questo materiale prima di ridurre la quantità."
+    }
+  },
+  "catalogFilter": {
+    "category": "Categoria",
+    "allCategories": "Tutte le categorie",
+    "loading": "Caricamento delle categorie...",
+    "loadError": "Impossibile caricare le categorie. Riprova.",
+    "retry": "Riprova"
   }
 }

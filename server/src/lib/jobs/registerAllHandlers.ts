@@ -49,6 +49,11 @@ import {
   finalizeLinkAcceptedQuoteHandler,
   FinalizeLinkAcceptedQuoteJobData,
 } from './handlers/finalizeLinkAcceptedQuoteHandler';
+import {
+  QUOTE_DECISION_MSP_NOTIFICATION_JOB,
+  quoteDecisionMspNotificationHandler,
+  QuoteDecisionMspNotificationJobData,
+} from './handlers/quoteDecisionMspNotificationHandler';
 import { opportunityDisciplineHandler, OpportunityDisciplineJobData } from './handlers/opportunityDisciplineHandler';
 import { opportunityWeeklyDigestHandler, OpportunityWeeklyDigestJobData } from './handlers/opportunityWeeklyDigestHandler';
 import { opportunityGeneratorsHandler, OpportunityGeneratorsJobData } from './handlers/opportunityGeneratorsHandler';
@@ -419,6 +424,17 @@ export async function registerAllJobHandlers(
       },
       retry: { maxAttempts: 3 },
       timeoutMs: 300000, // PDF render + SMTP
+    },
+    registerOpts
+  );
+
+  JobHandlerRegistry.register<QuoteDecisionMspNotificationJobData & BaseJobData>(
+    {
+      name: QUOTE_DECISION_MSP_NOTIFICATION_JOB,
+      handler: async (_jobId, data) => {
+        await quoteDecisionMspNotificationHandler(data);
+      },
+      retry: { maxAttempts: 3 },
     },
     registerOpts
   );
@@ -1059,6 +1075,7 @@ export function getAvailableJobHandlers(): string[] {
     'invoice_zip',
     'invoice_email',
     FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
+    QUOTE_DECISION_MSP_NOTIFICATION_JOB,
     PROJECT_DATE_READINESS_JOB,
     // Credits
     'expired-credits',

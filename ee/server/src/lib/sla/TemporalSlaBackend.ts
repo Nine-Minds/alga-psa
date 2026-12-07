@@ -6,6 +6,7 @@ import type {
   ISlaPolicyTarget,
   ISlaStatus,
   SlaPauseReason,
+  SlaRecoveryTiming,
 } from '@alga-psa/sla/types';
 
 const DEFAULT_TEMPORAL_ADDRESS =
@@ -22,7 +23,8 @@ export class TemporalSlaBackend implements ISlaBackend {
     _policyId: string,
     targets: ISlaPolicyTarget[],
     schedule: IBusinessHoursScheduleWithEntries,
-    notificationThresholds?: number[]
+    notificationThresholds?: number[],
+    recoveryTiming?: SlaRecoveryTiming
   ): Promise<void> {
     const tenantId = schedule.tenant;
     if (!tenantId) {
@@ -41,6 +43,7 @@ export class TemporalSlaBackend implements ISlaBackend {
             policyTargets: targets,
             businessHoursSchedule: schedule,
             notificationThresholds,
+            recoveryTiming,
           },
         ],
         taskQueue: this.getTaskQueue(),

@@ -1,4 +1,5 @@
 import {
+  AMP_ADDITIVE_COLUMNS,
   AMP_ALLOWLISTED_TABLES,
   AMP_LIMITS,
   AMP_TABLE_COLUMNS,
@@ -159,7 +160,14 @@ export class AmpSqliteReader {
   /** One batch of rows, ordered by package_record_id for determinism. */
   readBatch(table: AmpTable, limit: number, offset: number): Record<string, unknown>[] {
     this.assertAllowlisted(table);
-    const columns = AMP_TABLE_COLUMNS[table].map(column => `"${column}"`).join(', ');
+    // A package written before an additive column existed does not have it, so
+    // select the intersection of the spec columns and the file's own columns.
+    const additive = AMP_ADDITIVE_COLUMNS[table];
+    const present = additive && additive.length > 0 ? new Set(this.columnNames(table)) : undefined;
+    const columns = AMP_TABLE_COLUMNS[table]
+      .filter(column => !present || !additive!.includes(column) || present.has(column))
+      .map(column => `"${column}"`)
+      .join(', ');
     return this.db
       .prepare(`SELECT ${columns} FROM ${table} ORDER BY package_record_id LIMIT ? OFFSET ?`)
       .all(limit, offset) as Record<string, unknown>[];

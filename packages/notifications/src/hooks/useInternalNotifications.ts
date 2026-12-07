@@ -3,7 +3,8 @@
 	"use client";
 	
 	
-	import { useState, useEffect, useCallback, useRef } from 'react';
+	import { useState, useEffect, useCallback, useRef, useContext } from 'react';
+import { SessionContext } from 'next-auth/react';
 import { useActionPolling } from '@alga-psa/ui/hooks';
 import type {
   InternalNotification,
@@ -45,7 +46,6 @@ import { subscribeNotificationSignals } from './notificationSignalTransport';
 	  return `${protocol}//${window.location.host}/hocuspocus`;
 	};
 	const POLLING_INTERVAL = 30000;
-
 export interface InternalNotificationsSeed {
   tenant: string;
   userId: string;
@@ -96,7 +96,20 @@ export function useInternalNotifications(
   options: UseInternalNotificationsOptions
 ): UseInternalNotificationsReturn {
   const { tenant, userId, limit = 20, enablePolling = true, enableInbox = true, initialInbox } = options;
-  const scope = `${tenant}:${userId}:${limit}`;
+  const auth = useContext(SessionContext);
+  const session = auth?.data;
+  const sessionId =
+    auth?.status === 'authenticated' && session?.user?.tenant === tenant && session.user.id === userId
+      ? session.session_id
+      : undefined;
+  const socketScope = JSON.stringify([tenant, userId, sessionId]);
+  const scope = JSON.stringify([socketScope, limit]);
+  const [stream, setStream] = useState<{ scope: string; status: 'available' | 'unauthorized' }>();
+  const streamStatus = stream?.scope === socketScope ? stream.status : undefined;
+  const retryDeniedRef = useRef<(() => Promise<void> | undefined) | undefined>(undefined);
+  const inboxAllowed = useRef(false);
+  const canReadInbox = Boolean(sessionId && streamStatus === 'available');
+  inboxAllowed.current = canReadInbox;
   const currentScope = useRef(scope);
   currentScope.current = scope;
   const requestId = useRef(0);
@@ -110,19 +123,12 @@ export function useInternalNotifications(
   const [incomingCall, setIncomingCall] = useState<IncomingCallEntry | null>(null);
 
   const fetchNotifications = useCallback(async () => {
-    if (!enableInbox) {
+    if (!enableInbox || !inboxAllowed.current) {
       setIsLoading(false);
       return;
     }
     const id = ++requestId.current;
-    const current = () => currentScope.current === scope && requestId.current === id;
-    if (!tenant || !userId) {
-      setInbox({ scope, ...EMPTY });
-      setError(null);
-      setIsLoading(false);
-      return;
-    }
-
+    const current = () => currentScope.current === scope && requestId.current === id && inboxAllowed.current;
     try {
       const seed = pendingInbox.current;
       const matchesSeed = seed?.tenant === tenant && seed?.userId === userId && limit === 20;
@@ -149,11 +155,10 @@ export function useInternalNotifications(
     } catch (err) {
       // A failed read must not leave earlier content looking current, and a
       // response for a previous identity is ignored.
-      if (current()) {
-        loadedScope.current = scope;
-        setInbox({ scope, ...EMPTY });
-        setError('Failed to load notifications');
-      }
+      if (!current()) return;
+      loadedScope.current = scope;
+      setInbox({ scope, ...EMPTY });
+      setError('Failed to load notifications');
       throw err;
     } finally {
       if (current()) setIsLoading(false);
@@ -163,39 +168,57 @@ export function useInternalNotifications(
   const { runNow: refreshNow } = useActionPolling(fetchNotifications, {
     intervalMs: POLLING_INTERVAL,
     // The socket only signals; polling is the fallback while it is down.
-    enabled: enablePolling && enableInbox && !isConnected && Boolean(tenant && userId),
+    enabled: enablePolling && enableInbox && !isConnected && canReadInbox,
     runImmediately: false,
   });
 
   useEffect(() => {
-    if (!enableInbox) return undefined;
+    if (!enableInbox || !canReadInbox) return undefined;
+    let active = true;
     setIsLoading(true);
     setError(null);
     void refreshNow().then(() => {
       // Polling coalesces concurrent requests. If this waited on a previous
       // identity's request, read the new scope once that settles.
-      if (currentScope.current === scope && loadedScope.current !== scope) void refreshNow();
+      if (active && inboxAllowed.current && currentScope.current === scope && loadedScope.current !== scope) {
+        void refreshNow();
+      }
     });
     return () => {
+      active = false;
       requestId.current++;
     };
-  }, [enableInbox, scope, refreshNow]);
+  }, [enableInbox, canReadInbox, scope, refreshNow]);
 
   useEffect(() => {
     const url = getHocuspocusUrl();
     setIsConnected(false);
+    setStream(undefined);
+    setInbox({ scope: '', ...EMPTY });
+    loadedScope.current = null;
     // A ring belongs to one identity's socket; never let it outlive that socket.
     setIncomingCall(null);
-    if (!url || !tenant || !userId) return undefined;
+    if (!url || !tenant || !userId || !sessionId) return undefined;
 
-    // The socket is shared by every hook instance for this identity (bell and incoming-call surface).
-    return subscribeNotificationSignals({ url, tenant, userId }, {
+    // The socket is shared by every hook instance for this authenticated session (bell and incoming-call surface).
+    const subscription = subscribeNotificationSignals({ url, tenant, userId, sessionId }, {
+      onStatusChange: (status) => {
+        if (status === 'unauthorized') {
+          inboxAllowed.current = false;
+          requestId.current++;
+          loadedScope.current = null;
+          setIncomingCall(null);
+          setInbox({ scope: '', ...EMPTY });
+          setIsLoading(false);
+          setStream({ scope: socketScope, status: 'unauthorized' });
+          return;
+        }
+        inboxAllowed.current = true;
+        setStream({ scope: socketScope, status: 'available' });
+      },
       onConnectionChange: (connected) => {
         setIsConnected(connected);
         if (connected) void refreshNow();
-      },
-      onAttemptFailed: () => {
-        void refreshNow();
       },
       onSignal: (signal) => {
         if (signal.type === 'notifications.changed') {
@@ -210,7 +233,21 @@ export function useInternalNotifications(
         }
       },
     });
-  }, [tenant, userId, refreshNow]);
+    retryDeniedRef.current = subscription.retryIfDenied;
+    return () => {
+      retryDeniedRef.current = undefined;
+      subscription.unsubscribe();
+    };
+  }, [tenant, userId, sessionId, socketScope, refreshNow]);
+
+  useEffect(() => {
+    retryDeniedRef.current?.();
+  }, [session?.expires]);
+
+  const refresh = useCallback(() => {
+    if (!inboxAllowed.current) return retryDeniedRef.current?.() ?? Promise.resolve();
+    return refreshNow();
+  }, [refreshNow]);
 
   const markAsRead = useCallback(
     async (notificationId: string) => {
@@ -235,18 +272,18 @@ export function useInternalNotifications(
 
   const dismissIncomingCall = useCallback(() => setIncomingCall(null), []);
 
-  const visible = inbox.scope === scope ? inbox : EMPTY;
+  const visible = canReadInbox && inbox.scope === scope ? inbox : EMPTY;
   return {
     notifications: visible.notifications,
     unreadCount: visible.unreadCount,
     highUnreadCount: visible.highUnreadCount,
-    isConnected,
-    isLoading,
-    error,
+    isConnected: canReadInbox && isConnected,
+    isLoading: Boolean(sessionId && enableInbox && (streamStatus === undefined || (canReadInbox && isLoading))),
+    error: streamStatus === 'unauthorized' ? 'Failed to load notifications' : canReadInbox ? error : null,
     markAsRead,
     markAllAsRead,
-    refresh: refreshNow,
-    incomingCall,
+    refresh,
+    incomingCall: canReadInbox ? incomingCall : null,
     dismissIncomingCall,
   };
 }

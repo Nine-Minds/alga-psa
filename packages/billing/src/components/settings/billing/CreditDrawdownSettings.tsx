@@ -6,9 +6,10 @@ import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import toast from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { getDefaultBillingSettings, updateDefaultBillingSettings } from "../../../actions/billingSettingsActions";
+import { updateDefaultBillingSettings } from "../../../actions/billingSettingsActions";
 import type { BillingSettings } from "../../../actions/billingSettingsActions";
 import { getServiceTypesForSelection } from "../../../actions/serviceActions";
+import { useDefaultBillingSettings } from "./DefaultBillingSettingsProvider";
 
 interface ServiceTypeOption {
   id: string;
@@ -18,6 +19,8 @@ interface ServiceTypeOption {
 
 const CreditDrawdownSettings = (): React.JSX.Element => {
   const { t } = useTranslation('msp/billing-settings');
+  // One read for the whole General tab; on its own, this card still loads for itself.
+  const { load: loadBillingSettings, applySaved } = useDefaultBillingSettings();
   const [settings, setSettings] = React.useState<BillingSettings>({
     zeroDollarInvoiceHandling: 'normal',
     suppressZeroDollarInvoices: false,
@@ -27,25 +30,42 @@ const CreditDrawdownSettings = (): React.JSX.Element => {
     creditEligibleServiceTypeIds: null,
   });
   const [serviceTypes, setServiceTypes] = React.useState<ServiceTypeOption[]>([]);
+  // Some i18n setups hand back a fresh `t` on every render, and this load used
+  // to list it as a dependency: the card re-read the settings *and* the service
+  // types after each render — three of each on open. The ref keeps the latest
+  // translator for the error message; the effect depends only on the load.
+  const tRef = React.useRef(t);
+  tRef.current = t;
 
+  // The settings: shared with the rest of the tab, and re-read when a sibling
+  // card saves so this one never shows the value that was replaced.
   React.useEffect(() => {
     const loadSettings = async () => {
       try {
-        const [currentSettings, serviceTypeResult] = await Promise.all([
-          getDefaultBillingSettings(),
-          getServiceTypesForSelection(),
-        ]);
-        setSettings(currentSettings);
-        if (Array.isArray(serviceTypeResult)) {
-          setServiceTypes(serviceTypeResult);
-        }
+        setSettings(await loadBillingSettings());
       } catch (error) {
-        handleError(error, t('general.creditDrawdown.errors.load', { defaultValue: 'Failed to load settings' }));
+        handleError(error, tRef.current('general.creditDrawdown.errors.load', { defaultValue: 'Failed to load settings' }));
       }
     };
 
     loadSettings();
-  }, [t]);
+  }, [loadBillingSettings]);
+
+  // The service-type options: this card's own, loaded once.
+  React.useEffect(() => {
+    const loadServiceTypes = async () => {
+      try {
+        const serviceTypeResult = await getServiceTypesForSelection();
+        if (Array.isArray(serviceTypeResult)) {
+          setServiceTypes(serviceTypeResult);
+        }
+      } catch (error) {
+        handleError(error, tRef.current('general.creditDrawdown.errors.load', { defaultValue: 'Failed to load settings' }));
+      }
+    };
+
+    loadServiceTypes();
+  }, []);
 
   const persist = async (data: Partial<BillingSettings>) => {
     const result = await updateDefaultBillingSettings(data);
@@ -54,6 +74,7 @@ const CreditDrawdownSettings = (): React.JSX.Element => {
       return false;
     }
     if (result.success) {
+      applySaved(data);
       toast.success(t('general.creditDrawdown.toast.updated', {
         defaultValue: 'Credit draw-down settings have been updated.'
       }));

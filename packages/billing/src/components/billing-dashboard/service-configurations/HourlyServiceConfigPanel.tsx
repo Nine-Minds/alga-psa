@@ -10,6 +10,8 @@ import { IContractLineServiceHourlyConfig, IUserTypeRate } from '@alga-psa/types
 import { Trash2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
+import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
+import { wholeMinutes } from '../../../lib/billing/compute/hourlyTerms';
 
 interface HourlyServiceConfigPanelProps {
   configuration: Partial<IContractLineServiceHourlyConfig>;
@@ -30,8 +32,14 @@ export function HourlyServiceConfigPanel({
 }: HourlyServiceConfigPanelProps) {
   const { t } = useTranslation('msp/service-catalog');
   const { money } = useCurrencyFormat();
-  const [minimumBillableTime, setMinimumBillableTime] = useState(configuration.minimum_billable_time || 15);
-  const [roundUpToNearest, setRoundUpToNearest] = useState(configuration.round_up_to_nearest || 15);
+  // A stored 0 is a real value ("no minimum" / "no rounding") and must survive
+  // the round trip; only an unset configuration starts on the shared default.
+  const [minimumBillableTime, setMinimumBillableTime] = useState(
+    configuration.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+  );
+  const [roundUpToNearest, setRoundUpToNearest] = useState(
+    configuration.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
+  );
   const [newUserType, setNewUserType] = useState('');
   const [newUserTypeRate, setNewUserTypeRate] = useState<number | undefined>(undefined);
   const [validationErrors, setValidationErrors] = useState<{
@@ -45,8 +53,8 @@ export function HourlyServiceConfigPanel({
 
   // Update local state when props change
   useEffect(() => {
-    setMinimumBillableTime(configuration.minimum_billable_time || 15);
-    setRoundUpToNearest(configuration.round_up_to_nearest || 15);
+    setMinimumBillableTime(configuration.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES);
+    setRoundUpToNearest(configuration.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES);
   }, [configuration]);
 
   // Validate inputs when they change
@@ -87,13 +95,13 @@ export function HourlyServiceConfigPanel({
   ]);
 
   const handleMinimumBillableTimeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = Number(e.target.value);
+    const value = wholeMinutes(e.target.value);
     setMinimumBillableTime(value);
     onConfigurationChange({ minimum_billable_time: value });
   };
 
   const handleRoundUpToNearestChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = Number(e.target.value);
+    const value = wholeMinutes(e.target.value);
     setRoundUpToNearest(value);
     onConfigurationChange({ round_up_to_nearest: value });
   };

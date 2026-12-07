@@ -48,7 +48,7 @@ describe('resolveSearchPrincipal', () => {
       mode: 'by_resource',
       clientIdsByResource: { ticket: ['client-a'], client: ['client-a', 'client-b'] },
       boardIds: ['board-1'],
-    });
+    }, expect.anything());
     expect(principal.clientAccess.mode).toBe('by_resource');
   });
 
@@ -57,13 +57,13 @@ describe('resolveSearchPrincipal', () => {
 
     await resolveSearchPrincipal(knex, 'tenant-1', internalUser);
 
-    expect(mocks.resolveSearchAclPrincipal).toHaveBeenCalledWith(knex, internalUser, { mode: 'all' });
+    expect(mocks.resolveSearchAclPrincipal).toHaveBeenCalledWith(knex, internalUser, { mode: 'all' }, expect.anything());
   });
 
   it('scopes a client-portal user to their own client without loading rules', async () => {
     await resolveSearchPrincipal(knex, 'tenant-1', clientUser);
 
     expect(mocks.resolveReadableScope).not.toHaveBeenCalled();
-    expect(mocks.resolveSearchAclPrincipal).toHaveBeenCalledWith(knex, clientUser, { mode: 'scoped', clientIds: ['client-1'] });
+    expect(mocks.resolveSearchAclPrincipal).toHaveBeenCalledWith(knex, clientUser, { mode: 'scoped', clientIds: ['client-1'] }, expect.anything());
   });
 });

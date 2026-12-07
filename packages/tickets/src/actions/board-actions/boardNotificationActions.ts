@@ -445,10 +445,8 @@ export const saveBoardNotificationSettings = withAuth(
             .map(([ruleId, before]) => ({ rule_id: ruleId, ...diffAddresses(before, []) })),
         ].filter((change) => change.added.length > 0 || change.removed.length > 0);
         if (auditedRules.length > 0) {
-          // auditLog silently skips when app.current_tenant is unset, and nothing on this path sets
-          // it. Set it transaction-locally so the row is written, and so audit_logs RLS accepts it.
-          await trx.raw('select set_config(?, ?, true)', ['app.current_tenant', tenant]);
           await auditLog(trx, {
+            tenant: tenant,
             userId: user.user_id,
             operation: AUDIT_OPERATION_EMAIL_RECIPIENTS,
             tableName: 'board_notification_rule_recipients',

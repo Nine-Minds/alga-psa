@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, HelpCircle, ChevronDown, ArrowLeft, AlertTriangle, CheckCircle2, Settings2, Users, ListChecks, Mail, Zap, Clock, Search, Inbox, Star, LayoutGrid, EyeOff, Bell, Trash2 } from "lucide-react";
+import { Plus, MoreVertical, HelpCircle, ChevronDown, ArrowLeft, AlertTriangle, CheckCircle2, Settings2, Users, ListChecks, Mail, Zap, Clock, Inbox, Star, LayoutGrid, EyeOff, Bell, Trash2 } from "lucide-react";
 import { IBoard, ITeam, CategoryType, PriorityType, IPriority, IUser, DeletionValidationResult, DeletionDependency, isSenderActionFailure, type SenderActionFailure } from '@alga-psa/types';
 import {
   getAllBoards,
@@ -13,6 +13,8 @@ import {
   updateBoard,
   deleteBoard,
   clearBoardDefaultView,
+  getBoardTypeSwitchSummary,
+  switchBoardType,
 } from '@alga-psa/tickets/actions/board-actions/boardActions';
 import BoardHeader from '../BoardHeader';
 import { TICKET_COLUMNS, resolveTicketColumnVisibility, type TicketListColumnKey } from '@alga-psa/tickets/lib';
@@ -33,6 +35,7 @@ import {
   saveBoardNotificationSettings,
 } from '../../actions/board-actions/boardNotificationActions';
 import type { BoardListStats } from '../../actions/board-actions/boardActions';
+import type { BoardTypeSwitchSummary } from '../../services/boardLifecycle';
 import { CLOSE_RULE_REQUIRED_FIELDS, CLOSE_RULE_REQUIRED_FIELD_LABELS } from '@alga-psa/tickets/lib';
 import { getAvailableReferenceData, importReferenceData, checkImportConflicts, ImportConflict } from '@alga-psa/reference-data/actions/referenceDataActions';
 import { getAllPriorities } from '@alga-psa/reference-data/actions/priorityActions';
@@ -59,6 +62,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Label } from '@alga-psa/ui/components/Label';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -77,6 +81,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { DEFAULT_BOARD_STOPWATCH_ENABLED, resolveBoardStopwatchEnabled } from '../../lib/boardLiveTicketTimer';
+import { filterPrioritiesForBoard, priorityFitsBoardKind } from '../../lib/boardDefaultPriority';
 
 type TicketStatusSeedMode = 'copy_existing' | 'create_inline';
 
@@ -589,6 +594,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       code: string;
       message: string;
       counts?: Record<string, number>;
+      descriptions?: Record<string, string>;
     };
   }>({
     isOpen: false,
@@ -616,7 +622,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         ? Object.entries(deleteDialog.blockingError.counts).map(([key, count]) => ({
             type: key,
             count,
-            label: countLabel(key, count)
+            label: countLabel(key, count),
+            description: deleteDialog.blockingError?.descriptions?.[key]
           }))
         : [];
 
@@ -726,6 +733,15 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
 
   // State for ITIL Info Modal
   const [showItilInfoModal, setShowItilInfoModal] = useState(false);
+  // F119: changing an existing board's kind is its own action, with a summary of what will no
+  // longer fit. Nothing on the board is rewritten by it (D3/D6), so the summary is a warning list.
+  const [boardTypeSwitch, setBoardTypeSwitch] = useState<{
+    kind: 'custom' | 'itil';
+    summary: BoardTypeSwitchSummary | null;
+    loading: boolean;
+    error: string | null;
+    switching: boolean;
+  } | null>(null);
   const [selectedImportBoards, setSelectedImportBoards] = useState<string[]>([]);
   const [importBoardItilSettings, setImportBoardItilSettings] = useState<Record<string, boolean>>({});
   const [importConflicts, setImportConflicts] = useState<ImportConflict[]>([]);
@@ -784,11 +800,22 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     }
 
     const effectivePriorityType: PriorityType = formData.is_itil_compliant ? 'itil' : 'custom';
-    const isItil = !!match.is_from_itil_standard;
-    if ((effectivePriorityType === 'itil' && !isItil) || (effectivePriorityType !== 'itil' && isItil)) {
+    if (!priorityFitsBoardKind(match, effectivePriorityType)) {
       setFormData(prev => ({ ...prev, default_priority_id: '' }));
     }
   }, [editingBoard, formData.default_priority_id, formData.is_itil_compliant, priorities]);
+
+  /**
+   * The board's stored default priority is of the other family (or gone): such boards exist, and
+   * the picker filters to the family, so without this the field looks empty for no reason. Only
+   * for an existing board and only while the admin has not picked another value.
+   */
+  const storedDefaultPriorityMismatch = useMemo(() => {
+    const stored = editingBoard?.default_priority_id;
+    if (!stored || formData.default_priority_id !== stored) return false;
+    const match = priorities.find((priority) => priority.priority_id === stored);
+    return !match || !priorityFitsBoardKind(match, formData.priority_type);
+  }, [editingBoard, formData.default_priority_id, formData.priority_type, priorities]);
 
   const fetchBoards = async () => {
     try {
@@ -1051,10 +1078,19 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
 
   const handleDeleteBoard = async (force = false, cleanupItil = false) => {
     try {
-      const result = await deleteBoard(deleteDialog.boardId, force, cleanupItil);
+      const result = await deleteBoard(deleteDialog.boardId, force, cleanupItil, Boolean(deleteDialog.confirmCleanupItil));
 
       if (result.success) {
-        toast.success(result.message || t('ticketing.boards.messages.success.deleted'));
+        const messages = [result.messageKey
+          ? t(result.messageKey, result.messageParams)
+          : result.message || t('ticketing.boards.messages.success.deleted')];
+        if (result.itilCleanup?.prioritiesDeleted) {
+          messages.push(t('ticketing.boards.messages.success.itilPrioritiesDeleted', { count: result.itilCleanup.prioritiesDeleted }));
+        }
+        if (result.itilCleanup?.prioritiesRetained) {
+          messages.push(t('ticketing.boards.messages.success.itilPrioritiesRetained'));
+        }
+        toast.success(messages.join(' '));
         setDeleteDialog({ isOpen: false, boardId: '', boardName: '' });
         await fetchBoards();
         return;
@@ -1098,7 +1134,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
               message: BOARD_DELETE_BLOCKING_MESSAGE_KEYS[result.code]
                 ? t(BOARD_DELETE_BLOCKING_MESSAGE_KEYS[result.code])
                 : (result.message || 'Cannot delete board'),
-              counts: result.counts
+              counts: result.counts,
+              descriptions: result.descriptions
             }
           });
           break;
@@ -1186,9 +1223,11 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         return;
       }
 
-      // For new boards, set category_type and priority_type based on ITIL compliance
-      const categoryType = editingBoard ? formData.category_type : (formData.is_itil_compliant ? 'itil' : 'custom');
-      const priorityType = editingBoard ? formData.priority_type : (formData.is_itil_compliant ? 'itil' : 'custom');
+      // For new boards, set category_type and priority_type based on ITIL compliance. An existing
+      // board's kinds are changed only by the type switch (F119), so an ordinary save does not
+      // carry them: an editor opened before another admin switched the type cannot switch it back.
+      const categoryType = formData.is_itil_compliant ? 'itil' : 'custom';
+      const priorityType = formData.is_itil_compliant ? 'itil' : 'custom';
       const isCreatingBoard = !editingBoard;
       const shouldPersistManagedStatuses = isCreatingBoard && shouldManageTicketStatuses;
       const normalizedTicketStatuses = normalizeManagedTicketStatuses(formData.ticket_statuses);
@@ -1255,8 +1294,6 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           display_order: formData.display_order,
           is_inactive: formData.is_inactive,
           is_default: formData.is_default,
-          category_type: categoryType,
-          priority_type: priorityType,
           default_assigned_to: formData.default_assigned_to || null,
           default_assigned_team_id: formData.default_assigned_team_id || null,
           default_priority_id: formData.default_priority_id || null,
@@ -1537,6 +1574,44 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     } catch (error) {
       handleError(error, t('ticketing.boards.messages.error.importFailed'));
     }
+  };
+
+  const openBoardTypeSwitch = async (board: IBoard) => {
+    const kind: 'custom' | 'itil' =
+      board.category_type === 'itil' && board.priority_type === 'itil' ? 'custom' : 'itil';
+    setBoardTypeSwitch({ kind, summary: null, loading: true, error: null, switching: false });
+    const result = await getBoardTypeSwitchSummary(board.board_id as string, kind);
+    if (isActionMessageError(result) || isActionPermissionError(result)) {
+      setBoardTypeSwitch({ kind, summary: null, loading: false, error: getErrorMessage(result), switching: false });
+      return;
+    }
+    setBoardTypeSwitch({ kind, summary: result as BoardTypeSwitchSummary, loading: false, error: null, switching: false });
+  };
+
+  const confirmBoardTypeSwitch = async () => {
+    if (!boardTypeSwitch?.summary) return;
+    setBoardTypeSwitch({ ...boardTypeSwitch, switching: true });
+    const result = await switchBoardType(boardTypeSwitch.summary.boardId, boardTypeSwitch.kind);
+    if (isActionMessageError(result) || isActionPermissionError(result)) {
+      setBoardTypeSwitch({ ...boardTypeSwitch, switching: false, error: getErrorMessage(result) });
+      return;
+    }
+    setBoardTypeSwitch(null);
+    const updated = result as IBoard;
+    setFormData((previous) => ({
+      ...previous,
+      category_type: updated.category_type as PriorityType,
+      priority_type: updated.priority_type as PriorityType,
+      default_priority_id: updated.default_priority_id ?? '',
+      is_itil_compliant: updated.category_type === 'itil' && updated.priority_type === 'itil',
+    }));
+    setEditingBoard(updated);
+    await fetchBoards();
+    // The switch is already stored, so the editor must hold the board as it now is: drop the
+    // on-open baseline and take it again from the switched board, the way saving does. Otherwise
+    // the kind and the default priority the switch wrote read as unsaved edits.
+    setFormSnapshot(null);
+    await reloadBoardEditorData(updated);
   };
 
   const closeEditor = () => {
@@ -1851,13 +1926,13 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         {/* Toolbar: search + active/inactive counts */}
         <div className="mb-3 flex items-center gap-3">
           <div className="relative max-w-sm flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <Input
+            <SearchInput
               id="boards-search"
               value={listSearch}
               onChange={(e) => { setListSearch(e.target.value); setBoardsPage(1); }}
+              onClear={() => { setListSearch(''); setBoardsPage(1); }}
               placeholder={t('ticketing.boards.searchPlaceholder', 'Search boards…')}
-              className="pl-9"
+              className="w-full h-9 text-sm"
             />
           </div>
           <ListPill tone="indigo">{boards.filter((b) => !b.is_inactive).length} {t('ticketing.boards.statusLabels.active')}</ListPill>
@@ -1894,6 +1969,54 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         validationResult={deleteValidation}
         isValidating={false}
         isDeleting={false}
+      />
+
+      <ConfirmationDialog
+        id="board-change-type-dialog"
+        isOpen={!!boardTypeSwitch}
+        onClose={() => setBoardTypeSwitch(null)}
+        onConfirm={confirmBoardTypeSwitch}
+        isConfirming={boardTypeSwitch?.switching === true}
+        title={t('ticketing.boards.dialog.changeBoardTypeTitle')}
+        confirmLabel={t('ticketing.boards.dialog.changeBoardTypeConfirm')}
+        message={
+          boardTypeSwitch?.loading
+            ? t('ticketing.boards.dialog.changeBoardTypeLoading')
+            : boardTypeSwitch?.error
+              ? boardTypeSwitch.error
+              : boardTypeSwitch?.summary
+                ? (
+                  <div className="space-y-2" id="board-change-type-summary">
+                    <p>
+                      {t(
+                        boardTypeSwitch.kind === 'itil'
+                          ? 'ticketing.boards.dialog.changeBoardTypeToItil'
+                          : 'ticketing.boards.dialog.changeBoardTypeToCustom',
+                        { board: boardTypeSwitch.summary.boardName }
+                      )}
+                    </p>
+                    <p>{t('ticketing.boards.dialog.changeBoardTypeKeeps')}</p>
+                    <ul className="list-disc pl-5">
+                      <li>{t('ticketing.boards.dialog.changeBoardTypeTickets', { count: boardTypeSwitch.summary.openTickets })}</li>
+                      <li>{t('ticketing.boards.dialog.changeBoardTypeInboundDefaults', { count: boardTypeSwitch.summary.inboundDefaults })}</li>
+                      <li>{t('ticketing.boards.dialog.changeBoardTypeTemplates', { count: boardTypeSwitch.summary.templates })}</li>
+                      <li>{t('ticketing.boards.dialog.changeBoardTypeSchedules', { count: boardTypeSwitch.summary.schedules })}</li>
+                    </ul>
+                    <p id="board-change-type-sla">
+                      {boardTypeSwitch.summary.sla.state === 'none'
+                        ? t('ticketing.boards.dialog.changeBoardTypeSlaNone')
+                        : boardTypeSwitch.summary.sla.state === 'no-targets'
+                          ? t('ticketing.boards.dialog.changeBoardTypeSlaNoTargets', {
+                              policy: boardTypeSwitch.summary.sla.policyName ?? '',
+                            })
+                          : t('ticketing.boards.dialog.changeBoardTypeSlaOk', {
+                              policy: boardTypeSwitch.summary.sla.policyName ?? '',
+                            })}
+                    </p>
+                  </div>
+                )
+                : ''
+        }
       />
 
       <ConfirmationDialog
@@ -2067,7 +2190,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             saveDisabled={saveDisabled}
           >
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-4 rounded-md border border-gray-200 bg-gray-50/60 p-3">
+            <div className="flex items-center justify-between gap-4 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-3">
               <div>
                 <Label htmlFor="is_pinned">
                   {t('ticketing.boards.appearance.pinLabel', 'Pin to the tickets screen')}
@@ -2090,7 +2213,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
               <>
                 <div>
                   <Label>{t('ticketing.boards.appearance.preview', 'Preview')}</Label>
-                  <div className="mt-1 overflow-hidden rounded-md border border-gray-200 bg-white">
+                  <div className="mt-1 overflow-hidden rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]">
                     {/* Reuses BoardHeader at reduced scale rather than
                         re-implementing the layout, so the preview cannot drift
                         from the real header. The rows are placeholder bars, not
@@ -2117,16 +2240,16 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                     <div className="space-y-1.5 px-3 py-2">
                       {[0, 1, 2].map((row) => (
                         <div key={row} className="flex items-center gap-2">
-                          <div className="h-2 flex-1 rounded bg-gray-100" />
-                          <div className="h-2 w-12 rounded bg-gray-100" />
-                          <div className="h-2 w-12 rounded bg-gray-100" />
+                          <div className="h-2 flex-1 rounded bg-[rgb(var(--color-border-100))]" />
+                          <div className="h-2 w-12 rounded bg-[rgb(var(--color-border-100))]" />
+                          <div className="h-2 w-12 rounded bg-[rgb(var(--color-border-100))]" />
                         </div>
                       ))}
                     </div>
                   </div>
                 </div>
 
-                <div className="rounded-md border border-gray-200 p-3">
+                <div className="rounded-md border border-[rgb(var(--color-border-200))] p-3">
                   <Label>{t('ticketing.boards.appearance.savedView', 'Saved view')}</Label>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {describeBoardSavedView(
@@ -2865,11 +2988,10 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                     ? formData.priority_type
                     : (formData.is_itil_compliant ? 'itil' : 'custom');
 
-                  const allowed = priorities.filter(p => {
-                    if (p.item_type !== 'ticket') return false;
-                    const isItil = !!p.is_from_itil_standard;
-                    return effectivePriorityType === 'itil' ? isItil : !isItil;
-                  });
+                  const allowed = filterPrioritiesForBoard(
+                    priorities.filter(p => p.item_type === 'ticket'),
+                    effectivePriorityType
+                  );
 
                   return [
                     { value: '', label: t('ticketing.boards.fields.defaultPriority.none') },
@@ -2885,6 +3007,14 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
               <p className="text-xs text-muted-foreground mt-1">
                 {t('ticketing.boards.fields.defaultPriority.help')}
               </p>
+              {/* A board whose stored default is of the other family still saves every other edit
+                  (R5/D3), so the admin is told why the picker looks empty and can choose one that
+                  fits — the way a stored inbound default that no longer fits its board is badged. */}
+              {storedDefaultPriorityMismatch && (
+                <p id="board-default-priority-mismatch-warning" className="text-xs text-warning mt-1">
+                  {t('ticketing.boards.fields.defaultPriority.mismatch')}
+                </p>
+              )}
             </div>
 
             {!editingBoard && (
@@ -3133,6 +3263,56 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                     checked={formData.is_itil_compliant}
                     onCheckedChange={(checked) => setFormData({ ...formData, is_itil_compliant: checked })}
                   />
+                </div>
+              )}
+
+              {/* An existing board's kind is changed through its own action, not by editing a
+                  field: the switch has consequences the admin is shown first (F119). A legacy
+                  board whose two kinds differ shows both, read-only. */}
+              {editingBoard && (
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <Label>{t('ticketing.boards.fields.boardType.label')}</Label>
+                      <button
+                        id="board-type-help-button"
+                        type="button"
+                        onClick={() => setShowItilInfoModal(true)}
+                        className="text-muted-foreground hover:text-foreground transition-colors"
+                        title={t('ticketing.boards.itilInfo.tooltip')}
+                      >
+                        <HelpCircle className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <p id="board-type-current" className="text-xs text-muted-foreground mt-1">
+                      {formData.category_type === formData.priority_type
+                        ? t(
+                            formData.priority_type === 'itil'
+                              ? 'ticketing.boards.fields.boardType.itil'
+                              : 'ticketing.boards.fields.boardType.custom'
+                          )
+                        : t('ticketing.boards.fields.boardType.mixed', {
+                            categories: t(
+                              formData.category_type === 'itil'
+                                ? 'ticketing.boards.fields.boardType.itil'
+                                : 'ticketing.boards.fields.boardType.custom'
+                            ),
+                            priorities: t(
+                              formData.priority_type === 'itil'
+                                ? 'ticketing.boards.fields.boardType.itil'
+                                : 'ticketing.boards.fields.boardType.custom'
+                            ),
+                          })}
+                    </p>
+                  </div>
+                  <Button
+                    id="board-change-type-button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void openBoardTypeSwitch(editingBoard)}
+                  >
+                    {t('ticketing.boards.actions.changeBoardType')}
+                  </Button>
                 </div>
               )}
             </div>

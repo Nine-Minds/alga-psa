@@ -1,3 +1,7 @@
+import {
+  readNotificationGate,
+  type NotificationGate,
+} from '@alga-psa/notifications/lib/ticketEmailNotificationGate';
 import { readAssignedTeamId } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { getEventBus } from '../index';
 import {
@@ -191,7 +195,7 @@ function shouldSendTicketClosedWatcherEmail(
 }
 
 function resolveAccumulatedTicketNotificationSuppression(
-  accumulatedEvents: AccumulatedTicketEvent[]
+  accumulatedEvents: AccumulatedTicketEvent[],
 ): TicketNotificationSuppression {
   // Suppress the accumulated send only when every event in the batch asked
   // for it — one silent update must not swallow a later loud update that
@@ -200,13 +204,49 @@ function resolveAccumulatedTicketNotificationSuppression(
     suppressContactNotifications:
       accumulatedEvents.length > 0 &&
       accumulatedEvents.every(
-        (accumulatedEvent) => accumulatedEvent.payload?.suppressContactNotifications === true
+        (accumulatedEvent) => isContactSuppressedEvent(accumulatedEvent.payload)
       ),
     suppressInternalNotifications:
       accumulatedEvents.length > 0 &&
       accumulatedEvents.every(
         (accumulatedEvent) => accumulatedEvent.payload?.suppressInternalNotifications === true
       ),
+  };
+}
+
+/**
+ * Splits a batch of accumulated TICKET_UPDATED events into the full change
+ * list (internal recipients see every change in the batch, unchanged) and the
+ * contact-facing subset — only the changes from events that did not ask to
+ * suppress the customer's copy.
+ *
+ * This is what keeps a status change paired 1:1 with a customer-visible
+ * comment (forced suppressContactNotifications on that one event) from
+ * leaking into the customer's "Ticket Updated" email, or into a line of one,
+ * while an unrelated loud change in the same accumulation window still
+ * reaches the customer — listing only the loud changes. The blanket
+ * every()-based {@link resolveAccumulatedTicketNotificationSuppression} rule
+ * cannot make this distinction: it is all-or-nothing for the whole batch.
+ */
+function splitAccumulatedChangesForContact(
+  accumulatedEvents: AccumulatedTicketEvent[],
+): { allChanges: AccumulatedChange[]; contactFacingChanges: AccumulatedChange[] } {
+  const withContactFlag = accumulatedEvents
+    .map((accumulatedEvent) => ({
+      timestamp: accumulatedEvent.timestamp,
+      userId: accumulatedEvent.userId,
+      changes: (
+        (accumulatedEvent.payload as {
+          changes?: Record<string, { old?: unknown; new?: unknown }>;
+        }).changes ?? {}
+      ),
+      suppressContactNotifications: isContactSuppressedEvent(accumulatedEvent.payload),
+    }))
+    .filter((changeSet) => Object.keys(changeSet.changes).length > 0);
+
+  return {
+    allChanges: withContactFlag,
+    contactFacingChanges: withContactFlag.filter((changeSet) => !changeSet.suppressContactNotifications),
   };
 }
 
@@ -456,13 +496,6 @@ async function getCachedTicketForEmail(
  * (tenant, subtypeName) and reused across every recipient of a single event,
  * so a team-wide fan-out doesn't repeat four small lookups per recipient.
  */
-type NotificationGate =
-  | { kind: 'allowed'; subtype: { id: number; category_id: number } }
-  | { kind: 'globally-disabled' }
-  | { kind: 'subtype-missing' }
-  | { kind: 'subtype-disabled' }
-  | { kind: 'category-disabled'; categoryId: number };
-
 const NOTIFICATION_GATE_CACHE_TTL_MS = 30_000;
 const notificationGateCache = new Map<
   string,
@@ -481,39 +514,7 @@ async function resolveNotificationGate(
     return cached.value;
   }
 
-  const scopedDb = tenantDb(knex, tenantId);
-  const settings = await scopedDb.table('notification_settings').first();
-
-  let gate: NotificationGate;
-
-  if (settings && !settings.is_enabled) {
-    gate = { kind: 'globally-disabled' };
-  } else {
-    const subtype = await scopedDb.table('notification_subtypes')
-      .where({ name: subtypeName })
-      .first();
-
-    if (!subtype) {
-      gate = { kind: 'subtype-missing' };
-    } else {
-      const [subtypeSetting, categorySetting] = await Promise.all([
-        scopedDb.table('tenant_notification_subtype_settings')
-          .where({ subtype_id: subtype.id })
-          .first(),
-        scopedDb.table('tenant_notification_category_settings')
-          .where({ category_id: subtype.category_id })
-          .first(),
-      ]);
-
-      if (subtypeSetting && !subtypeSetting.is_enabled) {
-        gate = { kind: 'subtype-disabled' };
-      } else if (categorySetting && !categorySetting.is_enabled) {
-        gate = { kind: 'category-disabled', categoryId: subtype.category_id };
-      } else {
-        gate = { kind: 'allowed', subtype: { id: subtype.id, category_id: subtype.category_id } };
-      }
-    }
-  }
+  const gate = await readNotificationGate(knex, tenantId, subtypeName);
 
   notificationGateCache.set(key, { value: gate, expiresAt: now + NOTIFICATION_GATE_CACHE_TTL_MS });
   if (notificationGateCache.size > 256) {
@@ -522,6 +523,11 @@ async function resolveNotificationGate(
     }
   }
   return gate;
+}
+
+/** Preserve the event's contact policy, even if comment-email settings change. */
+function isContactSuppressedEvent(payload: Record<string, unknown> | undefined): boolean {
+  return payload?.suppressContactNotifications === true;
 }
 
 function extractErrorText(error: unknown): string {
@@ -1852,7 +1858,6 @@ async function handleTicketUpdated(event: TicketUpdatedEvent): Promise<void> {
 
   const { payload } = event;
   const { tenantId } = payload;
-  const suppression = resolveTicketNotificationSuppression(payload);
   // Resolve userId from domain-specific field (updatedByUserId) or base field (actorUserId),
   // falling back to legacy userId for backward compatibility
   const updaterUserId = (payload as any).updatedByUserId || payload.actorUserId || (payload as any).userId;
@@ -1880,6 +1885,7 @@ async function handleTicketUpdated(event: TicketUpdatedEvent): Promise<void> {
       ticketId: payload.ticketId
     });
     const db = await getConnection(tenantId);
+    const suppression = resolveTicketNotificationSuppression(payload);
 
     console.log('[EmailSubscriber] Fetching ticket details from database:', {
       ticketId: payload.ticketId,
@@ -2329,8 +2335,9 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
       return;
     }
 
-    const suppression = resolveAccumulatedTicketNotificationSuppression(accumulatedEvents);
     const db = await getConnection(tenantId);
+    // Pairing is fixed by the published event, not mutable delivery-time settings.
+    const suppression = resolveAccumulatedTicketNotificationSuppression(accumulatedEvents);
 
     // Get current ticket details (may have changed since accumulation started)
     const ticket = await getCachedTicketForEmail(db, tenantId, ticketId);
@@ -2343,17 +2350,14 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
       return;
     }
 
-    const accumulatedChanges: AccumulatedChange[] = accumulatedEvents
-      .map((accumulatedEvent) => ({
-        timestamp: accumulatedEvent.timestamp,
-        userId: accumulatedEvent.userId,
-        changes: (
-          (accumulatedEvent.payload as {
-            changes?: Record<string, { old?: unknown; new?: unknown }>;
-          }).changes ?? {}
-        ),
-      }))
-      .filter((changeSet) => Object.keys(changeSet.changes).length > 0);
+    // Internal recipients (assignee, additional resources, internal watchers)
+    // keep today's rule below (every()-based) and see every change in the
+    // batch; contact-facing recipients (the primary contact, external
+    // watchers) only ever see the subset `contactFacingChanges` carries. See
+    // splitAccumulatedChangesForContact for why the two differ.
+    const { allChanges: accumulatedChanges, contactFacingChanges } = splitAccumulatedChangesForContact(
+      accumulatedEvents,
+    );
 
     if (accumulatedChanges.length === 0) {
       logger.info('[TicketEmailSubscriber] Skipping accumulated ticket update with no changes', {
@@ -2453,12 +2457,31 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
     // Tenant-level locale (no single recipient); falls back to system default 'en'.
     const emailLocale = await getTenantDefaultLocale(tenantId);
 
-    // Format all accumulated changes
+    // Format all accumulated changes (internal recipients see this full set).
     const changeGroups = await resolveAccumulatedChangeGroups(db, accumulatedChanges, tenantId, emailTimeZone, emailLocale);
     const changeItems = flattenChangeGroups(changeGroups);
     const formattedChanges = renderChangeGroupsHtml(changeGroups);
 
+    // The contact-facing subset — only ever smaller, often empty. When no event
+    // in the batch asked for suppression it *is* the full set (the common case),
+    // so the resolved groups are reused rather than resolved a second time: each
+    // resolution costs a users lookup per change-set plus the change-item lookups.
+    const contactChangeGroups = contactFacingChanges.length === accumulatedChanges.length
+      ? changeGroups
+      : contactFacingChanges.length > 0
+        ? await resolveAccumulatedChangeGroups(db, contactFacingChanges, tenantId, emailTimeZone, emailLocale)
+        : [];
+    const contactChangesAreAllChanges = contactChangeGroups === changeGroups;
+    const contactChangeItems = contactChangesAreAllChanges ? changeItems : flattenChangeGroups(contactChangeGroups);
+    const contactFormattedChanges = contactChangesAreAllChanges ? formattedChanges : renderChangeGroupsHtml(contactChangeGroups);
+
     const updatedByDisplay = await resolveUpdatedByDisplay(db, tenantId, accumulatedChanges);
+    // "Updated by" has to name the same people the copy's change list does: an agent
+    // whose only change in the batch was suppressed for the contact (a status that rode
+    // with a customer reply) is not in the contact's list and must not be in its byline.
+    const contactUpdatedByDisplay = contactChangesAreAllChanges
+      ? updatedByDisplay
+      : await resolveUpdatedByDisplay(db, tenantId, contactFacingChanges);
 
     const { internalUrl, portalUrl } = await resolveTicketLinks(db, tenantId, ticket.ticket_id, ticket.ticket_number);
 
@@ -2485,15 +2508,29 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
       subcategory: subcategoryName || 'Not specified',
       categoryDetails,
       locationSummary,
-      changes: formattedChanges,
-      changeItems,
       updatedBy: updatedByDisplay,
-      updateCount: accumulatedChanges.length,
     };
 
+    // Internal recipients (assignee, additional resources, internal watchers):
+    // every change in the batch, as before.
     const buildContext = (url: string) => ({
       ticket: {
         ...baseTicketContext,
+        changes: formattedChanges,
+        changeItems,
+        updateCount: accumulatedChanges.length,
+        url,
+      },
+    });
+    // Contact-facing recipients (the primary contact, external watchers): only
+    // the changes from events that did not suppress their copy.
+    const buildContactContext = (url: string) => ({
+      ticket: {
+        ...baseTicketContext,
+        changes: contactFormattedChanges,
+        changeItems: contactChangeItems,
+        updateCount: contactFacingChanges.length,
+        updatedBy: contactUpdatedByDisplay,
         url,
       },
     });
@@ -2527,8 +2564,10 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
 
     // Build subject line indicating multiple updates if applicable
     const subjectSuffix = accumulatedChanges.length > 1 ? ` (${accumulatedChanges.length} updates)` : '';
+    // The contact's copy only ever counts the changes it will actually show.
+    const contactSubjectSuffix = contactFacingChanges.length > 1 ? ` (${contactFacingChanges.length} updates)` : '';
 
-    if (!shouldSendContactFacingTicketEmail(suppression)) {
+    if (!shouldSendContactFacingTicketEmail(suppression) || contactFacingChanges.length === 0) {
       logger.debug('[TicketEmailSubscriber] Skipped accumulated ticket updated contact notification due to suppression', {
         ticketId,
         tenantId,
@@ -2540,9 +2579,9 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
         contactId: primaryContactId,
         to: primaryEmail,
         addressedAs: 'client',
-        subject: `Ticket Updated: ${ticket.title}${subjectSuffix}`,
+        subject: `Ticket Updated: ${ticket.title}${contactSubjectSuffix}`,
         template: 'ticket-updated',
-        context: buildContext(portalUrl),
+        context: buildContactContext(portalUrl),
         replyContext: {
           ticketId: ticket.ticket_id || ticketId,
           threadId: ticket.email_metadata?.threadId
@@ -2599,7 +2638,13 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
       activeWatcherEmails,
       async (watcherEmail) => {
         const isInternalWatcher = internalWatcherEmails.has(normalizeRecipientEmail(watcherEmail));
-        if (!shouldSendTicketWatcherEmail(suppression, isInternalWatcher)) {
+        // An external (contact-like) watcher follows the same per-event
+        // filtering as the primary contact — an internal watcher keeps seeing
+        // every change in the batch.
+        if (
+          !shouldSendTicketWatcherEmail(suppression, isInternalWatcher)
+          || (!isInternalWatcher && contactFacingChanges.length === 0)
+        ) {
           logger.debug('[TicketEmailSubscriber] Skipped accumulated ticket updated watcher email due to suppression', {
             ticketId,
             tenantId,
@@ -2613,9 +2658,9 @@ export async function handleAccumulatedTicketUpdates(notification: PendingNotifi
           ...emailEntityContext,
           to: watcherEmail,
           addressedAs: isInternalWatcher ? 'msp' : 'client',
-          subject: `Ticket Updated: ${ticket.title}${subjectSuffix}`,
+          subject: `Ticket Updated: ${ticket.title}${isInternalWatcher ? subjectSuffix : contactSubjectSuffix}`,
           template: 'ticket-updated',
-          context: buildContext(isInternalWatcher ? internalUrl : portalUrl),
+          context: isInternalWatcher ? buildContext(internalUrl) : buildContactContext(portalUrl),
           replyContext: {
             ticketId: ticket.ticket_id || ticketId,
             threadId: ticket.email_metadata?.threadId
@@ -3345,7 +3390,23 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     // One-off Cc/Bcc are a public-reply feature. Ignore them on an internal
     // note even if the row carries them, so a hand-edited row can never leak
     // an internal note outside the MSP.
-    const oneOffRecipients = isPublicComment ? commentEmailRecipients : null;
+    let oneOffRecipients = isPublicComment ? commentEmailRecipients : null;
+    if (oneOffRecipients && (suppression.suppressContactNotifications || suppression.suppressInternalNotifications)) {
+      // Filter before building either the requester headers or the fallback.
+      // Bare addresses use the same tenant/ticket-scoped classification as watchers.
+      const internalEmails = await resolveInternalWatcherEmails(
+        db, tenantId,
+        [...oneOffRecipients.cc, ...oneOffRecipients.bcc].map((entry) => entry.email),
+        { ticketId: payload.ticketId },
+      );
+      const allowed = (entry: CommentEmailRecipient) => shouldSendTicketCommentNotification(
+        suppression, internalEmails.has(normalizeRecipientEmail(entry.email)) ? 'internal' : 'contact',
+      );
+      oneOffRecipients = {
+        cc: oneOffRecipients.cc.filter(allowed),
+        bcc: oneOffRecipients.bcc.filter(allowed),
+      };
+    }
     // The requester is the `To` of the combined message and the author already
     // knows what they wrote, so neither belongs in Cc/Bcc.
     const {
@@ -3528,8 +3589,8 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     }
 
     // No requester mail went out (no address, suppressed, or the requester is
-    // the author) but the agent still chose explicit recipients. Send them the
-    // comment directly rather than dropping it. A message with several Bcc
+    // the author) but the agent still chose unsuppressed explicit recipients.
+    // Send them the comment directly. A message with several Bcc
     // addresses and an empty To is rejected by some providers, so a Bcc-only
     // list becomes one message per address.
     // A tenant that switched comment notifications off also lands here, and the
@@ -4502,6 +4563,9 @@ async function dispatchTicketEmailHandlers(validatedEvent: any): Promise<void> {
 export const ticketEmailSubscriberTestHarness = {
   resolveTicketNotificationSuppression,
   resolveAccumulatedTicketNotificationSuppression,
+  splitAccumulatedChangesForContact,
+  isContactSuppressedEvent,
+  handleAccumulatedTicketUpdates,
   shouldSendContactFacingTicketEmail,
   shouldSendInternalTicketEmail,
   shouldSendTicketCommentNotification,

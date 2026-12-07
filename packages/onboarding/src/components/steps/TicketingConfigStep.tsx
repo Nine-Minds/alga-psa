@@ -42,6 +42,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { dedupeStandardCategoriesForFilter } from '@shared/lib/tickets/standardCategoryFilterOptions';
 
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -100,6 +101,7 @@ interface PriorityFormData {
 export function TicketingConfigStep({ data, updateData }: StepProps) {
   const { data: session } = useSession();
   const { t } = useTranslation('msp/onboarding');
+  const { t: tTickets } = useTranslation('features/tickets');
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [expandedSections, setExpandedSections] = useState<SectionState>({
     numbering: false,
@@ -210,6 +212,18 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
   // ITIL configuration
   const [showItilInfoModal, setShowItilInfoModal] = useState(false);
   const [importBoardItilSettings, setImportBoardItilSettings] = useState<Record<string, boolean>>({});
+
+  // This table spans boards (D10). Keep the wizard's board-owned rows intact for writes.
+  const currentCategories = useMemo(() => {
+    const uniqueCategories: ITicketCategory[] = [];
+    const seen = new Set<string>();
+    for (const category of data.categories) {
+      if (typeof category !== 'object' || !category?.category_id || seen.has(category.category_id)) continue;
+      seen.add(category.category_id);
+      uniqueCategories.push(category);
+    }
+    return dedupeStandardCategoriesForFilter(uniqueCategories);
+  }, [data.categories]);
 
   const effectiveStatusBoardId = useMemo(() => {
     const preferredBoardId =
@@ -605,8 +619,10 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
     }
     
     setIsImporting(prev => ({ ...prev, categories: true }));
+    setImportResults(({ categories: _previous, ...rest }) => rest);
     try {
       const result = await importReferenceData('categories', selectedCategories, { board_id: importTargetBoard });
+      if (isReturnedActionError(result)) throw result;
       setImportResults(prev => ({ ...prev, categories: { 
         imported: result.imported?.length || 0, 
         skipped: result.skipped?.length || 0 
@@ -641,7 +657,9 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
       setShowImportDialogs(prev => ({ ...prev, categories: false }));
       await loadAvailableCategories();
     } catch (error) {
-      console.error('Error importing categories:', error);
+      handleError(error, t('ticketingConfigStep.categories.errors.import', {
+        defaultValue: 'Failed to import categories. Please try again.'
+      }));
     } finally {
       setIsImporting(prev => ({ ...prev, categories: false }));
     }
@@ -1077,7 +1095,12 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
       setIsCategoryDeleteProcessing(true);
       const result = await deleteReferenceDataItem('categories', categoryToDelete.id);
       if (!result.success) {
-        setCategoryDeleteValidation(result);
+        setCategoryDeleteValidation({
+          ...result,
+          message: result.messageKey
+            ? tTickets(result.messageKey, { defaultValue: result.message, ...result.messageParams })
+            : result.message,
+        });
         return;
       }
 
@@ -2282,10 +2305,15 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     value={importTargetBoard}
                     onValueChange={setImportTargetBoard}
                     options={[
-                      ...importedBoards.map(ch => ({
-                        value: ch.board_id,
-                        label: ch.board_name
-                      }))
+                      // R2: an ITIL board already owns its copy of the standard ITIL set and takes
+                      // no other category, so it is not an import target — the same filter the
+                      // Categories settings dialog applies. The action refuses one anyway.
+                      ...importedBoards
+                        .filter(ch => ch.category_type !== 'itil')
+                        .map(ch => ({
+                          value: ch.board_id,
+                          label: ch.board_name
+                        }))
                     ]}
                     placeholder={t('ticketingConfigStep.categories.import.targetBoard.placeholder', {
                       defaultValue: 'Select a board for imported categories'
@@ -2469,12 +2497,12 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
             )}
 
             {/* Existing Categories */}
-            {data.categories.length > 0 && (
+            {currentCategories.length > 0 && (
               <div>
                 <Label className="mb-2 block">
                   {t('ticketingConfigStep.categories.current.title', {
                     defaultValue: 'Current Categories ({{count}} total)',
-                    count: data.categories.filter(c => typeof c === 'object' && c.category_id).length
+                    count: currentCategories.length
                   })}
                 </Label>
                 <div className="border rounded-lg overflow-hidden">
@@ -2511,23 +2539,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                           console.warn('Found categories without IDs:', invalidCategories);
                         }
                         
-                        // First, filter out any string entries and deduplicate categories
-                        const uniqueCategories: ITicketCategory[] = data.categories
-                          .filter(cat => typeof cat === 'object' && cat !== null && cat.category_id)
-                          .reduce((acc: ITicketCategory[], category) => {
-                            // Check for duplicates by category_id
-                            const existingIndex = acc.findIndex((c: ITicketCategory) => 
-                              c.category_id === category.category_id
-                            );
-                            
-                            if (existingIndex === -1) {
-                              acc.push(category);
-                            }
-                            return acc;
-                          }, [] as ITicketCategory[]);
-                        
                         // Sort categories hierarchically: parents first, then their children
-                        const sortedCategories = [...uniqueCategories].sort((a, b) => {
+                        const sortedCategories = [...currentCategories].sort((a, b) => {
                           // Parent categories first
                           if (!a.parent_category && b.parent_category) return -1;
                           if (a.parent_category && !b.parent_category) return 1;
@@ -3664,7 +3677,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
           />
           <p className="text-xs text-gray-600">
             {t('ticketingConfigStep.supportEmail.help', {
-              defaultValue: 'Saved as your support contact address — shown to clients in the portal and used in appointment emails. To turn inbound email into tickets automatically, connect a mailbox later in Settings > Email.'
+              defaultValue: 'Saved as your support contact address — used in appointment emails, and shown in the client portal’s Need help? panel once you select it under Settings > Client Portal > Branding. To turn inbound email into tickets automatically, connect a mailbox later in Settings > Email.'
             })}
           </p>
         </div>

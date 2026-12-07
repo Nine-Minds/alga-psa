@@ -4,26 +4,10 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { Activity, ActivityType, IPriority } from '@alga-psa/types';
 import { Popover, PopoverTrigger, PopoverContent } from '@alga-psa/ui/components/Popover';
 import { Check, ChevronDown } from 'lucide-react';
-import { getAllPriorities } from '@alga-psa/reference-data/actions';
+import { getAllPriorities, getPrioritiesByBoardType } from '@alga-psa/reference-data/actions/priorityActions';
 import { updateActivityPriorityById } from '@alga-psa/user-activities/actions';
 import { cn } from '@alga-psa/ui/lib/utils';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-
-// Module-level cache for priorities — rarely change and re-fetching on every row is wasteful
-const priorityCache: Map<'ticket' | 'project_task', Promise<IPriority[]>> = new Map();
-
-function loadPriorities(itemType: 'ticket' | 'project_task'): Promise<IPriority[]> {
-  let cached = priorityCache.get(itemType);
-  if (!cached) {
-    cached = getAllPriorities(itemType).catch((err) => {
-      // On error, clear cache so next attempt retries
-      priorityCache.delete(itemType);
-      throw err;
-    });
-    priorityCache.set(itemType, cached);
-  }
-  return cached;
-}
 
 interface InlinePriorityPickerProps {
   activity: Activity;
@@ -44,15 +28,26 @@ export function InlinePriorityPicker({ activity, onPriorityChange }: InlinePrior
         ? 'project_task'
         : null;
 
-  // Load priorities when popover opens for the first time
+  const boardId = activity.type === ActivityType.TICKET
+    ? (activity as { boardId?: string }).boardId
+    : undefined;
+
+  // Revalidate on every opening: a board can switch family without changing its id.
+  // Ignore an old request when the ticket moves boards or the popover closes.
   useEffect(() => {
-    if (!open || !itemType || priorities.length > 0) return;
+    let active = true;
+    setPriorities([]);
+    if (!open || !itemType) return;
     setLoading(true);
-    loadPriorities(itemType)
-      .then((data) => setPriorities(data))
-      .catch((err) => console.error('Error loading priorities:', err))
-      .finally(() => setLoading(false));
-  }, [open, itemType, priorities.length]);
+    const request = itemType === 'ticket' && boardId
+      ? getPrioritiesByBoardType(boardId, 'ticket')
+      : getAllPriorities(itemType);
+    request
+      .then((data) => { if (active) setPriorities(data); })
+      .catch((err) => { if (active) console.error('Error loading priorities:', err); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [open, itemType, boardId]);
 
   const handleSelect = useCallback(async (priorityId: string) => {
     if (!itemType || updating) return;

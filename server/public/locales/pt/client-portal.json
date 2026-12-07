@@ -40,7 +40,11 @@
     "goToDashboard": "Vá para o painel",
     "logoAlt": "Logotipo do Portal do Cliente",
     "expandSidebar": "Expandir barra lateral",
-    "collapseSidebar": "Recolher barra lateral"
+    "collapseSidebar": "Recolher barra lateral",
+    "needHelp": {
+      "title": "Precisa de ajuda?",
+      "trigger": "Mostrar contato de suporte"
+    }
   },
   "devices": {
     "pageTitle": "Meus dispositivos",
@@ -219,7 +223,9 @@
       "emailPlaceholder": "Digite seu e-mail",
       "sendResetButton": "Enviar link de redefinição",
       "backToLogin": "← Voltar para fazer login",
-      "resetLinkSent": "Se existir uma conta com este e-mail, um link de redefinição de senha foi enviado."
+      "resetLinkSent": "Se existir uma conta com este e-mail, um link de redefinição de senha foi enviado.",
+      "rateLimited_one": "Muitas solicitações de redefinição para este endereço. Nada foi enviado desta vez. Aguarde {{count}} minuto e tente novamente.",
+      "rateLimited_other": "Muitas solicitações de redefinição para este endereço. Nada foi enviado desta vez. Aguarde {{count}} minutos e tente novamente."
     },
     "resetPassword": "Redefinir senha",
     "backToSignIn": "Voltar para fazer login",
@@ -348,6 +354,8 @@
       "submitting": "Enviando...",
       "invalidEmail": "Digite um endereço de e-mail válido",
       "linksSent": "Verifique seu e-mail para ver os links de login",
+      "rateLimited_one": "Muitas solicitações para este endereço. Nada foi enviado desta vez. Aguarde {{count}} minuto e tente novamente.",
+      "rateLimited_other": "Muitas solicitações para este endereço. Nada foi enviado desta vez. Aguarde {{count}} minutos e tente novamente.",
       "sent": {
         "title": "Verifique seu e-mail",
         "description": "Se existir uma conta com esse e-mail, enviamos links de login para cada organização à qual você tem acesso.",

@@ -17512,7 +17512,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/client-contract-lines",
     "displayName": "Assign contract line to client",
     "summary": "Assign contract line to client",
-    "description": "Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. Authenticated and tenant-scoped via withApiKeyRouteAuth.",
+    "description": "Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400) and nothing is written. Authenticated and tenant-scoped via withApiKeyRouteAuth.",
     "tags": [
       "Client Contract Lines"
     ],
@@ -17562,6 +17562,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "client_contract_id": {
           "type": "string",
           "format": "uuid"
+        },
+        "divergent_frequency_resolution": {
+          "type": "string",
+          "enum": [
+            "contract-cadence",
+            "client-period"
+          ]
         }
       },
       "required": [
@@ -18339,12 +18346,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "minimum": 0
         },
         "minimum_billable_time": {
-          "type": "number",
-          "minimum": 0
+          "type": "integer",
+          "minimum": 0,
+          "description": "Contract-line minimum billable whole minutes for Hourly lines; 0 = no minimum."
         },
         "round_up_to_nearest": {
-          "type": "number",
-          "minimum": 1
+          "type": "integer",
+          "minimum": 0,
+          "description": "Contract-line round-up interval in whole minutes for Hourly lines; 0 = no rounding."
         },
         "enable_overtime": {
           "type": "boolean"
@@ -18524,7 +18533,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}",
     "displayName": "Update contract line",
     "summary": "Update contract line",
-    "description": "Updates a contract line by contract_line_id using updateContractLineSchema validation.",
+    "description": "Updates a contract line by contract_line_id using updateContractLineSchema validation. A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per client billing cycle and its billing_frequency is never read, so a request that SETS a billing_frequency other than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted and silently ignored by the billing engine. A request that repeats the stored values of an existing divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched.",
     "tags": [
       "Contract Lines"
     ],
@@ -18614,12 +18623,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "minimum": 0
         },
         "minimum_billable_time": {
-          "type": "number",
-          "minimum": 0
+          "type": "integer",
+          "minimum": 0,
+          "description": "Contract-line minimum billable whole minutes for Hourly lines; 0 = no minimum."
         },
         "round_up_to_nearest": {
-          "type": "number",
-          "minimum": 1
+          "type": "integer",
+          "minimum": 0,
+          "description": "Contract-line round-up interval in whole minutes for Hourly lines; 0 = no rounding."
         },
         "enable_overtime": {
           "type": "boolean"
@@ -19901,7 +19912,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/copy",
     "displayName": "Copy contract line",
     "summary": "Copy contract line",
-    "description": "Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic.",
+    "description": "Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic. A source line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400).",
     "tags": [
       "Contract Lines"
     ],
@@ -19959,6 +19970,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "type": "number"
             }
           }
+        },
+        "divergent_frequency_resolution": {
+          "type": "string",
+          "enum": [
+            "contract-cadence",
+            "client-period"
+          ]
         }
       },
       "required": [
@@ -20501,7 +20519,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/services/{serviceId}",
     "displayName": "Update contract line service",
     "summary": "Update contract line service",
-    "description": "Updates service configuration for one `{id}` + `{serviceId}` pair.",
+    "description": "Updates service configuration for one `{id}` + `{serviceId}` pair. With `allow_mid_period: true` it records a dated quantity-only true-up (see docs/api/contract-line-mid-period-true-ups.md).",
     "tags": [
       "Contract Lines"
     ],
@@ -20571,6 +20589,31 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "type": "object",
             "additionalProperties": {}
           }
+        },
+        "allow_mid_period": {
+          "type": "boolean",
+          "description": "Opt in to a dated, quantity-only mid-period true-up. Requires quantity and mid_period_effective_date; price fields are rejected."
+        },
+        "mid_period_effective_date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "YYYY-MM-DD date inside an unbilled service period on which the new quantity takes effect. One prorated charge or credit covers the date through period end; the standing quantity changes at period end."
+        },
+        "effective_period_start": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Optional YYYY-MM-DD boundary guard: the end of the period containing mid_period_effective_date. A different value is rejected with MID_PERIOD_BOUNDARY_MISMATCH."
+        },
+        "expected_version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Version of the existing revision at this boundary to replace. Required to replace a different change; stale values return REVISION_VERSION_CONFLICT."
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Retry key. Same key and same request returns 200 with replayed=true and no new charge; same key with a different request returns 409 IDEMPOTENCY_KEY_REUSED."
         }
       }
     },
@@ -27360,6 +27403,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "isPrepayment": {
           "type": "boolean"
+        },
+        "currency_code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3
         }
       },
       "required": [
@@ -30945,7 +30993,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/company-contract-lines",
     "displayName": "Assign contract line to client (deprecated)",
     "summary": "Assign contract line to client (deprecated)",
-    "description": "Assigns a contract line to a client by cloning a template line into the client contract. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
+    "description": "Assigns a contract line to a client by cloning a template line into the client contract. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
     "tags": [
       "Contract Lines"
     ],
@@ -30980,6 +31028,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "custom_rate": {
           "type": "number"
+        },
+        "divergent_frequency_resolution": {
+          "type": "string",
+          "enum": [
+            "contract-cadence",
+            "client-period"
+          ]
         }
       },
       "required": [
@@ -41482,7 +41537,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/boards",
     "displayName": "Create Board",
     "summary": "Create a new ticket board",
-    "description": "Creates a new board. After creating a board, create at least one status for it via POST /api/v1/statuses so tickets can be assigned to the board.",
+    "description": "Creates a new board, ready for tickets: it is given ticket statuses (the set sent in ticket_statuses, a copy of copy_ticket_statuses_from_board_id, or the standard set when neither is given) and a default priority of its own kind, so no follow-up call is needed. category_type and priority_type must match; a mixed pair is refused with 400. An ITIL board also gets its own copy of the standard ITIL categories, the tenant's ITIL priorities and the ITIL Standard SLA policy.",
     "tags": [
       "Boards"
     ],
@@ -41605,7 +41660,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/boards/{id}",
     "displayName": "Update Board",
     "summary": "Update a board",
-    "description": "Updates an existing board. All fields are optional — only send the fields you want to change.",
+    "description": "Updates an existing board. All fields are optional — only send the fields you want to change. Changing category_type or priority_type switches the board type: both move together (a mixed pair is refused with 400), switching to itil gives the tenant the ITIL priorities and the board its own copy of the standard ITIL categories, switching to custom is refused with 400 unless the tenant has priorities of its own, and the board's default priority is re-picked to fit its new kind. No ticket, template, schedule or SLA assignment is changed by a switch.",
     "tags": [
       "Boards"
     ],
@@ -41703,7 +41758,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/boards/{id}",
     "displayName": "Delete board",
     "summary": "Delete board",
-    "description": "Deletes a board by its UUID. This will fail if the board has associated tickets.",
+    "description": "Deletes a board by its UUID, with the board's own ticket statuses, categories, auto-close and notification rules and client-portal visibility assignments. A category a ticket on another board still holds is kept, without a board, so that ticket keeps its value. Returns 409 while anything still depends on the board: it is the default board, it is the target of inbound email routing, it has a dedicated outbound sender route, a ticket template, a live recurring schedule, a checklist apply rule or a canned response targets it, it takes part in a live co-managed relationship, or tickets are still on it. The tenant's ITIL priorities and the ITIL Standard SLA policy are left in place even when the last ITIL board goes — over the API they are never removed, because deleting them cannot be confirmed in a request; retire them in settings.",
     "tags": [
       "Boards"
     ],
@@ -41732,6 +41787,162 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         }
       }
     ]
+  },
+  {
+    "id": "get-_api_v1_servicerequests_catalog",
+    "method": "get",
+    "path": "/api/v1/service-requests/catalog",
+    "displayName": "List the service requests a client contact can see",
+    "summary": "List the service requests a client contact can see",
+    "description": "Returns the published service-request catalog exactly as the contact would see it in the client portal (visibility provider and audience applied). Use it to discover definitionId values for the submissions endpoint. Requires client:read and contact:read.",
+    "tags": [
+      "Service Requests"
+    ],
+    "rbacResource": "client",
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "clientId",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "contactId",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ServiceRequestCatalogItem"
+          }
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_servicerequests_definitionid_submissions",
+    "method": "post",
+    "path": "/api/v1/service-requests/{definitionId}/submissions",
+    "displayName": "Submit a service request on behalf of a client contact",
+    "summary": "Submit a service request on behalf of a client contact",
+    "description": "Files a published service request for a client contact. The contact is the requester (their active portal user, when one exists) and the API-key user is recorded as the submitter; the ticket is entered by the API-key user with origin internal/source msp. Send clientSubmissionKey to make retries idempotent: a repeated key returns the original submission with 200. Requires ticket:create, client:read and contact:read (not service:*, which controls catalog authoring).",
+    "tags": [
+      "Service Requests"
+    ],
+    "rbacResource": "ticket",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "definitionId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "clientId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contactId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "clientSubmissionKey": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "clientId",
+        "contactId",
+        "payload"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "submissionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "executionStatus": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "succeeded",
+                "failed"
+              ]
+            },
+            "ticketId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "submissionId",
+            "executionStatus",
+            "ticketId"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
   },
   {
     "id": "get-_api_v1_statuses",
@@ -42657,7 +42868,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/categories/ticket",
     "displayName": "Create ticket category",
     "summary": "Create ticket category",
-    "description": "Creates a ticket category row for one board. Requires ticket_settings:create permission.",
+    "description": "Creates a ticket category row for one board. A board that uses the standard ITIL categories owns exactly that set, so a create on it is refused with 400. Requires ticket_settings:create permission.",
     "tags": [
       "Ticket Categories"
     ],
@@ -42762,7 +42973,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/categories/ticket/{id}",
     "displayName": "Update ticket category",
     "summary": "Update ticket category",
-    "description": "Updates one ticket category by category_id. Requires ticket_settings:update permission.",
+    "description": "Updates one ticket category by category_id. A standard ITIL category cannot be renamed or re-parented while its board uses the standard set (400). Requires ticket_settings:update permission.",
     "tags": [
       "Ticket Categories"
     ],
@@ -42827,7 +43038,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/categories/ticket/{id}",
     "displayName": "Delete ticket category",
     "summary": "Delete ticket category",
-    "description": "Deletes one ticket category by category_id. Requires ticket_settings:delete permission.",
+    "description": "Deletes one ticket category by category_id. A standard ITIL category cannot be deleted while its board uses the standard set (400). Requires ticket_settings:delete permission.",
     "tags": [
       "Ticket Categories"
     ],
@@ -42976,7 +43187,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/categories/ticket/move",
     "displayName": "Move ticket category in hierarchy",
     "summary": "Move ticket category in hierarchy",
-    "description": "Moves a ticket category under a new parent. Requires ticket_settings:update permission.",
+    "description": "Moves a ticket category under a new parent. A standard ITIL category cannot be moved while its board uses the standard set (400). Requires ticket_settings:update permission.",
     "tags": [
       "Ticket Categories"
     ],
@@ -45302,8 +45513,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           }
         },
         "event_filter": {
-          "type": "object",
-          "additionalProperties": {}
+          "$ref": "#/components/schemas/WebhookEventFilterV1"
         },
         "payload_fields": {
           "type": [
@@ -46294,8 +46504,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           }
         },
         "event_filter": {
-          "type": "object",
-          "additionalProperties": {}
+          "$ref": "#/components/schemas/WebhookEventFilterV1"
         },
         "payload_fields": {
           "type": [
@@ -54923,7 +55132,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets",
     "displayName": "Create Ticket",
     "summary": "Create a new ticket",
-    "description": "Creates a new ticket on a specified board with the desired status and priority. Requires ticket create permission. IMPORTANT: status_id must belong to board_id. HISTORICAL IMPORT: send entered_at (ISO 8601 with offset, not in the future) to create a silent source=api_import record with no SLA clock, TICKET_CREATED, notifications, webhooks or workflows. For already-closed history, use a closed status and closed_at (entered_at <= closed_at <= now), optionally closed_by; no TICKET_CLOSED fires. Then create comments with created_at after their ticket and parent. Historical dates require an internal (MSP) user with the corresponding ticket create/update permission. Use PUT /tickets/{id} with entered_at to correct an existing open date. Notification suppression fields also apply to live creates; suppressed live creations retain their normal audit, workflow and webhook behavior.",
+    "description": "Creates a new ticket on a specified board with the desired status and priority. Supplying assigned_team_id assigns the team lead when no user is supplied, preserves an explicit assignee, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400. Requires ticket create permission. IMPORTANT: status_id must belong to board_id. HISTORICAL IMPORT: send entered_at (ISO 8601 with offset, not in the future) to create a silent source=api_import record with no SLA clock, TICKET_CREATED, notifications, webhooks or workflows. For already-closed history, use a closed status and closed_at (entered_at <= closed_at <= now), optionally closed_by; no TICKET_CLOSED fires. Then create comments with created_at after their ticket and parent. Historical dates require an internal (MSP) user with the corresponding ticket create/update permission. Use PUT /tickets/{id} with entered_at to correct an existing open date. Notification suppression fields also apply to live creates; suppressed live creations retain their normal audit, workflow and webhook behavior.",
     "tags": [
       "Work Management v1"
     ],
@@ -55058,6 +55267,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "format": "uuid",
           "nullable": true,
           "description": "Technician assignment. Use GET /api/v1/users (filtering by role, team, or name) to acquire the user_id of the assignee and submit that UUID."
+        },
+        "assigned_team_id": {
+          "type": "string",
+          "format": "uuid",
+          "nullable": true,
+          "description": "Supplying assigned_team_id assigns the team lead when no user is supplied, preserves an explicit assignee, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400."
         },
         "url": {
           "type": "string",
@@ -55597,7 +55812,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets/{id}",
     "displayName": "Update Ticket",
     "summary": "Update a ticket with optional silent-notification controls",
-    "description": "Updates one or more ticket fields. Set suppressContactNotifications=true to avoid customer email and portal notifications for this operation. Set suppressInternalNotifications=true as well to also avoid agent and watcher notifications; internal suppression requires customer suppression. Silent updates still create normal audit, workflow, and webhook records. Do not hand-edit attributes.watch_list: it is a derived mirror, and any watch_list sent here is ignored and the stored list preserved. To copy contacts, users or external emails on updates use POST /tickets/{id}/watchers (and PATCH/DELETE on the same path).",
+    "description": "Updates one or more ticket fields. Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the team lead, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400. Null assigned_team_id clears the team while retaining the assignee and additional agents. Setting assigned_to to null without supplying a team also removes the team and all additional agents. Set suppressContactNotifications=true to avoid customer email and portal notifications for this operation. Set suppressInternalNotifications=true as well to also avoid agent and watcher notifications; internal suppression requires customer suppression. Silent updates still create normal audit, workflow, and webhook records. Do not hand-edit attributes.watch_list: it is a derived mirror, and any watch_list sent here is ignored and the stored list preserved. To copy contacts, users or external emails on updates use POST /tickets/{id}/watchers (and PATCH/DELETE on the same path).",
     "tags": [
       "Work Management v1"
     ],
@@ -55669,6 +55884,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "null"
           ],
           "format": "uuid"
+        },
+        "assigned_team_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the team lead, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400. Null assigned_team_id clears the team while retaining the assignee and additional agents. Setting assigned_to to null without supplying a team also removes the team and all additional agents."
         },
         "priority_id": {
           "type": "string",
@@ -61670,12 +61893,23 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets/priorities",
     "displayName": "List ticket priorities",
     "summary": "List ticket priorities",
-    "description": "Returns the tenant ticket priorities (item_type=ticket), ordered by name, each with is_from_itil_standard. A board whose priority_type is itil accepts only ITIL priorities; any other board only the custom ones.",
+    "description": "Returns the tenant ticket priorities (item_type=ticket), ordered by name, each with is_from_itil_standard and itil_priority_level. With board_id, only the priorities that board accepts: a board whose priority_type is itil accepts only ITIL priorities, any other board only the custom ones.",
     "tags": [
       "Work Management v1"
     ],
     "approvalRequired": false,
     "parameters": [
+      {
+        "name": "board_id",
+        "in": "query",
+        "required": false,
+        "description": "Return only the priorities this board accepts.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Return only the priorities this board accepts."
+        }
+      },
       {
         "name": "X-Alga-Act-As",
         "in": "header",
@@ -62684,7 +62918,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "null"
           ],
           "minimum": 1,
-          "maximum": 5
+          "maximum": 5,
+          "description": "ITIL Impact, 1 (widest) to 5 (one user). Stored only when the template’s board uses ITIL priorities; supplying it with itil_urgency decides the priority through the ITIL matrix and any priority_id is ignored."
         },
         "itil_urgency": {
           "type": [
@@ -62692,7 +62927,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "null"
           ],
           "minimum": 1,
-          "maximum": 5
+          "maximum": 5,
+          "description": "ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it together with itil_impact; one without the other is refused."
         },
         "tags": {
           "type": "array",
@@ -63015,7 +63251,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "null"
           ],
           "minimum": 1,
-          "maximum": 5
+          "maximum": 5,
+          "description": "ITIL Impact, 1 (widest) to 5 (one user). Stored only when the template’s board uses ITIL priorities; supplying it with itil_urgency decides the priority through the ITIL matrix and any priority_id is ignored."
         },
         "itil_urgency": {
           "type": [
@@ -63023,7 +63260,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "null"
           ],
           "minimum": 1,
-          "maximum": 5
+          "maximum": 5,
+          "description": "ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it together with itil_impact; one without the other is refused."
         },
         "tags": {
           "type": "array",
@@ -68213,23 +68451,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": {}
-              }
-            }
-          ]
-        },
-        "meta": {
-          "type": "object",
-          "additionalProperties": {}
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/WorkV1TicketMaterialResource"
+          }
         }
       },
       "required": [
@@ -68243,7 +68468,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets/{id}/materials",
     "displayName": "Add a ticket material",
     "summary": "Add a ticket material",
-    "description": "Associates a service item (material/supply) with a ticket, specifying quantity, rate, and currency. Returns the created material.",
+    "description": "Associates a service item (material/supply) with a ticket, specifying quantity, rate, and currency. Optional billing_mode (billable, non_billable, contract_covered), contract_id and asset_ownership are validated by the materials core: non-billable and contract-covered rows require rate 0, contract_id requires contract_covered and an active contract of the ticket client. The delivered asset for a serialized product is created after the transaction commits, so the returned material can show asset_ownership null; a later GET returns the resolved value. Returns the created material.",
     "tags": [
       "Work Management v1"
     ],
@@ -68298,6 +68523,43 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "null"
           ],
           "maxLength": 1000
+        },
+        "unit_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Stock unit to deliver; required for serial-numbered products."
+        },
+        "billing_mode": {
+          "type": "string",
+          "enum": [
+            "billable",
+            "non_billable",
+            "contract_covered"
+          ],
+          "description": "Defaults to 'billable'. non_billable and contract_covered rows keep stock/COGS/history but are never invoiced and require rate 0."
+        },
+        "contract_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Covering contract; only for billing_mode 'contract_covered'. Must be an active contract assigned to the ticket's client."
+        },
+        "asset_ownership": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "client",
+            "msp",
+            null
+          ],
+          "description": "Ownership ('client' or 'msp') of the asset created on delivery; omit to use the product default."
         }
       },
       "required": [
@@ -68305,29 +68567,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "quantity",
         "rate",
         "currency_code"
-      ]
+      ],
+      "description": "Material to add to a ticket. rate is integer minor units. billing_mode defaults to billable; asset_ownership applies only to serialized products that create an asset on delivery."
     },
     "responseBodySchema": {
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": {}
-              }
-            }
-          ]
-        },
-        "meta": {
-          "type": "object",
-          "additionalProperties": {}
+          "$ref": "#/components/schemas/WorkV1TicketMaterialResource"
         }
       },
       "required": [
@@ -72274,7 +72521,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contracts/{contractId}/contract-lines",
     "displayName": "Attach contract line",
     "summary": "Attach contract line",
-    "description": "Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate.",
+    "description": "Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400).",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -72312,6 +72559,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "custom_rate": {
           "type": "number"
+        },
+        "divergent_frequency_resolution": {
+          "type": "string",
+          "enum": [
+            "contract-cadence",
+            "client-period"
+          ]
         }
       },
       "required": [

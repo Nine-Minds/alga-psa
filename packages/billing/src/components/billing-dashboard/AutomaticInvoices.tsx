@@ -9,6 +9,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { BillingProfilePicker } from '@alga-psa/ui/components/BillingProfilePicker';
 import { getClientBillingProfilesForBilling } from '@alga-psa/billing/actions/billingProfileActions';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -3268,15 +3269,15 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                 defaultValue: 'Recurring Invoice History',
               })}
             </h2>
-            <Input
+            <SearchInput
               id="filter-invoiced-clients-input"
-              type="text"
               placeholder={t('automaticInvoices.history.filterPlaceholder', {
                 defaultValue: 'Filter clients...',
               })}
               value={invoicedSearchTerm}
               onChange={(e) => setInvoicedSearchTerm(e.target.value)}
-              className="w-64"
+              onClear={() => setInvoicedSearchTerm('')}
+              className="w-64 h-9 text-sm"
             />
           </div>
           {isHistoryInitialLoading ? (

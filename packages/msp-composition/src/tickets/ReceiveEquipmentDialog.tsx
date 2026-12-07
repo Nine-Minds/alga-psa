@@ -9,6 +9,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -225,7 +226,10 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
           <div className="space-y-2">
             <div>
               <Label htmlFor={`${id}-search`}>{t('custody.receiveEquipment.search', { defaultValue: 'Search client assets' })}</Label>
-              <Input id={`${id}-search`} value={search} onChange={(e) => setSearch(e.target.value)} />
+              <SearchInput id={`${id}-search`} value={search} onChange={(e) => setSearch(e.target.value)}
+                onClear={() => setSearch('')}
+                className="w-full h-9 text-sm"
+              />
             </div>
             <div>
               <Label htmlFor={`${id}-asset`}>{t('custody.receiveEquipment.asset', { defaultValue: 'Asset' })}</Label>

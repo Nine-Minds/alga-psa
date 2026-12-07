@@ -2,7 +2,14 @@ import 'server-only';
 
 import { checkAccountManagementPermission } from '@alga-psa/auth/actions/permission-actions';
 import { isExperimentalFeatureEnabled } from '@alga-psa/tenancy/actions/tenant-settings-actions/tenantSettingsActions';
-import { getCurrentUser, getCurrentUserPermissions, getThemePreferenceAction, getUserAvatarUrlAction, getUserPreferencesBatch } from '@alga-psa/user-composition/actions';
+import { getCurrentUser, getThemePreferenceAction, getUserAvatarUrlAction, getUserPreferencesBatch } from '@alga-psa/user-composition/actions';
+import {
+  billingNavigationSections,
+  collectRequiredPermissionKeys,
+  menuItems as legacyMenuItems,
+  navigationSections as originalSections,
+} from '@/config/menuConfig';
+import { resolveCurrentUserGrants } from '@/lib/auth/currentUserGrants';
 import { KEYBOARD_SHORTCUTS_PREFERENCE_KEY, migrateShortcutPreferences } from '@alga-psa/ui/keyboard-shortcuts';
 import { DATA_TABLE_PAGE_SIZES_PREFERENCE_KEY, type DataTablePageSizes } from '@alga-psa/ui/components/DataTablePreferences';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -17,6 +24,11 @@ import { getActivePlatformNotifications } from '@enterprise/lib/platformNotifica
 import { getIntegrationHealthAlerts } from '@alga-psa/integrations/actions';
 import { INBOX_SEED_FIELDS, type InboxSeedNotification } from '@alga-psa/notifications/hooks/inboxSeed';
 import { getNotificationsAction } from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
+
+const SIDEBAR_PERMISSION_KEYS = collectRequiredPermissionKeys(
+  [...originalSections, { title: '', items: legacyMenuItems }, ...billingNavigationSections],
+  ['workflow:admin', 'co_management:read'],
+);
 
 // LEVERAGE: pattern shell-seed-once — licenseStatus, userAvatar, callLinkState, themePreference, inbox and stopwatch are each a shell promise a client consumer reads once, falling back to its own fetch; a seeded-read hook/registry would replace the per-consumer ref+fallback
 export function loadDirectoryShell(userId: string, tenant: string, selfHost: Promise<boolean>) {
@@ -73,7 +85,10 @@ export function loadDirectoryShell(userId: string, tenant: string, selfHost: Pro
     // First-purchase discovery for the sidebar (EE; the community stub answers false). `null` = ask again.
     coManagedPurchase: getCoManagedPurchaseDiscoveryAction().catch(() => null),
     canManageAccount: checkAccountManagementPermission().catch(() => false),
-    permissions: getCurrentUserPermissions().catch(() => []),
+    permissions: {
+      keys: SIDEBAR_PERMISSION_KEYS,
+      granted: resolveCurrentUserGrants(SIDEBAR_PERMISSION_KEYS).catch(() => []),
+    },
     // One status read serves the sidebar flag and seeds the license banner, which would otherwise
     // fetch the same status from the browser after hydration.
     licenseStatus,

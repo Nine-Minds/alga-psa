@@ -115,6 +115,6 @@ describe('seat technicians in user administration', () => {
     domain.tickets.mockResolvedValue([{ id: 't1', label: 'T-1 — Printer' }]);
     const { searchCoManagedSeatAccessTicketsAction } = await load();
     await expect(searchCoManagedSeatAccessTicketsAction({ search: 'print' })).resolves.toEqual([{ id: 't1', label: 'T-1 — Printer' }]);
-    expect(domain.tickets).toHaveBeenCalledWith('knex', 't', 'print');
+    expect(domain.tickets).toHaveBeenCalledWith('knex', 't', 'print', expect.objectContaining({ user_id: expect.any(String) }));
   });
 });

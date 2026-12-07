@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   notifications: vi.fn(), notices: vi.fn(), avatar: vi.fn(), license: vi.fn(), theme: vi.fn(), callLink: vi.fn(),
+  grants: vi.fn(),
   enterprise: { value: true },
 }));
 
@@ -10,10 +11,12 @@ vi.mock('@alga-psa/auth/actions/permission-actions', () => ({ checkAccountManage
 vi.mock('@alga-psa/tenancy/actions/tenant-settings-actions/tenantSettingsActions', () => ({ isExperimentalFeatureEnabled: vi.fn(async () => false) }));
 vi.mock('@alga-psa/user-composition/actions', () => ({
   getCurrentUser: vi.fn(async () => ({ user_id: 'u1', user_type: 'internal', tenant: 't1', email: 'a@b.c' })),
-  getCurrentUserPermissions: vi.fn(async () => []),
   getThemePreferenceAction: mocks.theme,
   getUserAvatarUrlAction: mocks.avatar,
   getUserPreferencesBatch: vi.fn(async () => ({})),
+}));
+vi.mock('@/lib/auth/currentUserGrants', () => ({
+  resolveCurrentUserGrants: mocks.grants,
 }));
 vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({ KEYBOARD_SHORTCUTS_PREFERENCE_KEY: 'k', migrateShortcutPreferences: (v: unknown) => v }));
 vi.mock('@alga-psa/ui/components/DataTablePreferences', () => ({ DATA_TABLE_PAGE_SIZES_PREFERENCE_KEY: 'd' }));
@@ -46,6 +49,7 @@ beforeEach(() => {
   mocks.license.mockReset().mockResolvedValue({ selfHostMode: true, state: 'trial' });
   mocks.theme.mockReset().mockResolvedValue('dark');
   mocks.callLink.mockReset().mockResolvedValue({ success: true });
+  mocks.grants.mockReset().mockResolvedValue(['ticket:create', 'workflow:admin']);
 });
 
 it('sends the bell only what it renders, and the banner only what it renders', async () => {

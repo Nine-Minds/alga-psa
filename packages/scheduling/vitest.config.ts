@@ -40,6 +40,7 @@ export default defineConfig({
       'tests/timeEntryDialog.operationalMode.test.tsx',
       'tests/timeEntryEditForm.operationalMode.test.tsx',
       'tests/timeSheetHeader.operationalMode.test.tsx',
+      'tests/timePeriodList.settingsLink.test.tsx',
       'tests/workItemDrawer.adHocAssignees.test.tsx',
     ],
     // 20s, matching the other heavy action-layer packages (billing, tickets,
@@ -52,6 +53,7 @@ export default defineConfig({
   },
   resolve: {
     alias: [
+      { find: /^@alga-psa\/reference-data\/(.*)$/, replacement: path.resolve(__dirname, '../reference-data/src/$1') },
       // Lets component tests vi.mock the same specifier the components import.
       { find: /^@alga-psa\/scheduling\/actions$/, replacement: path.resolve(__dirname, 'src/actions/index.ts') },
       // EntryPopup/ScheduleCalendar self-import deep component paths the

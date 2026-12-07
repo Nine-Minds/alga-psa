@@ -1,4 +1,4 @@
-# AMP format v2.0.0
+# AMP format v2.1.0
 
 ## Container
 
@@ -31,7 +31,7 @@ trigger, view, or unexpected column is invalid. A producer does not select nativ
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-`2.0.0`, package id, UTC creation time, producer name/version, source system,
+`2.1.0`, package id, UTC creation time, producer name/version, source system,
 `content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
 the canonical ordering rules below. The attachment hash is SHA-256 of UTF-8
 lines for unique content digests sorted by byte order, each line exactly
@@ -80,8 +80,23 @@ storage. The Alga web app's framework may deliver the stream with chunked transf
 
 ## Compatibility and validation
 
-This implementation accepts AMP `2.0.x`. AMP 1 SQLite-only files are not AMP
-2 ZIP packages and are rejected; there is no compatibility conversion path.
+This implementation accepts AMP `2.0.x` and `2.1.x`. AMP 1 SQLite-only files
+are not AMP 2 ZIP packages and are rejected; there is no compatibility
+conversion path.
+
+A minor version adds optional columns, never changes the meaning of an
+existing one. A column a later minor added (`AMP_ADDITIVE_COLUMNS`) is
+legitimately absent from a package an older producer wrote, so the exact
+column-set check treats it as optional and readers select only the columns the
+file actually has. The content hash omits null and absent keys, so adding such
+a column never changes the digest of a package that does not carry it.
+
+Added in 2.1: `tickets.source_ticket_number`, the source system's own human
+ticket number. It is not Alga's `ticket_number`, which stays under model
+control; a consumer records it as the imported ticket's origin identity.
+The existing-tenant importer scopes this identity by source system and the
+record's external identifier namespace (source account), stored together in
+`external_parent_id`. Equal numbers from unrelated sources do not collide.
 Validation errors use stable codes from `AMP_ERROR_CODES`, including
 `AMP_UNSUPPORTED_VERSION`, `AMP_INVALID_PACKAGE_STRUCTURE`, `AMP_LIMIT_EXCEEDED`, `AMP_INVALID_VALUE`,
 `AMP_INVALID_REFERENCE`, and `AMP_HASH_MISMATCH`.

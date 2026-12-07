@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { getAvailableRmmProviderRegistry, getRmmProviderMetadata } from './providerRegistry';
 
 describe('RMM provider registry', () => {
+  it('exposes Xcitium only in EE without advertising unverified alert support', () => {
+    expect(getRmmProviderMetadata('xcitium')).toMatchObject({
+      badge: { label: 'Enterprise', variant: 'secondary' },
+      requiresEnterprise: true, capabilities: { connection: true, scopeSync: true, deviceSync: true, events: false, remoteActions: true },
+    });
+    expect(getAvailableRmmProviderRegistry({ isEnterprise: false }).map(p => p.id)).not.toContain('xcitium');
+    expect(getAvailableRmmProviderRegistry({ isEnterprise: true }).map(p => p.id)).toContain('xcitium');
+  });
   it('T001: exposes Tanium metadata and capability flags', () => {
     const tanium = getRmmProviderMetadata('tanium');
     expect(tanium).toBeDefined();

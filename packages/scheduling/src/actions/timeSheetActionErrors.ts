@@ -6,6 +6,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import {
   bucketUsageErrorMessage,
+  bucketUsageErrorMessageKey,
   findBucketUsageError,
 } from '@alga-psa/shared/billingClients/bucketUsageErrors';
 
@@ -37,7 +38,7 @@ export function timeSheetActionErrorFrom(error: unknown): TimeSheetActionError |
   // further down is the fallback for any throw not yet converted.
   const bucketError = findBucketUsageError(error);
   if (bucketError) {
-    return actionError(bucketUsageErrorMessage(bucketError));
+    return actionError(bucketUsageErrorMessage(bucketError), bucketUsageErrorMessageKey(bucketError));
   }
 
   if (error instanceof Error) {

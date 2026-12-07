@@ -501,7 +501,8 @@
       "role": "Papel",
       "rolePlaceholder": "por exemplo, gerente, desenvolvedor, etc.",
       "notes": "Notas",
-      "notesPlaceholder": "Adicione quaisquer notas adicionais sobre o contato..."
+      "notesPlaceholder": "Adicione quaisquer notas adicionais sobre o contato...",
+      "client": "Cliente *"
     },
     "status": {
       "label": "Status",
@@ -539,7 +540,13 @@
       "validationPrefix": "Corrija o seguinte:",
       "emailExistsPrefix": "O e-mail já existe:",
       "invalidReferencePrefix": "Referência inválida:",
-      "systemPrefix": "Erro do sistema:"
+      "systemPrefix": "Erro do sistema:",
+      "clientRequired": "O cliente é obrigatório"
+    },
+    "duplicate": {
+      "message": "Já existe um contato com este endereço de e-mail.",
+      "existing": "Contato existente: {{name}}",
+      "useExisting": "Usar contato existente"
     }
   },
   "contactDetailsEdit": {
@@ -930,7 +937,8 @@
       "cancel": "Cancelar",
       "empty": "Nenhuma nota ainda",
       "add": "Adicionar notas"
-    }
+    },
+    "submitServiceRequest": "Enviar solicitação de serviço"
   },
   "errors": {
     "contact": {
@@ -1016,7 +1024,8 @@
       "field": "campo",
       "locationClientMismatch": "Essa localização pertence a outro cliente.",
       "importLocationUnknown": "Não é possível importar {{name}}: a localização \"{{location}}\" não existe para esse cliente",
-      "importLocationNoClient": "Não é possível importar {{name}}: as localizações exigem um cliente na mesma linha"
+      "importLocationNoClient": "Não é possível importar {{name}}: as localizações exigem um cliente na mesma linha",
+      "emailInUse": "Este endereço de e-mail já está em uso."
     }
   },
   "portal": {

@@ -46,7 +46,11 @@
     "goToDashboard": "Ir al panel",
     "logoAlt": "Logo del portal del cliente",
     "expandSidebar": "Expandir barra lateral",
-    "collapseSidebar": "Contraer barra lateral"
+    "collapseSidebar": "Contraer barra lateral",
+    "needHelp": {
+      "title": "¿Necesita ayuda?",
+      "trigger": "Mostrar el contacto de soporte"
+    }
   },
   "devices": {
     "pageTitle": "Mis dispositivos",
@@ -225,7 +229,9 @@
       "emailPlaceholder": "Ingrese su correo electrónico",
       "sendResetButton": "Enviar enlace de restablecimiento",
       "backToLogin": "← Volver al inicio de sesión",
-      "resetLinkSent": "Si existe una cuenta con este correo electrónico, se ha enviado un enlace de restablecimiento de contraseña."
+      "resetLinkSent": "Si existe una cuenta con este correo electrónico, se ha enviado un enlace de restablecimiento de contraseña.",
+      "rateLimited_one": "Demasiadas solicitudes de restablecimiento para esta dirección. Esta vez no se envió nada. Espere {{count}} minuto e inténtelo de nuevo.",
+      "rateLimited_other": "Demasiadas solicitudes de restablecimiento para esta dirección. Esta vez no se envió nada. Espere {{count}} minutos e inténtelo de nuevo."
     },
     "resetPassword": "Restablecer contraseña",
     "backToSignIn": "Volver a iniciar sesión",
@@ -354,6 +360,8 @@
       "submitting": "Enviando...",
       "invalidEmail": "Ingrese un correo electrónico válido",
       "linksSent": "Revise su correo electrónico para ver los enlaces de inicio de sesión",
+      "rateLimited_one": "Demasiadas solicitudes para esta dirección. Esta vez no se envió nada. Espere {{count}} minuto e inténtelo de nuevo.",
+      "rateLimited_other": "Demasiadas solicitudes para esta dirección. Esta vez no se envió nada. Espere {{count}} minutos e inténtelo de nuevo.",
       "sent": {
         "title": "Revise su correo electrónico",
         "description": "Si existe una cuenta con ese correo electrónico, le hemos enviado enlaces de inicio de sesión para cada organización a la que tiene acceso.",
