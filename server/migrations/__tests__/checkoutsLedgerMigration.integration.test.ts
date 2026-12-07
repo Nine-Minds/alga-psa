@@ -7,6 +7,7 @@ import { createTestDbConnection, wireLocalTestDbEnv } from '../../test-utils/dbC
 
 const require = createRequire(import.meta.url);
 const migration = require(path.resolve(__dirname, '../20261206120000_create_checkouts_ledger.cjs'));
+const validateMigration = require(path.resolve(__dirname, '../20261206120100_validate_assets_holder_kind_check.cjs'));
 
 describe('checkouts ledger migration (T001)', () => {
   let db: Knex;
@@ -185,8 +186,18 @@ describe('checkouts ledger migration (T001)', () => {
 
     const before = await counts();
     expect(before).toEqual({ checkouts: 8, holders: 4 });
+    const holderCheck = async () =>
+      (await db.raw(
+        "SELECT convalidated FROM pg_constraint WHERE conname = 'assets_holder_kind_check' AND conrelid = 'assets'::regclass",
+      )).rows;
+    expect(await holderCheck()).toEqual([{ convalidated: false }]);
+    // The companion migration validates the check; re-running up() must keep it validated.
+    await validateMigration.up(db);
+    expect(await holderCheck()).toEqual([{ convalidated: true }]);
     await migration.up(db);
+    expect(await holderCheck()).toEqual([{ convalidated: true }]);
     await migration.up(db);
+    expect(await holderCheck()).toEqual([{ convalidated: true }]);
     expect(await counts()).toEqual(before);
 
     // The unique index rejects a second open asset checkout but allows requested and closed ones.

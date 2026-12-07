@@ -153,12 +153,14 @@ exports.up = async function up(knex) {
     await knex.schema.alterTable('assets', (table) => table.uuid('holder_id').nullable());
   }
   // NOT VALID: no full scan of assets under lock. Validated by
-  // 20261206120100_validate_assets_holder_kind_check.
-  await knex.raw('ALTER TABLE assets DROP CONSTRAINT IF EXISTS assets_holder_kind_check');
-  await knex.raw(
-    `ALTER TABLE assets ADD CONSTRAINT assets_holder_kind_check ` +
-      `CHECK (holder_kind IS NULL OR holder_kind IN (${list(HOLDER_KINDS)})) NOT VALID`
-  );
+  // 20261206120100_validate_assets_holder_kind_check. Added only when missing,
+  // so a re-run neither locks assets nor undoes that validation.
+  if (!(await hasConstraint(knex, 'assets', 'assets_holder_kind_check'))) {
+    await knex.raw(
+      `ALTER TABLE assets ADD CONSTRAINT assets_holder_kind_check ` +
+        `CHECK (holder_kind IS NULL OR holder_kind IN (${list(HOLDER_KINDS)})) NOT VALID`
+    );
+  }
 
   // Batched per tenant (router-planned on Citus).
   const contactHolderTenants = await knex.raw(
