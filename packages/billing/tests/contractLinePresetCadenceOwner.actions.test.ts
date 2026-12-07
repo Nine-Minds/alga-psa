@@ -289,6 +289,41 @@ describe('contract line cadence_owner action persistence', () => {
     expect(contractLineCreate).not.toHaveBeenCalled();
   });
 
+  it.each(['line', 'assignment', undefined] as const)('persists the %s anchor on custom creation before syncing periods', async (anchor) => {
+    const { createCustomContractLine } = await import('../src/actions/contractLinePresetActions');
+    await createCustomContractLine('contract-1', {
+      contract_line_name: 'Annual support',
+      contract_line_type: 'Hourly',
+      billing_frequency: 'annually',
+      cadence_owner: 'contract',
+      cadence_anchor: anchor,
+      services: [{ service_id: 'svc-1', custom_rate: 10000 }],
+    });
+    expect(contractLineCreate).toHaveBeenCalledWith(currentTrx, expect.objectContaining({
+      cadence_owner: 'contract',
+      cadence_anchor: anchor ?? 'assignment',
+      billing_frequency: 'annually',
+    }));
+    expect(syncRecurringServicePeriods).toHaveBeenCalled();
+  });
+
+  it('rejects an unknown custom cadence anchor before writing', async () => {
+    const { createCustomContractLine } = await import('../src/actions/contractLinePresetActions');
+    const input = {
+      contract_line_name: 'Invalid anchor',
+      contract_line_type: 'Hourly',
+      billing_frequency: 'monthly',
+      cadence_owner: 'contract',
+      cadence_anchor: 'invalid',
+      services: [{ service_id: 'svc-1', custom_rate: 10000 }],
+    };
+    // Exercise an untyped server-action payload.
+    await expect(createCustomContractLine('contract-1', input as Parameters<typeof createCustomContractLine>[1]))
+      .rejects.toThrow(/cadence_anchor/);
+    expect(contractLineCreate).not.toHaveBeenCalled();
+    expect(syncRecurringServicePeriods).not.toHaveBeenCalled();
+  });
+
   it.each(['weekly', 'bi-weekly'])('refuses an unsupported %s custom contract-cadence line before writing', async (frequency) => {
     const { createCustomContractLine } = await import('../src/actions/contractLinePresetActions');
     const result = await createCustomContractLine('contract-1', {
