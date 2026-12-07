@@ -138,6 +138,7 @@ export async function getWorkItemBillingContext(
   tenantScopedDb: any,
   workItemType: string | null | undefined,
   workItemId: string | null | undefined,
+  preloadedTicketRow?: { client_id?: string | null; billing_profile_id?: string | null },
 ): Promise<WorkItemBillingContext> {
   // Time-source seam: a registered non-native source may own this work item; native falls through (0 statements).
   const delegated = await delegateToTimeSource(
@@ -172,7 +173,7 @@ export async function getWorkItemBillingContext(
     clientId = projectRow?.client_id ?? null;
     billingProfileId = projectRow?.billing_profile_id ?? null;
   } else if (workItemType === 'ticket') {
-    const ticketRow = await tenantScopedDb.table('tickets')
+    const ticketRow = preloadedTicketRow ?? await tenantScopedDb.table('tickets')
       .where({ ticket_id: workItemId })
       .first('client_id', 'billing_profile_id');
     clientId = ticketRow?.client_id ?? null;
@@ -531,7 +532,7 @@ export async function persistTimeEntry(
     const resolved = await resolveTimeEntryContract({
       serviceId: service_id,
       effectiveDate: work_date || start_time,
-      getBillingContext: () => getWorkItemBillingContext(tenantScopedDb, work_item_type, work_item_id),
+      getBillingContext: () => getWorkItemBillingContext(tenantScopedDb, work_item_type, work_item_id, workItemAccess.ticketRow),
     });
     cleanedEntry.contract_line_id = resolved.contractLineId as any;
     cleanedEntry.contract_line_source = resolved.source;
@@ -802,6 +803,12 @@ export async function persistTimeEntry(
       resultingEntry,
       oldEntrySpan,
       oldDuration,
+      preloadedNewClientId:
+        work_item_type === 'ticket' && workItemAccess.ticketRow
+          ? (workItemAccess.ticketRow.client_id ?? null)
+          : work_item_type === 'project_task' && workItemAccess.projectRow
+            ? (workItemAccess.projectRow.client_id ?? null)
+            : undefined,
     });
 
   if (!resultingEntry) {
