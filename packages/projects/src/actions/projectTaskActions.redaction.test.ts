@@ -231,6 +231,43 @@ describe('getProjectTaskData project redactions', () => {
     expect(deniedRead).toEqual({ actionError: 'Task not found' });
   });
 
+  it('keeps permitted tasks and edges in phase, list, and drawer readers when a dependency endpoint is denied', async () => {
+    state.decisionsByProject = {
+      project1: { allowed: true, redactedFields: [] },
+      project2: { allowed: true, redactedFields: ['wbs_code'] },
+      project3: { allowed: false, redactedFields: [] },
+    };
+
+    const [phase, list, drawer]: any[] = await Promise.all([
+      getTasksForPhase('ph1'),
+      getAllProjectTasksForListView('project1'),
+      getTaskDependencies('task1'),
+    ]);
+
+    for (const result of [phase, list]) {
+      expect(result.actionError).toBeUndefined();
+      expect(result.tasks.map((task: any) => task.task_id)).toEqual(['task1']);
+      expect(result.taskDependencies.task1.predecessors.map((dependency: any) => dependency.dependency_id)).toEqual(['dep1']);
+      // dep2 points at the denied project3, so the whole edge is omitted rather than aborting the response.
+      expect(result.taskDependencies.task1.successors).toEqual([]);
+      const serialized = JSON.stringify(result);
+      expect(serialized).not.toContain('Task not found');
+      expect(serialized).not.toContain('RAW-PRED-WBS');
+      expect(serialized).not.toContain('RAW-SUCC-WBS');
+    }
+
+    expect(drawer.actionError).toBeUndefined();
+    expect(drawer.predecessors.map((dependency: any) => dependency.dependency_id)).toEqual(['dep1']);
+    expect(drawer.successors).toEqual([]);
+    expect(JSON.stringify(drawer)).not.toContain('RAW-SUCC-WBS');
+
+    // Direct reads of the denied project's phase and task still fail.
+    state.phaseProjectId = 'project3';
+    expect(await getTasksForPhase('ph1')).toEqual({ actionError: 'Task not found' });
+    state.phaseProjectId = 'project1';
+    expect(await getTaskDependencies('succ')).toEqual({ actionError: 'Task not found' });
+  });
+
   it('masks populated related collections under canonical task field redactions', async () => {
     state.checklistItems = [
       { task_id: 'task1', checklist_item_id: 'ci1', item_name: 'Secret checklist item', completed: false },
