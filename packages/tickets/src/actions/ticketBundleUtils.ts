@@ -1,6 +1,12 @@
 'use server';
 
 import type { Knex } from 'knex';
+import type { IUserWithRoles } from '@alga-psa/types';
+import { hasPermission } from '@alga-psa/auth/rbac';
+import {
+  authorizeTicketRecordSet,
+  createTicketKernelRecordDecider,
+} from '../lib/ticketRecordAuthorization';
 import { dropTicketTeamOnUnassignment } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import { recordTicketAssigneeChange } from '@alga-psa/db';
@@ -25,6 +31,7 @@ import type { BuiltWorkflowPayload } from '@alga-psa/event-schemas';
 import { diffTicketFields, publishTicketUpdate } from '../lib/liveUpdates';
 import {
   assertBundlePropagationAuthority,
+  assertBundlePropagationChildrenAllowed,
   BundlePropagationConfirmationRequiredError,
   type BundlePropagationChild,
   type BundlePropagationUnaffectedChild,
@@ -122,7 +129,7 @@ export async function getBundleMasterClosedContext(
   tenant: string,
   masterTicketId: string,
   /** Display-only narrowing of the open-children count (see `openBundleChildrenCount`). */
-  narrowChildren?: (query: Knex.QueryBuilder) => Knex.QueryBuilder
+  narrowChildren?: (query: Knex.QueryBuilder) => Knex.QueryBuilder | void | Promise<void>
 ): Promise<BundleMasterClosedContext | null> {
   const master = await tenantDb(trx, tenant)
     .tenantJoin(
@@ -263,11 +270,30 @@ export async function reopenBundleMasterOnly(
   return { reopened: true, previousStatusId, newStatusId: openStatusId, reopenedAt };
 }
 
+/**
+ * Verified actor context for {@link maybeReopenBundleMasterFromChildReply}.
+ *
+ * Strict shared policy (PRD OQ1, no client-principal carve-out):
+ * - `{ kind: 'system' }`: explicit system callers stay exempt.
+ * - `{ kind: 'user', user }`: requires both coarse `ticket:update` RBAC and
+ *   record-level `ticket:update` kernel authorization on the master ticket.
+ * - `{ kind: 'actor', userId, canUpdateMaster }`: pluggable verifier (used by
+ *   REST `TicketService` to evaluate API-key rules via the REST update decider).
+ */
+export type BundleMasterReopenActorContext =
+  | { kind: 'system'; userId?: string | null }
+  | { kind: 'user'; user: IUserWithRoles }
+  | {
+      kind: 'actor';
+      userId: string | null;
+      canUpdateMaster: (masterTicketId: string) => Promise<boolean>;
+    };
+
 export async function maybeReopenBundleMasterFromChildReply(
   trx: Knex.Transaction,
   tenant: string,
   childTicketId: string,
-  updatedByUserId: string | null,
+  actorContext: BundleMasterReopenActorContext,
   notificationSuppression?: {
     suppressContactNotifications?: boolean;
     suppressInternalNotifications?: boolean;
@@ -306,6 +332,39 @@ export async function maybeReopenBundleMasterFromChildReply(
 
   if (!master || !master.is_closed) {
     return { reopened: false, masterTicketId };
+  }
+
+  // Enforce actor ticket:update authorization on the master before reopening.
+  // A denied reopen is silently skipped — never throws or fails the triggering reply.
+  let updatedByUserId: string | null = null;
+  if (actorContext.kind === 'system') {
+    updatedByUserId = actorContext.userId ?? null;
+  } else if (actorContext.kind === 'user') {
+    const actorUser = actorContext.user;
+    updatedByUserId = actorUser?.user_id ?? null;
+    if (!updatedByUserId) {
+      return { reopened: false, masterTicketId };
+    }
+    const hasCoarseUpdate = await hasPermission({ ...actorUser, tenant }, 'ticket', 'update', trx).catch(() => false);
+    if (!hasCoarseUpdate) {
+      return { reopened: false, masterTicketId };
+    }
+    const decision = await authorizeTicketRecordSet({
+      trx,
+      tenant,
+      ticketIds: [masterTicketId],
+      action: 'update',
+      decider: createTicketKernelRecordDecider(actorUser),
+    }).catch(() => null);
+    if (decision?.decisionById.get(masterTicketId)?.allowed !== true) {
+      return { reopened: false, masterTicketId };
+    }
+  } else {
+    updatedByUserId = actorContext.userId ?? null;
+    const allowed = await actorContext.canUpdateMaster(masterTicketId).catch(() => false);
+    if (!allowed) {
+      return { reopened: false, masterTicketId };
+    }
   }
 
   const masterBefore = await captureTicketTransitionSnapshot(trx, tenant, masterTicketId);
@@ -695,6 +754,12 @@ export type AttachChildrenParams = {
   source?: TicketActivitySource | string;
   occurredAt?: string;
   mergedReason?: string;
+  /**
+   * Authorizes `ticket:update` on the complete affected set (`[masterTicketId, ...childIds]`)
+   * inside the transaction before any invariant checks or writes so failure codes
+   * cannot act as an existence oracle for hidden tickets.
+   */
+  authorizeTickets?: (ticketIds: string[]) => Promise<void>;
 };
 
 type BundleTicketRow = {
@@ -781,6 +846,10 @@ export async function attachChildrenToBundle(
   );
   if (childIds.length === 0) {
     return { ok: false, code: 'no_children' };
+  }
+
+  if (params.authorizeTickets) {
+    await params.authorizeTickets([params.masterTicketId, ...childIds]);
   }
 
   const master = (await tenantScopedTable(trx, 'tickets', tenant)
@@ -1015,6 +1084,11 @@ export type ChangeBundleSettingsParams = {
   actor: TicketActivityActorInfo;
   source?: TicketActivitySource | string;
   occurredAt?: string;
+  /**
+   * Authorizes `ticket:update` on the master and every existing child in the
+   * bundle inside the transaction before any invariant check or write.
+   */
+  authorizeTickets?: (ticketIds: string[]) => Promise<void>;
 };
 
 /**
@@ -1034,6 +1108,17 @@ export async function changeBundleSettings(
 ): Promise<BundleModeChangeResult> {
   const occurredAt = params.occurredAt ?? nowIso();
   const source = params.source ?? TICKET_ACTIVITY_SOURCE.UI;
+
+  if (params.authorizeTickets) {
+    const existingChildren = (await tenantScopedTable(trx, 'tickets', tenant)
+      .select('ticket_id')
+      .where({ master_ticket_id: params.masterTicketId })
+      .orderBy('ticket_id', 'asc')) as Array<{ ticket_id: string }>;
+    await params.authorizeTickets([
+      params.masterTicketId,
+      ...existingChildren.map((row) => row.ticket_id),
+    ]);
+  }
 
   const existing = await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
     .where({ master_ticket_id: params.masterTicketId })
@@ -1519,6 +1604,20 @@ export async function planBundlePropagation(
   };
 }
 
+export interface PreviewBundleStatusPropagationOptions {
+  /**
+   * Enforces the same write-set update authority as the propagation engine:
+   * when any child in the planned write set is unauthorized, throws the same
+   * authority error instead of returning a partial list.
+   */
+  authorizeChildren?: (writeSet: ReadonlyArray<{ ticket_id: string }>) => Promise<void>;
+  /**
+   * Optional read filter over child ticket IDs so `unaffectedChildren` (and
+   * any displayed children) omit tickets the reader cannot read.
+   */
+  filterReadableChildIds?: (childIds: readonly string[]) => Promise<Set<string>>;
+}
+
 /**
  * FR1 — read-only preview of what a master status change would do to children.
  * Returns `crossesBoundary: null` when the ticket is not a sync-mode master or
@@ -1528,7 +1627,8 @@ export async function previewBundleStatusPropagation(
   trx: Knex.Transaction,
   tenant: string,
   masterTicketId: string,
-  newStatusId: string
+  newStatusId: string,
+  options?: PreviewBundleStatusPropagationOptions
 ): Promise<BundleStatusPropagationPreview> {
   const plan = await planBundlePropagation(
     trx,
@@ -1539,13 +1639,42 @@ export async function previewBundleStatusPropagation(
     { lock: false }
   );
 
+  if (plan.crossesBoundary === null) {
+    return {
+      mode: plan.mode,
+      masterTicketId,
+      newStatusId,
+      crossesBoundary: null,
+      affectedChildren: [],
+      unaffectedChildren: [],
+    };
+  }
+
+  if (plan.writeSet.length > 0 && options?.authorizeChildren) {
+    await options.authorizeChildren(plan.writeSet);
+  }
+
+  let affectedChildren = plan.writeSet.map(toPreviewChild);
+  let unaffectedChildren = plan.unaffectedChildren;
+  if (options?.filterReadableChildIds) {
+    const allIds = [
+      ...affectedChildren.map((child) => child.ticket_id),
+      ...unaffectedChildren.map((child) => child.ticket_id),
+    ];
+    if (allIds.length > 0) {
+      const readableIds = await options.filterReadableChildIds(allIds);
+      affectedChildren = affectedChildren.filter((child) => readableIds.has(child.ticket_id));
+      unaffectedChildren = unaffectedChildren.filter((child) => readableIds.has(child.ticket_id));
+    }
+  }
+
   return {
     mode: plan.mode,
     masterTicketId,
     newStatusId,
     crossesBoundary: plan.crossesBoundary,
-    affectedChildren: plan.crossesBoundary === null ? [] : plan.writeSet.map(toPreviewChild),
-    unaffectedChildren: plan.crossesBoundary === null ? [] : plan.unaffectedChildren,
+    affectedChildren,
+    unaffectedChildren,
   };
 }
 
@@ -1629,6 +1758,7 @@ export async function propagateBundleMasterStatus(
       return { propagated: false, action: null, affectedChildIds: [] };
     }
     assertBundlePropagationAuthority(ctx);
+    await assertBundlePropagationChildrenAllowed(ctx, plan.writeSet);
 
     const childRows = plan.writeSet;
 
@@ -1722,6 +1852,9 @@ export async function propagateBundleMasterStatus(
   }
 
   assertBundlePropagationAuthority(ctx);
+  if (options.propagateToChildren !== false) {
+    await assertBundlePropagationChildrenAllowed(ctx, affected);
+  }
 
   if (options.propagateToChildren === undefined) {
     const preview: BundleStatusPropagationPreview = {

@@ -9,6 +9,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 
 import { PriorityBoardTypeError } from '../lib/ticketFieldReferences';
+import { BundlePropagationAuthorityError } from '../lib/ticketBundlePropagation';
 import { TicketBundleAssignmentLockedError } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
 import { isBoardFieldRuleError } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 
@@ -153,7 +154,7 @@ function ticketErrorCodeOf(error: unknown): TicketErrorCode | undefined {
 }
 
 export function ticketActionErrorFrom(error: unknown): TicketActionError | null {
-  if (isAuthorizationThrow(error)) {
+  if (isAuthorizationThrow(error) || error instanceof BundlePropagationAuthorityError) {
     return permissionError(error instanceof Error ? error.message : String(error));
   }
 

@@ -125,22 +125,27 @@ import {
   BundleAuthorizationKernelProvider,
   RequestLocalAuthorizationCache,
   createAuthorizationKernel,
-  compileTenantScopedResourceReadAuthorizationSql,
   type AuthorizationRecord,
   type AuthorizationSubject,
   type RelationshipRule,
   type RelationshipSqlCompileResult,
 } from '@alga-psa/authorization/kernel';
 import { createTicketReadScopeFromRules, createTicketReadScope, type TicketReadScope } from '@alga-psa/authorization/ticketScopeAuthorization';
+import { compileTicketReadAuthorizationSql } from '@alga-psa/authorization/ticketReadAuthorization';
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { markAssignableAgents } from '../lib/assignableAgents';
 import { projectTicketWatchList, watchListOf, WATCHER_KINDS } from '../lib/watchListProjection';
 import { resolveOperationBoardIds } from '@alga-psa/authorization/operationScope';
-import { authorizeTicketRecordAccess, type TicketRecordRow } from '../lib/ticketRecordAuthorization';
+import {
+  assertAllTicketsAllowed,
+  authorizeTicketRecordAccess,
+  createTicketKernelRecordDecider,
+  filterAllowedTickets,
+  type TicketRecordRow,
+} from '../lib/ticketRecordAuthorization';
 import { isRecordFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { assertAllowedTicketUpdateOptions, AUTO_CLOSE_TICKET_AUTHORIZATION } from '../lib/ticketUpdateAuthorization';
-import { createTicketRelationshipSqlAdapter } from '../lib/ticketAuthorizationSql';
 import { compilePredicateFragment } from '@alga-psa/predicates/sql';
 import type { PredicateGroup } from '@alga-psa/predicates';
 import { resolveTicketTagIdsByText } from '../lib/ticketTagFilter';
@@ -158,10 +163,12 @@ import { extractActiveWatcherContactIds } from '@alga-psa/authorization/portal/v
 import { buildTicketCommunicationWorkflowEvents, publishTicketCommunicationWorkflowEvent } from '../lib/workflowTicketCommunicationEvents';
 import { diffTicketFields, publishTicketUpdate } from '../lib/liveUpdates';
 import {
+  planBundlePropagation,
   propagateBundleMasterStatus,
-  previewBundleStatusPropagation,
 } from './ticketBundleUtils';
 import {
+  assertBundlePropagationChildrenAllowed,
+  BundlePropagationAuthorityError,
   BundlePropagationConfirmationRequiredError,
   type BundleStatusPropagationPreview,
 } from '../lib/ticketBundlePropagation';
@@ -439,32 +446,20 @@ type TicketAuthorizationContext = Awaited<ReturnType<typeof createTicketAuthoriz
 
 function applyTicketReadAuthorizationSql(
   query: TenantScopedQuery,
-  trx: Knex.Transaction,
-  tenant: string,
+  _trx: Knex.Transaction,
+  _tenant: string,
   context: TicketAuthorizationContext
 ): RelationshipSqlCompileResult {
   // Built-in narrowing for client-portal users mirrors createTicketAuthorizationContext.
   const builtinRules: RelationshipRule[] =
     context.contactVisibility === undefined ? [] : [{ template: 'contact_visibility' }];
 
-  // SQL narrowing preserves row authorization but has no per-row redaction
-  // metadata. Use the kernel path whenever a policy carries field redactions,
-  // as the REST ticket list does.
-  if (context.ticketReadBundleNarrowingRules.some((rule) => (rule.redactedFields?.length ?? 0) > 0)) {
-    return { supported: false, reason: 'bundle rule redacts fields' };
-  }
-
-  return compileTenantScopedResourceReadAuthorizationSql(query, {
-    resourceType: 'ticket',
-    action: 'read',
-    builtinRules,
+  return compileTicketReadAuthorizationSql(query, {
+    subject: context.authorizationSubject,
     bundleRules: context.ticketReadBundleNarrowingRules,
-    ctx: {
-      subject: context.authorizationSubject,
-      selectedBoardIds: context.selectedBoardIds,
-      contactVisibility: context.contactVisibility,
-      adapter: createTicketRelationshipSqlAdapter(trx, tenant),
-    },
+    builtinRules,
+    selectedBoardIds: context.selectedBoardIds,
+    contactVisibility: context.contactVisibility,
   });
 }
 
@@ -3208,24 +3203,85 @@ export async function updateTicketInTransaction(
     }
     let updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
 
-    // Sync-mode bundle masters require an explicit propagation choice before a
-    // boundary-crossing status write. Nothing is written when we bail here.
-    if (
-      typeof updateData.status_id === 'string' &&
-      updateData.status_id !== currentTicket.status_id
-    ) {
-      const propagationPreview: BundleStatusPropagationPreview = await previewBundleStatusPropagation(
+    const authorizeBundleChildren = (!isSystemActor && !collaboration)
+      ? async (writeSet: ReadonlyArray<{ ticket_id: string }>) => {
+          await assertAllTicketsAllowed({
+            trx,
+            tenant,
+            ticketIds: writeSet.map((child) => child.ticket_id),
+            action: 'update',
+            decider: createTicketKernelRecordDecider(user),
+            createDeniedError: () => new BundlePropagationAuthorityError(),
+          });
+        }
+      : undefined;
+
+    // Preflight sync-mode bundle propagation BEFORE writing the master row:
+    // locks affected children in deterministic ticket_id order, enforces
+    // ticket:update on the complete planned write set (or refuses collaborator
+    // fan-out), and gates boundary-crossing status changes on propagateToChildren.
+    // Nothing is written and no publications are queued when we bail here.
+    if (typeof planBundlePropagation === 'function') {
+      const preflightPlan = await planBundlePropagation(
         trx,
         tenant,
         id,
-        updateData.status_id,
+        updateData as Record<string, unknown>,
+        currentTicket.status_id,
+        { lock: true },
       );
-      if (
-        propagationPreview.crossesBoundary !== null &&
-        propagationPreview.affectedChildren.length > 0 &&
-        options?.propagateToChildren === undefined
-      ) {
-        throw new BundlePropagationConfirmationRequiredError(propagationPreview);
+      if (preflightPlan.mode === 'sync_updates') {
+        if (preflightPlan.crossesBoundary === null) {
+          if (preflightPlan.writeSet.length > 0) {
+            await assertBundlePropagationChildrenAllowed(
+              {
+                isSystemActor,
+                collaborator: Boolean(collaboration),
+                authorizeChildren: authorizeBundleChildren,
+              },
+              preflightPlan.writeSet,
+            );
+          }
+        } else if (preflightPlan.writeSet.length > 0) {
+          if (options?.propagateToChildren !== false) {
+            await assertBundlePropagationChildrenAllowed(
+              {
+                isSystemActor,
+                collaborator: Boolean(collaboration),
+                authorizeChildren: authorizeBundleChildren,
+              },
+              preflightPlan.writeSet,
+            );
+          }
+          if (options?.propagateToChildren === undefined) {
+            let unaffectedChildren = preflightPlan.unaffectedChildren;
+            if (!isSystemActor && !collaboration && unaffectedChildren.length > 0) {
+              const readable = await filterAllowedTickets({
+                trx,
+                tenant,
+                ticketIds: unaffectedChildren.map((child) => child.ticket_id),
+                action: 'read',
+                decider: createTicketKernelRecordDecider(user),
+              });
+              const readableIds = new Set(readable.map(({ row }) => row.ticket_id));
+              unaffectedChildren = unaffectedChildren.filter((child) => readableIds.has(child.ticket_id));
+            }
+            const propagationPreview: BundleStatusPropagationPreview = {
+              mode: preflightPlan.mode,
+              masterTicketId: id,
+              newStatusId: preflightPlan.nextStatusId as string,
+              crossesBoundary: preflightPlan.crossesBoundary,
+              affectedChildren: preflightPlan.writeSet.map((child) => ({
+                ticket_id: child.ticket_id,
+                ticket_number: child.ticket_number,
+                title: child.title,
+                is_closed: child.is_closed,
+              })),
+              unaffectedChildren,
+            };
+            throw new BundlePropagationConfirmationRequiredError(propagationPreview);
+          }
+        }
       }
     }
 
@@ -3687,6 +3743,7 @@ export async function updateTicketInTransaction(
         source: isSystemActor ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI,
         previousMasterStatusId: currentTicket.status_id,
         collaborator: Boolean(collaboration),
+        authorizeChildren: authorizeBundleChildren,
       },
       id,
       propagationData as Record<string, unknown>,
@@ -4087,28 +4144,49 @@ export async function addTicketCommentInTransaction(
   }
 
   // Bundle child→master reopen: a public reply on a bundled child can
-  // reopen the closed master when reopen_on_child_reply is set. This
-  // mirrors the wiring in commentActions.createComment so the optimized
-  // MSP-side comment path doesn't silently skip the reopen.
+  // reopen the closed master when reopen_on_child_reply is set and the
+  // verified actor holds ticket:update authority on the master.
   if (!isInternal && !isScheduled) {
-    await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, user.user_id ?? null, {
-      suppressContactNotifications,
-      suppressInternalNotifications,
-    });
+    await maybeReopenBundleMasterFromChildReply(
+      trx,
+      tenant,
+      ticketId,
+      {
+        kind: 'user',
+        user: { ...user, tenant },
+      },
+      {
+        suppressContactNotifications,
+        suppressInternalNotifications,
+      },
+    );
   }
 
-  // If this is a bundle master in sync_updates mode, mirror public comments to children (idempotent).
+  // If this is a bundle master in sync_updates mode, mirror public comments to
+  // children the commenter is authorized to update (idempotent; skips unauthorized
+  // children so a restricted commenter cannot write into out-of-scope children).
   if (!isInternal && !isScheduled) {
     const bundleSettings = await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
       .where({ master_ticket_id: ticketId })
       .first();
 
     if (bundleSettings?.mode === 'sync_updates') {
-      const children = await tenantScopedTable(trx, 'tickets', tenant)
+      const children = (await tenantScopedTable(trx, 'tickets', tenant)
         .select('ticket_id')
-        .where({ master_ticket_id: ticketId });
+        .where({ master_ticket_id: ticketId })
+        .orderBy('ticket_id', 'asc')) as Array<{ ticket_id: string }>;
 
-      for (const child of children) {
+      const authorizedChildren = children.length > 0
+        ? await filterAllowedTickets({
+            trx,
+            tenant,
+            ticketIds: children.map((child) => child.ticket_id),
+            action: 'update',
+            decider: createTicketKernelRecordDecider(user),
+          })
+        : [];
+
+      for (const { row: child } of authorizedChildren) {
         // The mirror write lives in ticketBundleUtils.mirrorCommentToChild so
         // the sync_updates shape is defined once. Carry the source author
         // (user, contact, author_type) so the mirrored child comment resolves

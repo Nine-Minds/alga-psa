@@ -7,6 +7,10 @@ import { parseClientVisibleFormField } from '../schemas/documentAttach';
 import { NextRequest, NextResponse } from 'next/server';
 import { ApiBaseController, AuthenticatedApiRequest } from './ApiBaseController';
 import { TicketService, type TicketDocumentVariant } from '../services/TicketService';
+import { BUNDLE_PROPAGATION_AUTHORITY_MESSAGE } from '@alga-psa/tickets/lib/ticketBundlePropagation';
+import { assertAllTicketsAllowed } from '@alga-psa/tickets/lib/ticketRecordAuthorization';
+
+const BUNDLE_VIEW_AUTHORIZED_MARK = Symbol.for('alga.ticketService.bundleViewAuthorized');
 import { 
   createTicketRequestSchema, updateTicketSchema, ticketListQuerySchema, ticketSearchSchema, ticketStatsResponseSchema, createTicketMaterialSchema, createTicketCommentSchema, updateTicketCommentSchema, updateTicketStatusSchema, updateTicketAssignmentSchema, createTicketFromAssetSchema, linkTicketAssetSchema, addTicketAgentSchema, addTicketWatcherSchema, updateTicketWatcherSchema, removeTicketWatcherQuerySchema, assignTicketTeamSchema, removeTicketTeamSchema, createTicketChecklistItemSchema, updateTicketChecklistCompletionSchema,
   createExternalLinkSchema, updateExternalLinkSchema, externalLinkLookupQuerySchema,
@@ -28,6 +32,7 @@ import {
 } from '../../auth/rbac';
 import {
   authorizeApiResource,
+  createRestTicketRecordDecider,
   isAuthorizedProjectionFieldReadable,
   projectApiResourceRead,
   projectApiResourceReads,
@@ -55,12 +60,12 @@ import { createProjectedFileResponse, createProjectedPreviewResponse } from '../
 import { buildTicketRecordContext } from './recordContexts';
 import { getAuthorizationKernel } from 'server/src/lib/authorization/kernel';
 import { buildProjectedPage } from '@alga-psa/authorization/pagination';
-import { compileTenantScopedResourceReadAuthorizationSql, resolveDefaultBuiltinRelationshipRules } from '@alga-psa/authorization/kernel';
+import { resolveDefaultBuiltinRelationshipRules } from '@alga-psa/authorization/kernel';
 import { RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { resolveAssetAuthorizationRecords } from '@alga-psa/assets/lib/assetReadAuthorization';
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
-import { createTicketRelationshipSqlAdapter } from '@alga-psa/tickets/lib/ticketAuthorizationSql';
+import { buildTicketReadSqlNarrower } from '@alga-psa/authorization/ticketReadAuthorization';
 import { type TenantScopedQuery, tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { fetchTimeEntriesForTicketCore } from '@alga-psa/scheduling/actions/timeEntryTicketActions';
@@ -96,7 +101,7 @@ export async function resolveTicketReadAuthorizationApplier(
   apiRequest: AuthenticatedApiRequest,
   knex: Knex,
   requestCache: AuthorizationRequestCache = new RequestLocalAuthorizationCache(),
-): Promise<((query: TenantScopedQuery) => void) | null> {
+): Promise<((query: TenantScopedQuery, alias?: string) => void) | null> {
   const subject = await resolveAuthorizationSubject(knex, {
     tenant: apiRequest.context.tenant,
     user: apiRequest.context.user,
@@ -114,21 +119,6 @@ export async function resolveTicketReadAuthorizationApplier(
     subject,
     resource: { type: 'ticket', action: 'read' },
   });
-  const adapter = createTicketRelationshipSqlAdapter(knex, subject.tenant);
-  const compile = (query: TenantScopedQuery) =>
-    compileTenantScopedResourceReadAuthorizationSql(query, {
-      resourceType: 'ticket',
-      action: 'read',
-      builtinRules,
-      bundleRules,
-      ctx: { subject, adapter },
-    });
-
-  // The SQL path pages and counts rows before redaction could suppress any, and would serialize unprojected rows.
-  // Any rule that redacts fields forces the per-row projector path instead.
-  if (bundleRules.some((rule) => (rule.redactedFields?.length ?? 0) > 0 || rule.constraintKey === 'hide_sensitive_fields')) {
-    return null;
-  }
 
   // Redactions can also come from the builtin provider's resolver, which no rule list reveals. Ask the kernel the same
   // question the projector will ask (field redactions for this subject on tickets); anything non-empty means the SQL
@@ -141,18 +131,13 @@ export async function resolveTicketReadAuthorizationApplier(
     resource: { type: 'ticket', action: 'read' },
     record: { id: '00000000-0000-0000-0000-000000000000' },
   });
-  if (builtinRedactions.length > 0) {
-    return null;
-  }
 
-  // Probe representability on a throwaway builder before committing to SQL.
-  const probe = tenantDb(knex, subject.tenant).scoped('tickets as t');
-  if (!compile(probe).supported) {
-    return null;
-  }
-  return (query: TenantScopedQuery) => {
-    compile(query);
-  };
+  return buildTicketReadSqlNarrower(knex, {
+    subject,
+    bundleRules,
+    builtinRules,
+    builtinRedactedFields: builtinRedactions,
+  });
 }
 
 export class ApiTicketController extends ApiBaseController {
@@ -286,6 +271,45 @@ export class ApiTicketController extends ApiBaseController {
   ) {
     return async (ticket: Record<string, any>, trx: Knex.Transaction): Promise<void> => {
       retain(await this.assertTicketMutationRecordAllowed(apiRequest, ticket, action, trx));
+    };
+  }
+
+  /** Authorizes every child in a sync-mode bundle propagation write set using the REST update decider. */
+  private buildBundlePropagationAuthorizeHook(apiRequest: AuthenticatedApiRequest) {
+    const decider = createRestTicketRecordDecider({
+      user: apiRequest.context.user,
+      userId: apiRequest.context.userId,
+      apiKeyId: apiRequest.context.apiKeyId,
+    });
+    return async (writeSet: ReadonlyArray<{ ticket_id: string }>, trx: Knex.Transaction): Promise<void> => {
+      await assertAllTicketsAllowed({
+        trx,
+        tenant: apiRequest.context.tenant,
+        ticketIds: writeSet.map((child) => child.ticket_id),
+        action: 'update',
+        decider,
+        createDeniedError: () => new ForbiddenError(BUNDLE_PROPAGATION_AUTHORITY_MESSAGE),
+      });
+    };
+  }
+
+  /** Transaction-aware bulk ticket mutation guard for REST bundle endpoints. */
+  private buildRestBundleUpdateGuard(apiRequest: AuthenticatedApiRequest) {
+    const decider = createRestTicketRecordDecider({
+      user: apiRequest.context.user,
+      userId: apiRequest.context.userId,
+      apiKeyId: apiRequest.context.apiKeyId,
+    });
+    return async (trx: Knex.Transaction, ticketIds: readonly string[]): Promise<void> => {
+      await assertAllTicketsAllowed({
+        trx,
+        tenant: apiRequest.context.tenant,
+        ticketIds,
+        action: 'update',
+        decider,
+        lock: true,
+        createDeniedError: () => new NotFoundError('Ticket not found'),
+      });
     };
   }
 
@@ -2069,6 +2093,7 @@ export class ApiTicketController extends ApiBaseController {
             {
               honorSuppliedClosure: true,
               authorize: this.buildTicketAuthorizeHook(apiRequest, 'update', (lockedGate) => { gate = lockedGate; }),
+              authorizeBundleChildren: this.buildBundlePropagationAuthorizeHook(apiRequest),
             }
           );
 
@@ -2162,7 +2187,10 @@ export class ApiTicketController extends ApiBaseController {
             ticketId,
             validatedData,
             apiRequest.context!,
-            { authorize: this.buildTicketAuthorizeHook(apiRequest, 'update', (lockedGate) => { gate = lockedGate; }) },
+            {
+              authorize: this.buildTicketAuthorizeHook(apiRequest, 'update', (lockedGate) => { gate = lockedGate; }),
+              authorizeBundleChildren: this.buildBundlePropagationAuthorizeHook(apiRequest),
+            },
           );
 
           if (!updated) {
@@ -2199,6 +2227,7 @@ export class ApiTicketController extends ApiBaseController {
 
           const updated = await this.ticketService.update(id, data, apiRequest.context, {
             authorize: this.buildTicketAuthorizeHook(apiRequest, 'update', (lockedGate) => { gate = lockedGate; }),
+            authorizeBundleChildren: this.buildBundlePropagationAuthorizeHook(apiRequest),
           });
           if (!updated) {
             throw new NotFoundError(`${this.options.resource} not found`);
@@ -2290,11 +2319,16 @@ export class ApiTicketController extends ApiBaseController {
 
         // Run within tenant context
         return await runWithTenant(tenantId!, async () => {
-          // Check permissions
+          // Check permissions: requires both ticket:create and asset:read RBAC
           const hasAccess = await hasApiContextPermission(
-          apiAuthContext, 'ticket', 'create');
+            apiAuthContext, 'ticket', 'create');
           if (!hasAccess) {
             throw new ForbiddenError('Permission denied: Cannot create ticket');
+          }
+          const canReadAsset = await hasApiContextPermission(
+            apiAuthContext, 'asset', 'read');
+          if (!canReadAsset) {
+            throw new ForbiddenError('Permission denied: Cannot view assets');
           }
 
           // Validate data
@@ -2336,9 +2370,16 @@ export class ApiTicketController extends ApiBaseController {
         return await runWithTenant(apiRequest.context.tenant, async () => {
           await this.checkPermission(apiRequest, 'read');
           const ticketId = await this.extractIdFromPath(apiRequest);
-          await this.assertTicketReadAllowed(apiRequest, ticketId);
-          const bundle = await this.ticketService.getBundle(apiRequest.context, ticketId);
           const knex = await getConnection(apiRequest.context.tenant);
+          await this.assertTicketReadAllowed(apiRequest, ticketId, knex);
+          const requestCache = new RequestLocalAuthorizationCache();
+          const bundle = await this.ticketService.getBundle(apiRequest.context, ticketId);
+
+          if ((bundle as unknown as Record<symbol, unknown>)[BUNDLE_VIEW_AUTHORIZED_MARK] === true) {
+            return createSuccessResponse(bundle, 200, undefined, apiRequest);
+          }
+
+          // Fallback projection when getBundle is served by a test double or unprojected source.
           const projectMember = async (member: Record<string, any> | null) => {
             if (!member || typeof member.ticket_id !== 'string') return null;
             const authorizationRecord = await this.ticketService.getById(member.ticket_id, apiRequest.context);
@@ -2351,26 +2392,35 @@ export class ApiTicketController extends ApiBaseController {
               kind: 'ticket',
               record: member,
               recordContext: buildTicketRecordContext(authorizationRecord),
+              requestCache,
             });
           };
 
           const master = await projectMember(bundle.master as Record<string, any> | null);
-          // The bundle's master identifier is response metadata. Do not let it disclose an
-          // independently denied or identifier-suppressed master ticket.
-          if (!master || typeof master.ticket_id !== 'string') {
-            throw new NotFoundError('Ticket not found');
-          }
           const children = (await Promise.all(bundle.children.map(projectMember)))
             .filter((child): child is AuthorizedProjection<Record<string, any>> => child !== null);
-          if (ticketId !== master.ticket_id && !children.some((child) => child.ticket_id === ticketId)) {
+          const seedIsMaster = Boolean(master && typeof master.ticket_id === 'string' && ticketId === master.ticket_id);
+          const seedIsChild = children.some((child) => child.ticket_id === ticketId);
+          if (!seedIsMaster && !seedIsChild) {
             throw new NotFoundError('Ticket not found');
           }
+          const visibleMaster = master && typeof master.ticket_id === 'string' ? master : null;
+          const sanitizedChildren = visibleMaster
+            ? children
+            : children.map((child) =>
+                'master_ticket_id' in child ? { ...child, master_ticket_id: null } : child
+              );
+          const role: typeof bundle.role = seedIsMaster
+            ? (sanitizedChildren.length > 0 ? 'master' : 'standalone')
+            : 'child';
 
           return createSuccessResponse({
             ...bundle,
-            master_ticket_id: master.ticket_id,
-            master,
-            children,
+            role,
+            master_ticket_id: visibleMaster ? visibleMaster.ticket_id : null,
+            master: visibleMaster,
+            children: sanitizedChildren,
+            settings: visibleMaster && role !== 'standalone' ? bundle.settings : null,
           }, 200, undefined, apiRequest);
         });
       } catch (error) {
@@ -2395,6 +2445,8 @@ export class ApiTicketController extends ApiBaseController {
             childTicketIds: data.child_ticket_ids,
             mode: data.mode,
             onClosedMaster: data.on_closed_master,
+          }, {
+            authorizeTickets: this.buildRestBundleUpdateGuard(apiRequest),
           });
           return createSuccessResponse(result, 201, undefined, apiRequest);
         });
@@ -2414,7 +2466,11 @@ export class ApiTicketController extends ApiBaseController {
         return await runWithTenant(apiRequest.context.tenant, async () => {
           await this.checkPermission(apiRequest, 'update');
           const masterTicketId = await this.extractIdFromPath(apiRequest);
-          const result = await this.ticketService.unbundleMaster(apiRequest.context, { masterTicketId });
+          const result = await this.ticketService.unbundleMaster(
+            apiRequest.context,
+            { masterTicketId },
+            { authorizeTickets: this.buildRestBundleUpdateGuard(apiRequest) },
+          );
           return createSuccessResponse(result, 200, undefined, apiRequest);
         });
       } catch (error) {
@@ -2438,6 +2494,8 @@ export class ApiTicketController extends ApiBaseController {
             masterTicketId,
             childTicketIds: data.child_ticket_ids,
             onClosedMaster: data.on_closed_master,
+          }, {
+            authorizeTickets: this.buildRestBundleUpdateGuard(apiRequest),
           });
           return createSuccessResponse(result, 200, undefined, apiRequest);
         });
@@ -2456,6 +2514,7 @@ export class ApiTicketController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         return await runWithTenant(apiRequest.context.tenant, async () => {
           await this.checkPermission(apiRequest, 'update');
+          const masterTicketId = await this.extractIdFromPath(apiRequest);
           const segments = new URL(req.url).pathname.split('/');
           const childrenIndex = segments.indexOf('children');
           const childTicketId = childrenIndex >= 0 ? segments[childrenIndex + 1] : undefined;
@@ -2464,7 +2523,11 @@ export class ApiTicketController extends ApiBaseController {
               { path: ['childId'], message: 'child ticket ID is required' },
             ]);
           }
-          const result = await this.ticketService.removeBundleChild(apiRequest.context, { childTicketId });
+          const result = await this.ticketService.removeBundleChild(
+            apiRequest.context,
+            { masterTicketId, childTicketId },
+            { authorizeTickets: this.buildRestBundleUpdateGuard(apiRequest) },
+          );
           return createSuccessResponse(result, 200, undefined, apiRequest);
         });
       } catch (error) {
@@ -2487,6 +2550,8 @@ export class ApiTicketController extends ApiBaseController {
           const result = await this.ticketService.promoteBundleMaster(apiRequest.context, {
             oldMasterTicketId,
             newMasterTicketId: data.new_master_ticket_id,
+          }, {
+            authorizeTickets: this.buildRestBundleUpdateGuard(apiRequest),
           });
           return createSuccessResponse(result, 200, undefined, apiRequest);
         });
@@ -2512,6 +2577,8 @@ export class ApiTicketController extends ApiBaseController {
             mode: data.mode,
             reopenOnChildReply: data.reopen_on_child_reply,
             onClosedMaster: data.on_closed_master,
+          }, {
+            authorizeTickets: this.buildRestBundleUpdateGuard(apiRequest),
           });
           return createSuccessResponse(result, 200, undefined, apiRequest);
         });
