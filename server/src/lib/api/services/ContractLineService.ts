@@ -755,6 +755,8 @@ export class ContractLineService extends BaseService<IContractLine> {
    */
   async delete(id: string, context: ServiceContext, trx?: Knex.Transaction): Promise<void> {
     const deleteInTransaction = async (conn: Knex.Transaction) => {
+      await this.assertNotContractTemplateLine(id, context, conn);
+
       // Check if plan is in use
       const isInUse = await this.isPlanInUse(id, context, conn);
       if (isInUse.inUse) {

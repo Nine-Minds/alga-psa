@@ -181,7 +181,7 @@ export class ApiInvoiceController extends ApiBaseController {
   /**
    * Recurring invoice preview and generation require `invoice:create` or
    * `invoice:generate`, enforced through `hasApiContextPermission` so both the
-   * delegating principal and effective `X-Alga-Act-As` user must hold access.
+   * delegating principal (`viaPrincipalUserId`) and effective user must hold access.
    */
   private async requireRecurringInvoicePermission(
     apiRequest: AuthenticatedApiRequest,
@@ -214,7 +214,7 @@ export class ApiInvoiceController extends ApiBaseController {
         
         // Establish API-key user AND tenant context for downstream `withAuth` actions
         return await this.runWithApiKeyContext(apiRequest, async () => {
-          // Check permissions (supports invoice:create or invoice:generate with X-Alga-Act-As intersection)
+          // Check permissions (supports invoice:create or invoice:generate with dual-principal intersection)
           await this.requireRecurringInvoicePermission(apiRequest, 'generate');
 
           // Validate request body

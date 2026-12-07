@@ -72,6 +72,7 @@ import { GET as listContractLines } from '@/app/api/v1/contract-lines/route';
 import {
   GET as getContractLine,
   PUT as putContractLine,
+  DELETE as deleteContractLine,
 } from '@/app/api/v1/contract-lines/[id]/route';
 import {
   GET as getFixedConfig,
@@ -320,6 +321,14 @@ describe('Contract template lines REST API, editor parity, and live contract-lin
     );
     expect(putRes.status).toBe(409);
     expect(JSON.stringify(await putRes.json())).toContain(expectedRedirectPath);
+
+    // DELETE /api/v1/contract-lines/{templateLineId} -> 409 and does not delete shadow row
+    const deleteRes = await deleteContractLine(
+      makeReq(`http://localhost/api/v1/contract-lines/${templateLineId}`, 'DELETE'),
+      { params: Promise.resolve({ id: templateLineId }) } as any,
+    );
+    expect(deleteRes.status).toBe(409);
+    expect(JSON.stringify(await deleteRes.json())).toContain(expectedRedirectPath);
 
     // GET & PUT /api/v1/contract-lines/{templateLineId}/fixed-config -> 409 and no mutation
     const getFixedRes = await getFixedConfig(

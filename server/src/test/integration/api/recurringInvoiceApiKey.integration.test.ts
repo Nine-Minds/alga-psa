@@ -52,7 +52,7 @@ vi.mock('@alga-psa/users/actions', async (importOriginal) => {
 });
 
 // Approve service-principal keys in CE vitest while exercising the real
-// buildAuthenticatedApiContext, X-Alga-Act-As resolution, and DB RBAC checks.
+// buildAuthenticatedApiContext, delegated principal (viaPrincipalUserId) resolution, and DB RBAC checks.
 vi.mock('@product/service-principals/entry', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
@@ -71,14 +71,14 @@ vi.mock('@product/service-principals/entry', async (importOriginal) => {
       if (!isServicePrincipal || owner.user_id !== keyRecord.user_id) {
         return null;
       }
-      const actAsId = req?.headers.get('x-alga-act-as')?.trim() || null;
+      const delegatedUserId = req?.headers.get('x-test-delegated-user-id')?.trim() || null;
       let effectiveUser: unknown = owner;
       let effectiveUserId = keyRecord.user_id;
       let viaPrincipalUserId: string | null = null;
-      if (actAsId) {
-        const target = await findUserByIdForApi(actAsId, keyRecord.tenant);
+      if (delegatedUserId) {
+        const target = await findUserByIdForApi(delegatedUserId, keyRecord.tenant);
         if (!target || target.user_type !== 'internal') {
-          throw Object.assign(new Error('Invalid act-as target'), { statusCode: 422, code: 'ACT_AS_INVALID_TARGET' });
+          throw Object.assign(new Error('Invalid delegation target'), { statusCode: 422, code: 'DELEGATION_INVALID_TARGET' });
         }
         effectiveUser = target;
         effectiveUserId = target.user_id;
@@ -409,7 +409,7 @@ describe('Recurring invoice preview & generate with service-principal API keys (
     expect(generateBody.data?.invoice_id || generateBody.data?.id).toBeTruthy();
   }, 60000);
 
-  it('returns 403 FORBIDDEN on both preview and generate for invoice:read-only keys and unpermitted X-Alga-Act-As principals', async () => {
+  it('returns 403 FORBIDDEN on both preview and generate for invoice:read-only keys and unpermitted delegated principals', async () => {
     const { selectorInput } = await seedMonthlyRecurringContractWindow(context);
 
     const readOnlyRoleId = await createRoleWithPermissions(context, 'Invoice Reader', [
@@ -452,7 +452,7 @@ describe('Recurring invoice preview & generate with service-principal API keys (
       expect(res.status).toBe(403);
     }
 
-    // 2) X-Alga-Act-As: unpermitted delegating principal acting as permitted target user -> 403
+    // 2) Delegated principal (viaPrincipalUserId): unpermitted delegating principal acting for permitted target user -> 403
     for (const [path, handler] of [
       ['/api/v1/invoices/preview', controller.previewRecurringInvoice()],
       ['/api/v1/invoices/generate', controller.generateRecurringInvoice()],
@@ -463,7 +463,7 @@ describe('Recurring invoice preview & generate with service-principal API keys (
           'content-type': 'application/json',
           'x-api-key': readOnlyPrincipal.plaintextKey,
           'x-tenant-id': context.tenantId,
-          'x-alga-act-as': permittedTargetUser.userId,
+          'x-test-delegated-user-id': permittedTargetUser.userId,
         },
         body: JSON.stringify({ selector_input: selectorInput }),
       });
