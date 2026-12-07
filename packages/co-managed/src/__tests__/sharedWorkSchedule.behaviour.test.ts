@@ -229,6 +229,38 @@ describe('schedule command: recurring scope', () => {
   });
 });
 
+describe('schedule command: recurrence bounds', () => {
+  const start = '2027-01-05T03:00:00.000Z'; // January 4, 10 PM in New York.
+  const scheduled_end = '2027-01-05T04:00:00.000Z';
+  const createSeries = (endDate: string, endDateKind: string) => commandCoManagedNativeSchedule(db, TENANT, {
+    action: 'create', data: {
+      title: 'New York evening', scheduled_start: start, scheduled_end,
+      recurrence_pattern: { startDate: start, frequency: 'daily', interval: 1, timeZone: 'America/New_York', endDate, endDateKind },
+    },
+  }, identify, publish);
+
+  beforeEach(() => seedWorkspace());
+
+  it('accepts the same calendar day and keeps its date kind on the stored series', async () => {
+    await createSeries('2027-01-04', 'date');
+    const [row] = store.rows('schedule_entries');
+    expect(row.recurrence_pattern).toMatchObject({ endDate: new Date('2027-01-04T00:00:00Z'), endDateKind: 'date' });
+  });
+
+  it('keeps exact UTC midnight as an instant when writing the series', async () => {
+    await createSeries('2027-01-06T00:00:00Z', 'instant');
+    const [row] = store.rows('schedule_entries');
+    expect(row.recurrence_pattern).toMatchObject({ endDate: new Date('2027-01-06T00:00:00Z'), endDateKind: 'instant' });
+  });
+
+  it.each([['2027-01-03', 'date'], ['2027-01-05T00:00:00Z', 'instant'], ['2027-01-06', 'unknown']])(
+    'rejects the bound %s with kind %s before writing', async (endDate, kind) => {
+      await expect(createSeries(endDate, kind)).rejects.toMatchObject({ code: 'SCHEDULE_INVALID' });
+      expect(store.rows('schedule_entries')).toEqual([]);
+    },
+  );
+});
+
 describe('schedule command: delete is refused while time points at the entry', () => {
   beforeEach(() => { seedWorkspace(); seedEntry(); });
   const remove = () => commandCoManagedNativeSchedule(db, TENANT, { action: 'delete', id: ENTRY }, identify, publish);
