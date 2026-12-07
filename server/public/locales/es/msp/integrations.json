@@ -4889,22 +4889,5 @@
       "viewSettingsPermission": "El usuario no tiene permiso para ver la configuración de integraciones",
       "manageIntegrationsPermission": "El usuario no tiene permiso para gestionar la configuración de integraciones"
     }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Llamada entrante",
-      "unknownCaller": "Llamante desconocido",
-      "noNumber": "Sin identificador de llamada",
-      "extension": "Sonando en la extensión {{dn}}",
-      "openTickets": "Tickets abiertos",
-      "recentInteractions": "Interacciones recientes",
-      "openContact": "Abrir contacto",
-      "openClient": "Abrir cliente",
-      "newTicket": "Nuevo ticket",
-      "createContact": "Crear contacto",
-      "dismiss": "Descartar",
-      "answer": "Contestar",
-      "answerFailed": "La centralita no pudo contestar la llamada"
-    }
   }
 }

@@ -1795,6 +1795,13 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "⟦Ƞȯŧīƒīƈȧŧīȯƞş ({{unread}} ŭƞřḗȧḓ)⟧",
+    "unreadDot": "⟦Ŭƞřḗȧḓ ƞȯŧīƒīƈȧŧīȯƞş⟧",
+    "reconnecting": "⟦Řḗƈȯƞƞḗƈŧīƞɠ...⟧",
+    "unreadCount_one": "⟦{{count}} ŭƞřḗȧḓ ƞȯŧīƒīƈȧŧīȯƞ⟧",
+    "unreadCount_other": "⟦{{count}} ŭƞřḗȧḓ ƞȯŧīƒīƈȧŧīȯƞş⟧",
+    "unreadCount_few": "⟦{{count}} ŭƞřḗȧḓ ƞȯŧīƒīƈȧŧīȯƞş⟧",
+    "unreadCount_many": "⟦{{count}} ŭƞřḗȧḓ ƞȯŧīƒīƈȧŧīȯƞş⟧",
     "needsAttention": "⟦Ƞḗḗḓş ȧŧŧḗƞŧīȯƞ ({{count}})⟧",
     "lowPriority": "⟦Ŀȯẇ ƥřīȯřīŧẏ ({{count}})⟧",
     "detail": {

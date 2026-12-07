@@ -285,9 +285,8 @@ export function ContactBentoLayout({
     }
   };
 
-  // The interactions list is owned here: server pages can't pass refresh
-  // callbacks across the RSC boundary, and quick-view callers don't pass
-  // interactions at all — so the tile refetches its own rows.
+  // The interactions tile owns its refresh after edits. Full-page callers can
+  // seed the rows, and the compact quick view never mounts that tile.
   const [interactions, setInteractions] = useState<IInteraction[]>(initialInteractions ?? []);
   const [interactionsErrorMessage, setInteractionsErrorMessage] = useState<string | null>(null);
   const refreshInteractions = useCallback(async () => {
@@ -306,13 +305,13 @@ export function ContactBentoLayout({
     }
   }, [contact.contact_name_id]);
   useEffect(() => {
-    if (initialInteractions === undefined) {
+    if (!quickView && initialInteractions === undefined) {
       void refreshInteractions();
     }
     // Seed-once semantics (same as the contact buffer above): only an absent
     // prop triggers a fetch, so server-provided lists are never double-loaded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshInteractions]);
+  }, [quickView, refreshInteractions]);
 
   const openInteractionDetails = (interaction: IInteraction) => {
     openDrawer(

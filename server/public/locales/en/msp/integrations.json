@@ -4889,22 +4889,5 @@
       "viewSettingsPermission": "User does not have permission to view integration settings",
       "manageIntegrationsPermission": "User does not have permission to manage integration settings"
     }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Incoming call",
-      "unknownCaller": "Unknown caller",
-      "noNumber": "No caller ID",
-      "extension": "Ringing extension {{dn}}",
-      "openTickets": "Open tickets",
-      "recentInteractions": "Recent interactions",
-      "openContact": "Open contact",
-      "openClient": "Open client",
-      "newTicket": "New ticket",
-      "createContact": "Create contact",
-      "dismiss": "Dismiss",
-      "answer": "Answer",
-      "answerFailed": "The PBX could not answer the call"
-    }
   }
 }

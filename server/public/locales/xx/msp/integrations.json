@@ -4889,22 +4889,5 @@
       "viewSettingsPermission": "⟦Ŭşḗř ḓȯḗş ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ ṽīḗẇ īƞŧḗɠřȧŧīȯƞ şḗŧŧīƞɠş⟧",
       "manageIntegrationsPermission": "⟦Ŭşḗř ḓȯḗş ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ ḿȧƞȧɠḗ īƞŧḗɠřȧŧīȯƞ şḗŧŧīƞɠş⟧"
     }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "⟦Īƞƈȯḿīƞɠ ƈȧŀŀ⟧",
-      "unknownCaller": "⟦Ŭƞķƞȯẇƞ ƈȧŀŀḗř⟧",
-      "noNumber": "⟦Ƞȯ ƈȧŀŀḗř ĪḒ⟧",
-      "extension": "⟦Řīƞɠīƞɠ ḗẋŧḗƞşīȯƞ {{dn}}⟧",
-      "openTickets": "⟦Ȯƥḗƞ ŧīƈķḗŧş⟧",
-      "recentInteractions": "⟦Řḗƈḗƞŧ īƞŧḗřȧƈŧīȯƞş⟧",
-      "openContact": "⟦Ȯƥḗƞ ƈȯƞŧȧƈŧ⟧",
-      "openClient": "⟦Ȯƥḗƞ ƈŀīḗƞŧ⟧",
-      "newTicket": "⟦Ƞḗẇ ŧīƈķḗŧ⟧",
-      "createContact": "⟦Ƈřḗȧŧḗ ƈȯƞŧȧƈŧ⟧",
-      "dismiss": "⟦Ḓīşḿīşş⟧",
-      "answer": "⟦Ȧƞşẇḗř⟧",
-      "answerFailed": "⟦Ŧħḗ ƤƁẊ ƈȯŭŀḓ ƞȯŧ ȧƞşẇḗř ŧħḗ ƈȧŀŀ⟧"
-    }
   }
 }

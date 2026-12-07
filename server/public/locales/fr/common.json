@@ -1795,6 +1795,13 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notifications ({{unread}} non lues)",
+    "unreadDot": "Notifications non lues",
+    "reconnecting": "Reconnexion...",
+    "unreadCount_one": "{{count}} notification non lue",
+    "unreadCount_other": "{{count}} notifications non lues",
+    "unreadCount_few": "{{count}} notifications non lues",
+    "unreadCount_many": "{{count}} notifications non lues",
     "needsAttention": "Requiert votre attention ({{count}})",
     "lowPriority": "Priorité basse ({{count}})",
     "detail": {

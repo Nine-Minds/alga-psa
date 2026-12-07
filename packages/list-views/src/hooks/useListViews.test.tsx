@@ -618,3 +618,26 @@ describe('useListViews ?view= under the Next router', () => {
     expect(new URLSearchParams(window.location.search).get('view')).toBe(VIEW_B);
   });
 });
+
+it('starts with the server-resolved view without fetching or applying it again', () => {
+  const seed = collection({ defaultViewId: VIEW_A });
+  const onApply = vi.fn();
+  actions.listListViews.mockClear();
+  actions.getListView.mockClear();
+  setUrl('');
+  const { result } = renderHook(() => useListViews<Live, Filters>({
+    adapter,
+    live: { status: 'inactive', tags: ['vip'] },
+    onApply,
+    initial: { collection: seed, view: seed.views[0] },
+  }));
+
+  expect(result.current.activeView?.view_id).toBe(VIEW_A);
+  expect(result.current.isLoading).toBe(false);
+  expect(result.current.isDirty).toBe(false);
+  expect(onApply).not.toHaveBeenCalled();
+  expect(actions.listListViews).not.toHaveBeenCalled();
+  expect(actions.getListView).not.toHaveBeenCalled();
+  expect(window.location.search).toBe(`?view=${VIEW_A}`);
+  setUrl('');
+});

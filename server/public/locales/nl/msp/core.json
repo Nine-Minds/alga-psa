@@ -878,5 +878,22 @@
     "loading": "Werkruimte laden…",
     "navigation": "Klantwerkruimte",
     "passwordError": "Kan de wachtwoordstatus niet controleren. Laad deze pagina opnieuw."
+  },
+  "telephony": {
+    "incomingCall": {
+      "title": "Inkomende oproep",
+      "unknownCaller": "Onbekende beller",
+      "noNumber": "Geen nummerweergave",
+      "extension": "Toestel {{dn}} gaat over",
+      "openTickets": "Openstaande tickets",
+      "recentInteractions": "Recente interacties",
+      "openContact": "Contact openen",
+      "openClient": "Klant openen",
+      "newTicket": "Nieuw ticket",
+      "createContact": "Contact aanmaken",
+      "dismiss": "Sluiten",
+      "answer": "Opnemen",
+      "answerFailed": "De PBX kon de oproep niet opnemen"
+    }
   }
 }

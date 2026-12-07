@@ -4889,22 +4889,5 @@
       "viewSettingsPermission": "Användaren har inte behörighet att visa integrationsinställningar",
       "manageIntegrationsPermission": "Användaren har inte behörighet att hantera integrationsinställningar"
     }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Inkommande samtal",
-      "unknownCaller": "Okänd uppringare",
-      "noNumber": "Dolt nummer",
-      "extension": "Ringer anknytning {{dn}}",
-      "openTickets": "Öppna ärenden",
-      "recentInteractions": "Senaste interaktioner",
-      "openContact": "Öppna kontakt",
-      "openClient": "Öppna kund",
-      "newTicket": "Nytt ärende",
-      "createContact": "Skapa kontakt",
-      "dismiss": "Avfärda",
-      "answer": "Svara",
-      "answerFailed": "PBX kunde inte besvara samtalet"
-    }
   }
 }

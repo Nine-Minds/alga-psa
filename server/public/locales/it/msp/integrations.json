@@ -4889,22 +4889,5 @@
       "viewSettingsPermission": "L'utente non ha l'autorizzazione per visualizzare le impostazioni di integrazione",
       "manageIntegrationsPermission": "L'utente non ha l'autorizzazione per gestire le impostazioni di integrazione"
     }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Chiamata in arrivo",
-      "unknownCaller": "Chiamante sconosciuto",
-      "noNumber": "Nessun ID chiamante",
-      "extension": "Squilla l'interno {{dn}}",
-      "openTickets": "Ticket aperti",
-      "recentInteractions": "Interazioni recenti",
-      "openContact": "Apri contatto",
-      "openClient": "Apri cliente",
-      "newTicket": "Nuovo ticket",
-      "createContact": "Crea contatto",
-      "dismiss": "Ignora",
-      "answer": "Rispondi",
-      "answerFailed": "Il centralino non è riuscito a rispondere alla chiamata"
-    }
   }
 }

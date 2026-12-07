@@ -1795,6 +1795,13 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notificaties ({{unread}} ongelezen)",
+    "unreadDot": "Ongelezen notificaties",
+    "reconnecting": "Opnieuw verbinden...",
+    "unreadCount_one": "{{count}} ongelezen notificatie",
+    "unreadCount_other": "{{count}} ongelezen notificaties",
+    "unreadCount_few": "{{count}} ongelezen notificaties",
+    "unreadCount_many": "{{count}} ongelezen notificaties",
     "needsAttention": "Vereist aandacht ({{count}})",
     "lowPriority": "Lage prioriteit ({{count}})",
     "detail": {

@@ -4889,22 +4889,5 @@
       "viewSettingsPermission": "L'utilisateur n'a pas l'autorisation de consulter les paramètres d'intégration",
       "manageIntegrationsPermission": "L'utilisateur n'a pas l'autorisation de gérer les paramètres d'intégration"
     }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Appel entrant",
-      "unknownCaller": "Appelant inconnu",
-      "noNumber": "Pas d'identifiant d'appelant",
-      "extension": "L'extension {{dn}} sonne",
-      "openTickets": "Tickets ouverts",
-      "recentInteractions": "Interactions récentes",
-      "openContact": "Ouvrir le contact",
-      "openClient": "Ouvrir le client",
-      "newTicket": "Nouveau ticket",
-      "createContact": "Créer un contact",
-      "dismiss": "Ignorer",
-      "answer": "Répondre",
-      "answerFailed": "Le PBX n'a pas pu répondre à l'appel"
-    }
   }
 }

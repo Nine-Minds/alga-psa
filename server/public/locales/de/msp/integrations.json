@@ -4889,22 +4889,5 @@
       "viewSettingsPermission": "Benutzer hat keine Berechtigung, Integrationseinstellungen anzuzeigen",
       "manageIntegrationsPermission": "Benutzer hat keine Berechtigung, Integrationseinstellungen zu verwalten"
     }
-  },
-  "telephony": {
-    "incomingCall": {
-      "title": "Eingehender Anruf",
-      "unknownCaller": "Unbekannter Anrufer",
-      "noNumber": "Keine Rufnummer",
-      "extension": "Nebenstelle {{dn}} klingelt",
-      "openTickets": "Offene Tickets",
-      "recentInteractions": "Letzte Interaktionen",
-      "openContact": "Kontakt öffnen",
-      "openClient": "Kunden öffnen",
-      "newTicket": "Neues Ticket",
-      "createContact": "Kontakt erstellen",
-      "dismiss": "Schließen",
-      "answer": "Annehmen",
-      "answerFailed": "Die PBX konnte den Anruf nicht annehmen"
-    }
   }
 }

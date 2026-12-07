@@ -11,7 +11,28 @@ import { handleError } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { isProvisionalTagId, useReconciledTags, type PendingTagOp } from './useReconciledTags';
 
+export interface SharedTagChoices {
+  tags: ITag[] | null;
+  load: () => void;
+  invalidate: () => void;
+}
+
+export interface TagManagerPermissions {
+  canAddExisting: boolean;
+  canCreateNew: boolean;
+  canEditColors: boolean;
+  canEditText: boolean;
+  canDelete: boolean;
+  canDeleteAll: boolean;
+  /** Whether removing a tag's last use may offer to delete its definition too. Absent means it may. */
+  canDeleteDefinition?: boolean;
+  /** Whether a resolver governs the caller (a seat technician): existing tags only. Absent means it does not. */
+  resolverGoverned?: boolean;
+}
+
 interface TagManagerProps {
+  /** A screen-scoped catalog shared by the filter and all visible editors. */
+  sharedChoices?: SharedTagChoices;
   id?: string;
   entityId: string;
   entityType: TaggedEntityType;
@@ -22,18 +43,7 @@ interface TagManagerProps {
   allowTextEdit?: boolean;
   useInlineInput?: boolean;
   size?: TagSize;
-  permissions?: {
-    canAddExisting: boolean;
-    canCreateNew: boolean;
-    canEditColors: boolean;
-    canEditText: boolean;
-    canDelete: boolean;
-    canDeleteAll: boolean;
-    /** Whether removing a tag's last use may offer to delete its definition too. Absent means it may. */
-    canDeleteDefinition?: boolean;
-    /** Whether a resolver governs the caller (a seat technician): existing tags only. Absent means it does not. */
-    resolverGoverned?: boolean;
-  };
+  permissions?: TagManagerPermissions;
   /**
    * Shown in place of the picker when the caller may only apply existing tags and there are none to choose from or
    * to remove. Without it the picker is offered as before.
@@ -45,6 +55,7 @@ interface TagManagerProps {
 
 export const TagManager: React.FC<TagManagerProps> = ({
   id = 'tag-manager',
+  sharedChoices,
   entityId,
   entityType,
   initialTags,
@@ -60,7 +71,7 @@ export const TagManager: React.FC<TagManagerProps> = ({
 }) => {
   const { t } = useTranslation('common');
   // Always call useTags to avoid conditional hooks
-  const tagContext = useTags();
+  const tagContext = useTags(!sharedChoices);
   const { tags, commitBase, getBase, runPendingOp, newProvisionalTagId } = useReconciledTags(initialTags);
   const [localAllTags, setLocalAllTags] = useState<ITag[]>([]);
   // What a resolver-governed seat may pick from: the definitions it can see, including those with no use left.
@@ -212,8 +223,12 @@ export const TagManager: React.FC<TagManagerProps> = ({
   };
 
   useEffect(() => {
-    if (existingOnly) void loadSeatChoices();
-  }, [existingOnly, entityType]);
+    if (!existingOnly) return;
+    // A seat's picker gating needs its choices up front (as on main). With a screen-scoped catalog that is one
+    // request per screen: load() is a no-op once the catalog is loading or loaded. Same action as loadSeatChoices.
+    if (sharedChoices) sharedChoices.load();
+    else void loadSeatChoices();
+  }, [existingOnly, entityType, !!sharedChoices, sharedChoices?.load]);
 
   const handleAddTag = async (tagText: string) => {
     // Check if tag already exists on this entity
@@ -258,6 +273,7 @@ export const TagManager: React.FC<TagManagerProps> = ({
 
       // Skip TagContext updates to prevent circular updates
       // Global syncing is handled by the parent component through onTagsChange
+      sharedChoices?.invalidate();
       toast.success(t('tags.messages.success.added', { tag: tagText }));
     } catch (error) {
       console.error('Failed to add tag:', error);
@@ -281,7 +297,11 @@ export const TagManager: React.FC<TagManagerProps> = ({
     if (updatedTags) {
       onTagsChange?.(updatedTags);
       // A seat that removed a definition's last use must still be offered it.
-      if (existingOnly) void loadSeatChoices();
+      if (sharedChoices) {
+        sharedChoices.invalidate();
+        // invalidate() refetches only a catalog that had been requested; a seat must always have it reloaded.
+        if (existingOnly) sharedChoices.load();
+      } else if (existingOnly) void loadSeatChoices();
     }
   };
 
@@ -370,6 +390,9 @@ export const TagManager: React.FC<TagManagerProps> = ({
       optimisticBase = previousBase.map(applyUpdate);
       onTagsChange?.(commitBase(optimisticBase));
 
+      // Existing global editors still receive text and color updates across rows.
+      if (sharedChoices && !tagContext.tagsLoaded) await tagContext.refetchTags();
+
       // Perform actual API updates through TagContext for global syncing
       // Only update TagContext if the API call is successful
       if (updates.text !== undefined && tagContext?.updateTagText) {
@@ -386,6 +409,7 @@ export const TagManager: React.FC<TagManagerProps> = ({
           );
         }
       }
+      sharedChoices?.invalidate();
     } catch (error) {
       console.error('TagManager update error:', error);
       handleError(error);
@@ -399,8 +423,9 @@ export const TagManager: React.FC<TagManagerProps> = ({
 
   // Existing-only callers (a seat technician) are shown what they can still pick: the definitions of this type they can
   // see that are not already applied. Applied tags stay visible and removable whatever is left to pick.
-  const choices = (existingOnly ? seatChoices ?? [] : allTags).filter(t => t.tagged_type === entityType);
-  const choicesLoaded = existingOnly ? seatChoices !== null : (tagContext?.tagsLoaded ?? true);
+  const choices = (sharedChoices ? sharedChoices.tags ?? [] : existingOnly ? seatChoices ?? [] : allTags)
+    .filter(t => t.tagged_type === entityType);
+  const choicesLoaded = sharedChoices ? sharedChoices.tags !== null : existingOnly ? seatChoices !== null : (tagContext?.tagsLoaded ?? true);
   const appliedTexts = new Set(tags.map(tag => tag.tag_text.toLowerCase()));
   const hasAnyChoice = choices.length > 0 || tags.length > 0;
   const hasUnappliedChoice = choices.some(tag => !appliedTexts.has(tag.tag_text.toLowerCase()));
@@ -439,6 +464,7 @@ export const TagManager: React.FC<TagManagerProps> = ({
                 existingTags={choices}
                 currentTags={tags}
                 onAddTag={handleAddTag}
+                onOpen={sharedChoices?.load}
                 size={size}
                 allowCreate={permissions.canCreateNew}
               />
@@ -448,6 +474,7 @@ export const TagManager: React.FC<TagManagerProps> = ({
                 existingTags={choices}
                 currentTags={tags}
                 onAddTag={handleAddTag}
+                onOpen={sharedChoices?.load}
                 size={size}
                 allowCreate={permissions.canCreateNew}
               />

@@ -878,5 +878,22 @@
     "loading": "Caricamento dell’area di lavoro…",
     "navigation": "Area di lavoro cliente",
     "passwordError": "Impossibile verificare lo stato della password. Ricarica questa pagina."
+  },
+  "telephony": {
+    "incomingCall": {
+      "title": "Chiamata in arrivo",
+      "unknownCaller": "Chiamante sconosciuto",
+      "noNumber": "Nessun ID chiamante",
+      "extension": "Squilla l'interno {{dn}}",
+      "openTickets": "Ticket aperti",
+      "recentInteractions": "Interazioni recenti",
+      "openContact": "Apri contatto",
+      "openClient": "Apri cliente",
+      "newTicket": "Nuovo ticket",
+      "createContact": "Crea contatto",
+      "dismiss": "Ignora",
+      "answer": "Rispondi",
+      "answerFailed": "Il centralino non è riuscito a rispondere alla chiamata"
+    }
   }
 }

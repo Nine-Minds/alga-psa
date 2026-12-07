@@ -13,12 +13,13 @@ import {
 
 type AlertVariant = 'default' | 'destructive' | 'success' | 'warning' | 'info';
 
-interface PlatformNotification {
+/** The fields the banner renders; the shell sends only these, not the full notice. */
+export interface PlatformNoticeBannerFields {
   notification_id: string;
-  title: string;
   banner_content: string;
   variant: string;
 }
+type PlatformNotification = PlatformNoticeBannerFields;
 
 function toAlertVariant(variant: string): AlertVariant {
   const valid: AlertVariant[] = ['default', 'destructive', 'success', 'warning', 'info'];
@@ -26,21 +27,23 @@ function toAlertVariant(variant: string): AlertVariant {
   return 'info';
 }
 
-export function PlatformNotificationBanner() {
+export function PlatformNotificationBanner({ initialNotices }: {
+  initialNotices?: PromiseLike<PlatformNoticeBannerFields[]>;
+} = {}) {
   const { t } = useTranslation('msp/core');
   const [notifications, setNotifications] = useState<PlatformNotification[]>([]);
 
   useEffect(() => {
     let cancelled = false;
 
-    getActivePlatformNotifications().then((data) => {
+    void Promise.resolve(initialNotices ?? getActivePlatformNotifications()).then((data) => {
       if (!cancelled && Array.isArray(data)) {
-        setNotifications(data);
+        setNotifications(data.map(({ notification_id, banner_content, variant }) => ({ notification_id, banner_content, variant })));
       }
     }).catch(() => {});
 
     return () => { cancelled = true; };
-  }, []);
+  }, [initialNotices]);
 
   if (notifications.length === 0) return null;
 
