@@ -133,7 +133,8 @@
     "sourceContract": "Avtal: {{contract}}",
     "remainingValue": "Värde på återstående timmar: {{value}}",
     "validFrom": "Giltig från {{date}}",
-    "burnTicketLink": "Ärende #{{number}}{{#title}} · {{title}}{{/title}}",
+    "burnTicketLink": "Ärende nr {{number}}",
+    "burnTicketLinkWithTitle": "Ärende nr {{number}} · {{title}}",
     "burnTicketLinkUntitled": "Ärende",
     "burnTaskLink": "Uppgift: {{title}}",
     "burnTaskLinkUntitled": "Projektuppgift"

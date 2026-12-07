@@ -28,13 +28,19 @@ describe('burnLinkLabel', () => {
   it('labels ticket burns with number and title', () => {
     expect(
       burnLinkLabel(t, allocation({ work_item_type: 'ticket', work_item_id: 't-1', ticket_number: 'TIC32036', work_item_title: 'Email not arriving' })),
-    ).toBe(JSON.stringify({ key: 'detail.burnTicketLink', number: 'TIC32036', title: 'Email not arriving' }));
+    ).toBe(JSON.stringify({ key: 'detail.burnTicketLinkWithTitle', number: 'TIC32036', title: 'Email not arriving' }));
   });
 
-  it('passes an empty title when the ticket title join is missing', () => {
+  it('uses the ticket number when its title join is missing', () => {
     expect(
       burnLinkLabel(t, allocation({ work_item_type: 'ticket', work_item_id: 't-1', ticket_number: 'TIC1' })),
-    ).toBe(JSON.stringify({ key: 'detail.burnTicketLink', number: 'TIC1', title: '' }));
+    ).toBe(JSON.stringify({ key: 'detail.burnTicketLink', number: 'TIC1' }));
+  });
+
+  it('uses the ticket number when its title is blank', () => {
+    expect(
+      burnLinkLabel(t, allocation({ work_item_type: 'ticket', work_item_id: 't-1', ticket_number: 'TIC1', work_item_title: '  ' })),
+    ).toBe(JSON.stringify({ key: 'detail.burnTicketLink', number: 'TIC1' }));
   });
 
   it('falls back to a plain ticket label when the number join is missing', () => {

@@ -133,7 +133,8 @@
     "sourceContract": "Contrato: {{contract}}",
     "remainingValue": "Valor de las horas restantes: {{value}}",
     "validFrom": "Válido desde {{date}}",
-    "burnTicketLink": "Ticket #{{number}}{{#title}} · {{title}}{{/title}}",
+    "burnTicketLink": "Ticket n.º {{number}}",
+    "burnTicketLinkWithTitle": "Ticket n.º {{number}} · {{title}}",
     "burnTicketLinkUntitled": "Ticket",
     "burnTaskLink": "Tarea: {{title}}",
     "burnTaskLinkUntitled": "Tarea del proyecto"
