@@ -259,7 +259,8 @@ describe('BillingEngine unresolved reconciliation', () => {
     (billingEngine as any).knex.raw = vi.fn((sql: string) => ({ sql }));
     vi.spyOn(billingEngine as any, 'getEligibleContractLinesForServiceAtDate').mockResolvedValue([]);
     vi.spyOn(billingEngine as any, 'getTaxInfoFromService').mockResolvedValue({ taxRegion: 'US-CA', isTaxable: true });
-    const tenantCurrencySpy = vi.spyOn(tenantCurrencyModule, 'getTenantDefaultCurrency').mockResolvedValue(_tenantCurrency);
+    const tenantCurrencySpy = vi.spyOn(tenantCurrencyModule, 'getEffectiveTenantDefaultCurrency').mockResolvedValue(_tenantCurrency);
+    const configuredCurrencySpy = vi.spyOn(tenantCurrencyModule, 'getTenantDefaultCurrency').mockResolvedValue(_tenantCurrency);
     const taxSpy = vi.spyOn(TaxService.prototype, 'calculateTax').mockResolvedValue({ taxRate: 10, taxAmount: 123 } as any);
 
     const charges = await (billingEngine as any).calculateUnresolvedNonContractCharges(
@@ -273,5 +274,6 @@ describe('BillingEngine unresolved reconciliation', () => {
     expect(taxSpy).toHaveBeenCalledTimes(2);
     expect(taxSpy.mock.calls.map((call) => call[5])).toEqual(['CAD', 'CAD']);
     expect(tenantCurrencySpy).not.toHaveBeenCalled();
+    expect(configuredCurrencySpy).not.toHaveBeenCalled();
   });
 });

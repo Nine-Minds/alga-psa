@@ -3743,4 +3743,195 @@ describe('Catalog price resolution – fixed path', () => {
       .first();
     expect(Number(charge.net_amount)).toBe(proratedRow!.newRateCents);
   });
+
+  it('Item 3: unconfigured tenant falls back to DEFAULT_BILLING_CURRENCY (USD) for legacy invoicing, preview, and quotes while keeping foreign, retired, and pricebook-created guards', async () => {
+    await context.db('default_billing_settings')
+      .where({ tenant: context.tenantId })
+      .del();
+    expect(await context.db('default_billing_settings')
+      .where({ tenant: context.tenantId })
+      .first('default_currency_code')).toBeFalsy();
+
+    await context.db('client_billing_settings')
+      .insert({
+        tenant: context.tenantId,
+        client_id: context.clientId,
+        zero_dollar_invoice_handling: 'normal',
+        suppress_zero_dollar_invoices: false,
+        enable_credit_expiration: false,
+      })
+      .onConflict(['tenant', 'client_id'])
+      .merge({ zero_dollar_invoice_handling: 'normal' });
+
+    const legacyServiceId = await createTestService(context, {
+      service_name: 'Unconfigured Tenant Legacy USD',
+      billing_method: 'fixed',
+      default_rate: 800,
+      seedServicePrice: false,
+    });
+    expect(await context.db('service_prices').where({ tenant: context.tenantId, service_id: legacyServiceId })).toHaveLength(0);
+
+    // 1. Explicit USD contract on unconfigured tenant resolves legacy default_rate via DEFAULT_BILLING_CURRENCY ('USD')
+    const usdClientId = await createClient(context.db, context.tenantId, 'Unconfigured Tenant USD Client');
+    await context.db('clients').where({ tenant: context.tenantId, client_id: usdClientId }).update({ default_currency_code: 'USD' });
+    await setupClientTaxConfiguration(context, {
+      clientId: usdClientId, regionCode: 'US-NY', regionName: 'New York',
+      description: 'NY State Tax', startDate: '2020-01-01T00:00:00.000Z', taxPercentage: 0,
+    });
+    const usdLine = await createFixedPlanAssignment(context, legacyServiceId, {
+      planName: 'Explicit USD legacy line',
+      baseRateCents: 800,
+      quantity: 1,
+      startDate: '2023-01-01',
+      billingTiming: 'advance',
+      clientId: usdClientId,
+    });
+    await context.db('contracts')
+      .where({ tenant: context.tenantId, contract_id: usdLine.contractId })
+      .update({ currency_code: 'USD', is_active: true });
+
+    // 2. Foreign-currency CAD contract on second client (must still refuse untagged legacy default_rate)
+    const cadClientId = await createClient(context.db, context.tenantId, 'Unconfigured Tenant CAD Client');
+    await context.db('clients').where({ tenant: context.tenantId, client_id: cadClientId }).update({ default_currency_code: 'CAD' });
+    await setupClientTaxConfiguration(context, {
+      clientId: cadClientId, regionCode: 'US-NY', regionName: 'New York',
+      description: 'NY State Tax', startDate: '2020-01-01T00:00:00.000Z', taxPercentage: 0,
+    });
+    const cadLine = await createFixedPlanAssignment(context, legacyServiceId, {
+      planName: 'Foreign CAD legacy line',
+      baseRateCents: 800,
+      quantity: 1,
+      startDate: '2023-01-01',
+      billingTiming: 'advance',
+      clientId: cadClientId,
+    });
+    await context.db('contracts')
+      .where({ tenant: context.tenantId, contract_id: cadLine.contractId })
+      .update({ currency_code: 'CAD', is_active: true });
+
+    for (const cid of [usdClientId, cadClientId]) {
+      await context.db('client_billing_settings')
+        .insert({
+          tenant: context.tenantId,
+          client_id: cid,
+          zero_dollar_invoice_handling: 'normal',
+          suppress_zero_dollar_invoices: false,
+          enable_credit_expiration: false,
+        })
+        .onConflict(['tenant', 'client_id'])
+        .merge({ zero_dollar_invoice_handling: 'normal' });
+    }
+
+    for (const line of [usdLine, cadLine]) {
+      const cfg = await context.db('contract_line_service_configuration')
+        .where({ tenant: context.tenantId, contract_line_id: line.contractLineId, service_id: legacyServiceId })
+        .first('config_id');
+      await context.db('contract_line_service_fixed_config')
+        .where({ tenant: context.tenantId, config_id: cfg.config_id })
+        .update({ base_rate: null, base_rate_basis: null, pricing_basis: 'bundle', rate_provenance: 'inherited' });
+      await context.db('contract_lines')
+        .where({ tenant: context.tenantId, contract_line_id: line.contractLineId })
+        .update({ custom_rate: null, rate_provenance: 'inherited' });
+      await materializeRecurringServicePeriods(context, line.contractLineId);
+    }
+
+    // Preview-to-invoice parity for USD line on unconfigured tenant
+    const usdPreview = await previewCatalogPriceChanges(
+      context.db,
+      context.tenantId,
+      [{ serviceId: legacyServiceId, currency: 'USD', newRateCents: 1200 }],
+      '2023-01-01',
+    );
+    expect(usdPreview.willChange.find((row) => row.contractLineId === usdLine.contractLineId)).toMatchObject({
+      currency: 'USD',
+      currentRateCents: 800,
+      newRateCents: 1200,
+      deltaCents: 400,
+    });
+
+    const cycleFor = async (clientId: string) =>
+      context.createEntity('client_billing_cycles', {
+        client_id: clientId,
+        billing_cycle: 'monthly',
+        effective_date: '2023-01-01',
+        period_start_date: '2023-01-01',
+        period_end_date: '2023-02-01',
+      }, 'billing_cycle_id');
+
+    const usdInvoice = await generateInvoiceForCycle(await cycleFor(usdClientId));
+    expect(usdInvoice).toMatchObject({ subtotal: 800, currencyCode: 'USD' });
+
+    const cadInvoice = await generateInvoiceForCycle(await cycleFor(cadClientId));
+    expect(cadInvoice).toMatchObject({
+      messageKey: 'msp/invoicing:manualInvoices.errors.FIXED_LINE_RATE_UNRESOLVED',
+    });
+
+    // Quote picker & QuoteItem.create on unconfigured tenant
+    const retiredServiceId = await createTestService(context, {
+      service_name: 'Unconfigured Tenant Retired USD',
+      billing_method: 'fixed',
+      default_rate: 900,
+      seedServicePrice: false,
+    });
+    await context.db('service_prices').insert({
+      price_id: uuidv4(),
+      tenant: context.tenantId,
+      service_id: retiredServiceId,
+      currency_code: 'USD',
+      rate: 900,
+      effective_date: '2020-01-01',
+      display_order: 0,
+      is_retired: true,
+    });
+
+    const { searchServiceCatalogForPicker } = await import('@alga-psa/billing/actions/serviceActions');
+    const Quote = (await import('@alga-psa/billing/models/quote')).default;
+    const QuoteItem = (await import('@alga-psa/billing/models/quoteItem')).default;
+
+    const usdPicker = await searchServiceCatalogForPicker({ search: 'Unconfigured Tenant', currency_code: 'USD' });
+    expect(usdPicker.items.find((item) => item.service_id === legacyServiceId)?.currency_rate).toBe(800);
+    expect(usdPicker.items.find((item) => item.service_id === retiredServiceId)?.currency_rate).toBeNull();
+
+    const cadPicker = await searchServiceCatalogForPicker({ search: 'Unconfigured Tenant Legacy USD', currency_code: 'CAD' });
+    expect(cadPicker.items.find((item) => item.service_id === legacyServiceId)?.currency_rate).toBeNull();
+
+    const usdQuote = await Quote.create(context.db, context.tenantId, {
+      client_id: usdClientId,
+      title: 'Unconfigured tenant USD quote',
+      quote_date: new Date().toISOString(),
+      valid_until: new Date(Date.now() + 86_400_000).toISOString(),
+      currency_code: 'USD',
+      subtotal: 0, discount_total: 0, tax: 0, total_amount: 0, is_template: false,
+    } as any);
+    const cadQuote = await Quote.create(context.db, context.tenantId, {
+      client_id: cadClientId,
+      title: 'Unconfigured tenant CAD quote',
+      quote_date: new Date().toISOString(),
+      valid_until: new Date(Date.now() + 86_400_000).toISOString(),
+      currency_code: 'CAD',
+      subtotal: 0, discount_total: 0, tax: 0, total_amount: 0, is_template: false,
+    } as any);
+    try {
+      const baseItem = {
+        description: 'Legacy item', quantity: 1,
+        is_optional: false, is_selected: true, is_recurring: false, is_discount: false, is_taxable: false,
+      } as any;
+      // Genuine legacy default_rate resolves in USD on an unconfigured tenant
+      await expect(QuoteItem.create(context.db, context.tenantId, {
+        ...baseItem, quote_id: usdQuote.quote_id, service_id: legacyServiceId,
+      })).resolves.toMatchObject({ unit_price: 800 });
+
+      // Retired USD currency still requires explicit unit_price (Item 4)
+      await expect(QuoteItem.create(context.db, context.tenantId, {
+        ...baseItem, quote_id: usdQuote.quote_id, service_id: retiredServiceId,
+      })).rejects.toThrow(/Set an explicit price in the quote currency/i);
+
+      // Foreign CAD quote on untagged legacy item still requires explicit unit_price (Item 4)
+      await expect(QuoteItem.create(context.db, context.tenantId, {
+        ...baseItem, quote_id: cadQuote.quote_id, service_id: legacyServiceId,
+      })).rejects.toThrow(/Set an explicit price in the quote currency/i);
+    } finally {
+      await context.db('quotes').whereIn('quote_id', [usdQuote.quote_id, cadQuote.quote_id]).del();
+    }
+  });
 });

@@ -1182,7 +1182,7 @@ describe('pricebook catalog pricing: the single writer', () => {
     });
   });
 
-  describe('T16: the rollout preview never falls back to USD', () => {
+  describe('T16: the rollout preview honors configured tenant currency and falls back to DEFAULT_BILLING_CURRENCY when unconfigured', () => {
     it('uses the tenant default currency when the service has no price and none is passed', async () => {
       await context.db('default_billing_settings')
         .insert({ tenant: context.tenantId, default_currency_code: 'CAD', zero_dollar_invoice_handling: 'normal', suppress_zero_dollar_invoices: false })
@@ -1193,12 +1193,12 @@ describe('pricebook catalog pricing: the single writer', () => {
       expect('currency' in preview && preview.currency).toBe('CAD');
     });
 
-    it('reports an error rather than guessing when there is no default either', async () => {
+    it('falls back to DEFAULT_BILLING_CURRENCY (USD) instead of failing when no tenant default is configured', async () => {
       await context.db('default_billing_settings').where({ tenant: context.tenantId }).update({ default_currency_code: null }).catch(() => undefined);
       const serviceId = await createTestService(context, { service_name: 'Priceless 2', billing_method: 'fixed', default_rate: 0 });
       await context.db('service_prices').where({ tenant: context.tenantId, service_id: serviceId }).del();
       const preview = await previewServicePriceChange(serviceId, 5000);
-      expect('currency' in preview).toBe(false);
+      expect('currency' in preview && preview.currency).toBe('USD');
     });
   });
 });

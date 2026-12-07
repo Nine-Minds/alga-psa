@@ -24,7 +24,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { writeServiceCatalogPricing } from '../lib/catalog/serviceCatalogPricing';
-import { getTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
+import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
 import {
   normalizeProvenance,
   type RateProvenance,
@@ -207,15 +207,9 @@ export const previewServicePriceChange = withAuth(
         }
 
         // The service's own price row names its currency; failing that, the
-        // tenant default. Never a literal currency code.
+        // effective tenant default currency (configured default or DEFAULT_BILLING_CURRENCY).
         const currentPrices = await Service.getPrices(trx, serviceId);
-        const priceCurrency = currency || currentPrices[0]?.currency_code || await getTenantDefaultCurrency(trx, tenant);
-        if (!priceCurrency) {
-          return actionError(
-            'This service has no price and the tenant has no default currency. Set a default currency in billing settings.',
-            'msp/billing:errors.rollout.currencyMissing',
-          );
-        }
+        const priceCurrency = currency || currentPrices[0]?.currency_code || await getEffectiveTenantDefaultCurrency(trx, tenant);
 
         const currentPrice = currentPrices.find(row => row.currency_code === priceCurrency);
 

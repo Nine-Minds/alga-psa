@@ -842,33 +842,78 @@ export class CatalogPriceMigrationApplier implements EntityApplier {
 
     const priceError = readPriceError(record.extension_json);
     if (priceError.error === 'price_missing' && record.rate_minor == null) {
-      const key: CatalogItemKeyRow = {
-        itemRef: record.item_ref, itemKind: record.item_kind, sku: record.sku,
-        name: record.name, serviceTypeName: record.service_type_name,
-      };
-      const resolution = resolveCatalogItemKey(key, await loadCatalogIndex(trx, context.tenant, [key]), { allowCreate: true });
-      let itemId: string | null = resolution.outcome === 'matched' ? resolution.item.serviceId : null;
-      let itemName: string | null = resolution.outcome === 'matched' ? resolution.item.name : record.name ?? null;
-      if (resolution.outcome === 'create') {
-        const reference = record.service_package_record_id
-          ? await context.resolveReference(trx, 'services', record.service_package_record_id)
-          : record.product_package_record_id ? await context.resolveReference(trx, 'products', record.product_package_record_id) : null;
-        itemId = reference;
-      } else if (resolution.outcome === 'ambiguous') {
-        throw new Error(`More than one item matches: ${resolution.candidates.map(describeCatalogCandidate).join('; ')}. Add an Item ref to the file to pick one.`);
-      } else if (resolution.outcome === 'conflict' || resolution.outcome === 'unmatched') {
-        throw new Error(resolution.reason);
+      const db = tenantDb(trx, context.tenant);
+      const linkedEntityType = record.service_package_record_id
+        ? 'services'
+        : record.product_package_record_id
+          ? 'products'
+          : null;
+      const linkedPackageRecordId = record.service_package_record_id ?? record.product_package_record_id ?? null;
+
+      let itemId: string | null = null;
+      let itemName: string | null = record.name ?? null;
+      let itemKind: 'product' | 'service' | null = record.item_kind
+        ?? (linkedEntityType === 'services' ? 'service' : linkedEntityType === 'products' ? 'product' : null);
+      let createdInThisJob = false;
+
+      if (linkedEntityType && linkedPackageRecordId) {
+        itemId = await context.resolveReference(trx, linkedEntityType, linkedPackageRecordId);
+        if (itemId) {
+          const itemRow = await db.table('service_catalog')
+            .where({ service_id: itemId })
+            .first('service_name', 'item_kind');
+          if (itemRow) {
+            itemName = itemRow.service_name ?? itemName;
+            itemKind = itemRow.item_kind === 'product' || itemRow.item_kind === 'service'
+              ? itemRow.item_kind
+              : itemKind;
+          }
+          const createdOutcome = await db.table('migration_record_outcomes as outcome')
+            .join('migration_staged_records as staged', 'staged.migration_staged_record_id', 'outcome.migration_staged_record_id')
+            .where({
+              'outcome.migration_job_id': context.migrationJobId,
+              'outcome.tenant': context.tenant,
+              'staged.tenant': context.tenant,
+              'staged.entity_type': linkedEntityType,
+              'staged.package_record_id': linkedPackageRecordId,
+              'outcome.action': 'created',
+              'outcome.target_entity_id': itemId,
+            })
+            .first('outcome.target_entity_id');
+          createdInThisJob = Boolean(createdOutcome);
+        }
       }
+
+      if (!itemId) {
+        const key: CatalogItemKeyRow = {
+          itemRef: record.item_ref, itemKind: record.item_kind, sku: record.sku,
+          name: record.name, serviceTypeName: record.service_type_name,
+        };
+        const resolution = resolveCatalogItemKey(key, await loadCatalogIndex(trx, context.tenant, [key]), { allowCreate: true });
+        if (resolution.outcome === 'matched') {
+          itemId = resolution.item.serviceId;
+          itemName = resolution.item.name;
+          itemKind = resolution.item.itemKind;
+        } else if (resolution.outcome === 'ambiguous') {
+          throw new Error(`More than one item matches: ${resolution.candidates.map(describeCatalogCandidate).join('; ')}. Add an Item ref to the file to pick one.`);
+        } else if (resolution.outcome === 'conflict' || resolution.outcome === 'unmatched') {
+          throw new Error(resolution.reason);
+        }
+      }
+
       if (!itemId) throw new Error('The item-only row could not be matched or created.');
-      const itemAction = resolution.outcome === 'create' ? 'created' : 'matched';
       return {
         targetEntityType: this.targetEntityType,
         targetEntityId: itemId,
-        matchedExisting: itemAction === 'matched',
+        matchedExisting: !createdInThisJob,
         warnings: [priceOutcomeWarning({
-          outcome: 'unchanged', currency: null, oldRateMinor: null, newRateMinor: null,
-          itemName, itemKind: record.item_kind ?? null,
-          message: itemAction === 'created' ? 'Item created; no price written.' : 'Item matched; no price written.',
+          outcome: 'unchanged',
+          currency: null,
+          oldRateMinor: null,
+          newRateMinor: null,
+          itemName,
+          itemKind,
+          message: createdInThisJob ? 'Item created; no price written.' : 'Item matched; no price written.',
         })],
       };
     }

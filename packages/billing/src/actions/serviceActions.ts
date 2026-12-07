@@ -41,7 +41,7 @@ import {
   priceBookCreatedCatalogItemIds,
   primaryCurrencyFromEffectiveRows,
 } from '../lib/catalog/publishedPriceBookRows';
-import { getTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
+import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
 
 type ServiceCatalogSearchEventType =
   | 'SERVICE_CATALOG_CREATED'
@@ -301,7 +301,7 @@ export const searchServiceCatalogForPicker = withAuth(async (
     const today = todayCalendarDate();
     const serviceIds = rows.map((row) => row.service_id);
     const [tenantCurrency, currencyPriceIds, effectivePriceRows, importedItemIds] = await Promise.all([
-      getTenantDefaultCurrency(trx, tenant),
+      getEffectiveTenantDefaultCurrency(trx, tenant),
       facade.table('service_prices')
         .whereIn('service_id', serviceIds)
         .modify((builder) => onlyPublishedPriceBookRows(builder, 'service_prices'))

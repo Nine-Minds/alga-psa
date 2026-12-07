@@ -13,6 +13,7 @@ import { tenantDb } from '@alga-psa/db';
 import { lockTenantBilling } from '../billing/billingMutationLock';
 import { calendarDateFromSqlDate } from '../billing/dateOnly';
 import { EPOCH_EFFECTIVE_DATE, ServiceCatalogPricingError, todayCalendarDate } from './serviceCatalogPricing';
+import { getEffectiveTenantDefaultCurrency } from './tenantDefaultCurrency';
 import { latestEffectivePriceRowsByCurrency, latestEffectivePriceRowsIncludingRetiredByCurrency, onlyPublishedPriceBookRows, priceBookCreatedCatalogItemIds, primaryCurrencyFromEffectiveRows } from './publishedPriceBookRows';
 
 export { onlyPublishedPriceBookRows } from './publishedPriceBookRows';
@@ -345,7 +346,7 @@ export async function publishStagedPriceBookRates(
   const createdItemIds = new Set(createdItems.map((row: any) => String(row.target_entity_id)));
   const stagedServiceIds = [...new Set((staged as Array<{ service_id: string }>).map((row) => String(row.service_id)))];
   const priceBookCreatedItemIds = await priceBookCreatedCatalogItemIds(trx, tenant, stagedServiceIds);
-  const tenantPrimary = await db.table('default_billing_settings').first('default_currency_code');
+  const effectiveTenantCurrency = await getEffectiveTenantDefaultCurrency(trx, tenant);
 
   const book = await getPriceBook(trx, tenant, priceBookId);
   if (!book) throw new ServiceCatalogPricingError(['Price book not found while publishing staged rates.']);
@@ -379,7 +380,7 @@ export async function publishStagedPriceBookRates(
     // rates (an established effective primary) are preserved either way.
     const legacyPrimaryCurrency = createdItemIds.has(serviceId)
       ? null
-      : establishedPrimary ?? (priceBookCreatedItem ? null : tenantPrimary?.default_currency_code);
+      : establishedPrimary ?? (priceBookCreatedItem ? null : effectiveTenantCurrency);
     // A legacy default_rate is already a real catalog price in the tenant's
     // primary currency. Preserve it as the opening history row before adding
     // the first explicit price for that currency. This keeps previously
@@ -457,7 +458,7 @@ export async function publishStagedPriceBookRates(
     const primaryCurrency = createdItemIds.has(serviceId)
       ? createdItemPrimary
       : primaryCurrencyFromEffectiveRows(latestExistingByCurrency.values(), serviceId)
-        ?? (priceBookCreatedItem ? createdItemPrimary : tenantPrimary?.default_currency_code);
+        ?? (priceBookCreatedItem ? createdItemPrimary : effectiveTenantCurrency);
     const hasEarlierPrimaryPrice = existing.some((row: any) =>
       row.currency_code === primaryCurrency && dateOf(row.effective_date) < effectiveDate,
     );
@@ -594,8 +595,7 @@ export async function loadCatalogAsOf(
   serviceIds?: string[],
 ): Promise<CatalogAsOfRow[]> {
   const db = tenantDb(trx, tenant);
-  const tenantDefault = await db.table('default_billing_settings').first('default_currency_code');
-  const legacyCurrency = String(tenantDefault?.default_currency_code ?? '').trim().toUpperCase();
+  const legacyCurrency = await getEffectiveTenantDefaultCurrency(trx, tenant);
   // service_catalog.created_at is the authoritative existence date for
   // ordinary catalog items. The durable outcome ledger fills gaps for older
   // AMP records and preserves their original creation time across retries.

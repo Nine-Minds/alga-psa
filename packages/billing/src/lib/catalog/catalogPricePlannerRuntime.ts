@@ -23,4 +23,8 @@ export {
   onlyPublishedPriceBookRows,
 } from './publishedPriceBookRows';
 export { EPOCH_EFFECTIVE_DATE, todayCalendarDate } from './serviceCatalogPricing';
-export { getTenantDefaultCurrency } from './tenantDefaultCurrency';
+export {
+  DEFAULT_BILLING_CURRENCY,
+  getEffectiveTenantDefaultCurrency,
+  getTenantDefaultCurrency,
+} from './tenantDefaultCurrency';

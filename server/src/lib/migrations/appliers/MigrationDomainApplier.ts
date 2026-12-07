@@ -154,9 +154,9 @@ export class MigrationDomainApplier {
         .where({ migration_job_id: migrationJobId, price_book_id: priceBook.priceBookId })
         .select('service_id');
       if (staged.length === 0) {
-        // A file can contain only blank-price proposals, which are blocked
-        // during preview. Verify their reviewed item identities before the
-        // empty revision is finalized, while preserving linked item rows.
+        // An item-only file (or an all-blocked file) stages no prices. Verify
+        // reviewed item identities before finalizing so stale creations fail
+        // cleanly, and activate any newly created item-only records per CSV.
         const itemOnlyIds = await this.assertReviewedPriceBookOutcome(trx, migrationJobId, latestJob, context.configuration);
         const validPriceRows = await tx.table('migration_staged_records')
           .where({ migration_job_id: migrationJobId, entity_type: 'catalog_prices', validation_state: 'valid' })
@@ -310,45 +310,6 @@ export class MigrationDomainApplier {
     const expectedPriceIds = new Set<string>();
     const itemOnlyIds = new Set<string>();
     for (const reviewed of catalog.rows ?? []) {
-      if (reviewed.outcome === 'invalid' && reviewed.newRateMinor == null && reviewed.itemAction === 'create') {
-        const record = priceRecordByPackageId.get(String(reviewed.packageRecordId)) as any;
-        if (!record) throw new Error('A reviewed import row is missing. Re-preview before publishing.');
-        const payload = typeof record.payload === 'string' ? JSON.parse(record.payload) : record.payload;
-        const itemRef = payload?.product_package_record_id ?? payload?.service_package_record_id;
-        if (!itemRef) continue;
-        const entityType = payload?.product_package_record_id ? 'products' : 'services';
-        const itemRecord = await tx.table('migration_staged_records')
-          .where({ migration_job_id: migrationJobId, entity_type: entityType, package_record_id: itemRef })
-          .first('migration_staged_record_id', 'validation_state', 'validation_errors');
-        const itemValidationErrors = typeof itemRecord?.validation_errors === 'string'
-          ? JSON.parse(itemRecord.validation_errors)
-          : itemRecord?.validation_errors;
-        const rejectedBlankProposal = itemRecord?.validation_state === 'blocked'
-          && Array.isArray(itemValidationErrors)
-          && itemValidationErrors.some((error: any) => error?.code === 'CATALOG_PRICE_REQUIRED');
-        if (rejectedBlankProposal) {
-          const priorCreation = await tx.table('migration_record_outcomes')
-            .where({ migration_job_id: migrationJobId, migration_staged_record_id: itemRecord.migration_staged_record_id, action: 'created' })
-            .first('target_entity_id');
-          if (priorCreation) {
-            throw new Error('A blank-price catalog row was created after being blocked. Re-preview and repair the import before publishing.');
-          }
-          continue;
-        }
-        const itemOutcomes = itemRecord ? await tx.table('migration_record_outcomes')
-          .where({ migration_job_id: migrationJobId, migration_staged_record_id: itemRecord.migration_staged_record_id })
-          .orderBy('attempt', 'desc').select('action', 'target_entity_id') : [];
-        const itemOutcome = itemOutcomes[0];
-        const createdHere = itemOutcomes.some((attempt: any) =>
-          attempt.action === 'created' && attempt.target_entity_id === itemOutcome?.target_entity_id);
-        if (!itemOutcome?.target_entity_id ||
-            (reviewed.itemAction === 'create' && !createdHere) ||
-            (reviewed.matchedItemId && String(itemOutcome.target_entity_id) !== String(reviewed.matchedItemId))) {
-          throw new Error('A proposed new catalog item resolved to a different match after review. Re-preview before publishing.');
-        }
-        itemOnlyIds.add(String(itemOutcome.target_entity_id));
-        continue;
-      }
       // An unchanged price still gets a dated row in the new book unless it is already published there.
       if (!['update', 'create', 'unchanged'].includes(String(reviewed.outcome)) || reviewed.alreadyApplied) continue;
       const record = priceRecordByPackageId.get(String(reviewed.packageRecordId)) as any;
@@ -363,7 +324,7 @@ export class MigrationDomainApplier {
 
       // A row reviewed as a new item must still point to the item this import
       // created. A competing SKU/name match after queueing must not redirect
-      // the staged price to a different catalog item.
+      // the staged price or item-only outcome to a different catalog item.
       const payload = typeof record.payload === 'string' ? JSON.parse(record.payload) : record.payload;
       const itemRef = payload?.product_package_record_id ?? payload?.service_package_record_id;
       if (itemRef && (reviewed.itemAction === 'create' || reviewed.newRateMinor == null)) {
@@ -376,11 +337,12 @@ export class MigrationDomainApplier {
           .orderBy('attempt', 'desc').select('action', 'target_entity_id') : [];
         const itemOutcome = itemOutcomes[0];
         const createdHere = itemOutcomes.some((attempt: any) =>
-          attempt.action === 'created' && attempt.target_entity_id === itemOutcome.target_entity_id);
+          attempt.action === 'created' && attempt.target_entity_id === itemOutcome?.target_entity_id);
         if (!itemOutcome?.target_entity_id ||
             (reviewed.itemAction === 'create' && !createdHere) ||
             (reviewed.matchedItemId && String(itemOutcome.target_entity_id) !== String(reviewed.matchedItemId)) ||
-            (stagedPrice && String(itemOutcome.target_entity_id) !== String(stagedPrice.service_id))) {
+            (stagedPrice && String(itemOutcome.target_entity_id) !== String(stagedPrice.service_id)) ||
+            (reviewed.newRateMinor == null && (!outcome?.target_entity_id || String(outcome.target_entity_id) !== String(itemOutcome.target_entity_id)))) {
           throw new Error('A proposed new catalog item resolved to a different match after review. Re-preview before publishing.');
         }
       }

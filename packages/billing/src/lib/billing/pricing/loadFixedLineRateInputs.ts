@@ -10,6 +10,7 @@
 import type { Knex } from "knex";
 import { onlyPublishedPriceBookRows } from "../../catalog/priceBooks";
 import { priceBookCreatedCatalogItemIds } from "../../catalog/publishedPriceBookRows";
+import { DEFAULT_BILLING_CURRENCY } from "../../catalog/tenantDefaultCurrency";
 import { tenantDb } from "@alga-psa/db";
 import type {
   ContractLineRateRow,
@@ -333,7 +334,7 @@ export async function loadFixedLineRateInputs(
     .select("default_currency_code")
     .first();
   const tenantDefaultCurrency =
-    (tenantSettings?.default_currency_code as string | undefined)?.trim() || "";
+    (tenantSettings?.default_currency_code as string | undefined)?.trim() || DEFAULT_BILLING_CURRENCY;
 
   const today = todayCalendarDate();
 

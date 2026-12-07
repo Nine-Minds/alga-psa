@@ -261,12 +261,13 @@ export async function planCatalogPrices(
       : 'not set';
     return `${description} · Current ${currency} price: ${formatted}`;
   });
-  const groups = new Map<string, Array<{ packageRecordId: string; sourceRow: number; currency: string }>>();
+  const groups = new Map<string, Array<{ packageRecordId: string; sourceRow: number; currency: string | null }>>();
   for (const row of pendingPrices) {
     const currency = resolvedCurrency(row);
     const resolution = resolutions.get(row.packageRecordId);
-    if (!currency || !resolution) continue;
-    const keys = catalogPriceRowKeys(resolution, resolution.outcome === 'create' ? '' : currency);
+    if (!resolution) continue;
+    if (resolution.outcome !== 'create' && !currency) continue;
+    const keys = catalogPriceRowKeys(resolution, resolution.outcome === 'create' ? '' : currency!);
     for (const key of keys) {
       groups.set(key, [...(groups.get(key) ?? []), {
         packageRecordId: row.packageRecordId,
@@ -286,7 +287,10 @@ export async function planCatalogPrices(
       for (const member of members) duplicateMembers.add(member.packageRecordId);
     } else {
       const byCurrency = new Map<string, typeof members>();
-      for (const member of members) byCurrency.set(member.currency, [...(byCurrency.get(member.currency) ?? []), member]);
+      for (const member of members) {
+        const bucket = member.currency ?? '';
+        byCurrency.set(bucket, [...(byCurrency.get(bucket) ?? []), member]);
+      }
       for (const sameCurrency of byCurrency.values()) {
         if (sameCurrency.length > 1) sameCurrency.forEach((member) => duplicateMembers.add(member.packageRecordId));
       }
@@ -364,35 +368,86 @@ export async function planCatalogPrices(
     const duplicate = duplicateRows.get(row.packageRecordId);
     if (duplicate && resolution.outcome === 'create') {
       const message = `Rows ${duplicate.join(', ')} propose the same new catalog item; none of their prices was imported.`;
-      rows.push({ ...base, outcome: 'invalid', code: 'CATALOG_PRICE_DUPLICATE_ROW', message });
+      rows.push({
+        ...base,
+        currency: priceError.error === 'price_missing' ? null : base.currency,
+        outcome: 'invalid',
+        code: 'CATALOG_PRICE_DUPLICATE_ROW',
+        message,
+      });
       addBlock(row, 'CATALOG_PRICE_DUPLICATE_ROW', message);
       continue;
     }
     if (priceError.error === 'price_missing') {
       if (resolution.outcome === 'matched') {
-        rows.push({ ...base, outcome: 'unchanged', matchedItemId: resolution.item.serviceId, itemAction: 'match', message: 'Existing item matched; no price will be written.' });
+        const linkedItemRef = record.product_package_record_id ?? record.service_package_record_id;
+        const linkedOutcome = linkedItemRef ? itemOutcomeByPackageId.get(linkedItemRef) : undefined;
+        const createdByThisJob = linkedOutcome?.action === 'created'
+          && String(linkedOutcome.targetId) === String(resolution.item.serviceId);
+        rows.push({
+          ...base,
+          outcome: createdByThisJob ? 'create' : 'unchanged',
+          code: null,
+          matchedItemId: resolution.item.serviceId,
+          itemAction: createdByThisJob ? 'create' : 'match',
+          currency: null,
+          newRateMinor: null,
+          message: createdByThisJob
+            ? 'Creates a new item without writing a price.'
+            : 'Existing item matched; no price will be written.',
+        });
       } else if (resolution.outcome === 'create') {
+        if (!record.product_package_record_id && !record.service_package_record_id) {
+          const message = 'No existing item matches, and the row has no name to create one.';
+          rows.push({ ...base, outcome: 'unmatched', code: 'CATALOG_PRICE_UNMATCHED', currency: null, newRateMinor: null, message });
+          addBlock(row, 'CATALOG_PRICE_UNMATCHED', message);
+          continue;
+        }
         const dependency = record.product_package_record_id
           ? itemResolutions.get(record.product_package_record_id)
           : record.service_package_record_id ? itemResolutions.get(record.service_package_record_id) : undefined;
         if (dependency && dependency.outcome !== 'create' && dependency.outcome !== 'matched') {
           const message = dependency.outcome === 'conflict' ? dependency.reason : 'The linked catalog item cannot be created or matched.';
-          rows.push({ ...base, outcome: dependency.outcome === 'conflict' ? 'conflict' : 'unmatched', code: 'CATALOG_PRICE_ITEM_BLOCKED', message });
+          rows.push({
+            ...base,
+            outcome: dependency.outcome === 'conflict' ? 'conflict' : 'unmatched',
+            code: 'CATALOG_PRICE_ITEM_BLOCKED',
+            currency: null,
+            newRateMinor: null,
+            message,
+          });
           addBlock(row, 'CATALOG_PRICE_ITEM_BLOCKED', message);
         } else {
-          const message = 'A new catalog item needs at least one price to be imported. Add a price, or import the item separately before adding its price.';
-          rows.push({ ...base, outcome: 'invalid', code: 'CATALOG_PRICE_REQUIRED', itemAction: 'create', message });
-          // A blank-price proposal is one CSV row with linked catalog and price
-          // records. Block all of them so Apply cannot create an item that the
-          // preview reports as rejected.
-          addBlock(row, 'CATALOG_PRICE_REQUIRED', message);
+          rows.push({
+            ...base,
+            outcome: 'create',
+            code: null,
+            itemKind: resolution.kind,
+            itemAction: 'create',
+            currency: null,
+            newRateMinor: null,
+            warnings: resolution.warnings,
+            message: 'Creates a new item without writing a price.',
+          });
         }
       } else {
         const message = resolution.outcome === 'ambiguous'
           ? `${resolution.candidates.length} items match; add an Item ref to the file to pick one.`
           : resolution.reason;
-        rows.push({ ...base, outcome: resolution.outcome === 'conflict' ? 'conflict' : resolution.outcome, code: resolution.outcome === 'conflict' ? 'CATALOG_ITEM_CONFLICT' : 'CATALOG_PRICE_UNMATCHED', message });
-        addBlock(row, resolution.outcome === 'conflict' ? 'CATALOG_ITEM_CONFLICT' : 'CATALOG_PRICE_UNMATCHED', message);
+        const code = resolution.outcome === 'conflict'
+          ? 'CATALOG_ITEM_CONFLICT'
+          : resolution.outcome === 'ambiguous'
+            ? 'CATALOG_ITEM_AMBIGUOUS'
+            : 'CATALOG_PRICE_UNMATCHED';
+        rows.push({
+          ...base,
+          outcome: resolution.outcome === 'conflict' ? 'conflict' : resolution.outcome,
+          code,
+          currency: null,
+          newRateMinor: null,
+          message,
+        });
+        addBlock(row, code, message);
       }
       continue;
     }

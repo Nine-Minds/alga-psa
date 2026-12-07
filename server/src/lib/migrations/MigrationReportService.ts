@@ -80,7 +80,7 @@ export class MigrationReportService {
       const planned = planByRecord.get(record.package_record_id);
       const base: CatalogPriceReportRow = {
         sourceRow: sourceRowOf(record.source_record_id),
-        currency: payload.currency ?? planned?.currency ?? null,
+        currency: planned !== undefined ? planned.currency : (payload.currency ?? null),
         itemName: planned?.itemName ?? payload.name ?? null,
         itemKind: planned?.itemKind ?? payload.item_kind ?? null,
         result: 'pending',
@@ -118,7 +118,7 @@ export class MigrationReportService {
           return {
             ...base,
             result: already ? 'unchanged (already applied)' : legacyDefaultResult,
-            currency: detail.currency ?? base.currency,
+            currency: 'currency' in detail ? detail.currency : base.currency,
             itemName: detail.itemName ?? base.itemName,
             itemKind: detail.itemKind ?? base.itemKind,
             itemAction: planned?.itemAction ?? base.itemAction,

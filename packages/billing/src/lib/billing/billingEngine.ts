@@ -2,7 +2,10 @@ import { resolveInvoiceDiscounts } from './resolveInvoiceDiscounts';
 import { applyProjectCapAdjustments } from './domain/projectCapAdjustments';
 import { capAppliesToInvoiceCurrency, resolveInvoiceCurrency } from './compute/projectCapMath';
 import { resolveUsageMeasurementRevision } from './usageMeasurementTransitions';
-import { getTenantDefaultCurrency } from '../catalog/tenantDefaultCurrency';
+import {
+  DEFAULT_BILLING_CURRENCY,
+  getEffectiveTenantDefaultCurrency,
+} from '../catalog/tenantDefaultCurrency';
 import { Knex } from "knex";
 import {
   calculateContractBilling,
@@ -1482,8 +1485,8 @@ export class BillingEngine {
         .table<IClient>("clients")
         .where({ client_id: clientId })
         .first();
-      const tenantCurrency = await getTenantDefaultCurrency(this.knex, this.tenant);
-      const fallbackCurrency = client?.default_currency_code || tenantCurrency || '';
+      const tenantCurrency = await getEffectiveTenantDefaultCurrency(this.knex, this.tenant);
+      const fallbackCurrency = client?.default_currency_code || tenantCurrency;
       console.log(
         `Calculating billing for client ${client?.client_name} (${clientId}) using billingCycleId: ${billingCycleId}`,
       );
@@ -1594,7 +1597,7 @@ export class BillingEngine {
         discounts: [],
         adjustments: [],
         finalAmount: 0,
-        currency_code: '',
+        currency_code: DEFAULT_BILLING_CURRENCY,
         error:
           err instanceof Error
             ? err.message
@@ -1609,8 +1612,8 @@ export class BillingEngine {
     client: IClient | undefined,
     options: CalculateBillingOptions = {},
   ): Promise<ProjectBillingEngineResult> {
-    const tenantCurrency = await getTenantDefaultCurrency(this.knex, this.tenant!);
-    const fallbackCurrency = client?.default_currency_code || tenantCurrency || '';
+    const tenantCurrency = await getEffectiveTenantDefaultCurrency(this.knex, this.tenant!);
+    const fallbackCurrency = client?.default_currency_code || tenantCurrency;
     if (
       !options.projectTarget &&
       options.recurringTimingSelectionSource !== "persisted"
@@ -1731,14 +1734,6 @@ export class BillingEngine {
       clientContractLines.map((line) => line.currency_code),
       client?.default_currency_code || tenantCurrency,
     );
-
-    if (!billingCurrency) {
-      return {
-        charges: [], totalAmount: 0, discounts: [], adjustments: [], finalAmount: 0,
-        currency_code: '',
-        error: 'Invoice currency is missing. Set a tenant or client default currency before billing.',
-      };
-    }
 
     console.log(
       `[BillingEngine] Resolved billing currency: ${billingCurrency}`,
@@ -2460,7 +2455,7 @@ export class BillingEngine {
       const contractLines = await this.getClientContractLinesForBillingPeriod(input.clientId, billingPeriod);
       const invoiceCurrency = resolveInvoiceCurrency(
         contractLines.map((line) => line.currency_code),
-        input.clientDefaultCurrency ?? await getTenantDefaultCurrency(this.knex, this.tenant!),
+        input.clientDefaultCurrency ?? await getEffectiveTenantDefaultCurrency(this.knex, this.tenant!),
       );
       const selection = {
         timeEntryIds: input.selectedTimeEntryIds,
@@ -2916,7 +2911,7 @@ export class BillingEngine {
             billingPeriod.endDate,
             effectiveTaxRegion,
             true,
-            selection?.invoiceCurrency || await getTenantDefaultCurrency(this.knex, this.tenant!) || "",
+            selection?.invoiceCurrency || await getEffectiveTenantDefaultCurrency(this.knex, this.tenant!),
           );
           taxRate = taxResult.taxRate;
           taxAmount = taxResult.taxAmount;
@@ -3105,7 +3100,7 @@ export class BillingEngine {
             billingPeriod.endDate,
             effectiveTaxRegion,
             true,
-            selection?.invoiceCurrency || await getTenantDefaultCurrency(this.knex, this.tenant!) || "",
+            selection?.invoiceCurrency || await getEffectiveTenantDefaultCurrency(this.knex, this.tenant!),
           );
           taxRate = taxResult.taxRate;
           taxAmount = taxResult.taxAmount;
@@ -3578,7 +3573,7 @@ export class BillingEngine {
     if (!client) {
       throw new Error(`Client ${clientId} not found in tenant ${this.tenant}`);
     }
-    const tenantDefaultCurrency = await getTenantDefaultCurrency(knex, this.tenant);
+    const tenantDefaultCurrency = await getEffectiveTenantDefaultCurrency(knex, this.tenant);
 
     console.log(
       `[BillingEngine] Loading contract lines for client ${clientId}, period: ${billingPeriod.startDate} to ${billingPeriod.endDate}`,
@@ -3666,8 +3661,8 @@ export class BillingEngine {
     // intersection is computed in exclusive space.
     clientContractLines.forEach((plan: any) => {
       // Legacy contracts may have no currency. Resolve them through the same
-      // tenant billing setting used by price preview; never invent USD here.
-      plan.currency_code = plan.currency_code || tenantDefaultCurrency || null;
+      // effective tenant default currency used by price preview.
+      plan.currency_code = plan.currency_code || tenantDefaultCurrency;
       const billingWindow = resolveContractLineBillingWindow(
         { start_date: plan.start_date, end_date: plan.end_date },
         { start_date: plan.line_start_date, end_date: plan.line_end_date },
@@ -3966,7 +3961,7 @@ export class BillingEngine {
       // Arrears and advance can share an invoice window while covering different
       // service periods. Price each group using the same date as invoice generation.
       const groups = new Map<string, { asOf: string; currency: string; lines: IClientContractLine[] }>();
-      const tenantCurrency = await getTenantDefaultCurrency(this.knex, this.tenant);
+      const tenantCurrency = await getEffectiveTenantDefaultCurrency(this.knex, this.tenant);
       for (const line of lines) {
         const selection = persistedSelections[line.client_contract_line_id]?.line;
         const currency = line.currency_code || tenantCurrency;
@@ -4096,7 +4091,7 @@ export class BillingEngine {
     clientContractLines: IClientContractLine[],
     asOf: string,
     currency: string,
-    tenantDefaultCurrency: string | null,
+    tenantDefaultCurrency: string,
     session?: FixedChargePreviewSession,
   ): Promise<Map<string, FixedChargeLineStaticInputs>> {
     const staticInputsByLineId = new Map<string, FixedChargeLineStaticInputs>();
@@ -4345,7 +4340,7 @@ export class BillingEngine {
   }> {
     const db = tenantDb(this.knex, this.tenant!);
     const tenant = this.tenant;
-    const tenantDefaultCurrency = await getTenantDefaultCurrency(this.knex, this.tenant!);
+    const tenantDefaultCurrency = await getEffectiveTenantDefaultCurrency(this.knex, this.tenant!);
 
     // Query services from contract_line_services (the contract definition)
     // Note: client_contract_line_id is actually a contract_line_id value (see getClientContractLinesAndCycle)
@@ -4380,7 +4375,7 @@ export class BillingEngine {
       catalogExpression: "service_catalog as sc",
       catalogServiceColumn: "sc.service_id",
       asOf,
-      currency: clientContractLine.currency_code || tenantDefaultCurrency || "",
+      currency: clientContractLine.currency_code || tenantDefaultCurrency,
     });
     joinEffectiveForeignPrimaryServicePrice({
       db,
@@ -4388,7 +4383,7 @@ export class BillingEngine {
       catalogExpression: "service_catalog as sc",
       catalogServiceColumn: "sc.service_id",
       asOf,
-      currency: clientContractLine.currency_code || tenantDefaultCurrency || "",
+      currency: clientContractLine.currency_code || tenantDefaultCurrency,
     });
 
     const planServices = await planServicesQuery
@@ -4403,7 +4398,7 @@ export class BillingEngine {
         "sc.service_name",
         this.knex.raw(
           `case when not (${priceBookCreatedCatalogItemPredicate}) and esp_foreign_primary.currency_code is null and not coalesce(esp.is_retired, false) and ? = ? then sc.default_rate else null end as default_rate`,
-          [clientContractLine.currency_code || tenantDefaultCurrency || "", tenantDefaultCurrency],
+          [clientContractLine.currency_code || tenantDefaultCurrency, tenantDefaultCurrency],
         ),
         this.knex.raw("case when esp.is_retired then null else esp.rate end as currency_rate"),
         priceBookCreatedCatalogItemFlag(this.knex),
@@ -4750,7 +4745,7 @@ export class BillingEngine {
       sink,
       input.clientId,
       input.billingPeriod,
-      input.line.currency_code || "",
+      input.line.currency_code || DEFAULT_BILLING_CURRENCY,
     ) as T[];
   }
 
@@ -4873,7 +4868,7 @@ export class BillingEngine {
       sink,
       clientId,
       billingPeriod,
-      line.currency_code || "",
+      line.currency_code || DEFAULT_BILLING_CURRENCY,
     ) as IBucketCharge[];
   }
 
@@ -5089,8 +5084,8 @@ export class BillingEngine {
         created_at?: string | Date | null;
       }>;
       if (revisionRows.length > 0) {
-        const tenantDefaultCurrency = await getTenantDefaultCurrency(this.knex, this.tenant);
-        const contractCurrency = clientContractLine.currency_code || tenantDefaultCurrency || "";
+        const tenantDefaultCurrency = await getEffectiveTenantDefaultCurrency(this.knex, this.tenant);
+        const contractCurrency = clientContractLine.currency_code || tenantDefaultCurrency;
         const revisionCandidates = revisionRows.map((revision) => ({
           revision_id: revision.revision_id,
           service_id: revision.service_id,
@@ -5230,7 +5225,7 @@ export class BillingEngine {
         service.currency_rate;
       const unitRate = rawUnitRate == null ? null : Number(rawUnitRate);
       if (isUnresolvedPriceBookUnitRate(quantity, unitRate, false)) {
-        const contractCurrency = clientContractLine.currency_code || await getTenantDefaultCurrency(this.knex, this.tenant);
+        const contractCurrency = clientContractLine.currency_code || await getEffectiveTenantDefaultCurrency(this.knex, this.tenant);
         throw new Error(
           `Fixed fee line ${clientContractLine.contract_line_name || clientContractLine.contract_line_id} has no ${contractCurrency} unit price for ${service.service_name}. Add a catalog price or set an explicit override.`,
         );
@@ -5862,7 +5857,7 @@ export class BillingEngine {
     }
 
     const tenant = this.tenant; // Capture tenant value for joins
-    const contractCurrency = clientContractLine.currency_code || await getTenantDefaultCurrency(this.knex, this.tenant!) || "";
+    const contractCurrency = clientContractLine.currency_code || await getEffectiveTenantDefaultCurrency(this.knex, this.tenant!);
     const clientConfigService = new ClientContractServiceConfigurationService(
       this.knex,
       tenant,
@@ -6371,7 +6366,7 @@ export class BillingEngine {
     }
 
     const tenant = this.tenant; // Capture tenant value for joins
-    const contractCurrency = clientContractLine.currency_code || await getTenantDefaultCurrency(this.knex, this.tenant!) || "";
+    const contractCurrency = clientContractLine.currency_code || await getEffectiveTenantDefaultCurrency(this.knex, this.tenant!);
     const clientConfigService = new ClientContractServiceConfigurationService(
       this.knex,
       tenant,
@@ -7150,7 +7145,7 @@ export class BillingEngine {
     }
 
     const db = tenantDb(this.knex, this.tenant);
-    const tenantDefaultCurrency = await getTenantDefaultCurrency(this.knex, this.tenant);
+    const tenantDefaultCurrency = await getEffectiveTenantDefaultCurrency(this.knex, this.tenant);
     const client = (await db
       .table("clients")
       .where({
@@ -7188,7 +7183,7 @@ export class BillingEngine {
       catalogExpression: "service_catalog as sc",
       catalogServiceColumn: "sc.service_id",
       asOf: timingResolution.servicePeriodStart,
-      currency: clientContractLine.currency_code || tenantDefaultCurrency || "",
+      currency: clientContractLine.currency_code || tenantDefaultCurrency,
       alias: "sp",
     });
     joinEffectiveForeignPrimaryServicePrice({
@@ -7197,7 +7192,7 @@ export class BillingEngine {
       catalogExpression: "service_catalog as sc",
       catalogServiceColumn: "sc.service_id",
       asOf: timingResolution.servicePeriodStart,
-      currency: clientContractLine.currency_code || tenantDefaultCurrency || "",
+      currency: clientContractLine.currency_code || tenantDefaultCurrency,
       alias: "sp",
     });
 
@@ -7221,7 +7216,7 @@ export class BillingEngine {
       "sc.service_name",
       this.knex.raw(
         `case when not (${priceBookCreatedCatalogItemPredicate}) and sp_foreign_primary.currency_code is null and not coalesce(sp.is_retired, false) and ? = ? then sc.default_rate else null end as default_rate`,
-        [clientContractLine.currency_code || tenantDefaultCurrency || "", tenantDefaultCurrency],
+        [clientContractLine.currency_code || tenantDefaultCurrency, tenantDefaultCurrency],
       ),
       "sc.tax_rate_id",
       "clsc.config_id",
@@ -7343,7 +7338,7 @@ export class BillingEngine {
         timing: timingResolution,
         chargeType,
         services: effectivePlanServices,
-        contractCurrency: clientContractLine.currency_code || tenantDefaultCurrency || "",
+        contractCurrency: clientContractLine.currency_code || tenantDefaultCurrency,
         billingProfile: await this.loadChargeProfileAssignments(
           clientId,
           clientContractLine,
@@ -7558,7 +7553,7 @@ export class BillingEngine {
               billingPeriod.endDate,
               effectiveTaxRegion,
               true,
-              currencyCode || await getTenantDefaultCurrency(this.knex, this.tenant!) || "",
+              currencyCode || await getEffectiveTenantDefaultCurrency(this.knex, this.tenant!),
             );
             taxRate = taxResult.taxRate;
             taxAmount = taxResult.taxAmount;
@@ -7717,7 +7712,7 @@ export class BillingEngine {
             billingPeriod.endDate,
             effectiveTaxRegion,
             true,
-            billingCurrency || await getTenantDefaultCurrency(this.knex, this.tenant!) || "",
+            billingCurrency || await getEffectiveTenantDefaultCurrency(this.knex, this.tenant!),
           );
           taxRate = taxResult.taxRate;
           taxAmount = taxResult.taxAmount;
