@@ -2698,6 +2698,44 @@ describe('AMP migration pipeline integration', () => {
         .toContain(750);
     }, HOOK_TIMEOUT);
 
+    it('populates candidates with current prices for blank-price ambiguous and conflicting rows in preview', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'CAD');
+      await seedService(fixture, typeId, 'Shared Support', 3000);
+      await seedService(fixture, typeId, ' shared support ', 3500);
+      const prodA = await seedProduct(fixture, typeId, 'CONF-A', 'Conflict Product A', 1200);
+      await seedProduct(fixture, typeId, 'CONF-B', 'Conflict Product B', 1800);
+      const csv = [
+        'Item ref,SKU,Name,Type,Price',
+        ',,Shared Support,service,',
+        `${prodA},CONF-B,Conflict Product B,product,`,
+      ].join('\n');
+      const { migrationJobId } = await stageImport(fixture, csv, {
+        name: 'Blank-price ambiguous and conflict candidates',
+        serviceTypeId: typeId,
+      });
+
+      const preflightResult = await preflight(fixture, migrationJobId);
+      expect(preflightResult.state).toBe('ready');
+      const plan = await planOf(fixture, migrationJobId);
+      expect(plan.rows.map((row) => [row.sourceRow, row.outcome, row.code, row.currency, row.newRateMinor])).toEqual([
+        [1, 'ambiguous', 'CATALOG_ITEM_AMBIGUOUS', null, null],
+        [2, 'conflict', 'CATALOG_ITEM_CONFLICT', null, null],
+      ]);
+
+      expect(plan.rows[0].candidates).toHaveLength(2);
+      expect(plan.rows[0].candidates).toEqual(expect.arrayContaining([
+        expect.stringMatching(/Shared Support.*Current CAD price:.*30\.00/),
+        expect.stringMatching(/shared support.*Current CAD price:.*35\.00/),
+      ]));
+
+      expect(plan.rows[1].candidates).toHaveLength(2);
+      expect(plan.rows[1].candidates).toEqual(expect.arrayContaining([
+        expect.stringMatching(/Conflict Product A.*SKU CONF-A.*Current CAD price:.*12\.00/),
+        expect.stringMatching(/Conflict Product B.*SKU CONF-B.*Current CAD price:.*18\.00/),
+      ]));
+    }, HOOK_TIMEOUT);
+
     it('reports the publication of each revision and each CSV row independently', async () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');

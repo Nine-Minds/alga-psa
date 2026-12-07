@@ -3,6 +3,8 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
 import { tenantDb } from '@alga-psa/db';
+import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
+import { todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { setupCommonMocks } from '../../../../test-utils/testMocks';
 import { ProductCatalogService } from '@/lib/api/services/ProductCatalogService';
@@ -66,7 +68,7 @@ const priceRows = async (serviceId: string, tenant = tenantId) =>
     .map((r: any) => [r.currency_code, Number(r.rate), r.display_order]);
 const priceHistory = async (serviceId: string, tenant = tenantId) =>
   (await table('service_prices', tenant).where({ service_id: serviceId }).orderBy(['currency_code', 'effective_date']))
-    .map((r: any) => ({ currency: r.currency_code, rate: Number(r.rate), date: String(new Date(r.effective_date).toISOString().slice(0, 10)), retired: Boolean(r.is_retired) }));
+    .map((r: any) => ({ currency: r.currency_code, rate: Number(r.rate), date: calendarDateFromSqlDate(r.effective_date), retired: Boolean(r.is_retired) }));
 const defaultRateOf = async (serviceId: string, tenant = tenantId) =>
   Number((await table('service_catalog', tenant).where({ service_id: serviceId }).first('default_rate')).default_rate);
 
@@ -206,8 +208,18 @@ describe('products REST API currency_code shorthand (alga0002285)', () => {
     expect(read!.prices!.map((p: any) => [p.currency_code, Number(p.rate)])).toEqual([['USD', 1100]]);
     expect(read!.scheduled_prices).toHaveLength(1);
     const empty = await seedProduct([]);
-    expect((await put(empty, { currency_code: 'CAD', default_rate: 77 })).status).toBe(200);
-    expect(await priceRows(empty)).toEqual([['CAD', 77, 0]]);
+    const emptyResult = await put(empty, { currency_code: 'CAD', default_rate: 77 });
+    expect(emptyResult.status).toBe(200);
+    expect(emptyResult.body.prices.map((p: any) => [p.currency_code, Number(p.rate)])).toEqual([['CAD', 77]]);
+    const emptyRead = await productService().getById(empty, ctx());
+    expect(emptyRead!.prices!.map((p: any) => [p.currency_code, Number(p.rate)])).toEqual([['CAD', 77]]);
+    const today = todayCalendarDate();
+    expect(await priceHistory(empty)).toEqual([
+      { currency: 'CAD', rate: 77, date: today, retired: false },
+      { currency: 'USD', rate: 0, date: '1970-01-01', retired: false },
+      { currency: 'USD', rate: 0, date: today, retired: true },
+    ]);
+    expect(await defaultRateOf(empty)).toBe(77);
   }, HOOK_TIMEOUT);
 
   it('7. update with currency_code but no default_rate is a 400 and writes nothing', async () => {

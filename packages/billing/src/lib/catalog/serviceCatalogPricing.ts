@@ -35,7 +35,7 @@ import type { IServicePrice } from '@alga-psa/types';
 import { lockTenantBilling } from '../billing/billingMutationLock';
 import { calendarDateFromSqlDate } from '../billing/dateOnly';
 import { latestEffectivePriceRowsByCurrency, latestEffectivePriceRowsIncludingRetiredByCurrency, onlyPublishedPriceBookRows, priceBookCreatedCatalogItemIds, primaryCurrencyFromEffectiveRows, publishedServicePriceRows } from './publishedPriceBookRows';
-import { DEFAULT_BILLING_CURRENCY, getTenantDefaultCurrency } from './tenantDefaultCurrency';
+import { getEffectiveTenantDefaultCurrency, getTenantDefaultCurrency } from './tenantDefaultCurrency';
 
 export const EPOCH_EFFECTIVE_DATE = '1970-01-01';
 
@@ -345,12 +345,7 @@ export async function writeServiceCatalogPricing(
   if (current !== undefined && !input.newCatalogItem && !removal) {
     const service = await db.table('service_catalog').where({ service_id: serviceId }).first('default_rate');
     const priceBookCreated = (await priceBookCreatedCatalogItemIds(trx, tenant, [serviceId])).has(serviceId);
-    const configuredCurrency = await getTenantDefaultCurrency(trx, tenant);
-    const tenantCurrency =
-      configuredCurrency
-      ?? (current.some((price) => price.currency_code === DEFAULT_BILLING_CURRENCY)
-        ? DEFAULT_BILLING_CURRENCY
-        : null);
+    const tenantCurrency = await getEffectiveTenantDefaultCurrency(trx, tenant);
     if (!priceBookCreated && service?.default_rate != null && tenantCurrency) {
       const history = await db.table<PriceRow>('service_prices')
         .where({ service_id: serviceId }).where('effective_date', '<=', today)

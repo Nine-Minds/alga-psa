@@ -210,14 +210,17 @@ export async function planCatalogPrices(
     return { itemKind: kind, sku: payload.sku, name: payload.name, serviceTypeName: kind === 'service' ? payload.service_type_name : null };
   }
 
+  const matchedIds = new Set<string>();
   const itemResolutions = new Map<string, CatalogItemResolution>();
   for (const row of pendingItems) {
     const kind = productById.has(row.packageRecordId) ? 'product' : 'service';
-    itemResolutions.set(row.packageRecordId, resolveCatalogItemKey(itemKeyOf(row, kind), index, { allowCreate: true }));
+    const resolution = resolveCatalogItemKey(itemKeyOf(row, kind), index, { allowCreate: true });
+    itemResolutions.set(row.packageRecordId, resolution);
+    if (resolution.outcome === 'ambiguous') resolution.candidates.forEach((candidate) => matchedIds.add(candidate.serviceId));
+    if (resolution.outcome === 'conflict') resolution.items.forEach((candidate) => matchedIds.add(candidate.serviceId));
   }
 
   // ---- rates in effect on the price book date, for the matched items
-  const matchedIds = new Set<string>();
   const resolutions = new Map<string, CatalogItemResolution>();
   for (const row of pendingPrices) {
     const linked = linkedItem(row.payload);
@@ -407,13 +410,27 @@ export async function planCatalogPrices(
           ? itemResolutions.get(record.product_package_record_id)
           : record.service_package_record_id ? itemResolutions.get(record.service_package_record_id) : undefined;
         if (dependency && dependency.outcome !== 'create' && dependency.outcome !== 'matched') {
-          const message = dependency.outcome === 'conflict' ? dependency.reason : 'The linked catalog item cannot be created or matched.';
+          const candidates = dependency.outcome === 'ambiguous'
+            ? candidatesWithCurrentPrice(dependency.candidates, resolvedCurrency(row))
+            : dependency.outcome === 'conflict'
+              ? candidatesWithCurrentPrice(dependency.items, resolvedCurrency(row))
+              : [];
+          const message = dependency.outcome === 'conflict'
+            ? dependency.reason
+            : dependency.outcome === 'ambiguous'
+              ? `${dependency.candidates.length} items match; add an Item ref to the file to pick one.`
+              : 'The linked catalog item cannot be created or matched.';
           rows.push({
             ...base,
-            outcome: dependency.outcome === 'conflict' ? 'conflict' : 'unmatched',
+            outcome: dependency.outcome === 'conflict'
+              ? 'conflict'
+              : dependency.outcome === 'ambiguous'
+                ? 'ambiguous'
+                : 'unmatched',
             code: 'CATALOG_PRICE_ITEM_BLOCKED',
             currency: null,
             newRateMinor: null,
+            candidates,
             message,
           });
           addBlock(row, 'CATALOG_PRICE_ITEM_BLOCKED', message);
@@ -431,6 +448,11 @@ export async function planCatalogPrices(
           });
         }
       } else {
+        const candidates = resolution.outcome === 'ambiguous'
+          ? candidatesWithCurrentPrice(resolution.candidates, resolvedCurrency(row))
+          : resolution.outcome === 'conflict'
+            ? candidatesWithCurrentPrice(resolution.items, resolvedCurrency(row))
+            : [];
         const message = resolution.outcome === 'ambiguous'
           ? `${resolution.candidates.length} items match; add an Item ref to the file to pick one.`
           : resolution.reason;
@@ -445,6 +467,7 @@ export async function planCatalogPrices(
           code,
           currency: null,
           newRateMinor: null,
+          candidates,
           message,
         });
         addBlock(row, code, message);

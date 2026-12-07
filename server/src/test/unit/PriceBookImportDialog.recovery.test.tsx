@@ -32,7 +32,23 @@ vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input 
 vi.mock('@alga-psa/ui/components/Label', () => ({ Label: (props: any) => <label {...props} /> }));
 vi.mock('@alga-psa/ui/components/Alert', () => ({ Alert: ({ children, ...props }: any) => <div {...props}>{children}</div>, AlertDescription: ({ children }: any) => <span>{children}</span> }));
 vi.mock('@alga-psa/ui/components/Badge', () => ({ Badge: ({ children }: any) => <span>{children}</span> }));
-vi.mock('@alga-psa/ui/components/DataTable', () => ({ DataTable: () => null }));
+vi.mock('@alga-psa/ui/components/DataTable', () => ({
+  DataTable: ({ id, data = [], columns = [] }: any) => (
+    <table id={id}>
+      <tbody>
+        {data.map((row: any, rowIndex: number) => (
+          <tr key={row.packageRecordId ?? rowIndex}>
+            {columns.map((column: any, colIndex: number) => (
+              <td key={column.id ?? column.dataIndex ?? colIndex}>
+                {column.render ? column.render(row[column.dataIndex], row) : row[column.dataIndex]}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  ),
+}));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/ui/components/CurrencyPicker', () => ({ __esModule: true, default: ({ id, value, onValueChange }: any) => <select id={id} value={value} onChange={(event) => onValueChange(event.target.value)}><option value="CAD">CAD</option></select> }));
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null }));
@@ -241,3 +257,82 @@ it.each(['de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy'])(
     expect(mocks.onApplied).toHaveBeenCalledTimes(1);
   },
 );
+
+it('renders candidate details in the preview table for blank-price ambiguous and conflict rows', async () => {
+  mocks.getReport.mockResolvedValueOnce({ rows: [], counts: {}, jobState: 'draft', bookStatus: 'draft', publicationMessage: null });
+  mocks.preview.mockResolvedValueOnce({
+    state: 'ready',
+    issues: [],
+    priceBookName: 'Blank-price review',
+    effectiveDate: '2027-06-01',
+    counts: { create: 0, update: 0, unchanged: 0, unmatched: 0, ambiguous: 1, conflict: 1, invalid: 0 },
+    rows: [
+      {
+        packageRecordId: 'pkg-ambiguous',
+        sourceRow: 1,
+        outcome: 'ambiguous',
+        code: 'CATALOG_ITEM_AMBIGUOUS',
+        message: '2 items match; add an Item ref to the file to pick one.',
+        itemName: 'Shared Support',
+        itemKind: 'service',
+        currency: null,
+        currentRateMinor: null,
+        newRateMinor: null,
+        candidates: [
+          'Shared Support · Managed · fixed · Current CAD price: C$30.00',
+          'Shared Support · Consulting · fixed · Current CAD price: C$35.00',
+        ],
+        warnings: [],
+        matchedItemId: null,
+        alreadyApplied: false,
+      },
+      {
+        packageRecordId: 'pkg-conflict',
+        sourceRow: 2,
+        outcome: 'conflict',
+        code: 'CATALOG_ITEM_CONFLICT',
+        message: 'Item ref points at Conflict Product A, but SKU CONF-B identifies Conflict Product B.',
+        itemName: 'Conflict Product B',
+        itemKind: 'product',
+        currency: null,
+        currentRateMinor: null,
+        newRateMinor: null,
+        candidates: [
+          'Conflict Product A · SKU CONF-A · Hardware · usage · Current CAD price: C$12.00',
+          'Conflict Product B · SKU CONF-B · Hardware · usage · Current CAD price: C$18.00',
+        ],
+        warnings: [],
+        matchedItemId: null,
+        alreadyApplied: false,
+      },
+    ],
+    impact: { willChange: [], custom: [], unreviewed: [], excluded: [], totalMonthlyDeltaByCurrency: {} },
+    createsItems: false,
+    blockedRowCount: 2,
+    previewFingerprint: 'blank-price-candidates-fp',
+  });
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input).endsWith('/inspect')) {
+      return { ok: true, json: async () => ({ headers: ['Item ref', 'SKU', 'Name', 'Price'], sampleRows: [], mapping: { 'Item ref': 'item_ref', SKU: 'sku', Name: 'name', Price: 'price' } }) };
+    }
+    return { ok: true, json: async () => ({ migrationJobId: 'blank-price-preview-job' }) };
+  }));
+
+  render(<PriceBookImportDialog isOpen onClose={vi.fn()} onApplied={mocks.onApplied} />);
+  const file = new File(['Item ref,SKU,Name,Price\n,,Shared Support,\n'], 'blank-prices.csv', { type: 'text/csv' });
+  fireEvent.change(document.getElementById('price-book-import-file')!, { target: { files: [file] } });
+  fireEvent.change(document.getElementById('price-book-import-name')!, { target: { value: 'Blank-price review' } });
+  fireEvent.click(document.getElementById('price-book-import-inspect')!);
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  fireEvent.click(document.getElementById('price-book-import-upload')!);
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
+
+  const previewGrid = document.getElementById('price-book-preview-grid');
+  expect(previewGrid).toBeInTheDocument();
+  expect(screen.getByText('2 items match; add an Item ref to the file to pick one.')).toBeInTheDocument();
+  expect(screen.getByText('Item ref points at Conflict Product A, but SKU CONF-B identifies Conflict Product B.')).toBeInTheDocument();
+  expect(screen.getByText('Shared Support · Managed · fixed · Current CAD price: C$30.00')).toBeInTheDocument();
+  expect(screen.getByText('Shared Support · Consulting · fixed · Current CAD price: C$35.00')).toBeInTheDocument();
+  expect(screen.getByText('Conflict Product A · SKU CONF-A · Hardware · usage · Current CAD price: C$12.00')).toBeInTheDocument();
+  expect(screen.getByText('Conflict Product B · SKU CONF-B · Hardware · usage · Current CAD price: C$18.00')).toBeInTheDocument();
+});

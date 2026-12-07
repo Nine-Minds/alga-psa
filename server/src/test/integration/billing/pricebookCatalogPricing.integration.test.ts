@@ -42,6 +42,7 @@ globalForVitest.TextEncoder = NodeTextEncoder;
 const { beforeAll: setupContext, beforeEach: resetContext, afterEach: rollbackContext, afterAll: cleanupContext } =
   TestContext.createHelpers();
 
+import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
 import { writeServiceCatalogPricing } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { loadCatalogAsOf, markPriceBookApplied, publishStagedPriceBookRates } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { getServicePrice, getServicePrices, previewServicePriceRemoval, removeServicePrice, validateServiceCurrencyPrices } from '@alga-psa/billing/actions/serviceActions';
@@ -269,6 +270,174 @@ describe('pricebook catalog pricing: the single writer', () => {
       expect(rows).toContainEqual(['USD', 120, '2025-01-01', book]);
       expect(rows).toContainEqual(['USD', 175, TODAY, null]);
     });
+
+    it.each([
+      ['writeServiceCatalogPricing directly', 'writer'],
+      ['ProductCatalogService.update currency_code shorthand', 'product-shorthand'],
+    ] as const)(
+      'preserves legacy USD opening history on an unconfigured tenant when saving CAD via %s',
+      async (_label, mode) => {
+        await context.db('default_billing_settings').where({ tenant: context.tenantId }).del();
+        await setupClientTaxConfiguration(context, {
+          regionCode: 'US-NY', regionName: 'New York', description: 'NY State Tax',
+          startDate: '2020-01-01T00:00:00.000Z', taxPercentage: 0,
+        });
+        await assignServiceTaxRate(context, '*', 'US-NY', { onlyUnset: true });
+        await context.db('next_number').where({ tenant: context.tenantId, entity_type: 'INVOICE' }).del();
+        await context.db('next_number').insert({
+          tenant: context.tenantId, entity_type: 'INVOICE', prefix: 'INV-', last_number: 0, initial_value: 1, padding_length: 6,
+        });
+        await context.db('client_billing_settings').insert({
+          tenant: context.tenantId,
+          client_id: context.clientId,
+          zero_dollar_invoice_handling: 'normal',
+          suppress_zero_dollar_invoices: false,
+          enable_credit_expiration: false,
+        }).onConflict(['tenant', 'client_id']).merge({
+          zero_dollar_invoice_handling: 'normal',
+          suppress_zero_dollar_invoices: false,
+        });
+
+        try {
+          const serviceId = await createTestService(context, {
+            service_name: `Legacy unconfigured ${mode}`,
+            billing_method: mode === 'product-shorthand' ? 'usage' : 'fixed',
+            default_rate: 1000,
+            seedServicePrice: false,
+          });
+          const todayDate = new Date(`${TODAY}T00:00:00Z`);
+          const prevMonthStart = new Date(Date.UTC(todayDate.getUTCFullYear(), todayDate.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
+          const currMonthStart = new Date(Date.UTC(todayDate.getUTCFullYear(), todayDate.getUTCMonth(), 1)).toISOString().slice(0, 10);
+          const yesterday = addDays(TODAY, -1);
+
+          await context.db('service_catalog')
+            .where({ tenant: context.tenantId, service_id: serviceId })
+            .update({
+              created_at: `${prevMonthStart}T00:00:00.000Z`,
+              ...(mode === 'product-shorthand' ? { item_kind: 'product' } : {}),
+            });
+
+          const assignment = await createFixedPlanAssignment(context, serviceId, {
+            planName: `Legacy USD contract ${mode}`,
+            baseRateCents: 1000,
+            quantity: 1,
+            startDate: prevMonthStart,
+            billingTiming: 'advance',
+          });
+          await context.db('contracts')
+            .where({ tenant: context.tenantId, contract_id: assignment.contractId })
+            .update({ currency_code: 'USD' });
+          await context.db('contract_lines')
+            .where({ tenant: context.tenantId, contract_line_id: assignment.contractLineId })
+            .update({ custom_rate: null, rate_provenance: 'inherited' });
+          const config = await context.db('contract_line_service_configuration')
+            .where({ tenant: context.tenantId, contract_line_id: assignment.contractLineId, service_id: serviceId })
+            .first('config_id');
+          await context.db('contract_line_service_fixed_config')
+            .where({ tenant: context.tenantId, config_id: config.config_id })
+            .update({ base_rate: null, base_rate_basis: null, rate_provenance: 'inherited' });
+          await materializeRecurringServicePeriods(context, assignment.contractLineId);
+
+          if (mode === 'writer') {
+            const { servicePatch } = await trxWrite(serviceId, {
+              current: [{ currency_code: 'CAD', rate: 1500 }],
+              actorUserId: context.userId,
+            });
+            if (servicePatch.default_rate !== undefined) {
+              await context.db('service_catalog')
+                .where({ tenant: context.tenantId, service_id: serviceId })
+                .update(servicePatch);
+            }
+          } else {
+            const { ProductCatalogService } = await import('@/lib/api/services/ProductCatalogService');
+            const productApi = new ProductCatalogService();
+            vi.spyOn(productApi as any, 'getKnex').mockResolvedValue({ knex: context.db, tenant: context.tenantId });
+            const updated = await productApi.update(
+              serviceId,
+              { currency_code: 'CAD', default_rate: 1500 } as never,
+              { tenant: context.tenantId, userId: context.userId } as never,
+            );
+            expect(updated.prices?.map((price: any) => [price.currency_code, Number(price.rate)])).toEqual([['CAD', 1500]]);
+          }
+
+          // 1. Already-started USD service period still bills 1000 USD (resolver + BillingEngine).
+          const inputs = await loadFixedLineRateInputs(context.db, context.tenantId, [assignment.contractLineId]);
+          const bundle = inputs.get(assignment.contractLineId);
+          if (!bundle) throw new Error('Expected fixed-line resolver bundle for legacy USD contract');
+          expect(resolveFixedLineRate(toResolverInput(bundle, {
+            start: yesterday,
+            end: addDays(TODAY, 29),
+          })).line.rateCents).toBe(1000);
+
+          const cycleId = await context.createEntity('client_billing_cycles', {
+            client_id: context.clientId,
+            billing_cycle: 'monthly',
+            effective_date: prevMonthStart,
+            period_start_date: prevMonthStart,
+            period_end_date: currMonthStart,
+          }, 'billing_cycle_id');
+          const invoice = await generateInvoiceForCycle(cycleId);
+          if (!invoice || !('invoice_id' in invoice)) {
+            throw new Error(`Expected invoice for already-started USD period: ${JSON.stringify(invoice)}`);
+          }
+          const invoiceRow = await context.db('invoices')
+            .where({ tenant: context.tenantId, invoice_id: invoice.invoice_id })
+            .first('currency_code');
+          expect(invoiceRow?.currency_code).toBe('USD');
+          const detail = await context.db('invoice_charge_details as d')
+            .join('invoice_charges as c', function joinCharge() {
+              this.on('c.item_id', '=', 'd.item_id').andOn('c.tenant', '=', 'd.tenant');
+            })
+            .where({ 'd.tenant': context.tenantId, 'd.config_id': config.config_id })
+            .first('d.rate', 'c.unit_price', 'c.net_amount');
+          expect(Number(detail.rate)).toBe(1000);
+          expect(Number(detail.unit_price)).toBe(1000);
+          expect(Number(detail.net_amount)).toBe(1000);
+
+          // 2. Historical loadCatalogAsOf before today returns 1000 USD only.
+          const historical = await loadCatalogAsOf(context.db, context.tenantId, yesterday, null, [serviceId]);
+          expect(historical.map((row) => [row.currency, row.rateMinor])).toEqual([['USD', 1000]]);
+
+          // 3. Current effective catalog/API read returns CAD 1500 only.
+          const currentCatalog = await loadCatalogAsOf(context.db, context.tenantId, TODAY, null, [serviceId]);
+          expect(currentCatalog.map((row) => [row.currency, row.rateMinor])).toEqual([['CAD', 1500]]);
+          const currentPrices = await getServicePrices(serviceId);
+          expect(Array.isArray(currentPrices) && currentPrices.map((row) => [row.currency_code, Number(row.rate)]))
+            .toEqual([['CAD', 1500]]);
+          if (mode === 'writer') {
+            const { ServiceCatalogService } = await import('@/lib/api/services/ServiceCatalogService');
+            const serviceApi = new ServiceCatalogService();
+            vi.spyOn(serviceApi as any, 'getKnex').mockResolvedValue({ knex: context.db, tenant: context.tenantId });
+            const read = await serviceApi.getById(serviceId, { tenant: context.tenantId, userId: context.userId } as never);
+            expect(read?.prices?.map((price: any) => [price.currency_code, Number(price.rate)])).toEqual([['CAD', 1500]]);
+          } else {
+            const { ProductCatalogService } = await import('@/lib/api/services/ProductCatalogService');
+            const productApi = new ProductCatalogService();
+            vi.spyOn(productApi as any, 'getKnex').mockResolvedValue({ knex: context.db, tenant: context.tenantId });
+            const read = await productApi.getById(serviceId, { tenant: context.tenantId, userId: context.userId } as never);
+            expect(read?.prices?.map((price: any) => [price.currency_code, Number(price.rate)])).toEqual([['CAD', 1500]]);
+          }
+
+          // 4. Raw service_prices preserves 1970-01-01 USD 1000 + retired USD today + active CAD 1500 today.
+          const history = (await tenantRows(serviceId)).map((row: any) => ({
+            currency: row.currency_code,
+            rate: Number(row.rate),
+            date: calendarDateFromSqlDate(row.effective_date),
+            retired: Boolean(row.is_retired),
+          }));
+          expect(history).toEqual([
+            { currency: 'USD', rate: 1000, date: '1970-01-01', retired: false },
+            { currency: 'CAD', rate: 1500, date: TODAY, retired: false },
+            { currency: 'USD', rate: 1000, date: TODAY, retired: true },
+          ]);
+          expect(Number((await context.db('service_catalog').where({ tenant: context.tenantId, service_id: serviceId }).first('default_rate')).default_rate)).toBe(1500);
+        } finally {
+          await context.db('default_billing_settings')
+            .insert({ tenant: context.tenantId, default_currency_code: 'USD' })
+            .onConflict('tenant').merge({ default_currency_code: 'USD' });
+        }
+      },
+    );
   });
 
   it('recovers a retired price only when its owning book is explicitly requested', async () => {
