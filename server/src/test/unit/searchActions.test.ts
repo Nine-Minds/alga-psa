@@ -20,6 +20,10 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: mocks.createTenantKnex,
+  // Loaded transitively by the co-managed seat domain, which reserves its role identity at import.
+  registerManagedRoleIdentity: vi.fn(),
+  registerManagedRoleRefusal: vi.fn(),
+  runAsRoleOwner: (_owner: string, fn: () => unknown) => fn(),
 }));
 
 vi.mock('@alga-psa/core/logger', () => ({
@@ -319,6 +323,7 @@ describe('search actions', () => {
       knex,
       expect.any(Object),
       { mode: 'scoped', clientIds: ['client-1'] },
+      expect.anything(),
     );
     expect(mocks.runSearchQuery).toHaveBeenCalledWith(expect.objectContaining({ acl }));
     expect(mocks.verifyResultVisibility).toHaveBeenCalledWith(knex, acl, hits);

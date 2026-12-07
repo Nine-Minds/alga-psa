@@ -346,6 +346,16 @@ export type SlaTimerStatus = 'on_track' | 'at_risk' | 'response_breached' | 'res
  */
 export type SlaPauseReason = 'awaiting_client' | 'status_pause' | 'client_it_responsibility';
 
+/** Committed ticket clock used when recovering an undelivered backend start. */
+export interface SlaRecoveryTiming {
+  startedAt: string;
+  responseDeadline: string | null;
+  resolutionDeadline: string | null;
+  totalPauseMinutes: number;
+  pausedAt: string | null;
+  responseCompleted: boolean;
+}
+
 /**
  * Current SLA status for a ticket.
  * Used for displaying SLA information in ticket views.

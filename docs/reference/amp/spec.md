@@ -1,114 +1,141 @@
-# AMP format v1.1.0
+# AMP format v2.1.0
 
 ## Container
 
-An AMP is one SQLite database file. Consumers open it read-only with
-extensions disabled and read it with parameterized SELECTs over the
-allowlisted tables below. Anything else in the file — other tables, triggers,
-views, indexes beyond primary keys — makes the package invalid. SQLite-internal
-`sqlite_*` tables are ignored.
+An AMP package is a ZIP archive with `data.sqlite` and zero or more binary
+entries at `attachments/<first-two-lowercase-hex>/<lowercase-sha256>`. Entry
+paths are derived only from validated digests. ZIP names are unique, UTF-8,
+case-sensitive and use `/`. Directories, links, encryption, traversal,
+duplicate names and unlisted entries are invalid. Consumers open `data.sqlite`
+read-only with SQLite extensions disabled and use parameterized SELECTs over
+the tables below.
+
+Limits count expanded bytes, not compression savings: 100 MiB per attachment,
+1 GiB for all expanded entries, and 50,000 ZIP entries including
+`data.sqlite`. The compressed archive is also limited to 1 GiB. Consumers
+check declared sizes, enforce a running expanded-byte total, and verify actual
+sizes and digests before writing content to disk.
 
 ## Tables
 
-Allowlisted tables, and only these:
-
-- `amp_manifest` — exactly one row of package metadata
-- Entity tables: `organizations`, `locations`, `contacts`, `tickets`,
-  `ticket_comments`, `assets`, `products`, `vendor_products`
-- Auxiliary tables: `external_identifiers`, `custom_field_values`,
-  `package_diagnostics`
-
-Each table's exact column set is normative and defined in
-`@alga-psa/migration-spec` (`AMP_TABLE_COLUMNS`) and listed in the
-[data dictionary](data-dictionary.md). A present table with a missing or extra
-column is a schema mismatch.
+The package contains `amp_manifest`, the core entities `organizations`, `locations`,
+`contacts`, `tickets`, `ticket_comments`, `assets`, `products`, `vendor_products`, and the
+workspace entities enumerated in the [data dictionary](data-dictionary.md#workspace-entities-amp-2).
+Workspace entities cover people and authorization assignments, work catalogs, projects/tasks,
+conversations, operational time, calendars/business hours, meetings and appointment requests,
+documents/KB and authored workflow configuration/history. Auxiliary tables are
+`external_identifiers`, `custom_field_values`, `package_diagnostics`, `attachments`, and `exclusions`.
+Exact columns and row schemas are published by `@alga-psa/migration-spec`. Any other table,
+trigger, view, or unexpected column is invalid. A producer does not select native columns implicitly.
 
 ## Manifest
 
-`amp_manifest` holds exactly one row:
+`amp_manifest` has exactly one row. Required values include format version
+`2.1.0`, package id, UTC creation time, producer name/version, source system,
+`content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
+the canonical ordering rules below. The attachment hash is SHA-256 of UTF-8
+lines for unique content digests sorted by byte order, each line exactly
+`<lowercase-sha256>\t<expanded-size>\n`.
 
-| Field | Required | Meaning |
-| --- | --- | --- |
-| `format_version` | yes | Semantic version of the AMP format, e.g. `1.1.0` |
-| `package_id` | yes | Producer-chosen opaque identifier for this package |
-| `created_at` | yes | RFC 3339 UTC creation time |
-| `producer_name` / `producer_version` | yes | Tool that produced the package |
-| `source_system` | yes | Human-readable source system name |
-| `source_instance_id` | no | Distinguishes multiple instances of the same source |
-| `export_started_at` / `export_completed_at` | no | Export window in RFC 3339 UTC |
-| `content_sha256` | yes | Canonical content hash (below) |
-| `capabilities_json` | no | Bounded JSON describing producer capabilities |
+## Values and relationships
 
-## Value rules
+Identifiers are opaque strings up to 256 UTF-8 bytes and are never Alga
+database ids. Timestamps are RFC 3339 UTC with trailing `Z`; dates are
+`YYYY-MM-DD`; money uses integer minor units and ISO 4217 currency codes;
+text is UTF-8 and at most 64 KiB; `extension_json` is at most 16 KiB and depth
+8. Boolean values are SQLite integers `0` or `1`.
 
-- **Identifiers** (`package_record_id`, `source_record_id`,
-  `external_identifier_namespace`, `package_id`) are UUIDs or opaque strings of
-  at most 256 bytes. They are never Alga database IDs.
-- **Timestamps** are RFC 3339 UTC with a trailing `Z`
-  (`2026-01-31T12:00:00Z`). **Dates** are `YYYY-MM-DD`. No locale-dependent
-  formats anywhere.
-- **Money** (added in v1.1) is an integer in minor units plus an ISO 4217
-  currency code, carried as a `*_minor` column paired with a currency column
-  (for example `price_minor` / `price_currency`). A null currency
-  means the tenant billing currency at apply time.
-- **Text** values are UTF-8 and at most 64 KiB.
-- **`extension_json`** is a JSON string of at most 16 KiB and nesting depth at
-  most 8. It preserves non-canonical source data; Alga stores it but never
-  interprets it automatically.
-- Booleans are SQLite integers `0`/`1` (`ticket_comments.is_internal`).
+References use `package_record_id` and are validated by consumers. Required
+v1 core edges remain required: locations to organizations and comments to
+tickets. Optional references may be null where the schema allows it.
 
-Tickets carry portable business facts: title, description, source dates,
-status *name*, priority *name*, category *name*, and references to requester,
-organization, and location. They never carry Alga board IDs, user IDs, or
-workflow IDs — those are resolved from operator-supplied configuration at
-preflight.
+## Attachments and exclusions
 
-## Relationships
+Each `attachments` row associates one entity with a digest, byte size, media
+type, and optional source filename. Repeated ownership references may share a
+digest, but the ZIP contains one entry per unique digest. The entry content
+must match both the declared size and SHA-256.
 
-References between records use `package_record_id` values and are typed by
-column (for example `ticket_comments.ticket_package_record_id` must resolve in
-`tickets`). Producers may declare SQLite foreign keys, but consumers
-re-validate every relationship and never rely on producer-side constraints.
-`package_record_id` must be unique within its table.
-
-Required relationships in v1: `locations.organization_package_record_id` and
-`ticket_comments.ticket_package_record_id`. All other reference columns are
-optional and may be null; consumers decide at preflight how to place orphaned
-records (see [mapping.md](mapping.md)).
+`exclusions` is independent of `package_diagnostics`. Its reason is one of
+`msp_private`, `commercial`, `secret`, `deferred`, or `attachment_unreadable`, with a
+non-empty explanation and optional owner reference. Producers exclude the
+credential vault with reason `secret`. Plaintext credentials and connection
+secrets are never serialized. `package_diagnostics` remains producer warning
+or informational output and is not a declared exclusion.
 
 ## Canonical content hash
 
-`content_sha256` is the SHA-256 hex digest of a canonical serialization of the
-entity tables — the manifest and auxiliary tables are excluded so the hash
-is never self-referential:
+`content_sha256` is SHA-256 over entity tables, `external_identifiers`, `custom_field_values`, `attachments` and `exclusions`
+(the manifest and producer diagnostics are excluded): sort table names, sort rows by `package_record_id`,
+serialize each row as JSON with sorted keys and nulls omitted, prefix with
+`<table>:`, join rows with LF, then hash the UTF-8 bytes.
 
-1. Process entity tables in ascending table-name order.
-2. Within a table, process rows in ascending `package_record_id` order
-   (code-point comparison).
-3. Serialize each row as JSON with keys sorted ascending and null values
-   omitted.
-4. Prefix each serialized row with `<table>:` and join all rows with `\n`.
-5. Hash the UTF-8 bytes of the joined string.
+## Export delivery
 
-## Diagnostics
+A producer that serves a package over HTTP writes it to private temporary storage, streams it from disk with a
+`Content-Length`, and deletes it when the download ends, is cancelled or is aborted; a package that is never
+pulled is removed by the 24-hour temporary-directory sweep. The workspace export is not persisted in object
+storage. The Alga web app's framework may deliver the stream with chunked transfer instead of the length
+(see `security.md`).
 
-`package_diagnostics` carries producer warnings (severity `info` or
-`warning`) — for example rows the producer skipped or fields it truncated.
-Consumers display diagnostics but never treat them as validation.
+## Compatibility and validation
 
-## Compatibility
+This implementation accepts AMP `2.0.x` and `2.1.x`. AMP 1 SQLite-only files
+are not AMP 2 ZIP packages and are rejected; there is no compatibility
+conversion path.
 
-Additive changes — new optional columns or tables — increment the minor
-version. Any breaking semantic change increments the major version. A consumer
-accepts packages whose major version it implements and whose minor version is
-not newer than it understands, and reports the precise reason when it refuses
-a version. This implementation accepts `1.0.x` and `1.1.x`.
+A minor version adds optional columns, never changes the meaning of an
+existing one. A column a later minor added (`AMP_ADDITIVE_COLUMNS`) is
+legitimately absent from a package an older producer wrote, so the exact
+column-set check treats it as optional and readers select only the columns the
+file actually has. The content hash omits null and absent keys, so adding such
+a column never changes the digest of a package that does not carry it.
 
-## Validation errors
+Added in 2.1: `tickets.source_ticket_number`, the source system's own human
+ticket number. It is not Alga's `ticket_number`, which stays under model
+control; a consumer records it as the imported ticket's origin identity.
+The existing-tenant importer scopes this identity by source system and the
+record's external identifier namespace (source account), stored together in
+`external_parent_id`. Equal numbers from unrelated sources do not collide.
+Validation errors use stable codes from `AMP_ERROR_CODES`, including
+`AMP_UNSUPPORTED_VERSION`, `AMP_INVALID_PACKAGE_STRUCTURE`, `AMP_LIMIT_EXCEEDED`, `AMP_INVALID_VALUE`,
+`AMP_INVALID_REFERENCE`, and `AMP_HASH_MISMATCH`.
 
-Every rejection carries a stable code from `AMP_ERROR_CODES`
-(`@alga-psa/migration-spec`): `AMP_FILE_NOT_FOUND`, `AMP_NOT_SQLITE`,
-`AMP_UNKNOWN_TABLE`, `AMP_SCHEMA_MISMATCH`, `AMP_FORBIDDEN_SQLITE_OBJECT`,
-`AMP_EXTENSION_FORBIDDEN`, `AMP_INVALID_MANIFEST`, `AMP_UNSUPPORTED_VERSION`,
-`AMP_LIMIT_EXCEEDED`, `AMP_INVALID_VALUE`, `AMP_DUPLICATE_RECORD_ID`,
-`AMP_INVALID_REFERENCE`, `AMP_HASH_MISMATCH`, `AMP_CROSS_TENANT_REFERENCE`.
+## Graph and import semantics
+
+References are create-only identities. Self-referencing folders and message replies must be acyclic;
+consumers order them before applying children. A package may not use native IDs to bypass these edges.
+The semantic field catalog and fixture in the conformance suite include every workspace entity.
+
+A co-managed producer reads records and file metadata in one repeatable-read database transaction.
+Native storage keys are immutable object identities: a replacement upload allocates a new key.
+The producer captures each file before releasing that snapshot, verifies size and hashes the captured
+bytes, then seals the package. A missing, changed or unreadable object is an `attachment_unreadable`
+exclusion; dependent file references become null or their dependent records receive an exclusion.
+MSP-owned stores, commercial records, credential vaults and provider secrets remain excluded with reasons.
+The manifest's export interval brackets the database snapshot and file capture.
+
+Fresh Alga workspace imports use the normal AMP stager, identity ledger and domain appliers with
+`createTargetTenant`, `deactivateImportedUsers`, `requireReauthForConnections` and `pauseDispatch`.
+Users stay inactive; credentials, sessions, provider bindings and source relationships are not recreated.
+Workflows stay paused. Calendar entries and appointment requests are cancelled, with original state
+retained in staging for review. Workflow task history becomes inert audit evidence. Nothing automatically
+activates the restored tenant. Installation operators review the import report and configure new connections.
+
+### Content references and cyclic conversations
+
+Semantic links in Markdown/HTML, Tiptap and BlockNote content use
+`amp://<entity>/<percent-encoded-package-record-id>/<representation>#fragment`.
+The supported entities are `files`, `documents`, `attachments` and `exclusions`;
+representations are `view`, `download`, `thumbnail`, `preview` and `content`.
+Consumers resolve these identities through the package, never as filesystem paths or network
+requests. Unknown identities, query strings, credentials and malformed AMP URIs are invalid.
+An exclusion link communicates an unavailable target; consumers display an unavailable-content
+placeholder. Literal prose, code blocks and external URLs are unchanged. Producers discard
+source request queries (which may carry temporary authorization) when canonicalizing local links.
+
+Conversation threads refer to their root message, and messages refer to their thread. The two
+root-message edges are deferred references: validate both ends before application, allocate the
+thread identity before its messages, and bind the root after identity creation. All other required
+references follow dependency order; self-referential hierarchies must be acyclic. A thread has
+exactly one ticket or work-item parent and a root message of the corresponding kind.

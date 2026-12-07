@@ -12,7 +12,7 @@ import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { BookOpen, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -74,13 +74,15 @@ export function HuduDocumentsTab() {
           <span>{t('integrations.hudu.documentsTab.source', { defaultValue: 'Source: Hudu' })}</span>
         </div>
         <div className="w-72">
-          <Input
+          <SearchInput
             id="hudu-docs-search"
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
+            onClear={() => setSearchInput('')}
             placeholder={t('integrations.hudu.documentsTab.searchPlaceholder', {
               defaultValue: 'Search Hudu articles...',
             })}
+            className="w-full h-9 text-sm"
           />
         </div>
       </div>

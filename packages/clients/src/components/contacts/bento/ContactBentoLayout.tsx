@@ -82,6 +82,8 @@ interface ContactBentoLayoutProps {
   portalSummary?: ContactPortalSummary | null;
   /** Prebuilt create-ticket route href (built by the page; clients can't depend on the tickets package). */
   newTicketHref?: string;
+  /** Prebuilt "submit a service request for this contact" route; the page only passes it when the user may read services. */
+  submitServiceRequestHref?: string;
   /**
    * FR-C6 / FR-E12: the contact's assigned assets and shared workspaces,
    * injected by the page because clients can't depend on the assets package.
@@ -230,6 +232,7 @@ export function ContactBentoLayout({
   relatedWork,
   portalSummary: initialPortalSummary,
   newTicketHref,
+  submitServiceRequestHref,
   assetsSlot,
   userPermissions = { canInvite: false, canUpdateRoles: false, canRead: false },
   quickView = false,
@@ -282,9 +285,8 @@ export function ContactBentoLayout({
     }
   };
 
-  // The interactions list is owned here: server pages can't pass refresh
-  // callbacks across the RSC boundary, and quick-view callers don't pass
-  // interactions at all — so the tile refetches its own rows.
+  // The interactions tile owns its refresh after edits. Full-page callers can
+  // seed the rows, and the compact quick view never mounts that tile.
   const [interactions, setInteractions] = useState<IInteraction[]>(initialInteractions ?? []);
   const [interactionsErrorMessage, setInteractionsErrorMessage] = useState<string | null>(null);
   const refreshInteractions = useCallback(async () => {
@@ -303,13 +305,13 @@ export function ContactBentoLayout({
     }
   }, [contact.contact_name_id]);
   useEffect(() => {
-    if (initialInteractions === undefined) {
+    if (!quickView && initialInteractions === undefined) {
       void refreshInteractions();
     }
     // Seed-once semantics (same as the contact buffer above): only an absent
     // prop triggers a fetch, so server-provided lists are never double-loaded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshInteractions]);
+  }, [quickView, refreshInteractions]);
 
   const openInteractionDetails = (interaction: IInteraction) => {
     openDrawer(
@@ -564,6 +566,11 @@ export function ContactBentoLayout({
           <Button id={`${id}-edit-contact`} size="sm" variant="outline" onClick={openEditDrawer} className="mt-1">
             <Pencil className="mr-1 h-3.5 w-3.5" /> {t('contactBento.editContact', { defaultValue: 'Edit contact' })}
           </Button>
+          {submitServiceRequestHref ? (
+            <Button id={`${id}-submit-service-request`} size="sm" variant="outline" asChild className="mt-1">
+              <Link href={submitServiceRequestHref}>{t('contactBento.submitServiceRequest', { defaultValue: 'Submit service request' })}</Link>
+            </Button>
+          ) : null}
         </div>
       </div>
     </BentoTile>
@@ -1060,6 +1067,17 @@ export function ContactBentoLayout({
           <ContactPortalTab
             contact={contact}
             currentUserPermissions={userPermissions}
+            // The portal tab is where the client 'Admin' role is added and
+            // removed, and the contact's portal-admin flag mirrors that role —
+            // so the "Role" line above follows it without a page reload
+            // (alga-2026-0003347).
+            onPortalAdminChanged={(isClientAdmin) => {
+              setContact((previous) => (
+                previous.is_client_admin === isClientAdmin
+                  ? previous
+                  : { ...previous, is_client_admin: isClientAdmin }
+              ));
+            }}
             onInvitationChanged={handleInvitationChanged}
           />
         </DialogContent>

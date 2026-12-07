@@ -246,7 +246,7 @@ export const ROUTE_NAMESPACES = {
   '/msp/time-entry': ['common', 'msp/core', 'msp/settings', 'msp/time-entry', 'features/tickets', 'features/documents'],
   '/msp/time-sheet-approvals': ['common', 'msp/core', 'msp/time-entry'],
   '/msp/time-management': ['common', 'msp/core', 'msp/time-entry'],
-  '/msp/service-requests': ['common', 'msp/core', 'features/tickets', 'msp/service-requests', 'features/documents'],
+  '/msp/service-requests': ['common', 'msp/core', 'features/tickets', 'msp/service-requests', 'client-portal/service-requests', 'features/documents'],
   '/msp/settings/extensions': ['common', 'msp/core', 'msp/settings', 'msp/extensions'],
   '/msp/settings/opportunities': ['common', 'msp/core', 'msp/settings', 'msp/opportunities', 'features/documents'],
   '/msp/settings': ['common', 'msp/core', 'msp/settings', 'msp/extensions', 'msp/keyboard-shortcuts', 'msp/admin', 'msp/email-providers', 'features/projects', 'features/tickets', 'msp/billing-settings', 'msp/service-catalog', 'features/billing', 'msp/calendar', 'msp/integrations', 'features/documents'],
@@ -263,12 +263,25 @@ export const ROUTE_NAMESPACES = {
   '/msp/credentials': ['common', 'msp/core', 'msp/credentials'],
 } as const;
 
+const DIRECTORY_LIST_NAMESPACES = {
+  '/msp/clients': ['common', 'msp/core', 'msp/clients'],
+  '/msp/contacts': ['common', 'msp/core', 'msp/contacts', 'msp/clients'],
+} as const;
+
+export function isDirectoryListRoute(pathname: string): boolean {
+  return Object.hasOwn(DIRECTORY_LIST_NAMESPACES, pathname);
+}
+
 /**
  * Resolve namespaces for a given route, preferring exact match, then longest prefix match.
  */
 export function getNamespacesForRoute(pathname: string): string[] {
   if (!pathname) {
     return ['common'];
+  }
+
+  if (isDirectoryListRoute(pathname)) {
+    return [...DIRECTORY_LIST_NAMESPACES[pathname as keyof typeof DIRECTORY_LIST_NAMESPACES]];
   }
 
   if (Object.prototype.hasOwnProperty.call(ROUTE_NAMESPACES, pathname)) {

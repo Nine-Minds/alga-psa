@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   convertRecurrenceLinesToPattern,
   convertRecurrencePatternToRRULE,
+  convertRecurrencePatternToLines,
   convertRRULEToRecurrencePattern,
   isUnsupportedRecurrence,
 } from './recurrenceConverter';
@@ -53,13 +54,49 @@ describe('convertRecurrenceLinesToPattern', () => {
     expect(pattern(['RRULE:FREQ=DAILY;COUNT=5']).count).toBe(5);
   });
 
-  it('parses UNTIL in both date and date-time forms', () => {
-    expect(pattern(['RRULE:FREQ=WEEKLY;UNTIL=20270101']).endDate?.toISOString()).toBe(
-      '2027-01-01T00:00:00.000Z'
-    );
-    expect(pattern(['RRULE:FREQ=WEEKLY;UNTIL=20270101T045959Z']).endDate?.toISOString()).toBe(
-      '2027-01-01T04:59:59.000Z'
-    );
+  it('keeps the tighter all-day COUNT even when one of its slots is excluded', () => {
+    const start = new Date('2027-03-13T00:00:00Z');
+    const stored = {
+      ...pattern('FREQ=DAILY;COUNT=2', 'America/New_York'),
+      startDate: start,
+      endDate: new Date('2027-03-16T23:59:59.999Z'),
+      endDateKind: 'instant' as const,
+      occurrenceExceptions: [{ kind: 'date' as const, value: '2027-03-14' }],
+    };
+    expect(convertRecurrencePatternToLines(stored, true, start)).toEqual([
+      'RRULE:FREQ=DAILY;COUNT=2',
+      'EXDATE;VALUE=DATE:20270314',
+    ]);
+  });
+
+  it('uses a timed cutoff that falls before the last counted slot on the same day', () => {
+    const stored = {
+      ...pattern('FREQ=DAILY;UNTIL=20261003T130000Z', 'America/New_York'),
+      count: 3,
+    };
+    expect(convertRecurrencePatternToLines(stored)).toEqual(['RRULE:FREQ=DAILY;UNTIL=20261003T130000Z']);
+  });
+
+  it.each([
+    ['20270101', '2027-01-01T00:00:00.000Z', '20270101T151500Z'],
+    ['20270101T000000Z', '2027-01-01T00:00:00.000Z', '20270101T000000Z'],
+    ['20270101T045959Z', '2027-01-01T04:59:59.000Z', '20270101T045959Z'],
+  ])('serializes UNTIL=%s from schedule storage as a timed cutoff', (until, isoDate, timed) => {
+    const rule = `FREQ=WEEKLY;UNTIL=${until}`;
+    const parsed = pattern(rule, 'America/New_York');
+    expect(parsed.endDate?.toISOString()).toBe(isoDate);
+    expect(convertRecurrencePatternToRRULE(JSON.parse(JSON.stringify(parsed)))).toBe(`FREQ=WEEKLY;UNTIL=${timed}`);
+  });
+
+  it.each([
+    ['20270105T183000', '2027-01-05T23:30:00.000Z', '20270105T233000Z'],
+    ['20270705T183000', '2027-07-05T22:30:00.000Z', '20270705T223000Z'],
+    ['2027-01-05T18:30:00-06:00', '2027-01-06T00:30:00.000Z', '20270106T003000Z'],
+  ])('resolves UNTIL=%s to its exact instant', (until, isoDate, serialized) => {
+    const parsed = pattern(`FREQ=DAILY;UNTIL=${until}`, 'America/New_York');
+    expect(parsed.endDateKind).toBe('instant');
+    expect(parsed.endDate?.toISOString()).toBe(isoDate);
+    expect(convertRecurrencePatternToRRULE(parsed)).toBe(`FREQ=DAILY;UNTIL=${serialized}`);
   });
 
   it('parses BYMONTHDAY', () => {
@@ -83,15 +120,53 @@ describe('convertRecurrenceLinesToPattern', () => {
     expect(convertRecurrencePatternToRRULE(parsed)).toBe('FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR');
   });
 
+  it('does not duplicate BYDAY when converting a daily workdaysOnly pattern that already carries daysOfWeek', () => {
+    expect(
+      convertRecurrencePatternToRRULE({
+        frequency: 'daily',
+        interval: 1,
+        startDate: START,
+        workdaysOnly: true,
+        daysOfWeek: [0, 1, 2, 3, 4],
+      })
+    ).toBe('FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR');
+
+    expect(
+      convertRecurrencePatternToRRULE({
+        frequency: 'daily',
+        interval: 1,
+        startDate: START,
+        workdaysOnly: true,
+        daysOfWeek: [0, 2, 4],
+      })
+    ).toBe('FREQ=WEEKLY;BYDAY=MO,WE,FR');
+  });
+
   it('collects EXDATE lines as exceptions', () => {
     const parsed = pattern([
       'RRULE:FREQ=MONTHLY;BYDAY=1TH',
       'EXDATE;TZID=America/New_York:20261203T101500',
       'EXDATE:20270107T151500Z',
     ]);
-    expect(parsed.exceptions?.map((date) => date.toISOString())).toEqual([
-      '2026-12-03T10:15:00.000Z',
-      '2027-01-07T15:15:00.000Z',
+    expect(parsed.occurrenceExceptions).toEqual([
+      { kind: 'instant', value: '2026-12-03T15:15:00.000Z' },
+      { kind: 'instant', value: '2027-01-07T15:15:00.000Z' },
+    ]);
+  });
+
+  it('exports timed exclusions for calendar dates and exact instants, including midnight', () => {
+    const start = new Date('2027-01-01T00:00:00Z');
+    const timeZone = 'America/New_York';
+    const imported = convertRecurrenceLinesToPattern([
+      'RRULE:FREQ=DAILY',
+      'EXDATE;VALUE=DATE:20270103',
+      'EXDATE:20270105T000000Z',
+    ], start, timeZone);
+    if (!imported || imported.unsupported) throw new Error('Expected a timed series');
+    const exported = convertRecurrencePatternToLines(JSON.parse(JSON.stringify(imported.pattern)));
+    expect(pattern(exported!, timeZone).occurrenceExceptions).toEqual([
+      { kind: 'instant', value: '2027-01-04T00:00:00.000Z' },
+      { kind: 'instant', value: '2027-01-05T00:00:00.000Z' },
     ]);
   });
 
@@ -108,9 +183,11 @@ describe('convertRecurrenceLinesToPattern', () => {
     );
   });
 
-  it('ignores WKST', () => {
+  it('round-trips a Sunday week start separately from the occurrence weekdays', () => {
     const parsed = pattern(['RRULE:FREQ=WEEKLY;BYDAY=TU;WKST=SU']);
     expect(parsed.daysOfWeek).toEqual([1]);
+    expect(parsed.weekStartsOn).toBe(6);
+    expect(convertRecurrencePatternToRRULE(parsed)).toBe('FREQ=WEEKLY;WKST=SU;BYDAY=TU');
   });
 
   it('returns null when there is no recurrence at all', () => {

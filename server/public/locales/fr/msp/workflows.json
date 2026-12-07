@@ -741,6 +741,7 @@
       "pauseTitle": "Actif : les nouveaux événements lancent des exécutions. Cliquez pour le mettre en pause.",
       "pausedBadge": "En pause",
       "activeBadge": "Actif",
+      "autoPausedTitle": "Mis en pause automatiquement après {{rate}} % d’échecs ({{failed}} exécutions sur {{finished}}). Cliquez pour l’activer.",
       "runPausedReason": "En pause : reprenez le workflow pour l’exécuter.",
       "pauseTitleDate": "Actif : les exécutions démarrent aux dates surveillées par ce workflow. Cliquez pour le mettre en pause.",
       "resumeTitleDate": "En pause : les dates surveillées ne lancent pas d’exécutions. Cliquez pour l’activer.",
@@ -1395,6 +1396,7 @@
       "autoPauseFailureRate": "Mise en pause automatique sur taux d'échec",
       "failureRateThreshold": "Seuil de taux d'échec",
       "minRunsBeforeAutoPause": "Exécutions minimum avant mise en pause automatique",
+      "autoPausedNotice": "Mis en pause automatiquement après {{rate}} % d’échecs ({{failed}} exécutions sur {{finished}}).",
       "resizeHint": "Faites glisser pour redimensionner. Double-cliquez pour élargir ou rétrécir."
     },
     "trigger": {

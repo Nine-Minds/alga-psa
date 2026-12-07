@@ -93,6 +93,8 @@ interface ManualInvoicesProps {
    * read-only above the operator's manual additions.
    */
   variant?: 'standard' | 'draftAdjustments';
+  /** Incremented by the host after external draft updates so line profiles re-fetch in place. */
+  refreshKey?: number;
   /** Called after a successful save so the host can refresh authoritative data. */
   onSaved?: () => void | Promise<void>;
 }
@@ -295,6 +297,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
   invoiceableSalesOrders = [],
   sourceSalesOrderId,
   variant = 'standard',
+  refreshKey,
   onSaved,
 }) => {
   const defaultManualServiceId = services.find(service => service.tenant && service.service_id === uuidv5(`${service.tenant}:manual-charge-service`, uuidv5.DNS))?.service_id;
@@ -345,6 +348,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
   const [attributionAuthenticationExpired, setAttributionAuthenticationExpired] = useState(false);
   const [readRetry, setReadRetry] = useState(0);
   const initialInvoiceReadRetryRef = useRef(0);
+  const lastRefreshKeyRef = useRef(refreshKey);
   const lastInvoiceReadIdRef = useRef<string | null>(null);
   // A list row is a provisional baseline until the authoritative editor read
   // succeeds. Once established, recovery reads must not rebase concurrent edits.
@@ -515,6 +519,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
           lastInvoiceReadIdRef.current = invoiceIdToFetch;
           invoiceReadBaselineEstablishedRef.current = false;
           initialInvoiceReadRetryRef.current = readRetry;
+          lastRefreshKeyRef.current = refreshKey;
           setReadAuthenticationExpired(false);
           // Switch the editor identity immediately, before any asynchronous
           // fetch can finish. This prevents a late response from the previous
@@ -523,6 +528,9 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
           pendingLineItemDraftsRef.current.clear();
           setExpandedItems(new Set());
           setItems([{ ...baseDefaultItem, service_id: defaultManualServiceId, item_id: uuidv4(), invoice_id: invoiceIdToFetch }]);
+        } else if (refreshKey !== lastRefreshKeyRef.current) {
+          lastRefreshKeyRef.current = refreshKey;
+          initialInvoiceReadRetryRef.current = readRetry;
         }
         // Recovery requests check access, not the operator's draft. Keep this
         // decision independent of which concurrent read succeeds or fails first.
@@ -651,8 +659,10 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
 
     fetchItems();
     return () => { active = false; };
-    // Keep unsaved row state when the parent refreshes the same invoice object.
-  }, [invoice?.invoice_id, readRetry]);
+    // Keep unsaved row state when the parent refreshes the same invoice object,
+    // while allowing an explicit refreshKey bump (e.g. header profile save) to
+    // re-fetch updated line profiles in place.
+  }, [invoice?.invoice_id, readRetry, refreshKey]);
 
   // Attribution options for the draft-adjustment editor. Loaded only for an
   // existing contract draft, where the client is fixed and the operator needs

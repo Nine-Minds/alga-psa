@@ -40,6 +40,7 @@
     "actions": "Åtgärder",
     "searchPlaceholder": "Sök bland kontakter, anteckningar och interaktioner",
     "resetFilters": "Återställ",
+    "loadFailed": "Det gick inte att läsa in kontakter.",
     "unknownClient": "Okänd kund",
     "noClient": "Ingen kund",
     "thisContact": "den här kontakten",
@@ -381,7 +382,7 @@
     },
     "portalAdmin": {
       "label": "Portaladministratör",
-      "helper": "När inställningen är aktiverad skapas användaren med rollen ”Kundadministratör”. När den är inaktiverad får användaren rollen ”Kundanvändare”."
+      "helper": "Inbjudningar använder Kundadministratör när detta är aktiverat och Kundanvändare när det är inaktiverat. Registrering och etablering använder den tilldelade rollen."
     },
     "roles": {
       "label": "Portalroller",
@@ -500,7 +501,8 @@
       "role": "Roll",
       "rolePlaceholder": "T.ex. chef, utvecklare osv.",
       "notes": "Anteckningar",
-      "notesPlaceholder": "Lägg till ytterligare anteckningar om kontakten…"
+      "notesPlaceholder": "Lägg till ytterligare anteckningar om kontakten…",
+      "client": "Kund *"
     },
     "status": {
       "label": "Status",
@@ -538,7 +540,13 @@
       "validationPrefix": "Åtgärda följande:",
       "emailExistsPrefix": "E-postadressen finns redan:",
       "invalidReferencePrefix": "Ogiltig referens:",
-      "systemPrefix": "Systemfel:"
+      "systemPrefix": "Systemfel:",
+      "clientRequired": "Kund krävs"
+    },
+    "duplicate": {
+      "message": "En kontakt med den här e-postadressen finns redan.",
+      "existing": "Befintlig kontakt: {{name}}",
+      "useExisting": "Använd befintlig kontakt"
     }
   },
   "contactDetailsEdit": {
@@ -929,7 +937,8 @@
       "cancel": "Avbryt",
       "empty": "Inga anteckningar ännu",
       "add": "Lägg till anteckningar"
-    }
+    },
+    "submitServiceRequest": "Skicka in servicebegäran"
   },
   "errors": {
     "contact": {
@@ -999,6 +1008,7 @@
       "portalAdminUpdateFailed": "Det gick inte att uppdatera portaladministratörsstatusen. Uppdatera sidan och försök igen.",
       "userLoadFailed": "Det gick inte att hämta användaren",
       "sharedMailboxAdmin": "Kontakter för delade postlådor kan inte vara kundadministratörer.",
+      "portalAdminRoleManaged": "Den här kontakten har en portalanvändare, så portaladministratör styrs av den användarens roll.",
       "createFailed": "Ett oväntat fel uppstod när kontakten skapades",
       "importDuplicateEmail": "En kontakt med den här e-postadressen finns redan: {{value}}",
       "importDuplicateName": "En kontakt med det här namnet finns redan: {{value}}",
@@ -1014,7 +1024,8 @@
       "field": "fält",
       "locationClientMismatch": "Den platsen hör till en annan klient.",
       "importLocationUnknown": "Kan inte importera {{name}}: platsen ”{{location}}” finns inte för den klienten",
-      "importLocationNoClient": "Kan inte importera {{name}}: platser kräver en klient på samma rad"
+      "importLocationNoClient": "Kan inte importera {{name}}: platser kräver en klient på samma rad",
+      "emailInUse": "Den här e-postadressen används redan."
     }
   },
   "portal": {

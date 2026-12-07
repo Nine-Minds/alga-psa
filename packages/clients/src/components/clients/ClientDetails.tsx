@@ -192,6 +192,8 @@ interface ClientDetailsProps {
   quickView?: boolean;
   surveySummary?: SurveyClientSatisfactionSummary | null;
   isAlgaDeskMode?: boolean;
+  /** Prebuilt "submit a service request for this client" route; the page only passes it when the user may read services. */
+  submitServiceRequestHref?: string;
 }
 
 const ClientDetails: React.FC<ClientDetailsProps> = ({
@@ -203,6 +205,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   quickView = false,
   surveySummary = null,
   isAlgaDeskMode = false,
+  submitServiceRequestHref,
 }) => {
   const { t } = useTranslation('msp/clients');
   // Field messages live under common:clients.validation.*, not this page's namespace.
@@ -248,6 +251,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     priorityOptions: SelectOption[];
     boardOptions: IBoard[];
     categories: ITicketCategory[];
+    // R9: the list carries a standard category once, so a ticket can hold another ITIL board's
+    // copy of it; the aliases map that copy to the listed one.
+    categoryAliases?: Readonly<Record<string, string>>;
     tags?: ITag[];
     users?: IUser[];
   } | null>(null);
@@ -775,6 +781,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           priorityOptions: options.priorityOptions,
           boardOptions: options.boardOptions,
           categories: options.categories,
+          categoryAliases: (options as { categoryAliases?: Record<string, string> }).categoryAliases,
           tags: options.tags,
           users: options.users
         });
@@ -1405,6 +1412,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               initialStatuses: ticketFormOptions.statusOptions,
               initialPriorities: ticketFormOptions.priorityOptions,
               initialCategories: ticketFormOptions.categories,
+              initialCategoryAliases: ticketFormOptions.categoryAliases,
               initialTags: ticketFormOptions.tags || [],
               initialUsers: ticketFormOptions.users || [],
             })
@@ -1909,6 +1917,17 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                   </p>
                 ) : null}
               </div>
+            )}
+            {submitServiceRequestHref && (
+              <Button
+                id={`${id}-submit-service-request-button`}
+                onClick={() => router.push(submitServiceRequestHref)}
+                variant="outline"
+                size="sm"
+                className="flex items-center"
+              >
+                {t('clientDetails.submitServiceRequest', { defaultValue: 'Submit service request' })}
+              </Button>
             )}
             <PrintButton
               id={`${id}-print-button`}

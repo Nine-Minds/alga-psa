@@ -40,6 +40,7 @@
     "actions": "Aktionen",
     "searchPlaceholder": "Kontakte, Notizen und Interaktionen suchen",
     "resetFilters": "Zurücksetzen",
+    "loadFailed": "Kontakte konnten nicht geladen werden.",
     "unknownClient": "Unbekannter Kunde",
     "noClient": "Kein Kunde",
     "thisContact": "dieser Kontakt",
@@ -379,7 +380,7 @@
     },
     "portalAdmin": {
       "label": "Portaladministrator",
-      "helper": "Wenn aktiviert, wird der Benutzer mit der Rolle Kundenadministrator erstellt. Wenn deaktiviert, erhält er die Rolle Kundenbenutzer."
+      "helper": "Einladungen verwenden bei aktivierter Einstellung die Rolle Kundenadministrator und bei deaktivierter Einstellung Kundenbenutzer. Registrierung und Bereitstellung verwenden die jeweils zugewiesene Rolle."
     },
     "roles": {
       "label": "Portalrollen",
@@ -496,7 +497,8 @@
       "role": "Rolle",
       "rolePlaceholder": "z. B. Manager, Entwickler usw.",
       "notes": "Notizen",
-      "notesPlaceholder": "Fügen Sie zusätzliche Notizen zum Kontakt hinzu..."
+      "notesPlaceholder": "Fügen Sie zusätzliche Notizen zum Kontakt hinzu...",
+      "client": "Kunde *"
     },
     "status": {
       "label": "Status",
@@ -534,7 +536,13 @@
       "validationPrefix": "Bitte beheben Sie Folgendes:",
       "emailExistsPrefix": "E-Mail-Adresse existiert bereits:",
       "invalidReferencePrefix": "Ungültige Referenz:",
-      "systemPrefix": "Systemfehler:"
+      "systemPrefix": "Systemfehler:",
+      "clientRequired": "Kunde ist erforderlich"
+    },
+    "duplicate": {
+      "message": "Ein Kontakt mit dieser E-Mail-Adresse existiert bereits.",
+      "existing": "Vorhandener Kontakt: {{name}}",
+      "useExisting": "Vorhandenen Kontakt verwenden"
     }
   },
   "contactDetailsEdit": {
@@ -925,7 +933,8 @@
       "cancel": "Abbrechen",
       "empty": "Noch keine Notizen",
       "add": "Notizen hinzufügen"
-    }
+    },
+    "submitServiceRequest": "Serviceanfrage einreichen"
   },
   "errors": {
     "contact": {
@@ -995,6 +1004,7 @@
       "portalAdminUpdateFailed": "Der Portaladministratorstatus konnte nicht aktualisiert werden. Aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "userLoadFailed": "Benutzer konnte nicht abgerufen werden",
       "sharedMailboxAdmin": "Kontakte freigegebener Postfächer können keine Kundenadministratoren sein.",
+      "portalAdminRoleManaged": "Dieser Kontakt hat einen Portalbenutzer, daher wird der Portal-Administratorzugriff über die Rolle dieses Benutzers gesteuert.",
       "createFailed": "Beim Erstellen des Kontakts ist ein unerwarteter Fehler aufgetreten",
       "importDuplicateEmail": "Ein Kontakt mit dieser E-Mail-Adresse existiert bereits: {{value}}",
       "importDuplicateName": "Ein Kontakt mit diesem Namen existiert bereits: {{value}}",
@@ -1010,7 +1020,8 @@
       "field": "Feld",
       "locationClientMismatch": "Dieser Standort gehört zu einem anderen Kunden.",
       "importLocationUnknown": "{{name}} kann nicht importiert werden: der Standort „{{location}}“ existiert für diesen Kunden nicht",
-      "importLocationNoClient": "{{name}} kann nicht importiert werden: Standorte brauchen einen Kunden in derselben Zeile"
+      "importLocationNoClient": "{{name}} kann nicht importiert werden: Standorte brauchen einen Kunden in derselben Zeile",
+      "emailInUse": "Diese E-Mail-Adresse wird bereits verwendet."
     }
   },
   "portal": {

@@ -126,7 +126,7 @@ describe('ContractDialog dates east of UTC', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     actionMocks.getClientByIdForBilling.mockResolvedValue(
-      { client_id: 'client-1', client_name: 'Emerald City', default_currency_code: 'USD' },
+      { client_id: 'client-1', client_name: 'Emerald City', default_currency_code: 'USD', billing_cycle: 'monthly' },
     );
     actionMocks.getContractLinePresets.mockResolvedValue([]);
     actionMocks.getContractLinePresetServiceCounts.mockResolvedValue({});
@@ -155,6 +155,7 @@ describe('ContractDialog dates east of UTC', () => {
     fireEvent.click(pickers[0]);
     fireEvent.click(pickers[1]);
 
+    await waitFor(() => expect((document.getElementById('save-contract-btn') as HTMLButtonElement).disabled).toBe(false));
     fireEvent.submit(document.getElementById('contract-dialog-form')!);
 
     await waitFor(() => expect(actionMocks.saveQuickAddContract).toHaveBeenCalledTimes(1));
@@ -173,6 +174,7 @@ describe('ContractDialog dates east of UTC', () => {
     fireEvent.click(screen.getByTestId('client-picker'));
     fireEvent.click(screen.getAllByTestId('date-picker')[0]);
 
+    await waitFor(() => expect((document.getElementById('save-contract-btn') as HTMLButtonElement).disabled).toBe(false));
     fireEvent.submit(document.getElementById('contract-dialog-form')!);
 
     await waitFor(() => expect(actionMocks.saveQuickAddContract).toHaveBeenCalledTimes(1));

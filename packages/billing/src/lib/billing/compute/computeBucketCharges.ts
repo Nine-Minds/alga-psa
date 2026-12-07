@@ -322,8 +322,8 @@ export function computeBucketCharges(
 
   for (const period of aggregateUsagePeriods(usageRecords, billingPeriod)) {
     if (inputs.timing?.servicePeriodRecordId && (
-      period.periodStart !== inputs.timing.servicePeriodStart.slice(0, 10)
-      || period.periodEnd !== inputs.timing.servicePeriodEnd.slice(0, 10)
+      period.periodEnd < inputs.timing.servicePeriodStartExclusive.slice(0, 10)
+      || period.periodEnd >= inputs.timing.servicePeriodEndExclusive.slice(0, 10)
     )) {
       throw new Error(`Bucket usage period ${period.periodStart} through ${period.periodEnd} does not match the selected recurring service period`);
     }
@@ -489,6 +489,8 @@ export function computeBucketCharges(
         config_id: config.config_id,
         tax_amount: taxAmount,
         is_taxable: isTaxable,
+        // The selected period owns settlement; the usage dates below retain
+        // the original allowance window, which may span several client cycles.
         servicePeriodRecordId: inputs.timing?.servicePeriodRecordId ?? null,
         servicePeriodStart: period.periodStart,
         servicePeriodEnd: period.periodEnd,

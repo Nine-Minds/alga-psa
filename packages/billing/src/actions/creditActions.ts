@@ -4,13 +4,14 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import { auditLog } from '@alga-psa/db';
 import { createTenantKnex } from '@alga-psa/db';
 import { IInvoice, IInvoiceCharge, ITransaction, ICreditTracking } from '@alga-psa/types';
-import type { IUser } from '@alga-psa/types';
+import type { IUser, InvoiceStatus } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
 import { generateInvoiceNumber } from './invoiceGeneration';
 import { Knex } from 'knex';
 import { resolveCreditDrawdownPolicy } from '@shared/billingClients/billingSettings';
 import type { CreditDrawdownPolicy } from '@shared/billingClients/billingSettings';
 import { getAvailableCredit } from '../lib/creditBalance';
+import { deriveInvoiceStatus } from '../lib/balanceDue';
 import { resolveCreditExpirationDate } from '../lib/creditExpirationDate';
 import { resolvePaymentBillingProfileId } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import { withAuth } from '@alga-psa/auth';
@@ -26,6 +27,7 @@ import { enqueueCreditApplication } from '../services/accountingSync/syncProduce
 import { getAccountingSyncSettings } from '../services/accountingSync/accountingSyncSettings';
 import { resolveConnectedAccountingIntegration } from '../services/accountingSync/connectedAccountingIntegration';
 import { notifyInvoiceTerminalStatus } from '../services/accountingSync/invoiceTerminalStatusHandlers';
+import { lockCreditRowsInCanonicalOrder } from '../lib/creditRowLock';
 import {
     actionError,
     getErrorMessage,
@@ -915,7 +917,7 @@ export async function applyCreditToInvoiceInternal(
                 invoice_id: invoiceId,
                 tenant
             })
-            .select('client_id', 'credit_applied', 'total_amount', 'currency_code', 'project_id', 'billing_profile_id')
+            .select('client_id', 'status', 'credit_applied', 'total_amount', 'currency_code', 'project_id', 'billing_profile_id')
             .forUpdate()
             .first();
 
@@ -1019,35 +1021,41 @@ export async function applyCreditToInvoiceInternal(
         // and that write, or one decrement silently overwrites the other and
         // the same credit is spent twice. Lock order is deadlock-safe: every
         // application locks its invoice row first, then the client's credit
-        // rows in the same per-client ORDER BY. The client-currency balance
+        // rows in the canonical credit_id order shared with credit reversal
+        // and voiding (lockCreditRowsInCanonicalOrder). Locking in draw-down
+        // order instead deadlocks against a reversal that holds the same rows
+        // in credit_id order. The draw-down order is applied by a re-read once
+        // the locks are held. The client-currency balance
         // that feeds the transaction's `balance_after` is also read only
         // after this lock is held (see below).
         const now = new Date().toISOString();
-        const creditEntriesQuery = tenantScopedTable(trx, tenant, 'credit_tracking')
-            .where({
-                client_id: invoiceClientId,
-                tenant,
-                is_expired: false,
-                currency_code: invoiceCurrency // Only get credits in the same currency
-            })
-            .where(function() {
-                this.whereNull('expiration_date')
-                    .orWhere('expiration_date', '>', now);
-            })
-            .where('remaining_amount', '>', 0);
-        if (invoiceBillingProfileId) {
-            creditEntriesQuery.where(function () {
-                this.where('billing_profile_id', invoiceBillingProfileId)
-                    // Credit issued before profiles existed belongs to the
-                    // client as a whole and stays spendable on any of its
-                    // invoices — narrowing it would strand money a client
-                    // already holds. Everything issued since carries a profile.
-                    .orWhereNull('billing_profile_id');
-            });
-        }
-        let creditEntries = await creditEntriesQuery
-            .orderBy(creditOrderBy)
-            .forUpdate();
+        const eligibleCreditEntries = () => {
+            const query = tenantScopedTable(trx, tenant, 'credit_tracking')
+                .where({
+                    client_id: invoiceClientId,
+                    tenant,
+                    is_expired: false,
+                    currency_code: invoiceCurrency // Only get credits in the same currency
+                })
+                .where(function() {
+                    this.whereNull('expiration_date')
+                        .orWhere('expiration_date', '>', now);
+                })
+                .where('remaining_amount', '>', 0);
+            if (invoiceBillingProfileId) {
+                query.where(function () {
+                    this.where('billing_profile_id', invoiceBillingProfileId)
+                        // Credit issued before profiles existed belongs to the
+                        // client as a whole and stays spendable on any of its
+                        // invoices — narrowing it would strand money a client
+                        // already holds. Everything issued since carries a profile.
+                        .orWhereNull('billing_profile_id');
+                });
+            }
+            return query;
+        };
+        await lockCreditRowsInCanonicalOrder(eligibleCreditEntries()).select('credit_id');
+        let creditEntries = await eligibleCreditEntries().orderBy(creditOrderBy);
 
         if (creditEntries.length === 0) {
             // Check if there are credits in other currencies
@@ -1159,11 +1167,9 @@ export async function applyCreditToInvoiceInternal(
         const candidateCreditIds = creditEntries
             .map((credit) => String(credit.credit_id))
             .sort();
-        const lockedCreditRows = await tenantScopedTable(trx, tenant, 'credit_tracking')
-            .whereIn('credit_id', candidateCreditIds)
-            .orderBy('credit_id', 'asc')
-            .forUpdate()
-            .select('credit_id', 'remaining_amount');
+        const lockedCreditRows = await lockCreditRowsInCanonicalOrder(
+            tenantScopedTable(trx, tenant, 'credit_tracking').whereIn('credit_id', candidateCreditIds)
+        ).select('credit_id', 'remaining_amount');
         const lockedRemainingByCreditId = new Map<string, number>(
             lockedCreditRows.map((row) => [String(row.credit_id), Number(row.remaining_amount)])
         );
@@ -1257,6 +1263,22 @@ export async function applyCreditToInvoiceInternal(
             .update({
                 credit_applied: trx.raw('COALESCE(credit_applied, 0) + ?', [totalAppliedAmount])
             });
+
+        // Credit applied is a status input: an invoice whose recorded payments
+        // plus this credit now cover it is paid. Same derivation as finalize and
+        // payment record/reverse; draft, cancelled and void are left unchanged.
+        // (alga-2026-0003329)
+        const derivedStatus = deriveInvoiceStatus({
+            totalAmount: Number(invoice.total_amount),
+            creditApplied: alreadyAppliedCredit + totalAppliedAmount,
+            totalPaid: Number(paymentTotal?.total ?? 0),
+            currentStatus: invoice.status,
+        });
+        if (derivedStatus !== invoice.status) {
+            await tenantScopedTable(trx, tenant, 'invoices')
+                .where({ invoice_id: invoiceId, tenant })
+                .update({ status: derivedStatus as InvoiceStatus });
+        }
         
         // For each applied credit, create a related_transaction_id reference
         for (const appliedCredit of appliedCredits) {
@@ -1853,6 +1875,7 @@ export const updateCreditExpiration = withAuth(async (
         await auditLog(
             trx,
             {
+                tenant: tenant,
                 userId,
                 operation: 'credit_expiration_update',
                 tableName: 'credit_tracking',
@@ -1952,6 +1975,7 @@ export const manuallyExpireCredit = withAuth(async (
         await auditLog(
             trx,
             {
+                tenant: tenant,
                 userId,
                 operation: 'credit_manual_expiration',
                 tableName: 'credit_tracking',
@@ -2141,6 +2165,7 @@ export const transferCredit = withAuth(async (
         await auditLog(
             trx,
             {
+                tenant: tenant,
                 userId,
                 operation: 'credit_transfer',
                 tableName: 'credit_tracking',

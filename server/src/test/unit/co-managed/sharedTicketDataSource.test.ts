@@ -61,6 +61,26 @@ describe('co-managed shared ticket data source write path', () => {
     expect(edit.baselines.title).toBe('Printer');
   });
 
+  // The composer only renders on the writable-conversation variant, and that is
+  // where the "status after posting" picker was offered and silently dropped: the
+  // shared command posts the message to the owning tenant and carries nothing
+  // else. The two facts below belong together — the writer cannot carry a status,
+  // so the capability the picker is gated on has to stay off.
+  it('drops a status rider on the shared comment write, so it never claims the capability', async () => {
+    const write = vi.fn(async () => ({ comment_id: 'c1' } as never));
+    const conversation = { load: async () => undefined, comments: () => [],
+      writeAudiences: () => ['requester'] as never, write };
+    const source = createCoManagedSharedTicketDataSource(summary, '/back', { conversation: conversation as never });
+
+    await (source.comments.addTicketCommentWithCacheForCurrentUser as any)(
+      'tk1', 'Replying from the shared screen', false, false, false,
+      undefined, undefined, undefined, 'requester', { statusId: 's2' },
+    );
+
+    expect(write).toHaveBeenCalledWith({ content: 'Replying from the shared screen', audience: 'requester' });
+    expect(source.capabilities.commentStatusChange).toBe(false);
+  });
+
   it('retries an unknown outcome with the exact request id and baseline, then starts fresh', async () => {
     const { source, save } = build([{ ok: false, code: 'unknownOutcome' }, { ok: true }, { ok: true }]);
     await expect((source.ticket.updateTicket as any)('tk1', { title: 'Scanner' })).rejects.toMatchObject({ code: 'unknownOutcome' });

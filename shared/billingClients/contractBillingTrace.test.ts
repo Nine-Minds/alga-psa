@@ -154,6 +154,35 @@ describe('buildContractBillingTrace', () => {
     expect(trace.terms.dueDateExample.dueDate).toBe('2026-10-22');
   });
 
+  it('states the cadence a client-cadence line is billed on, not its stored frequency', () => {
+    // The engine derives a client-cadence line's service periods from
+    // clients.billing_cycle and never reads billing_frequency, so a legacy
+    // quarterly-on-monthly line is billed monthly. This panel sits on the same
+    // screen as the line cards; both must give the one answer.
+    const trace = build({
+      clientBillingCycle: 'monthly',
+      lines: [{ contractLineId: 'a', billingProfileId: null, billingFrequency: 'quarterly', cadenceOwner: 'client' }],
+    });
+    expect(trace.fields.find((f) => f.key === 'cadence')?.value).toBe('monthly');
+  });
+
+  it('keeps the authored frequency for a line the contract owns the cadence of', () => {
+    const trace = build({
+      clientBillingCycle: 'monthly',
+      lines: [{ contractLineId: 'a', billingProfileId: null, billingFrequency: 'quarterly', cadenceOwner: 'contract' }],
+    });
+    expect(trace.fields.find((f) => f.key === 'cadence')?.value).toBe('quarterly');
+  });
+
+  it('reads an absent cadence owner as the client schedule, like every other reader', () => {
+    const trace = build({
+      clientBillingCycle: 'semi_annually',
+      lines: [{ contractLineId: 'a', billingProfileId: null, billingFrequency: 'monthly' }],
+    });
+    // Canonical spelling, so the screens' enums.billingFrequency lookup hits.
+    expect(trace.fields.find((f) => f.key === 'cadence')?.value).toBe('semi-annually');
+  });
+
   it('labels the tax region as a client-level chain, not a profile value', () => {
     const trace = build({ assignmentBillingProfileId: NORTH_ID });
     expect(trace.fields.find((f) => f.key === 'tax_region')).toMatchObject({ value: null, source: 'client' });

@@ -3,6 +3,7 @@
 
 import { BillingTimingField } from '../BillingTimingField';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
+import { ContractLineFrequencyResolution } from '../ContractLineFrequencyResolution';
 import React, { useState, useEffect } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -18,6 +19,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { listBucketBusinessHoursSchedules } from '@alga-psa/billing/actions/bucketPoolActions';
 import { BucketPoolDraftEditor } from './BucketPoolDraftEditor';
+import { alternateLineFrequency, applyAlternateLineFrequency } from './alternateLineFrequency';
 import { resolveContractAuthoringRate } from '../../../../lib/contractAuthoringRate';
 
 interface UsageBasedServicesStepProps {
@@ -137,6 +139,14 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
     return `${currencySymbol}${(cents / 100).toFixed(2)}`;
   };
 
+  // The frequency lives on each line, and a resumed line's own value is what the
+  // save writes, so the group control reads and writes those lines.
+  const alternateBillingFrequency = alternateLineFrequency({
+    groupFrequency: data.usage_billing_frequency,
+    contractFrequency: data.billing_frequency,
+    lines: data.usage_services ?? [],
+  });
+
   return (
     <div className="space-y-6">
       <div className="mb-6">
@@ -185,6 +195,16 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
                     index: index + 1,
                   })}
                 </Label>
+                {service.cadence_owner && (
+                  <ContractLineFrequencyResolution
+                    lineId={`draft-usage_services-${index}`}
+                    cadenceOwner={service.cadence_owner}
+                    storedBillingFrequency={service.billing_frequency}
+                    draftBillingFrequency={service.billing_frequency}
+                    clientBillingCycle={data.client_billing_cycle}
+                    onChange={(patch) => updateData({ usage_services: (data.usage_services ?? []).map((entry, i) => i === index ? { ...entry, ...patch } : entry) })}
+                  />
+                )}
                 <ServiceCatalogPicker
                   id={`usage-service-${index}`}
                   value={service.service_id}
@@ -375,11 +395,19 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
         </Alert>
       )}
 
-      {(data.usage_services?.length ?? 0) > 0 && (
+      {/* Under client cadence the engine bills one client period at a time and
+          never reads the line frequency, so no alternate frequency is offered. */}
+      {(data.usage_services?.length ?? 0) > 0 && (data.cadence_owner ?? 'client') !== 'client' && (
         <BillingFrequencyOverrideSelect
           contractBillingFrequency={data.billing_frequency}
-          value={data.usage_billing_frequency}
-          onChange={(value) => updateData({ usage_billing_frequency: value })}
+          value={alternateBillingFrequency}
+          onChange={(value) => updateData({
+            usage_billing_frequency: value,
+            // Written onto each line too: a resumed line's own frequency takes
+            // precedence when the contract is saved, so leaving it would keep
+            // billing the stored frequency while this control said otherwise.
+            usage_services: applyAlternateLineFrequency(data.usage_services ?? [], value),
+          })}
           label={t('wizardUsage.alternateFrequencyLabel', { defaultValue: 'Alternate Billing Frequency (Optional)' })}
         />
       )}

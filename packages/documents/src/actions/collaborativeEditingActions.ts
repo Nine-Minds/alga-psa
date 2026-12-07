@@ -67,7 +67,7 @@ export const syncCollabSnapshot = withAuth(async (user, { tenant }, documentId: 
 
   const roomName = `document:${tenant}:${documentId}`;
   const credential = signDocumentRoomToken({ tenantId: tenant, documentId, userId: user.user_id });
-  const { provider, ydoc } = createYjsProvider(roomName, {
+  const { provider, ydoc, destroy } = createYjsProvider(roomName, {
     parameters: {
       tenantId: tenant,
       userId: user.user_id,
@@ -95,7 +95,6 @@ export const syncCollabSnapshot = withAuth(async (user, { tenant }, documentId: 
     console.error('[syncCollabSnapshot] Failed to sync snapshot:', error);
     return { success: false, message: 'Snapshot sync failed.' };
   } finally {
-    provider.destroy();
-    ydoc.destroy();
+    destroy();
   }
 });

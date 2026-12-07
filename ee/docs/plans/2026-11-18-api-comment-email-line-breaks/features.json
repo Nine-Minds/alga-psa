@@ -1,0 +1,12 @@
+[
+  {
+    "id": "F001",
+    "description": "Preserve plain-text line breaks and literal markup in HTML email and API comment HTML.",
+    "implemented": true
+  },
+  {
+    "id": "F002",
+    "description": "Preserve explicit HTML line breaks in the notification plain-text alternative.",
+    "implemented": true
+  }
+]

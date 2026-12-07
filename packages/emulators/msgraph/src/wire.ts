@@ -479,6 +479,12 @@ export function wire(router: Router, core: MsGraphCore, env: HostEnv): void {
   // Both shapes serve the same item: the adapter reads a series master through
   // /me/events/{seriesMasterId}, and its own calendar events through
   // /me/calendar/events/{id}. Either way the master carries its recurrence.
+  graph.get(['/me/calendar/events/:eventId/instances', '/me/events/:eventId/instances'], (req, res) => {
+    const master = ownedEvent(String(req.params.eventId));
+    const instances = core.listCalendarInstances(master, Date.parse(String(req.query.startDateTime)), Date.parse(String(req.query.endDateTime)));
+    const select = parseSelect(req.query.$select);
+    res.json({ value: instances.map(event => applySelect(publicEvent(event) as Record<string, unknown>, select)) });
+  });
   graph.get('/me/calendar/events/:eventId', (req, res) => res.json(publicEvent(ownedEvent(String(req.params.eventId)))));
   graph.get('/me/events/:eventId', (req, res) => res.json(publicEvent(ownedEvent(String(req.params.eventId)))));
   graph.patch('/me/calendar/events/:eventId', route(async (req, res) => {

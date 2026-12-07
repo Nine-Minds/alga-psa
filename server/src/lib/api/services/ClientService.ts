@@ -691,6 +691,11 @@ export class ClientService extends BaseService<IClient> {
             updated_at: trx.fn.now(),
           });
       } else {
+        // ticket_materials FK to contracts is NO ACTION on Citus / PG < 15: detach first.
+        // LEVERAGE: pattern contract-unlink — same explicit detach as Contract.delete
+        await db.table('ticket_materials')
+          .where({ contract_id: contract.contract_id })
+          .update({ contract_id: null });
         await db.table('contracts')
           .where({ contract_id: contract.contract_id })
           .delete();

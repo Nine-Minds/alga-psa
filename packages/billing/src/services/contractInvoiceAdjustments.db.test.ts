@@ -3262,8 +3262,11 @@ describe('contract invoice adjustments (DB-backed)', () => {
         contract_line_type: 'fixed',
         is_active: true,
         start_date: '2026-01-01',
-        // Ends exactly at the assignment end; both paths must stop together.
-        end_date: '2026-12-31',
+        // Ends exactly at the assignment end. Authored line ends are half-open
+        // while the assignment end is inclusive, so the exclusive equivalent
+        // of the assignment's 2026-12-31 last day is 2027-01-01; both paths
+        // must stop together.
+        end_date: '2027-01-01',
       },
     ]);
     await db('client_contracts').insert({
@@ -3296,12 +3299,14 @@ describe('contract invoice adjustments (DB-backed)', () => {
       expect(line!.end_date).toBe('2026-03-14');
 
       // Assignment-only and line-ending-at-contract-end both stop at the same
-      // half-open boundary the materializer uses.
+      // half-open boundary the materializer uses: the assignment's inclusive
+      // 2026-12-31 last day converts to an exclusive 2027-01-01 bound, so the
+      // inclusive display end is 2026-12-31.
       for (const id of [assignmentOnlyLineId, contractEndLineId]) {
         const row = byLine.get(id);
         expect(row).toBeTruthy();
-        expect(row!.coverage_end_date).toBe('2026-12-31');
-        expect(row!.end_date).toBe('2026-12-30');
+        expect(row!.coverage_end_date).toBe('2027-01-01');
+        expect(row!.end_date).toBe('2026-12-31');
       }
 
       await db('contract_lines')

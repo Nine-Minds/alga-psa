@@ -207,6 +207,61 @@ describe('TeamsIntegrationSettings diagnostics panel', () => {
     expect(screen.getByRole('button', { name: /Send test message/i })).toBeDisabled();
   });
 
+  it('T018: renders source-appropriate bot credential banner copy, and none once credentials resolve', async () => {
+    const withBotCredentials = (overrides: Record<string, unknown>) => {
+      const status = teamsStatus();
+      return { ...status, integration: { ...status.integration, ...overrides } };
+    };
+
+    // Appliance: point the admin at the selected Microsoft profile.
+    getTeamsIntegrationStatusMock.mockResolvedValue(
+      withBotCredentials({ botConnectorConfigured: false, botCredentialSource: 'env_then_profile' })
+    );
+    await renderSettings();
+    expect(document.getElementById('teams-bot-credentials-banner')).not.toBeNull();
+    expect(screen.getByText(/Microsoft profile selected for Teams does not supply bot credentials/)).toBeInTheDocument();
+    expect(screen.queryByText(/TEAMS_BOT_APP_ID/)).not.toBeInTheDocument();
+
+    // Hosted: name the variables the hosting operator can actually set.
+    cleanup();
+    getTeamsIntegrationStatusMock.mockResolvedValue(
+      withBotCredentials({ botConnectorConfigured: false, botCredentialSource: 'env' })
+    );
+    await renderSettings();
+    expect(screen.getByText(/TEAMS_BOT_APP_ID/)).toBeInTheDocument();
+
+    // Resolved credentials: no banner in either mode.
+    cleanup();
+    getTeamsIntegrationStatusMock.mockResolvedValue(
+      withBotCredentials({ botConnectorConfigured: true, botCredentialSource: 'env_then_profile' })
+    );
+    await renderSettings();
+    expect(document.getElementById('teams-bot-credentials-banner')).toBeNull();
+  });
+
+  it('T014: renders the profile-mode diagnostics recommendations through the translation layer', async () => {
+    const user = userEvent.setup();
+    runTeamsDiagnosticsMock.mockResolvedValue(
+      diagnosticsReport({
+        recommendations: [
+          'Select a Microsoft profile with a client ID, directory (tenant) ID and client secret for Teams under Settings -> Integrations -> Microsoft.',
+          'Regenerate the Teams app package so its bot id matches the Microsoft profile selected for Teams.',
+        ],
+      })
+    );
+    await renderSettings();
+
+    await user.click(screen.getByRole('button', { name: /Run diagnostics/i }));
+
+    expect(await screen.findByText('Recommendations')).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/Select a Microsoft profile with a client ID/).length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/Regenerate the Teams app package so its bot id matches/).length
+    ).toBeGreaterThan(0);
+  });
+
   it('renders recent delivery summary from diagnostics data', async () => {
     const user = userEvent.setup();
     await renderSettings();

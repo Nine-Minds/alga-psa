@@ -40,6 +40,7 @@
     "actions": "Actions",
     "searchPlaceholder": "Search contacts, notes, and interactions",
     "resetFilters": "Reset",
+    "loadFailed": "Could not load contacts.",
     "unknownClient": "Unknown Client",
     "noClient": "No Client",
     "thisContact": "this contact",
@@ -381,7 +382,7 @@
     },
     "portalAdmin": {
       "label": "Portal Administrator",
-      "helper": "When enabled, the user will be created with Client Admin role. When disabled, they'll get Client User role."
+      "helper": "Invitations use Client Admin when enabled and Client User when disabled. Registration and provisioning use their assigned role."
     },
     "roles": {
       "label": "Portal Roles",
@@ -500,7 +501,8 @@
       "role": "Role",
       "rolePlaceholder": "e.g., Manager, Developer, etc.",
       "notes": "Notes",
-      "notesPlaceholder": "Add any additional notes about the contact..."
+      "notesPlaceholder": "Add any additional notes about the contact...",
+      "client": "Client *"
     },
     "status": {
       "label": "Status",
@@ -538,7 +540,13 @@
       "validationPrefix": "Please fix the following:",
       "emailExistsPrefix": "Email already exists:",
       "invalidReferencePrefix": "Invalid reference:",
-      "systemPrefix": "System error:"
+      "systemPrefix": "System error:",
+      "clientRequired": "Client is required"
+    },
+    "duplicate": {
+      "message": "A contact with this email address already exists.",
+      "existing": "Existing contact: {{name}}",
+      "useExisting": "Use existing contact"
     }
   },
   "contactDetailsEdit": {
@@ -929,7 +937,8 @@
       "cancel": "Cancel",
       "empty": "No notes yet",
       "add": "Add notes"
-    }
+    },
+    "submitServiceRequest": "Submit service request"
   },
   "errors": {
     "contact": {
@@ -999,6 +1008,7 @@
       "portalAdminUpdateFailed": "Unable to update portal admin status. Please refresh and try again.",
       "userLoadFailed": "Failed to get user",
       "sharedMailboxAdmin": "Shared mailbox contacts cannot be client admins.",
+      "portalAdminRoleManaged": "This contact has a portal user, so portal admin is controlled by that user's role.",
       "createFailed": "An unexpected error occurred while creating the contact",
       "importDuplicateEmail": "Contact with this email already exists: {{value}}",
       "importDuplicateName": "Contact with this name already exists: {{value}}",
@@ -1014,7 +1024,8 @@
       "field": "field",
       "locationClientMismatch": "That location belongs to another client.",
       "importLocationUnknown": "Cannot import {{name}}: the location \"{{location}}\" does not exist for that client",
-      "importLocationNoClient": "Cannot import {{name}}: locations need a client on the same row"
+      "importLocationNoClient": "Cannot import {{name}}: locations need a client on the same row",
+      "emailInUse": "This email address is already in use."
     }
   },
   "portal": {

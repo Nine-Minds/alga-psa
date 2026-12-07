@@ -40,6 +40,7 @@
     "actions": "Akcje",
     "searchPlaceholder": "Szukaj kontaktów, notatek i interakcji",
     "resetFilters": "Resetuj",
+    "loadFailed": "Nie udało się załadować kontaktów.",
     "unknownClient": "Nieznany klient",
     "noClient": "Brak klienta",
     "thisContact": "ten kontakt",
@@ -381,7 +382,7 @@
     },
     "portalAdmin": {
       "label": "Administrator portalu",
-      "helper": "Po włączeniu użytkownik zostanie utworzony z rolą Administratora klienta. Po wyłączeniu otrzyma rolę Użytkownika klienta."
+      "helper": "Zaproszenia używają roli Administratora klienta, gdy ta opcja jest włączona, i Użytkownika klienta, gdy jest wyłączona. Rejestracja i aprowizacja używają przypisanej roli."
     },
     "roles": {
       "label": "Role portalu",
@@ -502,7 +503,8 @@
       "role": "Rola",
       "rolePlaceholder": "np. Manager, Developer itd.",
       "notes": "Notatki",
-      "notesPlaceholder": "Dodaj dodatkowe notatki o kontakcie..."
+      "notesPlaceholder": "Dodaj dodatkowe notatki o kontakcie...",
+      "client": "Klient *"
     },
     "status": {
       "label": "Status",
@@ -540,7 +542,13 @@
       "validationPrefix": "Popraw następujące:",
       "emailExistsPrefix": "E-mail już istnieje:",
       "invalidReferencePrefix": "Nieprawidłowe odwołanie:",
-      "systemPrefix": "Błąd systemu:"
+      "systemPrefix": "Błąd systemu:",
+      "clientRequired": "Klient jest wymagany"
+    },
+    "duplicate": {
+      "message": "Kontakt z tym adresem e-mail już istnieje.",
+      "existing": "Istniejący kontakt: {{name}}",
+      "useExisting": "Użyj istniejącego kontaktu"
     }
   },
   "contactDetailsEdit": {
@@ -939,7 +947,8 @@
       "cancel": "Anuluj",
       "empty": "Brak notatek",
       "add": "Dodaj notatki"
-    }
+    },
+    "submitServiceRequest": "Prześlij zgłoszenie usługi"
   },
   "errors": {
     "contact": {
@@ -1009,6 +1018,7 @@
       "portalAdminUpdateFailed": "Nie można zaktualizować statusu administratora portalu. Odśwież stronę i spróbuj ponownie.",
       "userLoadFailed": "Nie udało się pobrać użytkownika",
       "sharedMailboxAdmin": "Kontakty współdzielonych skrzynek pocztowych nie mogą być administratorami klientów.",
+      "portalAdminRoleManaged": "Ten kontakt ma użytkownika portalu, więc dostęp administratora portalu zależy od roli tego użytkownika.",
       "createFailed": "Wystąpił nieoczekiwany błąd podczas tworzenia kontaktu",
       "importDuplicateEmail": "Kontakt z tym adresem e-mail już istnieje: {{value}}",
       "importDuplicateName": "Kontakt o tej nazwie już istnieje: {{value}}",
@@ -1024,7 +1034,8 @@
       "field": "pole",
       "locationClientMismatch": "Ta lokalizacja należy do innego klienta.",
       "importLocationUnknown": "Nie można zaimportować {{name}}: lokalizacja „{{location}}” nie istnieje dla tego klienta",
-      "importLocationNoClient": "Nie można zaimportować {{name}}: lokalizacje wymagają klienta w tym samym wierszu"
+      "importLocationNoClient": "Nie można zaimportować {{name}}: lokalizacje wymagają klienta w tym samym wierszu",
+      "emailInUse": "Ten adres e-mail jest już używany."
     }
   },
   "portal": {

@@ -2,6 +2,7 @@
 // TODO: Priority index signature issue
 'use client';
 
+import { assignableAgentsOf } from '../../lib/assignableAgents';
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { RichTextViewer, TextEditor } from '@alga-psa/ui/editor';
 import { PartialBlock } from '@blocknote/core';
@@ -15,7 +16,7 @@ import { PrioritySelect } from '@alga-psa/ui/components/tickets/PrioritySelect';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
 import { useTicketDataSource } from './TicketDataSourceContext';
 import { buildTicketAssignmentKey } from '../../lib/ticketAssignmentKey';
-import { unresolvedAssigneeLabel } from '../../lib/assigneeDisplay';
+import { savedAssigneeName, unresolvedAssigneeLabel } from '../../lib/assigneeDisplay';
 import { CategoryPicker } from '../CategoryPicker';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 import { TagManager } from '@alga-psa/tags/components';
@@ -63,6 +64,7 @@ import TicketNotificationSuppressionControl, {
   type TicketNotificationSuppressionValue,
 } from './TicketNotificationSuppressionControl';
 import { useDefaultNotificationSuppression } from '../../lib/notificationSuppressionDefaults';
+import { filterPrioritiesForBoard } from '../../lib/boardDefaultPriority';
 
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -199,8 +201,6 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
   const [boardConfig, setBoardConfig] = useState<BoardCategoryData['boardConfig']>({
     category_type: 'custom',
     priority_type: 'custom',
-    display_itil_impact: false,
-    display_itil_urgency: false,
   });
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleValue, setTitleValue] = useState(ticket.title);
@@ -285,6 +285,9 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
   const pendingPriorityValue = pendingChanges.priority_id !== undefined
     ? pendingChanges.priority_id
     : (originalTicketValues.priority_id ?? null);
+  const pendingAssigneeValue = pendingChanges.assigned_to !== undefined
+    ? pendingChanges.assigned_to
+    : originalTicketValues.assigned_to;
   const pendingStatusValue = hasPendingStatusOverride
     ? (pendingChanges.status_id ?? '')
     : (originalTicketValues.status_id ?? '');
@@ -302,20 +305,24 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
 
   // A board only offers the priority family its priority_type declares. The
   // ticket's own priority stays listed so a legacy value still renders.
-  const scopedPriorityOptions = useMemo(() => {
-    const wantsItil = effectiveBoardConfig.priority_type === 'itil';
-    const currentPriorityId = pendingPriorityValue;
-
-    return priorityOptions.filter((option) =>
-      (wantsItil ? Boolean(option.is_from_itil_standard) : !option.is_from_itil_standard)
-      || option.value === currentPriorityId
-    );
-  }, [priorityOptions, effectiveBoardConfig.priority_type, pendingPriorityValue]);
+  const scopedPriorityOptions = useMemo(
+    () => filterPrioritiesForBoard(priorityOptions, effectiveBoardConfig.priority_type, {
+      keep: (option) => option.value === pendingPriorityValue,
+    }),
+    [priorityOptions, effectiveBoardConfig.priority_type, pendingPriorityValue]
+  );
 
   // Calculate ITIL priority when impact and urgency are available
   // Use pending ITIL values if available, otherwise use prop values
   const effectiveItilImpact = pendingItilChanges.itil_impact ?? itilImpact;
   const effectiveItilUrgency = pendingItilChanges.itil_urgency ?? itilUrgency;
+
+  // The priority the ticket actually holds, for the ITIL layout: on an ITIL board the form offers
+  // Impact and Urgency, and the stored priority still has to be visible (D5, "Not assessed").
+  const storedPriorityOption = useMemo(
+    () => priorityOptions.find((option) => option.value === pendingPriorityValue) ?? null,
+    [priorityOptions, pendingPriorityValue]
+  );
 
   const calculatedItilPriority = useMemo(() => {
     if (effectiveItilImpact && effectiveItilUrgency) {
@@ -672,8 +679,6 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
             setBoardConfig({
               category_type: 'custom',
               priority_type: 'custom',
-              display_itil_impact: false,
-              display_itil_urgency: false,
             });
             return;
           }
@@ -691,8 +696,6 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
             setBoardConfig({
               category_type: 'custom',
               priority_type: 'custom',
-              display_itil_impact: false,
-              display_itil_urgency: false,
               });
           }
         } else {
@@ -705,8 +708,6 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
             setBoardConfig({
               category_type: 'custom',
               priority_type: 'custom',
-              display_itil_impact: false,
-              display_itil_urgency: false,
             });
             return;
           }
@@ -720,8 +721,6 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
           setBoardConfig({
             category_type: 'custom',
             priority_type: 'custom',
-            display_itil_impact: false,
-            display_itil_urgency: false,
           });
         }
       } catch (error) {
@@ -732,8 +731,6 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
         setBoardConfig({
           category_type: 'custom',
           priority_type: 'custom',
-          display_itil_impact: false,
-          display_itil_urgency: false,
         });
       }
     };
@@ -1034,8 +1031,9 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
         setPendingTeamId(null);
       }
 
-      // Remove team if pending removal (user switched to individual agent)
-      if (pendingTeamRemoval && onRemoveTeamAssignment) {
+      // Unassignment drops the team and resources in the same server transaction.
+      // A switch to another person retains the form's separate team removal.
+      if (pendingTeamRemoval && allChanges.assigned_to !== null && onRemoveTeamAssignment) {
         await onRemoveTeamAssignment();
         setPendingTeamRemoval(false);
       }
@@ -1051,6 +1049,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
             ...(allChanges.title ? { title: allChanges.title as string } : {}),
           }));
           setPendingChanges({});
+          setPendingTeamRemoval(false);
           setPendingItilChanges({});
           setNotificationSuppression(defaultNotificationSuppression());
           setPendingBoardConfig(null);
@@ -1081,6 +1080,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
           ...(allChanges.title ? { title: allChanges.title as string } : {}),
         }));
         setPendingChanges({});
+        setPendingTeamRemoval(false);
         setPendingItilChanges({});
         setNotificationSuppression(defaultNotificationSuppression());
         setPendingBoardConfig(null);
@@ -1444,9 +1444,9 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
               <h5 className="font-bold mb-2">{t('fields.assignedTo', 'Assigned To')}</h5>
               <div className={`flex items-center gap-1.5 transition-opacity ${isFieldRemotelyEdited('assigned_to') ? 'opacity-60' : ''}`}>
                 <UserAndTeamPicker
-                  value={pendingChanges.assigned_to ?? originalTicketValues.assigned_to ?? ''}
+                  value={pendingAssigneeValue ?? ''}
                   onValueChange={(value) => {
-                    handlePendingChange('assigned_to', value);
+                    handlePendingChange('assigned_to', value || null);
                     // Clear team when switching to an individual agent
                     if (pendingTeamId) {
                       setPendingTeamId(null);
@@ -1465,7 +1465,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                       handlePendingChange('assigned_to', leadId);
                     }
                   }}
-                  users={usersList}
+                  users={assignableAgentsOf(usersList)}
                   // LEVERAGE: pattern client-it-picker-group — TicketInfo and BentoHero each build the same Client IT userGroups from clientItUserIds
                   userGroups={clientItUserIds?.length
                     ? [{ label: t('info.clientItGroup', 'Client IT'), userIds: clientItUserIds }]
@@ -1479,9 +1479,9 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   className="!w-fit"
                   placeholder={unresolvedAssigneeLabel({
                     savedAssigneeId: originalTicketValues.assigned_to,
-                    savedAssigneeName: ticket.assigned_to_name,
-                    currentValue: pendingChanges.assigned_to ?? originalTicketValues.assigned_to,
-                    selectableUserIds: usersList.map((user) => user.user_id),
+                    savedAssigneeName: savedAssigneeName(originalTicketValues.assigned_to, ticket.assigned_to_name, usersList),
+                    currentValue: pendingAssigneeValue,
+                    selectableUserIds: assignableAgentsOf(usersList).map((user) => user.user_id),
                   }) ?? t('info.notAssigned', 'Not assigned')}
                   disabled={workflowLocked || isFieldFrozen('assigned_to')}
                 />
@@ -1743,6 +1743,16 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                       />
                     ) : null}
                   </div>
+                  {/* D5: an ITIL ticket may carry a priority with no assessment — a direct priority
+                      change clears Impact and Urgency — so the stored priority is shown with
+                      "Not assessed" rather than nothing at all. */}
+                  {!calculatedItilPriority && (
+                    <div className="col-span-2 flex items-center gap-2 mt-1" id="ticket-itil-not-assessed">
+                      <span className="text-sm text-muted-foreground">{t('itil.priorityLabel', 'Priority:')}</span>
+                      <span className="text-sm font-medium">{storedPriorityOption?.label ?? t('properties.notAvailable', 'N/A')}</span>
+                      <span className="text-sm text-muted-foreground">({t('itil.notAssessed', 'Not assessed')})</span>
+                    </div>
+                  )}
                   {/* Calculated ITIL Priority Badge */}
                   {calculatedItilPriority && (
                     <div className="col-span-2 flex items-center gap-2 mt-1">

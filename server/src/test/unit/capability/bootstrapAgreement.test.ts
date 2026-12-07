@@ -151,4 +151,21 @@ describe('server/client agreement through the bootstrap', () => {
     expect(bootstrap).toEqual({});
     expect(resolveClientCapability({ capability: 'co-managed', bootstrap })).toMatchObject({ enabled: false, resolved: false });
   });
+
+  it('does not hold capability verdicts behind a slow rollout-flag read', async () => {
+    let releaseFlag: (value: boolean) => void = () => undefined;
+    flag.mockReturnValue(new Promise<boolean>((resolve) => { releaseFlag = resolve; }));
+    const participation = vi.fn(async ({ tenantIds }: { tenantIds: string[] }) => tenantIds.filter((t) => t === 'internal'));
+    registerCapabilityParticipation('co-managed', participation);
+    clearCapabilityCache();
+
+    const pending = resolveCapabilityBootstrap('internal');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(participation).toHaveBeenCalled();
+
+    releaseFlag(true);
+    const bootstrap = await pending;
+    expect(bootstrap['release-v2-0-feature']).toBe(true);
+    expect(bootstrap['capability:co-managed']).toBe(true);
+  });
 });

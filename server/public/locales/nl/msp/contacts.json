@@ -40,6 +40,7 @@
     "actions": "Acties",
     "searchPlaceholder": "Zoek contacten, notities en interacties",
     "resetFilters": "Opnieuw instellen",
+    "loadFailed": "Contacten konden niet worden geladen.",
     "unknownClient": "Onbekende klant",
     "noClient": "Geen klant",
     "thisContact": "deze contactpersoon",
@@ -379,7 +380,7 @@
     },
     "portalAdmin": {
       "label": "Portaalbeheerder",
-      "helper": "Wanneer ingeschakeld, wordt de gebruiker aangemaakt met de rol Klantbeheerder. Wanneer uitgeschakeld, krijgt die de rol Klantgebruiker."
+      "helper": "Uitnodigingen gebruiken Klantbeheerder als deze optie is ingeschakeld en Klantgebruiker als deze is uitgeschakeld. Registratie en provisioning gebruiken de toegewezen rol."
     },
     "roles": {
       "label": "Portaalrollen",
@@ -496,7 +497,8 @@
       "role": "Rol",
       "rolePlaceholder": "bijv. Manager, Developer, enz.",
       "notes": "Notities",
-      "notesPlaceholder": "Voeg eventuele extra notities over het contact toe..."
+      "notesPlaceholder": "Voeg eventuele extra notities over het contact toe...",
+      "client": "Klant *"
     },
     "status": {
       "label": "Status",
@@ -534,7 +536,13 @@
       "validationPrefix": "Corrigeer het volgende:",
       "emailExistsPrefix": "E-mail bestaat al:",
       "invalidReferencePrefix": "Ongeldige verwijzing:",
-      "systemPrefix": "Systeemfout:"
+      "systemPrefix": "Systeemfout:",
+      "clientRequired": "Klant is verplicht"
+    },
+    "duplicate": {
+      "message": "Er bestaat al een contact met dit e-mailadres.",
+      "existing": "Bestaand contact: {{name}}",
+      "useExisting": "Bestaand contact gebruiken"
     }
   },
   "contactDetailsEdit": {
@@ -925,7 +933,8 @@
       "cancel": "Annuleren",
       "empty": "Nog geen notities",
       "add": "Notities toevoegen"
-    }
+    },
+    "submitServiceRequest": "Serviceaanvraag indienen"
   },
   "errors": {
     "contact": {
@@ -995,6 +1004,7 @@
       "portalAdminUpdateFailed": "De portaalbeheerdersstatus kon niet worden bijgewerkt. Vernieuw de pagina en probeer het opnieuw.",
       "userLoadFailed": "Gebruiker kon niet worden opgehaald",
       "sharedMailboxAdmin": "Contacten van gedeelde postvakken kunnen geen klantbeheerders zijn.",
+      "portalAdminRoleManaged": "Dit contact heeft een portaalgebruiker, dus portaalbeheerder wordt bepaald door de rol van die gebruiker.",
       "createFailed": "Er is een onverwachte fout opgetreden bij het aanmaken van het contact",
       "importDuplicateEmail": "Er bestaat al een contact met dit e-mailadres: {{value}}",
       "importDuplicateName": "Er bestaat al een contact met deze naam: {{value}}",
@@ -1010,7 +1020,8 @@
       "field": "veld",
       "locationClientMismatch": "Die locatie hoort bij een andere klant.",
       "importLocationUnknown": "{{name}} kan niet worden geïmporteerd: de locatie ‘{{location}}’ bestaat niet voor die klant",
-      "importLocationNoClient": "{{name}} kan niet worden geïmporteerd: locaties vereisen een klant op dezelfde regel"
+      "importLocationNoClient": "{{name}} kan niet worden geïmporteerd: locaties vereisen een klant op dezelfde regel",
+      "emailInUse": "Dit e-mailadres is al in gebruik."
     }
   },
   "portal": {

@@ -12,7 +12,7 @@ import { Context } from '@temporalio/activity';
 import { Client, Connection } from '@temporalio/client';
 import crypto from 'crypto';
 import { getAdminConnection, refreshAdminConnection } from '@alga-psa/db/admin.js';
-import { getTenantTableScope, retryOnReadOnly, tenantDb, type TenantTableScope } from '@alga-psa/db';
+import { getTenantTableScope, retryOnReadOnly, runAsTenantTeardown, tenantDb, type TenantTableScope } from '@alga-psa/db';
 // Subpath import: the activity suites mock the '@alga-psa/db' barrel with a fixed export set.
 import { tenantDeletionOrder } from '@alga-psa/db/tenantTableManifest';
 import { TENANT_TABLE_MANIFEST } from '../db/tenantTableManifest.js';
@@ -136,6 +136,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'project_task_comments',
   'project_materials',
   'ticket_materials',
+  'ticket_fixed_fee_services',
   'project_template_checklist_items',
   'project_template_dependencies',
   'project_template_task_resources',
@@ -204,6 +205,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'ticket_bundle_mirrors',
   'ticket_comment_attachment_challenges',
   'ticket_comment_attachments',
+  'comment_attachment_drafts',
   'ticket_comment_email_deliveries',
   'comment_reactions',
   'vectors',
@@ -243,6 +245,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'user_internal_notification_preferences',
   'user_preferences',
   'user_client_portfolios',
+  'managed_role_reconciliation_findings',
   'role_permissions',
   'user_roles',
   'user_auth_accounts',
@@ -280,6 +283,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'migration_identity_mappings',
   'migration_reports',
   'migration_mapping_profiles',
+  'migration_staged_attachments',
   'migration_jobs',
   'job_details',
   'jobs',
@@ -497,8 +501,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'co_managed_provisioning_operations',
   'co_managed_purchase_operations',
   'co_managed_independent_upgrades',
-  'co_managed_upgrade_purchases',
   'portable_workspace_activations',
+  'co_managed_upgrade_purchases',
   'tenant_license_state',
   'co_managed_meeting_creation_operations',
   'co_management_relationship_events',
@@ -517,10 +521,10 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'co_managed_archive_files',
   'co_managed_project_task_references',
   'collaboration_actor_references',
-  'co_managed_participation_evidence',
   'portable_restore_suspensions',
   'portable_workspace_restores',
   'portable_workspace_restore_uploads',
+  'co_managed_participation_evidence',
   // Handoffs FK to ticket work, which FKs to relationships: children first. References and
   // receipts reference the client/board/relationship rows deleted later.
   'co_management_ticket_handoffs',
@@ -533,6 +537,10 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'co_management_command_receipts',
   // Delivery ledger rows cite tickets/users only by soft id; leaf, before relationships.
   'co_management_deliveries',
+  // Schedule reminder ledger: soft ids only (entry/user), leaf.
+  'schedule_entry_reminder_deliveries',
+  // Quote decision notification ledger: soft ids only (decision/user), leaf.
+  'quote_decision_notification_deliveries',
   'co_management_relationships',
 
   // === LEVEL 3: Mid-level entities ===
@@ -598,6 +606,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'tickets',
   'contact_locations',
   'client_locations',
+  'itil_category_remap',
   'categories',
   'boards',
   'statuses',
@@ -1902,8 +1911,10 @@ export async function deleteTenantData(
             }
 
             // Delete records with explicit tenant filter
+            // Teardown of this one tenant: the ownership guard admits these deletes (and only
+            // deletes) for managed roles, grants and memberships. See managedRoleOwnership.ts.
             const deleted = await withReadOnlyRetry(
-              (k) => explicitTenantDeletionTableQuery(k, tenantId, tableBoundary).delete(),
+              (k) => runAsTenantTeardown(tenantId, async () => await explicitTenantDeletionTableQuery(k, tenantId, tableBoundary).delete()),
               `delete:${tableName}`
             );
 

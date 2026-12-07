@@ -1,5 +1,5 @@
 import { prepareCommentAttachmentEmail, recipientCanReceiveCommentFiles } from './ticketCommentAttachmentEmail';
-import { claimDelivery, finishDelivery, COMMENT_EMAIL_LEDGER, type DeliveryLedger, type DeliveryKey, type DeliveryFinishState } from '@shared/lib/deliveryLedger';
+import { claimDelivery, finishDelivery, readDelivery, COMMENT_EMAIL_LEDGER, type DeliveryLedger, type DeliveryKey, type DeliveryFinishState } from '@shared/lib/deliveryLedger';
 import { isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
 import { randomUUID } from 'node:crypto';
 import { type TenantDb, tenantDb } from '@alga-psa/db';
@@ -22,6 +22,7 @@ import { projectCoManagedNotificationSnapshot } from '@alga-psa/co-managed/share
 import { persistReplyToken } from './replyTokenPersistence';
 import { lookupEmailTemplate } from './emailTemplateLookup';
 import { isTicketEmailTemplate, templateVariablesHiddenFromClients } from '@alga-psa/notifications/lib/templateVariables/ticketEmailAudience';
+import { isInlineTicketImageCid } from '../eventBus/subscribers/ticketCommentInlineImageEmail';
 
 /** The comment email in either rendering: the internal template or its client counterpart. */
 const isTicketCommentTemplate = (template: string): boolean => isTicketEmailTemplate(template, 'ticket-comment-added');
@@ -56,6 +57,29 @@ function warnAboutVariablesHiddenFromClients(
     variables: hidden,
   });
 }
+/**
+ * An inline-only part is only worth sending if the rendered body shows it. A
+ * caller attaches the images of the variable it expects the template to print,
+ * but the template that actually renders is the tenant's if they have one: a
+ * Description box still printing `ticket.description` instead of
+ * `ticket.descriptionHtml` displays no image, and every unreferenced CID part
+ * then shows up as a stray attachment on the message.
+ *
+ * Only the ticket inline-image CIDs are inline-only. A part with any other CID —
+ * or none at all — is a file the recipient is meant to receive whether or not the
+ * body links to it, so it is always kept.
+ */
+export function retainReferencedInlineAttachments(
+  html: string,
+  attachments: EmailAttachment[] | undefined,
+): EmailAttachment[] | undefined {
+  if (!attachments?.length) return attachments;
+  const referenced = attachments.filter(
+    (attachment) => !isInlineTicketImageCid(attachment.cid) || html.includes(attachment.cid!),
+  );
+  return referenced.length === attachments.length ? attachments : referenced;
+}
+
 const EMAIL_SERVICE_DISABLED_MESSAGE = 'Email service is disabled or not configured';
 const DEFAULT_REPLY_TOKEN_LIFETIME_DAYS = 30;
 
@@ -616,7 +640,10 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
     // do not run together ("HostServer01StateDOWN").
     // LEVERAGE: pattern html-to-text — same block-break set as htmlToVisibleText (shared/lib/email/replyParser.ts) plus td/th; one shared HTML-to-text helper would serve both.
     let text = html
-      .replace(/<(?:br|\/p|\/div|\/li|\/tr|\/td|\/th|\/h[1-6]|\/blockquote|\/table)\b[^>]*>/gi, ' ')
+      // Collapse HTML source whitespace first so only authored <br> breaks become newlines.
+      .replace(/\s+/g, ' ')
+      .replace(/<br\b[^>]*>/gi, '\n')
+      .replace(/<(?:\/p|\/div|\/li|\/tr|\/td|\/th|\/h[1-6]|\/blockquote|\/table)\b[^>]*>/gi, ' ')
       .replace(/<[^>]*>/g, '')
       .replace(/&quot;/g, '"')
       .replace(/&#39;/g, "'")
@@ -625,7 +652,8 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       .replace(/&gt;/g, '>')
       .replace(/&nbsp;/g, ' ')
       .replace(/&amp;/g, '&')
-      .replace(/\s+/g, ' ')
+      .replace(/ +/g, ' ')
+      .replace(/ *\n */g, '\n')
       .trim();
 
     text += attachmentDownloadText;
@@ -653,6 +681,18 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       text = augmented.text;
     }
 
+    // The body is final here (template, projection and reply markers all applied),
+    // so this is where an inline part nothing displays can be told apart.
+    const attachments = retainReferencedInlineAttachments(html, params.attachments);
+    if (attachments !== params.attachments) {
+      logger.info('[SendEventEmail] Dropped inline attachments the rendered body does not reference', {
+        tenantId: params.tenantId,
+        template: params.template,
+        templateSource,
+        dropped: (params.attachments?.length ?? 0) - (attachments?.length ?? 0),
+      });
+    }
+
     // Send via TenantEmailService (handles tenant provider and EE fallback)
     const service = TenantEmailService.getInstance(params.tenantId);
     const processor = new StaticTemplateProcessor(subject, html, text);
@@ -663,9 +703,7 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
     const finishLedger = (state: DeliveryFinishState, outcome?: { error?: string; errorCode?: string }) =>
       finishDelivery(knex, claim!.ledger, claim!.tenant, claim!.key, state, outcome);
     if (claim && !await claimDelivery(knex, claim.ledger, claim.tenant, claim.key, params.delivery?.extra)) {
-      const { ledger, key } = claim;
-      const normalizedKey = Object.fromEntries(Object.entries(key).map(([k, v]) => [k, ledger.normalized?.includes(k) ? v.trim().toLowerCase() : v]));
-      const delivery = await tenantDb(knex, claim.tenant).table(ledger.table).where(normalizedKey).first();
+      const delivery = await readDelivery<{ state?: string }>(knex, claim.ledger, claim.tenant, claim.key);
       if (delivery?.state === 'sent') return;
       throw new EmailProviderError('Comment email has an unresolved provider outcome; reconcile before retrying.',
         'unknown', 'unknown', false, 'COMMENT_DELIVERY_RECONCILIATION_REQUIRED', { requiresReconciliation: true });
@@ -690,7 +728,7 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       // RFC 3834: mark event-driven notifications as auto-generated so compliant
       // recipient systems do not auto-reply (caller-supplied headers win on conflict).
       headers: { ...AUTO_GENERATED_MAIL_HEADERS, ...params.headers },
-      attachments: params.attachments,
+      attachments,
       providerId: params.providerId,
       from: params.from,
       userId: params.recipientUserId  // For rate limiting

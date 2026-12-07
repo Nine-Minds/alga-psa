@@ -11,7 +11,7 @@ import React, { useEffect, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { listHuduArticlesAcrossCompanies } from '../../../lib/actions/integrations/huduGlobalDocsActions';
@@ -84,11 +84,13 @@ export function HuduArticlePicker({ id, disabled = false, onPick }: HuduArticleP
       >
         <DialogContent>
           <div className="space-y-3">
-            <Input
+            <SearchInput
               id={`${id}-search`}
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
+              onClear={() => setSearchInput('')}
               placeholder={t('templates.links.huduSearch', 'Search Hudu articles...')}
+              className="w-full h-9 text-sm"
             />
             {loading && <p className="text-sm text-[rgb(var(--color-text-500))]">{t('templates.links.huduLoading', 'Loading Hudu articles...')}</p>}
             {!loading && result?.state === 'disconnected' && (

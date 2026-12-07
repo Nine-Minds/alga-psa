@@ -12,7 +12,7 @@ import {
 const { publishToStream, checkEscalationNeeded, escalateTicket, withTransaction } = vi.hoisted(() => ({
   publishToStream: vi.fn(), checkEscalationNeeded: vi.fn(), escalateTicket: vi.fn(), withTransaction: vi.fn(),
 }));
-vi.mock('@temporalio/activity', () => ({ Context: { current: () => ({ log: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } }) } }));
+vi.mock('@temporalio/activity', async (importOriginal) => ({ ...((await importOriginal()) as any), Context: { current: () => ({ log: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } }) } }));
 vi.mock('@alga-psa/workflow-streams', async (importOriginal) => ({ ...((await importOriginal()) as any), getRedisStreamClient: () => ({ publishToStream }) }));
 vi.mock('@alga-psa/sla/services/escalationService', () => ({ checkEscalationNeeded, escalateTicket }));
 vi.mock('@alga-psa/db', () => ({
@@ -123,6 +123,55 @@ describe('sla activities', () => {
       pauseMinutes: 0,
     });
     expect(result).toBe('2025-01-10T09:00:00.000Z');
+  });
+
+  describe('calculateNextWakeTime with schedule times as stored by Postgres (HH:MM:SS)', () => {
+    // 2024-01-16 is a Tuesday; 08:00–18:00 Monday–Friday.
+    const scheduleFromDb = {
+      ...scheduleWeekdays,
+      entries: [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+        entry_id: `db-${day}`, schedule_id: 'schedule-1', day_of_week: day,
+        start_time: '08:00:00', end_time: '18:00:00', is_enabled: day >= 1 && day <= 5,
+      })),
+    };
+    const wake = (currentTime: string, targetMinutes: number, schedule: typeof scheduleFromDb = scheduleFromDb) =>
+      calculateNextWakeTime({ currentTime, targetMinutes, schedule, pauseMinutes: 0 });
+
+    it('does not wake a multi-day target at the first closing time', async () => {
+      expect(await wake('2024-01-16T15:00:00.000Z', 8 * 60)).toBe('2024-01-17T13:00:00.000Z');
+      expect(await wake('2024-01-16T15:00:00.000Z', 48 * 60)).toBe('2024-01-23T13:00:00.000Z');
+    });
+
+    it('wakes at close when the target is exhausted exactly at close, and at the next opening when started at close', async () => {
+      expect(await wake('2024-01-16T15:00:00.000Z', 180)).toBe('2024-01-16T18:00:00.000Z');
+      expect(await wake('2024-01-16T18:00:00.000Z', 60)).toBe('2024-01-17T09:00:00.000Z');
+    });
+
+    it('carries a fractional threshold across close', async () => {
+      expect(await wake('2024-01-16T17:59:00.000Z', 2.5)).toBe('2024-01-17T08:01:30.000Z');
+    });
+
+    it('fails non-retryably instead of returning a wake time when no business time is reachable', async () => {
+      const allDisabled = {
+        ...scheduleFromDb,
+        entries: scheduleFromDb.entries.map((entry) => ({ ...entry, is_enabled: false })),
+      };
+      await expect(wake('2024-01-16T15:00:00.000Z', 60, allDisabled)).rejects.toMatchObject({
+        type: 'sla_schedule_unusable',
+        nonRetryable: true,
+      });
+    });
+
+    it('fails non-retryably on a malformed stored time', async () => {
+      const malformed = {
+        ...scheduleFromDb,
+        entries: scheduleFromDb.entries.map((entry) => ({ ...entry, end_time: '6pm' })),
+      };
+      await expect(wake('2024-01-16T15:00:00.000Z', 60, malformed)).rejects.toMatchObject({
+        type: 'sla_schedule_unusable',
+        nonRetryable: true,
+      });
+    });
   });
 
   it('calculateNextWakeTime subtracts pause minutes from elapsed time', async () => {

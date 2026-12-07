@@ -532,6 +532,7 @@
     },
     "productSettings": {
       "alreadyExists": "Des paramètres de stock existent déjà pour ce produit. Veuillez actualiser la page et réessayer.",
+      "invalidDefaultAssetOwnership": "Choisissez une propriété d’actif par défaut valide.",
       "invalidKitPricingMode": "Choisissez un mode de tarification de kit valide.",
       "productNotFound": "Produit introuvable. Il a peut-être été mis à jour ou supprimé. Veuillez actualiser la page et réessayer.",
       "productsOnly": "La gestion des stocks ne peut être activée que sur des produits.",
@@ -1276,7 +1277,12 @@
     "title": "Bons de commande",
     "unnamedProduct": "Produit sans nom",
     "vendorRequired": "Le fournisseur est requis",
-    "vendorsLoadError": "Impossible de charger les fournisseurs."
+    "vendorsLoadError": "Impossible de charger les fournisseurs.",
+    "labels": {
+      "offer": "{{quantity}} × {{product}} reçus. Imprimer les étiquettes correspondantes ?",
+      "printProduct": "Imprimer les étiquettes de produits",
+      "printUnits": "Imprimer les étiquettes d’unités ({{count}})"
+    }
   },
   "rma": {
     "caseOpened": "Dossier RMA ouvert.",
@@ -1497,7 +1503,8 @@
       "reopening": "Réouverture…",
       "cancelSalesOrder": "Annuler la commande client",
       "moreActions": "Plus d'actions",
-      "orderPdfs": "PDF de la commande"
+      "orderPdfs": "PDF de la commande",
+      "printLabel": "Imprimer l’étiquette"
     },
     "addSalesOrder": "Ajouter une commande client",
     "allocationMode": {
@@ -1604,6 +1611,9 @@
     "fromQuote": "Depuis le devis",
     "fulfillDialog": {
       "allocatedToThis": "Alloué à cette commande",
+      "assetOwnership": "Propriété de l'actif",
+      "assetOwnershipClient": "Appartient au client",
+      "assetOwnershipMsp": "Appartient au MSP",
       "hardHeldMany": "{{count}} unités sont réservées fermement par d'autres commandes et ne sont pas affichées.",
       "hardHeldOne": "{{count}} unité est réservée fermement par d'autres commandes et n'est pas affichée.",
       "loadingUnits": "Chargement des unités…",
@@ -1692,10 +1702,16 @@
   },
   "stock": {
     "actions": {
+      "printLabel": "Imprimer l’étiquette",
       "receive": "Réceptionner"
     },
     "badge": {
       "serial": "Sérialisé"
+    },
+    "bulk": {
+      "printLabels": "Imprimer les étiquettes",
+      "selectAll": "Sélectionner tous les produits",
+      "selectedCount": "{{count}} sélectionnés"
     },
     "clearFilters": "Effacer les filtres",
     "columns": {
@@ -1724,6 +1740,7 @@
     },
     "loadLocationsFailed": "Impossible de charger les emplacements.",
     "loadProductsFailed": "Impossible de charger les produits.",
+    "linkedProductNotTracked": "Ce produit ne suit pas de stock, il n'y a donc rien à afficher ici. Activez le suivi d'inventaire pour ce produit dans Facturation → Produits.",
     "needsAttention": "Nécessite une attention",
     "rebuild": {
       "button": "Reconstruire les caches de stock",
@@ -1943,6 +1960,10 @@
       "dispatched": "Expédié",
       "received": "Réceptionné",
       "cancelled": "Annulé"
+    },
+    "printLabels": "Imprimer les étiquettes",
+    "labels": {
+      "noLines": "Ce transfert n’a aucune ligne à étiqueter."
     }
   },
   "vendorBills": {

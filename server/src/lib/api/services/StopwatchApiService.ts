@@ -23,6 +23,7 @@ import { timeSheetActionErrorFrom } from '@alga-psa/scheduling/actions/timeSheet
 import { assertCanActOnBehalf } from '@alga-psa/scheduling/actions/timeEntryDelegationAuth';
 import { publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
 import { buildTicketTimeEntryAddedWorkflowEvent } from './timeEntryWorkflowEvents';
+import { subjectFromServiceContext } from './serviceContextSubject';
 import {
   ConflictError,
   ForbiddenError,
@@ -152,7 +153,7 @@ export class StopwatchApiService extends BaseService<never> {
       return await db.transaction(async (trx) => {
         // The session becomes a time entry: refuse a work item the caller could not log time on (a seat
         // technician's out-of-scope ticket or unshared project), as the log path does.
-        await assertTimeEntryCreateInScope(trx, context.tenant, context.user as IUser, context.userId, {
+        await assertTimeEntryCreateInScope(trx, context.tenant, subjectFromServiceContext(context), context.userId, {
           work_item_type: data.work_item_type,
           work_item_id: data.work_item_id,
         });
@@ -223,7 +224,7 @@ export class StopwatchApiService extends BaseService<never> {
     let result;
     try {
       result = await db.transaction((trx) =>
-        logSession(trx, context.tenant, context.user as IUser, sessionId, data),
+        logSession(trx, context.tenant, subjectFromServiceContext(context), sessionId, data),
       );
     } catch (error) {
       throw mapStopwatchError(error);

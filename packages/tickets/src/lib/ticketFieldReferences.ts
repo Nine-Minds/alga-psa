@@ -1,6 +1,22 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { TicketTemplateReferenceProblem } from '@alga-psa/types';
+import {
+  BoardFieldRuleError,
+  boardFieldKind,
+  IMPACT_URGENCY_TOGETHER_MESSAGE,
+  describePriorityBoardKindMismatch,
+  findBoardFieldProblems,
+  findTicketPatchBoardFieldProblems,
+  prepareTicketFieldPatch,
+  translateStandardCategoryPairForBoard,
+  resolveTicketPriorityFields,
+  type BoardFieldPolicy,
+  type BoardFieldProblem,
+  type ResolveTicketPriorityInput,
+  type ResolvedTicketPriorityFields,
+  type TicketFieldPatchState,
+} from '@alga-psa/shared/lib/tickets/boardFieldRules';
 
 /**
  * Reference checks for the ticket field group (board, status, priority, category, assignees, and a
@@ -20,6 +36,9 @@ export interface TicketFieldReferenceFields {
   assigned_to?: string | null;
   assigned_team_id?: string | null;
   additional_agent_ids?: readonly string[];
+  /** R4's pair. A template or a schedule carries it, and half of it breaks every occurrence. */
+  itil_impact?: number | null;
+  itil_urgency?: number | null;
 }
 
 export interface TicketFieldReferenceTargets {
@@ -53,41 +72,77 @@ export interface PriorityBoardTypeProblem {
 }
 
 /**
- * Thrown by manual ticket create/update. `ticketActionErrorFrom` turns it into a returned
- * `actionError(message, messageKey, messageParams)`, so the refusal reaches the user instead of
- * being redacted as an unrecognised server error.
+ * Thrown by an interactive write that refuses a board-owned field (R6): the priority's family, an
+ * Impact/Urgency pair with only one side set, a category that is not the board's.
+ * `ticketActionErrorFrom` turns it into a returned `actionError(message, messageKey,
+ * messageParams)`, so the refusal reaches the user instead of being redacted as an unrecognised
+ * server error.
+ *
+ * It is the ticket package's flavour of the shared `BoardFieldRuleError`, which `TicketModel`
+ * raises for the same refusals inside the create funnel; both are recognised by
+ * `isBoardFieldRuleError`, never by `instanceof` alone.
  */
-export class PriorityBoardTypeError extends Error {
-  readonly messageKey: string;
-  readonly messageParams: PriorityBoardTypeProblem['messageParams'];
-  constructor(problem: PriorityBoardTypeProblem) {
-    super(problem.message);
-    this.name = 'PriorityBoardTypeError';
-    this.messageKey = problem.messageKey;
-    this.messageParams = problem.messageParams;
+export class TicketBoardFieldError extends BoardFieldRuleError {
+  constructor(problem: BoardFieldProblem) {
+    super(problem);
+    this.name = 'TicketBoardFieldError';
   }
 }
 
-/** A null `priority_type` is `custom` (as in boardActions); a null `is_from_itil_standard` is custom. */
+/** The family-mismatch flavour of {@link TicketBoardFieldError}, kept for its narrower type. */
+export class PriorityBoardTypeError extends TicketBoardFieldError {
+  declare readonly messageKey: string;
+  declare readonly messageParams: PriorityBoardTypeProblem['messageParams'];
+  constructor(problem: PriorityBoardTypeProblem) {
+    super({ field: 'priority_id', ...problem });
+    this.name = 'PriorityBoardTypeError';
+  }
+}
+
+/**
+ * R4/R6 for an interactive write: {@link resolveTicketPriorityFields} with `policy: 'refuse'`,
+ * turning the first problem into a thrown field error. Create paths pass the submitted values;
+ * update paths go through {@link prepareTicketFieldPatchOrThrow}.
+ */
+export async function resolveTicketPriorityFieldsOrThrow(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  input: Omit<ResolveTicketPriorityInput, 'policy'> & { policy?: BoardFieldPolicy }
+): Promise<ResolvedTicketPriorityFields> {
+  const resolved = await resolveTicketPriorityFields(conn, tenant, { ...input, policy: input.policy ?? 'refuse' });
+  const [problem] = resolved.problems;
+  if (problem) throw new TicketBoardFieldError(problem);
+  return resolved;
+}
+
+/**
+ * R2/R4/R5/R6 for an update: {@link prepareTicketFieldPatch} with the caller's policy, raising the
+ * first problem as a field error. The patch is resolved in place — priority, Impact, Urgency,
+ * category and subcategory — and a patch that touches none of them is left exactly as it arrived,
+ * so an unrelated edit still saves on a ticket whose stored values already break a rule (D3).
+ */
+export async function prepareTicketFieldPatchOrThrow<T extends TicketFieldPatchState>(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  current: TicketFieldPatchState,
+  patch: T,
+  policy: BoardFieldPolicy = 'refuse'
+): Promise<void> {
+  const [problem] = await prepareTicketFieldPatch(conn, tenant, current, patch, policy);
+  if (problem) throw new TicketBoardFieldError(problem);
+}
+
+/**
+ * A null `priority_type` is `custom` (as in boardActions); a null `is_from_itil_standard` is custom.
+ * The rule itself lives in `@alga-psa/shared/lib/tickets/boardFieldRules`; this wrapper keeps the
+ * local row types so the template validator below can keep passing the rows it already fetched.
+ */
 function describePriorityBoardTypeMismatch(
   board: PriorityBoardTypeBoard,
   priority: PriorityBoardTypePriority,
   schedule?: boolean
 ): PriorityBoardTypeProblem | null {
-  const boardIsItil = (board.priority_type ?? 'custom') === 'itil';
-  const priorityIsItil = Boolean(priority.is_from_itil_standard);
-  if (boardIsItil === priorityIsItil) return null;
-  const suffix = schedule ? '; edit the schedule' : '';
-  const message = priorityIsItil
-    ? `Priority ‘${priority.priority_name}’ is an ITIL priority but board ‘${board.board_name}’ uses custom priorities${suffix}`
-    : `Priority ‘${priority.priority_name}’ is a custom priority but board ‘${board.board_name}’ uses ITIL priorities${suffix}`;
-  return {
-    message,
-    messageKey: priorityIsItil
-      ? 'features/tickets:errors.ticket.priorityItilBoardCustom'
-      : 'features/tickets:errors.ticket.priorityCustomBoardItil',
-    messageParams: { priority: priority.priority_name, board: board.board_name },
-  };
+  return describePriorityBoardKindMismatch(board, priority, schedule);
 }
 
 /**
@@ -95,6 +150,8 @@ function describePriorityBoardTypeMismatch(
  * `priority_type`, otherwise null. Also null when either row does not exist: the existence problems are
  * reported elsewhere. Used by manual ticket create/update; the shared validator applies the same rule on
  * the rows it has already fetched.
+ *
+ * Delegates to the shared rules module, which is the one implementation of R3.
  */
 export async function findPriorityBoardTypeProblem(
   conn: Knex | Knex.Transaction,
@@ -102,15 +159,8 @@ export async function findPriorityBoardTypeProblem(
   boardId: string,
   priorityId: string
 ): Promise<PriorityBoardTypeProblem | null> {
-  const db = tenantDb(conn, tenant);
-  const board = await db.table('boards').where({ board_id: boardId }).first('board_name', 'priority_type');
-  if (!board) return null;
-  const priority = await db
-    .table('priorities')
-    .where({ priority_id: priorityId, item_type: 'ticket' })
-    .first('priority_name', 'is_from_itil_standard');
-  if (!priority) return null;
-  return describePriorityBoardTypeMismatch(board, priority);
+  const problems = await findBoardFieldProblems(conn, tenant, { boardId, priorityId });
+  return firstPriorityKindProblem(problems);
 }
 
 /**
@@ -127,15 +177,30 @@ export async function findTicketUpdatePriorityBoardTypeProblem(
   current: { board_id?: string | null; priority_id?: string | null },
   patch: { board_id?: string | null; priority_id?: string | null }
 ): Promise<PriorityBoardTypeProblem | null> {
-  const hasBoard = 'board_id' in patch && patch.board_id !== undefined;
-  const hasPriority = 'priority_id' in patch && patch.priority_id !== undefined;
-  const boardChanged = hasBoard && (patch.board_id ?? null) !== (current.board_id ?? null);
-  const priorityChanged = hasPriority && (patch.priority_id ?? null) !== (current.priority_id ?? null);
-  if (!boardChanged && !priorityChanged) return null;
-  const boardId = hasBoard ? patch.board_id : current.board_id;
-  const priorityId = hasPriority ? patch.priority_id : current.priority_id;
-  if (!boardId || !priorityId) return null;
-  return findPriorityBoardTypeProblem(conn, tenant, boardId, priorityId);
+  const problems = await findTicketPatchBoardFieldProblems(conn, tenant, current, patch);
+  return firstPriorityKindProblem(problems);
+}
+
+/**
+ * These two helpers report the family mismatch only: a missing board, a missing priority or a
+ * project-task priority is reported by the callers' own existence checks, and surfacing it here
+ * would turn an unrelated data problem into a `PriorityBoardTypeError`.
+ */
+function firstPriorityKindProblem(
+  problems: Array<{ field: string; message: string; messageKey?: string; messageParams?: Record<string, string> }>
+): PriorityBoardTypeProblem | null {
+  const problem = problems.find(
+    (candidate) =>
+      candidate.field === 'priority_id' &&
+      (candidate.messageKey === 'features/tickets:errors.ticket.priorityItilBoardCustom' ||
+        candidate.messageKey === 'features/tickets:errors.ticket.priorityCustomBoardItil')
+  );
+  if (!problem) return null;
+  return {
+    message: problem.message,
+    messageKey: problem.messageKey!,
+    messageParams: problem.messageParams as PriorityBoardTypeProblem['messageParams'],
+  };
 }
 
 /**
@@ -198,32 +263,29 @@ export async function findTicketFieldReferenceProblems(
     problems.push({ field: 'priority_id', message: 'A priority is required: choose one on the template or override it for this schedule' });
   }
 
-  if (fields.subcategory_id && !fields.category_id) {
-    problems.push({ field: 'subcategory_id', message: 'A subcategory requires a category' });
+  // R4: on a board that prices its priorities from Impact x Urgency, half a pair cannot resolve to
+  // one. Stored with half, it is the occurrence that fails — hours later, with nobody reading the
+  // error — so the save is refused here, where the admin can read it.
+  if (
+    board && boardFieldKind(board.priority_type) === 'itil' &&
+    (fields.itil_impact == null) !== (fields.itil_urgency == null)
+  ) {
+    problems.push({
+      field: fields.itil_impact == null ? 'itil_impact' : 'itil_urgency',
+      message: IMPACT_URGENCY_TOGETHER_MESSAGE,
+    });
   }
-  if (fields.category_id) {
-    const category = await db
-      .table('categories')
-      .where({ category_id: fields.category_id })
-      .first('category_id', 'category_name', 'board_id', 'parent_category');
-    if (!category) {
-      problems.push({ field: 'category_id', message: 'The selected category no longer exists' });
-    } else if (fields.board_id && category.board_id && category.board_id !== fields.board_id) {
-      problems.push({ field: 'category_id', message: `Category ‘${category.category_name}’ does not belong to the selected board` });
-    } else if (category.parent_category) {
-      problems.push({ field: 'category_id', message: `Category ‘${category.category_name}’ is a subcategory` });
-    }
-    if (category && fields.subcategory_id) {
-      const sub = await db
-        .table('categories')
-        .where({ category_id: fields.subcategory_id })
-        .first('category_id', 'category_name', 'parent_category');
-      if (!sub) {
-        problems.push({ field: 'subcategory_id', message: 'The selected subcategory no longer exists' });
-      } else if (sub.parent_category !== fields.category_id) {
-        problems.push({ field: 'subcategory_id', message: `Subcategory ‘${sub.category_name}’ does not belong to the selected category` });
-      }
-    }
+
+  // R2 is one rule in one place: the category belongs to the board, the subcategory to its parent.
+  const categories = await translateStandardCategoryPairForBoard(
+    conn, tenant, fields.board_id, fields.category_id, fields.subcategory_id
+  );
+  for (const problem of await findBoardFieldProblems(conn, tenant, {
+    boardId: fields.board_id,
+    ...categories,
+  })) {
+    if (problem.field !== 'category_id' && problem.field !== 'subcategory_id') continue;
+    problems.push({ field: problem.field, message: problem.message });
   }
 
   const userIds = [...new Set([fields.assigned_to, ...additionalAgentIds].filter((id): id is string => Boolean(id)))];

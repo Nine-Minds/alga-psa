@@ -532,6 +532,7 @@
     },
     "productSettings": {
       "alreadyExists": "Já existem configurações de estoque para este produto. Atualize a página e tente novamente.",
+      "invalidDefaultAssetOwnership": "Escolha uma propriedade de ativo padrão válida.",
       "invalidKitPricingMode": "Escolha um modo de precificação de kit válido.",
       "productNotFound": "Produto não encontrado. Pode ter sido atualizado ou excluído. Atualize a página e tente novamente.",
       "productsOnly": "O estoque só pode ser ativado em produtos.",
@@ -1276,7 +1277,12 @@
     "title": "Pedidos de Compra",
     "unnamedProduct": "Produto sem nome",
     "vendorRequired": "O fornecedor é obrigatório",
-    "vendorsLoadError": "Não foi possível carregar os fornecedores."
+    "vendorsLoadError": "Não foi possível carregar os fornecedores.",
+    "labels": {
+      "offer": "Recebidos {{quantity}} × {{product}}. Deseja imprimir etiquetas?",
+      "printProduct": "Imprimir etiquetas de produtos",
+      "printUnits": "Imprimir etiquetas de unidades ({{count}})"
+    }
   },
   "rma": {
     "caseOpened": "Caso de RMA aberto.",
@@ -1497,7 +1503,8 @@
       "reopening": "Reabrindo…",
       "cancelSalesOrder": "Cancelar pedido de venda",
       "moreActions": "Mais ações",
-      "orderPdfs": "PDFs do pedido"
+      "orderPdfs": "PDFs do pedido",
+      "printLabel": "Imprimir etiqueta"
     },
     "addSalesOrder": "Adicionar Pedido de Venda",
     "allocationMode": {
@@ -1604,6 +1611,9 @@
     "fromQuote": "A partir de cotação",
     "fulfillDialog": {
       "allocatedToThis": "Alocado a este pedido",
+      "assetOwnership": "Propriedade do ativo",
+      "assetOwnershipClient": "Do cliente",
+      "assetOwnershipMsp": "Do MSP",
       "hardHeldMany": "{{count}} unidades estão com reserva rígida por outros pedidos e não são exibidas.",
       "hardHeldOne": "{{count}} unidade está com reserva rígida por outros pedidos e não é exibida.",
       "loadingUnits": "Carregando unidades…",
@@ -1692,10 +1702,16 @@
   },
   "stock": {
     "actions": {
+      "printLabel": "Imprimir etiqueta",
       "receive": "Receber"
     },
     "badge": {
       "serial": "Série"
+    },
+    "bulk": {
+      "printLabels": "Imprimir etiquetas",
+      "selectAll": "Selecionar todos os produtos",
+      "selectedCount": "{{count}} selecionados"
     },
     "clearFilters": "Limpar filtros",
     "columns": {
@@ -1724,6 +1740,7 @@
     },
     "loadLocationsFailed": "Não foi possível carregar as localizações.",
     "loadProductsFailed": "Não foi possível carregar os produtos.",
+    "linkedProductNotTracked": "Esse produto não rastreia estoque, portanto não há nada a mostrar aqui. Ative o rastreamento de inventário para ele em Faturamento → Produtos.",
     "needsAttention": "Precisa de atenção",
     "rebuild": {
       "button": "Reconstruir caches de estoque",
@@ -1943,6 +1960,10 @@
       "dispatched": "Despachado",
       "received": "Recebido",
       "cancelled": "Cancelado"
+    },
+    "printLabels": "Imprimir etiquetas",
+    "labels": {
+      "noLines": "Esta transferência não tem linhas para etiquetar."
     }
   },
   "vendorBills": {
