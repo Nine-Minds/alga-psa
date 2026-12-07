@@ -705,6 +705,147 @@ describe('MSP ticket bundle actions & propagation record-level authorization (T0
     });
   });
 
+  it('T006b: previewBundleStatusPropagationAction and previewBulkBundleStatusPropagationAction apply field-redaction projection to affectedChildren and unaffectedChildren while omitting hidden children', async () => {
+    const visibleMasterA = await createTicket({
+      clientId: ids.clientA,
+      statusId: ids.statusOpen,
+      title: 'Redacted Preview Master A',
+    });
+    const visibleOpenChildA = await createTicket({
+      clientId: ids.clientA,
+      statusId: ids.statusOpen,
+      masterTicketId: visibleMasterA.ticket_id,
+      title: 'Secret Affected Child Title',
+    });
+    const visibleClosedChildA = await createTicket({
+      clientId: ids.clientA,
+      statusId: ids.statusClosed,
+      isClosed: true,
+      masterTicketId: visibleMasterA.ticket_id,
+      title: 'Secret Unaffected Child Title',
+    });
+    const hiddenClosedChildB = await createTicket({
+      clientId: ids.clientB,
+      statusId: ids.statusClosed,
+      isClosed: true,
+      masterTicketId: visibleMasterA.ticket_id,
+      title: 'Hidden Client B Closed Child Title',
+    });
+    await db('ticket_bundle_settings').insert({
+      tenant,
+      master_ticket_id: visibleMasterA.ticket_id,
+      mode: 'sync_updates',
+      reopen_on_child_reply: false,
+    });
+
+    const hiddenMasterB = await createTicket({
+      clientId: ids.clientB,
+      statusId: ids.statusOpen,
+      title: 'Hidden Master B',
+    });
+    await createTicket({
+      clientId: ids.clientB,
+      statusId: ids.statusOpen,
+      masterTicketId: hiddenMasterB.ticket_id,
+      title: 'Hidden Master B Child',
+    });
+    await db('ticket_bundle_settings').insert({
+      tenant,
+      master_ticket_id: hiddenMasterB.ticket_id,
+      mode: 'sync_updates',
+      reopen_on_child_reply: false,
+    });
+
+    const titleRedactingUserId = await createUser(db, tenant, {
+      user_type: 'internal',
+      first_name: 'PreviewTitleRedacted',
+      last_name: 'Tech',
+    });
+    await assignSelectedClientBundle(titleRedactingUserId, [ids.clientA], {
+      actions: ['read', 'update'],
+      redactedFields: ['tickets.title'],
+    });
+    ref.user = {
+      user_id: titleRedactingUserId,
+      user_type: 'internal' as const,
+      first_name: 'PreviewTitleRedacted',
+      last_name: 'Tech',
+      username: 'preview-title-redacted-tech',
+      tenant,
+      roles: [],
+    };
+
+    // 1) Single preview action
+    const singlePreview = await previewBundleStatusPropagationAction({
+      masterTicketId: visibleMasterA.ticket_id,
+      newStatusId: ids.statusClosed,
+    });
+    expect('crossesBoundary' in singlePreview).toBe(true);
+    if (!('crossesBoundary' in singlePreview)) {
+      throw new Error('Expected BundleStatusPropagationPreview from previewBundleStatusPropagationAction');
+    }
+    expect(singlePreview.crossesBoundary).toBe('close');
+    expect(singlePreview.affectedChildren).toHaveLength(1);
+    expect(singlePreview.affectedChildren[0]).toMatchObject({
+      ticket_id: visibleOpenChildA.ticket_id,
+      ticket_number: visibleOpenChildA.ticket_number,
+      is_closed: false,
+    });
+    expect(singlePreview.affectedChildren[0]).not.toHaveProperty('title');
+
+    expect(singlePreview.unaffectedChildren).toHaveLength(1);
+    expect(singlePreview.unaffectedChildren[0]).toMatchObject({
+      ticket_id: visibleClosedChildA.ticket_id,
+      ticket_number: visibleClosedChildA.ticket_number,
+      is_closed: true,
+      reason: 'already_closed',
+    });
+    expect(singlePreview.unaffectedChildren[0]).not.toHaveProperty('title');
+
+    const singleSerialized = JSON.stringify(singlePreview);
+    expect(singleSerialized).not.toContain(hiddenClosedChildB.ticket_id);
+    expect(singleSerialized).not.toContain('Hidden Client B Closed Child Title');
+    expect(singleSerialized).not.toContain('Secret Affected Child Title');
+    expect(singleSerialized).not.toContain('Secret Unaffected Child Title');
+
+    // 2) Bulk preview action (visible master + hidden master)
+    const bulkPreviews = await previewBulkBundleStatusPropagationAction({
+      ticketIds: [visibleMasterA.ticket_id, hiddenMasterB.ticket_id],
+      newStatusId: ids.statusClosed,
+    });
+    expect(bulkPreviews).not.toHaveProperty('permissionError');
+    expect(bulkPreviews).not.toHaveProperty('messageKey');
+    const previewMap = bulkPreviews as Record<string, typeof singlePreview>;
+    expect(Object.keys(previewMap)).toEqual([visibleMasterA.ticket_id]);
+    expect(previewMap[hiddenMasterB.ticket_id]).toBeUndefined();
+
+    const bulkEntry = previewMap[visibleMasterA.ticket_id];
+    expect(bulkEntry.crossesBoundary).toBe('close');
+    expect(bulkEntry.affectedChildren).toHaveLength(1);
+    expect(bulkEntry.affectedChildren[0]).toMatchObject({
+      ticket_id: visibleOpenChildA.ticket_id,
+      ticket_number: visibleOpenChildA.ticket_number,
+      is_closed: false,
+    });
+    expect(bulkEntry.affectedChildren[0]).not.toHaveProperty('title');
+
+    expect(bulkEntry.unaffectedChildren).toHaveLength(1);
+    expect(bulkEntry.unaffectedChildren[0]).toMatchObject({
+      ticket_id: visibleClosedChildA.ticket_id,
+      ticket_number: visibleClosedChildA.ticket_number,
+      is_closed: true,
+      reason: 'already_closed',
+    });
+    expect(bulkEntry.unaffectedChildren[0]).not.toHaveProperty('title');
+
+    const bulkSerialized = JSON.stringify(bulkPreviews);
+    expect(bulkSerialized).not.toContain(hiddenClosedChildB.ticket_id);
+    expect(bulkSerialized).not.toContain('Hidden Client B Closed Child Title');
+    expect(bulkSerialized).not.toContain(hiddenMasterB.ticket_id);
+    expect(bulkSerialized).not.toContain('Secret Affected Child Title');
+    expect(bulkSerialized).not.toContain('Secret Unaffected Child Title');
+  });
+
   it('T007: findTicketByNumberAction rejects wildcards/prefixes, conceals out-of-scope tickets, and all bundle actions reject client principals', async () => {
     const ticketA = await createTicket({ clientId: ids.clientA, ticketNumber: `FIND-${mark}-A1` });
     const ticketB = await createTicket({ clientId: ids.clientB, ticketNumber: `FIND-${mark}-B1` });

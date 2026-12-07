@@ -47,6 +47,7 @@ import {
   getBundleMasterClosedContext,
   type BundleAfterCommitPublication,
   type BundleAttachFailure,
+  type PreviewBundleStatusPropagationOptions,
 } from './ticketBundleUtils';
 import {
   BundlePropagationAuthorityError,
@@ -99,7 +100,7 @@ function buildMspPropagationPreviewGuards(
   trx: Knex.Transaction,
   tenant: string,
   user: IUserWithRoles
-) {
+): PreviewBundleStatusPropagationOptions {
   const decider = createTicketKernelRecordDecider(user);
   return {
     authorizeChildren: async (writeSet: ReadonlyArray<{ ticket_id: string }>) => {
@@ -112,21 +113,46 @@ function buildMspPropagationPreviewGuards(
         createDeniedError: () => new BundlePropagationAuthorityError(),
       });
     },
-    filterReadableChildIds: async (childIds: readonly string[]) => {
-      const allowed = await filterAllowedTickets({
+    projectPreviewChildren: async (preview) => {
+      const allIds = Array.from(
+        new Set([
+          ...preview.affectedChildren.map((child) => child.ticket_id),
+          ...preview.unaffectedChildren.map((child) => child.ticket_id),
+        ]),
+      );
+      if (allIds.length === 0) {
+        return preview;
+      }
+      const readable = await filterAllowedTickets({
         trx,
         tenant,
-        ticketIds: childIds,
+        ticketIds: allIds,
         action: 'read',
         decider,
       });
-      const ids = new Set<string>();
-      for (const { row, redactedFields } of allowed) {
-        if (projectReadableRecord('ticket', row as unknown as Record<string, unknown>, redactedFields)) {
-          ids.add(row.ticket_id);
+      const redactionsById = new Map<string, readonly string[]>(
+        readable.map(({ row, redactedFields }) => [row.ticket_id, redactedFields]),
+      );
+      const projectList = <T extends { ticket_id: string }>(items: T[]): T[] => {
+        const out: T[] = [];
+        for (const item of items) {
+          const redactedFields = redactionsById.get(item.ticket_id);
+          if (!redactedFields) continue;
+          const projected = projectReadableRecord(
+            'ticket',
+            item as unknown as Record<string, unknown>,
+            redactedFields,
+          );
+          if (projected !== null) {
+            out.push(projected as unknown as T);
+          }
         }
-      }
-      return ids;
+        return out;
+      };
+      return {
+        affectedChildren: projectList(preview.affectedChildren),
+        unaffectedChildren: projectList(preview.unaffectedChildren),
+      };
     },
   };
 }

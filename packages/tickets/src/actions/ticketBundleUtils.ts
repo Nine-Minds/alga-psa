@@ -1615,7 +1615,18 @@ export interface PreviewBundleStatusPropagationOptions {
    * Optional read filter over child ticket IDs so `unaffectedChildren` (and
    * any displayed children) omit tickets the reader cannot read.
    */
-  filterReadableChildIds?: (childIds: readonly string[]) => Promise<Set<string>>;
+  filterReadableChildIds?: (childIds: readonly string[]) => Promise<ReadonlySet<string>>;
+  /**
+   * Optional read-filter + field-redaction projector for child rows surfaced in
+   * the preview. Takes precedence over `filterReadableChildIds`.
+   */
+  projectPreviewChildren?: (preview: {
+    affectedChildren: BundlePropagationChild[];
+    unaffectedChildren: BundlePropagationUnaffectedChild[];
+  }) => Promise<{
+    affectedChildren: BundlePropagationChild[];
+    unaffectedChildren: BundlePropagationUnaffectedChild[];
+  }>;
 }
 
 /**
@@ -1656,7 +1667,14 @@ export async function previewBundleStatusPropagation(
 
   let affectedChildren = plan.writeSet.map(toPreviewChild);
   let unaffectedChildren = plan.unaffectedChildren;
-  if (options?.filterReadableChildIds) {
+  if (options?.projectPreviewChildren) {
+    const projected = await options.projectPreviewChildren({
+      affectedChildren,
+      unaffectedChildren,
+    });
+    affectedChildren = projected.affectedChildren;
+    unaffectedChildren = projected.unaffectedChildren;
+  } else if (options?.filterReadableChildIds) {
     const allIds = [
       ...affectedChildren.map((child) => child.ticket_id),
       ...unaffectedChildren.map((child) => child.ticket_id),
@@ -1666,6 +1684,10 @@ export async function previewBundleStatusPropagation(
       affectedChildren = affectedChildren.filter((child) => readableIds.has(child.ticket_id));
       unaffectedChildren = unaffectedChildren.filter((child) => readableIds.has(child.ticket_id));
     }
+  } else if (options?.authorizeChildren) {
+    // Fail-safe: never emit potentially unreadable unaffected children when
+    // an update-authorization guard is active without a read projector/filter.
+    unaffectedChildren = [];
   }
 
   return {
