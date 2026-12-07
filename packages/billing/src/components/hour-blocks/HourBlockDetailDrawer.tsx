@@ -20,16 +20,22 @@ type TranslateFn = ReturnType<typeof useTranslation>['t'];
 
 /**
  * Label for a burn-history row's work item: "Ticket #123 · title" or the task
- * name. The `{{#title}}` section renders only when a title is present.
+ * name.
  */
 export function burnLinkLabel(t: TranslateFn, allocation: IHourBlockAllocation): string | null {
   if (allocation.work_item_type === 'ticket') {
     if (!allocation.ticket_number) return t('detail.burnTicketLinkUntitled', { defaultValue: 'Ticket' });
-    return t('detail.burnTicketLink', {
-      number: allocation.ticket_number,
-      title: allocation.work_item_title ?? '',
-      defaultValue: 'Ticket #{{number}}{{#title}} · {{title}}{{/title}}',
-    });
+    const title = allocation.work_item_title?.trim();
+    return title
+      ? t('detail.burnTicketLinkWithTitle', {
+          number: allocation.ticket_number,
+          title,
+          defaultValue: 'Ticket #{{number}} · {{title}}',
+        })
+      : t('detail.burnTicketLink', {
+          number: allocation.ticket_number,
+          defaultValue: 'Ticket #{{number}}',
+        });
   }
   if (allocation.work_item_type === 'project_task') {
     if (!allocation.work_item_title) return t('detail.burnTaskLinkUntitled', { defaultValue: 'Project task' });

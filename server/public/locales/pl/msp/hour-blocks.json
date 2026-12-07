@@ -133,7 +133,8 @@
     "sourceContract": "Umowa: {{contract}}",
     "remainingValue": "Wartość pozostałych godzin: {{value}}",
     "validFrom": "Obowiązuje od {{date}}",
-    "burnTicketLink": "Zgłoszenie #{{number}}{{#title}} · {{title}}{{/title}}",
+    "burnTicketLink": "Zgłoszenie nr {{number}}",
+    "burnTicketLinkWithTitle": "Zgłoszenie nr {{number}} · {{title}}",
     "burnTicketLinkUntitled": "Zgłoszenie",
     "burnTaskLink": "Zadanie: {{title}}",
     "burnTaskLinkUntitled": "Zadanie projektu"
