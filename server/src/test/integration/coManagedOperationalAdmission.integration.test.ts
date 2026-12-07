@@ -121,8 +121,9 @@ describe.sequential('T009: Co-managed admitOperational requires effective shared
       // 1) Private unshared customer ticket
       const privateTicketId = randomUUID();
       const origTicket = await f.customer.table('tickets').where('ticket_id', f.ticketId).first();
+      const { title_index: _titleIndex, ...origTicketInsertable } = origTicket;
       await f.customer.table('tickets').insert({
-        ...origTicket,
+        ...origTicketInsertable,
         ticket_id: privateTicketId,
         ticket_number: `PRIV-${privateTicketId.slice(0, 6)}`,
         title: 'Private unshared ticket',
