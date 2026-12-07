@@ -1,16 +1,16 @@
 import type { Knex } from 'knex';
 import type { IUserWithRoles } from '@alga-psa/types';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, type TenantScopedQuery } from '@alga-psa/db';
 import {
   BuiltinAuthorizationKernelProvider,
   BundleAuthorizationKernelProvider,
   RequestLocalAuthorizationCache,
   compileResourceReadAuthorizationSql,
+  compileTenantScopedResourceReadAuthorizationSql,
   createAuthorizationKernel,
   type AuthorizationSubject,
   type BundleNarrowingRule,
   type RelationshipRule,
-  type RelationshipSqlAdapter,
   type RelationshipSqlCompileResult,
 } from './kernel';
 import { resolveBundleNarrowingRulesForEvaluation } from './bundles/service';
@@ -18,6 +18,8 @@ import { resolveAuthorizationSubject } from './subject/resolver';
 import type { ContactVisibilityContext } from './portal/visibility';
 import { projectReadableRecord } from './recordProjection';
 import { resolveClientVisibility, toTicketAuthorizationRecord } from './ticketRecordAuthorization';
+import { createTicketRelationshipSqlAdapter } from './clientScopeSqlAdapters';
+import { builtinClosedFields } from './kernel/builtinRuleResolvers';
 
 /**
  * Ticket read narrowing for lookups and searches that live below the tickets package
@@ -65,22 +67,87 @@ export async function createTicketReadScope(
   return { tenant, subject, rules, contactVisibility, selectedBoardIds, requestCache };
 }
 
-/** Physical mapping of `tickets` under `alias` for the SQL compiler; "assigned" is the primary assignee only. */
-// LEVERAGE: pattern ticket-sql-adapter — same mapping as createTicketRelationshipSqlAdapter in packages/tickets/src/lib/ticketAuthorizationSql.ts, which this package cannot import.
-function ticketSqlAdapter(alias: string): RelationshipSqlAdapter {
-  return {
-    ownerColumn: `${alias}.entered_by`,
-    clientColumn: `${alias}.client_id`,
-    boardColumn: `${alias}.board_id`,
-    contactColumn: `${alias}.contact_name_id`,
-    billingProfileColumn: `${alias}.billing_profile_id`,
-    watchListColumn: `${alias}.attributes`,
-    teamColumn: `${alias}.assigned_team_id`,
-    applyAssignedUsers(query, userIds) {
-      const ids = Array.from(new Set(userIds.filter((value) => typeof value === 'string' && value.length > 0)));
-      if (ids.length === 0) query.whereRaw('1 = 0');
-      else query.whereIn(`${alias}.assigned_to`, ids);
+export interface CompileTicketReadSqlInput {
+  subject: AuthorizationSubject;
+  bundleRules: readonly BundleNarrowingRule[];
+  builtinRules: readonly RelationshipRule[];
+  selectedBoardIds?: string[];
+  contactVisibility?: ContactVisibilityContext | null;
+  alias?: string;
+  /** Additional builtin field redactions resolved by a caller's kernel, if any. */
+  builtinRedactedFields?: readonly string[];
+}
+
+/**
+ * True when any bundle rule or builtin resolver carries field redactions for
+ * ticket reads. SQL narrowing does not emit per-row redaction metadata, so
+ * redacting policies must take the per-row kernel/projector path.
+ */
+export function hasTicketReadFieldRedactions(
+  bundleRules: readonly BundleNarrowingRule[],
+  subject: AuthorizationSubject,
+  builtinRedactedFields: readonly string[] = []
+): boolean {
+  if (
+    bundleRules.some(
+      (rule) => (rule.redactedFields?.length ?? 0) > 0 || rule.constraintKey === 'hide_sensitive_fields'
+    )
+  ) {
+    return true;
+  }
+  if (builtinRedactedFields.length > 0) {
+    return true;
+  }
+  return builtinClosedFields({ subject, resource: { type: 'ticket', action: 'read' } }).length > 0;
+}
+
+/**
+ * Compiles ticket:read authorization onto a `TenantScopedQuery` via
+ * `compileTenantScopedResourceReadAuthorizationSql` + `createTicketRelationshipSqlAdapter`.
+ * Returns `{ supported: false }` when the policy carries field redactions or
+ * contains SQL-unsupported rules so callers fall back to the per-row kernel.
+ */
+export function compileTicketReadAuthorizationSql(
+  query: TenantScopedQuery,
+  input: CompileTicketReadSqlInput
+): RelationshipSqlCompileResult {
+  if (hasTicketReadFieldRedactions(input.bundleRules, input.subject, input.builtinRedactedFields)) {
+    return { supported: false, reason: 'policy redacts fields' };
+  }
+  return compileTenantScopedResourceReadAuthorizationSql(query, {
+    resourceType: 'ticket',
+    action: 'read',
+    builtinRules: [...input.builtinRules],
+    bundleRules: [...input.bundleRules],
+    ctx: {
+      subject: input.subject,
+      selectedBoardIds: input.selectedBoardIds,
+      contactVisibility: input.contactVisibility,
+      adapter: createTicketRelationshipSqlAdapter(input.alias ?? 't'),
     },
+  });
+}
+
+/**
+ * Shared read-scope builder for ticket lists, lookups, searches, and bundle views.
+ * Probes SQL representability on a throwaway query and returns either an applier
+ * function `(query, alias?) => void` or `null` when the policy is unsupported in
+ * SQL or carries field redactions (in which case callers evaluate rows with the kernel).
+ */
+export function buildTicketReadSqlNarrower(
+  conn: Knex | Knex.Transaction,
+  input: CompileTicketReadSqlInput
+): ((query: TenantScopedQuery, alias?: string) => void) | null {
+  if (hasTicketReadFieldRedactions(input.bundleRules, input.subject, input.builtinRedactedFields)) {
+    return null;
+  }
+  const defaultAlias = input.alias ?? 't';
+  const probe = tenantDb(conn, input.subject.tenant).scoped(`tickets as ${defaultAlias}`);
+  if (!compileTicketReadAuthorizationSql(probe, { ...input, alias: defaultAlias }).supported) {
+    return null;
+  }
+  return (query: TenantScopedQuery, queryAlias = defaultAlias) => {
+    compileTicketReadAuthorizationSql(query, { ...input, alias: queryAlias });
   };
 }
 
@@ -90,8 +157,8 @@ function compileTicketReadSql(
   alias: string
 ): RelationshipSqlCompileResult {
   // SQL narrowing has no per-row redaction metadata; a redacting policy takes the kernel path.
-  if (scope.rules.some((rule) => (rule.redactedFields?.length ?? 0) > 0)) {
-    return { supported: false, reason: 'bundle rule redacts fields' };
+  if (hasTicketReadFieldRedactions(scope.rules, scope.subject)) {
+    return { supported: false, reason: 'policy redacts fields' };
   }
   const builtinRules: RelationshipRule[] =
     scope.contactVisibility === undefined ? [] : [{ template: 'contact_visibility' }];
@@ -104,7 +171,7 @@ function compileTicketReadSql(
       subject: scope.subject,
       selectedBoardIds: scope.selectedBoardIds,
       contactVisibility: scope.contactVisibility,
-      adapter: ticketSqlAdapter(alias),
+      adapter: createTicketRelationshipSqlAdapter(alias),
     },
   });
 }

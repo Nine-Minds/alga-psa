@@ -73,13 +73,24 @@ export async function openBundleChildrenCount(
    * Display-only narrowing: called with the child query, whose table is `tickets` (no alias). A screen passes
    * the reader's ticket read scope so it never reports children the reader cannot open. The close gates never
    * pass it: enforcement counts every child.
+   *
+   * Note: async callbacks must return `Promise<void>` (mutating `query` in place) rather than returning the
+   * Knex QueryBuilder, because a Knex QueryBuilder is thenable and awaiting it would execute it early.
    */
-  narrow?: (query: Knex.QueryBuilder) => Knex.QueryBuilder
+  narrow?: (query: Knex.QueryBuilder) => Knex.QueryBuilder | void | Promise<void>
 ): Promise<number> {
-  const query = tenantScopedTable(trx, 'tickets', tenant)
+  let query = tenantScopedTable(trx, 'tickets', tenant)
     .where({ master_ticket_id: masterTicketId })
     .whereNull('closed_at');
-  const [row] = await (narrow ? narrow(query) : query).count<{ count: string }[]>('* as count');
+  if (narrow) {
+    const result = narrow(query);
+    if (result && typeof (result as Knex.QueryBuilder).count === 'function') {
+      query = result as Knex.QueryBuilder;
+    } else if (result && typeof (result as PromiseLike<void>).then === 'function') {
+      await result;
+    }
+  }
+  const [row] = await query.count<{ count: string }[]>('* as count');
   return Number(row?.count ?? 0);
 }
 

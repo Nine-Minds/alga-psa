@@ -81,7 +81,7 @@ export async function resolveClientVisibility(
   }
 }
 
-interface TicketAuthorizationContext {
+export interface TicketAuthorizationContext {
   authorizationSubject: AuthorizationSubject;
   selectedBoardIds: string[] | undefined;
   contactVisibility: ContactVisibilityContext | null | undefined;
@@ -165,6 +165,18 @@ export async function createTicketAuthorizationContext(
   };
 }
 
+export const TICKET_AUTHORIZATION_COLUMNS = [
+  'ticket_id',
+  'assigned_to',
+  'entered_by',
+  'client_id',
+  'board_id',
+  'assigned_team_id',
+  'contact_name_id',
+  'billing_profile_id',
+  'attributes',
+] as const;
+
 export interface TicketRecordRow {
   ticket_id: string;
   assigned_to: string | null;
@@ -184,17 +196,7 @@ async function resolveTicketRecord(
 ): Promise<TicketRecordRow | null> {
   const row = (await tenantScopedTable(trx, tenant, 'tickets')
     .where({ ticket_id: ticketId })
-    .first(
-      'ticket_id',
-      'assigned_to',
-      'entered_by',
-      'client_id',
-      'board_id',
-      'assigned_team_id',
-      'contact_name_id',
-      'billing_profile_id',
-      'attributes',
-    )) as TicketRecordRow | undefined;
+    .first(...TICKET_AUTHORIZATION_COLUMNS)) as TicketRecordRow | undefined;
   return row ?? null;
 }
 
@@ -440,4 +442,227 @@ export async function authorizeTicketRecordAccessConcealed(
     }
     throw error;
   }
+}
+
+export type TicketRecordSetAction = 'read' | 'update';
+
+export interface TicketRecordDecision<TRow extends TicketRecordRow = TicketRecordRow> {
+  ticketId: string;
+  row: TRow | null;
+  allowed: boolean;
+  redactedFields: readonly string[];
+  /** True when the ticket did not exist in the tenant (vs denied by policy). */
+  missing: boolean;
+}
+
+export interface TicketRecordSetDecider<TContext = unknown, TRow extends TicketRecordRow = TicketRecordRow> {
+  prepareContext(trx: Conn, tenant: string): Promise<TContext>;
+  evaluateRow(input: {
+    trx: Conn;
+    tenant: string;
+    context: TContext;
+    row: TRow;
+    action: TicketRecordSetAction;
+  }): Promise<{ allowed: boolean; redactedFields?: readonly string[] }>;
+}
+
+export type AuthorizeTicketRecordSetInput<
+  TContext = unknown,
+  TRow extends TicketRecordRow = TicketRecordRow,
+> = {
+  trx: Conn;
+  tenant: string;
+  action: TicketRecordSetAction;
+  decider: TicketRecordSetDecider<TContext, TRow>;
+  /** Lock loaded rows with `FOR UPDATE` in deterministic `ticket_id` ascending order. */
+  lock?: boolean;
+  /** Additional columns to select alongside {@link TICKET_AUTHORIZATION_COLUMNS} when loading from DB. */
+  extraColumns?: readonly string[];
+} & (
+  | { ticketIds: readonly string[]; ticketRows?: never }
+  | { ticketRows: readonly TRow[]; ticketIds?: never }
+);
+
+export interface AuthorizeTicketRecordSetResult<TRow extends TicketRecordRow = TicketRecordRow> {
+  decisions: TicketRecordDecision<TRow>[];
+  decisionById: Map<string, TicketRecordDecision<TRow>>;
+  allowedRows: TRow[];
+  deniedIds: string[];
+  missingIds: string[];
+}
+
+/**
+ * Default MSP/portal per-row decider backed by {@link createTicketAuthorizationContext}
+ * and the authorization kernel. Builds the authorization context once per set.
+ */
+export function createTicketKernelRecordDecider<TRow extends TicketRecordRow = TicketRecordRow>(
+  user: IUserWithRoles,
+): TicketRecordSetDecider<TicketAuthorizationContext, TRow> {
+  return {
+    prepareContext(trx, tenant) {
+      return createTicketAuthorizationContext(trx, tenant, user);
+    },
+    async evaluateRow({ trx, context, row, action }) {
+      const evaluation = {
+        subject: context.authorizationSubject,
+        resource: {
+          type: 'ticket',
+          action,
+          id: row.ticket_id,
+        },
+        record: toTicketAuthorizationRecord(row as Partial<ITicket>),
+        selectedBoardIds: context.selectedBoardIds,
+        contactVisibility: context.contactVisibility,
+        requestCache: context.requestCache,
+        knex: trx as Knex,
+      };
+      const decision = action === 'read'
+        ? await context.authorizationKernel.authorizeResource(evaluation)
+        : await context.authorizationKernel.authorizeMutation(evaluation);
+      const redactedFields: readonly string[] =
+        'redactedFields' in decision && Array.isArray(decision.redactedFields)
+          ? (decision.redactedFields as readonly string[])
+          : [];
+      return {
+        allowed: decision.allowed,
+        redactedFields,
+      };
+    },
+  };
+}
+
+/**
+ * Set-oriented ticket record authorization.
+ *
+ * Loads ticket rows in a single query ordered deterministically by `ticket_id`
+ * (optionally locking them `FOR UPDATE` in that order), builds the decider
+ * context once, and evaluates every row via the pluggable per-row `decider`.
+ * An empty set is a no-op (no query, no context load).
+ */
+export async function authorizeTicketRecordSet<
+  TContext = unknown,
+  TRow extends TicketRecordRow = TicketRecordRow,
+>(
+  input: AuthorizeTicketRecordSetInput<TContext, TRow>,
+): Promise<AuthorizeTicketRecordSetResult<TRow>> {
+  const { trx, tenant, action, decider, lock = false, extraColumns } = input;
+
+  const requestedIds = input.ticketIds !== undefined
+    ? Array.from(new Set(input.ticketIds)).sort()
+    : Array.from(new Set(input.ticketRows.map((row) => row.ticket_id))).sort();
+
+  if (requestedIds.length === 0) {
+    return {
+      decisions: [],
+      decisionById: new Map(),
+      allowedRows: [],
+      deniedIds: [],
+      missingIds: [],
+    };
+  }
+
+  let rowById: Map<string, TRow>;
+  if (input.ticketRows !== undefined && !lock) {
+    rowById = new Map<string, TRow>();
+    for (const row of input.ticketRows) {
+      rowById.set(row.ticket_id, row);
+    }
+  } else {
+    const validIds = requestedIds.filter((id) => UUID_PATTERN.test(id));
+    rowById = new Map<string, TRow>();
+    if (validIds.length > 0) {
+      const selectColumns = extraColumns && extraColumns.length > 0
+        ? Array.from(new Set<string>([...TICKET_AUTHORIZATION_COLUMNS, ...extraColumns]))
+        : [...TICKET_AUTHORIZATION_COLUMNS];
+      const query = tenantScopedTable(trx, tenant, 'tickets')
+        .whereIn('ticket_id', validIds)
+        .select(selectColumns)
+        .orderBy('ticket_id', 'asc');
+      const loadedRows = (await (lock ? query.forUpdate() : query)) as TRow[];
+      for (const row of loadedRows) {
+        rowById.set(row.ticket_id, row);
+      }
+    }
+  }
+
+  const context = await decider.prepareContext(trx, tenant);
+  const decisions: TicketRecordDecision<TRow>[] = [];
+  const decisionById = new Map<string, TicketRecordDecision<TRow>>();
+  const allowedRows: TRow[] = [];
+  const deniedIds: string[] = [];
+  const missingIds: string[] = [];
+
+  for (const ticketId of requestedIds) {
+    const row = rowById.get(ticketId) ?? null;
+    if (!row) {
+      const decision: TicketRecordDecision<TRow> = {
+        ticketId,
+        row: null,
+        allowed: false,
+        redactedFields: [],
+        missing: true,
+      };
+      decisions.push(decision);
+      decisionById.set(ticketId, decision);
+      missingIds.push(ticketId);
+      continue;
+    }
+
+    const verdict = await decider.evaluateRow({ trx, tenant, context, row, action });
+    const decision: TicketRecordDecision<TRow> = {
+      ticketId,
+      row,
+      allowed: verdict.allowed,
+      redactedFields: verdict.redactedFields ?? [],
+      missing: false,
+    };
+    decisions.push(decision);
+    decisionById.set(ticketId, decision);
+    if (verdict.allowed) {
+      allowedRows.push(row);
+    } else {
+      deniedIds.push(ticketId);
+    }
+  }
+
+  return { decisions, decisionById, allowedRows, deniedIds, missingIds };
+}
+
+/**
+ * Atomic set-oriented assertion: every ticket in the set must exist and be
+ * allowed for `action`. Missing and unauthorized IDs throw the exact same error
+ * (matching `authorizeTicketRecordAccessConcealed` with `conceal: 'all'`).
+ * Empty sets are a no-op and return `[]`.
+ */
+export async function assertAllTicketsAllowed<
+  TContext = unknown,
+  TRow extends TicketRecordRow = TicketRecordRow,
+>(
+  input: AuthorizeTicketRecordSetInput<TContext, TRow> & {
+    createDeniedError?: (result: AuthorizeTicketRecordSetResult<TRow>) => Error;
+  },
+): Promise<TRow[]> {
+  const result = await authorizeTicketRecordSet(input);
+  if (result.deniedIds.length > 0 || result.missingIds.length > 0) {
+    throw input.createDeniedError
+      ? input.createDeniedError(result)
+      : new Error('Ticket not found');
+  }
+  return result.allowedRows;
+}
+
+/**
+ * Set-oriented read filter: returns only allowed rows along with each row's
+ * redacted field list (in deterministic `ticket_id` order). Empty sets return `[]`.
+ */
+export async function filterAllowedTickets<
+  TContext = unknown,
+  TRow extends TicketRecordRow = TicketRecordRow,
+>(
+  input: AuthorizeTicketRecordSetInput<TContext, TRow>,
+): Promise<Array<{ row: TRow; redactedFields: readonly string[] }>> {
+  const result = await authorizeTicketRecordSet(input);
+  return result.decisions
+    .filter((decision): decision is TicketRecordDecision<TRow> & { row: TRow } => decision.allowed && decision.row !== null)
+    .map((decision) => ({ row: decision.row, redactedFields: decision.redactedFields }));
 }

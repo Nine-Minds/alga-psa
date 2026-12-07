@@ -3,6 +3,7 @@ import { buildInventoryPurchaseOrderPayload } from '@alga-psa/shared/workflow/st
 import { normalizeGtin } from '@alga-psa/core';
 import {
   BaseService,
+  escapeLike,
   type ListResult,
   type ServiceContext,
   tenantDb,
@@ -93,10 +94,6 @@ function pageSlice<T>(rows: T[], page: number, limit: number): ListResult<T> {
 
 function numeric(value: unknown): number {
   return Number(value ?? 0);
-}
-
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
 export function normalizeMacForLookup(value: string): string {

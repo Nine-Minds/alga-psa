@@ -17,6 +17,7 @@ import type {
   AuthorizationRecord,
   AuthorizationSubject,
 } from '@alga-psa/authorization/kernel/contracts';
+import type { TicketRecordRow, TicketRecordSetDecider } from '@alga-psa/authorization/ticketRecordAuthorization';
 
 function normalizeStringArray(values: unknown): string[] {
   if (!Array.isArray(values)) {
@@ -427,4 +428,77 @@ export async function createPredicateGuard(
     apiKeyId: context.apiKeyId, kind,
   });
   return buildPredicateGuard(kind, redactions);
+}
+
+/**
+ * Set-oriented REST per-row ticket decider for {@link authorizeTicketRecordSet},
+ * {@link assertAllTicketsAllowed}, and {@link filterAllowedTickets}.
+ *
+ * Resolves the API principal (honoring `apiKeyId` bundle assignments) and
+ * authorization kernel ONCE per set, evaluates `ticket:read` + projection
+ * suppression, and for `'update'` also enforces `authorizeMutation('ticket', 'update')`.
+ */
+export function createRestTicketRecordDecider<TRow extends TicketRecordRow = TicketRecordRow>(principal: {
+  user?: any;
+  userId?: string;
+  apiKeyId?: string;
+}): TicketRecordSetDecider<
+  {
+    kernel: Awaited<ReturnType<typeof getAuthorizationKernel>>;
+    subject: AuthorizationSubject | null;
+    requestCache: RequestLocalAuthorizationCache;
+  },
+  TRow
+> {
+  return {
+    async prepareContext(trx, tenant) {
+      const requestCache = new RequestLocalAuthorizationCache();
+      const [kernel, subject] = await Promise.all([
+        getAuthorizationKernel(),
+        resolveReadSubject(
+          {
+            knex: trx,
+            tenant,
+            user: principal.user,
+            userId: principal.userId,
+            apiKeyId: principal.apiKeyId,
+          },
+          requestCache,
+        ),
+      ]);
+      return { kernel, subject, requestCache };
+    },
+    async evaluateRow({ trx, context, row, action }) {
+      if (!context.subject) {
+        return { allowed: true, redactedFields: [] };
+      }
+      const recordContext = buildTicketRecordContext(row);
+      const readDecision = await context.kernel.authorizeResource({
+        knex: trx as any,
+        subject: context.subject,
+        requestCache: context.requestCache,
+        resource: { type: 'ticket', action: 'read', id: row.ticket_id },
+        record: recordContext,
+      });
+      if (!readDecision.allowed) {
+        return { allowed: false, redactedFields: [] };
+      }
+      const redactedFields = readDecision.redactedFields ?? [];
+      const policy = createRecordProjectionPolicy(redactedFields, TICKET_RECORD_SOURCE);
+      if (policy.project(row as Record<string, any>, TICKET_RECORD_SOURCE) === null) {
+        return { allowed: false, redactedFields };
+      }
+      if (action === 'read') {
+        return { allowed: true, redactedFields };
+      }
+      const mutationDecision = await context.kernel.authorizeMutation({
+        knex: trx as any,
+        subject: context.subject,
+        requestCache: context.requestCache,
+        resource: { type: 'ticket', action: 'update', id: row.ticket_id },
+        record: recordContext,
+      });
+      return { allowed: mutationDecision.allowed, redactedFields };
+    },
+  };
 }
