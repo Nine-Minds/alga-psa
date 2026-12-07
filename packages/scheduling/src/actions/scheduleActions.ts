@@ -63,8 +63,15 @@ import {
   resolveCalendarAccess,
   type CalendarAccess,
 } from '../lib/calendarAccess';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { createScheduleEntryReadScope } from '@alga-psa/authorization/scheduleEntryReadAuthorization';
 import { delegatedViewAccess, maskEntriesOutsideReadScope } from '../lib/scheduleEntryReadMask';
+import {
+  projectStoredScheduleEntryForViewer,
+  readScheduleEntriesForViewer,
+  readScheduleEntryByIdForViewer,
+} from '../lib/scheduleReadPipeline';
+import { authorizeScheduleEntryMutation } from '../lib/scheduleMutationAuthorization';
 
 export type ScheduleActionResult<T> =
   | { success: true; entries: T; error?: never }
@@ -194,25 +201,16 @@ export const getScheduleEntries = withAuth(async (
     // `user_schedule:update` keeps implicit view/edit of every calendar.
     const canUpdate = await hasPermission(user, 'user_schedule', 'update', db);
 
-    const entries = await withTransaction(db, async (trx: Knex.Transaction) => {
-      const access = await resolveCalendarAccess(trx, tenant, user, canUpdate);
-      const candidates = await ScheduleEntry.getAll(trx, tenant, start, end, buildVisibilityFilter(access));
-      const visible = applyEntryAccess(candidates, access);
-
-      const narrowByPeople = technicianIds && technicianIds.length > 0;
-      const narrowByCalendars = calendarIds && calendarIds.length > 0;
-      const shown = !narrowByPeople && !narrowByCalendars
-        ? visible
-        : visible.filter(entry =>
-            (narrowByPeople && entry.assigned_user_ids.some(assignedId => technicianIds!.includes(assignedId))) ||
-            (narrowByCalendars && !!entry.calendar_id && calendarIds!.includes(entry.calendar_id)) ||
-            (canUpdate && entry.assigned_user_ids.length === 0 && entry.work_item_type === 'appointment_request')
-          );
-
-      // The viewer's own policy, resolved once for the request: work items they may not read become busy time.
-      const readScope = await createScheduleEntryReadScope(trx, tenant, user);
-      return maskEntriesOutsideReadScope(trx, readScope, shown, access);
-    });
+    const entries = await withTransaction(db, async (trx: Knex.Transaction) =>
+      readScheduleEntriesForViewer(trx, tenant, user, {
+        start,
+        end,
+        canViewAll: canUpdate,
+        technicianIds,
+        calendarIds,
+        includeUnassignedAppointments: canUpdate,
+      })
+    );
 
     return { success: true, entries };
   } catch (error) {
@@ -584,84 +582,71 @@ export const updateScheduleEntry = withAuth(async (
 ) => {
   try {
     const { knex: db } = await createTenantKnex();
-    const current = await scheduleSeam.delegate(tenant, p => p.commandSchedule(db, tenant, { action: 'update', id: entry_id, data: entry, scope: entry.updateType },
-      () => resolveSharedWorkBrowserActor(user, tenant), publishScheduleEvent));
-    if (current.handled) return { success: true, entry: nativeScheduleView(current.entry) };
+    const requestCache = new RequestLocalAuthorizationCache();
 
     // Mutating a schedule entry requires read (the floor for any schedule
     // access); whether the viewer may actually change *this* entry is decided
-    // below by evaluateEntryAccess, which honours per-calendar edit shares.
-    // user_schedule:update is the global escalation (edit on every calendar),
-    // not a prerequisite — otherwise share-based edit delegates could never
-    // move an owner's entry.
+    // by authorizeScheduleEntryMutation (private rule, calendar edit access,
+    // stored work-item read scope, added assignees, and target calendar) BEFORE
+    // both delegated commands and native writes.
     const canReadSchedule = await hasPermission(user, 'user_schedule', 'read', db);
     if (!canReadSchedule) {
       return { success: false, error: 'Permission denied to update this schedule entry.' };
     }
     const canUpdateGlobally = await hasPermission(user, 'user_schedule', 'update', db);
 
-    const masterEntryId =
-      (typeof entry.original_entry_id === 'string' && entry.original_entry_id.length > 0
-        ? entry.original_entry_id
-        : (entry_id.includes('_') ? entry_id.split('_')[0] : entry_id));
-
-    // Fetch the existing entry first to check permissions
-    const existingEntry = await withTransaction(db, async (trx: Knex.Transaction) => {
-      return await ScheduleEntry.get(trx, tenant, masterEntryId);
-    });
-    if (!existingEntry) {
-      return { success: false, error: 'Schedule entry not found.' };
-    }
-
-    // --- Permission Check ---
-    const isPrivateEntry = existingEntry.is_private && !existingEntry.calendar_id;
-    const isOwnEntry =
-      existingEntry.assigned_user_ids.length === 1 &&
-      existingEntry.assigned_user_ids[0] === user.user_id;
-
-    // If the entry is private, only its sole assignee can edit it
-    if (isPrivateEntry && !isOwnEntry) {
-      return { success: false, error: 'Permission denied to edit a private schedule entry.' };
-    }
-
-    const access = await withTransaction(db, async (trx: Knex.Transaction) =>
-      resolveCalendarAccess(trx, tenant, user, canUpdateGlobally)
-    );
-    const decision = evaluateEntryAccess(existingEntry, access);
-    if (decision.access === 'none' || !decision.canEdit) {
-      return { success: false, error: 'Permission denied to update this schedule entry.' };
-    }
-
-    // Newly added assignees must be users the viewer may assign.
-    if (entry.assigned_user_ids) {
-      const addedAssignees = entry.assigned_user_ids.filter(
-        id => !existingEntry.assigned_user_ids.includes(id)
-      );
-      if (addedAssignees.some(id => !canAssignUser(id, access))) {
-        return { success: false, error: 'Permission denied to assign schedule entries to other users.' };
-      }
-    }
-
-    // Moving the entry onto a (different) group calendar requires edit there.
     if (entry.calendar_id !== undefined) {
-      const targetCalendarId = entry.calendar_id || null;
-      entry.calendar_id = targetCalendarId;
-      if (targetCalendarId && targetCalendarId !== existingEntry.calendar_id) {
-        const calendarError = await withTransaction(db, async (trx: Knex.Transaction) =>
-          assertEditableGroupCalendar(trx, tenant, targetCalendarId, access)
-        );
-        if (calendarError) {
-          return { success: false, error: calendarError };
-        }
-      }
+      entry.calendar_id = entry.calendar_id || null;
     }
+
+    const authz = await withTransaction(db, async (trx: Knex.Transaction) =>
+      authorizeScheduleEntryMutation(trx, {
+        tenant,
+        entryId: entry_id,
+        originalEntryId: entry.original_entry_id,
+        action: 'update',
+        principal: user,
+        canViewAll: canUpdateGlobally,
+        proposed: {
+          assigned_user_ids: entry.assigned_user_ids,
+          calendar_id: entry.calendar_id,
+        },
+        requestCache,
+      })
+    );
+    if (!authz.allowed && authz.code !== 'NOT_FOUND') {
+      return { success: false, error: authz.error };
+    }
+
+    const current = await scheduleSeam.delegate(tenant, p => p.commandSchedule(db, tenant, { action: 'update', id: entry_id, data: entry, scope: entry.updateType },
+      () => resolveSharedWorkBrowserActor(user, tenant), publishScheduleEvent));
+    if (current.handled) {
+      const [projected] = await withTransaction(db, async (trx: Knex.Transaction) => {
+        const readScope = authz.allowed
+          ? authz.readScope
+          : await createScheduleEntryReadScope(trx, tenant, user, requestCache);
+        return maskEntriesOutsideReadScope(
+          trx,
+          readScope,
+          [nativeScheduleView(current.entry)],
+          delegatedViewAccess(user.user_id)
+        );
+      });
+      return { success: true, entry: projected };
+    }
+
+    if (!authz.allowed) {
+      return { success: false, error: authz.error };
+    }
+
+    const { existingEntry, access } = authz;
+
     // Group calendar entries are never private.
     const resultingCalendarId =
       entry.calendar_id !== undefined ? entry.calendar_id : existingEntry.calendar_id;
     if (resultingCalendarId) {
       entry.is_private = false;
     }
-    // --- End Permission Check ---
 
     let teamsMeetingWarning: string | undefined;
 
@@ -923,7 +908,17 @@ export const updateScheduleEntry = withAuth(async (
       }
     }
 
-    return { success: true, entry: updatedEntry, teamsMeetingWarning };
+    const projectedEntry = updatedEntry
+      ? await withTransaction(db, async (trx: Knex.Transaction) =>
+          projectStoredScheduleEntryForViewer(trx, tenant, user, updatedEntry, {
+            canViewAll: canUpdateGlobally,
+            access,
+            requestCache,
+          })
+        )
+      : updatedEntry;
+
+    return { success: true, entry: projectedEntry, teamsMeetingWarning };
   } catch (error) {
     console.error('Error updating schedule entry:', error);
     const message = scheduleActionErrorMessage(error, 'Failed to update schedule entry');
@@ -939,14 +934,11 @@ export const deleteScheduleEntry = withAuth(async (
 ): Promise<DeletionValidationResult & { success: boolean; deleted?: boolean; isPrivateError?: boolean; error?: string }> => {
   try {
     const { knex: db } = await createTenantKnex();
-    const current = await scheduleSeam.delegate(tenant, p => p.commandSchedule(db, tenant, { action: 'delete', id: entry_id, scope: deleteType },
-      () => resolveSharedWorkBrowserActor(user, tenant), publishScheduleEvent));
-    if (current.handled) return { success: true, deleted: true, canDelete: true, dependencies: [], alternatives: [] };
+    const requestCache = new RequestLocalAuthorizationCache();
 
-    // Read is the floor; the share-aware evaluateEntryAccess decision below
-    // (via canUpdateGlobally) decides whether this viewer may delete this
-    // entry. Requiring the global user_schedule:update here would lock out
-    // per-calendar edit delegates. See updateScheduleEntry.
+    // Read is the floor; authorizeScheduleEntryMutation enforces the private-entry
+    // rule, calendar edit access, and stored work-item read scope BEFORE both
+    // delegated commands and native deletes.
     if (!await hasPermission(user, 'user_schedule', 'read', db)) {
       const message = 'Permission denied to delete this schedule entry.';
       return {
@@ -959,15 +951,36 @@ export const deleteScheduleEntry = withAuth(async (
         alternatives: [],
       };
     }
+    const canUpdateGlobally = await hasPermission(user, 'user_schedule', 'update', db);
 
-    const isVirtualId = entry_id.includes('_');
-    const masterEntryId = isVirtualId ? entry_id.split('_')[0] : entry_id;
+    const authz = await withTransaction(db, async (trx: Knex.Transaction) =>
+      authorizeScheduleEntryMutation(trx, {
+        tenant,
+        entryId: entry_id,
+        action: 'delete',
+        principal: user,
+        canViewAll: canUpdateGlobally,
+        requestCache,
+      })
+    );
+    if (!authz.allowed && authz.code !== 'NOT_FOUND') {
+      return {
+        success: false,
+        error: authz.error,
+        ...(authz.isPrivateError ? { isPrivateError: true } : {}),
+        canDelete: false,
+        code: 'PERMISSION_DENIED',
+        message: authz.error,
+        dependencies: [],
+        alternatives: [],
+      };
+    }
 
-    const existingEntry = await withTransaction(db, async (trx: Knex.Transaction) => {
-      return await ScheduleEntry.get(trx, tenant, masterEntryId);
-    });
+    const current = await scheduleSeam.delegate(tenant, p => p.commandSchedule(db, tenant, { action: 'delete', id: entry_id, scope: deleteType },
+      () => resolveSharedWorkBrowserActor(user, tenant), publishScheduleEvent));
+    if (current.handled) return { success: true, deleted: true, canDelete: true, dependencies: [], alternatives: [] };
 
-    if (!existingEntry) {
+    if (!authz.allowed) {
       return {
         success: true,
         deleted: true,
@@ -977,42 +990,7 @@ export const deleteScheduleEntry = withAuth(async (
       };
     }
 
-    const isPrivateEntry = existingEntry.is_private;
-    const isOwnEntry =
-      existingEntry.assigned_user_ids.length === 1 &&
-      existingEntry.assigned_user_ids[0] === user.user_id;
-
-    if (isPrivateEntry && !isOwnEntry) {
-      const message = 'This is a private entry. Only the creator can delete it.';
-      return {
-        success: false,
-        error: message,
-        isPrivateError: true,
-        canDelete: false,
-        code: 'PERMISSION_DENIED',
-        message,
-        dependencies: [],
-        alternatives: []
-      };
-    }
-
-    const canUpdateGlobally = await hasPermission(user, 'user_schedule', 'update', db);
-    const access = await withTransaction(db, async (trx: Knex.Transaction) =>
-      resolveCalendarAccess(trx, tenant, user, canUpdateGlobally)
-    );
-    const decision = evaluateEntryAccess(existingEntry, access);
-    if (decision.access === 'none' || !decision.canEdit) {
-      const message = 'Permission denied to delete this schedule entry.';
-      return {
-        success: false,
-        error: message,
-        canDelete: false,
-        code: 'PERMISSION_DENIED',
-        message,
-        dependencies: [],
-        alternatives: []
-      };
-    }
+    const { existingEntry, masterEntryId } = authz;
 
     const appointmentRequestRow =
       existingEntry.work_item_type === 'appointment_request' && existingEntry.work_item_id
@@ -1282,49 +1260,9 @@ export const getScheduleEntryById = withAuth(async (
       return permissionError('Permission denied to view schedule entries.');
     }
     const canUpdate = await hasPermission(user, 'user_schedule', 'update', db);
-    return withTransaction(db, async (trx: Knex.Transaction) => {
-      const scopedDb = tenantDb(trx, tenant) as any;
-
-      // Get the schedule entry
-      const entry = await scopedDb.table('schedule_entries')
-        .where({
-          entry_id: entryId,
-          tenant
-        })
-        .first();
-
-      if (!entry) {
-        return null;
-      }
-
-      // Get assigned users
-      const assignees = await scopedDb.table('schedule_entry_assignees')
-        .where({
-          entry_id: entryId,
-          tenant
-        })
-        .select('user_id');
-
-      const assignedUserIds = assignees.map((a: any) => a.user_id);
-
-      // Combine entry with assigned users
-      const scheduleEntry: IScheduleEntry = {
-        ...entry,
-        assigned_user_ids: assignedUserIds || []
-      };
-
-      const access = await resolveCalendarAccess(trx, tenant, user, canUpdate);
-      const decision = evaluateEntryAccess(scheduleEntry, access);
-      if (decision.access === 'none') {
-        return null;
-      }
-      const readScope = await createScheduleEntryReadScope(trx, tenant, user);
-      const shown: IScheduleEntry = decision.access === 'busy'
-        ? maskEntry(scheduleEntry, access)
-        : { ...scheduleEntry, access: 'full', can_edit: decision.canEdit };
-      const [masked] = await maskEntriesOutsideReadScope(trx, readScope, [shown], access);
-      return masked;
-    });
+    return withTransaction(db, async (trx: Knex.Transaction) =>
+      readScheduleEntryByIdForViewer(trx, tenant, user, entryId, { canViewAll: canUpdate })
+    );
   } catch (error) {
     console.error('Error fetching schedule entry by ID:', error);
     const expected = scheduleActionErrorFrom(error);

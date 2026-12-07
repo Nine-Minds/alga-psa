@@ -11,6 +11,9 @@ const workItemActions = read('./workItemActions.ts');
 const ticketLookupActions = read('./ticketLookupActions.ts');
 const timeEntryWorkItemActions = read('./timeEntryWorkItemActions.ts');
 const readMask = read('../lib/scheduleEntryReadMask.ts');
+const readPipeline = read('../lib/scheduleReadPipeline.ts');
+const scheduleActivityActions = read('./scheduleActivityActions.ts');
+const scheduleActivityCore = read('./scheduleActivityCore.ts');
 const ticketNarrowing = read('../lib/ticketReadNarrowing.ts');
 const dispatchDashboard = read('../components/technician-dispatch/TechnicianDispatchDashboard.tsx');
 
@@ -22,16 +25,21 @@ function section(source: string, startMarker: string, endMarker: string): string
 }
 
 describe('schedule reads mask work items the viewer may not read', () => {
-  it('getScheduleEntries resolves the read scope once and masks through the single choke point', () => {
+  it('getScheduleEntries and activity readers share readScheduleEntriesForViewer and mask through the single choke point', () => {
     const body = section(scheduleActions, 'export const getScheduleEntries', 'export const addScheduleEntry');
-    expect(body.match(/createScheduleEntryReadScope\(/g)).toHaveLength(2); // native read and delegated read, one per request
-    expect(body).toContain('maskEntriesOutsideReadScope(trx, readScope');
+    expect(body).toContain('readScheduleEntriesForViewer(');
+    expect(body).toContain('createScheduleEntryReadScope(');
+    expect(readPipeline).toContain('createScheduleEntryReadScope(');
+    expect(readPipeline).toContain('maskEntriesOutsideReadScope(trx, readScope');
+    expect(scheduleActivityCore).toContain('readScheduleEntriesForViewer(');
+    expect(scheduleActivityCore).toContain('readAdHocScheduleEntriesForViewer(');
+    expect(scheduleActivityActions).not.toContain('No caller-private masking');
   });
 
-  it('getScheduleEntryById masks through the same choke point', () => {
+  it('getScheduleEntryById masks through the same shared pipeline', () => {
     const body = section(scheduleActions, 'export const getScheduleEntryById', 'function sanitizeScheduleEntryForEvent');
-    expect(body.match(/createScheduleEntryReadScope\(/g)).toHaveLength(2); // native read and delegated read, one per request
-    expect(body).toContain('maskEntriesOutsideReadScope(trx, readScope');
+    expect(body).toContain('readScheduleEntryByIdForViewer(');
+    expect(body).toContain('createScheduleEntryReadScope(');
   });
 
   it('the choke point reuses the busy representation and the authorization package decision', () => {

@@ -13,8 +13,21 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
   tenantDb: mocks.tenantDb,
 }));
 
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (fn: any) => fn,
+  hasPermission: vi.fn(async () => true),
+}));
+
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: vi.fn(async () => ({
+    narrowing: async () => ({ narrowed: false, apply: (q: any) => q }),
+    permits: async () => true,
+  })),
+}));
+
 vi.mock('@alga-psa/scheduling/actions/scheduleActivityCore', () => ({
   getScheduleActivityEntriesForUser: mocks.getScheduleActivityEntriesForUser,
+  getAdHocActivityEntriesForUser: vi.fn(async () => []),
 }));
 
 import { fetchOpportunityActivities, fetchScheduleActivities } from './activityAggregationActions';

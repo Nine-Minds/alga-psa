@@ -24,6 +24,7 @@ import {
 } from './timeEntrySchemas'; // Import schemas from the new module
 import { localizeActionError, withAuth, hasPermission } from '@alga-psa/auth';
 import { assertCanActOnBehalf } from './timeEntryDelegationAuth';
+import { resolveTimeSheetEntryAuthorizationScope } from '../lib/timeEntryAuthorizationSql';
 import { findOrCreateTimeSheetRow } from '../lib/timeSheetResolution';
 import {
   timeSheetActionErrorFrom,
@@ -161,11 +162,18 @@ export const submitTimeSheet = withAuth(async (user, { tenant }, timeSheetId: st
 
       await assertCanActOnBehalf(user, tenant, timeSheetInfo.user_id, trx);
 
-      // Get entry count and total hours for analytics
-      const entriesInfo = await tenantScopedTable(trx, 'time_entries', tenant)
+      const entryAuthz = await resolveTimeSheetEntryAuthorizationScope(trx, tenant, user, {
+        alias: 'time_entries',
+        timeSheetId: validatedParams.timeSheetId,
+      });
+
+      // Get entry count and total hours for analytics (authorized entries only)
+      const entriesInfoQuery = tenantScopedTable(trx, 'time_entries', tenant)
         .where({
           time_sheet_id: validatedParams.timeSheetId,
-        })
+        });
+      await entryAuthz.apply(entriesInfoQuery);
+      const entriesInfo = await entriesInfoQuery
         .select(
           trx.raw('COUNT(*) as entry_count'),
           trx.raw('SUM(billable_duration) / 60 as total_hours')
@@ -190,11 +198,13 @@ export const submitTimeSheet = withAuth(async (user, { tenant }, timeSheetId: st
         })
         .returning('*');
 
-      // Update all time entries associated with this time sheet
-      await tenantScopedTable(trx, 'time_entries', tenant)
+      // Update authorized time entries associated with this time sheet
+      const submitEntriesQuery = tenantScopedTable(trx, 'time_entries', tenant)
         .where({
           time_sheet_id: validatedParams.timeSheetId,
-        })
+        });
+      await entryAuthz.apply(submitEntriesQuery);
+      await submitEntriesQuery
         .update({
           approval_status: 'SUBMITTED',
           updated_at: trx.fn.now()

@@ -32,7 +32,37 @@ import { publishEvent } from '../../eventBus/publishers';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildScheduleEntryUpdatedPayload } from '@alga-psa/workflow-streams';
 import { hasPermission } from '@alga-psa/auth';
-import { evaluateEntryAccess, resolveCalendarAccess } from '@alga-psa/scheduling/lib/calendarAccess';
+import {
+  canAssignUser,
+  evaluateEntryAccess,
+  resolveCalendarAccess,
+  type CalendarAccess,
+} from '@alga-psa/scheduling/lib/calendarAccess';
+import { authorizeScheduleEntryMutation } from '@alga-psa/scheduling/lib/scheduleMutationAuthorization';
+
+const ALLOWED_CONFLICT_MERGE_FIELDS: ReadonlySet<string> = new Set([
+  'title',
+  'notes',
+  'scheduled_start',
+  'scheduled_end',
+  'is_all_day',
+  'status',
+  'recurrence_pattern',
+  'assigned_user_ids',
+  'calendar_id',
+  'is_private',
+]);
+
+function pickAllowedConflictMergeFields(mergeData?: Partial<IScheduleEntry>): Partial<IScheduleEntry> {
+  if (!mergeData) return {};
+  const picked: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(mergeData)) {
+    if (ALLOWED_CONFLICT_MERGE_FIELDS.has(key) && value !== undefined) {
+      picked[key] = value;
+    }
+  }
+  return picked as Partial<IScheduleEntry>;
+}
 
 /**
  * True when a provider call failed because the event no longer exists there.
@@ -466,10 +496,28 @@ export class CalendarSyncService {
         throw error;
       }
 
-      // An expanded occurrence belongs to a series: resolve it to its master and
-      // import the series once, instead of creating one entry per occurrence.
+      // An expanded occurrence belongs to a series: check archived-calendar freeze BEFORE
+      // dispatching to syncSeriesInstance, then resolve to its master instead of creating one
+      // entry per occurrence.
       let unsupportedSeriesReason: string | null = null;
       if (externalEvent.recurringEventId && externalEvent.recurringEventId !== externalEvent.id) {
+        const seriesMasterMapping = await this.getMappingByExternalEvent(
+          externalEvent.recurringEventId,
+          calendarProviderId,
+          tenant
+        );
+        if (seriesMasterMapping) {
+          const seriesMasterEntry = await ScheduleEntry.get(knex, tenant, seriesMasterMapping.schedule_entry_id);
+          if (seriesMasterEntry?.calendar_id) {
+            const archived = await tenantDb(knex, tenant)
+              .table('calendars')
+              .where({ calendar_id: seriesMasterEntry.calendar_id, calendar_type: 'group', is_archived: true })
+              .first();
+            if (archived) {
+              return { success: true, skipped: true, reason: 'Calendar is archived' };
+            }
+          }
+        }
         const outcome = await this.syncSeriesInstance({
           instance: externalEvent,
           adapter,
@@ -578,19 +626,56 @@ export class CalendarSyncService {
               : ((entryData.assigned_user_ids?.length ?? 0) > 0 ? entryData.assigned_user_ids! : existingEntry.assigned_user_ids)
           };
 
-          const providerAccess = await this.resolveProviderUserAccess(trx, tenant, provider.user_id);
-          if (!providerAccess) return { success: true, skipped: true, reason: 'Provider has no user' };
-          const canEdit = evaluateEntryAccess(existingEntry, providerAccess).canEdit;
+          const authz = await this.authorizeInboundEntryMutation(
+            trx,
+            tenant,
+            provider.user_id,
+            existingEntry.entry_id,
+            'update'
+          );
+          if (!authz.allowed) {
+            if (authz.archived) {
+              return { success: true, skipped: true, reason: 'Calendar is archived' };
+            }
+            if (authz.code === 'NO_PROVIDER_USER') {
+              return { success: true, skipped: true, reason: 'Provider has no user' };
+            }
+            if (!changesSyncedFields(existingEntry, mergedEntry)) {
+              await tenantDb(trx, tenant).table('calendar_event_mappings').where('id', existingMapping.id).update({
+                sync_status: 'synced', last_synced_at: new Date().toISOString(),
+                external_last_modified: externalEvent.updated,
+                sync_error_message: seriesFallbackMessage, updated_at: new Date().toISOString()
+              });
+              return { success: true, skipped: true, reason: 'Only Alga calendar metadata changed' };
+            }
+            // Refuse BEFORE conflict detection so a revoked editor cannot force a mapping into conflict.
+            rePushEntryId = existingEntry.entry_id;
+            return { success: true, skipped: true, reason: authz.reason };
+          }
+
+          // F009: verify canAssignUser for every newly added assignee from external attendees or
+          // alga-assigned-user-ids. Preserve the previous authorized assignee set when any added
+          // assignee falls outside the provider owner's authority, and record the note on the mapping.
+          let assigneeSkipNote: string | null = null;
+          const addedAssignees = (mergedEntry.assigned_user_ids ?? []).filter(
+            (id: string) => !existingEntry.assigned_user_ids.includes(id)
+          );
+          if (addedAssignees.some((id: string) => !canAssignUser(id, authz.access))) {
+            mergedEntry.assigned_user_ids = [...existingEntry.assigned_user_ids];
+            assigneeSkipNote = 'Skipped unauthorized external assignee additions; preserved existing assignees';
+          }
+          const mappingErrorNote = assigneeSkipNote ?? seriesFallbackMessage;
+
           if (!changesSyncedFields(existingEntry, mergedEntry)) {
             await tenantDb(trx, tenant).table('calendar_event_mappings').where('id', existingMapping.id).update({
               sync_status: 'synced', last_synced_at: new Date().toISOString(),
               external_last_modified: externalEvent.updated,
-              sync_error_message: seriesFallbackMessage, updated_at: new Date().toISOString()
+              sync_error_message: mappingErrorNote, updated_at: new Date().toISOString()
             });
-            if (!canEdit) return { success: true, skipped: true, reason: 'Only Alga calendar metadata changed' };
-            return { success: true, skipped: true, reason: 'No synced fields changed' };
+            return { success: true, skipped: true, reason: assigneeSkipNote ?? 'No synced fields changed' };
           }
-          // Check for conflicts
+
+          // Check for conflicts (only after current edit access is verified)
           const conflict = await this.detectConflict(existingEntry, externalEvent, existingMapping);
           if (conflict && !force) {
             // Update mapping to conflict status
@@ -628,11 +713,6 @@ export class CalendarSyncService {
             };
           }
 
-          if (!canEdit) {
-            rePushEntryId = existingEntry.entry_id;
-            return { success: true, skipped: true, reason: 'Provider user cannot edit this entry' };
-          }
-
           // Update schedule entry
           const updatedEntry = await ScheduleEntry.update(
             trx,
@@ -661,7 +741,7 @@ export class CalendarSyncService {
                 ? updatedEntry.updated_at.toISOString() 
                 : new Date(updatedEntry.updated_at).toISOString(),
               external_last_modified: externalEvent.updated,
-              sync_error_message: seriesFallbackMessage,
+              sync_error_message: mappingErrorNote,
               updated_at: new Date().toISOString()
             });
 
@@ -1346,6 +1426,24 @@ export class CalendarSyncService {
   }): Promise<CalendarSyncResult> {
     const { tenant, knex, provider, masterEntry, occurrenceStart, instanceMapping } = params;
 
+    const authz = await this.authorizeInboundEntryMutation(
+      knex,
+      tenant,
+      provider.user_id,
+      masterEntry.entry_id,
+      'update'
+    );
+    if (!authz.allowed) {
+      if (!authz.archived && authz.code !== 'NO_PROVIDER_USER') {
+        await this.syncScheduleEntryToExternal(masterEntry.entry_id, provider.id, true).catch(() => undefined);
+      }
+      return {
+        success: true,
+        skipped: true,
+        reason: authz.reason,
+      };
+    }
+
     await this.addMasterException(knex, tenant, masterEntry, occurrenceStart);
 
     if (instanceMapping) {
@@ -1377,10 +1475,32 @@ export class CalendarSyncService {
   }): Promise<CalendarSyncResult> {
     const { instance, provider, tenant, knex, masterMapping, masterEntry, occurrenceStart, instanceMapping } = params;
 
+    const authz = await this.authorizeInboundEntryMutation(
+      knex,
+      tenant,
+      provider.user_id,
+      masterEntry.entry_id,
+      'update'
+    );
+    if (!authz.allowed) {
+      if (!authz.archived && authz.code !== 'NO_PROVIDER_USER') {
+        await this.syncScheduleEntryToExternal(masterEntry.entry_id, provider.id, true).catch(() => undefined);
+      }
+      return {
+        success: true,
+        skipped: true,
+        reason: authz.reason,
+      };
+    }
+
     const entryData = await mapExternalEventToScheduleEntry(instance, tenant, provider.provider_type);
-    const assignedUserIds = provider.user_id
+    const candidateAssignees = provider.user_id
       ? [provider.user_id]
       : (entryData.assigned_user_ids?.length ? entryData.assigned_user_ids : masterEntry.assigned_user_ids);
+    const addedAssignees = candidateAssignees.filter((id) => !masterEntry.assigned_user_ids.includes(id));
+    const assignedUserIds = addedAssignees.some((id) => !canAssignUser(id, authz.access))
+      ? [...masterEntry.assigned_user_ids]
+      : candidateAssignees;
 
     const { entry_id: _ignoredEntryId, ...instanceFields } = entryData;
     const overrideFields = {
@@ -1535,6 +1655,21 @@ export class CalendarSyncService {
       return { success: true, skipped: true, reason: 'Deleted occurrence has no resolvable date' };
     }
 
+    const provider = await this.providerService.getProvider(providerId, tenant);
+    const authz = await this.authorizeInboundEntryMutation(
+      knex,
+      tenant,
+      provider?.user_id,
+      masterEntry.entry_id,
+      'update'
+    );
+    if (!authz.allowed) {
+      if (!authz.archived && authz.code !== 'NO_PROVIDER_USER' && provider) {
+        await this.syncScheduleEntryToExternal(masterEntry.entry_id, provider.id, true).catch(() => undefined);
+      }
+      return { success: true, skipped: true, reason: authz.reason };
+    }
+
     await this.addMasterException(knex, tenant, masterEntry, occurrenceStart);
     return { success: true, reason: 'Deleted occurrence recorded as a series exception' };
   }
@@ -1665,6 +1800,29 @@ export class CalendarSyncService {
         };
       }
 
+      const sanitizedMerge = resolution === 'merge' ? pickAllowedConflictMergeFields(mergeData) : {};
+      const proposedCalendarId =
+        sanitizedMerge.calendar_id !== undefined ? (sanitizedMerge.calendar_id || null) : undefined;
+      const preAuthz = await this.authorizeInboundEntryMutation(
+        knex,
+        tenant,
+        provider.user_id,
+        entry.entry_id,
+        'update',
+        resolution === 'merge'
+          ? {
+              assigned_user_ids: sanitizedMerge.assigned_user_ids,
+              calendar_id: proposedCalendarId,
+            }
+          : undefined
+      );
+      if (!preAuthz.allowed) {
+        return {
+          success: false,
+          error: preAuthz.reason,
+        };
+      }
+
       const adapter = await this.createAdapter(provider);
       await adapter.connect();
 
@@ -1679,16 +1837,38 @@ export class CalendarSyncService {
         // Use external version - sync from external
         result = await this.syncExternalEventToSchedule(mapping.external_event_id, mapping.calendar_provider_id, true);
       } else {
-        // Merge - use merge data if provided, otherwise use external version
-        const mergedEntry = {
-          ...entry,
-          ...mergeData,
-          entry_id: entry.entry_id
-        };
+        // Merge - apply ONLY allow-listed fields after transaction-scoped mutation authorization.
+        const updatedEntry = await withTransaction(knex, async (trx) => {
+          const txAuthz = await this.authorizeInboundEntryMutation(
+            trx,
+            tenant,
+            provider.user_id,
+            entry.entry_id,
+            'update',
+            {
+              assigned_user_ids: sanitizedMerge.assigned_user_ids,
+              calendar_id: proposedCalendarId,
+            }
+          );
+          if (!txAuthz.allowed) {
+            throw new Error(txAuthz.reason);
+          }
 
-        const updatedEntry = await withTransaction(knex, (trx) =>
-          ScheduleEntry.update(trx, tenant!, entry.entry_id, mergedEntry)
-        );
+          const mergedEntry: Partial<IScheduleEntry> = {
+            ...txAuthz.entry,
+            ...sanitizedMerge,
+            entry_id: txAuthz.entry.entry_id,
+          };
+          if (proposedCalendarId !== undefined) {
+            mergedEntry.calendar_id = proposedCalendarId;
+          }
+          const resultingCalendarId =
+            mergedEntry.calendar_id !== undefined ? mergedEntry.calendar_id : txAuthz.entry.calendar_id;
+          if (resultingCalendarId) {
+            mergedEntry.is_private = false;
+          }
+          return ScheduleEntry.update(trx, tenant!, txAuthz.entry.entry_id, mergedEntry);
+        });
 
         if (!updatedEntry) {
           return {
@@ -1794,15 +1974,28 @@ export class CalendarSyncService {
     if (!provider?.user_id) return { success: false, error: 'Provider user not found' };
     const entry = await ScheduleEntry.get(knex, tenant, entryId);
     if (!entry) return { success: true };
-    if (entry.calendar_id) {
-      const archived = await tenantDb(knex, tenant).table('calendars')
-        .where({ calendar_id: entry.calendar_id, calendar_type: 'group', is_archived: true }).first();
-      if (archived) return { success: true };
+
+    const authz = await this.authorizeInboundEntryMutation(knex, tenant, provider.user_id, entryId, 'delete');
+    if (!authz.allowed) {
+      if (authz.archived) return { success: true };
+      if (authz.code === 'NO_PROVIDER_USER') return { success: false, error: 'Provider user not found' };
+      if (authz.code === 'MASKED_ENTRY' || !entry.assigned_user_ids.includes(provider.user_id)) {
+        await tenantDb(knex, tenant).table('calendar_event_mappings')
+          .where({ schedule_entry_id: entryId, calendar_provider_id: providerId }).del();
+        return { success: true };
+      }
+      // A read-only assignee may be removed, leaving group or personal entries unassigned intentionally.
+      const updated = await ScheduleEntry.update(knex, tenant, entryId, {
+        ...entry,
+        assigned_user_ids: entry.assigned_user_ids.filter((id: string) => id !== provider.user_id),
+      });
+      if (!updated) return { success: false, error: 'Failed to remove provider user from entry' };
+      await tenantDb(knex, tenant).table('calendar_event_mappings')
+        .where({ schedule_entry_id: entryId, calendar_provider_id: providerId }).del();
+      return { success: true };
     }
-    const access = await this.resolveProviderUserAccess(knex, tenant, provider.user_id);
-    if (!access) return { success: false, error: 'Provider user not found' };
-    const decision = evaluateEntryAccess(entry, access);
-    if (decision.canEdit && entry.assigned_user_ids.length === 1) {
+
+    if (entry.assigned_user_ids.length === 1) {
       return this.deleteScheduleEntry(entryId, providerId, 'all', true);
     }
     if (!entry.assigned_user_ids.includes(provider.user_id)) {
@@ -1810,7 +2003,6 @@ export class CalendarSyncService {
         .where({ schedule_entry_id: entryId, calendar_provider_id: providerId }).del();
       return { success: true };
     }
-    // A read-only sole assignee may be removed, leaving group or personal entries unassigned intentionally.
     const updated = await ScheduleEntry.update(knex, tenant, entryId, {
       ...entry,
       assigned_user_ids: entry.assigned_user_ids.filter((id: string) => id !== provider.user_id),
@@ -1821,18 +2013,93 @@ export class CalendarSyncService {
     return { success: true };
   }
 
+  private async resolveProviderOwner(
+    knex: any,
+    tenant: string,
+    providerUserId?: string | null
+  ): Promise<{ viewer: any; access: CalendarAccess; canViewAll: boolean } | null> {
+    if (!providerUserId) return null;
+    const user = await tenantDb(knex, tenant).table('users').where('user_id', providerUserId).first();
+    if (!user || user.is_inactive) return null;
+    const viewer = { user_id: user.user_id, user_type: user.user_type, tenant } as any;
+    // scheduleActions.ts uses this same user_schedule:update check before resolveCalendarAccess.
+    const canViewAll = await hasPermission(viewer, 'user_schedule', 'update', knex);
+    const access = await resolveCalendarAccess(knex, tenant, viewer, canViewAll);
+    return { viewer, access, canViewAll };
+  }
+
   private async resolveProviderUserAccess(
     knex: any,
     tenant: string,
     providerUserId?: string | null
   ) {
-    if (!providerUserId) return null;
-    const user = await tenantDb(knex, tenant).table('users').where('user_id', providerUserId).first();
-    if (!user) return null;
-    const viewer = { user_id: user.user_id, user_type: user.user_type, tenant } as any;
-    // scheduleActions.ts uses this same user_schedule:update check before resolveCalendarAccess.
-    const canViewAll = await hasPermission(viewer, 'user_schedule', 'update', knex);
-    return resolveCalendarAccess(knex, tenant, viewer, canViewAll);
+    const owner = await this.resolveProviderOwner(knex, tenant, providerUserId);
+    return owner?.access ?? null;
+  }
+
+  /**
+   * Centralized inbound-sync mutation authorization (F018): reloads the provider owner
+   * (failing closed when deleted/disabled), master entry, calendar archived state,
+   * evaluateEntryAccess (canEdit), stored work-item read scope, and optional proposed
+   * assignee/calendar checks via the shared schedule mutation authorization.
+   */
+  private async authorizeInboundEntryMutation(
+    trx: any,
+    tenant: string,
+    providerUserId: string | null | undefined,
+    entryId: string,
+    action: 'update' | 'delete',
+    proposed?: { assigned_user_ids?: string[]; calendar_id?: string | null }
+  ): Promise<
+    | { allowed: true; entry: IScheduleEntry; access: CalendarAccess; archived: false }
+    | {
+        allowed: false;
+        archived: boolean;
+        code: string;
+        reason: string;
+        entry?: IScheduleEntry;
+        access?: CalendarAccess;
+      }
+  > {
+    const owner = await this.resolveProviderOwner(trx, tenant, providerUserId);
+    if (!owner) {
+      return {
+        allowed: false,
+        archived: false,
+        code: 'NO_PROVIDER_USER',
+        reason: 'Provider user not found or inactive',
+      };
+    }
+
+    const decision = await authorizeScheduleEntryMutation(trx, {
+      tenant,
+      entryId,
+      action,
+      principal: owner.viewer,
+      canViewAll: owner.canViewAll,
+      access: owner.access,
+      proposed,
+      rejectArchivedCalendar: true,
+    });
+    if (!decision.allowed) {
+      return {
+        allowed: false,
+        archived: decision.code === 'ARCHIVED_CALENDAR',
+        code: decision.code,
+        reason:
+          decision.code === 'ARCHIVED_CALENDAR'
+            ? 'Calendar is archived'
+            : decision.error || 'Provider user cannot edit this entry',
+        entry: decision.existingEntry,
+        access: decision.access ?? owner.access,
+      };
+    }
+    return {
+      allowed: true,
+      entry: decision.existingEntry,
+      access: decision.access,
+      archived: false,
+    };
   }
 
   async removeProviderCopy(entryId: string, providerId: string): Promise<void> {

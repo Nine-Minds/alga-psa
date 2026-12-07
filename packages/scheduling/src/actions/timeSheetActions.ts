@@ -1,7 +1,10 @@
 'use server'
 
 import { delegateToTimeSource } from '../lib/timeSource';
-import { resolveTimeEntryReadScope } from '../lib/timeEntryAuthorizationSql';
+import {
+  resolveTimeEntryReadScope,
+  resolveTimeSheetEntryAuthorizationScope,
+} from '../lib/timeEntryAuthorizationSql';
 import { OPERATIONAL_PROBE_ALIAS, commercialEntriesOnly, excludeOperationalOnlyTimeSheets } from '../lib/timeApprovalScope';
 import { assertHumanWorkOwner } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import {
@@ -418,9 +421,12 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (user, { tenant }, ti
 
     await assertCanActOnBehalf(user, tenant, timeSheet.user_id, db);
 
-    const readScope = await resolveTimeEntryReadScope(db, tenant, user);
+    const entryAuthz = await resolveTimeSheetEntryAuthorizationScope(db, tenant, user, {
+      alias: 'time_entries',
+      timeSheetId,
+    });
     const timeEntriesQuery = scopedDb.table('time_entries');
-    readScope.apply(timeEntriesQuery);
+    await entryAuthz.apply(timeEntriesQuery);
     // Someone else reading a sheet (an approver or manager) sees its commercial entries only; the owner sees their own.
     if (timeSheet.user_id !== user.user_id) commercialEntriesOnly(timeEntriesQuery);
     const timeEntries: ITimeEntry[] = await timeEntriesQuery

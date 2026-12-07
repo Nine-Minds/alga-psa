@@ -1,6 +1,11 @@
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
+import { createTicketReadScope, narrowTicketQueryToReadable } from '@alga-psa/authorization/ticketReadAuthorization';
+import { applyReadScope, resolveNarrowedReadScope } from '@alga-psa/authorization/readScope';
+import { createProjectRelationshipSqlAdapter } from '@alga-psa/authorization/clientScopeSqlAdapters';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import {
@@ -9,6 +14,7 @@ import {
   ActivityResponse,
   ActivityType,
   ActivityPriority,
+  IUserWithRoles,
   IWorkflowExecution,
   NotificationActivity,
   scheduleEntryToActivity,
@@ -16,11 +22,15 @@ import {
   timeEntryToActivity,
   workflowTaskToActivity,
 } from '@alga-psa/types';
-// Identity-explicit core (NOT the withAuth `getScheduleActivityEntries`): the v1 REST API
-// resolves the user from an API key, so withAuth — which reads the NextAuth session — would
-// throw and the catch below would silently drop every schedule + ad-hoc item. The caller has
-// already gated `targetUserId` via resolveActivityTarget.
-import { getScheduleActivityEntriesForUser } from '@alga-psa/scheduling/actions/scheduleActivityCore';
+// Identity-explicit viewer-aware schedule readers (NOT the withAuth `getScheduleActivityEntries`):
+// the v1 REST API resolves the user from an API key, so withAuth — which reads the NextAuth session —
+// would throw. Both windowed and dateless ad-hoc entries flow through the shared viewer-aware
+// schedule read pipeline so calendar privacy and stored work-item read-scope masking apply uniformly.
+import {
+  getAdHocActivityEntriesForUser,
+  getScheduleActivityEntriesForUser,
+} from '@alga-psa/scheduling/actions/scheduleActivityCore';
+import { resolveTimeEntryReadScope } from '@alga-psa/scheduling/lib/timeEntryAuthorizationSql';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { isFeatureFlagEnabled } from '@alga-psa/core';
 import { ISO8601String } from '@alga-psa/types';
@@ -91,6 +101,26 @@ const cache = {
 function toPlainDate(isoString: string): string {
   const date = new Date(isoString);
   return date.toISOString().split('T')[0];
+}
+
+function resolveViewerPrincipal(
+  viewer: (SubjectUserInput & { tenant?: string }) | undefined,
+  fallbackUserId: string,
+  tenant: string
+): IUserWithRoles {
+  if (viewer && viewer.user_id) {
+    return {
+      ...viewer,
+      user_id: viewer.user_id,
+      user_type: viewer.user_type ?? 'internal',
+      tenant: viewer.tenant ?? tenant,
+    } as IUserWithRoles;
+  }
+  return {
+    user_id: fallbackUserId,
+    user_type: 'internal',
+    tenant,
+  } as IUserWithRoles;
 }
 
 type ScheduleEntryWorkItemLink = {
@@ -239,30 +269,36 @@ async function collectProcessedActivities(
     ? filters.types
     : Object.values(ActivityType);
 
-  // Notifications and time entries are personal; never expose them when viewing
-  // another user's activities.
+  // Notifications, time entries, and workflow tasks are personal/role-scoped; never expose
+  // them when viewing another user's activities.
   if (viewingOther) {
     typesToFetch = typesToFetch.filter(
-      (type) => type !== ActivityType.NOTIFICATION && type !== ActivityType.TIME_ENTRY
+      (type) =>
+        type !== ActivityType.NOTIFICATION &&
+        type !== ActivityType.TIME_ENTRY &&
+        type !== ActivityType.WORKFLOW_TASK
     );
   }
 
+  // Share one request-local authorization cache across all activity feeds in this request.
+  const requestCache = new RequestLocalAuthorizationCache();
+
   if (typesToFetch.includes(ActivityType.SCHEDULE)) {
-    promises.push(fetchScheduleActivities(effectiveUserId, tenantId, filters));
+    promises.push(fetchScheduleActivities(effectiveUserId, tenantId, filters, user, requestCache));
     // Opportunity next actions use the schedule-compatible activity shape so
     // they render in the existing feed without adding a UI section in this lane.
-    promises.push(fetchOpportunityActivities(effectiveUserId, tenantId, filters));
+    promises.push(fetchOpportunityActivities(effectiveUserId, tenantId, filters, user, requestCache));
     // Marketing manual-publish queue (flag + marketing:manage gated inside).
     promises.push(fetchMarketingActivities(effectiveUserId, tenantId, filters, user));
   }
   if (typesToFetch.includes(ActivityType.PROJECT_TASK)) {
-    promises.push(fetchProjectActivities(effectiveUserId, tenantId, filters));
+    promises.push(fetchProjectActivities(effectiveUserId, tenantId, filters, user, requestCache));
   }
   if (typesToFetch.includes(ActivityType.TICKET)) {
-    promises.push(fetchTicketActivities(effectiveUserId, tenantId, filters, user));
+    promises.push(fetchTicketActivities(effectiveUserId, tenantId, filters, user, requestCache));
   }
   if (typesToFetch.includes(ActivityType.TIME_ENTRY)) {
-    promises.push(fetchTimeEntryActivities(effectiveUserId, tenantId, filters));
+    promises.push(fetchTimeEntryActivities(effectiveUserId, tenantId, filters, user, requestCache));
   }
   if (typesToFetch.includes(ActivityType.WORKFLOW_TASK)) {
     promises.push(fetchWorkflowTaskActivities(effectiveUserId, tenantId, filters));
@@ -307,8 +343,8 @@ export async function fetchUserActivitiesForApi(
     pageNumber: page,
   };
 
-  // In-memory cache keyed on whose activities these are + filters + page.
-  const cacheKey = `user-activities:${effectiveUserId}:${JSON.stringify(filters)}:page${page}:size${pageSize}`;
+  // In-memory cache keyed on viewer + target + filters + page.
+  const cacheKey = `user-activities:${user?.user_id ?? effectiveUserId}:${effectiveUserId}:${JSON.stringify(filters)}:page${page}:size${pageSize}`;
   const tags = [`user:${effectiveUserId}`, ...typesToFetch.map(type => `type:${type}`)];
   // Longer TTL for drawer operations (detected by small page size).
   const ttl = pageSize <= 5 ? cache.ttl.DRAWER : cache.ttl.DEFAULT;
@@ -501,60 +537,16 @@ export async function fetchUserActivitiesGroupedForApi(
 }
 
 /**
- * Fetch ad-hoc schedule entries assigned to a user, independent of any date window.
- *
- * The normal schedule fetch (getScheduleActivityEntries) filters on scheduled_start/end,
- * which excludes ad-hoc items that have no scheduled time. Ad-hoc items behave like
- * personal to-dos, so we surface them regardless of date. Done items (status='closed')
- * are still hidden by the caller's isClosed filter.
- */
-async function fetchAdHocEntriesForUser(
-  knex: Knex,
-  tenant: string,
-  userId: string
-): Promise<any[]> {
-  const scopedDb = tenantDb(knex, tenant);
-  const rows = await scopedDb.tenantJoin(
-    scopedDb.table('schedule_entries as se'),
-    'schedule_entry_assignees as sea',
-    'se.entry_id',
-    'sea.entry_id'
-  )
-    .andWhere('se.work_item_type', 'ad_hoc')
-    .andWhere('sea.user_id', userId)
-    .whereNull('se.original_entry_id')
-    .andWhere(function () {
-      this.where('se.is_recurring', false).orWhereNull('se.is_recurring');
-    })
-    .select('se.*');
-
-  if (rows.length === 0) return [];
-
-  // Resolve the full assignee list for each entry
-  const entryIds = rows.map((r: any) => r.entry_id);
-  const assigneeRows = await scopedDb.table('schedule_entry_assignees')
-    .whereIn('entry_id', entryIds)
-    .select('entry_id', 'user_id');
-  const assigneesByEntry = new Map<string, string[]>();
-  for (const a of assigneeRows as Array<{ entry_id: string; user_id: string }>) {
-    const list = assigneesByEntry.get(a.entry_id) || [];
-    list.push(a.user_id);
-    assigneesByEntry.set(a.entry_id, list);
-  }
-
-  return rows.map((r: any) => ({
-    ...r,
-    assigned_user_ids: assigneesByEntry.get(r.entry_id) || [userId],
-  }));
-}
-
-/**
- * Fetch schedule activities for a user
+ * Fetch schedule activities for a target user, evaluated with `viewer` as the visibility and
+ * work-item read-scope principal (`userId` is strictly an assignment filter). Both windowed
+ * entries and dateless ad-hoc entries flow through the shared viewer-aware schedule pipeline.
  */
 export async function fetchScheduleActivities(
   userId: string,
   tenantId: string,
-  filters: ActivityFilters
+  filters: ActivityFilters,
+  viewer?: SubjectUserInput & { tenant?: string },
+  requestCache?: RequestLocalAuthorizationCache
 ): Promise<Activity[]> {
   try {
     // Determine date range for schedule entries
@@ -567,15 +559,18 @@ export async function fetchScheduleActivities(
       ? new Date(filters.dateRangeEnd)
       : new Date(start.getTime() + 30 * 24 * 60 * 60 * 1000);
     
-    // Fetch schedule entries assigned to this user via the scheduling domain. This
-    // owns ScheduleEntry model access (recurrence expansion + assignee filtering +
-    // permission gate), so user-activities never imports the schedule model. Replaces
-    // the former process-global scheduleEntryRegistry, which failed across Next bundles.
+    // Fetch schedule entries assigned to `userId` through the shared viewer-aware scheduling
+    // pipeline so calendar privacy (Busy masking for another user's private entries) and
+    // stored work-item read-scope masking apply uniformly to both windowed and ad-hoc items.
     const { knex, tenant } = await createTenantKnex(tenantId);
     if (!tenant) {
       throw new Error("Tenant is required");
     }
-    let userEntries = await getScheduleActivityEntriesForUser(tenant, userId, start, end);
+    const effectiveViewer = resolveViewerPrincipal(viewer, userId, tenant);
+    const sharedCache = requestCache ?? new RequestLocalAuthorizationCache();
+    let userEntries = await getScheduleActivityEntriesForUser(tenant, userId, start, end, effectiveViewer, {
+      requestCache: sharedCache,
+    });
 
     // A timed opportunity step also has a schedule entry (work_item_type
     // 'opportunity_step'), but the feed already surfaces the step itself via
@@ -585,9 +580,11 @@ export async function fetchScheduleActivities(
     // consumers of getScheduleActivityEntriesForUser still see these entries.
     userEntries = userEntries.filter(entry => entry.work_item_type !== 'opportunity_step');
 
-    // Also include ad-hoc entries regardless of the date window — they may have no
-    // scheduled time (which the window query above drops) or fall outside now→+30d.
-    const adHocEntries = await fetchAdHocEntriesForUser(knex, tenant, userId);
+    // Also include ad-hoc entries regardless of the date window — routed through the same
+    // viewer-aware privacy and read-scope masking pipeline as windowed entries.
+    const adHocEntries = await getAdHocActivityEntriesForUser(tenant, userId, effectiveViewer, {
+      requestCache: sharedCache,
+    });
     const existingEntryIds = new Set(userEntries.map(entry => entry.entry_id));
     for (const entry of adHocEntries) {
       if (!existingEntryIds.has(entry.entry_id)) {
@@ -665,17 +662,33 @@ function toIsoOrNull(value: unknown): string | null {
 export async function fetchProjectActivities(
   userId: string,
   tenantId: string,
-  filters: ActivityFilters
+  filters: ActivityFilters,
+  viewer?: SubjectUserInput & { tenant?: string },
+  requestCache?: RequestLocalAuthorizationCache
 ): Promise<Activity[]> {
   try {
     const { knex: db, tenant } = await createTenantKnex(tenantId);
     if (!tenant) {
       throw new Error("Tenant is required");
     }
+    const effectiveViewer = resolveViewerPrincipal(viewer, userId, tenant);
 
-    // Query for project tasks assigned to the user
+    // Query for project tasks on the target user's list, gated by the viewer's project:read
+    // permission and compiled project read scope (task_resources.additional_user_id is never a read grant).
     const tasks = await withTransaction(db, async (trx: Knex.Transaction) => {
+      if (!(await hasPermission(effectiveViewer, 'project', 'read', trx))) {
+        return [];
+      }
+
       const scopedDb = tenantDb(trx, tenant);
+      const projectScope = await resolveNarrowedReadScope(trx, {
+        tenant,
+        user: effectiveViewer,
+        resourceType: 'project',
+        action: 'read',
+        requestCache,
+      });
+
       const projectTasksQuery = scopedDb.table("project_tasks")
         .select(
           "project_tasks.*",
@@ -724,6 +737,15 @@ export async function fetchProjectActivities(
         "custom_statuses.status_id",
         { type: "left" }
       );
+
+      if (projectScope) {
+        projectTasksQuery.whereNotNull('projects.project_id');
+        applyReadScope(projectTasksQuery, projectScope, {
+          resourceType: 'project',
+          action: 'read',
+          adapter: createProjectRelationshipSqlAdapter('projects'),
+        });
+      }
 
       return await projectTasksQuery
         .where(whereProjectTaskOnUsersList(scopedDb, db, userId))
@@ -966,17 +988,27 @@ export async function fetchTicketActivities(
   userId: string,
   tenantId: string,
   filters: ActivityFilters,
-  viewer?: SubjectUserInput
+  viewer?: SubjectUserInput & { tenant?: string },
+  requestCache?: RequestLocalAuthorizationCache
 ): Promise<Activity[]> {
   try {
     const { knex: db, tenant } = await createTenantKnex(tenantId);
     if (!tenant) {
       throw new Error("Tenant is required");
     }
+    const effectiveViewer = resolveViewerPrincipal(viewer, userId, tenant);
 
-    // Query for tickets assigned to the user
+    // Query for tickets on the target user's list, gated by the viewer's coarse ticket:read
+    // permission and compiled ticket read policy in SQL before projecting to Activity.
+    // `whereTicketOnUsersList` stays purely a list-membership filter; `ticket_resources.additional_user_id`
+    // can never substitute for read authorization.
     const tickets = await withTransaction(db, async (trx: Knex.Transaction) => {
+      if (!(await hasPermission(effectiveViewer, 'ticket', 'read', trx))) {
+        return [];
+      }
+
       const scopedDb = tenantDb(trx, tenant);
+      const sharedCache = requestCache ?? new RequestLocalAuthorizationCache();
       // Use the viewer's policy when an operator is viewing someone else's activities.
       const searchOrigins = (filters.search || filters.ticketNumber)
         ? await canSearchTicketOrigins(trx, tenant, viewer ?? { user_id: userId }) : false;
@@ -995,6 +1027,9 @@ export async function fetchTicketActivities(
       scopedDb.tenantJoin(ticketsQuery, "contacts", "tickets.contact_name_id", "contacts.contact_name_id", { type: "left" });
       scopedDb.tenantJoin(ticketsQuery, "statuses", "tickets.status_id", "statuses.status_id", { type: "left" });
       scopedDb.tenantJoin(ticketsQuery, "priorities", "tickets.priority_id", "priorities.priority_id", { type: "left" });
+
+      const ticketScope = await createTicketReadScope(trx, tenant, effectiveViewer, sharedCache);
+      await narrowTicketQueryToReadable(trx, ticketScope, ticketsQuery, 'tickets');
 
       return await ticketsQuery
         .where(whereTicketOnUsersList(scopedDb, db, userId))
@@ -1171,19 +1206,29 @@ export async function fetchTicketActivities(
 export async function fetchTimeEntryActivities(
   userId: string,
   tenantId: string,
-  filters: ActivityFilters
+  filters: ActivityFilters,
+  viewer?: SubjectUserInput & { tenant?: string },
+  requestCache?: RequestLocalAuthorizationCache
 ): Promise<Activity[]> {
   try {
     const { knex: db, tenant } = await createTenantKnex(tenantId);
     if (!tenant) {
       throw new Error("Tenant is required");
     }
+    const effectiveViewer = resolveViewerPrincipal(viewer, userId, tenant);
 
-    // Query for time entries created by the user
+    // Query for time entries created by the user, gated by time_entry:read and client read scope.
     const timeEntries = await withTransaction(db, async (trx: Knex.Transaction) => {
+      if (!(await hasPermission(effectiveViewer, 'time_entry', 'read', trx))) {
+        return [];
+      }
+
       const scopedDb = tenantDb(trx, tenant);
-      return await scopedDb.table("time_entries")
-        .where("time_entries.user_id", userId)
+      const timeEntryScope = await resolveTimeEntryReadScope(trx, tenant, effectiveViewer, 'time_entries', requestCache);
+      const query = scopedDb.table("time_entries")
+        .where("time_entries.user_id", userId);
+      timeEntryScope.apply(query);
+      return await query
         // Apply date range filter if provided
         .modify(function(queryBuilder) {
           if (filters.dateRangeStart) {
@@ -1613,15 +1658,26 @@ export async function fetchNotificationActivitiesPagedInternal(
 export async function fetchOpportunityActivities(
   userId: string,
   tenantId: string,
-  filters: ActivityFilters
+  filters: ActivityFilters,
+  viewer?: SubjectUserInput & { tenant?: string },
+  requestCache?: RequestLocalAuthorizationCache
 ): Promise<Activity[]> {
   try {
     const { knex, tenant } = await createTenantKnex(tenantId);
     if (!tenant) throw new Error('Tenant is required');
+    const effectiveViewer = resolveViewerPrincipal(viewer, userId, tenant);
+    if (!(await hasPermission(effectiveViewer, 'opportunities', 'read', knex))) {
+      return [];
+    }
+
     const db = tenantDb(knex, tenant);
     const query = db.table('opportunity_steps as s');
     db.tenantJoin(query, 'opportunities as o', 's.opportunity_id', 'o.opportunity_id');
     db.tenantJoin(query, 'clients as c', 'o.client_id', 'c.client_id');
+
+    const clientScope = await createClientScopeContext(knex, tenant, effectiveViewer, requestCache);
+    const clientNarrowing = await clientScope.narrowing('client', 'c');
+    clientNarrowing.apply(query);
     const scope = filters.opportunityScope ?? 'assigned';
     query
       .where('o.status', 'open')
@@ -1723,7 +1779,8 @@ export async function fetchMarketingActivities(
   user: any
 ): Promise<Activity[]> {
   try {
-    const enabled = await isFeatureFlagEnabled('marketing-module', { tenantId, userId });
+    if (!user?.user_id) return [];
+    const enabled = await isFeatureFlagEnabled('marketing-module', { tenantId, userId: user.user_id });
     if (!enabled) return [];
 
     const { knex, tenant } = await createTenantKnex(tenantId);

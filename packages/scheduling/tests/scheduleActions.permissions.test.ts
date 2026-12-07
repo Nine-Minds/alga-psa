@@ -37,6 +37,11 @@ vi.mock('@alga-psa/db', () => {
   };
 });
 
+vi.mock('@alga-psa/authorization/scheduleEntryReadAuthorization', () => ({
+  createScheduleEntryReadScope: vi.fn(async () => ({ tenant: 'tenant-1', restricted: false })),
+  unreadableScheduleEntryIds: vi.fn(async () => new Set()),
+}));
+
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => async (...args: unknown[]) =>
     action(authState.currentUser, { tenant: authState.currentUser.tenant }, ...args),

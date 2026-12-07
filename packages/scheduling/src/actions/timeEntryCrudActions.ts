@@ -1,7 +1,10 @@
 'use server'
 
 import { delegateToTimeSource } from '../lib/timeSource';
-import { resolveTimeEntryReadScope } from '../lib/timeEntryAuthorizationSql';
+import {
+  resolveTimeEntryReadScope,
+  resolveTimeSheetEntryAuthorizationScope,
+} from '../lib/timeEntryAuthorizationSql';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 // Bucket usage MUST go through the shared canonical service. This package used
 // to carry a local fork (src/services/bucketUsageService.ts) that kept querying
@@ -141,7 +144,6 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (
   if (!await hasPermission(user, 'time_entry', 'read', db)) {
     throw new Error('Permission denied: Cannot read time entries');
   }
-  const readScope = await resolveTimeEntryReadScope(db, tenant, user);
 
   // Validate input
   const validatedParams = validateData<FetchTimeEntriesParams>(fetchTimeEntriesParamsSchema, { timeSheetId });
@@ -157,8 +159,12 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (
 
   await assertCanActOnBehalf(user, tenant, timeSheet.user_id, db);
 
+  const entryAuthz = await resolveTimeSheetEntryAuthorizationScope(db, tenant, user, {
+    alias: 'time_entries',
+    timeSheetId: validatedParams.timeSheetId,
+  });
   const timeEntriesQuery = tenantScopedDb.table('time_entries');
-  readScope.apply(timeEntriesQuery);
+  await entryAuthz.apply(timeEntriesQuery);
   // Someone else reading a sheet (an approver or manager) sees its commercial entries only; the owner sees their own.
   if (timeSheet.user_id !== user.user_id) commercialEntriesOnly(timeEntriesQuery);
   tenantScopedDb.tenantJoin(

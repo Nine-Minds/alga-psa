@@ -10,6 +10,7 @@ import ScheduleEntry from '@alga-psa/shared/models/scheduleEntry';
 import { IEditScope } from '@alga-psa/types';
 import type { IRecurrencePattern, IScheduleEntry, IUserWithRoles } from '@alga-psa/types';
 import { resolveTeamsMeetingService, type TeamsMeetingAttendee } from '../lib/teamsMeetingService';
+import { authorizeScheduleEntryMutation } from '../lib/scheduleMutationAuthorization';
 import { ensureCreatorAttendee } from '../lib/teamsMeetingContent';
 import { appendJoinUrlToInteractionNotes, appendJoinUrlToScheduleNotes } from '../lib/teamsJoinLinkNotes';
 
@@ -303,6 +304,21 @@ async function scheduleTeamsMeetingForExistingEntry(
   }
 
   const sourceEntry = target.kind === 'concrete' ? target.entry : target.occurrence;
+
+  const authz = await withTransaction(db, async (trx: Knex.Transaction) =>
+    authorizeScheduleEntryMutation(trx, {
+      tenant,
+      entryId: scheduleEntryId,
+      originalEntryId: target.kind === 'occurrence' ? target.masterEntryId : undefined,
+      action: 'update',
+      principal: user,
+      canViewAll: true,
+      existingEntry: target.kind === 'concrete' ? target.entry : undefined,
+    })
+  );
+  if (!authz.allowed) {
+    return { success: false, error: authz.error };
+  }
 
   const subject = sourceEntry.title?.trim();
   if (!subject) {

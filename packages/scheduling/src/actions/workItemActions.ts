@@ -2,17 +2,22 @@
 // TODO: Model argument count issues
 'use server';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import { withAuth } from '@alga-psa/auth';
+import { withAuth, hasPermission } from '@alga-psa/auth';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { narrowTicketsToReadable } from '../lib/ticketReadNarrowing';
-import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
+import {
+  RequestLocalAuthorizationCache,
+  polymorphicClientsHook,
+  type RelationshipSqlAdapter,
+} from '@alga-psa/authorization/kernel';
 import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
 import { narrowQueryToReadable, resolveClosedFields } from '@alga-psa/authorization/operationScope';
-import { resolveClientReadScope } from '@alga-psa/authorization/clientReadScope';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createInteractionRelationshipSqlAdapter, createProjectRelationshipSqlAdapter } from '@alga-psa/authorization/clientScopeSqlAdapters';
 import { resolveSeatAssigneeAudience } from '@alga-psa/shared/lib/humanWork/seatAssigneeAudience';
 import { canReadScheduleEntry } from '../lib/scheduleEntryReadMask';
+import { levelAtLeast, resolveCalendarAccess } from '../lib/calendarAccess';
 import { IWorkItem, IExtendedWorkItem, WorkItemType } from '@alga-psa/types';
 import { IUser } from '@alga-psa/types';
 import ScheduleEntry from '@alga-psa/shared/models/scheduleEntry';
@@ -685,6 +690,83 @@ export const searchPickerWorkItems = withAuth(async (
         type: 'left',
         rootTenantColumn: 'se.tenant',
       });
+
+      // Ad-hoc entries must pass the viewer's schedule read permission, full calendar visibility
+      // (excluding other users' private entries and busy-only calendars), and schedule_entry read
+      // policy BEFORE union, count, and pagination.
+      const canReadSchedule = await hasPermission(user, 'user_schedule', 'read', db);
+      if (!canReadSchedule) {
+        adHocQuery.whereRaw('1 = 0');
+      } else {
+        const canUpdateSchedule = await hasPermission(user, 'user_schedule', 'update', db);
+        const calendarAccess = await resolveCalendarAccess(db, tenant, user, canUpdateSchedule);
+
+        if (calendarAccess.hiddenCalendarIds.length > 0) {
+          adHocQuery.where(function () {
+            this.whereNull('se.calendar_id').orWhereNotIn('se.calendar_id', calendarAccess.hiddenCalendarIds);
+          });
+        }
+
+        // Private personal entries are only readable in full by their assignees (even for canViewAll).
+        adHocQuery.where(function () {
+          this.where('se.is_private', false)
+            .orWhereNotNull('se.calendar_id')
+            .orWhereExists(function () {
+              this.select(db.raw('1'))
+                .from('schedule_entry_assignees as sea_priv')
+                .whereRaw('sea_priv.tenant = se.tenant')
+                .whereRaw('sea_priv.entry_id = se.entry_id')
+                .where('sea_priv.user_id', user.user_id);
+            });
+        });
+
+        if (!calendarAccess.canViewAll) {
+          const readableUserIds = [
+            user.user_id,
+            ...[...calendarAccess.userLevels.entries()]
+              .filter(([, level]) => levelAtLeast(level, 'read'))
+              .map(([uid]) => uid),
+          ];
+          const readableGroupCalendarIds = [...calendarAccess.groupLevels.entries()]
+            .filter(([, grant]) => levelAtLeast(grant.level, 'read'))
+            .map(([cid]) => cid);
+
+          adHocQuery.where(function () {
+            this.whereExists(function () {
+              this.select(db.raw('1'))
+                .from('schedule_entry_assignees as sea_vis')
+                .whereRaw('sea_vis.tenant = se.tenant')
+                .whereRaw('sea_vis.entry_id = se.entry_id')
+                .whereIn('sea_vis.user_id', readableUserIds);
+            });
+            if (readableGroupCalendarIds.length > 0) {
+              this.orWhereIn('se.calendar_id', readableGroupCalendarIds);
+            }
+          });
+        }
+
+        const adHocAdapter: RelationshipSqlAdapter = {
+          idColumn: 'se.entry_id',
+          applyAssignedUsers(builder, userIds) {
+            const ids = Array.from(new Set(userIds.filter((value) => typeof value === 'string' && value.length > 0)));
+            if (ids.length === 0) {
+              builder.whereRaw('1 = 0');
+              return;
+            }
+            builder.whereExists(function () {
+              this.select(db.raw('1'))
+                .from('schedule_entry_assignees as sea_authz')
+                .whereRaw('sea_authz.tenant = se.tenant')
+                .whereRaw('sea_authz.entry_id = se.entry_id')
+                .whereIn('sea_authz.user_id', ids);
+            });
+          },
+          applyClients: polymorphicClientsHook('schedule_entries', 'se', undefined, tenant),
+        };
+        await narrowQueryToReadable(db, {
+          tenant, user, resourceType: 'schedule_entry', adapter: adHocAdapter, requestCache,
+        }, adHocQuery);
+      }
     }
 
     // Add interactions query
@@ -720,11 +802,17 @@ export const searchPickerWorkItems = withAuth(async (
       tenantScopedDb.tenantJoin(interactionsQuery, 'interaction_types as it', 'i.type_id', 'it.type_id', { type: 'left' });
       tenantScopedDb.tenantJoin(interactionsQuery, 'users as u_interaction_assignee', 'i.user_id', 'u_interaction_assignee.user_id', { type: 'left' });
 
-      // The interaction read policy of a viewer whose reads a bundle narrows by client.
-      const interactionScope = await resolveClientReadScope(db, {
-        tenant, user, resourceType: 'interaction', createAdapter: () => createInteractionRelationshipSqlAdapter('i'), requestCache,
-      });
-      interactionScope.apply(interactionsQuery);
+      // Enforce both interaction:read policy (client templates, own/assigned, closed baseline)
+      // and client read scope before union, count, and pagination.
+      await narrowQueryToReadable(db, {
+        tenant, user, resourceType: 'interaction', adapter: createInteractionRelationshipSqlAdapter('i'), requestCache,
+      }, interactionsQuery);
+      const interactionClientScope = await createClientScopeContext(db, tenant, user, requestCache);
+      const interactionClientNarrowing = await interactionClientScope.narrowing('client', 'c');
+      if (interactionClientNarrowing.narrowed) {
+        interactionsQuery.whereNotNull('i.client_id');
+        interactionClientNarrowing.apply(interactionsQuery);
+      }
 
       // Apply filters
       if (options.assignedTo) {

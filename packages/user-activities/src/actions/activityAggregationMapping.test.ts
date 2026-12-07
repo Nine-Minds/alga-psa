@@ -52,6 +52,28 @@ vi.mock('@alga-psa/core', () => ({ isFeatureFlagEnabled: vi.fn(async () => false
 
 vi.mock('@alga-psa/scheduling/actions/scheduleActivityCore', () => ({
   getScheduleActivityEntriesForUser: vi.fn(async () => []),
+  getAdHocActivityEntriesForUser: vi.fn(async () => []),
+}));
+
+vi.mock('@alga-psa/authorization/ticketReadAuthorization', () => ({
+  createTicketReadScope: vi.fn(async () => ({})),
+  narrowTicketQueryToReadable: vi.fn(async () => undefined),
+}));
+
+vi.mock('@alga-psa/authorization/readScope', () => ({
+  resolveNarrowedReadScope: vi.fn(async () => null),
+  applyReadScope: vi.fn(),
+}));
+
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: vi.fn(async () => ({
+    narrowing: async () => ({ narrowed: false, apply: (q: any) => q }),
+    permits: async () => true,
+  })),
+}));
+
+vi.mock('@alga-psa/scheduling/lib/timeEntryAuthorizationSql', () => ({
+  resolveTimeEntryReadScope: vi.fn(async () => ({ narrowed: false, apply: () => undefined, applyWith: () => undefined, subject: null })),
 }));
 
 vi.mock('@alga-psa/user-activities/server/workflow-tasks', () => ({

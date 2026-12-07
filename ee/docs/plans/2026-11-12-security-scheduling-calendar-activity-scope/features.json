@@ -1,0 +1,303 @@
+[
+  {
+    "id": "F001",
+    "description": "getSchedulingClientById and getSchedulingInteractionById replace the coarse assertInternalReadAccess guard with a record-aware lookup boundary: the candidate client or interaction is loaded, its read decision is evaluated through the shared authorization kernel, and field projection is applied before return, so an internal user restricted to client A cannot read a client-B client or interaction by id.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 4. Work-item and activity lookups use the resource's own authorizer",
+      "Per-area fix approach > C. Work-item lookups"
+    ],
+    "fingerprint": "packages/scheduling/src/actions/clientInteractionLookupActions.ts#assertInternalReadAccess",
+    "sourceCardId": "1ce7dad7-655e-5ccc-8102-99eda5872305",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/scheduling/src/actions/clientInteractionLookupActions.ts:8-18 (assertInternalReadAccess), :21-37 (getSchedulingClientById returns clients.*), :39-82 (getSchedulingInteractionById returns interactions.* plus contact/client names); callers TimeEntryEditForm.tsx:362, WorkItemDetailsDrawer.tsx:242, MspSchedulingCrossFeatureProvider.tsx:107",
+    "suggestedFix": "Replace the coarse helper with a record-aware scheduling lookup boundary: load the candidate record, evaluate the client or interaction read decision through the shared authorization kernel, and apply field projection before returning it. Both lookup actions should use that single boundary. (Implementation notes: keep the internal-only user_type rule and coarse client:read / interaction:read RBAC as the first gate; for clients use createClientScopeContext(...).permits('client', id) or the kernel row decision plus redactions; for interactions use resolveClientReadScope with resourceType 'interaction' or the kernel row decision on the interaction's client; an out-of-scope id returns the same result as a missing id, never the row.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F002",
+    "description": "getScheduleActivityEntries (user-activities schedule reader) passes the authenticated authorization subject into the activity reader and applies the stored-reference schedule read scope and Busy mask after recurrence expansion, including the self case, via the shared schedule-read pipeline instead of a separate unmasked reader.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 2. Viewer-aware schedule activity reader",
+      "Per-area fix approach > B. Activity feeds"
+    ],
+    "fingerprint": "packages/scheduling/src/actions/scheduleActivityActions.ts#getScheduleActivityEntries",
+    "sourceCardId": "75bd5a62-6cbb-59aa-a4a6-e06ea14c6bd9",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/scheduling/src/actions/scheduleActivityActions.ts:43-56 (getScheduleActivityEntries; self case skips all checks, doc comment lines 22-24 'No caller-private masking'); delegates to scheduleActivityCore.ts:24-35",
+    "suggestedFix": "Pass the authenticated authorization subject into the activity reader and run the same stored-reference schedule read scope and mask after recurrence expansion. Reuse a shared schedule-read pipeline rather than maintaining a separate unmasked reader. (A user assigned to an entry for an out-of-portfolio ticket calling the action for their own id must receive the Busy projection that getScheduleEntries returns, not title, notes and work_item_id. Update the doc comment that documents the unmasked semantics.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F003",
+    "description": "fetchWorkItemsForTimeSheet authorizes the time-entry rows and their referenced work items as one operation: tickets (and project tasks) the reader may not read, and the time entries that point at them, are removed together before the work-item rows, totals and submission are computed (or a non-identifying accounting placeholder is returned if the product must retain the time amount).",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > C. Work-item lookups"
+    ],
+    "fingerprint": "packages/scheduling/src/actions/timeEntryWorkItemActions.ts#fetchWorkItemsForTimeSheet",
+    "sourceCardId": "4a9611eb-c8e7-5f21-838e-573a055e0f1e",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/scheduling/src/actions/timeEntryWorkItemActions.ts:48-132+ (fetchWorkItemsForTimeSheet; ticket select returning title, url, ticket_number at ~102-112 with the explicit 'Not narrowed by ticket read scope here' comment at :99; project task query follows). Time entries are already narrowed by client scope via resolveTimeEntryReadScope (timeEntryAuthorizationSql.ts).",
+    "suggestedFix": "Authorize the time-entry rows and their referenced work items as one operation. Remove denied entries and their work-item rows together before totals and submission are computed, or return a non-identifying accounting placeholder if product requirements require retaining the time amount. (Ticket read policy beyond client scope, e.g. own_or_assigned / selected_boards / managed, and project-task policy must be applied to the referenced work items; a scoped user opening their own sheet, or an approver opening another user's permitted sheet, must not recover title, url or number of tickets no longer readable.)",
+    "verifyFirst": true
+  },
+  {
+    "id": "F004",
+    "description": "updateScheduleEntry evaluates calendar edit access and the stored work-item read scope in one transaction-scoped mutation authorization BEFORE both the delegated command and the native update, denies mutation of an entry the read path masks (can_edit false), and returns only a projected (masked) entry.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 3. Schedule mutation authorization",
+      "Per-area fix approach > D. Mutations"
+    ],
+    "fingerprint": "packages/scheduling/src/actions/scheduleActions.ts#updateScheduleEntry",
+    "sourceCardId": "edd9e293-2c3e-5f14-945b-b33f029abc34",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/scheduling/src/actions/scheduleActions.ts:579-930 (updateScheduleEntry): delegated scheduleSeam.delegate command at ~586-589 runs first; native checks ~597-632 (user_schedule:read, resolveCalendarAccess, evaluateEntryAccess, added assignees, target calendar) never call createScheduleEntryReadScope; ScheduleEntry.update at ~679; returns full updatedEntry at :926",
+    "suggestedFix": "Create one transaction-scoped schedule mutation authorization operation that evaluates calendar edit access and stored work-item read scope before both delegated and native commands. Deny mutations when the read scope masks the entry and never return an unprojected entry. (Resolve virtual recurrence ids to the master row; the response must carry the same busy projection getScheduleEntryById produces for a masked viewer.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F005",
+    "description": "searchPickerWorkItems applies the authorization kernel's compiled scope to every branch before pagination, counting and unioning: ticket branch (coarse ticket:read plus compiled ticket read policy), project-task branch (project-task authorization scope applied independently, not tenant membership), and the interaction and ad hoc schedule-entry branches under their own read decisions; an empty search term cannot page through policy-hidden work items.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > C. Work-item lookups",
+      "Shared mechanism > 4. Work-item and activity lookups use the resource's own authorizer"
+    ],
+    "fingerprint": "packages/scheduling/src/actions/workItemActions.ts#searchPickerWorkItems",
+    "sourceCardId": "721e809d-0dbf-51f8-b068-7c79e9ad7330",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/scheduling/src/actions/workItemActions.ts:373-740 (searchPickerWorkItems). Ticket branch narrowed at :471 via narrowTicketsToReadable (present on origin/main); project_tasks branch :473-588, ad_hoc schedule_entries branch :590-655 and interactions branch :657-695 have no authorization; counts cloned from the same unscoped branches",
+    "suggestedFix": "Apply the authorization kernel's compiled ticket scope to the ticket branch before pagination, counting, and unioning results, in addition to coarse ticket:read. Apply the corresponding project-task authorization scope independently rather than treating tenant membership as work-item visibility. (Ticket branch looks already fixed on origin/main: re-confirm with a test, then close the project-task branch, and decide and cover the ad hoc and interaction branches. A policy-restricted user calling the action with an empty search term must page only readable items and the total must count only readable items.)",
+    "verifyFirst": true
+  },
+  {
+    "id": "F006",
+    "description": "getScheduleActivityEntriesForUser is viewer-aware: it accepts both the authenticated viewer and the target user, resolves the viewer's CalendarAccess and applies evaluateEntryAccess/maskEntry before entries become activities, routing both the windowed entries and the separate dateless ad hoc query through the same privacy-enforcing mechanism, with the authenticated user passed through the web and API-key aggregation paths.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 2. Viewer-aware schedule activity reader",
+      "Per-area fix approach > B. Activity feeds"
+    ],
+    "fingerprint": "packages/scheduling/src/actions/scheduleActivityCore.ts#getScheduleActivityEntriesForUser",
+    "sourceCardId": "115cd771-83d3-5d2a-8b06-006709a7e3db",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/scheduling/src/actions/scheduleActivityCore.ts:24-35 (getScheduleActivityEntriesForUser, no viewer, assignee filter only); callers activityAggregationActions.ts:fetchScheduleActivities (~551-587), fetchAdHocEntriesForUser (~508-549), resolveActivityTarget (~175-200); entry-to-activity mapping packages/types/src/interfaces/activity.interfaces.ts (title and notes copied)",
+    "suggestedFix": "Make the scheduling-domain activity read viewer-aware: accept both the authenticated viewer and target user, resolve CalendarAccess, and apply evaluateEntryAccess/maskEntry before mapping entries to activities. Route both windowed entries and the separate dateless ad-hoc query through that same privacy-enforcing mechanism, and pass the authenticated user through the web and API-key aggregation paths. (A holder of user_schedule:update or read_all viewing another user's activities must receive a Busy-level activity for the target's private entry, with empty notes and no work-item details.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F007",
+    "description": "generateICSLink is no longer a client-reachable signing oracle: token generation moves to a non-action server-only helper used by trusted notification code, or, if browser-side minting is required, the caller is authenticated and full visibility of the exact schedule entry is verified before signing.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 5. Capabilities are minted server-side only",
+      "Per-area fix approach > E. ICS link"
+    ],
+    "fingerprint": "packages/scheduling/src/actions/appointmentHelpers.ts#generateICSLink",
+    "sourceCardId": "90c832ce-9c0b-53d6-82fe-a57aea856e3c",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/scheduling/src/actions/appointmentHelpers.ts:222-243 (generateICSLink, plain export of a 'use server' file; file starts with 'use server'); trusted caller appointmentRequestManagementActions.ts:1182; public route server/src/app/api/calendar/appointment/[id]/route.ts:36-59, 124-144; maskEntry spreads the source entry so busy-only results keep entry_id (calendarAccess.ts:313-327); tests server/src/test/unit/appointmentHelpers.test.ts:317+",
+    "suggestedFix": "Move token generation into a non-action server-only helper used by trusted notification code. If browser-side minting is required, authenticate the caller and verify full visibility of the exact schedule entry before signing. (Remove the export from the 'use server' file; update the approval flow and unit tests; a busy-only user must not be able to obtain a valid signed URL.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F008",
+    "description": "Inbound recurring-series mutations (single-occurrence cancel, exception, override create/update/delete, and unmapped-occurrence delete via handleInboundExternalDelete/addMasterException) are authorized against the provider owner's CURRENT access: before any series mutation the provider owner, entry, calendar archival state and evaluateEntryAccess decision are reloaded and the mutation is refused unless canEdit is true; the archived-calendar check precedes the series dispatch.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > F. Inbound calendar sync, live copy only"
+    ],
+    "fingerprint": "ee/packages/calendar/src/lib/services/calendar/CalendarSyncService.ts#syncSeriesInstance",
+    "sourceCardId": "835d3292-e1e1-5180-8f28-dec16398d67a",
+    "category": "authz",
+    "severity": "high",
+    "location": "ee/packages/calendar/src/lib/services/calendar/CalendarSyncService.ts: syncExternalEventToSchedule dispatch :472-485 before archived check :517-525; syncSeriesInstance :850 (cancel/exception routing ~958-1000); cancelSeriesOccurrence :1339; applySeriesException :1368 (override update ~1395, create/update ~1415); addMasterException :1315-1331; handleInboundExternalDelete :1456 (direct addMasterException ~1538); compare enforced paths :581-633 and :1790-1806",
+    "suggestedFix": "Centralize authorization for every inbound series mutation. Before adding an exception or creating, updating, or deleting an override, reload the provider owner, entry, calendar archival state, and evaluateEntryAccess decision; refuse the mutation unless canEdit is true. Apply the same guard in handleInboundExternalDelete before its direct addMasterException call. (Live copy only: ee/packages/calendar; the stale copies are not to be patched.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F009",
+    "description": "Inbound external-calendar attendee emails and the alga-assigned-user-ids property cannot add assignees the provider owner is not allowed to schedule: after resolving provider-owner access, every added assignee is checked with canAssignUser before the write, and the inbound assignment change is rejected or the authorized assignee set is preserved.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > F. Inbound calendar sync, live copy only"
+    ],
+    "fingerprint": "ee/packages/calendar/src/lib/services/calendar/CalendarSyncService.ts#syncExternalEventToSchedule",
+    "sourceCardId": "835d3292-e1e1-5180-8f28-dec16398d67a",
+    "category": "authz",
+    "severity": "high",
+    "location": "ee/packages/calendar/src/lib/services/calendar/CalendarSyncService.ts:544-579 (mergedEntry.assigned_user_ids accepted from entryData), :581-633 (only canEdit checked), :636-642 (write); ee/packages/calendar/src/lib/utils/calendar/eventMapping.ts:238-290 (attendee email to user id; alga-assigned-user-ids); canonical check scheduleActions.ts:619-626 (canAssignUser)",
+    "suggestedFix": "After resolving provider-owner calendar access, compare incoming assignees with the existing set and require canAssignUser for every added user before writing. Reject the inbound assignment change, or preserve the authorized assignee set, when any added assignee falls outside that boundary.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F010",
+    "description": "resolveConflict (merge resolution) resolves the provider owner's current calendar access first, rejects archived or non-editable entries, and routes caller-supplied merge data through the canonical schedule mutation authorization (including added-assignee and target-calendar checks) instead of calling ScheduleEntry.update directly.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > F. Inbound calendar sync, live copy only",
+      "Shared mechanism > 3. Schedule mutation authorization"
+    ],
+    "fingerprint": "ee/packages/calendar/src/lib/services/calendar/CalendarSyncService.ts#resolveConflict",
+    "sourceCardId": "835d3292-e1e1-5180-8f28-dec16398d67a",
+    "category": "authz",
+    "severity": "high",
+    "location": "ee/packages/calendar/src/lib/services/calendar/CalendarSyncService.ts:1624 (resolveConflict), merge branch :1682-1691 (spread of mergeData then direct ScheduleEntry.update); conflict detection :593-629 precedes the canEdit rejection :631-633; public action ee/packages/calendar/src/lib/actions/integrations/calendarActions.ts:451-468 verifies mapping ownership only",
+    "suggestedFix": "Before any conflict resolution, resolve the provider owner's current calendar access and reject archived or non-editable entries. Route merge data through the canonical schedule mutation authorization, including added-assignee and target-calendar checks, instead of calling ScheduleEntry.update directly. (Also cover the 'alga' and 'external' resolutions so a revoked editor cannot force either direction; and make sure a stale mapping cannot be driven into the conflict state by a provider owner who can no longer edit.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F011",
+    "description": "scheduleEntryReadRules no longer erases non-client ticket read restrictions: schedule-entry authorization is the composition of calendar visibility and the resolved work item's complete read policy (own_or_assigned, assigned, managed, selected_boards, etc.), with batched SQL resolvers for list reads, instead of nulling relationship templates.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 1. Schedule entry read decision (authorization layer)",
+      "Per-area fix approach > A. Authorization core"
+    ],
+    "fingerprint": "packages/authorization/src/scheduleEntryReadAuthorization.ts#scheduleEntryReadRules",
+    "sourceCardId": "9668d849-8e52-5db4-9f15-88d2fbfe8147",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/authorization/src/scheduleEntryReadAuthorization.ts:70-83 (scheduleEntryReadRules sets templateKey null and drops constraints for ticket templates outside CLIENT_SCOPE_TEMPLATES); null template matches unconditionally in kernel/providers/bundleProvider.ts:59-65 and adds no SQL predicate in kernel/relationshipTemplates.ts:350-357; consumed by getScheduleEntries via maskEntriesOutsideReadScope (packages/scheduling/src/lib/scheduleEntryReadMask.ts)",
+    "suggestedFix": "Evaluate the underlying work item through its resource read authorization rather than deleting relationship templates. Represent schedule-entry authorization as composition of calendar visibility and the resolved work item's complete read policy, with batched SQL resolvers for list reads.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F012",
+    "description": "unreadableScheduleEntryIds / isScheduleEntryReadable evaluate closed-baseline and direct schedule_entry rules for every entry: the absence of a client relationship is separated from authorization success, and explicit clientless types (ad_hoc, non_billable_category, no work item) are exempt only from derived client predicates.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 1. Schedule entry read decision (authorization layer)",
+      "Per-area fix approach > A. Authorization core"
+    ],
+    "fingerprint": "packages/authorization/src/scheduleEntryReadAuthorization.ts#unreadableScheduleEntryIds",
+    "sourceCardId": "9668d849-8e52-5db4-9f15-88d2fbfe8147",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/authorization/src/scheduleEntryReadAuthorization.ts:126-139 (unreadableScheduleEntryIds filters isClientlessByDesign entries out of candidates before the compiler) and :189-193 (isScheduleEntryReadable returns true for them); createScheduleEntryReadScope marks a closed-bundle subject restricted at ~86-102",
+    "suggestedFix": "Separate the absence of a client relationship from authorization success. Evaluate closed-baseline and direct schedule_entry rules for every entry, while exempting explicit clientless types only from derived client predicates.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F013",
+    "description": "fetchTicketActivities (activity ticket feed) is moved onto a reusable ticket-domain authorized query that enforces ticket:read and the same row-level authorization kernel used by ticket lists/details before projecting rows into Activity objects, and ticket_resources.additional_user_id is never used as an independent read grant.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > B. Activity feeds",
+      "Shared mechanism > 4. Work-item and activity lookups use the resource's own authorizer"
+    ],
+    "fingerprint": "packages/user-activities/src/actions/activityAggregationActions.ts#fetchTicketActivities",
+    "sourceCardId": "37b8efb9-0af5-53f4-8251-2298f1dc9468",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/user-activities/src/actions/activityAggregationActions.ts:962-1120 (fetchTicketActivities selects tickets.*, client and contact; returns title/description/client/contact ~1101-1120); packages/user-activities/src/actions/activityAssignmentScope.ts:18-37 (whereTicketOnUsersList treats additional_user_id as sufficient); reachable via activityServerActions.ts:51 (fetchActivities), :100 (fetchTicketActivities action), server/src/app/api/v1/activities/route.ts; canonical authorizer packages/tickets/src/actions/ticketActions.ts:280-299 and 2849-2902",
+    "suggestedFix": "Move activity retrieval onto a reusable ticket-domain authorized query that enforces ticket:read and the same row-level authorization kernel used by ticket lists/details before projecting rows into Activity objects. Do not use ticket_resources.additional_user_id as an independent read grant.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F014",
+    "description": "collectProcessedActivities makes the caller, not the selected target, the visibility principal for schedule activities: the caller's CalendarAccess is resolved and evaluateEntryAccess/applyEntryAccess (including masking) is applied before converting both timed and ad-hoc schedule entries into activities, with targetUserId preserved only as an assignment filter.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 2. Viewer-aware schedule activity reader",
+      "Per-area fix approach > B. Activity feeds"
+    ],
+    "fingerprint": "packages/user-activities/src/actions/activityAggregationActions.ts#collectProcessedActivities",
+    "sourceCardId": "37b8efb9-0af5-53f4-8251-2298f1dc9468",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/user-activities/src/actions/activityAggregationActions.ts:222-282 (collectProcessedActivities; fetchScheduleActivities(effectiveUserId, tenantId, filters) at ~248), :170-200 (resolveActivityTarget), :551-587 (fetchScheduleActivities), :508-549 (fetchAdHocEntriesForUser); fetchUserActivitiesForApi :284 and grouped :487 share the path; packages/types/src/interfaces/activity.interfaces.ts:299-315",
+    "suggestedFix": "Make the caller, not the selected target, the visibility principal. Resolve the caller's CalendarAccess and apply evaluateEntryAccess/applyEntryAccess, including masking, before converting both timed and ad-hoc schedule entries into activities. Preserve targetUserId only as an assignment filter.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F015",
+    "description": "Shared schedule-entry read pipeline: one function used by getScheduleEntries, getScheduleEntryById, the activity readers and the mutation guard performs calendar visibility (resolveCalendarAccess, buildVisibilityFilter, applyEntryAccess) then work-item scope masking (createScheduleEntryReadScope, maskEntriesOutsideReadScope) on stored data, resolving virtual occurrence ids to their master row and costing no query for an unrestricted reader.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 1. Schedule entry read decision (authorization layer)",
+      "Shared mechanism > 2. Viewer-aware schedule activity reader"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/scheduling/src/actions/scheduleActions.ts:160-226 and 1260-1335; packages/scheduling/src/lib/scheduleEntryReadMask.ts; packages/scheduling/src/actions/scheduleActivityCore.ts",
+    "suggestedFix": "Extract the existing calendar read (candidates by visibility filter, applyEntryAccess, technician/calendar narrowing, then maskEntriesOutsideReadScope) into a shared core and have the activity readers call it; do not maintain a second unmasked reader. Keep the scope.restricted fast path and a single RequestLocalAuthorizationCache per request.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F016",
+    "description": "Shared transaction-scoped schedule mutation authorization (authorizeScheduleEntryMutation): given stored master entry, requested change and principal, evaluates private-entry rule, calendar edit (evaluateEntryAccess canEdit), stored work-item read scope (masked entries are immutable), canAssignUser for added assignees and assertEditableGroupCalendar for a target calendar; usable with a session user and with an inbound-sync provider owner.",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > 3. Schedule mutation authorization"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/scheduling/src/actions/scheduleActions.ts:597-675 (inline checks to extract), packages/scheduling/src/lib/calendarAccess.ts (canAssignUser, evaluateEntryAccess, assertEditableGroupCalendar), ee/packages/calendar CalendarSyncService.resolveProviderUserAccess",
+    "suggestedFix": "Extract the inline permission block of updateScheduleEntry into a reusable function that also consults the work-item read scope, and export it for scheduling actions and the EE calendar package. Run it inside the write transaction and before delegated commands.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F017",
+    "description": "deleteScheduleEntry and every other action that mutates a schedule entry by id (e.g. status/assignment/reschedule helpers) use the same mutation authorization so an entry masked by work-item scope cannot be deleted or altered, and no mutation response returns an unprojected entry.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > D. Mutations"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/scheduling/src/actions/scheduleActions.ts:934-1060+ (deleteScheduleEntry: read floor, private entry rule, evaluateEntryAccess canEdit; no createScheduleEntryReadScope); other ScheduleEntry.update/delete callers in packages/scheduling",
+    "suggestedFix": "Enumerate every caller of ScheduleEntry.update/delete/create in scheduling actions (git grep) and route each through authorizeScheduleEntryMutation; project the response. Record any caller that is intentionally exempt (system actors) in SCRATCHPAD.md.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F018",
+    "description": "A single private inbound-sync authorization step in the live CalendarSyncService resolves the provider owner (fail closed when the user is missing or disabled), the master entry, calendar archived state and evaluateEntryAccess, and is called by cancelSeriesOccurrence, applySeriesException, handleInboundExternalDelete (series), syncExternalEventToSchedule (assignee diff) and resolveConflict; revoked-editor changes are skipped with a mapping note and the Alga value is re-pushed rather than erroring.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > F. Inbound calendar sync, live copy only"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "ee/packages/calendar/src/lib/services/calendar/CalendarSyncService.ts:resolveProviderUserAccess (~1824), existing guards :581-633, :1790-1806",
+    "suggestedFix": "Add one private method returning {allowed, access, entry, archived} and use it from every mutating inbound path so the rules cannot drift between paths. Only the live copy under ee/packages/calendar is modified.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F019",
+    "description": "Sibling activity feeds (fetchProjectActivities, fetchOpportunityActivities, fetchMarketingActivities, fetchTimeEntryActivities, fetchWorkflowTaskActivities) are audited for the same record-policy and viewer-principal gaps as the ticket and schedule feeds; each gap found is fixed with a test, each non-gap is recorded with a code citation.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > B. Activity feeds"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/user-activities/src/actions/activityAggregationActions.ts:662 (project), 1160 (time entry), 1602 (opportunity), 1708 (marketing); workflowTaskActions.ts; activityAssignmentScope.ts (project task list predicate treats additional_user_id as a grant)",
+    "suggestedFix": "Read each feed against the resource's canonical read authorizer. This is an audit-and-close item adjacent to the source findings; do not widen scope beyond recording evidence and fixing clear equivalents of F013/F014.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F020",
+    "description": "Calendar-sync duplicate copies are left untouched: the fix lands only in ee/packages/calendar, and the stale copies (packages/integrations/src/services/calendar/CalendarSyncService.ts, server/src/services/calendar/CalendarSyncService.ts) remain test-only; a repo check records that no production import reaches them.",
+    "implemented": true,
+    "prdRefs": [
+      "Non-goals",
+      "Per-area fix approach > F. Inbound calendar sync, live copy only"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/integrations/src/services/calendar/CalendarSyncService.ts; server/src/services/calendar/CalendarSyncService.ts; LEVERAGE marker calendar-sync-duplicate-copies",
+    "suggestedFix": "Confirm with git grep that only tests import the stale copies; do not patch them. If a production import is found, route it to the live copy instead of duplicating the fix.",
+    "verifyFirst": true
+  }
+]

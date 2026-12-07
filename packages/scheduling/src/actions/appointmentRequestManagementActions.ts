@@ -35,12 +35,12 @@ import {
 } from '@alga-psa/workflow-streams';
 import {
   getTenantSettings,
-  generateICSLink,
   getRequestNewAppointmentLink,
   getClientUserIdFromContact,
   formatDate,
   formatTime
 } from './appointmentHelpers';
+import { generateICSLink } from '../lib/appointmentIcsLink';
 import { generateICSBuffer, generateICSFilename, ICSEventData } from '../utils/icsGenerator';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import {
