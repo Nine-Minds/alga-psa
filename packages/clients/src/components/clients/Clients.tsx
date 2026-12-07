@@ -64,6 +64,9 @@ import {
   createClientListViewAdapter,
   type ClientListLiveState,
 } from '../../lib/clientListViewAdapters';
+import { getClientEditHref } from '../../lib/clientRoutes';
+
+export { getClientEditHref };
 
 const COMPANY_VIEW_MODE_SETTING = 'client_list_view_mode';
 const CLIENTS_GRID_PAGE_SIZE_SETTING = 'clients_grid_page_size';
@@ -711,8 +714,8 @@ const Clients: React.FC = () => {
   
 
   const handleEditClient = async (clientId: string) => {
-    // Navigate directly to the client page for editing
-    router.push(`/msp/clients/${clientId}`);
+    // Deep-link directly to the editable Details focus view
+    router.push(getClientEditHref(clientId));
   };
 
   const clientDrawer = useClientDrawer();
