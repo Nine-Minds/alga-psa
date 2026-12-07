@@ -132,7 +132,11 @@
     "unknownUser": "System",
     "sourceContract": "Avtal: {{contract}}",
     "remainingValue": "Värde på återstående timmar: {{value}}",
-    "validFrom": "Giltig från {{date}}"
+    "validFrom": "Giltig från {{date}}",
+    "burnTicketLink": "Ärende #{{number}}{{#title}} · {{title}}{{/title}}",
+    "burnTicketLinkUntitled": "Ärende",
+    "burnTaskLink": "Uppgift: {{title}}",
+    "burnTaskLinkUntitled": "Projektuppgift"
   },
   "expire": {
     "error": "Det gick inte att låta timblocket löpa ut.",
