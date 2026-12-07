@@ -50,7 +50,9 @@ Every mounted report has a CSV button next to Print, exporting the loaded summar
 current window and filters; the button stays disabled until an authorised payload has loaded, so there is
 no export path around the gate. This card adds the CSV documents the newly mounted reports needed (margin,
 write-offs, ghost usage, CSAT dashboard, CSAT analytics) and routes Spend's existing export through the
-same registration, so the hub's button and that screen's own Export produce the same file.
+same registration, so the hub's button and that screen's own Export produce the same file. Cells are
+escaped once, in one place, and a cell that reads as a spreadsheet formula is neutralised there (see the
+security item below).
 
 **Print, on every report in the hub.** The print stylesheet keeps only what is inside a print region, so
 a report without one would have printed a blank sheet from the hub's Print button. SLA attainment and
@@ -285,3 +287,18 @@ entry plus a module.
   before the first pick now also says only clients billed through more than one profile have anything to
   compare, so the choice is informed rather than trial and error. Print and Export CSV stay disabled in
   these states, which is correct — nothing loaded, nothing to export — and now explained.
+
+## Security item fixed
+
+- **A report CSV could carry a live formula into the reader's spreadsheet.** The hub's cells come from
+  text other people typed — a CSAT comment, a write-off reason, a client or service name — and Excel and
+  Google Sheets evaluate a cell that opens with `=`, `+`, `-`, `@`, a tab or a CR as a formula when the
+  file is opened. A respondent could have ended a survey with `=HYPERLINK("http://evil","Click")` and the
+  dispatcher who exported the CSAT dashboard would have opened a working link, or worse. `csvCell` — the
+  single escaper every report CSV in the hub goes through, including the exports converged onto it
+  (deferred revenue, Spend) — now prefixes such a value with a single quote, the same guard the ticket and
+  project-task exporters already applied, so it reads as text. A value that is *only* a number is left
+  alone: it evaluates to itself, and a negative margin or write-off has to stay a number the reader can
+  sum, whether it arrives as a number or as the string Postgres returns for a numeric column. Pinned by
+  `packages/ui/src/lib/csv.test.ts` and, on the operator's own example, by a formula comment through the
+  real CSAT builder in `surveyReportCsv.test.ts`.
