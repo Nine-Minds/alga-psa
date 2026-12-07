@@ -7,7 +7,7 @@ import { v4 as uuidv4 } from 'uuid';
 import ContractLinePreset from '../models/contractLinePreset';
 import ContractLinePresetService from '../models/contractLinePresetService';
 import ContractLinePresetFixedConfig from '../models/contractLinePresetFixedConfig';
-import { CadenceOwner, IContractLinePreset, IContractLinePresetService, IContractLinePresetFixedConfig, IContractLine, IContractLineService, IContractLineFixedConfig } from '@alga-psa/types';
+import { CadenceAnchor, CadenceOwner, IContractLinePreset, IContractLinePresetService, IContractLinePresetFixedConfig, IContractLine, IContractLineService, IContractLineFixedConfig } from '@alga-psa/types';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withTransaction } from '@alga-psa/db';
@@ -54,7 +54,7 @@ import {
     type ContractLineCopiedAnalytics,
     type ContractLinePresetCopyOverrides,
 } from '../services/contractLinePresetCopyService';
-import { validateContractLineWindow, normalizeContractLineDate } from '../lib/billing/contractLineWindow';
+import { validateContractLineWindow, normalizeContractLineDate, normalizeCadenceAnchor } from '../lib/billing/contractLineWindow';
 import { actionError } from '@alga-psa/ui/lib/errorHandling';
 // One reader for preset refusals, shared with the quick-add save that copies
 // presets inside its own transaction (saveQuickAddContract).
@@ -499,6 +499,7 @@ export interface CreateCustomContractLineInput {
     billing_frequency: string;
     billing_timing?: 'arrears' | 'advance';
     cadence_owner?: CadenceOwner;
+    cadence_anchor?: CadenceAnchor;
     /** Verbatim invoice line text; falls back to the line name when null. */
     invoice_line_description?: string | null;
     /** Authored line window (half-open), constrained to the client contract. */
@@ -548,6 +549,8 @@ export const createCustomContractLine = withAuth(async (
             if (!input.services || input.services.length === 0) {
                 throw new ContractLinePresetDomainError('At least one service is required');
             }
+
+            const cadenceAnchor = normalizeCadenceAnchor(input.cadence_anchor);
 
             if (input.prepaid_block) {
                 if (input.contract_line_type !== 'Hourly') {
@@ -629,6 +632,7 @@ export const createCustomContractLine = withAuth(async (
                 billing_frequency: recurringAuthoringPolicy.billingFrequency ?? input.billing_frequency,
                 billing_timing: recurringAuthoringPolicy.billingTiming,
                 cadence_owner: recurringAuthoringPolicy.cadenceOwner,
+                cadence_anchor: recurringAuthoringPolicy.cadenceOwner === 'contract' ? cadenceAnchor : 'assignment',
                 service_category: undefined,
                 is_custom: true,  // Mark as custom since it's not from a preset
                 ...(input.contract_line_type === 'Hourly' ? {
