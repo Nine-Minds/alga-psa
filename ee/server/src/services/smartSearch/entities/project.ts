@@ -316,7 +316,7 @@ export async function loadProjectCandidates(
     return [];
   }
   const principal = await resolveSearchPrincipal(trx, tenant, user);
-  if (principal.scopeFault || principal.clientAccess.mode === 'denied') {
+  if (principal?.scopeFault || principal?.clientAccess?.mode === 'denied') {
     return [];
   }
   const coManaged = await isCoManagedProjectPolicy(trx, tenant);

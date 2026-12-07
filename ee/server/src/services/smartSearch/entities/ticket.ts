@@ -189,7 +189,7 @@ export async function loadTicketCandidates(
     return [];
   }
   const principal = await resolveSearchPrincipal(trx, tenant, user);
-  if (principal.scopeFault || principal.clientAccess.mode === 'denied') {
+  if (principal?.scopeFault || principal?.clientAccess?.mode === 'denied') {
     return [];
   }
   const [ticketRows, commentRows] = await Promise.all([
