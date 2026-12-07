@@ -35,7 +35,13 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
   recordTicketAssigneeChange: vi.fn(),
   recalculateProjectTaskActualHoursForEntryChange: vi.fn(),
 }));
-vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({ assertRecordCreateAllowed: vi.fn(), assertWorkItemParentAllowed: vi.fn() }));
+vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({ assertRecordCreateAllowed: vi.fn(), assertWorkItemParentAllowed: vi.fn(), RecordCreateDeniedError: class extends Error {} }));
+vi.mock('../timeEntryAuthorization', () => ({
+  authorizeTimeEntryMutation: vi.fn(async () => ({ allowed: true, reasons: [] })),
+  assertTimeEntryWorkItemAccess: vi.fn(async () => ({})),
+  canStaffTicketOnTimeEntry: vi.fn(async () => true),
+  canStaffProjectTaskOnTimeEntry: vi.fn(async () => true),
+}));
 vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({
   assertHumanWorkAssignee: vi.fn(), assertHumanWorkOwner: vi.fn(), timeEntryWorkItem: vi.fn(),
 }));

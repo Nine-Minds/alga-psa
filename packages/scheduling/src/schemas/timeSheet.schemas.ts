@@ -101,7 +101,6 @@ export const timeEntrySchema = tenantSchema.extend({
   notes: z.string(),
   user_id: z.string(),
   time_sheet_id: z.string().optional(),
-  approval_status: timeSheetStatusSchema,
   service_id: z.string().optional(),
   service_name: z.string().nullable().optional(),
   tax_region: z.string().optional(),
@@ -113,7 +112,11 @@ export const timeEntrySchema = tenantSchema.extend({
 });
 
 /**
- * Read-side only: a stored row may carry a work item type a registered time source owns. Writes keep the strict
- * `timeEntrySchema`, so a type no source admitted is still rejected on save.
+ * Read-side only: a stored row may carry a work item type a registered time source owns and its server-controlled
+ * `approval_status`. Writes keep the strict `timeEntrySchema` (which omits `approval_status`), so callers cannot
+ * set approval status on ordinary save.
  */
-export const timeEntryReadSchema = timeEntrySchema.extend({ work_item_type: z.string() });
+export const timeEntryReadSchema = timeEntrySchema.extend({
+  work_item_type: z.string(),
+  approval_status: timeSheetStatusSchema,
+});
