@@ -31,16 +31,22 @@ describe('survey, calendar, and email maintenance tenant facade joins', () => {
 
   it('routes survey analytics response joins through tenantJoin', () => {
     const source = read('packages/surveys/src/services/SurveyAnalyticsService.ts');
+    const scope = read('packages/surveys/src/services/surveyScope.ts');
 
-    expect(source).toContain("import { tenantDb } from '@alga-psa/db';");
+    // The service roots its queries through the survey tenant-scope facade, which in turn
+    // is the only place that is allowed to reach `tenantDb` directly — that way a
+    // client-scoped handle (threaded in via SurveyQueryContext) and a plain tenant handle
+    // are interchangeable from the service's point of view.
+    expect(source).toContain("import { surveyConn, surveyDb, type SurveyQuerySource } from './surveyScope';");
+    expect(scope).toMatch(/import \{[^}]*\btenantDb\b[^}]*\} from '@alga-psa\/db';/);
     // The row type argument is the service's business; the facade root is the contract.
-    expect(source).toMatch(/tenantDb\(knex, tenantId\)\.table(?:<[^>]+>)?\(`\$\{INVITATIONS_TABLE\} as si`\)/);
-    expect(source).toMatch(/tenantDb\(knex, tenantId\)\.table(?:<[^>]+>)?\(`\$\{RESPONSES_TABLE\} as sr`\)/);
+    expect(source).toMatch(/surveyDb\(knex, tenantId\)\.table(?:<[^>]+>)?\(`\$\{INVITATIONS_TABLE\} as si`\)/);
+    expect(source).toMatch(/surveyDb\(knex, tenantId\)\.table(?:<[^>]+>)?\(`\$\{RESPONSES_TABLE\} as sr`\)/);
     expect(source).toContain("db.tenantJoin(query, `${TICKETS_TABLE} as t`, 'sr.ticket_id', 't.ticket_id'");
     expect(source).toContain("db.tenantJoin(query, `${CLIENTS_TABLE} as c`, 'sr.client_id', 'c.client_id'");
     expect(source).toContain("db.tenantJoin(responsesQuery, `${CONTACTS_TABLE} as ct`, 'sr.contact_id', 'ct.contact_name_id'");
     expect(source).toMatch(
-      /tenantDb\(knex, tenantId\)\.tenantJoin\(\s*query,\s*`\$\{TICKETS_TABLE\} as t_filter`/
+      /surveyDb\(knex, tenantId\)\.tenantJoin\(\s*query,\s*`\$\{TICKETS_TABLE\} as t_filter`/
     );
     expect(source).not.toContain("knex(`${RESPONSES_TABLE} as sr`).where('sr.tenant', tenantId)");
     expect(source).not.toContain("knex(`${INVITATIONS_TABLE} as si`).where('si.tenant', tenantId)");
