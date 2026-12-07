@@ -6,6 +6,9 @@ const state = vi.hoisted(() => ({
   taskName: 'Map New Areas',
   phaseTenant: 't1',
   phaseProjectId: 'project1',
+  checklistItems: [] as any[],
+  taskResources: [] as any[],
+  taskTags: [] as any[],
 }));
 
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'u1', user_type: 'internal' }, { tenant: 't1' }, ...args) }));
@@ -37,6 +40,10 @@ vi.mock('@alga-psa/db', () => {
     return q;
   };
   const rows = (table: string, selection: any[], filters: Array<{ kind: string; field: any; value: any }>, tenant = 't1') => {
+    if (table === 'task_checklist_items') {
+      const taskFilter = filters.find((filter) => filter.kind === 'whereIn' && String(filter.field).includes('task_id'));
+      return taskFilter ? state.checklistItems.filter((item) => taskFilter.value.includes(item.task_id)) : state.checklistItems;
+    }
     if (table === 'project_tasks as pt') {
       const taskId = filters.find((filter) => filter.kind === 'where' && typeof filter.field === 'object')?.field?.['pt.task_id'];
       return [{ project_id: ({ task1: 'project1', pred: 'project2', succ: 'project3' } as any)[taskId] ?? 'project1' }];
@@ -96,17 +103,24 @@ vi.mock('@alga-psa/db', () => {
   };
 });
 vi.mock('../models/project', () => ({ default: { getById: async (_trx: any, _tenant: string, id: string) => ({ project_id: id }) } }));
-vi.mock('../lib/projectReadAuthorization', () => ({ createProjectReadDecider: async () => async (project: any) => state.decisionsByProject[project.project_id] ?? state.decision }));
+vi.mock('../lib/projectReadAuthorization', () => ({
+  createProjectReadDecider: async () => async (project: any) => state.decisionsByProject[project.project_id] ?? state.decision,
+  authorizeProjectsByIds: async (_trx: any, _tenant: string, _user: any, ids: string[]) => ids.map((id) => ({
+    project: { project_id: id }, ...(state.decisionsByProject[id] ?? state.decision),
+  })),
+}));
 vi.mock('../models/projectTask', () => ({ default: {
-  getTaskResourcesForTasks: async () => [], getTaskTicketLinksForTasks: async () => [], getTaskChecklistItems: async () => ({}),
-  getTaskTicketLinks: async () => [], getTaskResources: async () => [], getChecklistItems: async () => [],
+  getTaskResourcesForTasks: async () => state.taskResources, getTaskTicketLinksForTasks: async () => [], getTaskChecklistItems: async () => ({}),
+  getTaskTicketLinks: async () => [],
+  getTaskResources: async (_trx: any, _tenant: string, taskId: string) => state.taskResources.filter((resource) => resource.task_id === taskId),
+  getChecklistItems: async (_trx: any, _tenant: string, taskId: string) => state.checklistItems.filter((item) => item.task_id === taskId),
 } }));
 vi.mock('../models/taskDependency', () => ({ default: { getTaskDependencies: async () => ({
   predecessors: [{ dependency_id: 'dep1', predecessor_task_id: 'pred', successor_task_id: 'task1', dependency_type: 'blocks', lead_lag_days: 0, created_at: new Date(), updated_at: new Date(), predecessor_task_name: 'Hidden Dependency', predecessor_task_wbs_code: '1', predecessor_task_type_key: 'type', predecessor_task: { task_id: 'pred', task_name: 'Hidden Dependency', wbs_code: '1', task_type_key: 'type' } }],
   successors: [{ dependency_id: 'dep2', predecessor_task_id: 'task1', successor_task_id: 'succ', dependency_type: 'blocks', lead_lag_days: 0, created_at: new Date(), updated_at: new Date(), successor_task_name: 'Hidden Successor', successor_task_wbs_code: '3', successor_task_type_key: 'type', successor_task: { task_id: 'succ', task_name: 'Hidden Successor', wbs_code: '3', task_type_key: 'type' } }],
 }) } }));
 vi.mock('./projectActions', () => ({ getProjectTaskStatuses: async () => [] }));
-vi.mock('@alga-psa/tags/actions/tagActions', () => ({ findTagsByEntityIds: async () => [], bulkApplyTagsToEntities: async () => [] }));
+vi.mock('@alga-psa/tags/actions/tagActions', () => ({ findTagsByEntityIds: async () => state.taskTags, bulkApplyTagsToEntities: async () => [] }));
 vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () => false }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
 
@@ -118,6 +132,9 @@ beforeEach(() => {
   state.taskName = 'Map New Areas';
   state.phaseTenant = 't1';
   state.phaseProjectId = 'project1';
+  state.checklistItems = [];
+  state.taskResources = [];
+  state.taskTags = [];
 });
 
 describe('getProjectTaskData project redactions', () => {
@@ -189,16 +206,78 @@ describe('getProjectTaskData project redactions', () => {
     expect(result.taskDependencies.task1.successors[0].successor_task_name).not.toBe('Map New Areas');
   });
 
-  it('denies a dependency whose endpoint project is inaccessible', async () => {
+  it('drops an inaccessible dependency endpoint while keeping the permitted project and its accessible edges', async () => {
     state.decisionsByProject = {
       project1: { allowed: true, redactedFields: [] },
       project2: { allowed: true, redactedFields: ['wbs_code'] },
       project3: { allowed: false, redactedFields: [] },
     };
-    const denied: any = await getProjectTaskData('project1');
-    expect(denied).toEqual({ actionError: 'Task not found' });
-    expect(JSON.stringify(denied)).not.toContain('RAW-PRED-WBS');
-    expect(JSON.stringify(denied)).not.toContain('RAW-SUCC-WBS');
+    const result: any = await getProjectTaskData('project1');
+    expect(result.actionError).toBeUndefined();
+    expect(result.tasks.map((task: any) => task.task_id)).toEqual(['task1']);
+    expect(result.taskDependencies.task1.predecessors.map((dependency: any) => dependency.dependency_id)).toEqual(['dep1']);
+    // dep2 points at the denied project3, so the whole edge is omitted rather than aborting the response.
+    expect(result.taskDependencies.task1.successors).toEqual([]);
+    const serialized = JSON.stringify(result);
+    expect(serialized).not.toContain('Task not found');
+    expect(serialized).not.toContain('RAW-PRED-WBS');
+    expect(serialized).not.toContain('RAW-SUCC-WBS');
+
+    // A direct read of a denied project is still denied.
+    const deniedRead: any = await getProjectTaskData('project3');
+    expect(deniedRead).toEqual({ actionError: 'Task not found' });
+  });
+
+  it('masks populated checklist, resource, and task-tag collections under the effective task redactions', async () => {
+    state.checklistItems = [
+      { task_id: 'task1', checklist_item_id: 'ci1', item_name: 'Secret checklist item', completed: false },
+    ];
+    state.taskResources = [
+      { task_id: 'task1', assignment_id: 'ra1', role: 'Secret resource role', additional_user_id: 'u9' },
+    ];
+    state.taskTags = [
+      { tag_id: 'tt1', tagged_id: 'task1', tagged_type: 'project_task', tag_text: 'Secret task tag' },
+    ];
+    state.decision = {
+      allowed: true,
+      redactedFields: ['task_checklist_items.item_name', 'task_resources.role', 'tags'],
+    };
+
+    const [phase, list, board, detail]: any[] = await Promise.all([
+      getTasksForPhase('ph1'), getAllProjectTasksForListView('project1'), getProjectTaskData('project1'), getTaskWithDetails('task1'),
+    ]);
+    for (const result of [phase, list, board]) {
+      expect(result.checklistItems).toEqual({});
+      expect(result.taskResources).toEqual({});
+      expect(result.taskTags).toEqual({});
+      const serialized = JSON.stringify(result);
+      expect(serialized).not.toContain('Secret checklist item');
+      expect(serialized).not.toContain('Secret resource role');
+      expect(serialized).not.toContain('Secret task tag');
+    }
+    expect(detail.checklist_items).toEqual([]);
+    expect(detail.resources).toEqual([]);
+    expect(JSON.stringify(detail)).not.toContain('Secret checklist item');
+    expect(JSON.stringify(detail)).not.toContain('Secret resource role');
+
+    // The same fixtures are returned for a reader with no redactions.
+    state.decision = { allowed: true, redactedFields: [] };
+    const [unrestrictedPhase, unrestrictedList, unrestrictedBoard, unrestrictedDetail]: any[] = await Promise.all([
+      getTasksForPhase('ph1'), getAllProjectTasksForListView('project1'), getProjectTaskData('project1'), getTaskWithDetails('task1'),
+    ]);
+    for (const result of [unrestrictedPhase, unrestrictedList, unrestrictedBoard]) {
+      expect(result.checklistItems.task1).toHaveLength(1);
+      expect(result.checklistItems.task1[0].item_name).toBe('Secret checklist item');
+      expect(result.taskResources.task1).toHaveLength(1);
+      expect(result.taskResources.task1[0].role).toBe('Secret resource role');
+      expect(result.taskTags.task1).toHaveLength(1);
+      expect(result.taskTags.task1[0].tagged_type).toBe('project_task');
+      expect(result.taskTags.task1[0].tag_text).toBe('Secret task tag');
+    }
+    expect(unrestrictedDetail.checklist_items).toHaveLength(1);
+    expect(unrestrictedDetail.resources).toHaveLength(1);
+    expect(unrestrictedDetail.checklist_items[0].item_name).toBe('Secret checklist item');
+    expect(unrestrictedDetail.resources[0].role).toBe('Secret resource role');
   });
 
   it('keeps the drawer task reader masked when ProjectDetail reopens a task by id', async () => {

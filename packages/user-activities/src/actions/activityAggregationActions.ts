@@ -694,6 +694,7 @@ export async function fetchProjectActivities(
     // Convert authorized, masked projections to activities.
     const clientIdsByTask = new Map(tasks.map(({ task, clientId }: any) => [task.task_id, clientId]));
     const priorityIdsByTask = new Map(tasks.map(({ task }: any) => [task.task_id, task.priority_id]));
+    const taskTagsHiddenByTask = new Map(tasks.map(({ task, taskTagsHidden }: any) => [task.task_id, Boolean(taskTagsHidden)]));
     const activities: ProjectTaskActivity[] = tasks.map(({ task, projectName, projectIsClosed, phaseName, statusName, statusColor, isClosed, priorityName, priorityColor }: any): ProjectTaskActivity => {
       // Map priority from project task to ActivityPriority
       let priority: ActivityPriority;
@@ -777,15 +778,25 @@ export async function fetchProjectActivities(
     });
 
     if (filters.projectTaskTagIds?.length && filteredActivities.length) {
-      const { knex: tagDb } = await createTenantKnex(tenantId);
-      const scopedTagDb = tenantDb(tagDb, tenant);
-      const mappings = await scopedTagDb.table('tag_mappings')
-        .where({ tagged_type: 'project_task' })
-        .whereIn('tagged_id', filteredActivities.map(({ id }) => id))
-        .whereIn('tag_id', filters.projectTaskTagIds)
-        .select('tagged_id');
-      const tagged = new Set(mappings.map(({ tagged_id }: any) => tagged_id));
-      filteredActivities = filteredActivities.filter(({ id }) => tagged.has(id));
+      // Only tasks whose tags are visible may contribute membership. A hidden tag therefore behaves exactly
+      // like a tag the task does not have, so supplied hidden ids reveal nothing through results or counts.
+      const requestedTagIds = filters.projectTaskTagIds;
+      const tagReadableTaskIds = filteredActivities
+        .filter(({ id }) => !taskTagsHiddenByTask.get(id))
+        .map(({ id }) => id);
+      if (tagReadableTaskIds.length === 0) {
+        filteredActivities = [];
+      } else {
+        const { knex: tagDb } = await createTenantKnex(tenantId);
+        const scopedTagDb = tenantDb(tagDb, tenant);
+        const mappings = await scopedTagDb.table('tag_mappings')
+          .where({ tagged_type: 'project_task' })
+          .whereIn('tagged_id', tagReadableTaskIds)
+          .whereIn('tag_id', requestedTagIds)
+          .select('tagged_id');
+        const tagged = new Set(mappings.map(({ tagged_id }: any) => tagged_id));
+        filteredActivities = filteredActivities.filter(({ id }) => tagged.has(id));
+      }
     }
 
     // Priority tier is derived from the projected priority name, defaulting to Medium.

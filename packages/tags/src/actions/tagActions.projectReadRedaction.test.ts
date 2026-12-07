@@ -10,8 +10,13 @@ const fixture = vi.hoisted(() => {
     { mapping_id: 'nested-map', tag_id: 'nested-tag', tag_text: 'Nested alias tag', tagged_id: 'project-nested', tagged_type: 'project', tenant: 'tenant-1' },
     { mapping_id: 'parent-map', tag_id: 'parent-tag', tag_text: 'Parent alias tag', tagged_id: 'project-parent', tagged_type: 'project', tenant: 'tenant-1' },
     { mapping_id: 'wildcard-map', tag_id: 'wildcard-tag', tag_text: 'Wildcard tag', tagged_id: 'project-wildcard', tagged_type: 'project', tenant: 'tenant-1' },
+    { mapping_id: 'identity-map', tag_id: 'identity-tag', tag_text: 'Identity hidden tag', tagged_id: 'project-identity', tagged_type: 'project', tenant: 'tenant-1' },
     { mapping_id: 'ticket-map', tag_id: 'ticket-tag', tag_text: 'Ticket tag', tagged_id: 'ticket-1', tagged_type: 'ticket', tenant: 'tenant-1' },
   ];
+  // Task mappings are opt-in per test so the project fixtures above stay deterministic.
+  const taskMappings: any[] = [];
+  const taskProjectById: Record<string, string> = {};
+  const allMappings = () => [...mappings, ...taskMappings];
   const redactions: Record<string, string[]> = {
     'project-hidden': ['tags'],
     'project-fields': ['fields.tags'],
@@ -19,28 +24,39 @@ const fixture = vi.hoisted(() => {
     'project-nested': ['projects.tags.internal'],
     'project-parent': ['projects'],
     'project-wildcard': ['*'],
+    'project-identity': ['project_number'],
   };
   const permissions = { tagRead: true };
-  const definitions = mappings.map(({ tag_id, tag_text, tagged_type }) => ({
+  const definitions = () => allMappings().map(({ tag_id, tag_text, tagged_type }) => ({
     tag_id, tag_text, tagged_type, created_at: '2026-01-01',
   }));
   const projectAuthorization = vi.fn(async (_trx: unknown, _tenant: string, _user: unknown, ids: string[]) => ids.map((id) => ({
     project: { project_id: id }, allowed: id !== 'project-denied', redactedFields: redactions[id] ?? [],
   })));
-  const tagMappingByEntity = vi.fn(async (_trx: unknown, _tenant: string, id: string) => mappings.filter((tag) => tag.tagged_id === id));
-  const tagMappingByEntities = vi.fn(async (_trx: unknown, _tenant: string, ids: string[], type: string) => mappings.filter((tag) => ids.includes(tag.tagged_id) && tag.tagged_type === type));
-  return { mappings, definitions, redactions, permissions, projectAuthorization, tagMappingByEntity, tagMappingByEntities };
+  const tagMappingByEntity = vi.fn(async (_trx: unknown, _tenant: string, id: string) => allMappings().filter((tag) => tag.tagged_id === id));
+  const tagMappingByEntities = vi.fn(async (_trx: unknown, _tenant: string, ids: string[], type: string) => allMappings().filter((tag) => ids.includes(tag.tagged_id) && tag.tagged_type === type));
+  return {
+    mappings, taskMappings, taskProjectById, allMappings, definitions, redactions, permissions,
+    projectAuthorization, tagMappingByEntity, tagMappingByEntities,
+  };
 });
 
 function query(table: string): any {
   let whereInValues: unknown[] | undefined;
   let taggedType: unknown;
   let mappingId: unknown;
+  const taskIdFilter = () => whereInValues as string[] | undefined;
   const rows = () => {
-    if (table === 'tag_mappings as tm') return fixture.mappings.filter((row) => !mappingId || row.mapping_id === mappingId);
-    if (table === 'tag_definitions as td') return fixture.definitions.filter((row) => !taggedType || row.tagged_type === taggedType);
-    if (table === 'tag_mappings') return fixture.mappings.filter((row) =>
+    if (table === 'tag_mappings as tm') return fixture.allMappings().filter((row) => !mappingId || row.mapping_id === mappingId);
+    if (table === 'tag_definitions as td') return fixture.definitions().filter((row) => !taggedType || row.tagged_type === taggedType);
+    if (table === 'tag_mappings') return fixture.allMappings().filter((row) =>
       (!whereInValues || whereInValues.includes(row.tag_id)) && (!taggedType || row.tagged_type === taggedType));
+    if (table === 'project_tasks as pt') {
+      const filters = taskIdFilter();
+      return Object.entries(fixture.taskProjectById)
+        .filter(([taskId]) => !filters || filters.includes(taskId))
+        .map(([task_id, project_id]) => ({ task_id, project_id }));
+    }
     return [];
   };
   const builder: any = new Proxy({}, {
@@ -99,6 +115,8 @@ describe('project tag reads enforce effective project/read redactions', () => {
   beforeEach(() => {
     fixture.permissions.tagRead = true;
     fixture.redactions['project-hidden'] = ['tags'];
+    fixture.taskMappings.length = 0;
+    for (const key of Object.keys(fixture.taskProjectById)) delete fixture.taskProjectById[key];
     vi.clearAllMocks();
   });
 
@@ -106,7 +124,8 @@ describe('project tag reads enforce effective project/read redactions', () => {
     'project.tags', 'fields.project.tags', 'project.tags.internal', 'project',
     ' PROJECT.TAGS ', 'projects.tags', 'fields.tags', 'values.tags', 'tags.internal',
     'project_tags.tag_text', 'tags.background_color', 'project_tags.background_color',
-    'values.text_color', 'tags.text_color', '*',
+    'values.text_color', 'tags.text_color', '*', 'fields.values.project_tags.tag_text',
+    'values.project_tags.tag_text', 'fields.values.tags', 'fields.fields.tags',
   ])('hides populated tags consistently for the %s redaction', async (field) => {
     fixture.redactions['project-hidden'] = [field];
     await expect(findTagsByEntityId('project-hidden', 'project')).resolves.toEqual([]);
@@ -157,5 +176,56 @@ describe('project tag reads enforce effective project/read redactions', () => {
     await expect(getAllTags()).resolves.toEqual(firstLoad);
     await expect(findAllTagsByType('project')).resolves.toMatchObject([{ tag_text: 'Visible tag', tagged_type: 'project' }]);
     await expect(findAllTagsByType('ticket')).resolves.toMatchObject([{ tag_text: 'Ticket tag', tagged_type: 'ticket' }]);
+  });
+
+  it('does not treat a sibling name such as tags_extra as the tags collection', async () => {
+    fixture.redactions['project-hidden'] = ['tags_extra'];
+    await expect(findTagsByEntityId('project-hidden', 'project')).resolves.toMatchObject([{ tag_text: 'Wonderland Expansion' }]);
+    await expect(findTagById('hidden-map')).resolves.toMatchObject({ tag_text: 'Wonderland Expansion' });
+  });
+
+  it('suppresses project tags for a project whose identity the shared loader would drop', async () => {
+    for (const read of [
+      () => findTagsByEntityId('project-identity', 'project'),
+      () => findTagsByEntityIds(['project-identity'], 'project'),
+      () => findTagById('identity-map'),
+    ]) {
+      await expect(read()).resolves.not.toEqual(expect.arrayContaining([expect.objectContaining({ tagged_id: 'project-identity' })]));
+    }
+    const globalTags = await getAllTags();
+    expect(globalTags).not.toEqual(expect.arrayContaining([
+      expect.objectContaining({ tagged_id: 'project-identity', tag_text: 'Identity hidden tag' }),
+    ]));
+    await expect(findAllTagsByType('project')).resolves.not.toEqual(expect.arrayContaining([
+      expect.objectContaining({ tag_text: 'Identity hidden tag' }),
+    ]));
+    // An unrestricted project still contributes its tags.
+    await expect(findTagsByEntityId('project-visible', 'project')).resolves.toMatchObject([{ tag_text: 'Visible tag' }]);
+  });
+
+  it('filters task tags through the owning project decision', async () => {
+    fixture.taskProjectById['task-hidden'] = 'project-hidden';
+    fixture.taskProjectById['task-visible'] = 'project-visible';
+    fixture.taskMappings.push(
+      { mapping_id: 'task-hidden-map', tag_id: 'task-hidden-tag', tag_text: 'Hidden task tag', tagged_id: 'task-hidden', tagged_type: 'project_task', tenant: 'tenant-1' },
+      { mapping_id: 'task-visible-map', tag_id: 'task-visible-tag', tag_text: 'Visible task tag', tagged_id: 'task-visible', tagged_type: 'project_task', tenant: 'tenant-1' },
+    );
+
+    await expect(findTagsByEntityId('task-hidden', 'project_task')).resolves.toEqual([]);
+    await expect(findTagsByEntityId('task-visible', 'project_task')).resolves.toMatchObject([{ tag_text: 'Visible task tag' }]);
+    await expect(findTagsByEntityIds(['task-hidden', 'task-visible'], 'project_task'))
+      .resolves.toMatchObject([{ tagged_id: 'task-visible', tag_text: 'Visible task tag' }]);
+    await expect(findTagById('task-hidden-map')).resolves.toBeUndefined();
+    await expect(findTagById('task-visible-map')).resolves.toMatchObject({ tag_text: 'Visible task tag' });
+
+    const globalTags = await getAllTags();
+    expect(globalTags).not.toEqual(expect.arrayContaining([expect.objectContaining({ tagged_id: 'task-hidden' })]));
+    expect(globalTags).toEqual(expect.arrayContaining([expect.objectContaining({ tagged_id: 'task-visible', tag_text: 'Visible task tag' })]));
+    await expect(findAllTagsByType('project_task')).resolves.not.toEqual(expect.arrayContaining([
+      expect.objectContaining({ tag_text: 'Hidden task tag' }),
+    ]));
+    await expect(findAllTagsByType('project_task')).resolves.toEqual(expect.arrayContaining([
+      expect.objectContaining({ tag_text: 'Visible task tag' }),
+    ]));
   });
 });

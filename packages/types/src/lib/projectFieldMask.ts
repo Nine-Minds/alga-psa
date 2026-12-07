@@ -1,9 +1,22 @@
+/**
+ * `fields.values.x`, `values.x` and `fields.x` name the same source as `x`; strip every such prefix before
+ * matching so every projection agrees on which field a redaction protects.
+ */
+function withoutFieldPrefixes(field: string): string {
+  let path = field;
+  while (path.startsWith('fields.') || path.startsWith('values.')) {
+    path = path.slice(path.indexOf('.') + 1);
+  }
+  return path;
+}
+
 /** Shared field-path matching for project redaction consumers. */
 export function isProjectReadFieldHidden(redactions: readonly string[], names: readonly string[]): boolean {
   return redactions.some((field) => {
     if (typeof field !== 'string') throw new TypeError('Project redactions must be strings.');
     if (field === '*' || field === 'fields') return true;
-    const path = field.startsWith('fields.') ? field.slice(7) : field;
+    const path = withoutFieldPrefixes(field);
+    if (path === '*' || path === 'fields') return true;
     return names.some((name) => path === name || path.startsWith(`${name}.`) || name.startsWith(`${path}.`));
   });
 }

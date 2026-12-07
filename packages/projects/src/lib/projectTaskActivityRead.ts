@@ -3,7 +3,7 @@ import type { IUserWithRoles, IProjectTask } from '@alga-psa/types';
 import { loadAuthorizedProjectPhase } from './projectPhaseReadProjection';
 import { loadAuthorizedProjectTasks } from './projectTaskReadProjection';
 import { loadAuthorizedProjectProjections } from './projectReadProjection';
-import { coManagedColumnHidden } from '@alga-psa/co-managed/projectFieldMask';
+import { coManagedColumnHidden, coManagedProjectTagsHidden } from '@alga-psa/co-managed/projectFieldMask';
 
 export interface ProjectTaskActivityIdentity { taskId: string; projectId: string }
 export interface AuthorizedProjectTaskActivity {
@@ -17,6 +17,8 @@ export interface AuthorizedProjectTaskActivity {
   priorityName: string | null;
   priorityColor: string | null;
   statusColor: string | null;
+  /** True when this project's tag collection is redacted, so task-tag membership must not be used as a filter signal. */
+  taskTagsHidden: boolean;
 }
 
 /**
@@ -43,6 +45,7 @@ export async function loadAuthorizedProjectTaskActivities(
     const projectId = project.project_id;
     const taskIds = taskIdsByProject.get(projectId) ?? [];
     const tasks = await loadAuthorizedProjectTasks(trx, tenant, projectId, redactedFields, taskIds);
+    const taskTagsHidden = coManagedProjectTagsHidden(redactedFields);
     for (const task of tasks) {
       const phase = task.phase_id
         ? await loadAuthorizedProjectPhase(trx, tenant, task.phase_id, redactedFields)
@@ -58,6 +61,7 @@ export async function loadAuthorizedProjectTaskActivities(
         priorityName: task.priority_name ?? null,
         priorityColor: task.priority_color ?? null,
         statusColor: task.status_color ?? null,
+        taskTagsHidden,
       });
     }
   }

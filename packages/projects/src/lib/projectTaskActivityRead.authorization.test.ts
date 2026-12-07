@@ -246,6 +246,19 @@ describe('authorized project task activity projection', () => {
     expect(restored[0]).toMatchObject({ task: { task_name: 'Restore the network' }, statusName: 'Blocked', statusColor: '#bb0000', priorityName: 'High' });
   });
 
+  it('reports the tag collection hidden so tag filters cannot use redacted membership', async () => {
+    const [allowed] = await loadAuthorizedProjectTaskActivities(trx, 'tenant-1', reader, [
+      { taskId: 'task-1', projectId: 'project-1' },
+    ]);
+    expect(allowed.taskTagsHidden).toBe(false);
+
+    state.redactedFields = ['fields.values.project_tags.tag_text'];
+    const [masked] = await loadAuthorizedProjectTaskActivities(trx, 'tenant-1', reader, [
+      { taskId: 'task-1', projectId: 'project-1' },
+    ]);
+    expect(masked.taskTagsHidden).toBe(true);
+  });
+
   it('omits identities outside the tenant or authorized project', async () => {
     expect(await loadAuthorizedProjectTaskActivities(trx, 'tenant-2', reader, [
       { taskId: 'task-1', projectId: 'project-1' },

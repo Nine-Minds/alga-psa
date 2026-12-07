@@ -6,6 +6,7 @@ import { ITag, TaggedEntityType, PendingTag, IUserWithRoles } from '@alga-psa/ty
 import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, withOptionalAuth, type AuthContext } from '@alga-psa/auth';
 import { authorizeProjectsByIds } from '@alga-psa/authorization/projectReadAuthorization';
+import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { coManagedProjectTagsHidden } from '@alga-psa/types';
 import { hasPermissionAsync, throwPermissionErrorAsync } from '../lib/authHelpers';
 import { generateEntityColorAsync } from '../lib/uiHelpers';
@@ -64,17 +65,57 @@ async function readableProjectIdsForTags(
   if (projectIds.length === 0 || !(await hasPermissionAsync(user, 'project', 'read', trx))) return new Set();
   const decisions = await authorizeProjectsByIds(trx, tenant, user, projectIds);
   return new Set(decisions.filter(({ project, allowed, redactedFields }) =>
-    allowed && !coManagedProjectTagsHidden(redactedFields) && project.project_id,
+    allowed && project.project_id
+      // The same identity suppression the shared project loader applies: a project whose identity the
+      // redactions hide is dropped, never returned through its tag mappings.
+      && projectReadableRecord('project', project, redactedFields) !== null
+      && !coManagedProjectTagsHidden(redactedFields),
   ).map(({ project }) => project.project_id!));
 }
 
-async function filterProjectTagMappings<T extends { tagged_id: string; tagged_type: TaggedEntityType }>(
+/**
+ * Resolve task tags through the same project decision as project tags: a task whose project is denied,
+ * whose identity is hidden, or whose tags are redacted contributes no mapping.
+ */
+async function readableProjectTaskIdsForTags(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  taskIds: string[],
+): Promise<Set<string>> {
+  const ids = Array.from(new Set(taskIds.filter((id) => typeof id === 'string' && id.length > 0)));
+  if (ids.length === 0 || !(await hasPermissionAsync(user, 'project', 'read', trx))) return new Set();
+  const scopedDb = tenantDb(trx, tenant);
+  const query = scopedDb.table('project_tasks as pt');
+  scopedDb.tenantJoin(query, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
+  const rows = await query
+    .whereIn('pt.task_id', ids)
+    .select<Array<{ task_id: string; project_id: string }>>('pt.task_id', 'pp.project_id');
+  const projectIdByTask = new Map(rows.filter((row) => row.project_id)
+    .map((row) => [row.task_id, row.project_id] as const));
+  const readableProjectIds = await readableProjectIdsForTags(
+    trx, tenant, user, [...new Set(projectIdByTask.values())],
+  );
+  return new Set([...projectIdByTask]
+    .filter(([, projectId]) => readableProjectIds.has(projectId))
+    .map(([taskId]) => taskId));
+}
+
+async function filterProjectFamilyTagMappings<T extends { tagged_id: string; tagged_type: TaggedEntityType }>(
   trx: Knex.Transaction, tenant: string, user: IUserWithRoles, tags: T[],
 ): Promise<T[]> {
   const projectTags = tags.filter((tag) => tag.tagged_type === 'project');
-  if (projectTags.length === 0) return tags;
-  const readableIds = await readableProjectIdsForTags(trx, tenant, user, projectTags.map((tag) => tag.tagged_id));
-  return tags.filter((tag) => tag.tagged_type !== 'project' || readableIds.has(tag.tagged_id));
+  const taskTags = tags.filter((tag) => tag.tagged_type === 'project_task');
+  if (projectTags.length === 0 && taskTags.length === 0) return tags;
+  const [readableProjectIds, readableTaskIds] = await Promise.all([
+    readableProjectIdsForTags(trx, tenant, user, projectTags.map((tag) => tag.tagged_id)),
+    readableProjectTaskIdsForTags(trx, tenant, user, taskTags.map((tag) => tag.tagged_id)),
+  ]);
+  return tags.filter((tag) => tag.tagged_type === 'project'
+    ? readableProjectIds.has(tag.tagged_id)
+    : tag.tagged_type === 'project_task'
+      ? readableTaskIds.has(tag.tagged_id)
+      : true);
 }
 
 function tagActionErrorFrom(error: unknown): TagActionError | null {
@@ -308,8 +349,8 @@ export const findTagsByEntityId = withAuth(async (user: IUserWithRoles, { tenant
         return permissionError('Permission denied: Cannot read tags');
       }
       const tagsWithDefinitions = await TagMapping.getByEntity(trx, tenant, entityId, entityType as TaggedEntityType);
-      const visibleTags = entityType === 'project'
-        ? await filterProjectTagMappings(trx, tenant, user, tagsWithDefinitions)
+      const visibleTags = entityType === 'project' || entityType === 'project_task'
+        ? await filterProjectFamilyTagMappings(trx, tenant, user, tagsWithDefinitions)
         : tagsWithDefinitions;
       return visibleTags.map(tag => ({
         tag_id: tag.mapping_id,
@@ -362,6 +403,9 @@ export const findTagById = withAuth(async (user: IUserWithRoles, { tenant }: Aut
 
       if (tag.tagged_type === 'project') {
         const readableIds = await readableProjectIdsForTags(trx, tenant, user, [tag.tagged_id]);
+        if (!readableIds.has(tag.tagged_id)) return undefined;
+      } else if (tag.tagged_type === 'project_task') {
+        const readableIds = await readableProjectTaskIdsForTags(trx, tenant, user, [tag.tagged_id]);
         if (!readableIds.has(tag.tagged_id)) return undefined;
       }
 
@@ -780,8 +824,8 @@ export const findTagsByEntityIds = withAuth(async (user: IUserWithRoles, { tenan
         return permissionError('Permission denied: Cannot read tags');
       }
       const tagsWithDefinitions = await TagMapping.getByEntities(trx, tenant, entityIds, entityType);
-      const visibleTags = entityType === 'project'
-        ? await filterProjectTagMappings(trx, tenant, user, tagsWithDefinitions)
+      const visibleTags = entityType === 'project' || entityType === 'project_task'
+        ? await filterProjectFamilyTagMappings(trx, tenant, user, tagsWithDefinitions)
         : tagsWithDefinitions;
       return visibleTags.map(tag => ({
         tag_id: tag.mapping_id,
@@ -830,7 +874,7 @@ export const getAllTags = withOptionalAuth(async (user: IUserWithRoles | null, c
           'tm.tenant'
         ) as ITag[];
 
-      return filterProjectTagMappings(trx, tenant, user, tags);
+      return filterProjectFamilyTagMappings(trx, tenant, user, tags);
     });
   } catch (error) {
     console.error('Error getting all tags:', error);
@@ -886,16 +930,16 @@ export const findAllTagsByType = withOptionalAuth(async (user: IUserWithRoles | 
         .orderBy('td.created_at', 'asc');
 
       let visibleDefinitions = definitions;
-      if (entityType === 'project' && definitions.length > 0) {
+      if ((entityType === 'project' || entityType === 'project_task') && definitions.length > 0) {
         const mappings = await scopedDb.table('tag_mappings')
           .whereIn('tag_id', definitions.map((definition: any) => definition.tag_id))
-          .where('tagged_type', 'project')
+          .where('tagged_type', entityType)
           .select<Array<{ tag_id: string; tagged_id: string }>>('tag_id', 'tagged_id');
-        const readableProjectIds = await readableProjectIdsForTags(
-          trx, tenant, user, mappings.map((mapping) => mapping.tagged_id),
-        );
+        const readableIds = entityType === 'project'
+          ? await readableProjectIdsForTags(trx, tenant, user, mappings.map((mapping) => mapping.tagged_id))
+          : await readableProjectTaskIdsForTags(trx, tenant, user, mappings.map((mapping) => mapping.tagged_id));
         const visibleDefinitionIds = new Set(mappings
-          .filter((mapping) => readableProjectIds.has(mapping.tagged_id))
+          .filter((mapping) => readableIds.has(mapping.tagged_id))
           .map((mapping) => mapping.tag_id));
         visibleDefinitions = definitions.filter((definition: any) => visibleDefinitionIds.has(definition.tag_id));
       }

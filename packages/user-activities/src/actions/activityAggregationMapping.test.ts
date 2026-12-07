@@ -15,6 +15,7 @@ const withTransactionMock = vi.hoisted(() => vi.fn());
 /** Rows the next awaited query resolves to. */
 const rowsRef = vi.hoisted(() => ({ value: [] as any[] }));
 const tagRowsRef = vi.hoisted(() => ({ value: [] as any[] }));
+const taskTagsHiddenRef = vi.hoisted(() => ({ value: {} as Record<string, boolean> }));
 const projectActivityReadMock = vi.hoisted(() => vi.fn());
 const authorizationMode = vi.hoisted(() => ({ value: 'allowed' }));
 
@@ -35,10 +36,34 @@ function queryStub(resultRows = rowsRef): any {
   return builder;
 }
 
+/** Tag-mapping query stub that honours the `tagged_id`/`tag_id` whereIn filters the filter path applies. */
+function tagQueryStub(): any {
+  let taggedIds: string[] | undefined;
+  let tagIds: string[] | undefined;
+  const matching = () => tagRowsRef.value.filter((row) =>
+    (!taggedIds || taggedIds.includes(row.tagged_id)) && (!tagIds || tagIds.includes(row.tag_id)));
+  const builder: any = new Proxy(
+    {},
+    {
+      get(_t, prop) {
+        if (prop === 'then') return (resolve: (v: any) => unknown) => resolve(matching());
+        if (prop === 'first') return async () => matching()[0];
+        if (prop === 'whereIn') return (column: string, values: string[]) => {
+          if (column === 'tagged_id') taggedIds = values;
+          if (column === 'tag_id') tagIds = values;
+          return builder;
+        };
+        return () => builder;
+      },
+    },
+  );
+  return builder;
+}
+
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: createTenantKnexMock,
   tenantDb: () => ({
-    table: (table: string) => queryStub(table === 'tag_mappings' ? tagRowsRef : rowsRef),
+    table: (table: string) => table === 'tag_mappings' ? tagQueryStub() : queryStub(rowsRef),
     tenantJoin: (query: any) => query,
     unscoped: () => queryStub(),
   }),
@@ -143,6 +168,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   rowsRef.value = [];
   tagRowsRef.value = [];
+  taskTagsHiddenRef.value = {};
   authorizationMode.value = 'allowed';
   createTenantKnexMock.mockResolvedValue({ knex: knexStub(), tenant: 'tenant-1' });
   withTransactionMock.mockImplementation(async (_db: unknown, cb: any) => cb(knexStub()));
@@ -151,6 +177,7 @@ beforeEach(() => {
       const row = rowsRef.value.find((candidate) => candidate.task_id === taskId);
       return { task: row, projectName: row?.project_name, projectIsClosed: row?.project_is_closed, phaseName: row?.phase_name,
         statusName: authorizationMode.value === 'redacted' ? null : row?.status_name, isClosed: row?.is_closed, priorityName: row?.priority_name, priorityColor: row?.priority_color,
+        taskTagsHidden: Boolean(taskTagsHiddenRef.value[taskId]),
         ...(authorizationMode.value === 'redacted' ? { task: { ...row, task_name: 'Project task', description: null, wbs_code: null, project_status_mapping_id: null }, phaseName: 'Project phase' } : {}) };
     }).filter((entry) => entry.task));
 });
@@ -334,6 +361,28 @@ describe('fetchProjectActivities mapping', () => {
 
     expect(direct.map(({ id }) => id)).toEqual(['task-2']);
     expect(paged).toMatchObject({ totalCount: 1, pageCount: 1, activities: [{ id: 'task-2' }] });
+  });
+
+  it('does not reveal a redacted task-tag membership through results, counts, or pagination', async () => {
+    setRows([projectTaskRow({ task_id: 'task-1' }), projectTaskRow({ task_id: 'task-2' })]);
+    // task-1's project redacts tags, so its raw mapping must not contribute membership even though it exists.
+    tagRowsRef.value = [
+      { tagged_id: 'task-1', tag_id: 'hidden-tag' },
+      { tagged_id: 'task-2', tag_id: 'visible-tag' },
+    ];
+    taskTagsHiddenRef.value = { 'task-1': true };
+    const reader = { user_id: 'reader-1', user_type: 'internal' } as any;
+
+    const hidden = await fetchProjectActivities('owner-1', 'tenant-1', { projectTaskTagIds: ['hidden-tag'] }, reader);
+    expect(hidden.map(({ id }) => id)).toEqual([]);
+
+    const permitted = await fetchProjectActivities('owner-2', 'tenant-1', { projectTaskTagIds: ['visible-tag'] }, reader);
+    expect(permitted.map(({ id }) => id)).toEqual(['task-2']);
+
+    const paged = await fetchUserActivitiesForApi(reader, 'tenant-1', {
+      projectTaskTagIds: ['hidden-tag'], types: [ActivityType.PROJECT_TASK],
+    }, 1, 10);
+    expect(paged).toMatchObject({ totalCount: 0, pageCount: 0, activities: [] });
   });
 });
 
