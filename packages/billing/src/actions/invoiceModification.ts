@@ -17,7 +17,7 @@ import { computeBalanceDue, deriveInvoiceStatus } from '../lib/balanceDue';
 import { reverseCreditApplicationsForInvoice } from '../lib/creditReversal';
 import { clearPrepaidReplenishmentForInvoice } from '../lib/prepaidAutoReplenishment';
 import { ExpectedInvoiceActionError, InvoiceNotDraftError, InvoiceHasPaymentsError } from '../lib/invoiceDeletionErrors';
-import { IInvoiceCharge, InvoiceViewModel, DiscountType, type ManualPartialPeriodMetadata } from '@alga-psa/types';
+import { IInvoiceCharge, InvoiceViewModel, DiscountType, type IUserWithRoles, type ManualPartialPeriodMetadata } from '@alga-psa/types';
 import { BillingEngine } from '../lib/billing/billingEngine';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import ProjectBillingCapUsage from '../models/projectBillingCapUsage';
@@ -60,6 +60,7 @@ import {
 } from '../services/prepaidBlockLifecycleService';
 import { assertInvoiceExportReady, InvoiceExportReadinessError } from '../services/accountingSync/exportReadiness';
 import { AuthenticationError, withAuth } from '@alga-psa/auth';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { withSerializableAuth } from './serializableAuth';
 import { getSession } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
@@ -985,6 +986,17 @@ export const updateDraftInvoiceProperties = withAuth(async (
     if (!invoice) {
       expectedError = actionError('Invoice not found', 'msp/invoicing:errors.invoice.notFound');
       return;
+    }
+
+    if (invoice.client_id) {
+      const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+      if (!await clientScope.permits('client', invoice.client_id)) {
+        expectedError = permissionError(
+          'Permission denied: you do not have access to this client’s billing.',
+          'msp/billing:errors.permissions.clientBillingAccess',
+        );
+        return;
+      }
     }
 
     try {

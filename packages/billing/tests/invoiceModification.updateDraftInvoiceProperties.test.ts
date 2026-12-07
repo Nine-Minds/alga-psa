@@ -20,6 +20,11 @@ const state = {
 
 const recalculateInvoiceMock = vi.fn(async () => undefined);
 const resolveInvoiceBillingTermsMock = vi.fn();
+const clientScopePermitsMock = vi.fn(async () => true);
+const createClientScopeContextMock = vi.fn(async () => ({
+  narrowing: vi.fn(),
+  permits: clientScopePermitsMock,
+}));
 
 function normalizeWhereArg(arg1: unknown, arg2?: unknown) {
   if (typeof arg1 === 'string') {
@@ -113,6 +118,10 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn().mockResolvedValue(true),
 }));
 
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: createClientScopeContextMock,
+}));
+
 vi.mock('@alga-psa/db', async () => {
   const actual = await vi.importActual<any>('@alga-psa/db');
   return {
@@ -190,6 +199,9 @@ describe('updateDraftInvoiceProperties', () => {
     };
     state.updates = [];
     recalculateInvoiceMock.mockClear();
+    createClientScopeContextMock.mockClear();
+    clientScopePermitsMock.mockReset();
+    clientScopePermitsMock.mockResolvedValue(true);
     resolveInvoiceBillingTermsMock.mockReset();
     resolveInvoiceBillingTermsMock.mockImplementation(
       async (_trx: unknown, _tenant: string, _clientId: string, _invoiceDate: string, profileId?: string | null) => {
@@ -482,6 +494,31 @@ describe('updateDraftInvoiceProperties', () => {
     });
 
     expect(state.updates).toHaveLength(0);
+  });
+
+  it('rejects edits when client scope denies access to the invoice client', async () => {
+    clientScopePermitsMock.mockResolvedValueOnce(false);
+    const { updateDraftInvoiceProperties } = await import('../src/actions/invoiceModification.ts');
+
+    await expect(
+      updateDraftInvoiceProperties('invoice-1', {
+        invoiceNumber: 'INV-BLOCKED',
+        invoiceDate: '2026-04-20',
+        billingProfileId: 'profile-b',
+      })
+    ).resolves.toEqual({
+      permissionError: 'Permission denied: you do not have access to this client’s billing.',
+      messageKey: 'msp/billing:errors.permissions.clientBillingAccess',
+    });
+
+    expect(createClientScopeContextMock).toHaveBeenCalledWith(
+      expect.anything(),
+      'tenant-1',
+      expect.objectContaining({ user_id: 'user-1' }),
+    );
+    expect(clientScopePermitsMock).toHaveBeenCalledWith('client', 'client-1');
+    expect(state.updates).toHaveLength(0);
+    expect(resolveInvoiceBillingTermsMock).not.toHaveBeenCalled();
   });
 
   it('leaves the attribution alone when no profile is supplied', async () => {
