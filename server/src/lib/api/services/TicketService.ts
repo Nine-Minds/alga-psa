@@ -2934,8 +2934,9 @@ export class TicketService extends BaseService<ITicket> {
     const comments = await commentsQuery
       .select(
         'tc.*',
-        // pg's Date parser truncates the precision needed to reorder history.
-        knex.raw(`to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`, ['tc.created_at', 'created_at']),
+        // pg's Date parser truncates the precision needed to reorder history;
+        // a distinct alias avoids duplicating `created_at` alongside `tc.*` under Citus.
+        knex.raw(`to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`, ['tc.created_at', 'created_at_iso']),
         knex.raw(`COALESCE(
           NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
           NULLIF(TRIM(uc.full_name), ''),
@@ -2994,7 +2995,9 @@ export class TicketService extends BaseService<ITicket> {
     const useMarkdown = options?.contentFormat === 'markdown';
 
     // Map database fields to API response format
-    return comments.map(comment => {
+    return comments.map(rawComment => {
+      const { created_at_iso: createdAtIso, ...comment } = rawComment;
+      const createdAt = createdAtIso ?? comment.created_at;
       // Model-created imports and legacy comments may only have `note`.
       // Reuse the normal content converter so compact clients retain the body
       // without receiving serialized editor JSON or requiring a data rewrite.
@@ -3010,7 +3013,7 @@ export class TicketService extends BaseService<ITicket> {
           actor_organization_name: comment.actor_organization_name ?? null,
           is_internal: comment.is_internal,
           is_resolution: comment.is_resolution,
-          created_at: comment.created_at,
+          created_at: createdAt,
           updated_at: comment.updated_at,
           created_by: comment.user_id ?? null,
           created_by_name: retainedCommentAuthorLabel(comment) || comment.created_by_name || comment.author_contact_name || inboundSenderLabel(comment.metadata),
@@ -3036,6 +3039,7 @@ export class TicketService extends BaseService<ITicket> {
       // thread_id / parent_comment_id / deleted_at — no explicit mapping needed.
       return {
         ...comment,
+        created_at: createdAt,
         metadata,
         comment_text: comment.note,
         markdown_content: markdownContent,
