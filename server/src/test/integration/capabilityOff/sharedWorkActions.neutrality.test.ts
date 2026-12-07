@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const native = vi.hoisted(() => ({
   reached: vi.fn(),
   knexTouched: [] as string[],
+  allowMutationAuthz: false,
 }));
 const nativeStop = 'native-body-reached';
 
@@ -24,7 +25,11 @@ vi.mock('@alga-psa/db', () => {
       tenant: 'tenant-1',
     }),
     tenantDb: () => builder,
-    withTransaction: async () => { native.reached('withTransaction'); throw new Error(nativeStop); },
+    withTransaction: async (knex: any, cb?: (trx: any) => Promise<unknown>) => {
+      native.reached('withTransaction');
+      if (native.allowMutationAuthz && typeof cb === 'function') return cb(knex);
+      throw new Error(nativeStop);
+    },
     resolveEffectiveTimeZone: vi.fn(),
     registerAfterCommit: vi.fn(),
   };
@@ -32,7 +37,7 @@ vi.mock('@alga-psa/db', () => {
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => async (...args: unknown[]) => action({ user_id: 'user-1', tenant: 'tenant-1' }, { tenant: 'tenant-1' }, ...args),
-  hasPermission: vi.fn(async () => { native.reached('hasPermission'); return false; }),
+  hasPermission: vi.fn(async () => { native.reached('hasPermission'); return native.allowMutationAuthz; }),
   getSession: vi.fn(),
   getApiKeyUserOverride: vi.fn(() => null),
 }));
@@ -55,6 +60,24 @@ vi.mock('../../../../../packages/clients/src/models/interactions', () => ({
 vi.mock('../../../../../packages/clients/src/models/onlineMeeting', () => ({
   default: { getByInteractionId: vi.fn(async () => { native.reached('OnlineMeetingModel.getByInteractionId'); return null; }) },
 }));
+vi.mock('../../../../../packages/scheduling/src/lib/scheduleMutationAuthorization', async (importOriginal) => {
+  const actual = await importOriginal<any>();
+  return {
+    ...actual,
+    authorizeScheduleEntryMutation: vi.fn(async (...args: unknown[]) => {
+      if (native.allowMutationAuthz) {
+        return {
+          allowed: true,
+          masterEntryId: '33333333-3333-4333-8333-333333333333',
+          existingEntry: { entry_id: '33333333-3333-4333-8333-333333333333' },
+          access: { viewerUserId: 'user-1' },
+          readScope: { tenant: 'tenant-1', restricted: false },
+        };
+      }
+      return actual.authorizeScheduleEntryMutation(...args);
+    }),
+  };
+});
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 import { registerCapabilityParticipation } from '@alga-psa/core/capability';
@@ -112,6 +135,7 @@ beforeEach(() => {
   interactionSeam.reset();
   native.reached.mockClear();
   native.knexTouched.length = 0;
+  native.allowMutationAuthz = false;
   spies = Object.fromEntries(verbs.map(v => [v, vi.fn(async () => hit)]));
   scheduleSeam.register(() => spies as any);
   interactionSeam.register(() => spies as any);
@@ -137,12 +161,25 @@ describe.each([
   });
 });
 
+const preAuthorizedMutations = new Set(['updateScheduleEntry', 'deleteScheduleEntry']);
+
 describe('participating tenant', () => {
-  it.each(cases)('$name is handled by the provider and skips the native body', async ({ run, verb }) => {
+  it.each(cases.filter((c) => !preAuthorizedMutations.has(c.name)))('$name is handled by the provider and skips the native body', async ({ run, verb }) => {
     registerCapabilityParticipation('co-managed', async ({ tenantIds }) => new Set(tenantIds));
     await swallow(run);
     expect(spies[verb]).toHaveBeenCalledTimes(1);
     expect(native.reached).not.toHaveBeenCalled();
+  });
+});
+
+describe('participating tenant, authorized schedule mutations', () => {
+  it.each(cases.filter((c) => preAuthorizedMutations.has(c.name)))('$name authorizes before delegating to the provider and skips native writes', async ({ run, verb }) => {
+    native.allowMutationAuthz = true;
+    registerCapabilityParticipation('co-managed', async ({ tenantIds }) => new Set(tenantIds));
+    await swallow(run);
+    expect(spies[verb]).toHaveBeenCalledTimes(1);
+    const nativeCalls = native.reached.mock.calls.map(([name]) => name);
+    expect(nativeCalls.some((name) => String(name).startsWith('ScheduleEntry.'))).toBe(false);
   });
 });
 

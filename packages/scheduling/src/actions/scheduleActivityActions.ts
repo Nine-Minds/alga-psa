@@ -18,20 +18,20 @@ import {
  * `@alga-psa/shared`). It is the schedule-domain equivalent of the cross-feature
  * `getConsolidatedTicketData` / `getTaskWithDetails` seams the dashboard already uses.
  *
- * Semantics differ deliberately from `getScheduleEntries` (scheduleActions.ts):
- * - This is always the *target user's* own view. Self is always allowed; viewing
- *   another user requires `user_schedule:update` OR `user_schedule:read_all`
- *   (the same gate the activities dashboard uses to view another user's activities).
- *   `getScheduleEntries` only honors `technicianIds` under `update`, so a
- *   `read_all`-only manager would silently get nothing there.
+ * Viewer-aware masked semantics (shared with `getScheduleEntries` via `readScheduleEntriesForViewer`):
+ * - The authenticated caller (`user`) is always the visibility and read-scope principal;
+ *   `targetUserId` is only an assignment filter (self is allowed; viewing another user
+ *   requires `user_schedule:update` OR `user_schedule:read_all`).
  * - Returns only entries assigned to `targetUserId`. Unassigned `appointment_request`
  *   entries (empty assignee list) are therefore excluded.
- * - No caller-private masking. Because every returned entry is assigned to the target
- *   user, we do not blank private entries to "Busy" the way `getScheduleEntries` does
- *   for a non-assignee caller.
+ * - Full calendar privacy and stored work-item read-scope masking apply to every call,
+ *   including the self case: entries whose stored work item is outside the caller's read
+ *   scope and another user's private entries are returned as Busy blocks (`title: 'Busy'`,
+ *   empty notes, null work item). For recurring series, the decision is made on the stored
+ *   master row and applied to every expanded virtual occurrence.
  *
- * Date-windowed by [start, end]; dateless ad-hoc items are surfaced separately by the
- * user-activities aggregation via raw queries on `schedule_entries` (no model import).
+ * Date-windowed by [start, end]; dateless ad-hoc items are surfaced through the matching
+ * viewer-aware ad-hoc reader (`getAdHocActivityEntriesForUser`).
  */
 export const getScheduleActivityEntries = withAuth(async (
   user,
@@ -40,6 +40,7 @@ export const getScheduleActivityEntries = withAuth(async (
   start: Date,
   end: Date
 ): Promise<IScheduleEntry[] | ActionPermissionError> => {
+  let canViewAll = false;
   if (targetUserId !== user.user_id) {
     const { knex } = await createTenantKnex();
     const [canUpdate, canReadAll] = await Promise.all([
@@ -49,8 +50,10 @@ export const getScheduleActivityEntries = withAuth(async (
     if (!canUpdate && !canReadAll) {
       return permissionError("Permission denied: cannot view another user's schedule activities", 'msp/schedule:errors.activities.otherUserForbidden');
     }
+    canViewAll = true;
   }
 
-  // Permission gate passed (or self) → delegate to the identity-explicit core.
-  return getScheduleActivityEntriesForUser(tenant, targetUserId, start, end);
+  // Pass the authenticated viewer into the shared viewer-aware schedule read pipeline
+  // so calendar privacy and stored work-item read-scope masking apply to both self and cross-user reads.
+  return getScheduleActivityEntriesForUser(tenant, targetUserId, start, end, user, { canViewAll });
 });

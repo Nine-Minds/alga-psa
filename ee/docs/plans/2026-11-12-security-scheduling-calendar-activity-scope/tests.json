@@ -1,0 +1,169 @@
+[
+  {
+    "id": "T001",
+    "description": "DB-backed integration: for each ticket template (own_or_assigned, assigned, managed, selected_boards) a restricted user listing schedule entries via getScheduleEntries gets a Busy block (title 'Busy', empty notes, null work_item_id, can_edit false) for an entry linked to a ticket the ticket policy denies, and full details for a permitted ticket; fails without the fix (template-nulling).",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F015"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "DB-backed integration: same-client, client_portfolio and selected_clients templates still mask out-of-scope client tickets and keep in-scope ones in full; an unrestricted user and a tenant with no published authorization assignment see all entries unchanged and cost no authorization query.",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F015"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "DB-backed integration: closed bundle not naming schedule_entry, and a direct schedule_entry 'assigned' rule, mask ad_hoc, non_billable_category and no-work-item entries the user may not read and keep their own; clientless entries are no longer returned in full by default. Also drives the row path: getScheduleEntryById / canReadScheduleEntry (isScheduleEntryReadable) on an ad_hoc, non_billable_category and no-work-item entry under a closed bundle and under a direct 'assigned' schedule_entry rule returns the same decision as the list path (masked/denied when unreadable, full when readable).",
+    "implemented": true,
+    "featureIds": [
+      "F012",
+      "F015"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Unit (extend scheduleEntryReadRules.test): rule-set composition never produces a null-template match-all for a non-client ticket template; SQL-unsupported policies fall back to the row facet and deny.",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F012"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "DB-backed integration: getScheduleActivityEntries for the caller's own id returns the Busy projection (no title, notes, work_item_id) for an assigned entry whose ticket is out of the caller's scope and full data for in-scope entries. Also asserts (repo check) the doc comment above getScheduleActivityEntries no longer states 'No caller-private masking' and documents the masked semantics. Includes a recurring series case: a masked recurring series (out-of-scope work item) has every expanded virtual occurrence id (master_id_<date>) returned as the Busy projection, while an unmasked recurring series in the same window keeps full details on its occurrences; the decision is taken on the master row.",
+    "implemented": true,
+    "featureIds": [
+      "F002",
+      "F015"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "DB-backed integration: a user_schedule:update / read_all holder fetching activities with targetUserId receives Busy-level schedule activities for the target's private entries (windowed AND the dateless ad hoc path), while the target themselves and the entry's own assignees still see full details; targetUserId only filters assignment.",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F014",
+      "F015"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "Integration: the API-key aggregation path (fetchUserActivitiesForApi / grouped and /api/v1/activities) passes the key's user as viewer and returns the same masked result as the web path.",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F014"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "DB-backed integration: fetchActivities ticket feed returns no tickets for a user lacking ticket:read or denied by the ticket row policy, even when they are the assignee or a ticket_resources additional_user_id, and returns permitted tickets as before; additional_user_id alone never grants read.",
+    "implemented": true,
+    "featureIds": [
+      "F013"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Integration: sibling activity feeds (project, opportunity, marketing, time entry, workflow task) audited against their canonical read authorizers; each gap has a regression test, each non-gap is recorded in SCRATCHPAD.md.",
+    "implemented": true,
+    "featureIds": [
+      "F019"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "DB-backed integration: updateScheduleEntry (native path) by a sole assignee or calendar editor on an entry masked by work-item scope is denied (entry unchanged in DB) and never returns title, notes or work_item_id; an in-scope entry is still updated and the response is projected. Includes a virtual recurrence occurrence id (master_id_timestamp) on a masked recurring series: it resolves to the master row, is denied the same way (master and exceptions unchanged), and an in-scope virtual id still updates; the response projection deep-equals what getScheduleEntryById returns for the same viewer (Busy block for a masked viewer).",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F016"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "Integration: updateScheduleEntry with a delegated command handler denies before the delegate runs for a masked entry (delegate spy not called); deleteScheduleEntry and other by-id mutations deny for masked entries and still work for permitted ones.",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F016",
+      "F017"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "DB-backed integration: searchPickerWorkItems with an empty search term for a policy-restricted user returns only readable tickets, project tasks and interactions, and total count equals the readable count; ad hoc branch returns only entries the schedule read decision allows; unrestricted user sees everything as before.",
+    "implemented": true,
+    "featureIds": [
+      "F005"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "DB-backed integration: fetchWorkItemsForTimeSheet for a scoped user's own sheet and for an approver's view of another user's sheet omits tickets/tasks the reader cannot read together with their time entries in totals and submission (or returns only a non-identifying placeholder), and returns permitted ones unchanged.",
+    "implemented": true,
+    "featureIds": [
+      "F003"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "DB-backed integration: getSchedulingClientById and getSchedulingInteractionById return the row for an in-scope client/interaction (with redacted fields projected) and the not-found result for out-of-scope client-B ids when the caller's bundle restricts to client A; client-portal callers remain rejected.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Unit/integration: generateICSLink is not exported from a 'use server' module (static check on the file) and a busy-only user cannot obtain a signed URL; the trusted appointment-approval flow still produces a valid link and the public ICS route still verifies it.",
+    "implemented": true,
+    "featureIds": [
+      "F007"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "Integration (calendar sync, live copy): with the provider owner's edit share revoked or the group calendar archived, inbound recurring occurrence cancel, exception, override create/update/delete and unmapped occurrence delete leave the master recurrence and overrides unchanged; with edit access intact they apply as before.",
+    "implemented": true,
+    "featureIds": [
+      "F008",
+      "F018"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "Integration (calendar sync): an external attendee email or alga-assigned-user-ids naming a coworker the provider owner cannot assign does not add that assignee (authorized set preserved or change rejected); an assignable user is added as before.",
+    "implemented": true,
+    "featureIds": [
+      "F009",
+      "F018"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "Integration (calendar sync): resolveConflict merge by a former editor (edit access revoked, or archived calendar) is rejected and the entry unchanged; arbitrary mergeData fields, added assignees and target calendar are authorized through the mutation authorization for a current editor; a stale mapping cannot enter the conflict state for a non-editor. Also covers resolution='alga' and resolution='external': a provider owner whose edit access was revoked, or whose calendar is archived, is rejected for both (entry and mapping unchanged, no write in either direction), while a current editor can still resolve both ways.",
+    "implemented": true,
+    "featureIds": [
+      "F010",
+      "F016",
+      "F018"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "Repo check: git grep confirms the stale CalendarSyncService copies are reachable only from tests and were not modified; the live copy carries all inbound guards.",
+    "implemented": true,
+    "featureIds": [
+      "F020"
+    ]
+  }
+]

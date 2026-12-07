@@ -54,6 +54,11 @@ vi.mock('@alga-psa/db', () => ({
 vi.mock('@shared/services/productPrincipal', () => ({ loadProductPrincipal: async () => ({ rawProductCode: 'psa', surfaceKind: null }) }));
 vi.mock('../src/lib/timeEntryAuthorizationSql', () => ({
   resolveTimeEntryReadScope: async () => ({ narrowed: false, apply: () => undefined }),
+  resolveTimeSheetEntryAuthorizationScope: async () => ({
+    narrowed: false,
+    apply: () => undefined,
+    canReadWorkItem: () => true,
+  }),
 }));
 vi.mock('../src/actions/timeEntryDelegationAuth', () => ({
   assertCanActOnBehalf: (...args: any[]) => assertCanActOnBehalfMock(...args),

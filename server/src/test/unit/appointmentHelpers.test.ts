@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi, Mock } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   formatDate,
   formatTime,
-  generateICSLink,
   getRequestNewAppointmentLink,
   getScheduleApprovers,
   getTenantSettings,
@@ -11,6 +12,7 @@ import {
   type TenantSettings,
   type ScheduleApprover
 } from '@alga-psa/scheduling/actions/appointmentHelpers';
+import { generateICSLink } from '@alga-psa/scheduling/lib/appointmentIcsLink';
 import * as sharedDb from '@alga-psa/db';
 import type { Knex } from 'knex';
 import {
@@ -321,6 +323,21 @@ describe('Appointment Helper Functions', () => {
       scheduled_end: '2025-11-15T15:00:00Z',
       title: 'Test Appointment'
     };
+
+    it('is not exported from a use server module (F007 / T015)', () => {
+      const helpersSrc = readFileSync(
+        resolve(__dirname, '../../../../packages/scheduling/src/actions/appointmentHelpers.ts'),
+        'utf8'
+      );
+      expect(helpersSrc).not.toMatch(/export\s+.*generateICSLink/);
+
+      const icsLinkSrc = readFileSync(
+        resolve(__dirname, '../../../../packages/scheduling/src/lib/appointmentIcsLink.ts'),
+        'utf8'
+      );
+      expect(icsLinkSrc).not.toMatch(/^\s*['"]use server['"]/m);
+      expect(icsLinkSrc).toMatch(/export\s+async\s+function\s+generateICSLink/);
+    });
 
     it('should generate ICS link with default localhost URL', async () => {
       const result = await generateICSLink(mockScheduleEntry);

@@ -76,8 +76,8 @@ export const fetchScheduleActivities = withAuth(async (
   filters: ActivityFilters = {}
 ): Promise<ScheduleActivity[]> => {
   try {
-    // This function already handles tenant isolation internally
-    return await fetchScheduleActivitiesInternal(user.user_id, tenant, filters) as ScheduleActivity[];
+    // Pass the authenticated viewer so calendar privacy and work-item read scope apply.
+    return await fetchScheduleActivitiesInternal(user.user_id, tenant, filters, user) as ScheduleActivity[];
   } catch (error) {
     console.error("Error fetching schedule activities:", error);
     throw error;
@@ -96,8 +96,8 @@ export const fetchProjectActivities = withAuth(async (
   filters: ActivityFilters = {}
 ): Promise<ProjectTaskActivity[]> => {
   try {
-    // This function already handles tenant isolation internally
-    return await fetchProjectActivitiesInternal(user.user_id, tenant, filters) as ProjectTaskActivity[];
+    // Pass the authenticated viewer so project:read and project read scope apply.
+    return await fetchProjectActivitiesInternal(user.user_id, tenant, filters, user) as ProjectTaskActivity[];
   } catch (error) {
     console.error("Error fetching project activities:", error);
     throw error;
@@ -116,8 +116,8 @@ export const fetchTicketActivities = withAuth(async (
   filters: ActivityFilters = {}
 ): Promise<TicketActivity[]> => {
   try {
-    // This function already handles tenant isolation internally
-    return await fetchTicketActivitiesInternal(user.user_id, tenant, filters) as TicketActivity[];
+    // Pass the authenticated viewer so ticket:read and ticket read scope apply.
+    return await fetchTicketActivitiesInternal(user.user_id, tenant, filters, user) as TicketActivity[];
   } catch (error) {
     console.error("Error fetching ticket activities:", error);
     throw error;
@@ -136,8 +136,8 @@ export const fetchTimeEntryActivities = withAuth(async (
   filters: ActivityFilters = {}
 ): Promise<TimeEntryActivity[]> => {
   try {
-    // This function already handles tenant isolation internally
-    return await fetchTimeEntryActivitiesInternal(user.user_id, tenant, filters) as TimeEntryActivity[];
+    // Pass the authenticated viewer so time_entry:read and time-entry read scope apply.
+    return await fetchTimeEntryActivitiesInternal(user.user_id, tenant, filters, user) as TimeEntryActivity[];
   } catch (error) {
     console.error("Error fetching time entry activities:", error);
     throw error;
@@ -229,16 +229,16 @@ export const fetchActivityById = withAuth(async (
 
     switch (type) {
       case ActivityType.SCHEDULE:
-        activities = await fetchScheduleActivitiesInternal(user.user_id, tenant, {});
+        activities = await fetchScheduleActivitiesInternal(user.user_id, tenant, {}, user);
         break;
       case ActivityType.PROJECT_TASK:
-        activities = await fetchProjectActivitiesInternal(user.user_id, tenant, {});
+        activities = await fetchProjectActivitiesInternal(user.user_id, tenant, {}, user);
         break;
       case ActivityType.TICKET:
-        activities = await fetchTicketActivitiesInternal(user.user_id, tenant, {});
+        activities = await fetchTicketActivitiesInternal(user.user_id, tenant, {}, user);
         break;
       case ActivityType.TIME_ENTRY:
-        activities = await fetchTimeEntryActivitiesInternal(user.user_id, tenant, {});
+        activities = await fetchTimeEntryActivitiesInternal(user.user_id, tenant, {}, user);
         break;
       case ActivityType.WORKFLOW_TASK:
         activities = await fetchWorkflowTaskActivitiesInternal(user.user_id, tenant, {});
@@ -315,10 +315,10 @@ export const fetchDashboardActivities = withAuth(async (
       timeEntryActivities,
       workflowTaskActivities
     ] = await Promise.all([
-      fetchScheduleActivitiesInternal(user.user_id, tenant, filters),
-      fetchProjectActivitiesInternal(user.user_id, tenant, filters),
-      fetchTicketActivitiesInternal(user.user_id, tenant, filters),
-      fetchTimeEntryActivitiesInternal(user.user_id, tenant, filters),
+      fetchScheduleActivitiesInternal(user.user_id, tenant, filters, user),
+      fetchProjectActivitiesInternal(user.user_id, tenant, filters, user),
+      fetchTicketActivitiesInternal(user.user_id, tenant, filters, user),
+      fetchTimeEntryActivitiesInternal(user.user_id, tenant, filters, user),
       fetchWorkflowTaskActivitiesInternal(user.user_id, tenant, filters)
     ]);
 

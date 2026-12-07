@@ -1,0 +1,641 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { TestContext } from '../../../../test-utils/testContext';
+import { createClient, createUser } from '../../../../test-utils/testDataFactory';
+import { setUserClientPortfolio } from '@alga-psa/authorization/portfolios/service';
+import {
+  createAuthorizationBundle,
+  createBundleAssignment,
+  publishBundleRevision,
+  upsertBundleRule,
+} from '@alga-psa/authorization/bundles/service';
+import {
+  createScheduleEntryReadScope,
+  isScheduleEntryReadable,
+  unreadableScheduleEntryIds,
+} from '@alga-psa/authorization/scheduleEntryReadAuthorization';
+import { canReadScheduleEntry } from '@alga-psa/scheduling/lib/scheduleEntryReadMask';
+
+/**
+ * DB-backed integration tests covering T001, T002, T003, T010, and T011:
+ *  - T001: Ticket templates (own_or_assigned, assigned, managed, selected_boards) mask denied ticket
+ *    schedule entries to Busy blocks and preserve permitted ones.
+ *  - T002: Client templates (same_client, client_portfolio, selected_clients) mask out-of-scope
+ *    tickets; unrestricted users and tenants without published assignments pay no extra authz queries.
+ *  - T003: Closed bundles not naming schedule_entry and direct schedule_entry 'assigned' rules apply
+ *    consistently to ad_hoc, non_billable_category, and no-work-item entries on BOTH list and row paths.
+ *  - T010: Native updateScheduleEntry by sole assignee/editor denies masked entries (including virtual
+ *    recurrence occurrence IDs) without leaking data; permitted updates return projections matching
+ *    getScheduleEntryById.
+ *  - T011: Delegated updateScheduleEntry denies BEFORE the delegate runs; deleteScheduleEntry and
+ *    scheduleTeamsMeeting (existing-entry mode) deny for masked entries and succeed for permitted ones.
+ */
+
+const harness = vi.hoisted(() => ({
+  user: null as any,
+  db: null as any,
+  delegatedUpdateSpy: vi.fn(),
+  useDelegatedUpdate: false,
+  graphCreateMeetingSpy: vi.fn(),
+}));
+
+vi.mock('@alga-psa/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/auth')>();
+  return {
+    ...actual,
+    withAuth: (action: any) => async (...args: unknown[]) =>
+      action(harness.user, { tenant: harness.user.tenant }, ...args),
+    hasPermission: vi.fn(async () => true),
+  };
+});
+
+vi.mock('@alga-psa/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/db')>();
+  return {
+    ...actual,
+    createTenantKnex: async () => ({ knex: harness.db, tenant: harness.user.tenant }),
+  };
+});
+
+vi.mock('../../../../../packages/scheduling/src/lib/sharedWorkScheduling', async (importOriginal) => {
+  const actual = await importOriginal<any>();
+  return {
+    ...actual,
+    scheduleSeam: {
+      ...actual.scheduleSeam,
+      delegate: async (tenant: string, run: any) => {
+        if (!harness.useDelegatedUpdate) {
+          return actual.scheduleSeam.delegate(tenant, run);
+        }
+        return run({
+          updateSchedule: async (...args: unknown[]) => {
+            harness.delegatedUpdateSpy(...args);
+            return { handled: true, entry: { entry_id: args[2], title: 'Delegated Updated' } };
+          },
+          deleteSchedule: async (...args: unknown[]) => {
+            harness.delegatedUpdateSpy(...args);
+            return { handled: true };
+          },
+        });
+      },
+    },
+  };
+});
+
+vi.mock('@alga-psa/integrations/services/microsoft/graphCalendarMeetingService', () => ({
+  createTeamsMeeting: (...args: unknown[]) => harness.graphCreateMeetingSpy(...args),
+  cancelTeamsMeeting: vi.fn(async () => undefined),
+  GraphMeetingError: class GraphMeetingError extends Error {},
+}));
+
+vi.mock('@alga-psa/event-bus/publishers', () => ({
+  publishEvent: vi.fn(async () => undefined),
+  publishWorkflowEvent: vi.fn(async () => undefined),
+  publishNonCatalogWorkflowEvent: vi.fn(async () => undefined),
+  publishStoredWorkflowEvent: vi.fn(async () => undefined),
+  publishBuiltWorkflowPayload: vi.fn(async () => undefined),
+  publishNonCatalogEventByName: vi.fn(async () => undefined),
+  publishUnregisteredEventType: vi.fn(async () => undefined),
+}));
+
+const helpers = TestContext.createHelpers();
+const HOOK_TIMEOUT = 120_000;
+
+describe('schedule read & mutation record-scope authorization (T001, T002, T003, T010, T011)', () => {
+  let ctx: TestContext;
+  let clientA: string;
+  let clientB: string;
+  let boardA: string;
+  let boardB: string;
+  let colleague: string;
+  let managedUser: string;
+  let otherUser: string;
+
+  const day = new Date('2032-05-10T10:00:00.000Z');
+  const range = {
+    start: new Date('2032-05-10T00:00:00.000Z'),
+    end: new Date('2032-05-12T00:00:00.000Z'),
+  };
+
+  beforeAll(async () => {
+    ctx = await helpers.beforeAll({
+      cleanupTables: [
+        'schedule_entry_assignees',
+        'schedule_entries',
+        'tickets',
+        'boards',
+        'user_client_portfolios',
+        'authorization_bundle_assignments',
+        'authorization_bundles',
+      ],
+    });
+  }, HOOK_TIMEOUT);
+
+  afterAll(async () => {
+    await helpers.afterAll();
+  }, HOOK_TIMEOUT);
+
+  beforeEach(async () => {
+    ctx = await helpers.beforeEach();
+    clientA = await createClient(ctx.db, ctx.tenantId, 'Scope Client A');
+    clientB = await createClient(ctx.db, ctx.tenantId, 'Scope Client B');
+
+    boardA = randomUUID();
+    boardB = randomUUID();
+    await ctx.db('boards').insert([
+      { tenant: ctx.tenantId, board_id: boardA, board_name: 'Board A' },
+      { tenant: ctx.tenantId, board_id: boardB, board_name: 'Board B' },
+    ]);
+
+    colleague = await createUser(ctx.db, ctx.tenantId);
+    managedUser = await createUser(ctx.db, ctx.tenantId);
+    otherUser = await createUser(ctx.db, ctx.tenantId);
+    await ctx.db('users')
+      .where({ tenant: ctx.tenantId, user_id: managedUser })
+      .update({ reports_to: ctx.userId });
+
+    harness.db = ctx.db;
+    harness.user = {
+      ...ctx.user,
+      tenant: ctx.tenantId,
+      user_type: 'internal',
+      client_id: clientA,
+      roles: [],
+    };
+    harness.useDelegatedUpdate = false;
+    harness.delegatedUpdateSpy.mockReset();
+    harness.graphCreateMeetingSpy.mockReset();
+    const { hasPermission } = await import('@alga-psa/auth');
+    vi.mocked(hasPermission).mockResolvedValue(true);
+  }, HOOK_TIMEOUT);
+
+  afterEach(async () => {
+    await helpers.afterEach();
+  }, HOOK_TIMEOUT);
+
+  async function seedTicket(opts: {
+    title: string;
+    clientId?: string;
+    boardId?: string;
+    assignedTo?: string | null;
+    enteredBy?: string | null;
+  }): Promise<string> {
+    const ticketId = randomUUID();
+    await ctx.db('tickets').insert({
+      tenant: ctx.tenantId,
+      ticket_id: ticketId,
+      ticket_number: `T-${ticketId.slice(0, 8)}`,
+      title: opts.title,
+      client_id: opts.clientId ?? clientA,
+      board_id: opts.boardId ?? boardA,
+      assigned_to: opts.assignedTo ?? null,
+      entered_by: opts.enteredBy ?? null,
+    });
+    return ticketId;
+  }
+
+  async function seedEntry(opts: {
+    title: string;
+    notes?: string;
+    workItemType?: string | null;
+    workItemId?: string | null;
+    assignees?: string[];
+    start?: Date;
+    end?: Date;
+    isRecurring?: boolean;
+    recurrencePattern?: Record<string, unknown> | null;
+    calendarId?: string | null;
+  }): Promise<string> {
+    const start = opts.start ?? day;
+    const end = opts.end ?? new Date(start.getTime() + 3_600_000);
+    const [row] = await ctx.db('schedule_entries')
+      .insert({
+        tenant: ctx.tenantId,
+        title: opts.title,
+        notes: opts.notes ?? `Secret notes for ${opts.title}`,
+        status: 'scheduled',
+        work_item_type: opts.workItemType === undefined ? 'ad_hoc' : opts.workItemType,
+        work_item_id: opts.workItemId ?? null,
+        scheduled_start: start,
+        scheduled_end: end,
+        is_recurring: opts.isRecurring ?? false,
+        recurrence_pattern: opts.recurrencePattern ? JSON.stringify(opts.recurrencePattern) : null,
+        calendar_id: opts.calendarId ?? null,
+      })
+      .returning('entry_id');
+    const entryId = String(row.entry_id);
+    for (const userId of opts.assignees ?? [colleague]) {
+      await ctx.db('schedule_entry_assignees').insert({
+        tenant: ctx.tenantId,
+        entry_id: entryId,
+        user_id: userId,
+      });
+    }
+    return entryId;
+  }
+
+  async function assignBundle(opts: {
+    baseline?: 'open' | 'closed';
+    rules: Array<{
+      resourceType: string;
+      action: string;
+      templateKey: string;
+      config?: Record<string, unknown>;
+    }>;
+  }): Promise<void> {
+    const created = await createAuthorizationBundle(ctx.db, {
+      tenant: ctx.tenantId,
+      name: `Bundle-${randomUUID()}`,
+      actorUserId: ctx.userId,
+    });
+    for (const rule of opts.rules) {
+      await upsertBundleRule(ctx.db, {
+        tenant: ctx.tenantId,
+        bundleId: created.bundleId,
+        revisionId: created.revisionId,
+        resourceType: rule.resourceType,
+        action: rule.action,
+        templateKey: rule.templateKey,
+        config: rule.config ?? {},
+        actorUserId: ctx.userId,
+      });
+    }
+    await publishBundleRevision(ctx.db as any, {
+      tenant: ctx.tenantId,
+      bundleId: created.bundleId,
+      revisionId: created.revisionId,
+      baseline: opts.baseline ?? 'open',
+      actorUserId: ctx.userId,
+    });
+    await createBundleAssignment(ctx.db, {
+      tenant: ctx.tenantId,
+      bundleId: created.bundleId,
+      targetType: 'user',
+      targetId: ctx.userId,
+      actorUserId: ctx.userId,
+    });
+  }
+
+  function expectBusyBlock(entry: any, expectedWorkItemId?: string) {
+    expect(entry).toBeDefined();
+    expect(entry.access).toBe('busy');
+    expect(entry.title).toBe('Busy');
+    expect(entry.notes).toBe('');
+    expect(entry.work_item_id).toBeNull();
+    expect(entry.can_edit).toBe(false);
+    if (expectedWorkItemId) {
+      expect(JSON.stringify(entry)).not.toContain(expectedWorkItemId);
+    }
+  }
+
+  describe('T001: non-client ticket templates enforce Busy masking on schedule reads', () => {
+    it.each([
+      {
+        templateKey: 'own_or_assigned',
+        setupPermitted: () => ({ title: 'My Ticket', enteredBy: ctx.userId, assignedTo: colleague }),
+        setupDenied: () => ({ title: 'Others Ticket', enteredBy: otherUser, assignedTo: colleague }),
+        config: () => ({}),
+      },
+      {
+        templateKey: 'assigned',
+        setupPermitted: () => ({ title: 'Assigned To Me', enteredBy: otherUser, assignedTo: ctx.userId }),
+        setupDenied: () => ({ title: 'Not Assigned To Me', enteredBy: ctx.userId, assignedTo: colleague }),
+        config: () => ({}),
+      },
+      {
+        templateKey: 'managed',
+        setupPermitted: () => ({ title: 'Managed Report Ticket', assignedTo: managedUser }),
+        setupDenied: () => ({ title: 'Unmanaged Ticket', assignedTo: otherUser }),
+        config: () => ({}),
+      },
+      {
+        templateKey: 'selected_boards',
+        setupPermitted: () => ({ title: 'Board A Ticket', boardId: boardA, assignedTo: colleague }),
+        setupDenied: () => ({ title: 'Board B Ticket', boardId: boardB, assignedTo: colleague }),
+        config: () => ({ selectedBoardIds: [boardA] }),
+      },
+    ])('masks denied ticket entries under ticket:read $templateKey', async ({ templateKey, setupPermitted, setupDenied, config }) => {
+      const permittedTicket = await seedTicket(setupPermitted());
+      const deniedTicket = await seedTicket(setupDenied());
+      const permittedEntryId = await seedEntry({
+        title: 'Permitted Schedule Entry',
+        workItemType: 'ticket',
+        workItemId: permittedTicket,
+      });
+      const deniedEntryId = await seedEntry({
+        title: 'Denied Schedule Entry',
+        workItemType: 'ticket',
+        workItemId: deniedTicket,
+      });
+
+      await assignBundle({
+        rules: [{ resourceType: 'ticket', action: 'read', templateKey, config: config() }],
+      });
+
+      const { getScheduleEntries } = await import('@alga-psa/scheduling/actions/scheduleActions');
+      const result: any = await getScheduleEntries(range.start, range.end);
+      expect(result.success).toBe(true);
+      const byId = new Map<string, any>((result.entries as any[]).map((e) => [e.entry_id, e]));
+
+      const permitted = byId.get(permittedEntryId);
+      expect(permitted.title).toBe('Permitted Schedule Entry');
+      expect(permitted.work_item_id).toBe(permittedTicket);
+      expect(permitted.access).toBe('full');
+
+      const denied = byId.get(deniedEntryId);
+      expectBusyBlock(denied, deniedTicket);
+    });
+  });
+
+  describe('T002: client templates and unrestricted zero-query fast path', () => {
+    it.each(['same_client', 'client_portfolio', 'selected_clients'] as const)(
+      'masks out-of-scope client tickets under %s and keeps in-scope tickets full',
+      async (templateKey) => {
+        if (templateKey === 'client_portfolio') {
+          await setUserClientPortfolio(ctx.db, {
+            tenant: ctx.tenantId,
+            userId: ctx.userId,
+            clientIds: [clientA],
+          });
+        }
+        const ticketA = await seedTicket({ title: 'Client A Ticket', clientId: clientA });
+        const ticketB = await seedTicket({ title: 'Client B Ticket', clientId: clientB });
+        const entryA = await seedEntry({ title: 'Entry A', workItemType: 'ticket', workItemId: ticketA });
+        const entryB = await seedEntry({ title: 'Entry B', workItemType: 'ticket', workItemId: ticketB });
+
+        await assignBundle({
+          rules: [{
+            resourceType: 'ticket',
+            action: 'read',
+            templateKey,
+            config: templateKey === 'selected_clients' ? { selectedClientIds: [clientA] } : {},
+          }],
+        });
+
+        const { getScheduleEntries } = await import('@alga-psa/scheduling/actions/scheduleActions');
+        const result: any = await getScheduleEntries(range.start, range.end);
+        expect(result.success).toBe(true);
+        const byId = new Map<string, any>((result.entries as any[]).map((e) => [e.entry_id, e]));
+
+        expect(byId.get(entryA).title).toBe('Entry A');
+        expect(byId.get(entryA).work_item_id).toBe(ticketA);
+        expectBusyBlock(byId.get(entryB), ticketB);
+      }
+    );
+
+    it('unrestricted tenant/user sees all entries unchanged and incurs zero extra authz queries on read scope evaluation', async () => {
+      const ticketB = await seedTicket({ title: 'Unrestricted Ticket B', clientId: clientB });
+      const entryB = await seedEntry({ title: 'Unrestricted Entry B', workItemType: 'ticket', workItemId: ticketB });
+
+      const scope = await createScheduleEntryReadScope(ctx.db, ctx.tenantId, harness.user);
+      expect(scope.restricted).toBe(false);
+
+      // Once scope.restricted === false, unreadableScheduleEntryIds and isScheduleEntryReadable perform zero DB queries.
+      let queryCount = 0;
+      const onQuery = () => { queryCount += 1; };
+      ctx.db.on('query', onQuery);
+      try {
+        const unreadable = await unreadableScheduleEntryIds(ctx.db, scope, [entryB]);
+        expect(unreadable.size).toBe(0);
+        const readable = await isScheduleEntryReadable(ctx.db, scope, entryB);
+        expect(readable).toBe(true);
+      } finally {
+        ctx.db.off('query', onQuery);
+      }
+      expect(queryCount).toBe(0);
+
+      const { getScheduleEntries } = await import('@alga-psa/scheduling/actions/scheduleActions');
+      const result: any = await getScheduleEntries(range.start, range.end);
+      expect(result.success).toBe(true);
+      const found = (result.entries as any[]).find((e) => e.entry_id === entryB);
+      expect(found.title).toBe('Unrestricted Entry B');
+      expect(found.work_item_id).toBe(ticketB);
+    });
+  });
+
+  describe('T003: closed bundles and direct schedule_entry rules govern clientless entries on BOTH list and row paths', () => {
+    it('closed bundle not naming schedule_entry denies ad_hoc and no-work-item entries on list AND row paths', async () => {
+      const adHocId = await seedEntry({ title: 'Secret AdHoc', workItemType: 'ad_hoc', workItemId: null, assignees: [ctx.userId] });
+      const adHocWithRefId = await seedEntry({ title: 'Secret AdHoc Ref', workItemType: 'ad_hoc', workItemId: randomUUID(), assignees: [ctx.userId] });
+      const noWorkItemId = await seedEntry({ title: 'Secret NoWorkItem', workItemType: 'ticket', workItemId: null, assignees: [ctx.userId] });
+
+      // Closed bundle that only names document:read (does NOT name schedule_entry).
+      await assignBundle({
+        baseline: 'closed',
+        rules: [{ resourceType: 'document', action: 'read', templateKey: 'selected_clients', config: { selectedClientIds: [clientA] } }],
+      });
+
+      const { getScheduleEntries, getScheduleEntryById } = await import('@alga-psa/scheduling/actions/scheduleActions');
+      const listRes: any = await getScheduleEntries(range.start, range.end);
+      expect(listRes.success).toBe(true);
+      const byId = new Map<string, any>((listRes.entries as any[]).map((e) => [e.entry_id, e]));
+
+      const scope = await createScheduleEntryReadScope(ctx.db, ctx.tenantId, harness.user);
+      expect(scope.restricted).toBe(true);
+      const unreadable = await unreadableScheduleEntryIds(ctx.db, scope, [adHocId, adHocWithRefId, noWorkItemId]);
+
+      const items = [
+        { entry_id: adHocId, work_item_type: 'ad_hoc', work_item_id: null },
+        { entry_id: adHocWithRefId, work_item_type: 'ad_hoc', work_item_id: 'ref' },
+        { entry_id: noWorkItemId, work_item_type: 'ticket', work_item_id: null },
+      ];
+      for (const item of items) {
+        expectBusyBlock(byId.get(item.entry_id));
+        expect(unreadable.has(item.entry_id)).toBe(true);
+        expect(await isScheduleEntryReadable(ctx.db, scope, item)).toBe(false);
+        expect(await canReadScheduleEntry(ctx.db, ctx.tenantId, harness.user, item.entry_id)).toBe(false);
+        const single: any = await getScheduleEntryById(item.entry_id);
+        expectBusyBlock(single);
+      }
+    });
+
+    it('direct schedule_entry:read assigned rule masks others and keeps own across ad_hoc and no-work-item entries on list AND row paths', async () => {
+      const ownAdHoc = await seedEntry({ title: 'Own AdHoc', workItemType: 'ad_hoc', assignees: [ctx.userId] });
+      const otherAdHoc = await seedEntry({ title: 'Other AdHoc', workItemType: 'ad_hoc', assignees: [colleague] });
+      const ownAdHocRef = await seedEntry({ title: 'Own AdHoc Ref', workItemType: 'ad_hoc', workItemId: randomUUID(), assignees: [ctx.userId] });
+      const otherAdHocRef = await seedEntry({ title: 'Other AdHoc Ref', workItemType: 'ad_hoc', workItemId: randomUUID(), assignees: [colleague] });
+      const ownNoItem = await seedEntry({ title: 'Own NoWorkItem', workItemType: 'ticket', workItemId: null, assignees: [ctx.userId] });
+      const otherNoItem = await seedEntry({ title: 'Other NoWorkItem', workItemType: 'ticket', workItemId: null, assignees: [colleague] });
+
+      await assignBundle({
+        baseline: 'open',
+        rules: [{ resourceType: 'schedule_entry', action: 'read', templateKey: 'assigned' }],
+      });
+
+      const { getScheduleEntries, getScheduleEntryById } = await import('@alga-psa/scheduling/actions/scheduleActions');
+      const listRes: any = await getScheduleEntries(range.start, range.end);
+      expect(listRes.success).toBe(true);
+      const byId = new Map<string, any>((listRes.entries as any[]).map((e) => [e.entry_id, e]));
+
+      const scope = await createScheduleEntryReadScope(ctx.db, ctx.tenantId, harness.user);
+      const allIds = [ownAdHoc, otherAdHoc, ownAdHocRef, otherAdHocRef, ownNoItem, otherNoItem];
+      const unreadable = await unreadableScheduleEntryIds(ctx.db, scope, allIds);
+
+      for (const [id, title, type, wid] of [
+        [ownAdHoc, 'Own AdHoc', 'ad_hoc', null],
+        [ownAdHocRef, 'Own AdHoc Ref', 'ad_hoc', 'ref'],
+        [ownNoItem, 'Own NoWorkItem', 'ticket', null],
+      ] as const) {
+        expect(byId.get(id).title).toBe(title);
+        expect(unreadable.has(id)).toBe(false);
+        expect(await isScheduleEntryReadable(ctx.db, scope, { entry_id: id, work_item_type: type, work_item_id: wid })).toBe(true);
+        expect(await canReadScheduleEntry(ctx.db, ctx.tenantId, harness.user, id)).toBe(true);
+        const single: any = await getScheduleEntryById(id);
+        expect(single.title).toBe(title);
+      }
+
+      for (const [id, type, wid] of [
+        [otherAdHoc, 'ad_hoc', null],
+        [otherAdHocRef, 'ad_hoc', 'ref'],
+        [otherNoItem, 'ticket', null],
+      ] as const) {
+        expectBusyBlock(byId.get(id));
+        expect(unreadable.has(id)).toBe(true);
+        expect(await isScheduleEntryReadable(ctx.db, scope, { entry_id: id, work_item_type: type, work_item_id: wid })).toBe(false);
+        expect(await canReadScheduleEntry(ctx.db, ctx.tenantId, harness.user, id)).toBe(false);
+        const single: any = await getScheduleEntryById(id);
+        expectBusyBlock(single);
+      }
+    });
+  });
+
+  describe('T010 & T011: schedule mutation authorization (native, virtual recurrence, delegated, delete, Teams)', () => {
+    it('T010: denies native updateScheduleEntry on masked entry & virtual recurrence occurrence; updates in-scope and projects response', async () => {
+      const deniedTicket = await seedTicket({ title: 'Secret Ticket B', clientId: clientB, boardId: boardB });
+      const permittedTicket = await seedTicket({ title: 'Allowed Ticket A', clientId: clientA, boardId: boardA });
+
+      // Caller is sole assignee and calendar editor, but ticket is out of scope.
+      const maskedEntryId = await seedEntry({
+        title: 'Masked Secret Title',
+        notes: 'Masked Secret Notes',
+        workItemType: 'ticket',
+        workItemId: deniedTicket,
+        assignees: [ctx.userId],
+      });
+      const permittedEntryId = await seedEntry({
+        title: 'Permitted Title',
+        notes: 'Permitted Notes',
+        workItemType: 'ticket',
+        workItemId: permittedTicket,
+        assignees: [ctx.userId],
+      });
+      const maskedSeriesId = await seedEntry({
+        title: 'Masked Series Title',
+        notes: 'Masked Series Notes',
+        workItemType: 'ticket',
+        workItemId: deniedTicket,
+        assignees: [ctx.userId],
+        isRecurring: true,
+        recurrencePattern: { frequency: 'daily', interval: 1, count: 3, exceptions: [] },
+      });
+      const permittedSeriesId = await seedEntry({
+        title: 'Permitted Series Title',
+        notes: 'Permitted Series Notes',
+        workItemType: 'ticket',
+        workItemId: permittedTicket,
+        assignees: [ctx.userId],
+        isRecurring: true,
+        recurrencePattern: { frequency: 'daily', interval: 1, count: 3, exceptions: [] },
+      });
+
+      await assignBundle({
+        rules: [{ resourceType: 'ticket', action: 'read', templateKey: 'selected_clients', config: { selectedClientIds: [clientA] } }],
+      });
+
+      const { updateScheduleEntry, getScheduleEntryById } = await import('@alga-psa/scheduling/actions/scheduleActions');
+
+      // 1. Masked single entry update denied, DB unchanged, no leaked fields.
+      const deniedRes: any = await updateScheduleEntry(maskedEntryId, { title: 'Tampered Title' } as any);
+      expect(deniedRes.success).toBe(false);
+      expect(deniedRes.entry).toBeUndefined();
+      expect(JSON.stringify(deniedRes)).not.toContain('Masked Secret Title');
+      expect(JSON.stringify(deniedRes)).not.toContain('Masked Secret Notes');
+      expect(JSON.stringify(deniedRes)).not.toContain(deniedTicket);
+      const maskedRow = await ctx.db('schedule_entries').where({ tenant: ctx.tenantId, entry_id: maskedEntryId }).first();
+      expect(maskedRow.title).toBe('Masked Secret Title');
+
+      // 2. Masked virtual recurrence ID resolves to master and is denied (master & exceptions unchanged).
+      const virtualMaskedId = `${maskedSeriesId}_${day.getTime()}`;
+      const deniedVirtualRes: any = await updateScheduleEntry(virtualMaskedId, { title: 'Tampered Series' } as any, 'single');
+      expect(deniedVirtualRes.success).toBe(false);
+      expect(JSON.stringify(deniedVirtualRes)).not.toContain('Masked Series Title');
+      const maskedSeriesRow = await ctx.db('schedule_entries').where({ tenant: ctx.tenantId, entry_id: maskedSeriesId }).first();
+      expect(maskedSeriesRow.title).toBe('Masked Series Title');
+      const parsedMaskedPattern = typeof maskedSeriesRow.recurrence_pattern === 'string'
+        ? JSON.parse(maskedSeriesRow.recurrence_pattern)
+        : maskedSeriesRow.recurrence_pattern;
+      expect(parsedMaskedPattern.exceptions ?? []).toHaveLength(0);
+
+      // 3. In-scope single entry updates cleanly and response projection matches getScheduleEntryById.
+      const okRes: any = await updateScheduleEntry(permittedEntryId, { title: 'Updated Permitted Title' } as any);
+      expect(okRes.success).toBe(true);
+      const byIdRes: any = await getScheduleEntryById(permittedEntryId);
+      expect(okRes.entry.title).toBe('Updated Permitted Title');
+      expect(okRes.entry.access).toBe(byIdRes.access);
+      expect(okRes.entry.can_edit).toBe(byIdRes.can_edit);
+      expect(okRes.entry.work_item_id).toBe(byIdRes.work_item_id);
+      expect(okRes.entry.notes).toBe(byIdRes.notes);
+
+      // 4. In-scope virtual recurrence ID updates cleanly.
+      const virtualPermittedId = `${permittedSeriesId}_${day.getTime()}`;
+      const okVirtualRes: any = await updateScheduleEntry(virtualPermittedId, { title: 'Updated Occurrence' } as any, 'all');
+      expect(okVirtualRes.success).toBe(true);
+      expect(okVirtualRes.entry.title).toBe('Updated Occurrence');
+    });
+
+    it('T011: delegated updateScheduleEntry denies BEFORE delegate runs; deleteScheduleEntry and scheduleTeamsMeeting deny masked entries', async () => {
+      const deniedTicket = await seedTicket({ title: 'Delegated Denied Ticket', clientId: clientB });
+      const permittedTicket = await seedTicket({ title: 'Delegated Allowed Ticket', clientId: clientA });
+
+      const maskedEntryId = await seedEntry({
+        title: 'Masked Delegated Entry',
+        workItemType: 'ticket',
+        workItemId: deniedTicket,
+        assignees: [ctx.userId],
+      });
+      const permittedEntryId = await seedEntry({
+        title: 'Allowed Entry',
+        workItemType: 'ticket',
+        workItemId: permittedTicket,
+        assignees: [ctx.userId],
+      });
+
+      await assignBundle({
+        rules: [{ resourceType: 'ticket', action: 'read', templateKey: 'selected_clients', config: { selectedClientIds: [clientA] } }],
+      });
+
+      const { updateScheduleEntry, deleteScheduleEntry } = await import('@alga-psa/scheduling/actions/scheduleActions');
+      const { scheduleTeamsMeeting } = await import('@alga-psa/scheduling/actions/onlineMeetingSchedulingActions');
+
+      // 1. Delegated updateScheduleEntry denies BEFORE scheduleSeam delegate is invoked.
+      harness.useDelegatedUpdate = true;
+      const delegatedDenied: any = await updateScheduleEntry(maskedEntryId, { title: 'Should Not Delegate' } as any);
+      expect(delegatedDenied.success).toBe(false);
+      expect(harness.delegatedUpdateSpy).not.toHaveBeenCalled();
+
+      // 2. deleteScheduleEntry denies masked entry BEFORE delegate / DB delete.
+      const deleteDenied: any = await deleteScheduleEntry(maskedEntryId);
+      expect(deleteDenied.success).toBe(false);
+      expect(harness.delegatedUpdateSpy).not.toHaveBeenCalled();
+      const stillExists = await ctx.db('schedule_entries').where({ tenant: ctx.tenantId, entry_id: maskedEntryId }).first();
+      expect(stillExists).toBeDefined();
+
+      // 3. scheduleTeamsMeeting in existing-entry mode denies masked entry BEFORE Graph call.
+      harness.useDelegatedUpdate = false;
+      const teamsDenied: any = await scheduleTeamsMeeting({
+        existingEntryId: maskedEntryId,
+        title: 'Should Not Call Graph',
+        startTime: day.toISOString(),
+        endTime: new Date(day.getTime() + 3_600_000).toISOString(),
+      } as any);
+      expect(teamsDenied.success).toBe(false);
+      expect(harness.graphCreateMeetingSpy).not.toHaveBeenCalled();
+
+      // 4. Permitted deleteScheduleEntry still succeeds.
+      const deleteOk: any = await deleteScheduleEntry(permittedEntryId);
+      expect(deleteOk.success).toBe(true);
+      const deletedRow = await ctx.db('schedule_entries').where({ tenant: ctx.tenantId, entry_id: permittedEntryId }).first();
+      expect(deletedRow).toBeUndefined();
+    });
+  });
+});
