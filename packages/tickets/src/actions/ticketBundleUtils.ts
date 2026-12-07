@@ -1857,13 +1857,37 @@ export async function propagateBundleMasterStatus(
   }
 
   if (options.propagateToChildren === undefined) {
+    let affectedChildren = affected.map(toPreviewChild);
+    let unaffectedChildren = plan.unaffectedChildren;
+    if (ctx.projectPreviewChildren) {
+      const projected = await ctx.projectPreviewChildren({
+        affectedChildren,
+        unaffectedChildren,
+      });
+      affectedChildren = projected.affectedChildren;
+      unaffectedChildren = projected.unaffectedChildren;
+    } else if (ctx.filterReadableChildIds) {
+      const allIds = [
+        ...affectedChildren.map((child) => child.ticket_id),
+        ...unaffectedChildren.map((child) => child.ticket_id),
+      ];
+      if (allIds.length > 0) {
+        const readableIds = await ctx.filterReadableChildIds(allIds);
+        affectedChildren = affectedChildren.filter((child) => readableIds.has(child.ticket_id));
+        unaffectedChildren = unaffectedChildren.filter((child) => readableIds.has(child.ticket_id));
+      }
+    } else if (!ctx.isSystemActor && ctx.authorizeChildren) {
+      // Fail-safe: never emit potentially unreadable unaffected children when
+      // an update-authorization guard is active without a read filter.
+      unaffectedChildren = [];
+    }
     const preview: BundleStatusPropagationPreview = {
       mode: plan.mode,
       masterTicketId: masterId,
       newStatusId: nextStatusId as string,
       crossesBoundary,
-      affectedChildren: affected.map(toPreviewChild),
-      unaffectedChildren: plan.unaffectedChildren,
+      affectedChildren,
+      unaffectedChildren,
     };
     throw new BundlePropagationConfirmationRequiredError(preview);
   }

@@ -129,3 +129,9 @@ view, OQ3 master ticket number on child list rows).
 - **OQ2**: Implemented `master: null`, `master_ticket_id: null`, `settings: null` (with child `master_ticket_id` cleared) when seed child is readable and master is hidden in REST `GET /api/v1/tickets/{id}/bundle` (`F004`, `F007`, `T009`).
 - **OQ3**: Ticket list-row `bundle_master_ticket_number` remains out of scope per PRD.
 
+### Review Round 2 Hardening
+- Filtered and projected both `affectedChildren` and `unaffectedChildren` before throwing `BundlePropagationConfirmationRequiredError` on the REST path (`TicketService.ts` via `filterAllowedTickets` + `createRestTicketRecordDecider` + `createRecordProjectionPolicy`), the MSP path (`optimizedTicketActions.ts` via `filterAllowedTickets` + `projectReadableRecord`), and inside `propagateBundleMasterStatus` (`ticketBundleUtils.ts`, supporting `projectPreviewChildren` / `filterReadableChildIds` and failing safe to `unaffectedChildren = []` whenever `authorizeChildren` is present on a non-system actor without a read filter).
+- Closed the direct-caller defense-in-depth gap in `TicketService.update` by defaulting `authorizeBundleChildren` via `resolveBundlePropagationAuthorizer` whenever `options.authorizeBundleChildren` is omitted and `context` carries a principal.
+- Added regression coverage in `T004` (`ticketBundleRestAuthz.integration.test.ts`: 409 confirmation hides out-of-scope already-closed child + redacts `title`, and direct `TicketService.update` without `options.authorizeBundleChildren` enforces propagation authorization) and `T003` (`ticketBundleActionsAuthz.integration.test.ts`: MSP confirmation error hides out-of-scope already-closed child + redacts `title`).
+
+

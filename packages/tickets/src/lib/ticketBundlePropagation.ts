@@ -62,6 +62,21 @@ export interface BundleStatusPropagationContext {
    * any write occurs. Bypassed when `isSystemActor === true`.
    */
   authorizeChildren?: (writeSet: ReadonlyArray<{ ticket_id: string }>) => Promise<void>;
+  /**
+   * Optional read-scope filter for child rows surfaced in `BundlePropagationConfirmationRequiredError`.
+   */
+  filterReadableChildIds?: (childIds: readonly string[]) => Promise<ReadonlySet<string>>;
+  /**
+   * Optional read-filter + field-redaction projector for child rows surfaced in
+   * `BundlePropagationConfirmationRequiredError`. Takes precedence over `filterReadableChildIds`.
+   */
+  projectPreviewChildren?: (preview: {
+    affectedChildren: BundlePropagationChild[];
+    unaffectedChildren: BundlePropagationUnaffectedChild[];
+  }) => Promise<{
+    affectedChildren: BundlePropagationChild[];
+    unaffectedChildren: BundlePropagationUnaffectedChild[];
+  }>;
 }
 
 export interface PropagateBundleMasterStatusOptions {

@@ -543,6 +543,64 @@ describe('MSP ticket bundle actions & propagation record-level authorization (T0
     );
     expect((await db('tickets').where({ tenant, ticket_id: sysMaster.ticket_id }).first()).is_closed).toBe(true);
     expect((await db('tickets').where({ tenant, ticket_id: sysChildB.ticket_id }).first()).is_closed).toBe(true);
+
+    // 6) MSP confirmation error (propagateToChildren omitted) omits hidden already-closed children
+    //    and applies projectReadableRecord field redactions on affectedChildren.
+    const confirmMaster = await createTicket({ clientId: ids.clientA, statusId: ids.statusOpen, title: 'MSP Confirm Master' });
+    const confirmOpenChildA = await createTicket({
+      clientId: ids.clientA,
+      statusId: ids.statusOpen,
+      masterTicketId: confirmMaster.ticket_id,
+      title: 'Visible MSP Open Child',
+    });
+    const confirmHiddenClosedChildB = await createTicket({
+      clientId: ids.clientB,
+      statusId: ids.statusClosed,
+      isClosed: true,
+      masterTicketId: confirmMaster.ticket_id,
+      title: 'Hidden MSP Closed Child',
+    });
+    await db('ticket_bundle_settings').insert({
+      tenant,
+      master_ticket_id: confirmMaster.ticket_id,
+      mode: 'sync_updates',
+      reopen_on_child_reply: false,
+    });
+
+    const titleRedactingUserId = await createUser(db, tenant, {
+      user_type: 'internal',
+      first_name: 'TitleRedacted',
+      last_name: 'Tech',
+    });
+    await assignSelectedClientBundle(titleRedactingUserId, [ids.clientA], {
+      redactedFields: ['tickets.title'],
+    });
+    const titleRedactingUser = {
+      user_id: titleRedactingUserId,
+      user_type: 'internal' as const,
+      first_name: 'TitleRedacted',
+      last_name: 'Tech',
+      username: 'title-redacted-tech',
+      tenant,
+      roles: [],
+    };
+
+    const confirmErr = await withTransaction(db, (trx) =>
+      updateTicketInTransaction(
+        trx,
+        titleRedactingUser as any,
+        tenant,
+        confirmMaster.ticket_id,
+        { status_id: ids.statusClosed },
+      ),
+    ).catch((e) => e);
+    expect(confirmErr?.name).toBe('BundlePropagationConfirmationRequiredError');
+    expect(confirmErr?.details?.affectedChildren).toHaveLength(1);
+    expect(confirmErr?.details?.affectedChildren[0].ticket_id).toBe(confirmOpenChildA.ticket_id);
+    expect(confirmErr?.details?.affectedChildren[0]).not.toHaveProperty('title');
+    expect(confirmErr?.details?.unaffectedChildren).toEqual([]);
+    expect(JSON.stringify(confirmErr?.details)).not.toContain(confirmHiddenClosedChildB.ticket_id);
+    expect(JSON.stringify(confirmErr?.details)).not.toContain('Hidden MSP Closed Child');
   });
 
   it('T006: bundle read/context/preview actions conceal hidden masters, scope child counts, and filter preview children', async () => {

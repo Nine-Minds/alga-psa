@@ -3216,6 +3216,54 @@ export async function updateTicketInTransaction(
         }
       : undefined;
 
+    const projectMspConfirmationPreviewChildren = async (preview: {
+      affectedChildren: BundleStatusPropagationPreview['affectedChildren'];
+      unaffectedChildren: BundleStatusPropagationPreview['unaffectedChildren'];
+    }) => {
+      if (isSystemActor || collaboration) {
+        return preview;
+      }
+      const allIds = Array.from(
+        new Set([
+          ...preview.affectedChildren.map((child) => child.ticket_id),
+          ...preview.unaffectedChildren.map((child) => child.ticket_id),
+        ]),
+      );
+      if (allIds.length === 0) {
+        return preview;
+      }
+      const readable = await filterAllowedTickets({
+        trx,
+        tenant,
+        ticketIds: allIds,
+        action: 'read',
+        decider: createTicketKernelRecordDecider(user),
+      });
+      const redactionsById = new Map<string, readonly string[]>(
+        readable.map(({ row, redactedFields }) => [row.ticket_id, redactedFields]),
+      );
+      const projectList = <T extends { ticket_id: string }>(items: T[]): T[] => {
+        const out: T[] = [];
+        for (const item of items) {
+          const redactedFields = redactionsById.get(item.ticket_id);
+          if (!redactedFields) continue;
+          const projected = projectReadableRecord(
+            'ticket',
+            item as unknown as Record<string, unknown>,
+            redactedFields,
+          );
+          if (projected !== null) {
+            out.push(projected as unknown as T);
+          }
+        }
+        return out;
+      };
+      return {
+        affectedChildren: projectList(preview.affectedChildren),
+        unaffectedChildren: projectList(preview.unaffectedChildren),
+      };
+    };
+
     // Preflight sync-mode bundle propagation BEFORE writing the master row:
     // locks affected children in deterministic ticket_id order, enforces
     // ticket:update on the complete planned write set (or refuses collaborator
@@ -3254,30 +3302,22 @@ export async function updateTicketInTransaction(
             );
           }
           if (options?.propagateToChildren === undefined) {
-            let unaffectedChildren = preflightPlan.unaffectedChildren;
-            if (!isSystemActor && !collaboration && unaffectedChildren.length > 0) {
-              const readable = await filterAllowedTickets({
-                trx,
-                tenant,
-                ticketIds: unaffectedChildren.map((child) => child.ticket_id),
-                action: 'read',
-                decider: createTicketKernelRecordDecider(user),
-              });
-              const readableIds = new Set(readable.map(({ row }) => row.ticket_id));
-              unaffectedChildren = unaffectedChildren.filter((child) => readableIds.has(child.ticket_id));
-            }
-            const propagationPreview: BundleStatusPropagationPreview = {
-              mode: preflightPlan.mode,
-              masterTicketId: id,
-              newStatusId: preflightPlan.nextStatusId as string,
-              crossesBoundary: preflightPlan.crossesBoundary,
+            const projected = await projectMspConfirmationPreviewChildren({
               affectedChildren: preflightPlan.writeSet.map((child) => ({
                 ticket_id: child.ticket_id,
                 ticket_number: child.ticket_number,
                 title: child.title,
                 is_closed: child.is_closed,
               })),
-              unaffectedChildren,
+              unaffectedChildren: preflightPlan.unaffectedChildren,
+            });
+            const propagationPreview: BundleStatusPropagationPreview = {
+              mode: preflightPlan.mode,
+              masterTicketId: id,
+              newStatusId: preflightPlan.nextStatusId as string,
+              crossesBoundary: preflightPlan.crossesBoundary,
+              affectedChildren: projected.affectedChildren,
+              unaffectedChildren: projected.unaffectedChildren,
             };
             throw new BundlePropagationConfirmationRequiredError(propagationPreview);
           }
@@ -3744,6 +3784,7 @@ export async function updateTicketInTransaction(
         previousMasterStatusId: currentTicket.status_id,
         collaborator: Boolean(collaboration),
         authorizeChildren: authorizeBundleChildren,
+        projectPreviewChildren: projectMspConfirmationPreviewChildren,
       },
       id,
       propagationData as Record<string, unknown>,

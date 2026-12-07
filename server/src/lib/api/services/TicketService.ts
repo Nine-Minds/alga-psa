@@ -80,7 +80,12 @@ import {
   isBoardFieldRuleError,
   prepareTicketFieldPatch,
 } from '@alga-psa/shared/lib/tickets/boardFieldRules';
-import { BundlePropagationConfirmationRequiredError } from '@alga-psa/tickets/lib/ticketBundlePropagation';
+import {
+  BUNDLE_PROPAGATION_AUTHORITY_MESSAGE,
+  BundlePropagationConfirmationRequiredError,
+  type BundlePropagationChild,
+  type BundlePropagationUnaffectedChild,
+} from '@alga-psa/tickets/lib/ticketBundlePropagation';
 import {
   BundleConcurrentModificationError,
   type ClosedMasterChoice,
@@ -2421,10 +2426,11 @@ export class TicketService extends BaseService<ITicket> {
       // ticket:update on the complete planned write set, and requires an
       // explicit propagation choice before a boundary-crossing status write.
       // Nothing is written and no publications queue when we bail here.
-      const authorizeBundleChildren = options.authorizeBundleChildren
-        ? (writeSet: ReadonlyArray<{ ticket_id: string }>) =>
-            options.authorizeBundleChildren!(writeSet, trx)
-        : undefined;
+      const authorizeBundleChildren = this.resolveBundlePropagationAuthorizer(context, options, trx);
+      const projectPreviewChildren = (preview: {
+        affectedChildren: BundlePropagationChild[];
+        unaffectedChildren: BundlePropagationUnaffectedChild[];
+      }) => this.projectBundleConfirmationPreviewChildren(trx, context, preview);
 
       if (typeof planBundlePropagation === 'function') {
         const preflightPlan = await planBundlePropagation(
@@ -2445,11 +2451,7 @@ export class TicketService extends BaseService<ITicket> {
               await authorizeBundleChildren(preflightPlan.writeSet);
             }
             if (propagateToChildren === undefined) {
-              throw new BundlePropagationConfirmationRequiredError({
-                mode: preflightPlan.mode,
-                masterTicketId: id,
-                newStatusId: preflightPlan.nextStatusId as string,
-                crossesBoundary: preflightPlan.crossesBoundary,
+              const projected = await projectPreviewChildren({
                 affectedChildren: preflightPlan.writeSet.map((child) => ({
                   ticket_id: child.ticket_id,
                   ticket_number: child.ticket_number,
@@ -2457,6 +2459,14 @@ export class TicketService extends BaseService<ITicket> {
                   is_closed: child.is_closed,
                 })),
                 unaffectedChildren: preflightPlan.unaffectedChildren,
+              });
+              throw new BundlePropagationConfirmationRequiredError({
+                mode: preflightPlan.mode,
+                masterTicketId: id,
+                newStatusId: preflightPlan.nextStatusId as string,
+                crossesBoundary: preflightPlan.crossesBoundary,
+                affectedChildren: projected.affectedChildren,
+                unaffectedChildren: projected.unaffectedChildren,
               });
             }
           }
@@ -2687,6 +2697,7 @@ export class TicketService extends BaseService<ITicket> {
           source: TICKET_ACTIVITY_SOURCE.API,
           previousMasterStatusId: currentTicket.status_id,
           authorizeChildren: authorizeBundleChildren,
+          projectPreviewChildren,
         },
         id,
         propagationData as Record<string, unknown>,
@@ -4269,6 +4280,105 @@ export class TicketService extends BaseService<ITicket> {
     }
   }
 
+  private hasServicePrincipal(context: ServiceContext): boolean {
+    return Boolean(
+      (typeof context.user?.user_id === 'string' && context.user.user_id.length > 0) ||
+      (typeof context.apiKeyId === 'string' && context.apiKeyId.trim().length > 0) ||
+      (typeof context.userId === 'string' && context.userId.length > 0)
+    );
+  }
+
+  private resolveBundlePropagationAuthorizer(
+    context: ServiceContext,
+    options: {
+      authorizeBundleChildren?: (
+        writeSet: ReadonlyArray<{ ticket_id: string }>,
+        trx: Knex.Transaction
+      ) => Promise<void>;
+    },
+    trx: Knex.Transaction
+  ): ((writeSet: ReadonlyArray<{ ticket_id: string }>) => Promise<void>) | undefined {
+    if (options.authorizeBundleChildren) {
+      return (writeSet) => options.authorizeBundleChildren!(writeSet, trx);
+    }
+    if (!this.hasServicePrincipal(context)) {
+      return undefined;
+    }
+    const decider = createRestTicketRecordDecider({
+      user: context.user,
+      userId: context.userId,
+      apiKeyId: context.apiKeyId,
+    });
+    return async (writeSet) => {
+      await assertAllTicketsAllowed({
+        trx,
+        tenant: context.tenant,
+        ticketIds: writeSet.map((child) => child.ticket_id),
+        action: 'update',
+        decider,
+        lock: true,
+        createDeniedError: () => new ForbiddenError(BUNDLE_PROPAGATION_AUTHORITY_MESSAGE),
+      });
+    };
+  }
+
+  private async projectBundleConfirmationPreviewChildren(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    preview: {
+      affectedChildren: BundlePropagationChild[];
+      unaffectedChildren: BundlePropagationUnaffectedChild[];
+    }
+  ): Promise<{
+    affectedChildren: BundlePropagationChild[];
+    unaffectedChildren: BundlePropagationUnaffectedChild[];
+  }> {
+    if (!this.hasServicePrincipal(context)) {
+      return preview;
+    }
+    const allIds = Array.from(
+      new Set([
+        ...preview.affectedChildren.map((child) => child.ticket_id),
+        ...preview.unaffectedChildren.map((child) => child.ticket_id),
+      ])
+    );
+    if (allIds.length === 0) {
+      return preview;
+    }
+    const decider = createRestTicketRecordDecider({
+      user: context.user,
+      userId: context.userId,
+      apiKeyId: context.apiKeyId,
+    });
+    const allowed = await filterAllowedTickets({
+      trx,
+      tenant: context.tenant,
+      ticketIds: allIds,
+      action: 'read',
+      decider,
+    });
+    const redactionsById = new Map<string, readonly string[]>(
+      allowed.map(({ row, redactedFields }) => [row.ticket_id, redactedFields])
+    );
+    const projectList = <T extends BundlePropagationChild>(items: T[]): T[] => {
+      const out: T[] = [];
+      for (const item of items) {
+        const redactedFields = redactionsById.get(item.ticket_id);
+        if (!redactedFields) continue;
+        const policy = createRecordProjectionPolicy(redactedFields, TICKET_RECORD_SOURCE);
+        const projected = policy.project(item as unknown as Record<string, unknown>, TICKET_RECORD_SOURCE);
+        if (projected !== null) {
+          out.push(projected as unknown as T);
+        }
+      }
+      return out;
+    };
+    return {
+      affectedChildren: projectList(preview.affectedChildren),
+      unaffectedChildren: projectList(preview.unaffectedChildren),
+    };
+  }
+
   private resolveBundleMutationAuthorizer(
     context: ServiceContext,
     options?: BundleMutationOptions
@@ -4276,12 +4386,7 @@ export class TicketService extends BaseService<ITicket> {
     if (options?.authorizeTickets) {
       return options.authorizeTickets;
     }
-    const hasPrincipal = Boolean(
-      (typeof context.user?.user_id === 'string' && context.user.user_id.length > 0) ||
-      (typeof context.apiKeyId === 'string' && context.apiKeyId.trim().length > 0) ||
-      (typeof context.userId === 'string' && context.userId.length > 0)
-    );
-    if (!hasPrincipal) {
+    if (!this.hasServicePrincipal(context)) {
       return async () => undefined;
     }
     const decider = createRestTicketRecordDecider({

@@ -469,6 +469,88 @@ describe('REST ticket bundle & createFromAsset authorization (T004, T009, T010, 
     );
     expect(okRes.status).toBe(200);
     expect((await db('tickets').where({ tenant, ticket_id: childAllA.ticket_id }).first()).is_closed).toBe(true);
+
+    // 5) Direct TicketService.update caller (without options.authorizeBundleChildren) still enforces
+    //    default REST propagation authorization from context and writes nothing when a child is out of scope.
+    const service = new TicketService();
+    await expect(
+      service.update(
+        masterA.ticket_id,
+        { status_id: ids.statusAClosed, propagateToChildren: true },
+        {
+          tenant,
+          userId: ids.adminUserId,
+          user: ref.usersById.get(ids.adminUserId),
+          apiKeyId: ids.boardAUpdateKeyId,
+        } as any,
+      ),
+    ).rejects.toThrow('Shared bundle workflow edits require authority for every child ticket');
+    expect((await db('tickets').where({ tenant, ticket_id: masterA.ticket_id }).first()).status_id).toBe(ids.statusAOpen);
+    expect((await db('tickets').where({ tenant, ticket_id: childB.ticket_id }).first()).status_id).toBe(ids.statusBOpen);
+
+    // 6) 409 confirmation error (propagateToChildren omitted) omits hidden already-closed children from
+    //    unaffectedChildren and applies read field-redaction projection to affectedChildren.
+    const confirmMaster = await insertTicket({ clientId: ids.clientA, boardId: ids.boardA, title: 'Confirm Master A' });
+    const openChildA = await insertTicket({
+      clientId: ids.clientA,
+      boardId: ids.boardA,
+      masterTicketId: confirmMaster.ticket_id,
+      title: 'Visible Open Child A',
+    });
+    const hiddenClosedChildB = await insertTicket({
+      clientId: ids.clientB,
+      boardId: ids.boardA,
+      statusId: ids.statusAClosed,
+      isClosed: true,
+      masterTicketId: confirmMaster.ticket_id,
+      title: 'Secret Client B Closed Child',
+    });
+    await db('ticket_bundle_settings').insert({
+      tenant,
+      master_ticket_id: confirmMaster.ticket_id,
+      mode: 'sync_updates',
+      reopen_on_child_reply: false,
+    });
+
+    const confirmRes = await controller.updateStatus()(
+      makeReq(`/api/v1/tickets/${confirmMaster.ticket_id}/status`, {
+        method: 'PUT',
+        key: keys.clientAReadUpdate,
+        body: { status_id: ids.statusAClosed },
+      }),
+    );
+    expect(confirmRes.status).toBe(409);
+    const confirmBody = await confirmRes.json();
+    expect(confirmBody.error?.details?.affectedChildren).toEqual([
+      expect.objectContaining({
+        ticket_id: openChildA.ticket_id,
+        ticket_number: openChildA.ticket_number,
+        title: 'Visible Open Child A',
+      }),
+    ]);
+    expect(confirmBody.error?.details?.unaffectedChildren).toEqual([]);
+    expect(JSON.stringify(confirmBody)).not.toContain(hiddenClosedChildB.ticket_id);
+    expect(JSON.stringify(confirmBody)).not.toContain(hiddenClosedChildB.ticket_number);
+    expect(JSON.stringify(confirmBody)).not.toContain('Secret Client B Closed Child');
+    // Master stayed open (nothing written)
+    expect((await db('tickets').where({ tenant, ticket_id: confirmMaster.ticket_id }).first()).status_id).toBe(ids.statusAOpen);
+
+    // Same 409 under a read-redacting API key (`tickets.title` redacted): omits hidden child AND strips `title` from affectedChildren!
+    const redactedConfirmRes = await controller.updateStatus()(
+      makeReq(`/api/v1/tickets/${confirmMaster.ticket_id}/status`, {
+        method: 'PUT',
+        key: keys.clientARedacting,
+        body: { status_id: ids.statusAClosed },
+      }),
+    );
+    expect(redactedConfirmRes.status).toBe(409);
+    const redactedConfirmBody = await redactedConfirmRes.json();
+    expect(redactedConfirmBody.error?.details?.affectedChildren).toHaveLength(1);
+    expect(redactedConfirmBody.error?.details?.affectedChildren[0].ticket_id).toBe(openChildA.ticket_id);
+    expect(redactedConfirmBody.error?.details?.affectedChildren[0]).not.toHaveProperty('title');
+    expect(redactedConfirmBody.error?.details?.unaffectedChildren).toEqual([]);
+    expect(JSON.stringify(redactedConfirmBody)).not.toContain(hiddenClosedChildB.ticket_id);
+    expect(JSON.stringify(redactedConfirmBody)).not.toContain('Visible Open Child A');
   });
 
   it('T009: GET /tickets/{id}/bundle omits hidden master/siblings, conceals hidden seed, agrees between SQL and kernel fallback, redacts fields, and never selects hidden rows in SQL', async () => {
