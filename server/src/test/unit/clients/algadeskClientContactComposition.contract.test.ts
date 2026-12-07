@@ -26,14 +26,18 @@ describe('AlgaDesk client/contact composition contracts', () => {
     // ContactDetails.tsx was never rendered and has been deleted; the live surfaces carry these.
     const edit = read('../packages/clients/src/components/contacts/ContactDetailsEdit.tsx');
     const list = read('../packages/clients/src/components/contacts/Contacts.tsx');
+    const clientList = read('../packages/clients/src/components/contacts/ClientContactsList.tsx');
     const deleteFlow = read('../packages/clients/src/components/contacts/useContactDeleteFlow.tsx');
     const bento = read('../packages/clients/src/components/contacts/bento/ContactBentoLayout.tsx');
     const crossFeature = read('../packages/clients/src/context/ClientCrossFeatureContext.tsx');
 
     expect(edit).toContain('await updateContact({');
-    expect(list).toContain('useContactDeleteFlow(');
     expect(list).toContain('handleDeleteContact(record)');
-    expect(list).toContain('deleteContactDialogs');
+    expect(list).toContain('runDeleteValidation(contact.contact_name_id)');
+    expect(list).toContain('deleteContact(contactToDelete.contact_name_id)');
+    expect(list).toContain('<DeleteEntityDialog');
+    expect(clientList).toContain('useContactDeleteFlow(');
+    expect(clientList).toContain('deleteContactDialogs');
     expect(deleteFlow).toContain('deleteContact(contactToDelete.contact_name_id)');
     expect(crossFeature).toContain('renderContactTickets: (props: ContactTicketsRenderProps) => ReactNode;');
     expect(edit).toContain('<ContactPhoneNumbersEditor');
