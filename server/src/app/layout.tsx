@@ -186,8 +186,8 @@ export default async function RootLayout({
     : Promise.resolve(DEFAULT_TENANT_THEME);
   // Drives screen-reader pronunciation, browser translation prompts and CSS
   // `:lang()` — it has to follow the resolved locale, not a hardcoded 'en'.
-  // Server-evaluated release flag + capability decisions, so gated UI renders on
-  // first paint and follows the server even when posthog-js is blocked.
+  // Server-evaluated capability decisions, so gated UI renders on first paint and
+  // follows the server even when posthog-js is blocked.
   // The three reads are independent once the tenant is known, so they overlap.
   const [theme, locale, initialFeatureFlags] = await Promise.all([
     themeRequest,

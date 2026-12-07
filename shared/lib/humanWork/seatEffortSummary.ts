@@ -50,7 +50,7 @@ const MINUTES_SQL = 'GREATEST(ROUND(EXTRACT(EPOCH FROM (end_time - start_time)) 
  * split on `time_entries.billing_mode`, so the structures share only the minutes rule.
  *
  * Returns null unless the ticket has a seat context (a live arrangement, a reader who is staff or a technician) AND the
- * `co-managed-seat` capability admits the tenant (release flag on). Off by default on both counts.
+ * `co-managed-seat` capability admits the tenant (an eligible pool). Off by default on both counts.
  */
 export async function resolveSeatEffortSummary(
   db: Db,

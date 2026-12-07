@@ -261,6 +261,12 @@ then `admits` is flag AND eligibility.
 | `co-managed` | an entitlement row | a relationship row (either side), an entitlement row, or a `co_managed` tenant |
 | `co-managed-seat` | a `psa` tenant with an operational pool entitlement row, or an eligible hosted Seat-trial sponsor | any seat arrangement row |
 
+**Purchase surface.** A purchase is how the first entitlement row comes to exist, so the
+purchase/offer surface cannot be gated by `admits`. It is open for every tenant that reaches it
+(hosted Pro, `account_management` read+update) whenever a co-managed offer is configured, and is
+closed only by an unconfigured offer or `FORCE_CAPABILITIES=co-managed:off`. Unsetting the offer
+(`STRIPE_CO_MANAGED_USER_PRICE_ID` / the catalog publication) is what keeps the entry point dark.
+
 `co-managed-seat` eligibility has a second path for the hosted 15-day Seat trial (EE). A
 `psa` tenant with no operational entitlement row is eligible when it appears in the
 `co_managed_trial_sponsors` view (hosted Pro plan, not suspended, not manually billed, an

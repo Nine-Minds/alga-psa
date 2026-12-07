@@ -5,7 +5,7 @@
  *
  * Neutrality (R4): every handler first asks the participation-based capability gate. A cached
  * negative decision, or FORCE_CAPABILITIES=co-managed:off, returns before touching the transaction.
- * Existing participants keep being served independently of the rollout flag.
+ * Existing participants keep being served for as long as they participate.
  */
 import { registerTicketLifecycleHandler, type TicketLifecycleEvent } from '@alga-psa/tickets/lib/ticketLifecycleHooks';
 import { serves } from '@alga-psa/core/capability';

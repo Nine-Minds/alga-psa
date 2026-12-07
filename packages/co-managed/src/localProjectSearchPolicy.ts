@@ -22,7 +22,7 @@ export async function getCoManagedLocalProjectSearchPolicy(trx: Knex.Transaction
   actor = { ...actor };
   authentication = authentication ? { ...authentication } : undefined;
   if (!trx.isTransaction || ![actor.tenant, actor.userId].every(isCoManagedUuid)) throw new CoManagedSharedWorkError();
-  // Flag off, no entitlement or kill switch: the capability does not serve, so nothing changes.
+  // No participation, or the kill switch: the capability does not serve, so nothing changes.
   if (!(await serves('co-managed', actor.tenant)).served) return null;
   const owner = tenantDb(trx, actor.tenant);
   if (!await isCoManagedWorkspace(trx, actor.tenant)) return null;
