@@ -10,30 +10,46 @@ import {
 } from '@alga-psa/types';
 import { createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
+import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
+import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import SurveyAnalyticsService from '../../services/SurveyAnalyticsService';
 
+/**
+ * CSAT analytics used to answer any signed-in session. Every action below now goes through the
+ * `csat-analytics` catalog entry — internal, `reports.read` + `ticket.read`, tier floor — and reads through
+ * a client-scoped handle, so a client-restricted viewer gets only their own clients' responses. Refusals are
+ * returned rather than thrown so the server-rendered screens can show the catalogued sentence.
+ */
+
 export const getSurveyResponseTrend = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters?: SurveyDashboardFilters
-): Promise<SurveyTrendPoint[]> => {
+): Promise<SurveyTrendPoint[] | ActionPermissionError | ActionMessageError> => {
   const { knex } = await createTenantKnex();
-  return SurveyAnalyticsService.getResponseTrend(knex, tenant, filters);
+  const refused = await reportAccessRefusal(user, tenant, 'csat-analytics', knex);
+  if (refused) return refused;
+  const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'csat-analytics' });
+  return SurveyAnalyticsService.getResponseTrend({ conn: knex, db }, tenant, filters);
 });
 
 export const getSurveyRatingDistribution = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters?: SurveyDashboardFilters
-): Promise<SurveyDistributionBucket[]> => {
+): Promise<SurveyDistributionBucket[] | ActionPermissionError | ActionMessageError> => {
   const { knex } = await createTenantKnex();
+  const refused = await reportAccessRefusal(user, tenant, 'csat-analytics', knex);
+  if (refused) return refused;
+  const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'csat-analytics' });
   const totalResponses = await SurveyAnalyticsService.getDashboardMetrics(
-    knex,
+    { conn: knex, db },
     tenant,
     filters
   );
   return SurveyAnalyticsService.getRatingDistribution(
-    knex,
+    { conn: knex, db },
     tenant,
     totalResponses.totalResponses,
     filters
@@ -41,34 +57,43 @@ export const getSurveyRatingDistribution = withAuth(async (
 });
 
 export const getSurveyTopIssues = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters?: SurveyDashboardFilters,
   limit: number = 5
-): Promise<SurveyIssueSummary[]> => {
+): Promise<SurveyIssueSummary[] | ActionPermissionError | ActionMessageError> => {
   const { knex } = await createTenantKnex();
-  return SurveyAnalyticsService.getTopNegativeResponses(knex, tenant, filters, limit);
+  const refused = await reportAccessRefusal(user, tenant, 'csat-analytics', knex);
+  if (refused) return refused;
+  const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'csat-analytics' });
+  return SurveyAnalyticsService.getTopNegativeResponses({ conn: knex, db }, tenant, filters, limit);
 });
 
 export const getSurveyRecentResponses = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters?: SurveyDashboardFilters,
   limit: number = 10
-): Promise<SurveyResponseListItem[]> => {
+): Promise<SurveyResponseListItem[] | ActionPermissionError | ActionMessageError> => {
   const { knex } = await createTenantKnex();
-  return SurveyAnalyticsService.getRecentResponses(knex, tenant, filters, limit);
+  const refused = await reportAccessRefusal(user, tenant, 'csat-analytics', knex);
+  if (refused) return refused;
+  const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'csat-analytics' });
+  return SurveyAnalyticsService.getRecentResponses({ conn: knex, db }, tenant, filters, limit);
 });
 
 export const getSurveyResponsesPage = withAuth(async (
-  _user,
+  user,
   { tenant },
   params?: {
     filters?: SurveyDashboardFilters;
     page?: number;
     pageSize?: number;
   }
-): Promise<SurveyResponsePage> => {
+): Promise<SurveyResponsePage | ActionPermissionError | ActionMessageError> => {
   const { knex } = await createTenantKnex();
-  return SurveyAnalyticsService.getResponsesPage(knex, tenant, params);
+  const refused = await reportAccessRefusal(user, tenant, 'csat-analytics', knex);
+  if (refused) return refused;
+  const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'csat-analytics' });
+  return SurveyAnalyticsService.getResponsesPage({ conn: knex, db }, tenant, params);
 });

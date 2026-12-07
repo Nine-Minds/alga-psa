@@ -347,7 +347,8 @@
         "assignedTo": "Przypisano do: {{name}}",
         "project": "Projekt {{project}}"
       }
-    }
+    },
+    "loadFailed": "Nie udało się wczytać danych ankiety."
   },
   "analytics": {
     "filters": {

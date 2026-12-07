@@ -69,6 +69,7 @@
     "@alga-psa/db": "*",
     "@alga-psa/notifications": "*",
     "@alga-psa/reference-data": "*",
+    "@alga-psa/reporting": "*",
     "@alga-psa/shared": "*",
     "@alga-psa/types": "*",
     "@alga-psa/ui": "*",

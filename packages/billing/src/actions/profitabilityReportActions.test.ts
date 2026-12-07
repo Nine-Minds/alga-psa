@@ -9,6 +9,15 @@ vi.mock('@alga-psa/auth/rbac', () => ({
 }));
 
 const rawMock = vi.hoisted(() => vi.fn());
+const reportAccessRefusal = vi.hoisted(() => vi.fn(async (..._args: any[]): Promise<unknown> => null));
+
+// The reports hub's access gate (internal-only, product, tier, permissions, and the refusal for a
+// client-restricted viewer) is DB-backed and covered by its own contract tests in `packages/reporting`.
+// This suite pins the profitability arithmetic against a stubbed knex and a hand-made user that real
+// `withAuth` never produces, so the gate is stubbed open here and asked about by id below.
+vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
+  reportAccessRefusal: (...args: any[]) => reportAccessRefusal(...args),
+}));
 
 function makeTable(tableName: string) {
   return {
@@ -170,6 +179,7 @@ describe('profitability report actions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(hasPermission).mockResolvedValue(true);
+    reportAccessRefusal.mockResolvedValue(null);
     seedRawMocks();
   });
 
@@ -189,6 +199,28 @@ describe('profitability report actions', () => {
     await expect((getClientProfitability as any)(...args)).resolves.toEqual(expected);
     await expect((getAgreementProfitability as any)(...args)).resolves.toEqual(expected);
     await expect((getTicketProfitability as any)(...args)).resolves.toEqual(expected);
+  });
+
+  it('asks the reports catalog gate about profitability and returns its refusal', async () => {
+    // The shape `reportAccessRefusal` returns for a non-internal caller.
+    const refusal = { permissionError: 'Permission denied: reports are for internal users only' };
+    reportAccessRefusal.mockResolvedValue(refusal);
+    const args = [
+      { user_id: 'user-1' },
+      { tenant: 'tenant-1' },
+      { startDate: '2026-01-01', endDate: '2026-01-31' },
+    ];
+
+    await expect((getProfitabilitySummary as any)(...args)).resolves.toEqual(refusal);
+    await expect((getClientProfitability as any)(...args)).resolves.toEqual(refusal);
+    await expect((getAgreementProfitability as any)(...args)).resolves.toEqual(refusal);
+    await expect((getTicketProfitability as any)(...args)).resolves.toEqual(refusal);
+    expect(reportAccessRefusal).toHaveBeenCalledWith(
+      { user_id: 'user-1' },
+      'tenant-1',
+      'profitability',
+      expect.anything(),
+    );
   });
 
   it('returns summary totals with actual-hour EHR and known revenue/cost fixture', async () => {

@@ -347,7 +347,8 @@
         "assignedTo": "Assigned to: {{name}}",
         "project": "Project {{project}}"
       }
-    }
+    },
+    "loadFailed": "Failed to load survey data."
   },
   "analytics": {
     "filters": {

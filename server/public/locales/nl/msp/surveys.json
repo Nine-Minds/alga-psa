@@ -347,7 +347,8 @@
         "assignedTo": "Toegewezen aan: {{name}}",
         "project": "Project {{project}}"
       }
-    }
+    },
+    "loadFailed": "Kan enquêtegegevens niet laden."
   },
   "analytics": {
     "filters": {

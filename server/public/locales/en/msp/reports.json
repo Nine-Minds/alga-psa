@@ -27,22 +27,22 @@
         "placeholder": "[Team Performance Chart Placeholder]"
       }
     },
-    "description": "Canned operational reports for the current workspace. More customization will layer onto this catalog later.",
+    "description": "Every report in the workspace, in one place. Each one has its own link you can bookmark or share.",
     "categories": {
       "helpdesk": "Help desk",
       "operations": "Operations",
       "billing": "Billing",
-      "inventory": "Inventory"
-    },
-    "badges": {
-      "planned": "Planned"
+      "inventory": "Inventory",
+      "service": "Service levels",
+      "sales": "Sales"
     },
     "actions": {
       "viewReport": "View report",
       "openInBilling": "Open in billing",
       "openReport": "Open report",
-      "requiresTier": "Requires {{tier}}",
-      "comingSoon": "Coming soon"
+      "popOut": "Open in a new window",
+      "refresh": "Refresh",
+      "openOwningScreen": "Open on its own screen"
     },
     "errors": {
       "loadReport": "Failed to load report."
@@ -55,7 +55,8 @@
       "noEmailChannels": "No email channels are configured.",
       "noCapacity": "n/a — no capacity set",
       "noEstimate": "n/a — no estimate set",
-      "noOverruns": "No task has passed its estimate."
+      "noOverruns": "No task has passed its estimate.",
+      "noReportsForRole": "Your role does not include access to any reports. Ask an administrator if you need one."
     },
     "fallbackTitle": "Report",
     "dateRange": {
@@ -64,7 +65,11 @@
       "customRange": "{{start}} to {{end}}",
       "customFrom": "From date",
       "customTo": "To date",
-      "agingSnapshotNote": "Counts and age groups show tickets open right now. The date range only filters the oldest open tickets list."
+      "agingSnapshotNote": "Counts and age groups show tickets open right now. The date range only filters the oldest open tickets list.",
+      "selectRange": "Select date range",
+      "month": "Month",
+      "contractBook": "Live contract book, revenue year to date",
+      "pipelineSnapshot": "Open pipeline now, won this quarter, closing in the next 30 days"
     },
     "units": {
       "daysWithCount": "{{count}} days"
@@ -110,7 +115,11 @@
       "estimatedHours": "Estimated hours",
       "actualHours": "Actual hours",
       "projectsOverEstimate": "Over estimate",
-      "projectsOverBudget": "Over budget"
+      "projectsOverBudget": "Over budget",
+      "slaOverallRate": "Overall compliance %",
+      "slaResponseRate": "Response compliance %",
+      "slaResolutionRate": "Resolution compliance %",
+      "slaTrackedTickets": "Tracked tickets"
     },
     "sections": {
       "openByStatus": "Open by status",
@@ -132,7 +141,15 @@
       "utilizationByUser": "Utilization by user",
       "hoursByProject": "Hours by project",
       "hoursByPhase": "Hours by phase",
-      "largestTaskOverruns": "Largest task overruns"
+      "largestTaskOverruns": "Largest task overruns",
+      "projects": "Projects",
+      "hourBlockUsage": "Hour block usage",
+      "profitabilityByClient": "Profitability by client",
+      "profitabilityByAgreement": "Profitability by agreement",
+      "slaBreachByPriority": "Breach rate by priority",
+      "slaTrend": "Compliance trend",
+      "slaTicketsAtRisk": "Tickets at risk",
+      "slaRecentBreaches": "Recent breaches"
     },
     "reportCatalog": {
       "ticketWorkload": {
@@ -161,7 +178,7 @@
       },
       "contractReports": {
         "title": "Contract Reports",
-        "description": "Contract revenue, renewals, bucket utilization, and profitability."
+        "description": "Contract revenue, renewals due, bucket utilization and hour-block consumption."
       },
       "deferredRevenue": {
         "title": "Deferred Revenue",
@@ -182,6 +199,30 @@
       "projectHours": {
         "title": "Project Hours vs Estimates",
         "description": "Tracked hours against task estimates and project budgets, with the phases running long."
+      },
+      "sla": {
+        "title": "SLA Attainment",
+        "description": "Compliance rate, breaches by priority, technician and client, and the tickets at risk now."
+      },
+      "csatDashboard": {
+        "title": "CSAT Dashboard",
+        "description": "Survey response rate, satisfaction distribution and the issues customers raise most."
+      },
+      "csatAnalytics": {
+        "title": "CSAT Analytics",
+        "description": "Response trend, rating distribution and the full response log with filters."
+      },
+      "profitability": {
+        "title": "Profitability",
+        "description": "Revenue, cost and margin by client, agreement and ticket."
+      },
+      "spendByBillingProfile": {
+        "title": "Spend by Billing Profile",
+        "description": "What each billing profile was charged, and the charges behind the total."
+      },
+      "opportunityPipeline": {
+        "title": "Opportunity Pipeline",
+        "description": "Weighted pipeline and forecast by stage and currency, with the deals behind each total."
       }
     },
     "table": {
@@ -215,7 +256,42 @@
       "actualHours": "Actual",
       "variance": "Variance",
       "estimateUsed": "Estimate used",
-      "tasksClosedOfTotal": "{{closed}}/{{total}} tasks done"
+      "tasksClosedOfTotal": "{{closed}}/{{total}} tasks done",
+      "label": "Label",
+      "count": "Count",
+      "metric": "Metric",
+      "value": "Value",
+      "hours": "Hours",
+      "title": "Title",
+      "scope": "Scope",
+      "total": "Total",
+      "date": "Date",
+      "provider": "Provider",
+      "failed": "Failed",
+      "lastSync": "Last sync",
+      "ticketsCreated": "Tickets created",
+      "openTasks": "Open tasks",
+      "closedTasks": "Closed tasks",
+      "contract": "Contract",
+      "currency": "Currency",
+      "monthlyRecurring": "Monthly recurring",
+      "billedYtd": "Billed YTD",
+      "endDate": "End date",
+      "daysUntil": "Days until",
+      "monthlyValue": "Monthly value",
+      "usedHours": "Used hours",
+      "remainingHours": "Remaining hours",
+      "overageHours": "Overage hours",
+      "revenue": "Revenue",
+      "laborCost": "Labor cost",
+      "materialCost": "Material cost",
+      "margin": "Margin",
+      "marginPercent": "Margin %",
+      "breached": "Breached",
+      "breachRate": "Breach rate %",
+      "complianceRate": "Compliance %",
+      "dueAt": "Due at",
+      "breachedAt": "Breached at"
     },
     "statusValues": {
       "connected": "Connected",
@@ -227,6 +303,22 @@
       "failed": "Failed",
       "partial": "Partial",
       "processing": "Processing"
+    },
+    "search": {
+      "placeholder": "Search reports",
+      "noMatches": "No reports match that search."
+    },
+    "loading": {
+      "slaDashboard": "Loading SLA dashboard…"
+    },
+    "rosterScope": {
+      "self": "Showing your own work only. Seeing other people's hours needs timesheet approval permission.",
+      "managed": "Showing your own work and the people you manage, not everyone."
+    },
+    "spendByBillingProfile": {
+      "client": "Client",
+      "pickClient": "Choose a client",
+      "chooseClientHint": "Choose a client to compare spend across its billing profiles. Only clients billed through more than one profile have something to compare."
     }
   },
   "contractReports": {
@@ -499,7 +591,8 @@
     "csv": {
       "client": "Client",
       "currency": "Currency"
-    }
+    },
+    "month": "Month"
   },
   "errors": {
     "report": {
@@ -521,6 +614,12 @@
         "backwards": "The end date is before the start date.",
         "tooLong": "A custom date range can cover at most {{maxDays}} days.",
         "startsInFuture": "The custom date range starts after today, so there is nothing to report yet."
+      },
+      "access": {
+        "internalOnly": "This report is available to internal users only.",
+        "productUnavailable": "This report is not available in this workspace.",
+        "planRequired": "This report is not included in your current plan.",
+        "notPermitted": "You do not have permission to view this report."
       }
     }
   }

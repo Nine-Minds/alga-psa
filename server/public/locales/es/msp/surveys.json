@@ -347,7 +347,8 @@
         "assignedTo": "Asignado a: {{name}}",
         "project": "Proyecto {{project}}"
       }
-    }
+    },
+    "loadFailed": "No se pudieron cargar los datos de la encuesta."
   },
   "analytics": {
     "filters": {
