@@ -186,6 +186,53 @@ describe.runIf(enabled)('Prepaid Block issuance sync', () => {
 });
 
 describe.runIf(enabled)('Prepaid Block due-work rows', () => {
+  it.each(['monthly', 'annually'])('lists and prices a newly created %s contract-cadence block without changing hourly arrears', async (frequency) => {
+    const w = await setup({
+      startDate: '2026-03-15',
+      lineCreatedAt: '2026-03-15T00:00:00Z',
+      contractCreatedAt: '2026-03-15T00:00:00Z',
+      cadenceOwner: 'contract',
+    });
+    try {
+      await w.db('contract_lines').where({ tenant: w.tenant, contract_line_id: w.lineId })
+        .update({ billing_timing: 'arrears', billing_frequency: frequency });
+      await sync(w);
+      await w.db.transaction((trx) => syncRecurringServicePeriodsForContractLine(trx, {
+        tenant: w.tenant, contractLineId: w.lineId, sourceRunPrefix: 'prepaid-contract-start-test',
+      }));
+      const expectedEnd = frequency === 'annually' ? '2027-03-15' : '2026-04-15';
+      const rows = await fetchPrepaidBlockIssuanceDueWorkRows(w.db, {
+        tenant: w.tenant,
+        asOf: '2026-03-15',
+        options: { dateRange: { to: '2026-03-15' } },
+      });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        chargeType: 'PrepaidBlock', amountCents: 440000, blockDueDate: '2026-03-15',
+        invoiceWindowStart: '2026-03-15', invoiceWindowEnd: expectedEnd,
+        canGenerate: true, isEarly: false, billingCycleId: null,
+      });
+      const periods = await w.db('recurring_service_periods')
+        .where({ tenant: w.tenant, obligation_id: w.lineId, charge_family: 'hourly' });
+      expect(periods.length).toBeGreaterThan(0);
+      expect(periods.every((period) => period.due_position === 'arrears')).toBe(true);
+      expect(periods.some((period) =>
+        dateOnly(period.service_period_start) === '2026-03-15'
+        && dateOnly(period.invoice_window_start) === expectedEnd,
+      )).toBe(true);
+
+      const result = await w.db.transaction((trx) => calculateBillingForSelectionInputs({
+        billingEngine: BillingEngine.forTransaction(trx, w.tenant),
+        selectorInputs: [rows[0].selectorInput],
+      }));
+      expect(result.charges).toMatchObject([{
+        type: 'prepaid_block', total: 440000, contract_line_id: w.lineId,
+      }]);
+    } finally {
+      await teardown(w);
+    }
+  });
+
   it('lists the issuance in the client cycle containing its due date with the real block price', async () => {
     const w = await setup({ lineCreatedAt: '2026-01-01T00:00:00Z' });
     try {
