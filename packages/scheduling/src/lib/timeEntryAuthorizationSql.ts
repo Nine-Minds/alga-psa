@@ -201,10 +201,9 @@ export async function resolveTimeSheetEntryAuthorizationScope(
         const { query: readableTickets } = await getReadableTicketSubquery();
         const clonedTickets = readableTickets.clone();
         builder.andWhere(function narrowTicketEntries(this: Knex.QueryBuilder) {
-          this.whereNot(`${alias}.work_item_type`, 'ticket').orWhereIn(
-            `${alias}.work_item_id`,
-            clonedTickets
-          );
+          this.whereNull(`${alias}.work_item_type`)
+            .orWhereNot(`${alias}.work_item_type`, 'ticket')
+            .orWhereIn(`${alias}.work_item_id`, clonedTickets);
         });
       }
 
@@ -218,10 +217,9 @@ export async function resolveTimeSheetEntryAuthorizationScope(
           adapter: createProjectRelationshipSqlAdapter('p_authz'),
         });
         builder.andWhere(function narrowProjectTaskEntries(this: Knex.QueryBuilder) {
-          this.whereNot(`${alias}.work_item_type`, 'project_task').orWhereIn(
-            `${alias}.work_item_id`,
-            readableTasks.select('pt_authz.task_id')
-          );
+          this.whereNull(`${alias}.work_item_type`)
+            .orWhereNot(`${alias}.work_item_type`, 'project_task')
+            .orWhereIn(`${alias}.work_item_id`, readableTasks.select('pt_authz.task_id'));
         });
       }
 
@@ -233,10 +231,9 @@ export async function resolveTimeSheetEntryAuthorizationScope(
           adapter: createInteractionRelationshipSqlAdapter('i_authz'),
         });
         builder.andWhere(function narrowInteractionEntries(this: Knex.QueryBuilder) {
-          this.whereNot(`${alias}.work_item_type`, 'interaction').orWhereIn(
-            `${alias}.work_item_id`,
-            readableInteractions.select('i_authz.interaction_id')
-          );
+          this.whereNull(`${alias}.work_item_type`)
+            .orWhereNot(`${alias}.work_item_type`, 'interaction')
+            .orWhereIn(`${alias}.work_item_id`, readableInteractions.select('i_authz.interaction_id'));
         });
       }
 
@@ -248,10 +245,9 @@ export async function resolveTimeSheetEntryAuthorizationScope(
           adapter: createScheduleEntryWorkItemAdapter('se_authz', tenant),
         });
         builder.andWhere(function narrowAdHocEntries(this: Knex.QueryBuilder) {
-          this.whereNot(`${alias}.work_item_type`, 'ad_hoc').orWhereIn(
-            `${alias}.work_item_id`,
-            readableAdHoc.select('se_authz.entry_id')
-          );
+          this.whereNull(`${alias}.work_item_type`)
+            .orWhereNot(`${alias}.work_item_type`, 'ad_hoc')
+            .orWhereIn(`${alias}.work_item_id`, readableAdHoc.select('se_authz.entry_id'));
         });
       }
     },

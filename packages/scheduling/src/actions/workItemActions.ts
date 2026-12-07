@@ -619,11 +619,17 @@ export const searchPickerWorkItems = withAuth(async (
         },
       });
       tenantScopedDb.tenantJoin(projectTasksQuery, 'users as u_assignee', 'pt.assigned_to', 'u_assignee.user_id', { type: 'left' });
-      // The owning project's read policy (a seat technician: its client's explicitly shared projects), compiled
-      // into this branch's query so its rows, its count and its page are all in scope before the union.
-      await narrowQueryToReadable(db, {
-        tenant, user, resourceType: 'project', adapter: createProjectRelationshipSqlAdapter('p'), requestCache,
-      }, projectTasksQuery);
+      // Enforce coarse project:read RBAC plus the owning project's read policy (a seat technician:
+      // its client's explicitly shared projects), compiled into this branch's query so its rows,
+      // its count and its page are all in scope before the union.
+      const canReadProjects = await hasPermission(user, 'project', 'read', db);
+      if (!canReadProjects) {
+        projectTasksQuery.whereRaw('1 = 0');
+      } else {
+        await narrowQueryToReadable(db, {
+          tenant, user, resourceType: 'project', adapter: createProjectRelationshipSqlAdapter('p'), requestCache,
+        }, projectTasksQuery);
+      }
 
 
     let adHocQuery;
@@ -802,16 +808,21 @@ export const searchPickerWorkItems = withAuth(async (
       tenantScopedDb.tenantJoin(interactionsQuery, 'interaction_types as it', 'i.type_id', 'it.type_id', { type: 'left' });
       tenantScopedDb.tenantJoin(interactionsQuery, 'users as u_interaction_assignee', 'i.user_id', 'u_interaction_assignee.user_id', { type: 'left' });
 
-      // Enforce both interaction:read policy (client templates, own/assigned, closed baseline)
-      // and client read scope before union, count, and pagination.
-      await narrowQueryToReadable(db, {
-        tenant, user, resourceType: 'interaction', adapter: createInteractionRelationshipSqlAdapter('i'), requestCache,
-      }, interactionsQuery);
-      const interactionClientScope = await createClientScopeContext(db, tenant, user, requestCache);
-      const interactionClientNarrowing = await interactionClientScope.narrowing('client', 'c');
-      if (interactionClientNarrowing.narrowed) {
-        interactionsQuery.whereNotNull('i.client_id');
-        interactionClientNarrowing.apply(interactionsQuery);
+      // Enforce coarse interaction:read RBAC, interaction:read policy (client templates, own/assigned,
+      // closed baseline), and client read scope before union, count, and pagination.
+      const canReadInteractions = await hasPermission(user, 'interaction', 'read', db);
+      if (!canReadInteractions) {
+        interactionsQuery.whereRaw('1 = 0');
+      } else {
+        await narrowQueryToReadable(db, {
+          tenant, user, resourceType: 'interaction', adapter: createInteractionRelationshipSqlAdapter('i'), requestCache,
+        }, interactionsQuery);
+        const interactionClientScope = await createClientScopeContext(db, tenant, user, requestCache);
+        const interactionClientNarrowing = await interactionClientScope.narrowing('client', 'c');
+        if (interactionClientNarrowing.narrowed) {
+          interactionsQuery.whereNotNull('i.client_id');
+          interactionClientNarrowing.apply(interactionsQuery);
+        }
       }
 
       // Apply filters

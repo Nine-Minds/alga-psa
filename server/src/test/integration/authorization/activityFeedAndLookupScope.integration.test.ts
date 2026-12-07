@@ -812,6 +812,27 @@ describe('activity feeds, work-item lookups, timesheets, client/interaction look
     expect(restrictedIds).not.toContain(interB);
     expect(restrictedIds).toContain(ownAdHoc);
     expect(restrictedIds).not.toContain(otherPrivateAdHoc);
+
+    // Coarse RBAC gates: lacking project:read omits project tasks; lacking interaction:read omits interactions.
+    harness.deniedPermissions.add('project:read');
+    const noProjPermRes: any = await searchPickerWorkItems({ searchTerm: '', type: 'all', statusFilter: 'all_open', pageSize: 100 } as any);
+    const noProjPermIds = (noProjPermRes.items ?? []).map((i: any) => i.work_item_id);
+    expect(noProjPermRes.total).toBe(noProjPermRes.items.length);
+    expect(noProjPermIds).not.toContain(projA.taskId);
+    expect(noProjPermIds).not.toContain(projB.taskId);
+    expect(noProjPermIds).toContain(ticketA);
+    expect(noProjPermIds).toContain(interA);
+    harness.deniedPermissions.delete('project:read');
+
+    harness.deniedPermissions.add('interaction:read');
+    const noInterPermRes: any = await searchPickerWorkItems({ searchTerm: '', type: 'all', statusFilter: 'all_open', pageSize: 100 } as any);
+    const noInterPermIds = (noInterPermRes.items ?? []).map((i: any) => i.work_item_id);
+    expect(noInterPermRes.total).toBe(noInterPermRes.items.length);
+    expect(noInterPermIds).not.toContain(interA);
+    expect(noInterPermIds).not.toContain(interB);
+    expect(noInterPermIds).toContain(ticketA);
+    expect(noInterPermIds).toContain(projA.taskId);
+    harness.deniedPermissions.delete('interaction:read');
   });
 
   it('T013: fetchWorkItemsForTimeSheet and fetchTimeEntriesForTimeSheet omit unreadable tickets/tasks together with their time entries', async () => {
@@ -836,7 +857,12 @@ describe('activity feeds, work-item lookups, timesheets, client/interaction look
       { tenant: ctx.tenantId, id: colleagueSheetId, user_id: colleague, period_id: periodId, approval_status: 'DRAFT' },
     ]);
 
-    const insertTe = async (sheetId: string, ownerId: string, workItemType: string, workItemId: string) => {
+    const insertTe = async (
+      sheetId: string,
+      ownerId: string,
+      workItemType: string | null,
+      workItemId: string | null
+    ) => {
       const id = randomUUID();
       await ctx.db('time_entries').insert({
         tenant: ctx.tenantId,
@@ -858,6 +884,7 @@ describe('activity feeds, work-item lookups, timesheets, client/interaction look
     const ownDeniedTicketTe = await insertTe(ownSheetId, ctx.userId, 'ticket', deniedTicket);
     const ownAllowedTaskTe = await insertTe(ownSheetId, ctx.userId, 'project_task', allowedProj.taskId);
     const ownDeniedTaskTe = await insertTe(ownSheetId, ctx.userId, 'project_task', deniedProj.taskId);
+    const ownNullWorkItemTe = await insertTe(ownSheetId, ctx.userId, null, null);
 
     const colAllowedTicketTe = await insertTe(colleagueSheetId, colleague, 'ticket', allowedTicket);
     const colDeniedTicketTe = await insertTe(colleagueSheetId, colleague, 'ticket', deniedTicket);
@@ -884,6 +911,7 @@ describe('activity feeds, work-item lookups, timesheets, client/interaction look
     const ownEntryIds = ownEntries.map((e: any) => e.entry_id);
     expect(ownEntryIds).toContain(ownAllowedTicketTe);
     expect(ownEntryIds).toContain(ownAllowedTaskTe);
+    expect(ownEntryIds).toContain(ownNullWorkItemTe);
     expect(ownEntryIds).not.toContain(ownDeniedTicketTe);
     expect(ownEntryIds).not.toContain(ownDeniedTaskTe);
 

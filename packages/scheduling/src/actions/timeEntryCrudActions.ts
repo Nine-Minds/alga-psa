@@ -225,6 +225,15 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (
           type: 'non_billable_category',
         };
         break;
+      case null:
+      case undefined:
+        workItem = {
+          work_item_id: normalizedWorkItemId || '',
+          name: entry.notes?.trim() || 'Unassigned',
+          description: '',
+          type: 'non_billable_category',
+        };
+        break;
       case 'ad_hoc':
         // For ad_hoc entries, get the title from schedule entries
         const scheduleEntry = await tenantScopedDb.table('schedule_entries')
