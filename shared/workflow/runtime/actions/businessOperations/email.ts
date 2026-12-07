@@ -213,251 +213,257 @@ export function registerEmailActions(): void {
     retryHint: { maxAttempts: 3, backoffMs: 1000, retryOn: ['TransientError'] },
     idempotency: { mode: 'actionProvided', key: actionProvidedKey },
     ui: { label: 'Send Email', category: 'Business Operations', description: "Send an email to addresses, contacts, users, roles, or a ticket's assigned technicians" },
-    handler: async (input, ctx) => withTenantTransaction(ctx, async (tx) => {
-      // Use the existing email permission taxonomy (email:process).
-      await requirePermission(ctx, tx, { resource: 'email', action: 'process' });
-      // Reading contacts by ID needs the same permission as contacts.find.
-      if (input.contacts?.length) {
-        await requirePermission(ctx, tx, { resource: 'contact', action: 'read' });
-      }
-      // Reading a ticket's technicians needs the same permission as tickets.find.
-      if (input.ticket_id) {
-        await requirePermission(ctx, tx, { resource: 'ticket', action: 'read' });
-      }
-
+    handler: async (input, ctx) => {
       const { TenantEmailService, StaticTemplateProcessor, EmailProviderManager } = getWorkflowEmailProvider();
 
-      const settings = await TenantEmailService.getTenantEmailSettings(tx.tenantId, tx.trx);
-      if (!settings) {
-        throwActionError(ctx, { category: 'ActionError', code: 'VALIDATION_ERROR', message: 'Tenant email settings not configured' });
-      }
-
-      const providerConfigs = Array.isArray(settings.providerConfigs) ? [...settings.providerConfigs] : [];
-      if (input.provider_id) {
-        const idx = providerConfigs.findIndex((c) => c.providerId === input.provider_id);
-        if (idx === -1) {
-          throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'Unknown provider_id' });
+      // Phase 1: check permissions, resolve settings/recipients/attachments, and commit before
+      // calling TenantEmailService.sendEmail. getTenantEmailSettings takes a FOR UPDATE lock on
+      // tenant_email_settings inside this transaction, while TenantEmailService.sendEmail refreshes
+      // provider state on its own DB connection — holding the outer transaction open across
+      // sendEmail self-deadlocks on that row lock.
+      const prepared = await withTenantTransaction(ctx, async (tx) => {
+        // Use the existing email permission taxonomy (email:process).
+        await requirePermission(ctx, tx, { resource: 'email', action: 'process' });
+        // Reading contacts by ID needs the same permission as contacts.find.
+        if (input.contacts?.length) {
+          await requirePermission(ctx, tx, { resource: 'contact', action: 'read' });
         }
-        const [picked] = providerConfigs.splice(idx, 1);
-        providerConfigs.unshift(picked!);
-      }
+        // Reading a ticket's technicians needs the same permission as tickets.find.
+        if (input.ticket_id) {
+          await requirePermission(ctx, tx, { resource: 'ticket', action: 'read' });
+        }
 
-      const manager = new EmailProviderManager();
-      await manager.initialize({ ...settings, providerConfigs });
-      const providers = await manager.getAvailableProviders(tx.tenantId);
-      const provider = providers[0] ?? null;
-      if (!provider) {
-        throwActionError(ctx, { category: 'ActionError', code: 'VALIDATION_ERROR', message: 'No enabled email provider configured' });
-      }
+        const settings = await TenantEmailService.getTenantEmailSettings(tx.tenantId, tx.trx);
+        if (!settings) {
+          throwActionError(ctx, { category: 'ActionError', code: 'VALIDATION_ERROR', message: 'Tenant email settings not configured' });
+        }
 
-      // Resolve contact and internal recipients and apply the cap before any templating or attachment download.
-      const hasContacts = Boolean(input.contacts?.length);
-      let contactRecipients: EmailRecipient[] = [];
-      let skippedContacts: Array<{ contact_id: string; reason: ContactEmailSkipReason }> = [];
-      if (hasContacts) {
-        ({ recipients: contactRecipients, skipped: skippedContacts } = await resolveWorkflowContactRecipients(
-          tx,
-          ctx,
-          input.contacts!
-        ));
-      }
+        const providerConfigs = Array.isArray(settings.providerConfigs) ? [...settings.providerConfigs] : [];
+        if (input.provider_id) {
+          const idx = providerConfigs.findIndex((c) => c.providerId === input.provider_id);
+          if (idx === -1) {
+            throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'Unknown provider_id' });
+          }
+          const [picked] = providerConfigs.splice(idx, 1);
+          providerConfigs.unshift(picked!);
+        }
 
-      const hasUsers = Boolean(
-        input.users && (input.users.user_ids?.length || input.users.role_ids?.length || input.users.role_names?.length)
-      );
-      let internalRecipients: Array<{ user_id: string; email: string; name: string }> = [];
-      let skippedUsers: Array<{ user_id: string; reason: EmailSkipReason }> = [];
-      if (hasUsers || input.ticket_id) {
-        const resolvedUsers = await resolveWorkflowUserRecipients(tx, ctx, {
-          user_ids: input.users?.user_ids,
-          role_ids: input.users?.role_ids,
-          role_names: input.users?.role_names,
-          ticket: input.ticket_id
-            ? { ticket_id: input.ticket_id, assignees: input.ticket_assignees ?? 'assigned_and_additional' }
-            : undefined,
-        });
-        ({ recipients: internalRecipients, skipped: skippedUsers } = selectEmailableUsers(resolvedUsers));
-      }
-      const merged = mergeEmailRecipients(
-        {
-          to: [...((input.to as EmailRecipient[] | undefined) ?? []), ...contactRecipients],
-          cc: input.cc as EmailRecipient[] | undefined,
-          bcc: input.bcc as EmailRecipient[] | undefined
-        },
-        internalRecipients,
-        input.users_as ?? 'to'
-      );
+        const manager = new EmailProviderManager();
+        await manager.initialize({ ...settings, providerConfigs });
+        const providers = await manager.getAvailableProviders(tx.tenantId);
+        const provider = providers[0] ?? null;
+        if (!provider) {
+          throwActionError(ctx, { category: 'ActionError', code: 'VALIDATION_ERROR', message: 'No enabled email provider configured' });
+        }
 
-      const maxRecipients = provider.capabilities.maxRecipientsPerMessage ?? 100;
-      if (merged.total > maxRecipients) {
-        throwActionError(ctx, {
-          category: 'ValidationError',
-          code: 'VALIDATION_ERROR',
-          message: 'Too many recipients for email provider',
-          details: { count: merged.total, max: maxRecipients }
-        });
-      }
+        // Resolve contact and internal recipients and apply the cap before any templating or attachment download.
+        const hasContacts = Boolean(input.contacts?.length);
+        let contactRecipients: EmailRecipient[] = [];
+        let skippedContacts: Array<{ contact_id: string; reason: ContactEmailSkipReason }> = [];
+        if (hasContacts) {
+          ({ recipients: contactRecipients, skipped: skippedContacts } = await resolveWorkflowContactRecipients(
+            tx,
+            ctx,
+            input.contacts!
+          ));
+        }
 
-      const internalRecipientsOutput = internalRecipients.map(({ user_id, email }) => ({ user_id, email }));
-      if (merged.total === 0) {
-        if ((input.on_no_recipients ?? 'error') === 'skip') {
-          await writeRunAudit(ctx, tx, {
-            operation: 'workflow_action:email.send',
-            changedData: {
-              to_count: 0,
-              cc_count: 0,
-              bcc_count: 0,
-              contact_count: 0,
-              skipped_contact_count: skippedContacts.length,
-              internal_user_count: 0,
-              skipped_user_count: skippedUsers.length,
-            },
-            details: { action_id: 'email.send', action_version: 1, message_id: null, skipped: true }
+        const hasUsers = Boolean(
+          input.users && (input.users.user_ids?.length || input.users.role_ids?.length || input.users.role_names?.length)
+        );
+        let internalRecipients: Array<{ user_id: string; email: string; name: string }> = [];
+        let skippedUsers: Array<{ user_id: string; reason: EmailSkipReason }> = [];
+        if (hasUsers || input.ticket_id) {
+          const resolvedUsers = await resolveWorkflowUserRecipients(tx, ctx, {
+            user_ids: input.users?.user_ids,
+            role_ids: input.users?.role_ids,
+            role_names: input.users?.role_names,
+            ticket: input.ticket_id
+              ? { ticket_id: input.ticket_id, assignees: input.ticket_assignees ?? 'assigned_and_additional' }
+              : undefined,
           });
-          return {
-            success: true,
-            message_id: null,
-            provider_id: null,
-            provider_type: null,
-            status: 'skipped' as const,
-            sent_at: null,
-            internal_recipients: [],
-            skipped_users: skippedUsers
-          };
+          ({ recipients: internalRecipients, skipped: skippedUsers } = selectEmailableUsers(resolvedUsers));
         }
-        const emptySources = [
-          input.to !== undefined && 'addresses',
-          hasContacts && 'contacts',
-          hasUsers && 'users and roles',
-          input.ticket_id && 'ticket technicians'
-        ].filter(Boolean).join(', ');
-        throwActionError(ctx, {
-          category: 'ActionError',
-          code: 'NO_RECIPIENTS',
-          message: `No one to email: ${emptySources || 'no recipient source'} resolved to no deliverable recipients`,
-          details: {
-            skipped_users: skippedUsers,
-            ...(skippedContacts.length ? { skipped_contacts: skippedContacts } : {}),
-          }
-        });
-      }
+        const merged = mergeEmailRecipients(
+          {
+            to: [...((input.to as EmailRecipient[] | undefined) ?? []), ...contactRecipients],
+            cc: input.cc as EmailRecipient[] | undefined,
+            bcc: input.bcc as EmailRecipient[] | undefined
+          },
+          internalRecipients,
+          input.users_as ?? 'to'
+        );
 
-      // Build content via static templating.
-      const templateProcessor = new StaticTemplateProcessor(input.subject, input.html ?? '', input.text);
-      const content = await templateProcessor.process({ templateData: input.template_data ?? {} });
-
-      // `from` remains for saved workflows for one release. Accept it only if
-      // it matches a configured sender; delivery still uses the central resolver.
-      let senderId = input.sender_id;
-      if (input.from) {
-        const effectiveDefault = await TenantEmailService.resolveOutboundSenderForTenant({ tenantId: tx.tenantId, mailClass: input.mail_class ?? 'general' }, settings, tx.trx);
-        try {
-          senderId = resolveDeprecatedWorkflowFrom({
-            from: input.from,
-            senderId,
-            senders: Array.isArray(settings.outboundSenders) ? settings.outboundSenders : [],
-            effectiveDefaultEmail: effectiveDefault.from.email,
+        const maxRecipients = provider.capabilities.maxRecipientsPerMessage ?? 100;
+        if (merged.total > maxRecipients) {
+          throwActionError(ctx, {
+            category: 'ValidationError',
+            code: 'VALIDATION_ERROR',
+            message: 'Too many recipients for email provider',
+            details: { count: merged.total, max: maxRecipients }
           });
-        } catch (error) {
-          throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: error instanceof Error ? error.message : String(error) });
         }
-      }
 
-      // Attachments via storage file refs.
-      const attachmentFileIds = Array.isArray(input.attachment_file_ids) ? input.attachment_file_ids : [];
-      const attachments: Array<{ filename: string; content: Buffer; contentType?: string }> = [];
-      if (attachmentFileIds.length) {
-        const { StorageProviderFactory } = await import('@alga-psa/storage/StorageProviderFactory');
-        if (!provider.capabilities.supportsAttachments) {
-          throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'Email provider does not support attachments' });
-        }
-        const maxPerAttachment = provider.capabilities.maxAttachmentSize ?? getMaxAttachmentBytes();
-        const storage = await StorageProviderFactory.createProvider();
-        const db = tenantDb(tx.trx, tx.tenantId);
-        for (const fileId of attachmentFileIds) {
-          const file = await db.table('external_files').where({ file_id: fileId, is_deleted: false }).first();
-          if (!file) {
-            throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Attachment file not found', details: { file_id: fileId } });
+        const internalRecipientsOutput = internalRecipients.map(({ user_id, email }) => ({ user_id, email }));
+        if (merged.total === 0) {
+          if ((input.on_no_recipients ?? 'error') === 'skip') {
+            await writeRunAudit(ctx, tx, {
+              operation: 'workflow_action:email.send',
+              changedData: {
+                to_count: 0,
+                cc_count: 0,
+                bcc_count: 0,
+                contact_count: 0,
+                skipped_contact_count: skippedContacts.length,
+                internal_user_count: 0,
+                skipped_user_count: skippedUsers.length,
+              },
+              details: { action_id: 'email.send', action_version: 1, message_id: null, skipped: true }
+            });
+            return {
+              skipped: true as const,
+              output: {
+                success: true,
+                message_id: null,
+                provider_id: null,
+                provider_type: null,
+                status: 'skipped' as const,
+                sent_at: null,
+                internal_recipients: [],
+                skipped_users: skippedUsers
+              }
+            };
           }
-          const size = Number(file.file_size ?? 0);
-          if (size > maxPerAttachment) {
-            throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'Attachment too large' });
-          }
-          const storedMime = (file.mime_type as string | null) ?? null;
-          const content = await storage.download(String(file.storage_path));
-          // The provider's allowlist, the same policy that accepted the file when it was stored
-          // (`validateFileUpload` replaced a private list here; it is wider, so an unattended
-          // workflow can now email any type the tenant may upload). A row with no recorded type is
-          // sniffed from its bytes; if that finds nothing it is application/octet-stream, which
-          // the allowlist refuses unless it permits everything.
-          let mimeType = storedMime;
-          try {
-            if (storedMime) {
-              const { validateFileUpload } = await import('@alga-psa/storage/config/storage');
-              await validateFileUpload(storedMime, size);
-            } else {
-              const { getUploadPolicy, validateFileUpload } = await import('@alga-psa/storage/config/storage');
-              const { resolveMimeForBuffer } = await import('@alga-psa/storage/ingest/mime');
-              const policy = await getUploadPolicy();
-              mimeType = (await resolveMimeForBuffer(null, content, policy.allowedMimeTypes)).mime;
-              await validateFileUpload(mimeType, size);
+          const emptySources = [
+            input.to !== undefined && 'addresses',
+            hasContacts && 'contacts',
+            hasUsers && 'users and roles',
+            input.ticket_id && 'ticket technicians'
+          ].filter(Boolean).join(', ');
+          throwActionError(ctx, {
+            category: 'ActionError',
+            code: 'NO_RECIPIENTS',
+            message: `No one to email: ${emptySources || 'no recipient source'} resolved to no deliverable recipients`,
+            details: {
+              skipped_users: skippedUsers,
+              ...(skippedContacts.length ? { skipped_contacts: skippedContacts } : {}),
             }
+          });
+        }
+
+        // Build content via static templating.
+        const templateProcessor = new StaticTemplateProcessor(input.subject, input.html ?? '', input.text);
+        const content = await templateProcessor.process({ templateData: input.template_data ?? {} });
+
+        // `from` remains for saved workflows for one release. Accept it only if
+        // it matches a configured sender; delivery still uses the central resolver.
+        let senderId = input.sender_id;
+        if (input.from) {
+          const effectiveDefault = await TenantEmailService.resolveOutboundSenderForTenant({ tenantId: tx.tenantId, mailClass: input.mail_class ?? 'general' }, settings, tx.trx);
+          try {
+            senderId = resolveDeprecatedWorkflowFrom({
+              from: input.from,
+              senderId,
+              senders: Array.isArray(settings.outboundSenders) ? settings.outboundSenders : [],
+              effectiveDefaultEmail: effectiveDefault.from.email,
+            });
           } catch (error) {
-            throwActionError(ctx, {
-              category: 'ValidationError',
-              code: 'VALIDATION_ERROR',
-              message: error instanceof Error ? error.message : 'Attachment mime_type not allowed'
+            throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: error instanceof Error ? error.message : String(error) });
+          }
+        }
+
+        // Attachments via storage file refs.
+        const attachmentFileIds = Array.isArray(input.attachment_file_ids) ? input.attachment_file_ids : [];
+        const attachments: Array<{ filename: string; content: Buffer; contentType?: string }> = [];
+        if (attachmentFileIds.length) {
+          const { StorageProviderFactory } = await import('@alga-psa/storage/StorageProviderFactory');
+          if (!provider.capabilities.supportsAttachments) {
+            throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'Email provider does not support attachments' });
+          }
+          const maxPerAttachment = provider.capabilities.maxAttachmentSize ?? getMaxAttachmentBytes();
+          const storage = await StorageProviderFactory.createProvider();
+          const db = tenantDb(tx.trx, tx.tenantId);
+          for (const fileId of attachmentFileIds) {
+            const file = await db.table('external_files').where({ file_id: fileId, is_deleted: false }).first();
+            if (!file) {
+              throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Attachment file not found', details: { file_id: fileId } });
+            }
+            const size = Number(file.file_size ?? 0);
+            if (size > maxPerAttachment) {
+              throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'Attachment too large' });
+            }
+            const storedMime = (file.mime_type as string | null) ?? null;
+            const fileContent = await storage.download(String(file.storage_path));
+            // The provider's allowlist, the same policy that accepted the file when it was stored
+            // (`validateFileUpload` replaced a private list here; it is wider, so an unattended
+            // workflow can now email any type the tenant may upload). A row with no recorded type is
+            // sniffed from its bytes; if that finds nothing it is application/octet-stream, which
+            // the allowlist refuses unless it permits everything.
+            let mimeType = storedMime;
+            try {
+              if (storedMime) {
+                const { validateFileUpload } = await import('@alga-psa/storage/config/storage');
+                await validateFileUpload(storedMime, size);
+              } else {
+                const { getUploadPolicy, validateFileUpload } = await import('@alga-psa/storage/config/storage');
+                const { resolveMimeForBuffer } = await import('@alga-psa/storage/ingest/mime');
+                const policy = await getUploadPolicy();
+                mimeType = (await resolveMimeForBuffer(null, fileContent, policy.allowedMimeTypes)).mime;
+                await validateFileUpload(mimeType, size);
+              }
+            } catch (error) {
+              throwActionError(ctx, {
+                category: 'ValidationError',
+                code: 'VALIDATION_ERROR',
+                message: error instanceof Error ? error.message : 'Attachment mime_type not allowed'
+              });
+            }
+            attachments.push({
+              filename: String(file.original_name ?? file.file_name ?? 'attachment'),
+              content: fileContent,
+              contentType: mimeType ?? undefined
             });
           }
-          attachments.push({
-            filename: String(file.original_name ?? file.file_name ?? 'attachment'),
-            content,
-            contentType: mimeType ?? undefined
-          });
         }
+
+        return {
+          skipped: false as const,
+          tenantId: tx.tenantId,
+          senderId,
+          merged,
+          content,
+          attachments,
+          contactCount: contactRecipients.length,
+          skippedContactCount: skippedContacts.length,
+          internalUserCount: internalRecipients.length,
+          internalRecipientsOutput,
+          skippedUsers,
+        };
+      });
+
+      if (prepared.skipped) {
+        return prepared.output;
       }
 
+      // Phase 2: send email outside any open DB transaction so TenantEmailService can refresh
+      // provider state without deadlocking on tenant_email_settings.
+      let result: Awaited<ReturnType<ReturnType<typeof TenantEmailService.getInstance>['sendEmail']>>;
       try {
-        const result = await TenantEmailService.getInstance(tx.tenantId).sendEmail({
-            mailClass: input.mail_class,
-            senderId,
-            to: merged.to,
-            cc: merged.cc,
-            bcc: merged.bcc,
-            subject: content.subject,
-            html: content.html,
-            text: content.text,
-            attachments: attachments.length ? attachments : undefined
-          });
+        result = await TenantEmailService.getInstance(prepared.tenantId).sendEmail({
+          mailClass: input.mail_class,
+          senderId: prepared.senderId,
+          to: prepared.merged.to,
+          cc: prepared.merged.cc,
+          bcc: prepared.merged.bcc,
+          subject: prepared.content.subject,
+          html: prepared.content.html,
+          text: prepared.content.text,
+          attachments: prepared.attachments.length ? prepared.attachments : undefined
+        });
 
         if (!result.success) {
           throwActionError(ctx, { category: 'TransientError', code: 'TRANSIENT_FAILURE', message: result.error ?? 'Email send failed' });
         }
-
-        await writeRunAudit(ctx, tx, {
-          operation: 'workflow_action:email.send',
-          changedData: {
-            to_count: merged.to.length,
-            cc_count: merged.cc.length,
-            bcc_count: merged.bcc.length,
-            contact_count: contactRecipients.length,
-            skipped_contact_count: skippedContacts.length,
-            internal_user_count: internalRecipients.length,
-            skipped_user_count: skippedUsers.length
-          },
-          details: { action_id: 'email.send', action_version: 1, message_id: result.messageId ?? null }
-        });
-
-        return {
-          success: true,
-          message_id: result.messageId ?? null,
-          provider_id: result.providerId ?? null,
-          provider_type: result.providerType ?? null,
-          status: 'sent' as const,
-          sent_at: result.sentAt ? new Date(result.sentAt).toISOString() : null,
-          internal_recipients: internalRecipientsOutput,
-          skipped_users: skippedUsers
-        };
       } catch (error) {
         if (error instanceof EmailProviderError) {
           if ((error.errorCode ?? '').toUpperCase().includes('RATE')) {
@@ -470,6 +476,34 @@ export function registerEmailActions(): void {
         }
         throw error;
       }
-    })
+
+      // Phase 3: write the workflow action audit entry after delivery succeeds.
+      await withTenantTransaction(ctx, async (tx) => {
+        await writeRunAudit(ctx, tx, {
+          operation: 'workflow_action:email.send',
+          changedData: {
+            to_count: prepared.merged.to.length,
+            cc_count: prepared.merged.cc.length,
+            bcc_count: prepared.merged.bcc.length,
+            contact_count: prepared.contactCount,
+            skipped_contact_count: prepared.skippedContactCount,
+            internal_user_count: prepared.internalUserCount,
+            skipped_user_count: prepared.skippedUsers.length
+          },
+          details: { action_id: 'email.send', action_version: 1, message_id: result.messageId ?? null }
+        });
+      });
+
+      return {
+        success: true,
+        message_id: result.messageId ?? null,
+        provider_id: result.providerId ?? null,
+        provider_type: result.providerType ?? null,
+        status: 'sent' as const,
+        sent_at: result.sentAt ? new Date(result.sentAt).toISOString() : null,
+        internal_recipients: prepared.internalRecipientsOutput,
+        skipped_users: prepared.skippedUsers
+      };
+    }
   });
 }

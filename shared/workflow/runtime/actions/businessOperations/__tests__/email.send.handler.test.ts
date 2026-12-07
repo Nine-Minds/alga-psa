@@ -20,6 +20,7 @@ const contactsRowsMock = vi.fn();
 
 const TENANT = '91a53464-0b67-4e3f-ae88-922d9c5af6ed';
 const tx = { tenantId: TENANT, trx: {}, actorUserId: 'user-1' };
+let activeTransactionDepth = 0;
 
 vi.mock('@alga-psa/db', () => ({
   tenantDb: vi.fn((_trx: unknown, tenantId: string) => ({
@@ -67,7 +68,14 @@ vi.mock('../shared', async () => {
   const actual = await vi.importActual<typeof import('../shared')>('../shared');
   return {
     ...actual,
-    withTenantTransaction: async (_ctx: unknown, fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
+    withTenantTransaction: async (_ctx: unknown, fn: (t: typeof tx) => Promise<unknown>) => {
+      activeTransactionDepth += 1;
+      try {
+        return await fn(tx);
+      } finally {
+        activeTransactionDepth -= 1;
+      }
+    },
     requirePermission: (...a: unknown[]) => requirePermissionMock(...a),
     writeRunAudit: (...a: unknown[]) => writeRunAuditMock(...a),
   };
@@ -93,6 +101,7 @@ async function getHandler() {
 describe('email.send handler (alga-2026-0002379)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    activeTransactionDepth = 0;
     requirePermissionMock.mockResolvedValue(undefined);
     getTenantEmailSettingsMock.mockResolvedValue({ providerConfigs: [{ providerId: 'p1' }], outboundSenders: [] });
     getAvailableProvidersMock.mockResolvedValue([{ capabilities: { supportsAttachments: true } }]);
@@ -239,5 +248,21 @@ describe('email.send handler (alga-2026-0002379)', () => {
     );
     expect(skippedOut).toMatchObject({ success: true, status: 'skipped', message_id: null });
     expect(sendEmailMock).not.toHaveBeenCalled();
+  });
+
+  it('commits the preparation transaction before calling TenantEmailService.sendEmail to avoid tenant_email_settings row-lock deadlocks', async () => {
+    let txDepthDuringSend: number | null = null;
+    sendEmailMock.mockImplementationOnce(async () => {
+      txDepthDuringSend = activeTransactionDepth;
+      return { success: true, messageId: 'm-no-lock', providerId: 'p1', providerType: 'smtp', sentAt: new Date().toISOString() };
+    });
+
+    const action = await getHandler();
+    const out = await action.handler(action.inputSchema.parse(input), ctx);
+
+    expect(out).toMatchObject({ success: true, message_id: 'm-no-lock', status: 'sent' });
+    expect(txDepthDuringSend).toBe(0);
+    expect(activeTransactionDepth).toBe(0);
+    expect(writeRunAuditMock).toHaveBeenCalledTimes(1);
   });
 });
